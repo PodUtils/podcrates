@@ -13603,3 +13603,116 @@ i686-unknown-linux-musl` (a native run on this host): 45 passed, 0
 failed; `cargo test -p pod-core --all-features --lib --target
 i686-unknown-linux-musl`: 131 passed. On x86_64: 45 passed. Not verified:
 arm and armv7 under QEMU; the next `nightly.yml` run proves it.
+
+# T-1670: `pod-relay`: the sans-IO types of a sliding renewal of a pair and of a `bootstrap-pair` lease of one use (GitHub #277)
+
+**Source:** GitHub #277 (the owner, 2026-11-28), part 4. The lease header and the Access headers are T-111; the relay role is T-036.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: the shared request and answer types and the state machine, with
+no IO (they compile for `wasm32`, T-036), for: a sliding renewal of a
+pair (`POST /v1/pair/NAME/renew` with rotating tokens and `legTokens`,
+for PodUtils/podnet#358), a lease of `scope: "bootstrap-pair"` that is
+minted and taken one time, the `liveness` pings of a reverse road in
+hibernation, `X-Relay-Lease`, and the Access headers of Cloudflare
+(T-111). Acceptance: `pod-relay-serve` builds for
+`x86_64-unknown-linux-musl` and `wasm32-unknown-unknown`, and its tests
+refuse a second use of a `bootstrap-pair` lease and hold a sliding
+renewal.
+
+## Premise
+
+- Read: the body of GitHub #277.
+- Not read: PodUtils/podnet#358; the wire of the relay of the consumers
+  for a renewal.
+
+## Approach
+
+1. Read the wire of the renewal in the relay of the consumers.
+2. Write the types and the state machine in `pod-relay` with tests; T-036
+   takes them into `pod-relay-serve`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features
+```
+
+# T-1692: `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2)
+
+**Source:** PodUtils/podssh#368 (COORD-155 of podssh; PodUtils/podssh@T-1053), ask 2.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The error of a pair file that cannot be read puts its path before the
+words of the system, and podssh's line names the file too: "--pair-file
+x.op: x.op: No such file or directory". The ask: the reader gives the
+words of the system alone, or a typed error with the path apart, so that
+each caller names the file one time.
+
+## Premise
+
+- Read: the body of PodUtils/podssh#368.
+- Not read: the readers of `pod-relay`.
+
+## Approach
+
+Give a typed error with the path apart, with a test of a missing file.
+Answer PodUtils/podssh#368 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features
+```
+
+# T-1694: `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1)
+
+**Source:** PodUtils/podssh#369 (COORD-156 of podssh, for PodUtils/podssh@T-670), ask 1.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`sshd` writes 8 KiB packets (65.5 ms at 1 Mbit/s), but on a `node://`
+road the loopback feeds `pod-e2e` (`MAX_DATA = 65,518` bytes for each
+Noise frame, 524 ms), `pod-session` (`CHUNK = 32 KiB` for each `DATA`
+record, 262 ms) and `pod-relay` (`CHUNK_BYTES = 65,504` for each
+WebSocket frame, 524 ms). One large frame holds the echo of a key behind
+up to 524 ms, and raises the `min_rtt` of `pace` (an echo of 486 ms
+became 761 ms on a slow link). The ask: cap the chunks of a read for an
+outbound write at 8 KiB (or make the size of a write a setting), and keep
+the decode limits of 64 KiB.
+
+## Premise
+
+- Read: the body of PodUtils/podssh#369;
+  `crates/pod-session/src/pump.rs` (`CHUNK` is 32 KiB);
+  `crates/pod-relay/src/reverse/framing/legs.rs` (`CHUNK_BYTES` is 65504).
+- Not read: `MAX_DATA` in `crates/pod-e2e/src/channel/carry.rs`.
+
+## Approach
+
+Add a write chunk setting to each layer (8 KiB on a link that `pace`
+marks slow), keep the decode limits, and measure the echo with the slow
+link of `pod-testkit`. Answer PodUtils/podssh#369 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e -p pod-session -p pod-relay --all-features
+```

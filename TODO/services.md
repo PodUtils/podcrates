@@ -313,3 +313,82 @@ cargo run -q -p pod-services-watch -- --service github-actions-runner
 ## Done
 
 2026-11-26. `crates/pod-services/services/tailscale-derp.toml`: the endpoints of region 24 (`hnl-1` to `hnl-3`) are gone, `ams-4` (`derp14e.tailscale.com`) is new, and the set counts 93 endpoints in 27 regions (`crates/pod-services/README.md` and `the_tailscale_fleet_holds_the_four_servers_and_a_watch_of_the_hosts` in `crates/pod-services/tests/api.rs` say 93). `crates/pod-services-watch/src/github.rs`: `github-release` holds when the pin is the newest release; the test `github_release_wants_a_young_pin` (`crates/pod-services-watch/tests/watches/apis.rs`) covers a pin that is the newest and past the age. `github-actions-runner.toml`: `runner-tag` stays v2.338.2 (still the newest on 2026-11-26), with the new read date. The consumers: podssh and podnet read the DERP set and take the change at the next tag. Commit: see `git log` for T-1513.
+
+# T-1660: `services.yml`: `hostc` now holds `PROTOCOL_VERSION = 6`; the watch holds 5
+
+**Source:** the scheduled run `services` 46410735238 at `04c5d29d` (2026-11-30, job `watch`).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The watch gives: "FAILED hostc http-text:
+https://raw.githubusercontent.com/akazwz/hostc/HEAD/packages/protocol/src/constants.ts
+does not hold "export const PROTOCOL_VERSION = 5;"". The file now
+says `export const PROTOCOL_VERSION = 6;`, with the comment "Bumped on
+any incompatible wire change. Client and server must match exactly."
+
+## Premise
+
+- Read: the log of the run; `crates/pod-services/services/hostc.toml`.
+- Not read: the change of the wire of hostc from 5 to 6; whether a crate
+  of podcrates speaks the hostc wire.
+
+## Approach
+
+1. Read the commits of hostc that changed the version, and each crate of
+   podcrates that speaks to hostc.
+2. When a crate speaks the wire, port the change and its test. Then set
+   the watch to the new value.
+
+## Prove
+
+```sh
+cargo run -q -p pod-services-watch -- --service hostc
+```
+
+# T-1661: `services.yml`: four services gave no answer or a 503 (openwebtorrent-tracker, litterbox, quad9-doh, node-xhttp-193-160-208-240)
+
+**Source:** the scheduled run `services` 46410735238 at `04c5d29d` (2026-11-30, job `watch`).
+**Category:** measurement
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The watch gives "210 hold, 0 skipped, 0 first with no answer, 5 moved or
+failed". Four of the five (the fifth is T-1660):
+
+```text
+FAILED openwebtorrent-tracker websocket-upgrade: wss://tracker.openwebtorrent.com/ refused the upgrade: HTTP 503: Service Unavailable
+FAILED litterbox http-text: GET https://litterbox.catbox.moe/tools.php: no answer in 30 s
+FAILED quad9-doh doh-answer: 9.9.9.9 (dns.quad9.net): 9.9.9.9: no connection within 3 s
+FAILED node-xhttp-193-160-208-240 proxy-banner: 193.160.208.240:443: connecting to 193.160.208.240:443 timed out after 29s
+```
+
+## Premise
+
+- Read: the log of the run; `docs/live-calls.md` (the runners give no
+  answer for some hosts: Quad9's DoH, S1, S2); T-963 (the tracker 503 in
+  `live.yml`).
+- Not read: the runs of 2026-11-28 and 2026-11-29; a probe of each host
+  from a host that is not a runner.
+
+## Approach
+
+For each service: read the last five scheduled runs. A host that fails
+from the runners only is a fact of `docs/live-calls.md` (calls C153,
+C155: the watch holds a first "no answer" and fails on the second). A
+host that fails from each place leaves the catalog, as T-1223 did for a
+node.
+
+## Prove
+
+```sh
+cargo run -q -p pod-services-watch -- --service openwebtorrent-tracker --service litterbox --service quad9-doh --service node-xhttp-193-160-208-240
+```

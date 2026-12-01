@@ -2957,3 +2957,218 @@ sh scripts/plant-each.sh cloudflare-capture-decoder-refusal-drops-end
 ## Done
 
 2026-11-26. Commit: see `git log` for T-1508. A failure of the chunk decoder is no more a refusal of the sink: `Tap` keeps a `Fault`, stops the capture of the request body, and the sink stays live, gets the rest of the exchange, then `Capture::fault(&self, exchange, Fault)` (a default body that does nothing; `Fault` is `#[non_exhaustive]` with `RequestChunking`) and its `end`, once, last. A sink that returned `Refused` stays dropped (no call, no end). `Dechunk` refuses a chunk size above `i64::MAX`, so the size line `ffffffffffffffff` is a fault (it was a chunk of 2^64 - 1 bytes). `End` is not changed. podnet must change nothing to build; it implements `fault` to mark its record with the error. Tests: `proxy::capture_route_tests::a_refused_chunk_body_still_gets_its_end` (the sizes `ffffffffffffffff` at the start and after a good chunk, and `zz`: one fault, one end as the last call, no body byte after the fault, the visitor's bytes equal to the run with no sink, no panic); `capture::dechunk::tests::a_bad_framing_is_an_error` has the two new sizes. Plant: `cloudflare-capture-decoder-refusal-drops-end` (the test fails on it).
+
+# T-1683: `pod-warp`: `files::check_private_as` gives `Class::Config` (exit 78) for a loose mode or a foreign owner of an identity file (PodUtils/podnet#800, ask 4)
+
+**Source:** PodUtils/podnet#800 (COORD-142 of podnet, PodUtils/podnet@T-630 and PodUtils/podnet#796), ask 4.
+**Category:** defect
+**Milestone:** M3
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`files::check_private_as` gives `Class::Config` (exit 78) for a loose file
+mode or a foreign owner of a WARP identity file. The ask: give an OS
+error class (exit 71), as `man exit-status` and `pod-identity` do.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#800.
+- Not read: `crates/pod-warp/src/files.rs`; the class of `pod-identity`
+  for the same fault.
+
+## Approach
+
+Give the class of `pod-identity` for the same fault, with a test. Answer
+PodUtils/podnet#800 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```
+
+# T-1684: `pod-warp`: a reset of an idle MASQUE TCP connection is seen only when a client sends a packet (PodUtils/podnet#802, ask 1)
+
+**Source:** PodUtils/podnet#802 (COORD-144 of podnet, PodUtils/podnet@T-414), ask 1.
+**Category:** defect
+**Milestone:** M3
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podnet measured, against Cloudflare MASQUE (`162.159.198.2:443`) through a
+local CONNECT proxy that sent a TCP RST (`SO_LINGER=1,0`) after 8 s of
+idle: for 20 s `pod_warp::session` logged nothing and opened no session.
+When a client request came, the client failed (`curl` exit 97, SOCKS5
+error 4), and only then the session logged "the MASQUE HTTP/2 connection
+closed err=connection reset" and a new session opened. It agrees with
+the failure of podnet's `live` 44007046520. The ask: the HTTP/2 driver of
+MASQUE polls the read side of the transport while idle (and/or sends
+HTTP/2 PING frames), so that a RST or a half-open drop closes the session
+and starts a new one before a client fails.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#802.
+- Not read: the driver of the HTTP/2 connection of `pod-warp`.
+
+## Approach
+
+A test with a stand-in that resets an idle connection: the session ends
+and opens again with no packet of a client. Fix the driver (a task that
+reads while idle, and PING frames with a time limit). Answer
+PodUtils/podnet#802 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```
+
+# T-1685: `pod-cloudflare`: one connection of a quick tunnel by default, as cloudflared, against the 530 answers that podnet saw with two (PodUtils/podnet#802, ask 2)
+
+**Source:** PodUtils/podnet#802 (COORD-144 of podnet, PodUtils/podnet@T-488), ask 2.
+**Category:** measurement
+**Milestone:** M3
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+cloudflared sets `ha-connections` to 1 for a quick tunnel; a named tunnel
+gets 4; `pod-cloudflare` gives 2 to each. podnet measured with
+`v0.4.0-beta.21`: no HTTP 530 with 1 or 2 connections over HTTP/2 and
+QUIC; over WARP with 1, no 530. In podnet's `live` runs (44286677011,
+44444118882, 44712072334, 45186065944), each quick-tunnel 530 came with
+`ha_connections = 2`. The question: a quick tunnel gets 1 by default and a
+named tunnel keeps 2, or both keep 2? On 2026-11-18 podnet said that two
+connections were its choice (PodUtils/podnet#654).
+
+## Premise
+
+- Read: the body of PodUtils/podnet#802; the entry of 2026-11-18 in
+  `TODO/adapters.md` (the answer of PodUtils/podnet#654, the doc of
+  `Config::ha_connections` in `crates/pod-cloudflare/src/config.rs`).
+
+## Approach
+
+podnet's new data asks for the default of cloudflared. Make the default
+of a quick tunnel 1 (a caller that sets it keeps its value), keep 2 for a
+named tunnel, and change the doc and the test of the stand-in. Answer
+PodUtils/podnet#802 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-cloudflare --all-features
+```
+
+# T-1688: `pod-warp`: the L4 door opens a `cf-connect-ip` session on stream 0 first, and each flow takes an IP literal (PodUtils/podnet#804, ask 1)
+
+**Source:** PodUtils/podnet#804 (COORD-146 of podnet, a capture of `cloudflare-warp` 2026.8.2115.0; PodUtils/podnet#140), ask 1.
+**Category:** defect
+**Milestone:** M3
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`consumer-masque-proxy.cloudflareclient.com` refuses a `CONNECT` of each
+flow with HTTP 403 unless stream 0 first opens an extended `CONNECT` and
+keeps it open for the life of the QUIC connection: `:method: CONNECT`,
+`:protocol: cf-connect-ip`, `:scheme: http`, `:authority:
+cloudflareaccess.com` (the host of `pod_warp::service::connect_uri()`),
+`:path: /`, `pq-enabled: false` (or `true`), `cf-client-version:
+VERSION`. The next streams send a plain RFC 9114 `CONNECT` with an IP
+literal as `:authority`; a host name is refused. podnet resolves a name
+by DoH to an IP literal through the door. podnet verified it live (`warp=on`,
+a download of 20 MB) and keeps the fix in its `src/warp/l4.rs`.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#804.
+- Not read: `crates/pod-warp/src/l4.rs`; podnet's capture report.
+
+## Approach
+
+Port podnet's change of `l4.rs` with a test against the stand-in of the
+edge (stream 0 first; a host name refused). Answer PodUtils/podnet#804
+with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```
+
+# T-1689: `pod-warp`: `identity::warp_plus_label` follows the closed set of account types of `warp-svc` (PodUtils/podnet#804, ask 2)
+
+**Source:** PodUtils/podnet#804 (COORD-146 of podnet; PodUtils/podnet#407), ask 2.
+**Category:** defect
+**Milestone:** M3
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`warp-svc` has a closed `WarpAccount` of four kinds: `free`, `limited`
+(paid only with `premium_data > 0`), `unlimited` and `team`. The ask:
+`warp_plus_label` says paid for `"unlimited" | "team" | "premium"` or
+`premium_data > 0`, and `"no"` for `free`, `limited` with no
+`premium_data`, an empty type and an unknown type.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#804.
+- Not read: `crates/pod-warp/src/identity.rs`.
+
+## Approach
+
+A table test of the types; port podnet's `src/warp/identity.rs` change.
+Answer PodUtils/podnet#804 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```
+
+# T-1690: `pod-warp`: `device::Account` keeps `managed` and `organization` of a team account (PodUtils/podnet#804, note 3)
+
+**Source:** PodUtils/podnet#804 (COORD-146 of podnet; PodUtils/podnet#149), note 3.
+**Category:** feature
+**Milestone:** M3
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`WarpAccount::Team` of `warp-svc` carries `managed: bool` and
+`organization: String` beside `id`. The note: add them to
+`pod_warp::device::Account` with `#[serde(default)]`, so that podnet can
+wire `--team-token` when a Zero Trust token is there for a live test.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#804.
+- Not read: `crates/pod-warp/src/device.rs`.
+
+## Approach
+
+Add the two fields with a test of a team account and of an account with
+no such fields. Answer PodUtils/podnet#804 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```

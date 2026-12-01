@@ -8979,3 +8979,137 @@ sh scripts/plant-each.sh proxy-https-hop-cleartext
   trust; a match of `pod_proxy::Stream`, `blocking::Stream` or `ProxyKind`
   takes the new variants. Not measured: a run of a consumer through a real
   HTTPS proxy.
+
+# T-1680: `pod-proxy`: a TLS peer that says nothing gives `Stage::Connect` in place of `Stage::Tls` (PodUtils/podnet#800, ask 1)
+
+**Source:** PodUtils/podnet#800 (COORD-142 of podnet, from its QA of v0.4.0-beta.21, PodUtils/podnet@T-625 and PodUtils/podnet#791), ask 1.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+In `crates/pod-proxy/src/client.rs`, `within()` and `open_tls()` use the
+same `request.timeout`. After the TCP connect, the outer `within()` ends
+before `pod_tls::tls_over`, so a TLS peer that says nothing gives
+`Stage::Connect` in place of `Stage::Tls`. The ask: track the step that
+runs, or bound `tls_over` inside `within()`, so that `Client::send` gives
+`Stage::Tls` and `Class::Timeout`. podnet keeps a local fix.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#800.
+- Not read: `crates/pod-proxy/src/client.rs`.
+
+## Approach
+
+A test with a TCP peer that accepts and says nothing: the stage is `Tls`.
+Fix the bound. Answer PodUtils/podnet#800 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-proxy --all-features
+```
+
+# T-1686: `pod-services`: a service and a watch of the kind `irc` (PodUtils/podnet#803, ask 1)
+
+**Source:** PodUtils/podnet#803 (COORD-145 of podnet, PodUtils/podnet@T-368 and PodUtils/podnet#489), ask 1.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podnet reads the verified dates of the third-party roads from
+`pod-services` (`shiftr-mqtt`, `syncthing-relay`, `ppng-piping`,
+`magic-wormhole-transit`), with no host name of its own. `irc` has no
+entry. The ask: a service and a watch of `kind = "irc"`.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#803.
+- Not read: the IRC servers that podnet uses; a watch kind that fits IRC.
+
+## Approach
+
+Ask podnet for its IRC servers when the body does not name them; add the
+service files and a watch kind that reads the banner of an IRC server.
+Answer PodUtils/podnet#803 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```
+
+# T-1687: `pod-services-watch`: the watch of the third-party roads from more than one network, with new verified dates for five kinds (PodUtils/podnet#803, ask 2)
+
+**Source:** PodUtils/podnet#803 (COORD-145 of podnet), ask 2.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: run the scheduled watch of the third-party roads from more than
+one network, and publish new verified dates for `irc`, `mqtt-broker`,
+`syncthing-relay`, `piping` and `transit`.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#803; `docs/live-calls.md` (the
+  runners of GitHub are one network of AWS and Azure).
+- Not read: a second network that CI can reach.
+
+## Approach
+
+Find a second network for the watch (a runner of another kind, or a host
+of the owner), and give each result its network. Until then the dates
+come from the runners alone.
+
+## Prove
+
+```sh
+cargo test -p pod-services-watch --all-features
+```
+
+# T-1693: `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3)
+
+**Source:** PodUtils/podssh#368 (COORD-155 of podssh; PodUtils/podssh@T-1054), ask 3.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A name that does not resolve gives one joined line of the failure of each
+source ("... DNS over HTTPS: each of 6 resolvers failed: TLS: invalid
+peer certificate: ..."), which podssh parses for "DNS over HTTPS: ". The
+ask: the cause of each source as a kind (the resolver of the system said
+X; DNS over HTTPS cannot be reached; no address), so that a consumer
+words it with no read of the text.
+
+## Premise
+
+- Read: the body of PodUtils/podssh#368; T-1474 shortens the line.
+- Not read: the error type of `pod-dns`.
+
+## Approach
+
+Add a typed cause for each source to the error of `pod-dns`, and keep
+the line. A test for each kind. Answer PodUtils/podssh#368 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features
+```

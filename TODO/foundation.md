@@ -4369,3 +4369,79 @@ cargo test -p pod-testkit --all-features
 - No code change, so no new test. `cargo test -p pod-testkit
   --all-features`: 42 passed, 2 ignored, 0 failed. `cargo clippy -p
   pod-testkit --all-targets --all-features -- -D warnings` passed.
+
+# T-1673: `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698)
+
+**Source:** PodUtils/podvm#698 (COORD-270 of podvm, rule 2a "Shared code first"; author of the team).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podvm wrote PodUtils/podvm:crates/podvm/src/number.rs (312 lines with its table) as no
+crate at `v0.86.0` has a shared parser. The shape: `Rule { flag, what,
+kind, lo, hi }` (inclusive bounds); `Kind::Whole` (digits),
+`Kind::Bytes` (digits and an optional unit: `b`, `k`/`m`/`g`/`t` as
+powers of 1024, with `i` and `b` after), `Kind::Milli` (a decimal point,
+thousandths; the digits after the third are cut); `parse(rule, text) ->
+Result<u64, Edge>` with `Edge::{Bad, Low, High}` (an overflow is
+`High`; no sign, no space, no exponent; it never wraps, clamps or
+panics); `line(rule, text, edge)` (for example `-t takes whole seconds
+from 0 to 18446744073709551, not "abc"`); `check` = `parse` and `line`.
+A table test for each rule: below, each edge, above, an overflow, not a
+number. Candidates to use it: `parse_tcp_burst` of `pod-warp`,
+`parse_flags` of `pod-netlab`, `parse_retry_after` of `pod-cloudflare`.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#698.
+- Not read: podvm's `number.rs`.
+
+## Approach
+
+Add `pod_core::number` with the shape above and its table test; move the
+three candidates onto it where the rule fits. Answer PodUtils/podvm#698
+with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features
+```
+
+# T-1682: `pod-core`: `names::check_node_name` takes upper-case ASCII letters, which the relay refuses with HTTP 400 (PodUtils/podnet#800, ask 3)
+
+**Source:** PodUtils/podnet#800 (COORD-142 of podnet, PodUtils/podnet@T-626 and PodUtils/podnet#792), ask 3.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`names::check_node_name` (used by `pod-relay`) takes upper-case ASCII
+letters; the relay refuses them with HTTP 400. The ask: refuse upper-case
+ASCII letters, so that the check of the client agrees with the relay.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#800; `crates/pod-core/src/names.rs`:
+  the check takes each `is_ascii_alphanumeric` character and `.`, `-`,
+  `_`.
+- Not read: the rule of the relay servers that podcrates speaks to.
+
+## Approach
+
+Refuse upper-case letters with a line that names the character; a test
+of `A`. Read each caller (`pod-relay`) for a name that it makes with an
+upper-case letter. Answer PodUtils/podnet#800 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features
+```

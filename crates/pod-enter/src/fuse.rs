@@ -21,7 +21,9 @@
 //!
 //! What this module does not prove: a machine that holds `/dev/fuse` and
 //! grants the mount. `mknod` of the node is `EPERM` also in a user
-//! namespace, and so is `mount(2)`. The tests prove the refusals, the
+//! namespace. Since Linux 4.18, `mount(2)` of FUSE is allowed in a user
+//! namespace that owns the mount namespace, when the node opens
+//! (`FS_USERNS_MOUNT`). The tests prove the refusals, the
 //! cleanup after a failed mount, and the server over a socket pair; an
 //! entry over a real session needs a host with the node and a granted
 //! mount.

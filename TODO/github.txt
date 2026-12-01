@@ -267,7 +267,7 @@
 260 issue closed
 261 issue open
 262 issue closed
-263 issue open
+263 issue closed
 264 pull closed
 265 pull closed
 266 pull closed
@@ -276,5 +276,10 @@
 269 pull closed
 270 pull closed
 271 pull closed
-272 issue open
+272 issue closed
 273 issue closed
+274 issue closed
+275 issue open
+276 issue open
+277 issue open
+278 issue open

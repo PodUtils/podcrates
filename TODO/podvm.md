@@ -5437,7 +5437,7 @@ variant waits until the podswarm session starts.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -5450,8 +5450,8 @@ mount it when `/dev/fuse` opens.
 
 - Read (2026-11-13): GitHub #123; podswarm spec, file 06, section 3 (the
   rung `fuse-userns`); file 21, section 7 (ask P-20).
-- `crates/pod-enter/src/fuse.rs:24` says "namespace, and so is": the
-  module text says that `mknod` of the node and `mount(2)` are both
+- `crates/pod-enter/src/fuse.rs`, line 24 at `04c5d29d`, said "namespace,
+  and so is": the module text said that `mknod` of the node and `mount(2)` are both
   `EPERM` in a user namespace. The part about `mknod` is right; the part
   about `mount(2)` is wrong.
 - The owner's ruling "podswarm" (2026-11-13, `docs/decisions.md`; call
@@ -5466,6 +5466,11 @@ in a user namespace; `mount(2)` of FUSE is allowed in a user namespace
 that owns the mount namespace since Linux 4.18, when `/dev/fuse` opens.
 Keep the rest of the paragraph. The row that shows the fact on a CI
 kernel is T-444.
+
+Done: the text of `crates/pod-enter/src/fuse.rs` (a change of a comment
+alone, with `cargo todo remap`). Not done: the Prove. The `pod-enter`
+tests of `ci` are red on other causes (T-1652, T-1653); close this entry
+with the first green `ci` run of `pod-enter`.
 
 ## Prove
 
@@ -17352,3 +17357,463 @@ sh scripts/ci/root-enter-confine-tests.sh
   (`enter-t1641-*`), caught here.
 - Behaviour for podvm and podrunner: a caller with an ambient capability
   does not pass it to a payload on the namespace rung.
+
+# T-1652: `pod-enter`: `ns_user::tests::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` fails on the runners of GitHub and in each emulated nightly job
+
+**Source:** `ci` 46000837884 at `04c5d29d` (2026-11-27, job `test`; the gates of #274); `nightly.yml` 46411305575 at `04c5d29d` (2026-11-30, the jobs `cross`).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test fails in the job `test` of `ci` (x86_64) and in each job `cross`
+of the nightly that ran its tests (arm64, arm, armv7, i686, ppc64le,
+loong64). The line of each failure:
+
+```text
+panicked at crates/pod-enter/src/ns_user/tests.rs:145:5:
+assertion failed: e.is_some_and(|e| e.contains("the kernel maps no id 4294967295"))
+```
+
+The test is new in `v0.87.0` (T-1560, T-1561). The red gate stops the
+release `v0.87.0`.
+
+## Premise
+
+- Read: the logs of the job `test` of `ci` 46000837884 and of the jobs
+  `cross` of `nightly.yml` 46411305575.
+- The request #274 says that the test passed on the host of the session
+  (6801 passed, 0 failed).
+- Not measured: the error text that the runner gives in place of the
+  expected text; whether the runner maps an id that the host of the
+  session does not.
+
+## Approach
+
+1. Print the error text of the join on a runner (a dispatch of `ci`, or a
+   temporary `eprintln!` in the test that a commit removes after).
+2. When the code is right and the runner differs, make the test take each
+   refusal that the kernel can give at that step, with its words. When
+   the code is wrong, fix it and keep the test.
+3. Name the cause in `## Done`, and the run of `ci` that passes.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ns_user::tests
+```
+
+# T-1653: `pod-enter`: `userland::runpath::tests::the_platform_of_glibc_follows_its_rule` gives no platform on the x86_64 runner and the arm64 nightly job
+
+**Source:** `ci` 46000837884 at `04c5d29d` (2026-11-27, job `test`; the gates of #274); `nightly.yml` 46411305575 at `04c5d29d` (2026-11-30, the jobs `cross`), job `cross (aarch64-unknown-linux-musl, arm64)`.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test fails in the job `test` of `ci` (x86_64) and in the arm64 job
+`cross` of the nightly. The other `cross` jobs do not fail on it. The
+lines:
+
+```text
+panicked at crates/pod-enter/src/userland/runpath/tests.rs:186:9:
+assertion `left == right` failed
+  left: None
+ right: Some("x86_64")
+```
+
+The arm64 job gives `Some("aarch64")` on the right. The test is new in
+`v0.87.0`. The red gate stops the release `v0.87.0`.
+
+## Premise
+
+- Read: the logs of the two jobs.
+- The request #274 says that the test passed on the host of the session.
+- Not measured: the input that the test reads on a runner (the host's
+  loader or its files); why the code gives `None` there.
+
+## Approach
+
+1. Read the test and the function that it calls; find each fact of the
+   host that the result needs.
+2. When the test reads the host, give it a fixed input. When the code
+   reads the host wrong, fix it and keep the test.
+3. Name the cause in `## Done`, and the run of `ci` that passes.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib userland::runpath::tests
+```
+
+# T-1654: `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs
+
+**Source:** `nightly.yml` 46411305575 at `04c5d29d` (2026-11-30, the jobs `cross`).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test fails in the nightly jobs `cross` of arm64, arm, armv7, ppc64le
+and loong64. The i686 job and the job `test` of `ci` pass it. The lines:
+
+```text
+panicked at crates/pod-enter/src/ns_tmpfs/tests.rs:185:85:
+called `Result::unwrap()` on an `Err` value: Errno(38)
+panicked at crates/pod-enter/src/ns_tmpfs/tests.rs:189:10:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+```
+
+Errno 38 is `ENOSYS`: the emulator does not give a system call that the
+test needs before it gets to the refusal.
+
+## Premise
+
+- Read: the logs of the five jobs.
+- Not measured: the system call that gives `ENOSYS`; whether the code of
+  the crate (not the test) needs it.
+
+## Approach
+
+1. Find the call at `crates/pod-enter/src/ns_tmpfs/tests.rs` that gives
+   `ENOSYS` under the emulator.
+2. When it is a step of the test, skip the test with a line where the
+   call gives `ENOSYS` (as the emulated nightly jobs do for other calls,
+   the ruling "Emulated nightly jobs"). When the code needs it, the entry
+   gives a refusal with words, and the test takes that refusal.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ns_tmpfs::tests
+```
+
+# T-1656: `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner
+
+**Source:** `plants` 46000848806 at `04c5d29d` (2026-11-27, job `plants (shard 3 of 6)`; beside the gates of #274).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The shard 3 of `plants` gives:
+
+```text
+MISSED enter-pass-onto-the-root (T-108): exit 0, and the output has no match of: fchdir onto the rootfs descriptor failed with ENOTDIR
+MISSED enter-pipe-on-a-passed-number (T-108): exit 0, and the output has no match of: test a_passed_descriptor_takes_the_place_of_no_pipe \.\.\. FAILED
+plant-each: 200 caught, 2 missed or stale
+```
+
+With each patch on, `cargo test -p pod-enter --all-features --test
+confine` gives "17 passed; 0 failed". The two plants keep the fixes of
+T-108 (a passed descriptor on the number of the readiness pipe or of the
+root).
+
+## Premise
+
+- Read: the log of the shard 3; `scripts/plants/enter-pipe-on-a-passed-number.plant`.
+- The request #274 says that `plant-each.sh --apply` gave 0 stale on the
+  host of the session.
+- Not measured: whether the two tests of `crates/pod-enter/tests/confine.rs`
+  skip on the runner (they can need a rung that the runner does not give).
+
+## Approach
+
+1. Read the output of the two tests on a runner with the patch on: a
+   skip line or a pass.
+2. When the test skips on the runner, make the test reach the step on a
+   runner, or move the plant to a job that has the rung. When the test
+   passes with the patch, make the test fail on the patched code.
+3. A plant that a run misses once with no change of its crate runs its
+   test five times in its `.plant`.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh --apply
+```
+
+# T-1672: `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697)
+
+**Source:** PodUtils/podvm#697 (COORD-269 of podvm, for PodUtils/podvm@T-1994 part 2; author of the team).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podvm boots a machine guest with the kernel of its image and needs the
+closure of a driver list (virtio_pci, virtio_blk, ext4, overlay, 9p,
+virtio_net, virtio_console, crc32c_generic) from the image's
+`/lib/modules/RELEASE`. `pod_guest::modloop::modules` (`v0.86.0`) gives a
+closure only for a squashfs modloop, so podvm keeps a second copy. The
+ask: a closure over a module tree: input the text of `modules.dep`, of
+`modules.builtin` (optional), of the kernel config (optional, `=y`) and a
+driver list; output the module paths to load (dependencies first), the
+built-in drivers, and each missing driver with what needs it and its
+config symbol. A reader that gives the bytes of a module of `.ko`,
+`.ko.gz`, `.ko.xz` or `.ko.zst`, decompressed within a bound. A table
+test: built in, a module, a missing driver, each suffix, a loop in
+`modules.dep`. podvm then drops its copy.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#697; `crates/pod-guest/src/modloop.rs`
+  exists.
+- Not read: podvm's `engine::closure`.
+
+## Approach
+
+Move the closure of `modloop` to a function over the texts, so that the
+modloop and a tree on a file system use one closure. Add the reader of
+the four suffixes (the bounded decompressors that the crate has, else
+`pod-gzip` and the others). Answer PodUtils/podvm#697 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features
+```
+
+# T-1674: `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701)
+
+**Source:** PodUtils/podvm#701 (COORD-271 of podvm; author of the team).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+docker gives each word of the payload to `execve` as bytes. podvm cannot:
+`pod_enter::Plan` keeps `argv` and `env` as `Vec<String>`, `launch` makes
+each C string from that text, and `pod-supervise` keeps argv and env as
+text in its JSON record. The ask: (1) `Plan::argv`, `Plan::env`,
+`Plan::argv_for` and `Plan::env_for` take bytes (`Vec<OsString>` or
+`Vec<Vec<u8>>`), and `launch` makes each C string from the bytes; a word
+with a NUL byte stays a refusal with one line. (2) `pod-supervise` keeps
+argv and env in an encoding that keeps each byte (base64 for a word that
+is not UTF-8, or an array of numbers), and gives back the same bytes.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#701.
+- Not read: `crates/pod-enter/src/plan.rs`; the record of
+  `crates/pod-supervise/src/table.rs`.
+
+## Approach
+
+1. Change the types of `Plan` and `launch`, with a test of a word that is
+   not UTF-8 through each rung that a host can run.
+2. Change the record of `pod-supervise` with a test that a word goes in
+   and comes back with the same bytes. Answer PodUtils/podvm#701 with the
+   tag (a breaking change of the API).
+
+## Prove
+
+```sh
+cargo test -p pod-enter -p pod-supervise --all-features
+```
+
+# T-1675: A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703)
+
+**Source:** PodUtils/podvm#703 (COORD-272 of podvm, rule 2a; author of the team).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: take podvm's template engine (PodUtils/podvm:crates/podvm/src/format/ at
+podvm `2497a26`; it depends only on `serde_json`) as a shared crate (for
+example `pod-gotmpl`). The language: fields with dots, `.`, string and
+integer literals, `( )`, pipes, `range ... end`, the trim markers and
+comments; the functions `json`, `index`, `join`, `upper`, `lower`, `len`,
+`println`; `if`, `with`, `else`, variables and other functions are
+refused by name with one line. The `table` prefix with docker's header
+and the alignment of docker's tabwriter (at least 10 wide, 3 spaces of
+padding). Each refusal is one line (for example `in {{index .Config.Cmd
+9}}: the index 9 is out of range: the list has 2`). The bounds: 64 KiB of
+template, 16 levels, 16 MiB of output, 1,000,000 steps; no input panics
+or loops. The tests: about 55 templates, and one table of the alignment.
+`if` and `with` go next into the shared crate.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#703.
+- Not read: the code of podvm's module.
+
+## Approach
+
+Import the module by the procedure for one crate (`docs/design.md`),
+with its `SOURCES` block, its tests and a fuzz target. Answer
+PodUtils/podvm#703 with the tag.
+
+## Prove
+
+```sh
+cargo todo check
+```
+
+# T-1676: `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1)
+
+**Source:** PodUtils/podvm#705 (COORD-273 of podvm, rule 2a; author of the team), ask 1.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: take podvm's ext4 writer (PodUtils/podvm@T-1994:
+PodUtils/podvm:crates/podvm/src/machine/guest/disk.rs and
+PodUtils/podvm:crates/podvm/src/machine/guest/disk/ at podvm `f609146`) into
+`pod-guest`, so that podvm and a sibling (podrunner's hosted snapshot)
+use one copy. It writes an ext4 root from an extracted image tree with
+no root and no tool of the host: the owners, modes, links, devices and
+`security.capability` xattrs of the tree, a label and a free space of
+the caller (`image::plan_with`), and files that the caller adds
+(`Tree::put`). Its tests check the image with `e2fsck -fn` and `debugfs`
+where the host has them.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#705. `crates/pod-guest/src/ext4.rs`
+  holds a copy of an earlier form of that writer (T-1500).
+- Not read: the code at podvm `f609146`.
+
+## Approach
+
+Compare podvm's writer with `crates/pod-guest/src/ext4.rs`; take the
+difference by the procedure for one crate, with the tests. T-1658 reads
+the same files for `upstream.yml`. Answer PodUtils/podvm#705 with the
+tag.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features
+```
+
+# T-1677: `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2)
+
+**Source:** PodUtils/podvm#705 (COORD-273 of podvm, rule 2a; author of the team), ask 2.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: take podvm's qcow2 writer (PodUtils/podvm@T-1998:
+PodUtils/podvm:crates/podvm/src/incus/vm/qcow2.rs) into `pod-guest`. It writes a raw
+disk as qcow2 version 3 (incusd takes only qcow2 for a VM image). Its
+test reads the image back and compares the bytes and the reference
+counts, and runs `qemu-img check` and `qemu-img compare` where the host
+has `qemu-img`.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#705.
+- Not read: the code of the writer.
+
+## Approach
+
+Import the file by the procedure for one crate, with its test and a
+`SOURCES` block. Answer PodUtils/podvm#705 with the tag (with T-1676).
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features
+```
+
+# T-1678: `pod-hostprobe`: the census names the paths of a test fixture in the lines of `probe` and `doctor` (PodUtils/podvm#708)
+
+**Source:** PodUtils/podvm#708 (COORD-274 of podvm; author of the team).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`p_write_squash` of `crates/pod-hostprobe/src/probes/census.rs` prints the
+paths of a test fixture, `/workspace/.fixtures/squash-probe` and
+`/tmp/squash-probe`, in the lines that `podvm probe` and `podvm doctor`
+show. A user has no such fixture. The ask: the caller gives the candidate
+paths, or the skip line names no fixture path (for example "no squashfs
+image to probe").
+
+## Premise
+
+- Read: the body of PodUtils/podvm#708; `crates/pod-hostprobe/src/probes/census.rs`
+  holds the constant `CANDIDATES` with the two paths.
+
+## Approach
+
+Make the skip line name no path, and let a test give its own candidates.
+A test that fails on the code before the fix: the skip line holds no
+`squash-probe`. Answer PodUtils/podvm#708 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features
+```
+
+# T-1679: `pod-supervise`: a list of the containers that needs no lock, so that `ps -a` works on a read-only store (PodUtils/podvm#709)
+
+**Source:** PodUtils/podvm#709 (COORD-275 of podvm; author of the team).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+On a store that the caller cannot write (mode 555, or a read-only bind
+mount), `podvm images` exits 0 but `podvm ps -a` exits 125: the list of
+the table of containers takes the lock of the table, and the open of the
+lock file gives `EROFS` or `EACCES`. The ask: a read of the table with no
+lock where the lock file cannot be opened for a write; it gives each
+record that parses (a record in the middle of a write is skipped or read
+again). A write keeps its lock.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#709.
+- Not read: the list of `crates/pod-supervise/src/table.rs`.
+
+## Approach
+
+Give the list a read with no lock when the open of the lock gives
+`EROFS` or `EACCES`, with a test on a directory of mode 555. Answer
+PodUtils/podvm#709 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-supervise --all-features
+```

@@ -10438,3 +10438,488 @@ is_self(uses)` of `with_fix` in
 `$/PATH` gives `Error::SelfUses`; `self_path` and `self_uses` of
 `PodUtils/podrunner:crates/podrunner-local/src/store.rs` can take
 `pod_actions_store::self_uses`.
+
+# T-1655: `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job
+
+**Source:** `nightly.yml` 46411305575 at `04c5d29d` (2026-11-30, the jobs `cross`), job `cross (i686-unknown-linux-musl)`.
+**Category:** defect
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test of T-1412 fails in the i686 job `cross` of the nightly. The
+other jobs pass it. The lines:
+
+```text
+panicked at crates/pod-manual/src/pager/tests.rs:177:5:
+assertion `left == right` failed
+  left: ""
+ right: "line 0\nline 1\nline 2\n...
+```
+
+The fallback for a pager that fails at once (`PAGER=false`) wrote nothing
+in that job.
+
+## Premise
+
+- Read: the log of the i686 job.
+- Not measured: whether the failure comes again in the next nightly;
+  the time or the order of the spawn of `false` under the emulator.
+
+## Approach
+
+1. Read the next nightly runs. Record whether the i686 job fails on the
+   test each time.
+2. Find the step of `show_with` that loses the text when the pager ends
+   before it reads (a race of the pipe, or a time limit that the emulator
+   reaches). Fix the code, or give the test a bound that the emulator
+   meets (`pod-testkit` `host::emulated()`).
+
+## Prove
+
+```sh
+cargo test -p pod-manual --all-features --lib pager::tests
+```
+
+# T-1662: `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275)
+
+**Source:** GitHub #275 (the owner, 2026-11-28).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+podinit, podinfo and podnode need one convergence that is idempotent:
+`diff == plan`. The ask: a new crate `pod-converge` with four classes:
+
+- A, ManagedFiles: exact `(path, mode, owner, sha256)` and `(path,
+  target)` symlinks; `diff(manifest_before, manifest_after)` equals the
+  dry-run plan.
+- B, GeneratedOnce: `(path, mode, owner, exists)` at the first apply,
+  then the same SHA-256 at each apply (keys, `warp.json`, swap files).
+- C, ResourceEffects: typed `probe()`, `plan()` and `apply()` (packages,
+  accounts, disks, OCI pins, units, kernel parameters), with `live` and
+  `pending_reboot`, so that a second apply before a reboot plans nothing.
+- D, ProtectedOperatorFiles: hash checks that operator files
+  (`~/.ssh/authorized_keys`, `~/.bashrc`) do not change across
+  `[apply, apply, remove, purge, apply]`.
+
+Also: `is_ours` matchers on `pod-beneath` (`openat2`) with a table of
+negative tests, a teardown in order that continues on an error
+(`remove`, `purge`), and `receipt.json` only when the plan was not empty.
+Acceptance: the cycle above with `diff == plan`, an empty second plan, no
+change of class D, and `is_ours` refuses symlinks and neighbour paths; a
+static musl build for x86_64 and aarch64.
+
+## Premise
+
+- Read: the body of GitHub #275; `crates/pod-beneath` exists.
+- Not read: PodUtils/podinit#1, #2, PodUtils/podnode#2,
+  PodUtils/podrunner#363.
+
+## Approach
+
+1. Read the asks of podinit and podnode; write the design of the crate in
+   `docs/design.md`, section 4, with the classes and their tests.
+2. Build the crate in steps: class A and the plan, then B, D and C.
+
+## Prove
+
+```sh
+cargo todo check
+```
+
+# T-1663: `pod-sysinfo`: the census of the OS, the hardware, the disks, cgroup `memory.low` and the listeners, in Rust alone (GitHub #275)
+
+**Source:** GitHub #275 (the owner, 2026-11-28).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The ask: a new crate `pod-sysinfo` with:
+
+- Detectors of the distribution and the package manager (`apt`, `dnf`,
+  `apk`, `pacman`, `xbps`), the init system (`systemd`, `openrc`,
+  `runit`, none), the boot loader (`grub2`, `grubby`, `systemd-boot`) and
+  the initramfs (`initramfs-tools`, `dracut`, `mkinitcpio`, `mkinitfs`).
+- A census of CPU, RAM, GPU or NPU, `/dev/kvm` and `mountinfo` (`tmpfs`,
+  `zram`, `btrfs`, `xfs`, `/mnt/wslg`, `FICLONE`), and a guard of a blank
+  disk: an `O_EXCL` open, empty `/sys/block/DEV/holders`, no superblock or
+  signature, the first 16 MiB all zero, and no flag to go around it.
+- A walk of the cgroup v2 ancestors that reads `memory.low` along the
+  chain and gives the protection that the kernel applies.
+- An audit of the listeners from `/proc/net/{tcp,tcp6,udp,udp6,raw,raw6,sctp,unix}`
+  and `NETLINK_SOCK_DIAG`, with a loopback allowlist (`127.0.0.0/8`,
+  `::1`), the abstract Unix sockets, the owner of each socket (inode, PID,
+  executable), and `Verdict::Skip` with no `/proc`.
+
+Acceptance: the guard refuses a mounted disk, a disk with holders, magic
+bytes and a non-zero byte in the first 16 MiB, and takes an all-zero
+unmounted loop device; the audit catches a bind that is not loopback; a
+static musl build for x86_64 and aarch64 with no external program.
+
+## Premise
+
+- Read: the body of GitHub #275.
+- Not read: what `pod-hostprobe` already reads of the host (a part of the
+  census can go there, the ruling "Shared code").
+
+## Approach
+
+1. Read `pod-hostprobe` and give each part of the ask to the crate that
+   holds its kind of fact; write the rest in `docs/design.md`, section 4.
+2. Build the guard of a blank disk first (it stops a loss of data), then
+   the listeners, the cgroup walk and the detectors.
+
+## Prove
+
+```sh
+cargo todo check
+```
+
+# T-1664: `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276)
+
+**Source:** GitHub #276 (the owner, 2026-11-28), part 1.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask, for `pod-broker`:
+
+- Hold each swap of a placeholder for a secret to `(host, port,
+  path_prefix, exact_header_name)`.
+- Follow no redirect (301, 302, 303, 307, 308) of a host with a swapped
+  secret.
+- Refuse with 403 when the target of `CONNECT`, the TLS SNI and the HTTP
+  `Host` or `:authority` are not the same bytes.
+- Resolve once and pin; refuse RFC 1918, loopback, link-local and the
+  metadata address `169.254.169.254`, CGNAT, ULA, IPv4-mapped IPv6
+  (`::ffff:0:0/96`) and NAT64 (`64:ff9b::/96`) before the connect.
+- Remove `Accept-Encoding` on a flow that the broker reads, and scrub the
+  response with a window of `max_secret_len - 1` bytes across chunks.
+- Open TLS (with an in-memory CA of each box) only for the hosts of a
+  swap or a path filter; pass the other allowed TLS hosts as they are.
+
+Acceptance: a mismatch gives 403; a 302 of a secret host never forwards
+the secret; a secret split across two chunks of 4 bytes is scrubbed;
+`::ffff:127.0.0.1` and `64:ff9b::a9fe:a9fe` are refused.
+
+## Premise
+
+- Read: the body of GitHub #276; the files of `crates/pod-broker/src`.
+- Not read: which of these rules the broker already applies (`deny.rs`,
+  `replace.rs`, `target.rs`, `tls_end.rs`).
+
+## Approach
+
+1. Read each rule against the code, and write a test for each rule of the
+   acceptance.
+2. Fix each rule that a test shows missing, one commit for each.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features
+```
+
+# T-1665: `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276)
+
+**Source:** GitHub #276 (the owner, 2026-11-28), part 2.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: `pod-broker` runs under systemd `DynamicUser=yes` (`pod-gateway`)
+with `Group=pod-egress`, `RuntimeDirectory=pod-gateway` and
+`RuntimeDirectoryMode=0750`. It holds the upstream API keys by
+`LoadCredential=` or by a `memfd` of `podkey` (PodUtils/podkey#1), never
+readable by the host users `pod` or `podbox`. A control socket (`0660
+pod-gateway:pod-egress`) checks the UID and GID of the caller with
+`SO_PEERCRED`, and adds or removes the endpoints of a box at
+`/run/pod-gateway/boxes/ID/{egress,gateway}.sock` (`0660`, a path of 100
+bytes or less), each with its own CA and bearer token. Acceptance: a UID
+that is not allowed is refused at the control socket; two boxes get
+different CAs, tokens and sockets, and no read of the credentials of
+`pod-gateway`.
+
+## Premise
+
+- Read: the body of GitHub #276.
+- Not read: the control face of `pod-broker` (`crates/pod-broker/src/control.rs`)
+  and its credentials (`crates/pod-broker/src/credentials.rs`).
+
+## Approach
+
+1. Read the control face and the credentials of the broker.
+2. Add the check of `SO_PEERCRED` and the sockets of each box, with tests
+   that run as two users where the host allows it.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features
+```
+
+# T-1666: An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276)
+
+**Source:** GitHub #276 (the owner, 2026-11-28), part 3.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The ask: a static HTTP and SSE translator in Rust (less than 15 MiB RSS),
+`pod-inference` or `pod-broker::inference`, between `/v1/messages`
+(Anthropic), `/v1/responses` (OpenAI Responses, Codex CLI 0.166 and
+later), `/v1/chat/completions` and `/v1/models`, in place of a Python
+LiteLLM stack. It removes the fields `api_base`, `base_url`, `api_key`
+and `extra_headers` of the client, checks a bearer token of each box,
+holds `BODY_MAX` (16 MiB by default) and quotas of tokens, requests per
+minute and cost, and passes SSE as a stream. Acceptance: valid streamed
+answers for fixtures of the three wires, under 15 MiB RSS, with the
+injected fields removed.
+
+## Premise
+
+- Read: the body of GitHub #276.
+- Not read: the wires of the three APIs; whether a crate of podcrates
+  speaks one of them.
+
+## Approach
+
+1. Write the design (one crate or a module of `pod-broker`) in
+   `docs/design.md`, section 4, with the fixtures of each wire.
+2. Build the translator after T-1664 and T-1665, on their checks.
+
+## Prove
+
+```sh
+cargo todo check
+```
+
+# T-1667: `pod-unit`: OpenRC, runit and s6 services; systemd `.mount`, `.swap` and drop-ins; an nftables unit with no cycle; an fstab block; a `restorecon` hook (GitHub #277)
+
+**Source:** GitHub #277 (the owner, 2026-11-28), part 1.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask, for `pod-unit`:
+
+- Services of OpenRC (`/etc/init.d/*`), runit and s6 beside systemd.
+- systemd `.mount`, `.swap` and drop-in (`.d/*.conf`) units, and a unit
+  `podinit-nftables.service` with no cycle (`DefaultDependencies=no`,
+  `After=local-fs.target nftables.service`, `Before=network-pre.target`,
+  `Wants=network-pre.target`; never after `firewalld.service`, never
+  `flush ruleset`), and a marked block of `/etc/fstab` for OpenRC hosts.
+- An optional SELinux `restorecon -F` after an install of binaries and
+  units on a host that enforces SELinux.
+
+Acceptance: units that pass a lint (`systemd-analyze verify` for the
+systemd ones) and golden tests for systemd, OpenRC and runit.
+
+## Premise
+
+- Read: the body of GitHub #277; the files of `crates/pod-unit/src`. The
+  issue says that `pod-unit` renders only systemd services; the crate has
+  `launchd.rs`, `windows.rs` and `cron.rs` too.
+- Not read: the needs of podinit (PodUtils/podinit#4).
+
+## Approach
+
+1. Add each init system as a renderer of the model of
+   `crates/pod-unit/src/model.rs`, with golden tests.
+2. Add the systemd unit kinds and the fstab block, then the hook.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features
+```
+
+# T-1668: The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277)
+
+**Source:** GitHub #277 (the owner, 2026-11-28), part 2.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask, for `scripts/install/core.sh` and `scripts/install/core-net.sh`:
+
+- Wrap the body in `main() { ... }; main "$@"`, so that a cut
+  `curl | sh` stream never runs a part.
+- Check the pins (architecture to SHA-256 and size) before the binary
+  runs (`--version`); check `SHA256SUMS.sigstore.json` of an offline
+  bundle before a safe extract (`--no-same-owner`, `</dev/null`).
+- A POSIX helper that refuses a secret file with `mode & 0o077` not 0 or
+  a symlink.
+
+Acceptance: an installer cut at each byte before the last `main "$@"`
+line does nothing; a binary with one changed byte fails before `execve`.
+
+## Premise
+
+- Read: the body of GitHub #277; the head of `scripts/install/core.sh`:
+  a file must agree with its pin before it runs, and a project installer
+  calls `inst_main "$@"` as its last line.
+- Not measured: a cut of a stamped installer at each byte.
+
+## Approach
+
+1. Write the test of a cut at each byte (`scripts/install/test-cases.sh`)
+   and of a changed byte; fix what it shows.
+2. Add the check of the offline bundle and the helper of secret files.
+
+## Prove
+
+```sh
+sh scripts/install/test.sh
+```
+
+# T-1669: `pod-release`: a CA bundle of the host or of `--ca-bundle` for a proxy that opens TLS, with no switch that turns the check off (GitHub #277)
+
+**Source:** GitHub #277 (the owner, 2026-11-28), part 3. The rollback floor of the same part is T-830.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: `pod-release` takes a custom or corporate CA bundle
+(`SSL_CERT_FILE`, or an explicit `--ca-bundle`) for a host behind a
+proxy that opens TLS (L3), and never turns the check of TLS off. The
+other half of the part, a signed floor of the version that refuses an
+older signed release, is T-830.
+
+## Premise
+
+- Read: the body of GitHub #277. `crates/pod-tls/src/env_bundle.rs` reads
+  `SSL_CERT_FILE`.
+- Not read: whether the client of `pod-release` takes the bundle of
+  `pod-tls`.
+
+## Approach
+
+1. Read the client of `pod-release`. When it takes the trust of
+   `pod-tls`, write a test with a bundle in `SSL_CERT_FILE` and close the
+   entry. Else make it take that trust and add `--ca-bundle`.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features
+```
+
+# T-1671: A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278)
+
+**Source:** GitHub #278 (the owner, 2026-11-28); the ruling "Q26: the proposals #275 to #278" (2026-12-01).
+**Category:** research
+**Milestone:** M8
+**Priority:** P3
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The proposal: a new sibling project (the working name `podos`) that
+builds one distribution, its own kernel and userland from one source,
+for each way that PodUtils runs a kernel. podvm picks how to run it,
+podinit installs it, podnode keeps it current. The parts: one kernel tree
+with several targets (native x86_64 and arm64, also the KVM guest; a PVM
+guest and host from `virt-pvm/linux` branch `pvm-612`; `ARCH=um` with the
+fixes of `flyinghorse0510/pocket_vm`; a WebAssembly target, not
+researched); tuning built in (zstd and zsmalloc for zswap, BBR and
+`sch_fq`, MGLRU, THP `madvise`); one userland as two images that share
+base layers (a trusted host image and the untrusted `agent-box`); OCI,
+erofs and ext4 forms from one build; publication as in GitHub #236
+(ghcr.io, SHA-256, attested, reproducible). The limits that the issue
+gives: written from limited knowledge; PVM is out of tree; each number
+comes from one guest of 2 vCPU and 3.8 GB.
+
+## Premise
+
+- Read: the body of GitHub #278.
+- The owner (2026-12-01): #278 is a project of its own.
+- Not read: the references of the issue (Azathothas/ToolKit#46, #47,
+  PodUtils/podinit#4 to #7, PodUtils/podvm#715).
+
+## Approach
+
+1. When the repository of the project exists, open a COORD issue to it
+   with this proposal and the crates of podcrates that it can take
+   (`pod-guest`, `pod-oci`, `pod-rootfs`).
+2. Each ask of that project to podcrates becomes an entry here.
+
+## Prove
+
+```sh
+cargo todo check
+```
+
+## Start condition
+
+The owner creates the repository of the project and gives its ruling of the scope.
+
+# T-1695: `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2)
+
+**Source:** PodUtils/podssh#369 (COORD-156 of podssh, PodUtils/podssh@T-820), ask 2 (optional).
+**Category:** defect
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Unit::name` takes up to `Unit::NAME_MAX` (200) characters; the check of
+the state directory takes `NAME_SHORT` (64), so a long valid unit name
+cannot be its `StateDirectory=`. The ask: check the state directory
+against `Unit::NAME_MAX`, or make both agree.
+
+## Premise
+
+- Read: the body of PodUtils/podssh#369; `crates/pod-unit/src/model.rs`
+  (`NAME_MAX` is 200; the check of the state directory uses
+  `NAME_SHORT`, 64).
+
+## Approach
+
+Check the state directory against `Unit::NAME_MAX`, with a test of a
+name of 200 characters. Answer PodUtils/podssh#369 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features
+```

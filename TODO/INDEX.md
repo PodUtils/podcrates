@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1119 entries: 175 open, 31 partial, 6 blocked, 907 done.**
+**1163 entries: 218 open, 31 partial, 6 blocked, 908 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 4 | 9 | 0 | 261 | 274 |
-| P2 | 73 | 12 | 4 | 484 | 573 |
-| P3 | 98 | 10 | 2 | 160 | 270 |
-| **All** | 175 | 31 | 6 | 907 | 1119 |
+| P1 | 9 | 9 | 0 | 261 | 279 |
+| P2 | 108 | 11 | 4 | 485 | 608 |
+| P3 | 101 | 11 | 2 | 160 | 274 |
+| **All** | 218 | 31 | 6 | 908 | 1163 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -414,7 +414,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-445](podvm.md) | P3 | M | M8 | feature | open | `pod-hold`: the marker, the calls that fail with `ENOSYS`, and the reads of a path and an argv of a stopped task (GitHub #121) |
 | [T-446](podvm.md) | P3 | M | M8 | feature | open | `pod-hold`: a plan that the child applies before `execve` (`PreExec` and `Program::with_plan`) (GitHub #121) |
 | [T-447](podvm.md) | P3 | M | M7 | feature | open | `pod-guest`: a Linux flavour of the plan (kernel and initramfs, one virtio-serial socket, one raw disk, mem-lock) and an SNP variant (GitHub #122) |
-| [T-448](podvm.md) | P3 | S | M6 | docs | open | `pod-enter`: the text of `fuse.rs` says that `mount(2)` of FUSE fails in a user namespace; it works since Linux 4.18 (GitHub #123) |
+| [T-448](podvm.md) | P3 | S | M6 | docs | partial | `pod-enter`: the text of `fuse.rs` says that `mount(2)` of FUSE fails in a user namespace; it works since Linux 4.18 (GitHub #123) |
 | [T-449](fleet.md) | P2 | S | M8 | feature | open | `pod-job`: `LimitMode::Polled`, a limit that a keeper measures and enforces by a kill (GitHub #118) |
 | [T-450](foundation.md) | P2 | S | M8 | feature | open | `pod-core`: `Stage::Task` for a failure of a task that a tool runs for its user (GitHub #119) |
 | [T-470](adapters.md) | P3 | S | M3 | feature | open | `pod-warp`: a change of the settings of a `Warp` keeps the state of its doors and legs |
@@ -1060,7 +1060,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1384](upkeep.md) | P1 | S | M5 | defect | done | `scripts/agent/check.sh`: a full check in the main checkout runs test binaries that a worktree built in the shared target |
 | [T-1385](upkeep.md) | P1 | M | M8 | chore | done | agent tooling: read the latest commits of the sibling repositories and take each improvement of their agent tooling (Q23) |
 | [T-1386](upkeep.md) | P3 | S | M5 | chore | open | `scripts/agent/check.sh`: the tests run in a temp directory of their own, and an entry that a test leaves there is a fault |
-| [T-1387](upkeep.md) | P2 | S | M8 | chore | partial | COORD `(to all)`: one `docs/hosted-sessions.md` with one role table for each repository of PodUtils |
+| [T-1387](upkeep.md) | P2 | S | M8 | chore | done | COORD `(to all)`: one `docs/hosted-sessions.md` with one role table for each repository of PodUtils |
 | [T-1388](upkeep.md) | P3 | S | M5 | chore | open | The debug info of the dev and test profiles, measured for the size of the target |
 | [T-1389](podvm.md) | P1 | M | M6 | feature | done | `pod-enter`: a required tmpfs with a byte limit at a guest path of the namespace rung (PodUtils/podvm#667) |
 | [T-1390](transport.md) | P2 | M | M1 | feature | done | `pod-term`: the transfer codec keeps each frame within the rows of the pane, with a floor of the chunk under 1 KiB and a resend at the floor (PodUtils/podssh#358) |
@@ -1166,3 +1166,47 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1641](podvm.md) | P3 | S | M6 | defect | done | `pod-enter`: the small defects of the lock and of the read-only root (EINTR, SIGPIPE, the proc of the maps, the ambient set, the recursive bind) and the cases that the tests lack |
 | [T-1650](upkeep.md) | P1 | M | M8 | chore | done | agent tooling: the start, the watchers and the role table for Gemini / Antigravity Cloud (PodUtils/podnet#799) |
 | [T-1651](upkeep.md) | P3 | S | M8 | chore | open | CI and `scripts/agent/check.sh`: lint each workflow with a pinned actionlint |
+| [T-1652](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: `ns_user::tests::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` fails on the runners of GitHub and in each emulated nightly job |
+| [T-1653](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: `userland::runpath::tests::the_platform_of_glibc_follows_its_rule` gives no platform on the x86_64 runner and the arm64 nightly job |
+| [T-1654](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs |
+| [T-1655](fleet.md) | P2 | S | M8 | defect | open | `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job |
+| [T-1656](podvm.md) | P1 | S | M6 | defect | open | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
+| [T-1657](upkeep.md) | P1 | S | M5 | defect | open | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
+| [T-1658](upkeep.md) | P1 | M | M5 | chore | open | `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner |
+| [T-1659](upkeep.md) | P2 | S | M5 | chore | open | `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org |
+| [T-1660](services.md) | P2 | S | M5 | defect | open | `services.yml`: `hostc` now holds `PROTOCOL_VERSION = 6`; the watch holds 5 |
+| [T-1661](services.md) | P2 | S | M5 | measurement | open | `services.yml`: four services gave no answer or a 503 (openwebtorrent-tracker, litterbox, quad9-doh, node-xhttp-193-160-208-240) |
+| [T-1662](fleet.md) | P2 | L | M8 | feature | open | `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275) |
+| [T-1663](fleet.md) | P2 | L | M8 | feature | open | `pod-sysinfo`: the census of the OS, the hardware, the disks, cgroup `memory.low` and the listeners, in Rust alone (GitHub #275) |
+| [T-1664](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
+| [T-1665](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
+| [T-1666](fleet.md) | P2 | L | M8 | feature | open | An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276) |
+| [T-1667](fleet.md) | P2 | M | M8 | feature | open | `pod-unit`: OpenRC, runit and s6 services; systemd `.mount`, `.swap` and drop-ins; an nftables unit with no cycle; an fstab block; a `restorecon` hook (GitHub #277) |
+| [T-1668](fleet.md) | P2 | S | M8 | feature | open | The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277) |
+| [T-1669](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: a CA bundle of the host or of `--ca-bundle` for a proxy that opens TLS, with no switch that turns the check off (GitHub #277) |
+| [T-1670](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: the sans-IO types of a sliding renewal of a pair and of a `bootstrap-pair` lease of one use (GitHub #277) |
+| [T-1671](fleet.md) | P3 | L | M8 | research | open | A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278) |
+| [T-1672](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697) |
+| [T-1673](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698) |
+| [T-1674](podvm.md) | P2 | M | M6 | feature | open | `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701) |
+| [T-1675](podvm.md) | P2 | M | M6 | feature | open | A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703) |
+| [T-1676](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1) |
+| [T-1677](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2) |
+| [T-1678](podvm.md) | P2 | S | M6 | defect | open | `pod-hostprobe`: the census names the paths of a test fixture in the lines of `probe` and `doctor` (PodUtils/podvm#708) |
+| [T-1679](podvm.md) | P2 | S | M6 | defect | open | `pod-supervise`: a list of the containers that needs no lock, so that `ps -a` works on a read-only store (PodUtils/podvm#709) |
+| [T-1680](transport.md) | P2 | S | M1 | defect | open | `pod-proxy`: a TLS peer that says nothing gives `Stage::Connect` in place of `Stage::Tls` (PodUtils/podnet#800, ask 1) |
+| [T-1681](roads.md) | P2 | S | M4 | defect | open | `pod-derp`: `far::home` tries each DERP server after a failure of the proxy hop, and gives each cause again (PodUtils/podnet#800, ask 2) |
+| [T-1682](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: `names::check_node_name` takes upper-case ASCII letters, which the relay refuses with HTTP 400 (PodUtils/podnet#800, ask 3) |
+| [T-1683](adapters.md) | P2 | S | M3 | defect | open | `pod-warp`: `files::check_private_as` gives `Class::Config` (exit 78) for a loose mode or a foreign owner of an identity file (PodUtils/podnet#800, ask 4) |
+| [T-1684](adapters.md) | P2 | M | M3 | defect | open | `pod-warp`: a reset of an idle MASQUE TCP connection is seen only when a client sends a packet (PodUtils/podnet#802, ask 1) |
+| [T-1685](adapters.md) | P2 | S | M3 | measurement | open | `pod-cloudflare`: one connection of a quick tunnel by default, as cloudflared, against the 530 answers that podnet saw with two (PodUtils/podnet#802, ask 2) |
+| [T-1686](transport.md) | P2 | S | M1 | feature | open | `pod-services`: a service and a watch of the kind `irc` (PodUtils/podnet#803, ask 1) |
+| [T-1687](transport.md) | P3 | M | M1 | feature | open | `pod-services-watch`: the watch of the third-party roads from more than one network, with new verified dates for five kinds (PodUtils/podnet#803, ask 2) |
+| [T-1688](adapters.md) | P2 | M | M3 | defect | open | `pod-warp`: the L4 door opens a `cf-connect-ip` session on stream 0 first, and each flow takes an IP literal (PodUtils/podnet#804, ask 1) |
+| [T-1689](adapters.md) | P2 | S | M3 | defect | open | `pod-warp`: `identity::warp_plus_label` follows the closed set of account types of `warp-svc` (PodUtils/podnet#804, ask 2) |
+| [T-1690](adapters.md) | P3 | S | M3 | feature | open | `pod-warp`: `device::Account` keeps `managed` and `organization` of a team account (PodUtils/podnet#804, note 3) |
+| [T-1691](roads.md) | P2 | S | M4 | defect | open | `pod-egress`: `ForwarderError::line` carries "(os error N)" (PodUtils/podssh#368, ask 1) |
+| [T-1692](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2) |
+| [T-1693](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3) |
+| [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
+| [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |

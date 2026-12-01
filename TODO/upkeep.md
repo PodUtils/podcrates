@@ -6609,7 +6609,7 @@ sh scripts/agent/check.sh
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -6674,6 +6674,17 @@ table differs).
 ```sh
 cargo todo check
 ```
+
+## Done
+
+2026-12-01, in the commit that closes #263 in the record. Each of the four
+sessions took the role table and the brief: podrunner `1f66dd30`
+(PodUtils/podrunner#360), podvm `5e87281` (PodUtils/podvm#670), podnet
+(PodUtils/podnet#757), podssh `412cad1` (PodUtils/podssh#369, its
+`docs/hosted-sessions.md` with the four roles and the nine items of the
+brief). Each of the four repositories has `docs/hosted-sessions.md` on its
+`main` (read by the GitHub API on 2026-12-01). `cargo todo check`: the
+record agrees.
 
 # T-1388: The debug info of the dev and test profiles, measured for the size of the target
 
@@ -7534,3 +7545,124 @@ sh scripts/actionlint.sh .github/workflows/*.yml
 ```
 The job `workflows` of `ci.yml` passes with the step.
 
+
+# T-1657: `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0
+
+**Source:** the scheduled run `deny` 46498107047 at `04c5d29d` (2026-11-30). The run of 2026-11-29 (46280676232) passed.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`cargo deny` gives "advisories FAILED, bans ok, licenses ok, sources
+ok", with two errors `error[vulnerability]: Scalar Multiplication
+Arithmetic Bug in AVX-512 Backend` (RUSTSEC-2026-0620): one for
+`curve25519-dalek` 4.1.3 (through `crypto_box` 0.9.1 of `pod-derp`, and
+more), one for 5.0.0 (through `ed25519-dalek` 3.0.0, and more). The
+advisory: a user of the AVX-512 backend could get wrong results of a
+scalar multiplication on an Edwards or Ristretto point that an attacker
+chooses. The backend is on with `--cfg curve25519_dalek_backend="avx512"`,
+or with the target features `avx512ifma,avx512vl` (also
+`-C target-cpu=native` on such a CPU) for 5.0.0. The solution of the
+advisory: 5.1.0 or later.
+
+## Premise
+
+- Read: the log of the run.
+- Not measured: whether a build of podcrates or of a consumer turns the
+  backend on (the cfg, the target features, `target-cpu=native`); whether
+  a 4.x release has the fix; which crates hold 4.1.3.
+
+## Approach
+
+1. `cargo update -p curve25519-dalek@5.0.0` to 5.1.0 or later.
+2. For 4.1.3: find each crate that holds it (`cargo tree -i
+   curve25519-dalek@4.1.3`). Move it to a version with the fix when one
+   exists. Else read whether a build turns the AVX-512 backend on; when
+   none does, add an ignore with that reason in `deny.toml`, with an
+   entry that removes it.
+
+## Prove
+
+```sh
+cargo deny --locked check advisories
+```
+
+# T-1658: `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner
+
+**Source:** the scheduled runs of `upstream.yml` at `04c5d29d` (2026-11-27 to 2026-11-30; read: 46458487206, job `sources`).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`scripts/check-sources.py` reports changes after the pin of five blocks:
+
+- `pod-core`: 1 change of Azathothas/podssh (`Azathothas/podssh:crates/podssh-ws/src/text.rs`).
+- `pod-guest`: 2 changes of PodUtils/podvm at `797efc1` (`PodUtils/podvm:crates/podvm/src/machine/guest/disk/ext.rs`, `PodUtils/podvm:crates/podvm/src/machine/guest/disk/tests.rs`).
+- `pod-testkit`: 3 changes of PodUtils/podrunner at `fcff5bc`
+  (`PodUtils/podrunner:crates/podrunner-broker-fake/src/auth.rs`,
+  `PodUtils/podrunner:crates/podrunner-broker-fake/src/lib.rs`,
+  `PodUtils/podrunner:crates/podrunner-broker-fake/src/message.rs`) and 1
+  at `f9d93c3` (`PodUtils/podrunner:docs/contracts/source-driver.md`).
+- `pod-unit`: 9 changes of PodUtils/podssh at `595568e`: podssh moved
+  PodUtils/podssh:crates/podssh-cli/src/node_install/ onto `pod-unit` at `ccc5a72`
+  (PodUtils/podssh#369), and removed `unix.rs`, `launchd.rs` and
+  `windows.rs` of that directory.
+
+## Premise
+
+- Read: the log of the job `sources` of 46458487206; PodUtils/podssh#369.
+- Not read: the commits after each pin. The `pod-guest` change can be
+  podvm's fix of its frozen `ext.rs` (`846e733`, PodUtils/podvm#687,
+  T-1500); PodUtils/podvm#705 asks podcrates to take that writer (T-1676).
+
+## Approach
+
+As T-969: for each changed file, read each commit after the pin. A take
+of a tag of podcrates, or a change after the take, gets a `taken` line. A
+fix of a frozen file before its take is ported with a test, and the pin
+moves. `python3 -I scripts/check-sources.py` gives 0 changes.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py
+```
+
+# T-1659: `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org
+
+**Source:** the scheduled runs of `upstream.yml` at `04c5d29d` (read: 46458487206, job `mirrors`).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/check-zig-mirrors.py` fails five times (`scripts/retry.sh`):
+"scripts/zig-mirrors.txt is not https://ziglang.org/download/community-mirrors.txt:
+new [], gone ['https://zig.karearl.com/zig']; copy the list again".
+
+## Premise
+
+- Read: the log of the job `mirrors`.
+- Not read: the list of ziglang.org now.
+
+## Approach
+
+Copy the list of ziglang.org into `scripts/zig-mirrors.txt` again (the
+mirror goes). Read `scripts/fetch-zig.sh` for a use of that mirror.
+
+## Prove
+
+```sh
+python3 -I scripts/check-zig-mirrors.py
+```

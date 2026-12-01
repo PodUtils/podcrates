@@ -2896,3 +2896,70 @@ cargo test -p pod-egress --all-features --test shadowsocks
   wrote; the replay window refuses it twice).
 - `cargo test -p pod-egress --all-features`: each target passes.
 
+
+# T-1681: `pod-derp`: `far::home` tries each DERP server after a failure of the proxy hop, and gives each cause again (PodUtils/podnet#800, ask 2)
+
+**Source:** PodUtils/podnet#800 (COORD-142 of podnet, PodUtils/podnet@T-623 and PodUtils/podnet#789), ask 2.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`far::home` loops through each DERP server after a failure of the proxy
+hop, and gives an ungrouped `Vec<String>`. The ask: stop after the first
+failure that says the proxy cannot be reached, and group the causes that
+come again.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#800.
+- Not read: `crates/pod-derp/src/far.rs`.
+
+## Approach
+
+A test with a proxy that refuses: one try and one cause. Fix the loop.
+Answer PodUtils/podnet#800 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features
+```
+
+# T-1691: `pod-egress`: `ForwarderError::line` carries "(os error N)" (PodUtils/podssh#368, ask 1)
+
+**Source:** PodUtils/podssh#368 (COORD-155 of podssh, its ninth black-box pass; PodUtils/podssh@T-1049), ask 1.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The line of a forwarder that cannot be reached carries Rust's " (os error
+N)", for example "could not reach the proxy 127.0.0.1:1: Connection
+refused (os error 111)", four times in podssh's line "no forwarder
+carried the pipe". podssh removes it where it builds that line. The ask:
+plain words at the source, as COORD-154 asked of `pod-relay`.
+
+## Premise
+
+- Read: the body of PodUtils/podssh#368.
+- Not read: `ForwarderError::line` of `pod-egress`; the plain words of
+  T-1421 in `pod-core`.
+
+## Approach
+
+Use the plain words of an `io::Error` that `pod-core` has (T-1421) in
+`ForwarderError::line`, with a test of a refused connect. Answer
+PodUtils/podssh#368 with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-egress --all-features
+```
