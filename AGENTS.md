@@ -22,15 +22,21 @@ crate has the prefix `pod-`. The consumers are:
   user reaches, as `ssh` gives a shell. Its asks wait behind the four
   consumers above, and an ask that helps podswarm alone waits until its
   session starts (the owner's ruling "podswarm", `docs/decisions.md`).
+* static-pkgs (`PodUtils/static-pkgs`): static binary builds and
+  releases of tools that PodUtils pins by SHA-256.
+* podos (`PodUtils/podos`): the PodUtils Linux distribution (kernel and
+  userland; `PodUtils/podos#1`).
 
 Each repository of PodUtils follows its own work order: here it is
 `TODO/PROGRESS.md`. An ask of another session is an entry in that order,
 as each other entry (the owner's ruling "Each project its own order",
-`docs/decisions.md`). The session of podcrates coordinates the five
-sessions: podcrates, podrunner (the flagship), podssh, podnet and podvm,
-by COORD issues alone (the owner's rulings "Coordinator" and "COORD only",
-`docs/decisions.md`). `docs/HANDOFF.md` gives the first steps of the
-coordinator.
+`docs/decisions.md`). The session of podcrates coordinates the sessions
+of PodUtils by COORD issues alone (the owner's rulings "Coordinator" and
+"COORD only", `docs/decisions.md`). Any repository under `PodUtils` (all
+27 tool and library repositories, including `podrunner`, `podssh`,
+`podnet`, `podvm`, `static-pkgs` and `podos`) communicates by
+`COORD-NNN: subject (to OTHER)` or `(to all)` (`docs/session-protocol.md`).
+`docs/HANDOFF.md` gives the first steps of the coordinator.
 
 The code of the crates comes from podssh, podnet and podvm.
 `docs/design.md` has the rules of each crate, the list of the crates

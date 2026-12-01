@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1164 entries: 219 open, 31 partial, 6 blocked, 908 done.
+`TODO/INDEX.md` holds 1164 entries: 217 open, 31 partial, 6 blocked, 910 done.
 
 ## State
 
@@ -34,6 +34,8 @@
   T-207.
 - PodUtils/static-pkgs builds and publishes the static programs that no one
   else publishes in the form that PodUtils needs (the owner, 2026-11-20).
+- PodUtils/podos exists and holds `PodUtils/podos#1` (moved from #278;
+  T-1671 done).
 - The session of podcrates coordinates the five sessions: podcrates,
   podrunner (the flagship), podssh, podnet and podvm (the rulings
   "Coordinator" and "COORD only": COORD issues alone; COORD-136, #227, has
@@ -48,10 +50,9 @@
 - The asks of podswarm wait until the podswarm session starts, but for
   T-444, T-447 and T-448 (the ruling "podswarm", call C245). The rest of M8
   that no consumer needs waits (the ruling "Priority").
-- The names of `docs/design.md`, section 4, are reserved on crates.io but
-  `pod-natprobe`, `pod-tpm`, `pod-gzip` and `pod-h2`: PodUtils/podcrates#261
-  (T-1372) asks the owner's local agent. No crate goes to crates.io now (the
-  ruling "Releases").
+- Each name of `docs/design.md`, section 4, is reserved on crates.io at
+  `0.0.0` with Trusted Publishing enabled (T-1372, #261 closed). No crate
+  goes to crates.io now (the ruling "Releases").
 - Blocked: T-217 to T-220 (`pod-git`, the rulings "pod-git" and "Renames":
   `PodUtils/podforge`, deferred). T-617 and T-832: their Blocker sections.
 - Keep this section short. Write the current state only; git keeps the
@@ -88,8 +89,8 @@ Then the owner's proposals (the ruling "Q26: the proposals #275 to
 #278"): T-1664, T-1665 (`pod-broker`), T-1668 (the installers), T-1669 and
 T-830 (`pod-release`), T-1667 (`pod-unit`), T-1670 with T-111 (`pod-relay`),
 T-1663 (`pod-sysinfo`), T-1662 (`pod-converge`), T-1666 (the inference
-translator). T-1671 (#278) is a project of its own: it waits for its
-repository. Then the open asks of the consumers, podvm's first, then
+translator). `PodUtils/podos` exists and holds `PodUtils/podos#1` (moved
+from #278). Then the open asks of the consumers, podvm's first, then
 podnet's, then podssh's:
 
 - podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
@@ -226,9 +227,6 @@ takes the number after the last row of that table.
   `POD_DEVTUNNEL_ACCESS_TOKEN` for a tunnel with no anonymous access), host
   the tunnel (`devtunnel host -p 22 --allow-anonymous`), and tell the
   session: it dispatches `live.yml` with `measure=devtunnel`.
-- Reserve the names `pod-natprobe`, `pod-tpm`, `pod-gzip` and `pod-h2` on
-  crates.io, as for each name of `docs/design.md`, section 4:
-  PodUtils/podcrates#261 (T-1372) has the steps.
 - Run the block of a `[gh action] requested` issue, which a session opens
   only when its probe of the rights to dispatch fails (the ruling
   "Dispatch probe").

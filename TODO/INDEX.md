@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1164 entries: 219 open, 31 partial, 6 blocked, 908 done.**
+**1164 entries: 217 open, 31 partial, 6 blocked, 910 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 9 | 0 | 261 | 279 |
 | P2 | 109 | 11 | 4 | 485 | 609 |
-| P3 | 101 | 11 | 2 | 160 | 274 |
-| **All** | 219 | 31 | 6 | 908 | 1164 |
+| P3 | 99 | 11 | 2 | 162 | 274 |
+| **All** | 217 | 31 | 6 | 910 | 1164 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1046,7 +1046,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1369](relay.md) | P2 | S | M2 | chore | done | `pod-relay`: a fuzz target of `grant::bearer::Bearer::read`, the reader of a bearer from the peer |
 | [T-1370](fleet.md) | P1 | S | M8 | feature | done | `pod-job`: warm and cold units in `run-report.v1` and `status.v1` (PodUtils/podrunner#353) |
 | [T-1371](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: the `Mint` of a grant writes no extension, so a stock sshd gives its certificate no pty and no forward (PodUtils/podssh#356) |
-| [T-1372](fleet.md) | P3 | S | M8 | release | open | crates.io: the names `pod-natprobe`, `pod-tpm`, `pod-gzip` and `pod-h2` (GitHub #261) |
+| [T-1372](fleet.md) | P3 | S | M8 | release | done | crates.io: the names `pod-natprobe`, `pod-tpm`, `pod-gzip` and `pod-h2` (GitHub #261) |
 | [T-1373](fleet.md) | P3 | M | M8 | feature | open | `pod-release`: an opt-in fetch of newer Sigstore roots from TUF at run time |
 | [T-1374](upkeep.md) | P2 | M | M5 | chore | done | One session start for each harness and host: `scripts/session-start.sh` sets the identity, the hooks path and `main`, and starts both watchers |
 | [T-1375](foundation.md) | P2 | S | M0 | chore | done | `pod-testkit`: the contract of the source and the driver after podrunner `4fc871c` (the fifth port of `source-driver.md`) |
@@ -1185,7 +1185,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1668](fleet.md) | P2 | S | M8 | feature | open | The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277) |
 | [T-1669](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: a CA bundle of the host or of `--ca-bundle` for a proxy that opens TLS, with no switch that turns the check off (GitHub #277) |
 | [T-1670](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: the sans-IO types of a sliding renewal of a pair and of a `bootstrap-pair` lease of one use (GitHub #277) |
-| [T-1671](fleet.md) | P3 | L | M8 | research | open | A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278) |
+| [T-1671](fleet.md) | P3 | L | M8 | research | done | A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278) |
 | [T-1672](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697) |
 | [T-1673](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698) |
 | [T-1674](podvm.md) | P2 | M | M6 | feature | open | `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701) |

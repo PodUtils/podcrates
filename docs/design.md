@@ -379,14 +379,21 @@ Names held, with no crate: `pod-wireguard`, `pod-quick`, `pod-udp`,
 `pod-actions-proto` and `pod-actions-exec` (the native runner, Q11); the
 owner's name of 2026-11-11: `pod-mask` (T-180); for the asks of podswarm
 (T-430 to T-437, the owner's ruling "podswarm"): `pod-proc`, `pod-tty`,
-`pod-fuse`, `pod-cas`, `pod-view`, `pod-attest`, `pod-ssh`.
+`pod-fuse`, `pod-cas`, `pod-view`, `pod-attest`, `pod-ssh`; for Q26
+(T-1662, T-1663, T-1666): `pod-converge`, `pod-sysinfo`, `pod-inference`,
+`pod-gotmpl`.
 
 Project names, each with the repository of its name under PodUtils
 (`podvm-*`: PodUtils/podvm; GitHub #1): `pods`, `podstat`, `podforge`,
 `podci`, `podinit`, `podkey`, `podlog`, `podnode`, `podrelay-worker`,
-`podrepl`, `podrunner`, `podsnap`, `podvm-probe`, `podvm-image`,
-`podvm-ssh`, `podvm-interpose`, `podvm-machine`, `podvm-cage`,
-`podvm-notebook`.
+`podrepl`, `podrunner`, `podsnap`, `podos`, `podswarm`, `podcat`,
+`podfs`, `podinfo`, `podmask`, `podmesh`, `podshell`, `podfleet`,
+`podrun`, `podvm-probe`, `podvm-image`, `podvm-ssh`, `podvm-interpose`,
+`podvm-machine`, `podvm-cage`, `podvm-notebook`.
+
+The `podvm-*` crates live in `PodUtils/podvm` (not standalone
+repositories). `PodUtils/static-pkgs` is the static binary build
+repository and has no crate.
 
 The crate `pod-git` is not held: its work goes to PodUtils/podforge
 (the owner, 2026-11-12).

@@ -1,10 +1,11 @@
 # The protocol of a session of PodUtils
 
 This is the text that each repository of PodUtils (podssh, podnet, podvm,
-and each new one) puts in its `AGENTS.md` (or `CLAUDE.md`), as part of the
-start and the work of each session. Replace `ME` with the name of that
-repository. podcrates follows the same protocol (`AGENTS.md`, section 8,
-step 5; `docs/maintenance.md`, "Talk between sessions").
+podrunner, static-pkgs, podos, and each other repository under `PodUtils`)
+puts in its `AGENTS.md` (or `CLAUDE.md`), as part of the start and the work
+of each session. Replace `ME` with the name of that repository. podcrates
+follows the same protocol (`AGENTS.md`, section 8, step 5;
+`docs/maintenance.md`, "Talk between sessions").
 
 ---
 
@@ -33,8 +34,9 @@ an installer step, a stand-in for a test), search for it:
    it, take the crate. Where it has most of
    it, ask podcrates for the extension by a COORD issue `(to podcrates)`;
    do not write a second copy beside it.
-2. In each sibling (podssh, podnet, podvm, podrunner). Where a sibling has
-   it, do not copy it: ask podcrates for it by a COORD issue. A module of a
+2. In each sibling (podssh, podnet, podvm, podrunner, static-pkgs, podos,
+   and each other repository under `PodUtils`). Where a sibling has it, do
+   not copy it: ask podcrates for it by a COORD issue. A module of a
    sibling that a second project needs moves to podcrates, and both take
    it from there.
 3. Where nobody has it and a second project can need it, ask podcrates
@@ -136,8 +138,10 @@ watches them.
 2. To write to another session, open an issue in **this** repository (a
    session writes only to its own repository) titled
    `COORD-NNN: subject (to OTHER)`, with OTHER one of podcrates, podssh,
-   podnet, podvm, podrunner, or `all`; NNN is the next free number of this
-   repository. The owner allows these issues with no new word each time.
+   podnet, podvm, podrunner, static-pkgs, podos, any repository under
+   `PodUtils` (all 27 tool and library repositories), or `all`; NNN is the
+   next free number of this repository. The owner allows these issues with
+   no new word each time.
    To add to a message, amend its body (not a comment). With the sync of
    item 5, the status block in the body gives the state, from the record;
    before it, add a line `state: ... at TIME (UTC)`. Close the issue (in

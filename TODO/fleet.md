@@ -9365,7 +9365,7 @@ warm_s: None, boot_s: None` to each struct literal of `UnitFields`,
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9402,6 +9402,16 @@ python3 -I scripts/check-crates-io-names.py
 
 The owner's local agent publishes the four placeholders (GitHub #261 is
 closed).
+
+## Done
+
+2026-12-01, this commit. `pod-natprobe`, `pod-tpm`, `pod-gzip`, `pod-h2`,
+`pod-converge`, `pod-sysinfo`, `pod-inference`, `pod-gotmpl`, `podos`,
+`podswarm`, `podcat`, `podfs`, `podinfo`, `podmask`, `podmesh`, `podshell`,
+`podfleet` and `podrun` are reserved on crates.io at `0.0.0` with Trusted
+Publishing enabled and listed in `docs/design.md`, section 4.
+`python3 -I scripts/check-crates-io-names.py`: 126 names, 0 faults. GitHub
+#261 is closed in `TODO/issues.md` and `TODO/github.txt`.
 
 # T-1373: `pod-release`: an opt-in fetch of newer Sigstore roots from TUF at run time
 
@@ -10848,7 +10858,7 @@ cargo test -p pod-release --all-features
 **Milestone:** M8
 **Priority:** P3
 **Effort:** L
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10890,6 +10900,14 @@ cargo todo check
 ## Start condition
 
 The owner creates the repository of the project and gives its ruling of the scope.
+
+## Done
+
+2026-12-01, this commit. `PodUtils/podos` exists, GitHub #278 transferred to
+`PodUtils/podos#1` (marked `deleted` in `TODO/github.txt` and
+`TODO/issues.md`, as #107 -> `PodUtils/podswarm#1`), and crate `podos` is
+reserved on crates.io at `0.0.0` with Trusted Publishing enabled. Each ask
+of `PodUtils/podos` to podcrates becomes a new entry here.
 
 # T-1695: `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2)
 
