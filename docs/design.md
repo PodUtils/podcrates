@@ -388,8 +388,11 @@ Project names, each with the repository of its name under PodUtils
 `podci`, `podinit`, `podkey`, `podlog`, `podnode`, `podrelay-worker`,
 `podrepl`, `podrunner`, `podsnap`, `podos`, `podswarm`, `podcat`,
 `podfs`, `podinfo`, `podmask`, `podmesh`, `podshell`, `podfleet`,
-`podrun`, `podvm-probe`, `podvm-image`, `podvm-ssh`, `podvm-interpose`,
-`podvm-machine`, `podvm-cage`, `podvm-notebook`.
+`podrun`, `podvm-api`, `podvm-buildstate`, `podvm-cage`,
+`podvm-complete`, `podvm-dispatch`, `podvm-enter`, `podvm-extract`,
+`podvm-gate`, `podvm-image`, `podvm-interpose`, `podvm-machine`,
+`podvm-measure`, `podvm-notebook`, `podvm-probe`, `podvm-release`,
+`podvm-ssh`, `podvm-supervise`, `podvm-windows`.
 
 The `podvm-*` crates live in `PodUtils/podvm` (not standalone
 repositories). `PodUtils/static-pkgs` is the static binary build
