@@ -12,10 +12,11 @@ crate links into a static binary on each target of the consumers.
 
 Each release has its notes in [docs/releases/](docs/releases/), and
 [TODO/PROGRESS.md](TODO/PROGRESS.md) names the last one. A consumer takes a
-crate by the git tag of this repository. The record
-[TODO/](TODO/PROGRESS.md) has the state, the work order and the open
-entries. The asks of podrunner and podnet come first; M8 (the fleet)
-waits.
+crate by the git tag of this repository. The work record in
+[TODO/](TODO/INDEX.md) holds each entry; `TODO/PROGRESS.md` has the state
+and the work order. The asks of podrunner come first, then the asks of
+podvm, podnet and podssh. The asks of podswarm, and the rest of M8 (the
+fleet) that no consumer needs, wait.
 
 ## The crates
 
@@ -26,7 +27,7 @@ the dependencies of each crate.
 | Wave | Crates |
 | --- | --- |
 | M0 | `pod-todo` (exists), `pod-core` (exists), `pod-testkit` (exists) |
-| M1 | `pod-identity` (exists), `pod-term` (exists), `pod-tls` (exists), `pod-proxy` (exists), `pod-dns` (exists), `pod-services` (exists), `pod-services-watch` (exists: the watches and their runner, `publish = false`), `pod-ws` (exists), `pod-turn` (exists: the STUN codec and a TURN client) |
+| M1 | `pod-identity` (exists), `pod-term` (exists), `pod-tls` (exists), `pod-proxy` (exists), `pod-dns` (exists), `pod-services` (exists), `pod-services-watch` (exists: the watches and their runner, `publish = false`), `pod-ws` (exists), `pod-h2` (exists: the fork of `h2` in `vendor/h2`), `pod-turn` (exists: the STUN codec and a TURN client) |
 | M2 | `pod-quic` (exists), `pod-session` (exists), `pod-e2e` (exists), `pod-shape` (exists), `pod-wormhole` (exists), `pod-netstack` (exists), `pod-wg` (exists), `pod-relay` (exists), `pod-link` (exists), `pod-natprobe` (exists) |
 | M3 | `pod-transit` (exists), `pod-warp` (exists; T-028, partial), `pod-cloudflare` (exists; T-030 open), `pod-devtunnel` (exists; T-386, the live run, open) |
 | M4 | `pod-derp` (exists), `pod-piping` (exists), `pod-opentunnel` (exists), `pod-acme` (exists), `pod-egress` (exists), `pod-relay-serve`, `pod-iroh` (exists), `pod-tor` (exists), `pod-ts`, `pod-gsr` (exists) |

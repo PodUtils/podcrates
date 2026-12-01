@@ -157,7 +157,6 @@ no XL: make two entries.
   whose citations a remap would move.
 - A commit made without the remap: run `cargo todo remap --base HEAD~1
   FILE`, and check with `cargo todo check --base HEAD~1`.
-- While files move (milestone M2), cite a path with no line.
 
 ## 4. GitHub issues
 

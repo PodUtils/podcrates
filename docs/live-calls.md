@@ -29,22 +29,17 @@ hides a red run that is ours.
 - Linux runners of 2 and 4 cores run on AWS or Azure (a multi-cloud pool).
   Their address is not in one cloud's ranges. Windows runners run on Azure.
   Inbound ICMP is blocked (S1).
-- A runner has no IPv6 route (S2). The watches of `services.yml` met it:
-  5 failures of IPv6 addresses in run 42803032733. The runner now probes a
-  route first.
+- A runner has no IPv6 route (S2). The watches of `services.yml` fail on
+  IPv6 addresses, so the runner probes a route first.
 - A service can give no answer to the addresses of one cloud: the Eclipse
-  MQTT sandbox timed out from a runner in `live.yml` run 43172235777, and
-  left the catalog (call C94).
-- A registry limits the shared addresses of the runners: ECR Public gave
-  429 in `services.yml` run 42803032733; Docker Hub refuses pulls past a
-  limit (`scripts/pull-image.sh`).
-- Quad9's DoH at 9.9.9.9 and 149.112.112.112 gave no connection within
-  3 s in `live.yml` runs 42786042141 and 42987300429 (each failed), and
-  once more in run 43172235777 (a retry passed).
-- Three Trojan nodes timed out after 29 s in `services.yml` runs
-  42803032733, 42806121501, 42933757949 and 43145957804. A scheduled run
-  holds the first "no answer" of a watch, and fails on the second in a
-  row (T-351, calls C153 and C155).
+  MQTT sandbox timed out from a runner, and left the catalog (call C94).
+- A registry limits the shared addresses of the runners: ECR Public gives
+  429, and Docker Hub refuses pulls past a limit (`scripts/pull-image.sh`).
+- Quad9's DoH at 9.9.9.9 and 149.112.112.112 can give no connection within
+  3 s from a runner.
+- Three Trojan nodes timed out after 29 s. A scheduled run holds the first
+  "no answer" of a watch, and fails on the second in a row (T-351, calls
+  C153 and C155).
 
 ## The inventory
 
