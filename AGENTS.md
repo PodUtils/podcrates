@@ -23,11 +23,12 @@ crate has the prefix `pod-`. The consumers are:
   consumers above, and an ask that helps podswarm alone waits until its
   session starts (the owner's ruling "podswarm", `docs/decisions.md`).
 
-The CI work of githome and cfb (the work of podrunner) comes first, after
-a red run (the owner's ruling "podrunner first", `docs/decisions.md`).
-The session of podcrates coordinates the five sessions: podcrates,
-podrunner (the flagship), podssh, podnet and podvm, by COORD issues
-alone (the owner's rulings "Coordinator" and "COORD only",
+Each repository of PodUtils follows its own work order: here it is
+`TODO/PROGRESS.md`. An ask of another session is an entry in that order,
+as each other entry (the owner's ruling "Each project its own order",
+`docs/decisions.md`). The session of podcrates coordinates the five
+sessions: podcrates, podrunner (the flagship), podssh, podnet and podvm,
+by COORD issues alone (the owner's rulings "Coordinator" and "COORD only",
 `docs/decisions.md`). `docs/HANDOFF.md` gives the first steps of the
 coordinator.
 
@@ -129,8 +130,11 @@ everything must be statically compiled." (the owner, 2026-11-05)
   Give this rule to each subagent in its brief.
 * For writes to GitHub (a comment, the close of an issue, the dispatch of
   a workflow), use the MCP tools of GitHub. A harness with no such tools
-  dispatches with `gh workflow run` when `gh auth status` shows access
-  (`docs/maintenance.md`, "A run of a workflow").
+  dispatches with `gh workflow run` when `gh auth status` shows access.
+  The rights to dispatch come from the account that started the session:
+  probe them before the first dispatch, and open an issue
+  `[gh action] requested` only when the probe fails (the owner's ruling
+  "Dispatch probe"; `docs/maintenance.md`, "A run of a workflow").
 * To read a consumer, read its repository on GitHub or a local clone. Do
   not push to it.
 

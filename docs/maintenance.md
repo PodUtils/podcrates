@@ -275,45 +275,62 @@ For each consumer, the repositories are the channel:
 
 ### A run of a workflow
 
-Before a dispatch, read whether a push already started the run of the
-commit (`runs.py --once`). The session dispatches a workflow with the
-GitHub MCP tool `actions_run_trigger` (`run_workflow`, with the ref and the
-inputs), and reads the run with `actions_list` and `actions_get`. In a
-harness with no GitHub MCP tool, run `gh auth status`; when `gh` has
-access, dispatch with `gh workflow run WORKFLOW --repo PodUtils/podcrates
---ref main`, and read the run with `gh run list` and `gh run view`. A push to `main`
-starts `ci.yml`, `adoption.yml`, `plants.yml`, `deny.yml`, `secrets.yml`
-and `issue-sync.yml`; a newer push cancels the queued run of `ci.yml`,
-`adoption.yml` and `plants.yml`. Dispatch the other workflows (`nightly.yml`, `live.yml`,
-`services.yml`, `release.yml`, `upstream.yml`, `record-issues.yml`) when a step needs them.
+The rights to dispatch a workflow come from the account of the team member
+that started the session (the owner's ruling "Dispatch probe",
+2026-12-01). Probe them at the start, or before the first dispatch of the
+session:
 
-A push of a session whose account has no GitHub Actions starts no run:
-then dispatch `ci.yml`, `adoption.yml`, `plants.yml`, `secrets.yml` and
-`deny.yml` of the pushed commit with `actions_run_trigger` (the MCP tool
-of a cloud session can dispatch). Dispatch the gates of a commit only
-after its push, and push nothing more until the runs started.
+1. Dispatch `record-issues.yml` on `main`: it only reads the record and
+   GitHub, and it ends in some minutes. Use the GitHub MCP tool
+   `actions_run_trigger` (`run_workflow`). In a harness with no GitHub MCP
+   tool, run `gh auth status`, and when `gh` has access, `gh workflow run
+   record-issues.yml --repo PodUtils/podcrates --ref main`.
+2. The probe passes when the dispatch has no error and a new run of
+   `record-issues.yml` with the event `workflow_dispatch` shows in
+   `actions_list` or in `gh run list --workflow record-issues.yml`. An
+   answer such as "Actions has been disabled for this user", a refusal of
+   the token, or no new run fails the probe.
 
-A block that tests the SHA of `main` fails when `main` moves before it
-runs: push nothing to `main` from the open of such a request until its
-runs started. A block that dispatches `release.yml` runs it on the head of `main`: push
-nothing to `main` from the open of the request until the tag exists, not
-even the line of the request in `TODO/github.txt` (`record-issues.yml` is
-red for that time, and the mapping follows the tag). A push between the
-gates and the release gives `release.yml` a head with no run of `ci`, and
-the release fails.
+When the probe passes, dispatch each workflow directly for the rest of
+the session. Before a dispatch, read whether a push already started the
+run of the commit (`runs.py --once`). Dispatch with `actions_run_trigger`,
+or with `gh workflow run WORKFLOW --repo PodUtils/podcrates --ref main`,
+and read the run with `actions_list` and `actions_get`, or `gh run list`
+and `gh run view`. A push to `main` starts `ci.yml`, `adoption.yml`,
+`plants.yml`, `deny.yml`, `secrets.yml` and `issue-sync.yml`; a newer push
+cancels the queued run of `ci.yml`, `adoption.yml` and `plants.yml`.
+Dispatch the other workflows (`nightly.yml`, `live.yml`, `services.yml`,
+`release.yml`, `upstream.yml`, `record-issues.yml`) when a step needs
+them. When a push of the session starts no run (an account with no
+Actions whose MCP tool can still dispatch), dispatch `ci.yml`,
+`adoption.yml`, `plants.yml`, `secrets.yml` and `deny.yml` of the pushed
+commit. `release.yml` runs on the head of `main` and needs a green `ci`
+of that head: dispatch it on the head whose gates passed.
 
-Only when each dispatch route fails, open a new issue titled exactly
-`[gh action] requested`: one line of why, and one `sh` block with each
-`gh` command in full (`-R` and each flag), `set -e` first. The owner's
-local agent runs the block once and writes the output or the error back.
-Never amend the block or add a second block to an open request: close it
-and open a new issue.
+**The fallback.** Only when the probe fails, open a new issue titled
+exactly `[gh action] requested`: one line of why, and one `sh` block with
+each `gh` command in full (`-R` and each flag), `set -e` first. The
+owner's local agent runs the block once and writes the output or the
+error back. Never amend the block or add a second block to an open
+request: close it and open a new issue.
 
-From the open of a request, watch its runs, not its issue: `watch.py`
-reports each run that starts and ends, and `python3 -I scripts/agent/runs.py
---until FULL_SHA --min-runs 3` follows the runs of the commit. The agent may run the block
-hours before it writes back. When a gate ends red, read its log, fix the
-cause, and open the next request at once; do not wait for the comment.
+While a request is pending, and only then:
+
+* A block that tests the SHA of `main` fails when `main` moves before it
+  runs: push nothing to `main` from the open of the request until its runs
+  started.
+* A block that dispatches `release.yml` runs it on the head of `main`:
+  push nothing to `main` from the open of the request until the tag
+  exists, not even the line of the request in `TODO/github.txt`
+  (`record-issues.yml` is red for that time, and the mapping follows the
+  tag). A push between the gates and the release gives `release.yml` a
+  head with no run of `ci`, and the release fails.
+* Watch the runs of the request, not its issue: `watch.py` reports each
+  run that starts and ends, and `python3 -I scripts/agent/runs.py --until
+  FULL_SHA --min-runs 3` follows the runs of the commit. The agent may run
+  the block hours before it writes back. When a gate ends red, read its
+  log, fix the cause, and open the next request at once; do not wait for
+  the comment.
 
 ### A red run of `services.yml`
 

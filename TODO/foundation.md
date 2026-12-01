@@ -4445,3 +4445,76 @@ upper-case letter. Answer PodUtils/podnet#800 with the tag.
 ```sh
 cargo test -p pod-core --all-features
 ```
+
+# T-1696: `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads
+
+**Source:** the owner's ruling "Record archive" (2026-12-01, `docs/decisions.md`; Q25).
+**Category:** feature
+**Milestone:** M0
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The owner, 2026-12-01: the records keep growing with done entries. A
+`todo archive` command goes into the record tooling. It moves the done
+entries out of the area files into an archive that the checker still
+reads, so that each id and each citation stays valid. Until the command
+exists, the record stays whole. The `pod-todo` crate of podcrates owns
+the implementation; a repository with its own record tool adopts or
+mirrors it.
+
+The record of podcrates holds 908 done entries of 1164, and its area
+files hold about 4 MB. podnet, podssh, podvm and podrunner read their
+records with `pod-todo` too (`podnet-todo`, `podssh-todo`, `podvm-todo`,
+`podrunner-todo`).
+
+## Premise
+
+- Read: `crates/pod-todo/src/check.rs` (the reader of the area files and
+  the index), `src/refs.rs` (the ids of the documents and the citations
+  `FILE:N`), `src/remap.rs` (the move of the citations after an edit),
+  `src/config.rs` (the keys of `TODO/todo.toml`), `src/write.rs`
+  (`counts`, `set_status`).
+- Measured: `wc -c TODO/*.md` gives 4014802 bytes; `grep -c` of the done
+  status gives 908 done entries in nine area files.
+- Not measured: the time of `cargo todo check` with and without the
+  archive.
+
+## Approach
+
+- An opt-in key of `TODO/todo.toml`, `archive = "TODO/archive"` (a
+  directory). No key: no command and no change of the checker, so a
+  consumer that takes a new tag fails at nothing.
+- `cargo todo archive [--dry-run] [--before TAG|DATE]`: move each entry
+  with the status `done` (and a `## Done` date before the bound, when one
+  is given) from its area file `AREA.md` to `archive/AREA.md` under the
+  directory of the key, in id order,
+  with its text unchanged. Its row stays in `TODO/INDEX.md` and links the
+  archive file, so `counts`, the ids and the issue map stay the same.
+- The checker reads the archive files as area files: each id resolves,
+  each archived entry keeps its form rules, and `set` can open an
+  archived entry again (it moves back to its area file).
+- Each citation `FILE:N` or `FILE:N-M` of an area file in a document
+  moves with its line: to the line of the archive file when the line moved
+  there, and to its new number in the area file when the line stayed.
+  Use the line map of `remap`, with one map for each pair of files.
+- The archive is a document directory for the ids, not a reading at a
+  time.
+- README of `pod-todo` (the key, the command, the adoption for a
+  consumer), `TODO/RULES.md` (the archive), and a COORD issue `(to all)`
+  with the tag, so that podnet, podssh, podvm and podrunner can turn the
+  key on.
+- Tests on a planted tree: an archive keeps `check` green, the counts and
+  the issue map the same; each kind of citation moves to the right line;
+  `--dry-run` writes nothing; no key changes nothing; `set T-NNN open` on
+  an archived entry moves it back.
+
+## Prove
+
+```sh
+cargo test -p pod-todo --all-features
+cargo todo check
+cargo todo archive --dry-run
+```

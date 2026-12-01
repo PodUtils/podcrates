@@ -129,6 +129,9 @@ measurement and its date.
 - Only a ruling of the owner removes an entry. Remove the entry and its
   row in the commit that writes the ruling into `docs/decisions.md`. Write
   in `TODO/issues.md` where the request went.
+- A done entry stays in its area file until `cargo todo archive` exists
+  (T-1696, the ruling "Record archive"). The archive moves done entries to
+  files that the checker still reads; it removes no entry.
 
 ### Size
 

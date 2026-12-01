@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1163 entries: 218 open, 31 partial, 6 blocked, 908 done.
+`TODO/INDEX.md` holds 1164 entries: 219 open, 31 partial, 6 blocked, 908 done.
 
 ## State
 
@@ -11,8 +11,9 @@
 - `v0.87.0` is prepared on `main` (`docs/releases/v0.87.0.md`) and has no
   tag. The block of #274 stopped at `ci` 46000837884: two tests of
   `pod-enter` fail on the runner (T-1652, T-1653), and `plants` missed two
-  plants (T-1656). Fix them, then open the next `[gh action] requested`
-  (Q24).
+  plants (T-1656). Fix them, then run the gates and the release: dispatch
+  directly when the probe of the session passes, else open the next
+  `[gh action] requested` (`docs/maintenance.md`, "A run of a workflow").
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
   T-1652, T-1653, T-1654, T-1655; riscv64 meets its time limit: T-916,
   T-938); `deny.yml` (RUSTSEC-2026-0620: T-1657); `upstream.yml` (job
@@ -36,8 +37,9 @@
 - The session of podcrates coordinates the five sessions: podcrates,
   podrunner (the flagship), podssh, podnet and podvm (the rulings
   "Coordinator" and "COORD only": COORD issues alone; COORD-136, #227, has
-  the order of the sessions). The CI work of githome and cfb (the work of
-  podrunner) comes first in each project (the ruling "podrunner first").
+  the channel and the rules). There is no order between the projects: each
+  repository follows its own work order (the ruling "Each project its own
+  order", 2026-12-01).
   The channel of cfb and githome is #223: podcrates answers each in one
   comment that it edits, with the UTC time of each update. cfb gets its CI
   from githome alone, and it is offline until the CI of podrunner and
@@ -63,11 +65,11 @@ order. A crate is released on the day that its entry is done
 (`docs/decisions.md`, Delivery and Who edits). An entry that waits for
 another session stays as it is; take the next entry.
 
-The order comes from the owner's rulings "Coordinator", "podrunner first"
-(the CI work of githome and cfb, the work of podrunner, comes first),
-"Priority" (podvm, podnet and podssh next; the rest of M8 waits),
-"podrunner online" and "Sessions online", "The move of podssh" and
-"Discipline".
+This is the work order of podcrates alone (the ruling "Each project its
+own order", 2026-12-01): an ask of another session is an entry here, as
+each other entry. It follows the owner's rulings "Priority" (the rest of
+M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
+and "Discipline".
 
 First, the red runs of the State: T-1652, T-1653 and T-1656 (they stop
 `v0.87.0`), then T-1657, T-1654, T-1655, T-1658, T-1659, T-1660, T-1661.
@@ -81,7 +83,8 @@ asks of podrunner (COORD-134, #225): each new ask of podrunner; then the
 entries that a need of githome or cfb names for their CI: T-106 (partial;
 cfb's A-X-18 waits for cfb's answer on #223, call C792). Then cfb's asks
 that podssh takes (call C782, PodUtils/podssh#316): T-112, T-110, T-111,
-T-117. Then the owner's proposals (the ruling "Q26: the proposals #275 to
+T-117. Then T-1696 (`cargo todo archive`, the ruling "Record archive").
+Then the owner's proposals (the ruling "Q26: the proposals #275 to
 #278"): T-1664, T-1665 (`pod-broker`), T-1668 (the installers), T-1669 and
 T-830 (`pod-release`), T-1667 (`pod-unit`), T-1670 with T-111 (`pod-relay`),
 T-1663 (`pod-sysinfo`), T-1662 (`pod-converge`), T-1666 (the inference
@@ -200,7 +203,7 @@ for podnet: T-526. Then the items below, in order.
     user-space stack and with more than one guest).
 12. **The rest of M8 and of the asks of #35 and #36: they wait** (the
     ruling "Priority"; the entries for the CI of githome and cfb are at the
-    top, by the ruling "podrunner first"). T-490 (the server half of ECH,
+    top of this order). T-490 (the server half of ECH,
     #130) waits too. The asks of podswarm that help podswarm alone (T-430
     to T-437, T-440 to T-443, T-445, T-446, T-449, T-450) wait until the
     podswarm session starts (the ruling "podswarm"). T-110 to T-119 wait,
@@ -226,8 +229,9 @@ takes the number after the last row of that table.
 - Reserve the names `pod-natprobe`, `pod-tpm`, `pod-gzip` and `pod-h2` on
   crates.io, as for each name of `docs/design.md`, section 4:
   PodUtils/podcrates#261 (T-1372) has the steps.
-- Run the block of the last `[gh action] requested` issue, until Q24 is
-  answered.
+- Run the block of a `[gh action] requested` issue, which a session opens
+  only when its probe of the rights to dispatch fails (the ruling
+  "Dispatch probe").
 
 The hand-off of each release is a COORD issue `(to all)`
 (`docs/maintenance.md`, "A release").
@@ -238,25 +242,8 @@ Write each question as `- **Qn.** QUESTION`, with the entries that it
 blocks and a recommendation. Number the questions in sequence from Q27
 (Q1 to Q14: `docs/decisions.md`; Q15: the ruling "podswarm"; Q16, Q18 to
 Q22, Q23: the rulings of 2026-11-25 in `docs/decisions.md`; Q17: the packages of
-ghcr.io are public, no action; Q26: the ruling "Q26: the proposals #275 to
-#278"; Q24 and Q25 below).
+ghcr.io are public, no action; Q24: the ruling "Dispatch probe"; Q25: the
+ruling "Record archive"; Q26: the ruling "Q26: the proposals #275 to
+#278").
 
-- **Q24.** The GitHub account of the session has no Actions: a dispatch
-  answers "Actions has been disabled for this user" and its pushes start no
-  run, so each gate and release goes through an issue
-  `[gh action] requested` that the owner's local agent runs. Can the
-  account get Actions (or can the session run `gh workflow run` with a
-  token that has it)? Blocks: each release; the last request (#274) ended
-  red and needs a new one after the fixes. Options: (a) enable Actions for
-  the account; (b) keep the request issues; (c) give the session the
-  `gh` token of the owner's agent for `workflow_dispatch` only.
-  Recommendation: (a).
-- **Q25.** The record holds 907 done entries in about 4 MB, and no entry
-  may be removed but by a ruling of the owner (`TODO/RULES.md`). Git keeps
-  each done entry. May a session move the done entries of the released
-  tags out of the area files and the index (the checker then counts the
-  rows that stay)? Blocks: nothing; it needs a change of `pod-todo`.
-  Options: (a) yes, with a `cargo todo archive` that keeps the counts
-  of the removed entries; (b) no, keep the record whole. Recommendation:
-  (a). Until the owner rules, the record stays whole (the owner,
-  2026-12-01).
+No question is open.

@@ -319,8 +319,12 @@ entry.
 
 ## A run of a workflow
 
-Before a dispatch, read whether the push already started the run of the
-commit (`runs.py --once`). In Claude Code, dispatch with the GitHub tool
+Before the first dispatch, probe the rights of the account of the
+session: dispatch `record-issues.yml` and read that a new run starts (the
+owner's ruling "Dispatch probe"). When the probe passes, dispatch
+directly; when it fails, open an issue `[gh action] requested`. Before a
+dispatch, read whether the push already started the run of the commit
+(`runs.py --once`). In Claude Code, dispatch with the GitHub tool
 `actions_run_trigger`. In another harness, run `gh auth status`, and when
 `gh` has access, `gh workflow run WORKFLOW --repo PodUtils/podcrates --ref
 main`. Read the run and its commit after the dispatch.

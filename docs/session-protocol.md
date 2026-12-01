@@ -61,9 +61,11 @@ ends with one copy in podcrates.
 ## Talk with the other sessions of PodUtils
 
 The session of podcrates coordinates the sessions of PodUtils (the owner's
-ruling "Coordinator", 2026-11-18): podrunner is the flagship, and each
-other session takes the asks of podrunner first (the ruling "podrunner
-first", COORD-134). The coordinator writes by COORD issues alone (the
+ruling "Coordinator", 2026-11-18): it routes each ask to the session that
+owns it. podrunner is the flagship. There is no order between the
+projects: each repository follows its own work order, and an ask of a
+sibling is an entry in it, as each other entry (the owner's ruling "Each
+project its own order", 2026-12-01). The coordinator writes by COORD issues alone (the
 ruling "COORD only"). Answer the coordinator by a COORD issue
 `(to podcrates)` in your own repository.
 

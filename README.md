@@ -14,8 +14,8 @@ Each release has its notes in [docs/releases/](docs/releases/), and
 [TODO/PROGRESS.md](TODO/PROGRESS.md) names the last one. A consumer takes a
 crate by the git tag of this repository. The work record in
 [TODO/](TODO/INDEX.md) holds each entry; `TODO/PROGRESS.md` has the state
-and the work order. The asks of podrunner come first, then the asks of
-podvm, podnet and podssh. The asks of podswarm, and the rest of M8 (the
+and the work order of this repository; an ask of a consumer is an entry
+in it. The asks of podswarm, and the rest of M8 (the
 fleet) that no consumer needs, wait.
 
 ## The crates

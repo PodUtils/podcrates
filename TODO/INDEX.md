@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1163 entries: 218 open, 31 partial, 6 blocked, 908 done.**
+**1164 entries: 219 open, 31 partial, 6 blocked, 908 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 9 | 0 | 261 | 279 |
-| P2 | 108 | 11 | 4 | 485 | 608 |
+| P2 | 109 | 11 | 4 | 485 | 609 |
 | P3 | 101 | 11 | 2 | 160 | 274 |
-| **All** | 218 | 31 | 6 | 908 | 1163 |
+| **All** | 219 | 31 | 6 | 908 | 1164 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1210,3 +1210,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1693](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3) |
 | [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
 | [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
+| [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
