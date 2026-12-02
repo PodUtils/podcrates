@@ -1,0 +1,6 @@
+# pod-actions-workflow: Run::stop sets the state of the job and does not end its scope, so a call whose called job was stopped never ends (T-1733, PodUtils/podrunner#383).
+ENTRY=T-1733
+GROUP=actions
+EXPECT='test a_stopped_job_of_a_called_workflow_ends_its_call \.\.\. FAILED'
+RUN='cargo test -p pod-actions-workflow --test stop'
+LIMIT=900

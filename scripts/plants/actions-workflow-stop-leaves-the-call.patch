@@ -1,0 +1,14 @@
+diff --git a/crates/pod-actions-workflow/src/expand.rs b/crates/pod-actions-workflow/src/expand.rs
+index 5549fe0..9c1ad0b 100644
+--- a/crates/pod-actions-workflow/src/expand.rs
++++ b/crates/pod-actions-workflow/src/expand.rs
+@@ -282,8 +282,7 @@ impl<W: Borrow<Workflow>> Run<W> {
+         if result == JobResult::Success {
+             return Err(usage(format!("the job `{job}` did not run: it cannot end with success")));
+         }
+-        let s = self.nodes[n].scope;
+-        self.end(n, Done::of(result)).map_err(|e| self.in_scope(s, e))?;
++        self.nodes[n].state = State::Done(Done::of(result));
+         Ok(Ended { job: job.to_string(), result, reason: reason.into() })
+     }
+ 
