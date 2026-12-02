@@ -61,6 +61,12 @@ pub struct OperatorLimits {
     /// ([`EOF_IDLE`] in podnet); then this side's Close goes. `None`: the
     /// Close goes at the end of the input, or as `node_ends` says.
     pub eof_idle: Option<Duration>,
+    /// The most bytes of the input in one frame to the relay: 65536, or
+    /// `pod_session::SLOW_CHUNK` (8 KiB) on a slow link, where the node
+    /// takes a frame whole and a key behind a large frame waits for it
+    /// (PodUtils/podssh#369). A chunk of 0 is 1, and one above 65536 is
+    /// 65536.
+    pub chunk: usize,
 }
 
 /// The wait of podnet's plain mode for the node's last bytes after the end
@@ -78,6 +84,7 @@ impl Default for OperatorLimits {
             node_ends: None,
             on_ready: None,
             eof_idle: None,
+            chunk: FRAME_PAYLOAD,
         }
     }
 }
@@ -174,7 +181,7 @@ where
     let session = Arc::new(session);
     let (local_read, mut local_write) = tokio::io::split(io);
     let (frames, frames_task) = frames_of(session.clone());
-    let (input, input_task) = input_of(local_read);
+    let (input, input_task) = input_of(local_read, limits.chunk);
     // A drop of this future (its task aborted) stops both tasks too: else the
     // frames' task keeps the socket and answers the role's pings, and the
     // input's task keeps the local stream, so the leg is dead but open.
@@ -435,13 +442,13 @@ where
 }
 
 /// The local input, read by its own task; `None` at its end.
-fn input_of<IO>(mut local: ReadHalf<IO>) -> (mpsc::Receiver<Vec<u8>>, JoinHandle<()>)
+fn input_of<IO>(mut local: ReadHalf<IO>, chunk: usize) -> (mpsc::Receiver<Vec<u8>>, JoinHandle<()>)
 where
     IO: AsyncRead + Send + 'static,
 {
     let (tx, rx) = mpsc::channel(32);
     let task = tokio::spawn(async move {
-        let mut buf = vec![0u8; FRAME_PAYLOAD];
+        let mut buf = vec![0u8; chunk.clamp(1, FRAME_PAYLOAD)];
         loop {
             match local.read(&mut buf).await {
                 Ok(0) | Err(_) => return,

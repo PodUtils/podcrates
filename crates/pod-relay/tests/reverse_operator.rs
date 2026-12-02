@@ -67,6 +67,7 @@ fn limits() -> OperatorLimits {
         node_ends: None,
         on_ready: None,
         eof_idle: None,
+        chunk: 65536,
     }
 }
 
@@ -338,4 +339,27 @@ async fn an_aborted_exchange_closes_the_socket_and_the_local_stream_at_once() {
     let mut rest = Vec::new();
     let local_ended = tokio::time::timeout(cut, local.read_to_end(&mut rest)).await;
     assert!(local_ended.is_ok(), "the local stream gets no end after the abort");
+}
+
+/// The chunk of the input (PodUtils/podssh#369, T-1694): with
+/// `OperatorLimits::chunk` of `SLOW_CHUNK`, no frame carries more than 8
+/// KiB of a write of 64 KiB; by default, one frame carries more. Each byte
+/// arrives in order either way.
+#[tokio::test]
+async fn the_input_goes_in_frames_of_the_chunk_at_most() {
+    for (chunk, slow) in [(pod_session::SLOW_CHUNK, true), (65536, false)] {
+        let (mut relay, mut local, _task) = start(OperatorLimits { chunk, ..limits() });
+        relay.send(frame::OPCODE_TEXT, ready().as_bytes()).await;
+        let written: Vec<u8> = (0..64 * 1024).map(|n| n as u8).collect();
+        local.write_all(&written).await.unwrap();
+        let (mut got, mut largest) = (Vec::new(), 0);
+        while got.len() < written.len() {
+            let f = relay.next(LIMIT).await.expect("the input");
+            assert_eq!(f.opcode, frame::OPCODE_BINARY);
+            largest = largest.max(f.payload.len());
+            got.extend_from_slice(&f.payload);
+        }
+        assert_eq!(got, written, "in order");
+        assert_eq!(largest <= pod_session::SLOW_CHUNK, slow, "a largest frame of {largest} bytes with a chunk of {chunk}");
+    }
 }

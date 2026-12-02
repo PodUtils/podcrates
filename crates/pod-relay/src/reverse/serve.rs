@@ -27,7 +27,7 @@ use super::closes::RelayClose;
 use super::control::{self, NodeInbound, NodeLimits};
 use super::fair::Fair;
 use super::framing::SessionId;
-use super::framing::legs::{chunk_for_node, decode_node_frame};
+use super::framing::legs::{CHUNK_BYTES, chunk_for_node, decode_node_frame};
 use super::node::Handler;
 use super::route::{self, Copies, Pending, Routes};
 use super::sessions::Sessions;
@@ -94,6 +94,13 @@ pub struct Settings {
     /// go after the relay closed the session; then the node drops them and
     /// the local side, which may never read (podnet T-194).
     pub drain: Duration,
+    /// The most bytes of a local side in one frame to the relay:
+    /// [`CHUNK_BYTES`], or `pod_session::SLOW_CHUNK` (8 KiB) on a slow link.
+    /// The far end takes a frame whole, so on a link of 1 Mbit/s a key's
+    /// echo at the start of a frame of 64 KiB waits 524 ms for the rest of
+    /// it, and 66 ms in one of 8 KiB (PodUtils/podssh#369). A chunk of 0 is
+    /// 1, and one above [`CHUNK_BYTES`] is [`CHUNK_BYTES`].
+    pub chunk: usize,
 }
 
 /// The default of [`Settings::first_conflict`].
@@ -124,6 +131,7 @@ impl Default for Settings {
             node: Arc::default(),
             half_close: None,
             drain: DRAIN,
+            chunk: CHUNK_BYTES,
         }
     }
 }
@@ -193,7 +201,8 @@ where
     let tx = Outbox { control, data: data.clone() };
     let mut writer = Writer(tokio::spawn(write(session.clone(), control_rx, data, settings.node.clone())));
     let (routes, pending): (Routes, Pending) = Default::default();
-    let copies = Copies { open_limit: settings.open_limit, half_close: settings.half_close };
+    let chunk = settings.chunk.clamp(1, CHUNK_BYTES);
+    let copies = Copies { open_limit: settings.open_limit, half_close: settings.half_close, chunk };
     let mut limits = NodeLimits::conservative();
     let liveness = session.watch_liveness(settings.ping_every, settings.pings_allowed);
     tokio::pin!(liveness);
