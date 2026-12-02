@@ -42,6 +42,10 @@ pub struct Watch {
     /// The most bytes that this link carries with no acknowledgement, from
     /// the settings of its road; `None` leaves it to the buffer.
     pub window: Option<usize>,
+    /// The most bytes of the application in one `DATA` record, from the
+    /// settings of its road ([`crate::Settings::chunk`]); 0 is
+    /// [`super::CHUNK`].
+    pub chunk: usize,
     /// Where a far end says a wait of the link that holds ([`super::STALL`]).
     pub stall: Option<Stall>,
     /// Where the client says a wait of the link that holds
@@ -60,6 +64,22 @@ impl Watch {
     pub fn within(mut self, window: Option<usize>) -> Watch {
         self.window = window;
         self
+    }
+
+    /// This watch, for a link whose `DATA` records carry `chunk` bytes of the
+    /// application at most.
+    pub fn chunked(mut self, chunk: usize) -> Watch {
+        self.chunk = chunk;
+        self
+    }
+
+    /// The bytes of the application that one record carries at most: the
+    /// chunk, from 1 to `MAX_DATA`, or [`super::CHUNK`] for 0.
+    pub fn chunk(&self) -> usize {
+        match self.chunk {
+            0 => super::CHUNK,
+            chunk => chunk.min(crate::record::MAX_DATA),
+        }
     }
 
     /// This watch, saying each wait that holds to `stall`.

@@ -7,9 +7,8 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::{Notify, mpsc};
 
 use super::super::link::Link;
-use super::super::record::MAX_DATA;
 use super::stall::{UpWait, Waits};
-use super::{CHUNK, End, Watch, lock};
+use super::{End, Watch, lock};
 
 /// The end of the first record in `records`: a type byte, a 32-bit length,
 /// the body.
@@ -80,7 +79,7 @@ where
         waits.up(UpWait::Done);
         return None;
     }
-    let mut buf = vec![0u8; CHUNK.min(MAX_DATA)];
+    let mut buf = vec![0u8; watch.chunk()];
     loop {
         let space = loop {
             // Asked for before the check, so that an `ACK` between the two is

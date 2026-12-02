@@ -168,7 +168,10 @@ where
         // link, said as they come.
         let (said, mut steps) = mpsc::unbounded_channel();
         let watch =
-            Watch::moving_at(if moves { settings.move_bytes } else { 0 }).within(settings.window).noting(said.clone());
+            Watch::moving_at(if moves { settings.move_bytes } else { 0 })
+                .within(settings.window)
+                .chunked(settings.chunk)
+                .noting(said.clone());
         let started = Instant::now();
         let state = carry.state.clone();
         // A session whose `CLOSE` is due is closing: it goes on the link that
