@@ -1,0 +1,7 @@
+# The aligned table has no bound: one wide cell pads each short line of its
+# block (T-1675).
+ENTRY=T-1675
+GROUP=gotmpl
+EXPECT='an aligned table over the limit was given'
+RUN='cargo test -p pod-gotmpl --lib a_table_that_pads_past_the_limit_is_refused'
+LIMIT=900

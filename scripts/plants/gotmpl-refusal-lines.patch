@@ -1,0 +1,13 @@
+diff --git a/crates/pod-gotmpl/src/lib.rs b/crates/pod-gotmpl/src/lib.rs
+index 7beece2..fd29e5a 100644
+--- a/crates/pod-gotmpl/src/lib.rs
++++ b/crates/pod-gotmpl/src/lib.rs
+@@ -93,7 +93,7 @@ impl std::fmt::Display for Bad {
+         };
+         // An action can hold a new line or a tab, and a key of the data a
+         // control character: the refusal stays one line.
+-        f.write_str(&pod_core::text::one_line(&line))
++        f.write_str(&line)
+     }
+ }
+ 

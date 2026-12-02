@@ -1,0 +1,8 @@
+# The value of one function has no bound: a pipeline of json grows a text
+# at each step, and len consumes it before the output limit sees it
+# (T-1675).
+ENTRY=T-1675
+GROUP=gotmpl
+EXPECT='a text that grows at each step was given'
+RUN='cargo test -p pod-gotmpl --lib a_pipeline_that_grows_a_text_is_refused'
+LIMIT=900
