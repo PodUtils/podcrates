@@ -282,6 +282,7 @@ where
     }
 }
 
+mod catch;
 mod entry;
 mod supervise;
 pub mod tree;

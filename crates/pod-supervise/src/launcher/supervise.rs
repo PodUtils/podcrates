@@ -17,6 +17,9 @@ where
     F: FnOnce(&Container<X>, Launch<'_>) -> std::result::Result<Payload, E>,
     E: Into<EntryFailure>,
 {
+    // From the first step: a signal of the list before the block does not
+    // end the launcher, and reaches the payload after the block.
+    catch::install();
     let say = |msg: &str| {
         let _ = sys::write(ready_w, msg.as_bytes());
     };
@@ -127,8 +130,10 @@ where
     // launcher. The block comes before the ready answer, so it holds when
     // `start` returns, and after the entry: the payload takes the mask of
     // its maker through `execve`. The mask stays until the launcher exits.
+    // Until the block, the handler of `catch` kept each signal of the list.
     let mut old = 0u64;
     let sfd = sys::sigblock_proxied(&mut old).and_then(|_| sys::signalfd_proxied()).unwrap_or(-1);
+    let caught = catch::release();
     let pid = payload.pid;
     let started = Instant::now();
     let wall = container.wall_ms.map(|ms| started + std::time::Duration::from_millis(ms));
@@ -152,6 +157,14 @@ where
             return 1;
         }
     };
+
+    // The signals before the block, by the rule of the waiter: each one
+    // came from a process, because the launcher has no terminal.
+    for signo in caught {
+        if sys::proxied_forwards(signo, 0) {
+            let _ = sys::kill(pid, i64::from(signo));
+        }
+    }
 
     let launcher_pid = sys::getpid();
     if let Err(e) = record::<X>(s, &container.id, |c| c.mark_running(pid, launcher_pid)) {
