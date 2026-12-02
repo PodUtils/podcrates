@@ -3,8 +3,10 @@
 //! one suite: the handshake, then lines that the server sends back
 //! reversed, so that records go each way after the handshake. A server that
 //! also speaks TLS 1.3 gets 1.3, and a TLS 1.2 server with only a CBC suite
-//! gets no handshake. The checks say that they did not run when this host
-//! has no openssl, and fail instead with `POD_TLS_TEST_OPENSSL` set.
+//! gets no handshake. A server that takes secp384r1 alone gets it in each
+//! version, in TLS 1.3 after a HelloRetryRequest. The checks say that they
+//! did not run when this host has no openssl, and fail instead with
+//! `POD_TLS_TEST_OPENSSL` set.
 #![cfg(feature = "pure")]
 
 use std::io::{BufRead, BufReader};
@@ -17,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use pod_tls::Trust;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
-use tokio_rustls::rustls::{CipherSuite, ProtocolVersion};
+use tokio_rustls::rustls::{CipherSuite, HandshakeKind, NamedGroup, ProtocolVersion};
 
 const LIMIT: Duration = Duration::from_secs(20);
 
@@ -239,15 +241,26 @@ fn listen(dir: &Path, key: Key, extra: &[&str]) -> Result<(Server, u16), String>
     }
 }
 
-/// A handshake, then lines sent and their reversals read back: the version
-/// and the suite that were agreed.
-async fn exchange(port: u16, ca: PathBuf) -> Result<(ProtocolVersion, CipherSuite), String> {
+/// What a handshake agreed.
+#[derive(Debug)]
+struct Agreed {
+    version: ProtocolVersion,
+    suite: CipherSuite,
+    group: Option<NamedGroup>,
+    kind: Option<HandshakeKind>,
+}
+
+/// A handshake, then lines sent and their reversals read back: what was
+/// agreed.
+async fn exchange(port: u16, ca: PathBuf) -> Result<Agreed, String> {
     let tcp = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.map_err(|e| e.to_string())?;
     let context = tls::context(std::sync::Arc::new(pod_tls::crypto::provider()));
     let tls = context.connect_over(tcp, "localhost", &Trust::File(ca), LIMIT).await.map_err(|e| e.to_string())?;
     let (_, connection) = tls.get_ref();
     let version = connection.protocol_version().ok_or("no version")?;
     let suite = connection.negotiated_cipher_suite().ok_or("no suite")?.suite();
+    let group = connection.negotiated_key_exchange_group().map(|g| g.name());
+    let kind = connection.handshake_kind();
     let (read, mut write) = tokio::io::split(tls);
     let mut lines = tokio::io::BufReader::new(read).lines();
     for n in 0..20 {
@@ -263,10 +276,10 @@ async fn exchange(port: u16, ca: PathBuf) -> Result<(ProtocolVersion, CipherSuit
         }
     }
     let _ = write.write_all(b"CLOSE\n").await;
-    Ok((version, suite))
+    Ok(Agreed { version, suite, group, kind })
 }
 
-fn agreed(key: Key, extra: &[&str]) -> Option<Result<(ProtocolVersion, CipherSuite), String>> {
+fn agreed(key: Key, extra: &[&str]) -> Option<Result<Agreed, String>> {
     let files = certificates()?;
     // Declared before the server, so dropped after it: the server ends
     // before its files go.
@@ -288,9 +301,9 @@ fn agreed(key: Key, extra: &[&str]) -> Option<Result<(ProtocolVersion, CipherSui
 /// The suite `name` of OpenSSL, and TLS 1.2 alone: agreed as `want`.
 fn suite_works(key: Key, name: &str, want: CipherSuite) {
     let Some(agreed) = agreed(key, &["-tls1_2", "-cipher", name]) else { return };
-    let (version, suite) = agreed.unwrap_or_else(|why| panic!("{name}: {why}"));
-    assert_eq!(version, ProtocolVersion::TLSv1_2, "{name}");
-    assert_eq!(suite, want, "{name}");
+    let agreed = agreed.unwrap_or_else(|why| panic!("{name}: {why}"));
+    assert_eq!(agreed.version, ProtocolVersion::TLSv1_2, "{name}");
+    assert_eq!(agreed.suite, want, "{name}");
 }
 
 #[test]
@@ -347,16 +360,41 @@ fn an_rsa_key_exchange_signed_with_pkcs1_is_taken() {
     else {
         return;
     };
-    let (version, _) = agreed.unwrap_or_else(|why| panic!("{why}"));
-    assert_eq!(version, ProtocolVersion::TLSv1_2);
+    let agreed = agreed.unwrap_or_else(|why| panic!("{why}"));
+    assert_eq!(agreed.version, ProtocolVersion::TLSv1_2);
 }
 
 #[test]
 fn a_server_that_speaks_tls13_gets_tls13() {
     pod_testkit::need_loopback!();
     let Some(agreed) = agreed(Key::Ecdsa, &[]) else { return };
-    let (version, _) = agreed.unwrap_or_else(|why| panic!("{why}"));
-    assert_eq!(version, ProtocolVersion::TLSv1_3);
+    let agreed = agreed.unwrap_or_else(|why| panic!("{why}"));
+    assert_eq!(agreed.version, ProtocolVersion::TLSv1_3);
+    assert_eq!(agreed.group, Some(NamedGroup::X25519), "the first share is X25519");
+    assert_eq!(agreed.kind, Some(HandshakeKind::Full), "no retry for the first share");
+}
+
+/// A TLS 1.3 server that takes secp384r1 alone (the magic-wormhole servers
+/// of Least Authority): the first share, X25519, gets a HelloRetryRequest,
+/// and the retry with P-384 completes and moves data.
+#[test]
+fn a_tls13_server_that_takes_secp384r1_alone_gets_it_after_a_retry() {
+    pod_testkit::need_loopback!();
+    let Some(agreed) = agreed(Key::Ecdsa, &["-tls1_3", "-groups", "secp384r1"]) else { return };
+    let agreed = agreed.unwrap_or_else(|why| panic!("{why}"));
+    assert_eq!(agreed.version, ProtocolVersion::TLSv1_3);
+    assert_eq!(agreed.group, Some(NamedGroup::secp384r1));
+    assert_eq!(agreed.kind, Some(HandshakeKind::FullWithHelloRetryRequest));
+}
+
+/// A TLS 1.2 server that takes secp384r1 alone: its ECDHE is on P-384.
+#[test]
+fn a_tls12_server_that_takes_secp384r1_alone_gets_it() {
+    pod_testkit::need_loopback!();
+    let Some(agreed) = agreed(Key::Ecdsa, &["-tls1_2", "-groups", "secp384r1"]) else { return };
+    let agreed = agreed.unwrap_or_else(|why| panic!("{why}"));
+    assert_eq!(agreed.version, ProtocolVersion::TLSv1_2);
+    assert_eq!(agreed.group, Some(NamedGroup::secp384r1));
 }
 
 #[test]

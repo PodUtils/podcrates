@@ -12,7 +12,7 @@ use pod_tls::crypto::hash::HashAlgorithmId;
 use pod_tls::crypto::hash::{SHA256, SHA384};
 use pod_tls::crypto::hkdf::PureHkdf;
 use pod_tls::crypto::hmac::{HMAC_SHA256, HMAC_SHA384};
-use pod_tls::crypto::kx::{SECP256R1, X25519};
+use pod_tls::crypto::kx::{SECP256R1, SECP384R1, X25519};
 // The signature algorithms are asserted in `signatures.rs`; this file
 // keeps the provider as a whole.
 #[cfg(feature = "rsa")]
@@ -263,8 +263,8 @@ fn x25519_matches_rfc7748_section_6_1() {
 /// property `SupportedKxGroup::start` and `ActiveKeyExchange::complete` have
 /// to satisfy, and it is the only way to test them without a peer.
 #[test]
-fn both_key_exchange_groups_agree_with_themselves() {
-    for group in [X25519, SECP256R1] {
+fn each_key_exchange_group_agrees_with_itself() {
+    for group in [X25519, SECP256R1, SECP384R1] {
         let a = group.start().expect("start");
         let b = group.start().expect("start");
         let a_pub = a.pub_key().to_vec();
@@ -275,8 +275,8 @@ fn both_key_exchange_groups_agree_with_themselves() {
     }
 }
 
-/// **The key share encodings RFC 8446 §4.2.8.2 requires.** A P-256 share
-/// must be an uncompressed point; an X25519 share exactly 32 bytes.
+/// **The key share encodings RFC 8446 §4.2.8.2 requires.** A P-256 or P-384
+/// share must be an uncompressed point; an X25519 share exactly 32 bytes.
 #[test]
 fn key_shares_have_the_encodings_rfc8446_requires() {
     let x = X25519.start().expect("start");
@@ -284,6 +284,10 @@ fn key_shares_have_the_encodings_rfc8446_requires() {
 
     let p = SECP256R1.start().expect("start");
     assert_eq!(p.pub_key().len(), 65, "an uncompressed P-256 point is 65 bytes");
+    assert_eq!(p.pub_key()[0], 0x04, "SEC1 uncompressed points start 0x04");
+
+    let p = SECP384R1.start().expect("start");
+    assert_eq!(p.pub_key().len(), 97, "an uncompressed P-384 point is 97 bytes");
     assert_eq!(p.pub_key()[0], 0x04, "SEC1 uncompressed points start 0x04");
 }
 
@@ -305,6 +309,15 @@ fn a_malformed_peer_key_share_is_an_error_not_a_panic() {
     for bad in [vec![], vec![0x02, 0x00], vec![0u8; 65]] {
         let p = SECP256R1.start().expect("start");
         assert!(p.complete(&bad).is_err(), "P-256 accepted a malformed share");
+    }
+    // A P-256 point is not a P-384 share, and a compressed point is not a
+    // share of either.
+    let p256_share = SECP256R1.start().expect("start").pub_key().to_vec();
+    let mut compressed = SECP384R1.start().expect("start").pub_key()[..49].to_vec();
+    compressed[0] = 0x02;
+    for bad in [vec![], vec![0x02, 0x00], vec![0u8; 97], p256_share, compressed] {
+        let p = SECP384R1.start().expect("start");
+        assert!(p.complete(&bad).is_err(), "P-384 accepted a malformed share of {} bytes", bad.len());
     }
 }
 
@@ -329,7 +342,10 @@ fn the_provider_offers_only_what_it_implements() {
             assert!(name.contains("_GCM_") || name.contains("CHACHA20_POLY1305"), "{name}: not an AEAD");
         }
     }
-    assert_eq!(p.kx_groups.len(), 2);
+    // **X25519, then P-256, then P-384**: X25519's share is the one in the
+    // first hello; a server that takes P-384 alone asks for it again.
+    let groups: Vec<rustls::NamedGroup> = p.kx_groups.iter().map(|g| g.name()).collect();
+    assert_eq!(groups, [rustls::NamedGroup::X25519, rustls::NamedGroup::secp256r1, rustls::NamedGroup::secp384r1]);
     // **Eleven signature algorithms, each because a measurement demanded
     // it.** P-384/SHA-384: the live relay's second intermediate certificate
     // is signed with `ecdsa-with-SHA384` (1.2.840.10045.4.3.3), and with

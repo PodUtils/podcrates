@@ -82,23 +82,40 @@ fn a_source_that_gives_no_bytes_is_an_error() {
 
 #[test]
 fn each_key_exchange_reports_a_source_that_gives_no_bytes() {
-    for group in [NamedGroup::X25519, NamedGroup::secp256r1] {
+    for group in [NamedGroup::X25519, NamedGroup::secp256r1, NamedGroup::secp384r1] {
         let error = start_with(group, &Failing).err().expect("no bytes, no key exchange");
         assert_eq!(error, rustls::Error::FailedToGetRandomBytes, "{group:?}");
     }
 }
 
-/// A draw of P-256 that is zero or not below the order is drawn again; a
-/// source that gives only such draws fails as one that gives none.
+/// A draw of P-256 or P-384 that is zero or not below the order is drawn
+/// again; a source that gives only such draws fails as one that gives none.
 #[test]
-fn p256_draws_again_when_a_draw_is_out_of_range() {
-    for byte in [0x00, 0xff] {
-        let error = start_with(NamedGroup::secp256r1, &Constant(byte)).err().expect("no usable draw");
-        assert_eq!(error, rustls::Error::FailedToGetRandomBytes, "{byte:#x}");
+fn a_nist_curve_draws_again_when_a_draw_is_out_of_range() {
+    for group in [NamedGroup::secp256r1, NamedGroup::secp384r1] {
+        for byte in [0x00, 0xff] {
+            let error = start_with(group, &Constant(byte)).err().expect("no usable draw");
+            assert_eq!(error, rustls::Error::FailedToGetRandomBytes, "{group:?} {byte:#x}");
+        }
+        let source = BadFirst(AtomicUsize::new(3));
+        assert!(start_with(group, &source).is_ok(), "{group:?}");
+        assert_eq!(source.0.load(Ordering::SeqCst), 0, "{group:?}: three draws were refused first");
     }
-    let source = BadFirst(AtomicUsize::new(3));
-    assert!(start_with(NamedGroup::secp256r1, &source).is_ok());
-    assert_eq!(source.0.load(Ordering::SeqCst), 0, "three draws were refused first");
+}
+
+/// The pure P-384 exchange draws its 48 bytes as the secret: its share is
+/// the public key of that secret in `p384`, and it agrees with a secret of
+/// `p384` that it did not draw.
+#[test]
+fn p384_agrees_with_the_secret_keys_of_p384() {
+    let ours = start_with(NamedGroup::secp384r1, &Constant(0x42)).unwrap();
+    let drawn = p384::SecretKey::from_slice(&[0x42; 48]).expect("a scalar below the order");
+    assert_eq!(ours.pub_key(), drawn.public_key().to_sec1_point(false).as_bytes());
+    let theirs = p384::SecretKey::from_slice(&[0x17; 48]).expect("a scalar below the order");
+    let their_public = theirs.public_key().to_sec1_point(false);
+    let our_public = p384::PublicKey::from_sec1_bytes(ours.pub_key()).expect("an uncompressed point");
+    let shared = ours.complete(their_public.as_bytes()).expect("a valid share");
+    assert_eq!(shared.secret_bytes(), theirs.diffie_hellman(&our_public).raw_secret_bytes().as_slice());
 }
 
 /// The pure P-256 exchange agrees with `p256`'s own `EphemeralSecret`, which
