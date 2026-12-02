@@ -18,11 +18,12 @@ name = "tunnel-zone"
 value = "hostc.app"
 source = { url = "https://github.com/akazwz/hostc/blob/c19ff673f36ee5bf43bfe8e8c6233feb53e922e3/README.md", read = 2026-11-12, note = "https://k7m2xq9pa4dn.hostc.app  → http://localhost:3000 (podssh's docs/carriers.md HC1 and HC3)" }
 
-# podssh speaks this version of the protocol, and no other.
+# The version of the protocol that the hosted server speaks. Client and
+# server must match exactly (the server answers 426 to another version).
 [[fact]]
 name = "protocol-version"
-value = 5
-source = { url = "https://github.com/akazwz/hostc/blob/c19ff673f36ee5bf43bfe8e8c6233feb53e922e3/packages/protocol/src/constants.ts", read = 2026-11-12, note = "export const PROTOCOL_VERSION = 5;" }
+value = 6
+source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/packages/protocol/src/constants.ts", read = 2026-12-02, note = "export const PROTOCOL_VERSION = 6; (per-tunnel usage limits, close code 4002; docs/protocol.md: a mismatch returns 426)" }
 
 # The host of the CLI's default server.
 [[watch]]
@@ -36,7 +37,7 @@ endpoint = "api"
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/packages/protocol/src/constants.ts"
-contains = "export const PROTOCOL_VERSION = 5;"
+contains = "export const PROTOCOL_VERSION = 6;"
 
 [[watch]]
 kind = "rdap"

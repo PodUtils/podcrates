@@ -355,5 +355,5 @@ fn the_servers_of_smee_io_and_hostc() {
     let api = hostc.endpoint("api").unwrap();
     assert_eq!((hostc.kind(), api.scheme(), api.host(), api.port()), ("hostc", "https", "hostc.dev", 443));
     assert_eq!(hostc.text("tunnel-zone"), Some("hostc.app"));
-    assert_eq!(hostc.int("protocol-version"), Some(5));
+    assert_eq!(hostc.int("protocol-version"), Some(6));
 }
