@@ -53,7 +53,7 @@ fn the_cause_names_both_refusals() {
 
 pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
     Plan {
-        argv: vec!["/bin/true".to_string()],
+        argv: vec!["/bin/true".into()],
         env: Vec::new(),
         working_dir: "/".to_string(),
         fds: crate::Fds::default(),

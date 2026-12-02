@@ -3,8 +3,9 @@
 //! sequence and the namespace rung (guest paths, in an image of this
 //! binary). The target has its own `main` (`harness = false`): a child
 //! then forks from a process with one thread, and the binary is the
-//! payload too (first argument `payload`). A host other than Linux has no
-//! confinement to test.
+//! payload too (first argument `payload`). The same image carries a word
+//! that is not UTF-8 to the payload on each rung (`confine/bytes.rs`). A
+//! host other than Linux has no confinement to test.
 
 #[cfg(target_os = "linux")]
 #[path = "confine/linux.rs"]

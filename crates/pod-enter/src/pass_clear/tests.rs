@@ -5,7 +5,7 @@ use crate::{Fds, Names};
 
 fn plan(pass: Vec<(i64, i64)>) -> Plan {
     Plan {
-        argv: vec!["/bin/true".to_string()],
+        argv: vec!["/bin/true".into()],
         env: Vec::new(),
         working_dir: "/".to_string(),
         fds: Fds { pass, ctty: None },

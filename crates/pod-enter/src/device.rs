@@ -28,10 +28,12 @@
 //! - serve table: `guest:childfd:perms` for each entry, which the open hook
 //!   of the interposer reads.
 
+use std::ffi::OsString;
+
 use pod_core::Class;
 use pod_hostprobe::sys::{self, CBuf};
 
-use crate::names::var_name;
+use crate::names::{var_name, var_value};
 use crate::{Error, Names, errno_failure};
 
 /// Record separator between entries. Never in a real path.
@@ -227,13 +229,12 @@ pub fn open_all(specs: &[Mapping]) -> Result<Opened, Error> {
 /// A value of the user never gets here (the caller removes both variables
 /// before it adds its own), so a malformed row is a defect of the caller,
 /// and it is refused as one, not skipped.
-pub fn specs_of(names: &Names, env: &[String]) -> Result<Vec<Mapping>, Error> {
-    let Some(raw) = env.iter().rev().find_map(|e| {
-        let (k, v) = e.split_once('=')?;
-        (k == names.device_spec).then(|| v.to_string())
-    }) else {
+pub fn specs_of(names: &Names, env: &[OsString]) -> Result<Vec<Mapping>, Error> {
+    let Some(raw) = env.iter().rev().find_map(|e| var_value(e, names.device_spec)) else {
         return Ok(Vec::new());
     };
+    let raw = std::str::from_utf8(raw)
+        .map_err(|_| Error::runtime(Class::Usage, format!("{} holds a value that is not UTF-8", names.device_spec)))?;
     if raw.is_empty() {
         return Ok(Vec::new());
     }
@@ -256,27 +257,27 @@ pub fn specs_of(names: &Names, env: &[String]) -> Result<Vec<Mapping>, Error> {
 /// Remove the device variables of the user, then add the device list
 /// that the caller parsed. An old or foreign table must not get into the
 /// entry.
-pub fn push_spec(names: &Names, env: &mut Vec<String>, specs: &[Mapping]) {
+pub fn push_spec(names: &Names, env: &mut Vec<OsString>, specs: &[Mapping]) {
     env.retain(|e| {
         let name = var_name(e);
-        name != names.device_spec && name != names.device_fds
+        name != names.device_spec.as_bytes() && name != names.device_fds.as_bytes()
     });
     if specs.is_empty() {
         return;
     }
     let rows: Vec<String> = specs.iter().map(spec_entry).collect();
-    env.push(format!("{}={}", names.device_spec, rows.join(&SEP_ENTRY.to_string())));
+    env.push(format!("{}={}", names.device_spec, rows.join(&SEP_ENTRY.to_string())).into());
 }
 
 /// Add the serve table beside the descriptors that [`open_all`] staged.
 /// The entering process calls it after the opens, before the fork.
-pub fn push_serve(names: &Names, env: &mut Vec<String>, opened: &Opened) {
-    env.retain(|e| var_name(e) != names.device_fds);
+pub fn push_serve(names: &Names, env: &mut Vec<OsString>, opened: &Opened) {
+    env.retain(|e| var_name(e) != names.device_fds.as_bytes());
     if opened.serve.is_empty() {
         return;
     }
     let rows: Vec<String> = opened.serve.iter().map(|(g, fd, p)| serve_entry(g, *fd, p)).collect();
-    env.push(format!("{}={}", names.device_fds, rows.join(&SEP_ENTRY.to_string())));
+    env.push(format!("{}={}", names.device_fds, rows.join(&SEP_ENTRY.to_string())).into());
 }
 
 #[cfg(test)]

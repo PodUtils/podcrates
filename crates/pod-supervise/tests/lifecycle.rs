@@ -63,7 +63,7 @@ mod steps {
         let _ = writeln!(launch.log, "entry: {}", c.name);
         let child = Command::new("/bin/sh")
             .arg("-c")
-            .arg(c.argv.join(" "))
+            .args(c.argv.first())
             .stdin(stdio(&launch, 0))
             .stdout(stdio(&launch, 1))
             .stderr(stdio(&launch, 2))
@@ -75,7 +75,7 @@ mod steps {
     fn made(s: &Settings, name: &str, script: &str) -> Container<Any> {
         let mut of = Any::new();
         of.insert("rung".into(), "test".into());
-        create(s, Some(name), vec![script.to_string()], Vec::new(), "/".into(), of).expect("create")
+        create(s, Some(name), vec![script.into()], Vec::new(), "/".into(), of).expect("create")
     }
 
     /// Wait, with a bound, until `test` accepts the record.

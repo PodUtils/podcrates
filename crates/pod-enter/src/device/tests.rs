@@ -43,23 +43,23 @@ fn parse_refuses_shapes() {
 fn spec_round_trip() {
     let m = parse("/dev/zero:/dev/hostzero:rwm").unwrap();
     assert_eq!(spec_entry(&m), "/dev/zero:/dev/hostzero:rw");
-    let back = specs_of(&N, &[format!("{}=/dev/zero:/dev/hostzero:rw", N.device_spec)]).unwrap();
+    let back = specs_of(&N, &[format!("{}=/dev/zero:/dev/hostzero:rw", N.device_spec).into()]).unwrap();
     assert_eq!(back, vec![m]);
 }
 
 #[test]
 fn specs_of_empty_and_absent() {
     assert!(specs_of(&N, &[]).unwrap().is_empty());
-    assert!(specs_of(&N, &[format!("{}=", N.device_spec)]).unwrap().is_empty());
-    assert!(specs_of(&N, &[format!("{}=/dev/zero:/g", N.device_spec)]).is_err());
+    assert!(specs_of(&N, &[format!("{}=", N.device_spec).into()]).unwrap().is_empty());
+    assert!(specs_of(&N, &[format!("{}=/dev/zero:/g", N.device_spec).into()]).is_err());
 }
 
 #[test]
 fn push_spec_scrubs_and_skips_empty() {
-    let mut env = vec![format!("{}=stale", N.device_fds), "PATH=/bin".into()];
+    let mut env: Vec<std::ffi::OsString> = vec![format!("{}=stale", N.device_fds).into(), "PATH=/bin".into()];
     push_spec(&N, &mut env, &[]);
-    assert_eq!(env, vec!["PATH=/bin".to_string()]);
+    assert_eq!(env, vec!["PATH=/bin"]);
     let specs = vec![parse("/dev/zero:/z:r").unwrap()];
     push_spec(&N, &mut env, &specs);
-    assert!(env.iter().any(|e| *e == format!("{}=/dev/zero:/z:r", N.device_spec)));
+    assert!(env.iter().any(|e| *e == *format!("{}=/dev/zero:/z:r", N.device_spec)));
 }

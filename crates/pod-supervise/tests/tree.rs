@@ -68,7 +68,7 @@ mod steps {
         let mut command = Command::new("/bin/sh");
         command
             .arg("-c")
-            .arg(c.argv.join(" "))
+            .args(c.argv.first())
             .stdin(stdio(&launch, 0))
             .stdout(stdio(&launch, 1))
             .stderr(stdio(&launch, 2));
@@ -105,7 +105,7 @@ mod steps {
     }
 
     fn run(s: &Settings, name: &str, script: &str, wall_ms: Option<u64>) -> (Container<Any>, Option<i32>, Duration) {
-        create(s, Some(name), vec![script.to_string()], Vec::new(), "/".into(), Any::new()).expect("create");
+        create(s, Some(name), vec![script.into()], Vec::new(), "/".into(), Any::new()).expect("create");
         if wall_ms.is_some() {
             set_wall::<Any>(s, name, wall_ms).expect("set_wall");
         }
@@ -239,7 +239,8 @@ mod steps {
         let then = format!(
             "echo $$ > {p}.tmp; mv {p}.tmp {p}; while [ ! -e {g} ]; do sleep 0.05; done; kill -9 $PPID; exec sleep 300"
         );
-        create(&s, Some("orphan"), vec![leaver(&pidfile, &then)], Vec::new(), "/".into(), Any::new()).expect("create");
+        create(&s, Some("orphan"), vec![leaver(&pidfile, &then).into()], Vec::new(), "/".into(), Any::new())
+            .expect("create");
         start(&s, "orphan", enter).expect("start");
         std::fs::write(&go, b"").unwrap();
         let (c, code) = wait::<Any>(&s, "orphan", 30_000).expect("wait");
@@ -299,7 +300,7 @@ mod steps {
             "sleep 300 & echo $! >> {p}; grep NSpid /proc/$!/status >> {sh}; \
              sleep 300 & echo $! >> {p}; grep NSpid /proc/$!/status >> {sh}; exit 0"
         );
-        create(&s, Some("pidns"), vec![script], Vec::new(), "/".into(), Any::new()).expect("create");
+        create(&s, Some("pidns"), vec![script.into()], Vec::new(), "/".into(), Any::new()).expect("create");
         let flags = pod_hostprobe::sys::CLONE_NEWUSER | pod_hostprobe::sys::CLONE_NEWPID;
         let at = Instant::now();
         start(&s, "pidns", |c: &Container<Any>, launch: Launch<'_>| enter_with(c, launch, flags)).expect("start");

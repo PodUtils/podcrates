@@ -23,8 +23,8 @@ fn big_env() -> String {
 
 fn plan(argv: &[&str], env: Vec<String>, path_dirs: &[&str]) -> Plan {
     Plan {
-        argv: argv.iter().map(|s| s.to_string()).collect(),
-        env,
+        argv: argv.iter().map(std::ffi::OsString::from).collect(),
+        env: env.into_iter().map(Into::into).collect(),
         working_dir: "/".to_string(),
         fds: Fds::default(),
         banner: String::new(),
@@ -108,7 +108,15 @@ fn a_too_large_environment_on_the_userland_rung_is_found_and_not_invocable() {
     let root = RootDir::open(maps.rootfs()).unwrap();
     let argv = vec!["/bin/sh".to_string(), "-c".to_string(), "exit 0".to_string()];
     let p = plan(&["sh"], vec!["PATH=/bin:/usr/bin".to_string(), big_env()], &["/bin"]);
-    let got = spawn_userland(&root, &p, &maps, argv, "userland", None, &mut std::io::sink());
+    let got = spawn_userland(
+        &root,
+        &p,
+        &maps,
+        argv.into_iter().map(Into::into).collect(),
+        "userland",
+        None,
+        &mut std::io::sink(),
+    );
     let _ = fs::remove_dir_all(&d);
     match got {
         Err(e @ Error::CannotInvoke(_)) => {

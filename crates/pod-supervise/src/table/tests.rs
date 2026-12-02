@@ -333,3 +333,27 @@ fn a_reconcile_that_changes_nothing_writes_nothing() {
     drop(held);
     let _ = std::fs::remove_dir_all(&s.root);
 }
+
+/// A word of the argv and a value of the environment that are not UTF-8
+/// come back from the file with each byte; a UTF-8 word stays a JSON
+/// string, so a record of an earlier version still reads.
+#[test]
+fn a_word_that_is_not_utf8_comes_back_with_the_same_bytes() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+    let s = Settings::new("/nonexistent");
+    let mut one = c("abc", "one", State::Created);
+    let word = OsString::from_vec(b"caf\xe9\x80".to_vec());
+    let value = OsString::from_vec(b"X=\xff=\xfe".to_vec());
+    one.argv = vec!["sh".into(), word.clone(), "".into()];
+    one.env = vec!["PATH=/bin".into(), value.clone()];
+    let t = Table { version: TABLE_VERSION, containers: vec![one] };
+    let bytes = encode(&s, &t).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let rec = &json["containers"][0];
+    assert_eq!(rec["argv"], serde_json::json!(["sh", [99, 97, 102, 233, 128], ""]), "{rec}");
+    assert_eq!(rec["env"], serde_json::json!(["PATH=/bin", [88, 61, 255, 61, 254]]), "{rec}");
+    let back: Table<Fields> = decode(&s, &bytes).unwrap();
+    assert_eq!(back.containers[0].argv, vec![OsString::from("sh"), word, OsString::new()]);
+    assert_eq!(back.containers[0].env, vec![OsString::from("PATH=/bin"), value]);
+}

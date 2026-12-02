@@ -210,8 +210,8 @@ fn the_userland_entry_enters_a_workdir_in_a_volume() {
     for (wd, want) in [("/data/work", d.join("vol/work")), ("/work", d.join("rootfs/work"))] {
         let out = d.join("pwd.txt");
         let plan = Plan {
-            argv: vec!["sh".to_string()],
-            env: vec!["PATH=/bin:/usr/bin".to_string()],
+            argv: vec!["sh".into()],
+            env: vec!["PATH=/bin:/usr/bin".into()],
             working_dir: wd.to_string(),
             fds: Fds::default(),
             banner: String::new(),
@@ -230,14 +230,23 @@ fn the_userland_entry_enters_a_workdir_in_a_volume() {
             confine: None,
         };
         let argv = vec!["/bin/sh".to_string(), "-c".to_string(), format!("pwd -P > {}", s(&out))];
-        let child = spawn_userland(&root, &plan, &m, argv, "userland", None, &mut std::io::sink()).unwrap();
+        let child = spawn_userland(
+            &root,
+            &plan,
+            &m,
+            argv.into_iter().map(Into::into).collect(),
+            "userland",
+            None,
+            &mut std::io::sink(),
+        )
+        .unwrap();
         assert_eq!(child.wait().unwrap(), 0);
         let got = std::fs::read_to_string(&out).unwrap();
         assert_eq!(got.trim_end(), s(&std::fs::canonicalize(&want).unwrap()), "{wd}");
     }
     // A table of another root is refused before the fork.
     let plan = Plan {
-        argv: vec!["sh".to_string()],
+        argv: vec!["sh".into()],
         env: Vec::new(),
         working_dir: "/".to_string(),
         fds: Fds::default(),
@@ -257,7 +266,7 @@ fn the_userland_entry_enters_a_workdir_in_a_volume() {
         confine: None,
     };
     let other = Maps::of_root("/elsewhere");
-    let e = spawn_userland(&root, &plan, &other, vec!["/bin/sh".to_string()], "userland", None, &mut std::io::sink())
+    let e = spawn_userland(&root, &plan, &other, vec!["/bin/sh".into()], "userland", None, &mut std::io::sink())
         .unwrap_err();
     assert!(format!("{e}").contains("the table of path maps has the root"), "{e}");
     let _ = std::fs::remove_dir_all(&d);

@@ -41,9 +41,9 @@ fn run_in_overlay(lower: &Path, upper: &Path, argv: &[&str]) -> Result<i32, Stri
     let text = |p: &Path| p.to_str().map(str::to_string).ok_or_else(|| format!("{p:?} is not UTF-8"));
     let (upper, work) = (text(upper)?, text(&work)?);
     let lower = RootDir::open(&text(lower)?).map_err(|e| e.to_string())?;
-    let env = vec![format!("PATH={}", Plan::DEFAULT_PATH)];
+    let env = vec![format!("PATH={}", Plan::DEFAULT_PATH).into()];
     let plan = Plan {
-        argv: argv.iter().map(|a| a.to_string()).collect(),
+        argv: argv.iter().map(std::ffi::OsString::from).collect(),
         path_dirs: Plan::path_from(&env),
         env,
         working_dir: "/".to_string(),

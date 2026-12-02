@@ -146,8 +146,8 @@ pub fn generated_name(s: &Settings, id: &str) -> String {
 pub fn create<X>(
     s: &Settings,
     name: Option<&str>,
-    argv: Vec<String>,
-    env: Vec<String>,
+    argv: Vec<std::ffi::OsString>,
+    env: Vec<std::ffi::OsString>,
     working_dir: String,
     of: X,
 ) -> Result<Container<X>>

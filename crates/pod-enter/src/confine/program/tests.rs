@@ -62,8 +62,8 @@ fn plan(confine: Option<Spec>, working_dir: &str, path_dirs: &[&str]) -> Plan {
     }
 }
 
-fn v(xs: &[&str]) -> Vec<String> {
-    xs.iter().map(|s| s.to_string()).collect()
+fn v(xs: &[&str]) -> Vec<std::ffi::OsString> {
+    xs.iter().map(Into::into).collect()
 }
 
 /// The image of podvm's test (PodUtils/podvm@T-2013), with a volume, the
@@ -103,7 +103,7 @@ fn the_first_program_by_guest_paths_takes_the_rule_of_exec() {
     let p = plan(Some(spec), "/tmp", &["/bin", "/sc"]);
     let ld = "/lib64/ld-linux-x86-64.so.2";
     let musl = "/lib/ld-musl-x86_64.so.1";
-    let rows: Vec<(Vec<String>, bool)> = vec![
+    let rows: Vec<(Vec<std::ffi::OsString>, bool)> = vec![
         (v(&["/bin/sh", "-c", "true"]), true),
         (v(&["sh"]), true),
         (v(&["/sc/m"]), false),
@@ -165,7 +165,7 @@ fn check_exec_argv_takes_the_rule_for_the_program_of_the_loader() {
     let p = plan(Some(spec), "/", &[]);
     let (ld, inside, outside) = (t.host("exec/ld-linux-x86-64.so.2"), t.host("exec/prog"), t.host("read/prog"));
     // (argv, the answer: 0 for `Ok`, else the exit code of the error)
-    let rows: Vec<(Vec<String>, i32)> = vec![
+    let rows: Vec<(Vec<std::ffi::OsString>, i32)> = vec![
         (v(&[&inside]), 0),
         (v(&[&outside]), 126),
         (v(&[&ld, &inside]), 0),

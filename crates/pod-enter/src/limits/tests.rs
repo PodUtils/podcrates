@@ -17,8 +17,8 @@ fn plan(limits: Vec<Limit>, no_new_privs: bool) -> Plan {
 
 fn plan_with(limits: Vec<Limit>, no_new_privs: bool, die_with_parent: bool) -> Plan {
     Plan {
-        argv: vec!["sh".to_string()],
-        env: vec!["PATH=/bin:/usr/bin".to_string()],
+        argv: vec!["sh".into()],
+        env: vec!["PATH=/bin:/usr/bin".into()],
         working_dir: "/".to_string(),
         fds: Fds::default(),
         banner: String::new(),
@@ -44,8 +44,16 @@ fn run(d: &Path, plan: &Plan, script: &str) -> Result<i32, String> {
     let m = Maps::of_root(d.to_str().unwrap());
     let root = RootDir::open(m.rootfs()).unwrap();
     let argv = vec!["/bin/sh".to_string(), "-c".to_string(), script.to_string()];
-    let child =
-        spawn_userland(&root, plan, &m, argv, "userland", None, &mut std::io::sink()).map_err(|e| e.to_string())?;
+    let child = spawn_userland(
+        &root,
+        plan,
+        &m,
+        argv.into_iter().map(Into::into).collect(),
+        "userland",
+        None,
+        &mut std::io::sink(),
+    )
+    .map_err(|e| e.to_string())?;
     child.wait().map_err(|e| e.to_string())
 }
 
@@ -174,7 +182,16 @@ fn two_limits_of_one_resource_are_refused_by_name_before_the_fork() {
     let m = Maps::of_root(d.to_str().unwrap());
     let root = RootDir::open(m.rootfs()).unwrap();
     let argv = vec!["/bin/sh".to_string(), "-c".to_string(), format!("touch {}", mark.display())];
-    let e = spawn_userland(&root, &p, &m, argv, "userland", None, &mut std::io::sink()).unwrap_err();
+    let e = spawn_userland(
+        &root,
+        &p,
+        &m,
+        argv.into_iter().map(Into::into).collect(),
+        "userland",
+        None,
+        &mut std::io::sink(),
+    )
+    .unwrap_err();
     assert!(matches!(e, crate::Error::LimitTwice(Resource::Nofile)), "{e:?}");
     assert!(e.to_string().contains("two limits of RLIMIT_NOFILE (nofile)"), "{e}");
     assert_eq!(e.payload_code(), None);
@@ -199,7 +216,16 @@ fn a_payload_ends_with_the_thread_that_forked_it() {
         let root = RootDir::open(m.rootfs()).unwrap();
         let argv = vec!["/bin/sh".to_string(), "-c".to_string(), script];
         // Kept and never waited for: the thread ends while the child runs.
-        let _child = spawn_userland(&root, &plan, &m, argv, "userland", None, &mut std::io::sink()).unwrap();
+        let _child = spawn_userland(
+            &root,
+            &plan,
+            &m,
+            argv.into_iter().map(Into::into).collect(),
+            "userland",
+            None,
+            &mut std::io::sink(),
+        )
+        .unwrap();
         while !std::path::Path::new(&p).exists() {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }

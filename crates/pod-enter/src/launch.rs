@@ -1,6 +1,7 @@
 //! The one fork of each entry.
 
 use std::io::Write;
+use std::os::unix::ffi::OsStrExt;
 
 use pod_core::Class;
 use pod_hostprobe::sys::{self, CBuf};
@@ -64,35 +65,25 @@ pub(crate) fn spawn_with(
         return Err(Error::LimitTwice(r));
     }
     let nul = |what: String| Error::runtime(Class::Usage, what);
-    let argv_owned: Vec<CBuf> = plan
-        .argv
-        .iter()
-        .map(|a| CBuf::new(a).ok_or_else(|| nul(format!("the argument {a:?} contains a NUL byte"))))
-        .collect::<Result<_>>()?;
+    let argv_owned = c_words(&plan.argv, "the argument")?;
     // The request variable never crosses the exec, whatever built the
     // plan: [`Plan::env_for`] removes it from what it builds, and this
     // removes it from what it gets, so a plan made by hand cannot pass one
     // either. The entered rung goes in under the other name, so a nested
     // run starts with no request.
     let names = &plan.names;
-    let active_var = format!("{}={active}", names.mode_active);
+    let active_var = format!("{}={active}", names.mode_active).into();
     // The exec and the write table of a confinement with no chroot, for
     // the interposer; a value of the caller never reaches the payload.
     let table_vars = crate::confine::table_vars(plan, userland.is_some())?;
-    let envp_owned: Vec<CBuf> = plan
-        .env
-        .iter()
-        .filter(|e| {
-            let name = var_name(e);
-            name != names.mode_request
-                && name != names.mode_active
-                && name != names.exec_table
-                && name != names.write_table
-        })
-        .chain(std::iter::once(&active_var))
-        .chain(table_vars.iter())
-        .map(|e| CBuf::new(e).ok_or_else(|| nul(format!("the environment {e:?} contains a NUL"))))
-        .collect::<Result<_>>()?;
+    let ours = [names.mode_request, names.mode_active, names.exec_table, names.write_table];
+    let env: Vec<std::ffi::OsString> = (plan.env.iter())
+        .filter(|e| !ours.iter().any(|n| var_name(e) == n.as_bytes()))
+        .cloned()
+        .chain(std::iter::once(active_var))
+        .chain(table_vars.into_iter().map(Into::into))
+        .collect();
+    let envp_owned = c_words(&env, "the environment entry")?;
     let chroot = userland.is_none();
     let workdir = CBuf::new(if plan.working_dir.is_empty() { "/" } else { &plan.working_dir })
         .ok_or_else(|| nul("the working directory contains a NUL byte".to_string()))?;
@@ -149,12 +140,10 @@ pub(crate) fn spawn_with(
     // The child resolves the program inside the new root, so the candidate
     // paths are built here and tried there. A path that the parent
     // resolves names the outer tree, which is gone after the chroot.
-    let candidates: Vec<CBuf> = plan.program_candidates().into_iter().filter_map(|p| CBuf::new(&p)).collect();
+    let candidates: Vec<CBuf> =
+        plan.program_candidates().iter().filter_map(|p| CBuf::from_bytes(p.as_bytes())).collect();
     if candidates.is_empty() {
-        return Err(Error::NotFound(format!(
-            "{:?}: no candidate path could be built for it",
-            plan.argv.first().map(String::as_str).unwrap_or("")
-        )));
+        return Err(Error::NotFound(format!("{}: no candidate path could be built for it", plan.shown_program())));
     }
 
     // Check the working directory before the fork, on each rung: a missing
@@ -490,4 +479,16 @@ pub(crate) fn spawn_with(
         return Err(Error::NsSetup { step, errno });
     }
     Err(crate::status::step_failure(plan, buf[0], errno, buf[3]))
+}
+
+/// The C strings of `words` (an argv or an environment) from their bytes.
+/// A word with a NUL byte is refused with one line: the kernel would cut
+/// it there.
+pub(crate) fn c_words(words: &[std::ffi::OsString], what: &str) -> Result<Vec<CBuf>> {
+    (words.iter())
+        .map(|w| {
+            CBuf::from_bytes(w.as_bytes())
+                .ok_or_else(|| Error::runtime(Class::Usage, format!("{what} {w:?} contains a NUL byte")))
+        })
+        .collect()
 }

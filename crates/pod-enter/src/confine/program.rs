@@ -5,6 +5,7 @@
 //! image (or a memfd) and only maps the program, so Landlock checks none of
 //! these files, and the caller asks before the spawn.
 
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -33,9 +34,9 @@ const MOST_SCRIPTS: usize = 5;
 /// loader searches it as a library), and a loader as the program of a
 /// loader. A program or an interpreter that does not resolve is
 /// [`Error::NotFound`] (127).
-pub fn check_exec_argv(plan: &Plan, argv: &[String]) -> Result<()> {
+pub fn check_exec_argv(plan: &Plan, argv: &[OsString]) -> Result<()> {
     let Some(spec) = &plan.confine else { return Ok(()) };
-    let resolve = |p: &str| std::fs::canonicalize(p).ok();
+    let resolve = |p: &OsStr| std::fs::canonicalize(p).ok();
     each_file(&spec.exec_table().resolved(), argv.to_vec(), &resolve)
 }
 
@@ -48,17 +49,20 @@ pub fn check_exec_argv(plan: &Plan, argv: &[String]) -> Result<()> {
 /// and each program of a loader.
 ///
 /// A program or an interpreter that does not resolve is `Ok`: the spawn
-/// names it (127). Each other answer is the one of [`check_exec_argv`].
-pub fn check_exec_guest(plan: &Plan, maps: &Maps, argv: &[String]) -> Result<()> {
+/// names it (127). So is a guest path that is not UTF-8: the guest paths
+/// of the table are text. Each other answer is the one of
+/// [`check_exec_argv`].
+pub fn check_exec_guest(plan: &Plan, maps: &Maps, argv: &[OsString]) -> Result<()> {
     let Some(spec) = &plan.confine else { return Ok(()) };
-    let Some(first) = argv.first() else { return Ok(()) };
+    let Some(first) = argv.first().and_then(|f| f.to_str()) else { return Ok(()) };
     let Some(first) = crate::ladder::guest_invoked(maps, first, &plan.path_dirs) else { return Ok(()) };
     let wd = plan.working_dir.trim_end_matches('/');
-    let resolve = |p: &str| {
+    let resolve = |p: &OsStr| {
+        let p = p.to_str()?;
         let guest = if p.starts_with('/') { p.to_string() } else { format!("{wd}/{p}") };
         crate::abi::resolve_in(maps, &guest).ok()
     };
-    let argv: Vec<String> = std::iter::once(first).chain(argv[1..].iter().cloned()).collect();
+    let argv: Vec<OsString> = std::iter::once(first.into()).chain(argv[1..].iter().cloned()).collect();
     match each_file(&spec.exec_table().resolved(), argv, &resolve) {
         Err(Error::NotFound(_)) => Ok(()),
         r => r,
@@ -66,16 +70,17 @@ pub fn check_exec_guest(plan: &Plan, maps: &Maps, argv: &[String]) -> Result<()>
 }
 
 /// The walk of [`check_exec_argv`] with the resolution of the caller.
-fn each_file(table: &PathTable, mut argv: Vec<String>, resolve: &dyn Fn(&str) -> Option<PathBuf>) -> Result<()> {
+fn each_file(table: &PathTable, mut argv: Vec<OsString>, resolve: &dyn Fn(&OsStr) -> Option<PathBuf>) -> Result<()> {
     for _ in 0..=MOST_SCRIPTS {
         let Some(name) = argv.first().cloned() else { return Ok(()) };
+        let shown = Path::new(&name).display();
         let Some(host) = resolve(&name) else {
-            return Err(Error::NotFound(format!("{name}: no file of this name to execute")));
+            return Err(Error::NotFound(format!("{shown}: no file of this name to execute")));
         };
         let real = real(&host);
         if !table.allows(&real) {
             return Err(Error::CannotInvoke(format!(
-                "{name}: the confinement allows no exec of {real}: it is outside each execute path (EACCES)"
+                "{shown}: the confinement allows no exec of {real}: it is outside each execute path (EACCES)"
             )));
         }
         if is_loader(&name, &host, &real) {
@@ -87,11 +92,12 @@ fn each_file(table: &PathTable, mut argv: Vec<String>, resolve: &dyn Fn(&str) ->
         // The argv of the kernel for a script: the interpreter, its one
         // argument, the script as invoked, then the arguments after it.
         let rest = argv.split_off(1);
-        argv = std::iter::once(interp).chain(arg).chain(std::iter::once(name)).chain(rest).collect();
+        let line = std::iter::once(interp).chain(arg).map(OsString::from);
+        argv = line.chain(std::iter::once(name)).chain(rest).collect();
     }
     Err(Error::CannotInvoke(format!(
         "{}: more than {MOST_SCRIPTS} levels of #! interpreters (ELOOP)",
-        argv.first().map(String::as_str).unwrap_or_default()
+        Path::new(argv.first().map(OsString::as_os_str).unwrap_or_default()).display()
     )))
 }
 
@@ -99,14 +105,15 @@ fn each_file(table: &PathTable, mut argv: Vec<String>, resolve: &dyn Fn(&str) ->
 /// program.
 fn loader_programs(
     table: &PathTable,
-    name: &str,
-    args: &[String],
-    resolve: &dyn Fn(&str) -> Option<PathBuf>,
+    name: &OsStr,
+    args: &[OsString],
+    resolve: &dyn Fn(&OsStr) -> Option<PathBuf>,
 ) -> Result<()> {
     let mut refused: Option<Error> = None;
-    let held = loader::each_program(args.iter().map(|a| a.as_bytes()), |p| {
-        let p = String::from_utf8_lossy(p);
-        let Some(host) = resolve(&p) else {
+    let name = Path::new(name).display();
+    let held = loader::each_program(args.iter().map(|a| a.as_bytes()), |bytes| {
+        let p = String::from_utf8_lossy(bytes);
+        let Some(host) = resolve(OsStr::from_bytes(bytes)) else {
             refused = Some(Error::CannotInvoke(format!(
                 "{name} {p}: the program of the dynamic loader does not resolve, so the confinement cannot judge it \
                  (EACCES)"
@@ -123,7 +130,7 @@ fn loader_programs(
         }
         // A loader that the loader runs reads its own arguments, which
         // this walk does not give it.
-        if is_loader(&p, &host, &real) {
+        if is_loader(OsStr::from_bytes(bytes), &host, &real) {
             refused = Some(Error::CannotInvoke(format!(
                 "{name} {p}: the program of the dynamic loader is a dynamic loader, which the confinement cannot \
                  judge (EACCES)"
@@ -145,7 +152,7 @@ fn loader_programs(
 
 /// True where a name of the file is the name of a loader: as given, as
 /// the table resolved it, or with each link of the host resolved.
-fn is_loader(name: &str, host: &Path, real: &str) -> bool {
+fn is_loader(name: &OsStr, host: &Path, real: &str) -> bool {
     loader::is_loader(name.as_bytes())
         || loader::is_loader(host.as_os_str().as_bytes())
         || loader::is_loader(real.as_bytes())

@@ -115,7 +115,7 @@ pub(crate) fn step_failure(plan: &Plan, step_byte: u8, errno: sys::Errno, at: u8
     if !matches!(step_byte, 4..=6) {
         return Error::runtime(crate::errno_class(errno), text);
     }
-    let named = format!("{:?}: {text}", plan.argv.first().map(String::as_str).unwrap_or(""));
+    let named = format!("{}: {text}", plan.shown_program());
     // 126 and not 127, as docker: `docker run alpine /etc/passwd` exits
     // 126. A caller that reads 127 tries another path; one that reads 126
     // does not.

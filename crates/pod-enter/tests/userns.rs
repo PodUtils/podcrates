@@ -113,9 +113,9 @@ fn image(bb: &Path, tag: &str) -> PathBuf {
 }
 
 fn plan(script: &str, hostname: Option<&str>) -> Plan {
-    let env = vec![format!("PATH={}", Plan::DEFAULT_PATH)];
+    let env = vec![format!("PATH={}", Plan::DEFAULT_PATH).into()];
     Plan {
-        argv: vec!["/bin/sh".to_string(), "-c".to_string(), script.to_string()],
+        argv: vec!["/bin/sh".into(), "-c".into(), script.into()],
         path_dirs: Plan::path_from(&env),
         env,
         working_dir: "/".to_string(),

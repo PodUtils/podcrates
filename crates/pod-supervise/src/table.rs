@@ -66,8 +66,12 @@ impl State {
 pub struct Container<X> {
     pub id: String,
     pub name: String,
-    pub argv: Vec<String>,
-    pub env: Vec<String>,
+    /// The argv of the payload, as bytes ([`words`]).
+    #[serde(with = "words")]
+    pub argv: Vec<std::ffi::OsString>,
+    /// The environment of the payload, each `NAME=VALUE` as bytes.
+    #[serde(with = "words")]
+    pub env: Vec<std::ffi::OsString>,
     pub working_dir: String,
     pub created_at: String,
     pub started_at: Option<String>,
@@ -371,6 +375,7 @@ pub fn now() -> String {
 
 mod reconcile;
 pub use reconcile::reconcile;
+mod words;
 
 /// The record that `want` names: a name, a full id, or a prefix of one id.
 ///
