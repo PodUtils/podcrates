@@ -118,8 +118,9 @@
       "description": "Where the signature is, and whose it must be."
     },
     "version": {
-      "description": "The tag of the release, as `v0.77.0`.",
-      "pattern": "^[v0-9][0-9A-Za-z.+-]{0,63}$",
+      "description": "The tag of the release, as `v0.77.0`, or `NAME-VERSION` of\nstatic-pkgs, as `qemu-11.1.3.1`: at most 64 characters, no `..`.",
+      "maxLength": 64,
+      "pattern": "^([v0-9][0-9A-Za-z.+-]*|[a-z][a-z0-9-]*-[0-9][0-9A-Za-z.+-]*)$",
       "type": "string"
     }
   },
