@@ -3,22 +3,35 @@
 # (docs/session-protocol.md, "A test machine"; T-1698).
 #
 #   sh scripts/test-machine.sh setup
-#   sh scripts/test-machine.sh request [--size s|m|l] [--kind container|vm]
-#       [--docker yes|no] [--ttl 2h] [--open OWNER/REPO] PURPOSE...
+#   sh scripts/test-machine.sh request [--size s|m|l|xl] [--kind container|vm]
+#       [--docker yes|no] [--ttl 2h] [--kvm required|not-required]
+#       [--setup vanilla|basic|full] [--user root|user] [--disk 40G]
+#       [--repo OWNER/REPO@REF] [--key FILE.pub]... [--field NAME=VALUE]...
+#       [--open OWNER/REPO] PURPOSE...
 #   sh scripts/test-machine.sh wait OWNER/REPO#N [--timeout SECONDS]
-#   sh scripts/test-machine.sh ssh NAME [COMMAND...]
-#   sh scripts/test-machine.sh --self-test
+#   sh scripts/test-machine.sh send OWNER/REPO#N COMMAND [ARGUMENT...]
+#   sh scripts/test-machine.sh ssh [--user] NAME [COMMAND...]
+#   sh scripts/test-machine.sh --self-test   (scripts/test-machine-test.sh)
 #
 # setup installs podssh (pinned by SHA-256) as the WebSocket lane of
 # eph-ssh, the OpenSSH client with apt-get when ssh is missing, a key, the
-# host key of the gateway, and a block "Host *.<domain>" in ~/.ssh/config.
-# Each step is skipped when it is done. Then `ssh root@NAME.<domain>` works
-# from a host whose only way out is HTTPS, through HTTPS_PROXY.
-# request prints the title and the body of the issue, with the public key
-# of setup; --open files the issue with `gh api` and prints its number.
-# wait reads the comments of the issue until the first reply of the team:
-# exit 0 on "Ready:", 1 on "Not accepted:" or "Destroyed:", 2 at the limit.
-# EPH_SSH_URL names another gateway (default https://eph.ajam.dev).
+# host key of the gateway (checked against its pinned fingerprint), and a
+# block "Host *.<domain>" in ~/.ssh/config. Each step is skipped when it is
+# done. Then `ssh root@NAME.<domain>` works from a host whose only way out
+# is HTTPS, through HTTPS_PROXY.
+# request prints the title and the body of the issue in the form of spec 2
+# (#279 of podcrates), with the public key of setup and each --key;
+# --field adds a field that this script does not know; --open files the
+# issue with `gh api` and prints its number.
+# wait reads the comments of the issue until the reply of the team: it
+# prints the first line and the block; exit 0 on "Ready:" or "Restarted:",
+# 1 on "Not accepted:" or "Destroyed:", 2 at the limit. A "Queued:" line
+# goes to stderr and the wait goes on.
+# send posts a command of the fleet (release, extend 2h, status, key LINE,
+# reboot, restart, reset, retry) and waits for its "Done:" or "Refused:".
+# ssh --user logs in as the user of `user: user` (uid 1000).
+# EPH_SSH_URL names another gateway (default https://eph.ajam.dev);
+# EPH_GATEWAY_KEY another fingerprint of its host key.
 set -eu
 
 PODSSH_VERSION=${PODSSH_VERSION:-v1.1.0-beta.3}
@@ -27,6 +40,9 @@ ORIGIN=${ORIGIN%/}
 DOMAIN=${ORIGIN#*://}
 DOMAIN=${DOMAIN%%/*}
 tools=${PODCRATES_TOOLS:-$HOME/.local/podcrates}
+# The fingerprint of the host key of the gateway (#279: a new key comes as
+# a second line of known_hosts 7 days before the old one goes).
+GATEWAY_KEY=${EPH_GATEWAY_KEY:-SHA256:YkTj5waCvest8fUX2b+WWBwEc8NlQz3hoDbMNfpmIgQ}
 
 say() { printf 'test-machine: %s\n' "$*" >&2; }
 die() {
@@ -213,8 +229,13 @@ setup() {
     install_ssh
     known=$(curl -qfsS --max-time 30 "$ORIGIN/known_hosts") || die "could not read $ORIGIN/known_hosts"
     known_ok "$known" || die "unexpected answer from $ORIGIN/known_hosts: each line must be 'HOSTS TYPE KEY', the hosts *.$DOMAIN or $DOMAIN"
+    fps=$(printf '%s\n' "$known" | ssh-keygen -lf - 2> /dev/null | awk '{print $2}')
+    printf '%s\n' "$fps" | grep -qxF "$GATEWAY_KEY" ||
+        die "no key of $ORIGIN/known_hosts has the fingerprint $GATEWAY_KEY (got: $(printf "%s " "$fps")); read #279 of podcrates, then set EPH_GATEWAY_KEY"
     touch "$HOME/.ssh/known_hosts"
-    grep -qxF "$known" "$HOME/.ssh/known_hosts" || printf '%s\n' "$known" >> "$HOME/.ssh/known_hosts"
+    printf '%s\n' "$known" | while IFS= read -r line; do
+        grep -qxF "$line" "$HOME/.ssh/known_hosts" || printf '%s\n' "$line" >> "$HOME/.ssh/known_hosts"
+    done
     if ! key=$(key_file); then
         key=$HOME/.ssh/id_ed25519
         ssh-keygen -q -t ed25519 -N '' -C "test-machine@$(hostname 2> /dev/null || echo session)" -f "$key"
@@ -227,40 +248,88 @@ setup() {
     say "key: $(ssh-keygen -lf "$key.pub")"
 }
 
+# The body of spec 2: the title line, then one "name: value" line for each
+# field, in the order given. Each argument is one "name: value".
 request_body() {
-    size=$1 kind=$2 docker=$3 ttl=$4 purpose=$5 pubkey=$6
-    printf '[test machine] requested\n'
-    printf 'size: %s\nkind: %s\ndocker: %s\nttl: %s\npurpose: %s\n' "$size" "$kind" "$docker" "$ttl" "$purpose"
-    [ -z "$pubkey" ] || printf 'pubkey: %s\n' "$pubkey"
+    printf '[test machine] requested\nspec: 2\n'
+    for field in "$@"; do
+        printf '%s\n' "$field"
+    done
 }
 
 request() {
-    size=s kind=container docker=no ttl=2h repo=
+    fields='' repo='' keys=''
+    nl='
+'
+    add() { fields="$fields$1$nl"; }
     while [ "$#" -gt 0 ]; do
         case $1 in
-            --size) size=${2:?}; shift 2 ;;
-            --kind) kind=${2:?}; shift 2 ;;
-            --docker) docker=${2:?}; shift 2 ;;
-            --ttl) ttl=${2:?}; shift 2 ;;
-            --open) repo=${2:?}; shift 2 ;;
+            --size)
+                case ${2:?} in s | m | l | xl) ;; *) die "request: --size is s, m, l or xl" ;; esac
+                add "size: $2"
+                ;;
+            --kind)
+                case ${2:?} in container | vm) ;; *) die "request: --kind is container or vm" ;; esac
+                add "kind: $2"
+                ;;
+            --docker)
+                case ${2:?} in yes | no) ;; *) die "request: --docker is yes or no" ;; esac
+                add "docker: $2"
+                ;;
+            --kvm)
+                case ${2:?} in required | not-required) ;; *) die "request: --kvm is required or not-required" ;; esac
+                add "kvm: $2"
+                ;;
+            --setup)
+                case ${2:?} in vanilla | basic | full) ;; *) die "request: --setup is vanilla, basic or full" ;; esac
+                add "setup: $2"
+                ;;
+            --user)
+                case ${2:?} in root | user) ;; *) die "request: --user is root or user" ;; esac
+                add "user: $2"
+                ;;
+            --ttl) add "ttl: ${2:?}" ;;
+            --disk) add "disk: ${2:?}" ;;
+            --repo) add "repo: ${2:?}" ;;
+            --key)
+                [ -f "${2:?}" ] || die "request: no file $2"
+                keys="$keys$(head -n 1 "$2")$nl"
+                ;;
+            --field)
+                case ${2:?} in [a-z]*=*) ;; *) die "request: --field is NAME=VALUE" ;; esac
+                add "${2%%=*}: ${2#*=}"
+                ;;
+            --open) repo=${2:?} ;;
             --) shift; break ;;
             -*) die "request: unknown flag $1" ;;
             *) break ;;
         esac
+        shift 2
     done
     purpose=$*
     [ -n "$purpose" ] || die "request: give the purpose: one line, what you will build or test"
-    case $size in s | m | l) ;; *) die "request: --size is s, m or l" ;; esac
-    case $kind in container | vm) ;; *) die "request: --kind is container or vm" ;; esac
-    case $docker in yes | no) ;; *) die "request: --docker is yes or no" ;; esac
-    pubkey=
+    case $purpose in *"$nl"*) die "request: the purpose is one line" ;; esac
+    add "purpose: $purpose"
     if key=$(key_file) && [ -f "$key.pub" ]; then
-        pubkey=$(cat "$key.pub")
-    else
+        keys="$(cat "$key.pub")$nl$keys"
+    elif [ -z "$keys" ]; then
         say "no key: run setup first, or the first login waits for the operator"
     fi
+    while IFS= read -r k; do
+        [ -z "$k" ] || add "pubkey: $k"
+    done << EOF
+$keys
+EOF
     title="[test machine] requested: $purpose"
-    body=$(request_body "$size" "$kind" "$docker" "$ttl" "$purpose" "$pubkey")
+    body=$(
+        set --
+        while IFS= read -r f; do
+            [ -z "$f" ] || set -- "$@" "$f"
+        done << EOF
+$fields
+EOF
+        request_body "$@"
+    )
     if [ -z "$repo" ]; then
         printf '%s\n\n%s\n' "$title" "$body"
         return 0
@@ -269,20 +338,34 @@ request() {
     gh api "repos/$repo/issues" -f title="$title" -f body="$body" --jq '"\(.number) \(.html_url)"'
 }
 
-# The first line of the first comment of the team that answers the
-# request, from the read-only mirror first, else from gh api.
-first_reply() {
+comments() {
     repo=$1 n=$2
-    json=$(curl -qfsS --max-time 30 "https://forge.web.pkgforge.dev/github/repos/$repo/issues/$n/comments?per_page=100&n=$$$(date +%s)" 2> /dev/null) ||
-        json=$(gh api "repos/$repo/issues/$n/comments?per_page=100" 2> /dev/null) || return 0
-    printf '%s' "$json" | python3 -I -c '
+    curl -qfsS --max-time 30 "https://forge.web.pkgforge.dev/github/repos/$repo/issues/$n/comments?per_page=100&n=$$$(date +%s)" 2> /dev/null ||
+        gh api "repos/$repo/issues/$n/comments?per_page=100" 2> /dev/null
+}
+
+# The replies of the team that start with one of the words of $2 (separated
+# by |), after the comment id $3: for each, "ID<TAB>FIRST LINE", and with
+# $4 = block the lines of its first fenced block, each after a tab.
+replies() {
+    python3 -I -c '
 import json, sys
 team = {"OWNER", "MEMBER", "COLLABORATOR"}
+words = tuple(sys.argv[1].split("|"))
+after = int(sys.argv[2])
 for c in json.load(sys.stdin):
-    line = (c.get("body") or "").strip().splitlines()[:1]
-    if c.get("author_association") in team and line and line[0].startswith(("Ready:", "Not accepted:", "Destroyed:")):
-        print(line[0])
-'
+    body = (c.get("body") or "").strip()
+    lines = body.splitlines()
+    if c.get("author_association") not in team or not lines or c["id"] <= after:
+        continue
+    if not lines[0].startswith(words):
+        continue
+    print("%d\t%s" % (c["id"], lines[0]))
+    if sys.argv[3] == "block" and "```" in body:
+        block = body.split("```")[1].split("\n", 1)[-1]
+        for line in block.strip().splitlines():
+            print("\t" + line)
+' "$1" "$2" "$3"
 }
 
 wait_reply() {
@@ -294,18 +377,28 @@ wait_reply() {
     n=${ref##*#}
     case $n in '' | *[!0-9]*) die "wait: give OWNER/REPO#N, not $ref" ;; esac
     end=$(($(date +%s) + limit))
+    queued=
     while :; do
-        line=$(first_reply "$repo" "$n" | tail -n 1)
-        case $line in
-            Ready:*)
-                printf '%s\n' "$line"
-                name=$(printf '%s\n' "$line" | grep -o 'eph-[a-z0-9-]*' | head -n 1)
-                [ -z "$name" ] || say "connect: ssh root@$name.$DOMAIN"
+        out=$(comments "$repo" "$n" | replies "Ready:|Restarted:|Not accepted:|Destroyed:|Queued:" 0 block) || out=
+        last=$(printf '%s\n' "$out" | grep -v '^	' | tail -n 1 | cut -f 2-)
+        case $last in
+            Ready:* | Restarted:*)
+                id=$(printf '%s\n' "$out" | grep -v '^	' | tail -n 1 | cut -f 1)
+                printf '%s\n' "$last"
+                printf '%s\n' "$out" | awk -v id="$id" -F '\t' '$1 != "" { on = ($1 == id) } $1 == "" && on { print $2 }'
+                ignored=$(printf '%s\n' "$out" | awk -v id="$id" -F '\t' '$1 != "" { on = ($1 == id) } $1 == "" && on && $2 ~ /^ignored: / { sub(/^ignored: /, "", $2); print $2 }')
+                [ -z "$ignored" ] || [ "$ignored" = - ] || say "the fleet ignored: $ignored"
+                name=$(printf '%s\n' "$last" | grep -o 'eph-[a-z0-9-]*' | head -n 1)
+                [ -z "$name" ] || say "connect: sh $0 ssh $name"
                 return 0
                 ;;
             "Not accepted:"* | Destroyed:*)
-                printf '%s\n' "$line"
+                printf '%s\n' "$last"
                 return 1
+                ;;
+            Queued:*)
+                [ "$last" = "$queued" ] || say "$last"
+                queued=$last
                 ;;
         esac
         [ "$(date +%s)" -lt "$end" ] || {
@@ -316,60 +409,67 @@ wait_reply() {
     done
 }
 
+# Post a command of the fleet as the first line of a comment, then wait
+# for its answer: exit 0 on "Done:", 1 on "Refused:", 2 at the limit.
+send() {
+    ref=${1:?send: give OWNER/REPO#N}
+    word=${2:?send: give the command: release, extend, status, key, reboot, restart, reset or retry}
+    shift 2
+    case $word in
+        release | status | reboot | restart | reset | retry) [ "$#" = 0 ] || die "send: $word takes no argument" ;;
+        extend) [ "$#" = 1 ] || die "send: extend takes one duration, as 2h" ;;
+        key) [ "$#" -ge 2 ] || die "send: key takes one OpenSSH public key line" ;;
+        *) die "send: unknown command $word" ;;
+    esac
+    repo=${ref%#*}
+    n=${ref##*#}
+    case $n in '' | *[!0-9]*) die "send: give OWNER/REPO#N, not $ref" ;; esac
+    command -v gh > /dev/null 2>&1 || die "send needs gh"
+    line=/$word
+    [ "$#" = 0 ] || line="$line $*"
+    id=$(gh api "repos/$repo/issues/$n/comments" -f body="$line" --jq .id) || die "send: could not post $line"
+    end=$(($(date +%s) + 600))
+    while :; do
+        out=$(comments "$repo" "$n" | replies "Done:|Refused:" "$id" block) || out=
+        first=$(printf '%s\n' "$out" | grep -v '^	' | head -n 1 | cut -f 2-)
+        case $first in
+            Done:*)
+                printf '%s\n' "$out" | cut -f 2-
+                return 0
+                ;;
+            Refused:*)
+                printf '%s\n' "$first"
+                return 1
+                ;;
+        esac
+        [ "$(date +%s)" -lt "$end" ] || {
+            say "no answer to $line on $ref in 600 s"
+            return 2
+        }
+        sleep 20
+    done
+}
+
 ssh_to() {
+    login=root
+    if [ "${1:-}" = --user ]; then
+        login=user
+        shift
+    fi
     m=$(machine_of "${1:?ssh: give the machine NAME}") || die "ssh: not a name of a machine: $1"
     shift
-    exec ssh "root@$m.$DOMAIN" "$@"
+    exec ssh "$login@$m.$DOMAIN" "$@"
 }
 
-self_test() {
-    t=$(mktemp -d)
-    trap 'rm -rf "$t"' EXIT
-    fail=0
-    check() {
-        if [ "$2" = "$3" ]; then
-            printf 'ok   %s\n' "$1"
-        else
-            printf 'FAIL %s: got [%s], want [%s]\n' "$1" "$2" "$3"
-            fail=1
-        fi
-    }
-    check "a host gives its first label" "$(machine_of eph-12021017-ab12.eph.ajam.dev)" eph-12021017-ab12
-    check "a bare name takes eph-" "$(machine_of 12021017-ab12)" eph-12021017-ab12
-    check "a name with a capital is refused" "$(machine_of eph-AB || echo refused)" refused
-    check "an empty name is refused" "$(machine_of eph- || echo refused)" refused
-    check "the known_hosts form of the gateway" "$(known_ok "*.eph.ajam.dev,eph.ajam.dev ssh-ed25519 AAAAC3Nz" && echo ok)" ok
-    check "a wildcard alone" "$(known_ok "*.eph.ajam.dev ssh-ed25519 AAAAC3Nz" && echo ok)" ok
-    check "another host in the list is refused" "$(known_ok "*.eph.ajam.dev,evil.example ssh-ed25519 AAAA" || echo refused)" refused
-    check "a line with no wildcard is refused" "$(known_ok "eph.ajam.dev ssh-ed25519 AAAA" || echo refused)" refused
-    check "an HTML page is refused" "$(known_ok "<html><body>oops</body></html>" || echo refused)" refused
-    check "an empty answer is refused" "$(known_ok "" || echo refused)" refused
-    HOME=$t
-    mkdir -p "$t/.ssh"
-    printf 'Host *\n  User me\n' > "$t/.ssh/config"
-    write_config "$t/.ssh/id_ed25519" "$t/lane"
-    write_config "$t/.ssh/id_ed25519" "$t/lane"
-    check "a second setup keeps one block" "$(grep -c '^# BEGIN eph-ssh' "$t/.ssh/config")" 1
-    check "the block is first" "$(head -n 1 "$t/.ssh/config")" "# BEGIN eph-ssh (podcrates scripts/test-machine.sh)"
-    check "the lines of the user stay after the block" "$(tail -n 2 "$t/.ssh/config" | head -n 1)" "Host *"
-    check "the ProxyCommand names the lane" "$(grep ProxyCommand "$t/.ssh/config")" "  ProxyCommand \"$t/lane\" %h"
-    write_lane "$t/lane" /bin/echo
-    check "the lane opens the WebSocket of the machine" "$("$t/lane" eph-ab12.eph.ajam.dev)" "pipe - wss://$DOMAIN/ws/eph-ab12"
-    body=$(request_body m vm no 2h "run the tests" "ssh-ed25519 AAAA k")
-    check "the body starts with the title line" "$(printf '%s\n' "$body" | head -n 1)" "[test machine] requested"
-    check "the body has the six fields" "$(printf '%s\n' "$body" | grep -c '^[a-z]*: ')" 6
-    check "the body names the key" "$(printf '%s\n' "$body" | tail -n 1)" "pubkey: ssh-ed25519 AAAA k"
-    check "no key gives no pubkey line" "$(request_body s container no 1h x "" | grep -c pubkey || true)" 0
-    [ "$fail" = 0 ] && echo "test-machine self-test: passed"
-    return "$fail"
-}
-
+# scripts/test-machine-test.sh reads the functions with TEST_MACHINE_LIB=1.
+[ -z "${TEST_MACHINE_LIB:-}" ] || return 0
 case ${1:-} in
     setup) setup ;;
     request) shift && request "$@" ;;
     wait) shift && wait_reply "$@" ;;
+    send) shift && send "$@" ;;
     ssh) shift && ssh_to "$@" ;;
-    --self-test) self_test ;;
+    --self-test) exec sh "$(dirname "$0")/test-machine-test.sh" ;;
     -h | --help) usage ;;
     *) usage >&2 && exit 64 ;;
 esac

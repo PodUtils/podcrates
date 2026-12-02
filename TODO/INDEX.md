@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1180 entries: 221 open, 31 partial, 6 blocked, 922 done.**
+**1180 entries: 220 open, 31 partial, 6 blocked, 923 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 269 | 285 |
-| P2 | 112 | 11 | 4 | 489 | 616 |
+| P2 | 111 | 11 | 4 | 490 | 616 |
 | P3 | 102 | 11 | 2 | 162 | 277 |
-| **All** | 221 | 31 | 6 | 922 | 1180 |
+| **All** | 220 | 31 | 6 | 923 | 1180 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1222,7 +1222,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1732](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
 | [T-1733](fleet.md) | P1 | S | M8 | feature | open | `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383) |
 | [T-1734](foundation.md) | P1 | M | M5 | chore | open | a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work |
-| [T-1735](foundation.md) | P2 | S | M5 | feature | open | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |
+| [T-1735](foundation.md) | P2 | S | M5 | feature | done | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |
 | [T-1740](services.md) | P2 | S | M5 | defect | open | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
 | [T-1741](services.md) | P2 | S | M5 | measurement | open | `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake |
 | [T-1742](services.md) | P3 | S | M5 | chore | open | `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind |

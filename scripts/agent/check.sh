@@ -98,7 +98,7 @@ echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/siz
     sh -n scripts/session-start.sh && sh -n .claude/session-start.sh && sh -n scripts/cloud-env.sh &&
     sh -n scripts/cloud-setup.sh && python3 -I -m json.tool .agents/environment.json > /dev/null &&
     { sh scripts/session-start.sh --bad-flag 2> /dev/null; [ "$?" -eq 64 ]; } &&
-    sh -n scripts/qa-bundle.sh && sh -n .githooks/pre-push &&
+    sh -n scripts/qa-bundle.sh && sh -n .githooks/pre-push && sh scripts/test-machine.sh --self-test &&
     python3 -I scripts/codegraph.py dups && python3 -I scripts/codegraph.py --self-test &&
     sh scripts/plant-each.sh --apply; } > "$log/paths.log" 2>&1; p=$?
 echo "paths $p"; [ "$p" -eq 0 ] || { rc=1; head -20 "$log/paths.log"; }

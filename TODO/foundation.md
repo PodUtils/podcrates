@@ -4742,7 +4742,7 @@ The report of the worker gives each case with its numbers and its result.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4771,3 +4771,7 @@ lines `Queued:`, `Expiring:`, `Done:` and `Refused:`.
 ```sh
 sh scripts/test-machine.sh --self-test
 ```
+
+## Done
+
+2026-12-02. `scripts/test-machine.sh` writes spec 2 (`--size` with xl, `--kvm`, `--setup`, `--user`, `--disk`, `--repo`, `--key` repeatable, `--field` for a field it does not know); `wait` prints the reply block, names the `ignored:` fields and shows `Queued:` lines; `send` posts a command and waits for `Done:` or `Refused:`; `ssh --user`; `setup` checks the host key of the gateway against its fingerprint of #279. The self-test moved to `scripts/test-machine-test.sh` (the script stays under 500 lines) and runs in `scripts/agent/check.sh`: 27 checks pass. Item 7 of `docs/session-protocol.md` gives the fields, the replies, the commands, the limits and the lane. Test: `sh scripts/test-machine.sh --self-test`.

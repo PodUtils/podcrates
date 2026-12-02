@@ -245,47 +245,92 @@ watches them.
      root, Docker, more CPUs). Get
      `https://raw.githubusercontent.com/PodUtils/podcrates/TAG/scripts/test-machine.sh`
      (TAG: the tag that the last COORD issue of podcrates on the test
-     machines names, with the SHA-256 of the file) and check it with
-     `sha256sum -c`, as the watchers. The script needs `curl`, `awk` and
-     `python3` (for `wait`); `setup` installs the OpenSSH client
-     (`ssh`, `ssh-keygen`) with `apt-get` or `apk` as root or with `sudo`
-     that asks for no password, else it names the package to install.
+     machines names, with the SHA-256 of the file) and
+     `scripts/test-machine-test.sh` (its self-test) beside it, and check
+     both with `sha256sum -c`, as the watchers. The script needs `curl`,
+     `awk` and `python3` (for `wait` and `send`); `setup` installs the
+     OpenSSH client (`ssh`, `ssh-keygen`) with `apt-get` or `apk` as root
+     or with `sudo` that asks for no password, else it names the package.
      Then:
 
      ```sh
      sh test-machine.sh setup
-     sh test-machine.sh request --size m --kind vm --ttl 2h --open PodUtils/ME "build and test podfoo"
+     sh test-machine.sh request --size m --kind vm --setup basic --user user --open PodUtils/ME "build and test podfoo"
      sh test-machine.sh wait PodUtils/ME#N
      sh test-machine.sh ssh eph-NAME 'uname -a'
+     sh test-machine.sh ssh --user eph-NAME 'id -u'
+     sh test-machine.sh send PodUtils/ME#N extend 2h
      ```
 
      `setup` installs podssh (pinned by SHA-256) as the WebSocket lane
      through HTTPS_PROXY, the OpenSSH client when it is missing, a key,
-     the host key of the gateway, and a block `Host *.eph.ajam.dev` in
-     `~/.ssh/config`. `request` prints the title `[test machine]
-     requested: PURPOSE` and the block of fields (`size`, `kind`,
-     `docker`, `ttl`, `purpose`, `pubkey`); `--open` files it with `gh
-     api` (the repository must be one that the harness can write to: your
-     own), or file it with the tools of the harness. The fields: `size` s,
-     m or l (m: about 2 CPUs, 2 GB of memory and 20 GB of disk); `kind` container or
-     vm; `docker` yes or no; `ttl` a duration such as `2h` (the fleet
-     sets the maximum and says it in a `Not accepted:` reply). The `pubkey` line
-     holds the key of `setup`, so the first login needs no approval.
-     Another key prints a link for the operator and ends: run the command
-     again after the approval.
-   - The reply is a comment of the team. Its first line gives the facts:
-     `Ready: test machine NAME at ADDRESS until TIME (SIZE KIND).`,
-     `Not accepted: REASON.` or `Destroyed: ...` (KIND is written `VM` or
-     `container`). `wait` reads it: exit 0 on `Ready:`, 1 on `Not
-     accepted:` or `Destroyed:`, 2 when no reply comes in `--timeout`
-     seconds (900 by default; run it again). A comment of the team
-     `/release`, `/restart` or `/retry`, the first line alone, is a
-     command to the fleet; #279 of podcrates holds the open questions on
-     their effects.
-   - One issue gives one machine; a new need is a new issue. Close the
-     issue when the work is done (in the record, where the sync runs): a
-     close deletes the machine. The machine is a scratch host: keep no
-     credential on it, and copy each result off it before the close.
+     the host key of the gateway (checked against its pinned fingerprint;
+     `EPH_GATEWAY_KEY` gives another after a rotation, which #279 of
+     podcrates announces 7 days before), and a block `Host *.eph.ajam.dev`
+     in `~/.ssh/config`.
+   - The request (spec 2, the answer of the fleet on #279 of podcrates).
+     `request` prints the title `[test machine] requested: PURPOSE` and
+     the block of fields; `--open` files it with `gh api` in a repository
+     that the harness can write to (your own), else file it with the tools
+     of the harness. Each field is optional:
+     - `--size` s (1 CPU, 0.75 GiB, 10 GiB), m (2, 2.5 GiB, 25 GiB), l (4,
+       6 GiB, 40 GiB) or xl (4, 12 GiB, 60 GiB; a full check of podcrates
+       needs xl with `--disk 60G`); `--disk` up to 80G.
+     - `--kind` container or vm; `--docker` yes or no; `--ttl` up to 2d.
+     - `--kvm required`: `/dev/kvm` in the machine; with no room, the
+       request waits in the queue.
+     - `--setup` vanilla (Debian 13 with git, build-essential, python3,
+       Docker and rustup for root), basic (also tmux, strace, zstd,
+       iproute2) or full (also the toolchain of `rust-toolchain.toml` of
+       `--repo`, the musl targets, zig, cargo-zigbuild, qemu-user-static,
+       groff and mandoc). rustup is on the PATH of a login shell only:
+       run `ssh ... bash -lc 'cargo ...'`.
+     - `--user user`: a user `user` with uid 1000 and no sudo, with the
+       same keys (`ssh --user`): the tests of code that runs with no root.
+     - `--repo OWNER/REPO@REF`: cloned into `/root/src/REPO` (and
+       `/home/user/src`) before the reply.
+     - `--key FILE.pub`, repeatable: one more `pubkey` line, approved from
+       the start. The key of `setup` is always the first.
+     - `--field NAME=VALUE`: a field that the script does not know. The
+       fleet ignores a field that it does not know and names it in
+       `ignored:`; it refuses a value that it cannot give.
+     The fleet gives no other OS than Debian 13, no aarch64 host, no
+     `egress` and no `count`, and no `-R` forward, for now.
+   - The reply is a comment of the team. Its first line gives the facts,
+     then a block of `key: value` lines (`name`, `ssh`, `ssh-user`,
+     `until`, `size`, `kvm`, `setup`, `gateway-key`, `applied`,
+     `ignored`). The first lines: `Ready:`, `Not accepted: REASON.`,
+     `Queued: position N, ...` (no action: the machine comes by itself),
+     `Expiring: NAME at TIME (in 15 minutes).`, `Destroyed: NAME, REASON.`
+     (`expired`, `released`, `issue closed`, `host lost`, `failed to
+     start`), `Restarted: NAME ...`, and `Done:` or `Refused:` for a
+     command. `wait` prints the first line and the block: exit 0 on
+     `Ready:` or `Restarted:`, 1 on `Not accepted:` or `Destroyed:`, 2
+     when no reply comes in `--timeout` seconds (900 by default; run it
+     again). It shows a `Queued:` line on stderr and goes on.
+   - Commands, the first line of a comment alone, from the requester or
+     the team; `send` posts one and waits for its `Done:` or `Refused:`:
+     `release` (delete the machine now), `extend 2h` (up to 2d from now),
+     `status` (the block again), `key LINE` (approve one more key: a new
+     container of the session has a new key), `reboot` (a clean restart),
+     `restart` (a forced restart), `reset` (a new machine from the image
+     under the same name; the disk is wiped), `retry` (after `Not
+     accepted:`, `failed to start` or `host lost`).
+   - Limits: 2 live machines for each GitHub login, and each PodUtils
+     session writes as one login, so the sessions share 2 machines; 6 in
+     the fleet (more wait in the queue). `https://eph.ajam.dev/status`
+     gives the health of the gateway and of the watcher (`stale`), the
+     room for each size and the queue. `https://eph.ajam.dev/SHA256SUMS`
+     gives the sums of `setup.sh`, `ssh.py` and `known_hosts`.
+   - The lane carries shells, commands, `scp`, `sftp`, `rsync -e ssh` and
+     `-L` forwards. A cut lane ends the SSH session, and a redeploy of the
+     gateway cuts each open lane: keep long work in `tmux` or `nohup` on
+     the machine, with its log there, and read the log over new commands.
+   - One issue gives one machine; a new need is a new issue. Release the
+     machine and close the issue when the work is done (in the record,
+     where the sync runs): a close deletes the machine. The machine is a
+     scratch host: keep no credential on it, and copy each result off it
+     before the close.
 
 ## Hosted sessions and worker roles (the owner's rulings, 2026-11-25 and 2026-11-27)
 
