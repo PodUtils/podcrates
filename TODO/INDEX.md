@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1186 entries: 211 open, 31 partial, 6 blocked, 938 done.**
+**1186 entries: 210 open, 31 partial, 6 blocked, 939 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 273 | 287 |
 | P2 | 105 | 11 | 4 | 498 | 618 |
-| P3 | 101 | 11 | 2 | 165 | 279 |
-| **All** | 211 | 31 | 6 | 938 | 1186 |
+| P3 | 100 | 11 | 2 | 166 | 279 |
+| **All** | 210 | 31 | 6 | 939 | 1186 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1224,7 +1224,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1734](foundation.md) | P1 | M | M5 | chore | done | a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work |
 | [T-1735](foundation.md) | P2 | S | M5 | feature | done | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |
 | [T-1736](podvm.md) | P1 | S | M6 | defect | open | `ci`: the root path of `tests/locked.rs` skips on the runner: `root-enter-confine-tests.sh` keeps AppArmor's rule on user namespaces |
-| [T-1737](podvm.md) | P3 | S | M5 | defect | open | `watch.py`: an old closed issue that the sync edits shows as `NEW issue` |
+| [T-1737](podvm.md) | P3 | S | M5 | defect | done | `watch.py`: an old closed issue that the sync edits shows as `NEW issue` |
 | [T-1738](foundation.md) | P1 | S | M5 | feature | done | `scripts/test-machine.sh` and item 7 ready for the sibling projects: the gaps of the second blind trial |
 | [T-1739](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the test of a join that is not dumpable misses its window once under load ("no try of 40 stopped the child") |
 | [T-1740](services.md) | P2 | S | M5 | defect | open | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
