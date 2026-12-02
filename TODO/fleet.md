@@ -11077,7 +11077,7 @@ finding of an error of the outputs of a call.
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11114,4 +11114,29 @@ such as podrunner then waits for no job or exits.
 
 ```sh
 cargo test -p pod-actions-workflow --all-features --test stop
+```
+
+## Done
+
+2026-12-02, commit `213eac1`. `Run::end` of
+`crates/pod-actions-workflow/src/expand.rs` ends a scope whose outputs do
+not evaluate with `failure` and no outputs, keeps the error (with the
+`uses` of the call) on the scope, and goes on to the calling job. When the
+calling job ends, the run keeps an `Ended` of `failure CALLER: ERROR` (the
+errors of its cells, joined by "; "). The new `Run::take_ended()` gives
+each such `Ended` once; `finish`, `expand` and `stop` of the last called
+job give no error for it. The README and `docs/releases/v0.88.0.md` name
+`take_ended`. The test
+`an_output_of_a_call_that_does_not_evaluate_fails_the_call_and_the_run_goes_on`
+of `tests/stop.rs` is the probe of the Premise: `finish("call/inner")` is
+`Ok`, `result("call")` is `failure`, `take_ended` gives one line that
+names `./.github/workflows/c.yml` and then none, and the run ends with
+`skipped next` and `run after`. The plant
+`actions-workflow-call-output-error-stalls` (the old `?`) is caught; the
+patch of `actions-workflow-call-outputs-dropped` is rebuilt on the new
+lines and is caught. `expand.rs` has 499 lines.
+
+```sh
+cargo test -p pod-actions-workflow --all-features --test stop
+sh scripts/plant-each.sh actions-workflow-call-output-error-stalls
 ```

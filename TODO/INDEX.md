@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1187 entries: 209 open, 31 partial, 6 blocked, 941 done.**
+**1187 entries: 208 open, 31 partial, 6 blocked, 942 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 273 | 287 |
-| P2 | 104 | 11 | 4 | 499 | 618 |
+| P2 | 103 | 11 | 4 | 500 | 618 |
 | P3 | 100 | 11 | 2 | 167 | 280 |
-| **All** | 209 | 31 | 6 | 941 | 1187 |
+| **All** | 208 | 31 | 6 | 942 | 1187 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1232,5 +1232,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1742](services.md) | P3 | S | M5 | chore | open | `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind |
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
 | [T-1760](foundation.md) | P3 | S | M5 | defect | done | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
-| [T-1780](fleet.md) | P2 | S | M8 | defect | open | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
+| [T-1780](fleet.md) | P2 | S | M8 | defect | done | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
 | [T-1850](foundation.md) | P3 | S | M5 | defect | open | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
