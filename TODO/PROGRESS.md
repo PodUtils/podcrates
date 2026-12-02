@@ -77,8 +77,7 @@ and "Discipline".
 
 First, the release `v0.88.0`: the asks that block a sibling are on `main`
 (PodUtils/podssh#376, PodUtils/static-pkgs#3, PodUtils/podvm#720 and
-#723), with the work of `pod-tpm` (T-1380, T-1381, T-1383, T-1693) when it
-lands. Then the red runs of
+#723), and the asks of PodUtils/podssh#357 and #368. Then the red runs of
 the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes), T-1900.
 `v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
 the test machines is COORD-161 (#287).
@@ -117,10 +116,7 @@ podnet's, then podssh's:
 - podssh: T-1863 (PodUtils/podssh#378); T-1103 (iroh 1.5 and its fork of
   iroh-relay); T-941 (PodUtils/podssh#319); T-1340 (a key file of `pod-tpm`
   in tpm2-openssl and in go-tpm-keyfiles against swtpm;
-  PodUtils/podssh#351); T-1380 (the `Tbs` transport of `pod-tpm` loaded at
-  run time, with a time limit), T-1381 (an owner's password in `SoftTpm`,
-  and the fallback to the kept storage key) and T-1383 (`Mint` with an
-  issuer that is not Ed25519), all of PodUtils/podssh#357; T-1693 (PodUtils/podssh#368, ask 3).
+  PodUtils/podssh#351); T-1840, T-1841.
 
 Then T-899, T-900, T-852, T-851, and T-920.
 Then the ruling "Discipline": T-692 (`pod-lab`, part 2), T-700
