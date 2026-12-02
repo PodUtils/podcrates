@@ -343,8 +343,9 @@ async fn an_aborted_exchange_closes_the_socket_and_the_local_stream_at_once() {
 
 /// The chunk of the input (PodUtils/podssh#369, T-1694): with
 /// `OperatorLimits::chunk` of `SLOW_CHUNK`, no frame carries more than 8
-/// KiB of a write of 64 KiB; by default, one frame carries more. Each byte
-/// arrives in order either way.
+/// KiB of a write of 64 KiB. The default promises no large frame: the
+/// socket can give the write in small reads (T-1868). Each byte arrives
+/// in order either way.
 #[tokio::test]
 async fn the_input_goes_in_frames_of_the_chunk_at_most() {
     for (chunk, slow) in [(pod_session::SLOW_CHUNK, true), (65536, false)] {
@@ -360,10 +361,8 @@ async fn the_input_goes_in_frames_of_the_chunk_at_most() {
             got.extend_from_slice(&f.payload);
         }
         assert_eq!(got, written, "in order");
-        assert_eq!(
-            largest <= pod_session::SLOW_CHUNK,
-            slow,
-            "a largest frame of {largest} bytes with a chunk of {chunk}"
-        );
+        if slow {
+            assert!(largest <= pod_session::SLOW_CHUNK, "a largest frame of {largest} bytes with a chunk of {chunk}");
+        }
     }
 }

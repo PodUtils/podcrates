@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1202 entries: 183 open, 31 partial, 6 blocked, 982 done.**
+**1203 entries: 183 open, 31 partial, 6 blocked, 983 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 278 | 292 |
-| P2 | 81 | 11 | 4 | 524 | 620 |
+| P2 | 81 | 11 | 4 | 525 | 621 |
 | P3 | 97 | 11 | 2 | 178 | 288 |
-| **All** | 183 | 31 | 6 | 982 | 1202 |
+| **All** | 183 | 31 | 6 | 983 | 1203 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1246,6 +1246,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1865](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes |
 | [T-1866](upkeep.md) | P2 | S | M5 | defect | done | `vmess-interop.yml` builds the test `vmess` with no feature `standin`, which the test requires |
 | [T-1867](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml`: `pin-project-lite` 0.2.17 is yanked |
+| [T-1868](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: the test of the chunk of the operator's input asks a large frame of the default, which a socket does not promise |
 | [T-1895](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
 | [T-1896](foundation.md) | P3 | S | M5 | chore | open | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | open | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |

@@ -13915,3 +13915,41 @@ cargo test -p pod-e2e -p pod-session -p pod-relay --all-features
   passed, 0 failed.
 - Not verified: the echo in podssh's own matrix (`feel-netem.yml`). The
   answer of PodUtils/podssh#369 waits for the tag.
+
+# T-1868: `pod-relay`: the test of the chunk of the operator's input asks a large frame of the default, which a socket does not promise
+
+**Source:** the full check of `main` at `a00ccdc` (2026-12-02): `reverse_operator::the_input_goes_in_frames_of_the_chunk_at_most` failed once in five runs.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The test asserted that with the default chunk one frame carries more than
+8 KiB of a write of 64 KiB. The local socket can give that write in reads
+of 8 KiB or less, so the assertion failed now and then. The default
+promises no large frame; only the bound of `SLOW_CHUNK` is a promise.
+
+## Premise
+
+- Measured: 1 failure in 5 runs before the fix, 0 in 12 after it.
+
+## Approach
+
+Assert the bound of `SLOW_CHUNK` alone; keep the check of the bytes and
+their order for both chunks.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test reverse_operator
+```
+
+## Done
+
+2026-12-02. `crates/pod-relay/tests/reverse_operator.rs`:
+`the_input_goes_in_frames_of_the_chunk_at_most` asserts the bound of
+`SLOW_CHUNK` alone; 12 runs passed. The plant `relay-t1694-chunk-unread`
+(through `tests/reverse_chunk.rs`) is caught.
