@@ -7767,7 +7767,7 @@ RUSTSEC-2026-0620.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7809,6 +7809,23 @@ reader of the crate takes no quoted word outside a call. Add
 python3 -I scripts/check-sources.py pod-manual
 cargo test -p pod-manual --all-features
 ```
+
+## Done
+
+2026-12-02, commit 83894df. The podssh block of the reader moves from
+`1e5de58` to `3d7a04ab4a18250a3378ee6eb5d87440510baa10` with the blob
+`62553122e2217034ef1992c512668c5a8f631811` (read in a local clone of
+podssh) and the comment that no port is due. The test
+`a_word_of_the_form_of_a_variable_is_no_read` has `AF_NETLINK` and
+`CAP_NET_BIND_SERVICE`; the new test
+`a_name_of_a_unit_s_families_that_a_call_reads_is_a_read` gives
+`AF_PLANTED` and `CAP_PLANTED` read by a call. The mirror answered 403 for
+a file of podssh from this host, so
+`python3 -I scripts/check-sources.py --clone PodUtils/podssh=DIR pod-manual`
+ran against a local clone of podssh: exit 0, podnet 9 files, podssh
+9 files and 1 file, 0 changes. `cargo test -p pod-manual --all-features`
+passed.
+
 
 # T-1700: `scripts/agent/watch.py`: a title `(to podvm, podcrates)` or `(to podvm and podcrates)` is not meant for podcrates
 

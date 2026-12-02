@@ -10456,7 +10456,7 @@ is_self(uses)` of `with_fix` in
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10493,6 +10493,29 @@ in that job.
 ```sh
 cargo test -p pod-manual --all-features --lib pager::tests
 ```
+
+## Done
+
+2026-12-02, commit 832acff. The nightly runs: 46411305575 (2026-11-30)
+failed the test in the i686 job only; 46725371411 (2026-12-01) passed it in
+each job of `cross`, i686 too. The i686 job runs the test at native speed
+(0.08 s), so the cause is not the emulator, and the ruling "Emulated
+nightly jobs" does not apply. The cause is a race of `run_program`: after
+the end of the pager it counted the bytes in the pipe one time
+(`FIONREAD`), then closed its second read end. A write of the feed thread
+between the count and the close found a reader, so the count was 0, the
+write passed, and the failed pager was taken as one that read all of the
+text: no text. Now the probe reads the pipe to the end of its input after
+the end of the program, so each byte that the program did not read is
+counted, on each system (Windows too). Tests:
+`a_text_that_comes_after_the_end_of_the_pager_is_not_read` (the feed after
+the end of the pager, and its control) and
+`pager_false_writes_the_text_each_time` (20 runs).
+`cargo test -p pod-manual --all-features`: 79 unit tests and 13 tests of
+`tests/clap.rs` passed; clippy clean. The plant
+`manual-t1412-failed-pager-hides-text` is caught. Not measured: the next
+nightly with the fix; the race window cannot be made on demand.
+
 
 # T-1662: `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275)
 
@@ -10949,7 +10972,7 @@ cargo test -p pod-unit --all-features
 **Milestone:** M8
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10979,4 +11002,72 @@ same way at `fromJSON(needs.X.outputs.Y)`.
 
 ```sh
 cargo test -p pod-actions-workflow --all-features
+```
+
+## Done
+
+2026-12-02, commits 54e6b7d, 5fa8957 and 1920a9b. The form is
+`Run::stop(job, result, reason) -> Result<Ended, Error>`, not an
+`Outcome` of `expand`: a dry run of podrunner needs `skipped`, and only the
+caller knows which result it needs. An error of `Run::expand` that is not
+`ErrorKind::Usage` changes nothing, so the job still waits; `stop` ends a
+waiting job whose needs are done with `failure`, `cancelled` or `skipped`
+(no `success`: the job did not run) through the same end as `finish`, so the
+end of the last job of a called workflow ends its call. A job that needs it
+sees the result: the default `success()` skips it, `always()` and
+`failure()` run it, as GitHub does; each other job goes on. `Ended` shows
+as `failure JOB: REASON` and `skipped JOB: a dry run has no outputs`.
+`plan` does not change: it stays the check that fails at the first error.
+Tests: `tests/stop.rs` (an error of one job, the jobs after it and an
+independent job; a dry run with no outputs and the control with outputs;
+the refusals of `stop`; a stopped job of a called workflow).
+`cargo test -p pod-actions-workflow --all-features`: each test passed;
+clippy clean. The plant `actions-workflow-stop-leaves-the-call` is caught.
+The answer of PodUtils/podrunner#383 waits for the tag. T-1780 is the
+finding of an error of the outputs of a call.
+
+# T-1780: `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends
+
+**Source:** the work of T-1733 (a probe of `Run::finish`).
+**Category:** defect
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+When the last job of a called workflow ends, `Run::end` evaluates
+`on.workflow_call.outputs` (`end_scope`). When that evaluation fails (for
+example `value: ${{ fromJSON('{') }}`), `finish`, `expand` (a skip) or
+`stop` gives the error, but the job is already done and the calling job
+stays `Calling`: `ready()` is empty and `is_finished()` is false. A caller
+such as podrunner then waits for no job or exits.
+
+## Premise
+
+- Measured: a probe test with a call whose output does not evaluate:
+  `finish("call/inner")` gave `InCalled { uses, Expression(Json(..)) }`,
+  then `ready` was `[]`, `is_finished` false and `result("call")` none.
+- Read: `Run::end` and `Run::end_scope` of
+  `crates/pod-actions-workflow/src/expand.rs`.
+- Not measured: what GitHub shows for an output of a called workflow
+  that does not evaluate (the calling job fails, as for each other error of
+  a job).
+
+## Approach
+
+1. In `Run::end`, an error of `end_scope` ends the scope with `failure`
+   and no outputs, and the end goes on to the calling job, so the run
+   goes on.
+2. Give the error to the caller as the reason of the end of the calling
+   job (an `Ended` of `failure CALLER: REASON`), not as an error of the
+   call of `finish`, `expand` or `stop` for a different job.
+3. Tests: the probe above ends with `call` failed and the job after it
+   expanded; a plant that keeps the old stall.
+
+## Prove
+
+```sh
+cargo test -p pod-actions-workflow --all-features --test stop
 ```
