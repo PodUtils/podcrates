@@ -4867,6 +4867,7 @@ dependencies = [
  "pod-extract",
  "pod-hostprobe",
  "pod-testkit",
+ "rustix",
  "ruzstd",
  "sha2 0.11.1",
  "socket2",

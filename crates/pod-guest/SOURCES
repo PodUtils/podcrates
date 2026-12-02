@@ -62,3 +62,11 @@ file 19b952ed2cd3022869d1e85bca3b23f231040618 crates/podvm/src/machine/guest/dis
 file 4509d9b001756eaacb48f416b68664cc2662cb2a crates/podvm/src/machine/guest/disk/inode.rs -> crates/pod-guest/src/ext4/inode.rs
 file 7a8bb7bc16748967eab3298857bda29db1583bbe crates/podvm/src/machine/guest/disk/tree.rs -> crates/pod-guest/src/ext4/tree.rs
 file 1a3d91e0bba5a693885a5097c53172ac6edb869c crates/podvm/src/machine/guest/disk/image_tests.rs -> crates/pod-guest/src/ext4/tests_image.rs
+# T-1677 (PodUtils/podvm#705 ask 2): the qcow2 writer of a raw disk. The
+# errors are a Failure, not a String; `SEEK_DATA` and `SEEK_HOLE` go
+# through rustix, as the crate has no unsafe code. Of
+# `crates/podvm/src/incus/vm/tests.rs` the reader `read_qcow2` and the
+# qcow2 half of `the_disk_of_a_vm_holds_the_image_the_agent_and_room`
+# came (`src/qcow2/tests.rs`); the decisions of `--podvm-vm` and the build
+# of its disk stay in podvm, with that file.
+file 65a8ac34ae237b476b3ba0b16d748f25b6881d7c crates/podvm/src/incus/vm/qcow2.rs -> crates/pod-guest/src/qcow2.rs crates/pod-guest/src/qcow2/tests.rs
