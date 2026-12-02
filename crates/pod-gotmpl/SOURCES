@@ -1,0 +1,14 @@
+# The files of this crate that came from another repository
+# (docs/design.md, section 9). scripts/check-sources.py compares each
+# with the default branch of its repository.
+
+repo PodUtils/podvm 2497a2641f11421a69dc978ca7c69f955a5944db
+# The engine of docker's `--format` templates (PodUtils/podvm#703, T-1675).
+# podvm's wiring of the verbs (`ps`, `images`, `inspect`, `system info`)
+# stays in podvm.
+dir crates/podvm/src/format
+file 4028259b53903693cee3d09befb902e38496a736 crates/podvm/src/format.rs -> crates/pod-gotmpl/src/lib.rs
+file 1e219208b35588a3101e18efc5888572a14380e3 crates/podvm/src/format/eval.rs -> crates/pod-gotmpl/src/eval.rs
+file a85cdd9da4748ef495e707937edf16fab37b427c crates/podvm/src/format/parse.rs -> crates/pod-gotmpl/src/parse.rs
+file 97f76f45302a225c68631527b6536d37d0905af7 crates/podvm/src/format/table.rs -> crates/pod-gotmpl/src/table.rs
+file ed5af7d1bb5a7270559d9dac99b6d744b9205406 crates/podvm/src/format/tests.rs -> crates/pod-gotmpl/src/tests.rs
