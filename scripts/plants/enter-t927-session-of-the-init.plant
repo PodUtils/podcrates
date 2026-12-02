@@ -1,0 +1,8 @@
+# pod-enter: the child takes the session and the terminal before the split
+# of a PID namespace: the init leads the session, and the payload, pid 2,
+# does not (T-927, PodUtils/podvm#584).
+ENTRY=T-927
+GROUP=enter
+EXPECT='the payload leads no session of its own'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800

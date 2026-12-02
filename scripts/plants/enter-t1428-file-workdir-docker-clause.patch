@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/workdir.rs b/crates/pod-enter/src/workdir.rs
+index f84d0a0..2a4e45c 100644
+--- a/crates/pod-enter/src/workdir.rs
++++ b/crates/pod-enter/src/workdir.rs
+@@ -71,7 +71,7 @@ pub(crate) fn refuse_workdir(
+     };
+     // Only a missing directory is one that docker could make: not a file.
+     let clause = match (kind, made) {
+-        (Miss::Walk(ResolveKind::Absent), Some(WorkdirMade::ByDocker)) => {
++        (Miss::Walk(ResolveKind::Absent) | Miss::NotDir, Some(WorkdirMade::ByDocker)) => {
+             ": docker creates it, and the entry refuses it instead"
+         }
+         _ => "",

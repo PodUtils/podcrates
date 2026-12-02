@@ -1,12 +1,19 @@
+diff --git a/crates/pod-enter/src/confine.rs b/crates/pod-enter/src/confine.rs
+index 841e04a..8de67df 100644
 --- a/crates/pod-enter/src/confine.rs
 +++ b/crates/pod-enter/src/confine.rs
-@@ -49,10 +49,6 @@
+@@ -52,15 +52,6 @@ pub(crate) fn compile(
      let Some(spec) = &plan.confine else { return Ok(None) };
      let abi = pod_confine::check()?;
      let mut compiled = match root {
--        Some(r) if !plan.volumes.is_empty() || upper.is_some_and(|u| u.path.is_some()) => {
+-        Some(r) if !plan.volumes.is_empty() || !plan.tmpfs.is_empty() || upper.is_some_and(|u| u.path.is_some()) => {
 -            let view = View::new(r, plan, upper);
--            spec.compile_by(abi, |path| open_through(&view, r, path))?
+-            // The child mounts each tmpfs, and makes a working directory in
+-            // it, before it opens the paths of the rules.
+-            let in_tmpfs = |path: &str| crate::ns_tmpfs::holds(plan, path);
+-            spec.compile_by(abi, |path| {
+-                if in_tmpfs(path) { sys::fcntl(r.fd(), sys::F_DUPFD_CLOEXEC, 0) } else { open_through(&view, r, path) }
+-            })?
 -        }
          Some(r) => spec.compile_in(abi, r.fd())?,
          None => spec.compile(abi)?,

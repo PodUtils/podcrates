@@ -15551,7 +15551,7 @@ hold is T-1430. Commit: see `git log` for T-1389.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15588,6 +15588,24 @@ exists in the view of the payload.
 ```sh
 cargo test -p pod-enter --all-features --test userns tmpfs
 ```
+
+## Done
+
+2026-12-02. Commit `6aee379` (the code and the test), and the commit of
+the plants and this record.
+
+- `confine::compile` takes the view of the volumes also where the plan has
+  a tmpfs; a rule path at or under a tmpfs of the plan
+  (`ns_tmpfs::holds`) opens the root of the image for the check of the
+  type. The child mounts the tmpfs and makes the working directory there
+  before `Compiled::open_paths`, so the rule holds the tmpfs.
+- `tests/userns/tmpfs.rs` (`confined`, run by
+  `scripts/ci/userns-tests.sh`), as root and as uid 65534: an image with no
+  `/work`, a tmpfs `/work` and a write rule on it: the write passes, a
+  write to `/tmp` fails; a rule on the working directory `/work/sub`, which
+  the child makes, holds too.
+- Plant `enter-t1430-rule-on-a-tmpfs-refused` (each path in the image):
+  caught, "a rule on the tmpfs /work as root".
 
 # T-1391: A pinned static `mkfs.erofs` for a rootless disk image from a streamed OCI tar (PodUtils/podvm#668)
 
@@ -15801,7 +15819,7 @@ cargo test -p pod-enter --all-features workdir
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15822,6 +15840,25 @@ Give the file case its own value (a variant `NotDir`, or a field of `Absent`), s
 ```sh
 cargo test -p pod-enter --all-features workdir
 ```
+
+## Done
+
+2026-12-02. Commit `359f995` (the code and the tests), and the commit of
+the plants and this record.
+
+- `workdir::Miss` (private): `Walk(ResolveKind)` or `NotDir`;
+  `workdir::miss` gives `NotDir` where the walk to a directory gave
+  `Absent` and the path resolves to a file (`abi::resolve_in`).
+  `workdir_kind` and `userland_workdir` give it to `refuse_workdir`. A
+  file says "is not a directory in the image" (or "in the volume") with no
+  docker clause in each form of `WorkdirMade`. The public `ResolveKind`
+  does not change (call C1042), so no `match` of podvm needs an arm.
+- Tests: `a_file_as_the_workdir_has_no_docker_clause_in_each_form` (both
+  forms, and the check of the plan with `/f/`), and a file of a volume in
+  `ns_volume::tests`.
+- Plant `enter-t1428-file-workdir-docker-clause`: caught. The plants
+  `enter-workdir-clause-always` and `enter-confine-volume-in-the-image`
+  follow the changed code (both caught or applying).
 
 # T-1500: `pod-guest`: `ext4::write_empty`, an empty ext4 file system in a sparse file with no tool of the host (PodUtils/podvm#680)
 
@@ -18210,7 +18247,7 @@ python3 -I scripts/agent/watch.py --self-test
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18241,3 +18278,26 @@ host can miss each of its 40 tries. A flaky gate stops a release.
 ```sh
 for i in $(seq 1 50); do cargo test -p pod-enter --all-features --test locked || break; done
 ```
+
+## Done
+
+2026-12-02. Commit `e7a8b96` (the test), and the commit of this record.
+
+- `tests/locked/join_dump.rs`: the thread of the join puts on itself a
+  seccomp filter that stops `execve` and `execveat` for a user
+  notification (`no_new_privs` of the thread alone). The child of the join
+  gets the filter, and stops at its first exec, after its join. The test
+  process reads the notification, checks that the child is in the user
+  namespace of the run or not readable (`EACCES`), asks the payload of the
+  run to walk from it, and only then lets each exec go on
+  (`SECCOMP_USER_NOTIF_FLAG_CONTINUE`). No try and no SIGSTOP: the window
+  stays open until the check ends. Not the hook of the Approach: no change
+  of the crate is necessary (call C1041).
+- Proof: 50 runs of the binary of `--test locked` as root (each path:
+  host root, uid 65534 in the user namespace of the rung, uid 0 of a user
+  namespace of one id and of a range), each with the 4 lines of the case
+  `ok`, while `cargo` built `pod-enter` (the tests of T-927 and T-1430):
+  `done fail=0 runs=50`.
+- The plant `enter-t1635-join-dumpable` is caught on each path ("the
+  payload of the run walked from a descriptor of the join to a host
+  file").

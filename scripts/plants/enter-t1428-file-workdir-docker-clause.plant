@@ -1,0 +1,8 @@
+# pod-enter: a file where the working directory should be says "docker
+# creates it" for `docker run`, which is false: docker fails on it too
+# (T-1428).
+ENTRY=T-1428
+GROUP=enter
+EXPECT='a_file_as_the_workdir_has_no_docker_clause_in_each_form'
+RUN='cargo test -p pod-enter --all-features --lib a_file_as_the_workdir'
+LIMIT=1200
