@@ -1,0 +1,7 @@
+# The carry seals MAX_DATA bytes in one message whatever the chunk of the
+# channel: a key's echo waits behind a message of 64 KiB on a slow link
+# (T-1694, PodUtils/podssh#369).
+ENTRY=T-1694
+GROUP=e2e
+EXPECT='with messages of 8 KiB'
+RUN='cargo test -p pod-e2e --all-features --test chunk'

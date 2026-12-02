@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/pump/up.rs b/crates/pod-session/src/pump/up.rs
+index 9de2fb4..3c78b23 100644
+--- a/crates/pod-session/src/pump/up.rs
++++ b/crates/pod-session/src/pump/up.rs
+@@ -79,7 +79,7 @@ where
+         waits.up(UpWait::Done);
+         return None;
+     }
+-    let mut buf = vec![0u8; watch.chunk()];
++    let mut buf = vec![0u8; 32 * 1024];
+     loop {
+         let space = loop {
+             // Asked for before the check, so that an `ACK` between the two is

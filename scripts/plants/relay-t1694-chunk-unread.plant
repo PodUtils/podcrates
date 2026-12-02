@@ -1,0 +1,8 @@
+# The node reads CHUNK_BYTES of a local side for each frame whatever the
+# chunk of its settings: a key's echo waits behind a frame of 64 KiB on a
+# slow link (T-1694, PodUtils/podssh#369).
+ENTRY=T-1694
+GROUP=relay
+EXPECT='no frame of more than 8 KiB'
+RUN='cargo test -p pod-relay --all-features --test reverse_chunk'
+LIMIT=1800
