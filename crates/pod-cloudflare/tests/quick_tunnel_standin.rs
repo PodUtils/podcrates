@@ -44,7 +44,8 @@ fn quick_tunnel_standin_serves_a_visitor_over_http2() {
     // after leg 0 register in the background: a slow host can show more
     // than one registration here, each with its own index.
     let registrations = standin.edge.registrations.lock().unwrap().clone();
-    let ha = usize::from(standin.config(Service::HelloWorld).ha_connections);
+    let ha = usize::from(standin.config(Service::HelloWorld).connections());
+    assert_eq!(ha, 1, "one edge connection of a quick tunnel, as cloudflared");
     assert!((1..=ha).contains(&registrations.len()), "{registrations:?}");
     let mut indexes: Vec<u8> = registrations.iter().map(|r| r.conn_index).collect();
     indexes.sort_unstable();

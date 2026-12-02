@@ -87,7 +87,7 @@ impl TunnelBuilder {
     }
 
     pub fn ha_connections(mut self, count: u8) -> Self {
-        self.config.ha_connections = count.clamp(1, 8);
+        self.config.ha_connections = Some(count.clamp(1, 8));
         self
     }
 
@@ -167,13 +167,14 @@ impl Tunnel {
     /// start to serve.
     pub async fn start(self) -> Result<TunnelHandle> {
         let host = self.host;
+        let ha_connections = self.config.connections();
         let Config {
             service_url,
             user_agent,
             credentials,
             protocol,
             transport,
-            ha_connections,
+            ha_connections: _,
             reconnect,
             ingress,
             verify,

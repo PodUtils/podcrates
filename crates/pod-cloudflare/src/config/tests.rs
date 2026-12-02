@@ -95,7 +95,7 @@ fn load_file_reads_a_cloudflared_config() {
     )
     .unwrap();
     let config = load_file(&path).unwrap();
-    assert_eq!(config.ha_connections, 3);
+    assert_eq!((config.ha_connections, config.connections()), (Some(3), 3));
     assert!(matches!(config.protocol, Protocol::Http2));
     assert_eq!(config.ingress.rules.len(), 2);
     assert_eq!(config.ingress.rules[0].hostname.as_deref(), Some("a.example.com"));
@@ -351,6 +351,21 @@ fn a_credentials_file_error_names_the_field() {
     let err = parse_credentials_file(&path).unwrap_err().chain();
     assert!(err.contains("TunnelID"), "{err}");
     assert!(!err.contains("not JSON"), "{err}");
+}
+
+/// A quick tunnel opens one edge connection by default, as cloudflared; a
+/// named tunnel two; a value of the caller stays (PodUtils/podnet#802,
+/// ask 2).
+#[test]
+fn the_edge_connections_follow_the_kind_of_the_tunnel() {
+    let quick = Config::default();
+    assert_eq!((quick.ha_connections, quick.connections()), (None, 1));
+    let named = Config { credentials: Credentials::Token("x".into()), ..Config::default() };
+    assert_eq!(named.connections(), 2);
+    let two = Config { ha_connections: Some(2), ..Config::default() };
+    assert_eq!(two.connections(), 2);
+    let one = Config { ha_connections: Some(1), ..named };
+    assert_eq!(one.connections(), 1);
 }
 
 // A file value out of range is an error, not a silent clamp.
