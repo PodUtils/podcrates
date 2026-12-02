@@ -207,23 +207,17 @@ fn a_passed_descriptor_takes_the_place_of_no_rule() {
 
 /// A descriptor that the child puts onto the number of the readiness pipe
 /// does not take its place: a step that fails in the child is still a
-/// refusal, not a payload that seems to start. A hard limit over the
-/// limit of the caller is the step that fails.
+/// refusal, not a payload that seems to start. A soft limit over the hard
+/// one is the step that fails: the child sets it after the passes and the
+/// root change (`limits::apply`). A hard limit over the one of the caller
+/// fails before the passes (`limits::raise_hard`), and such a step cannot
+/// find either defect.
 fn a_passed_descriptor_takes_the_place_of_no_pipe() {
     let (_, hard) = k::prlimit(Resource::Nofile.number()).unwrap();
-    let root_user = pod_testkit::host::root().is_ok();
-    let nr_open = std::fs::read_to_string("/proc/sys/fs/nr_open").ok().and_then(|t| t.trim().parse::<u64>().ok());
-    let over = match (root_user, nr_open) {
-        (true, Some(n)) => n + 1,
-        (false, _) if hard != pod_enter::limits::INFINITY => hard + 1,
-        _ => {
-            skip_line("no limit of RLIMIT_NOFILE is over the limit of this process");
-            return;
-        }
-    };
+    assert_ne!(hard, pod_enter::limits::INFINITY, "the kernel gives RLIMIT_NOFILE no infinite hard limit");
     let d = dir("pipe");
     let mut p = plan(vec!["/bin/true".into()], None);
-    p.limits = vec![Limit { resource: Resource::Nofile, soft: over, hard: over }];
+    p.limits = vec![Limit { resource: Resource::Nofile, soft: pod_enter::limits::INFINITY, hard }];
     let m = Maps::of_root(&text(&d));
     // The root descriptor above 3 and 4, the numbers of the pipes of `run`.
     let null = k::CBuf::new("/dev/null").unwrap();
@@ -235,13 +229,17 @@ fn a_passed_descriptor_takes_the_place_of_no_pipe() {
     let argv = vec!["/bin/true".to_string()];
     let e = run(&mut p, 2, |p| spawn_userland(&root, p, &m, argv, "userland", None, &mut std::io::sink()));
     let e = e.expect_err("the payload seemed to start");
-    assert!(e.contains("setrlimit(RLIMIT_NOFILE): EPERM"), "{e}");
+    assert!(e.contains("setrlimit(RLIMIT_NOFILE): EINVAL"), "{e}");
     // A descriptor onto the number of the root: the root moves clear of it
-    // (T-691), and the child gets to the limit, which still refuses.
-    p.fds.pass = vec![(root.fd(), 0)];
+    // (T-691), and the child gets to the limit, which still refuses. The
+    // passed file is `/dev/null`, not a descriptor of the caller that can
+    // be closed.
+    let file = k::open(&null, k::O_RDONLY | k::O_CLOEXEC, 0).unwrap();
+    p.fds.pass = vec![(root.fd(), file)];
     let e = spawn_userland(&root, &p, &m, vec!["/bin/true".into()], "userland", None, &mut std::io::sink());
+    let _ = k::close(file);
     let e = e.expect_err("the payload seemed to start").to_string();
-    assert!(e.contains("setrlimit(RLIMIT_NOFILE): EPERM"), "{e}");
+    assert!(e.contains("setrlimit(RLIMIT_NOFILE): EINVAL"), "{e}");
     let _ = std::fs::remove_dir_all(d);
 }
 

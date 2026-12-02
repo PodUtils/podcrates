@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1179 entries: 225 open, 31 partial, 6 blocked, 917 done.**
+**1180 entries: 221 open, 31 partial, 6 blocked, 922 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 12 | 9 | 0 | 264 | 285 |
+| P1 | 7 | 9 | 0 | 269 | 285 |
 | P2 | 112 | 11 | 4 | 489 | 616 |
-| P3 | 101 | 11 | 2 | 162 | 276 |
-| **All** | 225 | 31 | 6 | 917 | 1179 |
+| P3 | 102 | 11 | 2 | 162 | 277 |
+| **All** | 221 | 31 | 6 | 922 | 1180 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1166,11 +1166,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1641](podvm.md) | P3 | S | M6 | defect | done | `pod-enter`: the small defects of the lock and of the read-only root (EINTR, SIGPIPE, the proc of the maps, the ambient set, the recursive bind) and the cases that the tests lack |
 | [T-1650](upkeep.md) | P1 | M | M8 | chore | done | agent tooling: the start, the watchers and the role table for Gemini / Antigravity Cloud (PodUtils/podnet#799) |
 | [T-1651](upkeep.md) | P3 | S | M8 | chore | open | CI and `scripts/agent/check.sh`: lint each workflow with a pinned actionlint |
-| [T-1652](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: `ns_user::tests::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` fails on the runners of GitHub and in each emulated nightly job |
-| [T-1653](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: `userland::runpath::tests::the_platform_of_glibc_follows_its_rule` gives no platform on the x86_64 runner and the arm64 nightly job |
+| [T-1652](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: `ns_user::tests::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` fails on the runners of GitHub and in each emulated nightly job |
+| [T-1653](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: `userland::runpath::tests::the_platform_of_glibc_follows_its_rule` gives no platform on the x86_64 runner and the arm64 nightly job |
 | [T-1654](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs |
 | [T-1655](fleet.md) | P2 | S | M8 | defect | open | `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job |
-| [T-1656](podvm.md) | P1 | S | M6 | defect | open | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
+| [T-1656](podvm.md) | P1 | S | M6 | defect | done | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
 | [T-1657](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
 | [T-1658](upkeep.md) | P1 | M | M5 | chore | done | `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner |
 | [T-1659](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org |
@@ -1212,9 +1212,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
 | [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
 | [T-1697](foundation.md) | P1 | S | M0 | feature | done | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |
-| [T-1698](foundation.md) | P1 | S | M5 | feature | open | the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3) |
-| [T-1699](foundation.md) | P1 | S | M5 | chore | open | a blind trial of the test-machine request: a worker with the documents alone asks for a machine and builds on it (#279) |
+| [T-1698](foundation.md) | P1 | S | M5 | feature | done | the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3) |
+| [T-1699](foundation.md) | P1 | S | M5 | chore | done | a blind trial of the test-machine request: a worker with the documents alone asks for a machine and builds on it (#279) |
 | [T-1700](upkeep.md) | P2 | S | M0 | defect | done | `scripts/agent/watch.py`: a title `(to podvm, podcrates)` or `(to podvm and podcrates)` is not meant for podcrates |
+| [T-1710](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the raise of a hard limit and the final limits report the same step, so a refusal does not tell which call failed |
 | [T-1720](upkeep.md) | P2 | M | M5 | chore | open | Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5 |
 | [T-1730](podvm.md) | P1 | S | M6 | defect | open | `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1) |
 | [T-1731](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |

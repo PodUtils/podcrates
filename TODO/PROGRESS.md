@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1179 entries: 225 open, 31 partial, 6 blocked, 917 done.
+`TODO/INDEX.md` holds 1180 entries: 221 open, 31 partial, 6 blocked, 922 done.
 
 ## State
 
@@ -9,13 +9,13 @@
   `ghcr.io/podutils`. The `main` of each consumer names `v0.86.0`; its
   hand-off COORD-158 (#272) and COORD-157 (#263, T-1387) are closed.
 - `v0.87.0` is prepared on `main` (`docs/releases/v0.87.0.md`) and has no
-  tag. The block of #274 stopped at `ci` 46000837884: two tests of
-  `pod-enter` fail on the runner (T-1652, T-1653), and `plants` missed two
-  plants (T-1656). Fix them, then run the gates and the release: dispatch
-  directly when the probe of the session passes, else open the next
-  `[gh action] requested` (`docs/maintenance.md`, "A run of a workflow").
+  tag. The block of #274 stopped at `ci` 46000837884 (T-1652, T-1653) and
+  `plants` (T-1656); the three are fixed on `main`, proved as a user with
+  no root and on a test machine of the fleet (#280). Run the gates, then
+  the release: the probe of the session passes, so dispatch directly
+  (`docs/maintenance.md`, "A run of a workflow").
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
-  T-1652, T-1653, T-1654, T-1655; riscv64 meets its time limit: T-916,
+  T-1654, T-1655; riscv64 meets its time limit: T-916,
   T-938). Fixed on `main`, each waiting for its next run: `deny.yml`
   (T-1657; the ignore of RUSTSEC-2026-0620 for 4.1.3 waits for T-1720);
   `upstream.yml` (T-1658, T-1659; the block of `pod-manual`: T-1750);
@@ -75,8 +75,9 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the red runs of the State: T-1652, T-1653 and T-1656 (they stop
-`v0.87.0`), then T-1654, T-1655, T-1750, T-1741, T-1740.
+First, the release `v0.87.0`: its red gates are fixed on `main`; run the
+gates and the release. Then the red runs of the
+State: T-1654, T-1655, T-1750, T-1741, T-1740.
 Then, in podcrates:
 the red nightly (T-916, T-938), the macOS job of `ci` (T-1325), T-1159 (the
 ruling "A close by hand": `scripts/issue-sync.py` does not open again an
@@ -88,8 +89,7 @@ PodUtils/podrunner#383); then the
 entries that a need of githome or cfb names for their CI: T-106 (partial;
 cfb's A-X-18 waits for cfb's answer on #223, call C792). Then cfb's asks
 that podssh takes (call C782, PodUtils/podssh#316): T-112, T-110, T-111,
-T-117. Then T-1697, T-1698 and T-1699 (the test-machine requests, #279); T-1734
-and T-1735 when the fleet side answers `Landed:` on #279. Then
+T-117. Then T-1734 and T-1735 (the test-machine requests, #279) when the fleet side answers `Landed:` on #279. Then
 T-1696 (`cargo todo archive`, the ruling "Record archive").
 Then the owner's proposals (the ruling "Q26: the proposals #275 to
 #278"): T-1664, T-1665 (`pod-broker`), T-1668 (the installers), T-1669 and

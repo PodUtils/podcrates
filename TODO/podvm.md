@@ -17365,7 +17365,7 @@ sh scripts/ci/root-enter-confine-tests.sh
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17406,6 +17406,26 @@ release `v0.87.0`.
 cargo test -p pod-enter --all-features --lib ns_user::tests
 ```
 
+## Done
+
+2026-12-02. Commits `245bb70` (the fix and the tests) and `c57d369` (the
+patch of the plant `enter-t1560-no-lock` on the new context).
+
+- Cause: `ns_lock::nested_for` returned `Ok(None)` for a caller whose
+  effective uid is not 0 before it read the ids of the plan. The runners
+  and the emulated nightly jobs run the tests as a user that is not root
+  (uid 1001); the host of the session ran them as root. Reproduced on the
+  host of the session as uid 65534 (`setpriv`), and on a Debian 13 machine
+  as uid 1000 (the lead).
+- Fix: the ids that the kernel cannot map are refused before the read of
+  the effective uid, for each caller. The test
+  `a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` stays as
+  it is.
+- Result: `cargo test -p pod-enter --all-features --lib ns_user::tests`
+  gives 9 passed; the whole lib suite gives 297 passed, 0 failed, as root
+  and as uid 65534.
+- Not verified: the runner itself. The run of `ci` follows the push.
+
 # T-1653: `pod-enter`: `userland::runpath::tests::the_platform_of_glibc_follows_its_rule` gives no platform on the x86_64 runner and the arm64 nightly job
 
 **Source:** `ci` 46000837884 at `04c5d29d` (2026-11-27, job `test`; the gates of #274); `nightly.yml` 46411305575 at `04c5d29d` (2026-11-30, the jobs `cross`), job `cross (aarch64-unknown-linux-musl, arm64)`.
@@ -17413,7 +17433,7 @@ cargo test -p pod-enter --all-features --lib ns_user::tests
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17451,6 +17471,32 @@ The arm64 job gives `Some("aarch64")` on the right. The test is new in
 ```sh
 cargo test -p pod-enter --all-features --lib userland::runpath::tests
 ```
+
+## Done
+
+2026-12-02. Commit `245bb70`.
+
+- Cause: not glibc. The test
+  `ns_join::tests::a_join_of_this_process_enters_no_owner_first` called
+  `Join::enter` in the test process, and `enter` makes its process not
+  dumpable. The files of `/proc/self` then belong to root, and
+  `at_platform` could not open `/proc/self/auxv` and `/proc/self/mem` as
+  a user that is not root. A filter on `userland::runpath::tests` alone
+  does not run the join test, so it passed. Reproduced as uid 65534 here
+  and as uid 1000 on a Debian 13 machine (the lead): the two tests alone
+  with `--test-threads=1` give the failure. The same cause failed
+  `the_tokens_agree_with_the_loader_of_the_host` on that machine.
+- Fix: the test of the join calls `enter` in a forked child, and checks
+  that the test process stays dumpable. `at_platform` reads
+  `AT_PLATFORM` with `getauxval(3)`, with no file of `/proc`: an entry
+  that is not dumpable gets its platform, and under qemu-user the string
+  is the one of the guest.
+- Result: `cargo test -p pod-enter --all-features --lib
+  userland::runpath::tests` gives 9 passed; the platform test passes as
+  uid 65534 in a process that is not dumpable.
+- Not verified: the runner itself, and the arm64 job under qemu-user (no
+  emulator in this session). The run of `ci` and the next nightly follow
+  the push.
 
 # T-1654: `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs
 
@@ -17504,7 +17550,7 @@ cargo test -p pod-enter --all-features --lib ns_tmpfs::tests
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17544,6 +17590,28 @@ root).
 ```sh
 sh scripts/plant-each.sh --apply
 ```
+
+## Done
+
+2026-12-02. Commit `245bb70`.
+
+- Cause: not a skip of the runner. Since `limits::raise_hard` (T-1638),
+  the child raises a hard limit first, before the passes and the root
+  change. The test `a_passed_descriptor_takes_the_place_of_no_pipe` set a
+  hard limit over the one of the caller, so the child failed at the
+  raise, with the same words, before either planted step. Each host
+  misses the two plants: the test has no skip on that path. At `fef697f`
+  the host of the session (root) gives "0 caught, 2 missed or stale".
+- Fix: the test sets a soft limit over the hard one. The child refuses it
+  with `EINVAL` in `limits::apply`, after the passes and the root change.
+  The pass onto the number of the root takes a descriptor of `/dev/null`,
+  not descriptor 0 of the caller, which can be closed. The test has no
+  branch for root and no skip. T-1710 gives the raise its own step.
+- Result: `sh scripts/plant-each.sh --apply` gives 0 stale;
+  `sh scripts/plant-each.sh enter-pipe-on-a-passed-number
+  enter-pass-onto-the-root` gives 2 caught; `--test confine` gives 17
+  passed as root and as uid 65534.
+- Not verified: the runner itself. The run of `plants` follows the push.
 
 # T-1672: `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697)
 
@@ -17929,4 +17997,44 @@ the chroot, gives it to each path.
 
 ```sh
 cargo test -p pod-enter --all-features --test confine
+```
+
+# T-1710: `pod-enter`: the raise of a hard limit and the final limits report the same step, so a refusal does not tell which call failed
+
+**Source:** the work of T-1656 (2026-12-02).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The child reports step 12 for `limits::raise_hard` (the first step, before
+the join, the passes and the root change) and for `limits::apply` (after
+the root change, before the exec). `status::step_failure` gives
+`setrlimit(RESOURCE): ERRNO` for both. A refusal thus does not tell
+whether the child failed before or after the passes and the root change.
+The plants of T-108 did not find their defects for this reason: the test
+failed at the raise, before each planted step, with the same words.
+
+## Premise
+
+- Read: `crates/pod-enter/src/launch.rs` (the two calls of `report_at(12,
+  ...)`), `crates/pod-enter/src/limits.rs`, `crates/pod-enter/src/status.rs`.
+- Not measured: whether a consumer reads the words of step 12.
+
+## Approach
+
+1. Give the raise of a hard limit its own step byte and its own words
+   (`raising the hard limit of RLIMIT_NOFILE to N`), with a free byte of
+   the table of steps.
+2. Keep step 12 for `limits::apply`.
+3. A unit test of `status` gives the words of each of the two steps.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib status
+cargo test -p pod-enter --all-features --test locked
 ```

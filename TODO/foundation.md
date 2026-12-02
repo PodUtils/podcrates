@@ -4605,7 +4605,7 @@ module `watch` (`-I` puts no script directory on the path).
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4644,6 +4644,10 @@ sh scripts/test-machine.sh --self-test
 shellcheck scripts/test-machine.sh
 ```
 
+## Done
+
+2026-12-02, commits c91fc7a and 5d19db1. `scripts/test-machine.sh` (`setup`, `request`, `wait`, `ssh`, `--self-test`: 19 checks pass; shellcheck clean), `scripts/cloud-setup.sh --test-machine`, and item 7 of `docs/session-protocol.md`. The blind trial of T-1699 found one defect (the form `*.DOMAIN,DOMAIN` of the gateway's `known_hosts`); `known_ok` takes it, with self-tests. Test: `sh scripts/test-machine.sh --self-test`.
+
 # T-1699: a blind trial of the test-machine request: a worker with the documents alone asks for a machine and builds on it (#279)
 
 **Source:** #279; the owner, 2026-12-02 (a blind test agent uses the setup, asks for a machine and does real work on it).
@@ -4651,7 +4655,7 @@ shellcheck scripts/test-machine.sh
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4683,6 +4687,10 @@ sh scripts/test-machine.sh ssh eph-NAME 'uname -a'
 
 The report of the worker gives the issue, the time to the reply, the
 commands and their output on the machine.
+
+## Done
+
+2026-12-02. A blind worker with item 7 and the script alone filed #280 (m VM): 346 s to `Ready:`, the first login with the key of `pubkey` and no approval. Its gaps went into T-1698 (the `known_hosts` form, the URL, the needs, the fields and the exit codes of `wait`) and into the asks on #279 (comment 7342321520). On the machine, the tests of `pod-enter` as uid 1000 gave the failures of the runner, which led to the causes of T-1652 and T-1653. Test: `sh scripts/test-machine.sh ssh eph-NAME 'uname -a'` (run on `eph-12021004-09a1`).
 
 # T-1734: a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work
 

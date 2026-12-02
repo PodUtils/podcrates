@@ -111,5 +111,21 @@ fn a_join_of_this_process_enters_no_owner_first() {
     let step = ns_setup_step(NS_JOIN_OWNER_STEP);
     assert_eq!(step, Some("setns(the owner of the mount namespace of the run, CLONE_NEWUSER)"));
     let with = Join { owner: Some(-1), ..Join { pidfd: -1, overlay: false, user: true, pid: false, owner: None } };
-    assert_eq!(with.enter(), Err((NS_JOIN_OWNER_STEP, sys::EBADF)), "the owner comes first");
+    // `enter` makes its process not dumpable: it runs in a child. In the
+    // test process, the files of `/proc/self` then belong to root, and a
+    // test of a caller that is not root cannot read them.
+    match unsafe { sys::clone_fork(sys::SIGCHLD) } {
+        Ok(0) => sys::exit_group(i32::from(with.enter() != Err((NS_JOIN_OWNER_STEP, sys::EBADF)))),
+        Ok(pid) => {
+            let mut st = 0i32;
+            sys::wait4(pid, &mut st).unwrap();
+            assert_eq!(st, 0, "the owner does not come first: the child ended with the status {st:#x}");
+        }
+        Err(e) => panic!("fork: {e:?}"),
+    }
+    let dumpable = unsafe { sys::sys(sys::SYS_PRCTL, [PR_GET_DUMPABLE, 0, 0, 0, 0, 0]) };
+    assert_eq!(dumpable, Ok(1), "the test process is not dumpable");
 }
+
+/// `prctl(PR_GET_DUMPABLE)`.
+const PR_GET_DUMPABLE: u64 = 3;

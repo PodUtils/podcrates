@@ -224,25 +224,27 @@ pub fn glibc_platform(cpuinfo: &str, glibc_2_26: bool, at_platform: fn() -> Opti
     at_platform()
 }
 
-/// The `AT_PLATFORM` string of this process: its address from
-/// `/proc/self/auxv`, its bytes from `/proc/self/mem`. `None` where the
-/// kernel gives none (riscv64) or a read fails.
+/// The `AT_PLATFORM` string of this process, from `getauxval(3)` of the C
+/// library. `None` where the kernel gives none (riscv64). No file of
+/// `/proc` is read: a process that is not dumpable cannot open
+/// `/proc/self/auxv` or `/proc/self/mem` with no capability, and under
+/// qemu-user `/proc/self/mem` is the memory of the host process.
 pub fn at_platform() -> Option<String> {
-    use std::os::unix::fs::FileExt;
-    const AT_PLATFORM: u64 = 15;
-    let auxv = std::fs::read("/proc/self/auxv").ok()?;
-    let word = std::mem::size_of::<usize>();
-    let value = |b: &[u8]| -> u64 {
-        let mut w = [0u8; 8];
-        w[..word].copy_from_slice(b);
-        if word == 8 { u64::from_ne_bytes(w) } else { u64::from(u32::from_ne_bytes([w[0], w[1], w[2], w[3]])) }
-    };
-    let at =
-        auxv.chunks_exact(2 * word).map(|p| (value(&p[..word]), value(&p[word..]))).find(|(k, _)| *k == AT_PLATFORM)?.1;
-    let mut buf = [0u8; 64];
-    let n = std::fs::File::open("/proc/self/mem").ok()?.read_at(&mut buf, at).ok()?;
-    let end = buf[..n].iter().position(|c| *c == 0)?;
-    String::from_utf8(buf[..end].to_vec()).ok().filter(|s| !s.is_empty())
+    use core::ffi::{CStr, c_char, c_ulong};
+    unsafe extern "C" {
+        // glibc and musl both export it.
+        fn getauxval(kind: c_ulong) -> c_ulong;
+    }
+    const AT_PLATFORM: c_ulong = 15;
+    // SAFETY: `getauxval` only reads the auxiliary vector of the process.
+    let at = unsafe { getauxval(AT_PLATFORM) };
+    if at == 0 {
+        return None;
+    }
+    // SAFETY: the kernel puts the string, NUL-ended, on the first stack of
+    // the process; it stays for the life of the process.
+    let text = unsafe { CStr::from_ptr(at as usize as *const c_char) };
+    text.to_str().ok().filter(|s| !s.is_empty()).map(str::to_string)
 }
 
 #[cfg(test)]
