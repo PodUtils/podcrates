@@ -1,13 +1,13 @@
 //! The parser of a `--format` template: a bounded part of Go's
-//! `text/template` (TODO/cli.md T-2087, OR-B40-15).
+//! `text/template`.
 //!
 //! It reads text, actions `{{ }}` with the trim markers `{{-` and `-}}`,
 //! comments `{{/* */}}`, `range PIPELINE` ... `end`, and pipelines of
 //! fields (`.`, `.A.B`), string and integer literals, `( )` and the
 //! functions of [`FUNCS`]. Each other word of Go's language is refused by
-//! name: a template that podvm cannot read never prints a wrong answer.
+//! name: a template that the crate cannot read never prints a wrong answer.
 
-use super::Bad;
+use crate::Bad;
 
 /// The largest template, in bytes.
 pub const MAX_TEMPLATE: usize = 64 * 1024;
@@ -48,7 +48,7 @@ pub enum Arg {
     Sub(Pipe),
 }
 
-/// The functions that podvm takes.
+/// The functions that a template can call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Func {
     Json,
@@ -85,10 +85,7 @@ enum Tok {
 /// Read `text` into its nodes.
 pub fn parse(text: &str) -> Result<Vec<Node>, Bad> {
     if text.len() > MAX_TEMPLATE {
-        return Err(Bad::TooLarge(format!(
-            "the template has {} bytes; podvm reads at most {MAX_TEMPLATE}",
-            text.len()
-        )));
+        return Err(Bad::TooLarge(format!("the template has {} bytes; the limit is {MAX_TEMPLATE}", text.len())));
     }
     // Each open `range`: its pipeline and the nodes of its body so far.
     let mut stack: Vec<(Pipe, Vec<Node>)> = Vec::new();
@@ -108,8 +105,7 @@ pub fn parse(text: &str) -> Result<Vec<Node>, Bad> {
             }
             Some(a) => a,
         };
-        let trim_left =
-            after.starts_with("- ") || after.starts_with("-\t") || after.starts_with("-\n");
+        let trim_left = after.starts_with("- ") || after.starts_with("-\t") || after.starts_with("-\n");
         if trim_left {
             lit = lit.trim_end();
         }
@@ -172,10 +168,7 @@ fn push(stack: &mut [(Pipe, Vec<Node>)], top: &mut Vec<Node>, n: Node) {
 }
 
 fn parse_bad(src: &str, why: &str) -> Bad {
-    Bad::Parse {
-        action: src.to_string(),
-        why: why.to_string(),
-    }
+    Bad::Parse { action: src.to_string(), why: why.to_string() }
 }
 
 /// The index of the `}}` that ends an action, outside a string literal.
@@ -227,10 +220,7 @@ fn lex(s: &str, src: &str) -> Result<Vec<Tok>, Bad> {
             out.push(Tok::Bar);
             i += 1;
         } else if ch == '.' && i > 0 && c[i - 1] == ')' {
-            return Err(parse_bad(
-                src,
-                "a field of the value of `( )` is not read by podvm",
-            ));
+            return Err(parse_bad(src, "a field of the value of `( )` is not read"));
         } else if ch == '.' {
             let mut parts = Vec::new();
             while i < c.len() && c[i] == '.' {
@@ -273,11 +263,8 @@ fn lex(s: &str, src: &str) -> Result<Vec<Tok>, Bad> {
                         other => {
                             return Err(parse_bad(
                                 src,
-                                &format!(
-                                    "the escape \\{} in a string",
-                                    other.copied().unwrap_or(' ')
-                                ),
-                            ))
+                                &format!("the escape \\{} in a string", other.copied().unwrap_or(' ')),
+                            ));
                         }
                     }
                 } else {
@@ -287,9 +274,7 @@ fn lex(s: &str, src: &str) -> Result<Vec<Tok>, Bad> {
             }
             out.push(Tok::Str(text));
             i = j + 1;
-        } else if ch.is_ascii_digit()
-            || (ch == '-' && c.get(i + 1).is_some_and(char::is_ascii_digit))
-        {
+        } else if ch.is_ascii_digit() || (ch == '-' && c.get(i + 1).is_some_and(char::is_ascii_digit)) {
             let mut j = i + 1;
             while j < c.len() && is_name(c[j]) {
                 j += 1;
@@ -297,10 +282,12 @@ fn lex(s: &str, src: &str) -> Result<Vec<Tok>, Bad> {
             let word: String = c[i..j].iter().collect();
             let n = word
                 .parse::<i64>()
-                .map_err(|_| parse_bad(src, &format!("{word:?} is not an integer podvm reads")))?;
+                .map_err(|_| parse_bad(src, &format!("{word:?} is not an integer that a template can hold")))?;
             out.push(Tok::Int(n));
             i = j;
-        } else if ch.is_alphabetic() || ch == '_' {
+        } else if ch.is_ascii_alphabetic() || ch == '_' {
+            // ASCII only, as `is_name`: a letter that a word cannot hold
+            // would give an empty word and no progress.
             let mut j = i;
             while j < c.len() && is_name(c[j]) {
                 j += 1;
@@ -310,20 +297,15 @@ fn lex(s: &str, src: &str) -> Result<Vec<Tok>, Bad> {
         } else if ch == '$' {
             return Err(Bad::Unsupported("$ (a variable)".into()));
         } else {
-            return Err(parse_bad(
-                src,
-                &format!("{ch:?} is not a part of a template podvm reads"),
-            ));
+            return Err(parse_bad(src, &format!("{ch:?} is not a part of the template language")));
         }
     }
     Ok(out)
 }
 
-/// The words of Go's language that podvm does not take.
-const REFUSED: &[&str] = &[
-    "if", "else", "with", "define", "template", "block", "break", "continue", "nil", "true",
-    "false",
-];
+/// The words of Go's language that the crate does not take.
+const REFUSED: &[&str] =
+    &["if", "else", "with", "define", "template", "block", "break", "continue", "nil", "true", "false"];
 
 fn pipeline(toks: &[Tok], src: &str, depth: usize) -> Result<Pipe, Bad> {
     if toks.is_empty() {
@@ -333,10 +315,7 @@ fn pipeline(toks: &[Tok], src: &str, depth: usize) -> Result<Pipe, Bad> {
     for part in split_bars(toks) {
         cmds.push(command(part, src, depth)?);
     }
-    Ok(Pipe {
-        cmds,
-        src: src.to_string(),
-    })
+    Ok(Pipe { cmds, src: src.to_string() })
 }
 
 /// The commands of a pipeline: split at each `|` outside `( )`.
@@ -378,10 +357,7 @@ fn command(toks: &[Tok], src: &str, depth: usize) -> Result<Cmd, Bad> {
     match func {
         Some(f) => Ok(Cmd::Call(f, args)),
         None if args.len() == 1 => Ok(Cmd::Operand(args.remove(0))),
-        None => Err(parse_bad(
-            src,
-            "only a function takes arguments: put `index`, `join` or another function first",
-        )),
+        None => Err(parse_bad(src, "only a function takes arguments: put `index`, `join` or another function first")),
     }
 }
 
@@ -426,10 +402,7 @@ fn operand(toks: &[Tok], i: usize, src: &str, depth: usize) -> Result<(Arg, usiz
         Tok::Close => Err(parse_bad(src, "a `)` has no `(`")),
         Tok::Bar => Err(parse_bad(src, "a `|` has no command on one side")),
         Tok::Word(w) => Err(match func_of(w) {
-            Ok(_) => parse_bad(
-                src,
-                &format!("the function {w} is an argument here: put it in `( )`"),
-            ),
+            Ok(_) => parse_bad(src, &format!("the function {w} is an argument here: put it in `( )`")),
             Err(e) => e,
         }),
     }

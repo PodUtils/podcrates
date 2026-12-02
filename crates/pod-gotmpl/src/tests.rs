@@ -15,26 +15,18 @@ fn data() -> Data {
             ("Config.Labels", json!({"team": "ci", "com.x.k": "v"})),
             ("Config.Env", Value::Null),
             ("Exec.Shares", json!("filesystem")),
-            (
-                "Mounts",
-                json!([{"Source": "/a", "Destination": "/b"}, {"Source": "/c", "Destination": "/d"}]),
-            ),
+            ("Mounts", json!([{"Source": "/a", "Destination": "/b"}, {"Source": "/c", "Destination": "/d"}])),
         ],
         &[("State", "running".to_string())],
     )
 }
 
-/// TODO/cli.md T-2087 (OR-B40-15): each template against the one row, with
-/// its output or the start of its refusal. One rule: a template that podvm
-/// reads gives docker's text, and each other one is one line that names the
+/// Each template against the one row, with its output or the start of its
+/// refusal. One rule: a template that the crate reads gives docker's text, and each other one is one line that names the
 /// part that fails.
 #[test]
 fn each_template_gives_its_text_or_one_true_refusal() {
-    let deep = format!(
-        "{}.Tag{}",
-        "{{".to_string() + &"(".repeat(20),
-        ")".repeat(20) + "}}"
-    );
+    let deep = format!("{}.Tag{}", "{{".to_string() + &"(".repeat(20), ")".repeat(20) + "}}");
     let cases: Vec<(&str, Result<&str, &str>)> = vec![
         ("{{.Digest}}", Ok("sha256:abc")),
         ("{{.Repository}}:{{.Tag}} -> {{.Digest}}", Ok("alpine:latest -> sha256:abc")),
@@ -85,7 +77,10 @@ fn each_template_gives_its_text_or_one_true_refusal() {
         ("{{index .Config.Cmd}}", Err("index takes 2 or more argument(s), and it has 1")),
         ("{{join .Tag \",\"}}", Err("join takes a list, and this is a string")),
         ("{{range .Tag}}x{{end}}", Err("range takes a list or a map, and this is a string")),
-        ("{{range .Mounts}}{{.Nope}}{{end}}", Err("in {{.Nope}}: the element of range has no key \"Nope\"; it has: Destination, Source")),
+        (
+            "{{range .Mounts}}{{.Nope}}{{end}}",
+            Err("in {{.Nope}}: the element of range has no key \"Nope\"; it has: Destination, Source"),
+        ),
         ("{{.Config.Labels.nope}}", Err(".Config.Labels has no key \"nope\"; it has: com.x.k, team")),
         ("{{.Tag .Digest}}", Err("only a function takes arguments")),
         ("{{.Tag | .Digest}}", Err("a `|` gives its value to a function")),
@@ -110,10 +105,7 @@ fn each_template_gives_its_text_or_one_true_refusal() {
             _ => false,
         };
         if !ok {
-            bad.push(format!(
-                "{template:?}: {:?}",
-                got.map_err(|e| e.to_string())
-            ));
+            bad.push(format!("{template:?}: {:?}", got.map_err(|e| e.to_string())));
         }
     }
     // The bounds: a template too large and an output too large.
@@ -150,16 +142,8 @@ fn each_template_gives_its_text_or_one_true_refusal() {
 #[test]
 fn a_table_has_a_header_and_aligned_columns() {
     let rows = vec![
-        Data::text(&[
-            ("ID", "abc".into()),
-            ("CreatedAt", "now".into()),
-            ("Names", "web".into()),
-        ]),
-        Data::text(&[
-            ("ID", "abcdefabcdef".into()),
-            ("CreatedAt", "then".into()),
-            ("Names", "db".into()),
-        ]),
+        Data::text(&[("ID", "abc".into()), ("CreatedAt", "now".into()), ("Names", "web".into())]),
+        Data::text(&[("ID", "abcdefabcdef".into()), ("CreatedAt", "then".into()), ("Names", "db".into())]),
     ];
     let headers = [("ID", "CONTAINER ID")];
     let cases: Vec<(&str, &str)> = vec![
@@ -176,7 +160,5 @@ fn a_table_has_a_header_and_aligned_columns() {
         assert_eq!(t.render_list(&rows, &headers).unwrap(), want, "{template}");
     }
     assert!(Template::parse("table").unwrap().is_default_table());
-    assert!(!Template::parse("tablet {{.ID}}")
-        .unwrap()
-        .is_default_table());
+    assert!(!Template::parse("tablet {{.ID}}").unwrap().is_default_table());
 }

@@ -1,15 +1,17 @@
-//! The evaluator of a parsed `--format` template against the fields of one
-//! row or one document (TODO/cli.md T-2087, OR-B40-15).
+//! The evaluator of a parsed template against the fields of one row or one
+//! document.
 //!
-//! ⛔ Bounded: the output and the count of steps have a limit, so a
-//! `range` in a `range` over a large list ends with a true line and never
-//! fills the memory.
+//! Bounded: the output, each value and the count of steps have a limit, so
+//! a `range` in a `range` over a large list, or a pipeline of `json` that
+//! doubles a text at each step, ends with a true line and never fills the
+//! memory.
 
-use super::parse::{Arg, Cmd, Func, Node, Pipe};
-use super::{go_text, Bad, Data};
+use crate::parse::{Arg, Cmd, Func, Node, Pipe};
+use crate::{Bad, Data, go_text};
 use serde_json::Value;
 
-/// The largest output of one template, in bytes.
+/// The largest output of one template, and the largest text that one
+/// function gives, in bytes.
 pub const MAX_OUTPUT: usize = 16 << 20;
 /// The most steps (an action or a pass of `range`) of one template.
 pub const MAX_STEPS: usize = 1_000_000;
@@ -27,10 +29,7 @@ impl Val {
         Val { json, plain: None }
     }
     fn text(s: String) -> Val {
-        Val {
-            json: Value::String(s),
-            plain: None,
-        }
+        Val { json: Value::String(s), plain: None }
     }
     /// The text that `{{.}}` prints.
     pub fn shown(&self) -> String {
@@ -59,12 +58,7 @@ pub struct Run<'a> {
 
 impl<'a> Run<'a> {
     pub fn new(data: &'a Data, header: Option<HeaderFn<'a>>) -> Run<'a> {
-        Run {
-            data,
-            header,
-            steps: 0,
-            out: String::new(),
-        }
+        Run { data, header, steps: 0, out: String::new() }
     }
 
     pub fn nodes(&mut self, nodes: &[Node]) -> Result<(), Bad> {
@@ -74,14 +68,10 @@ impl<'a> Run<'a> {
     fn step(&mut self) -> Result<(), Bad> {
         self.steps += 1;
         if self.steps > MAX_STEPS {
-            return Err(Bad::TooLarge(format!(
-                "the template took more than {MAX_STEPS} steps"
-            )));
+            return Err(Bad::TooLarge(format!("the template took more than {MAX_STEPS} steps")));
         }
         if self.out.len() > MAX_OUTPUT {
-            return Err(Bad::TooLarge(format!(
-                "the output of the template is larger than {MAX_OUTPUT} bytes"
-            )));
+            return Err(too_large());
         }
         Ok(())
     }
@@ -105,16 +95,13 @@ impl<'a> Run<'a> {
                             keys.sort();
                             keys.iter().map(|k| o[*k].clone()).collect()
                         }
-                        // A list that podvm does not know is empty: Go's nil.
+                        // A list that is not known is empty: Go's nil.
                         Value::Null => Vec::new(),
                         other => {
                             return Err(exec_bad(
                                 p,
-                                &format!(
-                                    "range takes a list or a map, and this is {}",
-                                    kind(&other)
-                                ),
-                            ))
+                                &format!("range takes a list or a map, and this is {}", kind(&other)),
+                            ));
                         }
                     };
                     for item in items {
@@ -134,10 +121,7 @@ impl<'a> Run<'a> {
             let v = match c {
                 Cmd::Operand(a) => {
                     if last.is_some() {
-                        return Err(exec_bad(
-                            p,
-                            "a `|` gives its value to a function, not to a field",
-                        ));
+                        return Err(exec_bad(p, "a `|` gives its value to a function, not to a field"));
                     }
                     self.arg(a, dot, p)?
                 }
@@ -149,7 +133,13 @@ impl<'a> Run<'a> {
                     if let Some(l) = last.take() {
                         vals.push(l);
                     }
-                    call(*f, vals, p)?
+                    let v = call(*f, vals, p)?;
+                    if let Value::String(t) = &v.json
+                        && t.len() > MAX_OUTPUT
+                    {
+                        return Err(too_large());
+                    }
+                    v
                 }
             };
             last = Some(v);
@@ -171,24 +161,24 @@ impl<'a> Run<'a> {
                     })?,
                 },
                 Dot::At(v) if chain.is_empty() => v.clone(),
-                Dot::At(v) => navigate(&v.json, chain, "the element of range")
-                    .map_err(|why| exec_bad(p, &why))?,
+                Dot::At(v) => navigate(&v.json, chain, "the element of range").map_err(|why| exec_bad(p, &why))?,
             },
         })
     }
 }
 
+fn too_large() -> Bad {
+    Bad::TooLarge(format!("the output of the template is larger than {MAX_OUTPUT} bytes"))
+}
+
 fn exec_bad(p: &Pipe, why: &str) -> Bad {
-    Bad::Exec {
-        action: p.src.clone(),
-        why: why.to_string(),
-    }
+    Bad::Exec { action: p.src.clone(), why: why.to_string() }
 }
 
 /// The word of a JSON kind, for a message.
 pub fn kind(v: &Value) -> &'static str {
     match v {
-        Value::Null => "a null (podvm does not know the value)",
+        Value::Null => "a null (the value is not known)",
         Value::Bool(_) => "a boolean",
         Value::Number(_) => "a number",
         Value::String(_) => "a string",
@@ -200,11 +190,7 @@ pub fn kind(v: &Value) -> &'static str {
 /// The value at `chain` under `v`, or why there is none. `from` names `v`.
 pub fn navigate(v: &Value, chain: &[String], from: &str) -> Result<Val, String> {
     let mut at = v;
-    let mut path = if from.is_empty() {
-        ".".to_string()
-    } else {
-        from.to_string()
-    };
+    let mut path = if from.is_empty() { ".".to_string() } else { from.to_string() };
     for key in chain {
         match at {
             Value::Object(o) => match o.get(key) {
@@ -215,26 +201,18 @@ pub fn navigate(v: &Value, chain: &[String], from: &str) -> Result<Val, String> 
                     let keys: Vec<&str> = keys.iter().map(|k| k.as_str()).collect();
                     return Err(format!(
                         "{path} has no key {key:?}; it has: {}",
-                        if keys.is_empty() {
-                            "nothing".to_string()
-                        } else {
-                            keys.join(", ")
-                        }
+                        if keys.is_empty() { "nothing".to_string() } else { keys.join(", ") }
                     ));
                 }
             },
-            other => {
-                return Err(format!(
-                    "{path} is {}, so it has no field {key:?}",
-                    kind(other)
-                ))
-            }
+            other => return Err(format!("{path} is {}, so it has no field {key:?}", kind(other))),
         }
-        path = if path.starts_with('.') && path != "." {
-            format!("{path}.{key}")
-        } else {
-            format!(".{key}")
-        };
+        // One push for each key: a chain can hold thousands of parts.
+        if !(path.starts_with('.') && path != ".") {
+            path.clear();
+        }
+        path.push('.');
+        path.push_str(key);
     }
     Ok(Val::of(at.clone()))
 }
@@ -247,11 +225,7 @@ fn want(p: &Pipe, f: &str, args: &[Val], n: std::ops::RangeInclusive<usize>) -> 
         p,
         &format!(
             "{f} takes {} argument(s), and it has {}",
-            if n.start() == n.end() {
-                n.start().to_string()
-            } else {
-                format!("{} or more", n.start())
-            },
+            if n.start() == n.end() { n.start().to_string() } else { format!("{} or more", n.start()) },
             args.len()
         ),
     ))
@@ -266,11 +240,7 @@ fn call(f: Func, mut a: Vec<Val>, p: &Pipe) -> Result<Val, Bad> {
         Func::Upper | Func::Lower => {
             want(p, "upper and lower", &a, 1..=1)?;
             let s = a[0].shown();
-            Ok(Val::text(if f == Func::Upper {
-                s.to_uppercase()
-            } else {
-                s.to_lowercase()
-            }))
+            Ok(Val::text(if f == Func::Upper { s.to_uppercase() } else { s.to_lowercase() }))
         }
         Func::Len => {
             want(p, "len", &a, 1..=1)?;
@@ -283,25 +253,28 @@ fn call(f: Func, mut a: Vec<Val>, p: &Pipe) -> Result<Val, Bad> {
             Ok(Val::of(Value::from(n)))
         }
         Func::Println => {
-            let words: Vec<String> = a.iter().map(Val::shown).collect();
-            Ok(Val::text(format!("{}\n", words.join(" "))))
+            // Many arguments of one large field: the bound before the join.
+            let mut line = String::new();
+            for (i, v) in a.iter().enumerate() {
+                if i > 0 {
+                    line.push(' ');
+                }
+                line.push_str(&v.shown());
+                if line.len() > MAX_OUTPUT {
+                    return Err(too_large());
+                }
+            }
+            line.push('\n');
+            Ok(Val::text(line))
         }
         Func::Join => {
             want(p, "join", &a, 2..=2)?;
             let Value::String(sep) = &a[1].json else {
-                return Err(exec_bad(
-                    p,
-                    "the second argument of join is the separator, a string",
-                ));
+                return Err(exec_bad(p, "the second argument of join is the separator, a string"));
             };
             match &a[0].json {
-                Value::Array(items) => Ok(Val::text(
-                    items.iter().map(go_text).collect::<Vec<_>>().join(sep),
-                )),
-                other => Err(exec_bad(
-                    p,
-                    &format!("join takes a list, and this is {}", kind(other)),
-                )),
+                Value::Array(items) => Ok(Val::text(items.iter().map(go_text).collect::<Vec<_>>().join(sep))),
+                other => Err(exec_bad(p, &format!("join takes a list, and this is {}", kind(other)))),
             }
         }
         Func::Index => {
@@ -314,23 +287,15 @@ fn call(f: Func, mut a: Vec<Val>, p: &Pipe) -> Result<Val, Bad> {
                         match n.as_u64().and_then(|i| items.into_iter().nth(i as usize)) {
                             Some(v) => v,
                             None => {
-                                return Err(exec_bad(
-                                    p,
-                                    &format!("the index {n} is out of range: the list has {len}"),
-                                ))
+                                return Err(exec_bad(p, &format!("the index {n} is out of range: the list has {len}")));
                             }
                         }
                     }
                     // Go gives the zero value for a key that a map has not:
                     // docker's labels are a map of strings, so an empty string.
-                    (Value::Object(mut o), Value::String(key)) => {
-                        o.remove(key).unwrap_or(Value::String(String::new()))
-                    }
+                    (Value::Object(mut o), Value::String(key)) => o.remove(key).unwrap_or(Value::String(String::new())),
                     (other, key) => {
-                        return Err(exec_bad(
-                            p,
-                            &format!("index of {} with {} as the key", kind(&other), kind(key)),
-                        ))
+                        return Err(exec_bad(p, &format!("index of {} with {} as the key", kind(&other), kind(key))));
                     }
                 };
             }
