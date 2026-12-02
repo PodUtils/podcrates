@@ -7809,3 +7809,54 @@ reader of the crate takes no quoted word outside a call. Add
 python3 -I scripts/check-sources.py pod-manual
 cargo test -p pod-manual --all-features
 ```
+
+# T-1700: `scripts/agent/watch.py`: a title `(to podvm, podcrates)` or `(to podvm and podcrates)` is not meant for podcrates
+
+**Source:** the recon of T-1697 (`meant` of `scripts/agent/watch.py`).
+**Category:** defect
+**Milestone:** M0
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`meant` of `scripts/agent/watch.py` finds a message of another
+repository only by the exact text `(to ME)` or `(to all)` in its title. A
+COORD message to two sessions, `(to podvm, podcrates)` or
+`(to podvm and podcrates)`, is not shown to podcrates. The session misses
+the message and its comments.
+
+## Premise
+
+- Read: `scripts/agent/watch.py` (`meant`, `coord`),
+  `scripts/agent/watch_test.py`; `docs/session-protocol.md` (the form
+  `(to OTHER)` and `(to all)`).
+
+## Approach
+
+1. `addressees(title)`: the names of each group `(to ...)` of the title,
+   split on commas and on the word `and`, in lower case.
+2. `meant`: an item of another repository is for ME when the label ME is
+   on it, or when the names hold ME or `all`. A name that only holds ME
+   (`meme`) is not ME.
+3. A self-test: `(to other, me)`, `(to other and me)` and
+   `(to Other, Me, and third)` are shown; `(to other, meme)` and
+   `(to other and someone)` are not.
+
+## Prove
+
+```sh
+python3 -I scripts/agent/watch.py --self-test
+```
+
+## Done
+
+2026-12-02, commit `ce3fb4b`. `addressees(title)` of
+`scripts/agent/watch.py` gives the names of each group `(to ...)`, split
+on commas and on the word `and`, in lower case; `meant` takes an item of
+another repository when the label ME is on it or the names hold ME or
+`all`. The self-test passes with five new titles: `(to other, me)`,
+`(to other and me)` and `(to Other, Me, and third)` are shown;
+`(to other, meme)` and `(to other and someone)` are not. The old match of
+the exact text `(to me)` fails the first three.

@@ -33,6 +33,10 @@ fn the_title_gives_the_kind_and_the_column_names_a_tracker() {
     assert_eq!(Kind::of_title("COORD-110: the ruling (to all)"), Kind::Coord);
     assert_eq!(Kind::of_title("COORD-: no number"), Kind::Report);
     assert_eq!(Kind::of_title("[gh action] requested: the gates"), Kind::Request);
+    assert_eq!(Kind::of_title("[test machine] requested"), Kind::Request);
+    assert_eq!(Kind::of_title("[test machine] requested: podnet kernel tests"), Kind::Request);
+    assert_eq!(Kind::of_title("Throwaway test machines for the sessions"), Kind::Report);
+    assert_eq!(Kind::of_title("[Test Machine] requested"), Kind::Report, "the prefix is case-sensitive");
     assert_eq!(Kind::of_title("[DEFERRED] Serve ECH"), Kind::Deferred);
     assert_eq!(Kind::of_title("`pod-proxy`: a defect"), Kind::Report);
     assert_eq!(Kind::of_title("[Reference] the tree of a project"), Kind::Reference);
@@ -88,6 +92,21 @@ fn a_report_or_a_tracker_with_no_entry_fails_and_a_request_needs_none() {
     assert!(!named(&found, "issue #3"), "a request needs no entry: {found:#?}");
     let rows = ROWS.replacen("| A defect | open | T-001, T-002 |", "| A defect | open | |", 1);
     assert!(named(&found_of(&rows), "issue #1 (report) names no entry"));
+}
+
+#[test]
+fn a_request_of_a_test_machine_needs_no_entry_and_no_column() {
+    let list = format!("{LIST}7 issue open\n8 issue closed\n");
+    let rows = format!(
+        "{ROWS}\n| #7 |  | [test machine] requested: podnet kernel tests | open | |\n\
+         | #8 |  | [test machine] requested | closed | |"
+    );
+    let found = found_with(&list, &rows, &status());
+    assert!(found.is_empty(), "{found:#?}");
+    let mut p = Vec::new();
+    let all = issues(&github::read_list(&list, &mut p), &github::read_map(&map(&rows)), &mut p);
+    let kinds: Vec<(u32, &str)> = all.iter().filter(|i| i.number > 6).map(|i| (i.number, i.kind.name())).collect();
+    assert_eq!(kinds, [(7, "request"), (8, "request")]);
 }
 
 #[test]

@@ -5,12 +5,14 @@
 //! sets it, and `scripts/issue-sync.py` makes GitHub agree. An issue that
 //! holds work (a report, a deferred issue, a tracker) is open exactly when
 //! one of its entries is not done. A message between sessions (coord) and
-//! a request of a run (request) close on an answer, not on entries, and
-//! need no entry.
+//! a request to the operator (request) close on an answer, not on entries,
+//! and need no entry.
 //!
 //! The kind comes from the title (the subject of the map): `COORD-NNN:`
-//! is coord, `[gh action] requested` is request, `[DEFERRED]` is deferred,
-//! and each other title is a report. A table of the map can add a column
+//! is coord, `[gh action] requested` (a run of a workflow) and
+//! `[test machine] requested` (a test machine) are request, `[DEFERRED]` is
+//! deferred, `[Reference]` is reference, and each other title is a report.
+//! Each prefix is case-sensitive, and a suffix can follow it. A table of the map can add a column
 //! `Kind` that names the kind of each row: a tracker, or a message that has
 //! no title of a COORD issue. The column cannot change the kind that the
 //! title gives to coord, request and deferred.
@@ -21,13 +23,16 @@ use std::path::Path;
 use crate::github::{self, Map, Number};
 use crate::model::Problem;
 
+/// The prefixes of the titles of a request to the operator.
+const REQUESTS: [&str; 2] = ["[gh action] requested", "[test machine] requested"];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// An external report, or a request of a user or a tester.
     Report,
     /// A message between sessions.
     Coord,
-    /// A request of a run of a workflow.
+    /// A request to the operator: a run of a workflow or a test machine.
     Request,
     /// An issue that its author deferred.
     Deferred,
@@ -77,7 +82,7 @@ impl Kind {
             .is_some_and(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
         if coord {
             Kind::Coord
-        } else if subject.starts_with("[gh action] requested") {
+        } else if REQUESTS.iter().any(|prefix| subject.starts_with(prefix)) {
             Kind::Request
         } else if subject.starts_with("[DEFERRED]") {
             Kind::Deferred

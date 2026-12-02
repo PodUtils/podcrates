@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1178 entries: 226 open, 31 partial, 6 blocked, 915 done.**
+**1179 entries: 225 open, 31 partial, 6 blocked, 917 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 13 | 9 | 0 | 263 | 285 |
-| P2 | 112 | 11 | 4 | 488 | 615 |
+| P1 | 12 | 9 | 0 | 264 | 285 |
+| P2 | 112 | 11 | 4 | 489 | 616 |
 | P3 | 101 | 11 | 2 | 162 | 276 |
-| **All** | 226 | 31 | 6 | 915 | 1178 |
+| **All** | 225 | 31 | 6 | 917 | 1179 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1211,9 +1211,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
 | [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
 | [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
-| [T-1697](foundation.md) | P1 | S | M0 | feature | open | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |
+| [T-1697](foundation.md) | P1 | S | M0 | feature | done | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |
 | [T-1698](foundation.md) | P1 | S | M5 | feature | open | the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3) |
 | [T-1699](foundation.md) | P1 | S | M5 | chore | open | a blind trial of the test-machine request: a worker with the documents alone asks for a machine and builds on it (#279) |
+| [T-1700](upkeep.md) | P2 | S | M0 | defect | done | `scripts/agent/watch.py`: a title `(to podvm, podcrates)` or `(to podvm and podcrates)` is not meant for podcrates |
 | [T-1720](upkeep.md) | P2 | M | M5 | chore | open | Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5 |
 | [T-1730](podvm.md) | P1 | S | M6 | defect | open | `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1) |
 | [T-1731](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |

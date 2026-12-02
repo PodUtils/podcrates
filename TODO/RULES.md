@@ -185,7 +185,7 @@ no XL: make two entries.
 | --- | --- | --- |
 | `report` | An external report, or a request of a user or a tester. | Each other title. |
 | `coord` | A message between sessions, or a hand-over to another project. | `COORD-NNN: ...` |
-| `request` | A request of a run of a workflow. | `[gh action] requested ...` |
+| `request` | A request to the operator: a run of a workflow, or a test machine. It needs no entry, and it closes on its answer. | `[gh action] requested ...` or `[test machine] requested ...` (case-sensitive) |
 | `deferred` | An issue that its author deferred. | `[DEFERRED] ...` |
 | `tracker` | An issue whose body lists the asks of a project. | Only the column names it. |
 | `reference` | A capture or a document that a session uses; it holds no work. Its session opens and closes it by hand; the sync writes its block only. Its entries are notes. | `[Reference] ...` |
@@ -198,8 +198,8 @@ no XL: make two entries.
   entries is not `done`. `cargo todo check` fails on an open one whose
   entries are all done, and on a closed one with an entry that is not
   done.
-- A message and a request close on an answer or on the runs, not on
-  entries. They need no entry.
+- A message and a request close on their answer (a run, a test machine),
+  not on entries. They need no entry.
 
 ### The status block and the sync
 
