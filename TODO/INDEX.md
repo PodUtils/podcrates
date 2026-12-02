@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1195 entries: 194 open, 32 partial, 6 blocked, 963 done.**
+**1195 entries: 190 open, 32 partial, 6 blocked, 967 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 275 | 291 |
-| P2 | 88 | 11 | 4 | 515 | 618 |
-| P3 | 99 | 12 | 2 | 171 | 284 |
-| **All** | 194 | 32 | 6 | 963 | 1195 |
+| P2 | 85 | 11 | 4 | 518 | 618 |
+| P3 | 98 | 12 | 2 | 172 | 284 |
+| **All** | 190 | 32 | 6 | 967 | 1195 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1108,9 +1108,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1445](upkeep.md) | P1 | S | M5 | defect | done | `pod-tpm`: two tests of `tests/socket.rs` fail on macOS: `set_read_timeout` on a stream whose peer closed gives an error, so the call says `Unavailable`, not `Protocol` |
 | [T-1446](upkeep.md) | P1 | S | M5 | defect | done | `pod-warp`: `warp_exec_finds_warp_up_of_another_state_directory` fails on macOS: its socket path is longer than 104 bytes |
 | [T-1447](upkeep.md) | P1 | S | M5 | defect | done | `nightly.yml`: the step of the doc tests runs the doc tests of `pod-h2`, which name `h2` and not `pod_h2`, so 41 fail on each system |
-| [T-1450](relay.md) | P2 | M | M2 | defect | open | `pod-session`: the window of a link bounds the payload in flight, not the bytes of its records, so small records pass the relay's hold for a slow receiver and the cap of a leg |
-| [T-1451](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `Offer::fit` moves at three quarters of the cap with a window of an eighth, which `pod_session::resume::move_under` does not allow |
-| [T-1452](relay.md) | P3 | S | M2 | defect | open | `pod-session`: a window under 64 KiB waits 200 ms for each window, as the far end acknowledges each 64 KiB or after 200 ms |
+| [T-1450](relay.md) | P2 | M | M2 | defect | done | `pod-session`: the window of a link bounds the payload in flight, not the bytes of its records, so small records pass the relay's hold for a slow receiver and the cap of a leg |
+| [T-1451](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `Offer::fit` moves at three quarters of the cap with a window of an eighth, which `pod_session::resume::move_under` does not allow |
+| [T-1452](relay.md) | P3 | S | M2 | defect | done | `pod-session`: a window under 64 KiB waits 200 ms for each window, as the far end acknowledges each 64 KiB or after 200 ms |
 | [T-1453](fleet.md) | P3 | S | M8 | chore | open | `pod-control`: take `pod_core::sockopt::shut_needs_no_limit` in place of `frame::shut_needs_no_timeout`, a twin of it |
 | [T-1460](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: an install accepts a program in a directory that the host clears at a reboot or a logout, so the unit fails after the next reboot |
 | [T-1463](upkeep.md) | P3 | M | M5 | chore | open | `pod-core`: no check stops a new `to_string()` or `{}` of a `Failure` that drops its cause, and the `{}` of a `Failure` in a `format!` was not searched |
@@ -1208,7 +1208,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1691](roads.md) | P2 | S | M4 | defect | done | `pod-egress`: `ForwarderError::line` carries "(os error N)" (PodUtils/podssh#368, ask 1) |
 | [T-1692](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2) |
 | [T-1693](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3) |
-| [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
+| [T-1694](relay.md) | P2 | M | M2 | feature | done | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
 | [T-1695](fleet.md) | P3 | S | M8 | defect | done | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
 | [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
 | [T-1697](foundation.md) | P1 | S | M0 | feature | done | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |

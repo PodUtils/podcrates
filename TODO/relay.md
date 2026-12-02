@@ -12859,7 +12859,7 @@ exhaustively adds the arm.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12883,6 +12883,34 @@ exhaustively adds the arm.
 cargo test -p pod-session --all-features
 ```
 
+## Done
+
+2026-12-02, commits 2a0ea8f and 4b10685 (branch `relay-window`).
+
+- `crates/pod-session/src/link/flight.rs`: `Link` keeps the end offset of
+  each record in flight (runs of records, 1024 runs at most: past it the
+  last run counts until its last record is acknowledged, so the count is
+  never too low and the memory stays bounded). `room_within` takes a head
+  of `link::HEAD` (13) bytes for each record in flight and for the next
+  one; `again_fits` the same; `Link::in_flight` gives the bytes of the
+  records. A resume and `Link::from_parts` cut the records again at
+  `MAX_DATA`, as the resend does.
+- `resume::after_mark` counts the far end's window (or one record of
+  `MAX_DATA` bytes, the larger) and this side's record, not 14 bytes for
+  each byte of the window: `move_under(1 MiB, PAIR_WINDOW)` is 185,917
+  bytes (it was `None`).
+- Tests: `session_mark` (records of one byte past the mark, windows of 32
+  and 256 KiB: the far end's bytes stay within its window, the leg under
+  the asked bound and `after_mark`); `session_window`
+  (`records_of_one_byte_keep_their_heads_within_the_window`);
+  `session_move::sessions_at_the_move_under_a_cap_never_meet_it` now moves
+  under a cap of 1 MiB with the window of the pair's road (5 runs, no link
+  met the cap); `resume::cap::tests`, `link::flight::tests`.
+- Plants: `session-t1450-window-counts-no-heads` (caught: "past its
+  window"); `session-t1395-move-under-no-window` follows the new code
+  (caught with the window of 256 KiB).
+- `cargo test -p pod-session --all-features`: 0 failed.
+
 # T-1451: `pod-relay`: `Offer::fit` moves at three quarters of the cap with a window of an eighth, which `pod_session::resume::move_under` does not allow
 
 **Source:** T-1395 (a finding of the bound of the old leg of a move).
@@ -12890,7 +12918,7 @@ cargo test -p pod-session --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12914,6 +12942,28 @@ cargo test -p pod-relay --all-features --lib forward_layer::
 cargo test -p pod-relay --all-features --test layer_cap
 ```
 
+## Done
+
+2026-12-02, commits 6f8a4ff, 31b2a9b and 4fc0934 (branch `relay-window`).
+
+- `Offer::fit` gives the smaller of three quarters of the cap and
+  `pod_session::resume::move_under(cap, window)`. Approach item 1's "with
+  no move, a smaller window" is not done: the code shows that it never
+  helps. With the window an eighth of the cap, `move_under` is `None` only
+  under about 140 KiB, where the bound is two records of `MAX_DATA` bytes
+  and the handshake whatever the window. There `fit` keeps the rule, and a
+  resume carries the session when the relay ends the link.
+- After T-1450 the rule of an eighth fits from a cap of 1 MiB: `fit`
+  under caps of 1, 8 and 64 MiB keeps three quarters, and
+  `Settings::under_cap` takes it. Under a cap of 256 KiB the move is
+  120,506 bytes (it was 196,608).
+- Test: `forward_layer::offer::tests::the_settings_that_fit_a_cap_pass_under_cap`.
+  Plant `relay-t1451-fit-past-move-under` (caught: "a smaller move");
+  `relay-layer-window-ignores-the-cap` follows the new code.
+- `cargo test -p pod-relay --all-features --lib forward_layer::`: 21
+  passed. `cargo test -p pod-relay --all-features --test layer_cap`: 3
+  passed.
+
 # T-1452: `pod-session`: a window under 64 KiB waits 200 ms for each window, as the far end acknowledges each 64 KiB or after 200 ms
 
 **Source:** T-1395 (a finding of the bound of the old leg of a move).
@@ -12921,7 +12971,7 @@ cargo test -p pod-relay --all-features --test layer_cap
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12942,6 +12992,25 @@ A receiver acknowledges when `ACK_EVERY` (64 KiB) reached its application, else 
 ```sh
 cargo test -p pod-session --all-features
 ```
+
+## Done
+
+2026-12-02, commits 60cbdd3 and e77ab63 (branch `relay-window`).
+
+- `link::ack_every(window)`: 64 KiB, or half the window where that is
+  less. `Link::ack_due_within(window)` counts the bytes that reached the
+  application and the heads of the `DATA` records since the last
+  acknowledgement (the sender's window counts them, T-1450); the reader
+  of `pump::down` asks it with the window of its road. `Link::ack_due()`
+  is `ack_due_within(None)`. `resume::after_mark` counts the `ACK`s of a
+  window by `ack_every`.
+- Test `tests/session_ack.rs`: a window of 32 KiB at both ends carries 4
+  MiB each way in less than `ACK_DELAY` under a paused clock (25.6 s with
+  the acknowledgement of each 64 KiB); 16 KiB in records of one byte get
+  their `ACK` before the delay (200 ms when the heads are not counted).
+- Plant `session-t1452-ack-each-64-kib` (caught: "took 25").
+- `docs/wire.md`, section 5, says the rule of the acknowledgement.
+- `cargo test -p pod-session --all-features`: 0 failed.
 
 # T-1405: `pod-relay`: `reverse::operator::exchange` leaves its two tasks alive when it is dropped, so a dropped leg keeps its socket open (PodUtils/podssh#361)
 
@@ -13742,7 +13811,7 @@ cargo test -p pod-relay --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -13774,3 +13843,32 @@ link of `pod-testkit`. Answer PodUtils/podssh#369 with the tag.
 ```sh
 cargo test -p pod-e2e -p pod-session -p pod-relay --all-features
 ```
+
+## Done
+
+2026-12-02, commits fb7dfa4, e716b86, f133b8d, c21e4db and 4fc0934 (branch
+`relay-window`).
+
+- A setting of the write chunk in each layer; the default of each stays,
+  and `pod_session::SLOW_CHUNK` (8 KiB) is the value for a slow link. The
+  decode limits do not change. podssh's `pace` sets it: the crates do not
+  measure the link.
+  - `pod-session`: `Settings::chunk` (default `pump::CHUNK`, 32 KiB),
+    carried by `Watch::chunked` to the read of the application.
+  - `pod-e2e`: `Channel::chunked(chunk)` (default `MAX_DATA`); a channel
+    that a handover gives takes the default again.
+  - `pod-relay`: `reverse::Settings::chunk` (a node's read of a local
+    side, default `CHUNK_BYTES`) and `OperatorLimits::chunk` (an
+    operator's read of its input, default 65536).
+- Measured under a paused clock, a link of 1 Mbit/s, an echo of one byte
+  written with its bulk at once: `pod-session` 66 ms with records of 8
+  KiB, 255 ms with 32 KiB (`tests/session_chunk.rs`); `pod-e2e` 66 ms
+  against 517 ms (`tests/chunk.rs`); `pod-relay` 66 ms against 517 ms, no
+  frame over 8 KiB (`tests/reverse_chunk.rs`). An operator's frames stay
+  within the chunk (`reverse_operator::the_input_goes_in_frames_of_the_chunk_at_most`).
+- Plants: `session-t1694-chunk-unread`, `e2e-t1694-chunk-unread`,
+  `relay-t1694-chunk-unread` (each caught).
+- `cargo test -p pod-e2e -p pod-session -p pod-relay --all-features`: 826
+  passed, 0 failed.
+- Not verified: the echo in podssh's own matrix (`feel-netem.yml`). The
+  answer of PodUtils/podssh#369 waits for the tag.
