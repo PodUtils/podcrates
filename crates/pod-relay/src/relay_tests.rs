@@ -121,11 +121,11 @@ fn names_cannot_bend_the_path() {
 /// refused, never encoded, when it could change the path.
 #[test]
 fn node_names_cannot_bend_the_path() {
-    for good in ["podssh", "a.b_c-1", "A9", &"n".repeat(128)] {
+    for good in ["podssh", "a.b_c-1", "a9", &"n".repeat(128)] {
         assert!(check_node_name(good).is_ok(), "{good:?}");
     }
     let long = "n".repeat(129);
-    for bad in ["", "a/b", "a?b", "a#b", "..", ".", "-x", ".x", "a b", "a\r\nX: y", "a%2fb", "a:b", "é", &long] {
+    for bad in ["", "a/b", "a?b", "a#b", "..", ".", "-x", ".x", "a b", "a\r\nX: y", "a%2fb", "a:b", "é", "A9", &long] {
         assert!(check_node_name(bad).is_err(), "{bad:?}");
     }
 }

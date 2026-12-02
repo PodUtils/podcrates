@@ -4451,7 +4451,7 @@ cargo test -p pod-core --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4477,6 +4477,27 @@ upper-case letter. Answer PodUtils/podnet#800 with the tag.
 ```sh
 cargo test -p pod-core --all-features
 ```
+
+## Done
+
+2026-12-02, this commit. `names::check_node_name` of `pod-core` refuses
+an upper-case ASCII letter after the other checks, with a line that names
+the letter: "\"A\" is not a pair name ('A' is not allowed: the relay
+takes only lower-case letters)". `check_host` keeps upper-case letters, as
+DNS ignores the case. The callers: `pod-relay` (the pair, its label, the
+leg, the part, the offer of a code), `pod-piping` (the probe of an
+upgrade), `pod-identity` (`routes=` of an allowlist) and `pod-e2e` (the
+route of a proof). No caller makes a name with an upper-case letter: the
+relay gives the names, and each label and route comes from the user.
+podssh: the CLI checks with `podssh_ws::names::check_node_name`, a copy
+of its own that keeps upper-case letters; the server of `podssh-relay`
+takes the function of `pod-relay`, and its own pair names are `p-` and
+lower-case hex. Tests: `names::tests::a_pair_name_takes_no_upper_case_letter`
+(`A`, `UPPER`, `Upper`, `upPer`, `a9Z`), and `A9` moves to the refused
+names of `relay_tests::node_names_cannot_bend_the_path`.
+`cargo test` and `cargo clippy --all-targets --all-features -- -D warnings`
+of `pod-core`, `pod-relay`, `pod-piping`, `pod-identity` and `pod-e2e`
+pass.
 
 # T-1696: `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads
 

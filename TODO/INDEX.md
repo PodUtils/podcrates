@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1195 entries: 200 open, 32 partial, 6 blocked, 957 done.**
+**1195 entries: 199 open, 32 partial, 6 blocked, 958 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 275 | 291 |
-| P2 | 92 | 11 | 4 | 511 | 618 |
+| P2 | 91 | 11 | 4 | 512 | 618 |
 | P3 | 101 | 12 | 2 | 169 | 284 |
-| **All** | 200 | 32 | 6 | 957 | 1195 |
+| **All** | 199 | 32 | 6 | 958 | 1195 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1196,7 +1196,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1679](podvm.md) | P2 | S | M6 | defect | open | `pod-supervise`: a list of the containers that needs no lock, so that `ps -a` works on a read-only store (PodUtils/podvm#709) |
 | [T-1680](transport.md) | P2 | S | M1 | defect | done | `pod-proxy`: a TLS peer that says nothing gives `Stage::Connect` in place of `Stage::Tls` (PodUtils/podnet#800, ask 1) |
 | [T-1681](roads.md) | P2 | S | M4 | defect | done | `pod-derp`: `far::home` tries each DERP server after a failure of the proxy hop, and gives each cause again (PodUtils/podnet#800, ask 2) |
-| [T-1682](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: `names::check_node_name` takes upper-case ASCII letters, which the relay refuses with HTTP 400 (PodUtils/podnet#800, ask 3) |
+| [T-1682](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: `names::check_node_name` takes upper-case ASCII letters, which the relay refuses with HTTP 400 (PodUtils/podnet#800, ask 3) |
 | [T-1683](adapters.md) | P2 | S | M3 | defect | done | `pod-warp`: `files::check_private_as` gives `Class::Config` (exit 78) for a loose mode or a foreign owner of an identity file (PodUtils/podnet#800, ask 4) |
 | [T-1684](adapters.md) | P2 | M | M3 | defect | done | `pod-warp`: a reset of an idle MASQUE TCP connection is seen only when a client sends a packet (PodUtils/podnet#802, ask 1) |
 | [T-1685](adapters.md) | P2 | S | M3 | measurement | done | `pod-cloudflare`: one connection of a quick tunnel by default, as cloudflared, against the 530 answers that podnet saw with two (PodUtils/podnet#802, ask 2) |
