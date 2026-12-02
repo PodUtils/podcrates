@@ -1240,3 +1240,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1862](transport.md) | P1 | S | M1 | defect | open | `pod-tls`: the key exchange group secp384r1 in the provider, for the wormhole servers of Least Authority (PodUtils/podssh#376) |
 | [T-1863](transport.md) | P3 | M | M2 | feature | open | `pod-netstack`: a TUN pump and ICMP echo as a flow (PodUtils/podssh#378, ask 1) |
 | [T-1864](services.md) | P3 | S | M5 | chore | open | `scripts/test-machine.sh`: the usage names `OWNER/REPO#N`, a word that the placeholder check of podvm flags (PodUtils/podvm#723) |
+| [T-1865](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes |
