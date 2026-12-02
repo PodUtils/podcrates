@@ -1,0 +1,6 @@
+# pod-core: a lock open to readers makes the file where it is absent; the
+# unit test of the lock open to readers must fail.
+ENTRY=T-941
+GROUP=core
+EXPECT='test lock::tests::a_lock_open_to_readers_makes_no_file_and_excludes_its_kind \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-core --all-features --lib -- lock::tests::a_lock_open_to_readers_makes_no_file_and_excludes_its_kind'

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-core/src/lock.rs b/crates/pod-core/src/lock.rs
+index 118b1af..081f8ba 100644
+--- a/crates/pod-core/src/lock.rs
++++ b/crates/pod-core/src/lock.rs
+@@ -106,7 +106,7 @@ impl FileLock {
+     /// Windows a lock of another kind of the same file does not see one of
+     /// this kind.
+     pub fn try_lock_open_to_readers(path: &Path, mode: Mode) -> Result<Option<FileLock>, Failure> {
+-        let file = open_with(path, false)?;
++        let file = open_with(path, true)?;
+         #[cfg(windows)]
+         {
+             match far::try_lock(&file, mode) {
