@@ -45,7 +45,13 @@ pub fn runpath_dirs<G: GuestRoot + ?Sized>(root: &G, interp_guest: &str, program
     let defaults = super::default_dirs(root, interp_guest);
     // The kernel gives the program the `$ORIGIN` of its file with each link
     // followed.
-    let origin = format!("/{}", parts[..parts.len().saturating_sub(1)].join("/"));
+    // The tokens are text: a program whose directory is not UTF-8 gives no
+    // `RUNPATH` entry, and the loader keeps the default list.
+    let Some(dir) = parts[..parts.len().saturating_sub(1)].iter().map(|c| c.to_str()).collect::<Option<Vec<&str>>>()
+    else {
+        return Vec::new();
+    };
+    let origin = format!("/{}", dir.join("/"));
     let machine = program.machine;
     let mut found: Vec<String> = Vec::new();
     let mut seen = vec![host];

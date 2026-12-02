@@ -28,7 +28,7 @@ fn plan(argv: &[&str], env: Vec<String>, path_dirs: &[&str]) -> Plan {
         working_dir: "/".to_string(),
         fds: Fds::default(),
         banner: String::new(),
-        path_dirs: path_dirs.iter().map(|s| s.to_string()).collect(),
+        path_dirs: path_dirs.iter().map(Into::into).collect(),
         names: Names::DEFAULT,
         limits: Vec::new(),
         no_new_privs: false,

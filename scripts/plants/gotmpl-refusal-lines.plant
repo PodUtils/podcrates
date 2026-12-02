@@ -1,0 +1,7 @@
+# The text of a refusal keeps the new line of its action and the control
+# characters of a key of the data (T-1675).
+ENTRY=T-1675
+GROUP=gotmpl
+EXPECT='a_refusal_is_one_line_with_a_new_line_in_its_parts'
+RUN='cargo test -p pod-gotmpl --lib a_refusal_is_one_line_with_a_new_line_in_its_parts'
+LIMIT=900

@@ -1,0 +1,16 @@
+diff --git a/crates/pod-warp/src/net/settings.rs b/crates/pod-warp/src/net/settings.rs
+index bfaf4b4..5ba344d 100644
+--- a/crates/pod-warp/src/net/settings.rs
++++ b/crates/pod-warp/src/net/settings.rs
+@@ -198,7 +198,10 @@ pub fn parse_tcp_burst(value: Option<&str>) -> Result<Option<usize>, Failure> {
+     if value == "none" {
+         return Ok(None);
+     }
+-    let n = number::check(&TCP_BURST, value).map_err(config)?;
++    let n = match value.parse::<u64>() {
++        Ok(n) if (1..=TCP_BURST.hi).contains(&n) => n,
++        _ => return Err(config(number::check(&TCP_BURST, value).unwrap_err())),
++    };
+     // The rule holds the value under TCP_BURST_MAX, a usize.
+     Ok(Some(n as usize))
+ }

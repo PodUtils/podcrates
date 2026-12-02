@@ -50,6 +50,7 @@ pod-e2e = { path = "crates/pod-e2e", version = "0.88.0" }
 pod-egress = { path = "crates/pod-egress", version = "0.88.0" }
 pod-enter = { path = "crates/pod-enter", version = "0.88.0" }
 pod-extract = { path = "crates/pod-extract", version = "0.88.0" }
+pod-gotmpl = { path = "crates/pod-gotmpl", version = "0.88.0" }
 pod-gsr = { path = "crates/pod-gsr", version = "0.88.0" }
 pod-guest = { path = "crates/pod-guest", version = "0.88.0" }
 pod-gzip = { path = "crates/pod-gzip", version = "0.88.0" }

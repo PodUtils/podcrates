@@ -1,3 +1,5 @@
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use super::*;
@@ -193,6 +195,9 @@ pub enum ResolveKind {
 /// What a walk of a guest path resolves against: one root file system,
 /// or a table of pairs ([`crate::userland::Maps`]).
 ///
+/// A component of a guest path is bytes ([`OsString`]), as the kernel of
+/// the guest reads it: a name that is not UTF-8 resolves as each other one.
+///
 /// A plain path (`Path`, `PathBuf`, `str`, `String`) is the table of the
 /// root pair alone: each guest path is under the root. A table adds the
 /// volume pairs: the pair with the longest guest prefix serves a path.
@@ -206,14 +211,14 @@ pub trait GuestRoot {
     /// `.` or `..`), and `true` where the path is the guest side of a
     /// volume: the walk reads that path with `stat`, not `lstat`, as a
     /// bind mount reads its source.
-    fn host_of(&self, parts: &[String]) -> (PathBuf, bool) {
+    fn host_of(&self, parts: &[OsString]) -> (PathBuf, bool) {
         (parts.iter().fold(self.root().to_path_buf(), |a, c| a.join(c)), false)
     }
 
     /// True where `parts` is a strict ancestor of the guest side of a
     /// volume. Where such a directory is not in the image, the walk goes
     /// through it, as a container runtime makes a missing mount point.
-    fn above_mount(&self, _parts: &[String]) -> bool {
+    fn above_mount(&self, _parts: &[OsString]) -> bool {
         false
     }
 
@@ -221,7 +226,7 @@ pub trait GuestRoot {
     /// path of [`GuestRoot::host_of`] can hold an entry: a whiteout of the
     /// upper layer of an overlay, or an entry of the lower layer under an
     /// opaque directory. The walk reads it as a missing path.
-    fn hidden(&self, _parts: &[String]) -> bool {
+    fn hidden(&self, _parts: &[OsString]) -> bool {
         false
     }
 
@@ -235,20 +240,22 @@ pub trait GuestRoot {
     /// The guest path of the host path `host`, the reverse of
     /// [`GuestRoot::host_of`] with no link followed: a program that the
     /// caller holds by host path gets its `$ORIGIN` as a guest directory.
-    /// `None` where no side of the table holds `host`.
+    /// `None` where no side of the table holds `host`, and where the guest
+    /// path is not UTF-8: the tokens of a `RUNPATH` are text.
     fn guest_of(&self, host: &Path) -> Option<String> {
         guest_under(self.root(), "/", host)
     }
 }
 
 /// The guest path of `host` under the side `side`, whose guest path is
-/// `guest`; `None` where `host` is not under `side`. Component by component.
+/// `guest`; `None` where `host` is not under `side`, or where a component
+/// is not UTF-8 (a lossy text names another path). Component by component.
 pub(crate) fn guest_under(side: &Path, guest: &str, host: &Path) -> Option<String> {
     let rest = host.strip_prefix(side).ok()?;
     let mut out = guest.trim_end_matches('/').to_string();
     for c in rest.components() {
         out.push('/');
-        out.push_str(&c.as_os_str().to_string_lossy());
+        out.push_str(c.as_os_str().to_str()?);
     }
     Some(if out.is_empty() { "/".to_string() } else { out })
 }
@@ -295,15 +302,18 @@ impl GuestRoot for String {
 ///
 /// `root` must be a readable directory. Nothing is written and nothing
 /// executes; the walk follows at most `MAX_LINKS` links.
-pub fn resolve_in<G: GuestRoot + ?Sized>(root: &G, guest: &str) -> Result<PathBuf, ResolveKind> {
+pub fn resolve_in<G: GuestRoot + ?Sized>(
+    root: &G,
+    guest: &(impl AsRef<OsStr> + ?Sized),
+) -> Result<PathBuf, ResolveKind> {
     resolve_file(root, guest).map(|(host, _)| host)
 }
 
 /// [`resolve_in`], and the resolved guest path as its components.
 pub(crate) fn resolve_file<G: GuestRoot + ?Sized>(
     root: &G,
-    guest: &str,
-) -> Result<(PathBuf, Vec<String>), ResolveKind> {
+    guest: &(impl AsRef<OsStr> + ?Sized),
+) -> Result<(PathBuf, Vec<OsString>), ResolveKind> {
     let (full, parts) = walk_in(root, guest)?;
     file_at(root, full, parts)
 }
@@ -312,8 +322,8 @@ pub(crate) fn resolve_file<G: GuestRoot + ?Sized>(
 fn file_at<G: GuestRoot + ?Sized>(
     root: &G,
     full: PathBuf,
-    parts: Vec<String>,
-) -> Result<(PathBuf, Vec<String>), ResolveKind> {
+    parts: Vec<OsString>,
+) -> Result<(PathBuf, Vec<OsString>), ResolveKind> {
     match std::fs::symlink_metadata(&full) {
         Ok(m) if m.file_type().is_file() => Ok((full, parts)),
         // A volume can serve one file: its host side is read as a mount.
@@ -331,12 +341,18 @@ fn file_at<G: GuestRoot + ?Sized>(
 /// The walk of the check of the working directory. One walk with
 /// [`resolve_in`]; only the last check of the type is different (a
 /// directory here, a file there), so a fix of the walk reaches both.
-pub fn resolve_dir_in<G: GuestRoot + ?Sized>(root: &G, guest: &str) -> Result<PathBuf, ResolveKind> {
+pub fn resolve_dir_in<G: GuestRoot + ?Sized>(
+    root: &G,
+    guest: &(impl AsRef<OsStr> + ?Sized),
+) -> Result<PathBuf, ResolveKind> {
     resolve_dir(root, guest).map(|(host, _)| host)
 }
 
 /// [`resolve_dir_in`], and the resolved guest path as its components.
-pub(crate) fn resolve_dir<G: GuestRoot + ?Sized>(root: &G, guest: &str) -> Result<(PathBuf, Vec<String>), ResolveKind> {
+pub(crate) fn resolve_dir<G: GuestRoot + ?Sized>(
+    root: &G,
+    guest: &(impl AsRef<OsStr> + ?Sized),
+) -> Result<(PathBuf, Vec<OsString>), ResolveKind> {
     let (full, parts) = walk_in(root, guest)?;
     dir_at(root, full, parts)
 }
@@ -345,8 +361,8 @@ pub(crate) fn resolve_dir<G: GuestRoot + ?Sized>(root: &G, guest: &str) -> Resul
 fn dir_at<G: GuestRoot + ?Sized>(
     root: &G,
     full: PathBuf,
-    parts: Vec<String>,
-) -> Result<(PathBuf, Vec<String>), ResolveKind> {
+    parts: Vec<OsString>,
+) -> Result<(PathBuf, Vec<OsString>), ResolveKind> {
     let mount = root.host_of(&parts).1;
     let md = if mount { std::fs::metadata(&full) } else { std::fs::symlink_metadata(&full) };
     match md {
@@ -369,13 +385,19 @@ pub enum AtRoot {
 
 /// [`resolve_in`] with [`AtRoot::Clamp`]: a `..` at the root, also in the
 /// target of a link, stays at the root. No result is outside the root.
-pub fn resolve_in_clamped<G: GuestRoot + ?Sized>(root: &G, guest: &str) -> Result<PathBuf, ResolveKind> {
+pub fn resolve_in_clamped<G: GuestRoot + ?Sized>(
+    root: &G,
+    guest: &(impl AsRef<OsStr> + ?Sized),
+) -> Result<PathBuf, ResolveKind> {
     let (full, parts) = walk_in_at(root, guest, AtRoot::Clamp)?;
     file_at(root, full, parts).map(|(host, _)| host)
 }
 
 /// [`resolve_dir_in`] with [`AtRoot::Clamp`], as [`resolve_in_clamped`].
-pub fn resolve_dir_in_clamped<G: GuestRoot + ?Sized>(root: &G, guest: &str) -> Result<PathBuf, ResolveKind> {
+pub fn resolve_dir_in_clamped<G: GuestRoot + ?Sized>(
+    root: &G,
+    guest: &(impl AsRef<OsStr> + ?Sized),
+) -> Result<PathBuf, ResolveKind> {
     let (full, parts) = walk_in_at(root, guest, AtRoot::Clamp)?;
     dir_at(root, full, parts).map(|(host, _)| host)
 }
@@ -389,28 +411,31 @@ pub fn resolve_dir_in_clamped<G: GuestRoot + ?Sized>(root: &G, guest: &str) -> R
 /// path, and `..` removes a guest component: it never reads the host
 /// parent of a side of the table. The confinement opens the path of each
 /// rule through it where a plan has volumes (`confine::compile`).
-pub(crate) fn walk_in<G: GuestRoot + ?Sized>(root: &G, guest: &str) -> Result<(PathBuf, Vec<String>), ResolveKind> {
+pub(crate) fn walk_in<G: GuestRoot + ?Sized>(
+    root: &G,
+    guest: &(impl AsRef<OsStr> + ?Sized),
+) -> Result<(PathBuf, Vec<OsString>), ResolveKind> {
     walk_in_at(root, guest, AtRoot::Escape)
 }
 
 /// [`walk_in`], where `at_root` gives what a `..` at the root does.
 pub(crate) fn walk_in_at<G: GuestRoot + ?Sized>(
     root: &G,
-    guest: &str,
+    guest: &(impl AsRef<OsStr> + ?Sized),
     at_root: AtRoot,
-) -> Result<(PathBuf, Vec<String>), ResolveKind> {
+) -> Result<(PathBuf, Vec<OsString>), ResolveKind> {
     const MAX_LINKS: usize = 40;
-    let mut parts: Vec<String> = guest.split('/').filter(|s| !s.is_empty()).map(str::to_string).collect();
-    let mut out: Vec<String> = Vec::new();
+    let mut parts = components(guest.as_ref());
+    let mut out: Vec<OsString> = Vec::new();
     let mut links = 0usize;
     let mut i = 0usize;
     while i < parts.len() {
         let p = parts[i].clone();
-        if p == "." {
+        if p.as_bytes() == b"." {
             i += 1;
             continue;
         }
-        if p == ".." {
+        if p.as_bytes() == b".." {
             if out.pop().is_none() && at_root == AtRoot::Escape {
                 return Err(ResolveKind::Escapes);
             }
@@ -444,7 +469,7 @@ pub(crate) fn walk_in_at<G: GuestRoot + ?Sized>(
             let target = std::fs::read_link(&disk).map_err(|_| ResolveKind::Absent)?;
             let mut next = if target.is_absolute() { Vec::new() } else { out.clone() };
             out.clear();
-            next.extend(target.to_string_lossy().split('/').filter(|s| !s.is_empty()).map(str::to_string));
+            next.extend(components(target.as_os_str()));
             next.extend(parts[i + 1..].iter().cloned());
             parts = next;
             i = 0;
@@ -454,4 +479,15 @@ pub(crate) fn walk_in_at<G: GuestRoot + ?Sized>(
         i += 1;
     }
     Ok((root.host_of(&out).0, out))
+}
+
+/// The components of a guest path, as bytes: each part between two `/`,
+/// with no empty part.
+pub(crate) fn components(guest: &OsStr) -> Vec<OsString> {
+    guest
+        .as_bytes()
+        .split(|c| *c == b'/')
+        .filter(|s| !s.is_empty())
+        .map(|s| OsStr::from_bytes(s).to_os_string())
+        .collect()
 }

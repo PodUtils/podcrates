@@ -1,0 +1,13 @@
+diff --git a/crates/pod-gotmpl/src/table.rs b/crates/pod-gotmpl/src/table.rs
+index 2021cfe..dd88610 100644
+--- a/crates/pod-gotmpl/src/table.rs
++++ b/crates/pod-gotmpl/src/table.rs
+@@ -87,7 +87,7 @@ pub fn align(text: &str) -> Result<String, Bad> {
+             size = size.saturating_add(pad(i, col, cell));
+         }
+     }
+-    if size > MAX_OUTPUT {
++    if size == usize::MAX {
+         return Err(Bad::TooLarge(format!("the aligned table has {size} bytes; the limit is {MAX_OUTPUT}")));
+     }
+     let mut out = String::with_capacity(size);

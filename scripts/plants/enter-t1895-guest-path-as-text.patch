@@ -1,0 +1,16 @@
+diff --git a/crates/pod-enter/src/abi/search.rs b/crates/pod-enter/src/abi/search.rs
+index 52bac6e..8a16b00 100644
+--- a/crates/pod-enter/src/abi/search.rs
++++ b/crates/pod-enter/src/abi/search.rs
+@@ -484,10 +484,5 @@ pub(crate) fn walk_in_at<G: GuestRoot + ?Sized>(
+ /// The components of a guest path, as bytes: each part between two `/`,
+ /// with no empty part.
+ pub(crate) fn components(guest: &OsStr) -> Vec<OsString> {
+-    guest
+-        .as_bytes()
+-        .split(|c| *c == b'/')
+-        .filter(|s| !s.is_empty())
+-        .map(|s| OsStr::from_bytes(s).to_os_string())
+-        .collect()
++    guest.to_string_lossy().split('/').filter(|s| !s.is_empty()).map(OsString::from).collect()
+ }

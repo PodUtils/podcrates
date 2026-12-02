@@ -58,7 +58,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         working_dir: "/".to_string(),
         fds: crate::Fds::default(),
         banner: String::new(),
-        path_dirs: vec!["/bin".to_string()],
+        path_dirs: vec!["/bin".into()],
         names: crate::Names::DEFAULT,
         limits: Vec::new(),
         no_new_privs: false,

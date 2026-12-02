@@ -85,12 +85,12 @@ fn the_caller_wins_an_environment_name_and_the_image_copy_is_removed() {
 
 #[test]
 fn path_comes_from_the_environment_and_falls_back_to_a_stated_default() {
-    assert_eq!(Plan::path_from(&o(&["PATH=/x:/y"])), v(&["/x", "/y"]));
+    assert_eq!(Plan::path_from(&o(&["PATH=/x:/y"])), o(&["/x", "/y"]));
     // The last value wins, as in env_for.
-    assert_eq!(Plan::path_from(&o(&["PATH=/a", "PATH=/b"])), v(&["/b"]));
+    assert_eq!(Plan::path_from(&o(&["PATH=/a", "PATH=/b"])), o(&["/b"]));
     // A name that only starts with `PATH` is another variable.
-    assert_eq!(Plan::path_from(&o(&["PATH=/a", "PATHX=/b"])), v(&["/a"]));
-    assert!(Plan::path_from(&[]).contains(&"/bin".to_string()));
+    assert_eq!(Plan::path_from(&o(&["PATH=/a", "PATHX=/b"])), o(&["/a"]));
+    assert!(Plan::path_from(&[]).contains(&"/bin".into()));
 }
 
 /// The request variable never reaches the payload from the image or from
@@ -134,7 +134,7 @@ fn a_name_with_a_slash_is_a_path_and_never_searched_on_path() {
         working_dir: String::new(),
         fds: Fds::default(),
         banner: String::new(),
-        path_dirs: v(&["/usr/bin", "/bin"]),
+        path_dirs: o(&["/usr/bin", "/bin"]),
         names: N,
         limits: Vec::new(),
         no_new_privs: false,
@@ -179,7 +179,9 @@ fn a_word_that_is_not_utf8_keeps_its_bytes() {
     let env = Plan::env_for(&N, &["X=1"], std::slice::from_ref(&var));
     assert!(env.contains(&var), "{env:?}");
     assert!(!env.contains(&"X=1".into()), "{env:?}");
-    // A `PATH` directory that is not UTF-8 is left out; the others stay.
+    // A `PATH` directory that is not UTF-8 stays, as bytes, and the child
+    // tries it in its place.
     let path = OsString::from_vec(b"PATH=/a:/\xff:/b".to_vec());
-    assert_eq!(Plan::path_from(&[path]), v(&["/a", "/b"]));
+    let dirs = Plan::path_from(&[path]);
+    assert_eq!(dirs, vec![OsString::from("/a"), OsString::from_vec(b"/\xff".to_vec()), OsString::from("/b")]);
 }

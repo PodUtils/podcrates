@@ -1,5 +1,5 @@
 //! The static probes of `pod-cover`, `pod-shape`, `pod-harness`,
-//! `pod-sidecar`, `pod-offline` and `pod-gzip`.
+//! `pod-sidecar`, `pod-offline`, `pod-gzip` and `pod-gotmpl`.
 
 /// pod-cover: the switch, the proof length and the mux link in.
 pub fn cover() -> String {
@@ -70,4 +70,16 @@ pub fn gzip() -> String {
     let mut w = pod_gzip::Members::new(Vec::new(), pod_gzip::host_threads());
     let out = w.write_all(b"static-probe").and_then(|()| w.finish());
     format!("pod-gzip: {}", out.map_or_else(|e| e.to_string(), |o| format!("{} bytes", o.len())))
+}
+
+/// pod-gotmpl: a template of docker's `--format` against one row.
+pub fn gotmpl() -> String {
+    let row = pod_gotmpl::Data::text(&[("Names", "static-probe".to_string())]);
+    let text = pod_gotmpl::render_with_documents("{{.Names | upper}}", &[("Names", "static-probe".to_string())], &[]);
+    let list = pod_gotmpl::Template::parse("{{len .Names}}").and_then(|t| t.render_list(&[row], &[]));
+    format!(
+        "pod-gotmpl: {} {}",
+        text.unwrap_or_else(|e| e.to_string()),
+        list.unwrap_or_else(|e| e.to_string()).trim_end()
+    )
 }

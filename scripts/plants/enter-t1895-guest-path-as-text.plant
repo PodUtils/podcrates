@@ -1,0 +1,7 @@
+# The walk splits a guest path as lossy text: a name that is not UTF-8
+# names another file, and the ladder does not find it (T-1895).
+ENTRY=T-1895
+GROUP=enter
+EXPECT='a_name_that_is_not_utf8_resolves_on_the_ladder'
+RUN='cargo test -p pod-enter --lib tests_bytes'
+LIMIT=1200

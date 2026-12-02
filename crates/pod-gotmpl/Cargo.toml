@@ -1,0 +1,15 @@
+[package]
+name = "pod-gotmpl"
+description = "docker's --format templates: a bounded part of Go's text/template (fields, literals, pipes, range, json, index, join, upper, lower, len, println) and the table prefix with docker's alignment, over JSON values."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# No runtime, no C, no I/O.
+[dependencies]
+# The text of a refusal made one line (pod_core::text::one_line). No tokio.
+pod-core = { workspace = true }
+# The fields are JSON values, and `json` prints them.
+serde_json = { workspace = true }

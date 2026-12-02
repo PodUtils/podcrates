@@ -46,7 +46,7 @@ fn plan(confine: Option<Spec>, working_dir: &str, path_dirs: &[&str]) -> Plan {
         working_dir: working_dir.to_string(),
         fds: Fds::default(),
         banner: String::new(),
-        path_dirs: path_dirs.iter().map(|d| d.to_string()).collect(),
+        path_dirs: path_dirs.iter().map(Into::into).collect(),
         names: Names::DEFAULT,
         limits: Vec::new(),
         no_new_privs: false,

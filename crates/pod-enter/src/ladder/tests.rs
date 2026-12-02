@@ -110,9 +110,9 @@ fn a_payload_resolves_along_path_dirs_and_by_path() {
     let root = d.to_string_lossy().to_string();
     let dirs = ["/sbin", "/bin"].iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
     let got = resolve_payload(&root, "prog", &dirs).unwrap();
-    assert!(got.ends_with("bin/prog"), "{got}");
+    assert!(got.ends_with("bin/prog"), "{}", got.display());
     let got = resolve_payload(&root, "/bin/prog", &dirs).unwrap();
-    assert!(got.ends_with("bin/prog"), "{got}");
+    assert!(got.ends_with("bin/prog"), "{}", got.display());
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -147,7 +147,7 @@ fn the_payload_head_of_a_small_file_is_the_file() {
     let got = payload_head(&root, "prog", &["/bin".to_string()]).unwrap();
     assert_eq!(got.head, b"#!/bin/sh\necho hi\n");
     assert_eq!(got.len, 18);
-    assert!(got.path.ends_with("/bin/prog"), "{}", got.path);
+    assert!(got.path.ends_with("bin/prog"), "{}", got.path.display());
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -164,8 +164,8 @@ fn the_guest_exe_is_the_resolved_guest_path() {
     std::os::unix::fs::symlink("usr/bin", d.join("bin")).unwrap();
     let root = d.to_string_lossy().to_string();
     let dirs = ["/bin".to_string()];
-    assert_eq!(guest_exe(&root, "bash", &dirs).as_deref(), Some("/usr/bin/bash"));
-    assert_eq!(guest_exe(&root, "/bin/bash", &dirs).as_deref(), Some("/usr/bin/bash"));
+    assert_eq!(guest_exe(&root, "bash", &dirs).as_deref(), Some(std::ffi::OsStr::new("/usr/bin/bash")));
+    assert_eq!(guest_exe(&root, "/bin/bash", &dirs).as_deref(), Some(std::ffi::OsStr::new("/usr/bin/bash")));
     assert_eq!(guest_exe(&root, "absent", &dirs), None);
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -181,12 +181,15 @@ fn the_invoked_path_is_the_unresolved_join() {
     std::os::unix::fs::symlink("usr/bin", d.join("bin")).unwrap();
     let root = d.to_string_lossy().to_string();
     let dirs = ["/nope/".to_string(), "/bin/".to_string(), "/usr/bin".to_string()];
-    assert_eq!(guest_invoked(&root, "tool.sh", &dirs).as_deref(), Some("/bin/tool.sh"));
-    assert_eq!(guest_invoked(&root, "tool.sh", &dirs[2..]).as_deref(), Some("/usr/bin/tool.sh"));
-    assert_eq!(guest_invoked(&root, "./x/tool.sh", &dirs).as_deref(), Some("./x/tool.sh"));
-    assert_eq!(guest_invoked(&root, "/bin/tool.sh", &[]).as_deref(), Some("/bin/tool.sh"));
+    assert_eq!(guest_invoked(&root, "tool.sh", &dirs).as_deref(), Some(std::ffi::OsStr::new("/bin/tool.sh")));
+    assert_eq!(guest_invoked(&root, "tool.sh", &dirs[2..]).as_deref(), Some(std::ffi::OsStr::new("/usr/bin/tool.sh")));
+    assert_eq!(guest_invoked(&root, "./x/tool.sh", &dirs).as_deref(), Some(std::ffi::OsStr::new("./x/tool.sh")));
+    assert_eq!(
+        guest_invoked(&root, "/bin/tool.sh", &[] as &[&str]).as_deref(),
+        Some(std::ffi::OsStr::new("/bin/tool.sh"))
+    );
     assert_eq!(guest_invoked(&root, "absent", &dirs), None);
-    assert_eq!(guest_invoked(&root, "tool.sh", &[]), None);
+    assert_eq!(guest_invoked(&root, "tool.sh", &[] as &[&str]), None);
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -200,7 +203,7 @@ fn a_payload_with_its_interp_past_the_head_is_dynamic() {
     std::fs::write(d.join("bin/prog"), dyn_elf(64, 0xf2000)).unwrap();
     let root = d.to_string_lossy().to_string();
     let got = payload_head(&root, "prog", &["/bin".to_string()]).unwrap();
-    assert!(crate::abi::interp_of(&got.path, &got.head).is_err(), "the head alone is unknown");
+    assert!(crate::abi::interp_of(&got.path.display().to_string(), &got.head).is_err(), "the head alone is unknown");
     assert_eq!(got.interp().unwrap().as_deref(), Some(LOADER));
     let refusal = crate::memfd::eligible_payload(&got);
     assert_eq!(refusal, Err(crate::memfd::MemfdRefusal::HasInterp(LOADER.to_string())));

@@ -17925,7 +17925,7 @@ of the plants, and the commit of this record.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17959,6 +17959,41 @@ PodUtils/podvm#703 with the tag.
 ```sh
 cargo todo check
 ```
+
+## Done
+
+2026-12-02. Commits `aec4db7` (the import of
+`PodUtils/podvm:crates/podvm/src/format.rs` and
+`PodUtils/podvm:crates/podvm/src/format/` at `2497a26`, with `SOURCES`), `dc52c06` (the
+adaptation), `dc60794` (the plants), `69f7fa6` (the README, the row of
+`docs/design.md`, the static probes) and the commit of this record.
+
+- The new crate `pod-gotmpl` (the name is reserved on crates.io): the
+  language, the `table` prefix and the bounds of the ask, over
+  `serde_json` and `pod-core` with no default feature. The API keeps
+  podvm's names; `check_with_documents` is gone, `render` and
+  `render_typed` are public (call C1065).
+- Fixed in the import (podvm's module has each defect): a letter that is
+  not ASCII (`{{é}}`) made the lexer stop with no progress and fill the
+  memory; the value of one function had no bound (a pipeline of `json`
+  doubles a text at each step, and `len` consumes it); the line of
+  `println` had no bound before its join; the aligned table had no bound
+  (one wide cell pads each line of its block) and took a square of the
+  lines and the columns; a chain of fields read each prefix again; a
+  refusal held the new line of its action or the control characters of a
+  key. Each refusal is one line through `pod_core::text::one_line`.
+- Tests: `cargo test -p pod-gotmpl --all-features`, 10 tests and 1 doc
+  test pass: podvm's two tables (57 templates, the alignment) with their
+  names, and `src/tests_bounds.rs` (each bound, the lexer, the one line, 20,000
+  generated templates; a run of 3,000,000 found the lexer and the line).
+  Plants `gotmpl-value-unbounded`, `gotmpl-table-unbounded`,
+  `gotmpl-refusal-lines`: caught. A plant of the bound of `println` is
+  missed by the test (the bound of the value refuses the line after it),
+  so no plant guards that bound; it bounds the memory only. `check-sources.py`
+  against podvm `main`: 0 changes. `check-probe.py`, `check-design-paths.py`,
+  `check-crates-io-names.py`, `codegraph.py dups`: pass.
+- Not done here: the fuzz target in `fuzz/` (T-1910), the borrow of the
+  values in the evaluator (T-1911), `if`, `with` and `else` (T-1912).
 
 # T-1676: `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1)
 
@@ -18649,7 +18684,7 @@ plants, and the commit of this record.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18681,6 +18716,36 @@ UTF-8 on the ladder and on the entry with no chroot.
 ```sh
 cargo test -p pod-enter --all-features
 ```
+
+## Done
+
+2026-12-02. Commits `8bfeace` (the code, the tests, the README), `022e531` (the
+plants) and the commit of this record.
+
+- The walk of a guest path (`abi::walk_in_at`, `resolve_in`,
+  `resolve_dir_in`, the clamped forms) takes any `AsRef<OsStr>` and keeps
+  its components as `OsString`; `GuestRoot::host_of`, `above_mount` and
+  `hidden`, `Maps` and the overlay `View` take them as bytes; the target of
+  a link is split as bytes.
+- The ladder (`resolve_payload`, `guest_exe`, `guest_invoked`,
+  `payload_head`) and the entry with no chroot (`invocation_path`,
+  `loader_plan`, `loader_argv_for`) take the name and the directories of
+  `PATH` as any `AsRef<OsStr>` and give bytes (`PathBuf`, `OsString`;
+  `Payload::path` and `LoaderPlan::payload_host` are `PathBuf`).
+  `Plan::path_dirs` and `Plan::path_from` keep a directory that is not
+  UTF-8; `check_exec_guest` resolves such a name. A guest directory that is
+  not UTF-8 gives no `RUNPATH` entry and no `guest_of` (call C1066).
+- Tests: `cargo test -p pod-enter --all-features` passes (315 unit tests and
+  each integration test); the new `ladder::tests_bytes` (a name on `PATH`,
+  by path, through a link whose target is not UTF-8, a directory of `PATH`
+  that is not UTF-8; the loader plan, the path that the loader opens and
+  its argv through `Maps`; the candidates of the child). Plant
+  `enter-t1895-guest-path-as-text`: caught. Four plants of `pod-enter`
+  took the new lines (`enter-interp-from-the-head-alone`,
+  `enter-runpath-not-in-the-plan`, `enter-t1610-clamp-escapes`,
+  `enter-upper-volume-under-the-layers`): each caught again.
+- Not measured: an image with such a name in podvm; podvm's calls with
+  `&str` compile as before, and its uses of the answers change type.
 
 # T-1905: A release of podcrates carries gVisor's `runsc` and `gvisor-bin/` as a mirror of the pinned fetch
 
@@ -18758,4 +18823,114 @@ the body once.
 
 ```sh
 cargo test -p pod-release --all-features tool
+```
+
+# T-1910: `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/`
+
+**Source:** finding of T-1675 (PodUtils/podvm#703)
+**Category:** chore
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The procedure for one crate gives each parser a fuzz target. `pod-gotmpl`
+reads untrusted templates, and its own test generates 20,000 templates
+from a list of words. The fuzz workspace `fuzz/` has no target of the
+crate: T-1675 did not change the files of `fuzz/`.
+
+## Premise
+
+- Read: `crates/pod-gotmpl/src/tests_bounds.rs`
+  (`generated_templates_never_panic`), `fuzz/Cargo.toml`,
+  `fuzz/src/targets/actions.rs`.
+
+## Approach
+
+Add the target `gotmpl_template` in `fuzz/` (its dependency line, the
+binary, `fuzz/src/targets`, the table of `fuzz/src/lib.rs`, the seeds of
+podvm's tables, the row of `fuzz/README.md`): parse the data as a
+template, check it against a fixed list of names, render it against one
+row and a list of three rows with `table`; no panic, and each refusal is
+one line.
+
+## Prove
+
+```sh
+cargo check --manifest-path fuzz/Cargo.toml --bins
+cargo test --manifest-path fuzz/Cargo.toml --lib
+```
+
+# T-1911: `pod-gotmpl`: the evaluator copies the value of each field it reads
+
+**Source:** finding of T-1675 (PodUtils/podvm#703)
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`eval::Run` gives each operand an owned `Val`: a field at the root clones
+its JSON value (`{{len .}}` clones the whole object), `range` clones its
+list, and `index` clones its first argument. The steps have a bound
+(1,000,000), but the copies have none: a template of 7,000 `{{len .}}`
+over a document of 10 MB copies 70 GB. The time of a render is the steps
+times the size of the data.
+
+## Premise
+
+- Read: `crates/pod-gotmpl/src/eval.rs`, `data.rs`.
+- Not measured: the time of such a template.
+
+## Approach
+
+Make `Val` hold a borrowed or an owned value (`Cow<'a, Value>`): a field,
+an element of `range` and a step of `index` borrow from the data; only a
+function that makes a value owns it. Add a test that a template of many
+reads of a large field ends in a bounded time, and a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-gotmpl --all-features
+```
+
+# T-1912: `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part)
+
+**Source:** PodUtils/podvm#703 (COORD-272 of podvm, rule 2a; author of the team), "What podvm does next".
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podvm asks that `if` and `with` go into the shared crate next, not into
+podvm. `pod-gotmpl` refuses `if`, `else` and `with` by name.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#703; `crates/pod-gotmpl/src/parse.rs`
+  (`REFUSED`, the stack of `range`), `eval.rs`.
+- Not read: the rules of truth of Go's `text/template` for each kind
+  (empty string, zero, empty list or map, nil, false).
+
+## Approach
+
+Parse `if PIPELINE` ... `else` ... `end`, `else if`, and `with PIPELINE`
+... `else` ... `end` on the stack of `range` (and `range` ... `else`),
+with the depth bound; evaluate with Go's rules of truth (a JSON `false`,
+`0`, `""`, `[]`, `{}` and `null` are empty); `with` sets the dot. Add the
+templates of each form and of each refusal to the table of the tests, and
+`true` and `false` as literals.
+
+## Prove
+
+```sh
+cargo test -p pod-gotmpl --all-features
 ```

@@ -10,6 +10,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use std::time::Duration;
 
+use pod_core::number::{self, Kind, Rule};
 use pod_core::{Class, Failure, Stage};
 use pod_netstack::device::DeviceStats;
 use pod_netstack::smoltcp::socket::tcp::CongestionControl;
@@ -179,10 +180,16 @@ pub fn parse_cc(value: &str) -> Result<CongestionControl, Failure> {
     }
 }
 
+/// The rule of the TCP burst: digits only (no sign), from 1 to
+/// [`TCP_BURST_MAX`].
+const TCP_BURST: Rule =
+    Rule::new("the TCP burst", "none or a number of segments", Kind::Whole, 1, TCP_BURST_MAX as u64);
+
 /// The TCP burst of a value: a number of segments from 1 to
 /// [`TCP_BURST_MAX`], or `none` for no limit; no value is no limit.
-/// Another value is a `Config` failure (exit 78), not the default
-/// (PodUtils/podnet issue 111: a measurement must be trusted).
+/// Another value is a `Config` failure (exit 78) with the line of
+/// [`pod_core::number::check`], not the default (PodUtils/podnet issue
+/// 111: a measurement must be trusted).
 pub fn parse_tcp_burst(value: Option<&str>) -> Result<Option<usize>, Failure> {
     let Some(value) = value else {
         return Ok(None);
@@ -191,12 +198,9 @@ pub fn parse_tcp_burst(value: Option<&str>) -> Result<Option<usize>, Failure> {
     if value == "none" {
         return Ok(None);
     }
-    match value.parse::<usize>() {
-        Ok(n) if (1..=TCP_BURST_MAX).contains(&n) => Ok(Some(n)),
-        _ => Err(config(format!(
-            "the TCP burst {value:?}: give a number of segments from 1 to {TCP_BURST_MAX}, or none"
-        ))),
-    }
+    let n = number::check(&TCP_BURST, value).map_err(config)?;
+    // The rule holds the value under TCP_BURST_MAX, a usize.
+    Ok(Some(n as usize))
 }
 
 #[cfg(test)]
@@ -225,11 +229,18 @@ mod tests {
         assert_eq!(parse_tcp_burst(Some("none")).unwrap(), None);
         assert_eq!(parse_tcp_burst(Some(" 8 ")).unwrap(), Some(8));
         assert_eq!(parse_tcp_burst(Some("430")).unwrap(), Some(430));
-        for bad in ["", "0", "abc", "-1", "431", "999999999", "8 segments"] {
+        for bad in ["", "0", "abc", "-1", "+8", "431", "999999999", "99999999999999999999", "8 segments"] {
             let err = parse_tcp_burst(Some(bad)).unwrap_err();
             assert_eq!(err.class.exit_code(), 78, "{bad:?}");
             assert!(err.text().contains("TCP burst"), "{}", err.text());
         }
+        // The line of pod_core::number: the range, and the value as given.
+        let err = parse_tcp_burst(Some("+8")).unwrap_err();
+        let want = format!("the TCP burst takes none or a number of segments from 1 to {TCP_BURST_MAX}, not \"+8\"");
+        assert_eq!(err.text(), want);
+        let high = format!("\"{}\" is too large (the bound is {TCP_BURST_MAX})", TCP_BURST_MAX + 1);
+        let err = parse_tcp_burst(Some(&(TCP_BURST_MAX + 1).to_string())).unwrap_err();
+        assert!(err.text().ends_with(&high), "{}", err.text());
     }
 
     /// The burst of the settings is the burst limit of the stack, in its

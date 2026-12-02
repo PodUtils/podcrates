@@ -8,6 +8,7 @@
 //! `-w` or a program in a volume is the file of the volume, as the payload
 //! sees it.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::Names;
@@ -43,7 +44,7 @@ pub struct Maps {
     volumes: Vec<Volume>,
     /// The components of the guest side of each volume, in the order of
     /// `volumes`.
-    parts: Vec<Vec<String>>,
+    parts: Vec<Vec<OsString>>,
 }
 
 impl Maps {
@@ -87,7 +88,7 @@ impl Maps {
             if guest.is_empty() {
                 return Err(format!("{at}: a volume cannot replace the guest root `/`"));
             }
-            let parts: Vec<String> = guest[1..].split('/').map(str::to_string).collect();
+            let parts: Vec<OsString> = guest[1..].split('/').map(OsString::from).collect();
             if parts.iter().any(|c| c.is_empty() || c == "." || c == "..") {
                 return Err(format!(
                     "{at}: the guest side must be a normal path, with no `.`, `..` or empty \
@@ -126,7 +127,7 @@ impl Maps {
         let mut maps = Maps::of_root(rootfs);
         for b in binds {
             let guest = b.guest.trim_end_matches('/');
-            maps.parts.push(guest.split('/').filter(|c| !c.is_empty()).map(str::to_string).collect());
+            maps.parts.push(crate::abi::components(guest.as_ref()));
             maps.volumes.push(Volume { guest: guest.to_string(), host: b.host.clone() });
         }
         maps
@@ -147,12 +148,11 @@ impl Maps {
     /// system serves it. Lexical: no link is followed, as the interposer
     /// matches.
     pub fn volume_at(&self, guest: &str) -> Option<&Volume> {
-        let parts: Vec<String> = guest.split('/').filter(|c| !c.is_empty()).map(str::to_string).collect();
-        self.pick(&parts).map(|i| &self.volumes[i])
+        self.pick(&crate::abi::components(guest.as_ref())).map(|i| &self.volumes[i])
     }
 
     /// The index of the volume with the longest guest prefix of `parts`.
-    fn pick(&self, parts: &[String]) -> Option<usize> {
+    fn pick(&self, parts: &[OsString]) -> Option<usize> {
         self.parts.iter().enumerate().filter(|(_, g)| parts.starts_with(g)).max_by_key(|(_, g)| g.len()).map(|(i, _)| i)
     }
 
@@ -171,14 +171,14 @@ impl Maps {
     }
 
     /// True where a volume serves the resolved guest path `parts`.
-    pub(crate) fn in_volume(&self, parts: &[String]) -> bool {
+    pub(crate) fn in_volume(&self, parts: &[OsString]) -> bool {
         self.pick(parts).is_some()
     }
 
     /// The volume that serves the resolved guest path `parts`: its index
     /// in [`Maps::volumes`] and the count of the components of its guest
     /// side.
-    pub(crate) fn volume_of(&self, parts: &[String]) -> Option<(usize, usize)> {
+    pub(crate) fn volume_of(&self, parts: &[OsString]) -> Option<(usize, usize)> {
         self.pick(parts).map(|i| (i, self.parts[i].len()))
     }
 }
@@ -188,7 +188,7 @@ impl GuestRoot for Maps {
         Path::new(&self.rootfs)
     }
 
-    fn host_of(&self, parts: &[String]) -> (PathBuf, bool) {
+    fn host_of(&self, parts: &[OsString]) -> (PathBuf, bool) {
         match self.pick(parts) {
             Some(i) => {
                 let rest = &parts[self.parts[i].len()..];
@@ -199,7 +199,7 @@ impl GuestRoot for Maps {
         }
     }
 
-    fn above_mount(&self, parts: &[String]) -> bool {
+    fn above_mount(&self, parts: &[OsString]) -> bool {
         self.parts.iter().any(|g| g.len() > parts.len() && g.starts_with(parts))
     }
 

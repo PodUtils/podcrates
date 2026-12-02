@@ -1,7 +1,9 @@
+diff --git a/crates/pod-enter/src/ns_upper.rs b/crates/pod-enter/src/ns_upper.rs
+index 3735062..830b7a0 100644
 --- a/crates/pod-enter/src/ns_upper.rs
 +++ b/crates/pod-enter/src/ns_upper.rs
-@@ -101,7 +101,9 @@
-     fn layered<'p>(&self, parts: &'p [String]) -> Option<(&Path, PathBuf, &'p [String])> {
+@@ -102,7 +102,9 @@ impl View {
+     fn layered<'p>(&self, parts: &'p [OsString]) -> Option<(&Path, PathBuf, &'p [OsString])> {
          match self.maps.volume_of(parts) {
              Some((at, depth)) => {
 -                let upper = self.layers.get(at)?.as_deref()?;

@@ -25,6 +25,8 @@ pod-turn = { workspace = true, features = ["stun"] }
 pod-natprobe = { path = "../../crates/pod-natprobe", default-features = false }
 # The writer of gzip members: std threads and flate2, no tokio, no C.
 pod-gzip = { workspace = true }
+# docker's --format templates: serde_json and pod-core, no tokio.
+pod-gotmpl = { workspace = true }
 # The UDF reader: std only.
 pod-udf = { workspace = true }
 # The open under a base: no_std, with its calls through the C library.
