@@ -8440,7 +8440,7 @@ of an unknown unit into exit 69.
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8497,6 +8497,31 @@ names the 24 hours. A defect that this entry fixes names its test in `Done`
 
 ```sh
 python3 -I scripts/issue-sync.py --self-test
+```
+
+## Done
+
+2026-12-02, commit `c85d348`. `plan` of `scripts/issue-sync.py` takes
+OWNER, a function of a login (`Api.owner`: `GET
+collaborators/LOGIN/permission`, `admin` is the owner, None when it cannot
+be read; call C1047). An issue that the record holds open and that the
+owner closed by hand stays closed at any age: the run fails (exit 1) with
+`#N: closed by hand: close it in the record or answer (closed by LOGIN)`,
+and the block is still written. A closer whose right cannot be read counts
+as the owner, with a note in the line. A close by a bot, by another person
+and with no closer opens the issue again. `HAND_HOURS` and
+`closed_by_hand` are removed. `TODO/RULES.md`, section 4, and
+`docs/maintenance.md`, "The issues", name the owner and no longer the 24
+hours. `scripts/issue_sync_test.py` has 7 checks of the close by hand; 5
+fail on the code of call C924 (the close by the owner at 2 h and at 30 h,
+the close by another person, the right that cannot be read, the dry run).
+The plant `issue-sync-opens-an-owner-close` is caught. Not verified: the
+read of the right with the `GITHUB_TOKEN` of `issue-sync.yml` on GitHub.
+Finding: T-1850 (no check runs the self-test of the sync).
+
+```sh
+python3 -I scripts/issue-sync.py --self-test
+sh scripts/plant-each.sh issue-sync-opens-an-owner-close
 ```
 
 # T-1162: Answer PodUtils/podvm#570 (COORD-183): name the commit of the sections "Shared code first" and "Quality first" of `docs/session-protocol.md`

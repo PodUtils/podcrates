@@ -4976,3 +4976,41 @@ the script of `main` before this commit.
 sh scripts/test-machine.sh --self-test
 shellcheck -x -P scripts scripts/test-machine.sh scripts/test-machine-test.sh
 ```
+
+# T-1850: No check runs the self-test of `scripts/issue-sync.py` on a clean tree
+
+**Source:** T-1159 (the work on `scripts/issue-sync.py`).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/issue-sync.py --self-test` runs only in the plants of `agent`
+(`plants.yml`), each on a tree with a planted defect. `ci.yml` and
+`scripts/agent/check.sh` do not run it. A change that breaks a check of the
+self-test on a clean tree passes CI, and each plant of the sync is then
+"caught" by a failure that has no relation to it, when its EXPECT line
+matches.
+
+## Premise
+
+- Read: `.github/workflows/ci.yml` (the self-tests of `scripts/`),
+  `scripts/agent/check.sh` (the lint steps), `scripts/plants/issue-sync-*.plant`.
+- Not read: the other scripts of `scripts/` that have a self-test and are
+  in no check.
+
+## Approach
+
+1. Add `python3 -I scripts/issue-sync.py --self-test` to the job of the
+   self-tests of `ci.yml` and to the paths step of `scripts/agent/check.sh`.
+2. List each `--self-test` of `scripts/` that no check runs, and add each.
+
+## Prove
+
+```sh
+grep -n "issue-sync.py --self-test" .github/workflows/ci.yml scripts/agent/check.sh
+sh scripts/agent/check.sh
+```
