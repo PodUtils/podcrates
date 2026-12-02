@@ -1,0 +1,13 @@
+diff --git a/crates/pod-egress/src/forwarder/mod.rs b/crates/pod-egress/src/forwarder/mod.rs
+index 9bc542b..db60f11 100644
+--- a/crates/pod-egress/src/forwarder/mod.rs
++++ b/crates/pod-egress/src/forwarder/mod.rs
+@@ -100,7 +100,7 @@ impl ForwarderError {
+                 format!("the forwarder {shown} closed the WebSocket before the target's bytes: {code}{said}")
+             }
+         };
+-        pod_core::text::plain(&said)
++        said
+     }
+ }
+ 

@@ -2936,7 +2936,7 @@ cargo test -p pod-derp --all-features
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2963,3 +2963,28 @@ PodUtils/podssh#368 with the tag.
 ```sh
 cargo test -p pod-egress --all-features
 ```
+
+## Done
+
+2026-12-02. Commit: see `git log` for T-1691.
+
+- Changed text for consumers: `ForwarderError::line` gives the words of
+  the system with no " (os error N)" (`pod_core::text::plain` of the
+  line), for example "the forwarder ws://127.0.0.1:1/: could not connect
+  to 127.0.0.1:1: Connection refused". The error keeps its typed cause.
+- The same defect, fixed in place: `WstunnelError::line`,
+  `VmessError::line`, `VlessError::line`, `TrojanError::line` and
+  `shadowsocks::OpenError::line` said a `DialError` with its code too.
+- Tests: `a_refused_connect_says_the_words_of_the_system_alone`
+  (`crates/pod-egress/tests/forwarder.rs`, a real refused connect);
+  `crates/pod-egress/tests/lines.rs` (the six lines with the proxy line of
+  podssh's report).
+- Plant `scripts/plants/egress-t1691-forwarder-line-keeps-code.plant`: run
+  by hand in this worktree (the test failed with "Connection refused (os
+  error 111)"): caught.
+- `cargo test -p pod-egress --all-features`: 273 passed, 0 failed.
+  `cargo clippy -p pod-egress --all-targets --all-features -- -D warnings`
+  and `cargo fmt --all --check`: clean.
+- podssh can drop the `plain` of `failed_line`
+  (`PodUtils/podssh:crates/podssh-cli/src/forwarder/fallback.rs`) after it
+  takes the tag.

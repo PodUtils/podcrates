@@ -306,13 +306,15 @@ impl WstunnelError {
 
     /// The line that says it, the server named as `shown`.
     pub fn line(&self, shown: &str) -> String {
-        match self {
+        // The words of the system with no " (os error N)" of Rust.
+        let said = match self {
             WstunnelError::Target(why) => format!("{PEER} {shown}: {why}"),
             WstunnelError::Connect(ConnectError::Tls(why)) => format!("TLS with {PEER} {shown} failed: {why}"),
             WstunnelError::Connect(other) => format!("{PEER} {shown}: {other}"),
             WstunnelError::Refused { status, words } => format!("{PEER} {shown} refused the tunnel: {status} {words}"),
             WstunnelError::NotWstunnel(why) => format!("{shown} is no wstunnel server {why}"),
-        }
+        };
+        pod_core::text::plain(&said)
     }
 }
 

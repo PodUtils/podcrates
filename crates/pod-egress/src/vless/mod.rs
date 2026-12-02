@@ -137,7 +137,8 @@ impl VlessError {
 
     /// The line that says it, for the server `shown` and the target.
     pub fn line(&self, shown: &str, target: &str) -> String {
-        match self {
+        // The words of the system with no " (os error N)" of Rust.
+        let said = match self {
             VlessError::Target(why) => format!("{target} cannot go to the VLESS server {shown}: {why}"),
             VlessError::Dial(e) => format!("the VLESS server {shown}: {e}"),
             VlessError::Carry(why) | VlessError::Http1(why) => format!("the VLESS server {shown}: {why}"),
@@ -150,7 +151,8 @@ impl VlessError {
                  Xray-core does so for a private address unless the finalRules of its freedom outbound allow it",
                 after.as_secs()
             ),
-        }
+        };
+        pod_core::text::plain(&said)
     }
 }
 

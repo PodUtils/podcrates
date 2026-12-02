@@ -103,7 +103,8 @@ impl VmessError {
     /// The line that says it, for the server `shown` and the target. No line
     /// holds the ID.
     pub fn line(&self, shown: &str, target: &str) -> String {
-        match self {
+        // The words of the system with no " (os error N)" of Rust.
+        let said = match self {
             VmessError::Target(why) => format!("{target} cannot go to the VMess server {shown}: {why}"),
             VmessError::Dial(e) => format!("the VMess server {shown}: {e}"),
             VmessError::Carry(why) => format!("the VMess server {shown}: {why}"),
@@ -121,7 +122,8 @@ impl VmessError {
                  or a proxy or a front end between holds the bytes",
                 after.as_secs()
             ),
-        }
+        };
+        pod_core::text::plain(&said)
     }
 }
 

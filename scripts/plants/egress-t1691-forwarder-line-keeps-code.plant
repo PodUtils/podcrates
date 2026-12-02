@@ -1,0 +1,7 @@
+# pod-egress: the line of a forwarder that cannot be reached keeps Rust's
+# " (os error N)" (T-1691, PodUtils/podssh#368 ask 1). The test must fail.
+ENTRY=T-1691
+GROUP=egress
+EXPECT='test a_refused_connect_says_the_words_of_the_system_alone \.\.\. FAILED'
+RUN='cargo test -p pod-egress --all-features --test forwarder -- a_refused_connect_says_the_words_of_the_system_alone'
+LIMIT=900

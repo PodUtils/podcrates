@@ -110,7 +110,8 @@ impl OpenError {
     /// The line that says it, the server named as `shown` and the target as
     /// `target`. Never a password.
     pub fn line(&self, shown: &str, target: &str) -> String {
-        match self {
+        // The words of the system with no " (os error N)" of Rust.
+        let said = match self {
             OpenError::Target(why) => format!("{target} cannot go in a Shadowsocks address: {why}"),
             OpenError::Dial(e) => format!("the Shadowsocks server {shown}: {e}"),
             OpenError::WebSocket(why) => format!("the Shadowsocks server {shown}: {why}"),
@@ -140,7 +141,8 @@ impl OpenError {
             ) => format!("the Shadowsocks server {shown}: its answer was refused: {e}"),
             OpenError::Chunk(e) => format!("the Shadowsocks server {shown}: its first chunk did not open: {e}"),
             OpenError::Cut(why) => format!("the Shadowsocks server {shown}: {why}"),
-        }
+        };
+        pod_core::text::plain(&said)
     }
 }
 
