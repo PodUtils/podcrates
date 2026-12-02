@@ -374,13 +374,30 @@ fn a_server_that_speaks_tls13_gets_tls13() {
     assert_eq!(agreed.kind, Some(HandshakeKind::Full), "no retry for the first share");
 }
 
+/// [`agreed`] with an ECDSA key and `extra`, which has `-groups`: `None`,
+/// with a line, where this host's `s_server` has no `-groups` (an old
+/// LibreSSL), unless `POD_TLS_TEST_OPENSSL` is set.
+fn agreed_with_groups(extra: &[&str]) -> Option<Result<Agreed, String>> {
+    certificates()?;
+    let help = Command::new("openssl").args(["s_server", "-help"]).stdin(Stdio::null()).output().ok()?;
+    let said = [help.stdout, help.stderr].concat();
+    if !String::from_utf8_lossy(&said).contains("-groups") {
+        if std::env::var_os("POD_TLS_TEST_OPENSSL").is_some() {
+            panic!("POD_TLS_TEST_OPENSSL is set, and openssl s_server has no -groups");
+        }
+        eprintln!("did not run: openssl s_server has no -groups");
+        return None;
+    }
+    agreed(Key::Ecdsa, extra)
+}
+
 /// A TLS 1.3 server that takes secp384r1 alone (the magic-wormhole servers
 /// of Least Authority): the first share, X25519, gets a HelloRetryRequest,
 /// and the retry with P-384 completes and moves data.
 #[test]
 fn a_tls13_server_that_takes_secp384r1_alone_gets_it_after_a_retry() {
     pod_testkit::need_loopback!();
-    let Some(agreed) = agreed(Key::Ecdsa, &["-tls1_3", "-groups", "secp384r1"]) else { return };
+    let Some(agreed) = agreed_with_groups(&["-tls1_3", "-groups", "secp384r1"]) else { return };
     let agreed = agreed.unwrap_or_else(|why| panic!("{why}"));
     assert_eq!(agreed.version, ProtocolVersion::TLSv1_3);
     assert_eq!(agreed.group, Some(NamedGroup::secp384r1));
@@ -391,7 +408,7 @@ fn a_tls13_server_that_takes_secp384r1_alone_gets_it_after_a_retry() {
 #[test]
 fn a_tls12_server_that_takes_secp384r1_alone_gets_it() {
     pod_testkit::need_loopback!();
-    let Some(agreed) = agreed(Key::Ecdsa, &["-tls1_2", "-groups", "secp384r1"]) else { return };
+    let Some(agreed) = agreed_with_groups(&["-tls1_2", "-groups", "secp384r1"]) else { return };
     let agreed = agreed.unwrap_or_else(|why| panic!("{why}"));
     assert_eq!(agreed.version, ProtocolVersion::TLSv1_2);
     assert_eq!(agreed.group, Some(NamedGroup::secp384r1));
