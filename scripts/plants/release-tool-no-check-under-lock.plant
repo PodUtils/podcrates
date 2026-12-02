@@ -1,0 +1,8 @@
+# pod-release: a caller that waited for the lock of a tool does not check
+# the store again, and fetches the tool a second time (T-977). The test of
+# two callers at once must fail.
+ENTRY=T-977
+GROUP=release
+EXPECT='two_callers_at_once_fetch_the_tool_once \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib tool'
+LIMIT=900

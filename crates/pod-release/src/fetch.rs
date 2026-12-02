@@ -69,6 +69,19 @@ impl Fetcher {
     }
 }
 
+/// The client of the tests: direct, with the provider of `ring`.
+#[cfg(test)]
+pub(crate) fn test_client() -> Client {
+    use pod_proxy::{Dialer, ProxyChoice, Settings};
+    use std::sync::Arc;
+    let dialer =
+        Dialer::new(Settings::new("pod-release", ProxyChoice::Direct), Arc::new(pod_proxy::resolve::System::new()));
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let words = pod_tls::Words::new("pod-release");
+    let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(words)));
+    Client::new(context, Arc::new(dialer))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -408,3 +408,35 @@ fn the_aarch64_netboot_holds_the_pins_of_podvm() {
     );
     assert_eq!(arm.int("archive-bytes"), Some(341_396_208));
 }
+
+/// PodUtils/podvm#604: the archive of gVisor `release-20261102.0` for each
+/// host, podvm's pin of the x86_64 one, and each member of the runsc tier
+/// by its SHA-256 and its length.
+#[test]
+fn the_gvisor_release_pins_runsc_and_gvisor_bin_for_each_host() {
+    let g = service("gvisor-release");
+    assert_eq!((g.kind(), g.text("version"), g.text("licence")), ("tool", Some("20261102.0"), Some("Apache-2.0")));
+    let members = g.texts("members").expect("the members");
+    assert_eq!(members.first().map(|m| m.as_ref()), Some("runsc"));
+    assert_eq!(members.iter().filter(|m| m.starts_with("gvisor-bin/")).count(), 6);
+    for (host, arch) in [("amd64", "x86_64"), ("arm64", "aarch64")] {
+        let name = format!("archive-{host}");
+        let path = format!("/gvisor/releases/release/20261102/{arch}/gvisor.tar.bz2");
+        let archive = g.endpoint(&name).unwrap();
+        assert_eq!((archive.host(), archive.path()), ("storage.googleapis.com", Some(path.as_str())));
+        assert!(g.text(&format!("{name}-sha256")).is_some_and(is_sha256), "{name}");
+        assert_eq!(g.text(&format!("{name}-sha512")).map(str::len), Some(128), "{name}");
+        for member in members.iter() {
+            let fact = format!("{host}-{}", member.replace(['/', '_'], "-"));
+            assert!(g.text(&format!("{fact}-sha256")).is_some_and(is_sha256), "{fact}");
+            assert!(g.int(&format!("{fact}-bytes")).is_some_and(|b| b > 0), "{fact}");
+        }
+    }
+    // podvm's pin (PodUtils/podvm@T-2009).
+    assert_eq!(
+        g.text("archive-amd64-sha256"),
+        Some("6f6b1a8f0f4665a403238135167d0d990bfaeaff5544abf68f5e0d822b35484a")
+    );
+    assert_eq!(g.int("archive-amd64-bytes"), Some(75_332_313));
+    assert_eq!(g.text("arm64-runsc-sha256"), Some("cbca2f059fdbfd3563d7d7c10b4d77d534aaaa1f524ddb47d76b36285acc6499"));
+}

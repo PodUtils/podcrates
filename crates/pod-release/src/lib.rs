@@ -20,6 +20,9 @@
 //!   the old one stays as `NAME.prev`, and a rollback puts it back.
 //! * `fetch` and `update` (feature `fetch`): the files of a release over
 //!   HTTPS through the caller's client, and the steps of an update.
+//! * `tool` (feature `fetch`): the pinned fetch of a static tool that a
+//!   project runs, into the caller's store under a lock, each SHA-256
+//!   checked before a file becomes executable.
 //! * `cli` (feature `cli`): the exit codes and the manual of the binary
 //!   `pod-release`, the verifier of a release directory for a CI and an
 //!   installer.
@@ -41,6 +44,8 @@ pub mod version;
 pub mod cli;
 #[cfg(feature = "fetch")]
 pub mod fetch;
+#[cfg(feature = "fetch")]
+pub mod tool;
 #[cfg(feature = "fetch")]
 pub mod update;
 

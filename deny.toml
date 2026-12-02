@@ -96,6 +96,9 @@ exceptions = [
   # MIT with no notice clause, under boon (the JSON Schema validator of the
   # feature `schema` of pod-testkit, T-104; call C795).
   { allow = ["MIT-0"], crate = "borrow-or-share" },
+  # The license of libbzip2 (BSD style, with no copyleft), on its port to
+  # Rust under the bzip2 decoder of pod-release (T-977, call C1063).
+  { allow = ["bzip2-1.0.6"], crate = "libbz2-rs-sys" },
 ]
 
 [bans]

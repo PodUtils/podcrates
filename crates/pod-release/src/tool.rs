@@ -1,0 +1,382 @@
+//! The pinned fetch of a static tool that a project runs (feature `fetch`):
+//! gVisor's `runsc` for podvm, a static `mkfs.erofs`, a static QEMU.
+//!
+//! The caller pins each part ([`Tool`]): for each architecture an
+//! [`Asset`] with its URLs (the publisher's release first, then a mirror
+//! such as an asset of a release of PodUtils), its SHA-256 and its length,
+//! its form ([`Pack`]), and each [`Member`] that the store keeps, with its
+//! SHA-256. [`fetch`] gives the directory of the members:
+//!
+//! 1. A cached directory whose members each hold their pinned SHA-256 is
+//!    used as it is: no request goes out.
+//! 2. Else the caller takes the lock of the tool in the store, and checks
+//!    again: another caller can have fetched it in the meantime.
+//! 3. The asset streams through the caller's `pod_proxy::Client` into a
+//!    partial file, bounded by its pinned length. Its SHA-256 is checked
+//!    before a byte of it is unpacked.
+//! 4. Each member goes into a new directory with mode 0600; its SHA-256 is
+//!    checked before it gets mode 0755. The new directory then takes its
+//!    name with one rename. A failure removes the partial file and the new
+//!    directory: no executable file stays of a failed fetch.
+//!
+//! [`Installed::verify`] checks each member again: the check before each
+//! first exec of a run, for a caller that does not call [`fetch`] in the
+//! same run. Each failure is one line that names the tool and says the
+//! cause: the network or the proxy (`Unavailable`), a refusal of the
+//! server or a hash mismatch (`NotFound`, `Refused`), the store or a full
+//! disk (`CantWrite`).
+//!
+//! The file work is blocking: a caller on a runtime of one thread waits for
+//! it.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use pod_core::lock::{FileLock, Mode};
+
+use crate::Error;
+use crate::fetch::Fetcher;
+
+mod download;
+mod unpack;
+
+#[cfg(test)]
+mod tests;
+
+/// The form of an asset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pack {
+    /// The asset is the one member.
+    File,
+    /// A tar archive in gzip.
+    TarGz,
+    /// A tar archive in xz.
+    TarXz,
+    /// A tar archive in bzip2 (gVisor's `gvisor.tar.bz2`).
+    TarBz2,
+}
+
+/// A file that the store keeps: its path in the archive (for
+/// [`Pack::File`], its name in the store) and its SHA-256.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Member {
+    pub path: String,
+    /// 64 lowercase hex digits.
+    pub sha256: String,
+}
+
+/// The asset of one architecture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Asset {
+    /// The architecture of the host, as `std::env::consts::ARCH` names it:
+    /// `x86_64`, `aarch64`.
+    pub arch: String,
+    /// The URLs of the same bytes, tried in this order.
+    pub urls: Vec<String>,
+    /// The SHA-256 of the asset, 64 lowercase hex digits.
+    pub sha256: String,
+    /// The length of the asset.
+    pub bytes: u64,
+    pub pack: Pack,
+    pub members: Vec<Member>,
+}
+
+impl Asset {
+    /// A file that is its own member, named by the last part of `url`.
+    pub fn file(arch: &str, url: &str, sha256: &str, bytes: u64) -> Asset {
+        let name = crate::fetch::shown(url).rsplit('/').next().unwrap_or_default();
+        let member = Member { path: name.to_string(), sha256: sha256.to_string() };
+        Asset { members: vec![member], ..Asset::archive(arch, url, sha256, bytes, Pack::File) }
+    }
+
+    /// An archive; add each member that the store keeps with
+    /// [`Asset::member`].
+    pub fn archive(arch: &str, url: &str, sha256: &str, bytes: u64, pack: Pack) -> Asset {
+        Asset {
+            arch: arch.to_string(),
+            urls: vec![url.to_string()],
+            sha256: sha256.to_string(),
+            bytes,
+            pack,
+            members: Vec::new(),
+        }
+    }
+
+    /// A member of the archive and its SHA-256.
+    pub fn member(mut self, path: &str, sha256: &str) -> Asset {
+        self.members.push(Member { path: path.to_string(), sha256: sha256.to_string() });
+        self
+    }
+
+    /// One more URL of the same bytes, tried after the ones before it.
+    pub fn mirror(mut self, url: &str) -> Asset {
+        self.urls.push(url.to_string());
+        self
+    }
+
+    /// The name of the directory of this asset in the store of its tool:
+    /// the version and the first 16 digits of the SHA-256 of the asset.
+    fn dir_name(&self, version: &str) -> String {
+        format!("{version}-{}", &self.sha256[..16])
+    }
+}
+
+/// A static tool and its pinned assets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tool {
+    /// The name of its directory in the store, and of each message.
+    pub name: String,
+    /// The version that the pins hold: a part of the directory name.
+    pub version: String,
+    pub assets: Vec<Asset>,
+}
+
+/// The time limits of a fetch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// The request and the head of the answer.
+    pub head: Duration,
+    /// The longest wait for the next bytes of the asset.
+    pub idle: Duration,
+    /// The longest wait for another caller that holds the lock of the tool.
+    pub lock: Duration,
+    /// The most bytes that an archive gives out of its decoder: a bound of
+    /// a stream that decompresses to more than the disk holds.
+    pub unpacked: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Limits {
+        Limits {
+            head: Duration::from_secs(60),
+            idle: Duration::from_secs(120),
+            lock: Duration::from_secs(900),
+            unpacked: 4 << 30,
+        }
+    }
+}
+
+/// How the directory came.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum How {
+    /// It was in the store and each member held its SHA-256.
+    Cached,
+    /// It was fetched now.
+    Fetched,
+    /// It was in the store and failed its check (the text says why); it
+    /// was fetched again.
+    Repaired(String),
+}
+
+/// The directory of the members of a tool in the store.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installed {
+    pub dir: PathBuf,
+    pub how: How,
+    name: String,
+    members: Vec<Member>,
+}
+
+impl Installed {
+    /// The path of `member` in the store.
+    pub fn path(&self, member: &str) -> PathBuf {
+        self.dir.join(member)
+    }
+
+    /// The SHA-256 of each member again: the check before an exec.
+    pub fn verify(&self) -> Result<(), Error> {
+        check_dir(&self.dir, &self.members).map_err(|why| Error::Refused(format!("{}: {why}", self.name)))
+    }
+}
+
+/// `true` for 64 lowercase hex digits.
+fn is_sha256(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// `true` for a relative path of plain parts: no `..`, no `.`, no empty
+/// part, no NUL.
+fn is_plain_path(path: &str) -> bool {
+    !path.is_empty() && !path.contains('\0') && path.split('/').all(|p| !p.is_empty() && p != "." && p != "..")
+}
+
+impl Tool {
+    pub fn new(name: &str, version: &str) -> Tool {
+        Tool { name: name.to_string(), version: version.to_string(), assets: Vec::new() }
+    }
+
+    /// One more asset.
+    pub fn asset(mut self, asset: Asset) -> Tool {
+        self.assets.push(asset);
+        self
+    }
+
+    /// The asset of `arch`.
+    pub fn for_arch(&self, arch: &str) -> Option<&Asset> {
+        self.assets.iter().find(|a| a.arch == arch)
+    }
+
+    /// Each pin has its form: a plain name and version, one asset for each
+    /// architecture, URLs, a SHA-256 of 64 lowercase hex digits, plain
+    /// member paths with no repeat, and for [`Pack::File`] one member with
+    /// the SHA-256 of the asset.
+    pub fn check(&self) -> Result<(), Error> {
+        let bad = |why: String| Err(Error::Config(format!("the pins of {}: {why}", self.name)));
+        if !is_plain_path(&self.name) || self.name.contains('/') || self.name.starts_with('.') {
+            return bad("the name is not a plain file name".to_string());
+        }
+        if !is_plain_path(&self.version) || self.version.contains('/') {
+            return bad(format!("the version {:?} is not a plain file name", self.version));
+        }
+        for (i, asset) in self.assets.iter().enumerate() {
+            let arch = &asset.arch;
+            if self.assets[..i].iter().any(|a| &a.arch == arch) {
+                return bad(format!("two assets for {arch}"));
+            }
+            if asset.urls.is_empty() {
+                return bad(format!("no URL for {arch}"));
+            }
+            if !is_sha256(&asset.sha256) {
+                return bad(format!("the SHA-256 of the asset for {arch} is not 64 lowercase hex digits"));
+            }
+            if asset.members.is_empty() {
+                return bad(format!("no member for {arch}"));
+            }
+            for (j, member) in asset.members.iter().enumerate() {
+                if !is_plain_path(&member.path) {
+                    return bad(format!("the member {:?} for {arch} is not a plain relative path", member.path));
+                }
+                if !is_sha256(&member.sha256) {
+                    return bad(format!("the SHA-256 of {} for {arch} is not 64 lowercase hex digits", member.path));
+                }
+                let under = |a: &str, b: &str| a.strip_prefix(b).is_some_and(|rest| rest.starts_with('/'));
+                let clash =
+                    |o: &Member| o.path == member.path || under(&o.path, &member.path) || under(&member.path, &o.path);
+                if asset.members[..j].iter().any(clash) {
+                    return bad(format!("the member {} for {arch} is named twice or holds another", member.path));
+                }
+            }
+            if asset.pack == Pack::File
+                && (asset.members.len() != 1
+                    || asset.members[0].sha256 != asset.sha256
+                    || asset.members[0].path.contains('/'))
+            {
+                return bad(format!("a file for {arch} is its one member, a plain name with the SHA-256 of the asset"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The members of `tool` for the architecture of this host in `store`,
+/// fetched where they are not there or fail their check.
+pub async fn fetch(fetcher: &Fetcher, tool: &Tool, store: &Path, limits: &Limits) -> Result<Installed, Error> {
+    fetch_arch(fetcher, tool, std::env::consts::ARCH, store, limits).await
+}
+
+/// [`fetch`] for the architecture `arch`.
+pub async fn fetch_arch(
+    fetcher: &Fetcher,
+    tool: &Tool,
+    arch: &str,
+    store: &Path,
+    limits: &Limits,
+) -> Result<Installed, Error> {
+    tool.check()?;
+    let name = format!("{} {}", tool.name, tool.version);
+    let asset = tool
+        .for_arch(arch)
+        .ok_or_else(|| Error::Config(format!("{name}: no pinned asset for the architecture {arch}")))?;
+    let home = store.join(&tool.name);
+    let dir = home.join(asset.dir_name(&tool.version));
+    let installed = |how| Installed { dir: dir.clone(), how, name: name.clone(), members: asset.members.clone() };
+    if check_dir(&dir, &asset.members).is_ok() {
+        return Ok(installed(How::Cached));
+    }
+    std::fs::create_dir_all(&home).map_err(|e| Error::CantWrite(format!("{name}: {}: {e}", home.display())))?;
+    let _lock =
+        lock(&home.join(".lock"), limits.lock).await.map_err(|why| Error::CantWrite(format!("{name}: {why}")))?;
+    let how = match check_dir(&dir, &asset.members) {
+        Ok(()) => return Ok(installed(How::Cached)),
+        Err(_) if !dir.exists() => How::Fetched,
+        Err(why) => {
+            std::fs::remove_dir_all(&dir).map_err(|e| Error::CantWrite(format!("{name}: {}: {e}", dir.display())))?;
+            How::Repaired(why)
+        }
+    };
+    let stem = asset.dir_name(&tool.version);
+    let part = home.join(format!(".{stem}.part"));
+    let new = home.join(format!(".{stem}.new"));
+    let got = install(fetcher, asset, &part, &new, &dir, limits).await;
+    // The partial file and a new directory that did not take its name go
+    // in each case; a failure here hides no failure of the fetch.
+    let _ = std::fs::remove_file(&part);
+    let _ = std::fs::remove_dir_all(&new);
+    got.map_err(|e| prefix(&name, e))?;
+    Ok(installed(how))
+}
+
+/// The steps 3 and 4 under the lock.
+async fn install(
+    fetcher: &Fetcher,
+    asset: &Asset,
+    part: &Path,
+    new: &Path,
+    dir: &Path,
+    limits: &Limits,
+) -> Result<(), Error> {
+    // A rest of a fetch that stopped (a kill) before its cleanup.
+    let _ = std::fs::remove_file(part);
+    let _ = std::fs::remove_dir_all(new);
+    download::any(fetcher, asset, part, limits).await?;
+    unpack::members(asset, part, new, limits.unpacked)?;
+    std::fs::rename(new, dir).map_err(|e| Error::CantWrite(format!("{}: {e}", dir.display())))
+}
+
+/// `NAME: WHY` for each class of `error`.
+fn prefix(name: &str, error: Error) -> Error {
+    let with = |why: String| format!("{name}: {why}");
+    match error {
+        Error::Unavailable(why) => Error::Unavailable(with(why)),
+        Error::NotFound(why) => Error::NotFound(with(why)),
+        Error::Refused(why) => Error::Refused(with(why)),
+        Error::CantWrite(why) => Error::CantWrite(with(why)),
+        Error::Config(why) => Error::Config(with(why)),
+    }
+}
+
+/// The lock of the tool in the store, waiting at most `bound` for another
+/// caller, with no block of the runtime.
+async fn lock(path: &Path, bound: Duration) -> Result<FileLock, String> {
+    let deadline = tokio::time::Instant::now() + bound;
+    loop {
+        if let Some(lock) = FileLock::try_lock(path, Mode::Exclusive).map_err(|f| f.to_string())? {
+            return Ok(lock);
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return Err(format!(
+                "{}: another process holds its lock, and it was not released within {} s",
+                path.display(),
+                bound.as_secs()
+            ));
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Each member of `dir` is a regular file with its pinned SHA-256.
+fn check_dir(dir: &Path, members: &[Member]) -> Result<(), String> {
+    for member in members {
+        let path = dir.join(&member.path);
+        let meta = std::fs::symlink_metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if !meta.is_file() {
+            return Err(format!("{}: not a regular file", path.display()));
+        }
+        let file = std::fs::File::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let got = unpack::sha256_of(file).map_err(|e| format!("{}: {e}", path.display()))?;
+        if got != member.sha256 {
+            return Err(format!("{} has SHA-256 {got}, not the pin {}", path.display(), member.sha256));
+        }
+    }
+    Ok(())
+}

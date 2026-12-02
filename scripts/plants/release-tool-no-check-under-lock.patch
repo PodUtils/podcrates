@@ -1,0 +1,13 @@
+diff --git a/crates/pod-release/src/tool.rs b/crates/pod-release/src/tool.rs
+index c8642d5..91e10a4 100644
+--- a/crates/pod-release/src/tool.rs
++++ b/crates/pod-release/src/tool.rs
+@@ -297,7 +297,7 @@ pub async fn fetch_arch(
+     let _lock =
+         lock(&home.join(".lock"), limits.lock).await.map_err(|why| Error::CantWrite(format!("{name}: {why}")))?;
+     let how = match check_dir(&dir, &asset.members) {
+-        Ok(()) => return Ok(installed(How::Cached)),
++        Ok(()) => How::Fetched,
+         Err(_) if !dir.exists() => How::Fetched,
+         Err(why) => {
+             std::fs::remove_dir_all(&dir).map_err(|e| Error::CantWrite(format!("{name}: {}: {e}", dir.display())))?;

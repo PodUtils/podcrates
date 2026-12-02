@@ -10554,7 +10554,7 @@ podvm's interposer.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10575,6 +10575,63 @@ A module of `pod-release` (feature `fetch`): a `Tool` names a URL for each archi
 ```sh
 cargo test -p pod-release --all-features tool
 ```
+
+## Correction
+
+2026-12-02: gVisor's release `release-20261102.0` has no `runsc` as a
+file of its own (`.../20261102/x86_64/runsc` answers 404). Each
+architecture has one archive, `gvisor.tar.bz2` (with
+`gvisor.tar.bz2.sha512`), that holds `runsc`, `containerd-shim-runsc-v1`
+and `gvisor-bin/` (the Sentry and its helpers). A `Tool` therefore pins an
+archive and each member that the store keeps.
+
+## Done
+
+2026-12-02, commit `d735d56` (the code, the service and the tests); the
+plants and the record in the next commit.
+
+- `pod_release::tool` (feature `fetch`): `Tool { name, version, assets }`,
+  `Asset { arch, urls, sha256, bytes, pack, members }` (`Asset::file`,
+  `Asset::archive`, `Asset::member`, `Asset::mirror`), `Pack` (`File`,
+  `TarGz`, `TarXz`, `TarBz2`), `Limits`, `fetch`, `fetch_arch`,
+  `Installed { dir, how }` with `path` and `verify`, `How` (`Cached`,
+  `Fetched`, `Repaired`). The store holds `NAME/VERSION-SHA16/` and
+  `NAME/.lock`; a cached directory whose members hold sends no request;
+  under the lock the asset streams into a partial file bounded by its
+  pinned length, its SHA-256 is checked before it is unpacked, and each
+  member gets mode 0755 only after the check of its own SHA-256; one
+  rename gives the directory its name. Each failure is one line `NAME
+  VERSION: WHY`, of the class `Unavailable`, `NotFound`, `Refused`,
+  `CantWrite` or `Config`, with no query of a URL.
+- The bzip2 decoder is the crate `bzip2` 0.6 on `libbz2-rs-sys` (call
+  C1063). `deny.toml` allows the licence `bzip2-1.0.6` of `libbz2-rs-sys`.
+- `pod-services`: the service `gvisor-release` (release
+  `release-20261102.0`; `archive-amd64`, `archive-arm64`; the facts
+  `members`, the SHA-256, the SHA-512 of gVisor and the length of each
+  archive, and the SHA-256 and the length of `runsc` and of the 6 files of
+  `gvisor-bin/` of each host). Each value was measured from the downloaded
+  archives: the SHA-512 of each archive equals its `.sha512` file, the
+  x86_64 archive equals podvm's pin (`6f6b1a8f...`, 75,332,313 bytes), each
+  ELF of `runsc` and `gvisor-bin/` is static (`scripts/check-static.sh`),
+  and `runsc` holds the text `release-20261102.0`.
+- Tests: `crates/pod-release/src/tool/tests.rs` (8: a fetch through a
+  redirect and a cached second call with one GET, each `Pack`, a
+  mismatch of the asset or of a member that leaves only the lock, a link
+  member and a missing member, two callers at once with one GET, a
+  changed member fetched again (`Repaired`), a mirror after a 404, the
+  line of each failure, the check of the pins);
+  `the_gvisor_release_pins_runsc_and_gvisor_bin_for_each_host` in
+  `crates/pod-services/tests/podvm.rs`. A trial run (not kept) fetched the
+  real arm64 archive from a stand-in and unpacked and checked 4 members.
+  `cargo test -p pod-release --all-features` (83 unit tests and the CLI
+  tests) and `cargo test -p pod-services --all-features` pass; `cargo
+  clippy -p pod-release -p pod-services --all-targets --all-features -- -D
+  warnings` passes.
+- Plants: `release-tool-member-unchecked`,
+  `release-tool-no-check-under-lock` (each caught).
+- Not done here: a release of podcrates that carries `runsc` as a mirror
+  (T-1905); the resume of a broken download (T-1906). Not verified: a run
+  of `runsc` from the store.
 
 # T-995: `pod-enter`: `Child::wait_forwarding` forwards SIGHUP, SIGINT and SIGTERM only, so a SIGUSR1 or a SIGQUIT kills the waiter and the payload stays
 
@@ -15650,7 +15707,7 @@ the plants and this record.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** blocked
 
 ## Problem
 
@@ -15699,6 +15756,22 @@ build flags and the needs of scratch files or of the file system.
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+## Blocker
+
+PodUtils/static-pkgs must build and publish a static erofs-utils
+(`mkfs.erofs`, `fsck.erofs`, `dump.erofs`) for x86_64 and aarch64 Linux;
+podcrates asks it by a COORD issue to static-pkgs (the lead posts it).
+The release of static-pkgs with its `SHA256SUMS` unblocks steps 2 to 4.
+On 2026-12-02 no static `mkfs.erofs` of a trusted publisher was found:
+the releases of PodUtils/static-pkgs hold none (12 releases: tmux, socat,
+ripgrep, qemu, node, jq, git, fd, busybox, bubblewrap, age), and its tree
+has no recipe of erofs-utils; erofs/erofs-utils on GitHub publishes tags
+with no release asset (the newest tag `v1.9.4`), and kernel.org gives
+source snapshots alone; the indexes `bincache` and `pkgcache` of pkgforge
+hold no erofs-utils. The packages of Debian, Ubuntu and Alpine link
+dynamically. The fetch side exists: `pod_release::tool` (T-977) takes a
+`tar.gz` of static-pkgs with `Pack::TarGz` and each member by its SHA-256.
 
 # T-1424: `pod-hostprobe`: `Settings::emulator`, the path of the emulator that the machine legs run (PodUtils/podvm#675)
 
@@ -18607,4 +18680,82 @@ UTF-8 on the ladder and on the entry with no chroot.
 
 ```sh
 cargo test -p pod-enter --all-features
+```
+
+# T-1905: A release of podcrates carries gVisor's `runsc` and `gvisor-bin/` as a mirror of the pinned fetch
+
+**Source:** T-977 (the release part of its Approach; PodUtils/podvm#604); the ruling "Assets of other licences" (2026-11-25)
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_release::tool` takes more than one URL for an asset
+(`Asset::mirror`), and the service `gvisor-release` pins the archives of
+gVisor on `storage.googleapis.com` alone. A host whose way out allows
+`github.com` and not `storage.googleapis.com` gets no `runsc`. The release
+of podcrates carries no copy of gVisor.
+
+## Premise
+
+- Read: the T-977 Approach ("a release of podcrates can carry `runsc`
+  (Apache-2.0) as an asset, with its licence file and its SHA-256 in
+  `SHA256SUMS` and `release-index.json`"); `crates/pod-services/services/gvisor-release.toml`.
+- Not read: the release workflow of podcrates for an asset that it does
+  not build.
+
+## Approach
+
+The release workflow downloads `gvisor.tar.bz2` of each architecture of
+`gvisor-release`, checks its SHA-256 against the service, and publishes it
+unchanged as `gvisor-20261102.0-ARCH.tar.bz2` with gVisor's `LICENSE` as
+`gvisor-20261102.0.LICENSE`, each in `SHA256SUMS` and `release-index.json`.
+`gvisor-release` gets an endpoint of the asset for each host, and the
+README of `pod-release` shows `Asset::mirror` with it.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```
+
+# T-1906: `pod-release`: the pinned fetch of a tool does not resume a broken download
+
+**Source:** T-977 (2026-12-02); PodUtils/podvm@T-2009 asks for "a partial file, a resume"
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`pod_release::tool` removes its partial file after each failure. A break
+of the transfer of gVisor's archive (75 MB) on a slow link starts the
+next call from byte 0. `pod_guest::fetch::store` resumes with
+`Range: bytes=N-`, but it is synchronous over its own `Origin`.
+
+## Premise
+
+- Read: `crates/pod-release/src/tool/download.rs`;
+  `crates/pod-guest/src/fetch.rs` (the policy of a `206` and a `200`,
+  the partial file under its fixed name, the ceilings).
+- Not measured: how often a transfer of the store breaks on podvm's hosts.
+
+## Approach
+
+Keep the partial file after a break (not after a refusal of the bytes),
+with the SHA-256 state rebuilt from its bytes. The next call under the
+lock sends `Range: bytes=N-`: a `206` with a `Content-Range` that starts
+at N continues it, a `200` starts it again. Take the parse of
+`pod_core::http1::parse_content_range`. Test against a stand-in that cuts
+the body once.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features tool
 ```

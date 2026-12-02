@@ -1,0 +1,13 @@
+diff --git a/crates/pod-release/src/tool/unpack.rs b/crates/pod-release/src/tool/unpack.rs
+index 508a42e..fcee48b 100644
+--- a/crates/pod-release/src/tool/unpack.rs
++++ b/crates/pod-release/src/tool/unpack.rs
+@@ -116,7 +116,7 @@ fn write(entry: &mut impl Read, member: &Member, new: &Path) -> Result<(), Error
+     }
+     file.sync_all().map_err(cant_write)?;
+     let sum = hex(&hash.finalize());
+-    if sum != member.sha256 {
++    if sum != member.sha256 && member.path.is_empty() {
+         return Err(Error::Refused(format!("{} has SHA-256 {sum}, not the pin {}", member.path, member.sha256)));
+     }
+     executable(&dest).map_err(cant_write)

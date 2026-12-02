@@ -16,6 +16,9 @@ signature and of its files, and the self-update of a running binary.
 * T-964: the bundle of Rekor v2: the inclusion proof with its signed
   checkpoint, and the RFC 3161 timestamp of Sigstore's timestamp
   authority (call C820).
+* T-977 (PodUtils/podvm#604, the ruling "Shared code"): the pinned fetch
+  of a static tool that a project runs (`tool`; gVisor's `runsc` for
+  podvm).
 
 ## Use
 
@@ -165,8 +168,64 @@ if update::plan(&newest, &current, false, false, false) == Plan::Install {
   that failed gives the hint of newer roots ("If Sigstore changed its
   roots, download the release by hand: URL"), and another signer is "SHA256SUMS
   of TAG is signed by a signer that this program does not accept: WHY".
+- `tool` (feature `fetch`): the pinned fetch of a static tool that a
+  project runs (T-977, PodUtils/podvm#604). See "A pinned tool".
 - `cli` (feature `cli`): the exit codes `EXIT_*`, `cli::code(&Error)`,
   `cli::line(&Error)`, `cli::facts()`, `cli::manual(clap::Command)`.
+
+## A pinned tool
+
+`tool::fetch(&fetcher, &tool, store, &limits)` gives the directory of the
+members of a static tool for the architecture of the host
+(`std::env::consts::ARCH`); `tool::fetch_arch` takes the architecture.
+The caller pins each part and gives the store (its own directory):
+
+```rust
+use pod_release::tool::{self, Asset, Limits, Pack, Tool};
+
+let runsc = Tool::new("gvisor", "20261102.0").asset(
+    Asset::archive("x86_64", URL_X86_64, ARCHIVE_SHA256, 75332313, Pack::TarBz2)
+        .member("runsc", RUNSC_SHA256)
+        .member("gvisor-bin/gvisor_sentry", SENTRY_SHA256)
+        .mirror(PODCRATES_ASSET_URL), // optional: tried after the first URL
+);
+let fetcher = pod_release::fetch::Fetcher::new(client); // the consumer's pod_proxy::Client
+let installed = tool::fetch(&fetcher, &runsc, &store.join("tools"), &Limits::default()).await?;
+let program = installed.path("runsc");
+// In a later run, with no fetch: installed.verify()? before the exec.
+```
+
+- `Tool { name, version, assets }`, `Tool::check()` (the form of each
+  pin, before a request); `Asset { arch, urls, sha256, bytes, pack,
+  members }`, `Asset::file(arch, url, sha256, bytes)` (the asset is its
+  one member, named by the last part of the URL), `Asset::archive(..,
+  pack)`, `Asset::member(path, sha256)`, `Asset::mirror(url)`; `Pack`:
+  `File`, `TarGz`, `TarXz`, `TarBz2`.
+- `Limits { head, idle, lock, unpacked }`: the request and its head (60
+  s), the wait for the next bytes (120 s), the wait for the lock of another
+  caller (900 s), the bytes out of a decoder (4 GiB).
+- `Installed { dir, how }`, `Installed::path(member)`,
+  `Installed::verify()`; `How`: `Cached`, `Fetched`, `Repaired(why)` (a
+  cached member failed its check and the tool was fetched again).
+
+The store holds `NAME/VERSION-SHA16/` (the first 16 digits of the SHA-256
+of the asset) with the members at their paths, and `NAME/.lock`. A cached
+directory whose members hold their SHA-256 sends no request. Else, under
+the lock: the asset streams into `NAME/.VERSION-SHA16.part`, bounded by its
+pinned length; its SHA-256 is checked before a byte is unpacked; each
+pinned member (a regular file of the archive, nothing else) goes into
+`NAME/.VERSION-SHA16.new` with mode 0600, and gets mode 0755 after the
+check of its SHA-256; one rename gives the directory its name. A failure
+removes the partial file and the new directory. The file work is blocking.
+
+Each failure is one line, `NAME VERSION: WHY`, with no query of a URL:
+`Unavailable` (no network, the proxy, an HTTP status, a transfer that
+stopped), `NotFound` (HTTP 404 at each URL), `Refused` (a length or a
+SHA-256 that is not the pin, an archive that does not decode, a member
+that is missing or not a regular file), `CantWrite` (the store, a full
+disk), `Config` (a pin, no asset for the architecture, a URL that is not
+`https://`). With more than one URL, the line names the failure of each,
+in order.
 
 ## The release index
 
@@ -202,7 +261,7 @@ python3 -I scripts/release-index.py --project OWNER/REPO --version "v$V" \
 | Feature | What |
 | --- | --- |
 | (none) | the verifier, the index, the versions, the trial, the replace and the kept binary; no tokio |
-| `fetch` | `fetch` and `update`: the files of a release through `pod_proxy::Client` |
+| `fetch` | `fetch`, `update` and `tool`: the files of a release and a pinned tool through `pod_proxy::Client`; the decoders of gzip, xz and bzip2 in Rust |
 | `schema` | `index::schema`: the JSON Schema of the index (schemars); no binary turns it on |
 | `cli` | the binary `pod-release`: clap, and its help and manual from `pod-manual` |
 

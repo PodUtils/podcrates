@@ -1,6 +1,6 @@
 [package]
 name = "pod-release"
-description = "The release index of a product and its verifier: the keyless Sigstore bundle of SHA256SUMS with the caller's release identity, the SHA-256 of each file; and the self-update of a running binary: the fetch of a release, the replace with a trial run, the kept binary and the rollback."
+description = "The release index of a product and its verifier: the keyless Sigstore bundle of SHA256SUMS with the caller's release identity, the SHA-256 of each file; and the self-update of a running binary: the fetch of a release, the replace with a trial run, the kept binary and the rollback; and the pinned fetch of a static tool that a project runs."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,7 +20,9 @@ required-features = ["cli"]
 # (its way out and its trust), and the steps of an update. With no feature,
 # the verifier, the index, the versions, the trial, the replace and the kept
 # binary build with no tokio.
-fetch = ["dep:pod-proxy", "dep:tokio", "pod-core/async"]
+# The pinned fetch of a static tool (`tool`) reads tar archives in gzip, xz
+# and bzip2, with decoders in Rust.
+fetch = ["dep:pod-proxy", "dep:tokio", "pod-core/async", "dep:tar", "dep:flate2", "dep:xz4rust", "dep:bzip2"]
 # The JSON Schema of the release index (`index::schema`), for the tests
 # that write `schemas/release-index.v1.schema.json` and for the tests of a
 # consumer that validate an index; no binary turns it on.
@@ -45,6 +47,14 @@ rand = { workspace = true }
 pod-proxy = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true, features = ["time"] }
 schemars = { workspace = true, optional = true }
+# The archives of a pinned tool (feature `fetch`): the entry API of tar,
+# gzip and xz as in pod-guest, and bzip2 for gVisor's `gvisor.tar.bz2`
+# on its default backend, libbz2-rs-sys: libbzip2 ported to Rust, no C
+# (call C1063).
+tar = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
+xz4rust = { workspace = true, optional = true, features = ["std", "crc64"] }
+bzip2 = { version = "0.6.1", optional = true }
 clap = { workspace = true, optional = true }
 pod-manual = { workspace = true, optional = true }
 
