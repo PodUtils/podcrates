@@ -18065,6 +18065,11 @@ the chroot, gives it to each path.
 ## Premise
 
 - Read: PodUtils/podvm#719, ask 3.
+- T-1731 gives `binfmt::register::Prepared`: the paths and the line are
+  built before the fork, and `Prepared::apply` does system calls alone (no
+  allocation), so the child of the rung can call it. `own_namespace` reads
+  `/proc/self/uid_map` with an allocation: the rung knows that it made the
+  user namespace and does not need it.
 - Not measured: the place of the step in the rung.
 
 ## Approach
