@@ -7979,5 +7979,5 @@ cargo deny --locked check advisories
 
 ## Done
 
-2026-12-02. `Cargo.lock` takes `pin-project-lite` 0.2.19. Test: `cargo deny --locked check advisories` in `deny.yml`, the next
+2026-12-02. `Cargo.lock` takes `pin-project-lite` 0.2.19. Test: `cargo deny --locked check advisories` in `.github/workflows/deny.yml`, the next
 run.
