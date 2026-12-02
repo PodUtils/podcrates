@@ -52,7 +52,7 @@ and prints nothing.
 | `health`, `addresses`, `keyed` | `/health` of a host; the addresses that carried a session; a request that the relay asks this client's key to sign |
 | `pair` (feature `pair`) | `PairContext`, `create`, `status`, `stop`, `revoke`, `halt`, `rotate`, the stores of a pair and of an operator's part, `newest` (the stored pair with the most time left, or the next one), `Pair::for_node` (a node's part of the name and the node token that its user gives, call C130); `Pair::once` and `OperatorPart::once` (the relay said that the connect token takes one upgrade; the stores and the operator's file keep the mark, and a `403` of such a token names a spent token) |
 | `reverse` (feature `pair`) | `run` (the node), `NodeConfig`, `NodeState`, `Handler`, `TcpHandler`, `UdpHandler`, `local::{Target, LocalHandler}`, `channel` and `ChannelHandler` (each session to a service of the process, T-150), `Layered`, `E2e`, `routes::Routes`, `operator` (`OperatorLimits::eof_idle`, `EOF_IDLE`; a drop of the future of `exchange`, as an abort of its task, closes the socket and the local stream at once), `serve`, `Settings` (`half_close`, `drain`, `lost_hold`), `HALF_CLOSE_IDLE`, `DRAIN`, `FIRST_CONFLICT`, `LOST_HOLD`, `held_line`, `wire::{Wire, Door, Carrier}`, the codecs; `closes::pending` (the relay's Close behind a failed ping, read for `closes::LOOK_WAIT`, 1 s, and `closes::LOOK_BYTES`, 4 MiB of payload, at most) |
-| `grant` (feature `grant`) | `Cert`, `Door`, `Extension`, `Mint` (`sign`, `sign_with` for a stock sshd), `Spent`, `parse_public`; `bearer` (`Bearer` with `read` and `to_bytes`, `Bearers`, `Unsigned`, `Refused`, `Verified`, `mint`, `jti`, `is_bearer`, `MAGIC`, `LEN`, `LIFE`, `SKEW`, `SEEN`) |
+| `grant` (feature `grant`) | `Cert`, `Door`, `Extension`, `Mint` (`sign`, `sign_with` for a stock sshd; `sign_by` and `unsigned` with a CA of any type), `Issuer`, `Detached`, `ForeignCert`, `ToSign`, `EcdsaP256` (feature `grant-ecdsa`), `Spent`, `parse_public`; `bearer` (`Bearer` with `read` and `to_bytes`, `Bearers`, `Unsigned`, `Refused`, `Verified`, `mint`, `jti`, `is_bearer`, `MAGIC`, `LEN`, `LIFE`, `SKEW`, `SEEN`) |
 | (lines) | a line that shows an `io::Error` has its words by `pod_core::text::io_words`, with no ` (os error N)`; the source chain of a `Failure` is not changed (T-1421, T-1422) |
 | `code` (feature `code`) | `exchange` (what the ends say), `run` (`give`, `take`, `give_with`, `take_with`, `Ends`, `Waits`; where no mailbox answers, the ntfy servers of `Ends::ntfy` (at `Ends::pace`) after the event `relay.code.ntfy` (`NTFY_WORDS`, T-554; first, before the mailboxes, where `Ends::upgrade_refused` says that the caller's probe found the WebSocket upgrade refused, after the words `UPGRADE_REFUSED`), the Nostr relays of `Ends::relays` after the event `relay.code.nostr` (`NOSTR_WORDS`, T-550), the WebTorrent trackers of `Ends::trackers` after the event `relay.code.tracker` (`TRACKER_WORDS`, T-551), then the MQTT brokers of `Ends::brokers` after the event `relay.code.broker` (`BROKER_WORDS`, T-277), the last three in the order of podssh's ruling Q77), `LIFETIME` |
 | `blocking` (feature `blocking`) | `Client`, `Config`, `NodeOptions` (`say`: the node's lines, call C131), `Say`, `Operator`, `Forward`, `Local`, `BlockingHandler`, `NodeChannel`, `OperatorChannel`, `Stopper` |
@@ -240,6 +240,28 @@ after 2 s with no mark on the stream; the plants
 `relay-t560-no-h2-offer`, `relay-t560-reset-is-an-end` and
 `relay-t560-http1-not-asked-again`.
 
+## A CA that is not Ed25519
+
+A stock sshd takes a certificate that an ECDSA or an RSA CA signed, when
+its `TrustedUserCAKeys` names that CA (PodUtils/podssh#357, ask 4). The key
+of the certificate stays Ed25519 (`ssh-ed25519-cert-v01@openssh.com`); the
+key of the CA and its signature are of any type that OpenSSH takes for a CA.
+
+| Step | Call |
+| --- | --- |
+| A CA of ECDSA P-256 in memory | `mint.sign_by(&EcdsaP256::from_scalar(&scalar)?, &extensions)` (feature `grant-ecdsa`; RFC 6979) |
+| An RSA CA, or a CA of another signer | `mint.sign_by(&Detached::new(key_blob, \|data\| sign(data)), &extensions)`: the closure gives the SSH blob of the signature (`rsa-sha2-512`, `rsa-sha2-256`, ...) |
+| A CA in an agent, which answers later | `let to_sign = mint.unsigned(&key_blob, &extensions)?;` the agent signs `to_sign.data()`; `to_sign.finish(&signature)?` |
+| An Ed25519 CA | `sign_with` gives a `Cert`; `sign_by` of the same `Identity` gives the same bytes as a `ForeignCert` |
+| Read and check | `ForeignCert::from_text`, `from_blob`, `signed_by_issuer()`: Ed25519, ECDSA P-256 (`grant-ecdsa`), RSA (`grant-rsa`); another type is `Err` |
+
+The refusals: a key that is not a key of a CA (`ssh-dss`), and a signature
+that the type of the key does not give (`ssh-rsa` of SHA-1 for an RSA CA,
+as OpenSSH refuses it). A grant stays a `Cert`: its issuer is Ed25519.
+`tests/grant_ca.rs` reads the certificates of `ssh-keygen -s` with an
+ECDSA and an RSA CA, compares the bytes that the CA signs with those of a
+second writer, and runs `ssh-keygen -L` on a certificate of the ECDSA CA.
+
 ## Bearers
 
 `grant::bearer` (feature `grant`, PodUtils/podssh#355) is the other form of
@@ -311,6 +333,8 @@ the session resumes within 3 s and the scaled work; the plant
 | `blocking` | the blocking facade (with `pair`) |
 | `code` | the exchange of a pairing by code (with `pair`; `pod-wormhole`) |
 | `grant` | the grants used once, and the bearers bound to one channel |
+| `grant-ecdsa` | a CA of ECDSA P-256 for a certificate (`grant::EcdsaP256`, `p256`), and the check of its signature in `ForeignCert` |
+| `grant-rsa` | the check of the signature of an RSA CA (`rsa-sha2-256`, `rsa-sha2-512`) in `ForeignCert`, by the public key alone (`rsa`); an RSA CA signs through `grant::Detached` |
 | `quic` | the QUIC road (`pod-quic`, noq) |
 | `plain-ws` | plain `ws://` to a stand-in relay on the loopback, for the tests of an embedder: `http://` and `ws://` in `parse_relay`, the forward opener's `open_on_loopback`, the reverse road's `Wire::PlainLoopback`, the facade's `forward_on_loopback`; a binary that takes a relay on the loopback turns it on, as podnet does (call C101); a host off the loopback stays refused |
 | `fuzzing` | the readers of the wire for `fuzz/`; no consumer turns it on |
