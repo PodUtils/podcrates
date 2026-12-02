@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1183 entries: 219 open, 31 partial, 6 blocked, 927 done.**
+**1183 entries: 218 open, 31 partial, 6 blocked, 928 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 8 | 9 | 0 | 270 | 287 |
 | P2 | 109 | 11 | 4 | 492 | 616 |
-| P3 | 102 | 11 | 2 | 163 | 278 |
-| **All** | 219 | 31 | 6 | 927 | 1183 |
+| P3 | 101 | 11 | 2 | 164 | 278 |
+| **All** | 218 | 31 | 6 | 928 | 1183 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1086,7 +1086,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1410](relay.md) | P2 | S | M2 | defect | done | `pod-session`: a far end that closes the link before its first byte is said as one that "said nothing within 30 s" |
 | [T-1411](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: former signers of a moved repository, and the hint of Sigstore's roots only for a chain that failed |
 | [T-1412](fleet.md) | P1 | S | M8 | defect | done | `pod-manual`: a pager program that fails at once (`PAGER=false`) leaves the text unshown, with exit 0 |
-| [T-1413](foundation.md) | P3 | S | M0 | feature | open | `pod-core`: a class for an output that could not be written (exit 74, `EX_IOERR`) (PodUtils/podssh#363, ask 3) |
+| [T-1413](foundation.md) | P3 | S | M0 | feature | done | `pod-core`: a class for an output that could not be written (exit 74, `EX_IOERR`) (PodUtils/podssh#363, ask 3) |
 | [T-1414](upkeep.md) | P2 | M | M0 | chore | done | Dependabot of 2026-11-26: coturn 4.19.2, Mosquitto 2.1.4, TruffleHog 3.100.0, two actions, eight crates and saphyr-parser 0.4.1; iroh-dns 1.5.0, rand 0.10.4 in `pod-h2` and simple-dns 0.13.1 declined (GitHub #264 to #271) |
 | [T-1415](services.md) | P2 | S | M5 | defect | done | `services.yml` 45603028501: the Trojan node `node-trojan-64-176-7-205` gone, and the mailbox of magic-wormhole with an HTTP 500 |
 | [T-1416](relay.md) | P2 | S | M2 | defect | done | `pod-link`: the error of the loopback bind names each family, so "Address family not supported by protocol" no longer hides a refused IPv4 bind (PodUtils/podnet#776) |

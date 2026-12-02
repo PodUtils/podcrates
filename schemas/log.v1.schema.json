@@ -28,6 +28,7 @@
         "cantcreate",
         "internal",
         "data",
+        "ioerr",
         null
       ]
     },

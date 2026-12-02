@@ -48,8 +48,14 @@ fn each_class_has_a_name_and_an_exit_code() {
     let own: std::collections::HashSet<_> =
         [Class::Refused, Class::Revoked, Class::Policy, Class::Unsupported].iter().map(|c| c.exit_code()).collect();
     assert_eq!(own.len(), 4, "refused, revoked, policy and unsupported each have a code of their own");
-    // podssh#352: 73, 70 and 65 of sysexits(3), each in one row only.
-    let rows = [(Class::CantCreate, 73, "cantcreate"), (Class::Internal, 70, "internal"), (Class::Data, 65, "data")];
+    // podssh#352 and podssh#363: 73, 70, 65 and 74 of sysexits(3), each in
+    // one row only.
+    let rows = [
+        (Class::CantCreate, 73, "cantcreate"),
+        (Class::Internal, 70, "internal"),
+        (Class::Data, 65, "data"),
+        (Class::IoErr, 74, "ioerr"),
+    ];
     for (class, code, name) in rows {
         assert_eq!((class.exit_code(), class.name()), (code, name), "{class:?}");
         let rows = Class::ALL.iter().filter(|c| c.exit_code() == code).count();
