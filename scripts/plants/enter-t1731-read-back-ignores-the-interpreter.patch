@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/binfmt/register.rs b/crates/pod-enter/src/binfmt/register.rs
+index 857b7cb..78fb152 100644
+--- a/crates/pod-enter/src/binfmt/register.rs
++++ b/crates/pod-enter/src/binfmt/register.rs
+@@ -181,7 +181,7 @@ fn taken(text: &[u8], interpreter: &[u8]) -> bool {
+     let lines = || text.split(|b| *b == b'\n').map(<[u8]>::trim_ascii);
+     lines().any(|l| l == b"enabled")
+         && lines().any(|l| l.strip_prefix(b"flags:").is_some_and(|f| f.contains(&b'F')))
+-        && lines().any(|l| l.strip_prefix(b"interpreter ").map(<[u8]>::trim_ascii) == Some(interpreter))
++        && lines().any(|l| l.strip_prefix(b"interpreter ").is_some_and(|i| !i.is_empty() || interpreter.is_empty()))
+ }
+ 
+ /// Err where `made` is false (the caller made no user namespace) or this

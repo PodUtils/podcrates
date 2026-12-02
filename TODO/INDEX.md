@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1183 entries: 222 open, 31 partial, 6 blocked, 924 done.**
+**1183 entries: 219 open, 31 partial, 6 blocked, 927 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 8 | 9 | 0 | 270 | 287 |
-| P2 | 111 | 11 | 4 | 490 | 616 |
+| P1 | 7 | 9 | 0 | 271 | 287 |
+| P2 | 109 | 11 | 4 | 492 | 616 |
 | P3 | 103 | 11 | 2 | 162 | 278 |
-| **All** | 222 | 31 | 6 | 924 | 1183 |
+| **All** | 219 | 31 | 6 | 927 | 1183 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1168,7 +1168,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1651](upkeep.md) | P3 | S | M8 | chore | open | CI and `scripts/agent/check.sh`: lint each workflow with a pinned actionlint |
 | [T-1652](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: `ns_user::tests::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` fails on the runners of GitHub and in each emulated nightly job |
 | [T-1653](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: `userland::runpath::tests::the_platform_of_glibc_follows_its_rule` gives no platform on the x86_64 runner and the arm64 nightly job |
-| [T-1654](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs |
+| [T-1654](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs |
 | [T-1655](fleet.md) | P2 | S | M8 | defect | open | `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job |
 | [T-1656](podvm.md) | P1 | S | M6 | defect | done | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
 | [T-1657](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
@@ -1217,8 +1217,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1700](upkeep.md) | P2 | S | M0 | defect | done | `scripts/agent/watch.py`: a title `(to podvm, podcrates)` or `(to podvm and podcrates)` is not meant for podcrates |
 | [T-1710](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the raise of a hard limit and the final limits report the same step, so a refusal does not tell which call failed |
 | [T-1720](upkeep.md) | P2 | M | M5 | chore | open | Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5 |
-| [T-1730](podvm.md) | P1 | S | M6 | defect | open | `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1) |
-| [T-1731](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |
+| [T-1730](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1) |
+| [T-1731](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |
 | [T-1732](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
 | [T-1733](fleet.md) | P1 | S | M8 | feature | open | `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383) |
 | [T-1734](foundation.md) | P1 | M | M5 | chore | done | a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work |

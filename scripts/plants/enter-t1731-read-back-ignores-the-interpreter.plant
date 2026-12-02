@@ -1,0 +1,7 @@
+# pod-enter: the read back of a registration takes each interpreter, so a
+# registration of the same name for another interpreter passes (T-1731).
+ENTRY=T-1731
+GROUP=enter
+EXPECT='qemu-s390x"'
+RUN='cargo test -p pod-enter --lib -- binfmt::register::tests::the_read_back_needs_enabled_the_flag_f_and_the_interpreter --exact'
+LIMIT=1800

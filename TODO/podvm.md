@@ -17505,7 +17505,7 @@ cargo test -p pod-enter --all-features --lib userland::runpath::tests
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17542,6 +17542,20 @@ test needs before it gets to the refusal.
 ```sh
 cargo test -p pod-enter --all-features --lib ns_tmpfs::tests
 ```
+
+## Done
+
+2026-12-02. Commit `c8b9de7`.
+
+- The call: `sys::seccomp_set_filter` at `ns_tmpfs/tests.rs:185` (the
+  second `unwrap` of the line, column 85). qemu-user gives `ENOSYS` to
+  `seccomp(2)`. It is a step of the test, not of the code of the crate.
+- The test skips the half with the filter with a line where the call gives
+  `ENOSYS` and `pod_testkit::host::emulated()` is true. The job `test` of
+  `ci` runs the same half on a kernel (the ruling "Emulated nightly
+  jobs"). The half of the chroot rung runs in each job.
+- Tests: `cargo test -p pod-enter --all-features --lib ns_tmpfs::tests`: 5
+  passed on x86_64. Not verified: a run in an emulated nightly job.
 
 # T-1656: `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner
 
@@ -17893,7 +17907,7 @@ cargo test -p pod-supervise --all-features
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17926,6 +17940,36 @@ through a descriptor of a named directory. `pod-hostprobe` reads
 cargo test -p pod-hostprobe --all-features binfmt
 ```
 
+## Done
+
+2026-12-02. Commit `c8b9de7` (the code and the tests) and the commit of
+the plants and this record.
+
+- `pod_hostprobe::binfmt`: `registrations_in(dir)` and
+  `find_for_header(dir, head)` (the first enabled registration that
+  selects `head`, and the count of the enabled ones), one parser for
+  `registrations()` too. `Registration` holds `offset`, `magic` and `mask`;
+  `Registration::selects(head)` is the rule of the kernel
+  (`head[offset + i] & mask[i] == magic[i] & mask[i]`; a byte past `head`
+  matches only where the mask frees it). `elf_header(machine, class64,
+  big_endian)` and `SELF_HEADER`.
+- The defect: `Registration::machine` read each magic as little endian,
+  so a ppc64 registration gave `0x1500`; `support_for` compared machine
+  numbers, so a ppc64le registration (21) served a ppc64 image (21). The
+  machine is now read in the byte order of the magic, and `support_for`
+  (and `interp::detect`) match the whole header, not the number.
+- `machine_for` left pod-hostprobe: its one caller was `pod-enter`, whose
+  `machine_for` now reads the table of T-1731 (one table). The Approach
+  said "`machine_for` tells the two apart": a machine number cannot (both
+  are 21), so the header match does it.
+- Tests: `cargo test -p pod-hostprobe --all-features --lib binfmt`: 7
+  passed (`a_ppc64le_registration_does_not_serve_a_ppc64_image`,
+  `a_registration_reads_its_machine_in_its_own_byte_order`,
+  `a_named_directory_gives_its_registrations_in_the_order_of_the_names`, ...);
+  `pod-enter` `binfmt::tests::a_named_directory_serves_the_architecture_whose_header_it_selects`.
+  Plants `hostprobe-t1730-machine-read-little-endian` and
+  `enter-t1730-support-by-the-machine-number`.
+
 # T-1731: `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2)
 
 **Source:** PodUtils/podvm#719 (COORD-278 of podvm, ask 2; author of the team).
@@ -17933,7 +17977,7 @@ cargo test -p pod-hostprobe --all-features binfmt
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17964,6 +18008,43 @@ until a tag of podcrates has them (`crossarch.rs` of the crate `podvm` of PodUti
 ```sh
 cargo test -p pod-enter --all-features --lib binfmt
 ```
+
+## Done
+
+2026-12-02. Commit `c8b9de7` (the code and the tests) and the commit of
+the plants and this record.
+
+- `pod_enter::binfmt::arch`: `Arch`, `ARCHES` (9 rows: amd64, 386, arm64,
+  arm, riscv64, loong64, ppc64le, ppc64, s390x), `by_name`, `machine_for`,
+  `Arch::selects`, `Arch::register_line`, `MAX_LINE`. The magic is
+  `elf_header` of the row, so it cannot drift from the machine, the class
+  and the byte order; the masks are the ones of qemu 8.2.2.
+  `register_line` also refuses the names `.` and `..` and flags other than
+  `P`, `O`, `C` and `F`.
+- `pod_enter::binfmt::register`: `register(arch, interpreter, prefix,
+  made)`, `own_namespace(made)` (with `pod_hostprobe::userns::is_initial_map`,
+  not a second copy), `Prepared` (the paths and the line before a fork;
+  `apply` does system calls alone, for T-1732), `Step`, `FLAGS` (`POF`).
+  Changes against the patch of PodUtils/podvm#719: the mount is always
+  made (with no check of an existing `register`): a copied mount namespace
+  shows the host's instance there, and a root caller whose user namespace
+  maps 0 to 0 could write to it. Measured on Linux 6.18: a second mount of
+  the same instance on the same path gives `EBUSY`, which `apply` takes as
+  "the instance of this user namespace is there". The read back also
+  checks the interpreter. The mount goes through `pod_hostprobe::sys::mount`
+  (the `flags` of the C `mount` is 32 bits on a 32-bit target).
+- `binfmt::support_in(dir, arch, host_arch)`; `support_for` calls it with
+  `BINFMT_DIR`.
+- Tests: `cargo test -p pod-enter --all-features --lib binfmt`: 11 passed
+  (the table tests of podvm: each row against the text of qemu, its class,
+  byte order and machine, and no other row; the line; the read back; the
+  refusal of the initial user namespace). `tests/userns.rs`
+  `a_registration_of_qemu_goes_to_the_instance_of_the_user_namespace`:
+  passed here as uid 65534 mapped to 0 (the binary in a directory of mode
+  755); it registers, reads back, registers again, refuses another
+  interpreter of the same name, and the host gets no registration.
+  `scripts/ci/userns-tests.sh` runs it (it runs the whole binary); a skip
+  fails there. Plant `enter-t1731-read-back-ignores-the-interpreter`.
 
 # T-1732: `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3)
 

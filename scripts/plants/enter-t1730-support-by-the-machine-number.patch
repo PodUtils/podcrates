@@ -1,0 +1,14 @@
+diff --git a/crates/pod-enter/src/binfmt.rs b/crates/pod-enter/src/binfmt.rs
+index 74baf76..7377487 100644
+--- a/crates/pod-enter/src/binfmt.rs
++++ b/crates/pod-enter/src/binfmt.rs
+@@ -85,7 +85,8 @@ pub fn support_in(dir: &Path, arch: &str, host_arch: &str) -> Support {
+             ),
+         };
+     }
+-    let (found, count) = find_for_header(dir, &row.magic);
++    let all = registrations_in(dir);
++    let (found, count) = (all.iter().find(|r| r.machine == Some(row.machine)).cloned(), all.len());
+     match found {
+         Some(r) if r.fix_binary => Support::Interpreter(r),
+         Some(r) => Support::InterpreterNeedsCopyIn(r),

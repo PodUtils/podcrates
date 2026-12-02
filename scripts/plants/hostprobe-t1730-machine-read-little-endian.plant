@@ -1,0 +1,7 @@
+# pod-hostprobe: the machine of a registration is read as little endian
+# alone, so a ppc64 registration gives 0x1500 (T-1730).
+ENTRY=T-1730
+GROUP=hostprobe
+EXPECT='the big-endian magic gives 21'
+RUN='cargo test -p pod-hostprobe --lib -- binfmt::tests::a_registration_reads_its_machine_in_its_own_byte_order --exact'
+LIMIT=1800

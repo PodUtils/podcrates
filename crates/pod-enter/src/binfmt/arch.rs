@@ -100,8 +100,7 @@ pub fn machine_for(arch: &str) -> Option<u16> {
 impl Arch {
     /// Does the header `head` (the first bytes of a file) select this row?
     pub fn selects(&self, head: &[u8]) -> bool {
-        head.len() >= self.magic.len()
-            && self.magic.iter().zip(&self.mask).zip(head).all(|((m, k), h)| h & k == m & k)
+        head.len() >= self.magic.len() && self.magic.iter().zip(&self.mask).zip(head).all(|((m, k), h)| h & k == m & k)
     }
 
     /// The line for `register` of `binfmt_misc`: each byte of the magic and

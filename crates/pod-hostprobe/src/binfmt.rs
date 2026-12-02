@@ -85,7 +85,11 @@ pub const fn elf_header(machine: u16, class64: bool, big_endian: bool) -> [u8; 2
     h[4] = if class64 { 2 } else { 1 };
     h[5] = if big_endian { 2 } else { 1 };
     h[6] = 1;
-    let (kind, m) = if big_endian { (2u16.to_be_bytes(), machine.to_be_bytes()) } else { (2u16.to_le_bytes(), machine.to_le_bytes()) };
+    let (kind, m) = if big_endian {
+        (2u16.to_be_bytes(), machine.to_be_bytes())
+    } else {
+        (2u16.to_le_bytes(), machine.to_le_bytes())
+    };
     h[16] = kind[0];
     h[17] = kind[1];
     h[18] = m[0];
@@ -257,7 +261,8 @@ const fn self_machine() -> u16 {
 /// The first 20 bytes of the ELF header of this binary: [`SELF_MACHINE`],
 /// with the class and the byte order of the target. A registration that
 /// selects it routes a binary of this architecture to an interpreter.
-pub const SELF_HEADER: [u8; 20] = elf_header(SELF_MACHINE, cfg!(target_pointer_width = "64"), cfg!(target_endian = "big"));
+pub const SELF_HEADER: [u8; 20] =
+    elf_header(SELF_MACHINE, cfg!(target_pointer_width = "64"), cfg!(target_endian = "big"));
 
 #[cfg(test)]
 mod tests;
