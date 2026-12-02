@@ -240,18 +240,30 @@ watches them.
    - A run of a workflow: `[gh action] requested`, only when the probe of
      the rights to dispatch fails (`docs/maintenance.md` of podcrates, "A
      run of a workflow").
-   - A test machine: a throwaway container or VM of the operator's fleet,
-     for a build or a test that this host cannot do (a kernel feature,
-     root, Docker, more CPUs). Get
-     `https://raw.githubusercontent.com/PodUtils/podcrates/TAG/scripts/test-machine.sh`
-     (TAG: the tag that the last COORD issue of podcrates on the test
-     machines names, with the SHA-256 of the file) and
-     `scripts/test-machine-test.sh` (its self-test) beside it, and check
-     both with `sha256sum -c`, as the watchers. The script needs `curl`,
-     `awk` and `python3` (for `wait` and `send`); `setup` installs the
-     OpenSSH client (`ssh`, `ssh-keygen`) with `apt-get` or `apk` as root
-     or with `sudo` that asks for no password, else it names the package.
-     Then:
+   - A test machine: a throwaway container or VM of the operator's fleet
+     (Debian 13), for a build or a test that this host cannot do: runner
+     parity as a user with no root, a kernel feature, KVM, root, Docker,
+     more CPUs or memory.
+   - Adopt the two files in a sibling project. Pin
+     `scripts/test-machine.sh` and `scripts/test-machine-test.sh` (its
+     self-test) at one commit of podcrates, and check each by SHA-256. The
+     last COORD issue of podcrates on the test machines gives the commit
+     and the two sums:
+
+     ```sh
+     base=https://raw.githubusercontent.com/PodUtils/podcrates/COMMIT/scripts
+     curl -qfsSL -o scripts/test-machine.sh "$base/test-machine.sh"
+     curl -qfsSL -o scripts/test-machine-test.sh "$base/test-machine-test.sh"
+     printf '%s  %s\n' SHA256_SCRIPT scripts/test-machine.sh \
+         SHA256_TEST scripts/test-machine-test.sh | sha256sum -c
+     sh scripts/test-machine.sh --self-test
+     ```
+
+     Map each request issue with the kind `request`: the `pod-todo` of the
+     project must be at a tag of podcrates that has T-1697 (`v0.87.0` or
+     later). The script needs `curl`, `awk`, `python3` (for `wait`, `send`
+     and `release`) and `gh` (for `--open`, `send` and `release`).
+   - Commands:
 
      ```sh
      sh test-machine.sh setup
@@ -260,22 +272,29 @@ watches them.
      sh test-machine.sh ssh eph-NAME 'uname -a'
      sh test-machine.sh ssh --user eph-NAME 'id -u'
      sh test-machine.sh send PodUtils/ME#N extend 2h
+     sh test-machine.sh send PodUtils/ME#N key "$(cat KEY.pub)"
+     sh test-machine.sh release PodUtils/ME#N
      ```
 
      `setup` installs podssh (pinned by SHA-256) as the WebSocket lane
-     through HTTPS_PROXY, the OpenSSH client when it is missing, a key,
-     the host key of the gateway (checked against its pinned fingerprint;
-     `EPH_GATEWAY_KEY` gives another after a rotation, which #279 of
-     podcrates announces 7 days before), and a block `Host *.eph.ajam.dev`
-     in `~/.ssh/config`.
-   - The request (spec 2, the answer of the fleet on #279 of podcrates).
-     `request` prints the title `[test machine] requested: PURPOSE` and
-     the block of fields; `--open` files it with `gh api` in a repository
-     that the harness can write to (your own), else file it with the tools
-     of the harness. Each field is optional:
+     through HTTPS_PROXY, the OpenSSH client and `rsync` when they are
+     missing (with `apt-get` or `apk`, as root or with `sudo` that asks for
+     no password; else it names the package), a key, the host key of the
+     gateway (checked against its pinned fingerprint; `EPH_GATEWAY_KEY`
+     gives another after a rotation, which the fleet announces 7 days
+     before), and a block `Host *.eph.ajam.dev` in `$HOME/.ssh/config`
+     with absolute paths. OpenSSH reads the home of passwd, not `$HOME`:
+     `ssh` of the script gives `-F "$HOME/.ssh/config"`, and a direct call
+     gives the same (`rsync -e "ssh -F $HOME/.ssh/config"`). Exit 64 is a
+     usage error, with one line that names it.
+   - The request (spec 2 of the fleet). `request` prints the title
+     `[test machine] requested: PURPOSE` and the block of fields; `--open`
+     files it with `gh api` in a repository that the harness can write to
+     (your own), else file it with the tools of the harness. Each field is
+     optional:
      - `--size` s (1 CPU, 0.75 GiB, 10 GiB), m (2, 2.5 GiB, 25 GiB), l (4,
        6 GiB, 40 GiB) or xl (4, 12 GiB, 60 GiB; a full check of podcrates
-       needs xl with `--disk 60G`); `--disk` up to 80G.
+       needs xl); `--disk` up to 80G.
      - `--kind` container or vm; `--docker` yes or no; `--ttl` up to 2d.
      - `--kvm required`: `/dev/kvm` in the machine; with no room, the
        request waits in the queue.
@@ -310,28 +329,40 @@ watches them.
      command. `wait` prints the first line and the block: exit 0 on
      `Ready:` or `Restarted:`, 1 on `Not accepted:` or `Destroyed:`, 2
      when no reply comes in `--timeout` seconds (900 by default; run it
-     again). It shows a `Queued:` line on stderr and goes on.
+     again). It shows `Queued:` and `Expiring:` lines on stderr.
    - Commands, the first line of a comment alone, from the requester or
-     the team; `send` posts one and waits for its `Done:` or `Refused:`:
-     `release` (delete the machine now), `extend 2h` (up to 2d from now),
-     `status` (the block again), `key LINE` (approve one more key: a new
-     container of the session has a new key), `reboot` (a clean restart),
-     `restart` (a forced restart), `reset` (a new machine from the image
-     under the same name; the disk is wiped), `retry` (after `Not
-     accepted:`, `failed to start` or `host lost`).
-   - Limits: 2 live machines for each GitHub login, and each PodUtils
-     session writes as one login, so the sessions share 2 machines; 6 in
+     the team; `send` posts one and waits for its `Done:` (exit 0) or
+     `Refused:` (exit 1). A `Destroyed:` line after the command stops it
+     with exit 1: the machine is gone. The commands: `extend 2h` (up to 2d
+     from now), `status` (the block again), `key LINE` (approve one more
+     key: a new container of the session has a new key; give the line as
+     one argument, `"$(cat KEY.pub)"`, or as its words; it starts with
+     `ssh-`, `ecdsa-` or `sk-`), `reboot` (a clean restart), `restart` (a
+     forced restart), `reset` (a new machine from the image under the same
+     name; the disk is wiped), `retry` (after `Not accepted:`, `failed to
+     start` or `host lost`).
+   - The release is a close of the issue: `release OWNER/REPO#N` closes
+     it as completed and waits for `Destroyed: NAME, issue closed.` (exit
+     0; a few minutes). The GitHub filter of a harness can rewrite a
+     comment `/release`, so `send release` refuses and names `release`.
+     Do not try to go around the filter.
+   - Limits: 2 live machines for each repository (`Not accepted: limit: 2
+     machines of OWNER/REPO ..., the most one repository may hold`); 6 in
      the fleet (more wait in the queue). `https://eph.ajam.dev/status`
      gives the health of the gateway and of the watcher (`stale`), the
      room for each size and the queue. `https://eph.ajam.dev/SHA256SUMS`
      gives the sums of `setup.sh`, `ssh.py` and `known_hosts`.
    - The lane carries shells, commands, `scp`, `sftp`, `rsync -e ssh` and
-     `-L` forwards. A cut lane ends the SSH session, and a redeploy of the
-     gateway cuts each open lane: keep long work in `tmux` or `nohup` on
-     the machine, with its log there, and read the log over new commands.
+     `-L` forwards. From a cloud session through its HTTPS proxy, each way
+     moves about 4 MB/s: 1 GB in about 4 minutes. `rsync` on the machine
+     needs `setup: basic` or `full`. A cut lane ends the SSH session, and a
+     redeploy of the gateway cuts each open lane: `rsync --partial`
+     continues a cut transfer, and long work stays in `tmux` or `nohup` on
+     the machine, with its log there; read the log over new commands.
+   - The `/tmp` of a container is a tmpfs in its memory (7.9 GB on xl).
+     Give a large test a directory on the disk: `TMPDIR=$HOME/tmp`.
    - One issue gives one machine; a new need is a new issue. Release the
-     machine and close the issue when the work is done (in the record,
-     where the sync runs): a close deletes the machine. The machine is a
+     machine when the work is done: the close deletes it. The machine is a
      scratch host: keep no credential on it, and copy each result off it
      before the close.
 
