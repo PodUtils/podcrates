@@ -89,13 +89,18 @@ pub struct NetSettings {
     /// no budget of its own ([`crate::MasqueSession::relay_budget`] goes
     /// first; [`crate::WarpNet::renew_due`]).
     pub renew: Option<Renew>,
+    /// The interval of the liveness check of the session
+    /// ([`crate::net::KEEPALIVE`]): over HTTP/2, a PING after an interval
+    /// with no data, and a dead session after
+    /// [`crate::session::MAX_MISSED_PONGS`] intervals with no pong.
+    pub keepalive: Duration,
 }
 
 impl Default for NetSettings {
     /// [`MTU`], [`TCP_BUFFER`], no congestion controller, no burst limit,
     /// [`TCP_TIMEOUT`], [`TCP_KEEPALIVE`], [`TCP_LINGER`], no Nagle,
-    /// counters of the session, the check of [`DataPathCheck::default`], and
-    /// no relay.
+    /// counters of the session, the check of [`DataPathCheck::default`], no
+    /// relay, and the liveness check each [`super::KEEPALIVE`].
     fn default() -> NetSettings {
         NetSettings {
             mtu: MTU,
@@ -109,6 +114,7 @@ impl Default for NetSettings {
             link_stats: None,
             check: Some(DataPathCheck::default()),
             renew: None,
+            keepalive: super::KEEPALIVE,
         }
     }
 }

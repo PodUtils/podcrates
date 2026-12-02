@@ -132,7 +132,7 @@ and far end in `tests/common/edge.rs` (call C135).
 | Approach of T-028 | Test |
 | --- | --- |
 | The registration on the loopback | `tests/register.rs`: `the_second_api_host_answers_after_a_failure`, `a_503_on_the_post_is_not_sent_to_the_second_host`, `a_device_registers_enrols_and_is_resumed_from_its_file`, `a_429_on_registration_names_the_remedy`, `the_account_calls_hide_the_license_and_rotate_the_key`, `the_hints_of_a_device_go_into_the_bodies` |
-| The identity of another uid | `files::tests`: `a_foreign_owner_is_a_config_error`, `a_foreign_owner_reads_with_the_consent_of_the_caller`; `tests/register.rs`: `a_loose_identity_leads_to_no_registration`, `a_refused_identity_leads_to_no_registration` (as root) |
+| The identity of another uid | `files::tests`: `a_foreign_owner_is_a_permission_error`, `a_foreign_owner_reads_with_the_consent_of_the_caller`; `tests/register.rs`: `a_loose_identity_leads_to_no_registration`, `a_refused_identity_leads_to_no_registration` (as root) |
 | The pinned door | `door::tests::a_pinned_door_skips_the_order`; `tests/net.rs`: `a_pinned_door_is_the_only_door`, `the_doors_of_the_record_go_in_order` |
 | An IPv6-only host takes no IPv4 door (PodUtils/podnet#366) | `door::tests::a_host_without_a_family_takes_no_door_of_it`; `tests/provider.rs`: `an_ipv6_only_host_makes_no_ipv4_attempt` (no dial, and the line of the report) |
 | A second provider, and an enrolment failure named apart | `provider::tests`: `a_static_provider_gives_its_door_and_key`, `the_failures_of_an_enrolment_are_named`, `the_api_status_maps_to_the_named_failure`; `tests/provider.rs`: `both_providers_pass_the_same_session_test`, `a_refused_enrolment_is_named_and_not_a_transport_failure` |

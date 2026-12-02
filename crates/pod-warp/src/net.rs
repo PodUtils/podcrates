@@ -46,8 +46,12 @@ pub use settings::{
 use crate::session::{MasqueRx, MasqueSession, MasqueTx};
 use crate::warp::Warp;
 
-/// The interval of the liveness check of a session.
-pub const KEEPALIVE: Duration = Duration::from_secs(15);
+/// The interval of the liveness check of a session
+/// ([`NetSettings::keepalive`]). Over HTTP/2, a session with no data for
+/// one interval sends a PING: the write finds a connection that a proxy or
+/// the network ended while it was idle, which no read finds (a half-open
+/// connection), before a client needs the session (PodUtils/podnet#802).
+pub const KEEPALIVE: Duration = Duration::from_secs(5);
 /// The most bytes of packets that go in one DATA frame (PodUtils/podnet
 /// issue 122).
 pub const BATCH_BYTES: usize = 16 * 1024;
@@ -141,7 +145,7 @@ impl WarpNet {
         let closed = Closed::new(stack.resetter());
         let budget = session.relay_budget();
         let (tx, rx) = session.split();
-        let pumps = pumps(tx, rx, &stack, &closed, report, NetSettings::ours(v4, v6));
+        let pumps = pumps(tx, rx, &stack, &closed, report, NetSettings::ours(v4, v6), settings.keepalive);
         let resolvers = crate::dns::RESOLVERS.to_vec();
         let next_port = AtomicU16::new(49152);
         let renew = budget.or_else(|| settings.renew.clone());
@@ -355,6 +359,7 @@ fn pumps(
     closed: &Closed,
     report: Report,
     ours: Vec<IpAddr>,
+    every: Duration,
 ) -> Vec<JoinHandle<()>> {
     let mut tasks = Vec::new();
     // PodUtils/podnet issue 112: a stack whose reactor stopped, also by a
@@ -370,7 +375,7 @@ fn pumps(
     if let Some(keepalive) = tx.keepalive(&rx) {
         let closed = closed.clone();
         tasks.push(tokio::spawn(async move {
-            if let Err(err) = keepalive.run(KEEPALIVE).await {
+            if let Err(err) = keepalive.run(every).await {
                 closed.mark(format!("no pong: {}", err.chain()));
             }
         }));

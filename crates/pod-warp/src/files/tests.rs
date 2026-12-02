@@ -1,6 +1,7 @@
 //! PodUtils/podnet@T-173 and PodUtils/podnet#413, ask 9: another owner is
-//! a `Config` failure (exit 78) with no consent, and is read with the
-//! consent of the caller; the mode is checked in each case.
+//! a `Permission` failure (exit 71) with no consent, and is read with the
+//! consent of the caller; the mode is checked in each case, and a loose mode
+//! is a `Permission` failure too (PodUtils/podnet#800, ask 4).
 
 use std::os::unix::fs::PermissionsExt as _;
 
@@ -11,19 +12,20 @@ fn mode(path: &Path, mode: u32) {
 }
 
 #[test]
-fn a_foreign_owner_is_a_config_error() {
+fn a_foreign_owner_is_a_permission_error() {
     let dir = crate::test_dir("foreign");
     let path = dir.join("warp.json");
     std::fs::write(&path, "{}").unwrap();
     mode(&path, 0o600);
     let me = this_uid();
     let err = check_private_as(&path, me + 1, Foreign::Refuse).unwrap_err();
-    assert_eq!(err.class.exit_code(), 78);
+    assert_eq!((err.class, err.class.exit_code()), (Class::Permission, 71));
     assert!(err.to_string().contains("not to this user"), "{err}");
     assert!(!check_private_as(&path, me, Foreign::Refuse).unwrap());
     // The mode of an own file is still checked.
     mode(&path, 0o644);
-    assert!(check_private_as(&path, me, Foreign::Refuse).is_err());
+    let err = check_private_as(&path, me, Foreign::Refuse).unwrap_err();
+    assert_eq!((err.class, err.class.exit_code()), (Class::Permission, 71));
 }
 
 /// With the consent of the caller, a file of another user reads; the check
@@ -39,7 +41,7 @@ fn a_foreign_owner_reads_with_the_consent_of_the_caller() {
     mode(&path, 0o640);
     let err = check_private_as(&path, other, Foreign::Allow).unwrap_err();
     assert!(err.to_string().contains("mode 0640"), "{err}");
-    assert_eq!(err.class, Class::Config);
+    assert_eq!(err.class, Class::Permission);
 }
 
 #[test]

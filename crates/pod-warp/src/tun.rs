@@ -40,8 +40,9 @@ const TUNSETIFF: libc::c_ulong = {
 };
 const IFF_TUN: libc::c_short = 0x0001;
 const IFF_NO_PI: libc::c_short = 0x1000;
-/// The interval of the liveness check of an idle session.
-pub const KEEPALIVE: Duration = Duration::from_secs(15);
+/// The interval of the liveness check of an idle session: the one of
+/// [`crate::net::KEEPALIVE`].
+pub const KEEPALIVE: Duration = crate::net::KEEPALIVE;
 
 /// An open TUN interface.
 pub struct Tun {
