@@ -2633,7 +2633,7 @@ The nightly run 44696810225 at `68fbc96` proves the form of macOS: on `test (mac
 **Milestone:** M0
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2654,6 +2654,11 @@ A mode of `FileLock` on a file that exists and that other programs read: it open
 cargo test -p pod-core --all-features --lib lock
 sh scripts/agent/check-windows.sh
 ```
+
+## Done
+
+2026-12-02, commit c796538. `pod-core`: `FileLock::try_lock_open_to_readers(path, mode)` and `FileLock::lock_open_to_readers_within(path, mode, bound)`, a lock of a file that exists and that other programs read. It opens the file as `try_lock_existing` opens it (no file made, a missing file is `NotFound`, no link at the last component); on Windows it locks one byte at `u64::MAX - 1` with `LockFileEx` (`LOCKFILE_FAIL_IMMEDIATELY`, and `LOCKFILE_EXCLUSIVE_LOCK` for `Mode::Exclusive`), and the drop releases it with `UnlockFileEx`; on Unix it is `flock(2)` as each lock. The bounded wait of `lock_within` is one function for both (`wait_within`). `windows-sys` of the crate takes the feature `Win32_System_IO` (`OVERLAPPED`). podssh's `known_hosts/lock.rs` read at its newest commit: it opens the canonical path of a link and locks that handle; the crate opens the path again, so podssh gives the canonical path (a link at the last component is refused, as for each lock of the crate).
+Tests: `lock::tests::a_lock_open_to_readers_makes_no_file_and_excludes_its_kind` (each system: no file for a missing path, the exclusion of each mode, the bounded wait names the file, no file beside it) and `lock::tests::a_read_of_the_file_is_not_refused_while_the_lock_is_held` (Windows: `std::fs::read` of the file under the lock, and `ERROR_LOCK_VIOLATION` (33) under a lock of the whole file). Plant `core-lock-readers-makes-the-file`: caught (run by hand). `cargo test -p pod-core --all-features --lib lock`: 19 passed. `cargo clippy -p pod-core --all-targets --all-features -- -D warnings` on Linux and for `x86_64-pc-windows-gnu`: clean. Not run: the Windows test (no Windows host and no wine here; the Windows jobs of `nightly.yml` run it), and `sh scripts/agent/check-windows.sh` of the whole workspace (the clippy of `pod-core` for Windows covers the change).
 
 # T-979: `pod-todo`: an opt-in rule that a done defect names its test (PodUtils/podnet#657)
 
