@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1171 entries: 224 open, 31 partial, 6 blocked, 910 done.**
+**1172 entries: 224 open, 31 partial, 6 blocked, 911 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 14 | 9 | 0 | 261 | 284 |
-| P2 | 110 | 11 | 4 | 485 | 610 |
+| P1 | 13 | 9 | 0 | 262 | 284 |
+| P2 | 111 | 11 | 4 | 485 | 611 |
 | P3 | 100 | 11 | 2 | 162 | 275 |
-| **All** | 224 | 31 | 6 | 910 | 1171 |
+| **All** | 224 | 31 | 6 | 911 | 1172 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1171,7 +1171,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1654](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs |
 | [T-1655](fleet.md) | P2 | S | M8 | defect | open | `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job |
 | [T-1656](podvm.md) | P1 | S | M6 | defect | open | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
-| [T-1657](upkeep.md) | P1 | S | M5 | defect | open | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
+| [T-1657](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
 | [T-1658](upkeep.md) | P1 | M | M5 | chore | open | `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner |
 | [T-1659](upkeep.md) | P2 | S | M5 | chore | open | `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org |
 | [T-1660](services.md) | P2 | S | M5 | defect | open | `services.yml`: `hostc` now holds `PROTOCOL_VERSION = 6`; the watch holds 5 |
@@ -1214,6 +1214,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1697](foundation.md) | P1 | S | M0 | feature | open | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |
 | [T-1698](foundation.md) | P1 | S | M5 | feature | open | the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3) |
 | [T-1699](foundation.md) | P1 | S | M5 | chore | open | a blind trial of the test-machine request: a worker with the documents alone asks for a machine and builds on it (#279) |
+| [T-1720](upkeep.md) | P2 | M | M5 | chore | open | Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5 |
 | [T-1730](podvm.md) | P1 | S | M6 | defect | open | `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1) |
 | [T-1731](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |
 | [T-1732](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
