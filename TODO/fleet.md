@@ -11169,3 +11169,42 @@ lines and is caught. `expand.rs` has 499 lines.
 cargo test -p pod-actions-workflow --all-features --test stop
 sh scripts/plant-each.sh actions-workflow-call-output-error-stalls
 ```
+
+# T-1861: `pod-release` and the release index: the release tags `NAME-VERSION` of static-pkgs (PodUtils/static-pkgs#3)
+
+**Source:** PodUtils/static-pkgs#3 (COORD-002 of static-pkgs; author of the team); the owner's ruling "static-pkgs: scope and signatures".
+**Category:** feature
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A release of static-pkgs is the tag `NAME-VERSION` (or `NAME-VERSION.N`):
+`qemu-11.1.3.1`, `node-26.14.0`. Three places refuse a tag that does not
+start with `v` or a digit: `TAG` of `scripts/release-index.py`, the
+`pattern` of `version` in `schemas/release-index.v1.schema.json`, and
+`valid_tag` of `crates/pod-release/src/version.rs` (`Index::validate`,
+`verify --tag`, `tags_of_api`). static-pkgs ships no `release-index.json`
+until a tag takes its form.
+
+## Premise
+
+- Read: PodUtils/static-pkgs#3.
+
+## Approach
+
+1. Take `^[a-z][a-z0-9-]*-[0-9][0-9A-Za-z.+-]*$` beside the form of
+   today, at most 64 characters, no `..`, in the three places.
+2. Keep the identity rule of `Index::signed_as` (`release.yml` at
+   `refs/tags/NAME-VERSION`).
+3. A schema change follows `schemas/CHANGES.md`; the tests of each place.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features
+python3 -I scripts/release-index.py --self-test
+python3 -I scripts/check-schemas.py
+```

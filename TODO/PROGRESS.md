@@ -75,8 +75,12 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the red runs of the State: T-1741, T-1740, T-1736 (when `ci`
-passes), T-1850 (the self-test of the sync in a check).
+First, the asks that block a sibling: T-1862 (`pod-tls` secp384r1: podssh's
+gate is red, PodUtils/podssh#376), T-1861 (the tags of static-pkgs,
+PodUtils/static-pkgs#3), T-1860 (the services of podvm's cross rungs,
+PodUtils/podvm#720), T-1864 (PodUtils/podvm#723). Then the red runs of
+the State: T-1741 (with T-1862), T-1740, T-1736 (when `ci` passes),
+T-1850 (the self-test of the sync in a check).
 `v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
 the test machines is COORD-161 (#287).
 Then, in podcrates:
@@ -118,7 +122,7 @@ podnet's, then podssh's:
   `pod-iroh` and `pod-relay`); T-1528 (a wait for the answer of a VLESS
   server); T-1684 and
   T-1685 (#802); T-1680 to T-1683 (#800); T-1686 and T-1687 (#803).
-- podssh: T-1169 (`pod-link`, the DNS carrier; PodUtils/podssh#349,
+- podssh: T-1863 (PodUtils/podssh#378); T-1169 (`pod-link`, the DNS carrier; PodUtils/podssh#349,
   COORD-139: a test through `unbound`); T-1103 (iroh 1.5 and its fork of
   iroh-relay); T-941 (PodUtils/podssh#319); T-1340 (a key file of `pod-tpm`
   in tpm2-openssl and in go-tpm-keyfiles against swtpm;
