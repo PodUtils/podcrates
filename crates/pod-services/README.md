@@ -272,6 +272,7 @@ let relay = services.of_kind("relay").next();
 | `static-pkgs-qemu-user` | `tool` | `qemu-ARCH-HOST` (18: `aarch64`, `arm`, `i386`, `loongarch64`, `ppc64`, `ppc64le`, `riscv64`, `s390x`, `x86-64`; `HOST` is `amd64` or `arm64`; `github.com`, the release `qemu-11.1.3.1`) | `version`, `release`; for each endpoint `NAME-sha256`, `NAME-bytes`, `NAME-member`, `NAME-bin-sha256`, `NAME-bin-bytes` (the static qemu-user emulators of podvm's binfmt rung and emulate tier, PodUtils/podvm#720) |
 | `static-pkgs-qemu-system` | `tool` | `qemu-system-ARCH-HOST` (8: `riscv64`, `loongarch64`, `ppc64`, `s390x`; `HOST` is `amd64` or `arm64`; `github.com`, the release `qemu-11.1.3.1`) | `version`, `release`; for each endpoint `NAME-sha256`, `NAME-bytes`, `NAME-member`, `NAME-bin-sha256`, `NAME-bin-bytes` (the emulators of the foreign guests of podvm's machine tier, PodUtils/podvm#720) |
 | `static-pkgs-node` | `tool` | `node-amd64`, `node-arm64` (`github.com`, the release `node-26.14.0` of PodUtils/static-pkgs) | `version`, `release`, `v8`, `jspi`, `memory64`; for each endpoint `NAME-sha256`, `NAME-bytes`, `NAME-member`, `NAME-bin-sha256`, `NAME-bin-bytes` (the static Node.js of podvm's unkernel tier, PodUtils/podvm#720) |
+| `gvisor-release` | `tool` | `archive-amd64`, `archive-arm64` (`storage.googleapis.com`, the release `release-20261102.0` of gVisor) | `version`, `licence`, `members` (`runsc` and the 6 files of `gvisor-bin/`); for each endpoint `NAME-sha256`, `NAME-sha512` (gVisor's sum), `NAME-bytes`; for each host and member `HOST-MEMBER-sha256`, `HOST-MEMBER-bytes` (`/` and `_` of the path as `-`) (podvm's runsc tier through `pod_release::tool`, PodUtils/podvm#604) |
 | `podos-kernels` | `guest-image` | `unkernel-wasm`, `alpine-erofs`, `debian-erofs`, `distros-json`, `tcg-arm64-image`, `tcg-riscv64-image`, `tcg-loongarch64-vmlinux`, `tcg-ppc64le-vmlinux`, `tcg-s390x-bzimage`, `pvm-guest-vmlinux`, `pvm-guest-bzimage` (`github.com`, the release `kernels-20261202-656c3b3` of PodUtils/podos; plain files) | `release`, `commit`, `tcg-linux`, `pvm-guest-linux`; for each endpoint `NAME-sha256`, `NAME-bytes` (the unkernel bundle, the TCG guest kernels and the PVM guest kernel of podvm, PodUtils/podvm#720) |
 | `shiftr-mqtt` | `mqtt-broker` | `broker` (`wss`, port 443: `public.cloud.shiftr.io` at `/`); the documents that the watches read (role `document`: `try`, `limits`) | `user`, `password` (its public login, `public` and `public`), `payload-bytes-most`, `topic-chars-most`, `client-id-chars-most`, `subscriptions-most`, `keep-alive-seconds-most`; the meeting points of `pod_wormhole::mqtt` (PodUtils/podssh@T-737) |
 | `primal-nostr` (rank 1: Primal), `noslol-nostr` (rank 2: nos.lol) | `nostr-relay` | `relay` (`wss`, port 443, `/`: `relay.primal.net`, `nos.lol`) | `message-bytes-most`, `subscriptions-most` (the `limitation` of the NIP-11 document, which the watch `http-json` reads with `accept = "application/nostr+json"`), `software` (strfry); the meeting points of `pod_wormhole::nostr` (PodUtils/podssh@T-545, T-550); `pod_services_watch::schema::kind_facts("nostr-relay")` holds the facts. Not taken (C548): `relay.damus.io` closed each connection from a cloud session after the `REQ`; `nos.lol` and `nostr.mom` gave no `OK` and no event back; `relay.nos.social` refused the kind |
@@ -678,7 +679,7 @@ podvm's own rows in `docs/research/services/podvm-inventory.md`), at
   `the_embedded_edge_roots_are_real_certificates`,
   `quic_alpn_and_sni_are_different_strings`,
   `the_servers_are_ip_addresses_of_two_operators`.
-* `tests/podvm.rs` (16): the constants of podvm come back from the files
+* `tests/podvm.rs` (17): the constants of podvm come back from the files
   (`reference.rs`, `images.rs`, `workload.rs`, `371-validationos-stream.sh`,
   the entry `2019` of `podvm-windows` `catalog.rs`);
   each registry answers at `/v2/`; each image is a repository and a
@@ -687,7 +688,8 @@ podvm's own rows in `docs/research/services/podvm-inventory.md`), at
   archive of wasmtime hold podvm's pins; the static QEMU, the qemu-user
   emulators and the emulators of the foreign guests of each host, the
   static Node.js and the kernels of podos hold the pins of
-  PodUtils/podvm#720. podvm has no test of these values to move.
+  PodUtils/podvm#720; the archives of gVisor and the members of the runsc
+  tier of each host hold the pins of PodUtils/podvm#604. podvm has no test of these values to move.
 * The plant `scripts/plants/services-no-source` (group `services`): a
   service file whose fact names no source; the build must fail with the
   file and the field.

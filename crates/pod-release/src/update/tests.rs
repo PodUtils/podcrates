@@ -3,27 +3,17 @@
 //! redirect to a signed URL, as GitHub does), and the plan of a tag.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use pod_testkit::stand::{self, Answer, Request, Stand};
 
 use super::*;
+use crate::fetch::test_client as client;
 
 /// The asset `name` of v0.76.0; the installer is kept as `.bytes`, so that
 /// no check of the scripts reads it.
 fn fixture(name: &str) -> Vec<u8> {
     let file = if name == "podlab-install.sh" { "podlab-install.sh.bytes" } else { name };
     std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/v0.76.0").join(file)).unwrap()
-}
-
-fn client() -> pod_proxy::Client {
-    use pod_proxy::{Dialer, ProxyChoice, Settings};
-    let dialer =
-        Dialer::new(Settings::new("pod-release", ProxyChoice::Direct), Arc::new(pod_proxy::resolve::System::new()));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let words = pod_tls::Words::new("pod-release");
-    let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(words)));
-    pod_proxy::Client::new(context, Arc::new(dialer))
 }
 
 const DOWNLOAD: &str = "/PodUtils/podcrates/releases/download/v0.76.0/";
