@@ -58,7 +58,7 @@ and fills these values.
 | --- | --- |
 | `Options::tls` | the TLS context of the binary (`pod_tls::Context`): its provider, for QUIC and for the relay's TLS, and the roots of `trust` |
 | `Options::resolve` | the resolver of the relay's name and of the proxy's name (`pod-dns`, or `pod_proxy::resolve::System`) |
-| `Options::proxy` | the proxy of the relay's dial (`pod_proxy::ProxyChoice`): iroh dials the relay itself and takes a proxy's URL; a choice of the environment is asked for the first relay. HTTP CONNECT or SOCKS5 on TCP; a proxy on a Unix socket or at a command is refused |
+| `Options::proxy` | the proxy of the relay's dial (`pod_proxy::ProxyChoice`): iroh dials the relay itself and takes a proxy's URL; a choice of the environment is asked for the first relay. HTTP CONNECT (`http://`) or SOCKS5 on TCP; a proxy on a Unix socket or at a command, and an `https://` proxy (iroh would check its certificate for the proxy's address), are refused |
 | `Options::trust`, `relay_tls` | the roots of the relay's certificate; a verifier of an embedder or a test |
 | `Options::udp` | `Udp::from_value` of the consumer's `PODSSH_IROH_UDP` (`UDP_ENV`) |
 | `Options::quic` | `Tuning::from_value` of the consumer's `PODSSH_IROH_QUIC` (`QUIC_ENV`); `None` is the arm `tuned` |

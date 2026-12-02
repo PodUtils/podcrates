@@ -1,0 +1,12 @@
+diff --git a/crates/pod-iroh/src/endpoint.rs b/crates/pod-iroh/src/endpoint.rs
+--- a/crates/pod-iroh/src/endpoint.rs
++++ b/crates/pod-iroh/src/endpoint.rs
+@@ -223,7 +223,7 @@ async fn proxy_url(
+     // trust and the host of the proxy's URL, which is the address given
+     // below: a certificate for the proxy's name fails, with words that do
+     // not name the cause.
+-    if proxy.kind == ProxyKind::Https {
++    if proxy.kind == ProxyKind::Https && false {
+         let why = format!(
+             "{}: the iroh road takes an http, socks5 or socks5h proxy, not an https proxy; use the relay road, \
+              which makes TLS to an https proxy",

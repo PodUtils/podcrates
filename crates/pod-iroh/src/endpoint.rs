@@ -190,7 +190,8 @@ fn relay_mode(relays: &[RelayUrl], qad_port: Option<u16>) -> RelayMode {
 /// relay, so the `NO_PROXY` of a choice of the environment is read for the
 /// first. The proxy's address is resolved here, by the caller's resolver,
 /// so iroh resolves no name at all. A proxy on a Unix socket or at a
-/// command is refused: iroh dials a proxy on TCP alone.
+/// command is refused: iroh dials a proxy on TCP alone. An `https://` proxy
+/// is refused: iroh would check its certificate for that address.
 ///
 /// A SOCKS5 proxy keeps its scheme at that address (PodUtils/podssh@T-280):
 /// the patched relay dial sends the relay's name to `socks5h://`, and to
@@ -216,6 +217,18 @@ async fn proxy_url(
     };
     if *proxy.carrier() != Carrier::Tcp {
         let why = format!("{}: iroh dials the relay through a proxy on TCP alone", proxy.label());
+        return Err(BindError::Proxy(why));
+    }
+    // iroh's relay dial makes TLS to an `https://` proxy with the relay's
+    // trust and the host of the proxy's URL, which is the address given
+    // below: a certificate for the proxy's name fails, with words that do
+    // not name the cause.
+    if proxy.kind == ProxyKind::Https {
+        let why = format!(
+            "{}: the iroh road takes an http, socks5 or socks5h proxy, not an https proxy; use the relay road, \
+             which makes TLS to an https proxy",
+            proxy.label()
+        );
         return Err(BindError::Proxy(why));
     }
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(15);

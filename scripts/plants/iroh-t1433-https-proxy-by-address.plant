@@ -1,0 +1,7 @@
+# The iroh road takes an https:// proxy and gives iroh its address, so TLS
+# checks the proxy's certificate for the address: the test of pod-iroh must
+# see the refusal with its reason.
+ENTRY=T-1433
+GROUP=link
+EXPECT='an_https_proxy_is_refused_with_its_reason'
+RUN='cargo test -p pod-iroh --all-features --test proxy_env an_https_proxy_is_refused_with_its_reason'

@@ -2364,7 +2364,7 @@ cargo clippy -p pod-egress --all-targets --all-features -- -D warnings
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2395,6 +2395,27 @@ resolver pin. A test of `relay_proxy` with `https://proxy.example`.
 ```sh
 cargo test -p pod-iroh --all-features
 ```
+
+## Done
+
+2026-12-02, commit `7732632` (code) and this commit (plant). The first
+option of the Approach: `proxy_url` of `crates/pod-iroh/src/endpoint.rs`
+refuses a proxy of `ProxyKind::Https`, of the caller or of an environment,
+before it resolves the proxy: "https://proxy.example:443: the iroh road
+takes an http, socks5 or socks5h proxy, not an https proxy; use the relay
+road, which makes TLS to an https proxy" (in `BindError::Proxy`). The
+second option does not do the work: iroh makes TLS to the proxy with the
+TLS connector of the relay (`ca_tls_config`, the relay's trust or the
+caller's `relay_tls`), and iroh's HTTPS probe of the relays gives the URL
+to reqwest. A proxy of its own trust, as `Dialer::with_proxy_tls` gives
+the relay road, needs a second TLS connector through iroh's endpoint,
+which the fork of iroh-relay alone cannot give. The README row of
+`Options::proxy` says the refusal. Test
+`tests/proxy_env.rs::an_https_proxy_is_refused_with_its_reason`
+(`ProxyChoice::Via` and `ALL_PROXY`); plant
+`iroh-t1433-https-proxy-by-address` (the refusal off: the bind tries to
+resolve `proxy.example`, and the test fails). `cargo test -p pod-iroh
+--all-features` and clippy pass.
 
 # T-1505: `pod-acme`: the contacts of the account, sent in newAccount, a refused contact named
 

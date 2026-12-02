@@ -65,9 +65,10 @@ pub fn check_direct_target(host: &str) -> Result<(), String> {
 }
 
 /// The name of a reverse pair, in `/v1/node/<name>` and `/v1/connect/<name>`:
-/// 1 to 128 bytes of letters, digits, `.`, `-` and `_`, not starting with
-/// `-` or `.` (so never `.` or `..`). The contract gives no form for a pair
-/// name, which works against the live relay.
+/// 1 to 128 bytes of lower-case letters, digits, `.`, `-` and `_`, not
+/// starting with `-` or `.` (so never `.` or `..`). The contract gives no
+/// form for a pair name; the live relay refuses an upper-case letter with
+/// HTTP 400, so the check refuses it before a request.
 pub fn check_node_name(name: &str) -> Result<(), String> {
     if name.is_empty() {
         return Err("the pair name is empty".into());
@@ -80,6 +81,11 @@ pub fn check_node_name(name: &str) -> Result<(), String> {
     }
     if let Some(bad) = name.chars().find(|c| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))) {
         return Err(format!("{name:?} is not a pair name ({bad:?} is not allowed)"));
+    }
+    if let Some(upper) = name.chars().find(char::is_ascii_uppercase) {
+        return Err(format!(
+            "{name:?} is not a pair name ({upper:?} is not allowed: the relay takes only lower-case letters)"
+        ));
     }
     Ok(())
 }
@@ -111,5 +117,24 @@ mod tests {
         let why = check_target("bücher.example").unwrap_err();
         assert!(why.contains("ASCII form") && why.contains("xn--"), "{why}");
         assert_eq!(check_host("a$b").unwrap_err(), "\"a$b\" is not a host name ('$' is not allowed)");
+    }
+
+    /// The relay refuses an upper-case letter in a pair name with HTTP 400:
+    /// the check refuses it first and names the letter. A host name keeps
+    /// its case, as DNS ignores it.
+    #[test]
+    fn a_pair_name_takes_no_upper_case_letter() {
+        for good in ["podssh", "a.b_c-1", "p-0af9", "n9"] {
+            assert_eq!(check_node_name(good), Ok(()), "{good}");
+        }
+        assert_eq!(
+            check_node_name("A").unwrap_err(),
+            "\"A\" is not a pair name ('A' is not allowed: the relay takes only lower-case letters)"
+        );
+        for bad in ["UPPER", "Upper", "upPer", "a9Z"] {
+            let why = check_node_name(bad).unwrap_err();
+            assert!(why.contains("lower-case"), "{bad}: {why}");
+        }
+        assert_eq!(check_host("Example.ORG"), Ok(()));
     }
 }

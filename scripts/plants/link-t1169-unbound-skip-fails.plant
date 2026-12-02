@@ -1,0 +1,9 @@
+# The test of the DNS carrier through unbound: with
+# POD_LINK_TEST_UNBOUND=required, a host with no unbound must fail, not
+# skip. RUN names a program that does not exist.
+ENTRY=T-1169
+GROUP=link
+EXPECT='POD_LINK_TEST_UNBOUND=required: no unbound here'
+RUN='POD_LINK_TEST_UNBOUND=required POD_LINK_TEST_UNBOUND_BIN=/nonexistent/unbound cargo test -p pod-link --all-features --test dns_unbound'
+LIMIT=1800
+SWITCH=1

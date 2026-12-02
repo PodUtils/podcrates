@@ -11861,7 +11861,7 @@ with a resolver of `pod_dns::doh::defaults()` that serves HTTP/2
 **Milestone:** M2
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11891,6 +11891,36 @@ where the artifact is absent, and a job of `ci.yml` has it. After T-1164.
 ```sh
 cargo test -p pod-link --all-features --test dns_unbound -- --nocapture
 ```
+
+## Done
+
+2026-12-02, this commit. `crates/pod-link/tests/dns_unbound.rs` starts
+unbound 1.19.2 on a free port of 127.0.0.1 with its defaults, less the
+settings of a test on the loopback (the port, no change of user, no
+chroot, the files in a scratch directory, the log on the standard error,
+`do-not-query-localhost: no`), and with the stub zone
+`l.pod-link.example` at a relay to the listener of the carrier. Two links
+in turn through the one unbound carry 32 KiB and 8 KiB each way, whole
+and in order; unbound asks the listener for the minimised names with type
+A (RFC 9156), and the test needs such a query. The zone is under
+`example.`: `test.` is a local zone of unbound by default, which answers
+NXDOMAIN (measured: the name `aaaa.bbbb.cccc.l.test` got NXDOMAIN and no
+query reached the stub). `scripts/ci/unbound-tests.sh` (a step of the job
+`test` of `ci.yml`) takes the package `unbound=1.19.2-1ubuntu3` of Ubuntu
+24.04 by its SHA-256, installs the libraries of its Depends with
+`--no-upgrade`, unpacks the program and does not install the package (it
+starts a service on port 53); `POD_LINK_TEST_UNBOUND=required` makes a
+skip a failure, and the script needs each line of the test (call C1055).
+A fix in the tests: the relay of `tests/common/dns.rs` sent each answer to
+the source of the last query; unbound sends each query from a port of its
+own, so it dropped the answers ("received reply id,addr on wrong port")
+and the first run failed with a handshake time-out of 20 s. The relay now
+sends an answer to the source of its id. `cross`, `resolver_arq` and
+`dial_via` move from `tests/dns_resolver.rs` to `tests/common/dns.rs`.
+No defect of the carrier showed. The proof: the script passed here (five
+runs of the target and one of the script, each under 1 s);
+`cargo test -p pod-link --all-features` and clippy pass; plant
+`link-t1169-unbound-skip-fails`.
 
 # T-1170: `pod-link`: the DNS listener answers with the question in lower case, so a resolver that uses 0x20 rejects the answer
 

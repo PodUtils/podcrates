@@ -4119,7 +4119,7 @@ The next run of `nightly.yml` shows a result for the step `Test pod-gsr (Windows
 ## Problem
 
 `a_query_with_edns_gets_an_answer_within_its_size`
-(`crates/pod-link/tests/dns_resolver.rs:185`) fails under QEMU on armv7:
+(`crates/pod-link/tests/dns_resolver.rs:143`) fails under QEMU on armv7:
 "assertion `left == right` failed, left: 344, right: 346". The test
 compares the count of answers with an OPT record to the count of all
 answers. The stand-in resolver still carries the polls of the link after
