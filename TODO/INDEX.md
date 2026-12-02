@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1196 entries: 193 open, 31 partial, 6 blocked, 966 done.**
+**1198 entries: 193 open, 31 partial, 6 blocked, 968 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 7 | 9 | 0 | 275 | 291 |
-| P2 | 88 | 11 | 4 | 515 | 618 |
+| P1 | 7 | 9 | 0 | 276 | 292 |
+| P2 | 88 | 11 | 4 | 516 | 619 |
 | P3 | 98 | 11 | 2 | 174 | 285 |
-| **All** | 193 | 31 | 6 | 966 | 1196 |
+| **All** | 193 | 31 | 6 | 968 | 1198 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1242,4 +1242,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1863](transport.md) | P3 | M | M2 | feature | open | `pod-netstack`: a TUN pump and ICMP echo as a flow (PodUtils/podssh#378, ask 1) |
 | [T-1864](services.md) | P3 | S | M5 | chore | open | `scripts/test-machine.sh`: the usage names `OWNER/REPO#N`, a word that the placeholder check of podvm flags (PodUtils/podvm#723) |
 | [T-1865](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes |
+| [T-1866](upkeep.md) | P2 | S | M5 | defect | done | `vmess-interop.yml` builds the test `vmess` with no feature `standin`, which the test requires |
+| [T-1867](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml`: `pin-project-lite` 0.2.17 is yanked |
 | [T-1900](transport.md) | P3 | S | M1 | defect | open | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |

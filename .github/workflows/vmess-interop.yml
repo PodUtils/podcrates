@@ -60,6 +60,6 @@ jobs:
         run: |
           set -o pipefail
           cargo test --locked -p pod-egress --features vmess --lib vmess
-          timeout 900 cargo test --locked -p pod-egress --features vmess --test vmess -- --nocapture 2>&1 | tee "$RUNNER_TEMP/vmess.log"
+          timeout 900 cargo test --locked -p pod-egress --features vmess,standin --test vmess -- --nocapture 2>&1 | tee "$RUNNER_TEMP/vmess.log"
           grep -q "test result: ok. 3 passed" "$RUNNER_TEMP/vmess.log"
           if grep -q "did not run" "$RUNNER_TEMP/vmess.log"; then echo "a test did not run"; exit 1; fi

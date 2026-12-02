@@ -7913,3 +7913,71 @@ for i in 0 1 2 3 4 5 6 7; do python3 -I scripts/plant-shard.py 8 $i | wc -w; don
 plants each (155, 154, 154, 154, 154, 154, 154, 155), where 6 shards held
 about 206. `check-workflows.py`: 0 faults. Test: the Prove command, and
 the next run of `plants.yml`.
+
+# T-1866: `vmess-interop.yml` builds the test `vmess` with no feature `standin`, which the test requires
+
+**Source:** `vmess interop` 46937497640 at `e367bc0` (2026-12-02, step "the road against Xray-core").
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The step gives "error: target `vmess` in package `pod-egress` requires the
+features: `vmess`, `standin`". The workflow passed `--features vmess`
+alone since the test took the stand-ins of T-1432.
+
+## Premise
+
+- Read: the log of the job; `required-features` of the test in
+  `crates/pod-egress/Cargo.toml`.
+
+## Approach
+
+`--features vmess,standin` for the test target.
+
+## Prove
+
+```sh
+python3 -I scripts/check-workflows.py
+```
+
+## Done
+
+2026-12-02. `.github/workflows/vmess-interop.yml` builds the test with
+`--features vmess,standin`. Test: the next run of `vmess-interop.yml`.
+
+# T-1867: `deny.yml`: `pin-project-lite` 0.2.17 is yanked
+
+**Source:** `deny` 46937497595 at `e367bc0` (2026-12-02): "advisories FAILED".
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`cargo deny` gives `error[yanked]` for `pin-project-lite` 0.2.17 (through
+`async-compression`, `tokio` and more).
+
+## Premise
+
+- Read: the log of the job.
+
+## Approach
+
+`cargo update -p pin-project-lite`.
+
+## Prove
+
+```sh
+cargo deny --locked check advisories
+```
+
+## Done
+
+2026-12-02. `Cargo.lock` takes `pin-project-lite` 0.2.19. Test: the next
+run of `deny.yml`.
