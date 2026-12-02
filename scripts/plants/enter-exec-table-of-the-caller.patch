@@ -1,12 +1,13 @@
 diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
-index 57c15a9a..3f25b9e8 100644
+index 88d6bc9..063dee6 100644
 --- a/crates/pod-enter/src/launch.rs
 +++ b/crates/pod-enter/src/launch.rs
-@@ -82,7 +82,6 @@ pub(crate) fn spawn_with(
-             let name = var_name(e);
-             name != names.mode_request
-                 && name != names.mode_active
--                && name != names.exec_table
-                 && name != names.write_table
-         })
-         .chain(std::iter::once(&active_var))
+@@ -76,7 +76,7 @@ pub(crate) fn spawn_with(
+     // The exec and the write table of a confinement with no chroot, for
+     // the interposer; a value of the caller never reaches the payload.
+     let table_vars = crate::confine::table_vars(plan, userland.is_some())?;
+-    let ours = [names.mode_request, names.mode_active, names.exec_table, names.write_table];
++    let ours = [names.mode_request, names.mode_active, names.write_table];
+     let env: Vec<std::ffi::OsString> = (plan.env.iter())
+         .filter(|e| !ours.iter().any(|n| var_name(e) == n.as_bytes()))
+         .cloned()
