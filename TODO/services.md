@@ -416,7 +416,7 @@ The hosted server of hostc speaks protocol 6 and answers 426 to version 5 ("ther
 
 ## Premise
 
-- Read: `docs/protocol.md` and `packages/protocol/src/constants.ts` of hostc at `7ea9401`; the diff of `packages/client/src/tunnel.ts` and `api.ts`.
+- Read: the protocol document of hostc (file docs/protocol.md there) and its `packages/protocol/src/constants.ts` at `7ea9401`; the diff of `packages/client/src/tunnel.ts` and `api.ts`.
 - Not read: the code of podssh that speaks hostc (a session of podcrates does not edit podssh).
 
 ## Approach
