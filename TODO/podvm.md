@@ -17782,7 +17782,7 @@ commit of this record.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17815,6 +17815,35 @@ is not UTF-8, or an array of numbers), and gives back the same bytes.
 ```sh
 cargo test -p pod-enter -p pod-supervise --all-features
 ```
+
+## Done
+
+2026-12-02. Commits `a8ae74b` (the code and the tests), the two commits
+of the plants, and the commit of this record.
+
+- `pod_enter::Plan::argv` and `Plan::env` are `Vec<OsString>`.
+  `argv_for` and `env_for` take slices of any `AsRef<OsStr>` (the image
+  gives text, the caller bytes); `launch` makes each C string from the
+  bytes (`launch::c_words`), and a word with a NUL byte is a refusal with
+  one line. The rest of the path of a word follows: `program_candidates`
+  (bytes), `spawn_userland` / `run_userland`, `loader_argv_for`,
+  `host_env`, `check_exec_argv` / `check_exec_guest`, `set_active_mode`,
+  `path_from` and the device variables. A guest path that is not UTF-8 does
+  not resolve through the table of the run (its paths are text), and
+  `path_from` leaves out such a directory of `PATH`: the program of the
+  ladder and of the entry with no chroot stays a UTF-8 name, and the
+  chroot rungs try each candidate with its bytes.
+- `pod_supervise::table::Container::argv` and `env` keep each word: text
+  as a JSON string, another word as an array of its bytes
+  (`table/words.rs`); a record of `v0.87.0` reads with no change.
+- Tests: `tests/confine.rs` `a_word_that_is_not_utf8_reaches_the_payload`
+  (the entry with no chroot, the chroot sequence and the namespace rung,
+  each run here) and `a_word_with_a_nul_byte_is_refused`; `plan::tests`,
+  `userland::tests`; `pod-supervise`
+  `table::tests::a_word_that_is_not_utf8_comes_back_with_the_same_bytes`.
+  Plants `enter-t1674-words-made-lossy` and
+  `supervise-t1674-record-words-lossy` (caught); three plants of `launch.rs`
+  and `confine/program.rs` follow the changed code (caught).
 
 # T-1675: A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703)
 
