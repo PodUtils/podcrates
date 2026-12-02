@@ -5,7 +5,7 @@
 //! CA (or a CA in an agent) signs through [`Detached`], a closure of the
 //! caller. [`EcdsaP256`] (feature `grant-ecdsa`) signs in pure Rust.
 //!
-//! The check of a signature ([`verify`]): Ed25519 always, ECDSA P-256 with
+//! The check of a signature (`verify`): Ed25519 always, ECDSA P-256 with
 //! the feature `grant-ecdsa`, RSA with the feature `grant-rsa` (a public
 //! key alone: the private-key timing issue of the `rsa` crate,
 //! RUSTSEC-2023-0071, does not apply).

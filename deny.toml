@@ -34,8 +34,10 @@ ignore = [
   # public keys only (docs/design.md, section 2). rsa 0.10.0-rc, under
   # russh of pod-services-watch (call C88), is a pre-release of the patched
   # 0.10.0: the watch verifies the RSA host key of a relay with its public
-  # key, and its own key is Ed25519.
-  { id = "RUSTSEC-2023-0071", reason = "pod-tls and the russh client of pod-services-watch verify with RSA public keys only; the advisory concerns private-key operations" },
+  # key, and its own key is Ed25519. The feature grant-rsa of pod-relay
+  # (T-1383, read 2026-12-02) checks rsa-sha2-256 and rsa-sha2-512 with the
+  # public key of a CA; an RSA CA signs outside the crate.
+  { id = "RUSTSEC-2023-0071", reason = "pod-tls, the russh client of pod-services-watch and grant-rsa of pod-relay verify with RSA public keys only; the advisory concerns private-key operations" },
   # SQLite before 3.54.0 can give stale memory of its page cache when it
   # opens a database with a crafted `-wal` file of another page size. Only
   # pod-tor links it, through arti's tor-dirmgr, and each arti release up to
