@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/link/flight.rs b/crates/pod-session/src/link/flight.rs
+index ed8d936..1d8eb5b 100644
+--- a/crates/pod-session/src/link/flight.rs
++++ b/crates/pod-session/src/link/flight.rs
+@@ -87,7 +87,7 @@ impl Link {
+         if self.replay.is_none() {
+             return self.room().min(window.max(1));
+         }
+-        let heads = usize::try_from(self.flight.records() + 1).unwrap_or(usize::MAX).saturating_mul(HEAD);
++        let heads = 0usize;
+         let within = window.saturating_sub(self.kept().saturating_add(heads));
+         let within = if self.kept() == 0 { within.max(1) } else { within };
+         self.room().min(within)

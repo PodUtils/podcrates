@@ -1,0 +1,7 @@
+# The window of a link counts the payload in flight and not the head of each
+# record: a far end that writes one byte at a time sends 14 bytes for each
+# byte of its window (T-1450).
+ENTRY=T-1450
+GROUP=session
+EXPECT='past its window'
+RUN='cargo test -p pod-session --all-features --test session_mark'
