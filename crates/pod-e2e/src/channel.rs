@@ -113,6 +113,9 @@ pub struct Channel<T> {
     /// The application of the carry is a node's target: its failure is
     /// [`Error::Target`].
     at_node: bool,
+    /// The most bytes of the application in one message out
+    /// ([`Channel::chunked`]).
+    chunk: usize,
 }
 
 impl<T> Channel<T> {
@@ -165,6 +168,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
             pair: None,
             events: None,
             at_node: false,
+            chunk: MAX_DATA,
         }
     }
 
@@ -196,6 +200,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
             pair: None,
             events: None,
             at_node: false,
+            chunk: MAX_DATA,
         }
     }
 
@@ -212,6 +217,19 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
     /// [`Error::Target`], not [`Error::Io`] of the stream under the channel.
     pub fn at_node(mut self) -> Self {
         self.at_node = true;
+        self
+    }
+
+    /// This channel, whose carry seals `chunk` bytes of the application at
+    /// most in one message out: [`MAX_DATA`] by default, and
+    /// `pod_session::SLOW_CHUNK` (8 KiB) on a slow link. A message opens
+    /// only once the whole of it came, so on a link of 1 Mbit/s a key's echo
+    /// at the start of a message of 64 KiB waits 524 ms for the rest of it,
+    /// and 66 ms in one of 8 KiB (PodUtils/podssh#369). The peer takes
+    /// messages of any size up to [`MAX_DATA`] bytes; a chunk of 0 is 1, and
+    /// one above [`MAX_DATA`] is [`MAX_DATA`].
+    pub fn chunked(mut self, chunk: usize) -> Self {
+        self.chunk = chunk.clamp(1, MAX_DATA);
         self
     }
 

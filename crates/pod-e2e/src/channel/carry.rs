@@ -105,7 +105,7 @@ async fn outbound<T, A>(
     to_peer: &mut WriteHalf<T>,
     hold: Option<&Hold>,
     waits: &Waits,
-    (ended, first): (bool, Vec<u8>),
+    (ended, first, chunk): (bool, Vec<u8>, usize),
 ) -> Result<bool, Error>
 where
     T: AsyncWrite,
@@ -117,7 +117,7 @@ where
     if ended {
         return Ok(true);
     }
-    let mut buf = vec![0u8; MAX_DATA];
+    let mut buf = vec![0u8; chunk.clamp(1, MAX_DATA)];
     loop {
         // A read that the hold cuts took nothing: a read is the one await
         // that a hold ends, and a message, once read, goes out whole.
@@ -144,7 +144,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
     where
         A: AsyncRead + AsyncWrite + Unpin,
     {
-        let Channel { transport, state, mut sent, mut received, net, keys, events, at_node, .. } = self;
+        let Channel { transport, state, mut sent, mut received, net, keys, events, at_node, chunk, .. } = self;
         let app_failed = of_app(at_node);
         let waits = &Waits::new(events);
         let peer = net.as_ref().map(|(_, peer)| *peer);
@@ -153,7 +153,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
         let Start { out_ended, in_ended, unread, to_layer } = start;
         let state = &state;
         let from = (&mut from_app, app_failed);
-        let out = outbound((state, &mut sent), from, &mut to_peer, hold, waits, (out_ended, to_layer));
+        let out = outbound((state, &mut sent), from, &mut to_peer, hold, waits, (out_ended, to_layer, chunk));
         let inbound = async {
             let mut buf = unread;
             if in_ended {
