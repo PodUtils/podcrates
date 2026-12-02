@@ -59,6 +59,7 @@ pub mod uts;
 
 mod child;
 mod confine;
+mod ctty;
 mod entry;
 mod launch;
 mod names;
@@ -363,6 +364,12 @@ pub struct Fds {
     /// `(child_fd, host_fd)` pairs, each duplicated into place in the
     /// child.
     pub pass: Vec<(i64, i64)>,
+    /// A terminal (a number in the child, after the passes) that becomes
+    /// the controlling terminal of the payload: the payload starts a new
+    /// session and takes it with `TIOCSCTTY`, before its exec. A refusal
+    /// is one line on the standard error of the payload, and the payload
+    /// runs on. `None`: the payload stays in the session of the caller.
+    pub ctty: Option<i64>,
 }
 
 /// Run a payload inside `root`, and return its exit status.

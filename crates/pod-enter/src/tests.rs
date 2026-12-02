@@ -331,12 +331,17 @@ pub(crate) fn pipe_on_two_digits() -> (i64, i64) {
 /// Start `/bin/sh -c script` by the userland entry with the root of the
 /// host, and pass each descriptor of `pass` onto its own number.
 pub(crate) fn spawn_sh(dir: &std::path::Path, script: String, pass: &[i64]) -> Child {
+    spawn_sh_with(dir, script, Fds { pass: pass.iter().map(|&fd| (fd, fd)).collect(), ctty: None })
+}
+
+/// [`spawn_sh`] with the descriptors `fds`.
+pub(crate) fn spawn_sh_with(dir: &std::path::Path, script: String, fds: Fds) -> Child {
     let argv = vec!["/bin/sh".to_string(), "-c".to_string(), script];
     let plan = Plan {
         argv: argv.clone(),
         env: vec!["PATH=/bin:/usr/bin".to_string()],
         working_dir: "/".to_string(),
-        fds: Fds { pass: pass.iter().map(|&fd| (fd, fd)).collect() },
+        fds,
         banner: String::new(),
         path_dirs: vec!["/bin".to_string()],
         names: Names::DEFAULT,
