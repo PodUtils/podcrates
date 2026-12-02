@@ -326,23 +326,28 @@ pub(super) fn p_write_etc() -> Outcome {
     }
 }
 
+/// The directories where a setup outside the confinement stages the
+/// fixture of [`p_write_squash`]; the Go instrument looks for its own copy
+/// under `/tmp`.
+pub(super) const SQUASH_FIXTURES: [&str; 2] = ["/workspace/.fixtures/squash-probe", "/tmp/squash-probe"];
+
 /// The root-squash observation: a directory owned by an id that is not mapped
 /// in this user namespace is unwritable even with `CAP_DAC_OVERRIDE`.
 ///
 /// The fixture cannot be built from inside the confinement, because `chown` to
 /// an unmapped id is exactly what is denied. A setup outside the confinement
-/// stages it; the Go instrument looks for its own copy under `/tmp`.
+/// stages it in one of [`SQUASH_FIXTURES`].
 pub(super) fn p_write_squash() -> Outcome {
-    const CANDIDATES: [&str; 2] = ["/workspace/.fixtures/squash-probe", "/tmp/squash-probe"];
-    let Some(dir) = CANDIDATES.iter().find(|d| exists(d)) else {
-        return Outcome::skip(
-            Some(sys::ENOENT),
-            format!(
-                "no fixture directory owned by an unmapped id: neither {} nor {} \
-                 exists. Create one as another uid outside the confinement.",
-                CANDIDATES[0], CANDIDATES[1]
-            ),
-        );
+    write_squash(&SQUASH_FIXTURES)
+}
+
+/// The row of [`p_write_squash`] over the first directory of `candidates`
+/// that exists. The skip line names no candidate: the host of a user has no
+/// fixture, and a path of a test fixture means nothing there
+/// (PodUtils/podvm#708).
+pub(super) fn write_squash(candidates: &[&str]) -> Outcome {
+    let Some(dir) = candidates.iter().find(|d| exists(d)) else {
+        return Outcome::skip(Some(sys::ENOENT), "no directory of an unmapped owner to write into");
     };
     let path = format!("{dir}/pod-hostprobe-write");
     match create_exclusive(&path, 0o600) {

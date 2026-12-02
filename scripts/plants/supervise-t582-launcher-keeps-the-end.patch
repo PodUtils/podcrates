@@ -1,8 +1,9 @@
 diff --git a/crates/pod-supervise/src/launcher/supervise.rs b/crates/pod-supervise/src/launcher/supervise.rs
+index 8e247b9..ba1bbc4 100644
 --- a/crates/pod-supervise/src/launcher/supervise.rs
 +++ b/crates/pod-supervise/src/launcher/supervise.rs
-@@ -140,7 +140,13 @@
-     };
+@@ -167,7 +167,13 @@ where
+     }
  
      let launcher_pid = sys::getpid();
 -    if let Err(e) = record::<X>(s, &container.id, |c| c.mark_running(pid, launcher_pid)) {

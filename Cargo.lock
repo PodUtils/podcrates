@@ -5377,6 +5377,7 @@ dependencies = [
 name = "pod-supervise"
 version = "0.87.0"
 dependencies = [
+ "libc",
  "pod-core",
  "pod-enter",
  "pod-hostprobe",

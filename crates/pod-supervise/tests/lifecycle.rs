@@ -24,12 +24,14 @@ fn main() {
     steps::a_payload_that_exits_gives_its_code(&s);
     steps::a_signal_reaches_the_payload(&s);
     steps::a_signal_to_the_launcher_reaches_the_payload(&s);
+    steps::a_signal_to_the_launcher_before_its_block_reaches_the_payload(&s);
+    steps::a_caller_that_blocks_the_list_gives_no_block_to_the_payload(&s);
     steps::a_killed_launcher_leaves_a_dead_record(&s);
     steps::an_entry_that_fails_gives_its_text(&s);
     steps::a_run_with_rm_leaves_no_record_after_its_waiter(&s);
     steps::a_link_at_the_log_or_the_lock_is_refused(&s);
     let _ = std::fs::remove_dir_all(&s.root);
-    println!("lifecycle: 8 steps passed");
+    println!("lifecycle: 10 steps passed");
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -187,6 +189,39 @@ mod steps {
             );
             remove::<Any>(s, name, false).expect("remove");
         }
+    }
+
+    /// A signal of the list to the launcher before its block (here in the
+    /// entry, before the payload exists) does not end the launcher: the
+    /// payload gets it after the block (T-1032).
+    pub fn a_signal_to_the_launcher_before_its_block_reaches_the_payload(s: &Settings) {
+        made(s, "early", "exec sleep 30");
+        let early = |c: &Container<Any>, launch: Launch<'_>| {
+            let _ = sys::kill(sys::getpid(), sys::SIGTERM as i64);
+            enter(c, launch)
+        };
+        let started = start(s, "early", early);
+        assert!(started.is_ok(), "a signal before the block ended the launcher: {:?}", started.err());
+        let c = until(s, "early", |c| c.state != State::Running);
+        assert_eq!((c.state, c.exit_code), (State::Exited, Some(143)), "the payload did not get the signal");
+        remove::<Any>(s, "early", false).expect("remove");
+    }
+
+    /// A caller whose thread blocks the list (as `pod_enter::block_forwarded`
+    /// tells each thread to) gives no block to the payload of an entry with
+    /// `std::process::Command`: a signal of the list ends the payload
+    /// (T-1032; C862).
+    pub fn a_caller_that_blocks_the_list_gives_no_block_to_the_payload(s: &Settings) {
+        made(s, "blocked", "exec sleep 30");
+        let mut old = 0u64;
+        sys::sigblock_proxied(&mut old).expect("block");
+        let started = start(s, "blocked", enter);
+        let _ = sys::sigrestore(old);
+        started.expect("start");
+        kill::<Any>(s, "blocked", 15).expect("kill");
+        let c = until(s, "blocked", |c| c.state == State::Exited);
+        assert_eq!(c.exit_code, Some(143), "the payload took the block of the caller");
+        remove::<Any>(s, "blocked", false).expect("remove");
     }
 
     /// A launcher that was killed leaves no exit code: the reconcile finds

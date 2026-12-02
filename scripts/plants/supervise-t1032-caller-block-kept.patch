@@ -1,0 +1,12 @@
+diff --git a/crates/pod-supervise/src/launcher/catch.rs b/crates/pod-supervise/src/launcher/catch.rs
+index 053ff9c..4beda14 100644
+--- a/crates/pod-supervise/src/launcher/catch.rs
++++ b/crates/pod-supervise/src/launcher/catch.rs
+@@ -69,7 +69,6 @@ pub(super) fn install() {
+     }
+     let mut mask = 0u64;
+     if sys::sigblock(0, &mut mask).is_ok() {
+-        let _ = sys::sigrestore(mask & !sys::PROXIED_SIGNALS);
+     }
+ }
+ 

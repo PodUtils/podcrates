@@ -277,3 +277,26 @@ fn a_scratch_path_is_new_for_each_probe() {
     }
     assert_ne!(out.errno, Some(sys::EEXIST), "a file at the old path decides the row: {out:?}");
 }
+
+/// The skip line of the root-squash row names no path of a test fixture,
+/// and a directory that exists is the one that the row writes into
+/// (PodUtils/podvm#708).
+#[test]
+fn the_root_squash_row_names_no_fixture_path_in_its_skip() {
+    let missing = "/nonexistent/pod-hostprobe-squash";
+    let skip = write_squash(&[missing]);
+    assert_eq!(skip.verdict, crate::verdict::Verdict::Skip);
+    assert!(!skip.reason.contains(missing), "{}", skip.reason);
+    if !SQUASH_FIXTURES.iter().any(|d| std::path::Path::new(d).exists()) {
+        let row = p_write_squash();
+        assert!(!row.reason.contains("squash-probe"), "the row names a fixture path: {}", row.reason);
+    }
+    let dir = std::env::temp_dir().join(format!("pod-hostprobe-squash-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let there = dir.to_string_lossy().into_owned();
+    let row = write_squash(&[missing, &there]);
+    assert_eq!(row.verdict, crate::verdict::Verdict::Ok, "{}", row.reason);
+    assert!(row.reason.ends_with(&there), "{}", row.reason);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "the row left its file");
+    let _ = std::fs::remove_dir_all(&dir);
+}

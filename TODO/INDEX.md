@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1195 entries: 197 open, 32 partial, 6 blocked, 960 done.**
+**1195 entries: 194 open, 32 partial, 6 blocked, 963 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 275 | 291 |
-| P2 | 90 | 11 | 4 | 513 | 618 |
-| P3 | 100 | 12 | 2 | 170 | 284 |
-| **All** | 197 | 32 | 6 | 960 | 1195 |
+| P2 | 88 | 11 | 4 | 515 | 618 |
+| P3 | 99 | 12 | 2 | 171 | 284 |
+| **All** | 194 | 32 | 6 | 963 | 1195 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -889,7 +889,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1028](fleet.md) | P3 | S | M8 | chore | open | `pod-release`: the trial run of a new binary on `pod_core::process::run_bounded` |
 | [T-1030](fleet.md) | P3 | S | M8 | measurement | done | `pod-actions-store`: the git tests on the Windows jobs, with the forge URL of a Windows path |
 | [T-1031](fleet.md) | P3 | S | M8 | measurement | open | `pod-broker`: a Go job on macOS refuses the leaf of the job, and no variable gives Go the CA |
-| [T-1032](podvm.md) | P3 | S | M6 | defect | open | `pod-supervise`: a signal of the list to the detached launcher between the start of the payload and its block ends the launcher |
+| [T-1032](podvm.md) | P3 | S | M6 | defect | done | `pod-supervise`: a signal of the list to the detached launcher between the start of the payload and its block ends the launcher |
 | [T-1033](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: podvm's two rules for the take of `check_exec_argv` and `check_exec_guest`: a rule over a volume, and the `#!` chain (PodUtils/podvm#613) |
 | [T-1034](transport.md) | P2 | S | M1 | defect | done | `pod-services`: the watch `http-status` of the upload of `temp-sh` gets 429 from a runner of GitHub, not 405 |
 | [T-1035](podvm.md) | P1 | S | M7 | defect | done | `pod-guest`: the live test of the warm start expects QEMU 11.0 to save the NVMe root disk of the plan, and only QEMU 11.1.0 and later migrate an NVMe device |
@@ -1192,8 +1192,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1675](podvm.md) | P2 | M | M6 | feature | open | A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703) |
 | [T-1676](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1) |
 | [T-1677](podvm.md) | P2 | S | M6 | feature | done | `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2) |
-| [T-1678](podvm.md) | P2 | S | M6 | defect | open | `pod-hostprobe`: the census names the paths of a test fixture in the lines of `probe` and `doctor` (PodUtils/podvm#708) |
-| [T-1679](podvm.md) | P2 | S | M6 | defect | open | `pod-supervise`: a list of the containers that needs no lock, so that `ps -a` works on a read-only store (PodUtils/podvm#709) |
+| [T-1678](podvm.md) | P2 | S | M6 | defect | done | `pod-hostprobe`: the census names the paths of a test fixture in the lines of `probe` and `doctor` (PodUtils/podvm#708) |
+| [T-1679](podvm.md) | P2 | S | M6 | defect | done | `pod-supervise`: a list of the containers that needs no lock, so that `ps -a` works on a read-only store (PodUtils/podvm#709) |
 | [T-1680](transport.md) | P2 | S | M1 | defect | done | `pod-proxy`: a TLS peer that says nothing gives `Stage::Connect` in place of `Stage::Tls` (PodUtils/podnet#800, ask 1) |
 | [T-1681](roads.md) | P2 | S | M4 | defect | done | `pod-derp`: `far::home` tries each DERP server after a failure of the proxy hop, and gives each cause again (PodUtils/podnet#800, ask 2) |
 | [T-1682](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: `names::check_node_name` takes upper-case ASCII letters, which the relay refuses with HTTP 400 (PodUtils/podnet#800, ask 3) |

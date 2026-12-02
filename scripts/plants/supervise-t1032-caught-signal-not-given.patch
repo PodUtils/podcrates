@@ -1,0 +1,12 @@
+diff --git a/crates/pod-supervise/src/launcher/supervise.rs b/crates/pod-supervise/src/launcher/supervise.rs
+index 8e247b9..b92930d 100644
+--- a/crates/pod-supervise/src/launcher/supervise.rs
++++ b/crates/pod-supervise/src/launcher/supervise.rs
+@@ -162,7 +162,6 @@ where
+     // came from a process, because the launcher has no terminal.
+     for signo in caught {
+         if sys::proxied_forwards(signo, 0) {
+-            let _ = sys::kill(pid, i64::from(signo));
+         }
+     }
+ 

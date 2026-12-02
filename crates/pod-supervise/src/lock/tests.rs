@@ -88,3 +88,22 @@ fn a_parent_that_cannot_be_made_keeps_its_io_cause() {
     assert!(f.text().starts_with(&file.display().to_string()), "{f}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// The read-only probe of a lock file sees a holder, takes a free lock,
+/// makes no file, and a write refusal of the open reads as a read-only
+/// store (PodUtils/podvm#709).
+#[test]
+fn the_read_only_probe_sees_a_holder_and_makes_no_file() {
+    let d = scratch("existing");
+    let path = d.join("lock");
+    assert!(Lock::try_exclusive_existing(&path).is_err(), "the probe made the lock file");
+    assert!(!path.exists());
+    let held = Lock::try_exclusive(&path).unwrap().expect("a free lock");
+    assert!(Lock::try_exclusive_existing(&path).unwrap().is_none(), "the probe took a held lock");
+    drop(held);
+    assert!(Lock::try_exclusive_existing(&path).unwrap().is_some(), "the probe refused a free lock");
+    for (code, read_only) in [(sys::EROFS, true), (sys::EACCES, true), (sys::ENOENT, false)] {
+        assert_eq!(is_read_only(&errno_failure("opening the lock", &path, code)), read_only, "{}", code.name());
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}

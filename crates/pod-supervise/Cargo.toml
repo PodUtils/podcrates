@@ -9,6 +9,9 @@ repository.workspace = true
 
 # Linux only: on another target the crate is empty.
 [target.'cfg(target_os = "linux")'.dependencies]
+# The handler of the launcher before its block (`launcher/catch.rs`):
+# `sigaction` with the restorer of the C library.
+libc = "0.2"
 pod-core = { workspace = true }
 pod-hostprobe = { workspace = true }
 serde = { workspace = true }

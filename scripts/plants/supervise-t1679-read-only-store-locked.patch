@@ -1,0 +1,12 @@
+diff --git a/crates/pod-supervise/src/table/reconcile.rs b/crates/pod-supervise/src/table/reconcile.rs
+index bd293fb..26115df 100644
+--- a/crates/pod-supervise/src/table/reconcile.rs
++++ b/crates/pod-supervise/src/table/reconcile.rs
+@@ -25,7 +25,6 @@ where
+ {
+     let guard = match Lock::exclusive(&s.table_lock) {
+         Ok(g) => Some(g),
+-        Err(e) if is_read_only(&e) => None,
+         Err(e) => return Err(e),
+     };
+     let mut table = read(s)?;

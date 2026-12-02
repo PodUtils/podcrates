@@ -1,0 +1,12 @@
+diff --git a/crates/pod-supervise/src/launcher/supervise.rs b/crates/pod-supervise/src/launcher/supervise.rs
+index 8e247b9..67defe6 100644
+--- a/crates/pod-supervise/src/launcher/supervise.rs
++++ b/crates/pod-supervise/src/launcher/supervise.rs
+@@ -19,7 +19,6 @@ where
+ {
+     // From the first step: a signal of the list before the block does not
+     // end the launcher, and reaches the payload after the block.
+-    catch::install();
+     let say = |msg: &str| {
+         let _ = sys::write(ready_w, msg.as_bytes());
+     };

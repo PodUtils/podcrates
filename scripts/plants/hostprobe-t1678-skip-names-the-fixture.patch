@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hostprobe/src/probes/census.rs b/crates/pod-hostprobe/src/probes/census.rs
+index 74a7399..ed7a0f4 100644
+--- a/crates/pod-hostprobe/src/probes/census.rs
++++ b/crates/pod-hostprobe/src/probes/census.rs
+@@ -347,7 +347,7 @@ pub(super) fn p_write_squash() -> Outcome {
+ /// (PodUtils/podvm#708).
+ pub(super) fn write_squash(candidates: &[&str]) -> Outcome {
+     let Some(dir) = candidates.iter().find(|d| exists(d)) else {
+-        return Outcome::skip(Some(sys::ENOENT), "no directory of an unmapped owner to write into");
++        return Outcome::skip(Some(sys::ENOENT), format!("no directory of an unmapped owner in {}", candidates.join(", ")));
+     };
+     let path = format!("{dir}/pod-hostprobe-write");
+     match create_exclusive(&path, 0o600) {
