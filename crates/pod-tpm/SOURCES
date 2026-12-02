@@ -24,9 +24,9 @@ file 3b76faa6531060a6af2560bd0b0c01094e7d47a8 crates/podssh-ssh/src/tpm/testdata
 # tests, run against a fake TPM of the tests (tests/common/fake.rs); the
 # tests that need the TPM in software, podssh's keygen or its probe of a
 # device move with T-1221 and T-1222.
-file 900dbc57b85a97949df019465dc1546cbba47c16 crates/podssh-ssh/src/tpm/flow.rs -> crates/pod-tpm/src/flow.rs crates/pod-tpm/src/flow/sign.rs crates/pod-tpm/src/flow/pcr.rs
-file 0081b9d2db80c45b107d9310c1aa6dcbcfd5e266 crates/podssh-ssh/src/tpm/flow_signed.rs -> crates/pod-tpm/src/flow/sign.rs crates/pod-tpm/src/flow/pcr.rs
-file c5596bd9a47450dec65982c8b56c296a3da77fd6 crates/podssh-ssh/src/tpm/flow_tests.rs -> crates/pod-tpm/tests/flow.rs crates/pod-tpm/tests/common/fake.rs
+file 0538ad3b6f8469eea0f82c89410b89072cf99cd6 crates/podssh-ssh/src/tpm/flow.rs -> crates/pod-tpm/src/flow.rs crates/pod-tpm/src/flow/sign.rs crates/pod-tpm/src/flow/pcr.rs
+file e1fe29e022001308654f86581c768ccd52c6fa61 crates/podssh-ssh/src/tpm/flow_signed.rs -> crates/pod-tpm/src/flow/sign.rs crates/pod-tpm/src/flow/pcr.rs
+file 3bc1c8d3f5912cb9bcc6b627a5e8ff2aeb351f6c crates/podssh-ssh/src/tpm/flow_tests.rs -> crates/pod-tpm/tests/flow.rs crates/pod-tpm/tests/common/fake.rs
 file 7b3330475be6bad199203267bd0ff44dbd5284bd crates/podssh-ssh/src/tpm/signed_tests.rs -> crates/pod-tpm/tests/flow.rs
 # T-1221: the transports. unix.rs gives the device (one write, one read,
 # the poll of a deadline) and the socket of swtpm; its probe `find` of
@@ -34,21 +34,21 @@ file 7b3330475be6bad199203267bd0ff44dbd5284bd crates/podssh-ssh/src/tpm/signed_t
 # crate opens the path of the caller). other.rs, the refusal of a system
 # with no device, becomes the TBS of Windows.
 file 8a933b2cfc551ea5ca581f0ccac9e27b02d285aa crates/podssh-ssh/src/tpm/unix.rs -> crates/pod-tpm/src/transport/device.rs crates/pod-tpm/src/transport/socket.rs crates/pod-tpm/src/transport/bound.rs
-file 6d8361a8a7f8b329b1b9596a4639beb21a6eeed8 crates/podssh-ssh/src/tpm/other.rs -> crates/pod-tpm/src/transport/tbs.rs
+file 7d056cd89583d61e466d6696f6c29f1cd29591b4 crates/podssh-ssh/src/tpm/other.rs -> crates/pod-tpm/src/transport/tbs.rs
 # T-1222: the TPM in software (feature `soft`), with each field of each
 # response, its keys of p256 in place of aws-lc-rs, and the refusals and
 # the handles of a TPM; its tests run against swtpm and the simulator of
 # the reference too.
-file bd7bb5667b69d877a49c4c4f200a23721e3b0ac8 crates/podssh-ssh/src/tpm/soft.rs -> crates/pod-tpm/src/soft.rs crates/pod-tpm/src/soft/object.rs crates/pod-tpm/src/soft/session.rs
+file 5c8f2972c8cb5375c5cc5f52eeb1fe2dfdc080b4 crates/podssh-ssh/src/tpm/soft.rs -> crates/pod-tpm/src/soft.rs crates/pod-tpm/src/soft/object.rs crates/pod-tpm/src/soft/session.rs
 # The glue of podssh: the probe through PODSSH_TPM_DEVICE, the forms of
 # SSH, and the signer of an SSH agent. They stay in podssh.
 skip crates/podssh-ssh/src/tpm/mod.rs
 skip crates/podssh-ssh/src/tpm/signer.rs
-# T-1382: podssh took the crate at 806e0a4. Its T-839 merge (0c6e9c4) came
-# before the take and changed the files of the first `taken` line. T-1381
-# (the owner's password, the kept storage key) ports those changes; drop
-# the line when T-1381 is done and the blobs above are new.
-taken 0c6e9c42f174bc6903f962faacde374d0f5a08d5 crates/podssh-ssh/src/tpm/flow.rs crates/podssh-ssh/src/tpm/flow_signed.rs crates/podssh-ssh/src/tpm/flow_tests.rs crates/podssh-ssh/src/tpm/other.rs crates/podssh-ssh/src/tpm/soft.rs
+# T-1381: the T-839 merge of podssh (0c6e9c4), before the take at
+# 806e0a4: the owner's password and the kept storage key
+# (`flow::create_signing_kept`, `SoftTpm::set_owner_password`); the blobs
+# of flow.rs, flow_signed.rs, flow_tests.rs, other.rs and soft.rs above are
+# those of 806e0a4^.
 # New files of T-839 that stay in podssh: the agent, the host key of
 # `serve`, the policy key, the SSH forms and the tests of the glue.
 skip crates/podssh-ssh/src/tpm/agent.rs
@@ -58,10 +58,11 @@ skip crates/podssh-ssh/src/tpm/host_tests.rs
 skip crates/podssh-ssh/src/tpm/policy_key.rs
 skip crates/podssh-ssh/src/tpm/ssh.rs
 skip crates/podssh-ssh/src/tpm/tests.rs
-# T-1380 ports the loader and the bound of the TBS transport; drop these
-# two lines when it is done.
-skip crates/podssh-ssh/src/tpm/tbs.rs
-skip crates/podssh-ssh/src/tpm/windows.rs
+# T-1380: the loader of tbs.dll at run time, the bound of a command and
+# the probe of the TBS transport, at 806e0a4^. The probe `find` and its
+# refusal of a named device stay in podssh.
+file 389b428037f554327d4a90456f5b53afdaa25681 crates/podssh-ssh/src/tpm/tbs.rs -> crates/pod-tpm/src/transport/tbs.rs crates/pod-tpm/tests/tbs.rs
+file 715914d3e32fc0c0f017bd558dec8a9b8996a576 crates/podssh-ssh/src/tpm/windows.rs -> crates/pod-tpm/src/transport/tbs/windows.rs
 taken 806e0a466d448edc3063236168fc9f9b38c9ceec
 
 repo Foxboron/go-tpm-keyfiles 8c9c2d1005f4527ada79bc29681bf53d3f0b4540

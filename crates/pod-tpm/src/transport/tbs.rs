@@ -1,14 +1,31 @@
 //! The TPM Base Services of Windows (`tbs.dll`, Windows Vista and later):
 //! `Tbsi_Context_Create` for a context of a TPM 2.0, `Tbsip_Submit_Command`
-//! for each command, `Tbsip_Context_Close` on drop. The functions come from
-//! `windows-sys` as `raw-dylib` imports: the build needs no import library
-//! and no C, and `tbs.dll` is a DLL of the system.
+//! for each command, `Tbsip_Cancel_Commands` past the time limit,
+//! `Tbsip_Context_Close` when the context closes, and `Tbsi_GetDeviceInfo`
+//! for the probe. The transport `Tbs` loads `tbs.dll` from System32 when it
+//! first opens or probes (`LoadLibraryExW`, `GetProcAddress`), not when the
+//! process starts: a Windows with no `tbs.dll` runs the binary, and the
+//! open says `Unavailable`.
 //!
-//! The map of the codes of TBS to a [`Failure`] ([`failure`], [`name`]) is
-//! on each system, so that its tests run on each host; the transport `Tbs`
-//! is on Windows alone.
+//! `Tbsip_Submit_Command` waits for the TPM with no time limit that the
+//! caller sets. So [`Bounded`] runs each command on a thread of its own for
+//! [`Limits::command`]; past it, it cancels the command, waits [`GRACE`]
+//! more, and takes no more commands. A command that a cancel does not end
+//! leaves its thread behind, and the context closes when that thread ends.
+//!
+//! The map of the codes of TBS to a [`Failure`] ([`failure`], [`name`]),
+//! the read of the probe ([`probe_of`]) and [`Bounded`] over a
+//! [`Context`] are on each system, so that their tests run on each host;
+//! the transport `Tbs` is on Windows alone.
+
+use std::sync::Arc;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::Duration;
 
 use pod_core::{Class, Failure, Stage};
+
+use super::bound::{Limits, broken, host};
+use super::{Transport, check_command};
 
 /// The codes of TBS (`tbs.h`, `winerror.h`), as `windows-sys` gives them
 /// in `Win32::Foundation`: the Windows build checks each one against it.
@@ -90,116 +107,150 @@ pub fn failure(call: &str, code: u32) -> Failure {
     Failure::new(Stage::Host, Class::Unavailable, text)
 }
 
-#[cfg(windows)]
-pub use windows::Tbs;
+/// The time that a cancelled command has to end before its thread is left
+/// behind.
+pub const GRACE: Duration = Duration::from_secs(5);
 
-#[cfg(windows)]
-mod windows {
-    use core::ffi::c_void;
+/// The name of the transport in its failures.
+const NAME: &str = "TBS";
 
-    use pod_core::{Class, Failure, Stage};
-    use windows_sys::Win32::Foundation as F;
-    use windows_sys::Win32::System::TpmBaseServices as T;
+/// What `Tbsi_GetDeviceInfo` says of the TPM of the host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Probe {
+    /// No TPM that TBS gives: the words say why.
+    NoTpm(String),
+    /// A TPM 1.2 alone: the keys of this crate need a TPM 2.0.
+    Tpm12,
+    /// A TPM 2.0.
+    Tpm20,
+}
 
-    use super::failure;
-    use crate::transport::{Transport, check_command};
-    use crate::wire::MAX_RESPONSE;
+/// The codes of `Tbsi_GetDeviceInfo` that say that the host has no TPM.
+const NO_TPM: [u32; 3] = [TBS_E_TPM_NOT_FOUND, TBS_E_SERVICE_NOT_RUNNING, TBS_E_SERVICE_DISABLED];
 
-    // The codes of the table are those of windows-sys.
-    macro_rules! same {
-        ($($name:ident),*) => { $(const _: () = assert!(super::$name == F::$name as u32);)* };
+/// The probe of the code of `Tbsi_GetDeviceInfo` and of the field
+/// `tpmVersion` of its `TPM_DEVICE_INFO` (1 or 2). Another code is the
+/// failure of [`failure`], and a version that is not 1 or 2 is `Protocol`.
+pub fn probe_of(code: u32, version: u32) -> Result<Probe, Failure> {
+    if NO_TPM.contains(&code) {
+        return Ok(Probe::NoTpm(failure("Tbsi_GetDeviceInfo", code).text().to_string()));
     }
-    same!(
-        TBS_E_INTERNAL_ERROR,
-        TBS_E_BAD_PARAMETER,
-        TBS_E_INVALID_OUTPUT_POINTER,
-        TBS_E_INVALID_CONTEXT,
-        TBS_E_INSUFFICIENT_BUFFER,
-        TBS_E_IOERROR,
-        TBS_E_INVALID_CONTEXT_PARAM,
-        TBS_E_SERVICE_NOT_RUNNING,
-        TBS_E_TOO_MANY_TBS_CONTEXTS,
-        TBS_E_TOO_MANY_RESOURCES,
-        TBS_E_SERVICE_START_PENDING,
-        TBS_E_PPI_NOT_SUPPORTED,
-        TBS_E_COMMAND_CANCELED,
-        TBS_E_BUFFER_TOO_LARGE,
-        TBS_E_TPM_NOT_FOUND,
-        TBS_E_SERVICE_DISABLED,
-        TBS_E_NO_EVENT_LOG,
-        TBS_E_ACCESS_DENIED,
-        TBS_E_PROVISIONING_NOT_ALLOWED,
-        TBS_E_PPI_FUNCTION_UNSUPPORTED,
-        TBS_E_OWNERAUTH_NOT_FOUND,
-        TBS_E_PROVISIONING_INCOMPLETE
-    );
-
-    /// The bit `includeTpm20` of `TBS_CONTEXT_PARAMS2`.
-    const INCLUDE_TPM20: u32 = 1 << 2;
-
-    /// A context of TBS for a TPM 2.0, open as long as the caller holds it.
-    /// `Tbsip_Submit_Command` blocks until the TPM answers: TBS has no time
-    /// limit that the caller sets, and this transport does not call
-    /// `Tbsip_Cancel_Commands`.
-    pub struct Tbs {
-        context: *mut c_void,
+    if code != 0 {
+        return Err(failure("Tbsi_GetDeviceInfo", code));
     }
-
-    impl Tbs {
-        /// Open a context of a TPM 2.0. No TPM, or a TPM 1.2 alone, is the
-        /// class `Unavailable`.
-        pub fn open() -> Result<Tbs, Failure> {
-            let params = T::TBS_CONTEXT_PARAMS2 {
-                version: T::TBS_CONTEXT_VERSION_TWO,
-                Anonymous: T::TBS_CONTEXT_PARAMS2_0 { asUINT32: INCLUDE_TPM20 },
-            };
-            let mut context: *mut c_void = core::ptr::null_mut();
-            // SAFETY: the parameters of version two live for the call, and
-            // TBS writes one handle to `context`.
-            let code =
-                unsafe { T::Tbsi_Context_Create((&raw const params).cast::<T::TBS_CONTEXT_PARAMS>(), &mut context) };
-            if code != T::TBS_SUCCESS {
-                return Err(failure("Tbsi_Context_Create", code));
-            }
-            Ok(Tbs { context })
-        }
-    }
-
-    impl Transport for Tbs {
-        fn submit(&mut self, command: &[u8]) -> Result<Vec<u8>, Failure> {
-            check_command(command)?;
-            let mut answer = vec![0u8; MAX_RESPONSE];
-            let mut size = MAX_RESPONSE as u32;
-            // SAFETY: the command and the buffer live for the call; TBS
-            // writes at most `size` bytes and the count to `size`.
-            let code = unsafe {
-                T::Tbsip_Submit_Command(
-                    self.context,
-                    T::TBS_COMMAND_LOCALITY_ZERO,
-                    T::TBS_COMMAND_PRIORITY_NORMAL,
-                    command.as_ptr(),
-                    command.len() as u32,
-                    answer.as_mut_ptr(),
-                    &mut size,
-                )
-            };
-            if code != T::TBS_SUCCESS {
-                return Err(failure("Tbsip_Submit_Command", code));
-            }
-            let size = size as usize;
-            if size > MAX_RESPONSE {
-                let why = format!("TBS says a response of {size} bytes, more than {MAX_RESPONSE}");
-                return Err(Failure::new(Stage::Host, Class::Protocol, why));
-            }
-            answer.truncate(size);
-            Ok(answer)
-        }
-    }
-
-    impl Drop for Tbs {
-        fn drop(&mut self) {
-            // SAFETY: the context of `open`, closed once.
-            let _ = unsafe { T::Tbsip_Context_Close(self.context) };
-        }
+    match version {
+        1 => Ok(Probe::Tpm12),
+        2 => Ok(Probe::Tpm20),
+        other => Err(host(Class::Protocol, format!("TBS says a TPM of the version {other}, which is not 1 or 2"))),
     }
 }
+
+/// A context of TBS as [`Bounded`] uses it. The Windows transport `Tbs`
+/// gives one; a test gives its own. `cancel` is called from another thread
+/// while `submit` waits, as `Tbsip_Cancel_Commands` is.
+pub trait Context: Send + Sync + 'static {
+    /// One whole command, and its whole response.
+    fn submit(&self, command: &[u8]) -> Result<Vec<u8>, Failure>;
+    /// End the command that waits, if one does.
+    fn cancel(&self);
+}
+
+/// A transport over a [`Context`] with a time limit on each command. After
+/// a command that did not answer in time, or whose thread failed, the
+/// transport lets go of its context and refuses each next command with the
+/// class `Unavailable`, as the state of the context is not known.
+pub struct Bounded<C: Context> {
+    context: Option<Arc<C>>,
+    limits: Limits,
+    grace: Duration,
+}
+
+impl<C: Context> Bounded<C> {
+    /// The transport over `context`, with [`GRACE`].
+    pub fn new(context: C, limits: Limits) -> Bounded<C> {
+        Bounded { context: Some(Arc::new(context)), limits, grace: GRACE }
+    }
+
+    /// The same transport with another grace after a cancel.
+    pub fn with_grace(mut self, grace: Duration) -> Bounded<C> {
+        self.grace = grace;
+        self
+    }
+
+    /// Whether a command broke the transport.
+    pub fn is_broken(&self) -> bool {
+        self.context.is_none()
+    }
+}
+
+impl<C: Context> Transport for Bounded<C> {
+    fn submit(&mut self, command: &[u8]) -> Result<Vec<u8>, Failure> {
+        let Some(context) = self.context.clone() else { return Err(broken(NAME)) };
+        check_command(command)?;
+        let (cancelling, command) = (context.clone(), command.to_vec());
+        let ended = run(self.limits.command, self.grace, move || context.submit(&command), move || cancelling.cancel());
+        let why = match ended {
+            Ok(answer) => return answer,
+            Err(Ended::NoThread(e)) => {
+                return Err(Failure::caused(Stage::Host, Class::Unavailable, "no thread for the command of TBS", e));
+            }
+            Err(Ended::Failed) => {
+                host(Class::Internal, format!("the thread of the command of {NAME} failed; it is closed"))
+            }
+            Err(Ended::Late) => host(
+                Class::Timeout,
+                format!(
+                    "{NAME} did not answer in {} ms; the command was cancelled and the context is closed",
+                    self.limits.command.as_millis()
+                ),
+            ),
+        };
+        // The context closes when the thread of the command lets go of it.
+        self.context = None;
+        Err(why)
+    }
+}
+
+/// How a bounded command ended with no value.
+#[derive(Debug)]
+enum Ended {
+    /// The system gave no thread: the command was not sent.
+    NoThread(std::io::Error),
+    /// The thread of the command ended with no value (a panic).
+    Failed,
+    /// The command did not answer in its time.
+    Late,
+}
+
+/// The value of `work`, run on a thread of its own for `limit` at most.
+/// Past it, `cancel` runs once and the work has `grace` more to end; then
+/// its thread is left behind, never waited for. Either way the command did
+/// not answer in its time.
+fn run<T: Send + 'static>(
+    limit: Duration,
+    grace: Duration,
+    work: impl FnOnce() -> T + Send + 'static,
+    cancel: impl FnOnce(),
+) -> Result<T, Ended> {
+    let (sender, answer) = mpsc::sync_channel(1);
+    std::thread::Builder::new()
+        .name("pod-tpm-tbs".into())
+        .spawn(move || {
+            let _ = sender.send(work());
+        })
+        .map_err(Ended::NoThread)?;
+    match answer.recv_timeout(limit) {
+        Ok(done) => return Ok(done),
+        Err(RecvTimeoutError::Disconnected) => return Err(Ended::Failed),
+        Err(RecvTimeoutError::Timeout) => {}
+    }
+    cancel();
+    // What the cancelled command answers is not used: its time is over.
+    let _ = answer.recv_timeout(grace);
+    Err(Ended::Late)
+}
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::Tbs;

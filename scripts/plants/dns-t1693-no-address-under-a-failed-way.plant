@@ -1,0 +1,6 @@
+# pod-dns: a resolver that says that the name has no address does not count over a resolver that could not be reached (T-1693).
+ENTRY=T-1693
+GROUP=dns
+EXPECT='the_kind_of_a_source_comes_from_the_kinds_of_its_resolvers'
+RUN='cargo test -p pod-dns --all-features --lib cause'
+LIMIT=900

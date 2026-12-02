@@ -9,8 +9,10 @@
 //! * `Socket` (feature `device`): the command channel of a TPM in
 //!   software, swtpm or the simulator of the reference, on TCP or on a
 //!   Unix socket;
-//! * `tbs::Tbs` (feature `tbs`, Windows): the TPM Base Services; on another
-//!   system the feature holds the map of its codes, `tbs::failure`.
+//! * `tbs::Tbs` (feature `tbs`, Windows): the TPM Base Services, loaded at
+//!   run time, each command bounded; on another system the feature holds
+//!   the map of its codes (`tbs::failure`), the read of its probe
+//!   (`tbs::probe_of`) and the bound (`tbs::Bounded`).
 //!
 //! Each one bounds a command to [`MAX_COMMAND`] before it sends it and reads
 //! at most [`MAX_RESPONSE`] bytes of a response. Each failure is a
@@ -98,7 +100,7 @@ pub fn transact<T: Transport + ?Sized>(transport: &mut T, command: &[u8]) -> Res
 /// The bounds of a command that a transport sends: at least its header, at
 /// most [`crate::wire::MAX_COMMAND`]. A command out of them is refused
 /// before it is sent, with the class `Usage`.
-#[cfg(any(feature = "device", all(feature = "tbs", windows)))]
+#[cfg(any(feature = "device", feature = "tbs"))]
 pub(crate) fn check_command(command: &[u8]) -> Result<(), Failure> {
     use crate::wire::{HEADER, MAX_COMMAND};
     if (HEADER..=MAX_COMMAND).contains(&command.len()) {
@@ -108,9 +110,10 @@ pub(crate) fn check_command(command: &[u8]) -> Result<(), Failure> {
     Err(Failure::new(pod_core::Stage::Host, pod_core::Class::Usage, why))
 }
 
-#[cfg(feature = "device")]
+#[cfg(any(feature = "device", feature = "tbs"))]
+#[cfg_attr(not(feature = "device"), allow(dead_code))]
 mod bound;
-#[cfg(feature = "device")]
+#[cfg(any(feature = "device", feature = "tbs"))]
 pub use bound::Limits;
 #[cfg(all(feature = "device", unix))]
 mod device;

@@ -24,9 +24,15 @@ use crate::policy::{Authorize, Policy, key_name};
 use crate::public::{self, EccPublic};
 use crate::rc::Code;
 use crate::transport::{Transport, transact};
+use crate::wire::RH_OWNER;
 
 /// The bytes of each nonce of the caller: the size of a digest of SHA-256.
 pub const NONCE: usize = 32;
+
+/// The persistent handle of the storage key that a TPM keeps, the first of
+/// the owner's range: Windows keeps one there, with an owner's password
+/// that nobody knows.
+pub const KEPT_STORAGE_KEY: u32 = 0x8100_0001;
 
 /// What a guarded handle holds, for the words of a log line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -250,6 +256,32 @@ pub fn create_signing(
     let mut file = KeyFile::loadable(parent, created.public, created.private);
     file.policy = policy.clone();
     Ok((file, area))
+}
+
+/// [`create_signing`] under the owner's storage primary (`0x40000001`);
+/// where the owner's hierarchy has a password (`TPM_RC_BAD_AUTH` or
+/// `TPM_RC_AUTH_FAIL`), under the storage key that the TPM keeps at
+/// [`KEPT_STORAGE_KEY`]. The key file names the parent that made the key.
+/// With no kept storage key, one error names both reasons; its class and
+/// its response code are those of the second.
+pub fn create_signing_kept(
+    transport: &mut dyn Transport,
+    entropy: &mut dyn Entropy,
+    policy: &Policy,
+) -> Result<(KeyFile, EccPublic), Error> {
+    match create_signing(transport, entropy, RH_OWNER, policy) {
+        Err(owner) if matches!(code_of(&owner), Some(Code::BadAuth | Code::AuthFail)) => {
+            create_signing(transport, entropy, KEPT_STORAGE_KEY, policy).map_err(|kept| {
+                let owner = match owner {
+                    Error::Step { why, .. } => why,
+                    other => other.to_string(),
+                };
+                let why = format!("{owner}; and no storage key kept at {KEPT_STORAGE_KEY:#010x} takes the key");
+                Error::Step { class: kept.class(), why, cause: Some(Box::new(kept)) }
+            })
+        }
+        other => other,
+    }
 }
 
 /// Load the key of `file` under its parent: a persistent parent as it is,

@@ -13,7 +13,7 @@ use pod_tpm::cmd::{self, CC_CREATE_PRIMARY, Primary};
 use pod_tpm::flow::{self, pcr};
 use pod_tpm::rc::Code;
 use pod_tpm::soft::SoftTpm;
-use pod_tpm::wire::{In, RH_OWNER, ST_SESSIONS};
+use pod_tpm::wire::{Auth, In, Out, RH_OWNER, RS_PW, ST_SESSIONS, command};
 use pod_tpm::{Error, Policy, Transport, public, transact};
 
 const NAME: &str = "the TPM in software";
@@ -54,6 +54,37 @@ fn a_ticket_of_nothing_is_refused_outside_a_trial() {
 #[test]
 fn the_capabilities_name_the_tpm() {
     proof::capabilities(&mut tpm(1), NAME);
+}
+
+/// The model's owner with a password refuses the empty one and another
+/// one with `TPM_RC_BAD_AUTH` of the session, as a TPM does; the key is
+/// made under the kept storage key (T-1381).
+#[test]
+fn an_owner_with_a_password_makes_the_key_under_the_kept_storage_key() {
+    let mut model = tpm(1);
+    model.set_owner_password(b"owner-secret");
+    let why = flow::primary(&mut model, RH_OWNER).err().expect("the empty password is refused");
+    assert_eq!(why.code().map(|c| c.raw()), Some(0x09A2), "BAD_AUTH of session 1: {why}");
+    assert!(why.to_string().contains("has a password"), "{why}");
+    proof::owner_password_and_no_kept_key(&mut model, NAME);
+    model.persist(flow::KEPT_STORAGE_KEY);
+    proof::owner_password_and_a_kept_key(&mut model, NAME);
+    assert_eq!(model.loaded(), 0);
+    // The password itself opens the owner, with or without zeros at its
+    // end; another one is BAD_AUTH.
+    let primary = |password: &[u8]| {
+        let owner = Auth { handle: RS_PW, nonce: &[], attributes: 0, hmac: password };
+        let mut params = Out::default();
+        params.u16(4).u16(0).u16(0).raw(&public::storage_primary().unwrap()).sized(&[]).u32(0);
+        command(CC_CREATE_PRIMARY, &[RH_OWNER], &[owner], &params.finish().unwrap()).unwrap()
+    };
+    for password in [&b"owner-secret"[..], b"owner-secret\0\0"] {
+        let handle = transact(&mut model, &primary(password)).unwrap().handle().unwrap();
+        flow::flush(&mut model, handle).unwrap();
+    }
+    let why = transact(&mut model, &primary(b"other")).unwrap_err();
+    assert_eq!(why.code().map(|c| c.raw()), Some(0x09A2), "{why}");
+    assert_eq!(model.loaded(), 0);
 }
 
 /// The same seed is the same TPM: a key file of one loads in the other, so

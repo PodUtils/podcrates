@@ -71,3 +71,15 @@ fn the_storage_primary_fits_the_time_limit() {
     let (_sim, mut tpm) = swtpm!("primary");
     proof::primary_fits(&mut tpm, Limits::default().command, "swtpm");
 }
+
+/// An owner's hierarchy with a password (`tpm2_changeauth -c owner`): with
+/// no kept storage key one line says both reasons; with a storage key at
+/// `0x81000001` the key is made under it and signs (T-1381).
+#[test]
+fn an_owner_with_a_password_makes_the_key_under_the_kept_storage_key() {
+    let (_sim, mut tpm) = swtpm!("owner");
+    proof::set_owner_password(&mut tpm, b"owner-secret");
+    proof::owner_password_and_no_kept_key(&mut tpm, "swtpm");
+    proof::keep_storage_key(&mut tpm, b"owner-secret");
+    proof::owner_password_and_a_kept_key(&mut tpm, "swtpm");
+}

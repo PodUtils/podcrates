@@ -14,7 +14,7 @@ use pod_tpm::flow::{self, pcr, sign};
 use pod_tpm::policy::{approved_policy_hash, key_name};
 use pod_tpm::public::{self, NULL_SIGNATURE};
 use pod_tpm::rc::{Code, Subject};
-use pod_tpm::wire::{Auth, RH_OWNER};
+use pod_tpm::wire::{Auth, Out, RH_OWNER, RS_PW};
 use pod_tpm::{AuthPolicy, Authorize, EcdsaSignature, Error, HashAlg, KeyFile, PcrSelection, Policy, Statement};
 use pod_tpm::{Transport, transact};
 
@@ -248,4 +248,55 @@ fn time_primary(tpm: &mut dyn Transport) -> Duration {
     assert_eq!(primary.name.len(), 34, "a name of SHA-256");
     guard.finish().unwrap();
     took
+}
+
+/// `TPM2_HierarchyChangeAuth` (part 3, 24.8): the owner's hierarchy takes
+/// the password `password`, by the empty one.
+pub fn set_owner_password(tpm: &mut dyn Transport, password: &[u8]) {
+    let mut params = Out::default();
+    params.sized(password);
+    let command = pod_tpm::wire::command(0x0000_0129, &[RH_OWNER], &[Auth::EMPTY_PASSWORD], &params.finish().unwrap());
+    transact(tpm, &command.unwrap()).unwrap().empty().unwrap();
+}
+
+/// The storage primary of the owner (by its password `password`) kept at
+/// [`flow::KEPT_STORAGE_KEY`] by `TPM2_EvictControl` (part 3, 28.5), as
+/// `tpm2_evictcontrol` keeps it; the transient primary is flushed.
+pub fn keep_storage_key(tpm: &mut dyn Transport, password: &[u8]) {
+    let owner = Auth { handle: RS_PW, nonce: &[], attributes: 0, hmac: password };
+    let mut params = Out::default();
+    params.u16(4).u16(0).u16(0).raw(&public::storage_primary().unwrap()).sized(&[]).u32(0);
+    let command = pod_tpm::wire::command(cmd::CC_CREATE_PRIMARY, &[RH_OWNER], &[owner], &params.finish().unwrap());
+    let primary = transact(tpm, &command.unwrap()).unwrap().handle().unwrap();
+    let mut params = Out::default();
+    params.u32(flow::KEPT_STORAGE_KEY);
+    let command = pod_tpm::wire::command(0x0000_0120, &[RH_OWNER, primary], &[owner], &params.finish().unwrap());
+    transact(tpm, &command.unwrap()).unwrap().empty().unwrap();
+    flow::flush(tpm, primary).unwrap();
+}
+
+/// Where the owner's hierarchy has a password and the TPM keeps no storage
+/// key, `create_signing_kept` fails with one line that names both reasons;
+/// no handle stays.
+pub fn owner_password_and_no_kept_key(tpm: &mut dyn Transport, name: &str) {
+    let policy = Policy::new(vec![pcr::policy_pcr_now(tpm, &seven()).unwrap()]);
+    let why = flow::create_signing_kept(tpm, &mut Bytes(1), &policy).unwrap_err().to_string();
+    assert!(why.contains("has a password") && why.contains("no storage key kept at 0x81000001"), "{name}: {why}");
+    assert!(!why.contains('\n'), "{name}: {why}");
+    assert_eq!(live(tpm), Vec::<u32>::new(), "{name}: a handle stays");
+    println!("{name}: with an owner's password and no kept storage key, one line said both reasons");
+}
+
+/// Where the owner's hierarchy has a password, `create_signing_kept` makes
+/// the key under the kept storage key; its file names that parent, and the
+/// key loads from it and signs. No handle stays.
+pub fn owner_password_and_a_kept_key(tpm: &mut dyn Transport, name: &str) {
+    let policy = Policy::new(vec![pcr::policy_pcr_now(tpm, &seven()).unwrap()]);
+    let (file, _) = flow::create_signing_kept(tpm, &mut Bytes(1), &policy).unwrap();
+    let file = KeyFile::from_pem(&file.to_pem().unwrap()).unwrap();
+    assert_eq!(file.parent, flow::KEPT_STORAGE_KEY, "{name}: the file names the parent");
+    let signature = sign_with(tpm, &file, b"a login").unwrap();
+    assert!(verify(&file, &digest(b"a login"), &signature), "{name}: the signature does not verify");
+    assert_eq!(live(tpm), Vec::<u32>::new(), "{name}: a handle stays");
+    println!("{name}: with an owner's password, the key was made under the kept storage key and signed");
 }
