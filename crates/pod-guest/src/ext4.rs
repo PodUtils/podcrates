@@ -16,10 +16,16 @@
 //! the file, so a new disk takes some kilobytes of the host for each group,
 //! and the writes of the guest take host blocks as they come.
 //!
-//! A caller that writes a full file system itself, such as a disk of the
-//! tree of an image, takes the parts: [`Layout::fit`] sizes the groups to
-//! its content, [`bitmap`] makes its bitmap blocks, and [`write_heads`]
-//! writes the superblocks and the descriptors with its counts.
+//! A caller that writes a full file system itself takes the parts:
+//! [`Layout::fit`] sizes the groups to its content, [`bitmap`] makes its
+//! bitmap blocks, and [`write_heads`] writes the superblocks and the
+//! descriptors with its counts.
+//!
+//! A disk of the tree of an image ([`image`]) is such a file system: the
+//! files, the owners, the modes, the links, the devices and the extended
+//! attributes of an extracted tree ([`tree::Tree::walk`]), with files that
+//! the caller adds ([`tree::Tree::put`]) and a free space that the caller
+//! gives ([`image::plan_with`]).
 
 use std::fs::File;
 
@@ -29,6 +35,9 @@ use pod_core::{Class, Failure, Stage};
 use crate::{Result, failure};
 
 mod blocks;
+pub mod image;
+mod inode;
+pub mod tree;
 
 pub use blocks::bitmap;
 
@@ -332,3 +341,5 @@ impl Layout {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_image;

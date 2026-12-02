@@ -84,8 +84,10 @@ restored at each later run in place of a boot ("The warm start", below).
 | `warm` | `fingerprint(&plan, base_digest, agent)` (`Fingerprint { qemu, cpu, firmware, base, agent, machine }`, `text()`), `qemu_version`, `host_cpu(cpuinfo)`, `machine_line(&plan)`, `stage_idle(&s, qemu_img, base, &plan, agent)`, `save(&plan, &fingerprint, dir, wait)`, `idle(&fat16)`, `restore(&s, qemu_img, &plan, agent, &request, &warm) -> (Child, Swap)`, `incoming_argv(&plan, dir)`, `start(&s, qemu_img, base, &plan, agent, &request, &warm) -> Started { child, how, swap }`, `Warm { dir, fingerprint, wait }`, `Start::{Warm, Cold(Cold)}`, `Cold::{Missing, Stale { saved, now }, Failed { why }}` (`NotFound`, `Config`, `Unavailable`), `cold(&failure)`, the file names `STATE`, `ROOT`, `MAILBOX`, `VARS`, `FINGERPRINT`, `FORMAT`, `Fingerprint::inputs()` ("The warm start") |
 | `warm::line` | the saved state of any machine line, with no `Plan`: `freeze(&Freeze { monitor, stream, transport, fallback, wait }, &mut hooks) -> Frozen { stream, goes_on }`, the trait `Stopped` (`before`, `after`; `()` does nothing), `save(&Save { monitor, stream, record, fingerprint, notes, transport, fallback, unique, wait }, &mut hooks) -> SaveEnd { saved: Result<Saved { bytes, took, transport }>, goes_on }`, `Record { transport, bytes, notes, fingerprint }` (`text`, `parse`, `note`), `RECORD`, `check(stream, record, fingerprint) -> Record`, `first_difference`, `incoming(line, transport, stream)`, `running(monitor, Option<&mut Child>, wait)`, `Transport::{File, Pipe}` (`word`, `of`, `save_uri`, `load_uri`), `Inputs` (`new`, `with`, `emulator`, `file`, `digest`, `machine`, `entries`, `text`), `cpu(accel)` ("A saved state of any machine line") |
 | `swap` | `Swap::new(&plan, token)` (`Usage` for a mailbox that is not `MailboxBus::Usb`), `Swap::restored(&plan)` (the idle mailbox of a warm restore: an empty token), `current()`, `token()`, `poll()` (the settled outcome of the current command; `None` with no command), `next(&mut monitor, &s, agent, &request)` (a new mailbox with the next volume id in the other file, then QMP `blockdev-change-medium` with `force`; `Usage` before a settled result or, after a restore, with no idle agent; `Protocol` for a refusal, and the medium stays); `settled(&fat16, token)` (the code of the token and no `WQGO.TXT`), `change_request(file)` (the device by `id`, not by the deprecated `device`; with `force`: the guest locks its medium), `mailbox_locked(query_block)` (the lock in the entry whose `qdev` is `wqmbox`), `mailbox_file(query_block)` (the file of its medium), `other_file(&plan)` (`MAILBOX.swap`) ("The next command") |
-| `modloop` | `modules(reader, kernel_release, names) -> ModuleSet` (`release`, `modules`: each `Module { path, name, bytes }` in load order, `builtin`, `dep`, `size()`), `Fault`, `fault(&failure)`, `MAX_SET`, `RELEASE_DIRS` |
+| `modloop` | `modules(reader, kernel_release, names) -> ModuleSet` (`release`, `modules`: each `Module { path, name, bytes }` in load order, `builtin`, `dep`, `size()`), `Fault`, `fault(&failure)`, `MAX_SET`, `RELEASE_DIRS`; the module tree: `closure(dep, builtin, config, &wants) -> Closure` (`load`: each `Load { name, path }` in load order, `builtin`, `missing`: each `Missing { name, by, symbol, config }`), `Tree::parse(dep, builtin, config)` with `closure`, `have(name) -> Have`, `config(symbol)`, `Want::need(name, by)`, `Want::optional(name, by)`, `Want::with_symbol`, `symbol(name)`, `read_module(path)`, `read_module_within(path, max)`, `decompress(name, raw, max)`, `MAX_MODULE`, `name_of(path)`, `SUFFIXES` ("The module tree") |
 | `ext4` | `write_empty(&file, bytes, &names)` (an empty file gets the length `bytes` and the metadata of an empty ext4 file system; the rest stays holes), `Names { uuid, hash_seed, label }` (`Names::random(label)`, `Names::from_entropy(&mut entropy, label)`: a version 4 UUID and a hash seed), `Layout::of(bytes)` (`blocks`, `groups`, `inodes_per_group`, `gdt_blocks`, `itable_blocks`, `free_blocks()`, `inodes()`, `group_start(g)`, `group_blocks(g)`, `overhead(g)`, `block_bitmap(g)`, `inode_table(g)`), `Layout::fit(data, inodes)`, `write_heads(&file, &layout, &names, &counts, now)` with `Counts { free_blocks, free_inodes, dirs }`, `bitmap(used, valid)`, `has_super(group)`, `BLOCK`, `BLOCKS_PER_GROUP`, `INODE_SIZE`, `FIRST_INO`, `ROOT_INO`, `MIN_BYTES`, `MAX_BYTES`, `LABEL_LEN` ("The ext4 disk") |
+| `qcow2` | `write(&raw, &out) -> u64` (the bytes of the qcow2 file), `Layout::of(size, data)` (`header()`, `tables()`, `data_offset(n)`, `total()`), `used_clusters(&raw, size)`, `CLUSTER`, `CLUSTER_BITS`, `L2_ENTRIES`, `REFS_PER_BLOCK`, `COPIED` ("The qcow2 file") |
+| `ext4::tree`, `ext4::image` | `Tree::walk(rootfs, &meant)` with `Meant { owners, unset }`, `Tree::put(path, kind, perm)`, `Tree { nodes }`, `Node { kind, perm, uid, gid, mtime, xattrs, links }`, `Kind::{Dir, Reg { src, size }, Link, Fifo, Chr, Blk}`, `Attr`, `of_image(name)`; `image::plan(&tree)`, `image::plan_with(&tree, spare_blocks, spare_inodes) -> Plan` (`layout`), `image::write(&plan, &tree, &file, &names)` ("The disk of a tree") |
 | `squashfs` | `Image::open(reader)` (`superblock`, `root`, `inode(reference)`, `entries(&dir)`, `lookup(path)`, `file_at(path)`, `read(&file)`, `ids`, `export(number)`), `Superblock::parse`, `Compressor`, `Inode`, `Kind`, `Dir`, `File`, `Entry`, `listing(bytes)`, `Fault`, `fault(&failure)`, the ceilings `MAX_FILE`, `MAX_LISTING`, `MAX_LINK` |
 
 Each failure is a `pod_core::Failure` at `Stage::Host`. A failure of I/O
@@ -356,10 +358,37 @@ checked against `bytes_used`, a name of a listing is one part of a path,
 and a ceiling holds before each allocation (a file 64 MiB, a listing 16
 MiB, a link 4 KiB, the cache of metadata 8 MiB, a set 256 MiB). Each
 failure is a `pod_core::Failure` with a cause `squashfs::Fault` or
-`modloop::Fault`: `NotFound` for a path, a release or a name that is not
+`modloop::Fault` (its text starts with `modules: `): `NotFound` for a path, a release or a name that is not
 there, `Unsupported` for a version or a compressor, `Policy` for a
 ceiling, `Usage` for a release that is not one part of a path, `Protocol`
 for the rest.
+
+## The module tree
+
+A guest that boots the kernel of an image takes its modules from the
+`/lib/modules/RELEASE` of the image. The caller reads the texts and calls
+`modloop::closure(dep, Some(builtin), config, &wants)`, with
+`Want::need("virtio_blk", "the root disk")` for each driver:
+
+* A driver is a module when `modules.dep` lists it, built in when
+  `modules.builtin` lists it or the config sets its symbol to `y`, and
+  missing otherwise. `load` has the modules in the order of the modloop
+  (each dependency before its dependents, each one time); `builtin` has
+  the built-in drivers of the list; `missing` has each missing driver one
+  time, with each `by` that needs it, its symbol (`symbol(name)`, or
+  `Want::with_symbol`) and its value in the config (`n` when the config
+  does not set it). `Missing` shows as `ext4 (CONFIG_EXT4_FS is not set)
+  for the root disk`. An optional driver (`Want::optional`) is loaded
+  when it is a module and is never missing.
+* The faults of the texts are those of the modloop: a loop, a line with
+  no colon, a second line of one module, a path out of the release.
+* `read_module(path)` gives the bytes of a `.ko`, `.ko.gz`, `.ko.xz`
+  (crc32 or crc64 check) or `.ko.zst`, decompressed, so that the guest
+  kernel needs no decompressor. The file and its bytes decompressed are
+  each at most `MAX_MODULE` (64 MiB): more is `Fault::ModuleTooLarge`,
+  class `Policy`; bytes that do not decompress are `Fault::Module`, class
+  `Protocol`. `decompress(name, raw, max)` takes bytes that the caller
+  read from an archive.
 
 ## The ext4 disk
 
@@ -399,6 +428,62 @@ the guest past the size fails with `ENOSPC` in the guest.
   the counts of each group that the caller gives (the superblock holds
   their sums). Counts that are not one for each group, or that a group
   cannot hold, are `Usage` failures.
+
+
+## The disk of a tree
+
+`ext4::image` writes an ext4 disk of the tree of an extracted image with
+no root and no tool of the host: the root disk of a guest, or the
+writable root of a virtual machine.
+
+```rust
+let mut tree = Tree::walk(&rootfs, &meant)?;
+tree.put("/opt/agent", Kind::Reg { src, size }, 0o755)?;
+let plan = image::plan_with(&tree, spare_blocks, spare_inodes)?;
+file.set_len(plan.layout.blocks * ext4::BLOCK)?;
+image::write(&plan, &tree, &file, &names)?;
+```
+
+* `Tree::walk` takes each directory, regular file, link, FIFO and device
+  of the tree (not a socket), each hard link as one node, the time of
+  each file, and the attributes `security.capability`, `user.*` and the
+  POSIX ACLs on the tree. `Meant` gives what the image meant where the
+  tree differs, by the path with no leading `/`: the owner and the mode
+  (the sidecar `.meta.jsonl` of `pod-extract`), and each attribute that
+  the extraction could not set (its value wins). A path with no row is
+  root's, with the mode of the tree. A file or a directory that its owner
+  cannot read is read with the owner's bits, and its mode goes back.
+* `Tree::put` puts a file of the caller at a path: each missing directory
+  above it comes with mode 0755, root's; a file of one name is replaced in
+  place, and a hard link keeps its other names. A part above it that is
+  not a directory, a directory at the path, and `.` or `..` are `Usage`.
+* `image::plan` sizes the layout to the tree with no free block;
+  `plan_with` adds free blocks and inodes. A link target of 0 or more
+  than 4095 bytes, an attribute with no prefix of ext4, a bad POSIX ACL,
+  and attributes that one block of 4 KiB does not hold are `Data`, with
+  the path.
+* `image::write` writes into a file of zeros of `plan.layout.blocks`
+  blocks. A block of zeros of a file stays a hole. A file that changed
+  after the walk is `Data`, with its path. The heads carry the time of
+  the newest file, so one tree and one `Names` give the same bytes. The
+  file system has no journal, no `lost+found` and no checksums.
+
+
+## The qcow2 file
+
+`qcow2::write(&raw, &out)` writes the raw disk `raw` as a qcow2 file of
+version 3 into the new empty file `out`, with no tool of the host:
+incusd takes the disk of a VM image as qcow2 only.
+
+* 64 KiB clusters and 16-bit reference counts, in this order: the header,
+  the L1 table, the reference count table, the reference count blocks,
+  the L2 tables and the data clusters. Each cluster of the file has the
+  count 1, and each L1 and L2 entry has the flag COPIED.
+* A cluster of the raw disk that has only zeros is not in the file: a
+  reader gets zeros. The holes of a sparse raw disk are passed over with
+  `SEEK_DATA` and `SEEK_HOLE` where the file system has them.
+* A raw disk of no byte, or of a size that is not a whole count of
+  sectors of 512 bytes, is `Usage`.
 
 ## Parity
 
@@ -465,6 +550,18 @@ The disk of `--storage-opt size=` (T-1500): podvm adds `pod-guest` to
 | `ext::{Layout::fit, write_heads, bitmap, BLOCKS_PER_GROUP, INODE_SIZE, FIRST_INO, ROOT_INO}` and the layout methods in `image.rs` and `root.rs` | `pod_guest::ext4::*`; `write_heads` takes `&[Counts]` (a struct, not a tuple) and `&Names` (`hash_seed`, a `String` label) and gives a `Failure` |
 | `ext::{put16, put32, now}` in `inode.rs` and `image.rs` | stay in podvm |
 | `crates/podvm/src/machine/guest/disk/ext.rs` | leaves podvm |
+
+The disk of a tree (T-1676, PodUtils/podvm#705 ask 1):
+
+| Old path | New path |
+| --- | --- |
+| `machine::guest::disk::tree::{Tree, Node, Kind}`, `Tree::put` | `pod_guest::ext4::tree::*`; each error is a `Failure` |
+| `tree::Tree::walk(rootfs)` | `Tree::walk(rootfs, &Meant { owners: incus::image::intended(&text), unset: incus::xattrs::unset_of(&text) })` with the text of `.meta.jsonl` (empty when it is not there) |
+| `image::{plan, plan_with, write, Plan}` | `pod_guest::ext4::image::*`; `write` takes `&ext4::Names` (`hash_seed`, a `String` label) |
+| `disk/{image,inode,tree}.rs`; the tests `the_root_disk_keeps_each_kind_of_file_and_each_attribute`, `the_plan_refuses_what_the_disk_cannot_hold`, `the_extents_of_each_count_of_runs` | leave podvm |
+| `podvm_extract::tree::with_owner_bits` in `root.rs` and the copies of a tree | stays in `podvm-extract` |
+| `incus::vm::qcow2::{write, Layout, used_clusters, CLUSTER, L2_ENTRIES, REFS_PER_BLOCK, COPIED}` (T-1677) | `pod_guest::qcow2::*`; `write` gives a `Failure` |
+| `crates/podvm/src/incus/vm/qcow2.rs`; the qcow2 half of `the_disk_of_a_vm_holds_the_image_the_agent_and_room` | leave podvm |
 
 ## Tests
 

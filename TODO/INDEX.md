@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1187 entries: 204 open, 31 partial, 6 blocked, 946 done.**
+**1188 entries: 202 open, 31 partial, 6 blocked, 949 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 273 | 287 |
-| P2 | 100 | 11 | 4 | 503 | 618 |
-| P3 | 99 | 11 | 2 | 168 | 280 |
-| **All** | 204 | 31 | 6 | 946 | 1187 |
+| P2 | 97 | 11 | 4 | 506 | 618 |
+| P3 | 100 | 11 | 2 | 168 | 281 |
+| **All** | 202 | 31 | 6 | 949 | 1188 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1186,12 +1186,12 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1669](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: a CA bundle of the host or of `--ca-bundle` for a proxy that opens TLS, with no switch that turns the check off (GitHub #277) |
 | [T-1670](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: the sans-IO types of a sliding renewal of a pair and of a `bootstrap-pair` lease of one use (GitHub #277) |
 | [T-1671](fleet.md) | P3 | L | M8 | research | done | A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278) |
-| [T-1672](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697) |
+| [T-1672](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697) |
 | [T-1673](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698) |
 | [T-1674](podvm.md) | P2 | M | M6 | feature | open | `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701) |
 | [T-1675](podvm.md) | P2 | M | M6 | feature | open | A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703) |
-| [T-1676](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1) |
-| [T-1677](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2) |
+| [T-1676](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1) |
+| [T-1677](podvm.md) | P2 | S | M6 | feature | done | `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2) |
 | [T-1678](podvm.md) | P2 | S | M6 | defect | open | `pod-hostprobe`: the census names the paths of a test fixture in the lines of `probe` and `doctor` (PodUtils/podvm#708) |
 | [T-1679](podvm.md) | P2 | S | M6 | defect | open | `pod-supervise`: a list of the containers that needs no lock, so that `ps -a` works on a read-only store (PodUtils/podvm#709) |
 | [T-1680](transport.md) | P2 | S | M1 | defect | open | `pod-proxy`: a TLS peer that says nothing gives `Stage::Connect` in place of `Stage::Tls` (PodUtils/podnet#800, ask 1) |
@@ -1233,4 +1233,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
 | [T-1760](foundation.md) | P3 | S | M5 | defect | done | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
 | [T-1780](fleet.md) | P2 | S | M8 | defect | done | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
+| [T-1810](podvm.md) | P3 | S | M6 | feature | open | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
 | [T-1850](foundation.md) | P3 | S | M5 | defect | open | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |

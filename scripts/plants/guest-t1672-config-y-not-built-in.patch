@@ -1,0 +1,11 @@
+--- a/crates/pod-guest/src/modloop/closure.rs
++++ b/crates/pod-guest/src/modloop/closure.rs
+@@ -197,7 +197,7 @@
+         let name = name.replace('-', "_");
+         if let Some(&i) = self.table.by_name.get(&name) {
+             Found::Module(i)
+-        } else if self.builtin.contains(&name) || symbol.and_then(|s| self.config(s)) == Some("y") {
++        } else if self.builtin.contains(&name) {
+             Found::Builtin
+         } else {
+             Found::Missing

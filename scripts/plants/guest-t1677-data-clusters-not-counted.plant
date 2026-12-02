@@ -1,0 +1,9 @@
+# pod-guest: the qcow2 file gives no reference count to its data
+# clusters, so `qemu-img check` finds leaks and a write of a guest can
+# take a cluster of the disk (T-1677, PodUtils/podvm#705 ask 2). The
+# reader of the test must fail.
+ENTRY=T-1677
+GROUP=guest
+EXPECT='test qcow2::tests::the_qcow2_file_gives_back_the_raw_disk \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- qcow2::tests::the_qcow2_file_gives_back_the_raw_disk --exact'
+LIMIT=1800

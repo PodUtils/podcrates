@@ -35,8 +35,13 @@
 //! The crate also reads the squashfs modloop of a guest kernel
 //! ([`modloop::modules`], over the reader of [`squashfs`]): the modules that
 //! a guest needs, with their dependencies and a `modules.dep` of the set.
+//! The same closure takes the texts of a module tree on a file system
+//! ([`modloop::closure`]), and [`modloop::read_module`] reads a module of
+//! `.ko`, `.ko.gz`, `.ko.xz` or `.ko.zst`, decompressed within a bound.
 //! It writes an empty ext4 file system into a sparse file, for a writable
-//! disk of a guest with no `mke2fs` on the host ([`ext4::write_empty`]).
+//! disk of a guest with no `mke2fs` on the host ([`ext4::write_empty`]),
+//! and an ext4 disk of the tree of an image ([`ext4::image`]). It writes a
+//! raw disk as a qcow2 file of version 3 ([`qcow2::write`]).
 //!
 //! The crate reads no variable of the environment and prints nothing. The
 //! caller gives the names and the places in [`Settings`]. At run time the
@@ -55,6 +60,7 @@ pub mod fat16;
 pub mod fetch;
 pub mod modloop;
 pub mod plan;
+pub mod qcow2;
 pub mod qmp;
 pub mod ready;
 pub mod squashfs;

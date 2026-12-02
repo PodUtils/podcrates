@@ -1,0 +1,8 @@
+# pod-guest: the closure of a module tree takes a driver as built in only
+# from modules.builtin, and not from `=y` in the kernel config (T-1672,
+# PodUtils/podvm#697). The table test must fail.
+ENTRY=T-1672
+GROUP=guest
+EXPECT='test modloop::tests_tree::the_table_of_drivers_gives_each_closure \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- modloop::tests_tree::the_table_of_drivers_gives_each_closure --exact'
+LIMIT=1800

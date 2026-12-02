@@ -1,7 +1,5 @@
-diff --git a/crates/pod-guest/src/modloop.rs b/crates/pod-guest/src/modloop.rs
-index 8e69877..0d2802f 100644
---- a/crates/pod-guest/src/modloop.rs
-+++ b/crates/pod-guest/src/modloop.rs
+--- a/crates/pod-guest/src/modloop/table.rs
++++ b/crates/pod-guest/src/modloop/table.rs
 @@ -313,10 +313,7 @@ impl Table {
                      let d = deps[deps.len() - 1 - *k];
                      *k += 1;

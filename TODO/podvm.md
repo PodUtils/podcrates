@@ -17671,7 +17671,7 @@ sh scripts/plant-each.sh --apply
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17707,6 +17707,37 @@ the four suffixes (the bounded decompressors that the crate has, else
 ```sh
 cargo test -p pod-guest --all-features
 ```
+
+## Done
+
+2026-12-02. Commit `bbf3bc0` (the code, the tests and the plant) and the
+commit of this record.
+
+- `pod_guest::modloop::closure(dep, builtin, config, &wants)` and
+  `Tree::parse(dep, builtin, config)` with `Tree::closure`, `have`,
+  `config`: `Closure { load, builtin, missing }`, each `Load { name,
+  path }` in load order, each `Missing { name, by, symbol, config }` (it
+  shows as `ext4 (CONFIG_EXT4_FS is not set) for the root disk`).
+  `Want::need`, `Want::optional`, `Want::with_symbol`, `symbol(name)` (the
+  config symbols of the drivers of podvm and their dependencies). A
+  driver is built in by `modules.builtin` or by `=y`.
+- The modloop takes its set by the same `Tree` (`modloop/table.rs` holds
+  the one parser of `modules.dep` and the walk). The text of a
+  `modloop::Fault` starts with `modules: ` (call C1039).
+- `read_module(path)`, `read_module_within(path, max)` and
+  `decompress(name, raw, max)`: `.ko`, `.ko.gz`, `.ko.xz` (crc32 and
+  crc64), `.ko.zst`, at most `MAX_MODULE` (64 MiB) in the file and
+  decompressed; `Fault::Module` and `Fault::ModuleTooLarge`.
+- Tests: `modloop::tests_tree` (10 tests: the table of built in, a module
+  of each suffix, missing with its symbol and config, a shared
+  dependency once, optional, a symbol of the caller, a loop, a path out
+  of the release, the read of each suffix, the ceilings, a module that
+  does not decompress). Plant `guest-t1672-config-y-not-built-in`
+  (caught). `cargo test -p pod-guest --all-features`: 228 passed.
+- The plant `guest-modloop-dependency-not-followed` (T-206) follows the
+  walk to `modloop/table.rs` (caught).
+- Not done here: podvm's `Drivers::base` (the console checks) stays in
+  podvm; it reads `Tree::config` and `Tree::have`.
 
 # T-1674: `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701)
 
@@ -17798,7 +17829,7 @@ cargo todo check
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17832,6 +17863,29 @@ tag.
 cargo test -p pod-guest --all-features
 ```
 
+## Done
+
+2026-12-02. Commit `276a0f8` (the code, the tests, `SOURCES` and the
+plant) and the commit of this record.
+
+- `pod_guest::ext4::tree` (`Tree`, `Node`, `Kind`, `Attr`, `Meant`,
+  `Tree::walk(rootfs, &meant)`, `Tree::put`, `of_image`) and
+  `pod_guest::ext4::image` (`Plan`, `plan`, `plan_with`, `write`) from
+  podvm `f609146` (`disk/tree.rs`, `image.rs`, `inode.rs`), fit to the
+  crate: `ext4::Names`, `Counts`, `write_heads`, `Layout::fit` and
+  `bitmap` of the crate, each error a `Failure`. The walk takes `Meant`
+  from the caller, not the sidecar (call C1040; T-1810), and reads the
+  attributes on the tree with `pod_extract::xattr::of_path`.
+- Tests: `ext4::tests_image` (7 tests): each kind of file and each
+  attribute through `debugfs` and `e2fsck -fn`; the walk with the owners
+  and the attributes of the image; one tree gives the same bytes twice;
+  the refusals of the plan; the extents of each count of runs; `put` and
+  a spare of `plan_with` through `debugfs` and `e2fsck`; a file that
+  changed after the walk. Plant `guest-t1676-unset-attributes-dropped`
+  (caught). `scripts/check-sources.py` against podvm `main`: 0 changes.
+- Not taken: `disk/root.rs` (the cache of a root disk by digest),
+  `disk.rs` and `guest.rs` stay in podvm.
+
 # T-1677: `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2)
 
 **Source:** PodUtils/podvm#705 (COORD-273 of podvm, rule 2a; author of the team), ask 2.
@@ -17839,7 +17893,7 @@ cargo test -p pod-guest --all-features
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17865,6 +17919,21 @@ Import the file by the procedure for one crate, with its test and a
 ```sh
 cargo test -p pod-guest --all-features
 ```
+
+## Done
+
+2026-12-02. Commit `034d762` (the code, the tests, `SOURCES` and the
+plant) and the commit of this record.
+
+- `pod_guest::qcow2` (`write`, `Layout`, `used_clusters`, `CLUSTER`,
+  `CLUSTER_BITS`, `L2_ENTRIES`, `REFS_PER_BLOCK`, `COPIED`) from podvm
+  `f609146` (`incus/vm/qcow2.rs`). `write` gives a `Failure`; `SEEK_DATA`
+  and `SEEK_HOLE` go through `rustix` (call C1040).
+- Tests: `qcow2::tests` (3 tests): the reader of the test gives the
+  bytes back and checks each reference count; `qemu-img check` and
+  `qemu-img compare` (qemu-utils 8.2.2) found no fault; a disk of zeros;
+  a bad size; the counts past one block. Plant
+  `guest-t1677-data-clusters-not-counted` (caught).
 
 # T-1678: `pod-hostprobe`: the census names the paths of a test fixture in the lines of `probe` and `doctor` (PodUtils/podvm#708)
 
@@ -18317,3 +18386,48 @@ for i in $(seq 1 50); do cargo test -p pod-enter --all-features --test locked ||
 - The plant `enter-t1635-join-dumpable` is caught on each path ("the
   payload of the run walked from a descriptor of the join to a host
   file").
+
+# T-1810: `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser
+
+**Source:** finding of T-1676 (PodUtils/podvm#705, ask 1)
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_guest::ext4::tree::Tree::walk(rootfs, &Meant)` takes the owner and
+the mode of each path, and each attribute that the extraction could not
+set, from the caller. `pod-extract` writes these facts into the sidecar
+`.meta.jsonl` (`sidecar::Meta`, `xattr::Unset`), but it has no reader of
+the sidecar. podvm reads it with its own parsers over `serde_json`
+(`incus::image::intended`: path, uid, gid, mode; `incus::xattrs::unset_of`:
+the `xattrs` of a row with a value in the hex form `0x..`). A second
+consumer of the disk writer (podrunner's hosted snapshot) must copy them.
+
+## Premise
+
+- Read: podvm `f609146` `PodUtils/podvm:crates/podvm/src/incus/image.rs` (`intended`) and
+  `PodUtils/podvm:crates/podvm/src/incus/xattrs.rs` (`unset_of`, `hex`);
+  `crates/pod-extract/src/sidecar.rs` (`Meta::to_json`) and
+  `crates/pod-extract/src/xattr.rs` (`Unset::to_json`).
+- Not read: the rule of a later row of one path (a later layer) in the
+  writer of `pod-extract`.
+
+## Approach
+
+Add a reader of the sidecar to `pod-extract` (`sidecar::read(text)`: each
+row as a `Meta`, a later row of one path wins), with a test that reads
+back each form that `Meta::to_json` writes. Add
+`Meant::from_sidecar(text)` to `pod_guest::ext4::tree` on it. podvm then
+drops `intended` and `unset_of` (or keeps them on the reader for its
+incus tier).
+
+## Prove
+
+```sh
+cargo test -p pod-extract --all-features
+cargo test -p pod-guest --all-features
+```

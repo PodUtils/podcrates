@@ -19,11 +19,11 @@ const RO_COMPAT_LARGE_FILE: u32 = 0x2;
 const RO_COMPAT_DIR_NLINK: u32 = 0x20;
 const RO_COMPAT_EXTRA_ISIZE: u32 = 0x40;
 
-fn put16(b: &mut [u8], at: usize, v: u64) {
+pub(crate) fn put16(b: &mut [u8], at: usize, v: u64) {
     b[at..at + 2].copy_from_slice(&(v as u16).to_le_bytes());
 }
 
-fn put32(b: &mut [u8], at: usize, v: u64) {
+pub(crate) fn put32(b: &mut [u8], at: usize, v: u64) {
     b[at..at + 4].copy_from_slice(&(v as u32).to_le_bytes());
 }
 
