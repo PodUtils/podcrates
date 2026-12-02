@@ -97,6 +97,19 @@ fn a_message_with_no_entry_says_so() {
 }
 
 #[test]
+fn a_request_to_the_operator_says_so_open_and_closed() {
+    let open = render(&issue(Kind::Request, "open", &[]), &[], None);
+    assert!(open.contains("This issue is open: the request waits for its answer."), "{open}");
+    assert!(open.contains("Kind: a request to the operator."), "{open}");
+    assert!(open.contains("No entry of the record holds work for this issue."), "{open}");
+    let closed = render(&issue(Kind::Request, "closed", &[]), &[], None);
+    assert!(closed.contains("This issue is closed: the request is done."), "{closed}");
+    for block in [&open, &closed] {
+        assert!(!block.contains("run") && !block.contains("workflow"), "no word of a run: {block}");
+    }
+}
+
+#[test]
 fn the_json_escapes_each_text() {
     assert_eq!(json_string("a \"b\"\\\n\t"), "\"a \\\"b\\\"\\\\\\n\\u0009\"");
     let lines = [Line { id: "T-1".into(), status: "done".into(), title: "x".into(), carried: Carried::Untagged }];

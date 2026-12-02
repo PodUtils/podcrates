@@ -4566,7 +4566,7 @@ wrong for a machine.
 ```sh
 cargo test -p pod-todo --all-features
 cargo todo check
-python3 -I scripts/agent/watch_test.py
+python3 -I scripts/agent/watch.py --self-test
 ```
 
 # T-1698: the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3)

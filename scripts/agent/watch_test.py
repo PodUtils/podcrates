@@ -63,6 +63,25 @@ def self_test():
     check("a collaborator is of the team",
           issues_step(me, org, "O/x", [item(10, "COORD-4: a plan (to me)", assoc="COLLABORATOR")], seen, True),
           ["NEW issue O/x#10 [open] by tester: COORD-4: a plan (to me)"])
+    check("a message to ME among other names",
+          issues_step(me, org, "O/x", [item(13, "COORD-7: a plan (to Other, Me, and third)"),
+                                       item(12, "COORD-6: a plan (to other and me)"),
+                                       item(11, "COORD-5: a plan (to other, me)")], seen, True),
+          ["NEW issue O/x#11 [open] by tester: COORD-5: a plan (to other, me)",
+           "NEW issue O/x#12 [open] by tester: COORD-6: a plan (to other and me)",
+           "NEW issue O/x#13 [open] by tester: COORD-7: a plan (to Other, Me, and third)"])
+    check("a name that only holds ME is not ME",
+          issues_step(me, org, "O/x", [item(14, "COORD-8: a plan (to other, meme)"),
+                                       item(15, "COORD-9: a plan (to other and someone)")], seen, True), [])
+    check("a request to the operator names its kind",
+          issues_step(me, org, "O/me", [item(19, "[test machine] requested", pr=""),
+                                        item(18, "Throwaway test machines for the sessions"),
+                                        item(17, "[gh action] requested"),
+                                        item(16, "[test machine] requested: podnet kernel tests")], seen, True),
+          ["NEW issue O/me#16 [open] [request] by tester: [test machine] requested: podnet kernel tests",
+           "NEW issue O/me#17 [open] [request] by tester: [gh action] requested",
+           "NEW issue O/me#18 [open] by tester: Throwaway test machines for the sessions",
+           "NEW PR O/me#19 [open] by tester: [test machine] requested"])
     check("a pull request of another repository changes with no event",
           issues_step(me, org, "O/x", [item(7, "help", updated="t2", labels=("me",))], seen, True), [])
 

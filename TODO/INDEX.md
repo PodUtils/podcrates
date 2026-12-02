@@ -1214,3 +1214,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1697](foundation.md) | P1 | S | M0 | feature | open | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |
 | [T-1698](foundation.md) | P1 | S | M5 | feature | open | the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3) |
 | [T-1699](foundation.md) | P1 | S | M5 | chore | open | a blind trial of the test-machine request: a worker with the documents alone asks for a machine and builds on it (#279) |
+| [T-1700](upkeep.md) | P2 | S | M0 | defect | open | `scripts/agent/watch.py`: a title `(to podvm, podcrates)` or `(to podvm and podcrates)` is not meant for podcrates |

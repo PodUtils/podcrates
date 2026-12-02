@@ -15,7 +15,7 @@ The record gives each issue its kind, its state and its status block
   date is not written again;
 * closes an issue that the record says is closed, with one comment that
   names the entries and their tags (a report, a deferred issue or a
-  tracker; a message and a request of a run get no comment);
+  tracker; a message and a request to the operator get no comment);
 * opens again an issue that the record says is open, except for HAND_HOURS
   after a person closed it on GitHub by hand: it reports that close, so that
   a session changes the record first (call C924).

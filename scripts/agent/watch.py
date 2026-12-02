@@ -12,9 +12,14 @@ podvm, podrunner, ...). Each poll prints one line for each event:
 * an issue or a pull request of ORG/ME (from anyone): new, commented,
   closed, reopened, merged; a pull request also when it changes;
 * an issue or a pull request of another repository of ORG that is meant
-  for ME: its title holds `(to ME)` or `(to all)`, or it has the label ME.
+  for ME: a group `(to ...)` of its title names ME or `all` (the names are
+  split on commas and on `and`: `(to podvm, ME)`, `(to podvm and ME)`), or
+  it has the label ME.
   A COORD message (its title starts with `COORD-` or holds `(to `) is also
   reported when its writer amends its body;
+* the kind `request` of an issue whose title starts with a prefix of
+  REQUESTS (an ask to the operator: `[request]` after its state), so that
+  a session tells its own request from a report;
 * each comment of such an item that is new or edited, and each review
   comment of a pull request of ORG/ME. An edit of a comment changes the
   `updated_at` of its item, so the watcher reads the comments of each item
@@ -51,6 +56,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import sys
 import http.client
 import time
@@ -69,6 +75,9 @@ SILENCE = 600
 KEEP_RUNS = 200
 KEEP_COMMENTS = 2000
 TEAM_TAG = " [outside: verify, then confirm or edit]"
+# The prefixes of a title of the kind `request` (`Kind::of_title` of
+# pod-todo): an ask to the operator, case-sensitive, a suffix allowed.
+REQUESTS = ("[gh action] requested", "[test machine] requested")
 
 
 def read(path, opener=None):
@@ -111,7 +120,16 @@ def meant(me, org, repo, item):
         return True
     title = item.get("title") or ""
     labels = [label.get("name") for label in item.get("labels") or []]
-    return f"(to {me})" in title or "(to all)" in title or me in labels
+    return me in labels or bool({me.lower(), "all"} & addressees(title))
+
+
+def addressees(title):
+    """The names of each group `(to ...)` of a title, in lower case: split on
+    commas and on the word `and`."""
+    names = set()
+    for group in re.findall(r"\(to\s+([^()]*)\)", title):
+        names.update(n.strip().lower() for n in re.split(r",|\band\b", group) if n.strip())
+    return names
 
 
 def trusted(item):
@@ -166,7 +184,9 @@ def issue_line(word, repo, item):
     kind = "PR" if "pull_request" in item else "issue"
     user = (item.get("user") or {}).get("login")
     tag = "" if trusted(item) else TEAM_TAG
-    return f"{word} {kind} {repo}#{item.get('number')} [{item.get('state')}] by {user}{tag}: {item.get('title')}"
+    title = item.get("title") or ""
+    request = " [request]" if kind == "issue" and title.startswith(REQUESTS) else ""
+    return f"{word} {kind} {repo}#{item.get('number')} [{item.get('state')}]{request} by {user}{tag}: {title}"
 
 
 def keep(state_dir, repo, item):
