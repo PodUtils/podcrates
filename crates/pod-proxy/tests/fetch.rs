@@ -207,7 +207,7 @@ async fn a_silent_server_ends_at_the_time_limit() {
         Request::new("GET", format!("http://name.test:{port}/x?secret=1")).timeout(Duration::from_millis(300));
     let failed = client(pinned()).send(request).await.unwrap_err();
     assert_eq!(failed.class, Class::Timeout);
-    assert_eq!(failed.text(), format!("GET http://name.test:{port}/x: no answer in 0 s"));
+    assert_eq!(failed.text(), format!("GET http://name.test:{port}/x: no answer in 300 ms"));
 }
 
 /// A server that ends the connection in the TLS handshake: the failure of

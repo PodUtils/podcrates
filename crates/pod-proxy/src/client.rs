@@ -356,11 +356,20 @@ async fn within<T>(request: &Request, work: impl Future<Output = Result<T, Failu
                 Stage::Tls => Failure::new(
                     Stage::Tls,
                     Class::Timeout,
-                    format!("{what}: the TLS handshake did not end in {} s", limit.as_secs()),
+                    format!("{what}: the TLS handshake did not end in {}", shown(limit)),
                 ),
-                stage => Failure::new(stage, Class::Timeout, format!("{what}: no answer in {} s", limit.as_secs())),
+                stage => Failure::new(stage, Class::Timeout, format!("{what}: no answer in {}", shown(limit))),
             }),
         }
     })
     .await
+}
+
+/// A time limit as a text says it: `300 ms` under one second, else whole
+/// seconds (`30 s`), so that a short limit is not `0 s`.
+fn shown(limit: Duration) -> String {
+    match limit.as_secs() {
+        0 => format!("{} ms", limit.as_millis()),
+        secs => format!("{secs} s"),
+    }
 }
