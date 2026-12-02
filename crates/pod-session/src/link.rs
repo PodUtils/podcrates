@@ -12,8 +12,8 @@ use super::replay::{Full, NotKept, Replay};
 
 // The records in flight, whose heads the window counts.
 mod flight;
-pub use flight::HEAD;
 use flight::Flight;
+pub use flight::HEAD;
 // The state as values, for a handover.
 mod parts;
 pub use parts::{LinkParts, ReplayParts};

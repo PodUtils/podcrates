@@ -360,6 +360,10 @@ async fn the_input_goes_in_frames_of_the_chunk_at_most() {
             got.extend_from_slice(&f.payload);
         }
         assert_eq!(got, written, "in order");
-        assert_eq!(largest <= pod_session::SLOW_CHUNK, slow, "a largest frame of {largest} bytes with a chunk of {chunk}");
+        assert_eq!(
+            largest <= pod_session::SLOW_CHUNK,
+            slow,
+            "a largest frame of {largest} bytes with a chunk of {chunk}"
+        );
     }
 }

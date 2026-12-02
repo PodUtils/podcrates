@@ -4,9 +4,9 @@
 //! links of other roads. Sans-IO: the link's room, and the records that a
 //! resume sends again, before any socket.
 
+use pod_session::link::HEAD;
 use pod_session::record::MAX_DATA;
 use pod_session::replay::{DEFAULT_CAPACITY, PAIR_WINDOW};
-use pod_session::link::HEAD;
 use pod_session::{Link, Record, Settings};
 
 const MIB: usize = 1 << 20;

@@ -36,13 +36,13 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
+use super::Settings;
 use super::budget::{Census, Tell, Told};
 use super::decode::Decoder;
 use super::far::{Accepted, last_word};
 use super::link::Link;
 use super::pump::{self, Carry, End, Ended, Stall, Watch};
 use super::record::Record;
-use super::Settings;
 use super::secret::SessionId;
 use super::sessions::Sessions;
 

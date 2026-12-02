@@ -61,9 +61,8 @@ async fn carried(window: usize, up: usize, down: usize, piece: usize) -> Duratio
     let client = pump::run(&mut client_app, client_leg, Decoder::new(), &mut carry, &watch);
     let far = pump::run(&mut far_app, far_leg, Decoder::new(), &mut far_carry, &far_watch);
     let start = Instant::now();
-    let tests = async {
-        tokio::join!(both_ways(&mut client_test, up, piece, down), both_ways(&mut far_test, down, piece, up))
-    };
+    let tests =
+        async { tokio::join!(both_ways(&mut client_test, up, piece, down), both_ways(&mut far_test, down, piece, up)) };
     tokio::select! {
         ended = client => panic!("the client's link ended: {:?}", ended.end),
         ended = far => panic!("the far end's link ended: {:?}", ended.end),

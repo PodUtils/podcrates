@@ -17,9 +17,9 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
 use tokio::sync::oneshot;
 
+use pod_session::link::HEAD;
 use pod_session::pump::{self, Watch};
 use pod_session::resume::after_mark;
-use pod_session::link::HEAD;
 use pod_session::{Carry, Decoder, Link};
 
 const KIB: u64 = 1 << 10;
