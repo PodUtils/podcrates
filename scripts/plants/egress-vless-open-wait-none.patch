@@ -1,0 +1,12 @@
+diff --git a/crates/pod-egress/src/vless/mod.rs b/crates/pod-egress/src/vless/mod.rs
+--- a/crates/pod-egress/src/vless/mod.rs
++++ b/crates/pod-egress/src/vless/mod.rs
+@@ -75,7 +75,7 @@
+ /// The wait for the answer after an open that took `took`.
+ pub fn answer_wait(dial: &Dial, took: Duration) -> Duration {
+     match dial.answer_wait {
+-        AnswerWait::Open if dial.silence_is_ready => took.max(OPEN_WAIT_FLOOR).min(dial.answer),
++        AnswerWait::Open if dial.silence_is_ready => Duration::ZERO.min(took),
+         _ => dial.answer,
+     }
+ }

@@ -16,7 +16,7 @@ mod vless_support;
 
 use std::time::Duration;
 
-use pod_egress::trojan::{self, AtEnd, Dial, Opened, Server, TrojanError};
+use pod_egress::trojan::{self, AnswerWait, AtEnd, Dial, Opened, Server, TrojanError};
 use pod_proxy::ProxyChoice;
 use pod_tls::Trust;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -40,6 +40,7 @@ async fn open(server: &Server, port: u16, root: &std::path::Path, pipe: bool) ->
         timeout: LIMIT,
         answer,
         silence_is_ready: pipe,
+        answer_wait: AnswerWait::Bound,
         at_end,
         early: None,
     };
@@ -185,6 +186,7 @@ async fn a_trojan_road_is_a_dialer_and_a_wrong_password_is_a_typed_failure() {
         timeout: LIMIT,
         answer,
         silence_is_ready: false,
+        answer_wait: AnswerWait::Bound,
         at_end,
         early: None,
     };

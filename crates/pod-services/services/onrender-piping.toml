@@ -14,7 +14,7 @@ name = "server"
 scheme = "https"
 host = "piping.onrender.com"
 port = 443
-source = { url = "https://raw.githubusercontent.com/nwtgck/piping-server/develop/README.md", read = 2026-11-02, note = "the README lists ppng.io, piping.onrender.com and piping.glitch.me; /version answered 1.12.9, piping.glitch.me answered 410 (podssh)" }
+source = { url = "https://raw.githubusercontent.com/nwtgck/piping-server/develop/README.md", read = 2026-12-02, note = "the README lists ppng.io, piping.onrender.com and piping.glitch.me; /version answered 1.12.9, piping.glitch.me answered 410 (podssh)" }
 
 # The server gives the body of a request to the receiver only when the
 # request ends: a road through it sends numbered pieces, not a stream.

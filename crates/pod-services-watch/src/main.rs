@@ -5,6 +5,7 @@
 //!
 //!   pod-services-watch [--service ID]... [--kind KIND]... [--skip-kind KIND]...
 //!                      [--file PATH]... [--no-answer-was PATH] [--no-answer-now PATH]
+//!                      [--network LABEL]
 //!
 //! `--skip-kind` leaves out the watches of a kind: a run by hand of each
 //! watch opens no second session with a relay on one day (`forward-url`).
@@ -12,6 +13,11 @@
 //! (a test of a new file before its commit). The proxy comes from the
 //! variables of the environment (`HTTPS_PROXY`, `NO_PROXY`, ...), and
 //! `GITHUB_TOKEN`, when set, goes to GitHub's API alone.
+//!
+//! `--network` names the network of the run (an operator's machine, a
+//! runner of another kind); with none, the count names the public address
+//! that a STUN server of the catalog maps. Each result holds for the
+//! network of its host alone (PodUtils/podnet#803).
 //!
 //! `--no-answer-was` names the list of the watches with no answer of the
 //! last scheduled run (call C153, `pod_services_watch::answer`); a missing
@@ -46,6 +52,7 @@ struct Options {
     files: Vec<String>,
     no_answer_was: Vec<String>,
     no_answer_now: Vec<String>,
+    network: Vec<String>,
 }
 
 fn options() -> Result<Options, String> {
@@ -56,6 +63,7 @@ fn options() -> Result<Options, String> {
         files: Vec::new(),
         no_answer_was: Vec::new(),
         no_answer_now: Vec::new(),
+        network: Vec::new(),
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -66,10 +74,13 @@ fn options() -> Result<Options, String> {
             "--file" => &mut out.files,
             "--no-answer-was" if out.no_answer_was.is_empty() => &mut out.no_answer_was,
             "--no-answer-now" if out.no_answer_now.is_empty() => &mut out.no_answer_now,
-            "--no-answer-was" | "--no-answer-now" => return Err(format!("pod-services-watch: {arg} comes once")),
+            "--network" if out.network.is_empty() => &mut out.network,
+            "--no-answer-was" | "--no-answer-now" | "--network" => {
+                return Err(format!("pod-services-watch: {arg} comes once"));
+            }
             "-h" | "--help" => {
                 return Err("usage: pod-services-watch [--service ID]... [--kind KIND]... [--skip-kind KIND]... \
-                            [--file PATH]... [--no-answer-was PATH] [--no-answer-now PATH]"
+                            [--file PATH]... [--no-answer-was PATH] [--no-answer-now PATH] [--network LABEL]"
                     .into());
             }
             other => return Err(format!("pod-services-watch: unknown argument {other:?}")),
@@ -149,12 +160,19 @@ fn main() -> ExitCode {
     let provider = Arc::new(pod_tls::crypto::provider());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("pod-services-watch"))));
     let (mut holds, mut skipped, mut first, mut found) = (0, 0, 0, 0);
+    let mut network = options.network.first().cloned().unwrap_or_default();
     runtime.block_on(async {
         let dialer = Dialer::new(settings, Arc::new(System::new()));
         let mut net = Net::new(context, Arc::new(dialer), Trust::Default, today());
         net.github_token = std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.trim().is_empty());
         net.ipv6 = ipv6_route();
         net.services = services.clone();
+        if network.is_empty() {
+            network = match pod_services_watch::public_address(net.services.of_kind("stun"), &net).await {
+                Ok((address, by)) => format!("{address} (the address that {by} maps)"),
+                Err(why) => format!("unknown ({why})"),
+            };
+        }
         for service in services.iter() {
             if !options.services.is_empty() && !options.services.iter().any(|id| id == service.id()) {
                 continue;
@@ -195,7 +213,8 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     println!(
-        "pod-services-watch: {holds} hold, {skipped} skipped, {first} first with no answer, {found} moved or failed"
+        "pod-services-watch: {holds} hold, {skipped} skipped, {first} first with no answer, {found} moved or failed; \
+         network: {network}"
     );
     if found > 0 { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }

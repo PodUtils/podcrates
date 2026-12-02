@@ -1,0 +1,12 @@
+diff --git a/crates/pod-services-watch/src/irc.rs b/crates/pod-services-watch/src/irc.rs
+--- a/crates/pod-services-watch/src/irc.rs
++++ b/crates/pod-services-watch/src/irc.rs
+@@ -105,7 +105,7 @@
+     if let Some(fact) = fact {
+         let file = fact.value().as_text().unwrap_or_default();
+         match registered.network.as_deref() {
+-            Some(now) if now == file => out.saw(format!("the network is {now}")),
++            Some(now) => out.saw(format!("the network is {now}")),
+             now => out.found(Finding::moved(named(fact), file, now.unwrap_or("no NETWORK in 005"))),
+         }
+     }

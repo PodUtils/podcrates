@@ -126,6 +126,30 @@ fn stun_stand(wrong: bool) -> stand::Stand {
     .expect("a UDP stand-in")
 }
 
+/// The network of a run is the address that the first STUN server that
+/// answers maps; a server that answers wrong is passed, and none is a
+/// failure with each why.
+#[tokio::test]
+async fn the_network_of_a_run_is_the_address_that_a_stun_server_maps() {
+    pod_testkit::need_loopback!();
+    let (bad, good) = (stun_stand(true), stun_stand(false));
+    let stun = |id: &str, port: u16| {
+        let text = format!("id = \"{id}\"\nkind = \"stun\"\nparty = \"a test\"\nabout = \"a stand-in\"\n\n")
+            + &endpoint("udp", "stun", "127.0.0.1", port, "")
+            + "[[watch]]\nkind = \"stun-binding\"\nendpoint = \"udp\"\n";
+        let mut services = pod_services::Catalog::new();
+        services.lay("stun.toml", &text).expect("a valid file");
+        services.get(id).expect("the service").clone()
+    };
+    let (wrong, right) = (stun("wrong-stun", bad.port()), stun("right-stun", good.port()));
+    let (address, by) = pod_services_watch::public_address([&wrong, &right], &net()).await.unwrap();
+    assert_eq!((address.to_string().as_str(), by.as_str()), ("198.51.100.4", "right-stun"));
+    let why = pod_services_watch::public_address([&wrong], &net()).await.unwrap_err();
+    assert!(why.starts_with("wrong-stun: "), "{why}");
+    let none = pod_services_watch::public_address(std::iter::empty(), &net()).await.unwrap_err();
+    assert_eq!(none, "no STUN server in the services");
+}
+
 #[tokio::test]
 async fn stun_binding_wants_a_success_of_the_same_transaction() {
     pod_testkit::need_loopback!();

@@ -9037,7 +9037,7 @@ answer in N s". Test `a_silent_tls_peer_ends_at_the_stage_of_tls`
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9063,6 +9063,32 @@ Answer PodUtils/podnet#803 with the tag.
 cargo test -p pod-services --all-features
 ```
 
+## Done
+
+2026-12-02, commit `00bf951`. `pod-services`: the service `ergo-testnet` of
+the kind `irc` (`services/ergo-testnet.toml`): `plain` (`tcp`,
+`testnet.ergo.chat:6667`, the endpoint that podnet's `irc://` dials) and
+`tls` (port 6697); the facts `network` (`ErgoTestnet`), `use`,
+`road-traffic` (false) and `logs-traffic` (true), each from the page of the
+testnet or its `ircd.yaml`, read 2026-12-02. `pod-services-watch`: the watch
+kind `irc-welcome` (`src/irc.rs`): `NICK` and `USER` of a random nick, a
+`PONG` for each `PING`, `001`, and with `fact` the `NETWORK=` of `005`;
+`ERROR`, a numeric of 400 to 599 before `001`, or a close is a failure; then
+`QUIT`. The table of the service kind `irc` (`schema::kind_facts`) needs
+`plain`, `network`, `use` and `road-traffic`. Not Libera.Chat: its policy
+refuses a relay of data between bots (call C1067). The approach asked
+podnet for its servers: podnet names none (the user gives
+`irc://HOST:PORT/CHANNEL`), so no question went. Tests:
+`cargo test -p pod-services --all-features` (new `tests/irc.rs`, 2 passed),
+`cargo test -p pod-services-watch --all-features` (74 passed; new
+`tests/watches/irc.rs`: a server that wants its `PONG`, over TCP and TLS,
+a network that moved, a ban `465`, `ERROR`, a close, the scheme `wss`).
+Plant `services-irc-network-not-compared` caught. Not verified: the watch
+`irc-welcome` against the live testnet (the HTTPS proxy of this host refuses
+TCP to 6667 and 6697); the page and `ircd.yaml` watches held from this host.
+The first run of `services.yml` proves it.
+
+
 # T-1687: `pod-services-watch`: the watch of the third-party roads from more than one network, with new verified dates for five kinds (PodUtils/podnet#803, ask 2)
 
 **Source:** PodUtils/podnet#803 (COORD-145 of podnet), ask 2.
@@ -9070,7 +9096,7 @@ cargo test -p pod-services --all-features
 **Milestone:** M1
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -9095,6 +9121,35 @@ come from the runners alone.
 ```sh
 cargo test -p pod-services-watch --all-features
 ```
+
+## Done
+
+2026-12-02, commits `2657971` and `1b248d3` (partial). The runner names
+the network of its run: `--network LABEL`, else the public address that
+the first STUN server of the catalog maps (`public_address(stuns, net)`);
+the count line ends with `network: ...` (test
+`dns::the_network_of_a_run_is_the_address_that_a_stun_server_maps`; plant
+`services-network-first-stun-only` caught). The watches of the five kinds
+ran from two networks: the scheduled run `services` 46724439663 on a
+runner of GitHub (2026-12-01), and this cloud session through its HTTPS
+proxy (2026-12-02, `--service` of each service of the kinds). From both,
+`ppng-piping`, `onrender-piping`, `serv00-piping` (`http-status`),
+`shiftr-mqtt` (its three watches), `syncthing-relay` (`http-json`) and the
+`github-file` of `magic-wormhole-transit` held; `transit-relay` held on
+the runner alone (the proxy of this host refuses port 4001), and
+`leastauthority-transit` held here alone (the runner failed TLS: T-1741).
+New `read` dates, 2026-12-02, after a new read of each source: the
+endpoints of the three piping services, `shiftr-mqtt` `broker`, and
+`magic-wormhole-transit` `relay` (its source at `e2c3f35`, HEAD of
+magic-wormhole). `irc`: `ergo-testnet` (T-1686), its documents read
+2026-12-02; its `irc-welcome` runs first on the next scheduled run.
+What stays: `syncthing-relay` keeps its dates, because 8 of its 24 relays
+are under the 7 days of call C104 (T-1915); a second network in
+`services.yml` and a run on a test machine of the operator's fleet
+(COORD-161), which this entry needs for the rule "more than one network"
+of PodUtils/podnet#489 (T-1916; the workflow is outside the files of this
+work). `cargo test -p pod-services-watch --all-features`: 74 passed.
+
 
 # T-1693: `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3)
 
@@ -9316,7 +9371,7 @@ cargo test -p pod-netstack --all-features
 **Milestone:** M1
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9339,6 +9394,20 @@ with `ProxyRefused` gives true.
 ```sh
 cargo test -p pod-derp --all-features
 ```
+
+## Done
+
+2026-12-02, commit `46b123f`. `servers::at_proxy` is
+`pod_proxy::DialError::of_failure(failure).is_some_and(DialError::at_proxy)`:
+the arm of `pod_ws::ConnectError::Dial` is gone, and the shared reader of
+the chain does the walk. The Approach named `ProxyRefused` as a failure at
+the proxy; `DialError::at_proxy` holds it false (a refusal of one target),
+so the test `a_failure_of_the_proxy_under_a_connect_error_of_pod_ws_is_at_the_proxy`
+holds `ProxyUnreachable` under `ConnectError::Dial` (and alone) true, and
+`ProxyRefused`, `Connect` and a failure with no cause false.
+`cargo test -p pod-derp --all-features`: 33 unit tests and each target
+passed; clippy clean.
+
 
 # T-1840: `pod-proxy`: `DialError::Resolve` keeps the line of the resolver and drops its typed cause, so the kinds of `pod_dns::Unresolved` do not reach a consumer that dials
 

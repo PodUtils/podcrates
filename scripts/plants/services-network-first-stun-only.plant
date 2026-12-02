@@ -1,0 +1,8 @@
+# The network of a run takes the failure of the first STUN server as the
+# end, so a run whose first server does not answer names no network; the
+# test of the network of a run must fail.
+ENTRY=T-1687
+GROUP=services
+EXPECT='test dns::the_network_of_a_run_is_the_address_that_a_stun_server_maps \.\.\. FAILED'
+RUN='cargo test -p pod-services-watch --test watches -- dns::the_network_of_a_run_is_the_address_that_a_stun_server_maps --exact'
+LIMIT=1800

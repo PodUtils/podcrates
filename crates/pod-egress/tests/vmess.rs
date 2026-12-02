@@ -15,7 +15,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
-use pod_egress::vmess::{self, AtEnd, Dial, Opened, Server, VmessError};
+use pod_egress::vmess::{self, AnswerWait, AtEnd, Dial, Opened, Server, VmessError};
 use pod_proxy::ProxyChoice;
 use pod_tls::Trust;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -128,6 +128,7 @@ async fn open(xray: &Xray, server: &Server, aim: u16, pipe: bool, unix: u64) -> 
         timeout: LIMIT,
         answer,
         silence_is_ready: pipe,
+        answer_wait: AnswerWait::Bound,
         at_end,
         early: None,
     };

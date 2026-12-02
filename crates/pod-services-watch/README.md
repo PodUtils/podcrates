@@ -14,7 +14,7 @@ design"; the design: `docs/design.md`, section 4, "`pod-services`".
 
 ```sh
 cargo run -q -p pod-services-watch -- [--service ID]... [--kind KIND]... [--skip-kind KIND]... [--file PATH]...
-    [--no-answer-was PATH] [--no-answer-now PATH]
+    [--no-answer-was PATH] [--no-answer-now PATH] [--network LABEL]
 ```
 
 * `--service ID`, `--kind KIND`: only these services, only these kinds.
@@ -28,6 +28,12 @@ cargo run -q -p pod-services-watch -- [--service ID]... [--kind KIND]... [--skip
   `GITHUB_TOKEN`, when set, goes to GitHub's API alone, never to another
   host and never to the output.
 * UDP (`stun-binding`) goes direct: a proxy carries TCP alone.
+* `--network LABEL`: the network of the run (a machine of the operator, a
+  runner of another kind). With none, the runner asks the STUN servers of
+  the catalog (kind `stun`) for the public address of the host, and the
+  first that answers names it. Each result holds for the network of its
+  host alone: a service can refuse the addresses of one cloud
+  (PodUtils/podnet#803). The count line names the network.
 * `--no-answer-was PATH`: the list of the watches with no answer of the
   last scheduled run (call C153); a missing file is no state. A watch
   whose findings are each "no answer" and that the list does not name is
@@ -38,7 +44,9 @@ cargo run -q -p pod-services-watch -- [--service ID]... [--kind KIND]... [--skip
   on a scheduled run and keeps the list in the cache of its job. A run by
   hand gives neither, and each finding fails it.
 
-One line for each watch, then a count:
+One line for each watch, then a count that ends with `network: LABEL`,
+`network: ADDRESS (the address that SERVICE maps)`, or `network: unknown
+(why)`:
 
 | Line | Means |
 | --- | --- |
@@ -64,6 +72,7 @@ another kind.
 | Item | What |
 | --- | --- |
 | `Watch` (`kind`, `check`) | one watch kind |
+| `public_address(stuns, net)` | the public address of the host that the first STUN server of `stuns` that answers maps, and its id: the network of a run |
 | `kinds()`, `find(word)` | each watch kind; the kind of a word |
 | `run(service, watch, net)` | one check, as a `Report`; a kind that the crate does not know is a failure |
 | `Outcome` (`seen`, `findings`, `skipped`, `no_answer`), `Finding` (`Moved`, `Failed`, `NoAnswer`; `prefixed`) | the result of one check |
@@ -72,7 +81,7 @@ another kind.
 | `Net` (`context`, `dial`, `trust`, `client`, `dns`, `services`, `bases`, `github_token`, `today`, `limit`), `Bases` (`public`, `at`) | the way out of each check: the runner fills it, a test gives its stand-ins |
 | `args::Args` | the arguments of a watch and the values that they name |
 | `schema::arguments(kind)`, `schema::faults(service, watch, is_service)` | the arguments of each watch kind, and the faults of one watch |
-| `schema::kind_facts(kind)` (`KindFacts`: `endpoints`, `need`, `optional`, `words`, `when`), `schema::service_faults(service)` | the endpoints and the facts of a service kind with a table (`file-host`, T-416; `transit`, T-548; `nostr-relay`, T-550; `webtorrent-tracker`, T-551; `ntfy-server`, T-554), and the faults of one service: a missing endpoint or fact, a type, a word, a fact that the kind does not name, a fact that a word needs |
+| `schema::kind_facts(kind)` (`KindFacts`: `endpoints`, `need`, `optional`, `words`, `when`), `schema::service_faults(service)` | the endpoints and the facts of a service kind with a table (`file-host`, T-416; `transit`, T-548; `nostr-relay`, T-550; `webtorrent-tracker`, T-551; `ntfy-server`, T-554; `irc`, T-1686), and the faults of one service: a missing endpoint or fact, a type, a word, a fact that the kind does not name, a fact that a word needs |
 | `file_host::trip(service, net, bytes, boundary)` (`Trip`: `url`, `fetched`, `deleted`, `lines`), `file_host::multipart`, `answer_url`, `fetch_url`, `page_link`, `served` | the round trip of one file host by the facts of its kind (T-528): the upload form, the URL of the answer, the download (by a segment, or by the link of the page at the URL), the compare, the delete by token. A refusal names its status and the start of its text |
 
 The library reads no variable and no file, and prints nothing.
@@ -94,6 +103,7 @@ kind. Each kind goes through the dial of `pod-proxy` and the TLS of
 | `proxy-banner` | `proxy.rs`, `xhttp.rs` | Trojan and VLESS over TCP (`tcp`, `raw`), and VLESS over XHTTP (`xhttp`, `splithttp`) in the mode `packet-up`, with or without TLS. XHTTP follows the client of Xray-core at `c43ee98ec7c5a9d34b32cedf891b4c8707e9c8b0`: a streamed GET of `PATH/SESSION` for the downloads, a POST of `PATH/SESSION/SEQ` for each upload (the VLESS request in the upload of sequence 0), the padding `x_padding` in the query of a `Referer`, a random UUID as the session id; `auto` is `packet-up`. TLS offers the `alpn` of the link, else `h2` and `http/1.1`; the protocol that the server chose gives HTTP/1.1 (a connection for the GET, one for the POST) or HTTP/2 (two streams of one connection); with no choice, the version of Xray's client. Skipped: another transport or security, the XHTTP modes `stream-up` and `stream-one`, HTTP/3, the XHTTP `extra` settings, a VLESS `flow` or `encryption` |
 | `forward-url` | `forward.rs` | an SSH session of russh (call C88) over the dial, within 45 s (`seconds`): the authentication with an Ed25519 key made for the run, then with no key, then keyboard-interactive with an empty answer to each prompt (Serveo's anonymous login; T-272); the user of the fact `user`, else `pod-services-watch`; a remote forward (`tcpip-forward`) of `localhost` and the port (`port`, 80 if none) to no local server, and a session channel: the forward first, or the session first where the fact `session-first` holds (srv.us answers a forward only after a session opens, T-552); a shell, and no terminal, as podnet's `ssh-relay`, or the command of the fact `command` (an `exec` request: tunnl.gg's `output=json`); the data of the channel through `pod_services::forward::Banner` with the rule of the service. It reports the host of the URL. A banner with other URLs and none that the rule accepts is a fact `url-match` that moved; a banner with no URL is a failure. Then, unless `prove = false`, a GET of the URL through the dial within 20 s (T-267): the client takes each channel `forwarded-tcpip` and answers its request with a word of the run (from the fingerprint of the key of the run); an answer with no word is a fact `url-match` that moved. The close follows the URL, the end of the shell or the bound. It accepts each host key: `ssh-host-key` checks the key, and the session sends no secret |
 | `transit-relay` | `transit.rs` | two TCP connections of the dial, each with `please relay TOKEN for side SIDE` (a random token of 32 bytes, a random side of 8 for each), `ok` at each within the limit, then a line of the run from the first end to the second; an answer other than `ok` (`impatient`, `bad handshake`) is a failure with its words; an endpoint of another scheme than `tcp` is a failure |
+| `irc-welcome` | `irc.rs` | a TCP connection of the dial, or TLS for the endpoint's name; `NICK` and `USER` of a random nick of 9 characters; a `PONG` for each `PING`; `001` within the limit holds; `ERROR`, a numeric of 400 to 599 before `001`, or a close is a failure with its line; with `fact`, the lines up to the `NETWORK=` of `005` or the end of the message of the day; then `QUIT`. It joins no channel and sends no message |
 | `ssh-banner`, `ssh-host-key` | `ssh.rs` | the banner, after the banner of the client (a server can wait for it); the host key of the reply of curve25519-sha256, one exchange for each kind of key (Ed25519, ECDSA, RSA). The watch reads the key that the server offers; it does not check a signature |
 | `github-release`, `github-files`, `github-file`, `tls-roots` | `github.rs` | GitHub's API (the newest release, the release of a tag) and its raw files (at a tag, or at `HEAD`) |
 | `crate-file` | `crate_file.rs` | the newest stable version on crates.io, its `.crate` archive, the member file |
@@ -113,8 +123,8 @@ fact or a service that the data does not have (`schema::faults`). A run
 checks the same before the network.
 
 A service kind can have a table of its facts (`schema::kind_facts`; the
-kinds `file-host`, `transit`, `nostr-relay`, `webtorrent-tracker` and
-`ntfy-server` have one: a `transit` service has the endpoint `relay`, whose scheme
+kinds `file-host`, `transit`, `nostr-relay`, `webtorrent-tracker`,
+`ntfy-server` and `irc` have one: a `transit` service has the endpoint `relay`, whose scheme
 tells TCP from WebSocket, and no fact; a `nostr-relay` has the endpoint
 `relay` and the facts `message-bytes-most` and `subscriptions-most`, and
 can have `software`; a `webtorrent-tracker` has the endpoint `tracker`
@@ -122,7 +132,10 @@ and the facts `sdp-bytes-most`, `filter-list`, `filter-list-part` and
 `filter-category`, and can have `software`; an `ntfy-server` has the
 endpoint `server` and the facts `message-bytes-most`, `requests-burst`,
 `request-refill-seconds`, `messages-per-day` and `account-required`, and
-can have `software`). `data::each_service_has_the_facts_of_its_kind`
+can have `software`; an `irc` server has the endpoint `plain` (the TCP
+endpoint of an IRC road) and the facts `network`, `use` and
+`road-traffic` (true when the policy of its operator lets a road carry
+data over it), and can have `logs-traffic` and `note`). `data::each_service_has_the_facts_of_its_kind`
 fails when a built-in service of such a kind misses an endpoint or a fact
 of the table, has a fact of another type or a word that the table does
 not name, or has a fact that the table does not name. A run checks the
@@ -170,6 +183,12 @@ magic-wormhole's own transit relay (magic-wormhole-transit-relay, in
 Python) where `POD_WORMHOLE_TEST_PYTHON` has it;
 `POD_WORMHOLE_TEST_SERVER=required` makes a skip a failure
 (`scripts/ci/mailbox-tests.sh`).
+
+`tests/watches/irc.rs`: `irc-welcome` against IRC servers of the test over
+TCP and over TLS: a server that wants the `PONG` of its `PING` before its
+`001`, then names its network in `005` (a fact of another network moved);
+a server that bans the client (`465`), one that ends with `ERROR`, one
+that closes before its welcome, and an endpoint of the scheme `wss`.
 
 `tests/file_host_live.rs` (`#[ignore]`): the live round trip of 32 KiB
 through each file host that is on by default, or through the hosts that

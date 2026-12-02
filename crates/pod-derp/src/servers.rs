@@ -230,18 +230,10 @@ async fn probe_told(server: &Server, client: &Client, trust: &Trust) -> Result<D
 
 /// True when the proxy itself failed in `failure` (its connection, its
 /// protocol, its command): each server through it fails the same way.
+/// The chain of causes holds the dial: `pod_ws::ConnectError::Dial` gives
+/// its `DialError` as its source.
 pub fn at_proxy(failure: &pod_core::Failure) -> bool {
-    let mut next = std::error::Error::source(failure);
-    while let Some(e) = next {
-        if let Some(dial) = e.downcast_ref::<pod_proxy::DialError>() {
-            return dial.at_proxy();
-        }
-        if let Some(pod_ws::ConnectError::Dial(dial)) = e.downcast_ref::<pod_ws::ConnectError>() {
-            return dial.at_proxy();
-        }
-        next = e.source();
-    }
-    false
+    pod_proxy::DialError::of_failure(failure).is_some_and(pod_proxy::DialError::at_proxy)
 }
 
 /// Why a server did not answer its probe: the words, and whether the proxy
@@ -408,6 +400,28 @@ mod tests {
         assert_eq!(shown(for_client_in(&list[1], &list)), ["b.example.org:8443", "a.example.org", "c.example.org"]);
         let other = Server::parse("d.example.org").unwrap();
         assert_eq!(for_client_in(&other, &list), vec![other], "a home of no list is tried alone");
+    }
+
+    #[test]
+    fn a_failure_of_the_proxy_under_a_connect_error_of_pod_ws_is_at_the_proxy() {
+        use pod_proxy::DialError;
+        use pod_ws::ConnectError;
+        let proxy = "http://proxy.example:3128".to_string();
+        let unreachable = DialError::ProxyUnreachable { proxy: proxy.clone(), detail: "refused".into() };
+        assert!(at_proxy(&ConnectError::Dial(unreachable.clone()).into()));
+        assert!(at_proxy(&unreachable.into()));
+        // A refusal of the target by the proxy is about that target alone.
+        let refused = DialError::ProxyRefused {
+            proxy,
+            target: "derp.example.org:443".into(),
+            status: 403,
+            reason: "Forbidden".into(),
+        };
+        assert!(!at_proxy(&ConnectError::Dial(refused).into()));
+        let connect =
+            DialError::Connect { target: "derp.example.org:443".into(), detail: "reset".into(), cut: None, kind: None };
+        assert!(!at_proxy(&ConnectError::Dial(connect).into()));
+        assert!(!at_proxy(&pod_core::Failure::new(pod_core::Stage::Connect, pod_core::Class::Unavailable, "no cause")));
     }
 
     #[test]

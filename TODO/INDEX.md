@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1208 entries: 183 open, 31 partial, 7 blocked, 987 done.**
+**1210 entries: 181 open, 32 partial, 7 blocked, 990 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 278 | 292 |
-| P2 | 78 | 11 | 5 | 527 | 621 |
-| P3 | 100 | 11 | 2 | 180 | 293 |
-| **All** | 183 | 31 | 7 | 987 | 1208 |
+| P2 | 77 | 11 | 5 | 528 | 621 |
+| P3 | 99 | 12 | 2 | 182 | 295 |
+| **All** | 181 | 32 | 7 | 990 | 1210 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1136,7 +1136,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1525](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a Wisp road that opens a new connection on the next dial after its connection ended, with a bound on the tries and a backoff (PodUtils/podnet#782, ask 1) |
 | [T-1526](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a Shadowsocks node that a key file builds whole (an Outline key with a `wss://` URL), and the salt prefix of Outline's keys (PodUtils/podnet#782, ask 3) |
 | [T-1527](roads.md) | P2 | S | M4 | feature | done | `pod-egress`: the password extension of Wisp v2, from a secret of the caller (PodUtils/podnet#782, ask 4) |
-| [T-1528](roads.md) | P3 | S | M4 | feature | open | `pod-egress`: a wait for the answer of a VLESS server that does not delay a protocol where the client speaks first (PodUtils/podnet#782, ask 5) |
+| [T-1528](roads.md) | P3 | S | M4 | feature | done | `pod-egress`: a wait for the answer of a VLESS server that does not delay a protocol where the client speaks first (PodUtils/podnet#782, ask 5) |
 | [T-1529](fleet.md) | P1 | S | M8 | feature | done | `pod-job`: the limits that a unit got, as `unit.limits` in `run-report.v1` (PodUtils/podrunner#367) |
 | [T-1530](fleet.md) | P1 | M | M8 | feature | done | `pod-testkit`: `container:` and `services:` jobs and the step logs of a job in the fake of GitHub (PodUtils/podrunner#373) |
 | [T-1531](roads.md) | P2 | S | M4 | feature | done | `pod-egress`: a parser of a Trojan request on the accept side (PodUtils/podnet#785, ask 1) |
@@ -1200,8 +1200,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1683](adapters.md) | P2 | S | M3 | defect | done | `pod-warp`: `files::check_private_as` gives `Class::Config` (exit 78) for a loose mode or a foreign owner of an identity file (PodUtils/podnet#800, ask 4) |
 | [T-1684](adapters.md) | P2 | M | M3 | defect | done | `pod-warp`: a reset of an idle MASQUE TCP connection is seen only when a client sends a packet (PodUtils/podnet#802, ask 1) |
 | [T-1685](adapters.md) | P2 | S | M3 | measurement | done | `pod-cloudflare`: one connection of a quick tunnel by default, as cloudflared, against the 530 answers that podnet saw with two (PodUtils/podnet#802, ask 2) |
-| [T-1686](transport.md) | P2 | S | M1 | feature | open | `pod-services`: a service and a watch of the kind `irc` (PodUtils/podnet#803, ask 1) |
-| [T-1687](transport.md) | P3 | M | M1 | feature | open | `pod-services-watch`: the watch of the third-party roads from more than one network, with new verified dates for five kinds (PodUtils/podnet#803, ask 2) |
+| [T-1686](transport.md) | P2 | S | M1 | feature | done | `pod-services`: a service and a watch of the kind `irc` (PodUtils/podnet#803, ask 1) |
+| [T-1687](transport.md) | P3 | M | M1 | feature | partial | `pod-services-watch`: the watch of the third-party roads from more than one network, with new verified dates for five kinds (PodUtils/podnet#803, ask 2) |
 | [T-1688](adapters.md) | P2 | M | M3 | defect | done | `pod-warp`: the L4 door opens a `cf-connect-ip` session on stream 0 first, and each flow takes an IP literal (PodUtils/podnet#804, ask 1) |
 | [T-1689](adapters.md) | P2 | S | M3 | defect | done | `pod-warp`: `identity::warp_plus_label` follows the closed set of account types of `warp-svc` (PodUtils/podnet#804, ask 2) |
 | [T-1690](adapters.md) | P3 | S | M3 | feature | done | `pod-warp`: `device::Account` keeps `managed` and `organization` of a team account (PodUtils/podnet#804, note 3) |
@@ -1249,9 +1249,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1868](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: the test of the chunk of the operator's input asks a large frame of the default, which a socket does not promise |
 | [T-1895](podvm.md) | P3 | M | M6 | feature | done | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
 | [T-1896](foundation.md) | P3 | S | M5 | chore | done | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
-| [T-1900](transport.md) | P3 | S | M1 | defect | open | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |
+| [T-1900](transport.md) | P3 | S | M1 | defect | done | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |
 | [T-1905](podvm.md) | P3 | S | M6 | feature | open | A release of podcrates carries gVisor's `runsc` and `gvisor-bin/` as a mirror of the pinned fetch |
 | [T-1906](podvm.md) | P3 | M | M6 | feature | open | `pod-release`: the pinned fetch of a tool does not resume a broken download |
 | [T-1910](podvm.md) | P3 | S | M6 | chore | open | `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/` |
 | [T-1911](podvm.md) | P3 | M | M6 | defect | open | `pod-gotmpl`: the evaluator copies the value of each field it reads |
 | [T-1912](podvm.md) | P3 | M | M6 | feature | open | `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part) |
+| [T-1915](services.md) | P3 | S | M5 | chore | open | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
+| [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |

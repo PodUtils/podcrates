@@ -12,6 +12,7 @@ mod files;
 mod forward;
 mod forward_order;
 mod http;
+mod irc;
 mod ssh;
 mod transit;
 mod ws;

@@ -71,6 +71,7 @@ pub fn arguments(kind: &str) -> Option<Arguments> {
         "rdap" => args(&["domain"], &[], &["ahead-days", "registrar"]),
         "oci-ping" => args(&["endpoint"], &[], &["fact"]),
         "oci-digest" => args(&["endpoint", "facts"], &[], &[]),
+        "irc-welcome" => args(&["endpoint"], &[], &["fact"]),
         _ => return None,
     })
 }
@@ -221,6 +222,18 @@ pub fn kind_facts(kind: &str) -> Option<KindFacts> {
         // magic-wormhole's transit relays (PodUtils/podnet#535): the scheme
         // of `relay` tells TCP (`tcp`) from WebSocket (`wss`); no fact.
         "transit" => KindFacts { endpoints: &["relay"], need: &[], optional: &[], words: &[], when: &[] },
+        // The IRC servers of the IRC roads (PodUtils/podnet#803): `plain`
+        // is the endpoint of the road (TCP, as podnet's `irc://` dials);
+        // the network name of the server's welcome; whether the policy of
+        // the operator lets a road carry the bytes of two programs over
+        // the server (Libera.Chat's policy refuses a relay between bots).
+        "irc" => KindFacts {
+            endpoints: &["plain"],
+            need: &[("network", "text"), ("use", "text"), ("road-traffic", "bool")],
+            optional: &[("logs-traffic", "bool"), ("note", "text")],
+            words: &[],
+            when: &[],
+        },
         _ => return None,
     })
 }
