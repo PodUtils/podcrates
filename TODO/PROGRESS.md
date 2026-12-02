@@ -108,9 +108,7 @@ podnet's, then podssh's:
   T-1321 (a C backend of `pod-gzip`, measured); T-1522 (podvm's writer of a read-only ext4 disk);
   T-1675 (PodUtils/podvm#703); T-1732 (#719, ask 3); T-1895, T-1896.
 - podnet: T-502 (a headscale harness in podcrates, from podssh's
-  `ts-headscale`; PodUtils/podnet#760, COORD-130); T-1451 (`Offer::fit` of
-  `pod-relay` takes `Settings::under_cap`), T-1450 (the record heads against
-  the window of a link), T-1452; T-1343 (partial: `new_temp_dir` and
+  `ts-headscale`; PodUtils/podnet#760, COORD-130); T-1343 (partial: `new_temp_dir` and
   `new_temp_file` are on `main`; the moves of the other crates remain;
   PodUtils/podnet#711, COORD-119);
   T-879 (`pod-detach`); T-897; T-1434 (an `https` proxy in
@@ -122,8 +120,7 @@ podnet's, then podssh's:
   PodUtils/podssh#351); T-1380 (the `Tbs` transport of `pod-tpm` loaded at
   run time, with a time limit), T-1381 (an owner's password in `SoftTpm`,
   and the fallback to the kept storage key) and T-1383 (`Mint` with an
-  issuer that is not Ed25519), all of PodUtils/podssh#357; T-1694
-  (PodUtils/podssh#369); T-1693 (PodUtils/podssh#368, ask 3).
+  issuer that is not Ed25519), all of PodUtils/podssh#357; T-1693 (PodUtils/podssh#368, ask 3).
 
 Then T-899, T-900, T-852, T-851, and T-920.
 Then the ruling "Discipline": T-692 (`pod-lab`, part 2), T-700
