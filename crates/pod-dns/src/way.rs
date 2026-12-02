@@ -10,11 +10,11 @@ use pod_proxy::Missed;
 use pod_tls::Context;
 use tokio::time::Instant;
 
+use crate::cause::Why;
 use crate::doh::{self, Doh, Form};
 use crate::https::{self, Published};
 use crate::json::{self, Srv};
 use crate::kept::Kept;
-use crate::line::Phrase;
 use crate::settings::Settings;
 use crate::{ask, lookup, question, wire};
 
@@ -52,17 +52,12 @@ impl Way<'_> {
 
     /// [`Way::lookup`] over a given list of resolvers.
     pub async fn lookup_with(&self, resolvers: &[Doh], host: &str, deadline: Instant) -> Result<Vec<IpAddr>, String> {
-        self.lookup_in(resolvers, host, deadline).await.map_err(|failure| failure.to_string())
+        self.lookup_in(resolvers, host, deadline).await.map_err(|why| why.phrase.to_string())
     }
 
     /// [`Way::lookup_with`], with the failure in its parts for the line of
-    /// the dialer ([`crate::line::fit`]).
-    pub(crate) async fn lookup_in(
-        &self,
-        resolvers: &[Doh],
-        host: &str,
-        deadline: Instant,
-    ) -> Result<Vec<IpAddr>, Phrase> {
+    /// the dialer ([`crate::line::fit`]) and its kind.
+    pub(crate) async fn lookup_in(&self, resolvers: &[Doh], host: &str, deadline: Instant) -> Result<Vec<IpAddr>, Why> {
         let order = doh::order(resolvers, self.settings.names, self.dial.names_inside());
         lookup::over(resolvers, order, self.settings.nxdomain, host, deadline, |i, at| {
             let resolver = &resolvers[i];
@@ -84,7 +79,7 @@ impl Way<'_> {
     /// that gave them, or why none came, with how its connection ended (a
     /// doctor's question).
     pub async fn ask(&self, resolver: &Doh, host: &str, deadline: Instant) -> Result<(Vec<IpAddr>, Form), Missed> {
-        ask::ask_kept(self, resolver, &resolver.ip.to_string(), host, deadline).await
+        ask::ask_kept(self, resolver, &resolver.ip.to_string(), host, deadline).await.map_err(|fault| fault.missed)
     }
 
     /// The SRV records of `name`, from the resolvers of the settings in turn.
