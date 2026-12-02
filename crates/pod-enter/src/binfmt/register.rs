@@ -24,8 +24,8 @@
 //! the top mount already, the kernel refuses the mount with `EBUSY`, and
 //! the registration takes it.
 //!
-//! [`Prepared`] holds each path and the line before a fork, and
-//! [`Prepared::apply`] does system calls alone: a forked child can call it.
+//! `Prepared` holds each path and the line before a fork, and
+//! `Prepared::apply` does system calls alone: a forked child can call it.
 
 use std::path::Path;
 
