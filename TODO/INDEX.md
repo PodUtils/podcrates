@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1188 entries: 202 open, 31 partial, 6 blocked, 949 done.**
+**1193 entries: 206 open, 31 partial, 6 blocked, 950 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 5 | 9 | 0 | 273 | 287 |
+| P1 | 7 | 9 | 0 | 274 | 290 |
 | P2 | 97 | 11 | 4 | 506 | 618 |
-| P3 | 100 | 11 | 2 | 168 | 281 |
-| **All** | 202 | 31 | 6 | 949 | 1188 |
+| P3 | 102 | 11 | 2 | 168 | 283 |
+| **All** | 206 | 31 | 6 | 950 | 1193 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1237,6 +1237,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1850](foundation.md) | P3 | S | M5 | defect | open | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
 | [T-1860](services.md) | P1 | M | M6 | feature | open | `pod-services`: static-pkgs `qemu-11.1.3.1` (the qemu-user emulators and the foreign guests), the service `static-pkgs-node` and the service `podos-kernels` (PodUtils/podvm#720) |
 | [T-1861](fleet.md) | P1 | S | M5 | feature | open | `pod-release` and the release index: the release tags `NAME-VERSION` of static-pkgs (PodUtils/static-pkgs#3) |
-| [T-1862](transport.md) | P1 | S | M1 | defect | open | `pod-tls`: the key exchange group secp384r1 in the provider, for the wormhole servers of Least Authority (PodUtils/podssh#376) |
+| [T-1862](transport.md) | P1 | S | M1 | defect | done | `pod-tls`: the key exchange group secp384r1 in the provider, for the wormhole servers of Least Authority (PodUtils/podssh#376) |
 | [T-1863](transport.md) | P3 | M | M2 | feature | open | `pod-netstack`: a TUN pump and ICMP echo as a flow (PodUtils/podssh#378, ask 1) |
 | [T-1864](services.md) | P3 | S | M5 | chore | open | `scripts/test-machine.sh`: the usage names `OWNER/REPO#N`, a word that the placeholder check of podvm flags (PodUtils/podvm#723) |

@@ -9121,7 +9121,7 @@ cargo test -p pod-dns --all-features
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9151,6 +9151,33 @@ TLS 1.3 with `secp384r1` alone. `pod-tls` offers X25519 and secp256r1
 ```sh
 cargo test -p pod-tls --all-features
 ```
+
+## Done
+
+2026-12-02, `27bfb05` and the next commit. `crypto::kx::SECP384R1` over
+`p384`'s ECDH (feature `p384/ecdh` in `pure`; `p384` is pure Rust, and
+`cargo tree` of `pure` shows no `cc`, `cmake` or `-sys` crate). One generic
+`EcExchange` serves P-256 and P-384, and its secret takes as many drawn
+bytes as the field has (32 or 48). `ALL_KX_GROUPS` is X25519, secp256r1,
+secp384r1. Tests (`cargo test -p pod-tls --all-features`, all pass, with
+`POD_TLS_TEST_OPENSSL=1` and OpenSSL 3.0.13):
+`tests/tls12.rs` `a_tls13_server_that_takes_secp384r1_alone_gets_it_after_a_retry`
+(`s_server -tls1_3 -groups secp384r1`: secp384r1 after a HelloRetryRequest)
+and `a_tls12_server_that_takes_secp384r1_alone_gets_it`;
+`tests/tls_group.rs` `a_server_that_takes_p384_alone_completes_after_a_retry`
+(a rustls server, on ring and on the pure provider: the retry, the group
+24 kept, then no retry); `tests/random_source.rs`
+`p384_agrees_with_the_secret_keys_of_p384`,
+`a_nist_curve_draws_again_when_a_draw_is_out_of_range`; `tests/crypto_vectors.rs`
+(the 97-byte share, malformed P-384 shares, the order of the groups). The
+plant `tls-t1862-p384-not-offered` fails the test of `tls_group.rs` and the
+two of `tls12.rs`. A read of `relay.mw.leastauthority.com:443` through the
+HTTPS proxy of the host by `openssl s_client -groups secp384r1`: TLS 1.3,
+"Server Temp Key: ECDH, secp384r1", issuer Let's Encrypt (the proxy does
+not intercept it). Not done: a live read by the client of `pod-tls`, and
+step 3 (T-1741 closes when a `services.yml` run after the tag passes the
+two services).
+
 
 # T-1863: `pod-netstack`: a TUN pump and ICMP echo as a flow (PodUtils/podssh#378, ask 1)
 
