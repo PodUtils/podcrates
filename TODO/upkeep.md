@@ -7598,7 +7598,7 @@ cargo deny --locked check advisories
 **Milestone:** M5
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7635,6 +7635,43 @@ moves. `python3 -I scripts/check-sources.py` gives 0 changes.
 ```sh
 python3 -I scripts/check-sources.py
 ```
+
+## Done
+
+2026-12-02, commit 4a36e8b. Each change was read at its commit in local
+clones of podssh, podvm and podrunner:
+
+- `pod-core`: `taken 72084ae6` covers text.rs: podssh's take of v0.86.0
+  uses `pod_core::text::{io_words, plain}`. The block moves from
+  `595568e` to `0184f95`, the parent of the take, with the blob of text.rs
+  there. `23051277` (PodUtils/podssh@T-1054) adds `unresolved`, podssh's
+  words of a line of pod-dns: no port; T-1693 holds the ask.
+- `pod-guest`: the block of the ext4 writer moves from `797efc1` to
+  `846e733` with no port. podvm's `group_nr` is the fix of T-1500 that the
+  crate has (`a_superblock_copy_past_group_65535_records_65535`).
+- `pod-testkit`: the block of the fake broker moves from `fcff5bc` to
+  `35e3cea`. One port: the job message gives `system.runnerEnvironment`
+  `self-hosted` (podrunner `ee31cfe`), with the test
+  `the_job_message_names_a_self_hosted_runner`
+  (`crates/pod-testkit/src/github/message.rs`). The stand-in of
+  actions/checkout (`93a4080`, `32819f8`, `0d7280a`), `uses: $/PATH`
+  (`d6666ab`) and `CacheServerUrl` (`12dc61f`, `35e3cea`) are podrunner's:
+  this fake serves no action and no cache. The block of the contract moves
+  from `f9d93c3` to `116c8aa` with no port: the tolerance of `cpu_s`
+  (`4f6fbb7`, `116c8aa`) is a rule of the measure of a driver.
+- `pod-unit`: `taken ccc5a728` for the podssh block: podssh took v0.86.0
+  in node_install (PodUtils/podssh#369) and removed unix.rs, launchd.rs
+  and windows.rs. No file changed between the pin and the take.
+  `7cb56786` and `3c40ffc3` after the take are podssh's own.
+
+`python3 -I scripts/check-sources.py --clone ...` with local clones of
+podssh, podvm, podrunner and podnet: each block of the four crates gives
+0 changes (exit 0). A run of all crates gives 1 more change, of
+`pod-manual` (podssh `3d7a04ab`, 2026-12-02): T-1750. The read through the
+mirror gave HTTP 403 from this host, so the Prove with no clone is not run
+here. `cargo test -p pod-testkit --all-features`: 50 passed, 0 failed, 2
+ignored. `cargo clippy -p pod-testkit --all-targets --all-features -- -D
+warnings`: 0. `cargo fmt --all --check`: 0.
 
 # T-1659: `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org
 

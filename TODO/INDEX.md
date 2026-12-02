@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1171 entries: 224 open, 31 partial, 6 blocked, 910 done.**
+**1172 entries: 224 open, 31 partial, 6 blocked, 911 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 14 | 9 | 0 | 261 | 284 |
-| P2 | 110 | 11 | 4 | 485 | 610 |
+| P1 | 13 | 9 | 0 | 262 | 284 |
+| P2 | 111 | 11 | 4 | 485 | 611 |
 | P3 | 100 | 11 | 2 | 162 | 275 |
-| **All** | 224 | 31 | 6 | 910 | 1171 |
+| **All** | 224 | 31 | 6 | 911 | 1172 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1172,7 +1172,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1655](fleet.md) | P2 | S | M8 | defect | open | `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job |
 | [T-1656](podvm.md) | P1 | S | M6 | defect | open | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
 | [T-1657](upkeep.md) | P1 | S | M5 | defect | open | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
-| [T-1658](upkeep.md) | P1 | M | M5 | chore | open | `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner |
+| [T-1658](upkeep.md) | P1 | M | M5 | chore | done | `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner |
 | [T-1659](upkeep.md) | P2 | S | M5 | chore | open | `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org |
 | [T-1660](services.md) | P2 | S | M5 | defect | open | `services.yml`: `hostc` now holds `PROTOCOL_VERSION = 6`; the watch holds 5 |
 | [T-1661](services.md) | P2 | S | M5 | measurement | open | `services.yml`: four services gave no answer or a 503 (openwebtorrent-tracker, litterbox, quad9-doh, node-xhttp-193-160-208-240) |
