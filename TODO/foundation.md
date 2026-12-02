@@ -4815,7 +4815,7 @@ sh scripts/test-machine.sh --self-test
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4851,5 +4851,77 @@ tells it how to ask.
 
 ```sh
 sh scripts/test-machine.sh --self-test
-shellcheck scripts/test-machine.sh scripts/test-machine-test.sh
+shellcheck -x -P scripts scripts/test-machine.sh scripts/test-machine-test.sh
+python3 -I scripts/check-size.py
+```
+
+## Done
+
+2026-12-02. Commits `e3b7f0b` (the script and its self-test) and
+`c6facf8` (item 7). Results:
+
+- `send key` takes the line as one argument (`"$(cat KEY.pub)"`) or as
+  its words, and refuses a line that does not start with `ssh-`,
+  `ecdsa-` or `sk-`, or that holds two lines.
+- `release OWNER/REPO#N` closes the issue (`state=closed`,
+  `state_reason=completed`) and waits for the `Destroyed:` line after the
+  close (exit 0); a machine that is gone already gives its line at once.
+  `send release` refuses with exit 64 and names `release`.
+- `send` stops at a `Destroyed:` line after its command (exit 1).
+- `ssh` runs `ssh -F "$HOME/.ssh/config"`; the block of the config gives
+  `UserKnownHostsFile` of `$HOME` (OpenSSH reads the known_hosts of the
+  passwd home too); `setup` refuses a `HOME` that is not absolute.
+- `setup` installs `rsync` beside the OpenSSH client (apt-get or apk); a
+  host with no way to install it gets one note, not a fault.
+- `wait` shows `Expiring:` on stderr and keeps its exit codes; a flag with
+  no value, a bad `--timeout` and a missing `OWNER/REPO#N` give one line
+  and exit 64 in each command. `replies` exits 3 on an answer that is
+  not JSON.
+- `scripts/test-machine.sh` has 491 lines.
+- Item 7 gives the adoption of the two files at a pinned commit with
+  `sha256sum -c`, the kind `request` (pod-todo `v0.87.0` or later), the
+  limit for each repository, the release by a close, `send key`,
+  `Expiring:`, the lane rate (about 4 MB/s each way), `rsync --partial`,
+  and `TMPDIR` on the disk.
+
+Test: `sh scripts/test-machine.sh --self-test` (57 checks pass in dash and
+bash, with stubs of gh, ssh, apt-get, apk and sleep; a mutation of
+`-F`, of the stop at `Destroyed:`, of `Expiring:` and of the close fails
+4 checks); `shellcheck -x -P scripts scripts/test-machine.sh
+scripts/test-machine-test.sh`: no finding; `python3 -I
+scripts/check-size.py`: 0 faults; `python3 -I scripts/check-history.py`:
+no narrative history. Not verified: a live request, close or command (no
+machine in this work).
+
+# T-1760: `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read
+
+**Source:** T-1738 (a review of `comments` in `scripts/test-machine.sh`).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`comments` reads one page of 100 comments (`per_page=100`) and no more.
+On an issue with more than 100 comments, `wait`, `send` and `release`
+do not see a reply after the first 100, and wait to their limit.
+
+## Premise
+
+- Read: `comments` and `replies` in `scripts/test-machine.sh`.
+- Not measured: the number of comments on a request issue that runs for
+  2 days with `/extend` and `/status`.
+
+## Approach
+
+1. Read each page (`page=N` until a page has fewer than 100 comments),
+   through the mirror first and `gh api --paginate` second.
+2. A self-test with a stub that gives 2 pages and a reply on the second.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
 ```
