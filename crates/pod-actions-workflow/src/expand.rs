@@ -9,7 +9,8 @@
 //! A call adds the jobs of the called workflow to the run as one scope:
 //! their ids are `CALLER/CALLEE`, their `needs` stay in the scope, their
 //! `inputs` are those of the call. The calling job ends when each scope of
-//! its cells ended, with the outputs of `on.workflow_call.outputs`.
+//! its cells ended, with the outputs of `on.workflow_call.outputs`; an
+//! output that does not evaluate fails it ([`Run::take_ended`]).
 
 use std::borrow::Borrow;
 use std::sync::Arc;
@@ -51,6 +52,8 @@ struct Scope {
     caller: Option<usize>,
     /// The result and the outputs of the call, when each job ended.
     ended: Option<Done>,
+    /// The error of its outputs, which fails the call.
+    error: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -74,6 +77,8 @@ pub struct Run<W: Borrow<Workflow>> {
     nodes: Vec<Node>,
     /// The different `uses` of the run, for the limit on their count.
     uses: Vec<String>,
+    /// The calling jobs that an error failed, for [`Run::take_ended`].
+    ends: Vec<Ended>,
 }
 
 /// The result of a call: a failure if a job failed; else cancelled if one
@@ -103,8 +108,10 @@ impl<W: Borrow<Workflow>> Run<W> {
             secrets: Secrets::Run,
             caller: None,
             ended: None,
+            error: None,
         };
-        Ok(Run { workflow, base, cancelled: false, called: None, scopes: vec![top], nodes, uses: Vec::new() })
+        let (scopes, uses, ends) = (vec![top], Vec::new(), Vec::new());
+        Ok(Run { workflow, base, cancelled: false, called: None, scopes, nodes, uses, ends })
     }
 
     /// Expand each job that calls a reusable workflow with the text that
@@ -175,6 +182,14 @@ impl<W: Borrow<Workflow>> Run<W> {
         self.nodes.iter().all(|n| matches!(n.state, State::Done(_)))
     }
 
+    /// Each calling job that failed since the last call because an output of
+    /// `on.workflow_call.outputs` does not evaluate: `failure CALLER: ERROR`.
+    /// [`Run::finish`], [`Run::expand`] and [`Run::stop`] of its last called
+    /// job give no error for it; the run goes on.
+    pub fn take_ended(&mut self) -> Vec<Ended> {
+        std::mem::take(&mut self.ends)
+    }
+
     /// The result of a job that is done.
     pub fn result(&self, job: &str) -> Option<JobResult> {
         self.done(self.index(job)?).map(|d| d.result)
@@ -206,7 +221,8 @@ impl<W: Borrow<Workflow>> Run<W> {
 
     /// The end of a job. The end of the last job of a scope ends the scope;
     /// the end of the last scope of a call ends the calling job, with the
-    /// outputs of the scope that ended last, as in GitHub.
+    /// outputs of the scope that ended last, as in GitHub. A scope whose
+    /// outputs do not evaluate fails with no outputs ([`Run::take_ended`]).
     fn end(&mut self, mut n: usize, mut done: Done) -> Result<(), Error> {
         loop {
             self.nodes[n].state = State::Done(done);
@@ -216,7 +232,10 @@ impl<W: Borrow<Workflow>> Run<W> {
             if !(first..first + self.workflow_of(s).jobs.len()).all(|m| self.done(m).is_some()) {
                 return Ok(());
             }
-            let ended = self.end_scope(s).map_err(|e| self.in_scope(s, e))?;
+            let ended = self.end_scope(s).unwrap_or_else(|e| {
+                self.scopes[s].error = Some(self.in_scope(s, e).to_string());
+                Done::of(JobResult::Failure)
+            });
             let outputs = ended.outputs.clone();
             self.scopes[s].ended = Some(ended);
             let State::Calling(cells) = &self.nodes[caller].state else {
@@ -225,7 +244,12 @@ impl<W: Borrow<Workflow>> Run<W> {
             let results: Option<Vec<JobResult>> =
                 cells.iter().map(|&c| self.scopes[c].ended.as_ref().map(|d| d.result)).collect();
             let Some(results) = results else { return Ok(()) };
+            let errors: Vec<String> = cells.iter().filter_map(|&c| self.scopes[c].error.clone()).collect();
             done = Done { result: call_result(results), outputs };
+            if !errors.is_empty() {
+                let (job, reason) = (self.nodes[caller].id.clone(), errors.join("; "));
+                self.ends.push(Ended { job, result: done.result, reason });
+            }
             n = caller;
         }
     }
@@ -424,6 +448,7 @@ impl<W: Borrow<Workflow>> Run<W> {
                 secrets: secrets.clone(),
                 caller: Some(n),
                 ended: None,
+                error: None,
             });
             scopes.push(scope);
             let (job, name, matrix) = (cell.job, cell.name, cell.matrix);

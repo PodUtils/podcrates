@@ -1,9 +1,9 @@
 --- a/crates/pod-actions-workflow/src/expand.rs
 +++ b/crates/pod-actions-workflow/src/expand.rs
-@@ -217,7 +217,7 @@
-                 return Ok(());
-             }
-             let ended = self.end_scope(s).map_err(|e| self.in_scope(s, e))?;
+@@ -236,7 +236,7 @@
+                 self.scopes[s].error = Some(self.in_scope(s, e).to_string());
+                 Done::of(JobResult::Failure)
+             });
 -            let outputs = ended.outputs.clone();
 +            let outputs = Vec::new();
              self.scopes[s].ended = Some(ended);
