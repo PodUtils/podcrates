@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1195 entries: 193 open, 32 partial, 6 blocked, 964 done.**
+**1195 entries: 192 open, 32 partial, 6 blocked, 965 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 275 | 291 |
 | P2 | 87 | 11 | 4 | 516 | 618 |
-| P3 | 99 | 12 | 2 | 171 | 284 |
-| **All** | 193 | 32 | 6 | 964 | 1195 |
+| P3 | 98 | 12 | 2 | 172 | 284 |
+| **All** | 192 | 32 | 6 | 965 | 1195 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1233,7 +1233,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
 | [T-1760](foundation.md) | P3 | S | M5 | defect | done | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
 | [T-1780](fleet.md) | P2 | S | M8 | defect | done | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
-| [T-1810](podvm.md) | P3 | S | M6 | feature | open | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
+| [T-1810](podvm.md) | P3 | S | M6 | feature | done | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
 | [T-1830](transport.md) | P3 | S | M1 | defect | open | `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O |
 | [T-1850](foundation.md) | P3 | S | M5 | defect | open | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
 | [T-1860](services.md) | P1 | M | M6 | feature | open | `pod-services`: static-pkgs `qemu-11.1.3.1` (the qemu-user emulators and the foreign guests), the service `static-pkgs-node` and the service `podos-kernels` (PodUtils/podvm#720) |

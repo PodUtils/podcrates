@@ -18508,7 +18508,7 @@ for i in $(seq 1 50); do cargo test -p pod-enter --all-features --test locked ||
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18545,3 +18545,26 @@ incus tier).
 cargo test -p pod-extract --all-features
 cargo test -p pod-guest --all-features
 ```
+
+## Done
+
+2026-12-02. Commits `0a13450` (the code and the tests), the commit of the
+plants, and the commit of this record.
+
+- `pod_extract::sidecar::read(text) -> Result<Vec<Meta>, Failure>`
+  (`sidecar/read.rs`, on `serde_json`): each row as a `Meta`, with its
+  unset attributes as `xattr::Unset` (the hex value back to bytes, no value
+  for a record past a bound), in the order of the first row of each path; a
+  later row of a path wins. A row that does not parse is
+  `Class::Protocol` with its line: podvm's parsers skip such a row, and a
+  disk then gives the owner and the mode of the tree to the path.
+- `pod_guest::ext4::tree::Meant::from_sidecar(text)`: the owners and the
+  modes of each row, and each unset attribute with a value, by the path
+  with no leading `/`. podvm's `intended` gives the same map as
+  `Meant::owners`, and `unset_of` the same as `Meant::unset` (a later row
+  wins in place of a sum of the rows of a path).
+- Tests: `sidecar::read::tests` (4: each form of `Meta::to_json`, a later
+  row, a row that does not parse, a file of `Sidecar`);
+  `ext4::tests_image::the_meant_of_a_sidecar`. Plants
+  `extract-t1810-first-row-wins` and
+  `guest-t1810-sidecar-attributes-dropped` (caught).
