@@ -1,0 +1,13 @@
+diff --git a/crates/pod-warp/src/provider.rs b/crates/pod-warp/src/provider.rs
+index 44a9002..32475e1 100644
+--- a/crates/pod-warp/src/provider.rs
++++ b/crates/pod-warp/src/provider.rs
+@@ -182,7 +182,7 @@ impl EnrolError {
+     /// the path is the cause.
+     pub fn failure(&self) -> Failure {
+         match self {
+-            EnrolError::NoAnswer(path) => Failure::caused(Stage::Warp, self.class(), NO_ANSWER, path.cause()),
++            EnrolError::NoAnswer(path) => Failure::caused(Stage::Warp, self.class(), self.text(), path.cause()),
+             _ => Failure::new(Stage::Warp, self.class(), self.text()),
+         }
+     }

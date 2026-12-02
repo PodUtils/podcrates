@@ -58,7 +58,7 @@ async fn the_buffered_send_keeps_its_bound() {
     pod_testkit::need_loopback!();
     let served = serve(Answer::Length, body(LARGE));
     let failed = client(&served).send(request(&served, "GET")).await.unwrap_err();
-    let text = failed.text();
+    let text = failed.chain();
     assert!(text.contains("reading the answer: the response body is larger than allowed (HTTP 200 "), "{failed}");
     assert!(text.contains("a Content-Length of "), "{failed}");
 }

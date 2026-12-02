@@ -1,0 +1,7 @@
+# The step of a request is not TLS after the dial: a TLS peer that says
+# nothing fails at the stage of the connection; the test of a silent TLS
+# peer must fail.
+ENTRY=T-1680
+GROUP=proxy
+EXPECT='test a_silent_tls_peer_ends_at_the_stage_of_tls \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-proxy --all-features --test fetch -- a_silent_tls_peer_ends_at_the_stage_of_tls'

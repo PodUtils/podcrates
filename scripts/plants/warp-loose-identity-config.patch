@@ -1,0 +1,13 @@
+diff --git a/crates/pod-warp/src/files.rs b/crates/pod-warp/src/files.rs
+index 001c88d..fe3137c 100644
+--- a/crates/pod-warp/src/files.rs
++++ b/crates/pod-warp/src/files.rs
+@@ -84,7 +84,7 @@ pub(crate) fn check_private_as(path: &Path, uid: u32, foreign: Foreign) -> Resul
+             path.display(),
+             path.display()
+         );
+-        return Err(Failure::new(Stage::Warp, Class::Permission, text));
++        return Err(Failure::new(Stage::Warp, Class::Config, text));
+     }
+     Ok(other)
+ }

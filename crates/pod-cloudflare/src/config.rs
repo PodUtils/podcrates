@@ -264,11 +264,12 @@ pub struct Config {
     pub credentials: Credentials,
     pub protocol: Protocol,
     pub transport: Transport,
-    /// The edge connections of the tunnel, 1 to 8; the default is 2 for each
-    /// tunnel, a quick tunnel too: when one connection is lost, the other
-    /// carries the visitors. cloudflared opens one for a quick tunnel; set 1
-    /// for its behaviour (podnet's choice, PodUtils/podnet#654).
-    pub ha_connections: u8,
+    /// The edge connections of the tunnel, 1 to 8. None: the default of
+    /// the credentials ([`Config::connections`]): [`QUICK_CONNECTIONS`]
+    /// for a quick tunnel, as cloudflared, and [`NAMED_CONNECTIONS`] for a
+    /// named tunnel, so that the other connection carries the visitors when
+    /// one is lost.
+    pub ha_connections: Option<u8>,
     pub reconnect: ReconnectPolicy,
     pub ingress: Ingress,
     pub verify: bool,
@@ -287,7 +288,7 @@ impl Default for Config {
             credentials: Credentials::Quick,
             protocol: Protocol::Auto,
             transport: Transport::default(),
-            ha_connections: 2,
+            ha_connections: None,
             reconnect: ReconnectPolicy::default(),
             ingress: Ingress::default(),
             verify: false,
@@ -297,7 +298,23 @@ impl Default for Config {
     }
 }
 
+/// The edge connections of a quick tunnel: one, as cloudflared sets it.
+/// podnet saw HTTP 530 answers only with two connections of a quick tunnel
+/// (PodUtils/podnet#802, ask 2).
+pub const QUICK_CONNECTIONS: u8 = 1;
+/// The edge connections of a named tunnel.
+pub const NAMED_CONNECTIONS: u8 = 2;
+
 impl Config {
+    /// The edge connections of the tunnel: [`Config::ha_connections`], else
+    /// the default of its credentials.
+    pub fn connections(&self) -> u8 {
+        self.ha_connections.unwrap_or(match self.credentials {
+            Credentials::Quick => QUICK_CONNECTIONS,
+            _ => NAMED_CONNECTIONS,
+        })
+    }
+
     /// One catch-all HTTP service.
     pub fn with_service(service: Service) -> Self {
         Config { ingress: Ingress::default().catch_all(service), ..Config::default() }

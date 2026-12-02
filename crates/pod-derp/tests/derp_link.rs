@@ -324,14 +324,14 @@ async fn a_server_that_closes_after_the_client_s_info_sends_the_node_to_the_next
         })
     };
     let secret = Arc::new(Secret::random(&mut OsEntropy).unwrap());
-    let answers = |_: &Server| async { Ok(()) };
+    let answers = |_: &Server| async { Ok::<(), String>(()) };
     let list = [at_strict.clone(), at_open.clone()];
     let (home, missed) = road::far::home(&secret, &dial, &say("node"), &Names::default(), &list, answers).await;
     let (server, conn) = home.expect("a home after the strict server");
     assert_eq!(server, at_open);
     assert_eq!((strict.logins.load(Ordering::SeqCst), open.logins.load(Ordering::SeqCst)), (0, 1));
     assert_eq!(missed.len(), 1, "{missed:?}");
-    assert!(missed[0].starts_with("strict.test answered its probe, then its handshake failed"), "{missed:?}");
+    assert!(missed[0].starts_with("strict.test: answered its probe, then its handshake failed"), "{missed:?}");
     drop(conn);
     let (none, missed) = road::far::home(&secret, &dial, &say("node"), &Names::default(), &list[..1], answers).await;
     assert!(none.is_none() && missed.len() == 1, "the strict server alone is no home");

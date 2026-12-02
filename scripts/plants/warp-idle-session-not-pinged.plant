@@ -1,0 +1,7 @@
+# The liveness check of a session takes no interval of the caller and pings
+# an idle session after 15 s at the earliest: an idle session whose proxy
+# ended its far side stays until a client writes; the test must fail.
+ENTRY=T-1684
+GROUP=warp
+EXPECT='test an_idle_session_that_a_proxy_cut_comes_back_with_no_packet_of_a_client \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-warp --all-features --test live_session -- an_idle_session_that_a_proxy_cut_comes_back_with_no_packet_of_a_client'

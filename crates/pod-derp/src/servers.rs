@@ -202,40 +202,137 @@ pub async fn probe(server: &Server, client: &Client, trust: &Trust) -> Result<Du
 /// [`probe`], with the cut of a failure beside its words (`Missed`), which a
 /// doctor of the consumer reads; an answer of another status has none.
 pub async fn probe_kept(server: &Server, client: &Client, trust: &Trust) -> Result<Duration, Missed> {
+    probe_told(server, client, trust).await.map_err(|(missed, _)| missed)
+}
+
+/// [`probe_kept`], and whether the proxy itself failed.
+async fn probe_told(server: &Server, client: &Client, trust: &Trust) -> Result<Duration, (Missed, bool)> {
     let started = Instant::now();
     let get = client.https_get(&server.host, server.port, probe_path(), 1024, trust, PROBE_LIMIT);
-    let missed = |why: String, cut: Option<Cut>| Err(Missed { why, cut });
+    let missed = |why: String, cut: Option<Cut>, at_proxy: bool| Err((Missed { why, cut }, at_proxy));
     match tokio::time::timeout(PROBE_LIMIT, get).await {
         Err(_) => missed(
             format!("{server} did not answer {} within {} s", probe_path(), PROBE_LIMIT.as_secs()),
             Some(Cut::TimedOut),
+            false,
         ),
         Ok(Ok(answer)) if (200..300).contains(&answer.status) => Ok(started.elapsed()),
-        Ok(Ok(answer)) => missed(format!("{server} answered {} with HTTP {}", probe_path(), answer.status), None),
-        Ok(Err(failure)) => {
-            let e = pod_ws::client::request_error(failure, PROBE_LIMIT, &server.host, server.port);
-            missed(format!("{server}: {e}"), e.cut())
+        Ok(Ok(answer)) => {
+            missed(format!("{server} answered {} with HTTP {}", probe_path(), answer.status), None, false)
         }
+        Ok(Err(failure)) => {
+            let at_proxy = at_proxy(&failure);
+            let e = pod_ws::client::request_error(failure, PROBE_LIMIT, &server.host, server.port);
+            missed(format!("{server}: {e}"), e.cut(), at_proxy)
+        }
+    }
+}
+
+/// True when the proxy itself failed in `failure` (its connection, its
+/// protocol, its command): each server through it fails the same way.
+pub fn at_proxy(failure: &pod_core::Failure) -> bool {
+    let mut next = std::error::Error::source(failure);
+    while let Some(e) = next {
+        if let Some(dial) = e.downcast_ref::<pod_proxy::DialError>() {
+            return dial.at_proxy();
+        }
+        if let Some(pod_ws::ConnectError::Dial(dial)) = e.downcast_ref::<pod_ws::ConnectError>() {
+            return dial.at_proxy();
+        }
+        next = e.source();
+    }
+    false
+}
+
+/// Why a server did not answer its probe: the words, and whether the proxy
+/// itself failed, so that a search tries no other server through it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unanswered {
+    pub why: String,
+    pub at_proxy: bool,
+}
+
+/// Words alone: a probe that does not tell a failure of the proxy.
+impl From<String> for Unanswered {
+    fn from(why: String) -> Unanswered {
+        Unanswered { why, at_proxy: false }
+    }
+}
+
+impl fmt::Display for Unanswered {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.why)
     }
 }
 
 /// [`probe`] of owned values, for a search that probes one server after
-/// another (`far::home`): whether it answered.
-pub async fn answers(server: Server, client: Client, trust: Trust) -> Result<(), String> {
-    probe(&server, &client, &trust).await.map(|_| ())
+/// another (`far::home`): whether it answered, and whether the proxy failed.
+pub async fn answers(server: Server, client: Client, trust: Trust) -> Result<(), Unanswered> {
+    probe_told(&server, &client, &trust)
+        .await
+        .map(|_| ())
+        .map_err(|(missed, at_proxy)| Unanswered { why: missed.why, at_proxy })
 }
 
-/// The first of `servers` whose probe answers, in their order; and why each
-/// one before it did not.
+/// The first of `servers` whose probe answers, in their order; and why the
+/// ones before it did not, a cause once with its servers
+/// ([`Misses::grouped`]). A failure of the proxy itself ends the search.
 pub async fn home(servers: &[Server], client: &Client, trust: &Trust) -> (Option<Server>, Vec<String>) {
-    let mut missed = Vec::new();
-    for server in servers {
-        match probe(server, client, trust).await {
-            Ok(_) => return (Some(server.clone()), missed),
-            Err(why) => missed.push(why),
+    let mut misses = Misses::default();
+    for (at, server) in servers.iter().enumerate() {
+        match answers(server.clone(), client.clone(), trust.clone()).await {
+            Ok(()) => return (Some(server.clone()), misses.grouped()),
+            Err(why) => {
+                if misses.add(server, why, servers.len() - at - 1) {
+                    break;
+                }
+            }
         }
     }
-    (None, missed)
+    (None, misses.grouped())
+}
+
+/// Why each server of a search was not the home: a cause with no name of
+/// its server, and the notes that end a search.
+#[derive(Debug, Default)]
+pub struct Misses {
+    causes: Vec<(Server, String)>,
+    notes: Vec<String>,
+}
+
+impl Misses {
+    /// The miss of `server`, `left` servers after it. True when the proxy
+    /// itself failed: the search ends, with a note of the servers that it
+    /// did not try.
+    pub fn add(&mut self, server: &Server, why: Unanswered, left: usize) -> bool {
+        self.causes.push((server.clone(), without_server(server, &why.why)));
+        if why.at_proxy && left > 0 {
+            self.note(format!("{left} other servers not tried: each one goes through the same proxy"));
+        }
+        why.at_proxy
+    }
+
+    /// A note after the causes.
+    pub fn note(&mut self, text: String) {
+        self.notes.push(text);
+    }
+
+    /// Each cause once, with its servers (`SERVER: CAUSE`, or
+    /// `N servers (A, B, ...): CAUSE`), then the notes.
+    pub fn grouped(&self) -> Vec<String> {
+        let mut out = pod_proxy::grouped_texts(&self.causes, "servers");
+        out.extend(self.notes.iter().cloned());
+        out
+    }
+}
+
+/// `why` with no leading name of `server`: the group names it.
+pub(crate) fn without_server(server: &Server, why: &str) -> String {
+    let name = server.to_string();
+    match why.strip_prefix(&name) {
+        Some(rest) => rest.strip_prefix(": ").or_else(|| rest.strip_prefix(' ')).unwrap_or(why).to_string(),
+        None => why.to_string(),
+    }
 }
 
 #[cfg(test)]

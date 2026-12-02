@@ -51,6 +51,10 @@ impl Enrolled {
     }
 }
 
+/// The text of the failure of an enrolment whose API did not answer: the
+/// failure of the path is its cause.
+pub const NO_ANSWER: &str = "the provider's API did not answer";
+
 /// The failure of an enrolment. It is not a transport failure of the
 /// session: the names of the two do not mix.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,12 +90,48 @@ impl PathFailure {
         &self.0
     }
 
-    /// A failure with the stage, the class and the text of the path, and
-    /// the shared failure as its cause: a reader of the chain finds the
-    /// stage in a `Failure`.
+    /// A failure with the stage, the class and the text of the path: a
+    /// reader of the chain finds the stage in a `Failure`. Its cause reads
+    /// the causes of the shared failure, so that a reader that joins the
+    /// chain says the text of the path once.
     fn cause(&self) -> Failure {
         let f = &self.0;
-        Failure::caused(f.stage, f.class, f.text(), self.0.clone())
+        match std::error::Error::source(&**f) {
+            Some(_) => Failure::caused(f.stage, f.class, f.text(), Below(self.0.clone())),
+            None => Failure::new(f.stage, f.class, f.text()),
+        }
+    }
+
+    /// The failure of the path whole, when no clone shares it; else
+    /// [`PathFailure::cause`].
+    fn into_cause(self) -> Failure {
+        Arc::try_unwrap(self.0).unwrap_or_else(|shared| PathFailure(shared).cause())
+    }
+}
+
+/// The causes of a shared failure, with no text of its own: its words are
+/// the words of the first cause, and its cause the cause after that.
+#[derive(Debug)]
+struct Below(Arc<Failure>);
+
+impl Below {
+    fn first(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        std::error::Error::source(&*self.0)
+    }
+}
+
+impl fmt::Display for Below {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.first() {
+            Some(first) => fmt::Display::fmt(first, f),
+            None => Ok(()),
+        }
+    }
+}
+
+impl std::error::Error for Below {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.first().and_then(|first| first.source())
     }
 }
 
@@ -133,16 +173,29 @@ impl EnrolError {
             EnrolError::Protocol(text) => format!("the provider's enrolment answer: {text}"),
             EnrolError::Config(text) => text.clone(),
             EnrolError::Unreachable(text) => format!("the provider's API did not answer: {text}"),
-            EnrolError::NoAnswer(path) => format!("the provider's API did not answer: {}", path.failure().text()),
+            EnrolError::NoAnswer(path) => format!("{NO_ANSWER}: {}", path.failure().chain()),
         }
     }
 
     /// The failure of a session that needs the enrolment, in the type of the
-    /// crate.
+    /// crate. With no answer, the text is [`NO_ANSWER`] and the failure of
+    /// the path is the cause.
     pub fn failure(&self) -> Failure {
         match self {
-            EnrolError::NoAnswer(path) => Failure::caused(Stage::Warp, self.class(), self.text(), path.cause()),
+            EnrolError::NoAnswer(path) => Failure::caused(Stage::Warp, self.class(), NO_ANSWER, path.cause()),
             _ => Failure::new(Stage::Warp, self.class(), self.text()),
+        }
+    }
+
+    /// [`EnrolError::failure`] that keeps the failure of the path whole,
+    /// with each typed cause (a refusal of a proxy) for a caller that reads
+    /// it.
+    pub fn into_failure(self) -> Failure {
+        match self {
+            EnrolError::NoAnswer(path) => {
+                Failure::caused(Stage::Warp, Class::Unavailable, NO_ANSWER, path.into_cause())
+            }
+            other => other.failure(),
         }
     }
 }
@@ -267,7 +320,8 @@ impl Enrolment for Static {
 /// status is the API, not the enrolment: an answer that does not decode is
 /// the protocol, and no answer keeps the failure of the path.
 fn of_api(failure: Failure) -> EnrolError {
-    let detail = failure.text().to_string();
+    // A failure whose text is its step holds the words in its causes.
+    let detail = failure.chain();
     match api_status(&failure) {
         Some(429) => EnrolError::Limited { retry_after: None, detail },
         Some(status @ 400..=499) => EnrolError::Refused { status, detail },
@@ -369,5 +423,35 @@ mod tests {
         assert!(chain.starts_with("the provider's API did not answer: POST https://api.test/v0a/reg"), "{chain}");
         let answer = Failure::new(Stage::Warp, Class::Protocol, "POST /reg: the WARP API answer does not decode");
         assert!(matches!(of_api(answer), EnrolError::Protocol(_)));
+    }
+
+    /// A reader that joins each text of the chain of an enrolment with no
+    /// answer says the text of the path once; the failure that owns the
+    /// path keeps its typed cause (T-1378).
+    #[test]
+    fn a_joined_enrolment_with_no_answer_says_the_path_once() {
+        let dial = pod_proxy::DialError::ProxyUnreachable {
+            proxy: "127.0.0.1:1".into(),
+            detail: "Connection refused (os error 111)".into(),
+        };
+        let words = dial.to_string();
+        let step = "POST https://api.test/v0a/reg";
+        let path = || Failure::caused(Stage::Proxy, Class::Unavailable, step, dial.clone());
+        let want = format!("{NO_ANSWER}: {step}: {words}");
+        let shared = of_api(path());
+        let kept = shared.clone();
+        assert_eq!(shared.text(), want);
+        let failure = shared.failure();
+        assert_eq!(pod_core::failure::joined(&failure), want);
+        assert_eq!(failure.text(), NO_ANSWER);
+        // The clone holds the path: the shared failure says it once too.
+        assert_eq!(pod_core::failure::joined(&shared.into_failure()), want);
+        drop(kept);
+        let owned = of_api(path()).into_failure();
+        assert_eq!(pod_core::failure::joined(&owned), want);
+        assert_eq!(pod_proxy::DialError::of_failure(&owned), Some(&dial), "{owned:?}");
+        // An API failure whose text is its step keeps its cause as the detail.
+        let refused = Failure::caused(Stage::Warp, Class::Protocol, step, std::io::Error::other("bad JSON"));
+        assert!(matches!(of_api(refused), EnrolError::Protocol(detail) if detail == format!("{step}: bad JSON")));
     }
 }

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-cloudflare/src/config.rs b/crates/pod-cloudflare/src/config.rs
+index 7153357..1e8cc75 100644
+--- a/crates/pod-cloudflare/src/config.rs
++++ b/crates/pod-cloudflare/src/config.rs
+@@ -301,7 +301,7 @@ impl Default for Config {
+ /// The edge connections of a quick tunnel: one, as cloudflared sets it.
+ /// podnet saw HTTP 530 answers only with two connections of a quick tunnel
+ /// (PodUtils/podnet#802, ask 2).
+-pub const QUICK_CONNECTIONS: u8 = 1;
++pub const QUICK_CONNECTIONS: u8 = 2;
+ /// The edge connections of a named tunnel.
+ pub const NAMED_CONNECTIONS: u8 = 2;
+ 

@@ -8987,7 +8987,7 @@ sh scripts/plant-each.sh proxy-https-hop-cleartext
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9013,6 +9013,22 @@ Fix the bound. Answer PodUtils/podnet#800 with the tag.
 ```sh
 cargo test -p pod-proxy --all-features
 ```
+
+## Done
+
+2026-12-02, commit a034a99 (and the next commit of `pod-proxy`: a
+limit under one second says its milliseconds). `Client::send` and
+`Client::send_streamed` keep a record of the step that runs
+(`client/step.rs`: a task-local stage, and a dial that marks `Tls` after it
+connected, also inside `pod_tls::ech::open`). When the time limit of the
+request ends, the failure takes that stage: a TLS peer that says nothing
+gives `Stage::Tls`, `Class::Timeout` and "METHOD URL: the TLS handshake did
+not end in N s"; the dial and the exchange keep `Stage::Connect` and "no
+answer in N s". Test `a_silent_tls_peer_ends_at_the_stage_of_tls`
+(`crates/pod-proxy/tests/fetch.rs`): before the fix it failed with
+`left: (Connect, Timeout), right: (Tls, Timeout)`. Plant
+`proxy-silent-tls-at-connect` is caught (run by hand).
+`cargo test -p pod-proxy --all-features`: each target passed.
 
 # T-1686: `pod-services`: a service and a watch of the kind `irc` (PodUtils/podnet#803, ask 1)
 
@@ -9112,4 +9128,47 @@ the line. A test for each kind. Answer PodUtils/podssh#368 with the tag.
 
 ```sh
 cargo test -p pod-dns --all-features
+```
+
+# T-1830: `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O
+
+**Source:** T-1681 (a finding of its work).
+**Category:** defect
+**Milestone:** M1
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`impl std::error::Error for ConnectError {}` (`crates/pod-ws/src/client.rs`)
+gives no `source`. A `Failure` whose cause is a `ConnectError` (the dial of
+`pod_derp::dial::tls`, each `Way::open_tls` of a caller) hides the
+`DialError` of `ConnectError::Dial` from each reader that walks the chain:
+`pod_proxy::Cut::of_failure`, `pod_proxy::DialError::of_failure`, and a
+consumer that downcasts a refusal of a proxy. `pod_derp::servers::at_proxy`
+reads `ConnectError::Dial` by name as a work-around (T-1681).
+
+## Premise
+
+- Read: `crates/pod-ws/src/client.rs` (`ConnectError`, its `Display`, no
+  `source`), `crates/pod-derp/src/dial.rs` (`tls`),
+  `crates/pod-proxy/src/cut.rs` (`Cut::of_failure`).
+- Not measured: the readers of the chain of a `ConnectError` in the
+  consumers.
+
+## Approach
+
+Give `ConnectError::Dial` the `DialError` as its source, and make its
+text a step, so that a reader that joins the chain says the words of the
+dial once (`docs/design.md`, section 1, rule 9); move each reader of
+`Display` of `ConnectError::Dial` to the chain. Then remove the arm of
+`ConnectError` in `pod_derp::servers::at_proxy`. A test: `Cut::of_failure`
+and `DialError::of_failure` of a failure caused by a `ConnectError::Dial`
+find the dial.
+
+## Prove
+
+```sh
+cargo test -p pod-ws -p pod-derp --all-features
 ```

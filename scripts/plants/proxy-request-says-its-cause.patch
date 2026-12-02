@@ -1,0 +1,13 @@
+diff --git a/crates/pod-proxy/src/client.rs b/crates/pod-proxy/src/client.rs
+index 6956243..eba1aa9 100644
+--- a/crates/pod-proxy/src/client.rs
++++ b/crates/pod-proxy/src/client.rs
+@@ -351,7 +351,7 @@ async fn within<T>(request: &Request, work: impl Future<Output = Result<T, Failu
+             // The request line is the step; the failure of the step is the
+             // cause, with its own words.
+             Ok(Err(e)) if pod_core::failure::lead(&what, e.text()) == e.text() => Err(e),
+-            Ok(Err(e)) => Err(Failure::caused(e.stage, e.class, what, e)),
++            Ok(Err(e)) => Err(Failure::caused(e.stage, e.class, pod_core::failure::lead(&what, e.text()), e)),
+             Err(_) => Err(match step::now() {
+                 Stage::Tls => Failure::new(
+                     Stage::Tls,

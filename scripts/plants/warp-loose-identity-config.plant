@@ -1,0 +1,7 @@
+# A loose mode of an identity file is a Config failure (exit 78), not a
+# Permission failure (exit 71, PodUtils/podnet#800, ask 4); the test of the
+# foreign owner, which checks the mode of an own file too, must fail.
+ENTRY=T-1683
+GROUP=warp
+EXPECT='test files::tests::a_foreign_owner_is_a_permission_error \.\.\. FAILED'
+RUN='cargo test -p pod-warp --lib -- files::tests::a_foreign_owner_is_a_permission_error'

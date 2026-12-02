@@ -14,7 +14,7 @@ use crate::hints::DeviceHints;
 use crate::identity::Identity;
 use crate::leg::{Leg, Legs, Relay};
 use crate::net::NetSettings;
-use crate::provider::{Cloudflare, Enrolled, Enrolment};
+use crate::provider::{Cloudflare, EnrolError, Enrolled, Enrolment};
 use crate::register;
 use crate::session::Way;
 use crate::store::{self, IdentityFile, Stored};
@@ -147,7 +147,7 @@ impl Warp {
     /// crate's type, with the class and the words of [`crate::EnrolError`].
     pub async fn enrol(settings: Settings, provider: &dyn Enrolment) -> Result<Warp, Failure> {
         let identity = Identity::generate()?;
-        let enrolled = provider.enrol(&identity, &settings.hints).await.map_err(|e| e.failure())?;
+        let enrolled = provider.enrol(&identity, &settings.hints).await.map_err(EnrolError::into_failure)?;
         Ok(Warp::from_enrolment(settings, enrolled, identity))
     }
 

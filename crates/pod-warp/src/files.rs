@@ -13,7 +13,7 @@ use pod_core::{Class, Failure, Stage};
 /// never for a default path.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Foreign {
-    /// Refuse a file of another user: a configuration error (exit 78).
+    /// Refuse a file of another user: a `Permission` failure (exit 71).
     #[default]
     Refuse,
     /// Read a file of another user. The check of the mode stays, and the
@@ -57,9 +57,10 @@ fn directory(path: &Path) -> Failure {
     Failure::new(Stage::Warp, Class::Usage, text)
 }
 
-/// [`check_private`] for the user `uid`. An owner that is another user is a
-/// configuration error (PodUtils/podnet@T-173) with no consent: no
-/// registration follows it.
+/// [`check_private`] for the user `uid`. An owner that is another user
+/// with no consent, and a mode that lets other users in, are a
+/// `Permission` failure (exit 71), as `man exit-status` of podnet says
+/// (PodUtils/podnet#800): no registration follows it.
 #[cfg(unix)]
 pub(crate) fn check_private_as(path: &Path, uid: u32, foreign: Foreign) -> Result<bool, Failure> {
     use std::os::unix::fs::MetadataExt;
@@ -74,7 +75,7 @@ pub(crate) fn check_private_as(path: &Path, uid: u32, foreign: Foreign) -> Resul
             path.display(),
             meta.uid()
         );
-        return Err(Failure::new(Stage::Warp, Class::Config, text));
+        return Err(Failure::new(Stage::Warp, Class::Permission, text));
     }
     let mode = meta.mode() & 0o777;
     if mode & 0o077 != 0 {
@@ -83,7 +84,7 @@ pub(crate) fn check_private_as(path: &Path, uid: u32, foreign: Foreign) -> Resul
             path.display(),
             path.display()
         );
-        return Err(Failure::new(Stage::Warp, Class::Config, text));
+        return Err(Failure::new(Stage::Warp, Class::Permission, text));
     }
     Ok(other)
 }

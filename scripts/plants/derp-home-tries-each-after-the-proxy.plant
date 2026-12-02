@@ -1,0 +1,7 @@
+# A failure of the proxy itself does not end the search of a home: the
+# node probes each server through the same proxy; the test of a proxy that
+# refuses must fail.
+ENTRY=T-1681
+GROUP=derp
+EXPECT='test a_proxy_that_refuses_ends_the_search_after_one_probe \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-derp --all-features --test derp_home'

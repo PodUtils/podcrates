@@ -1,0 +1,6 @@
+# A quick tunnel opens two edge connections by default, not one as
+# cloudflared (PodUtils/podnet#802, ask 2); the test of the default must fail.
+ENTRY=T-1685
+GROUP=cloudflare
+EXPECT='test config::tests::the_edge_connections_follow_the_kind_of_the_tunnel \.\.\. FAILED'
+RUN='cargo test -p pod-cloudflare --all-features --lib -- config::tests::the_edge_connections_follow_the_kind_of_the_tunnel'

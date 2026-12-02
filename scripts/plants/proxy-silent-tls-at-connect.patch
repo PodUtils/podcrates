@@ -1,0 +1,13 @@
+diff --git a/crates/pod-proxy/src/client/step.rs b/crates/pod-proxy/src/client/step.rs
+index ee56ca5..c48f65e 100644
+--- a/crates/pod-proxy/src/client/step.rs
++++ b/crates/pod-proxy/src/client/step.rs
+@@ -40,7 +40,7 @@ impl Marked<'_> {
+     async fn marked(&self, dialed: impl Future<Output = Result<Connected, Failure>>) -> Result<Connected, Failure> {
+         set(Stage::Connect);
+         let connected = dialed.await?;
+-        set(Stage::Tls);
++        set(Stage::Connect);
+         Ok(connected)
+     }
+ }

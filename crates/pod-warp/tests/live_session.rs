@@ -1,6 +1,7 @@
 //! A session that comes back, its TCP probe and its exit (podnet's
 //! `src/warp/live.rs` and `src/warp/exit.rs`, T-339) against the stand-in
-//! API and the stand-in edge on the loopback.
+//! API and the stand-in edge on the loopback; an idle session whose proxy
+//! ended its far side comes back with no packet of a client.
 
 mod common;
 
@@ -25,6 +26,15 @@ const TRACE: &str = "fl=1\nh=one.one.one.one\nip=104.28.0.9\ncolo=AMS\nloc=NL\nw
 /// The stand-in API, the edge with an echo route and a trace on port 443,
 /// a registered device, and the TLS client that pins the key of the trace.
 async fn world() -> (Edge, Arc<Warp>, Arc<rustls::ClientConfig>, stand::Stand) {
+    let (edge, warp, tls, served, _) = world_with(None).await;
+    (edge, warp, tls, served)
+}
+
+/// [`world`], with the doors behind a [`HalfOpen`] proxy when `keepalive`
+/// is given, and that interval of the liveness check of a session.
+async fn world_with(
+    keepalive: Option<Duration>,
+) -> (Edge, Arc<Warp>, Arc<rustls::ClientConfig>, stand::Stand, Option<HalfOpen>) {
     let echo = edge::echo_server().await;
     let (trace, tls) = trace_server().await;
     let api = stand::warp::Api::new("", "192.0.2.1", "2001:db8::1");
@@ -32,10 +42,95 @@ async fn world() -> (Edge, Arc<Warp>, Arc<rustls::ClientConfig>, stand::Stand) {
     let edge = Edge::start(api.clone(), routes).await;
     api.serve_key(&edge.pem());
     let served = stand::http(api.handler()).unwrap();
-    let moved = common::Moved::new(vec![(edge::door_v4(), edge.addr), (edge::door_v6(), edge.addr)]);
-    let (settings, _) = common::settings(&format!("http://{}", served.addr()), moved);
+    let proxy = match keepalive {
+        Some(_) => Some(HalfOpen::start(edge.addr).await),
+        None => None,
+    };
+    let door = proxy.as_ref().map_or(edge.addr, |p| p.addr);
+    let moved = common::Moved::new(vec![(edge::door_v4(), door), (edge::door_v6(), door)]);
+    let (mut settings, _) = common::settings(&format!("http://{}", served.addr()), moved);
+    if let Some(every) = keepalive {
+        settings.net.keepalive = every;
+    }
     let warp = Warp::register(settings).await.unwrap();
-    (edge, Arc::new(warp), tls, served)
+    (edge, Arc::new(warp), tls, served, proxy)
+}
+
+/// A TCP proxy in front of the doors that a test cuts, as podnet's CONNECT
+/// proxy that reset its far side (PodUtils/podnet#802): the cut ends the
+/// far side of each connection open at that time, keeps the side of the
+/// client open with nothing to read, and resets it at the first byte that
+/// the client writes. A connection after the cut is not cut.
+struct HalfOpen {
+    addr: SocketAddr,
+    cut: tokio::sync::watch::Sender<u32>,
+    /// The bytes that a client wrote to a cut connection.
+    written_after: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl HalfOpen {
+    async fn start(far: SocketAddr) -> HalfOpen {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (cut, cuts) = tokio::sync::watch::channel(0u32);
+        let written_after = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let written = written_after.clone();
+        tokio::spawn(async move {
+            loop {
+                let client = common::accept(&listener).await;
+                let (mut cuts, written) = (cuts.clone(), written.clone());
+                cuts.mark_unchanged();
+                tokio::spawn(async move {
+                    let Ok(far) = tokio::net::TcpStream::connect(far).await else { return };
+                    let Some(client) = relay(client, far, &mut cuts).await else { return };
+                    held_until_written(client, &written).await;
+                });
+            }
+        });
+        HalfOpen { addr, cut, written_after }
+    }
+
+    /// Cut each connection that is open now.
+    fn cut(&self) {
+        self.cut.send_modify(|n| *n += 1);
+    }
+}
+
+/// The bytes of each side to the other, until a side ends (None) or the
+/// cut comes (the client's side, with the far side ended).
+async fn relay(
+    mut client: tokio::net::TcpStream,
+    mut far: tokio::net::TcpStream,
+    cuts: &mut tokio::sync::watch::Receiver<u32>,
+) -> Option<tokio::net::TcpStream> {
+    let (mut up, mut down) = ([0u8; 16384], [0u8; 16384]);
+    loop {
+        tokio::select! {
+            n = client.read(&mut up) => match n {
+                Ok(n) if n > 0 => far.write_all(&up[..n]).await.ok()?,
+                _ => return None,
+            },
+            n = far.read(&mut down) => match n {
+                Ok(n) if n > 0 => client.write_all(&down[..n]).await.ok()?,
+                _ => return None,
+            },
+            _ = cuts.changed() => {
+                let _ = far.set_zero_linger();
+                drop(far);
+                return Some(client);
+            }
+        }
+    }
+}
+
+/// Hold the client's side of a cut connection, then reset it at the first
+/// byte that the client writes.
+async fn held_until_written(mut client: tokio::net::TcpStream, written: &std::sync::atomic::AtomicUsize) {
+    let mut byte = [0u8; 1];
+    if let Ok(n) = client.read(&mut byte).await {
+        written.fetch_add(n, std::sync::atomic::Ordering::SeqCst);
+    }
+    let _ = client.set_zero_linger();
 }
 
 /// An HTTPS server of the trace on the loopback with a key of its own, and
@@ -146,4 +241,27 @@ async fn the_exit_of_a_session_is_read_from_the_trace() {
     assert_eq!(exit.loc.as_deref(), Some("NL"));
     assert_eq!(exit.ip.as_deref(), Some("104.28.0.9"));
     assert_eq!(exit.warp.as_deref(), Some("on"));
+}
+
+/// PodUtils/podnet#802, ask 1: a proxy ends the far side of an idle
+/// session and keeps the side of the client open. The PING of the idle
+/// session finds it: the session closes, and `Live` opens a new one with
+/// no packet of a client.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_idle_session_that_a_proxy_cut_comes_back_with_no_packet_of_a_client() {
+    pod_testkit::need_loopback!();
+    let every = Duration::from_millis(200);
+    let (edge, warp, _, _served, proxy) = world_with(Some(every)).await;
+    let proxy = proxy.expect("the proxy");
+    let settings = LiveSettings { base: Duration::from_millis(50), probe: None, ..LiveSettings::default() };
+    let live: Arc<Live<WarpNet>> = warp.connect_live(&settings).await.unwrap();
+    let first = live.get().await.unwrap();
+    let mut changes = live.report();
+    proxy.cut();
+    tokio::time::timeout(LIMIT, changes.changed()).await.expect("a new session with no client").unwrap();
+    assert!(first.is_closed());
+    assert!(proxy.written_after.load(std::sync::atomic::Ordering::SeqCst) > 0, "the session wrote after the cut");
+    assert_eq!((live.reconnects(), edge.tunnels()), (1, 2));
+    let next = live.get().await.unwrap();
+    echo_through(next.as_ref()).await;
 }

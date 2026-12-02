@@ -1,14 +1,16 @@
+diff --git a/crates/pod-derp/src/far.rs b/crates/pod-derp/src/far.rs
+index 865ac73..ff8ab42 100644
 --- a/crates/pod-derp/src/far.rs
 +++ b/crates/pod-derp/src/far.rs
-@@ -138,7 +138,10 @@ where
-         let node = Node { secret: secret.clone(), server: server.clone(), dial: dial.clone(), events, names };
-         match connect(&node).await {
-             Ok(conn) => return (Some((server.clone(), conn)), missed),
--            Err(why) => missed.push(format!("{server} answered its probe, then its handshake failed: {why}")),
-+            Err(why) => {
-+                missed.push(format!("{server} answered its probe, then its handshake failed: {why}"));
+@@ -150,9 +150,8 @@ where
+                 let at_proxy = super::servers::at_proxy(&why);
+                 let why = without_server(server, &why.to_string());
+                 let why = format!("{server} answered its probe, then its handshake failed: {why}");
+-                if misses.add(server, Unanswered { why, at_proxy }, left) {
+-                    break;
+-                }
++                misses.add(server, Unanswered { why, at_proxy }, left);
 +                break;
-+            }
+             }
          }
      }
-     (None, missed)

@@ -125,6 +125,34 @@ impl DialError {
     }
 }
 
+impl DialError {
+    /// True when the proxy itself failed (its setting, its connection, its
+    /// protocol, its command, its time limit): each target through it fails
+    /// the same way. A refusal of one target (`ProxyRefused`) is not.
+    pub fn at_proxy(&self) -> bool {
+        matches!(
+            self,
+            DialError::BadProxy(_)
+                | DialError::ProxyUnreachable { .. }
+                | DialError::ProxyProtocol { .. }
+                | DialError::ProxyExited { .. }
+                | DialError::Timeout { stage: Stage::Proxy, .. }
+        )
+    }
+
+    /// The error of a dial in the causes of `failure`, when one is.
+    pub fn of_failure(failure: &Failure) -> Option<&DialError> {
+        let mut next = std::error::Error::source(failure);
+        while let Some(e) = next {
+            if let Some(dial) = e.downcast_ref::<DialError>() {
+                return Some(dial);
+            }
+            next = e.source();
+        }
+        None
+    }
+}
+
 /// The failure of a dial, with the error as its cause: [`Cut::of_failure`]
 /// and a downcast read it back.
 impl From<DialError> for Failure {
@@ -177,6 +205,21 @@ mod tests {
         );
         let quiet = DialError::ProxyExited { word: String::new(), status: "3".into(), said: String::new() };
         assert_eq!(quiet.to_string(), "the proxy command exited 3 before it answered");
+    }
+
+    /// The proxy itself failed: each target through it fails the same way.
+    #[test]
+    fn a_failure_of_the_proxy_itself_is_told_from_a_refusal_of_a_target() {
+        let unreachable = DialError::ProxyUnreachable { proxy: "p:1".into(), detail: "refused".into() };
+        let late = DialError::Timeout { step: "the proxy".into(), after: Duration::ZERO, stage: Stage::Proxy };
+        let refused =
+            DialError::ProxyRefused { proxy: "p:1".into(), target: "t:2".into(), status: 403, reason: "".into() };
+        let connect = DialError::Connect { target: "t:2".into(), detail: "d".into(), cut: None, kind: None };
+        assert!(unreachable.at_proxy() && late.at_proxy() && DialError::BadProxy("x".into()).at_proxy());
+        assert!(!refused.at_proxy() && !connect.at_proxy());
+        let wrapped = Failure::caused(Stage::Proxy, Class::Unavailable, "GET https://x/", Failure::from(unreachable));
+        assert!(DialError::of_failure(&wrapped).is_some_and(DialError::at_proxy));
+        assert!(DialError::of_failure(&Failure::new(Stage::Tls, Class::Timeout, "t")).is_none());
     }
 
     /// A detail that says the words of the error already is not said

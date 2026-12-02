@@ -2904,7 +2904,7 @@ cargo test -p pod-egress --all-features --test shadowsocks
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2928,6 +2928,27 @@ Answer PodUtils/podnet#800 with the tag.
 ```sh
 cargo test -p pod-derp --all-features
 ```
+
+## Done
+
+2026-12-02, commit 876bcc6. `far::home` and `servers::home` end the
+search at the first failure of the proxy itself, in a probe or in the dial
+of the handshake (`DialError::at_proxy` of `pod-proxy`: the setting, the
+connection, the protocol, the command or the time limit of the proxy; a
+refusal of one target is not), and add the note "N other servers not
+tried: each one goes through the same proxy". The causes are grouped
+(`servers::Misses`, `pod_proxy::grouped_texts`): `SERVER: CAUSE`, or
+`N servers (A, B, ...): CAUSE`. A probe of `far::home` gives an error that
+is `Into<servers::Unanswered>` (`why`, `at_proxy`); a `String` stays
+accepted. `servers::answers` gives `Unanswered` with the flag of the
+proxy. Tests (`crates/pod-derp/tests/derp_home.rs`):
+`a_proxy_that_refuses_ends_the_search_after_one_probe`,
+`a_proxy_that_refuses_the_handshake_ends_the_search`,
+`a_cause_that_comes_again_is_said_once_with_its_servers` (3 passed);
+`pod_proxy` `error::tests::a_failure_of_the_proxy_itself_is_told_from_a_refusal_of_a_target`.
+Plant `derp-home-tries-each-after-the-proxy` is caught (run by hand);
+`derp-home-stops-at-refusal` follows the new loop and is caught.
+`cargo test -p pod-derp --all-features`: each target passed.
 
 # T-1691: `pod-egress`: `ForwarderError::line` carries "(os error N)" (PodUtils/podssh#368, ask 1)
 

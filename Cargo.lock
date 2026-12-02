@@ -4711,6 +4711,7 @@ dependencies = [
  "pod-proxy",
  "pod-services",
  "pod-session",
+ "pod-testkit",
  "pod-tls",
  "pod-ws",
  "rustls",

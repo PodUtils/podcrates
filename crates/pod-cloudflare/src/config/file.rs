@@ -373,7 +373,7 @@ pub fn load_file_with(path: &std::path::Path, report: &pod_core::Report) -> Resu
         if !(1..=8).contains(&ha) {
             bail!(Stage::Host, Class::Config, "{}: ha-connections: {ha} is not from 1 to 8", path.display());
         }
-        config.ha_connections = ha;
+        config.ha_connections = Some(ha);
     }
     Ok(config)
 }
