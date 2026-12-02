@@ -5038,4 +5038,4 @@ sh scripts/agent/check.sh
 
 ## Done
 
-2026-12-02, commit PENDING. `python3 -I scripts/issue-sync.py --self-test` runs in the `paths` group of `scripts/agent/check.sh` and in the step "The sync of the issues" of the lint job of `ci.yml`. The scan of the other `--self-test` of `scripts/` found each one in a check already.
+2026-12-02, commit 5008540. `python3 -I scripts/issue-sync.py --self-test` runs in the `paths` group of `scripts/agent/check.sh` and in the step "The sync of the issues" of the lint job of `ci.yml`. The scan of the other `--self-test` of `scripts/` found each one in a check already.

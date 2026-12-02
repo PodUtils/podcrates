@@ -9175,7 +9175,7 @@ cargo test -p pod-ws -p pod-derp --all-features
 
 ## Done
 
-2026-12-02, commit PENDING. `ConnectError::source` gives the `DialError` of `ConnectError::Dial` (C1061). `Display` stays: `Failure::chain` does not repeat a cause whose text is in the text before it. Test: `a_dial_error_is_the_source_of_the_connect_error` (`crates/pod-ws/src/client/cut_tests.rs`): `Cut::of_failure` and `DialError::of_failure` find the dial. Left: the arm of `ConnectError` in `pod_derp::servers::at_proxy` is redundant now; the file is outside this work.
+2026-12-02, commit 5008540. `ConnectError::source` gives the `DialError` of `ConnectError::Dial` (C1061). `Display` stays: `Failure::chain` does not repeat a cause whose text is in the text before it. Test: `a_dial_error_is_the_source_of_the_connect_error` (`crates/pod-ws/src/client/cut_tests.rs`): `Cut::of_failure` and `DialError::of_failure` find the dial. Left: the arm of `ConnectError` in `pod_derp::servers::at_proxy` is redundant now; the file is outside this work.
 
 # T-1862: `pod-tls`: the key exchange group secp384r1 in the provider, for the wormhole servers of Least Authority (PodUtils/podssh#376)
 
