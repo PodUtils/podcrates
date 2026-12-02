@@ -507,7 +507,7 @@ cargo test -p pod-services-watch --all-features --test watches data
 **Milestone:** M6
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -539,6 +539,10 @@ and podos published `kernels-20261202-656c3b3`. The catalog has the old
 cargo test -p pod-services --all-features
 ```
 
+## Done
+
+2026-12-02, commit `f654515`. `static-pkgs-qemu` pins the release `qemu-11.1.3.1` (its four endpoints of an x86_64 host with new paths, sums and lengths; `qemu-img` keeps its bytes) and the new facts `qboot-member`, `qboot-sha256`, `qboot-bytes`. New services: `static-pkgs-qemu-user` (the 9 qemu-user emulators), `static-pkgs-qemu-system` (`qemu-system-riscv64`, `-loongarch64`, `-ppc64`, `-s390x`), each for `-amd64` and `-arm64`; `static-pkgs-node` (`node-26.14.0`, `node-amd64` and `node-arm64`, with `v8`, `jspi`, `memory64`); `podos-kernels` (the 11 files of `kernels-20261202-656c3b3` of PodUtils/podos). The split into three qemu services is call C1051: `scripts/ci/static-qemu.sh` fetches each endpoint of `static-pkgs-qemu` into one `bin/`. Each archive and each file was downloaded and its SHA-256 and length equal its line in `SHA256SUMS` and the digest of the release API (and the subject of the attestation of static-pkgs); each binary is static (`scripts/check-static.sh`, 31 binaries) and each qemu binary holds the text `version 11.1.3`. Not verified here: the signature of the attestations, and a run of any binary. The podos release is a prerelease of GitHub with no attestation. Each endpoint has a watch `http-sha256`. Tests: `crates/pod-services/tests/podvm.rs` (`the_static_qemu_is_11_1_3_with_the_migration_of_nvme`, `the_qemu_user_and_the_foreign_guests_have_each_host`, `the_static_node_is_26_14_0_for_each_host`, `the_kernels_of_podos_are_of_one_release`); the README rows and the count of the tests (16; it said 11, a fix in place).
+
 # T-1864: `scripts/test-machine.sh`: the usage names `OWNER/REPO#N`, a word that the placeholder check of podvm flags (PodUtils/podvm#723)
 
 **Source:** PodUtils/podvm#723 (COORD-280 of podvm, the take of COORD-161; author of the team).
@@ -546,7 +550,7 @@ cargo test -p pod-services --all-features
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -569,3 +573,7 @@ COORD-161 (#287).
 ```sh
 sh scripts/test-machine.sh --self-test
 ```
+
+## Done
+
+2026-12-02, commit `6927902`. `scripts/test-machine.sh` writes `OWNER/NAME#N`, `--repo OWNER/NAME@REF` and `--open OWNER/NAME` in its usage, and `OWNER/NAME#N` in the errors of `wait`, `send` and `release`; `docs/session-protocol.md` item 7 follows (`--repo`, `release`). `scripts/test-machine-test.sh` checks the two errors of `wait` and that the script names no `OWNER/REPO`; with the old words it fails 3 checks. `sh scripts/test-machine.sh --self-test` passes; `shellcheck -x` is clean; 499 and 202 lines. SHA-256: `test-machine.sh` `85c8029bba1d8ae13a34047f8e36c4e07c0c707382c4e15437b5e909a58c588f`, `test-machine-test.sh` `703ceb798ff3cc4828ab1c10c5b97654e84663c1b73d0c7975b59fee3b31c057`. The amendment of COORD-161 (#287) is for the lead at the merge commit.

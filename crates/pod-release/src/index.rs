@@ -35,10 +35,7 @@ pub struct Index {
     /// static-pkgs, as `qemu-11.1.3.1`: at most 64 characters, no `..`.
     #[cfg_attr(
         any(test, feature = "schema"),
-        schemars(
-            regex(pattern = r"^([v0-9][0-9A-Za-z.+-]*|[a-z][a-z0-9-]*-[0-9][0-9A-Za-z.+-]*)$"),
-            length(max = 64)
-        )
+        schemars(regex(pattern = r"^([v0-9][0-9A-Za-z.+-]*|[a-z][a-z0-9-]*-[0-9][0-9A-Za-z.+-]*)$"), length(max = 64))
     )]
     pub version: String,
     /// The time of the release in UTC, `YYYY-MM-DDTHH:MM:SSZ`.

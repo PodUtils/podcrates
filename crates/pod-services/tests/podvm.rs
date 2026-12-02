@@ -105,7 +105,8 @@ fn each_sum_of_a_guest_image_is_a_sha256() {
             "fedora-virtio-win",
             "freedos-image",
             "microsoft-validationos",
-            "microsoft-windows-eval"
+            "microsoft-windows-eval",
+            "podos-kernels"
         ]
     );
     for id in ids {
@@ -301,11 +302,12 @@ fn holds_each_host(id: &str, files: &[&str]) {
     assert_eq!(s.text("release"), Some("qemu-11.1.3.1"), "{id}");
     assert_eq!(s.text("version"), Some("11.1.3"), "{id}");
     let mut names = Vec::new();
-    for file in files {
-        for host in ["amd64", "arm64"] {
+    for host in ["amd64", "arm64"] {
+        for file in files {
             let name = format!("{}-{host}", file.replace('_', "-"));
             let e = s.endpoint(&name).unwrap_or_else(|| panic!("{id}: no endpoint {name}"));
-            let path = format!("/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/{file}-11.1.3.1-linux-{host}.tar.gz");
+            let path =
+                format!("/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/{file}-11.1.3.1-linux-{host}.tar.gz");
             assert_eq!((e.host(), e.path()), ("github.com", Some(path.as_str())), "{name}");
             assert!(s.text(&format!("{name}-sha256")).is_some_and(is_sha256), "{name}");
             assert!(s.int(&format!("{name}-bytes")).is_some_and(|b| b > 1_000_000), "{name}");
@@ -329,7 +331,10 @@ fn the_qemu_user_and_the_foreign_guests_have_each_host() {
     let system = ["qemu-system-riscv64", "qemu-system-loongarch64", "qemu-system-ppc64", "qemu-system-s390x"];
     holds_each_host("static-pkgs-qemu-system", &system);
     let u = service("static-pkgs-qemu-user");
-    assert_eq!(u.text("qemu-aarch64-arm64-sha256"), Some("ca4ebed84b463f552103631801e777987347d070a3b4698e0a6a2f944adb5486"));
+    assert_eq!(
+        u.text("qemu-aarch64-arm64-sha256"),
+        Some("ca4ebed84b463f552103631801e777987347d070a3b4698e0a6a2f944adb5486")
+    );
     assert_eq!(u.int("qemu-aarch64-arm64-bytes"), Some(2_128_328));
     let g = service("static-pkgs-qemu-system");
     assert_eq!(
