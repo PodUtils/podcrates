@@ -184,7 +184,8 @@ fn the_crontab_gets_the_lines_of_the_name_and_loses_them_again() {
 }
 
 /// A name of `Unit::NAME_MAX` bytes renders for each manager; one byte more
-/// is a usage fault. A secret name keeps its bound of 64.
+/// is a usage fault, for the state directory too. A secret name keeps its
+/// bound of 64.
 #[test]
 fn a_long_name_renders_for_each_manager_up_to_its_bound() {
     let long = |n: usize| format!("podssh-node-{}", "a".repeat(n - "podssh-node-".len()));
@@ -212,7 +213,20 @@ fn a_long_name_renders_for_each_manager_up_to_its_bound() {
     assert_eq!(label.check().expect_err("a long label").class, pod_core::Class::Usage);
     let secret = podrunner().secret_file(&"s".repeat(65), Path::new("/etc/x/token"), "TOKEN_FILE");
     assert_eq!(secret.check().expect_err("a secret name of 65 bytes").class, pod_core::Class::Usage);
-    let mut state = podrunner();
-    state.state_dir = Some("d".repeat(65));
-    assert_eq!(state.check().expect_err("a state directory of 65 bytes").class, pod_core::Class::Usage);
+    let mut over = podrunner();
+    over.state_dir = Some("d".repeat(Unit::NAME_MAX + 1));
+    assert_eq!(over.check().expect_err("a state directory past the bound").class, pod_core::Class::Usage);
+}
+
+/// The state directory takes each name that the unit takes, so that a unit
+/// with `StateDirectory=` of its own name of [`Unit::NAME_MAX`] bytes
+/// renders (PodUtils/podssh#369, ask 2).
+#[test]
+fn a_state_directory_takes_the_bound_of_the_name() {
+    let mut unit = podrunner();
+    unit.name = format!("podssh-node-{}", "a".repeat(Unit::NAME_MAX - "podssh-node-".len()));
+    unit.state_dir = Some(unit.name.clone());
+    unit.check().unwrap_or_else(|e| panic!("a state directory of {} bytes: {e}", Unit::NAME_MAX));
+    let text = systemd::render(&unit).unwrap();
+    assert!(text.contains(&format!("StateDirectory={}", unit.name)), "{text}");
 }

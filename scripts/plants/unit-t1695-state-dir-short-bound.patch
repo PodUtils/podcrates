@@ -1,0 +1,13 @@
+diff --git a/crates/pod-unit/src/model.rs b/crates/pod-unit/src/model.rs
+index b1219ea..31d33e6 100644
+--- a/crates/pod-unit/src/model.rs
++++ b/crates/pod-unit/src/model.rs
+@@ -305,7 +305,7 @@ impl Unit {
+         }
+         if let Some(state) = &self.state_dir {
+             // `StateDirectory=` is often the name of the unit: one bound.
+-            name_ok("the state directory", state, b"_.-", Unit::NAME_MAX)?;
++            name_ok("the state directory", state, b"_.-", NAME_SHORT)?;
+         }
+         for (what, word) in self.words() {
+             if word.chars().any(char::is_control) {

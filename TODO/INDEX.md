@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1183 entries: 220 open, 31 partial, 6 blocked, 926 done.**
+**1183 entries: 219 open, 31 partial, 6 blocked, 927 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 8 | 9 | 0 | 270 | 287 |
 | P2 | 109 | 11 | 4 | 492 | 616 |
-| P3 | 103 | 11 | 2 | 162 | 278 |
-| **All** | 220 | 31 | 6 | 926 | 1183 |
+| P3 | 102 | 11 | 2 | 163 | 278 |
+| **All** | 219 | 31 | 6 | 927 | 1183 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1209,7 +1209,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1692](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2) |
 | [T-1693](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3) |
 | [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
-| [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
+| [T-1695](fleet.md) | P3 | S | M8 | defect | done | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
 | [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
 | [T-1697](foundation.md) | P1 | S | M0 | feature | done | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |
 | [T-1698](foundation.md) | P1 | S | M5 | feature | done | the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3) |
