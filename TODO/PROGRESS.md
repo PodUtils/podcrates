@@ -106,9 +106,7 @@ podnet's, then podssh's:
   `runsc`, PodUtils/podvm#604);
   T-1391 (a pinned static `mkfs.erofs`, PodUtils/podvm#668, COORD-251);
   T-1321 (a C backend of `pod-gzip`, measured); T-1522 (podvm's writer of a read-only ext4 disk);
-  T-1674 (PodUtils/podvm#701),
-  T-1673 (#698), T-1675 (#703); T-1810 (#705); T-1732
-  (#719, ask 3).
+  T-1675 (PodUtils/podvm#703); T-1732 (#719, ask 3); T-1895, T-1896.
 - podnet: T-502 (a headscale harness in podcrates, from podssh's
   `ts-headscale`; PodUtils/podnet#760, COORD-130); T-1451 (`Offer::fit` of
   `pod-relay` takes `Settings::under_cap`), T-1450 (the record heads against
