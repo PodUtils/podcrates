@@ -145,7 +145,7 @@ async fn a_redirect_from_https_to_http_is_refused() {
     let request = get(url).trust(served.trust.clone()).redirects(5);
     let dialer = Dialer::new(Settings::new("podvm", ProxyChoice::Direct), Arc::new(pins()));
     let failed = Client::new(served.context.clone(), Arc::new(dialer)).send(request).await.unwrap_err();
-    let text = failed.text();
+    let text = failed.chain();
     assert!(text.contains("a redirect from https:// to http:// is refused"), "{text}");
     assert!(text.ends_with("to http://relay.test:1/x"), "{text}");
 }
@@ -156,7 +156,7 @@ async fn more_redirects_than_the_bound_is_an_error() {
     let (port, _heads) = origin(vec![to(302, "/1"), to(302, "/2"), to(302, "/3?t=x"), OK.into()]);
     let request = get(format!("http://127.0.0.1:{port}/")).redirects(2);
     let failed = client(System::new()).send(request).await.unwrap_err();
-    let text = failed.text();
+    let text = failed.chain();
     assert!(text.contains("more than 2 redirects; the last one to http://127.0.0.1:"), "{text}");
     assert!(text.ends_with("/3"), "{text}");
 }

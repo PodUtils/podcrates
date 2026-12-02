@@ -175,7 +175,13 @@ async fn a_request_takes_its_own_way_out_and_its_own_user_agent() {
     let blocked = || Dialer::new(Settings::new("podnet", ProxyChoice::Via(proxy.clone())), Arc::new(System::new()));
     let failed = client(blocked()).send(Request::new("GET", &url)).await.unwrap_err();
     assert_eq!(failed.stage, Stage::Proxy, "{failed}");
-    assert!(failed.text().starts_with(&format!("GET http://name.test:{port}/x: ")), "{failed}");
+    // The request line is the text; the failure of the dial is the cause.
+    assert_eq!(failed.text(), format!("GET http://name.test:{port}/x"));
+    assert!(
+        failed.chain().starts_with(&format!("GET http://name.test:{port}/x: could not reach the proxy ")),
+        "{}",
+        failed.chain()
+    );
     let request = Request::new("GET", &url).header("User-Agent", "other/1").via(Some(Arc::new(pinned())));
     assert_eq!(client(blocked()).send(request).await.expect("an answer").status, 204);
     let (head, _) = seen.await.unwrap();

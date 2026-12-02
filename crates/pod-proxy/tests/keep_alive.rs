@@ -165,7 +165,7 @@ async fn a_post_on_a_stale_connection_does_not_go_again() {
     let post = || Request::new("POST", url(&kept, "/p")).json("{}").timeout(pod_testkit::host::scaled(WAIT));
     assert_eq!(client.send(post()).await.expect("an answer").text(), "c1r1");
     let failed = client.send(post()).await.unwrap_err();
-    assert!(failed.text().ends_with("the connection closed before the response headers ended"), "{failed}");
+    assert!(failed.chain().ends_with("the connection closed before the response headers ended"), "{}", failed.chain());
     assert_eq!(kept.accepted(), 1);
 }
 

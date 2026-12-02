@@ -348,7 +348,10 @@ async fn within<T>(request: &Request, work: impl Future<Output = Result<T, Failu
     step::tracked(async {
         match tokio::time::timeout(limit, work).await {
             Ok(Ok(done)) => Ok(done),
-            Ok(Err(e)) => Err(Failure::caused(e.stage, e.class, pod_core::failure::lead(&what, e.text()), e)),
+            // The request line is the step; the failure of the step is the
+            // cause, with its own words.
+            Ok(Err(e)) if pod_core::failure::lead(&what, e.text()) == e.text() => Err(e),
+            Ok(Err(e)) => Err(Failure::caused(e.stage, e.class, what, e)),
             Err(_) => Err(match step::now() {
                 Stage::Tls => Failure::new(
                     Stage::Tls,

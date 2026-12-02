@@ -48,7 +48,7 @@ impl Client {
             drop(answer);
             let hop = hop(request, next, &first)?;
             answer = self.open(&hop, bounds).await.map_err(|e| {
-                let text = format!("redirected to {}: {}", without_query(&hop.url), e.text());
+                let text = format!("redirected to {}", without_query(&hop.url));
                 Failure::caused(e.stage, e.class, text, e)
             })?;
         }
