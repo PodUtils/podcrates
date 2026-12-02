@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1210 entries: 181 open, 32 partial, 7 blocked, 990 done.**
+**1211 entries: 178 open, 32 partial, 7 blocked, 994 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 278 | 292 |
-| P2 | 77 | 11 | 5 | 528 | 621 |
-| P3 | 99 | 12 | 2 | 182 | 295 |
-| **All** | 181 | 32 | 7 | 990 | 1210 |
+| P2 | 74 | 11 | 5 | 531 | 621 |
+| P3 | 99 | 12 | 2 | 183 | 296 |
+| **All** | 178 | 32 | 7 | 994 | 1211 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -820,7 +820,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-938](upkeep.md) | P2 | S | M5 | defect | partial | The riscv64 job of `nightly.yml` meets its limit of 90 minutes |
 | [T-939](relay.md) | P2 | M | M2 | defect | done | `pod-iroh` with `pod-session`: after a new address of the client on the relay-only path, no end resumes, and the bytes in flight are never sent again (PodUtils/podssh#283, ask 4) |
 | [T-940](fleet.md) | P2 | S | M8 | feature | open | `pod-job`: a fuzz target for one line of the source wire |
-| [T-941](foundation.md) | P2 | S | M0 | feature | open | `pod-core`: a lock of a file that other programs read, which on Windows refuses no reader (PodUtils/podssh#319) |
+| [T-941](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: a lock of a file that other programs read, which on Windows refuses no reader (PodUtils/podssh#319) |
 | [T-942](relay.md) | P3 | S | M0 | defect | open | `pod-relay`: a kept offer of the layer loses `forward.liveness` |
 | [T-943](upkeep.md) | P2 | S | M5 | defect | done | The static job of `aarch64-apple-darwin` in `ci.yml` gets no runner, four runs in a row |
 | [T-944](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the head of a payload cannot give a `PT_INTERP` path that lies past it, so Fedora 42's programs do not run on the userland rung (PodUtils/podvm#589) |
@@ -1029,7 +1029,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1325](upkeep.md) | P2 | S | M5 | defect | partial | `ci.yml`: the job `static (aarch64-apple-darwin, macos-15-intel)` met its limit of 40 minutes in "Build the probe" |
 | [T-1326](upkeep.md) | P3 | S | M5 | chore | done | Three readers of the fields after the name in `/proc/PID/stat`: `pod-hostprobe`, `pod-supervise` and `pod-enter` |
 | [T-1339](fleet.md) | P2 | S | M8 | chore | done | `pod-tpm`: the fuzz targets of the response reader and of the key file reader, and a plant for each bound of T-1217 and T-1219 |
-| [T-1340](fleet.md) | P2 | M | M8 | measurement | open | `pod-tpm`: a key file that the crate writes loads and signs in tpm2-openssl and in go-tpm-keyfiles against swtpm |
+| [T-1340](fleet.md) | P2 | M | M8 | measurement | done | `pod-tpm`: a key file that the crate writes loads and signs in tpm2-openssl and in go-tpm-keyfiles against swtpm |
 | [T-1343](upkeep.md) | P2 | M | M5 | feature | partial | `pod-core`: one temp directory and one temp file with a random name (PodUtils/podnet#711, lesson 5 of PodUtils/podvm#567) |
 | [T-1347](relay.md) | P3 | S | M2 | chore | open | `pod-h2`: a command that reproduces the need of each patch of `vendor/patches/h2/`, and the check of each h2 release |
 | [T-1351](adapters.md) | P3 | M | M3 | defect | done | `pod-cloudflare`, `pod-core`, `pod-proxy`: a failure whose text holds the words of its typed cause says them two times to a reader that joins the chain |
@@ -1235,8 +1235,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1780](fleet.md) | P2 | S | M8 | defect | done | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
 | [T-1810](podvm.md) | P3 | S | M6 | feature | done | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
 | [T-1830](transport.md) | P3 | S | M1 | defect | done | `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O |
-| [T-1840](transport.md) | P2 | S | M1 | feature | open | `pod-proxy`: `DialError::Resolve` keeps the line of the resolver and drops its typed cause, so the kinds of `pod_dns::Unresolved` do not reach a consumer that dials |
-| [T-1841](fleet.md) | P3 | S | M8 | chore | open | `scripts/ci/tpm-tests.sh` does not ask for the lines of the owner's password (T-1381), and the test of the simulator of the reference did not run |
+| [T-1840](transport.md) | P2 | S | M1 | feature | done | `pod-proxy`: `DialError::Resolve` keeps the line of the resolver and drops its typed cause, so the kinds of `pod_dns::Unresolved` do not reach a consumer that dials |
+| [T-1841](fleet.md) | P3 | S | M8 | chore | done | `scripts/ci/tpm-tests.sh` does not ask for the lines of the owner's password (T-1381), and the test of the simulator of the reference did not run |
 | [T-1850](foundation.md) | P3 | S | M5 | defect | done | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
 | [T-1860](services.md) | P1 | M | M6 | feature | done | `pod-services`: static-pkgs `qemu-11.1.3.1` (the qemu-user emulators and the foreign guests), the service `static-pkgs-node` and the service `podos-kernels` (PodUtils/podvm#720) |
 | [T-1861](fleet.md) | P1 | S | M5 | feature | done | `pod-release` and the release index: the release tags `NAME-VERSION` of static-pkgs (PodUtils/static-pkgs#3) |
@@ -1257,3 +1257,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1912](podvm.md) | P3 | M | M6 | feature | open | `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part) |
 | [T-1915](services.md) | P3 | S | M5 | chore | open | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
+| [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |

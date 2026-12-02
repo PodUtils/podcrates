@@ -9416,7 +9416,7 @@ passed; clippy clean.
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9453,3 +9453,8 @@ HTTPS downcasts the kind `NotAsked`. A plant.
 cargo test -p pod-proxy --all-features
 cargo test -p pod-dns --all-features
 ```
+
+## Done
+
+2026-12-02, commit fbc8fa3. `pod-proxy`: `DialError::Resolve` has the field `cause: Option<TypedCause>`; `DialError::resolve(host, failure)` keeps the chain of the failure as the line and its innermost typed cause (`Failure::into_root`); `DialError::cause()` gives it. The dial (`race.rs`) and the two resolutions of `socks5://` call it. `TypedCause` is an `Arc` of the error (`get`, `downcast_ref`), equal by its words, so `DialError` stays `Clone`, `PartialEq` and `Eq`. The cause is not the `source` of the error (C1069): the line holds its words, and a join of the chain says them once. `pod-dns`: `Unresolved::of_error(error)` finds the kinds in a chain, also through the cause of a `DialError`. `pod-ws`: `dial_error` and `plain::loopback_tcp` keep the typed cause. The `Display` does not change.
+Tests: `error::tests::a_resolve_error_keeps_the_typed_cause_of_the_resolver` (`pod-proxy`, the error of I/O of the system resolver); `resolver::tests::a_dial_keeps_the_kinds_of_a_name_that_did_not_resolve` (`pod-dns`: a dial of `pod_proxy::Dialer` with the resolver of `pod-dns` and no DNS over HTTPS downcasts the kind `NotAsked`; `Unresolved::of_error` of `Failure::from(err)` finds it; the join says the line once). Plant `proxy-resolve-drops-its-cause`: caught (run by hand). `cargo test -p pod-proxy -p pod-dns -p pod-ws --all-features`: 0 failed. `cargo clippy -p pod-proxy -p pod-dns -p pod-ws --all-targets --all-features -- -D warnings`: clean. podssh and podnet construct no `DialError::Resolve` and match none (their clones at the newest commit); podssh can read `Unresolved::of_error` in place of the text "DNS over HTTPS: " of `podssh-ws/src/text.rs`.

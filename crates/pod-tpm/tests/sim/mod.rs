@@ -45,7 +45,7 @@ fn program(var: &str, name: &str) -> Option<PathBuf> {
 
 /// The program, or `None` with the line of the skip; a skip under
 /// `var=required` is a failure.
-fn found(var: &str, name: &str) -> Option<PathBuf> {
+pub fn found(var: &str, name: &str) -> Option<PathBuf> {
     let found = program(var, name);
     if found.is_none() {
         let why = format!("this host has no {name} (set {var}_BIN, or put {name} on the path)");
@@ -80,6 +80,13 @@ impl Drop for Simulator {
 }
 
 impl Simulator {
+    /// The socket of the command channel of swtpm, for a tool of another
+    /// party; its control channel is the same path with `.ctrl`, as the
+    /// swtpm TCTI of tpm2-tss asks.
+    pub fn socket(&self) -> PathBuf {
+        self.dir.join("tpm.sock")
+    }
+
     /// The last lines of the log of the simulator, for a failure.
     pub fn log(&self) -> String {
         std::fs::read_to_string(self.dir.join("log")).unwrap_or_default()
@@ -87,8 +94,8 @@ impl Simulator {
 }
 
 /// swtpm with a new state, started (`startup-clear`), and a transport to
-/// its command channel (`Framing::Raw`). `None` when this host has no
-/// swtpm.
+/// its command channel (`Framing::Raw`). Its control channel is on
+/// `SOCKET.ctrl`. `None` when this host has no swtpm.
 pub fn swtpm(tag: &str) -> Option<(Simulator, Socket)> {
     let program = found("POD_TPM_TEST_SWTPM", "swtpm")?;
     let dir = scratch(tag);
@@ -97,6 +104,8 @@ pub fn swtpm(tag: &str) -> Option<(Simulator, Socket)> {
         .args(["socket", "--tpm2", "--flags", "not-need-init,startup-clear"])
         .arg("--server")
         .arg(format!("type=unixio,path={}", socket.display()))
+        .arg("--ctrl")
+        .arg(format!("type=unixio,path={}.ctrl", socket.display()))
         .arg("--tpmstate")
         .arg(format!("dir={}", dir.join("state").display()))
         .stdin(Stdio::null())

@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pod_core::{Class, Connected, Dial, Failure, Stage, Target};
-use pod_proxy::{Cut, DialError, TlsFailure};
+use pod_proxy::{Cut, DialError, TlsFailure, TypedCause};
 use pod_tls::{Context, Trust};
 use tokio::time::Instant;
 
@@ -231,7 +231,10 @@ pub fn dial_error(failure: Failure, target: &Target) -> DialError {
         },
         Class::Usage => DialError::InvalidTarget(failure.text().to_string()),
         Class::Config => DialError::BadProxy(failure.text().to_string()),
-        _ if failure.stage == Stage::Dns => DialError::Resolve { host: target.host(), detail },
+        _ if failure.stage == Stage::Dns => {
+            // The typed cause of the resolver stays (the kinds of `pod_dns::Unresolved`).
+            DialError::Resolve { host: target.host(), detail, cause: failure.into_root().1.map(TypedCause::from) }
+        }
         // The proxy broke: its refusal (with no status that is known), its
         // protocol, or no answer.
         Class::Refused if failure.stage == Stage::Proxy => {

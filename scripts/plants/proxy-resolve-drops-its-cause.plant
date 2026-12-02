@@ -1,0 +1,6 @@
+# The error of a name that did not resolve drops the typed cause of the
+# resolver, as before T-1840; the unit test of the cause must fail.
+ENTRY=T-1840
+GROUP=proxy
+EXPECT='test error::tests::a_resolve_error_keeps_the_typed_cause_of_the_resolver \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-proxy --all-features --lib -- error::tests::a_resolve_error_keeps_the_typed_cause_of_the_resolver'

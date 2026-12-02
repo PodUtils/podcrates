@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::net::TcpStream;
 
 use pod_proxy::env::is_loopback;
-use pod_proxy::{Cut, DialError, authority};
+use pod_proxy::{Cut, DialError, TypedCause, authority};
 
 use crate::client::{ConnectError, WRITE_TIMEOUT, upgrade_carrying};
 use crate::headers::Extra;
@@ -72,7 +72,10 @@ pub async fn loopback_tcp(host: &str, port: u16, timeout: Duration) -> Result<Tc
     let addrs = tokio::time::timeout(timeout, tokio::net::lookup_host((name, port)))
         .await
         .map_err(|_| ConnectError::Timeout { step: "resolving the loopback name", after: timeout })?
-        .map_err(|e| ConnectError::Dial(DialError::Resolve { host: name.to_string(), detail: e.to_string() }))?;
+        .map_err(|e| {
+            let detail = e.to_string();
+            ConnectError::Dial(DialError::Resolve { host: name.to_string(), detail, cause: Some(TypedCause::new(e)) })
+        })?;
     // A name such as `x.localhost` goes through the resolver: only a
     // loopback answer is used, so the token stays on this host.
     let Some(addr) = addrs.into_iter().find(|a| a.ip().is_loopback()) else {

@@ -241,7 +241,7 @@ mod tests {
             let doh = async { Err(Why { kind: Kind::Unreachable, phrase: fold(&reasons) }) };
             let host = "nowhere.invalid";
             let detail = crate::order::resolve_in(&known, host, 80, None, system, doh).await.unwrap_err().to_string();
-            let line = pod_proxy::DialError::Resolve { host: host.into(), detail }.to_string();
+            let line = pod_proxy::DialError::Resolve { host: host.into(), detail, cause: None }.to_string();
             assert!(line.len() <= crate::order::LINE, "{} bytes: {line}", line.len());
             assert!(line.contains("system resolver: Try again") && line.contains("DNS over HTTPS: "), "{line}");
             assert_eq!(line.matches("DNS over HTTPS: ").count(), 1, "{line}");

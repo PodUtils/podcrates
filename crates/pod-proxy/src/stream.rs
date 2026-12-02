@@ -188,7 +188,7 @@ async fn open_carrier(leg: Leg<'_>, proxy: &Proxy) -> Result<Stream, DialError> 
                     after: leg.budget,
                     stage: Stage::Proxy,
                 },
-                DialError::Resolve { host, detail } => {
+                DialError::Resolve { host, detail, .. } => {
                     unreachable(format!("the proxy host {host} does not resolve: {detail}"))
                 }
                 // The proxy is named once, by `ProxyUnreachable`.

@@ -60,7 +60,7 @@ pub(crate) async fn connect_race(
     ask: Option<Result<(), String>>,
 ) -> Result<(TcpStream, Multipath), DialError> {
     let target = authority(host, port);
-    let resolve_error = |e: pod_core::Failure| DialError::Resolve { host: host.to_string(), detail: e.chain() };
+    let resolve_error = |e: pod_core::Failure| DialError::resolve(host, e);
     // The resolver's order: pins, the system resolver, the addresses that
     // carried a session, DNS over HTTPS. A host with a broken resolver but
     // working TCP egress still gets there.

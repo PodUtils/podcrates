@@ -17,7 +17,7 @@ use pod_core::Stage;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use crate::child::or_exited;
-use crate::error::DialError;
+use crate::error::{DialError, TypedCause};
 use crate::host::authority;
 use crate::proxy::{Proxy, ProxyKind};
 use crate::race::{Leg, interleave};
@@ -81,15 +81,12 @@ pub(crate) async fn connect(
     match attempt(leg, app, proxy, target, port).await {
         Err(Some(Step::Reply(ADDRESS_TYPE_NOT_SUPPORTED))) if matches!(target, Target::Name(_)) => {
             // The proxy takes no names: once more, with an address of ours.
-            let addrs = leg
-                .resolve
-                .resolve(host, port, leg.deadline)
-                .await
-                .map_err(|e| DialError::Resolve { host: host.to_string(), detail: e.chain() })?;
-            let addr = interleave(addrs)
-                .first()
-                .map(|a| a.ip())
-                .ok_or_else(|| DialError::Resolve { host: host.to_string(), detail: "no address".into() })?;
+            let addrs = leg.resolve.resolve(host, port, leg.deadline).await.map_err(|e| DialError::resolve(host, e))?;
+            let addr = interleave(addrs).first().map(|a| a.ip()).ok_or_else(|| DialError::Resolve {
+                host: host.to_string(),
+                detail: "no address".into(),
+                cause: None,
+            })?;
             attempt(leg, app, proxy, Target::Addr(addr), port)
                 .await
                 .map_err(|e| failure(proxy, &authority(&addr.to_string(), port), e, leg.budget))
@@ -170,12 +167,16 @@ async fn attempt(
 /// The first address of `name` by the caller's resolver, in the order of
 /// [`interleave`], for `socks5://`.
 async fn resolve_here(leg: Leg<'_>, name: &str, port: u16) -> Result<IpAddr, DialError> {
-    let resolved = |detail: String| DialError::Resolve {
+    let resolved = |detail: String, cause: Option<TypedCause>| DialError::Resolve {
         host: name.to_string(),
         detail: format!("{detail} (socks5:// resolves the name on this host; socks5h:// lets the proxy resolve it)"),
+        cause,
     };
-    let addrs = leg.resolve.resolve(name, port, leg.deadline).await.map_err(|e| resolved(e.chain()))?;
-    interleave(addrs).first().map(|a| a.ip()).ok_or_else(|| resolved("no address".into()))
+    let addrs = leg.resolve.resolve(name, port, leg.deadline).await.map_err(|e| {
+        let detail = e.chain();
+        resolved(detail, e.into_root().1.map(TypedCause::from))
+    })?;
+    interleave(addrs).first().map(|a| a.ip()).ok_or_else(|| resolved("no address".into(), None))
 }
 
 /// The error of a failed attempt, in the terms of an HTTP proxy's, so that

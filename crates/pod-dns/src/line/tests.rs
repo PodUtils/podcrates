@@ -47,7 +47,7 @@ async fn line(host: &str, system: &str, resolvers: &[(String, String)]) -> Strin
     let doh = async { Err(Why { kind: Kind::Unreachable, phrase: fold(resolvers) }) };
     let detail = resolve_in(&known, host, 80, None, system, doh).await.unwrap_err().to_string();
     assert!(detail.len() <= most(host), "{} bytes: {detail}", detail.len());
-    pod_proxy::DialError::Resolve { host: host.into(), detail }.to_string()
+    pod_proxy::DialError::Resolve { host: host.into(), detail, cause: None }.to_string()
 }
 
 /// The error line of podnet with the line of the dialer: podnet's words
