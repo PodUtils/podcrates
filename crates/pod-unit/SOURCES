@@ -18,7 +18,7 @@
 # block moved to ea4c290 (T-1181) with no port: `old_cron_mark` became
 # `pub(super)` for a test of podssh that gives podssh's older marks to
 # `Unit::older_mark`; its text did not change. podssh takes v0.82.1 there
-# with the same items as above, so no `taken` line is due.
+# with the same items as above.
 # The block moved to 595568e (T-1521). podssh's T-952 (9f788985) says an
 # I/O error with no (os error N): the lines that this crate makes (the
 # reasons of a probe, a stop at a removal, a missing secret, the dispatcher
@@ -27,7 +27,14 @@
 # refusal of a printed unit of a pair that is not there (0fc86408, its
 # T-1024) and the absolute path of a file flag (text.rs) are of podssh's
 # command line: no port.
+# podssh took v0.86.0 at ccc5a728 (its T-820, PodUtils/podssh#369):
+# node_install renders and installs each unit through this crate, and
+# unix.rs, launchd.rs and windows.rs went. Each file of the block was
+# unchanged before the take. After it, 7cb56786 (exit 77 in
+# Restart.prevent of a unit with --access-host) and 3c40ffc3 (tests) are
+# podssh's own.
 repo PodUtils/podssh 595568ed2edbc7af1d896fed02a454a1a1cc68aa
+taken ccc5a728b74dd6484d3e19881e8c0973d8c1ff17
 file fde0d66b47034894832f82f1afcbf69b6e0c60a9 crates/podssh-cli/src/node_install/text.rs -> crates/pod-unit/src/quote.rs crates/pod-unit/src/systemd.rs crates/pod-unit/src/launchd.rs crates/pod-unit/src/windows.rs crates/pod-unit/src/cron.rs
 file a7b04be90c02039d26117028d7931715f529f051 crates/podssh-cli/src/node_install/system_text.rs -> crates/pod-unit/src/hardening.rs crates/pod-unit/src/systemd.rs
 file c960cc96b3cb5ac59c6c4c57759256b69907ee12 crates/podssh-cli/src/node_install/launchd.rs -> crates/pod-unit/src/install_ways.rs

@@ -7666,3 +7666,53 @@ mirror goes). Read `scripts/fetch-zig.sh` for a use of that mirror.
 ```sh
 python3 -I scripts/check-zig-mirrors.py
 ```
+
+# T-1750: `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`)
+
+**Source:** T-1658, a run of `python3 -I scripts/check-sources.py` with local clones of the consumers.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/check-sources.py` reports 1 change of the podssh block of
+`crates/pod-manual/SOURCES` (pin `1e5de58`):
+`PodUtils/podssh:crates/podssh-cli/src/man/facts/tests.rs` at `3d7a04ab`
+("man: the check of variables passes over a unit's constants",
+PodUtils/podssh@T-1073). podssh's reader takes each quoted word of the
+form of a variable as a read; the commit removes the families `AF_` and
+`CAP_` (the address families and the capabilities that a unit of
+systemd writes), and a name that the source reads by `var` stays a
+variable.
+
+## Premise
+
+- Read: the diff of `3d7a04ab` in a local clone of podssh;
+  `variables_read` of `crates/pod-manual/src/scan.rs`.
+- The reader of the crate takes only the first argument of a call of
+  `CALLS`, clap's `env`, and a constant of `LISTS`. A quoted `AF_NETLINK`
+  or `CAP_NET_BIND_SERVICE` elsewhere is no read; the test
+  `a_word_of_the_form_of_a_variable_is_no_read` gives `AF_INET`. So the
+  defect of podssh is not in the crate.
+- Not measured: a run of the test with `CAP_` and an `AF_` name in a call
+  of `var`.
+
+## Approach
+
+Move the podssh block of `crates/pod-manual/SOURCES` from `1e5de58` to
+`3d7a04ab4a18250a3378ee6eb5d87440510baa10` with the blob
+`62553122e2217034ef1992c512668c5a8f631811` and a comment: no port, the
+reader of the crate takes no quoted word outside a call. Add
+`CAP_NET_BIND_SERVICE` to the words of
+`a_word_of_the_form_of_a_variable_is_no_read`, and a case that
+`std::env::var("AF_PLANTED")` is a read.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py pod-manual
+cargo test -p pod-manual --all-features
+```
