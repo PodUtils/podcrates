@@ -79,8 +79,7 @@ First, the release `v0.88.0` for the asks that block a sibling
 (`pod-tls` secp384r1, PodUtils/podssh#376, is on `main`), with T-1861 (the tags of static-pkgs,
 PodUtils/static-pkgs#3), T-1860 (the services of podvm's cross rungs,
 PodUtils/podvm#720), T-1864 (PodUtils/podvm#723). Then the red runs of
-the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes),
-T-1850 (the self-test of the sync in a check).
+the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes), T-1900.
 `v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
 the test machines is COORD-161 (#287).
 Then, in podcrates:
@@ -115,8 +114,7 @@ podnet's, then podssh's:
   `pod-relay` takes `Settings::under_cap`), T-1450 (the record heads against
   the window of a link), T-1452; T-1343 (partial: `new_temp_dir` and
   `new_temp_file` are on `main`; the moves of the other crates remain;
-  PodUtils/podnet#711, COORD-119); T-1377 (partial: the dial half of a failure
-  whose text holds the words of its cause in `pod-proxy`) and T-1830;
+  PodUtils/podnet#711, COORD-119);
   T-879 (`pod-detach`); T-897; T-1434 (an `https` proxy in
   `pod-relay`); T-1528 (a wait for the answer of a VLESS
   server); T-1686 and T-1687 (#803).
