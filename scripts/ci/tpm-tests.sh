@@ -50,7 +50,9 @@ for tpm in swtpm ms-tpm-20-ref; do
         'a signed policy of the new state let the key sign again' \
         'a copy of the key file did not load in a second TPM' \
         'a signature by the password of a key under a policy was refused' \
-        'a ticket of nothing was refused outside a trial'; do
+        'a ticket of nothing was refused outside a trial' \
+        'with an owner'"'"'s password and no kept storage key, one line said both reasons' \
+        'with an owner'"'"'s password, the key was made under the kept storage key and signed'; do
         if ! printf '%s\n' "$out" | grep -qxF "$tpm: $line"; then
             echo "tpm-tests: the run did not say: $tpm: $line" >&2
             exit 1
