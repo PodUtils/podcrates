@@ -85,7 +85,8 @@ PodUtils/podrunner#383); then the
 entries that a need of githome or cfb names for their CI: T-106 (partial;
 cfb's A-X-18 waits for cfb's answer on #223, call C792). Then cfb's asks
 that podssh takes (call C782, PodUtils/podssh#316): T-112, T-110, T-111,
-T-117. Then T-1697, T-1698 and T-1699 (the test-machine requests, #279). Then
+T-117. Then T-1697, T-1698 and T-1699 (the test-machine requests, #279); T-1734
+and T-1735 when the fleet side answers `Landed:` on #279. Then
 T-1696 (`cargo todo archive`, the ruling "Record archive").
 Then the owner's proposals (the ruling "Q26: the proposals #275 to
 #278"): T-1664, T-1665 (`pod-broker`), T-1668 (the installers), T-1669 and

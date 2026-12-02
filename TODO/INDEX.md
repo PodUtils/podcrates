@@ -1219,3 +1219,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1731](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |
 | [T-1732](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
 | [T-1733](fleet.md) | P1 | S | M8 | feature | open | `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383) |
+| [T-1734](foundation.md) | P1 | M | M5 | chore | open | a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work |
+| [T-1735](foundation.md) | P2 | S | M5 | feature | open | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |

@@ -4654,3 +4654,83 @@ sh scripts/test-machine.sh ssh eph-NAME 'uname -a'
 
 The report of the worker gives the issue, the time to the reply, the
 commands and their output on the machine.
+
+# T-1734: a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work
+
+**Source:** the owner, 2026-12-02 (after the fleet side lands the asks of #279: a blind agent tests the machine beyond the first trial, with large files and the failures that can come when no one is there).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The first trial (T-1699, #280) proved one request, one login and one
+build. It did not prove the cases that stop an unattended session: a
+large transfer through the WebSocket lane, a cut lane during a long job,
+a new key after a restart of the session's container, the end of the
+TTL, a gateway that does not answer, and the new fields of spec 2
+(#279, comment 7342321520).
+
+## Premise
+
+- Read: #279 and its comment of the asks; #280 (346 s to `Ready:`).
+- Not measured: the rate of the lane; the idle limit; the behaviour of
+  each command (`/release`, `/restart`, `/retry`, `/extend`, `/key`).
+
+## Approach
+
+1. When the fleet side answers `Landed:` on #279, a blind worker with
+   item 7 of `docs/session-protocol.md` and `scripts/test-machine.sh`
+   alone asks for a machine with each new field that landed.
+2. It measures 100 MB and 1 GB both ways (`scp`, `sftp`, `rsync -e ssh`,
+   `ssh cat`), a lane cut during a job in `tmux`, an idle lane, a second
+   key, `/extend`, `/release`, and the expiry with its `Destroyed:` line.
+3. Each failure of podcrates is fixed in place or written as an entry;
+   each need of the fleet goes to #279.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
+```
+
+The report of the worker gives each case with its numbers and its result.
+
+# T-1735: `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279
+
+**Source:** #279 (comment 7342321520, the asks of the PodUtils sessions; spec 2).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`request` writes the fields of spec 1 alone, and `wait` reads the first
+line of the reply alone. Spec 2 adds fields (`kvm`, `setup`, `arch`,
+`os`, `profile`, `user`, `disk`, `egress`, `repo`, `count`, repeated
+`pubkey`), a block of `key: value` lines in the reply, and the first
+lines `Queued:`, `Expiring:`, `Done:` and `Refused:`.
+
+## Premise
+
+- Read: #279 and the comment of the asks.
+- Not read: the answer of the fleet side (the fields that land).
+
+## Approach
+
+1. `request`: a flag for each field that landed, and `spec: 2`; one
+   `pubkey` line for each key of `--key FILE` (repeatable).
+2. `wait`: print the reply block; name each `ignored` field on stderr;
+   show `Queued:` lines and go on waiting.
+3. A `status` and an `extend` command that post `/status` and `/extend`.
+4. Self-tests of each new body and each new reply.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
+```
