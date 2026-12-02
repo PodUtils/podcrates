@@ -4699,7 +4699,7 @@ commands and their output on the machine.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
