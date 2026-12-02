@@ -1,0 +1,7 @@
+# The record keeps a word that is not UTF-8 as a lossy text, and gives
+# back other bytes (T-1674).
+ENTRY=T-1674
+GROUP=supervise
+EXPECT='a_word_that_is_not_utf8_comes_back_with_the_same_bytes \.\.\. FAILED'
+RUN='cargo test -p pod-supervise --all-features --lib table::tests'
+LIMIT=1800

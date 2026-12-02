@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
+index 88d6bc9..4227f1b 100644
+--- a/crates/pod-enter/src/launch.rs
++++ b/crates/pod-enter/src/launch.rs
+@@ -487,7 +487,7 @@ pub(crate) fn spawn_with(
+ pub(crate) fn c_words(words: &[std::ffi::OsString], what: &str) -> Result<Vec<CBuf>> {
+     (words.iter())
+         .map(|w| {
+-            CBuf::from_bytes(w.as_bytes())
++            CBuf::new(&w.to_string_lossy())
+                 .ok_or_else(|| Error::runtime(Class::Usage, format!("{what} {w:?} contains a NUL byte")))
+         })
+         .collect()
