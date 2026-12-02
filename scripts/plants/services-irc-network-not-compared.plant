@@ -1,0 +1,7 @@
+# The watch kind irc-welcome takes any NETWORK= of the 005 as the network
+# of the fact, so a server of another network holds; its test must fail.
+ENTRY=T-1686
+GROUP=services
+EXPECT='test irc::irc_welcome_holds_after_a_pong_and_reads_the_network_of_the_005 \.\.\. FAILED'
+RUN='cargo test -p pod-services-watch --test watches -- irc::irc_welcome_holds_after_a_pong_and_reads_the_network_of_the_005 --exact'
+LIMIT=1800

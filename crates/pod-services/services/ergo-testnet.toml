@@ -1,0 +1,77 @@
+# The testnet of the Ergo IRC server: a public IRC server with no account,
+# on plain TCP (6667) and on TLS (6697). The IRC roads of podnet
+# (`irc://HOST:PORT/CHANNEL`, PodUtils/podnet#803) read the date of this
+# kind. Its operator gives it to tests of Ergo and of IRCv3 features, and
+# logs each line to disk: a road that carries data takes the user's own
+# server (fact road-traffic). Libera.Chat is not here: its policy refuses a
+# relay of data between bots (docs/decisions.md, C1067).
+id = "ergo-testnet"
+kind = "irc"
+party = "the Ergo project (its testnet)"
+about = "The public testnet of the Ergo IRC server, IRC over TCP on port 6667 and over TLS on port 6697"
+
+[[endpoint]]
+name = "plain"
+scheme = "tcp"
+host = "testnet.ergo.chat"
+port = 6667
+source = { url = "https://testnet.ergo.chat/", read = 2026-12-02, note = "Connect with an IRC client using plaintext on port 6667: irc://testnet.ergo.chat:6667" }
+
+[[endpoint]]
+name = "tls"
+scheme = "tls"
+host = "testnet.ergo.chat"
+port = 6697
+source = { url = "https://testnet.ergo.chat/", read = 2026-12-02, note = "Connect with an IRC client using TLS on port 6697: ircs://testnet.ergo.chat:6697" }
+
+[[fact]]
+name = "network"
+value = "ErgoTestnet"
+source = { url = "https://github.com/ergochat/testnet.ergo.chat/blob/36332ec2e07797f3c95d51a813e2d43ddcccbfcb/ircd.yaml", read = 2026-12-02, note = "network: name: ErgoTestnet; the server gives it as NETWORK= in its 005" }
+
+[[fact]]
+name = "use"
+value = "tests of Ergo and of new IRCv3 features, with no abuse; other use goes to irc.ergo.chat or to a server of the user's own"
+source = { url = "https://testnet.ergo.chat/", read = 2026-12-02, note = "You should feel free to use the testnet for any non-abusive testing of Ergo, or of new IRCv3 features implemented by Ergo. If you are not just testing Ergo, you should use either irc.ergo.chat or your own self-hosted instance." }
+
+[[fact]]
+name = "road-traffic"
+value = false
+source = { url = "https://testnet.ergo.chat/", read = 2026-12-02, note = "the testnet is for tests of Ergo alone: the bytes of a road go to a server of the user's own" }
+
+[[fact]]
+name = "logs-traffic"
+value = true
+source = { url = "https://testnet.ergo.chat/", read = 2026-12-02, note = "This server logs all traffic to disk for debugging purposes." }
+
+# The registration that an IRC road does first: NICK, USER, then 001 and
+# the network name of 005.
+[[watch]]
+kind = "irc-welcome"
+endpoint = "plain"
+fact = "network"
+
+[[watch]]
+kind = "irc-welcome"
+endpoint = "tls"
+fact = "network"
+
+# The configuration of the testnet on its default branch still names the
+# network.
+[[watch]]
+kind = "github-file"
+repo = "ergochat/testnet.ergo.chat"
+path = "ircd.yaml"
+facts = ["network"]
+
+# The page of the testnet still gives it to tests alone, and still names
+# the plain port.
+[[watch]]
+kind = "http-text"
+url = "https://testnet.ergo.chat/"
+contains = "for any non-abusive testing of Ergo, or of new IRCv3 features"
+
+[[watch]]
+kind = "http-text"
+url = "https://testnet.ergo.chat/"
+contains = "irc://testnet.ergo.chat:6667"

@@ -19,6 +19,7 @@ mod forward;
 mod github;
 mod heard;
 mod http;
+mod irc;
 mod net;
 mod oci;
 mod proxy;
@@ -185,6 +186,7 @@ kind!(Rdap, "rdap", rdap::check);
 kind!(OciPing, "oci-ping", oci::ping);
 kind!(OciDigest, "oci-digest", oci::digest);
 kind!(TransitRelay, "transit-relay", transit::relay);
+kind!(IrcWelcome, "irc-welcome", irc::welcome);
 
 /// Each watch kind of this crate.
 pub fn kinds() -> &'static [&'static dyn Watch] {
@@ -215,6 +217,7 @@ pub fn kinds() -> &'static [&'static dyn Watch] {
         &OciPing,
         &OciDigest,
         &TransitRelay,
+        &IrcWelcome,
     ]
 }
 
