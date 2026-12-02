@@ -4,7 +4,7 @@
 //! The file system is the ext4 of [`super`], sized to its content:
 //! [`plan`] counts the inodes and the blocks of the tree and fits a layout
 //! with no free block to spare ([`plan_with`] adds free blocks and inodes);
-//! [`write`] gives each inode its blocks in the order of the walk (a parent
+//! [`write()`] gives each inode its blocks in the order of the walk (a parent
 //! before its children), each run of blocks in one group, and writes the
 //! data, the directories, the extent leaves, the attribute blocks, the
 //! inodes, the bitmaps and the heads. A block of zeros in a file stays a
