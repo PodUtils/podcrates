@@ -196,9 +196,8 @@ fn terminal_rows() -> Option<usize> {
 pub struct Paged {
     /// The exit status of the program.
     pub status: std::process::ExitStatus,
-    /// Whether the program read all of the text before it ended. Off Unix
-    /// the bytes that stay in the pipe cannot be counted: then it is `true`
-    /// only when the program ended with success.
+    /// Whether the program read all of the text before it ended: no byte
+    /// of the text stayed in the pipe.
     pub read_all: bool,
 }
 
@@ -239,11 +238,17 @@ pub fn status_words(status: std::process::ExitStatus) -> String {
 /// pager while it runs, so the program ignores it and does not leave the
 /// pager behind on the terminal.
 pub fn run_program(cmd: &[OsString], text: &str) -> std::io::Result<Paged> {
+    run_fed(cmd, text, std::time::Duration::ZERO)
+}
+
+/// [`run_program`], with the first write of the text after `delay`: a
+/// test gives the order where the program ends before the text comes.
+fn run_fed(cmd: &[OsString], text: &str, delay: std::time::Duration) -> std::io::Result<Paged> {
     let Some((program, args)) = cmd.split_first() else {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "no pager program"));
     };
     let (reader, mut writer) = std::io::pipe()?;
-    // A second read end, kept here: after the end of the program it counts
+    // A second read end, kept here: after the end of the program it reads
     // the bytes that the program did not read.
     let probe = reader.try_clone()?;
     let mut command = std::process::Command::new(program);
@@ -259,34 +264,34 @@ pub fn run_program(cmd: &[OsString], text: &str) -> std::io::Result<Paged> {
     let _ignored = Interrupts::ignore();
     std::thread::scope(|scope| {
         // The writer drops at the end of the thread: the end of the input.
-        let feed = scope.spawn(move || writer.write_all(text.as_bytes()).is_ok());
+        let feed = scope.spawn(move || {
+            std::thread::sleep(delay);
+            writer.write_all(text.as_bytes()).is_ok()
+        });
         let status = child.wait();
-        let left = unread(&probe);
-        // With no read end left, a write that waits for room fails at once.
-        drop(probe);
+        // Read to the end of the input, not to the bytes in the pipe at one
+        // time: a write of the feed after a count would be lost, and a
+        // failed pager would hide the text.
+        let left = drain(probe);
         let wrote = feed.join().unwrap_or(false);
-        let status = status?;
-        let read_all = match left {
-            Some(left) => wrote && left == 0,
-            None => status.success(),
-        };
-        Ok(Paged { status, read_all })
+        Ok(Paged { status: status?, read_all: wrote && left == 0 })
     })
 }
 
-/// The bytes that wait in the pipe of `pipe`.
-#[cfg(unix)]
-fn unread(pipe: &std::io::PipeReader) -> Option<usize> {
-    use std::os::fd::AsRawFd as _;
-    let mut left: libc::c_int = 0;
-    // SAFETY: FIONREAD writes one int into the value that it gets.
-    let ok = unsafe { libc::ioctl(pipe.as_raw_fd(), libc::FIONREAD as _, &mut left) } == 0;
-    ok.then(|| usize::try_from(left).unwrap_or(0))
-}
-
-#[cfg(not(unix))]
-fn unread(_pipe: &std::io::PipeReader) -> Option<usize> {
-    None
+/// The bytes that come on `pipe` until the end of its input.
+fn drain(mut pipe: std::io::PipeReader) -> usize {
+    let mut buf = [0u8; 8192];
+    let mut count = 0;
+    loop {
+        match std::io::Read::read(&mut pipe, &mut buf) {
+            Ok(0) => return count,
+            Ok(n) => count += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            // An error of the probe: count one byte, so that the pager is
+            // not taken as one that read all of the text.
+            Err(_) => return count.max(1),
+        }
+    }
 }
 
 /// SIGINT and SIGQUIT ignored while the value lives, then restored: while a

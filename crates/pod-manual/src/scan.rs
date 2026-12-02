@@ -262,8 +262,19 @@ mod tests {
     fn a_word_of_the_form_of_a_variable_is_no_read() {
         let code = r#"let f = libc_name("F_GETFL"); const OPTS: &[&str] = &["SO_ORIGINAL_DST", "AF_INET", "AF_INET6"];
             let h = Hash::named("SHA2_256"); let c = "pod_proxy"; let t = "https_proxy"; fn x(s: &str) {}
-            x("F_SETFL"); let env_name = "NOT_READ"; reverse("ALSO_NOT");"#;
+            x("F_SETFL"); let env_name = "NOT_READ"; reverse("ALSO_NOT");
+            unit.family("AF_NETLINK", why); let cap = "CAP_NET_BIND_SERVICE";"#;
         assert_eq!(variables_read(code), Vec::<String>::new());
+    }
+
+    /// The control of podssh's reader (PodUtils/podssh@T-1073): an address
+    /// family or a capability that a unit's text writes is no read, but a
+    /// name of their families that a call reads is one.
+    #[test]
+    fn a_name_of_a_unit_s_families_that_a_call_reads_is_a_read() {
+        let code = r#".family("AF_NETLINK", why); let cap = "CAP_NET_BIND_SERVICE";
+            let w = std::env::var("AF_PLANTED"); let c = var_os("CAP_PLANTED");"#;
+        assert_eq!(variables_read(code), vec!["AF_PLANTED", "CAP_PLANTED"]);
     }
 
     /// A test-only module of another form, and its file, are test code.

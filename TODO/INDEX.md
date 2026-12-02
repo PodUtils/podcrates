@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1184 entries: 222 open, 31 partial, 6 blocked, 925 done.**
+**1185 entries: 220 open, 31 partial, 6 blocked, 928 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 7 | 9 | 0 | 271 | 287 |
-| P2 | 111 | 11 | 4 | 490 | 616 |
+| P1 | 6 | 9 | 0 | 272 | 287 |
+| P2 | 110 | 11 | 4 | 492 | 617 |
 | P3 | 104 | 11 | 2 | 162 | 279 |
-| **All** | 222 | 31 | 6 | 925 | 1184 |
+| **All** | 220 | 31 | 6 | 928 | 1185 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1169,7 +1169,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1652](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: `ns_user::tests::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` fails on the runners of GitHub and in each emulated nightly job |
 | [T-1653](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: `userland::runpath::tests::the_platform_of_glibc_follows_its_rule` gives no platform on the x86_64 runner and the arm64 nightly job |
 | [T-1654](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs |
-| [T-1655](fleet.md) | P2 | S | M8 | defect | open | `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job |
+| [T-1655](fleet.md) | P2 | S | M8 | defect | done | `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job |
 | [T-1656](podvm.md) | P1 | S | M6 | defect | done | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
 | [T-1657](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
 | [T-1658](upkeep.md) | P1 | M | M5 | chore | done | `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner |
@@ -1220,7 +1220,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1730](podvm.md) | P1 | S | M6 | defect | open | `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1) |
 | [T-1731](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |
 | [T-1732](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
-| [T-1733](fleet.md) | P1 | S | M8 | feature | open | `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383) |
+| [T-1733](fleet.md) | P1 | S | M8 | feature | done | `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383) |
 | [T-1734](foundation.md) | P1 | M | M5 | chore | done | a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work |
 | [T-1735](foundation.md) | P2 | S | M5 | feature | done | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |
 | [T-1736](podvm.md) | P1 | S | M6 | defect | open | `ci`: the root path of `tests/locked.rs` skips on the runner: `root-enter-confine-tests.sh` keeps AppArmor's rule on user namespaces |
@@ -1229,5 +1229,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1740](services.md) | P2 | S | M5 | defect | open | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
 | [T-1741](services.md) | P2 | S | M5 | measurement | open | `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake |
 | [T-1742](services.md) | P3 | S | M5 | chore | open | `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind |
-| [T-1750](upkeep.md) | P2 | S | M5 | chore | open | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
+| [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
 | [T-1760](foundation.md) | P3 | S | M5 | defect | open | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
+| [T-1780](fleet.md) | P2 | S | M8 | defect | open | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |

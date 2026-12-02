@@ -21,7 +21,7 @@ use crate::error::{Error, ErrorKind};
 use crate::graph::Graph;
 use crate::instance::{expr_error, instances};
 use crate::model::{Job, Workflow};
-use crate::run::{Base, Done, Instance, JobResult, Outcome, Skip};
+use crate::run::{Base, Done, Ended, Instance, JobResult, Outcome, Skip};
 
 #[derive(Clone, Debug)]
 enum State {
@@ -262,7 +262,33 @@ impl<W: Borrow<Workflow>> Run<W> {
     /// condition makes it `skipped` at once. Else its matrix gives its
     /// concrete jobs, and it is running until [`Run::finish`]; or, with a
     /// [`Called`] source, it calls its workflow.
+    ///
+    /// An error of the evaluation of the job (a kind that is not
+    /// [`ErrorKind::Usage`]) changes nothing: the job still waits, and
+    /// [`Run::stop`] ends it.
     pub fn expand(&mut self, job: &str) -> Result<Outcome, Error> {
+        let n = self.ready_node(job)?;
+        let s = self.nodes[n].scope;
+        self.expand_node(n).map_err(|e| self.in_scope(s, e))
+    }
+
+    /// End a waiting job whose needs are done with no run of it, as GitHub
+    /// ends only that job: `failure` after an error of [`Run::expand`] for
+    /// the job, or `skipped` in a dry run that has no outputs. Each other
+    /// job goes on; a job that needs it sees its result, so the default
+    /// `success()` skips it. A job that did not run has no `success`.
+    pub fn stop(&mut self, job: &str, result: JobResult, reason: impl Into<String>) -> Result<Ended, Error> {
+        let n = self.ready_node(job)?;
+        if result == JobResult::Success {
+            return Err(usage(format!("the job `{job}` did not run: it cannot end with success")));
+        }
+        let s = self.nodes[n].scope;
+        self.end(n, Done::of(result)).map_err(|e| self.in_scope(s, e))?;
+        Ok(Ended { job: job.to_string(), result, reason: reason.into() })
+    }
+
+    /// The node of a job that waits and whose needs are done.
+    fn ready_node(&self, job: &str) -> Result<usize, Error> {
         let n = self.index(job).ok_or_else(|| usage(format!("no job `{job}`")))?;
         if !matches!(self.nodes[n].state, State::Waiting) {
             return Err(usage(format!("the job `{job}` is expanded already")));
@@ -270,8 +296,7 @@ impl<W: Borrow<Workflow>> Run<W> {
         if !self.needs_done(n) {
             return Err(usage(format!("the needs of the job `{job}` are not done")));
         }
-        let s = self.nodes[n].scope;
-        self.expand_node(n).map_err(|e| self.in_scope(s, e))
+        Ok(n)
     }
 
     fn expand_node(&mut self, n: usize) -> Result<Outcome, Error> {
