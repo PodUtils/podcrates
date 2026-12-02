@@ -114,3 +114,19 @@ async fn a_socks5_proxy_without_h_gets_the_relay_s_address() {
         assert_eq!((each.address_type, each.host.as_str(), each.port), (1, RELAY_ADDR, port), "{seen:?}");
     }
 }
+
+/// An `https://` proxy, of the caller or of an environment, is refused
+/// with its reason before a dial: iroh would make TLS to it with the
+/// proxy's address as the name, and the proxy's certificate would fail with
+/// words that do not name the cause.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_https_proxy_is_refused_with_its_reason() {
+    let relay_url: iroh::RelayUrl = format!("https://{RELAY_NAME}:443").parse().unwrap();
+    let given = ProxyChoice::Via(pod_proxy::Proxy::parse("https://proxy.example").unwrap());
+    for choice in [given, all_proxy_alone("https://proxy.example:3129")] {
+        let err = pod_iroh::bind(&from_environment(&relay_url, choice)).await.expect_err("an https proxy is refused");
+        let said = err.to_string();
+        assert!(matches!(err, pod_iroh::BindError::Proxy(_)), "{said}");
+        assert!(said.contains("https://proxy.example:") && said.contains("not an https proxy"), "{said}");
+    }
+}
