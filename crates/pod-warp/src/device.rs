@@ -62,6 +62,15 @@ pub struct Account {
     pub account_type: String,
     #[serde(default)]
     pub license: String,
+    /// A team account (Zero Trust) that its organization manages
+    /// (`WarpAccount::Team` of `warp-svc`, PodUtils/podnet#804); `false`
+    /// when the record has no such field.
+    #[serde(default)]
+    pub managed: bool,
+    /// The organization of a team account; empty when the record has no
+    /// such field.
+    #[serde(default)]
+    pub organization: String,
 }
 
 impl std::fmt::Debug for Account {
@@ -70,6 +79,8 @@ impl std::fmt::Debug for Account {
             .field("id", &self.id)
             .field("account_type", &self.account_type)
             .field("license", &"<hidden>")
+            .field("managed", &self.managed)
+            .field("organization", &self.organization)
             .finish()
     }
 }
@@ -151,7 +162,13 @@ impl Device {
             key: String::new(),
             key_type: String::new(),
             tunnel_type: String::new(),
-            account: Account { id: String::new(), account_type: String::new(), license: String::new() },
+            account: Account {
+                id: String::new(),
+                account_type: String::new(),
+                license: String::new(),
+                managed: false,
+                organization: String::new(),
+            },
             config: DeviceConfig {
                 client_id: String::new(),
                 peers: Vec::new(),
@@ -266,6 +283,26 @@ mod tests {
         assert_eq!(account["nested"][0]["license"], "<hidden>");
         assert_eq!(account["empty"]["license"], "");
         assert_eq!(account["account_type"], "limited");
+    }
+
+    /// PodUtils/podnet#804, note 3: a team account keeps `managed` and
+    /// `organization`; an account with no such fields reads as `false` and
+    /// empty, and the record writes both back.
+    #[test]
+    fn a_team_account_keeps_managed_and_organization() {
+        let team: Account = serde_json::from_str(
+            r#"{"id":"t","account_type":"team","managed":true,"organization":"Example Org","license":"k"}"#,
+        )
+        .unwrap();
+        assert!(team.managed);
+        assert_eq!(team.organization, "Example Org");
+        let shown = format!("{team:?}");
+        assert!(shown.contains("Example Org") && !shown.contains("\"k\""), "{shown}");
+        let back: Account = serde_json::from_value(serde_json::to_value(&team).unwrap()).unwrap();
+        assert!(back.managed && back.organization == "Example Org");
+        let free: Account = serde_json::from_str(r#"{"id":"f","account_type":"free"}"#).unwrap();
+        assert!(!free.managed);
+        assert!(free.organization.is_empty());
     }
 
     #[test]

@@ -1,0 +1,8 @@
+# The L4 door opens no CONNECT-IP session on stream 0, so the door of
+# Cloudflare refuses each flow with 403 (PodUtils/podnet#804, ask 1,
+# T-1688). The test of a flow through the door must fail.
+ENTRY=T-1688
+GROUP=warp
+EXPECT='test a_flow_through_an_l4_door_on_the_loopback \.\.\. FAILED'
+RUN='cargo test -p pod-warp --test l4 -- a_flow_through_an_l4_door_on_the_loopback'
+LIMIT=900

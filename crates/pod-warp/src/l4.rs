@@ -5,6 +5,13 @@
 //! the UDP of the caller ([`crate::UdpWay`]); a new connection opens when
 //! it closes. The door carries no UDP.
 //!
+//! The door of Cloudflare refuses each flow with 403 until stream 0 holds
+//! an extended CONNECT with `:protocol cf-connect-ip` ([`bootstrap_headers`],
+//! PodUtils/podnet#804). This session stays open for the life of the QUIC
+//! connection. The door also refuses a name as `:authority`: each flow
+//! takes an IP literal. A name of a flow becomes its addresses through the
+//! door itself ([`L4::with_names`]), so the host resolves no name.
+//!
 //! [`L4`] is a [`pod_core::Dial`]: [`crate::proxy::Proxy::over_l4`] serves
 //! it, with the rules decided with no lookup of a name
 //! ([`crate::rules::Table::decide_static`]).
@@ -20,6 +27,7 @@ use tokio::time::Instant;
 
 use crate::h3::wire::{put_prefixed, put_string};
 use crate::h3::{self, DataFrames, FRAME_DATA, H3Conn, frame};
+use crate::proxy::Names;
 use crate::udp::{UdpWay, no_udp};
 use crate::warp::Warp;
 
@@ -98,6 +106,53 @@ pub fn authority(host: &str, port: u16) -> String {
     }
 }
 
+/// The `:authority` of the session of stream 0: the host of
+/// [`crate::service::connect_uri`] (`cloudflareaccess.com`).
+pub fn bootstrap_authority() -> &'static str {
+    let uri = crate::service::connect_uri();
+    let rest = uri.split_once("://").map_or(uri, |(_, rest)| rest);
+    rest.split('/').next().unwrap_or(rest)
+}
+
+/// The field section of the session of stream 0 (PodUtils/podnet#804, a
+/// capture of `cloudflare-warp` 2026.8.2115.0): `:method CONNECT`,
+/// `:protocol cf-connect-ip`, `:scheme http`, `:authority` `authority`,
+/// `:path /`, `pq-enabled false` and `cf-client-version` `client_version`.
+/// QPACK with the static table only, no Huffman code.
+pub fn bootstrap_headers(authority: &str, client_version: &str) -> Vec<u8> {
+    // Required Insert Count 0, Base 0; :method CONNECT (static 15).
+    let mut out = vec![0x00, 0x00, 0xc0 | 15];
+    put_string(&mut out, 0x20, 3, ":protocol");
+    put_string(&mut out, 0x00, 7, "cf-connect-ip");
+    // :scheme http (static 22), then :authority (static name 0).
+    out.push(0xc0 | 22);
+    put_prefixed(&mut out, 0x50, 4, 0);
+    put_string(&mut out, 0x00, 7, authority);
+    // :path / (static 1).
+    out.push(0xc0 | 1);
+    for (name, value) in [("pq-enabled", "false"), ("cf-client-version", client_version)] {
+        put_string(&mut out, 0x20, 3, name);
+        put_string(&mut out, 0x00, 7, value);
+    }
+    out
+}
+
+/// The class of a status of the door that is not 200.
+fn status_class(status: u16) -> Class {
+    match status {
+        400..=499 => Class::Refused,
+        500..=599 => Class::Unavailable,
+        _ => Class::Protocol,
+    }
+}
+
+/// An open QUIC connection of the door, with the send half of its session
+/// of stream 0: the session stays open while the connection is in use.
+struct Open {
+    h3: H3Conn,
+    _session: Option<noq::SendStream>,
+}
+
 /// The L4 door: one QUIC connection, opened again when it closes.
 pub struct L4 {
     door: SocketAddr,
@@ -106,7 +161,9 @@ pub struct L4 {
     sni: String,
     form: Form,
     wait: Duration,
-    conn: tokio::sync::Mutex<Option<H3Conn>>,
+    bootstrap: bool,
+    names: Option<Names>,
+    conn: tokio::sync::Mutex<Option<Open>>,
 }
 
 impl std::fmt::Debug for L4 {
@@ -116,6 +173,8 @@ impl std::fmt::Debug for L4 {
             .field("door", &self.door)
             .field("way", &way)
             .field("sni", &self.sni)
+            .field("bootstrap", &self.bootstrap)
+            .field("names", &self.names)
             .finish_non_exhaustive()
     }
 }
@@ -123,10 +182,12 @@ impl std::fmt::Debug for L4 {
 impl L4 {
     /// The door at `door` on `udp`, with the TLS configuration `tls` (the
     /// client certificate, the pinned key, the ALPN [`h3::ALPN`]), the name
-    /// [`crate::service::l4_sni`], the [`Form::Plain`] and [`OPEN_WAIT`].
+    /// [`crate::service::l4_sni`], the [`Form::Plain`], [`OPEN_WAIT`], the
+    /// session of stream 0, and no names ([`L4::with_names`]).
     pub fn new(door: SocketAddr, udp: Arc<dyn UdpWay>, tls: Arc<rustls::ClientConfig>) -> L4 {
         let sni = crate::service::l4_sni().to_string();
-        L4 { door, udp, tls, sni, form: Form::Plain, wait: OPEN_WAIT, conn: tokio::sync::Mutex::new(None) }
+        let conn = tokio::sync::Mutex::new(None);
+        L4 { door, udp, tls, sni, form: Form::Plain, wait: OPEN_WAIT, bootstrap: true, names: None, conn }
     }
 
     /// The TLS name of the door (podnet's `--l4-sni`).
@@ -147,48 +208,101 @@ impl L4 {
         self
     }
 
+    /// Open the session of stream 0 on each new connection (the default),
+    /// or not: the door of Cloudflare refuses each flow with no session.
+    pub fn with_bootstrap(mut self, bootstrap: bool) -> L4 {
+        self.bootstrap = bootstrap;
+        self
+    }
+
+    /// The names of the flows: the pins of the caller first, then the
+    /// resolvers of `names`, each asked by its address through the door.
+    /// The door carries no UDP, so each resolver must be one over TLS
+    /// (`tls://IP#NAME`). With no names, a flow to a name is `Usage`.
+    pub fn with_names(mut self, names: Names) -> L4 {
+        self.names = Some(names);
+        self
+    }
+
     /// The address of the door.
     pub fn door(&self) -> SocketAddr {
         self.door
     }
 
     /// The connection of now: a new one when there is none, or it closed.
+    /// A new connection opens the session of stream 0 first.
     pub async fn connection(&self) -> Result<noq::Connection, Failure> {
         let mut slot = self.conn.lock().await;
         if let Some(open) = slot.as_ref()
-            && open.conn.close_reason().is_none()
+            && open.h3.conn.close_reason().is_none()
         {
-            return Ok(open.conn.clone());
+            return Ok(open.h3.conn.clone());
         }
         let datagrams = self.udp.datagrams(self.door).await?;
         let fresh = h3::open(self.door, datagrams, self.tls.clone(), &self.sni, self.wait).await?;
+        let session = match self.bootstrap {
+            true => match open_session(&fresh.conn).await {
+                Ok(send) => Some(send),
+                Err(failure) => {
+                    fresh.conn.close(0u32.into(), b"no session on stream 0");
+                    return Err(failure);
+                }
+            },
+            false => None,
+        };
         let conn = fresh.conn.clone();
-        *slot = Some(fresh);
+        *slot = Some(Open { h3: fresh, _session: session });
         let way = self.udp.label();
-        tracing::info!(door = %self.door, sni = %self.sni, %way, "the QUIC connection of the L4 door is open");
+        tracing::info!(door = %self.door, sni = %self.sni, %way, bootstrap = self.bootstrap, "the QUIC connection of the L4 door is open");
         Ok(conn)
     }
 
     /// A TCP flow to `target` through the door: the local end of a pipe
-    /// that carries it.
+    /// that carries it. A name becomes its addresses first
+    /// ([`L4::with_names`]), IPv4 first; the first that the door takes
+    /// carries the flow.
     pub async fn open(&self, target: &Target) -> Result<DuplexStream, Failure> {
+        match target {
+            Target::Addr(addr) => self.open_addr(*addr).await,
+            Target::Name { host, port } => names::open_name(self, host, *port).await,
+        }
+    }
+
+    /// A TCP flow to the address `addr`: a CONNECT with an IP literal.
+    async fn open_addr(&self, addr: SocketAddr) -> Result<DuplexStream, Failure> {
         let conn = self.connection().await?;
-        let authority = authority(&target.host(), target.port());
+        let authority = authority(&addr.ip().to_string(), addr.port());
         let (send, recv, frames, status) = h3::request(&conn, &connect_headers_form(&authority, self.form))
             .await
             .map_err(|e| Failure::caused(e.stage, e.class, format!("CONNECT {authority} through the L4 door"), e))?;
         if status != 200 {
-            let class = match status {
-                400..=499 => Class::Refused,
-                500..=599 => Class::Unavailable,
-                _ => Class::Protocol,
-            };
-            return Err(failure(class, format!("the L4 door refused CONNECT {authority} with {status}")));
+            let text = format!("the L4 door refused CONNECT {authority} with {status}");
+            return Err(failure(status_class(status), text));
         }
         let (local, remote) = tokio::io::duplex(PIPE_BUFFER);
         tokio::spawn(pump(send, recv, frames.into_rest(), remote));
         Ok(local)
     }
+}
+
+/// Open the session of stream 0 on the new connection `conn`: the send
+/// half to keep. When the door ends the session, the connection closes, so
+/// that the next flow opens a new one.
+async fn open_session(conn: &noq::Connection) -> Result<noq::SendStream, Failure> {
+    let headers = bootstrap_headers(bootstrap_authority(), crate::service::client_version());
+    let (send, mut recv, _frames, status) = h3::request(conn, &headers)
+        .await
+        .map_err(|e| Failure::caused(e.stage, e.class, "the CONNECT-IP session of the L4 door on stream 0", e))?;
+    if status != 200 {
+        let text = format!("the L4 door refused the CONNECT-IP session of stream 0 with {status}");
+        return Err(failure(status_class(status), text));
+    }
+    let kept = conn.clone();
+    tokio::spawn(async move {
+        while let Ok(Some(_)) = recv.read_chunk(DOWN_CHUNK).await {}
+        kept.close(0u32.into(), b"the session of stream 0 ended");
+    });
+    Ok(send)
 }
 
 impl Dial for L4 {
@@ -208,7 +322,8 @@ impl Dial for L4 {
         })
     }
 
-    /// The door resolves a name.
+    /// The door takes a name: it resolves it through itself
+    /// ([`L4::with_names`]).
     fn names_inside(&self) -> bool {
         true
     }
@@ -286,6 +401,8 @@ impl Warp {
         Ok(L4::new(door, udp, tls))
     }
 }
+
+mod names;
 
 #[cfg(test)]
 mod tests;

@@ -3076,7 +3076,7 @@ cargo test -p pod-cloudflare --all-features
 **Milestone:** M3
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3108,6 +3108,31 @@ with the tag.
 cargo test -p pod-warp --all-features
 ```
 
+## Done
+
+2026-12-02, commit 461b9e0. `L4` opens the CONNECT-IP session of stream 0
+on each new connection (`bootstrap_headers`, `bootstrap_authority`,
+`with_bootstrap`) and keeps its send half for the life of the connection;
+a refused session closes the connection, and the end of the session by
+the door closes it too. Each flow takes an IP literal. A name becomes its
+addresses by `L4::with_names` (`proxy::Names`: the pins, then the
+resolvers over TLS, each asked by its address through the door), IPv4
+first; with no names, a name is `Usage`. The Approach said "port podnet's
+change": the code shows that podnet's DNS over HTTPS through
+`pod_dns::Resolver` asks the resolver of the system first
+(`Settings::system = None` is the deadline of the lookup, not off), and
+`pod-warp` does not take `pod-tls` (call C1035). The answer to
+PodUtils/podnet#804 says so. The stand-in door
+(`crates/pod-warp/tests/common/l4door.rs`) refuses a flow with no session
+or with a name with 403. Tests: `l4::tests::the_session_request_of_stream_0`;
+`tests/l4.rs`: `a_flow_through_an_l4_door_on_the_loopback`,
+`a_door_with_no_session_refuses_each_flow`,
+`a_refused_session_closes_its_connection`,
+`a_name_becomes_an_address_through_the_door` (8 passed). Plants
+`warp-l4-no-session` and `warp-l4-name-on-the-host` are caught.
+`cargo test -p pod-warp --all-features`: each target passed (174 in the
+library).
+
 # T-1689: `pod-warp`: `identity::warp_plus_label` follows the closed set of account types of `warp-svc` (PodUtils/podnet#804, ask 2)
 
 **Source:** PodUtils/podnet#804 (COORD-146 of podnet; PodUtils/podnet#407), ask 2.
@@ -3115,7 +3140,7 @@ cargo test -p pod-warp --all-features
 **Milestone:** M3
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3141,6 +3166,15 @@ Answer PodUtils/podnet#804 with the tag.
 cargo test -p pod-warp --all-features
 ```
 
+## Done
+
+2026-12-02, commit 461b9e0. `warp_plus_label` is `yes` for `unlimited`,
+`team`, `premium` or `premium_data` above 0, else `no`. Test:
+`identity::tests::warp_plus_is_a_paid_type_or_premium_data` (a table of 14
+accounts). `tests/register.rs` now expects `no` for the `limited` account
+of the stand-in, which has no premium data. Plant
+`warp-plus-limited-paid` is caught.
+
 # T-1690: `pod-warp`: `device::Account` keeps `managed` and `organization` of a team account (PodUtils/podnet#804, note 3)
 
 **Source:** PodUtils/podnet#804 (COORD-146 of podnet; PodUtils/podnet#149), note 3.
@@ -3148,7 +3182,7 @@ cargo test -p pod-warp --all-features
 **Milestone:** M3
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3172,3 +3206,10 @@ no such fields. Answer PodUtils/podnet#804 with the tag.
 ```sh
 cargo test -p pod-warp --all-features
 ```
+
+## Done
+
+2026-12-02, commit 461b9e0. `Account` has `managed: bool` and
+`organization: String`, each `#[serde(default)]`, and `Debug` shows them.
+Test: `device::tests::a_team_account_keeps_managed_and_organization` (a
+team account, the round trip, and an account with no such fields).

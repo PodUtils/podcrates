@@ -1,0 +1,8 @@
+# Each account type other than free is WARP+, so a limited account with no
+# premium data and an unknown type say yes (PodUtils/podnet#804, ask 2,
+# T-1689). The table test of the account types must fail.
+ENTRY=T-1689
+GROUP=warp
+EXPECT='test identity::tests::warp_plus_is_a_paid_type_or_premium_data \.\.\. FAILED'
+RUN='cargo test -p pod-warp --lib -- identity::tests::warp_plus_is_a_paid_type_or_premium_data'
+LIMIT=900

@@ -1,0 +1,11 @@
+--- a/crates/pod-warp/src/identity.rs
++++ b/crates/pod-warp/src/identity.rs
+@@ -121,7 +121,7 @@
+ pub fn warp_plus_label(account: &serde_json::Value) -> &'static str {
+     let kind = account.get("account_type").and_then(|v| v.as_str()).unwrap_or("");
+     let premium = account.get("premium_data").and_then(|v| v.as_u64()).unwrap_or(0);
+-    let paid = matches!(kind, "unlimited" | "team" | "premium");
++    let paid = !(kind.is_empty() || kind == "free");
+     if paid || premium > 0 { "yes" } else { "no" }
+ }
+ 

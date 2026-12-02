@@ -112,12 +112,17 @@ pub fn spki_from_cert(cert_der: &[u8]) -> Option<Vec<u8>> {
     der::spki_of_certificate(cert_der).map(<[u8]>::to_vec)
 }
 
-/// `yes` when the account of `warp status` has WARP+ (a paid account type,
-/// or premium data), else `no`.
+/// `yes` when the account of `warp status` has WARP+, else `no`
+/// (PodUtils/podnet#804, ask 2). `warp-svc` has a closed set of four
+/// account types: `free`, `limited` (paid only with `premium_data`),
+/// `unlimited` and `team`; an older answer gives `premium`. A paid type, or
+/// `premium_data` above 0, is `yes`; each other type, an empty type and an
+/// unknown type are `no`.
 pub fn warp_plus_label(account: &serde_json::Value) -> &'static str {
     let kind = account.get("account_type").and_then(|v| v.as_str()).unwrap_or("");
     let premium = account.get("premium_data").and_then(|v| v.as_u64()).unwrap_or(0);
-    if premium > 0 || !(kind.is_empty() || kind == "free") { "yes" } else { "no" }
+    let paid = matches!(kind, "unlimited" | "team" | "premium");
+    if paid || premium > 0 { "yes" } else { "no" }
 }
 
 /// The class of a failed license (PodUtils/podnet issue 173): a key that
@@ -199,10 +204,28 @@ mod tests {
         assert_eq!(license_class(None), Class::Unavailable);
     }
 
+    /// PodUtils/podnet#804, ask 2: the closed set of account types of
+    /// `warp-svc`; an unknown type is `no` unless it has premium data.
     #[test]
     fn warp_plus_is_a_paid_type_or_premium_data() {
-        assert_eq!(warp_plus_label(&serde_json::json!({"account_type": "free"})), "no");
-        assert_eq!(warp_plus_label(&serde_json::json!({"account_type": "limited"})), "yes");
-        assert_eq!(warp_plus_label(&serde_json::json!({"premium_data": 5})), "yes");
+        let table = [
+            (serde_json::json!({"account_type": "free"}), "no"),
+            (serde_json::json!({"account_type": "free", "warp_plus": true}), "no"),
+            (serde_json::json!({"account_type": "limited"}), "no"),
+            (serde_json::json!({"account_type": "limited", "premium_data": 0}), "no"),
+            (serde_json::json!({"account_type": "limited", "premium_data": 10}), "yes"),
+            (serde_json::json!({"account_type": "unlimited"}), "yes"),
+            (serde_json::json!({"account_type": "unlimited", "warp_plus": false}), "yes"),
+            (serde_json::json!({"account_type": "team"}), "yes"),
+            (serde_json::json!({"account_type": "premium"}), "yes"),
+            (serde_json::json!({"account_type": ""}), "no"),
+            (serde_json::json!({}), "no"),
+            (serde_json::json!({"account_type": "enterprise"}), "no"),
+            (serde_json::json!({"account_type": "enterprise", "premium_data": 10}), "yes"),
+            (serde_json::json!({"premium_data": 5}), "yes"),
+        ];
+        for (account, want) in table {
+            assert_eq!(warp_plus_label(&account), want, "{account}");
+        }
     }
 }

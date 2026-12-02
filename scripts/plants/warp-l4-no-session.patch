@@ -1,0 +1,11 @@
+--- a/crates/pod-warp/src/l4.rs
++++ b/crates/pod-warp/src/l4.rs
+@@ -187,7 +187,7 @@
+     pub fn new(door: SocketAddr, udp: Arc<dyn UdpWay>, tls: Arc<rustls::ClientConfig>) -> L4 {
+         let sni = crate::service::l4_sni().to_string();
+         let conn = tokio::sync::Mutex::new(None);
+-        L4 { door, udp, tls, sni, form: Form::Plain, wait: OPEN_WAIT, bootstrap: true, names: None, conn }
++        L4 { door, udp, tls, sni, form: Form::Plain, wait: OPEN_WAIT, bootstrap: false, names: None, conn }
+     }
+ 
+     /// The TLS name of the door (podnet's `--l4-sni`).

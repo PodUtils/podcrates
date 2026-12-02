@@ -1,0 +1,9 @@
+# The L4 door asks the resolver of the host for the name of a flow, not
+# its own names through the door: the host sees each name, and a pin of
+# the caller is not used (PodUtils/podnet#804, ask 1, T-1688). The test of
+# a name through the door must fail.
+ENTRY=T-1688
+GROUP=warp
+EXPECT='test a_name_becomes_an_address_through_the_door \.\.\. FAILED'
+RUN='cargo test -p pod-warp --test l4 -- a_name_becomes_an_address_through_the_door'
+LIMIT=900

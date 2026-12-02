@@ -54,3 +54,25 @@ fn the_data_of_a_stream_crosses_each_cut() {
         assert!(out == want, "a cut of {cut} bytes gives {} bytes", out.len());
     }
 }
+
+/// PodUtils/podnet#804, ask 1: the session of stream 0 has the fields of
+/// `cloudflare-warp` in its order, and its `:authority` is the host of the
+/// fact `connect-uri`.
+#[test]
+fn the_session_request_of_stream_0() {
+    assert_eq!(bootstrap_authority(), "cloudflareaccess.com");
+    let section = bootstrap_headers("cloudflareaccess.com", "a-6.35-5120");
+    assert_eq!(&section[..3], &[0, 0, 0xcf]);
+    let fields = crate::h3::wire::request_fields(&section).unwrap();
+    let want = [
+        (":method", "CONNECT"),
+        (":protocol", "cf-connect-ip"),
+        (":scheme", "http"),
+        (":authority", "cloudflareaccess.com"),
+        (":path", "/"),
+        ("pq-enabled", "false"),
+        ("cf-client-version", "a-6.35-5120"),
+    ];
+    let got: Vec<(&str, &str)> = fields.iter().map(|(n, v)| (n.as_str(), v.as_str())).collect();
+    assert_eq!(got, want);
+}

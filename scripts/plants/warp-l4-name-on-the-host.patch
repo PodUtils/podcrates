@@ -1,0 +1,13 @@
+--- a/crates/pod-warp/src/l4/names.rs
++++ b/crates/pod-warp/src/l4/names.rs
+@@ -48,7 +48,9 @@
+         let text = format!("the L4 door takes an IP address, not the name {host}, and it has no resolver of names");
+         return Err(Failure::new(Stage::Warp, Class::Usage, text));
+     };
+-    let addresses = names.resolve_all(&Through(door), host).await?;
++    let _ = names;
++    let found = tokio::net::lookup_host((host, port)).await;
++    let addresses: Vec<IpAddr> = found.map(|a| a.map(|a| a.ip()).collect()).unwrap_or_default();
+     let mut last = None;
+     for ip in order(addresses) {
+         match door.open_addr(SocketAddr::new(ip, port)).await {
