@@ -143,3 +143,51 @@ fn a_dropped_lock_is_free_while_a_copy_of_its_descriptor_is_open() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A lock open to readers makes no file, and excludes another lock of its
+/// kind as the other locks do; its bounded wait names the file
+/// (PodUtils/podssh#319).
+#[test]
+fn a_lock_open_to_readers_makes_no_file_and_excludes_its_kind() {
+    let dir = scratch("readers");
+    let path = dir.join("known_hosts");
+    let missing = FileLock::try_lock_open_to_readers(&path, Mode::Exclusive).expect_err("no file");
+    assert_eq!(missing.class, Class::NotFound);
+    assert!(!path.exists(), "the lock made the file");
+    std::fs::write(&path, b"host ssh-ed25519 AAAA\n").unwrap();
+    let held = FileLock::try_lock_open_to_readers(&path, Mode::Exclusive).unwrap().expect("a free lock");
+    assert_eq!((held.path(), held.mode()), (path.as_path(), Mode::Exclusive));
+    assert!(FileLock::try_lock_open_to_readers(&path, Mode::Exclusive).unwrap().is_none());
+    assert!(FileLock::try_lock_open_to_readers(&path, Mode::Shared).unwrap().is_none());
+    let e = FileLock::lock_open_to_readers_within(&path, Mode::Exclusive, Duration::from_millis(50)).unwrap_err();
+    assert_eq!(e.class, Class::Unavailable);
+    assert!(e.to_string().contains(&path.display().to_string()), "{e}");
+    drop(held);
+    let a = FileLock::try_lock_open_to_readers(&path, Mode::Shared).unwrap().expect("a shared lock");
+    let b = FileLock::try_lock_open_to_readers(&path, Mode::Shared).unwrap().expect("a second shared lock");
+    assert!(FileLock::try_lock_open_to_readers(&path, Mode::Exclusive).unwrap().is_none());
+    drop((a, b));
+    assert!(FileLock::lock_open_to_readers_within(&path, Mode::Exclusive, Duration::from_millis(50)).is_ok());
+    let names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(names, ["known_hosts"], "a file stays beside it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// On Windows a read of the file is not refused while a lock open to
+/// readers is held; a lock of the whole file refuses it
+/// (`ERROR_LOCK_VIOLATION`).
+#[cfg(windows)]
+#[test]
+fn a_read_of_the_file_is_not_refused_while_the_lock_is_held() {
+    let dir = scratch("read");
+    let path = dir.join("known_hosts");
+    std::fs::write(&path, b"host ssh-ed25519 AAAA\n").unwrap();
+    let held = FileLock::try_lock_open_to_readers(&path, Mode::Exclusive).unwrap().expect("a free lock");
+    assert_eq!(std::fs::read(&path).unwrap(), b"host ssh-ed25519 AAAA\n");
+    drop(held);
+    let whole = FileLock::try_lock_existing(&path, Mode::Exclusive).unwrap().expect("a free lock");
+    let refused = std::fs::read(&path).expect_err("a lock of the whole file refuses a read");
+    assert_eq!(refused.raw_os_error(), Some(33), "{refused}");
+    drop(whole);
+    let _ = std::fs::remove_dir_all(&dir);
+}
