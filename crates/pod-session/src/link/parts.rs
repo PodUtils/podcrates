@@ -119,6 +119,7 @@ impl Link {
             flight,
             acks,
             acked,
+            heads: 0,
             held,
             heartbeat,
             moves,

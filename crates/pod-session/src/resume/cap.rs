@@ -13,7 +13,7 @@
 //! - the one record that this side's writer took before the hold: a `DATA`
 //!   of `MAX_DATA` bytes at most, as a resend makes them;
 //! - the far end's `ACK`s of this side's bytes in flight: one for each
-//!   [`ACK_EVERY`] of the window, and one more;
+//!   [`ack_every`] of the window, and one more;
 //! - the handshake of the leg, which the relay counts and the watch does
 //!   not;
 //! - the small records while the leg holds, and a last `CLOSE` of the far
@@ -29,7 +29,7 @@
 use pod_core::{Class, Failure, Stage};
 
 use crate::Settings;
-use crate::link::{ACK_EVERY, HEAD};
+use crate::link::{HEAD, ack_every};
 use crate::record::{HEADER, MAGIC, MAX_BODY, MAX_FEATURE_NAME, MAX_FEATURES, MAX_REASON};
 use crate::secret::{ID_LEN, KEY_LEN};
 
@@ -61,9 +61,10 @@ const LAST_WORD: u64 = (HEADER + MAX_REASON) as u64;
 /// acknowledgement (the window of the pair's road, or the replay buffer's
 /// capacity with no window).
 pub fn after_mark(window: usize) -> u64 {
+    let every = ack_every(Some(window));
     let window = window.max(1) as u64;
     let far = window.max(RECORD);
-    let acks = (window / ACK_EVERY + 1).saturating_mul(DATA_HEAD);
+    let acks = (window / every + 1).saturating_mul(DATA_HEAD);
     far.saturating_add(RECORD + acks + HANDSHAKE + HOLD_RECORDS + LAST_WORD)
 }
 

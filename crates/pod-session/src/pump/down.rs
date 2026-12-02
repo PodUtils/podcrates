@@ -167,9 +167,10 @@ where
             *shut = true;
             let _ = app.shutdown().await;
         }
-        // 64 KiB or more written: acknowledged at the writer's next turn;
-        // fewer: after the delay, unless an `ACK` already waits for the writer.
-        if lock(state).ack_due() {
+        // 64 KiB or more written, or half the window of the road where that
+        // is less (T-1452): acknowledged at the writer's next turn; fewer:
+        // after the delay, unless an `ACK` already waits for the writer.
+        if lock(state).ack_due_within(watch.window) {
             ack_at = None;
             outbox.ack();
         } else if ack_at.is_none() && !outbox.acking() && lock(state).ack_pending() {

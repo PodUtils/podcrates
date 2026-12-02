@@ -21,6 +21,15 @@ pub use parts::{LinkParts, ReplayParts};
 /// A receiver acknowledges at least each this many bytes.
 pub const ACK_EVERY: u64 = 64 * 1024;
 
+/// The bytes of records, their heads counted, that reach the application
+/// before an `ACK` goes out at once, on a link of a road with `window`:
+/// [`ACK_EVERY`], or half the window where that is less. Both ends of a
+/// road take its window, so a sender whose window is under 64 KiB gets an
+/// `ACK` before it waits, not after the 200 ms of the delay (T-1452).
+pub fn ack_every(window: Option<usize>) -> u64 {
+    window.map_or(ACK_EVERY, |window| ((window / 2).max(1) as u64).min(ACK_EVERY))
+}
+
 /// What a record from the peer gives.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
@@ -104,6 +113,9 @@ pub struct Link {
     acks: bool,
     /// The offset of the last acknowledgement sent.
     acked: u64,
+    /// The heads of the `DATA` records with new bytes since the last
+    /// acknowledgement: a sender's window counts them (T-1450).
+    heads: u64,
     /// Bytes received and not yet written to the application, as the pump
     /// says them: an acknowledgement covers the bytes written, so that the
     /// peer's replay window bounds what this side holds while the link is
@@ -142,6 +154,7 @@ impl Link {
             flight: Flight::default(),
             acks: false,
             acked: received,
+            heads: 0,
             held: 0,
             heartbeat: false,
             moves: false,
@@ -323,6 +336,7 @@ impl Link {
                     return Ok(Event::Nothing);
                 }
                 bytes.drain(..bytes.len() - fresh);
+                self.heads += HEAD as u64;
                 Ok(Event::Deliver(bytes))
             }
             Record::Ack { offset } | Record::Pong { offset, .. } => {
@@ -333,6 +347,7 @@ impl Link {
                 // A `PONG` acknowledges too, the bytes written.
                 let offset = self.delivered().max(self.acked);
                 self.acked = offset;
+                self.heads = 0;
                 Ok(Event::Reply(Record::Pong { value, offset }))
             }
             Record::Close { reason } => Ok(Event::Closed(reason)),
@@ -398,7 +413,15 @@ impl Link {
     /// Whether [`ACK_EVERY`] bytes or more reached the application since
     /// the last acknowledgement: one goes out at once.
     pub fn ack_due(&self) -> bool {
-        self.acks && self.delivered().saturating_sub(self.acked) >= ACK_EVERY
+        self.ack_due_within(None)
+    }
+
+    /// Whether [`ack_every`] of `window` bytes of records reached the
+    /// application since the last acknowledgement, their heads counted: one
+    /// goes out at once.
+    pub fn ack_due_within(&self, window: Option<usize>) -> bool {
+        let fresh = self.delivered().saturating_sub(self.acked);
+        self.acks && fresh > 0 && fresh.saturating_add(self.heads) >= ack_every(window)
     }
 
     /// Whether bytes reached the application that are not acknowledged yet:
@@ -416,6 +439,7 @@ impl Link {
     /// An `ACK` of each byte written to the application so far.
     pub fn ack(&mut self) -> Record {
         self.acked = self.delivered().max(self.acked);
+        self.heads = 0;
         Record::Ack { offset: self.acked }
     }
 
@@ -451,6 +475,7 @@ impl Link {
         // The handshake told the peer this side's received offset: an
         // acknowledgement in effect.
         self.acked = self.inbound.received();
+        self.heads = 0;
         self.failed = None;
         Ok(again)
     }
