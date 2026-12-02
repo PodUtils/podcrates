@@ -1,0 +1,7 @@
+# pod-release: a member of a pinned tool gets mode 0755 with no check of its
+# SHA-256 (T-977). The test of a mismatch must fail.
+ENTRY=T-977
+GROUP=release
+EXPECT='a_hash_mismatch_leaves_no_executable_file \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib tool'
+LIMIT=900
