@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1180 entries: 219 open, 32 partial, 6 blocked, 923 done.
+`TODO/INDEX.md` holds 1182 entries: 221 open, 32 partial, 6 blocked, 923 done.
 
 ## State
 
@@ -75,8 +75,8 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the release `v0.87.0`: its red gates are fixed on `main`; run the
-gates and the release. Then the red runs of the
+First, the release `v0.87.0`: T-1736 (the last red gate), then the gates
+and the release. Then the red runs of the
 State: T-1654, T-1655, T-1750, T-1741, T-1740.
 Then, in podcrates:
 the red nightly (T-916, T-938), the macOS job of `ci` (T-1325), T-1159 (the

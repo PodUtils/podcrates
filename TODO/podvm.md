@@ -18038,3 +18038,81 @@ failed at the raise, before each planted step, with the same words.
 cargo test -p pod-enter --all-features --lib status
 cargo test -p pod-enter --all-features --test locked
 ```
+
+# T-1736: `ci`: the root path of `tests/locked.rs` skips on the runner: `root-enter-confine-tests.sh` keeps AppArmor's rule on user namespaces
+
+**Source:** `ci` 46877144500 at `c36d269` (2026-12-02, job `test`, step "The confinement tests of pod-enter as root"; the gates of `v0.87.0`).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The step fails: "root-enter-confine-tests: a test of tests/locked.rs
+skipped as root", after the lines "skipping, the user namespace of the
+rung (uid 65534): the kernel gives this caller no user namespace for the
+rung: this host refuses a write of /proc/self/uid_map in a new user
+namespace" and "skipping, uid 0 of a user namespace of one id:
+/tmp/tmp.KBAINyVvrG/locked over a fresh proc as uid 65534: Permission
+denied (os error 13)". The step had not run on a runner since T-1635 to
+T-1641: in the gates of #274 an earlier step failed first.
+
+## Premise
+
+- Read: the log of the job; `scripts/ci/userns-tests.sh` turns off
+  `kernel.apparmor_restrict_unprivileged_userns` first, and
+  `scripts/ci/root-enter-confine-tests.sh` does not.
+- Not measured: that the second skip has the same cause (a guess: the
+  exec of uid 65534 in a new user namespace that AppArmor refuses).
+
+## Approach
+
+1. `root-enter-confine-tests.sh` turns the rule off, as
+   `userns-tests.sh` does.
+2. When the second skip stays, read the test of the fresh `/proc` on a
+   runner and fix it or its reach of the binary.
+
+## Prove
+
+```sh
+sh scripts/ci/root-enter-confine-tests.sh
+```
+
+The step of `ci` passes on the runner.
+
+# T-1737: `watch.py`: an old closed issue that the sync edits shows as `NEW issue`
+
+**Source:** the watcher of the session, 2026-12-02 (the sync of `0eaefa9` wrote the new block words of `request` into about 40 closed issues `[gh action] requested`).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The watcher keeps the state of the items that it saw. An item that it
+never saw and that changes (the sync writes its status block) gives a
+line `NEW issue PodUtils/podcrates#5 [closed] ...`. A session reads it as
+a new issue. A change of the block words of a kind makes one line for
+each closed issue of that kind.
+
+## Premise
+
+- Read: the log `.work/watch.log` of 2026-12-02 (the lines of #5 to #255).
+- Not read: how `watch.py` tells a new item from one it did not keep.
+
+## Approach
+
+1. An item that is new to the state and whose `created_at` is before the
+   start of the state (or before the last poll) is not `NEW`: show it as
+   `CHANGED` when it is open, and give no line when it is closed.
+2. A self-test with a closed old issue whose `updated_at` moves.
+
+## Prove
+
+```sh
+python3 -I scripts/agent/watch.py --self-test
+```

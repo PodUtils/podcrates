@@ -12,7 +12,10 @@
 # `sudo -n` on a runner, as it is where the caller is root. Each binary runs
 # from a directory of mode 755, so that a test that starts its binary again
 # as uid 65534 reaches it. A skip line fails the run, so the check cannot
-# pass by a skip.
+# pass by a skip. The path of host root of tests/locked.rs starts uid 65534
+# in a user namespace: Ubuntu keeps it out with
+# kernel.apparmor_restrict_unprivileged_userns=1, as scripts/ci/userns-tests.sh
+# says, so the script turns that off first (T-1736).
 #
 #   sh scripts/ci/root-enter-confine-tests.sh
 set -eu
@@ -20,6 +23,10 @@ cd "$(dirname "$0")/../.." || exit 71
 as_root() {
     if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi
 }
+restrict=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+if [ -f "$restrict" ] && [ "$(cat "$restrict")" != 0 ]; then
+    as_root sh -c "echo 0 > $restrict"
+fi
 bins=$(mktemp -d)
 trap 'rm -rf "$bins"' EXIT
 chmod 755 "$bins"
