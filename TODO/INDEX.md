@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1185 entries: 217 open, 31 partial, 6 blocked, 931 done.**
+**1185 entries: 213 open, 31 partial, 6 blocked, 935 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 6 | 9 | 0 | 272 | 287 |
-| P2 | 108 | 11 | 4 | 494 | 617 |
-| P3 | 103 | 11 | 2 | 163 | 279 |
-| **All** | 217 | 31 | 6 | 931 | 1185 |
+| P2 | 106 | 11 | 4 | 496 | 617 |
+| P3 | 101 | 11 | 2 | 165 | 279 |
+| **All** | 213 | 31 | 6 | 935 | 1185 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1086,7 +1086,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1410](relay.md) | P2 | S | M2 | defect | done | `pod-session`: a far end that closes the link before its first byte is said as one that "said nothing within 30 s" |
 | [T-1411](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: former signers of a moved repository, and the hint of Sigstore's roots only for a chain that failed |
 | [T-1412](fleet.md) | P1 | S | M8 | defect | done | `pod-manual`: a pager program that fails at once (`PAGER=false`) leaves the text unshown, with exit 0 |
-| [T-1413](foundation.md) | P3 | S | M0 | feature | open | `pod-core`: a class for an output that could not be written (exit 74, `EX_IOERR`) (PodUtils/podssh#363, ask 3) |
+| [T-1413](foundation.md) | P3 | S | M0 | feature | done | `pod-core`: a class for an output that could not be written (exit 74, `EX_IOERR`) (PodUtils/podssh#363, ask 3) |
 | [T-1414](upkeep.md) | P2 | M | M0 | chore | done | Dependabot of 2026-11-26: coturn 4.19.2, Mosquitto 2.1.4, TruffleHog 3.100.0, two actions, eight crates and saphyr-parser 0.4.1; iroh-dns 1.5.0, rand 0.10.4 in `pod-h2` and simple-dns 0.13.1 declined (GitHub #264 to #271) |
 | [T-1415](services.md) | P2 | S | M5 | defect | done | `services.yml` 45603028501: the Trojan node `node-trojan-64-176-7-205` gone, and the mailbox of magic-wormhole with an HTTP 500 |
 | [T-1416](relay.md) | P2 | S | M2 | defect | done | `pod-link`: the error of the loopback bind names each family, so "Address family not supported by protocol" no longer hides a refused IPv4 bind (PodUtils/podnet#776) |
@@ -1205,11 +1205,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1688](adapters.md) | P2 | M | M3 | defect | done | `pod-warp`: the L4 door opens a `cf-connect-ip` session on stream 0 first, and each flow takes an IP literal (PodUtils/podnet#804, ask 1) |
 | [T-1689](adapters.md) | P2 | S | M3 | defect | done | `pod-warp`: `identity::warp_plus_label` follows the closed set of account types of `warp-svc` (PodUtils/podnet#804, ask 2) |
 | [T-1690](adapters.md) | P3 | S | M3 | feature | done | `pod-warp`: `device::Account` keeps `managed` and `organization` of a team account (PodUtils/podnet#804, note 3) |
-| [T-1691](roads.md) | P2 | S | M4 | defect | open | `pod-egress`: `ForwarderError::line` carries "(os error N)" (PodUtils/podssh#368, ask 1) |
-| [T-1692](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2) |
+| [T-1691](roads.md) | P2 | S | M4 | defect | done | `pod-egress`: `ForwarderError::line` carries "(os error N)" (PodUtils/podssh#368, ask 1) |
+| [T-1692](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2) |
 | [T-1693](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3) |
 | [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
-| [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
+| [T-1695](fleet.md) | P3 | S | M8 | defect | done | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
 | [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
 | [T-1697](foundation.md) | P1 | S | M0 | feature | done | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |
 | [T-1698](foundation.md) | P1 | S | M5 | feature | done | the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3) |

@@ -161,6 +161,7 @@ pub struct Unit {
     /// `~/.local/state` for a user unit): a unit with `DynamicUser=yes`
     /// writes only there. Only systemd has one: the other forms refuse a unit
     /// with one, and their program takes its directory in its arguments.
+    /// 1 to [`Unit::NAME_MAX`] of `A-Z a-z 0-9 _ . -`.
     pub state_dir: Option<String>,
     /// The file for the lines of stderr where the manager keeps no journal
     /// (launchd).
@@ -303,7 +304,8 @@ impl Unit {
             key_ok(&env.key)?;
         }
         if let Some(state) = &self.state_dir {
-            name_ok("the state directory", state, b"_.-", NAME_SHORT)?;
+            // `StateDirectory=` is often the name of the unit: one bound.
+            name_ok("the state directory", state, b"_.-", Unit::NAME_MAX)?;
         }
         for (what, word) in self.words() {
             if word.chars().any(char::is_control) {
@@ -366,7 +368,7 @@ pub(crate) fn unsupported(text: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Unsupported, text)
 }
 
-/// The most bytes of the name of a secret and of the state directory.
+/// The most bytes of the name of a secret.
 const NAME_SHORT: usize = 64;
 
 fn name_ok(what: &str, name: &str, more: &[u8], max: usize) -> Result<(), Failure> {

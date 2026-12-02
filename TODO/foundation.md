@@ -4155,7 +4155,7 @@ cargo test -p pod-testkit --all-features
 **Milestone:** M0
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4185,6 +4185,38 @@ podnet or podvm need the same, so the code has one copy.
 ```sh
 cargo test -p pod-core --all-features
 ```
+
+## Done
+
+2026-12-02. Commit: see `git log` for T-1413. Call C1037.
+
+- Step 1, the reading of the consumers: podssh gives 74 with one line
+  (`PodUtils/podssh:crates/podssh-cli/src/output.rs`, `deliver`); podvm
+  gives 125 (`PodUtils/podvm:crates/podvm/src/names/stdout.rs`); podnet
+  drops a failed write of its print macros
+  (`PodUtils/podnet:src/main.rs`); podrunner gives no code for it. Two
+  consumers end on a failed write; one gives 74.
+- Step 2: `Class::IoErr` (74, the name `ioerr`), the last item of
+  `Class::ALL` (17 classes). 74 is not in the list of
+  `RestartPreventExitStatus`. The row of the table of exit codes in
+  `crates/pod-core/README.md`; the row of podvm's 125 in "Codes that a
+  consumer keeps"; the line of `pod_manual::facts::failure_classes`; the
+  value `ioerr` of `class` in `schemas/log.v1.schema.json` (written by
+  `pod-broker`), with its row `added` of the tag `next` in
+  `schemas/CHANGES.md`. The uses stay in the consumers: podssh can give
+  `Class::IoErr` in place of its `EX_IOERR`.
+- Tests: `each_class_has_a_name_and_an_exit_code`
+  (`crates/pod-core/src/failure_tests.rs`: 74 is in one row, with the name
+  `ioerr`); `crates/pod-core/tests/exit_codes.rs` (the README table, the
+  kept row of podvm, the log schema).
+- `cargo test -p pod-core -p pod-manual -p pod-harness --all-features`:
+  305 passed, 0 failed. `POD_BROKER_WRITE_SCHEMAS=1 cargo test -p
+  pod-broker --all-features --lib schemas`: 3 passed. `python3 -I
+  scripts/check-schemas.py`: clean. `cargo clippy -p pod-core -p
+  pod-manual --all-targets --all-features -- -D warnings` and `cargo fmt
+  --all --check`: clean.
+- No plant: the table tests of the README and of the schema hold the
+  class.
 
 # T-1518: `pod-guest`: the parts of podvm's `ext.rs` for a disk of the tree of an image, after `a00e3a4` (port)
 

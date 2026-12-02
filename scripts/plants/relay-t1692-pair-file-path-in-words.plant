@@ -1,0 +1,8 @@
+# pod-relay: `pair::read_file` puts the path of a file that it cannot read in
+# its words, so a caller names the file twice (T-1692, PodUtils/podssh#368
+# ask 2). The test must fail.
+ENTRY=T-1692
+GROUP=relay
+EXPECT='test a_pair_file_that_cannot_be_used_holds_its_path_apart \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --test pair -- a_pair_file_that_cannot_be_used_holds_its_path_apart'
+LIMIT=900

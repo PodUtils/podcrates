@@ -237,3 +237,45 @@ fn the_operator_part_is_read_from_its_file_or_from_a_whole_pair() {
     assert_eq!(part.connect_token(), CONNECT);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The why of a file that cannot be used, for a caller that names the file
+/// itself: no path, and no " (os error N)".
+fn why_apart(error: &PairError, path: &std::path::Path) -> String {
+    let PairError::File { path: named, why } = error else { panic!("not a file's error: {error:?}") };
+    assert_eq!(named, path);
+    assert_eq!(error.to_string(), format!("{}: {why}", path.display()));
+    assert!(!why.contains(&path.display().to_string()) && !why.contains("os error"), "{why}");
+    why.clone()
+}
+
+/// Each refusal of a named pair file holds its path apart from the words, so
+/// that a caller names the file once (PodUtils/podssh#368, ask 2).
+#[test]
+fn a_pair_file_that_cannot_be_used_holds_its_path_apart() {
+    let dir = scratch("apart");
+    let missing = dir.join("missing.op");
+    for error in [pair::read_file(&missing).unwrap_err(), pair::read_operator_file(&missing).unwrap_err()] {
+        assert_eq!(why_apart(&error, &missing), "No such file or directory");
+    }
+    let why = why_apart(&pair::read_file(&dir).unwrap_err(), &dir);
+    assert_eq!(why, "it is not a regular file");
+    let operator = dir.join("operator.op");
+    pair::write_operator_file(&operator, &good()).unwrap();
+    let why = why_apart(&pair::read_file(&operator).unwrap_err(), &operator);
+    assert_eq!(why, "it is the operator's part of a pair, with no node token");
+    let junk = dir.join("junk.op");
+    std::fs::write(&junk, br#"{"name":"x"}"#).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&junk, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let why = why_apart(&pair::read_operator_file(&junk).unwrap_err(), &junk);
+        assert_eq!(why, "it holds no operator's part of a pair");
+        std::fs::set_permissions(&operator, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let why = why_apart(&pair::read_operator_file(&operator).unwrap_err(), &operator);
+        assert!(why.starts_with("it is another user's, or others can read it"), "{why}");
+    }
+    let class = pod_relay::failure::pair(&pair::read_file(&missing).unwrap_err());
+    assert_eq!(class, (pod_core::Stage::Host, pod_core::Class::Config));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

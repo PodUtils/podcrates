@@ -295,6 +295,22 @@ async fn a_close_before_the_target_s_bytes_names_the_forwarder_and_its_reason() 
     );
 }
 
+/// A forwarder that cannot be reached is said in the words of the system
+/// alone, with no " (os error N)" of Rust (PodUtils/podssh#368, ask 1).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_connect_says_the_words_of_the_system_alone() {
+    pod_testkit::need_loopback!();
+    // A port that nothing holds: the connect is refused.
+    let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap().local_addr().unwrap().port();
+    let template = Template::parse(&format!("ws://127.0.0.1:{port}/?host={{host}}&port={{port}}")).unwrap();
+    let notes = Arc::default();
+    let refused = forwarder::open(&template, "github.com", 22, &dial(&notes)).await.unwrap_err();
+    assert!(matches!(refused, ForwarderError::Connect(_)), "{refused:?}");
+    let line = refused.line(template.shown());
+    assert!(line.starts_with(&format!("the forwarder ws://127.0.0.1:{port}/: ")), "{line}");
+    assert!(!line.contains("os error"), "{line}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_failed_answer_says_why_and_the_session_does_not_start() {
     pod_testkit::need_loopback!();

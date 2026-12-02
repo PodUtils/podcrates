@@ -10939,7 +10939,7 @@ of `PodUtils/podos` to podcrates becomes a new entry here.
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10964,6 +10964,25 @@ name of 200 characters. Answer PodUtils/podssh#369 with the tag.
 ```sh
 cargo test -p pod-unit --all-features
 ```
+
+## Done
+
+2026-12-02. Commit: see `git log` for T-1695.
+
+- `Unit::check` takes a state directory of 1 to `Unit::NAME_MAX` (200)
+  bytes of `A-Z a-z 0-9 _ . -`, as the name. The name of a secret keeps its
+  bound of 64. The refusal says "give 1 to 200 of ...".
+- `@` stays out of the state directory: the name takes it for a template
+  unit of systemd, and podssh's state directories have none.
+- Test: `a_state_directory_takes_the_bound_of_the_name`
+  (`crates/pod-unit/tests/forms.rs`: a name of 200 bytes is its own
+  `StateDirectory=`); `a_long_name_renders_for_each_manager_up_to_its_bound`
+  refuses 201 bytes.
+- Plant `scripts/plants/unit-t1695-state-dir-short-bound.plant`: run by
+  hand in this worktree: caught.
+- `cargo test -p pod-unit --all-features`: 63 passed, 0 failed. `cargo
+  clippy -p pod-unit --all-targets --all-features -- -D warnings` and
+  `cargo fmt --all --check`: clean.
 
 # T-1733: `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383)
 

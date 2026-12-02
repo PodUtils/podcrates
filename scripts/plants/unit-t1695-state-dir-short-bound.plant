@@ -1,0 +1,7 @@
+# pod-unit: the state directory keeps the bound of 64 while the name takes
+# Unit::NAME_MAX (T-1695, PodUtils/podssh#369 ask 2). The test must fail.
+ENTRY=T-1695
+GROUP=unit
+EXPECT='test a_state_directory_takes_the_bound_of_the_name \.\.\. FAILED'
+RUN='cargo test -p pod-unit --all-features --test forms -- a_state_directory_takes_the_bound_of_the_name'
+LIMIT=900

@@ -87,7 +87,7 @@ mod pair {
             PairError::ShortLived { .. } => (Stage::Relay, Class::Revoked),
             PairError::BadAnswer(_) => (Stage::Relay, Class::Protocol),
             PairError::BadLabel(_) => (Stage::Relay, Class::Usage),
-            PairError::Store(_) => (Stage::Host, Class::Config),
+            PairError::Store(_) | PairError::File { .. } => (Stage::Host, Class::Config),
             PairError::Failed { .. } => (Stage::Relay, Class::Unavailable),
         }
     }

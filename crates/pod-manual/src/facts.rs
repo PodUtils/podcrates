@@ -193,6 +193,7 @@ pub fn failure_classes() -> Vec<Exit> {
         Class::CantCreate => "An output file or directory cannot be made or written.",
         Class::Internal => "A fault occurred inside the tool, or a session ended before its end.",
         Class::Data => "An input was there, and its content is wrong.",
+        Class::IoErr => "A write of an output that is open already failed.",
     };
     let mut out: Vec<Exit> = Vec::new();
     for c in Class::ALL {

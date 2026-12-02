@@ -141,6 +141,10 @@ name = "forwarder"
 required-features = ["forwarder"]
 
 [[test]]
+name = "lines"
+required-features = ["forwarder", "wstunnel", "vmess", "vless", "trojan", "shadowsocks"]
+
+[[test]]
 name = "live_forwarder"
 required-features = ["forwarder"]
 

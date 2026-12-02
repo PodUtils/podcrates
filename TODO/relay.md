@@ -13651,7 +13651,7 @@ cargo test -p pod-relay --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -13676,6 +13676,34 @@ Answer PodUtils/podssh#368 with the tag.
 ```sh
 cargo test -p pod-relay --all-features
 ```
+
+## Done
+
+2026-12-02. Commit: see `git log` for T-1692.
+
+- API: `PairError::File { path, why }`. `pair::read_file` and
+  `pair::read_operator_file` give it for each refusal of the named file:
+  the path apart, and `why` with no path and no " (os error N)" ("No such
+  file or directory", "it is not a regular file", "it is another user's,
+  or others can read it; make it private (chmod 600)", "it is not
+  readable", "it is the operator's part of a pair, with no node token",
+  "it holds no operator's part of a pair", "it names no pair", "it holds
+  no usable connect token", "it names no relay"). Its `Display` is "PATH:
+  WHY", so a caller that prints the error names the file once too. Its
+  class is `Config` at the stage `Host`, as `Store`.
+- `pair::load` (a label) keeps `PairError::Store` with its words.
+- Test: `a_pair_file_that_cannot_be_used_holds_its_path_apart`
+  (`crates/pod-relay/tests/pair.rs`).
+- Plant `scripts/plants/relay-t1692-pair-file-path-in-words.plant`: run by
+  hand in this worktree: caught (exit 101).
+- `cargo test -p pod-relay --all-features`: 532 passed, 0 failed. `cargo
+  clippy -p pod-relay --all-targets --all-features -- -D warnings` and
+  `cargo fmt --all --check`: clean.
+- Consumers: podssh matches `PairError` with a `_` arm, so it builds; it
+  can say `--pair-file PATH: WHY` from `PairError::File` and drop the strip
+  of `pair_file_said` (`PodUtils/podssh:crates/podssh-cli/src/pairs.rs`).
+  podnet prints the `Display`
+  (`PodUtils/podnet:src/relay_reverse/pairfile.rs`): the path stays once.
 
 # T-1694: `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1)
 

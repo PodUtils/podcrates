@@ -131,11 +131,12 @@ crate holds this table to the code.
 | `cantcreate` | 73 | an output (a file or a directory) cannot be made or written |
 | `internal` | 70 | a fault inside the tool, or a session that ended before its end with no known fault of the far end |
 | `data` | 65 | an input was there and its content is wrong: a received file that fails its check, a state file that cannot be read |
+| `ioerr` | 74 | a write of an output that is open already failed: the answer of a command to stdout, on a full disk or a device that refuses it |
 
 A unit of a supervisor stops a restart loop with
-`RestartPreventExitStatus=64 78 79 80`. The codes 65, 70 and 73 are not
-in the list: a later try can work with a correct input, after a freed disk
-or after a one-time fault.
+`RestartPreventExitStatus=64 78 79 80`. The codes 65, 70, 73 and 74 are
+not in the list: a later try can work with a correct input, after a freed
+disk or after a one-time fault.
 
 One JSON log line of a tool has the keys of `schemas/log.v1.schema.json`:
 `schema` (the constant `LOG_SCHEMA`, 1, the first key), `time` (RFC 3339, UTC), `level` (`LOG_LEVELS`: `error`, `warn`, `info`, `debug`, `trace`),
@@ -157,6 +158,7 @@ and the kept code is another one.
 | --- | --- | --- | --- | --- | --- |
 | podssh | `Revoked`: the operator stopped the reverse relay | 69 | `revoked` | 78 | With `RestartPreventExitStatus=64 78 79 80`, the unit restarts podssh on 69 and stops a tool that gives 78 |
 | podssh | `Capability`: the host lacks what a mode needs | 78 | `unsupported` | 80 | With `RestartPreventExitStatus=64 78 79 80`, the unit stops on both codes; with 80 alone, the unit restarts podssh on 78 |
+| podvm | A write to stdout that failed (`PodUtils/podvm:crates/podvm/src/names/stdout.rs`): the runtime error of podman's codes | 125 | `ioerr` | 74 | No list of `RestartPreventExitStatus` holds 74 or 125: the unit restarts on both |
 
 ## Adoption map
 

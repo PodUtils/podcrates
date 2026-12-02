@@ -152,7 +152,8 @@ impl TrojanError {
     /// The line that says it, for the server `shown` and the target. No line
     /// holds the password or its hash.
     pub fn line(&self, shown: &str, target: &str) -> String {
-        match self {
+        // The words of the system with no " (os error N)" of Rust.
+        let said = match self {
             TrojanError::Target(why) => format!("{target} cannot go to the Trojan server {shown}: {why}"),
             TrojanError::Dial(e) => format!("the Trojan server {shown}: {e}"),
             TrojanError::Carry(why) => format!("the Trojan server {shown}: {why}"),
@@ -171,7 +172,8 @@ impl TrojanError {
                  or a front end between holds the bytes, or the server holds the session",
                 after.as_secs()
             ),
-        }
+        };
+        pod_core::text::plain(&said)
     }
 }
 

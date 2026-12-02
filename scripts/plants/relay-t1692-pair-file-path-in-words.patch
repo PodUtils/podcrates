@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/pair.rs b/crates/pod-relay/src/pair.rs
+index 451d7bb..a842268 100644
+--- a/crates/pod-relay/src/pair.rs
++++ b/crates/pod-relay/src/pair.rs
+@@ -382,7 +382,7 @@ pub fn load_from(dirs: &[PathBuf], label: &str) -> Result<Option<Pair>, PairErro
+ /// A pair from a file of the store's form, as a user names one: a regular
+ /// file of this user that nobody else can read (`podssh node --pair-file`).
+ pub fn read_file(path: &Path) -> Result<Pair, PairError> {
+-    let text = Zeroizing::new(cache::read_private(path).map_err(|line| error::file(path, line))?);
++    let text = Zeroizing::new(cache::read_private(path).map_err(PairError::Store)?);
+     parse_stored(&text).map_err(|why| PairError::File { path: path.to_path_buf(), why: format!("it {why}") })
+ }
+ 

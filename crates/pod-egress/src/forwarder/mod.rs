@@ -79,7 +79,8 @@ pub enum ForwarderError {
 impl ForwarderError {
     /// The line that says it, the forwarder named as `shown`.
     pub fn line(&self, shown: &str) -> String {
-        match self {
+        // The words of the system with no " (os error N)" of Rust.
+        let said = match self {
             ForwarderError::Target(why) | ForwarderError::Answer(why) => format!("the forwarder {shown}: {why}"),
             ForwarderError::Connect(ConnectError::Refused { status, body }) if body.is_empty() => {
                 format!("the forwarder {shown} refused the upgrade: HTTP {status}")
@@ -98,7 +99,8 @@ impl ForwarderError {
                 let said = if reason.is_empty() { String::new() } else { format!(" {reason}") };
                 format!("the forwarder {shown} closed the WebSocket before the target's bytes: {code}{said}")
             }
-        }
+        };
+        pod_core::text::plain(&said)
     }
 }
 

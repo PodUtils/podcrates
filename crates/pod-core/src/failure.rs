@@ -122,11 +122,17 @@ pub enum Class {
     /// stays `Usage`, and the far end that broke the protocol stays
     /// `Protocol`.
     Data,
+    /// A write of an output that is open already failed: the answer of a
+    /// command to stdout, a stream or a log, on a full disk or a device
+    /// that refuses it. An output that cannot be made stays `CantCreate`.
+    /// A reader that went away (`EPIPE`, `| head`) is not this class: the
+    /// command keeps its own code.
+    IoErr,
 }
 
 impl Class {
     /// Each class, in the order of the table of exit codes.
-    pub const ALL: [Class; 16] = [
+    pub const ALL: [Class; 17] = [
         Class::Usage,
         Class::Config,
         Class::Unavailable,
@@ -143,6 +149,7 @@ impl Class {
         Class::CantCreate,
         Class::Internal,
         Class::Data,
+        Class::IoErr,
     ];
 
     /// The exit code of a tool that ends on this class. The codes follow
@@ -153,7 +160,8 @@ impl Class {
     /// sysexits, as no code there has their meaning. `CantCreate` (73) and
     /// `Internal` (70) are not in the list of codes that stop a restart: a
     /// later try can work after a freed disk or a one-time fault. `Data`
-    /// (65) is not in the list either: a later input can be correct.
+    /// (65) and `IoErr` (74) are not in the list either: a later input can
+    /// be correct, and a later write can find space.
     pub fn exit_code(self) -> u8 {
         match self {
             Class::Usage => 64,
@@ -170,6 +178,7 @@ impl Class {
             Class::CantCreate => 73,
             Class::Internal => 70,
             Class::Data => 65,
+            Class::IoErr => 74,
         }
     }
 
@@ -191,6 +200,7 @@ impl Class {
             Class::CantCreate => "cantcreate",
             Class::Internal => "internal",
             Class::Data => "data",
+            Class::IoErr => "ioerr",
         }
     }
 

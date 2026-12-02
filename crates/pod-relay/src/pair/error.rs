@@ -1,5 +1,7 @@
 //! Why a pairing call failed, and the words of each refusal.
 
+use std::path::{Path, PathBuf};
+
 use pod_ws::ConnectError;
 
 use crate::relay::check_node_name;
@@ -51,6 +53,13 @@ pub enum PairError {
     BadLabel(String),
     /// The pair could not be kept or read in a private file.
     Store(String),
+    /// A file that the caller named ([`super::read_file`],
+    /// [`super::read_operator_file`]) cannot be used: its path, and why in
+    /// words that do not name it, so that a caller names the file once.
+    File {
+        path: PathBuf,
+        why: String,
+    },
     Failed {
         status: u16,
         detail: String,
@@ -86,6 +95,7 @@ impl std::fmt::Display for PairError {
             }
             PairError::BadAnswer(what) => write!(f, "the relay's answer is not a usable pair: {what}"),
             PairError::BadLabel(why) | PairError::Store(why) => write!(f, "{why}"),
+            PairError::File { path, why } => write!(f, "{}: {why}", path.display()),
             PairError::Failed { status, detail } => write!(f, "the relay answered {status}{detail}"),
         }
     }
@@ -102,6 +112,18 @@ impl PairError {
             other => other,
         }
     }
+}
+
+/// The error of the file at `path` from `line`, a refusal of
+/// `pod_core::files` that names the path first: the path goes apart, and
+/// "PATH is ..." becomes "it is ...".
+pub(crate) fn file(path: &Path, line: String) -> PairError {
+    let shown = path.display().to_string();
+    let why = match line.strip_prefix(shown.as_str()) {
+        Some(rest) => rest.strip_prefix(": ").map_or_else(|| format!("it{rest}"), str::to_string),
+        None => line,
+    };
+    PairError::File { path: path.to_path_buf(), why }
 }
 
 /// An answer that is not a 2xx, for a pair's token. Its body is quoted (it
