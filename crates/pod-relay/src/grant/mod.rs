@@ -15,6 +15,9 @@
 //! same grant is refused, also after a restart. A resume of the layer runs
 //! no new handshake, so a used grant ends no session that it opened.
 //!
+//! A certificate for a stock sshd can have a CA of another type: ECDSA or
+//! RSA ([`Issuer`], [`Mint::sign_by`], [`ForeignCert`]; PodUtils/podssh#357).
+//!
 //! A bearer ([`bearer`], PodUtils/podssh#355) is the other form: a short
 //! token that a key of the user's identity file signs, bound to the channel
 //! that carries it, so that a person with no key file on the host gets in.
@@ -22,7 +25,13 @@
 pub mod bearer;
 pub mod cert;
 mod door;
+#[cfg(feature = "grant-ecdsa")]
+mod ecdsa;
 mod extension;
+mod foreign;
+pub mod issuer;
+#[cfg(feature = "grant-rsa")]
+mod rsa;
 mod spent;
 
 use std::path::Path;
@@ -31,6 +40,10 @@ pub use bearer::{Bearer, Bearers, Refused, Unsigned, Verified, is_bearer};
 pub use cert::{CERT_TYPE, Cert, HOST, Mint, USER, parse_public};
 pub use door::{Door, Issuers, Redeemed};
 pub use extension::Extension;
+pub use foreign::{ForeignCert, ToSign};
+#[cfg(feature = "grant-ecdsa")]
+pub use issuer::EcdsaP256;
+pub use issuer::{Detached, Issuer};
 pub use spent::{NotRecorded, Spent};
 
 use pod_identity::PublicKey;
