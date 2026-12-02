@@ -149,8 +149,7 @@ fn serve(listener: i64, user: u64, run: &Running, done: &AtomicBool) -> Result<(
         let mut n = Notif::default();
         // SAFETY: `n` is a `struct seccomp_notif` with each byte zero, as
         // the kernel needs.
-        if unsafe { k::sys(k::SYS_IOCTL, [listener as u64, NOTIF_RECV, &mut n as *mut Notif as u64, 0, 0, 0]) }
-            .is_err()
+        if unsafe { k::sys(k::SYS_IOCTL, [listener as u64, NOTIF_RECV, &mut n as *mut Notif as u64, 0, 0, 0]) }.is_err()
         {
             // The task left its call before the receive.
             continue;

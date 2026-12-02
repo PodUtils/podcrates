@@ -239,6 +239,11 @@ fn a_tmpfs_of_the_plan_holds_its_byte_limit() {
 }
 
 #[test]
+fn a_rule_of_the_confinement_holds_on_a_tmpfs_of_the_plan() {
+    volumes::as_root_and_nobody("a_rule_of_the_confinement_holds_on_a_tmpfs_of_the_plan", tmpfs::confined);
+}
+
+#[test]
 fn a_join_finds_the_tmpfs_of_its_run_with_its_limit() {
     volumes::as_root_and_nobody("a_join_finds_the_tmpfs_of_its_run_with_its_limit", tmpfs::joined);
 }

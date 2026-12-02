@@ -49,7 +49,8 @@ fn pipe() -> (i64, i64) {
 /// foreground group of that terminal, from a line of `/proc/PID/stat`.
 fn ids(stat: &str) -> Option<[i64; 5]> {
     let (pid, rest) = stat.split_once(" (")?;
-    let f: Vec<i64> = rest.rsplit_once(") ")?.1.split_whitespace().skip(2).take(4).filter_map(|w| w.parse().ok()).collect();
+    let f: Vec<i64> =
+        rest.rsplit_once(") ")?.1.split_whitespace().skip(2).take(4).filter_map(|w| w.parse().ok()).collect();
     Some([pid.trim().parse().ok()?, *f.first()?, *f.get(1)?, *f.get(2)?, *f.get(3)?])
 }
 
@@ -109,7 +110,10 @@ fn with_no_ctty_the_payload_stays_in_the_session_of_the_caller() {
 fn a_ctty_that_is_no_terminal_is_one_line_and_the_payload_runs_on() {
     let Some((out, err, code, pid)) = run("pipe", Some(3)) else { return };
     assert_eq!(code, 0, "{err}");
-    let want = format!("pod-enter: the payload has no controlling terminal: ioctl(3, TIOCSCTTY) failed with errno {}\n", sys::ENOTTY.0);
+    let want = format!(
+        "pod-enter: the payload has no controlling terminal: ioctl(3, TIOCSCTTY) failed with errno {}\n",
+        sys::ENOTTY.0
+    );
     assert_eq!(err, want);
     let [_, _, session, tty, _] = ids(&out).unwrap_or_else(|| panic!("no ids in {out:?}"));
     assert_eq!((session, tty), (pid, 0), "{out}");

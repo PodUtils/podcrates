@@ -31,7 +31,10 @@ pub(crate) const STEP: u8 = 15;
 /// the root is an overlay with the upper directory `upper`, each path
 /// resolves through them ([`open_through`], [`View`]): a path in a volume
 /// is a path of its host side, as the child binds it, and each other path
-/// is the entry that the upper layer shows over the lower one.
+/// is the entry that the upper layer shows over the lower one. A path at
+/// or under a tmpfs of the plan (`ns_tmpfs::holds`) opens the root of the
+/// image for the check of the type: the image need not hold it, and the
+/// child opens it in the tmpfs.
 ///
 /// A host with no Landlock, or a path that does not exist, is a refusal
 /// by name here, before the banner and the fork. Then the descriptors of
@@ -49,9 +52,14 @@ pub(crate) fn compile(
     let Some(spec) = &plan.confine else { return Ok(None) };
     let abi = pod_confine::check()?;
     let mut compiled = match root {
-        Some(r) if !plan.volumes.is_empty() || upper.is_some_and(|u| u.path.is_some()) => {
+        Some(r) if !plan.volumes.is_empty() || !plan.tmpfs.is_empty() || upper.is_some_and(|u| u.path.is_some()) => {
             let view = View::new(r, plan, upper);
-            spec.compile_by(abi, |path| open_through(&view, r, path))?
+            // The child mounts each tmpfs, and makes a working directory in
+            // it, before it opens the paths of the rules.
+            let in_tmpfs = |path: &str| crate::ns_tmpfs::holds(plan, path);
+            spec.compile_by(abi, |path| {
+                if in_tmpfs(path) { sys::fcntl(r.fd(), sys::F_DUPFD_CLOEXEC, 0) } else { open_through(&view, r, path) }
+            })?
         }
         Some(r) => spec.compile_in(abi, r.fd())?,
         None => spec.compile(abi)?,
