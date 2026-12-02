@@ -131,3 +131,30 @@ fn an_unknown_field_is_refused() {
         assert!(schemas.validate(&doc, at).is_err(), "{path:?}: the schema takes it");
     }
 }
+
+/// PodUtils/static-pkgs#3: an index of the tag `NAME-VERSION` of
+/// static-pkgs is valid for [`read`] and for the schema, and
+/// [`Index::signed_as`] holds its tag to the tag of the identity. A tag of
+/// 65 characters or a name that is not `a-z 0-9 -` is refused by both.
+#[test]
+fn an_index_of_a_tag_of_static_pkgs_is_read() {
+    let (schemas, at) = validator();
+    let mut doc: Value = serde_json::from_str(WRITTEN).unwrap();
+    let who = crate::Identity::github("PodUtils/static-pkgs", "release.yml", "qemu-11.1.3.1");
+    doc["project"] = "PodUtils/static-pkgs".into();
+    doc["version"] = "qemu-11.1.3.1".into();
+    doc["signature"]["identity"] = who.uri.clone().into();
+    assert!(schemas.validate(&doc, at).is_ok(), "the schema refuses the tag qemu-11.1.3.1");
+    let index = read(&doc.to_string()).expect("the index of qemu-11.1.3.1 reads");
+    assert_eq!(index.signed_as(&who), Ok(()));
+    let other = crate::Identity::github("PodUtils/static-pkgs", "release.yml", "qemu-11.1.3.2");
+    assert!(index.signed_as(&other).is_err(), "the signer of another tag");
+    let mut moved = index.clone();
+    moved.signature.identity = other.uri.clone();
+    assert!(moved.signed_as(&other).unwrap_err().contains("at \"qemu-11.1.3.2\""));
+    for bad in [format!("qemu-{}", "1".repeat(60)), "Qemu-1.0".into(), "qemu_x-1.0".into(), "qemu-x1".into()] {
+        doc["version"] = bad.clone().into();
+        assert!(read(&doc.to_string()).is_err(), "{bad}: read takes it");
+        assert!(schemas.validate(&doc, at).is_err(), "{bad}: the schema takes it");
+    }
+}

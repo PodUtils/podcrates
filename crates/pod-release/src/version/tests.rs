@@ -91,6 +91,37 @@ fn a_tag_must_be_a_tag() {
     }
 }
 
+/// PodUtils/static-pkgs#3: the tags `NAME-VERSION` and `NAME-VERSION.N` of
+/// static-pkgs are tags; a name that is not `a-z 0-9 -` is not.
+#[test]
+fn a_tag_of_static_pkgs_is_a_tag() {
+    for good in ["qemu-11.1.3.1", "node-26.14.0", "kernels-20261202-656c3b3", "a-1", "x-y2-3.0-rc.1+b"] {
+        assert!(valid_tag(good), "{good}");
+    }
+    let long = format!("qemu-{}", "1".repeat(60));
+    for bad in [
+        "qemu",
+        "qemu-",
+        "qemu-x1",
+        "-1.0",
+        "Qemu-1.0",
+        "qemu_x-1.0",
+        "qemu.x-1.0",
+        "qemu+x-1.0",
+        "qemu-1..0",
+        "qemu-1/../x",
+        "qemu-1%2f",
+        long.as_str(),
+    ] {
+        assert!(!valid_tag(bad), "{bad}");
+    }
+    let api = br#"[{"tag_name":"qemu-11.1.3.1","draft":false},{"tag_name":"Qemu-1","draft":false}]"#;
+    assert_eq!(tags_of_api(api).unwrap(), ["qemu-11.1.3.1"]);
+    let feed = br#"<link href="https://github.com/PodUtils/static-pkgs/releases/tag/node-26.14.0"/>"#;
+    assert_eq!(tags_of_atom(feed).unwrap(), ["node-26.14.0"]);
+    assert_eq!(newest(&["node-26.14.0".to_string()], true), None);
+}
+
 /// podnet's `a_glibc_build_takes_the_musl_asset`, and podssh's
 /// `each_target_of_the_release_has_its_file`.
 #[test]

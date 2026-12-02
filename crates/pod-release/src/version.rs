@@ -115,14 +115,27 @@ impl PartialOrd for Version {
 }
 
 /// True when `tag` can be a release tag: 1 to 64 characters of
-/// `0-9 A-Z a-z . + -`, the first `v` or a digit, and no `..`. A tag goes
-/// into the URLs of the files and into the identity of the signature, so a
-/// `/`, a `%` or a `..` must not pass.
+/// `0-9 A-Z a-z . + -`, no `..`, and one of two forms: `vVERSION` or
+/// `VERSION` (the first `v` or a digit), or `NAME-VERSION` of static-pkgs
+/// (`qemu-11.1.3.1`: `a-z` first, `a-z 0-9 -` up to the first `-` before a
+/// digit). A tag goes into the URLs of the files and into the identity of
+/// the signature, so a `/`, a `%` or a `..` must not pass.
 pub fn valid_tag(tag: &str) -> bool {
     (1..=64).contains(&tag.len())
-        && tag.starts_with(|c: char| c == 'v' || c.is_ascii_digit())
+        && (tag.starts_with(|c: char| c == 'v' || c.is_ascii_digit()) || named_tag(tag))
         && tag.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-'))
         && !tag.contains("..")
+}
+
+/// `NAME-VERSION`: `^[a-z][a-z0-9-]*-[0-9]`. The first `-` before a digit
+/// ends the name; a longer name holds this one, so it fails too.
+fn named_tag(tag: &str) -> bool {
+    let bytes = tag.as_bytes();
+    let Some(end) = bytes.windows(2).position(|w| w[0] == b'-' && w[1].is_ascii_digit()) else {
+        return false;
+    };
+    bytes[0].is_ascii_lowercase()
+        && bytes[..end].iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
 /// The tag of each release in the answer of GitHub's

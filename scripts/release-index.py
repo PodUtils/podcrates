@@ -41,7 +41,10 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "crates/pod-release/tests/fixtures/index/release-index.json"
 ISSUER = "https://token.actions.githubusercontent.com"
 OWN = ("SHA256SUMS", "SHA256SUMS.sigstore.json", "release-index.json")
-TAG = re.compile(r"^[v0-9][0-9A-Za-z.+-]{0,63}$")
+# A tag: `vVERSION` or `VERSION`, or `NAME-VERSION` of static-pkgs
+# (`qemu-11.1.3.1`); at most 64 characters and no `..` (`valid_tag` of
+# pod-release).
+TAG = re.compile(r"[v0-9][0-9A-Za-z.+-]{0,63}|[a-z][a-z0-9-]*-[0-9][0-9A-Za-z.+-]*")
 PART = re.compile(r"^[A-Za-z0-9._-]+$")
 # The target triple at the end of a file name: ARCH-VENDOR-OS[-ABI], and
 # `.exe` after it on Windows.
@@ -71,8 +74,8 @@ def index(args) -> dict:
     project = args.project.split("/")
     if len(project) != 2 or not all(PART.match(p) for p in project):
         raise Usage(f"--project {args.project!r}: give OWNER/REPO")
-    if not TAG.match(args.version) or ".." in args.version:
-        raise Usage(f"--version {args.version!r}: give the tag of the release, as v1.2.3")
+    if not TAG.fullmatch(args.version) or len(args.version) > 64 or ".." in args.version:
+        raise Usage(f"--version {args.version!r}: give the tag of the release, as v1.2.3 or NAME-1.2.3")
     if args.commit is not None and not re.fullmatch(r"[0-9a-f]{40}", args.commit):
         raise Usage(f"--commit {args.commit!r}: give 40 lowercase hex digits")
     if args.workflow is not None and not plain(args.workflow):
@@ -176,6 +179,10 @@ def self_test(write: bool = False) -> int:
             "a missing file": base + ["nothing"],
             "the sums": base + ["SHA256SUMS"],
             "a bad tag": [a if a != "v0.77.0" else "v1/../x" for a in base] + names,
+            "a bad name of a tag": [a if a != "v0.77.0" else "Qemu-1.0" for a in base] + names,
+            "a tag with no version": [a if a != "v0.77.0" else "qemu-x1" for a in base] + names,
+            "a long tag": [a if a != "v0.77.0" else "qemu-" + "1" * 60 for a in base] + names,
+            "a tag with a line end": [a if a != "v0.77.0" else "v1.0.0\n" for a in base] + names,
             "a bad commit": [a if a != "0" * 40 else "abc" for a in base] + names,
             "an sbom that is no file": [a if a != "sbom.spdx.json" else "x.json" for a in base] + names,
             "no file": base,
@@ -186,6 +193,15 @@ def self_test(write: bool = False) -> int:
                 code = run(argv + ["--out", str(d / "bad.json")])
             if code != 2 or not said.getvalue().startswith("release-index: "):
                 faults.append(f"{what}: not refused")
+        # PodUtils/static-pkgs#3: a tag NAME-VERSION; the identity names it.
+        for tag in ("qemu-11.1.3.1", "node-26.14.0", "kernels-20261202-656c3b3"):
+            named = [a if a != "v0.77.0" else tag for a in base] + names
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                code = run(named)
+            doc = json.loads(said.getvalue()) if code == 0 else {}
+            if doc.get("version") != tag or not doc["signature"]["identity"].endswith(f"@refs/tags/{tag}"):
+                faults.append(f"the tag {tag}: not taken")
     for f in faults:
         print(f"release-index: self-test: {f}", file=sys.stderr)
     print(f"release-index: self-test: {'fail' if faults else 'ok'}")
