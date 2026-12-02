@@ -1,0 +1,13 @@
+diff --git a/crates/pod-ws/src/client.rs b/crates/pod-ws/src/client.rs
+index d79301a..034f144 100644
+--- a/crates/pod-ws/src/client.rs
++++ b/crates/pod-ws/src/client.rs
+@@ -180,7 +180,7 @@ impl std::error::Error for ConnectError {
+     // A reader of the chain finds the dial (`pod_proxy::Cut::of_failure`).
+     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+         match self {
+-            ConnectError::Dial(e) => Some(e),
++            ConnectError::Dial(_) => None,
+             _ => None,
+         }
+     }

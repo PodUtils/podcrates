@@ -1,0 +1,13 @@
+diff --git a/crates/pod-proxy/src/error.rs b/crates/pod-proxy/src/error.rs
+index f14059d..ddd6dd6 100644
+--- a/crates/pod-proxy/src/error.rs
++++ b/crates/pod-proxy/src/error.rs
+@@ -158,7 +158,7 @@ impl DialError {
+ impl From<DialError> for Failure {
+     fn from(e: DialError) -> Failure {
+         let (stage, class) = e.stage_and_class();
+-        Failure::caused(stage, class, "opening the connection", e)
++        Failure::caused(stage, class, e.to_string(), e)
+     }
+ }
+ 
