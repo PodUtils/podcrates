@@ -147,14 +147,15 @@ fn a_stopped_job_of_a_called_workflow_ends_its_call() {
     let caller = workflow(
         "on: push\njobs:\n  call:\n    uses: ./.github/workflows/c.yml\n  after:\n    needs: call\n    if: always()\n    runs-on: x\n",
     );
-    let called =
-        "on: workflow_call\njobs:\n  inner:\n    if: ${{ fromJSON('{') }}\n    runs-on: x\n  free:\n    runs-on: x\n";
+    // The stopped job is the last of its scope: its end ends the call.
+    let called = "on: workflow_call\njobs:\n  inner:\n    needs: free\n    if: ${{ fromJSON('{') }}\n    runs-on: x\n  \
+                  free:\n    runs-on: x\n";
     let run = Run::new(&caller, Base::default()).unwrap().with_called(Arc::new(One(called)));
     let (run, lines) = drive(run, |_| Vec::new(), (JobResult::Failure, ""));
     assert_eq!(lines[0], "called call");
     let failed = lines.iter().find(|l| l.starts_with("failure call/inner: ")).unwrap();
     assert!(failed.contains("./.github/workflows/c.yml"), "the error names its `uses`: {failed}");
-    assert!(lines.iter().any(|l| l == "run call/free"), "{lines:?}");
+    assert_eq!(lines[1], "run call/free");
     assert_eq!(run.result("call"), Some(JobResult::Failure));
     assert_eq!(lines.last().unwrap(), "run after");
 }
