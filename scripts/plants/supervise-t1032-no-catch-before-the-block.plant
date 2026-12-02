@@ -1,0 +1,7 @@
+# The launcher does not catch the signal list before its block: a signal of
+# the list in the entry ends the launcher (T-1032).
+ENTRY=T-1032
+GROUP=supervise
+EXPECT='a signal before the block ended the launcher'
+RUN='cargo test -p pod-supervise --all-features --test lifecycle'
+LIMIT=900

@@ -1,0 +1,7 @@
+# The skip line of the root-squash row names the paths of a test fixture
+# (T-1678, PodUtils/podvm#708).
+ENTRY=T-1678
+GROUP=hostprobe
+EXPECT='pod-hostprobe-squash'
+RUN='cargo test -p pod-hostprobe --all-features --lib probes::tests::the_root_squash_row_names_no_fixture_path_in_its_skip'
+LIMIT=900

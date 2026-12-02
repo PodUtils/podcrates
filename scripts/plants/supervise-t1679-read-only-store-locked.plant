@@ -1,0 +1,8 @@
+# The reconcile of a store that the caller cannot write takes the lock of
+# the table, and `ps -a` fails on a read-only store (T-1679,
+# PodUtils/podvm#709).
+ENTRY=T-1679
+GROUP=supervise
+EXPECT='opening the lock'
+RUN='cargo test -p pod-supervise --all-features --lib table::tests::a_store_that_the_caller_cannot_write_lists_with_no_lock'
+LIMIT=900

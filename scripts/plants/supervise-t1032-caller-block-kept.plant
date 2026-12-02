@@ -1,0 +1,7 @@
+# The launcher keeps the block of the signal list of the caller during the
+# entry, and a payload of `std::process::Command` takes it (T-1032).
+ENTRY=T-1032
+GROUP=supervise
+EXPECT='blocked: no change in 10 s'
+RUN='cargo test -p pod-supervise --all-features --test lifecycle'
+LIMIT=900
