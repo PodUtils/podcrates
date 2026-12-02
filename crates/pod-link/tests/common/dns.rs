@@ -8,11 +8,16 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_identity::{KeyName, PublicKey};
-use pod_link::arq::ArqSettings;
+use pod_link::BoxIo;
+use pod_link::Carrier;
+use pod_link::arq::{ArqSettings, MAX_RETRIES};
 use pod_link::dns::{Dns, DnsListener, DnsSettings};
 use pod_link::tcp::Keys;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::time::timeout;
 
 use super::tcp::{id, ring};
+use super::{limit, pattern};
 
 /// The zone of the tests.
 pub const ZONE: &str = "l.test";
@@ -40,6 +45,20 @@ pub fn fast_arq() -> ArqSettings {
     }
 }
 
+/// An ARQ for a link through a resolver: a short first RTO, so a datagram
+/// that the resolver held or lost goes again soon. The most retries and a
+/// ceiling of 2 s give a lost frame about 27 s, within the 60 s of
+/// [`cross`], so a slow host does not end the link.
+pub fn resolver_arq() -> ArqSettings {
+    ArqSettings {
+        rto_initial: Duration::from_millis(200),
+        rto_floor: Duration::from_millis(50),
+        rto_ceiling: Duration::from_secs(2),
+        retries: MAX_RETRIES,
+        ..ArqSettings::default()
+    }
+}
+
 /// A carrier of the identity `n` on ring, under [`ZONE`], whose listeners
 /// take the keys of `clients`.
 pub fn carrier(n: u8, clients: &[PublicKey]) -> Dns {
@@ -51,6 +70,14 @@ pub fn carrier(n: u8, clients: &[PublicKey]) -> Dns {
 /// A listener of `dns` on a free UDP port of the loopback.
 pub async fn bound(dns: &Dns) -> DnsListener {
     dns.bind("127.0.0.1:0".parse().unwrap()).await.expect("bind on the loopback")
+}
+
+/// The two ends of a link: `dialing` dials `address`, and `door` accepts
+/// the session, within [`limit`].
+pub async fn dial_via(door: &mut DnsListener, dialing: Dns, address: &str) -> (BoxIo, BoxIo) {
+    let both = async { tokio::join!(dialing.dial(address), door.accept_key()) };
+    let (near, far) = timeout(limit(), both).await.expect("the dial and the accept in time");
+    (near.expect("the dial"), far.expect("the accept").0)
 }
 
 /// The dial address of a listener whose key is `key`: `KEY@ZONE`.
@@ -93,7 +120,9 @@ pub fn session_of(query: &[u8]) -> u32 {
 }
 
 /// A relay at a free UDP port of the loopback that sends each query to
-/// `server` and each answer back, and keeps each query in order.
+/// `server` and each answer back, and keeps each query in order. An answer
+/// goes to the source of the last query with its id: a resolver such as
+/// unbound sends each query from a port of its own.
 pub async fn relay(server: SocketAddr) -> (SocketAddr, Arc<Mutex<Vec<Vec<u8>>>>) {
     use tokio::net::UdpSocket;
     let (front, back) = (UdpSocket::bind("127.0.0.1:0").await.unwrap(), UdpSocket::bind("127.0.0.1:0").await.unwrap());
@@ -101,17 +130,20 @@ pub async fn relay(server: SocketAddr) -> (SocketAddr, Arc<Mutex<Vec<Vec<u8>>>>)
     let kept = Arc::new(Mutex::new(Vec::new()));
     let keep = kept.clone();
     tokio::spawn(async move {
-        let (mut up, mut down, mut client) = (vec![0u8; 1 << 16], vec![0u8; 1 << 16], None);
+        let (mut up, mut down) = (vec![0u8; 1 << 16], vec![0u8; 1 << 16]);
+        let mut sources = std::collections::HashMap::new();
         loop {
             tokio::select! {
                 Ok((n, from)) = front.recv_from(&mut up) => {
-                    client = Some(from);
+                    if n >= 2 {
+                        sources.insert([up[0], up[1]], from);
+                    }
                     keep.lock().unwrap().push(up[..n].to_vec());
                     let _ = back.send_to(&up[..n], server).await;
                 }
                 Ok((n, _)) = back.recv_from(&mut down) => {
-                    if let Some(to) = client {
-                        let _ = front.send_to(&down[..n], to).await;
+                    if let Some(to) = down[..n].get(..2).and_then(|id| sources.get(id)) {
+                        let _ = front.send_to(&down[..n], *to).await;
                     }
                 }
                 else => return,
@@ -119,4 +151,29 @@ pub async fn relay(server: SocketAddr) -> (SocketAddr, Arc<Mutex<Vec<Vec<u8>>>>)
         }
     });
     (addr, kept)
+}
+
+/// `size` bytes each way at once, whole and in order.
+pub async fn cross(near: BoxIo, far: BoxIo, size: usize) {
+    let (near_read, mut near_write) = tokio::io::split(near);
+    let (far_read, mut far_write) = tokio::io::split(far);
+    let (up, down) = (pattern(1, size), pattern(2, size));
+    let (up2, down2) = (up.clone(), down.clone());
+    let send_up = async move {
+        near_write.write_all(&up2).await.unwrap();
+        near_write.shutdown().await.unwrap();
+    };
+    let send_down = async move {
+        far_write.write_all(&down2).await.unwrap();
+        far_write.shutdown().await.unwrap();
+    };
+    let read = |mut from: tokio::io::ReadHalf<BoxIo>| async move {
+        let mut got = Vec::new();
+        from.read_to_end(&mut got).await.unwrap();
+        got
+    };
+    let all = async { tokio::join!(send_up, send_down, read(far_read), read(near_read)) };
+    let (_, _, got_up, got_down) = timeout(Duration::from_secs(60), all).await.expect("the transfer in time");
+    assert!(got_up == up, "up: whole and in order, {} of {}", got_up.len(), up.len());
+    assert!(got_down == down, "down: whole and in order, {} of {}", got_down.len(), down.len());
 }

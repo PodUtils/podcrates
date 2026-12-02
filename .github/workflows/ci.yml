@@ -235,6 +235,11 @@ jobs:
       # the step.
       - name: pod-dns against CoreDNS
         run: sh scripts/ci/coredns-tests.sh
+      # The DNS carrier of pod-link through unbound with its default
+      # settings on 127.0.0.1 (T-1169): the package of Ubuntu 24.04, checked
+      # by its SHA-256, unpacked and not installed. A skip fails the step.
+      - name: pod-link through unbound
+        run: sh scripts/ci/unbound-tests.sh
       # The proof of pod-tpm against swtpm and against the simulator of the
       # reference on 127.0.0.1 (T-1222): swtpm and libtpms of Ubuntu 24.04,
       # each pinned by its version and SHA-256 (scripts/ci/swtpm.sh), and

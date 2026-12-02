@@ -11,17 +11,12 @@ mod common;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
 
-use common::dns::{at, bound, carrier};
+use common::dns::{at, bound, carrier, cross, dial_via, resolver_arq};
 use common::tcp::id;
-use common::{limit, pattern};
-use pod_link::arq::{ArqSettings, MAX_RETRIES};
+use pod_link::BoxIo;
 use pod_link::dns::EDNS_SIZE;
-use pod_link::{BoxIo, Carrier};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UdpSocket;
-use tokio::time::timeout;
 
 /// What the stand-in resolver does to the queries and the answers.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -114,53 +109,16 @@ async fn resolver(server: SocketAddr, path: Path) -> (SocketAddr, Arc<Seen>) {
     (addr, seen)
 }
 
-/// A link of the DNS carrier through a resolver along `path`. The RTO of
-/// the ARQ is short, so a datagram that a cut answer held goes again soon.
-/// The most retries and a ceiling of 2 s give a lost frame about 27 s,
-/// within the 60 s of a transfer, so a slow host does not end the link.
+/// A link of the DNS carrier through a resolver along `path`, with the
+/// ARQ of [`resolver_arq`], so a datagram that a cut answer held goes again
+/// soon.
 async fn link(path: Path) -> (BoxIo, BoxIo, Arc<Seen>) {
-    let (server, client) = (id(1), id(2));
-    let arq = ArqSettings {
-        rto_initial: Duration::from_millis(200),
-        rto_floor: Duration::from_millis(50),
-        rto_ceiling: Duration::from_secs(2),
-        retries: MAX_RETRIES,
-        ..ArqSettings::default()
-    };
-    let (mut listening, mut dialing) = (carrier(1, &[client.public()]), carrier(2, &[]));
-    (listening.arq, dialing.arq) = (arq, arq);
+    let (mut listening, mut dialing) = (carrier(1, &[id(2).public()]), carrier(2, &[]));
+    (listening.arq, dialing.arq) = (resolver_arq(), resolver_arq());
     let mut door = bound(&listening).await;
     let (front, seen) = resolver(door.local_addr(), path).await;
-    let dialing = dialing.to(front);
-    let address = at(&server.public());
-    let both = async { tokio::join!(dialing.dial(&address), door.accept_key()) };
-    let (near, far) = timeout(limit(), both).await.expect("the dial and the accept in time");
-    (near.expect("the dial"), far.expect("the accept").0, seen)
-}
-
-/// `size` bytes each way at once, whole and in order.
-async fn cross(near: BoxIo, far: BoxIo, size: usize) {
-    let (near_read, mut near_write) = tokio::io::split(near);
-    let (far_read, mut far_write) = tokio::io::split(far);
-    let (up, down) = (pattern(1, size), pattern(2, size));
-    let (up2, down2) = (up.clone(), down.clone());
-    let send_up = async move {
-        near_write.write_all(&up2).await.unwrap();
-        near_write.shutdown().await.unwrap();
-    };
-    let send_down = async move {
-        far_write.write_all(&down2).await.unwrap();
-        far_write.shutdown().await.unwrap();
-    };
-    let read = |mut from: tokio::io::ReadHalf<BoxIo>| async move {
-        let mut got = Vec::new();
-        from.read_to_end(&mut got).await.unwrap();
-        got
-    };
-    let all = async { tokio::join!(send_up, send_down, read(far_read), read(near_read)) };
-    let (_, _, got_up, got_down) = timeout(Duration::from_secs(60), all).await.expect("the transfer in time");
-    assert!(got_up == up, "up: whole and in order, {} of {}", got_up.len(), up.len());
-    assert!(got_down == down, "down: whole and in order, {} of {}", got_down.len(), down.len());
+    let (near, far) = dial_via(&mut door, dialing.to(front), &at(&id(1).public())).await;
+    (near, far, seen)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
