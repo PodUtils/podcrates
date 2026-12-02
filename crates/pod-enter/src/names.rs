@@ -85,8 +85,17 @@ impl Default for Names {
     }
 }
 
-/// The name of an environment entry `NAME=VALUE`: the part before the
-/// first `=`, or the whole entry where it has none.
-pub(crate) fn var_name(entry: &str) -> &str {
-    entry.split('=').next().unwrap_or("")
+/// The name of an environment entry `NAME=VALUE`: the bytes before the
+/// first `=`, or the whole entry where it has none. The value can be any
+/// bytes: `execve` takes bytes.
+pub(crate) fn var_name(entry: &std::ffi::OsStr) -> &[u8] {
+    use std::os::unix::ffi::OsStrExt;
+    let b = entry.as_bytes();
+    b.split(|c| *c == b'=').next().unwrap_or_default()
+}
+
+/// The value of the entry `NAME=VALUE` whose name is `name`, or `None`.
+pub(crate) fn var_value<'a>(entry: &'a std::ffi::OsStr, name: &str) -> Option<&'a [u8]> {
+    use std::os::unix::ffi::OsStrExt;
+    entry.as_bytes().strip_prefix(name.as_bytes())?.strip_prefix(b"=")
 }

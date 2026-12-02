@@ -8,21 +8,28 @@
 //! caller did not ask for, and the failure looks like a failure of the
 //! image.
 
-use crate::names::var_name;
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+
+use crate::names::{var_name, var_value};
 use crate::{Fds, Names};
 
 /// How the child looks for the program inside the new root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Program {
     /// The argument has a `/`, so it is a path and `PATH` is not used.
-    Absolute(String),
+    Absolute(OsString),
     /// A bare name, to look for along `PATH`.
-    OnPath(String),
+    OnPath(OsString),
 }
 
 pub struct Plan {
-    pub argv: Vec<String>,
-    pub env: Vec<String>,
+    /// The argv of the payload, as bytes: `execve` takes bytes, and a word
+    /// need not be UTF-8. A word with a NUL byte is refused before the fork.
+    pub argv: Vec<OsString>,
+    /// The environment of the payload, each entry `NAME=VALUE` as bytes, as
+    /// [`Plan::argv`].
+    pub env: Vec<OsString>,
     pub working_dir: String,
     pub fds: Fds,
     pub banner: String,
@@ -186,25 +193,28 @@ impl Plan {
     /// its entrypoint, so arguments of the caller replace them. With both,
     /// `docker run img --help` would run the default command with `--help`
     /// added.
-    pub fn argv_for(
-        entrypoint: Option<&[String]>,
-        cmd: Option<&[String]>,
-        caller: &[String],
-        override_entrypoint: Option<&str>,
-    ) -> Vec<String> {
+    ///
+    /// Each word is bytes: the image gives text, and a word of the caller
+    /// need not be UTF-8.
+    pub fn argv_for<I: AsRef<OsStr>, C: AsRef<OsStr>>(
+        entrypoint: Option<&[I]>,
+        cmd: Option<&[I]>,
+        caller: &[C],
+        override_entrypoint: Option<&OsStr>,
+    ) -> Vec<OsString> {
+        let owned = |w: &[I]| w.iter().map(|x| x.as_ref().to_os_string()).collect::<Vec<_>>();
+        let callers = caller.iter().map(|x| x.as_ref().to_os_string());
         // `--entrypoint` replaces the entrypoint of the image, and the
         // `Cmd` of the image goes too: its default arguments belonged to
         // the entrypoint that no longer runs.
         if let Some(e) = override_entrypoint {
-            let mut v = vec![e.to_string()];
-            v.extend_from_slice(caller);
-            return v;
+            return std::iter::once(e.to_os_string()).chain(callers).collect();
         }
-        let mut v: Vec<String> = entrypoint.map(<[String]>::to_vec).unwrap_or_default();
+        let mut v = entrypoint.map(owned).unwrap_or_default();
         if caller.is_empty() {
-            v.extend(cmd.map(<[String]>::to_vec).unwrap_or_default());
+            v.extend(cmd.map(owned).unwrap_or_default());
         } else {
-            v.extend_from_slice(caller);
+            v.extend(callers);
         }
         v
     }
@@ -217,12 +227,15 @@ impl Plan {
     /// that is in it two times resolves to the entry that `getenv` finds
     /// first, which is not the same on glibc and musl. The entry decides
     /// here, so the answer does not depend on the C library of the payload.
-    pub fn env_for(names: &Names, image: &[String], caller: &[String]) -> Vec<String> {
-        let mut out: Vec<String> = Vec::new();
-        for e in image.iter().chain(caller.iter()) {
+    ///
+    /// Each entry is bytes: a value need not be UTF-8.
+    pub fn env_for<I: AsRef<OsStr>, C: AsRef<OsStr>>(names: &Names, image: &[I], caller: &[C]) -> Vec<OsString> {
+        let mut out: Vec<OsString> = Vec::new();
+        let each = image.iter().map(AsRef::as_ref).chain(caller.iter().map(AsRef::as_ref));
+        for e in each {
             let name = var_name(e);
-            out.retain(|existing: &String| var_name(existing) != name);
-            out.push(e.clone());
+            out.retain(|existing| var_name(existing) != name);
+            out.push(e.to_os_string());
         }
         // The request variable and an old active claim go out of what the
         // image or the caller declared: the caller reads the request before
@@ -231,7 +244,7 @@ impl Plan {
         // would be a directive to a nested run.
         out.retain(|e| {
             let name = var_name(e);
-            name != names.mode_request && name != names.mode_active
+            name != names.mode_request.as_bytes() && name != names.mode_active.as_bytes()
         });
         // docker's defaults where the image declares none. An image whose
         // `Env` has no `PATH` (`quay.io/rockylinux/rockylinux:9` declares
@@ -244,16 +257,16 @@ impl Plan {
         // namespace, so `gethostname(2)` gives the name of the host, and a
         // variable that disagrees with the system call is worse than no
         // variable.
-        let has = |out: &[String], name: &str| out.iter().any(|e| var_name(e) == name);
+        let has = |out: &[OsString], name: &str| out.iter().any(|e| var_name(e) == name.as_bytes());
         if !has(&out, "PATH") {
-            out.push(format!("PATH={}", Self::DEFAULT_PATH));
+            out.push(format!("PATH={}", Self::DEFAULT_PATH).into());
         }
         if !has(&out, "HOME") {
             // docker takes `HOME` from the passwd entry of the user. With
             // no `Plan::userns_ids` the payload runs as uid 0, so this is
             // the value that docker gives for root. A caller that names
             // other ids gives the `HOME` of that user in `caller`.
-            out.push("HOME=/root".to_string());
+            out.push("HOME=/root".into());
         }
         out
     }
@@ -269,39 +282,62 @@ impl Plan {
     /// The payload sees the active mode and never the request, so a nested
     /// run starts with no request. An older active claim in the vector is
     /// replaced: only the rung that the entry enters can report itself.
-    pub fn set_active_mode(names: &Names, env: &mut Vec<String>, entered: &str) {
+    pub fn set_active_mode(names: &Names, env: &mut Vec<OsString>, entered: &str) {
         env.retain(|e| {
             let name = var_name(e);
-            name != names.mode_request && name != names.mode_active
+            name != names.mode_request.as_bytes() && name != names.mode_active.as_bytes()
         });
-        env.push(format!("{}={entered}", names.mode_active));
+        env.push(format!("{}={entered}", names.mode_active).into());
     }
 
     /// The directories of the last `PATH` in `env`, or of
-    /// [`Plan::DEFAULT_PATH`].
-    pub fn path_from(env: &[String]) -> Vec<String> {
-        let raw = env.iter().rev().find_map(|e| e.strip_prefix("PATH=")).unwrap_or(Self::DEFAULT_PATH);
-        raw.split(':').filter(|s| !s.is_empty()).map(str::to_string).collect()
+    /// [`Plan::DEFAULT_PATH`]. A directory that is not UTF-8 is not in the
+    /// list: the guest paths of the crate are text, and a lossy text of
+    /// the directory names another one.
+    pub fn path_from(env: &[OsString]) -> Vec<String> {
+        let raw = env.iter().rev().find_map(|e| var_value(e, "PATH")).unwrap_or(Self::DEFAULT_PATH.as_bytes());
+        raw.split(|c| *c == b':')
+            .filter(|s| !s.is_empty())
+            .filter_map(|s| std::str::from_utf8(s).ok())
+            .map(str::to_string)
+            .collect()
     }
 
     /// How the child looks for the first argument.
     pub fn program(&self) -> Option<Program> {
         let first = self.argv.first()?;
-        if first.contains('/') { Some(Program::Absolute(first.clone())) } else { Some(Program::OnPath(first.clone())) }
+        if first.as_bytes().contains(&b'/') {
+            Some(Program::Absolute(first.clone()))
+        } else {
+            Some(Program::OnPath(first.clone()))
+        }
     }
 
-    /// Each path that the child gives to `execve`, in order.
+    /// Each path that the child gives to `execve`, in order, as bytes.
     ///
     /// Built before the fork and tried after it: a path that the parent
     /// resolves names the outer tree, which is gone after the chroot.
-    pub fn program_candidates(&self) -> Vec<String> {
+    pub fn program_candidates(&self) -> Vec<OsString> {
         match self.program() {
             None => Vec::new(),
             Some(Program::Absolute(p)) => vec![p],
-            Some(Program::OnPath(name)) => {
-                self.path_dirs.iter().map(|d| format!("{}/{name}", d.trim_end_matches('/'))).collect()
-            }
+            Some(Program::OnPath(name)) => self
+                .path_dirs
+                .iter()
+                .map(|d| {
+                    let mut p = d.trim_end_matches('/').as_bytes().to_vec();
+                    p.push(b'/');
+                    p.extend_from_slice(name.as_bytes());
+                    OsString::from_vec(p)
+                })
+                .collect(),
         }
+    }
+
+    /// The first word of the argv as a line shows it: in quotes, each byte
+    /// that is not UTF-8 as `\xNN`.
+    pub(crate) fn shown_program(&self) -> String {
+        format!("{:?}", self.argv.first().map(OsString::as_os_str).unwrap_or_default())
     }
 }
 

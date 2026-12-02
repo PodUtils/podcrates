@@ -3,7 +3,7 @@ use crate::{Fds, Names};
 
 fn plan(hostname: Option<&str>) -> Plan {
     Plan {
-        argv: vec!["/bin/true".to_string()],
+        argv: vec!["/bin/true".into()],
         env: Vec::new(),
         working_dir: "/".to_string(),
         fds: Fds::default(),

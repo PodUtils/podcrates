@@ -1,0 +1,7 @@
+# The Meant of a sidecar has no attribute that the extraction did not set:
+# `security.capability` of `ping` is not on the disk (T-1810).
+ENTRY=T-1810
+GROUP=guest
+EXPECT='the_meant_of_a_sidecar \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib the_meant_of_a_sidecar'
+LIMIT=1800

@@ -66,7 +66,7 @@ pub fn spawn_userland(
     root: &RootDir,
     plan: &Plan,
     maps: &Maps,
-    exec_argv: Vec<String>,
+    exec_argv: Vec<std::ffi::OsString>,
     active: &str,
     fd_exec: Option<i64>,
     err: &mut dyn Write,
@@ -77,12 +77,7 @@ pub fn spawn_userland(
             "the userland entry got no argv and no memfd: there is nothing to exec",
         ));
     }
-    let override_argv: Vec<CBuf> = exec_argv
-        .iter()
-        .map(|a| {
-            CBuf::new(a).ok_or_else(|| Error::runtime(Class::Usage, format!("the argument {a:?} contains a NUL byte")))
-        })
-        .collect::<Result<_>>()?;
+    let override_argv = crate::launch::c_words(&exec_argv, "the argument")?;
     spawn_with(root, plan, active, Some(override_argv), fd_exec, Some(maps), None, true, err)
 }
 
@@ -93,7 +88,7 @@ pub fn run_userland(
     root: &RootDir,
     plan: &Plan,
     maps: &Maps,
-    exec_argv: Vec<String>,
+    exec_argv: Vec<std::ffi::OsString>,
     active: &str,
     fd_exec: Option<i64>,
     err: &mut dyn Write,

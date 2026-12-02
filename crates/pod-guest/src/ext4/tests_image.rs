@@ -331,3 +331,49 @@ fn a_file_that_changed_after_the_walk_is_refused() {
     assert_eq!(e.class, Class::Data);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// The sidecar of `pod-extract` gives the owners and the attributes that
+/// are not on the tree: a later row of a path wins, a leading `/` goes, an
+/// attribute with no value carries nothing, and a row that does not parse
+/// names its line (T-1810).
+#[test]
+fn the_meant_of_a_sidecar() {
+    use pod_extract::sidecar::Meta;
+    use pod_extract::xattr::Unset;
+    let row = |path: &str, gid: u64, mode: u32, xattrs: Vec<Unset>| Meta {
+        path: path.into(),
+        uid: 0,
+        gid,
+        mode,
+        applied_uid: 1000,
+        applied_gid: 1000,
+        reason: None,
+        applied_mode: None,
+        xattrs,
+    };
+    let x = |name: &str, value: Option<Vec<u8>>| Unset {
+        path: "bin/ping".into(),
+        name: name.into(),
+        value,
+        reason: "EPERM".into(),
+    };
+    let rows = [
+        row("etc/shadow", 0, 0o600, Vec::new()),
+        row("bin/ping", 0, 0o4755, vec![x("security.capability", Some(unhex(CAP))), x("user.big", None)]),
+        row("/usr/bin/su", 0, 0o4755, Vec::new()),
+        row("etc/shadow", 42, 0o640, Vec::new()),
+    ];
+    let text: String = rows.iter().map(|r| r.to_json() + "\n").collect();
+    let want = Meant {
+        owners: HashMap::from([
+            ("etc/shadow".to_string(), (0, 42, 0o640)),
+            ("bin/ping".to_string(), (0, 0, 0o4755)),
+            ("usr/bin/su".to_string(), (0, 0, 0o4755)),
+        ]),
+        unset: HashMap::from([("bin/ping".to_string(), vec![("security.capability".to_string(), unhex(CAP))])]),
+    };
+    assert_eq!(Meant::from_sidecar(&text).unwrap(), want);
+    let e = Meant::from_sidecar("{\"path\":\"etc\"}\n").unwrap_err();
+    assert!(e.text().starts_with("line 1 of the sidecar does not parse"), "{e}");
+    assert_eq!(e.class, Class::Protocol, "{e}");
+}

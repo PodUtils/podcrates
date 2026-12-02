@@ -5,9 +5,9 @@
 //! An extraction as a user that is not root leaves the user's ids on the
 //! tree, and a mode or an attribute that the kernel refused is only in
 //! the record of the extraction (the sidecar `.meta.jsonl` of
-//! `pod-extract`). The caller reads that record into a [`Meant`]: the
-//! owner and the mode of each path, and each attribute that is not on the
-//! tree (`security.capability` of `ping` is EPERM there). The tree gives
+//! `pod-extract`). [`Meant::from_sidecar`] reads that record: the owner
+//! and the mode of each path, and each attribute that is not on the tree
+//! (`security.capability` of `ping` is EPERM there). The tree gives
 //! `security.capability`, `user.*` and the POSIX ACLs that it holds. A name
 //! that the host gives a file (`security.selinux`) is the host's.
 //!
@@ -38,6 +38,26 @@ pub struct Meant {
     /// The attributes of the image that are not on the tree. A value here
     /// wins over the value of the same name on the tree.
     pub unset: HashMap<String, Vec<Attr>>,
+}
+
+impl Meant {
+    /// What the sidecar `text` of `pod-extract` records
+    /// ([`pod_extract::sidecar::read`]: a later row of a path wins), by the
+    /// path with no leading `/`. An attribute with no value (a record past
+    /// a bound of the extraction) carries nothing to set. A row that does
+    /// not parse is the failure of the reader, with its line.
+    pub fn from_sidecar(text: &str) -> Result<Meant> {
+        let mut m = Meant::default();
+        for row in pod_extract::sidecar::read(text)? {
+            let path = row.path.trim_start_matches('/').to_string();
+            let unset: Vec<Attr> = row.xattrs.into_iter().filter_map(|x| Some((x.name, x.value?))).collect();
+            if !unset.is_empty() {
+                m.unset.insert(path.clone(), unset);
+            }
+            m.owners.insert(path, (row.uid, row.gid, row.mode));
+        }
+        Ok(m)
+    }
 }
 
 /// What one inode is.

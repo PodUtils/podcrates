@@ -17782,7 +17782,7 @@ commit of this record.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17815,6 +17815,35 @@ is not UTF-8, or an array of numbers), and gives back the same bytes.
 ```sh
 cargo test -p pod-enter -p pod-supervise --all-features
 ```
+
+## Done
+
+2026-12-02. Commits `a8ae74b` (the code and the tests), the two commits
+of the plants, and the commit of this record.
+
+- `pod_enter::Plan::argv` and `Plan::env` are `Vec<OsString>`.
+  `argv_for` and `env_for` take slices of any `AsRef<OsStr>` (the image
+  gives text, the caller bytes); `launch` makes each C string from the
+  bytes (`launch::c_words`), and a word with a NUL byte is a refusal with
+  one line. The rest of the path of a word follows: `program_candidates`
+  (bytes), `spawn_userland` / `run_userland`, `loader_argv_for`,
+  `host_env`, `check_exec_argv` / `check_exec_guest`, `set_active_mode`,
+  `path_from` and the device variables. A guest path that is not UTF-8 does
+  not resolve through the table of the run (its paths are text), and
+  `path_from` leaves out such a directory of `PATH`: the program of the
+  ladder and of the entry with no chroot stays a UTF-8 name, and the
+  chroot rungs try each candidate with its bytes.
+- `pod_supervise::table::Container::argv` and `env` keep each word: text
+  as a JSON string, another word as an array of its bytes
+  (`table/words.rs`); a record of `v0.87.0` reads with no change.
+- Tests: `tests/confine.rs` `a_word_that_is_not_utf8_reaches_the_payload`
+  (the entry with no chroot, the chroot sequence and the namespace rung,
+  each run here) and `a_word_with_a_nul_byte_is_refused`; `plan::tests`,
+  `userland::tests`; `pod-supervise`
+  `table::tests::a_word_that_is_not_utf8_comes_back_with_the_same_bytes`.
+  Plants `enter-t1674-words-made-lossy` and
+  `supervise-t1674-record-words-lossy` (caught); three plants of `launch.rs`
+  and `confine/program.rs` follow the changed code (caught).
 
 # T-1675: A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703)
 
@@ -18479,7 +18508,7 @@ for i in $(seq 1 50); do cargo test -p pod-enter --all-features --test locked ||
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18515,4 +18544,67 @@ incus tier).
 ```sh
 cargo test -p pod-extract --all-features
 cargo test -p pod-guest --all-features
+```
+
+## Done
+
+2026-12-02. Commits `0a13450` (the code and the tests), the commit of the
+plants, and the commit of this record.
+
+- `pod_extract::sidecar::read(text) -> Result<Vec<Meta>, Failure>`
+  (`sidecar/read.rs`, on `serde_json`): each row as a `Meta`, with its
+  unset attributes as `xattr::Unset` (the hex value back to bytes, no value
+  for a record past a bound), in the order of the first row of each path; a
+  later row of a path wins. A row that does not parse is
+  `Class::Protocol` with its line: podvm's parsers skip such a row, and a
+  disk then gives the owner and the mode of the tree to the path.
+- `pod_guest::ext4::tree::Meant::from_sidecar(text)`: the owners and the
+  modes of each row, and each unset attribute with a value, by the path
+  with no leading `/`. podvm's `intended` gives the same map as
+  `Meant::owners`, and `unset_of` the same as `Meant::unset` (a later row
+  wins in place of a sum of the rows of a path).
+- Tests: `sidecar::read::tests` (4: each form of `Meta::to_json`, a later
+  row, a row that does not parse, a file of `Sidecar`);
+  `ext4::tests_image::the_meant_of_a_sidecar`. Plants
+  `extract-t1810-first-row-wins` and
+  `guest-t1810-sidecar-attributes-dropped` (caught).
+
+# T-1895: `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot
+
+**Source:** finding of T-1674 (PodUtils/podvm#701)
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+T-1674 gives the argv and the environment of the payload to `execve` as
+bytes. The chroot rungs try each candidate path of the program with its
+bytes. The ladder (`ladder::resolve_payload`, `guest_exe`,
+`guest_invoked`, `payload_head`) and the table of the run
+(`userland::Maps`, `abi::resolve_in`) resolve a guest path as text, so a
+program name that is not UTF-8 (`argv[0]`, or a directory of `PATH`) does
+not resolve there: the caller must refuse it. `Plan::path_from` leaves out
+a directory of `PATH` that is not UTF-8. docker runs such a program.
+
+## Premise
+
+- Read: `crates/pod-enter/src/ladder.rs`, `userland.rs`,
+  `confine/program.rs` (`check_exec_guest`) and `plan.rs` after T-1674.
+- Not measured: an image with such a name; podvm's calls of the ladder
+  with `argv[0]`.
+
+## Approach
+
+Give the guest paths of the walk (`abi::search`, `GuestRoot`, `Maps`,
+`ns_upper`) bytes in place of text, from `argv[0]` and `Plan::path_dirs`
+to the open of the file, with a test of a program whose name is not
+UTF-8 on the ladder and on the entry with no chroot.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features
 ```

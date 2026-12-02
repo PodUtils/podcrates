@@ -85,8 +85,8 @@ fn spec(f: &Files) -> Spec {
 
 fn plan(confine: Option<Spec>, env: Vec<String>) -> Plan {
     Plan {
-        argv: vec!["payload".to_string()],
-        env,
+        argv: vec!["payload".into()],
+        env: env.into_iter().map(Into::into).collect(),
         working_dir: "/".to_string(),
         fds: Fds::default(),
         banner: String::new(),
@@ -111,7 +111,7 @@ fn plan(confine: Option<Spec>, env: Vec<String>) -> Plan {
 fn run(f: &Files, plan: &Plan, argv: &[&str], fd: Option<i64>) -> Result<i32> {
     let m = Maps::of_root(f.dir.to_str().unwrap());
     let root = RootDir::open(m.rootfs()).unwrap();
-    let argv = argv.iter().map(|a| a.to_string()).collect();
+    let argv = argv.iter().map(Into::into).collect();
     spawn_userland(&root, plan, &m, argv, "userland", fd, &mut std::io::sink())?.wait()
 }
 

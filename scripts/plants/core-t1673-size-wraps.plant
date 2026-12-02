@@ -1,0 +1,7 @@
+# A size whose product passes 64 bits wraps to a small value, which the
+# range then takes (T-1673).
+ENTRY=T-1673
+GROUP=core
+EXPECT='each_edge_of_a_rule \.\.\. FAILED'
+RUN='cargo test -p pod-core --all-features --lib number'
+LIMIT=1800

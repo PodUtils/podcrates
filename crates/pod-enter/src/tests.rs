@@ -358,8 +358,8 @@ pub(crate) fn spawn_sh(dir: &std::path::Path, script: String, pass: &[i64]) -> C
 pub(crate) fn spawn_sh_with(dir: &std::path::Path, script: String, fds: Fds) -> Child {
     let argv = vec!["/bin/sh".to_string(), "-c".to_string(), script];
     let plan = Plan {
-        argv: argv.clone(),
-        env: vec!["PATH=/bin:/usr/bin".to_string()],
+        argv: argv.iter().map(Into::into).collect(),
+        env: vec!["PATH=/bin:/usr/bin".into()],
         working_dir: "/".to_string(),
         fds,
         banner: String::new(),
@@ -379,7 +379,16 @@ pub(crate) fn spawn_sh_with(dir: &std::path::Path, script: String, fds: Fds) -> 
     };
     let maps = crate::userland::Maps::of_root(dir.to_str().unwrap());
     let root = RootDir::open(maps.rootfs()).unwrap();
-    spawn_userland(&root, &plan, &maps, argv, "userland", None, &mut std::io::sink()).unwrap()
+    spawn_userland(
+        &root,
+        &plan,
+        &maps,
+        argv.into_iter().map(Into::into).collect(),
+        "userland",
+        None,
+        &mut std::io::sink(),
+    )
+    .unwrap()
 }
 
 /// Each byte of the pipe `r` to its end.
@@ -428,7 +437,7 @@ fn the_child_names_the_rung_that_it_entered() {
 /// the base of the tests that change one field.
 pub(crate) fn plain_plan() -> Plan {
     Plan {
-        argv: vec!["/bin/true".to_string()],
+        argv: vec!["/bin/true".into()],
         env: Vec::new(),
         working_dir: "/".to_string(),
         fds: Fds::default(),

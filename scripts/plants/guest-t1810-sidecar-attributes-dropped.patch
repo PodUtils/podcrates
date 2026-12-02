@@ -1,0 +1,13 @@
+diff --git a/crates/pod-guest/src/ext4/tree.rs b/crates/pod-guest/src/ext4/tree.rs
+index fa4274f..6146d49 100644
+--- a/crates/pod-guest/src/ext4/tree.rs
++++ b/crates/pod-guest/src/ext4/tree.rs
+@@ -51,7 +51,7 @@ impl Meant {
+         for row in pod_extract::sidecar::read(text)? {
+             let path = row.path.trim_start_matches('/').to_string();
+             let unset: Vec<Attr> = row.xattrs.into_iter().filter_map(|x| Some((x.name, x.value?))).collect();
+-            if !unset.is_empty() {
++            if false && !unset.is_empty() {
+                 m.unset.insert(path.clone(), unset);
+             }
+             m.owners.insert(path, (row.uid, row.gid, row.mode));

@@ -2,6 +2,8 @@
 //! Landlock skips the runs of a payload with a line that says so; the run
 //! as a user with no `chroot(2)` skips the rungs with a chroot.
 
+#[path = "bytes.rs"]
+mod bytes;
 #[path = "image.rs"]
 mod image;
 #[path = "mounts.rs"]
@@ -22,6 +24,11 @@ use pod_testkit::host::skip_line;
 use payload::{PAYLOAD, READER, Run, WRITER, run};
 
 pub fn main() {
+    // The payload of bytes reads an argument that is not UTF-8.
+    let raw: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if raw.get(1).is_some_and(|a| a == bytes::BYTES) {
+        std::process::exit(bytes::payload(&raw[2..]));
+    }
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
         Some(PAYLOAD) => std::process::exit(payload::payload(&args[2..])),
@@ -30,7 +37,9 @@ pub fn main() {
         Some(payload::CHANGER) => std::process::exit(payload::changer(&args[2..])),
         _ => {}
     }
-    let tests: [(&str, fn()); 17] = [
+    let tests: [(&str, fn()); 19] = [
+        ("a_word_that_is_not_utf8_reaches_the_payload", bytes::a_word_that_is_not_utf8_reaches_the_payload),
+        ("a_word_with_a_nul_byte_is_refused", bytes::a_word_with_a_nul_byte_is_refused),
         ("the_entry_with_no_chroot_confines_with_host_paths", the_entry_with_no_chroot_confines_with_host_paths),
         ("a_passed_descriptor_takes_the_place_of_no_rule", a_passed_descriptor_takes_the_place_of_no_rule),
         ("a_passed_descriptor_takes_the_place_of_no_pipe", a_passed_descriptor_takes_the_place_of_no_pipe),
@@ -107,7 +116,7 @@ fn landlock() -> bool {
 
 fn plan(argv: Vec<String>, confine: Option<Spec>) -> Plan {
     Plan {
-        argv,
+        argv: argv.into_iter().map(Into::into).collect(),
         env: Vec::new(),
         working_dir: "/".to_string(),
         fds: Fds::default(),
@@ -168,7 +177,9 @@ fn the_entry_with_no_chroot_confines_with_host_paths() {
     let mut p = plan(argv.clone(), Some(spec));
     let m = Maps::of_root(&text(&d));
     let root = RootDir::open(m.rootfs()).unwrap();
-    let r = run(&mut p, 0, |p| spawn_userland(&root, p, &m, argv, "userland", None, &mut std::io::sink()));
+    let r = run(&mut p, 0, |p| {
+        spawn_userland(&root, p, &m, argv.into_iter().map(Into::into).collect(), "userland", None, &mut std::io::sink())
+    });
     let Some(r) = refused_where_socketcall(r) else { return };
     assert_confined("userland", &r);
     let _ = std::fs::remove_dir_all(d);
@@ -199,7 +210,9 @@ fn a_passed_descriptor_takes_the_place_of_no_rule() {
     let mut p = plan(argv.clone(), Some(spec));
     let m = Maps::of_root(&text(&d));
     let root = RootDir::open(m.rootfs()).unwrap();
-    let r = run(&mut p, rules, |p| spawn_userland(&root, p, &m, argv, "userland", None, &mut std::io::sink()));
+    let r = run(&mut p, rules, |p| {
+        spawn_userland(&root, p, &m, argv.into_iter().map(Into::into).collect(), "userland", None, &mut std::io::sink())
+    });
     let Some(r) = refused_where_socketcall(r) else { return };
     assert_confined("userland, each rule number passed", &r);
     let _ = std::fs::remove_dir_all(d);
@@ -227,7 +240,9 @@ fn a_passed_descriptor_takes_the_place_of_no_pipe() {
         let _ = k::close(fd);
     }
     let argv = vec!["/bin/true".to_string()];
-    let e = run(&mut p, 2, |p| spawn_userland(&root, p, &m, argv, "userland", None, &mut std::io::sink()));
+    let e = run(&mut p, 2, |p| {
+        spawn_userland(&root, p, &m, argv.into_iter().map(Into::into).collect(), "userland", None, &mut std::io::sink())
+    });
     let e = e.expect_err("the payload seemed to start");
     assert!(e.contains("setrlimit(RLIMIT_NOFILE): EINVAL"), "{e}");
     // A descriptor onto the number of the root: the root moves clear of it
@@ -297,7 +312,10 @@ fn a_path_that_does_not_exist_is_refused_before_the_fork() {
     let m = Maps::of_root(&text(&d));
     let root = RootDir::open(m.rootfs()).unwrap();
     let argv = vec!["/bin/true".to_string()];
-    let e = run(&mut p, 0, |p| spawn_userland(&root, p, &m, argv, "userland", None, &mut std::io::sink())).unwrap_err();
+    let e = run(&mut p, 0, |p| {
+        spawn_userland(&root, p, &m, argv.into_iter().map(Into::into).collect(), "userland", None, &mut std::io::sink())
+    })
+    .unwrap_err();
     assert!(e.contains(&gone) && e.contains("does not exist"), "{e}");
     let _ = std::fs::remove_dir_all(d);
 }
@@ -325,7 +343,15 @@ fn a_payload_never_runs_where_landlock_is_absent() {
             if k::set_no_new_privs().is_err() || k::seccomp_set_filter(&absent, 0).is_err() {
                 k::exit_group(3);
             }
-            let code = match spawn_userland(&root, &p, &m, argv, "userland", None, &mut std::io::sink()) {
+            let code = match spawn_userland(
+                &root,
+                &p,
+                &m,
+                argv.into_iter().map(Into::into).collect(),
+                "userland",
+                None,
+                &mut std::io::sink(),
+            ) {
                 Err(e) if e.to_string().contains("Landlock is absent") && e.to_string().contains("ENOSYS") => 0,
                 Err(e) => {
                     eprintln!("another refusal: {e}");
@@ -367,7 +393,10 @@ fn a_plan_with_no_confinement_runs_free() {
     let mut p = plan(argv.clone(), None);
     let m = Maps::of_root(&text(&d));
     let root = RootDir::open(m.rootfs()).unwrap();
-    let r = run(&mut p, 0, |p| spawn_userland(&root, p, &m, argv, "userland", None, &mut std::io::sink())).unwrap();
+    let r = run(&mut p, 0, |p| {
+        spawn_userland(&root, p, &m, argv.into_iter().map(Into::into).collect(), "userland", None, &mut std::io::sink())
+    })
+    .unwrap();
     assert!(r.line.starts_with("secret=0 allowed=0 connect=0 other=0 "), "{r:?}");
     assert!(r.line.contains(" setns=-9"), "setns(-1) with no filter is EBADF: {r:?}");
     let mine = std::fs::read_to_string("/proc/self/status").unwrap();

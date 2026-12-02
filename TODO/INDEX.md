@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1198 entries: 193 open, 31 partial, 6 blocked, 968 done.**
+**1200 entries: 192 open, 31 partial, 6 blocked, 971 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 276 | 292 |
-| P2 | 88 | 11 | 4 | 516 | 619 |
-| P3 | 98 | 11 | 2 | 174 | 285 |
-| **All** | 193 | 31 | 6 | 968 | 1198 |
+| P2 | 86 | 11 | 4 | 518 | 619 |
+| P3 | 99 | 11 | 2 | 175 | 287 |
+| **All** | 192 | 31 | 6 | 971 | 1200 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1187,8 +1187,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1670](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: the sans-IO types of a sliding renewal of a pair and of a `bootstrap-pair` lease of one use (GitHub #277) |
 | [T-1671](fleet.md) | P3 | L | M8 | research | done | A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278) |
 | [T-1672](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697) |
-| [T-1673](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698) |
-| [T-1674](podvm.md) | P2 | M | M6 | feature | open | `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701) |
+| [T-1673](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698) |
+| [T-1674](podvm.md) | P2 | M | M6 | feature | done | `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701) |
 | [T-1675](podvm.md) | P2 | M | M6 | feature | open | A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703) |
 | [T-1676](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1) |
 | [T-1677](podvm.md) | P2 | S | M6 | feature | done | `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2) |
@@ -1233,7 +1233,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
 | [T-1760](foundation.md) | P3 | S | M5 | defect | done | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
 | [T-1780](fleet.md) | P2 | S | M8 | defect | done | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
-| [T-1810](podvm.md) | P3 | S | M6 | feature | open | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
+| [T-1810](podvm.md) | P3 | S | M6 | feature | done | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
 | [T-1830](transport.md) | P3 | S | M1 | defect | done | `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O |
 | [T-1850](foundation.md) | P3 | S | M5 | defect | done | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
 | [T-1860](services.md) | P1 | M | M6 | feature | open | `pod-services`: static-pkgs `qemu-11.1.3.1` (the qemu-user emulators and the foreign guests), the service `static-pkgs-node` and the service `podos-kernels` (PodUtils/podvm#720) |
@@ -1244,4 +1244,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1865](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes |
 | [T-1866](upkeep.md) | P2 | S | M5 | defect | done | `vmess-interop.yml` builds the test `vmess` with no feature `standin`, which the test requires |
 | [T-1867](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml`: `pin-project-lite` 0.2.17 is yanked |
+| [T-1895](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
+| [T-1896](foundation.md) | P3 | S | M5 | chore | open | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | open | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |

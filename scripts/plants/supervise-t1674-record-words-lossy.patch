@@ -1,0 +1,13 @@
+diff --git a/crates/pod-supervise/src/table/words.rs b/crates/pod-supervise/src/table/words.rs
+index 8b947bd..be39d91 100644
+--- a/crates/pod-supervise/src/table/words.rs
++++ b/crates/pod-supervise/src/table/words.rs
+@@ -24,7 +24,7 @@ impl<'a> Word<'a> {
+     fn of(w: &'a OsString) -> Word<'a> {
+         match w.to_str() {
+             Some(t) => Word::Text(t.into()),
+-            None => Word::Bytes(w.as_bytes().into()),
++            None => Word::Text(w.to_string_lossy()),
+         }
+     }
+ 

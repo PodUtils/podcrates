@@ -173,7 +173,10 @@ pub fn a_write_rule_holds_on_the_entry_with_no_chroot() {
     let mut p = plan(argv.clone(), Some(spec));
     let m = Maps::of_root(&text(&d));
     let root = root_over_the_pipes(m.rootfs());
-    let r = run(&mut p, 0, |p| spawn_userland(&root, p, &m, argv, "userland", None, &mut std::io::sink())).unwrap();
+    let r = run(&mut p, 0, |p| {
+        spawn_userland(&root, p, &m, argv.into_iter().map(Into::into).collect(), "userland", None, &mut std::io::sink())
+    })
+    .unwrap();
     assert_eq!(r.line.trim_end(), format!("{tmp}=0 {var}=-13"), "{r:?}");
     let _ = std::fs::remove_dir_all(d);
 }

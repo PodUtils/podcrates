@@ -82,11 +82,11 @@ fn an_absolute_link_loader_resolves_inside_the_rootfs() {
 /// set; a caller value loses to the image's.
 #[test]
 fn host_env_rewrites_preload_and_sets_lib_path() {
-    let env = [
-        "LD_PRELOAD=/.pod-enter/interpose.so /mine.so".to_string(),
-        "LD_LIBRARY_PATH=/caller".to_string(),
-        "POD_ENTER_LIB_PATH=/caller".to_string(),
-        "PATH=/bin".to_string(),
+    let env: [OsString; 4] = [
+        "LD_PRELOAD=/.pod-enter/interpose.so /mine.so".into(),
+        "LD_LIBRARY_PATH=/caller".into(),
+        "POD_ENTER_LIB_PATH=/caller".into(),
+        "PATH=/bin".into(),
     ];
     let (got, dropped) = host_env(
         &Names::DEFAULT,
@@ -95,16 +95,16 @@ fn host_env_rewrites_preload_and_sets_lib_path() {
         &env,
         &["/store/rootfs/lib".to_string()],
     );
-    assert!(got.contains(&"LD_PRELOAD=/store/rootfs/.pod-enter/interpose.so /mine.so".to_string()), "{got:?}");
-    assert!(got.contains(&"LD_LIBRARY_PATH=/store/rootfs/lib".to_string()), "{got:?}");
+    assert!(got.contains(&"LD_PRELOAD=/store/rootfs/.pod-enter/interpose.so /mine.so".into()), "{got:?}");
+    assert!(got.contains(&"LD_LIBRARY_PATH=/store/rootfs/lib".into()), "{got:?}");
     assert!(!got.iter().any(|e| e == "LD_LIBRARY_PATH=/caller"), "{got:?}");
     // The same list for the interposer; the caller's value loses.
     assert_eq!(
-        got.iter().filter(|e| e.starts_with("POD_ENTER_LIB_PATH=")).collect::<Vec<_>>(),
+        got.iter().filter(|e| e.as_bytes().starts_with("POD_ENTER_LIB_PATH=".as_bytes())).collect::<Vec<_>>(),
         ["POD_ENTER_LIB_PATH=/store/rootfs/lib"],
         "{got:?}"
     );
-    assert!(got.contains(&"PATH=/bin".to_string()), "{got:?}");
+    assert!(got.contains(&"PATH=/bin".into()), "{got:?}");
     assert_eq!(dropped, None, "{dropped:?}");
 }
 
@@ -112,7 +112,7 @@ fn host_env_rewrites_preload_and_sets_lib_path() {
 /// path is still set.
 #[test]
 fn host_env_without_a_tier_sets_only_the_library_path() {
-    let env = ["PATH=/bin".to_string()];
+    let env: [OsString; 1] = ["PATH=/bin".into()];
     let (got, dropped) = host_env(
         &Names::DEFAULT,
         "/store/rootfs",
@@ -120,8 +120,8 @@ fn host_env_without_a_tier_sets_only_the_library_path() {
         &env,
         &["/store/rootfs/lib".to_string()],
     );
-    assert!(!got.iter().any(|e| e.starts_with("LD_PRELOAD=")), "{got:?}");
-    assert!(got.contains(&"LD_LIBRARY_PATH=/store/rootfs/lib".to_string()), "{got:?}");
+    assert!(!got.iter().any(|e| e.as_bytes().starts_with("LD_PRELOAD=".as_bytes())), "{got:?}");
+    assert!(got.contains(&"LD_LIBRARY_PATH=/store/rootfs/lib".into()), "{got:?}");
     assert_eq!(dropped, None, "{dropped:?}");
 }
 
@@ -129,7 +129,7 @@ fn host_env_without_a_tier_sets_only_the_library_path() {
 /// cannot resolve without a chroot.
 #[test]
 fn host_env_drops_a_caller_only_preload_and_reports_it() {
-    let env = ["LD_PRELOAD=/mine.so".to_string()];
+    let env: [OsString; 1] = ["LD_PRELOAD=/mine.so".into()];
     let (got, dropped) = host_env(
         &Names::DEFAULT,
         "/store/rootfs",
@@ -137,7 +137,7 @@ fn host_env_drops_a_caller_only_preload_and_reports_it() {
         &env,
         &["/store/rootfs/lib".to_string()],
     );
-    assert!(!got.iter().any(|e| e.starts_with("LD_PRELOAD=")), "{got:?}");
+    assert!(!got.iter().any(|e| e.as_bytes().starts_with("LD_PRELOAD=".as_bytes())), "{got:?}");
     assert_eq!(dropped, Some("/mine.so".to_string()), "{dropped:?}");
 }
 
@@ -186,8 +186,8 @@ fn invocation_falls_back_where_an_absolute_link_dangles() {
 /// rides beside the opened path.
 #[test]
 fn loader_argv_inserts_the_applet_name_for_busybox() {
-    let rest = ["-c".to_string(), "echo hi".to_string()];
-    let (argv, inserted) = loader_argv_for("/root/lib/ld.so", "/root/bin/busybox", "sh", &rest);
+    let rest: Vec<OsString> = vec!["-c".into(), "echo hi".into()];
+    let (argv, inserted) = loader_argv_for("/root/lib/ld.so", "/root/bin/busybox", OsStr::new("sh"), &rest);
     assert!(inserted);
     assert_eq!(argv, vec!["/root/lib/ld.so", "/root/bin/busybox", "sh", "-c", "echo hi",], "{argv:?}");
 }
@@ -196,7 +196,7 @@ fn loader_argv_inserts_the_applet_name_for_busybox() {
 /// kernel would exec is what selects the applet.
 #[test]
 fn loader_argv_inserts_the_applet_name_for_an_absolute_spelling() {
-    let (argv, inserted) = loader_argv_for("/root/lib/ld.so", "/root/bin/busybox", "/bin/sh", &[]);
+    let (argv, inserted) = loader_argv_for("/root/lib/ld.so", "/root/bin/busybox", OsStr::new("/bin/sh"), &[]);
     assert!(inserted);
     assert_eq!(argv, vec!["/root/lib/ld.so", "/root/bin/busybox", "sh"], "{argv:?}");
 }
@@ -205,8 +205,8 @@ fn loader_argv_inserts_the_applet_name_for_an_absolute_spelling() {
 /// arguments already select the applet.
 #[test]
 fn loader_argv_leaves_explicit_busybox_alone() {
-    let rest = ["sh".to_string()];
-    let (argv, inserted) = loader_argv_for("/root/lib/ld.so", "/root/bin/busybox", "busybox", &rest);
+    let rest: Vec<OsString> = vec!["sh".into()];
+    let (argv, inserted) = loader_argv_for("/root/lib/ld.so", "/root/bin/busybox", OsStr::new("busybox"), &rest);
     assert!(!inserted);
     assert_eq!(argv, vec!["/root/lib/ld.so", "/root/bin/busybox", "sh"], "{argv:?}");
 }
@@ -214,8 +214,8 @@ fn loader_argv_leaves_explicit_busybox_alone() {
 /// An ordinary payload passes through untouched.
 #[test]
 fn loader_argv_leaves_ordinary_payloads_alone() {
-    let rest = ["-c".to_string()];
-    let (argv, inserted) = loader_argv_for("/root/lib/ld.so", "/root/bin/sh", "sh", &rest);
+    let rest: Vec<OsString> = vec!["-c".into()];
+    let (argv, inserted) = loader_argv_for("/root/lib/ld.so", "/root/bin/sh", OsStr::new("sh"), &rest);
     assert!(!inserted);
     assert_eq!(argv, vec!["/root/lib/ld.so", "/root/bin/sh", "-c"], "{argv:?}");
 }
@@ -242,8 +242,27 @@ fn an_unspellable_rootfs_is_a_refusal_not_an_empty_table() {
     }
     let long = format!("/{}", "a".repeat(MAX_MAP_SIDE));
     let e = userland_maps_table(&Names::DEFAULT, &Maps::of_root(&long)).unwrap_err();
-    assert!(e.starts_with("the rootfs path is 4097 bytes"), "{e}");
+    assert!(e.as_bytes().starts_with("the rootfs path is 4097 bytes".as_bytes()), "{e}");
     let table = userland_maps_table(&Names::DEFAULT, &Maps::of_root("/store/rootfs")).unwrap();
     assert!(!table.contains(".pod-enter"), "{table}");
     assert!(!table.contains("/proc"), "{table}");
+}
+
+/// A value that is not UTF-8 passes with each byte, and a preload word
+/// that is not UTF-8 rides beside the rewritten one.
+#[test]
+fn host_env_keeps_the_bytes_of_a_value_that_is_not_utf8() {
+    let x = OsString::from_vec(b"X=\xff\xfe".to_vec());
+    let preload = OsString::from_vec(b"LD_PRELOAD=/.pod-enter/interpose.so /m\xe9.so".to_vec());
+    let lib = ["/store/rootfs/lib".to_string()];
+    let (got, dropped) =
+        host_env(&Names::DEFAULT, "/store/rootfs", "/.pod-enter/interpose.so", &[x.clone(), preload], &lib);
+    assert!(got.contains(&x), "{got:?}");
+    let want = OsString::from_vec(b"LD_PRELOAD=/store/rootfs/.pod-enter/interpose.so /m\xe9.so".to_vec());
+    assert!(got.contains(&want), "{got:?}");
+    assert_eq!(dropped, None);
+    // The invoked name of a busybox applet keeps its bytes too.
+    let (argv, inserted) = loader_argv_for("/l", "/b/busybox", OsStr::from_bytes(b"/bin/s\xff"), &[]);
+    assert!(inserted);
+    assert_eq!(argv[2], OsStr::from_bytes(b"s\xff"), "{argv:?}");
 }

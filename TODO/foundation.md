@@ -781,6 +781,7 @@ PodUtils/podssh#151 (17:05 UTC, with the owner's word in that session),
 and this session read both through the mirror. `docs/maintenance.md`,
 "Talk between sessions" (`d2bab56`), gives the procedure: one mailbox for
 each writer. Q5 stays open for a standing permission of the posts.
+
 # T-053: The names of the crates of podvm on crates.io (GitHub #1)
 
 **Source:** GitHub #1 (reopened 2026-11-06); the owner, 2026-11-06 (`docs/decisions.md`, The crates of podvm).
@@ -1088,7 +1089,6 @@ workflow that `AGENTS.md` and `docs/*.md` name is a file; plant
 `workflows-missing`: caught. `docs/design.md` has the row. Dispatch on
 `main` at `48de06f`: run 42699700554, success (the three steps).
 
-
 # T-093: README: the state and the table of crates (GitHub #31)
 
 **Source:** GitHub #31
@@ -1247,7 +1247,6 @@ caught. `ci.yml` builds each probe in an own command (one build of both
 turns tokio on) and checks both. `docs/development.md` has the `-p` option.
 The `static` job on the 12 targets runs on the push of this commit.
 
-
 # T-101: `pod-core`: the classes Revoked, Policy and Unsupported, one exit code for each class, one JSON log schema (GitHub #35)
 
 **Source:** GitHub #35 (A-X-17, A-C-07)
@@ -1293,7 +1292,6 @@ line; `schemas/log.v1.schema.json` is the JSON log schema (time, level,
 event, fields; stage and class of a failure). The test `exit_codes` holds
 the table and the schema to the code; a planted code (policy 81) fails it.
 `cargo test -p pod-core` passes.
-
 
 # T-105: `pod-todo`: an acceptance registry of ask ids and their tests (GitHub #35)
 
@@ -1593,7 +1591,6 @@ The tests:
 ## Done
 
 2026-11-17, commit 38143287. `crates/pod-core/src/files/replace.rs`: `replace_private(path, body, mode, in_place_fallback)` gives `io::Result<Commit>`. The steps: a temporary name beside the path, `.NAME.PID.N.tmp` (a counter of the process); a create with `O_EXCL | O_NOFOLLOW` and the mode, then the mode set again (the umask can only narrow it); write; `sync_all`; rename; open the directory and `sync_all` it. `Commit::Durable`; `Commit::InstalledUnconfirmed(e)` when the sync of the directory failed; `Commit::InPlace(e)` when the rename failed (`e`) and the caller asked for the fallback, which writes the file in place, with no follow of a symlink, and syncs it (one variant more than the Approach: a write in place in a container is expected, a failed directory sync is not, and a caller logs them at two levels). `Err`: nothing changed, and no temporary file stays. A symlink at the path is replaced. Windows: `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`, and no directory sync. `write_private` (so `store_noting`, `store_file_in_first`, and through them `pod-tls` and `pod-identity`) goes onto it; `create_private` syncs the directory after its link. The private writers that renamed on their own moved onto it: `pod-acme`'s `store::replace`, `pod-warp`'s `files` and its resolver record (a warning when unconfirmed), and `pod-warp`'s `replace_file` of `/etc/resolv.conf` (the fallback: `InPlace` at debug as before, a failed directory sync as a warning). `pod-supervise`'s table keeps its staging directory, and now syncs the file and the directory. `scripts/check-private-replace.py` (CI and `scripts/agent/check.sh`) refuses an `fs::rename` call in product code outside the helper, with the scan of `scripts/check-loopback.py`; 9 files are exceptions with their reasons (the results service, the cache and the lock of actions, the warm state and the download of `pod-guest`, the table of `pod-supervise`, a test module of `pod-extract`), and an exception for a file that is not scanned is a fault. Tests: 7 in `src/files/replace_tests.rs` (the new file and no temporary file, the mode under the umask, a symlink replaced and its target kept, a failed rename that changes nothing, a path with no name, the fallback in place only when asked, by an injected rename). `cargo test --all-features` of `pod-core`, `pod-acme`, `pod-warp` and `pod-supervise` passed (331); the clippy of `pod-core` for `x86_64-pc-windows-gnu` passed. Plants: `acme-replace-by-rename` (a rename of its own, caught by the check), and `acme-store-not-private` and `core-store-shares-one-temp-name` planted again on the helper. Not done here: the stale temporary file of a PID that is not alive (optional); the copies in podnet and podssh move in their repositories after the release, named on its hand-off. Not measured: a power cut.
-
 
 # T-193: `pod-core`: a bounded tail of a log that starts at a line (PodUtils/podnet#437)
 
@@ -2026,7 +2023,6 @@ cargo test -p pod-testkit -p pod-e2e -p pod-link --all-features
 
 `cargo test --all-features` of `pod-testkit`, `pod-e2e` and `pod-link` passed (327). The bounded steps and the check of a blocking call of the title (VF-2, VF-3) are T-838.
 
-
 # T-827: `pod-core`: a type for the text of a peer in a field of an error
 
 **Source:** the dig study of 2026-11-16 (an archive of the owner), reports 02, 03, 05.
@@ -2129,8 +2125,6 @@ cargo test -p pod-testkit -p pod-link -p pod-e2e --all-features
 Part 2, 588312f: `a_turn_of_the_arq_blocks_on_nothing` in `crates/pod-link/tests/arq_machine.rs`: 1000 records of 5000 bytes across two `Arq`s with their acknowledgements, no voluntary switch (5 runs of 5).
 
 Open: the step counter of a scope (VF-2), which needs a call in each loop of a hot path behind a feature that is off in a release, and a bound in the test: the turn of the ARQ and the parse of a frame of `pod-ws` and of `pod-e2e`.
-
-
 
 # T-877: `pod-core`: one advisory file lock for each system, in place of four copies in the consumers
 
@@ -2772,7 +2766,6 @@ The proof on the runners: the nightly run 44792996234 at `62b8039`: on `test (wi
 `crates/pod-actions-store/tests/git.rs` run and pass with no skip line
 (T-1030).
 
-
 # T-1066: `pod-core`: one atomic replace of a file at a path that the caller names, with `Mode::Keep`, a followed link, a made directory and errors that name the step (PodUtils/podnet#677)
 
 **Source:** PodUtils/podnet#677 (COORD-112 of podnet, `PodUtils/podnet@T-473`; the ruling "Shared code").
@@ -2935,7 +2928,6 @@ head `ef189d2`). `check-sources.py` with clones of podnet and podrunner:
 changes in the three podrunner blocks. The check of all crates against
 the heads of the consumers found other changes: T-1111.
 
-
 # T-1111: `pod-guest`, `pod-release`, `pod-supervise`: the changes of podvm and podnet at their heads (port review)
 
 **Source:** `scripts/check-sources.py` with clones of each source repository at its head (2026-11-23, T-1097).
@@ -3017,7 +3009,6 @@ podvm block of `crates/pod-guest/SOURCES` at `867f79e`. The change of
 `pod-guest`, `pod-release` and `pod-supervise` give 0 changes. The
 other changes of that run (`pod-testkit`, `pod-unit`) are T-1122.
 
-
 # T-1109: `pod-core`: an atomic replace has no check of the temporary file before the rename (PodUtils/podssh#342)
 
 **Source:** PodUtils/podssh#342 (COORD-135 of podssh), ask (e).
@@ -3079,7 +3070,6 @@ which also syncs the directory. `crates/pod-core/README.md` names it, and
 `a_failed_check_of_the_temporary_file_leaves_the_target_and_no_temporary_file`
 (`cargo test -p pod-core --all-features --lib files::replace`: 14
 passed).
-
 
 # T-1122: `pod-testkit`, `pod-unit`: the changes of podrunner and podssh at their heads (port review)
 
@@ -4409,7 +4399,7 @@ cargo test -p pod-testkit --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4443,6 +4433,37 @@ with the tag.
 ```sh
 cargo test -p pod-core --all-features
 ```
+
+## Done
+
+2026-12-02. Commit `2bfa20b` (the code, the tests and `SOURCES`), the commit
+of the plants, and the commit of this record.
+
+- `pod_core::number`: `Rule` (`Rule::new`, `Rule::needs`, the fields
+  `flag`, `what`, `kind`, `lo`, `hi`, `least`), `Kind` (`Whole`, `Bytes`,
+  `Milli`), `Edge` (`Bad`, `Low`, `High`), `parse`, `line`, `check`,
+  `value` (the number of a kind with no range) and `show`, with
+  `I64_MAX`, `SECONDS_MAX` and `SIZE`; from podvm `d643129`
+  `PodUtils/podvm:crates/podvm/src/number.rs` (`SOURCES`). podvm's table of rules,
+  `size`, `flag`, `env` and `from_env` stay in podvm. The clause of a
+  value under the range names the least value in the largest binary unit
+  that holds it whole (`256 MiB`), or as bytes, so it fits each rule, not
+  only a size of whole MiB.
+- Tests: `number::tests` (4): the table of 9 rules (each kind, a range
+  from 0 and to `u64::MAX`, a rule with a clause), with a value below,
+  each edge, inside, above, past 64 bits, a product past 64 bits and 18
+  texts that are not a number; the value in the unit of each rule; the
+  lines of each edge. Plants `core-t1673-size-wraps` and
+  `core-t1673-sign-taken` (caught).
+- The candidates: `parse_tcp_burst` of `pod-warp` and `number` of
+  `pod-netlab` fit a rule of `Kind::Whole`; their files are outside the
+  files of this work, so T-1896 moves them. `parse_retry_after` of
+  `pod-cloudflare` does not fit: it calls `pod_core::clock::retry_after`,
+  which takes a count of seconds or an HTTP date and gives no refusal
+  line.
+- Not run here: `scripts/check-sources.py pod-core` (the mirror gave 404
+  for the block of `Azathothas/podssh` before the new block); the blob of
+  `number.rs` is the one of podvm `main` at `d643129`.
 
 # T-1682: `pod-core`: `names::check_node_name` takes upper-case ASCII letters, which the relay refuses with HTTP 400 (PodUtils/podnet#800, ask 3)
 
@@ -5039,3 +5060,46 @@ sh scripts/agent/check.sh
 ## Done
 
 2026-12-02, commit 5008540. `python3 -I scripts/issue-sync.py --self-test` runs in the `paths` group of `scripts/agent/check.sh` and in the step "The sync of the issues" of the lint job of `ci.yml`. The scan of the other `--self-test` of `scripts/` found each one in a check already.
+
+# T-1896: `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own
+
+**Source:** finding of T-1673 (PodUtils/podvm#698)
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_core::number` (T-1673) is the one bounded parser of the number of a
+flag. Two crates keep a parser of their own: `parse_tcp_burst` of
+`pod-warp` (`crates/pod-warp/src/net/settings.rs`) reads the burst with
+`str::parse::<usize>`, which takes a sign (`+8`), and `number` of
+`pod-netlab` (`crates/pod-netlab/src/knobs/flags.rs`) checks the digits
+and the overflow by hand. T-1673 did not change them: their files were
+outside the files of its work.
+
+## Premise
+
+- Read: `parse_tcp_burst` and its test `the_tcp_burst_variable_is_checked`;
+  `number`, `negative` and `percent` of `pod-netlab`.
+- Not read: the callers of `parse_tcp_burst` in podnet, and the tests of
+  podnet that read its line.
+
+## Approach
+
+1. `pod-warp`: a `number::Rule` of `Kind::Whole` from 1 to
+   `TCP_BURST_MAX` for the burst; `none` and the trim stay. The line
+   becomes the line of `number::check` (a change of an error text).
+2. `pod-netlab`: `number` takes `pod_core::number::value(Kind::Whole,
+   value)` for the digits and the overflow, and keeps the lines of
+   `Ranged` with the unit of each knob; `percent` stays (two decimals,
+   not thousandths).
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features --lib net::settings
+cargo test -p pod-netlab --all-features
+```

@@ -1,0 +1,7 @@
+# The reader of the sidecar keeps the first row of a path, not the last:
+# the mode that stayed on a directory, or a later layer, is lost (T-1810).
+ENTRY=T-1810
+GROUP=extract
+EXPECT='a_later_row_of_a_path_wins \.\.\. FAILED'
+RUN='cargo test -p pod-extract --all-features --lib sidecar'
+LIMIT=1800

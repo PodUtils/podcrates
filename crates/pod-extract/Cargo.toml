@@ -22,6 +22,8 @@ ruzstd = { workspace = true }
 sha2 = { workspace = true }
 # The values of the `LIBARCHIVE.xattr.` records.
 base64 = { workspace = true }
+# The reader of the sidecar (`sidecar::read`).
+serde_json = { workspace = true }
 
 [dev-dependencies]
 pod-testkit = { workspace = true }

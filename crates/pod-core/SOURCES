@@ -42,3 +42,9 @@ repo PodUtils/podnet 29ba18ae84e2e166e663ae4d7df8284a6bf26f8a
 taken 421eeb90795ed3efe1181a332381c1cb00ae407b
 file 74d616c0b6d596c38ac453976a8de8ae681e511d src/edge_h2.rs -> crates/pod-core/src/metered.rs
 file baf43d4568c9180e87f102942788125fd72423ab src/warp/register.rs -> crates/pod-core/src/clock.rs
+
+# T-1673 (PodUtils/podvm#698): podvm's bounded parser of a number. The
+# table of the rules, `size`, `flag`, `env` and `from_env` stay in podvm;
+# the clause of a value under the range names the least value in its unit.
+repo PodUtils/podvm d643129c13bd2d2404f892f2678bf0618af3c97b
+file b426abc33a1a4ca1bac2bc01eaeaa79b9d257cd4 crates/podvm/src/number.rs -> crates/pod-core/src/number.rs

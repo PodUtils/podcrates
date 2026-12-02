@@ -76,7 +76,7 @@ pub fn plan(t: &Tree, ops: &[String], pid: bool, read_only_root: bool) -> Plan {
 /// A plan with no volume and no tmpfs: the fallback of the rung takes it.
 pub fn bare(ops: &[String], pid: bool, read_only_root: bool) -> Plan {
     Plan {
-        argv: [GUEST_EXE, PROBE].into_iter().map(String::from).chain(ops.iter().cloned()).collect(),
+        argv: [GUEST_EXE, PROBE].into_iter().chain(ops.iter().map(String::as_str)).map(Into::into).collect(),
         env: Vec::new(),
         working_dir: "/".to_string(),
         fds: Fds::default(),

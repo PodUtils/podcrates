@@ -41,6 +41,7 @@ pub mod lock;
 #[cfg(feature = "async")]
 pub mod metered;
 pub mod names;
+pub mod number;
 pub mod pick;
 pub mod proc_stat;
 pub mod process;

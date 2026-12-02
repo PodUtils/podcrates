@@ -1,9 +1,9 @@
 diff --git a/crates/pod-enter/src/confine/program.rs b/crates/pod-enter/src/confine/program.rs
-index 52608ed9..8d19617a 100644
+index 285d45a..e63b8a1 100644
 --- a/crates/pod-enter/src/confine/program.rs
 +++ b/crates/pod-enter/src/confine/program.rs
-@@ -77,7 +77,7 @@ fn each_file(table: &PathTable, mut argv: Vec<String>, resolve: &dyn Fn(&str) ->
-                 "{name}: the confinement allows no exec of {real}: it is outside each execute path (EACCES)"
+@@ -83,7 +83,7 @@ fn each_file(table: &PathTable, mut argv: Vec<OsString>, resolve: &dyn Fn(&OsStr
+                 "{shown}: the confinement allows no exec of {real}: it is outside each execute path (EACCES)"
              )));
          }
 -        if is_loader(&name, &host, &real) {

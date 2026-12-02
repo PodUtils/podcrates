@@ -1,0 +1,13 @@
+diff --git a/crates/pod-extract/src/sidecar/read.rs b/crates/pod-extract/src/sidecar/read.rs
+index 13c8824..c1a362d 100644
+--- a/crates/pod-extract/src/sidecar/read.rs
++++ b/crates/pod-extract/src/sidecar/read.rs
+@@ -28,7 +28,7 @@ pub fn read(text: &str) -> Result<Vec<Meta>, Failure> {
+             Failure::new(Stage::Host, Class::Protocol, format!("line {} of the sidecar does not parse: {why}", i + 1))
+         })?;
+         match at.get(&m.path) {
+-            Some(&n) => rows[n] = m,
++            Some(_) => {}
+             None => {
+                 at.insert(m.path.clone(), rows.len());
+                 rows.push(m);

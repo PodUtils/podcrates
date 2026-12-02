@@ -24,6 +24,9 @@
 //! The caller refuses a foreign architecture: this rung does not prove
 //! `binfmt_misc` with no chroot.
 
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+
 use pod_core::Class;
 use pod_hostprobe::sys::CBuf;
 
@@ -235,22 +238,25 @@ fn basename_of(path: &str) -> &str {
 /// Returns the argv and whether the applet name was inserted: the banner
 /// names the insert, because the payload's `argv[0]` is not the path that
 /// was opened.
-pub fn loader_argv_for(loader_host: &str, payload_host: &str, argv0: &str, rest: &[String]) -> (Vec<String>, bool) {
-    let invoked = basename_of(argv0);
+///
+/// `argv0` and `rest` are bytes, as [`crate::Plan::argv`].
+pub fn loader_argv_for(
+    loader_host: &str,
+    payload_host: &str,
+    argv0: &OsStr,
+    rest: &[OsString],
+) -> (Vec<OsString>, bool) {
+    let invoked = argv0.as_bytes().rsplit(|c| *c == b'/').next().unwrap_or_default();
     let resolved = basename_of(payload_host);
-    if resolved == "busybox" && !invoked.is_empty() && invoked != "busybox" {
-        let mut argv = Vec::with_capacity(rest.len() + 3);
-        argv.push(loader_host.to_string());
-        argv.push(payload_host.to_string());
-        argv.push(invoked.to_string());
-        argv.extend(rest.iter().cloned());
-        return (argv, true);
+    let mut argv: Vec<OsString> = Vec::with_capacity(rest.len() + 3);
+    argv.push(loader_host.into());
+    argv.push(payload_host.into());
+    let applet = resolved == "busybox" && !invoked.is_empty() && invoked != b"busybox";
+    if applet {
+        argv.push(OsStr::from_bytes(invoked).to_os_string());
     }
-    let mut argv = Vec::with_capacity(rest.len() + 2);
-    argv.push(loader_host.to_string());
-    argv.push(payload_host.to_string());
     argv.extend(rest.iter().cloned());
-    (argv, false)
+    (argv, applet)
 }
 
 /// Resolve the loader invocation for a dynamic payload.
@@ -329,40 +335,42 @@ pub fn host_env(
     names: &Names,
     rootfs: &str,
     guest_preload: &str,
-    env: &[String],
+    env: &[OsString],
     lib_dirs: &[String],
-) -> (Vec<String>, Option<String>) {
+) -> (Vec<OsString>, Option<String>) {
     let base = rootfs.trim_end_matches('/');
-    let mut out = Vec::with_capacity(env.len() + 1);
+    let mut out: Vec<OsString> = Vec::with_capacity(env.len() + 1);
     let mut dropped: Option<String> = None;
     for e in env {
-        let Some((k, v)) = e.split_once('=') else {
+        let Some(at) = e.as_bytes().iter().position(|c| *c == b'=') else {
             continue;
         };
-        if k == "LD_PRELOAD" {
-            if !v.split(' ').any(|p| p == guest_preload) {
-                dropped = Some(v.to_string());
+        let (k, v) = (&e.as_bytes()[..at], &e.as_bytes()[at + 1..]);
+        if k == b"LD_PRELOAD" {
+            let words = || v.split(|c| *c == b' ');
+            if !words().any(|p| p == guest_preload.as_bytes()) {
+                dropped = Some(String::from_utf8_lossy(v).into_owned());
                 continue;
             }
-            let mut joined = String::new();
-            for p in v.split(' ') {
-                if !joined.is_empty() {
-                    joined.push(' ');
+            let mut joined = b"LD_PRELOAD=".to_vec();
+            for (i, p) in words().enumerate() {
+                if i > 0 {
+                    joined.push(b' ');
                 }
-                if p == guest_preload {
-                    joined.push_str(base);
+                if p == guest_preload.as_bytes() {
+                    joined.extend_from_slice(base.as_bytes());
                 }
-                joined.push_str(p);
+                joined.extend_from_slice(p);
             }
-            out.push(format!("LD_PRELOAD={joined}"));
-        } else if k == "LD_LIBRARY_PATH" || k == names.lib_path {
+            out.push(OsString::from_vec(joined));
+        } else if k == b"LD_LIBRARY_PATH" || k == names.lib_path.as_bytes() {
             continue;
         } else {
             out.push(e.clone());
         }
     }
-    out.push(format!("LD_LIBRARY_PATH={}", lib_dirs.join(":")));
-    out.push(format!("{}={}", names.lib_path, lib_dirs.join(":")));
+    out.push(format!("LD_LIBRARY_PATH={}", lib_dirs.join(":")).into());
+    out.push(format!("{}={}", names.lib_path, lib_dirs.join(":")).into());
     (out, dropped)
 }
 
