@@ -11734,7 +11734,7 @@ static QEMU" (QEMU 11.0.0) pass, and each prints "QEMU emulator version
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11773,6 +11773,42 @@ at its first signal.
 ```sh
 cargo test -p pod-supervise --all-features --test lifecycle
 ```
+
+## Done
+
+2026-12-02. Commit `ed492b0` (the code and the tests), `bccd480` (the
+plants, the README, the release notes) and the commit of this record.
+
+- The Approach is not taken (call C1053). Its check of `SigBlk` refuses a
+  correct payload: the pid of a `pod-enter` entry with a PID namespace is
+  its init or its relay, which blocks the list by design. The rule of
+  `clear_mask` also changes each entry with `std::process::Command` of a
+  consumer.
+- Done instead: `launcher/catch.rs`. The launcher installs a handler for
+  each signal of `sys::PROXIED_SIGNALS` as its first step and unblocks the
+  list in its thread. The handler keeps each signal in a mask; in another
+  process (a child of the entry before its `execve`) it gives the default
+  action. After the block and the signalfd, the launcher sets the default
+  action back and gives each kept signal to the payload by
+  `sys::proxied_forwards`. A caught signal goes back to its default action
+  at `execve`, so the payload starts with the default action and no block,
+  also when the thread of the caller blocked the list (the defect of
+  C862). `pod-supervise` takes `libc` for `sigaction` with its restorer.
+- Tests: `tests/lifecycle.rs` has 10 steps.
+  `a_signal_to_the_launcher_before_its_block_reaches_the_payload` (the
+  entry sends SIGTERM to the launcher before the spawn; the record is
+  `Exited` 143; before the fix the launcher ended and the start failed)
+  and `a_caller_that_blocks_the_list_gives_no_block_to_the_payload`
+  (before the fix the payload did not end at SIGTERM). The lifecycle ran
+  4 times with no failure. Plants `supervise-t1032-no-catch-before-the-block`,
+  `supervise-t1032-caught-signal-not-given` and
+  `supervise-t1032-caller-block-kept` are caught; the plants
+  `supervise-launcher-signal-list-short` and
+  `supervise-t582-launcher-keeps-the-end` follow the changed code and are
+  caught.
+- Not verified: a payload of `pod-enter` on a namespace rung with a
+  signal in the window (no test starts one from the launcher); a target
+  other than x86_64.
 
 # T-1033: `pod-enter`: podvm's two rules for the take of `check_exec_argv` and `check_exec_guest`: a rule over a volume, and the `#!` chain (PodUtils/podvm#613)
 
@@ -17942,7 +17978,7 @@ plant) and the commit of this record.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17970,6 +18006,26 @@ A test that fails on the code before the fix: the skip line holds no
 cargo test -p pod-hostprobe --all-features
 ```
 
+## Done
+
+2026-12-02. Commit `036a0d8` (the code and the test), `bccd480` (the
+plant, the release notes) and the commit of this record.
+
+- `probes/census.rs`: `p_write_squash` is `write_squash(&SQUASH_FIXTURES)`.
+  The skip line is "no directory of an unmapped owner to write into": it
+  names no path. A row that found a fixture still says "wrote into DIR"
+  (a directory that the user staged). The probe body runs in a re-executed
+  child (`fn() -> Outcome`), so the caller cannot give the candidates
+  through the API with no channel to the child; a test gives its own
+  candidates to `write_squash`.
+- Test: `probes::tests::the_root_squash_row_names_no_fixture_path_in_its_skip`
+  (a missing candidate is not in the skip line; with no fixture on the
+  host, `p_write_squash` names no `squash-probe`; a temp directory is
+  written and left empty). Plant `hostprobe-t1678-skip-names-the-fixture`
+  is caught.
+- `cargo test -p pod-hostprobe --all-features`: 206 unit tests and the
+  test targets pass (`userns_leg` skips as root). Clippy and fmt are clean.
+
 # T-1679: `pod-supervise`: a list of the containers that needs no lock, so that `ps -a` works on a read-only store (PodUtils/podvm#709)
 
 **Source:** PodUtils/podvm#709 (COORD-275 of podvm; author of the team).
@@ -17977,7 +18033,7 @@ cargo test -p pod-hostprobe --all-features
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18005,6 +18061,35 @@ PodUtils/podvm#709 with the tag.
 ```sh
 cargo test -p pod-supervise --all-features
 ```
+
+## Done
+
+2026-12-02. Commit `b9b061b` (the code and the tests), `bccd480` (the
+plant, the README, the release notes) and the commit of this record.
+
+- `table::reconcile` (in `src/table/reconcile.rs`): where the open of the
+  lock of the table gives `EROFS` or `EACCES` (`lock::is_read_only`), it
+  reads the table with no lock and writes nothing. The lock of each
+  running container is probed with `Lock::try_exclusive_existing` (a
+  read-only open that makes no file) where the normal open is refused, so
+  a gone launcher reads `Dead` or its end in the answer. `list`, `get` and
+  `matching` take this path, so `podvm ps -a` works on a read-only store.
+- Each reconcile writes only a change (a store of mode 0555 that holds a
+  lock file fails at the rename, not at the lock). `end_note::take` became
+  `end_note::read` and `end_note::remove`: the note goes only after the
+  table that holds its end is on disk. Call C1054.
+- Tests: `table::tests::a_store_that_the_caller_cannot_write_lists_with_no_lock`
+  (a store of mode 0555 with no lock file, or, for root, a table lock on
+  sysfs, which refuses each create; it fails on the code before the fix
+  with "opening the lock ...: EACCES"), run as root and as uid 65534;
+  `a_reconcile_that_changes_nothing_writes_nothing`;
+  `lock::tests::the_read_only_probe_sees_a_holder_and_makes_no_file`.
+  Plant `supervise-t1679-read-only-store-locked` is caught.
+- `cargo test -p pod-supervise --all-features`: 49 unit tests, the
+  lifecycle (10 steps), tree (8), foreground (8) and sweep pass. Clippy
+  and fmt are clean.
+- Not verified: a read-only bind mount (`EROFS`); the test reaches the
+  same branch with `EACCES`.
 
 # T-1730: `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1)
 
