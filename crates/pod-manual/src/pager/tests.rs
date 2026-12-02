@@ -165,6 +165,48 @@ fn a_pager_that_read_all_of_the_text_did_not_fail() {
     assert!(!end.failed());
 }
 
+/// The text comes after the end of the pager (a slow feed thread, as in a
+/// loaded or emulated job): it is counted as not read, so the pager failed
+/// and the text is not lost.
+#[cfg(unix)]
+#[test]
+fn a_text_that_comes_after_the_end_of_the_pager_is_not_read() {
+    let _one = SIGNALS.lock().unwrap_or_else(|e| e.into_inner());
+    for text in [lines(3), lines(100_000)] {
+        let end = run_fed(&fails_at_once(), &text, std::time::Duration::from_millis(300)).unwrap();
+        assert_eq!(end.status.code(), Some(1));
+        assert!(!end.read_all);
+        assert!(end.failed());
+    }
+    // The control: a program that reads all of the late text did not fail.
+    let cmd: Vec<OsString> = vec!["sh".into(), "-c".into(), "cat >/dev/null; exit 3".into()];
+    let end = run_fed(&cmd, &lines(10_000), std::time::Duration::from_millis(300)).unwrap();
+    assert!(end.read_all);
+    assert!(!end.failed());
+}
+
+/// The fallback of `PAGER=false` many times: each run writes the text. A
+/// count of the pipe at one time lost it now and then (a write between the
+/// count and the close of the probe).
+#[cfg(unix)]
+#[test]
+fn pager_false_writes_the_text_each_time() {
+    let _one = SIGNALS.lock().unwrap_or_else(|e| e.into_inner());
+    let text = lines(PAGE_LINES * 3);
+    for _ in 0..20 {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        show_with(
+            &text,
+            &env(Some("false"), Some("xterm"), true, false),
+            &mut Cursor::new(Vec::new()),
+            &mut out,
+            &mut err,
+        );
+        assert_eq!(String::from_utf8(out).unwrap(), text);
+        assert!(!err.is_empty());
+    }
+}
+
 /// `PAGER=false` on a terminal: one line on stderr names the pager and its
 /// status, and the whole text follows on stdout.
 #[cfg(unix)]
