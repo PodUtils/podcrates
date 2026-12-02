@@ -4699,7 +4699,7 @@ commands and their output on the machine.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -4734,6 +4734,38 @@ sh scripts/test-machine.sh --self-test
 ```
 
 The report of the worker gives each case with its numbers and its result.
+
+## Done
+
+2026-12-02. A blind worker with item 7, the scripts and the answer of the
+fleet (#279, comment 7343425884) alone opened #282 (xl container,
+`setup: full`, `user: user`, `repo`), #283 (s VM, `kvm: required`), #284
+(`arch=aarch64`) and #285 (a third machine). Results:
+
+- The gate of `v0.87.0` as uid 1000 on #282: `cargo test --workspace
+  --all-features --no-fail-fast`, 6787 passed, 0 failed, 79 ignored, in
+  16m50s (rustc 1.99.1 of `rust-toolchain.toml`).
+- `Ready:` in 5m20s (#282) and 5m43s (#283); no `Queued:`. `ignored:
+  color` named; `ignored: disk` for 60G on xl.
+- Transfers through the lane, each checked by SHA-256: 100 MB at 3.6 to
+  3.85 MB/s; 1 GB at 3.5 to 4.2 MB/s up and down with `cat`, `scp`,
+  `sftp` and `rsync`. A kill of podssh during a 1 GB rsync: the second
+  rsync took up at 259 MB (`--partial`). An idle session of 300 s and 8
+  parallel sessions passed.
+- `/key` for a new key, `/status`, `/extend 1h`, `/reboot`, `/restart`,
+  `/reset` (marker gone, new address, the key works), `Expiring:` then
+  `Destroyed: ..., expired.`; the refusals `arch` and `limit` (2 machines
+  for each repository).
+- `setup` twice (0.27 s, no download), a corrupt podssh replaced, a wrong
+  pin and a wrong gateway refused with one line.
+- Gaps, in T-1738: `send key "$(cat KEY.pub)"` is refused; the harness
+  rewrites `/release` (`·/·r·elease`), so the release is a close of the
+  issue; `send` to a destroyed machine waits 600 s; `ssh` reads the passwd
+  home, not `$HOME`; `setup` does not install `rsync`; `wait` does not show
+  `Expiring:`; a missing value of a flag gives a raw error of sh. The needs
+  of the fleet went to #279.
+
+Test: `sh scripts/test-machine.sh --self-test`.
 
 # T-1735: `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279
 
@@ -4775,3 +4807,49 @@ sh scripts/test-machine.sh --self-test
 ## Done
 
 2026-12-02. `scripts/test-machine.sh` writes spec 2 (`--size` with xl, `--kvm`, `--setup`, `--user`, `--disk`, `--repo`, `--key` repeatable, `--field` for a field it does not know); `wait` prints the reply block, names the `ignored:` fields and shows `Queued:` lines; `send` posts a command and waits for `Done:` or `Refused:`; `ssh --user`; `setup` checks the host key of the gateway against its fingerprint of #279. The self-test moved to `scripts/test-machine-test.sh` (the script stays under 500 lines) and runs in `scripts/agent/check.sh`: 27 checks pass. Item 7 of `docs/session-protocol.md` gives the fields, the replies, the commands, the limits and the lane. Test: `sh scripts/test-machine.sh --self-test`.
+
+# T-1738: `scripts/test-machine.sh` and item 7 ready for the sibling projects: the gaps of the second blind trial
+
+**Source:** T-1734 (the second blind trial, #282 to #285); the owner, 2026-12-02 (make the test machines adoptable by the sibling projects, then a COORD issue `(to all)`).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The second blind trial found gaps that stop an unattended session:
+`send key "$(cat KEY.pub)"` is refused (it counts one argument); the
+harness rewrites the comment `/release` (`·/·r·elease`), so `send release`
+waits for an answer that does not come; `send` to a destroyed machine
+waits 600 s; `ssh` reads the passwd home and not `$HOME`, so a second
+`HOME` uses the old key; `setup` does not install `rsync`; `wait` does
+not show `Expiring:`; a flag with no value gives a raw error of sh and
+exit 2, the code of a timeout. A sibling project needs the script and its
+test at a pinned commit, with the SHA-256 of each, and one page that
+tells it how to ask.
+
+## Premise
+
+- Read: the report of T-1734; item 7 of `docs/session-protocol.md`.
+- The fleet answers per repository (`Not accepted: limit: 2 machines of
+  PodUtils/podcrates ...`), not per login.
+
+## Approach
+
+1. Fix each gap with a self-test; the release is a close of the issue,
+   and `send release` says so.
+2. `ssh -F "$HOME/.ssh/config"`; `setup` installs `rsync` beside OpenSSH.
+3. `wait` shows `Expiring:` on stderr and stops at `Destroyed:`; `send`
+   stops at a `Destroyed:` after its command.
+4. Item 7: the limit for each repository, the release by a close, the
+   form of `send key`, and the pin of the two files at a commit with their
+   SHA-256 for a sibling project.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
+shellcheck scripts/test-machine.sh scripts/test-machine-test.sh
+```

@@ -283,8 +283,10 @@
 276 issue open
 277 issue open
 278 issue deleted
-279 issue open
+279 issue closed
 280 issue closed
 281 issue open
-282 issue open
-283 issue open
+282 issue closed
+283 issue closed
+284 issue closed
+285 issue closed
