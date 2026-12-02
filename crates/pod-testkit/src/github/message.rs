@@ -88,6 +88,9 @@ pub(super) fn job_message(base: &str, job: &Job) -> Value {
             "system.github.results_endpoint": { "value": base },
             // `github.token` of the steps: a made-up value that no forge takes.
             "system.github.token": { "value": "pod-fake-github-made-up-token", "isSecret": true },
+            // `runner.environment` and `RUNNER_ENVIRONMENT` of the steps:
+            // GitHub names the kind of a runner that is not its own.
+            "system.runnerEnvironment": { "value": "self-hosted" },
         },
         "contextData": { "github": { "t": 2, "d": [
             s("repository", &job.repo), s("workflow", "pod-fake-github"), s("job", &job.name),
@@ -214,5 +217,13 @@ mod tests {
         assert_eq!(get("repository_id"), Some(json!(repository_id("o/r").to_string())));
         assert_ne!(repository_id("o/r"), repository_id("o/s"), "one id for each name");
         assert!(repository_id("o/r") < 1 << 53, "a whole number of JSON");
+    }
+
+    /// The runner gives `runner.environment` and `RUNNER_ENVIRONMENT` from
+    /// the variable `system.runnerEnvironment`: a JIT runner is self-hosted.
+    #[test]
+    fn the_job_message_names_a_self_hosted_runner() {
+        let m = job_message("http://127.0.0.1:1/", &job());
+        assert_eq!(m["variables"]["system.runnerEnvironment"]["value"], "self-hosted");
     }
 }

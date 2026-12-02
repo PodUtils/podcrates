@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1174 entries: 226 open, 31 partial, 6 blocked, 911 done.
+`TODO/INDEX.md` holds 1177 entries: 225 open, 31 partial, 6 blocked, 915 done.
 
 ## State
 
@@ -16,9 +16,12 @@
   `[gh action] requested` (`docs/maintenance.md`, "A run of a workflow").
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
   T-1652, T-1653, T-1654, T-1655; riscv64 meets its time limit: T-916,
-  T-938); `deny.yml` (fixed on `main` by T-1657; an ignore of RUSTSEC-2026-0620 for 4.1.3 waits for T-1720); `upstream.yml` (job
-  `sources`: T-1658; job `mirrors`: T-1659); `services.yml` (T-1660,
-  T-1661). `services.yml`: T-1415 opens again on a second 5xx of
+  T-938). Fixed on `main`, each waiting for its next run: `deny.yml`
+  (T-1657; the ignore of RUSTSEC-2026-0620 for 4.1.3 waits for T-1720);
+  `upstream.yml` (T-1658, T-1659; the block of `pod-manual`: T-1750);
+  `services.yml` (T-1660, T-1661; a TLS failure of the two Least Authority
+  services: T-1741; podssh gets the hostc protocol 6 by T-1740).
+  `services.yml`: T-1415 opens again on a second 5xx of
   `magic-wormhole-mailbox`, T-1096 when `freedos-image` times out again.
 - Open defects: T-963 (`live.yml`: the second Nostr relay is `nos.lol`; a
   giver still waits its whole limit after a refusal of the relay); T-131
@@ -73,7 +76,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the red runs of the State: T-1652, T-1653 and T-1656 (they stop
-`v0.87.0`), then T-1654, T-1655, T-1658, T-1659, T-1660, T-1661.
+`v0.87.0`), then T-1654, T-1655, T-1750, T-1741, T-1740.
 Then, in podcrates:
 the red nightly (T-916, T-938), the macOS job of `ci` (T-1325), T-1159 (the
 ruling "A close by hand": `scripts/issue-sync.py` does not open again an

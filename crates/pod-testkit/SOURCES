@@ -30,10 +30,16 @@ file 429a7e9cdd5e86a8847cf5dee4bcda59fb33fa2a tests/test_host/mod.rs -> crates/p
 # gives `ref` and `repository_id` (3391edc), which the job-started hook of
 # podrunner sends in `assigned`; the id here is the id of the webhooks
 # (repository_id in src/github.rs), not podrunner's fixed 4242.
-repo PodUtils/podrunner fcff5bccd7b96ad8b6d45fa6281e5d8028a8a376
-file b7735e1ef9b59f14b0dd418e8aaa212fb7f0c207 crates/podrunner-broker-fake/src/lib.rs -> crates/pod-testkit/src/github.rs crates/pod-testkit/src/github/broker.rs
-file 08b76aabc3e255bce0463e9b20d5ebfd9d13ba10 crates/podrunner-broker-fake/src/message.rs -> crates/pod-testkit/src/github/message.rs
-file fc88acde6a6badee66cb6d2666b87bd833a6034a crates/podrunner-broker-fake/src/auth.rs -> crates/pod-testkit/src/github/broker.rs crates/pod-testkit/src/github/key.rs
+# The block moved to 35e3cea (T-1658). The job message names the kind of
+# the runner (ee31cfe): `system.runnerEnvironment` is `self-hosted` in
+# src/github/message.rs. The stand-in of actions/checkout (93a4080,
+# 32819f8, 0d7280a), `uses: $/PATH` (d6666ab) and CacheServerUrl (12dc61f,
+# 35e3cea) are podrunner's, with no port: this fake GitHub gives a job of
+# `run:` steps alone, and it serves no action and no cache.
+repo PodUtils/podrunner 35e3ceabd0f534d3bdea845a3e2eb16624f698fb
+file dfde978b13500031be85dd98a18eb8d476a5eea5 crates/podrunner-broker-fake/src/lib.rs -> crates/pod-testkit/src/github.rs crates/pod-testkit/src/github/broker.rs
+file 79504daa48b386890e15565dab442c15f672eb9d crates/podrunner-broker-fake/src/message.rs -> crates/pod-testkit/src/github/message.rs
+file 433d91457b2c89246201322e52b5540513037dcb crates/podrunner-broker-fake/src/auth.rs -> crates/pod-testkit/src/github/broker.rs crates/pod-testkit/src/github/key.rs
 file 5e9475d1efd27617f7017a28d8c71fa40a3b790d crates/podrunner-broker-fake/src/results.rs -> crates/pod-testkit/src/github/broker.rs
 file 7e3b6fae98e9eec26bd63da344a6c0496c7adeab crates/podrunner-broker-fake/src/files.rs -> crates/pod-testkit/src/github/api.rs
 file 53d32c12630ea80da37e4d013e5870014614136a crates/podrunner-broker-fake/src/runner.rs -> crates/pod-testkit/src/github/key.rs
@@ -57,7 +63,7 @@ repo PodUtils/podrunner fcff5bccd7b96ad8b6d45fa6281e5d8028a8a376
 file 1b246d7ad58a6abe72bc4d3c953f050b89d1b86f crates/podrunner-fake/src/source.rs -> crates/pod-testkit/src/githome/wire.rs
 file a19de1a28ac4e60de51b7f76bcdc326677357872 crates/podrunner-fake/src/assigned.rs -> crates/pod-testkit/src/githome/offer.rs
 
-repo PodUtils/podrunner f9d93c31fced12917cd21eb4c641a72fc4a74ef9
+repo PodUtils/podrunner 116c8aaa6b4882df8a9f4b9beb70c75522d08c36
 # T-951 (PodUtils/podrunner#310): the 15 tests of the conformance suite
 # (test 15: a cancelled job is reported and released) and the contract,
 # for the test of the feature `githome`. The block moved to 43226db
@@ -98,5 +104,9 @@ repo PodUtils/podrunner f9d93c31fced12917cd21eb4c641a72fc4a74ef9
 # annotation of the code. It is a rule of the hook of the runner image.
 # The fake githome gets the same `assigned` and gives the same verdicts;
 # the fake GitHub takes the same completion (`failed`) from the listener.
+# The block moved to 116c8aa (T-1658) with no port: 4f6fbb7 and 116c8aa
+# give the tolerance of `cpu_s` before its round up, and the idle guest of
+# the microvm kind. Each is a rule of the measure of a driver; the fake
+# keeps the fields of a report as the session sends them.
 file 3d8f939ffa29402d5dfd3216d6e78a8e2fec9d59 crates/podrunner-source/src/conformance.rs -> crates/pod-testkit/tests/githome.rs
-file 9ccd3bdce83e6fe1f2b716c3c3fa6eda2eeab972 docs/contracts/source-driver.md -> crates/pod-testkit/src/githome/wire.rs
+file 88538ec0327fc96ebf1f378b58e2f4fff35256f3 docs/contracts/source-driver.md -> crates/pod-testkit/src/githome/wire.rs

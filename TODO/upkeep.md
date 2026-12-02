@@ -7609,7 +7609,7 @@ check fail. The test is `.github/workflows/deny.yml`: its command
 **Milestone:** M5
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7646,6 +7646,43 @@ moves. `python3 -I scripts/check-sources.py` gives 0 changes.
 ```sh
 python3 -I scripts/check-sources.py
 ```
+
+## Done
+
+2026-12-02, commit 4a36e8b. Each change was read at its commit in local
+clones of podssh, podvm and podrunner:
+
+- `pod-core`: `taken 72084ae6` covers text.rs: podssh's take of v0.86.0
+  uses `pod_core::text::{io_words, plain}`. The block moves from
+  `595568e` to `0184f95`, the parent of the take, with the blob of text.rs
+  there. `23051277` (PodUtils/podssh@T-1054) adds `unresolved`, podssh's
+  words of a line of pod-dns: no port; T-1693 holds the ask.
+- `pod-guest`: the block of the ext4 writer moves from `797efc1` to
+  `846e733` with no port. podvm's `group_nr` is the fix of T-1500 that the
+  crate has (`a_superblock_copy_past_group_65535_records_65535`).
+- `pod-testkit`: the block of the fake broker moves from `fcff5bc` to
+  `35e3cea`. One port: the job message gives `system.runnerEnvironment`
+  `self-hosted` (podrunner `ee31cfe`), with the test
+  `the_job_message_names_a_self_hosted_runner`
+  (`crates/pod-testkit/src/github/message.rs`). The stand-in of
+  actions/checkout (`93a4080`, `32819f8`, `0d7280a`), `uses: $/PATH`
+  (`d6666ab`) and `CacheServerUrl` (`12dc61f`, `35e3cea`) are podrunner's:
+  this fake serves no action and no cache. The block of the contract moves
+  from `f9d93c3` to `116c8aa` with no port: the tolerance of `cpu_s`
+  (`4f6fbb7`, `116c8aa`) is a rule of the measure of a driver.
+- `pod-unit`: `taken ccc5a728` for the podssh block: podssh took v0.86.0
+  in node_install (PodUtils/podssh#369) and removed unix.rs, launchd.rs
+  and windows.rs. No file changed between the pin and the take.
+  `7cb56786` and `3c40ffc3` after the take are podssh's own.
+
+`python3 -I scripts/check-sources.py --clone ...` with local clones of
+podssh, podvm, podrunner and podnet: each block of the four crates gives
+0 changes (exit 0). A run of all crates gives 1 more change, of
+`pod-manual` (podssh `3d7a04ab`, 2026-12-02): T-1750. The read through the
+mirror gave HTTP 403 from this host, so the Prove with no clone is not run
+here. `cargo test -p pod-testkit --all-features`: 50 passed, 0 failed, 2
+ignored. `cargo clippy -p pod-testkit --all-targets --all-features -- -D
+warnings`: 0. `cargo fmt --all --check`: 0.
 
 # T-1659: `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org
 
@@ -7722,3 +7759,53 @@ cargo deny --locked check advisories
 
 The first command names no package. The second passes with no ignore of
 RUSTSEC-2026-0620.
+
+# T-1750: `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`)
+
+**Source:** T-1658, a run of `python3 -I scripts/check-sources.py` with local clones of the consumers.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/check-sources.py` reports 1 change of the podssh block of
+`crates/pod-manual/SOURCES` (pin `1e5de58`):
+`PodUtils/podssh:crates/podssh-cli/src/man/facts/tests.rs` at `3d7a04ab`
+("man: the check of variables passes over a unit's constants",
+PodUtils/podssh@T-1073). podssh's reader takes each quoted word of the
+form of a variable as a read; the commit removes the families `AF_` and
+`CAP_` (the address families and the capabilities that a unit of
+systemd writes), and a name that the source reads by `var` stays a
+variable.
+
+## Premise
+
+- Read: the diff of `3d7a04ab` in a local clone of podssh;
+  `variables_read` of `crates/pod-manual/src/scan.rs`.
+- The reader of the crate takes only the first argument of a call of
+  `CALLS`, clap's `env`, and a constant of `LISTS`. A quoted `AF_NETLINK`
+  or `CAP_NET_BIND_SERVICE` elsewhere is no read; the test
+  `a_word_of_the_form_of_a_variable_is_no_read` gives `AF_INET`. So the
+  defect of podssh is not in the crate.
+- Not measured: a run of the test with `CAP_` and an `AF_` name in a call
+  of `var`.
+
+## Approach
+
+Move the podssh block of `crates/pod-manual/SOURCES` from `1e5de58` to
+`3d7a04ab4a18250a3378ee6eb5d87440510baa10` with the blob
+`62553122e2217034ef1992c512668c5a8f631811` and a comment: no port, the
+reader of the crate takes no quoted word outside a call. Add
+`CAP_NET_BIND_SERVICE` to the words of
+`a_word_of_the_form_of_a_variable_is_no_read`, and a case that
+`std::env::var("AF_PLANTED")` is a read.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py pod-manual
+cargo test -p pod-manual --all-features
+```
