@@ -577,3 +577,98 @@ sh scripts/test-machine.sh --self-test
 ## Done
 
 2026-12-02, commit `6927902`. `scripts/test-machine.sh` writes `OWNER/NAME#N`, `--repo OWNER/NAME@REF` and `--open OWNER/NAME` in its usage, and `OWNER/NAME#N` in the errors of `wait`, `send` and `release`; `docs/session-protocol.md` item 7 follows (`--repo`, `release`). `scripts/test-machine-test.sh` checks the two errors of `wait` and that the script names no `OWNER/REPO`; with the old words it fails 3 checks. `sh scripts/test-machine.sh --self-test` passes; `shellcheck -x` is clean; 499 and 202 lines. SHA-256: `test-machine.sh` `85c8029bba1d8ae13a34047f8e36c4e07c0c707382c4e15437b5e909a58c588f`, `test-machine-test.sh` `703ceb798ff3cc4828ab1c10c5b97654e84663c1b73d0c7975b59fee3b31c057`. The amendment of COORD-161 (#287) is for the lead at the merge commit.
+
+# T-1915: `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay`
+
+**Source:** T-1687 (PodUtils/podnet#803, ask 2), a finding.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podnet reads the date of its road `syncthing` from the newest `read` of
+the endpoints of `syncthing-relay` (2026-11-24). The watch `http-json` of
+the service held on 2026-12-01 (a runner of GitHub) and on 2026-12-02 (a
+cloud session through its HTTPS proxy): each of the 24 relays is in the
+pool with its port and its device ID. A new `read` date says that the pool
+was read by the rule of call C104, and that rule takes a relay only when it
+was up 7 days or more. On 2026-12-02, 8 of the 24 relays had an uptime of
+less than 7 days at the same address (53SMKMZ 3.6 days, C7YKBQX 0.8,
+GQVR4DG 5.5, JJUWNXJ 2.7, MVTEA7V 3.0, VUZBK4M 1.9, YD5LHXN 1.5, ZE6KEEO
+1.9). So T-1687 kept the dates of this service.
+
+## Premise
+
+- Read: `https://relays.syncthing.net/endpoint/full` (990 items) and
+  `crates/pod-services/services/syncthing-relay.toml` (the rule in its head:
+  calls C83, C104, C901).
+- Not read: how often a relay of the pool restarts at the same address.
+
+## Approach
+
+Read the pool again by call C104: each relay on port 443 with an IP
+literal and an uptime of 7 days or more, in the order of the device IDs,
+with the names `relay-ID7` and the facts `device-id-NAME`; set each `read`
+to the day of the read. Decide (a call) whether a restart at the same
+address keeps a relay in the set, as C901 keeps an address and not an
+uptime.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features --test syncthing
+cargo run -q -p pod-services-watch -- --service syncthing-relay
+```
+
+# T-1916: `services.yml`: a run of the third-party roads from a second network, each result with its network
+
+**Source:** T-1687 (PodUtils/podnet#803, ask 2), what stays.
+**Category:** feature
+**Milestone:** M5
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The rule of PodUtils/podnet#489: "The watch runs from more than one
+network. One vantage point measures the watcher's network, not the
+service." `services.yml` runs the watches on one runner of GitHub (AWS or
+Azure, `docs/live-calls.md`). The runner names its network now
+(`pod-services-watch --network LABEL`, else the address that a STUN
+server maps; T-1687), but no second network runs the watches. The two
+networks disagree: on 2026-12-01 a runner failed `leastauthority-transit`
+with a TLS HandshakeFailure (T-1741), and on 2026-12-02 a cloud session
+held it through its HTTPS proxy. The proxy of that session refuses TCP to
+ports other than 443, so `irc-welcome` and `transit-relay` cannot run
+there.
+
+## Premise
+
+- Read: `.github/workflows/services.yml` (one job `watch` on
+  `ubuntu-24.04`); COORD-161 (the test machines of the operator's fleet:
+  Debian 13, x86_64, no `egress` field yet).
+- Not read: whether a runner of arm64 leaves from another network than a
+  runner of x64; whether a test machine of the fleet reaches TCP ports
+  other than 443.
+
+## Approach
+
+1. Run the third-party kinds (`--service` of the kinds `irc`,
+   `mqtt-broker`, `syncthing-relay`, `piping`, `transit`) in a second job
+   of `services.yml` on `ubuntu-24.04-arm`, each job with `--network` of
+   its runner kind, and the count line in the summary.
+2. Ask the operator for a test machine (COORD-161) for a run by hand of the
+   same services with `--network operator-fleet`, and record the lines.
+3. A watch that holds on one network and fails on the other is a fact of
+   the service's reach: write it in the file of the service as a fact or a
+   note, with the two runs.
+
+## Prove
+
+```sh
+cargo run -q -p pod-services-watch -- --service shiftr-mqtt --network test
+```

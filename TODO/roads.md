@@ -2752,7 +2752,7 @@ cargo test -p pod-egress --all-features --lib wisp
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2799,6 +2799,27 @@ failure of the first read, in the words of `vless::ENDED`.
 ```sh
 cargo test -p pod-egress --all-features --test vless
 ```
+
+## Done
+
+2026-12-02, commit `c27dde4`. `vless::AnswerWait` (`Bound`, the default
+wait of `answer`; `Open`) and `Dial::answer_wait`: with `Open` and
+`silence_is_ready`, the wait for the answer is the time of the whole open
+(TCP, TLS, the upgrade or the first HTTP answer), at least
+`OPEN_WAIT_FLOOR` (250 ms) and at most `answer` (`vless::answer_wait`).
+The Decision above is wrong in one point: no round trip of each step is
+needed. The request goes at the end of the open, a refusal comes one round
+trip after it, and an open takes two round trips or more (call C1068).
+Trojan and VMess share `Dial` and take the same wait. podnet sets
+`answer: vless::ANSWER_WAIT`, `silence_is_ready: true` and
+`answer_wait: AnswerWait::Open`: a refused ID is `VlessError::Ended` at the
+dial. Test `a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_target_soon`
+(over a WebSocket and XHTTP packet-up, with a bound of 10 s: the silent
+target gives the stream in less than 5 s, and a wrong ID fails the dial);
+`cargo test -p pod-egress --all-features`: each target passed; clippy
+clean. Plant `egress-vless-open-wait-none` caught. A breaking change of
+`Dial` (`docs/releases/v0.89.0.md`).
+
 
 # T-1531: `pod-egress`: a parser of a Trojan request on the accept side (PodUtils/podnet#785, ask 1)
 
