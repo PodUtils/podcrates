@@ -41,6 +41,7 @@ use pod_services::Service;
 
 pub use net::{Bases, Net};
 pub use report::Report;
+pub use stun::public_address;
 
 /// The future of one check.
 pub type Check<'a> = Pin<Box<dyn Future<Output = Outcome> + Send + 'a>>;

@@ -14,7 +14,7 @@ design"; the design: `docs/design.md`, section 4, "`pod-services`".
 
 ```sh
 cargo run -q -p pod-services-watch -- [--service ID]... [--kind KIND]... [--skip-kind KIND]... [--file PATH]...
-    [--no-answer-was PATH] [--no-answer-now PATH]
+    [--no-answer-was PATH] [--no-answer-now PATH] [--network LABEL]
 ```
 
 * `--service ID`, `--kind KIND`: only these services, only these kinds.
@@ -28,6 +28,12 @@ cargo run -q -p pod-services-watch -- [--service ID]... [--kind KIND]... [--skip
   `GITHUB_TOKEN`, when set, goes to GitHub's API alone, never to another
   host and never to the output.
 * UDP (`stun-binding`) goes direct: a proxy carries TCP alone.
+* `--network LABEL`: the network of the run (a machine of the operator, a
+  runner of another kind). With none, the runner asks the STUN servers of
+  the catalog (kind `stun`) for the public address of the host, and the
+  first that answers names it. Each result holds for the network of its
+  host alone: a service can refuse the addresses of one cloud
+  (PodUtils/podnet#803). The count line names the network.
 * `--no-answer-was PATH`: the list of the watches with no answer of the
   last scheduled run (call C153); a missing file is no state. A watch
   whose findings are each "no answer" and that the list does not name is
@@ -38,7 +44,9 @@ cargo run -q -p pod-services-watch -- [--service ID]... [--kind KIND]... [--skip
   on a scheduled run and keeps the list in the cache of its job. A run by
   hand gives neither, and each finding fails it.
 
-One line for each watch, then a count:
+One line for each watch, then a count that ends with `network: LABEL`,
+`network: ADDRESS (the address that SERVICE maps)`, or `network: unknown
+(why)`:
 
 | Line | Means |
 | --- | --- |
@@ -64,6 +72,7 @@ another kind.
 | Item | What |
 | --- | --- |
 | `Watch` (`kind`, `check`) | one watch kind |
+| `public_address(stuns, net)` | the public address of the host that the first STUN server of `stuns` that answers maps, and its id: the network of a run |
 | `kinds()`, `find(word)` | each watch kind; the kind of a word |
 | `run(service, watch, net)` | one check, as a `Report`; a kind that the crate does not know is a failure |
 | `Outcome` (`seen`, `findings`, `skipped`, `no_answer`), `Finding` (`Moved`, `Failed`, `NoAnswer`; `prefixed`) | the result of one check |
