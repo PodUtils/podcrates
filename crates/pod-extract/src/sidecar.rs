@@ -19,9 +19,14 @@
 //! **It changes no permission check of the kernel. Do not show it as if it
 //! does.** A file that the sidecar records as `gid 42` has the extracting id on
 //! disk, and the kernel checks each access with that id.
+//!
+//! [`read`] gives each row back as a [`Meta`].
 
 use std::fmt::Write as _;
 use std::io::Write;
+
+mod read;
+pub use read::read;
 
 /// One line of the sidecar. Written by hand, not with a derive: the shape is
 /// fixed, and a field order that changes gives a diff that nobody can read.
