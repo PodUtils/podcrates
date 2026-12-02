@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1202 entries: 181 open, 31 partial, 6 blocked, 984 done.**
+**1203 entries: 181 open, 31 partial, 6 blocked, 985 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 278 | 292 |
-| P2 | 80 | 11 | 4 | 525 | 620 |
-| P3 | 96 | 11 | 2 | 179 | 288 |
-| **All** | 181 | 31 | 6 | 984 | 1202 |
+| P2 | 79 | 11 | 4 | 526 | 620 |
+| P3 | 97 | 11 | 2 | 179 | 289 |
+| **All** | 181 | 31 | 6 | 985 | 1203 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1029,7 +1029,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1325](upkeep.md) | P2 | S | M5 | defect | partial | `ci.yml`: the job `static (aarch64-apple-darwin, macos-15-intel)` met its limit of 40 minutes in "Build the probe" |
 | [T-1326](upkeep.md) | P3 | S | M5 | chore | done | Three readers of the fields after the name in `/proc/PID/stat`: `pod-hostprobe`, `pod-supervise` and `pod-enter` |
 | [T-1339](fleet.md) | P2 | S | M8 | chore | done | `pod-tpm`: the fuzz targets of the response reader and of the key file reader, and a plant for each bound of T-1217 and T-1219 |
-| [T-1340](fleet.md) | P2 | M | M8 | measurement | open | `pod-tpm`: a key file that the crate writes loads and signs in tpm2-openssl and in go-tpm-keyfiles against swtpm |
+| [T-1340](fleet.md) | P2 | M | M8 | measurement | done | `pod-tpm`: a key file that the crate writes loads and signs in tpm2-openssl and in go-tpm-keyfiles against swtpm |
 | [T-1343](upkeep.md) | P2 | M | M5 | feature | partial | `pod-core`: one temp directory and one temp file with a random name (PodUtils/podnet#711, lesson 5 of PodUtils/podvm#567) |
 | [T-1347](relay.md) | P3 | S | M2 | chore | open | `pod-h2`: a command that reproduces the need of each patch of `vendor/patches/h2/`, and the check of each h2 release |
 | [T-1351](adapters.md) | P3 | M | M3 | defect | done | `pod-cloudflare`, `pod-core`, `pod-proxy`: a failure whose text holds the words of its typed cause says them two times to a reader that joins the chain |
@@ -1249,3 +1249,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1895](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
 | [T-1896](foundation.md) | P3 | S | M5 | chore | open | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | open | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |
+| [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |

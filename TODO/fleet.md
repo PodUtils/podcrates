@@ -9177,7 +9177,7 @@ time of the two targets in `fuzz.yml`.
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9201,6 +9201,13 @@ The key file `TSS2 PRIVATE KEY` is the format that other tools read, so a key fi
 sh scripts/ci/tpm-tests.sh
 python3 scripts/check-workflows.py
 ```
+
+## Done
+
+2026-12-02, commit 50061cc (call C1070). Step 1, read: tpm2-openssl 1.2.0 (and its `master` at `b3da8eb`) has no field of a policy in its `TSSPRIVKEY` and signs with a password session alone, so it loads no key of the crate from a file with a policy and signs with none; go-tpm-keyfiles at `8c9c2d10` reads `policy` and `authPolicy` and loads each key, and its signer runs no policy (a password or an HMAC session). openssl_tpm2_engine writes the body of `TPM2_PolicyPCR` as the selection, then the digest, and runs it with the digest first; the crate writes the same layout.
+Step 2: `crates/pod-tpm/tests/keyfile_tools.rs` against swtpm (the harness opens the control channel `SOCKET.ctrl` that the swtpm TCTI asks for). `a_key_file_of_the_crate_signs_in_go_tpm_keyfiles`: the Go program `tests/gokeyfile` (`keyfile.Decode`, `keyfile.LoadKey`, the statements of the file in a policy session of go-tpm, `TPM2_Sign`) signs with a key sealed to PCR 7 and `p256` verifies it; after `TPM2_PCR_Extend` the statement is refused (`TPM_RC_VALUE` of parameter 1); a key under signed policies reads, and the program does not run `TPM2_PolicyAuthorize` (exit 3, a named line). `key_files_of_the_crate_and_of_tpm2_openssl_cross`: tpm2-openssl does not read a file of the crate with a policy ("Could not read key"); with the policy left out of the file it loads the key and gives the crate's point, and the TPM refuses its password (`TPM_RC_AUTH_UNAVAILABLE`); the crate reads and loads a key file of `openssl genpkey -provider tpm2` (`flow::load`, the same primary H-2), and `p256` verifies the signature of tpm2-openssl with `flow::public_point`. `scripts/ci/tpm-tests.sh` runs the target with `POD_TPM_TEST_OPENSSL=required` and `POD_TPM_TEST_KEYFILES=required` and asks for each of its six lines.
+Step 3: `tpm2-openssl` 1.2.0-1build2 (SHA-256 `df95517b...`) and `libtss2-tcti-swtpm0t64` 4.0.1-7.1ubuntu5 (SHA-256 `81c02096...`), the versions of the noble release, installed by `tpm-tests.sh` as `swtpm.sh` installs swtpm; the Go program with Go 1.25.0 (`GOTOOLCHAIN`) and the modules of its `go.sum` (`GOFLAGS=-mod=readonly`); the row L59 of `docs/live-calls.md` names them.
+Prove: `sh scripts/ci/tpm-tests.sh` on Ubuntu 24.04 x86_64: exit 0, each line (a first run had one failure of `tests/mssim.rs` on a loaded host, T-1920). `python3 scripts/check-workflows.py`: 20 files, 0 faults. `cargo clippy -p pod-tpm --all-targets --all-features -- -D warnings`: clean; `cargo test -p pod-tpm --all-features`: 0 failed. `shellcheck scripts/ci/tpm-tests.sh`, `go vet`, `gofmt -l`: clean. Not run: the step of `ci.yml` on a runner of GitHub (Go on its path, or in `GOROOT_1_NN_X64`, is not measured here). No plant: the lane needs swtpm and the Go program, and a missing line fails it.
 
 # T-1362: `pod-job`: `RealJob` takes the optional fields `ref` and `repo_id` (PodUtils/podrunner#352)
 
@@ -11305,3 +11312,46 @@ sh scripts/ci/tpm-tests.sh
 ## Done
 
 2026-12-02, commit 600b916. `scripts/ci/tpm-tests.sh` asks for the two lines of `an_owner_with_a_password_makes_the_key_under_the_kept_storage_key` on each TPM, so a skip of the test fails the lane. `sh scripts/ci/tpm-tests.sh` on Ubuntu 24.04 x86_64 (swtpm 0.7.3-0ubuntu5, libtpms 0.9.3-0ubuntu4, ms-tpm-20-ref at ee21db0, built in 18 s): exit 0; each of the two lines on swtpm and on ms-tpm-20-ref. `TPM2_HierarchyChangeAuth` and `TPM2_EvictControl` against the simulator of the reference answer as against swtpm: no change of the test.
+
+# T-1920: `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port
+
+**Source:** T-1340, a finding (a run of `scripts/ci/tpm-tests.sh`).
+**Category:** defect
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`sim::mssim` (`crates/pod-tpm/tests/sim/mod.rs`) starts the simulator of
+the reference with `pod_testkit::listener::start`, which checks that the
+simulator holds the command port. The platform port is the next port, and
+nothing checks it: the harness connects to it until `START` (20 s). In one
+run of `sh scripts/ci/tpm-tests.sh` on a loaded host (other builds, a
+kill for lack of memory), `tests/mssim.rs`
+`a_copy_of_the_key_file_does_not_load_in_another_tpm` failed with "the
+simulator did not listen in time" and an empty log; the next run passed.
+A port after the free port can be another process's, and a connection to
+it is no proof that the simulator listens there.
+
+## Premise
+
+- Read: `crates/pod-tpm/tests/sim/mod.rs` (`mssim`, `wait_for`),
+  `crates/pod-testkit/src/listener.rs` (`start`, `own_listener`).
+- Not measured: why the platform port did not answer in that run (the
+  log of the simulator was empty), and how often it fails.
+
+## Approach
+
+Check the platform port as the command port: `own_listener` of the child
+at `port + 1` in the closure of `start`, so that a port pair that another
+process holds takes a new port. Say the platform port in the failure. Run
+`tests/mssim.rs` 20 times under load (`stress` of the CPU) and record the
+count of failures.
+
+## Prove
+
+```sh
+sh scripts/ci/tpm-tests.sh
+```
