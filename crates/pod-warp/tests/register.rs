@@ -208,7 +208,9 @@ async fn the_account_calls_hide_the_license_and_rotate_the_key() {
     assert_eq!(err.class, Class::Usage, "a key that the API refused: {}", err.chain());
     let account = warp.set_license("abcdefgh-12345678").await.unwrap();
     assert_eq!(account["license"], "<hidden>");
-    assert_eq!(pod_warp::identity::warp_plus_label(&account), "yes");
+    // The stand-in gives `limited` with no premium data: no WARP+
+    // (PodUtils/podnet#804, ask 2).
+    assert_eq!(pod_warp::identity::warp_plus_label(&account), "no");
     let old = warp.identity().spki_b64();
     warp.rotate_key().await.unwrap();
     assert_ne!(warp.identity().spki_b64(), old);
