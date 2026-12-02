@@ -246,8 +246,11 @@ jobs:
       # reference on 127.0.0.1 (T-1222): swtpm and libtpms of Ubuntu 24.04,
       # each pinned by its version and SHA-256 (scripts/ci/swtpm.sh), and
       # microsoft/ms-tpm-20-ref built from the commit of its tag v1.83r1,
-      # bound to 127.0.0.1. A skip fails the step; the step prints the time
-      # of TPM2_CreatePrimary on each.
+      # bound to 127.0.0.1. A key file of the crate in tpm2-openssl and in a
+      # Go program of go-tpm-keyfiles against swtpm (T-1340): the packages
+      # tpm2-openssl and libtss2-tcti-swtpm0t64, pinned by version and
+      # SHA-256, and the modules of go.sum with Go 1.25.0. A skip fails the
+      # step; the step prints the time of TPM2_CreatePrimary on each.
       - name: pod-tpm against swtpm and ms-tpm-20-ref
         run: |
           sh scripts/retry.sh sudo apt-get update
