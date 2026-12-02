@@ -270,6 +270,7 @@ kinds and the rules.
 | #276 | report | pod-broker hardening, SO_PEERCRED per-box socket authentication, and an inference translator in Rust (the owner's proposal) | open (the ruling "Q26: the proposals #275 to #278") | T-1664, T-1665, T-1666 |
 | #277 | report | Provisioner foundations: pod-unit OpenRC, runit and mount units, installer guards, a rollback floor and a custom CA in pod-release, renewal and bootstrap leases in pod-relay (the owner's proposal) | open (the ruling "Q26: the proposals #275 to #278") | T-1667, T-1668, T-830, T-1669, T-1670, T-111, T-036 |
 | #279 | report | Test-machine requests: a kind in pod-todo and an item of the session protocol, as for [gh action] requested (a proposal of the fleet side) | open | T-1697, T-1698, T-1699 |
+| #280 | request | [test machine] requested: podcrates: run the pod-enter tests of T-1652 and T-1653 on a fresh VM, as on a GitHub runner | open (the blind trial of T-1699) | T-1699 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256 and #264 to #271 are pull requests: Dependabot's (T-243, T-955, T-1414), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
