@@ -51,18 +51,23 @@ pub fn is_read_only(f: &Failure) -> bool {
     code == Some(sys::EROFS.0) || code == Some(sys::EACCES.0)
 }
 
+/// `path` for the kernel.
+fn c_path(path: &Path) -> Result<CBuf> {
+    CBuf::new(&path.to_string_lossy()).ok_or_else(|| {
+        Failure::new(
+            Stage::Host,
+            Class::Usage,
+            format!("{} contains a NUL and cannot reach the kernel", path.display()),
+        )
+    })
+}
+
 impl Lock {
     fn open(path: &Path) -> Result<i64> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| crate::io_at(parent, e))?;
         }
-        let Some(c) = CBuf::new(&path.to_string_lossy()) else {
-            return Err(Failure::new(
-                Stage::Host,
-                Class::Usage,
-                format!("{} contains a NUL and cannot reach the kernel", path.display()),
-            ));
-        };
+        let c = c_path(path)?;
         // `O_CLOEXEC`: an inheritable lock is inherited by each unrelated
         // fork, and the child then holds the `flock` for its own life.
         // [`Lock::hand_to_payload`] is the one deliberate exception, made one
@@ -78,13 +83,7 @@ impl Lock {
     /// store that the caller cannot write (`EROFS`, `EACCES`): `flock` needs
     /// no write access to its file.
     pub fn try_exclusive_existing(path: &Path) -> Result<Option<Lock>> {
-        let Some(c) = CBuf::new(&path.to_string_lossy()) else {
-            return Err(Failure::new(
-                Stage::Host,
-                Class::Usage,
-                format!("{} contains a NUL and cannot reach the kernel", path.display()),
-            ));
-        };
+        let c = c_path(path)?;
         let flags = sys::O_RDONLY | sys::O_CLOEXEC | sys::O_NOFOLLOW;
         let fd = sys::open(&c, flags, 0).map_err(|e| errno_failure("opening the lock", path, e))?;
         Lock::on(fd, path, sys::LOCK_EX, &|_, _| {})
