@@ -4409,7 +4409,7 @@ cargo test -p pod-testkit --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4443,6 +4443,37 @@ with the tag.
 ```sh
 cargo test -p pod-core --all-features
 ```
+
+## Done
+
+2026-12-02. Commit `2bfa20b` (the code, the tests and `SOURCES`), the commit
+of the plants, and the commit of this record.
+
+- `pod_core::number`: `Rule` (`Rule::new`, `Rule::needs`, the fields
+  `flag`, `what`, `kind`, `lo`, `hi`, `least`), `Kind` (`Whole`, `Bytes`,
+  `Milli`), `Edge` (`Bad`, `Low`, `High`), `parse`, `line`, `check`,
+  `value` (the number of a kind with no range) and `show`, with
+  `I64_MAX`, `SECONDS_MAX` and `SIZE`; from podvm `d643129`
+  `PodUtils/podvm:crates/podvm/src/number.rs` (`SOURCES`). podvm's table of rules,
+  `size`, `flag`, `env` and `from_env` stay in podvm. The clause of a
+  value under the range names the least value in the largest binary unit
+  that holds it whole (`256 MiB`), or as bytes, so it fits each rule, not
+  only a size of whole MiB.
+- Tests: `number::tests` (4): the table of 9 rules (each kind, a range
+  from 0 and to `u64::MAX`, a rule with a clause), with a value below,
+  each edge, inside, above, past 64 bits, a product past 64 bits and 18
+  texts that are not a number; the value in the unit of each rule; the
+  lines of each edge. Plants `core-t1673-size-wraps` and
+  `core-t1673-sign-taken` (caught).
+- The candidates: `parse_tcp_burst` of `pod-warp` and `number` of
+  `pod-netlab` fit a rule of `Kind::Whole`; their files are outside the
+  files of this work, so T-1896 moves them. `parse_retry_after` of
+  `pod-cloudflare` does not fit: it calls `pod_core::clock::retry_after`,
+  which takes a count of seconds or an HTTP date and gives no refusal
+  line.
+- Not run here: `scripts/check-sources.py pod-core` (the mirror gave 404
+  for the block of `Azathothas/podssh` before the new block); the blob of
+  `number.rs` is the one of podvm `main` at `d643129`.
 
 # T-1682: `pod-core`: `names::check_node_name` takes upper-case ASCII letters, which the relay refuses with HTTP 400 (PodUtils/podnet#800, ask 3)
 
@@ -5034,4 +5065,47 @@ matches.
 ```sh
 grep -n "issue-sync.py --self-test" .github/workflows/ci.yml scripts/agent/check.sh
 sh scripts/agent/check.sh
+```
+
+# T-1896: `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own
+
+**Source:** finding of T-1673 (PodUtils/podvm#698)
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_core::number` (T-1673) is the one bounded parser of the number of a
+flag. Two crates keep a parser of their own: `parse_tcp_burst` of
+`pod-warp` (`crates/pod-warp/src/net/settings.rs`) reads the burst with
+`str::parse::<usize>`, which takes a sign (`+8`), and `number` of
+`pod-netlab` (`crates/pod-netlab/src/knobs/flags.rs`) checks the digits
+and the overflow by hand. T-1673 did not change them: their files were
+outside the files of its work.
+
+## Premise
+
+- Read: `parse_tcp_burst` and its test `the_tcp_burst_variable_is_checked`;
+  `number`, `negative` and `percent` of `pod-netlab`.
+- Not read: the callers of `parse_tcp_burst` in podnet, and the tests of
+  podnet that read its line.
+
+## Approach
+
+1. `pod-warp`: a `number::Rule` of `Kind::Whole` from 1 to
+   `TCP_BURST_MAX` for the burst; `none` and the trim stay. The line
+   becomes the line of `number::check` (a change of an error text).
+2. `pod-netlab`: `number` takes `pod_core::number::value(Kind::Whole,
+   value)` for the digits and the overflow, and keeps the lines of
+   `Ranged` with the unit of each knob; `percent` stays (two decimals,
+   not thousandths).
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features --lib net::settings
+cargo test -p pod-netlab --all-features
 ```

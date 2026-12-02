@@ -18568,3 +18568,43 @@ plants, and the commit of this record.
   `ext4::tests_image::the_meant_of_a_sidecar`. Plants
   `extract-t1810-first-row-wins` and
   `guest-t1810-sidecar-attributes-dropped` (caught).
+
+# T-1895: `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot
+
+**Source:** finding of T-1674 (PodUtils/podvm#701)
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+T-1674 gives the argv and the environment of the payload to `execve` as
+bytes. The chroot rungs try each candidate path of the program with its
+bytes. The ladder (`ladder::resolve_payload`, `guest_exe`,
+`guest_invoked`, `payload_head`) and the table of the run
+(`userland::Maps`, `abi::resolve_in`) resolve a guest path as text, so a
+program name that is not UTF-8 (`argv[0]`, or a directory of `PATH`) does
+not resolve there: the caller must refuse it. `Plan::path_from` leaves out
+a directory of `PATH` that is not UTF-8. docker runs such a program.
+
+## Premise
+
+- Read: `crates/pod-enter/src/ladder.rs`, `userland.rs`,
+  `confine/program.rs` (`check_exec_guest`) and `plan.rs` after T-1674.
+- Not measured: an image with such a name; podvm's calls of the ladder
+  with `argv[0]`.
+
+## Approach
+
+Give the guest paths of the walk (`abi::search`, `GuestRoot`, `Maps`,
+`ns_upper`) bytes in place of text, from `argv[0]` and `Plan::path_dirs`
+to the open of the file, with a test of a program whose name is not
+UTF-8 on the ladder and on the entry with no chroot.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features
+```

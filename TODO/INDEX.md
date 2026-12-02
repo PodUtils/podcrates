@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1195 entries: 192 open, 32 partial, 6 blocked, 965 done.**
+**1197 entries: 193 open, 32 partial, 6 blocked, 966 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 275 | 291 |
-| P2 | 87 | 11 | 4 | 516 | 618 |
-| P3 | 98 | 12 | 2 | 172 | 284 |
-| **All** | 192 | 32 | 6 | 965 | 1195 |
+| P2 | 86 | 11 | 4 | 517 | 618 |
+| P3 | 100 | 12 | 2 | 172 | 286 |
+| **All** | 193 | 32 | 6 | 966 | 1197 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1187,7 +1187,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1670](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: the sans-IO types of a sliding renewal of a pair and of a `bootstrap-pair` lease of one use (GitHub #277) |
 | [T-1671](fleet.md) | P3 | L | M8 | research | done | A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278) |
 | [T-1672](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697) |
-| [T-1673](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698) |
+| [T-1673](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698) |
 | [T-1674](podvm.md) | P2 | M | M6 | feature | done | `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701) |
 | [T-1675](podvm.md) | P2 | M | M6 | feature | open | A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703) |
 | [T-1676](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1) |
@@ -1242,3 +1242,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1863](transport.md) | P3 | M | M2 | feature | open | `pod-netstack`: a TUN pump and ICMP echo as a flow (PodUtils/podssh#378, ask 1) |
 | [T-1864](services.md) | P3 | S | M5 | chore | open | `scripts/test-machine.sh`: the usage names `OWNER/REPO#N`, a word that the placeholder check of podvm flags (PodUtils/podvm#723) |
 | [T-1865](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes |
+| [T-1895](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
+| [T-1896](foundation.md) | P3 | S | M5 | chore | open | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
