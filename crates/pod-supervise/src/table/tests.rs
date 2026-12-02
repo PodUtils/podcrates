@@ -253,3 +253,83 @@ fn the_reconcile_reads_the_end_that_a_launcher_left_beside_the_record() {
     assert!(!dir(&s, "ddd4").join(crate::end_note::END_FILE).exists(), "the note goes once read");
     let _ = std::fs::remove_dir_all(&s.root);
 }
+
+/// Make the table lock of `s` one that the caller cannot open for a write:
+/// the store in mode 0555 with no lock file (a caller that is not root),
+/// else a lock on sysfs, which refuses each create (root). `None` when
+/// neither refuses.
+fn unwritable_lock(s: &mut Settings) -> Option<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let _ = std::fs::remove_file(&s.table_lock);
+    std::fs::set_permissions(&s.root, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if !matches!(Lock::try_exclusive(&s.table_lock), Err(ref e) if crate::lock::is_read_only(e)) {
+        std::fs::set_permissions(&s.root, std::fs::Permissions::from_mode(0o700)).unwrap();
+        s.table_lock = PathBuf::from(format!("/sys/kernel/pod-supervise-{}.lock", std::process::id()));
+    }
+    matches!(Lock::try_exclusive(&s.table_lock), Err(ref e) if crate::lock::is_read_only(e)).then_some(())
+}
+
+/// A store that the caller cannot write lists each record with no lock and
+/// no write: a gone launcher reads `Dead` or its end in the answer, and the
+/// file and the end note stay (PodUtils/podvm#709).
+#[test]
+fn a_store_that_the_caller_cannot_write_lists_with_no_lock() {
+    use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+    let mut s = scratch("read-only");
+    std::fs::create_dir_all(&s.root).unwrap();
+    update(&s, |x: &mut Table<Fields>| {
+        x.containers = vec![
+            c("aaa1", "free", State::Running),
+            c("bbb2", "held", State::Running),
+            c("ddd4", "noted", State::Running),
+        ];
+        Ok::<_, Failure>(())
+    })
+    .unwrap();
+    std::fs::create_dir_all(dir(&s, "aaa1")).unwrap();
+    std::fs::write(lock_path(&s, "aaa1"), b"").unwrap();
+    let held = Lock::try_exclusive(&lock_path(&s, "bbb2")).unwrap().expect("a free lock");
+    std::fs::create_dir_all(dir(&s, "ddd4")).unwrap();
+    crate::end_note::write(&s, "ddd4", &crate::end_note::Note { code: 7, end: None }).unwrap();
+    let before = std::fs::metadata(table_path(&s)).unwrap();
+    if unwritable_lock(&mut s).is_none() {
+        eprintln!("skipped: each open of the table lock for a write succeeds on this host");
+        drop(held);
+        let _ = std::fs::remove_dir_all(&s.root);
+        return;
+    }
+    let r: Table<Fields> = reconcile(&s).unwrap();
+    let by = |n: &str| r.containers.iter().find(|c| c.name == n).unwrap().clone();
+    assert_eq!(by("free").state, State::Dead);
+    assert_eq!(by("held").state, State::Running);
+    assert_eq!((by("noted").state, by("noted").exit_code), (State::Exited, Some(7)));
+    let listed = crate::list::<Fields>(&s, true).unwrap();
+    assert_eq!(listed.len(), 3, "{listed:?}");
+    let after = std::fs::metadata(table_path(&s)).unwrap();
+    assert_eq!((before.ino(), before.mtime()), (after.ino(), after.mtime()), "a read-only reconcile wrote the table");
+    assert!(dir(&s, "ddd4").join(crate::end_note::END_FILE).exists(), "the note went with no table that holds it");
+    drop(held);
+    std::fs::set_permissions(&s.root, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let _ = std::fs::remove_dir_all(&s.root);
+}
+
+/// A reconcile that changes no record writes nothing: the table keeps its
+/// inode.
+#[test]
+fn a_reconcile_that_changes_nothing_writes_nothing() {
+    use std::os::unix::fs::MetadataExt as _;
+    let s = scratch("no-change");
+    std::fs::create_dir_all(&s.root).unwrap();
+    update(&s, |x: &mut Table<Fields>| {
+        x.containers = vec![c("bbb2", "held", State::Running), c("eee5", "made", State::Created)];
+        Ok::<_, Failure>(())
+    })
+    .unwrap();
+    let held = Lock::try_exclusive(&lock_path(&s, "bbb2")).unwrap().expect("a free lock");
+    let before = std::fs::metadata(table_path(&s)).unwrap().ino();
+    let r: Table<Fields> = reconcile(&s).unwrap();
+    assert_eq!(r.containers.len(), 2);
+    assert_eq!(std::fs::metadata(table_path(&s)).unwrap().ino(), before, "a reconcile with no change wrote the table");
+    drop(held);
+    let _ = std::fs::remove_dir_all(&s.root);
+}

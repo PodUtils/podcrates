@@ -369,50 +369,8 @@ pub fn now() -> String {
     pod_core::clock::rfc3339(std::time::SystemTime::now())
 }
 
-/// Mark `Dead` each record that the table calls running and whose launcher
-/// is gone, with the time of the notice. The reconciled table comes back,
-/// with no output: whether it deserves a line is the question of the
-/// caller.
-pub fn reconcile<X>(s: &Settings) -> Result<Table<X>>
-where
-    X: Clone + Serialize + DeserializeOwned,
-{
-    update(s, |table: &mut Table<X>| {
-        let now = now();
-        for c in table.containers.iter_mut() {
-            if c.state != State::Running {
-                continue;
-            }
-            let path = lock_path(s, &c.id);
-            if !path.exists() {
-                gone(s, c, &now);
-                continue;
-            }
-            // The whole test: a launcher holds this lock for its whole life.
-            match Lock::try_exclusive(&path) {
-                Ok(Some(_free)) => gone(s, c, &now),
-                // Held: the launcher is alive and the record is true.
-                Ok(None) => {}
-                // The question failed. That is no answer, so the record
-                // stays as it is.
-                Err(_) => {}
-            }
-        }
-        Ok::<_, Failure>(table.clone())
-    })
-}
-
-/// The record of a launcher that is gone: its end where it left one in a
-/// side file (`end_note`), else `Dead`.
-fn gone<X>(s: &Settings, c: &mut Container<X>, now: &str) {
-    match crate::end_note::take(s, &c.id) {
-        Some(note) => {
-            crate::launcher::ended(c, note.code);
-            c.end = note.end;
-        }
-        None => c.mark_dead(now),
-    }
-}
+mod reconcile;
+pub use reconcile::reconcile;
 
 /// The record that `want` names: a name, a full id, or a prefix of one id.
 ///

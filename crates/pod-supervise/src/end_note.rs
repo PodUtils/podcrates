@@ -25,10 +25,14 @@ pub fn write(s: &Settings, id: &str, note: &Note) -> std::io::Result<()> {
     pod_core::files::replace_private(&path, &bytes, 0o600, false).map(drop)
 }
 
-/// The end of the run of `id`, where its launcher left one; the file goes.
-pub fn take(s: &Settings, id: &str) -> Option<Note> {
+/// The end of the run of `id`, where its launcher left one. The file stays:
+/// [`remove`] takes it after the table that holds the end is on disk.
+pub fn read(s: &Settings, id: &str) -> Option<Note> {
     let path = crate::table::dir(s, id).join(END_FILE);
-    let note = serde_json::from_slice(&std::fs::read(&path).ok()?).ok();
-    let _ = std::fs::remove_file(&path);
-    note
+    serde_json::from_slice(&std::fs::read(&path).ok()?).ok()
+}
+
+/// Remove the end of the run of `id`.
+pub fn remove(s: &Settings, id: &str) {
+    let _ = std::fs::remove_file(crate::table::dir(s, id).join(END_FILE));
 }

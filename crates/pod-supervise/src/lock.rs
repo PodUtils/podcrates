@@ -44,6 +44,13 @@ fn errno_failure(what: &str, path: &Path, e: Errno) -> Failure {
     )
 }
 
+/// True when `f` is the refusal of a write to a store that the caller
+/// cannot write: a read-only mount (`EROFS`) or a mode (`EACCES`).
+pub fn is_read_only(f: &Failure) -> bool {
+    let code = f.io_cause().and_then(io::Error::raw_os_error);
+    code == Some(sys::EROFS.0) || code == Some(sys::EACCES.0)
+}
+
 impl Lock {
     fn open(path: &Path) -> Result<i64> {
         if let Some(parent) = path.parent() {
@@ -64,6 +71,23 @@ impl Lock {
         // or its create to another file (PodUtils/podvm#569).
         let flags = sys::O_RDWR | sys::O_CREAT | sys::O_CLOEXEC | sys::O_NOFOLLOW;
         sys::open(&c, flags, 0o644).map_err(|e| errno_failure("opening the lock", path, e))
+    }
+
+    /// An exclusive lock on the lock file at `path`, opened read only and
+    /// never made, or `None` when another process holds it. The probe of a
+    /// store that the caller cannot write (`EROFS`, `EACCES`): `flock` needs
+    /// no write access to its file.
+    pub fn try_exclusive_existing(path: &Path) -> Result<Option<Lock>> {
+        let Some(c) = CBuf::new(&path.to_string_lossy()) else {
+            return Err(Failure::new(
+                Stage::Host,
+                Class::Usage,
+                format!("{} contains a NUL and cannot reach the kernel", path.display()),
+            ));
+        };
+        let flags = sys::O_RDONLY | sys::O_CLOEXEC | sys::O_NOFOLLOW;
+        let fd = sys::open(&c, flags, 0).map_err(|e| errno_failure("opening the lock", path, e))?;
+        Lock::on(fd, path, sys::LOCK_EX, &|_, _| {})
     }
 
     /// An exclusive lock, or `None` when another process holds it. Always
@@ -95,7 +119,11 @@ impl Lock {
     /// each concurrent fork, and the child then holds the `flock`: the lock
     /// reads as held after its holder released it.
     pub fn try_acquire_noting(path: &Path, op: u64, note: &dyn Fn(&Path, i64)) -> Result<Option<Lock>> {
-        let fd = Lock::open(path)?;
+        Lock::on(Lock::open(path)?, path, op, note)
+    }
+
+    /// The lock of `op` on the open descriptor `fd`, which this call owns.
+    fn on(fd: i64, path: &Path, op: u64, note: &dyn Fn(&Path, i64)) -> Result<Option<Lock>> {
         match sys::flock(fd, op | sys::LOCK_NB) {
             Ok(_) => {
                 // The `Lock` exists before the registration is checked, so
