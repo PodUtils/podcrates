@@ -26,6 +26,7 @@
 pub mod pool;
 mod redirect;
 mod request;
+mod step;
 mod streamed;
 mod url;
 
@@ -277,30 +278,38 @@ impl Client {
         ServerName::try_from(host.to_string())
             .map_err(|e| Failure::new(Stage::Tls, Class::Usage, format!("{host:?} is not a valid server name: {e}")))?;
         let target = pod_core::Target::new(host, port);
-        #[cfg(feature = "ech")]
-        {
-            let _ = config;
-            let route = pod_tls::ech::Route {
-                target: &target,
-                server_name: host,
-                trust,
-                dial,
-                records: &*self.records,
-                limit: timeout,
-                alpn,
-            };
-            pod_tls::ech::open(&self.context, &route).await.map(|(tls, _)| tls)
-        }
-        #[cfg(not(feature = "ech"))]
-        {
-            let tcp = dial.dial(&target, tokio::time::Instant::now() + timeout).await?;
-            if alpn.is_empty() {
-                return self.context.tls_over(tcp.io, host, trust, timeout).await;
+        let marked = step::Marked(dial);
+        let dial: &dyn Dial = &marked;
+        let tls = async {
+            #[cfg(feature = "ech")]
+            {
+                let _ = config;
+                let route = pod_tls::ech::Route {
+                    target: &target,
+                    server_name: host,
+                    trust,
+                    dial,
+                    records: &*self.records,
+                    limit: timeout,
+                    alpn,
+                };
+                pod_tls::ech::open(&self.context, &route).await.map(|(tls, _)| tls)
             }
-            let mut config = (*config).clone();
-            config.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
-            pod_tls::tls_over(tcp.io, host, Arc::new(config), timeout, self.context.words()).await
+            #[cfg(not(feature = "ech"))]
+            {
+                let tcp = dial.dial(&target, tokio::time::Instant::now() + timeout).await?;
+                if alpn.is_empty() {
+                    return self.context.tls_over(tcp.io, host, trust, timeout).await;
+                }
+                let mut config = (*config).clone();
+                config.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
+                pod_tls::tls_over(tcp.io, host, Arc::new(config), timeout, self.context.words()).await
+            }
         }
+        .await;
+        // The exchange comes next.
+        step::set(Stage::Connect);
+        tls
     }
 }
 
@@ -331,15 +340,24 @@ fn network_or_tls(failure: Failure) -> Failure {
 
 /// `work` within the time limit of `request`. A failure says the method
 /// and the URL with no query, then why.
+/// The time limit ends the step that runs: a TLS peer that says nothing
+/// fails at [`Stage::Tls`] (PodUtils/podnet#800).
 async fn within<T>(request: &Request, work: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
     let what = request.line();
-    match tokio::time::timeout(request.timeout, work).await {
-        Ok(Ok(done)) => Ok(done),
-        Ok(Err(e)) => Err(Failure::caused(e.stage, e.class, pod_core::failure::lead(&what, e.text()), e)),
-        Err(_) => Err(Failure::new(
-            Stage::Connect,
-            Class::Timeout,
-            format!("{what}: no answer in {} s", request.timeout.as_secs()),
-        )),
-    }
+    let limit = request.timeout;
+    step::tracked(async {
+        match tokio::time::timeout(limit, work).await {
+            Ok(Ok(done)) => Ok(done),
+            Ok(Err(e)) => Err(Failure::caused(e.stage, e.class, pod_core::failure::lead(&what, e.text()), e)),
+            Err(_) => Err(match step::now() {
+                Stage::Tls => Failure::new(
+                    Stage::Tls,
+                    Class::Timeout,
+                    format!("{what}: the TLS handshake did not end in {} s", limit.as_secs()),
+                ),
+                stage => Failure::new(stage, Class::Timeout, format!("{what}: no answer in {} s", limit.as_secs())),
+            }),
+        }
+    })
+    .await
 }

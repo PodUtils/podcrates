@@ -220,3 +220,21 @@ async fn a_close_in_the_tls_handshake_is_the_network() {
     let failed = client(pinned()).send(Request::new("GET", format!("https://name.test:{port}/"))).await.unwrap_err();
     assert_eq!(failed.stage, Stage::Network, "{failed}");
 }
+
+/// A TLS peer that accepts and says nothing: the time limit of the request
+/// ends the handshake, at the stage of TLS (PodUtils/podnet#800, ask 1).
+#[tokio::test]
+async fn a_silent_tls_peer_ends_at_the_stage_of_tls() {
+    pod_testkit::need_loopback!();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let _hold = tokio::spawn(async move {
+        let held = listener.accept().await;
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        drop(held);
+    });
+    let request = Request::new("GET", format!("https://name.test:{port}/x?secret=1")).timeout(Duration::from_secs(1));
+    let failed = client(pinned()).send(request).await.unwrap_err();
+    assert_eq!((failed.stage, failed.class), (Stage::Tls, Class::Timeout), "{failed}");
+    assert_eq!(failed.text(), format!("GET https://name.test:{port}/x: the TLS handshake did not end in 1 s"));
+}
