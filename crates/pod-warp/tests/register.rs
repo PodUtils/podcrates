@@ -129,8 +129,8 @@ async fn a_device_registers_enrols_and_is_resumed_from_its_file() {
     assert_eq!(again.device().id, warp.device().id);
 }
 
-/// A file that other users can read is refused, and no registration
-/// follows it (PodUtils/podnet@T-173).
+/// A file that other users can read is refused with exit 71, and no
+/// registration follows it (PodUtils/podnet@T-173, PodUtils/podnet#800).
 #[cfg(unix)]
 #[tokio::test]
 async fn a_loose_identity_leads_to_no_registration() {
@@ -143,13 +143,13 @@ async fn a_loose_identity_leads_to_no_registration() {
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
     let (settings, _) = common::settings(&base, common::Moved::new(Vec::new()));
     let err = Warp::register_or_load(settings, &IdentityFile::new(&path)).await.err().unwrap();
-    assert_eq!(err.class.exit_code(), 78, "{}", err.chain());
+    assert_eq!((err.class, err.class.exit_code()), (Class::Permission, 71), "{}", err.chain());
     assert_eq!(stand_in.asked("POST"), 0);
     assert_eq!(std::fs::read(&path).unwrap(), b"{}");
 }
 
-/// PodUtils/podnet@T-173: a file of another user is a `Config` failure
-/// (exit 78) and leads to no registration; with the consent of the caller
+/// PodUtils/podnet@T-173: a file of another user is a `Permission` failure
+/// (exit 71, PodUtils/podnet#800) and leads to no registration; with the consent of the caller
 /// it reads, and nothing writes to it. A real foreign owner needs root: as
 /// another user the test has no subject.
 #[cfg(unix)]
@@ -167,7 +167,7 @@ async fn a_refused_identity_leads_to_no_registration() {
     }
     let before = std::fs::read(&path).unwrap();
     let err = Warp::register_or_load(settings.clone(), &IdentityFile::new(&path)).await.err().unwrap();
-    assert_eq!(err.class.exit_code(), 78, "{}", err.chain());
+    assert_eq!((err.class, err.class.exit_code()), (Class::Permission, 71), "{}", err.chain());
     assert_eq!(stand_in.asked("POST"), 1, "no second registration");
     // The lock of the first registration stays; a read of a foreign file
     // takes no lock.

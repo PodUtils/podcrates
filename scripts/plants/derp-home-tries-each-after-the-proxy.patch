@@ -1,0 +1,13 @@
+diff --git a/crates/pod-derp/src/servers.rs b/crates/pod-derp/src/servers.rs
+index f287410..ccc2de2 100644
+--- a/crates/pod-derp/src/servers.rs
++++ b/crates/pod-derp/src/servers.rs
+@@ -309,7 +309,7 @@ impl Misses {
+         if why.at_proxy && left > 0 {
+             self.note(format!("{left} other servers not tried: each one goes through the same proxy"));
+         }
+-        why.at_proxy
++        false
+     }
+ 
+     /// A note after the causes.

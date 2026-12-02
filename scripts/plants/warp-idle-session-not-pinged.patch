@@ -1,0 +1,13 @@
+diff --git a/crates/pod-warp/src/net.rs b/crates/pod-warp/src/net.rs
+index ba61c50..39a4718 100644
+--- a/crates/pod-warp/src/net.rs
++++ b/crates/pod-warp/src/net.rs
+@@ -375,7 +375,7 @@ fn pumps(
+     if let Some(keepalive) = tx.keepalive(&rx) {
+         let closed = closed.clone();
+         tasks.push(tokio::spawn(async move {
+-            if let Err(err) = keepalive.run(every).await {
++            if let Err(err) = keepalive.run(Duration::from_secs(15).max(every)).await {
+                 closed.mark(format!("no pong: {}", err.chain()));
+             }
+         }));
