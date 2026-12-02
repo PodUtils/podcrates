@@ -1,0 +1,13 @@
+diff --git a/crates/pod-core/src/number.rs b/crates/pod-core/src/number.rs
+index a551576..6bf7b0a 100644
+--- a/crates/pod-core/src/number.rs
++++ b/crates/pod-core/src/number.rs
+@@ -110,7 +110,7 @@ pub fn value(kind: Kind, raw: &str) -> Result<u64, Edge> {
+             let (number, text) = raw.split_at(cut);
+             let n = digits(number)?;
+             let mult = unit(text).ok_or(Edge::Bad)?;
+-            n.checked_mul(mult).ok_or(Edge::High)
++            Ok(n.wrapping_mul(mult))
+         }
+         Kind::Milli => {
+             let (whole, fraction) = raw.split_once('.').unwrap_or((raw, ""));

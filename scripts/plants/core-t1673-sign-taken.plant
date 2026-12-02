@@ -1,0 +1,7 @@
+# The parser takes a sign (`+1`), as `str::parse` does, and a text that
+# is not digits is a value too large, not a bad value (T-1673).
+ENTRY=T-1673
+GROUP=core
+EXPECT='each_rule_refuses_each_value_outside_with_one_line \.\.\. FAILED'
+RUN='cargo test -p pod-core --all-features --lib number'
+LIMIT=1800

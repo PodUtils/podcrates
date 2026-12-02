@@ -1,0 +1,13 @@
+diff --git a/crates/pod-core/src/number.rs b/crates/pod-core/src/number.rs
+index a551576..ed8683d 100644
+--- a/crates/pod-core/src/number.rs
++++ b/crates/pod-core/src/number.rs
+@@ -77,7 +77,7 @@ pub const SIZE: &str = "a size in bytes, with k, m, g or t";
+ /// The digits of `raw` as a number: `Bad` for each other text, `High` for
+ /// digits that do not fit 64 bits.
+ fn digits(raw: &str) -> Result<u64, Edge> {
+-    if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
++    if raw.is_empty() {
+         return Err(Edge::Bad);
+     }
+     raw.parse::<u64>().map_err(|_| Edge::High)
