@@ -36,6 +36,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
+use super::Settings;
 use super::budget::{Census, Tell, Told};
 use super::decode::Decoder;
 use super::far::{Accepted, last_word};
@@ -244,7 +245,7 @@ where
         let (link, decoder, established, settings) = accepted.into_parts();
         let carry = Carry::new(settings.link(&established));
         lock(&self.sessions).attach(&established.id, carry.state.clone());
-        let (watch, done) = (Arc::new(self.watch(&established.id, settings.window)), Arc::new(Notify::new()));
+        let (watch, done) = (Arc::new(self.watch(&established.id, &settings)), Arc::new(Notify::new()));
         let live = Slot::Live {
             watch: watch.clone(),
             done: done.clone(),
@@ -273,7 +274,7 @@ where
             let at = newest.entry(id).or_insert(number);
             *at = (*at).max(number);
         }
-        let (watch, done) = (Arc::new(self.watch(&id, settings.window)), Arc::new(Notify::new()));
+        let (watch, done) = (Arc::new(self.watch(&id, &settings)), Arc::new(Notify::new()));
         let (mut app, mut carry, admitted, stopped) = match self.take(&id, number, &watch, &done).await {
             Ok(taken) => taken,
             Err(not) => {
@@ -411,9 +412,9 @@ where
 
     /// The watch of a link of session `id`, whose waits that hold go to
     /// the keeper's sink.
-    fn watch(&self, id: &SessionId, window: Option<usize>) -> Watch {
+    fn watch(&self, id: &SessionId, settings: &Settings) -> Watch {
         let stall = Stall { tell: self.tell.clone(), session: id.short() };
-        Watch::far_end().within(window).stalling(stall)
+        Watch::far_end().within(settings.window).chunked(settings.chunk).stalling(stall)
     }
 
     /// No client can resume the session from now on.

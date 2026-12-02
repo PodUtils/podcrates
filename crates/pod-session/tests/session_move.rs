@@ -9,8 +9,8 @@
 //! keeps. And both ends end their bytes at once, 50 times, while the
 //! session moves each 16 KiB: no loss is said, as a move cuts no `CLOSE` in
 //! flight. Four sessions at once, each at full speed both ways, move at
-//! `resume::move_under` of the cap and a window of 64 KiB: no link meets
-//! the cap.
+//! `resume::move_under` of the cap and the window of the pair's road, whose
+//! heads the window counts (T-1450): no link meets the cap.
 
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -236,14 +236,14 @@ async fn a_failed_move_does_not_stall_the_session() {
 }
 
 /// Four sessions at once, each at full speed both ways, move at
-/// `resume::move_under` of a cap of 1 MiB and a window of 64 KiB, which
-/// `Settings::under_cap` takes: no link meets the cap of the stand-in relay
-/// (PodUtils/podnet#756). A loss that a resume carries over is not
-/// counted here (T-204).
+/// `resume::move_under` of a cap of 1 MiB and the window of the pair's
+/// road, which `Settings::under_cap` takes: no link meets the cap of the
+/// stand-in relay (PodUtils/podnet#756, T-1450). A loss that a resume
+/// carries over is not counted here (T-204).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sessions_at_the_move_under_a_cap_never_meet_it() {
-    let window = 64 * KIB;
-    let move_at = resume::move_under(CAP as u64, window).expect("a move under 1 MiB with a window of 64 KiB");
+    let window = pod_session::replay::PAIR_WINDOW;
+    let move_at = resume::move_under(CAP as u64, window).expect("a move under 1 MiB with the window of the pair");
     let settings = Settings { pair_window: window, ..moving_at(move_at as usize) }.on_the_pair();
     let settings = settings.under_cap(CAP as u64).expect("the move fits the cap");
     let runs: Vec<_> = (0..4).map(|_| tokio::spawn(moved(settings, CAP, false, 2 * MIB, false))).collect();
@@ -251,7 +251,7 @@ async fn sessions_at_the_move_under_a_cap_never_meet_it() {
         let (notes, capped) = run.await.unwrap();
         let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
         let failed: Vec<&Note> = notes.iter().filter(|n| matches!(n, Note::MoveFailed { .. })).collect();
-        assert!(moves > 16, "{moves} moves for 4 MiB, with a mark at {move_at} bytes of each link");
+        assert!(moves > 4 * MIB / CAP, "{moves} moves for 4 MiB, with a mark at {move_at} bytes of each link");
         assert!(failed.is_empty(), "no failed move: {failed:?}");
         assert_eq!(capped, 0, "no link met the cap of 1 MiB");
     }

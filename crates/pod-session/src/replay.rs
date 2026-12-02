@@ -30,10 +30,11 @@ pub fn capacity(value: Option<&str>) -> usize {
         .unwrap_or(DEFAULT_CAPACITY)
 }
 
-/// The most bytes that one link of the pair's road carries with no
-/// acknowledgement: the relay holds at most 1 MiB for a slow receiver, and
-/// past it drops a frame and closes with `1011 relay backpressure`, so a
-/// quarter of it stays free for the headers of the records and the frames.
+/// The most bytes of records that one link of the pair's road carries with
+/// no acknowledgement, the head of each record counted: the relay holds at
+/// most 1 MiB for a slow receiver, and past it drops a frame and closes
+/// with `1011 relay backpressure`, so a quarter of it stays free for the
+/// heads of the frames.
 /// The buffer keeps its capacity, for the links of other roads.
 pub const PAIR_WINDOW: usize = 768 << 10;
 

@@ -55,6 +55,8 @@ pub(super) struct Copies {
     pub open_limit: Duration,
     /// `Settings::half_close`.
     pub half_close: Option<Duration>,
+    /// `Settings::chunk`: the most bytes of one read of the local side.
+    pub chunk: usize,
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -207,7 +209,7 @@ pub(super) async fn open<H: Handler>(
             if readied.await.is_err() {
                 return;
             }
-            let mut buf = vec![0u8; CHUNK_BYTES];
+            let mut buf = vec![0u8; copies.chunk.clamp(1, CHUNK_BYTES)];
             let read_end = loop {
                 match local_read.read(&mut buf).await {
                     Ok(0) => break true,

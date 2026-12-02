@@ -19,7 +19,7 @@ use crate::context::Context;
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::relay::{Relay, parse_relay};
-use pod_session::resume::MOVE_BYTES;
+use pod_session::resume::{MOVE_BYTES, move_under};
 
 /// The longest name of a host that a refusal of it shows.
 const SHOWN_MOST: usize = 80;
@@ -77,16 +77,30 @@ impl Offer {
 
     /// `settings` under the cap of the host: the move threshold of
     /// [`Offer::move_bytes`], and the smaller of their window and
-    /// [`Offer::window`]. The old link of a move holds (`pod_session::pump::Hold`),
-    /// so it carries the threshold, the far end's window and the records in
-    /// flight at most: seven eighths of the cap and a record
-    /// (PodUtils/podssh#325).
+    /// [`Offer::window`]. The old link of a move holds
+    /// (`pod_session::pump::Hold`), and carries the threshold and
+    /// `pod_session::resume::after_mark` of the window at most: so the move
+    /// is the smaller of the threshold and `move_under` of the cap and the
+    /// window, and settings with a cap pass
+    /// `pod_session::Settings::under_cap` (PodUtils/podssh#325, T-1451).
+    /// A smaller window does not help a cap that no move fits: the bound of
+    /// a window of a record or less is two records of `MAX_DATA` bytes and
+    /// the handshake, about 140 KiB. Under it, `fit` keeps the threshold: no
+    /// move keeps the old link under the cap, and a resume carries the
+    /// session on when the relay ends the link.
     pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {
         let window = match (settings.window, self.window()) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
-        pod_session::Settings { move_bytes: self.move_bytes(), window, ..settings }
+        let fit = pod_session::Settings { move_bytes: self.move_bytes(), window, ..settings };
+        match (self.max_session_bytes, window) {
+            (Some(cap), Some(window)) => match move_under(cap, window) {
+                Some(most) => pod_session::Settings { move_bytes: fit.move_bytes.min(most), ..fit },
+                None => fit,
+            },
+            _ => fit,
+        }
     }
 }
 
@@ -95,9 +109,11 @@ impl Offer {
 /// from the offer ([`Offer::window`]); the far end that the relay's role
 /// runs takes it from the cap of the relay, as both ends send again what
 /// the other did not acknowledge. After a move is due, the old link holds,
-/// and the far end sends its window at most before it waits: with the move
-/// at three quarters, an eighth leaves an eighth of the cap for the records
-/// in flight and the wake of the move (PodUtils/podssh#325).
+/// and the far end sends its window at most before it waits, the heads of
+/// its records counted (T-1450): with the move at three quarters, an eighth
+/// leaves an eighth of the cap for a record of each end, the handshake and
+/// the small records of the hold, from a cap of 1 MiB (PodUtils/podssh#325,
+/// T-1451).
 pub fn window_under(cap: u64) -> usize {
     usize::try_from(cap / 8).unwrap_or(usize::MAX).max(1)
 }
@@ -200,8 +216,9 @@ mod tests {
 
     /// The window of a host with a cap is an eighth of it, and `fit` keeps
     /// a smaller window of the settings; a host with no cap leaves the
-    /// window as it was (PodUtils/podssh#320). The move and the window
-    /// together are seven eighths of the cap (PodUtils/podssh#325).
+    /// window as it was (PodUtils/podssh#320). From a cap of 1 MiB, the move
+    /// at three quarters and the window of an eighth fit the bound of the
+    /// old leg (PodUtils/podssh#325, T-1451).
     #[test]
     fn the_window_of_a_cap_is_an_eighth_of_it() {
         let capped = Offer { max_session_bytes: Some(1 << 20), ..Offer::default() };
@@ -213,6 +230,37 @@ mod tests {
         assert_eq!(capped.fit(small).window, Some(64 << 10));
         assert_eq!(Offer::default().fit(small).window, Some(64 << 10));
         assert_eq!(Offer::default().fit(pod_session::Settings::default()).window, None);
+    }
+
+    /// `fit` under caps of 1, 8 and 64 MiB gives settings that
+    /// `Settings::under_cap` takes, with the rule of three quarters and an
+    /// eighth; under a cap of 256 KiB, a smaller move than three quarters;
+    /// under a cap that no move fits, the rule (T-1451).
+    #[test]
+    fn the_settings_that_fit_a_cap_pass_under_cap() {
+        for cap in [1u64 << 20, 8 << 20, 64 << 20] {
+            let offer = Offer { max_session_bytes: Some(cap), ..Offer::default() };
+            for settings in [pod_session::Settings::default(), pod_session::Settings::default().on_the_pair()] {
+                let fit = offer.fit(settings);
+                assert_eq!(fit.move_bytes, offer.move_bytes(), "the rule of three quarters under {cap}");
+                assert!(fit.window <= offer.window(), "an eighth of {cap} at most: {:?}", fit.window);
+                let taken = fit.under_cap(cap).unwrap_or_else(|e| panic!("under a cap of {cap}: {e}"));
+                assert_eq!(taken.move_bytes, fit.move_bytes);
+            }
+        }
+        let cap = 256u64 << 10;
+        let offer = Offer { max_session_bytes: Some(cap), ..Offer::default() };
+        let fit = offer.fit(pod_session::Settings::default());
+        assert!(fit.move_bytes < offer.move_bytes(), "a smaller move: {}", fit.move_bytes);
+        assert_eq!(fit.move_bytes, 120_506, "the cap less the bound of a window of 32 KiB");
+        assert_eq!(fit.window, offer.window(), "the window of an eighth");
+        assert!(fit.under_cap(cap).is_ok(), "{:?}", fit.under_cap(cap).err());
+        let tiny = Offer { max_session_bytes: Some(64 << 10), ..Offer::default() };
+        let fit = tiny.fit(pod_session::Settings::default());
+        assert_eq!((fit.move_bytes, fit.window), (tiny.move_bytes(), tiny.window()), "no move fits: the rule");
+        for window in [1, 1 << 10, 16 << 10, 64 << 10] {
+            assert_eq!(move_under(128 << 10, window), None, "no window of {window} helps a cap of 128 KiB");
+        }
     }
 
     fn relay(host: &str, port: u16) -> Relay {

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/link.rs b/crates/pod-session/src/link.rs
+index d7c23b1..b469a9d 100644
+--- a/crates/pod-session/src/link.rs
++++ b/crates/pod-session/src/link.rs
+@@ -421,7 +421,7 @@ impl Link {
+     /// goes out at once.
+     pub fn ack_due_within(&self, window: Option<usize>) -> bool {
+         let fresh = self.delivered().saturating_sub(self.acked);
+-        self.acks && fresh > 0 && fresh.saturating_add(self.heads) >= ack_every(window)
++        self.acks && fresh > 0 && fresh.saturating_add(self.heads) >= ack_every(None)
+     }
+ 
+     /// Whether bytes reached the application that are not acknowledged yet:

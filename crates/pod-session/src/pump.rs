@@ -54,9 +54,10 @@ use stall::Waits;
 pub use stall::{STALL, STALL_AFTER, Stall};
 pub use watch::Watch;
 
-/// How much of the application's bytes one read takes: a `DATA` record that
-/// fits a frame of the reverse road with its id.
-const CHUNK: usize = 32 * 1024;
+/// How much of the application's bytes one read takes by default
+/// ([`crate::Settings::chunk`]): a `DATA` record that fits a frame of the
+/// reverse road with its id.
+pub const CHUNK: usize = 32 * 1024;
 /// How long this side waits for the peer's answer to its `CLOSE`.
 const LINGER: Duration = Duration::from_secs(10);
 /// How long the reader goes on after the link's writes failed: what came

@@ -10,12 +10,25 @@ use super::offset::{Inbound, OffsetError, Outbound};
 use super::record::{MAX_DATA, Record, RefuseCode};
 use super::replay::{Full, NotKept, Replay};
 
+// The records in flight, whose heads the window counts.
+mod flight;
+use flight::Flight;
+pub use flight::HEAD;
 // The state as values, for a handover.
 mod parts;
 pub use parts::{LinkParts, ReplayParts};
 
 /// A receiver acknowledges at least each this many bytes.
 pub const ACK_EVERY: u64 = 64 * 1024;
+
+/// The bytes of records, their heads counted, that reach the application
+/// before an `ACK` goes out at once, on a link of a road with `window`:
+/// [`ACK_EVERY`], or half the window where that is less. Both ends of a
+/// road take its window, so a sender whose window is under 64 KiB gets an
+/// `ACK` before it waits, not after the 200 ms of the delay (T-1452).
+pub fn ack_every(window: Option<usize>) -> u64 {
+    window.map_or(ACK_EVERY, |window| ((window / 2).max(1) as u64).min(ACK_EVERY))
+}
 
 /// What a record from the peer gives.
 #[derive(Debug, PartialEq, Eq)]
@@ -94,10 +107,15 @@ pub struct Link {
     inbound: Inbound,
     outbound: Outbound,
     replay: Option<Replay>,
+    /// The records sent and not acknowledged, with a replay buffer.
+    flight: Flight,
     /// Whether to acknowledge: the peer keeps a replay buffer.
     acks: bool,
     /// The offset of the last acknowledgement sent.
     acked: u64,
+    /// The heads of the `DATA` records with new bytes since the last
+    /// acknowledgement: a sender's window counts them (T-1450).
+    heads: u64,
     /// Bytes received and not yet written to the application, as the pump
     /// says them: an acknowledgement covers the bytes written, so that the
     /// peer's replay window bounds what this side holds while the link is
@@ -133,8 +151,10 @@ impl Link {
             inbound: Inbound::new(received),
             outbound: Outbound::new(send_from),
             replay: None,
+            flight: Flight::default(),
             acks: false,
             acked: received,
+            heads: 0,
             held: 0,
             heartbeat: false,
             moves: false,
@@ -282,28 +302,6 @@ impl Link {
         self.replay.as_ref().map_or(usize::MAX, Replay::room)
     }
 
-    /// [`Link::room`] on a link whose bytes in flight, those sent and not
-    /// acknowledged, stay within `window`. With no replay buffer no
-    /// byte is acknowledged, and the window holds nothing back; a window of
-    /// 0 is taken as 1, so that a link always moves.
-    pub fn room_within(&self, window: Option<usize>) -> usize {
-        match window {
-            Some(window) => self.room().min(window.max(1).saturating_sub(self.kept())),
-            None => self.room(),
-        }
-    }
-
-    /// Whether the encoded record `record`, which a resume sends again, keeps
-    /// the bytes in flight within `window` once sent: a buffer filled
-    /// on another road can hold more than this link may carry at once. A
-    /// `DATA` with nothing in flight before it fits, so a link always moves,
-    /// and another record carries no bytes of the session.
-    pub fn again_fits(&self, record: &[u8], window: Option<usize>) -> bool {
-        let (Some(window), Some((start, end))) = (window, data_span(record)) else { return true };
-        let acknowledged = self.acknowledged();
-        start <= acknowledged || end.saturating_sub(acknowledged) <= window as u64
-    }
-
     /// The error that ended the link, if one did.
     pub fn failed(&self) -> Option<&LinkError> {
         self.failed.as_ref()
@@ -338,6 +336,7 @@ impl Link {
                     return Ok(Event::Nothing);
                 }
                 bytes.drain(..bytes.len() - fresh);
+                self.heads += HEAD as u64;
                 Ok(Event::Deliver(bytes))
             }
             Record::Ack { offset } | Record::Pong { offset, .. } => {
@@ -348,6 +347,7 @@ impl Link {
                 // A `PONG` acknowledges too, the bytes written.
                 let offset = self.delivered().max(self.acked);
                 self.acked = offset;
+                self.heads = 0;
                 Ok(Event::Reply(Record::Pong { value, offset }))
             }
             Record::Close { reason } => Ok(Event::Closed(reason)),
@@ -384,6 +384,7 @@ impl Link {
         if let Some(replay) = &mut self.replay {
             replay.release(offset)?;
         }
+        self.flight.acknowledged(offset);
         Ok(())
     }
 
@@ -402,6 +403,9 @@ impl Link {
             // `DATA` of up to MAX_DATA bytes always fits the table, so the
             // encoder cannot refuse it.
             push_data(out, offset, chunk);
+            if self.replay.is_some() {
+                self.flight.sent(offset + chunk.len() as u64);
+            }
         }
         Ok(())
     }
@@ -409,7 +413,15 @@ impl Link {
     /// Whether [`ACK_EVERY`] bytes or more reached the application since
     /// the last acknowledgement: one goes out at once.
     pub fn ack_due(&self) -> bool {
-        self.acks && self.delivered().saturating_sub(self.acked) >= ACK_EVERY
+        self.ack_due_within(None)
+    }
+
+    /// Whether [`ack_every`] of `window` bytes of records reached the
+    /// application since the last acknowledgement, their heads counted: one
+    /// goes out at once.
+    pub fn ack_due_within(&self, window: Option<usize>) -> bool {
+        let fresh = self.delivered().saturating_sub(self.acked);
+        self.acks && fresh > 0 && fresh.saturating_add(self.heads) >= ack_every(window)
     }
 
     /// Whether bytes reached the application that are not acknowledged yet:
@@ -427,6 +439,7 @@ impl Link {
     /// An `ACK` of each byte written to the application so far.
     pub fn ack(&mut self) -> Record {
         self.acked = self.delivered().max(self.acked);
+        self.heads = 0;
         Record::Ack { offset: self.acked }
     }
 
@@ -450,6 +463,7 @@ impl Link {
         }
         let mut again = 0u64;
         if let Some(replay) = &self.replay {
+            self.flight.again(peer_received, end);
             let (a, b) = replay.since(peer_received)?;
             let mut offset = peer_received;
             for chunk in a.chunks(MAX_DATA).chain(b.chunks(MAX_DATA)) {
@@ -461,20 +475,10 @@ impl Link {
         // The handshake told the peer this side's received offset: an
         // acknowledgement in effect.
         self.acked = self.inbound.received();
+        self.heads = 0;
         self.failed = None;
         Ok(again)
     }
-}
-
-/// The offsets of the session's bytes that an encoded `DATA` record carries,
-/// from its first byte to the one after its last; `None` for another record.
-fn data_span(record: &[u8]) -> Option<(u64, u64)> {
-    if record.first() != Some(&super::record::kind::DATA) {
-        return None;
-    }
-    let offset: [u8; 8] = record.get(5..13)?.try_into().ok()?;
-    let start = u64::from_be_bytes(offset);
-    Some((start, start + (record.len() - 13) as u64))
 }
 
 /// A `DATA` record written straight into `out`, with no copy of the bytes

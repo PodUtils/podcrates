@@ -1,0 +1,8 @@
+# Offer::fit moves at three quarters of the cap and leaves out the bound of
+# the old leg: under a small cap, the move lets the old leg reach the cap,
+# and Settings::under_cap refuses the settings (T-1451).
+ENTRY=T-1451
+GROUP=relay
+EXPECT='a smaller move'
+RUN='cargo test -p pod-relay --all-features --lib forward_layer::offer::tests::the_settings_that_fit_a_cap_pass_under_cap'
+LIMIT=1800

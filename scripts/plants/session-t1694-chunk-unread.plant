@@ -1,0 +1,7 @@
+# The pump reads 32 KiB of the application for each record whatever the
+# chunk of the settings: a key's echo waits behind a record of 32 KiB on a
+# slow link (T-1694, PodUtils/podssh#369).
+ENTRY=T-1694
+GROUP=session
+EXPECT='with records of 8 KiB'
+RUN='cargo test -p pod-session --all-features --test session_chunk'

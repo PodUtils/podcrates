@@ -101,6 +101,12 @@ pub const KEEP: &str = "keep.v1";
 /// and of a far end that keeps shells: those of [`FEATURES`], and [`KEEP`].
 pub const SHELL_FEATURES: &[&str] = &["replay.v1", HEARTBEAT, "move.v1", KEEP];
 
+/// The chunk of a slow link, for [`Settings::chunk`] and the chunks of the
+/// layers above and below the session (`pod-e2e`, `pod-relay`): an SSH
+/// packet of a slow path is 8 KiB (podssh's `pace::PACKET`), 66 ms at 1
+/// Mbit/s, and a larger frame holds an echo behind it.
+pub const SLOW_CHUNK: usize = 8 << 10;
+
 /// What one end of the layer offers and keeps.
 #[derive(Debug, Clone, Copy)]
 pub struct Settings {
@@ -108,8 +114,9 @@ pub struct Settings {
     pub features: &'static [&'static str],
     /// The capacity of the replay buffer in each direction.
     pub replay_capacity: usize,
-    /// The most bytes that one link carries with no acknowledgement, when
-    /// fewer than the buffer's capacity: on the pair's road, under what the
+    /// The most bytes of records that one link carries with no
+    /// acknowledgement, the head of each record counted, when fewer than the
+    /// buffer's capacity: on the pair's road, under what the
     /// relay holds for a slow receiver. `None`: the buffer alone.
     /// Each link takes it from the settings of its own road, so a session
     /// that resumes on another road takes that road's.
@@ -130,6 +137,13 @@ pub struct Settings {
     /// The wall clock, which a client reads to say how long it was away
     /// when the far end forgot its session; a test gives its own.
     pub wall_clock: fn() -> std::time::SystemTime,
+    /// The most bytes of the application in one `DATA` record:
+    /// [`pump::CHUNK`], or [`SLOW_CHUNK`] on a slow link. A record reaches
+    /// the far end's application whole, so on a link of 1 Mbit/s a key's
+    /// echo at the start of a record of 32 KiB waits 262 ms for the rest of
+    /// it, and 66 ms in one of 8 KiB (PodUtils/podssh#369). The decoder takes
+    /// records of `MAX_DATA` bytes from either; 0 is [`pump::CHUNK`].
+    pub chunk: usize,
     /// The bytes of one link, both ways, after which the client moves the
     /// session to a new link: under the relay's cap of a session.
     pub move_bytes: u64,
@@ -167,6 +181,7 @@ impl Default for Settings {
             resume_deadline: resume::RESUME_DEADLINE,
             client_deadline: None,
             wall_clock: std::time::SystemTime::now,
+            chunk: pump::CHUNK,
             move_bytes: resume::MOVE_BYTES,
             move_age: resume::MOVE_AGE,
             spare_links: false,

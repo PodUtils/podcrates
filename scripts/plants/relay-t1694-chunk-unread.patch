@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/route.rs b/crates/pod-relay/src/reverse/route.rs
+index 690207c..3066928 100644
+--- a/crates/pod-relay/src/reverse/route.rs
++++ b/crates/pod-relay/src/reverse/route.rs
+@@ -209,7 +209,7 @@ pub(super) async fn open<H: Handler>(
+             if readied.await.is_err() {
+                 return;
+             }
+-            let mut buf = vec![0u8; copies.chunk.clamp(1, CHUNK_BYTES)];
++            let mut buf = vec![0u8; CHUNK_BYTES];
+             let read_end = loop {
+                 match local_read.read(&mut buf).await {
+                     Ok(0) => break true,

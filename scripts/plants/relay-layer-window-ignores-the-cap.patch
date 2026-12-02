@@ -1,14 +1,16 @@
+diff --git a/crates/pod-relay/src/forward_layer/offer.rs b/crates/pod-relay/src/forward_layer/offer.rs
+index d4b4d6c..a3be949 100644
 --- a/crates/pod-relay/src/forward_layer/offer.rs
 +++ b/crates/pod-relay/src/forward_layer/offer.rs
-@@ -82,10 +82,7 @@
-     /// flight at most: seven eighths of the cap and a record
-     /// (PodUtils/podssh#325).
+@@ -89,10 +89,7 @@ impl Offer {
+     /// move keeps the old link under the cap, and a resume carries the
+     /// session on when the relay ends the link.
      pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {
 -        let window = match (settings.window, self.window()) {
 -            (Some(a), Some(b)) => Some(a.min(b)),
 -            (a, b) => a.or(b),
 -        };
 +        let window = settings.window;
-         pod_session::Settings { move_bytes: self.move_bytes(), window, ..settings }
-     }
- }
+         let fit = pod_session::Settings { move_bytes: self.move_bytes(), window, ..settings };
+         match (self.max_session_bytes, window) {
+             (Some(cap), Some(window)) => match move_under(cap, window) {

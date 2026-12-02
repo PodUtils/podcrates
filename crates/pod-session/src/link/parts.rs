@@ -106,12 +106,20 @@ impl Link {
                 Some(Replay::restored(start, capacity, bytes))
             }
         };
+        // The records in flight are not handed over: the next link resumes,
+        // and cuts them again as a resume does.
+        let mut flight = super::Flight::default();
+        if let Some(replay) = &replay {
+            flight.again(replay.start(), sent);
+        }
         Ok(Link {
             inbound: Inbound::new(received),
             outbound: Outbound::restored(sent, acknowledged),
             replay,
+            flight,
             acks,
             acked,
+            heads: 0,
             held,
             heartbeat,
             moves,
