@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1200 entries: 205 open, 32 partial, 6 blocked, 957 done.
+`TODO/INDEX.md` holds 1195 entries: 200 open, 32 partial, 6 blocked, 957 done.
 
 ## State
 
@@ -75,11 +75,11 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the asks that block a sibling: T-1862 (`pod-tls` secp384r1: podssh's
-gate is red, PodUtils/podssh#376), T-1861 (the tags of static-pkgs,
+First, the release `v0.88.0` for the asks that block a sibling
+(`pod-tls` secp384r1, PodUtils/podssh#376, is on `main`), with T-1861 (the tags of static-pkgs,
 PodUtils/static-pkgs#3), T-1860 (the services of podvm's cross rungs,
 PodUtils/podvm#720), T-1864 (PodUtils/podvm#723). Then the red runs of
-the State: T-1741 (with T-1862), T-1740, T-1736 (when `ci` passes),
+the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes),
 T-1850 (the self-test of the sync in a check).
 `v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
 the test machines is COORD-161 (#287).
