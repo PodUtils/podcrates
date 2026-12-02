@@ -139,25 +139,24 @@ pub fn detect(is_set: &dyn Fn(&str) -> bool) -> Interpreter {
         ));
         return Interpreter::NoEvidence { checked };
     }
-    let all = binfmt::registrations();
-    for r in &all {
-        if r.machine == Some(binfmt::SELF_MACHINE) {
-            return Interpreter::Emulated {
-                interpreter: r.interpreter.clone(),
-                evidence: format!(
-                    "the enabled binfmt_misc registration {:?} selects ELF machine \
-                     0x{:x}, which is this binary's own, so this kernel hands binaries \
-                     like this one to that interpreter",
-                    r.name,
-                    binfmt::SELF_MACHINE
-                ),
-            };
-        }
+    // The whole header, by the rule of the kernel: a registration of
+    // ppc64le does not select a ppc64 binary, with the same machine number.
+    let (found, count) = binfmt::find_for_header(std::path::Path::new(binfmt::BINFMT_DIR), &binfmt::SELF_HEADER);
+    if let Some(r) = found {
+        return Interpreter::Emulated {
+            interpreter: r.interpreter.clone(),
+            evidence: format!(
+                "the enabled binfmt_misc registration {:?} selects ELF machine \
+                 0x{:x}, which is this binary's own, so this kernel hands binaries \
+                 like this one to that interpreter",
+                r.name,
+                binfmt::SELF_MACHINE
+            ),
+        };
     }
     checked.push(format!(
-        "none of the {} enabled binfmt_misc registration(s) selects ELF machine 0x{:x}, \
+        "none of the {count} enabled binfmt_misc registration(s) selects ELF machine 0x{:x}, \
          which is this binary's own",
-        all.len(),
         binfmt::SELF_MACHINE
     ));
     Interpreter::NoEvidence { checked }

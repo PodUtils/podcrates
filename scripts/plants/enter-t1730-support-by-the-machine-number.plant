@@ -1,0 +1,7 @@
+# pod-enter: support_in takes a registration by the machine number alone,
+# so a ppc64le registration serves a ppc64 image (T-1730).
+ENTRY=T-1730
+GROUP=enter
+EXPECT='name: "qemu-ppc64le"'
+RUN='cargo test -p pod-enter --lib -- binfmt::tests::a_named_directory_serves_the_architecture_whose_header_it_selects --exact'
+LIMIT=1800

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hostprobe/src/binfmt.rs b/crates/pod-hostprobe/src/binfmt.rs
+index 90f5363..0798373 100644
+--- a/crates/pod-hostprobe/src/binfmt.rs
++++ b/crates/pod-hostprobe/src/binfmt.rs
+@@ -108,7 +108,7 @@ fn unhex(s: &str) -> Option<Vec<u8>> {
+ fn machine_of(offset: usize, magic: &[u8]) -> Option<u16> {
+     let at = |byte: usize| byte.checked_sub(offset).and_then(|i| magic.get(i)).copied();
+     let m = [at(18)?, at(19)?];
+-    Some(if at(5) == Some(2) { u16::from_be_bytes(m) } else { u16::from_le_bytes(m) })
++    Some(u16::from_le_bytes(m))
+ }
+ 
+ /// A registration from the text of its file in `binfmt_misc`.
