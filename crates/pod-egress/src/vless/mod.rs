@@ -50,6 +50,35 @@ pub const ANSWER_WAIT: Duration = Duration::from_secs(10);
 /// How long a pipe waits for an end before it takes the stream: a refused
 /// ID ends the session at once.
 pub const EARLY_WAIT: Duration = Duration::from_secs(3);
+/// The shortest wait of [`AnswerWait::Open`]: an open on the loopback or a
+/// near host takes a few milliseconds, less than the jitter of the end.
+pub const OPEN_WAIT_FLOOR: Duration = Duration::from_millis(250);
+
+/// How long a session where the client may speak first (a pipe,
+/// `silence_is_ready`) waits for the server's answer. A session where the
+/// server speaks first waits [`Dial::answer`] in each case.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AnswerWait {
+    /// [`Dial::answer`].
+    #[default]
+    Bound,
+    /// The time that the open took (TCP, TLS, the upgrade or the first HTTP
+    /// answer: two round trips or more), at least [`OPEN_WAIT_FLOOR`] and at
+    /// most [`Dial::answer`]. The request goes at the end of the open, and
+    /// a server that refuses the ID ends the session, or sends its fallback,
+    /// one round trip after it: so that refusal fails the dial, and a
+    /// protocol where the client speaks first waits one more open, not a
+    /// fixed time.
+    Open,
+}
+
+/// The wait for the answer after an open that took `took`.
+pub fn answer_wait(dial: &Dial, took: Duration) -> Duration {
+    match dial.answer_wait {
+        AnswerWait::Open if dial.silence_is_ready => took.max(OPEN_WAIT_FLOOR).min(dial.answer),
+        _ => dial.answer,
+    }
+}
 
 /// What a VLESS road needs beside its server and its target. The Trojan and
 /// VMess roads take the same.
@@ -65,6 +94,8 @@ pub struct Dial {
     pub answer: Duration,
     /// Whether no answer within that wait is a stream to take (a pipe).
     pub silence_is_ready: bool,
+    /// How long a pipe waits: `answer`, or the time of the open.
+    pub answer_wait: AnswerWait,
     /// What the end of this side's bytes does to a WebSocket: its end at
     /// once (an SSH session), or after the server's end (a pipe). XHTTP's
     /// modes do not read it: that end ends their upload alone.
@@ -204,6 +235,7 @@ pub async fn open_as(
         server
     };
     let request = header::request(&server.id, host, port).map_err(VlessError::Target)?;
+    let started = Instant::now();
     let (stream, how, first_write): (Box<dyn Duplex>, String, coalesce::Report) = match transport {
         Transport::Ws => {
             let (stream, report) = ws::open(server, request, dial).await?;
@@ -212,11 +244,12 @@ pub async fn open_as(
         Transport::Xhttp(mode) => xhttp::open(server, mode.chosen(), request, dial).await?,
     };
     let mut stream = header::Answered::new(stream);
-    let answered = match tokio::time::timeout(dial.answer, stream.answer()).await {
+    let wait = answer_wait(dial, started.elapsed());
+    let answered = match tokio::time::timeout(wait, stream.answer()).await {
         Ok(Ok(())) => true,
         Ok(Err(e)) => return Err(e.into()),
         Err(_) if dial.silence_is_ready => false,
-        Err(_) => return Err(VlessError::Silent(dial.answer)),
+        Err(_) => return Err(VlessError::Silent(wait)),
     };
     Ok(Opened { stream: Box::new(stream), how, answered, first_write, early: offer })
 }

@@ -29,7 +29,7 @@ use tokio::time::Instant;
 
 use crate::Duplex;
 
-pub use crate::vless::{AtEnd, Dial};
+pub use crate::vless::{AnswerWait, AtEnd, Dial};
 pub use body::Cipher;
 pub use link::Server;
 
@@ -156,17 +156,19 @@ pub async fn open_at(server: &Server, host: &str, port: u16, dial: &Dial, unix: 
     let plain = header::request(&keys, server.cipher, host, port, &random[46..46 + pad]).map_err(VmessError::Target)?;
     let sealed = header::seal(&kdf::cmd_key(server.id.bytes()), &plain, unix, auth_random, nonce)
         .ok_or_else(|| VmessError::Carry("VMess's header could not be sealed".into()))?;
+    let started = Instant::now();
     let raw = ws::open(server, dial).await?;
     let (stream, told) = body::spawn(raw, &keys, server.cipher, sealed)
         .ok_or_else(|| VmessError::Carry("the body's cipher could not be keyed".into()))?;
-    let answered = match tokio::time::timeout(dial.answer, told).await {
+    let wait = crate::vless::answer_wait(dial, started.elapsed());
+    let answered = match tokio::time::timeout(wait, told).await {
         Ok(Ok(Ok(()))) => true,
         Ok(Ok(Err(body::Answer::Ended))) => return Err(VmessError::Ended),
         Ok(Ok(Err(body::Answer::Wrong(why)))) => return Err(VmessError::Wrong(why)),
         Ok(Ok(Err(body::Answer::Io(e)))) => return Err(VmessError::Carry(format!("before the answer: {e}"))),
         Ok(Err(_)) => return Err(VmessError::Ended),
         Err(_) if dial.silence_is_ready => false,
-        Err(_) => return Err(VmessError::Silent(dial.answer)),
+        Err(_) => return Err(VmessError::Silent(wait)),
     };
     let how = if server.tls { "a WebSocket over TLS" } else { "a WebSocket" };
     Ok(Opened { stream: Box::new(stream), how, answered })

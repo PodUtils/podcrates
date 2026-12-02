@@ -14,7 +14,7 @@ mod vless_support;
 use std::path::Path;
 use std::time::Duration;
 
-use pod_egress::vless::{self, AtEnd, Dial, Mode, Opened, Server, Transport, VlessError};
+use pod_egress::vless::{self, AnswerWait, AtEnd, Dial, Mode, Opened, Server, Transport, VlessError};
 use pod_proxy::{Proxy, ProxyChoice};
 use pod_tls::Trust;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -31,12 +31,17 @@ fn server(port: u16, query: &str, id: &str) -> Server {
 fn dial(trust: Trust, proxy: ProxyChoice, pipe: bool) -> Dial {
     let answer = if pipe { vless::EARLY_WAIT } else { vless::ANSWER_WAIT };
     let at_end = if pipe { AtEnd::AfterPeer } else { AtEnd::Now };
-    Dial { way: way(proxy), trust, timeout: LIMIT, answer, silence_is_ready: pipe, at_end, early: None }
+    let answer_wait = AnswerWait::Bound;
+    Dial { way: way(proxy), trust, timeout: LIMIT, answer, silence_is_ready: pipe, answer_wait, at_end, early: None }
 }
 
 async fn open(server: &Server, port: u16, root: &Path, proxy: ProxyChoice, pipe: bool) -> Result<Opened, VlessError> {
     let dial = dial(Trust::File(root.to_path_buf()), proxy, pipe);
-    tokio::time::timeout(pod_testkit::host::scaled(LIMIT * 2), vless::open(server, "127.0.0.1", port, &dial))
+    open_with(server, port, &dial).await
+}
+
+async fn open_with(server: &Server, port: u16, dial: &Dial) -> Result<Opened, VlessError> {
+    tokio::time::timeout(pod_testkit::host::scaled(LIMIT * 2), vless::open(server, "127.0.0.1", port, dial))
         .await
         .expect("within the limit")
 }
@@ -291,6 +296,36 @@ async fn a_pipe_takes_the_stream_of_a_target_that_waits_for_its_client() {
     assert_eq!(&back, b"ping");
     let ssh = open(&link, aim, &root, ProxyChoice::Direct, false).await.err().unwrap();
     assert!(matches!(ssh, VlessError::Silent(_)), "{}", ssh.line("x", "y"));
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+/// A pipe that waits the time of its open: with a bound of 10 s, a target
+/// that waits for its client gives the stream after about one more open,
+/// and a server that refuses the ID fails the dial, over a WebSocket and
+/// over XHTTP. Planted, a pipe that waits no time takes the refused session.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_target_soon() {
+    let (root, aim) = (root_file("open-wait"), target(false).await);
+    let (ws, _) = ws_server().await;
+    let (xh, _) = xhttp_server(&[b"h2"]).await;
+    let mut dial = dial(Trust::File(root.to_path_buf()), ProxyChoice::Direct, true);
+    (dial.answer, dial.answer_wait) = (vless::ANSWER_WAIT, AnswerWait::Open);
+    let other = "00000000-0000-4000-8000-000000000001";
+    for (port, query) in [(ws, "type=ws&path=%2Fws"), (xh, "type=xhttp&path=%2Fxh&mode=packet-up")] {
+        let started = std::time::Instant::now();
+        let mut opened = open_with(&server(port, query, ID), aim, &dial).await.unwrap();
+        let took = started.elapsed();
+        assert!(!opened.answered && took < vless::ANSWER_WAIT / 2, "{query}: {took:?}");
+        opened.stream.write_all(b"ping").await.unwrap();
+        let mut back = [0u8; 4];
+        let echo = tokio::time::timeout(pod_testkit::host::scaled(LIMIT), opened.stream.read_exact(&mut back));
+        echo.await.unwrap().unwrap();
+        assert_eq!(&back, b"ping");
+        let Err(e) = open_with(&server(port, query, other), aim, &dial).await else {
+            panic!("{query}: the pipe took the session of a refused ID");
+        };
+        assert!(matches!(e, VlessError::Ended), "{query}: {}", e.line("x", "y"));
+    }
     let _ = std::fs::remove_dir_all(root.parent().unwrap());
 }
 

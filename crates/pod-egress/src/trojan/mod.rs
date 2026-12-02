@@ -34,7 +34,7 @@ use tokio::time::Instant;
 
 use crate::Duplex;
 
-pub use crate::vless::{AtEnd, Dial};
+pub use crate::vless::{AnswerWait, AtEnd, Dial};
 pub use link::{Password, Server, Transport};
 
 /// How long a session whose server speaks first waits for its first bytes.
@@ -196,12 +196,14 @@ pub fn request(password: &str, host: &str, port: u16) -> Result<Vec<u8>, String>
 /// A session to `host:port` through `server`, on the link's transport.
 pub async fn open(server: &Server, host: &str, port: u16, dial: &Dial) -> Result<Opened, TrojanError> {
     let request = request::request(&server.password, host, port).map_err(TrojanError::Target)?;
+    let started = Instant::now();
     let stream: Box<dyn Duplex> = match server.transport {
         Transport::Tls => Box::new(tls(server, request, dial).await?),
         Transport::Ws => Box::new(ws::open(server, request, dial).await?),
     };
     let mut stream = answer::Answered::new(stream);
-    let answered = match tokio::time::timeout(dial.answer, stream.first()).await {
+    let wait = crate::vless::answer_wait(dial, started.elapsed());
+    let answered = match tokio::time::timeout(wait, stream.first()).await {
         Ok(Ok(())) => true,
         Ok(Err(answer::FirstError::Ended)) => return Err(TrojanError::Ended),
         Ok(Err(answer::FirstError::Fallback(line))) => return Err(TrojanError::Fallback(line)),
@@ -209,7 +211,7 @@ pub async fn open(server: &Server, host: &str, port: u16, dial: &Dial) -> Result
             return Err(TrojanError::Carry(format!("before the target's bytes: {e}")));
         }
         Err(_) if dial.silence_is_ready => false,
-        Err(_) => return Err(TrojanError::Silent(dial.answer)),
+        Err(_) => return Err(TrojanError::Silent(wait)),
     };
     Ok(Opened { stream: Box::new(stream), how: server.transport.name(), answered })
 }

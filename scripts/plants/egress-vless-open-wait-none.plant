@@ -1,0 +1,7 @@
+# A pipe of AnswerWait::Open waits no time for the answer, so it takes the
+# session of a server that refuses the ID; the test of the wait of one
+# open must fail as the refused session is taken.
+ENTRY=T-1528
+GROUP=egress
+EXPECT='the pipe took the session of a refused ID'
+RUN='cargo test -p pod-egress --all-features --test vless -- a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_target_soon'
