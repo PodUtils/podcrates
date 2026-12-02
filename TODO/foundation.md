@@ -5068,7 +5068,7 @@ sh scripts/agent/check.sh
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5103,3 +5103,22 @@ outside the files of its work.
 cargo test -p pod-warp --all-features --lib net::settings
 cargo test -p pod-netlab --all-features
 ```
+
+## Done
+
+2026-12-02. Commits `579a24d` (the code and the tests), `c23e4f9` (the plant)
+and the commit of this record.
+
+- `pod-warp`: `parse_tcp_burst` reads the burst through the rule
+  `TCP_BURST` (`Kind::Whole`, 1 to `TCP_BURST_MAX`) of
+  `pod_core::number::check`; `none` and the trim stay. `+8` is refused.
+  The line is `the TCP burst takes none or a number of segments from 1 to
+  430, not "+8"` (a change of an error text).
+- `pod-netlab`: `number` takes `pod_core::number::value(Kind::Whole, ..)`
+  for the digits and the overflow, and keeps the lines of `Ranged` with
+  the unit of the knob; `negative` and `percent` stay. No change of a line.
+- Tests: `cargo test -p pod-warp --all-features --lib net::settings` (5
+  pass; `+8`, a value past 64 bits and the two lines added);
+  `cargo test -p pod-netlab --all-features` passes (a sign added to the
+  test of the lines). Plant `warp-t1896-burst-takes-a-sign`: caught.
+

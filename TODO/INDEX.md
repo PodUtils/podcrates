@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1202 entries: 183 open, 31 partial, 6 blocked, 982 done.**
+**1205 entries: 183 open, 31 partial, 6 blocked, 985 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 278 | 292 |
-| P2 | 81 | 11 | 4 | 524 | 620 |
-| P3 | 97 | 11 | 2 | 178 | 288 |
-| **All** | 183 | 31 | 6 | 982 | 1202 |
+| P2 | 80 | 11 | 4 | 525 | 620 |
+| P3 | 98 | 11 | 2 | 180 | 291 |
+| **All** | 183 | 31 | 6 | 985 | 1205 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1189,7 +1189,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1672](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697) |
 | [T-1673](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: one bounded parser of the number of a flag, with one refusal line (PodUtils/podvm#698) |
 | [T-1674](podvm.md) | P2 | M | M6 | feature | done | `pod-enter` and `pod-supervise`: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches `execve` (PodUtils/podvm#701) |
-| [T-1675](podvm.md) | P2 | M | M6 | feature | open | A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703) |
+| [T-1675](podvm.md) | P2 | M | M6 | feature | done | A shared crate for docker's `--format` templates, a bounded part of Go's text/template (PodUtils/podvm#703) |
 | [T-1676](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: take podvm's ext4 writer of a root disk from an image tree (PodUtils/podvm#705, ask 1) |
 | [T-1677](podvm.md) | P2 | S | M6 | feature | done | `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2) |
 | [T-1678](podvm.md) | P2 | S | M6 | defect | done | `pod-hostprobe`: the census names the paths of a test fixture in the lines of `probe` and `doctor` (PodUtils/podvm#708) |
@@ -1246,6 +1246,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1865](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes |
 | [T-1866](upkeep.md) | P2 | S | M5 | defect | done | `vmess-interop.yml` builds the test `vmess` with no feature `standin`, which the test requires |
 | [T-1867](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml`: `pin-project-lite` 0.2.17 is yanked |
-| [T-1895](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
-| [T-1896](foundation.md) | P3 | S | M5 | chore | open | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
+| [T-1895](podvm.md) | P3 | M | M6 | feature | done | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
+| [T-1896](foundation.md) | P3 | S | M5 | chore | done | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | open | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |
+| [T-1910](podvm.md) | P3 | S | M6 | chore | open | `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/` |
+| [T-1911](podvm.md) | P3 | M | M6 | defect | open | `pod-gotmpl`: the evaluator copies the value of each field it reads |
+| [T-1912](podvm.md) | P3 | M | M6 | feature | open | `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part) |
