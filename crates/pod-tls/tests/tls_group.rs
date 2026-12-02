@@ -4,7 +4,8 @@
 //! groups come from the file that the first run kept, offers P-256 at once,
 //! and the server's side says that no retry came. The server is rustls's
 //! own; each run's configuration is new, so no ticket resumes it. Each test
-//! runs on each provider of the tests.
+//! runs on each provider of the tests. A server that takes P-384 alone gets
+//! the same: a HelloRetryRequest, then P-384 at once.
 
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
@@ -13,7 +14,7 @@ use std::time::Duration;
 use pod_tls::TlsRoots;
 use pod_tls::groups::{GroupFile, HEADER, Kept};
 use rustls::crypto::CryptoProvider;
-use rustls::crypto::ring::kx_group::SECP256R1;
+use rustls::crypto::ring::kx_group::{SECP256R1, SECP384R1};
 use rustls::{ClientConfig, HandshakeKind, RootCertStore};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -58,7 +59,15 @@ fn run(file: &Memory, roots: &RootCertStore, provider: &Arc<CryptoProvider>) -> 
 /// A server for [`NAME`] that takes P-256 alone, for `count` connections in
 /// turn, each with a byte after its handshake: how each handshake went.
 async fn server(count: usize) -> (SocketAddr, RootCertStore, JoinHandle<Vec<Option<HandshakeKind>>>) {
-    let (acceptor, roots) = cert::server::server_for_groups(NAME, Some(vec![SECP256R1])).expect("a server");
+    server_of(count, SECP256R1).await
+}
+
+/// [`server`] that takes `group` alone.
+async fn server_of(
+    count: usize,
+    group: &'static dyn rustls::crypto::SupportedKxGroup,
+) -> (SocketAddr, RootCertStore, JoinHandle<Vec<Option<HandshakeKind>>>) {
+    let (acceptor, roots) = cert::server::server_for_groups(NAME, Some(vec![group])).expect("a server");
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("an address");
     let task = tokio::spawn(async move {
@@ -118,6 +127,27 @@ async fn a_later_run_offers_the_group_that_the_server_took() {
             kinds(served).await,
             vec![Some(HandshakeKind::FullWithHelloRetryRequest), Some(HandshakeKind::Full)],
             "{each}: a later run that does not read the group offers X25519 again, and the server asks for P-256 again"
+        );
+    }
+}
+
+/// A server that takes P-384 alone (the magic-wormhole servers of Least
+/// Authority): the first offer, X25519, gets a HelloRetryRequest, the retry
+/// with P-384 completes, and a later run offers P-384 at once.
+#[tokio::test]
+async fn a_server_that_takes_p384_alone_completes_after_a_retry() {
+    pod_testkit::need_loopback!();
+    for (each, provider) in tls::providers() {
+        let (addr, roots, served) = server_of(2, SECP384R1).await;
+        let file = Memory::default();
+        connect(addr, run(&file, &roots, &provider).0).await;
+        let kept = file.load().expect("the group is kept");
+        assert!(kept.contains(&format!("{NAME} 24 ")), "{each}: {kept}");
+        connect(addr, run(&file, &roots, &provider).0).await;
+        assert_eq!(
+            kinds(served).await,
+            vec![Some(HandshakeKind::FullWithHelloRetryRequest), Some(HandshakeKind::Full)],
+            "{each}"
         );
     }
 }

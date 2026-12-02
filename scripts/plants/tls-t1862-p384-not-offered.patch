@@ -1,0 +1,22 @@
+diff --git a/crates/pod-tls/src/crypto/suites.rs b/crates/pod-tls/src/crypto/suites.rs
+index 978ce7b..e7b229c 100644
+--- a/crates/pod-tls/src/crypto/suites.rs
++++ b/crates/pod-tls/src/crypto/suites.rs
+@@ -18,7 +18,7 @@ use rustls::{CipherSuite, SupportedCipherSuite};
+ use super::aead::{AeadId, PureAead};
+ use super::hash::HashAlgorithmId;
+ use super::hkdf::PureHkdf;
+-use super::kx::{SECP256R1, SECP384R1, X25519};
++use super::kx::{SECP256R1, X25519};
+ use super::random::OsRandom;
+ use super::sign::{NoClientKeys, signature_algorithms};
+ use super::tls12;
+@@ -75,7 +75,7 @@ static ALL_CIPHER_SUITES: &[SupportedCipherSuite] = &[
+ /// server that takes secp256r1 or secp384r1 alone answers with a
+ /// HelloRetryRequest, and the group that it took is kept (`groups`), so the
+ /// next connection to it offers that share at once.
+-static ALL_KX_GROUPS: &[&'static dyn rustls::crypto::SupportedKxGroup] = &[X25519, SECP256R1, SECP384R1];
++static ALL_KX_GROUPS: &[&'static dyn rustls::crypto::SupportedKxGroup] = &[X25519, SECP256R1];
+ 
+ /// **This is the whole of the provider.** Five fields, all of them supplied
+ /// by this crate. The binary gives it to each configuration

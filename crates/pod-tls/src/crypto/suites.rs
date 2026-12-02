@@ -18,7 +18,7 @@ use rustls::{CipherSuite, SupportedCipherSuite};
 use super::aead::{AeadId, PureAead};
 use super::hash::HashAlgorithmId;
 use super::hkdf::PureHkdf;
-use super::kx::{SECP256R1, X25519};
+use super::kx::{SECP256R1, SECP384R1, X25519};
 use super::random::OsRandom;
 use super::sign::{NoClientKeys, signature_algorithms};
 use super::tls12;
@@ -71,7 +71,11 @@ static ALL_CIPHER_SUITES: &[SupportedCipherSuite] = &[
     tls12::TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
 ];
 
-static ALL_KX_GROUPS: &[&'static dyn rustls::crypto::SupportedKxGroup] = &[X25519, SECP256R1];
+/// **X25519 first**: its share is the one in the first `ClientHello`. A
+/// server that takes secp256r1 or secp384r1 alone answers with a
+/// HelloRetryRequest, and the group that it took is kept (`groups`), so the
+/// next connection to it offers that share at once.
+static ALL_KX_GROUPS: &[&'static dyn rustls::crypto::SupportedKxGroup] = &[X25519, SECP256R1, SECP384R1];
 
 /// **This is the whole of the provider.** Five fields, all of them supplied
 /// by this crate. The binary gives it to each configuration

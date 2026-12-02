@@ -1,13 +1,16 @@
-//! Ephemeral key exchange: X25519 and secp256r1.
+//! Ephemeral key exchange: X25519, secp256r1 and secp384r1.
 //!
-//! **The two groups the relay's TLS stack actually negotiates.** Every
-//! group here has completed a handshake with the live peer; a group that had
-//! not would be a claim, not a capability.
+//! **Each group here completed a handshake with a TLS stack that this crate
+//! did not write**: X25519 and secp256r1 with the live relay, secp384r1 with
+//! OpenSSL's `s_server` (`tests/tls12.rs`) and rustls (`tests/tls_group.rs`);
+//! a group that had not would be a claim, not a capability. secp384r1 is
+//! for the servers that take it alone (the magic-wormhole servers of Least
+//! Authority).
 
 use std::fmt;
 
-use p256::PublicKey;
-use p256::elliptic_curve::sec1::ToSec1Point;
+use p256::elliptic_curve::sec1::{FromSec1Point, ModulusSize, ToSec1Point};
+use p256::elliptic_curve::{AffinePoint, CurveArithmetic, FieldBytes, FieldBytesSize, PublicKey, SecretKey};
 use rustls::crypto::{ActiveKeyExchange, GetRandomFailed, SecureRandom, SharedSecret, SupportedKxGroup};
 use rustls::{Error, NamedGroup, PeerMisbehaved};
 use x25519_dalek::{PublicKey as XPublicKey, StaticSecret};
@@ -19,6 +22,8 @@ use zeroize::Zeroize as _;
 pub static X25519: &dyn SupportedKxGroup = &KxGroup { name: NamedGroup::X25519 };
 
 pub static SECP256R1: &dyn SupportedKxGroup = &KxGroup { name: NamedGroup::secp256r1 };
+
+pub static SECP384R1: &dyn SupportedKxGroup = &KxGroup { name: NamedGroup::secp384r1 };
 
 struct KxGroup {
     name: NamedGroup,
@@ -73,12 +78,9 @@ pub fn start_with(group: NamedGroup, random: &dyn SecureRandom) -> Result<Box<dy
             bytes.zeroize();
             Ok(Box::new(exchange))
         }
-        NamedGroup::secp256r1 => {
-            let secret = p256_secret(random)?;
-            let public = secret.public_key().to_sec1_point(false).as_bytes().to_vec();
-            Ok(Box::new(P256Exchange { secret, public }))
-        }
-        // Unreachable: the only two values of this type are the statics
+        NamedGroup::secp256r1 => Ok(Box::new(EcExchange::<p256::NistP256>::start(group, random)?)),
+        NamedGroup::secp384r1 => Ok(Box::new(EcExchange::<p384::NistP384>::start(group, random)?)),
+        // Unreachable: the only values of this type are the statics
         // above. This is a *local* configuration fault, not a peer fault,
         // so it is a `General` error and deliberately not one of the
         // `PeerMisbehaved` variants — blaming the peer for a bug in this
@@ -89,15 +91,17 @@ pub fn start_with(group: NamedGroup, random: &dyn SecureRandom) -> Result<Box<dy
     }
 }
 
-/// A P-256 secret from 32 drawn bytes. A draw that is zero or not below the
-/// order of the group (about one in 2^32) is drawn again, eight times at
-/// most; a source that gives only such draws is as broken as one that gives
-/// none. `EphemeralSecret::random` would panic where the source fails.
-fn p256_secret(random: &dyn SecureRandom) -> Result<p256::SecretKey, Error> {
+/// A secret of the curve `C` from as many drawn bytes as its field has (32
+/// for P-256, 48 for P-384). A draw that is zero or not below the order of
+/// the group (about one in 2^32 for P-256, less for P-384) is drawn again,
+/// eight times at most; a source that gives only such draws is as broken as
+/// one that gives none. `EphemeralSecret::random` would panic where the
+/// source fails.
+fn ec_secret<C: CurveArithmetic>(random: &dyn SecureRandom) -> Result<SecretKey<C>, Error> {
     for _ in 0..8 {
-        let mut bytes = zeroize::Zeroizing::new([0u8; 32]);
+        let mut bytes = zeroize::Zeroizing::new(FieldBytes::<C>::default());
         random.fill(&mut bytes[..])?;
-        if let Ok(secret) = p256::SecretKey::from_slice(&bytes[..]) {
+        if let Ok(secret) = SecretKey::<C>::from_bytes(&bytes) {
             return Ok(secret);
         }
     }
@@ -147,13 +151,33 @@ impl ActiveKeyExchange for X25519Exchange {
     }
 }
 
-struct P256Exchange {
-    /// Zeroized on drop by `p256`.
-    secret: p256::SecretKey,
+/// An exchange over a NIST curve: secp256r1 (`p256`) or secp384r1 (`p384`).
+struct EcExchange<C: CurveArithmetic> {
+    /// Zeroized on drop by `elliptic-curve`.
+    secret: SecretKey<C>,
     public: Vec<u8>,
+    name: NamedGroup,
 }
 
-impl ActiveKeyExchange for P256Exchange {
+impl<C> EcExchange<C>
+where
+    C: CurveArithmetic,
+    FieldBytesSize<C>: ModulusSize,
+    AffinePoint<C>: FromSec1Point<C> + ToSec1Point<C>,
+{
+    fn start(name: NamedGroup, random: &dyn SecureRandom) -> Result<Self, Error> {
+        let secret = ec_secret::<C>(random)?;
+        let public = secret.public_key().to_sec1_point(false).as_bytes().to_vec();
+        Ok(EcExchange { secret, public, name })
+    }
+}
+
+impl<C> ActiveKeyExchange for EcExchange<C>
+where
+    C: CurveArithmetic,
+    FieldBytesSize<C>: ModulusSize,
+    AffinePoint<C>: FromSec1Point<C> + ToSec1Point<C>,
+{
     fn complete(self: Box<Self>, peer: &[u8]) -> Result<SharedSecret, Error> {
         // SEC1 §2.3.3, cited by rustls's own reference: an uncompressed
         // point starts 0x04. A compressed or hybrid encoding is not what a
@@ -161,8 +185,8 @@ impl ActiveKeyExchange for P256Exchange {
         if peer.first() != Some(&0x04) {
             return Err(PeerMisbehaved::InvalidKeyShare.into());
         }
-        let peer_key = PublicKey::from_sec1_bytes(peer).map_err(|_| PeerMisbehaved::InvalidKeyShare)?;
-        let shared = p256::ecdh::diffie_hellman(self.secret.to_nonzero_scalar(), peer_key.as_affine());
+        let peer_key = PublicKey::<C>::from_sec1_bytes(peer).map_err(|_| PeerMisbehaved::InvalidKeyShare)?;
+        let shared = p256::elliptic_curve::ecdh::diffie_hellman(self.secret.to_nonzero_scalar(), peer_key.as_affine());
         Ok(SharedSecret::from(shared.raw_secret_bytes().to_vec()))
     }
 
@@ -171,7 +195,7 @@ impl ActiveKeyExchange for P256Exchange {
     }
 
     fn group(&self) -> NamedGroup {
-        NamedGroup::secp256r1
+        self.name
     }
 
     fn pub_key(&self) -> &[u8] {

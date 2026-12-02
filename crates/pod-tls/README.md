@@ -47,7 +47,7 @@ shares it.
 | --- | --- |
 | `async` (default) | the handshake over a tokio stream (`tls_over`, `Context::tls_over`, `Context::connect_over`), the split of a ClientHello on a stream (`fragment::wrap`; it changes nothing unless the caller gives a split), the acceptor of a server (`server::acceptor`) |
 | none | with `default-features = false`: no tokio. The configurations, the trust, the roots, the stores, the configuration of a server (`server::server_config`), the parse of a split, and the blocking handshake (`tls_over_blocking`, `Context::tls_over_blocking`: rustls's own `StreamOwned` over a `Read + Write` stream). The binary gives a provider (ring, aws-lc or the pure one) |
-| `pure` | the pure-Rust `CryptoProvider`: TLS 1.3 and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305), X25519 and P-256, ECDSA and Ed25519, the keys of QUIC; no C compiler |
+| `pure` | the pure-Rust `CryptoProvider`: TLS 1.3 and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305), X25519, P-256 and P-384 (X25519 first; a server that takes another group answers with a HelloRetryRequest), ECDSA and Ed25519, the keys of QUIC; no C compiler |
 | `rsa` | `pure` with the RSA verifier (PKCS #1 v1.5 and PSS, 2048 to 4096 bits) and the ECDHE_RSA suites. Verify only: RUSTSEC-2023-0071 concerns the operations of `rsa` 0.9 with a private key (`deny.toml` ignores it) |
 | `ech` | ECH, with the HPKE of `pure` (rustls has HPKE only from aws-lc); it turns on `async` |
 

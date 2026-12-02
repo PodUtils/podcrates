@@ -29,6 +29,7 @@ pure = [
     "dep:rand",
     "dep:zeroize",
     "p256/ecdh",
+    "p384/ecdh",
 ]
 # RSA signatures in the pure provider: PKCS #1 v1.5 and PSS, verify only.
 # RUSTSEC-2023-0071 concerns the operations with the private key of rsa 0.9.

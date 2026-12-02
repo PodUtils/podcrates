@@ -1,0 +1,8 @@
+# The pure provider offers X25519 and P-256 alone, so a server that takes
+# P-384 alone ends the handshake; the test of a rustls server that takes
+# P-384 alone must fail.
+ENTRY=T-1862
+GROUP=tls
+EXPECT='test a_server_that_takes_p384_alone_completes_after_a_retry \.\.\. FAILED'
+RUN='cargo test -p pod-tls --all-features --test tls_group -- a_server_that_takes_p384_alone_completes_after_a_retry'
+LIMIT=1800
