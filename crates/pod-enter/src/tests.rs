@@ -228,6 +228,26 @@ fn the_docker_creates_clause_is_said_for_run_only() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A file where the working directory should be: `docker run -w` fails on
+/// it as `docker exec -w` does, so no form says "docker creates it" (T-1428).
+#[test]
+fn a_file_as_the_workdir_has_no_docker_clause_in_each_form() {
+    let dir = std::env::temp_dir().join(format!("pod-enter-workdir-file-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("tmp")).unwrap();
+    std::fs::write(dir.join("f"), "file").unwrap();
+    let root = dir.to_str().unwrap();
+    for made in [WorkdirMade::ByDocker, WorkdirMade::NotMade] {
+        let e = check_workdir_as(root, "/f", "img", made).unwrap_err().to_string();
+        assert!(!e.contains("docker"), "{made:?}: {e}");
+        assert!(e.contains("\"/f\" for image \"img\" is not a directory in the image"), "{made:?}: {e}");
+    }
+    let plan = Plan { working_dir: "/f/".to_string(), ..plain_plan() };
+    let e = crate::ns_volume::check_workdir(&RootDir::open(root).unwrap(), &plan, None).unwrap_err().to_string();
+    assert!(e.contains("is not a directory in the image") && !e.contains("docker"), "{e}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The control that passes. `/`, the empty default
 /// and an image-held `/tmp` all pass, so the refusal above is about the
 /// missing directory rather than about the flag.
