@@ -90,3 +90,18 @@ fn the_host_of_an_https_request_to_an_ipv6_address_is_in_brackets() {
     assert_eq!(super::https_host("relay.example.org", 443), "relay.example.org");
     assert_eq!(super::https_host("relay.example.org", 8443), "relay.example.org:8443");
 }
+
+/// A reader of the chain finds the dial of a `ConnectError::Dial`, and no
+/// other kind has a cause.
+#[test]
+fn a_dial_error_is_the_source_of_the_connect_error() {
+    use std::error::Error;
+    let dial = DialError::Connect { target: "t:443".into(), detail: "d".into(), cut: Some(Cut::Refused), kind: None };
+    let error = ConnectError::Dial(dial.clone());
+    let found = error.source().and_then(|e| e.downcast_ref::<DialError>());
+    assert_eq!(found, Some(&dial));
+    assert!(ConnectError::Upgrade("x".into()).source().is_none());
+    let failure = pod_core::Failure::caused(pod_core::Stage::Connect, pod_core::Class::Unavailable, "opening", error);
+    assert_eq!(Cut::of_failure(&failure), Some(Cut::Refused));
+    assert_eq!(DialError::of_failure(&failure), Some(&dial));
+}

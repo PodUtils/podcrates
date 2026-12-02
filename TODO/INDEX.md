@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1195 entries: 194 open, 32 partial, 6 blocked, 963 done.**
+**1196 entries: 193 open, 31 partial, 6 blocked, 966 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 275 | 291 |
 | P2 | 88 | 11 | 4 | 515 | 618 |
-| P3 | 99 | 12 | 2 | 171 | 284 |
-| **All** | 194 | 32 | 6 | 963 | 1195 |
+| P3 | 98 | 11 | 2 | 174 | 285 |
+| **All** | 193 | 31 | 6 | 966 | 1196 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1050,7 +1050,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1373](fleet.md) | P3 | M | M8 | feature | open | `pod-release`: an opt-in fetch of newer Sigstore roots from TUF at run time |
 | [T-1374](upkeep.md) | P2 | M | M5 | chore | done | One session start for each harness and host: `scripts/session-start.sh` sets the identity, the hooks path and `main`, and starts both watchers |
 | [T-1375](foundation.md) | P2 | S | M0 | chore | done | `pod-testkit`: the contract of the source and the driver after podrunner `4fc871c` (the fifth port of `source-driver.md`) |
-| [T-1377](adapters.md) | P3 | M | M3 | defect | partial | `pod-proxy`: the failure of a dial and of a request holds the words of its `DialError` or its cause, so a reader that joins the chain says them two times |
+| [T-1377](adapters.md) | P3 | M | M3 | defect | done | `pod-proxy`: the failure of a dial and of a request holds the words of its `DialError` or its cause, so a reader that joins the chain says them two times |
 | [T-1378](adapters.md) | P3 | S | M3 | defect | done | `pod-warp`: the failure of an enrolment with no answer says the text of the path three times to a reader that joins the chain |
 | [T-1379](podvm.md) | P1 | S | M6 | feature | done | `pod-incus`: a typed config PATCH of an instance with an ETag condition, for live limits (PodUtils/podvm#664) |
 | [T-1380](fleet.md) | P2 | M | M8 | feature | open | `pod-tpm`: the transport `Tbs` loads `tbs.dll` when the process starts and bounds no command, so podssh keeps its own copy (PodUtils/podssh#357, ask 1) |
@@ -1234,11 +1234,12 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1760](foundation.md) | P3 | S | M5 | defect | done | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
 | [T-1780](fleet.md) | P2 | S | M8 | defect | done | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
 | [T-1810](podvm.md) | P3 | S | M6 | feature | open | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
-| [T-1830](transport.md) | P3 | S | M1 | defect | open | `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O |
-| [T-1850](foundation.md) | P3 | S | M5 | defect | open | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
+| [T-1830](transport.md) | P3 | S | M1 | defect | done | `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O |
+| [T-1850](foundation.md) | P3 | S | M5 | defect | done | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
 | [T-1860](services.md) | P1 | M | M6 | feature | open | `pod-services`: static-pkgs `qemu-11.1.3.1` (the qemu-user emulators and the foreign guests), the service `static-pkgs-node` and the service `podos-kernels` (PodUtils/podvm#720) |
 | [T-1861](fleet.md) | P1 | S | M5 | feature | open | `pod-release` and the release index: the release tags `NAME-VERSION` of static-pkgs (PodUtils/static-pkgs#3) |
 | [T-1862](transport.md) | P1 | S | M1 | defect | done | `pod-tls`: the key exchange group secp384r1 in the provider, for the wormhole servers of Least Authority (PodUtils/podssh#376) |
 | [T-1863](transport.md) | P3 | M | M2 | feature | open | `pod-netstack`: a TUN pump and ICMP echo as a flow (PodUtils/podssh#378, ask 1) |
 | [T-1864](services.md) | P3 | S | M5 | chore | open | `scripts/test-machine.sh`: the usage names `OWNER/REPO#N`, a word that the placeholder check of podvm flags (PodUtils/podvm#723) |
 | [T-1865](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes |
+| [T-1900](transport.md) | P3 | S | M1 | defect | open | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |

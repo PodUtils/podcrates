@@ -1,0 +1,6 @@
+# A ConnectError::Dial gives no cause, so a reader of the chain does not
+# find its DialError; the test of the source must fail.
+ENTRY=T-1830
+GROUP=proxy
+EXPECT='test client::cut_tests::a_dial_error_is_the_source_of_the_connect_error \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-ws --all-features --lib -- a_dial_error_is_the_source_of_the_connect_error'

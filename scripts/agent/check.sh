@@ -93,6 +93,7 @@ echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/siz
     python3 -I scripts/check-schemas.py && python3 -I scripts/release-index.py --self-test &&
     python3 -I scripts/agent/watch.py --self-test && python3 -I scripts/agent/runs.py --self-test &&
     python3 -I scripts/agent/stale_target.py --self-test && python3 -I scripts/agent/merge_todo.py --self-test &&
+    python3 -I scripts/issue-sync.py --self-test &&
     sh .githooks/commit-msg --self-test &&
     { ! git rev-parse -q --verify origin/main > /dev/null || sh .githooks/commit-msg --range origin/main..HEAD; } &&
     sh -n scripts/session-start.sh && sh -n .claude/session-start.sh && sh -n scripts/cloud-env.sh &&

@@ -158,7 +158,7 @@ impl DialError {
 impl From<DialError> for Failure {
     fn from(e: DialError) -> Failure {
         let (stage, class) = e.stage_and_class();
-        Failure::caused(stage, class, e.to_string(), e)
+        Failure::caused(stage, class, "opening the connection", e)
     }
 }
 
@@ -176,9 +176,10 @@ mod tests {
         };
         let failure = Failure::from(refused.clone());
         assert_eq!((failure.stage, failure.class), (Stage::Proxy, Class::Refused));
+        assert_eq!(failure.text(), "opening the connection");
         assert_eq!(
-            failure.text(),
-            "the proxy proxy.example:3128 refused CONNECT relay.example:443: 407 Proxy Authentication Required"
+            failure.chain(),
+            "opening the connection: the proxy proxy.example:3128 refused CONNECT relay.example:443: 407 Proxy Authentication Required"
         );
         let cause = std::error::Error::source(&failure).and_then(|e| e.downcast_ref::<DialError>());
         assert_eq!(cause, Some(&refused));
