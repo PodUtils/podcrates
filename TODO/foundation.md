@@ -4932,7 +4932,7 @@ machine in this work).
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4956,4 +4956,23 @@ do not see a reply after the first 100, and wait to their limit.
 
 ```sh
 sh scripts/test-machine.sh --self-test
+```
+
+## Done
+
+2026-12-02, commit `1e6cc23`. `comments` of `scripts/test-machine.sh` reads
+page 1, 2 and on (`per_page=100&page=N`, the mirror first and `gh api`
+second) until a page is not a list of 100, at most 50 pages. It prints the
+pages as JSON lists one after the other, and nothing when the read of a
+page fails, so that `poll` tries again. `replies` reads the lists one
+after the other; no answer or an object is exit 3, as no JSON. The script
+has 499 lines: `poll` and `on_wait` put three short cases on one line
+each. `scripts/test-machine-test.sh` has 5 new checks with stubs of curl
+and gh: the reply on page 2, the pages through gh when the mirror fails,
+a failed read of page 2, no answer and an object. The first two fail on
+the script of `main` before this commit.
+
+```sh
+sh scripts/test-machine.sh --self-test
+shellcheck -x -P scripts scripts/test-machine.sh scripts/test-machine-test.sh
 ```

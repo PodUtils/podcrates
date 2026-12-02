@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1186 entries: 210 open, 31 partial, 6 blocked, 939 done.**
+**1186 entries: 209 open, 31 partial, 6 blocked, 940 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 273 | 287 |
 | P2 | 105 | 11 | 4 | 498 | 618 |
-| P3 | 100 | 11 | 2 | 166 | 279 |
-| **All** | 210 | 31 | 6 | 939 | 1186 |
+| P3 | 99 | 11 | 2 | 167 | 279 |
+| **All** | 209 | 31 | 6 | 940 | 1186 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1231,5 +1231,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1741](services.md) | P2 | S | M5 | measurement | open | `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake |
 | [T-1742](services.md) | P3 | S | M5 | chore | open | `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind |
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
-| [T-1760](foundation.md) | P3 | S | M5 | defect | open | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
+| [T-1760](foundation.md) | P3 | S | M5 | defect | done | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
 | [T-1780](fleet.md) | P2 | S | M8 | defect | open | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
