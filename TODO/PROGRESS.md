@@ -77,15 +77,14 @@ and "Discipline".
 
 First, the release `v0.87.0`: T-1736 (the last red gate), then the gates
 and the release. Then the red runs of the
-State: T-1654, T-1655, T-1750, T-1741, T-1740.
+State: T-1741, T-1740, T-1736 (when `ci` passes), T-1737, T-1780.
 Then, in podcrates:
 the red nightly (T-916, T-938), the macOS job of `ci` (T-1325), T-1159 (the
 ruling "A close by hand": `scripts/issue-sync.py` does not open again an
 issue that the owner closed), T-1053 (a lossy run of E2-1 that takes 20 s),
 the next scheduled `services.yml` run and the red live runs (T-963,
 T-1504). Then the
-asks of podrunner (COORD-134, #225): each new ask of podrunner (T-1733,
-PodUtils/podrunner#383); then the
+asks of podrunner (COORD-134, #225): each new ask of podrunner; then the
 entries that a need of githome or cfb names for their CI: T-106 (partial;
 cfb's A-X-18 waits for cfb's answer on #223, call C792). Then cfb's asks
 that podssh takes (call C782, PodUtils/podssh#316): T-112, T-110, T-111,
@@ -108,8 +107,8 @@ podnet's, then podssh's:
   T-1321 (a C backend of `pod-gzip`, measured); T-1428 and T-1430
   (`pod-enter`); T-1522 (podvm's writer of a read-only ext4 disk);
   T-1679 (PodUtils/podvm#709), T-1678 (#708), T-1674 (#701), T-1672
-  (#697), T-1673 (#698), T-1676 and T-1677 (#705), T-1675 (#703); T-1730,
-  T-1731 and T-1732 (#719).
+  (#697), T-1673 (#698), T-1676 and T-1677 (#705), T-1675 (#703); T-1732
+  (#719, ask 3).
 - podnet: T-502 (a headscale harness in podcrates, from podssh's
   `ts-headscale`; PodUtils/podnet#760, COORD-130); T-1451 (`Offer::fit` of
   `pod-relay` takes `Settings::under_cap`), T-1450 (the record heads against
@@ -119,7 +118,7 @@ podnet's, then podssh's:
   holds the words of its cause: `pod-proxy`, the enrolment of `pod-warp`);
   T-879 (`pod-detach`); T-897; T-1433 and T-1434 (an `https` proxy in
   `pod-iroh` and `pod-relay`); T-1528 (a wait for the answer of a VLESS
-  server); T-1688, T-1689 and T-1690 (PodUtils/podnet#804); T-1684 and
+  server); T-1684 and
   T-1685 (#802); T-1680 to T-1683 (#800); T-1686 and T-1687 (#803).
 - podssh: T-1169 (`pod-link`, the DNS carrier; PodUtils/podssh#349,
   COORD-139: a test through `unbound`); T-1103 (iroh 1.5 and its fork of
@@ -128,9 +127,8 @@ podnet's, then podssh's:
   PodUtils/podssh#351); T-1380 (the `Tbs` transport of `pod-tpm` loaded at
   run time, with a time limit), T-1381 (an owner's password in `SoftTpm`,
   and the fallback to the kept storage key) and T-1383 (`Mint` with an
-  issuer that is not Ed25519), all of PodUtils/podssh#357; T-1413 (a class
-  for a failed write, optional, PodUtils/podssh#363); T-1694 and T-1695
-  (PodUtils/podssh#369); T-1691 to T-1693 (PodUtils/podssh#368).
+  issuer that is not Ed25519), all of PodUtils/podssh#357; T-1694
+  (PodUtils/podssh#369); T-1693 (PodUtils/podssh#368, ask 3).
 
 Then T-899, T-900, T-852, T-851, and T-920.
 Then the ruling "Discipline": T-692 (`pod-lab`, part 2), T-700
