@@ -18,6 +18,7 @@
 //! (`VolumeBind::overlay`, PodUtils/podvm#689) shows its upper directory
 //! over its host path by the same rules.
 
+use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
@@ -73,7 +74,7 @@ impl View {
     /// The host path that the two layers show at `parts` (relative to the
     /// root of the layers), or `None` where they show nothing: no entry, a
     /// whiteout, or an entry of the lower layer under an opaque directory.
-    fn merged(&self, upper: &Path, lower: &Path, parts: &[String]) -> Option<PathBuf> {
+    fn merged(&self, upper: &Path, lower: &Path, parts: &[OsString]) -> Option<PathBuf> {
         let lower = lower.to_path_buf();
         let Some((last, dirs)) = parts.split_last() else { return Some(lower) };
         let opaque = |dir: &Path| opaque(dir, self.opaque);
@@ -98,7 +99,7 @@ impl View {
     /// upper and the lower directory, and the rest of `parts` under them.
     /// An overlay volume for a path in it; the overlay root for a path that
     /// no volume serves.
-    fn layered<'p>(&self, parts: &'p [String]) -> Option<(&Path, PathBuf, &'p [String])> {
+    fn layered<'p>(&self, parts: &'p [OsString]) -> Option<(&Path, PathBuf, &'p [OsString])> {
         match self.maps.volume_of(parts) {
             Some((at, depth)) => {
                 let upper = self.layers.get(at)?.as_deref()?;
@@ -130,7 +131,7 @@ fn opaque(dir: &Path, attr: &str) -> bool {
 /// The entry `name` of the merged directory of `layers` (its upper and its
 /// lower directory, each where it takes part): its path, its metadata, and
 /// whether the upper layer holds it.
-fn entry(layers: &(Option<PathBuf>, Option<PathBuf>), name: &str) -> Option<(PathBuf, std::fs::Metadata, bool)> {
+fn entry(layers: &(Option<PathBuf>, Option<PathBuf>), name: &OsStr) -> Option<(PathBuf, std::fs::Metadata, bool)> {
     let read = |dir: &Option<PathBuf>| {
         let p = dir.as_ref()?.join(name);
         std::fs::symlink_metadata(&p).ok().map(|m| (p, m))
@@ -146,24 +147,26 @@ impl GuestRoot for View {
         self.maps.root()
     }
 
-    fn host_of(&self, parts: &[String]) -> (PathBuf, bool) {
+    fn host_of(&self, parts: &[OsString]) -> (PathBuf, bool) {
         match self.layered(parts) {
             // A path that the layers do not show is no host path: `hidden`
             // says so to the walk. The root of an overlay volume is its
             // mount, as the root of a bind is.
             Some((upper, lower, rest)) => {
-                let shown = self.merged(upper, &lower, rest).unwrap_or_else(|| upper.join(rest.join("/")));
+                let shown = self
+                    .merged(upper, &lower, rest)
+                    .unwrap_or_else(|| rest.iter().fold(upper.to_path_buf(), |a, c| a.join(c)));
                 (shown, rest.is_empty() && rest.len() < parts.len())
             }
             None => self.maps.host_of(parts),
         }
     }
 
-    fn hidden(&self, parts: &[String]) -> bool {
+    fn hidden(&self, parts: &[OsString]) -> bool {
         self.layered(parts).is_some_and(|(upper, lower, rest)| self.merged(upper, &lower, rest).is_none())
     }
 
-    fn above_mount(&self, parts: &[String]) -> bool {
+    fn above_mount(&self, parts: &[OsString]) -> bool {
         self.maps.above_mount(parts)
     }
 

@@ -16,10 +16,15 @@
 //! permits comes in as [`Availability`], which the caller reads from the
 //! probe, so each decision below is a pure function.
 
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
 use pod_core::{Class, Failure, Stage};
 
 use crate::abi::{GuestRoot, ResolveKind, resolve_file, resolve_in};
 use crate::memfd::MemfdRefusal;
+use crate::plan::on_path;
 use crate::{Error, Names, Result};
 
 /// A rung of the ladder, in the order of the trial.
@@ -132,26 +137,38 @@ impl Availability {
 /// order of the child after the chroot. [`crate::abi::resolve_in`] does
 /// the walk of the links as the kernel of the guest does it, and this
 /// function adds the search of `PATH` over it.
-pub fn resolve_payload<G: GuestRoot + ?Sized>(root: &G, argv0: &str, path_dirs: &[String]) -> Result<String> {
+///
+/// `argv0`, each directory and the answer are bytes: a name that is not
+/// UTF-8 resolves as the kernel of the guest resolves it.
+pub fn resolve_payload<G: GuestRoot + ?Sized>(
+    root: &G,
+    argv0: &(impl AsRef<OsStr> + ?Sized),
+    path_dirs: &[impl AsRef<OsStr>],
+) -> Result<PathBuf> {
+    let argv0 = argv0.as_ref();
     if !root.root().is_dir() {
         return Err(Error::runtime(
             Class::NotFound,
             format!("{}: not a directory that the entry can read", root.root().display()),
         ));
     }
-    let say = |guest: &str, kind: ResolveKind| match kind {
-        ResolveKind::Absent => Error::runtime(Class::NotFound, format!("{argv0} names no file in the image")),
-        ResolveKind::Escapes => Error::runtime(Class::Policy, format!("{guest} escapes the image")),
-        ResolveKind::Loop => Error::runtime(Class::Usage, format!("{guest} has too many levels of symlinks")),
+    let shown = Path::new(argv0).display();
+    let say = |guest: &OsStr, kind: ResolveKind| {
+        let guest = Path::new(guest).display();
+        match kind {
+            ResolveKind::Absent => Error::runtime(Class::NotFound, format!("{shown} names no file in the image")),
+            ResolveKind::Escapes => Error::runtime(Class::Policy, format!("{guest} escapes the image")),
+            ResolveKind::Loop => Error::runtime(Class::Usage, format!("{guest} has too many levels of symlinks")),
+        }
     };
-    if argv0.contains('/') {
-        return resolve_in(root, argv0).map(|p| p.display().to_string()).map_err(|kind| say(argv0, kind));
+    if has_slash(argv0) {
+        return resolve_in(root, argv0).map_err(|kind| say(argv0, kind));
     }
     let mut refused: Option<Error> = None;
     for d in path_dirs {
-        let guest = format!("{}/{argv0}", d.trim_end_matches('/'));
+        let guest = on_path(d.as_ref(), argv0);
         match resolve_in(root, &guest) {
-            Ok(p) => return Ok(p.display().to_string()),
+            Ok(p) => return Ok(p),
             Err(ResolveKind::Absent) => continue,
             // The first refusal wins, so a loop reads as a loop, not as a
             // missing file after the other directories miss.
@@ -175,16 +192,33 @@ pub fn resolve_payload<G: GuestRoot + ?Sized>(root: &G, argv0: &str, path_dirs: 
 /// `readlink /proc/self/exe` of the kernel would), also inside a volume.
 ///
 /// `None` where nothing resolves. An interposer can give this path for
-/// `/proc/self/exe` in a chroot with no procfs.
-pub fn guest_exe<G: GuestRoot + ?Sized>(root: &G, argv0: &str, path_dirs: &[String]) -> Option<String> {
-    let first = |guest: &str| -> Option<String> {
+/// `/proc/self/exe` in a chroot with no procfs. The path is bytes, as
+/// [`resolve_payload`].
+pub fn guest_exe<G: GuestRoot + ?Sized>(
+    root: &G,
+    argv0: &(impl AsRef<OsStr> + ?Sized),
+    path_dirs: &[impl AsRef<OsStr>],
+) -> Option<OsString> {
+    let argv0 = argv0.as_ref();
+    let first = |guest: &OsStr| -> Option<OsString> {
         let (_, parts) = resolve_file(root, guest).ok()?;
-        Some(format!("/{}", parts.join("/")))
+        let mut out = OsString::new();
+        for p in &parts {
+            out.push("/");
+            out.push(p);
+        }
+        Some(if out.is_empty() { "/".into() } else { out })
     };
-    if argv0.contains('/') {
+    if has_slash(argv0) {
         return first(argv0);
     }
-    path_dirs.iter().find_map(|d| first(&format!("{}/{argv0}", d.trim_end_matches('/'))))
+    path_dirs.iter().find_map(|d| first(&on_path(d.as_ref(), argv0)))
+}
+
+/// True where a name holds a `/`: a path, not a name for the search of
+/// `PATH`.
+fn has_slash(name: &OsStr) -> bool {
+    name.as_bytes().contains(&b'/')
 }
 
 /// The `$0` that the kernel gives a `#!` interpreter for the script.
@@ -192,13 +226,19 @@ pub fn guest_exe<G: GuestRoot + ?Sized>(root: &G, argv0: &str, path_dirs: &[Stri
 /// An `argv0` with a slash is the answer as given. A bare name is the
 /// unresolved join of the first `PATH` directory where it resolves inside
 /// the root (the same walk as [`guest_exe`]), with no link followed in the
-/// result. `None` where nothing resolves.
-pub fn guest_invoked<G: GuestRoot + ?Sized>(root: &G, argv0: &str, path_dirs: &[String]) -> Option<String> {
-    if argv0.contains('/') {
-        return Some(argv0.to_string());
+/// result. `None` where nothing resolves. The path is bytes, as
+/// [`resolve_payload`].
+pub fn guest_invoked<G: GuestRoot + ?Sized>(
+    root: &G,
+    argv0: &(impl AsRef<OsStr> + ?Sized),
+    path_dirs: &[impl AsRef<OsStr>],
+) -> Option<OsString> {
+    let argv0 = argv0.as_ref();
+    if has_slash(argv0) {
+        return Some(argv0.to_os_string());
     }
     path_dirs.iter().find_map(|d| {
-        let guest = format!("{}/{argv0}", d.trim_end_matches('/'));
+        let guest = on_path(d.as_ref(), argv0);
         resolve_in(root, &guest).ok().map(|_| guest)
     })
 }
@@ -213,8 +253,8 @@ pub fn guest_invoked<G: GuestRoot + ?Sized>(root: &G, argv0: &str, path_dirs: &[
 /// the size of the payload has no bound.
 #[derive(Debug)]
 pub struct Payload {
-    /// The resolved path on the host.
-    pub path: String,
+    /// The resolved path on the host, as bytes.
+    pub path: PathBuf,
     /// The size of the file when it was opened.
     pub len: u64,
     /// The first bytes of the file, at most [`crate::abi::HEAD_BYTES`].
@@ -228,7 +268,7 @@ impl Payload {
     /// ([`crate::abi::interp_of_open`]). A classification of the head alone
     /// answers "unknown" there.
     pub fn interp(&self) -> std::result::Result<Option<String>, crate::abi::Unreadable> {
-        crate::abi::interp_of_open(&self.path, &self.file)
+        crate::abi::interp_of_open(&self.path.display().to_string(), &self.file)
     }
 
     /// The file that the decision read. The stage copies from it, so the
@@ -245,11 +285,16 @@ impl Payload {
 ///
 /// A file that does not open or read is an error that names the path and
 /// the error of the system.
-pub fn payload_head<G: GuestRoot + ?Sized>(root: &G, argv0: &str, path_dirs: &[String]) -> Result<Payload> {
+pub fn payload_head<G: GuestRoot + ?Sized>(
+    root: &G,
+    argv0: &(impl AsRef<OsStr> + ?Sized),
+    path_dirs: &[impl AsRef<OsStr>],
+) -> Result<Payload> {
     use std::os::unix::fs::FileExt;
     let path = resolve_payload(root, argv0, path_dirs)?;
     let io = |e: std::io::Error| {
-        Error::Runtime(Failure::caused(Stage::Host, Class::of_io(e.kind()), format!("{path}: {e}"), e))
+        let shown = path.display();
+        Error::Runtime(Failure::caused(Stage::Host, Class::of_io(e.kind()), format!("{shown}: {e}"), e))
     };
     let file = std::fs::File::open(&path).map_err(io)?;
     let len = file.metadata().map_err(io)?.len();
@@ -323,3 +368,5 @@ pub fn choose(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_bytes;

@@ -33,8 +33,9 @@ pub struct Plan {
     pub working_dir: String,
     pub fds: Fds,
     pub banner: String,
-    /// The `PATH` along which the child looks for the program, split.
-    pub path_dirs: Vec<String>,
+    /// The `PATH` along which the child looks for the program, split, as
+    /// bytes: a directory need not be UTF-8.
+    pub path_dirs: Vec<OsString>,
     /// The names of the caller: the entry removes the mode variables from
     /// `env` and sets the active mode variable beside the exec.
     pub names: Names,
@@ -291,16 +292,11 @@ impl Plan {
     }
 
     /// The directories of the last `PATH` in `env`, or of
-    /// [`Plan::DEFAULT_PATH`]. A directory that is not UTF-8 is not in the
-    /// list: the guest paths of the crate are text, and a lossy text of
-    /// the directory names another one.
-    pub fn path_from(env: &[OsString]) -> Vec<String> {
+    /// [`Plan::DEFAULT_PATH`], as bytes: a directory that is not UTF-8 is
+    /// in the list, as the kernel of the guest reads it.
+    pub fn path_from(env: &[OsString]) -> Vec<OsString> {
         let raw = env.iter().rev().find_map(|e| var_value(e, "PATH")).unwrap_or(Self::DEFAULT_PATH.as_bytes());
-        raw.split(|c| *c == b':')
-            .filter(|s| !s.is_empty())
-            .filter_map(|s| std::str::from_utf8(s).ok())
-            .map(str::to_string)
-            .collect()
+        raw.split(|c| *c == b':').filter(|s| !s.is_empty()).map(|s| OsStr::from_bytes(s).to_os_string()).collect()
     }
 
     /// How the child looks for the first argument.
@@ -321,16 +317,7 @@ impl Plan {
         match self.program() {
             None => Vec::new(),
             Some(Program::Absolute(p)) => vec![p],
-            Some(Program::OnPath(name)) => self
-                .path_dirs
-                .iter()
-                .map(|d| {
-                    let mut p = d.trim_end_matches('/').as_bytes().to_vec();
-                    p.push(b'/');
-                    p.extend_from_slice(name.as_bytes());
-                    OsString::from_vec(p)
-                })
-                .collect(),
+            Some(Program::OnPath(name)) => self.path_dirs.iter().map(|d| on_path(d, &name)).collect(),
         }
     }
 
@@ -339,6 +326,17 @@ impl Plan {
     pub(crate) fn shown_program(&self) -> String {
         format!("{:?}", self.argv.first().map(OsString::as_os_str).unwrap_or_default())
     }
+}
+
+/// The path of the name `name` in the directory `dir` of `PATH`: the
+/// directory with no `/` at its end, a `/`, and the name, as bytes.
+pub(crate) fn on_path(dir: &OsStr, name: &OsStr) -> OsString {
+    let d = dir.as_bytes();
+    let end = d.iter().rposition(|c| *c != b'/').map_or(0, |i| i + 1);
+    let mut p = d[..end].to_vec();
+    p.push(b'/');
+    p.extend_from_slice(name.as_bytes());
+    OsString::from_vec(p)
 }
 
 #[cfg(test)]

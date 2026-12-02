@@ -160,17 +160,17 @@ fn a_first_program_in_a_volume_resolves_to_the_volume() {
     let m = maps(&d);
     let path = ["/data/bin".to_string()];
     let host = s(&d.join("vol/bin/prog"));
-    assert_eq!(ladder::resolve_payload(&m, "/data/bin/prog", &[]).unwrap(), host);
+    assert_eq!(ladder::resolve_payload(&m, "/data/bin/prog", &[] as &[&str]).unwrap(), host);
     assert_eq!(ladder::resolve_payload(&m, "prog", &path).unwrap(), host);
     assert_eq!(ladder::payload_head(&m, "prog", &path).unwrap().path, host);
-    assert_eq!(ladder::guest_exe(&m, "prog", &path).as_deref(), Some("/data/bin/prog"));
-    assert_eq!(ladder::guest_invoked(&m, "prog", &path).as_deref(), Some("/data/bin/prog"));
+    assert_eq!(ladder::guest_exe(&m, "prog", &path).as_deref(), Some(std::ffi::OsStr::new("/data/bin/prog")));
+    assert_eq!(ladder::guest_invoked(&m, "prog", &path).as_deref(), Some(std::ffi::OsStr::new("/data/bin/prog")));
     assert_eq!(invocation_path(&m, "prog", &path, &host), host);
     // A loader in a volume resolves there too.
     let plan = loader_plan(&m, "/data/bin/prog", &host).unwrap();
     assert_eq!(plan.loader_host, host);
     // Through the root alone the program is absent.
-    assert!(ladder::resolve_payload(m.rootfs(), "/data/bin/prog", &[]).is_err());
+    assert!(ladder::resolve_payload(m.rootfs(), "/data/bin/prog", &[] as &[&str]).is_err());
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -215,7 +215,7 @@ fn the_userland_entry_enters_a_workdir_in_a_volume() {
             working_dir: wd.to_string(),
             fds: Fds::default(),
             banner: String::new(),
-            path_dirs: vec!["/bin".to_string()],
+            path_dirs: vec!["/bin".into()],
             names: N,
             limits: Vec::new(),
             no_new_privs: false,
@@ -251,7 +251,7 @@ fn the_userland_entry_enters_a_workdir_in_a_volume() {
         working_dir: "/".to_string(),
         fds: Fds::default(),
         banner: String::new(),
-        path_dirs: vec!["/bin".to_string()],
+        path_dirs: vec!["/bin".into()],
         names: N,
         limits: Vec::new(),
         no_new_privs: false,

@@ -26,6 +26,7 @@
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
 
 use pod_core::Class;
 use pod_hostprobe::sys::CBuf;
@@ -57,8 +58,8 @@ impl Family {
 pub struct LoaderPlan {
     /// The image's loader, by host path.
     pub loader_host: String,
-    /// The payload, by host path.
-    pub payload_host: String,
+    /// The payload, by host path, as bytes.
+    pub payload_host: PathBuf,
     /// The image's library directories, by host path, that exist.
     pub lib_dirs: Vec<String>,
     /// The loader is glibc 2.16 or later: it takes `--inhibit-cache`, and
@@ -183,32 +184,35 @@ pub fn takes_inhibit_cache(rootfs: &str, interp_guest: &str, loader_host: &str) 
 /// absolute (`/bin/sh` pointing at `/bin/busybox` on alpine) names a file
 /// of the host from the host side, so the resolved file is what opens.
 /// The invoked name a multi-call binary dispatches on is carried
-/// separately by [`loader_argv_for`].
+/// separately by [`loader_argv_for`]. Each path is bytes, as
+/// [`crate::ladder::resolve_payload`].
 pub fn invocation_path<G: GuestRoot + ?Sized>(
     root: &G,
-    argv0: &str,
-    path_dirs: &[String],
-    resolved_host: &str,
-) -> String {
-    let same = |guest: &str| -> Option<String> {
-        let parts: Vec<String> = guest.split('/').filter(|c| !c.is_empty() && *c != ".").map(str::to_string).collect();
-        if parts.is_empty() || parts.iter().any(|c| c == "..") {
+    argv0: &(impl AsRef<OsStr> + ?Sized),
+    path_dirs: &[impl AsRef<OsStr>],
+    resolved_host: &(impl AsRef<Path> + ?Sized),
+) -> PathBuf {
+    let (argv0, resolved_host) = (argv0.as_ref(), resolved_host.as_ref());
+    let same = |guest: &OsStr| -> Option<PathBuf> {
+        let mut parts = crate::abi::components(guest);
+        parts.retain(|c| c.as_bytes() != b".");
+        if parts.is_empty() || parts.iter().any(|c| c.as_bytes() == b"..") {
             return None;
         }
         let host = root.host_of(&parts).0;
-        same_file(&host, std::path::Path::new(resolved_host)).then(|| host.display().to_string())
+        same_file(&host, resolved_host).then_some(host)
     };
-    let found = if argv0.contains('/') {
+    let found = if argv0.as_bytes().contains(&b'/') {
         same(argv0)
     } else {
-        path_dirs.iter().find_map(|d| same(&format!("{}/{argv0}", d.trim_end_matches('/'))))
+        path_dirs.iter().find_map(|d| same(&crate::plan::on_path(d.as_ref(), argv0)))
     };
-    found.unwrap_or_else(|| resolved_host.to_string())
+    found.unwrap_or_else(|| resolved_host.to_path_buf())
 }
 
 /// True where the host opens `a` and `b` as one file: the same device and
 /// inode, each link followed.
-fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+fn same_file(a: &Path, b: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     match (std::fs::metadata(a), std::fs::metadata(b)) {
         (Ok(x), Ok(y)) => x.is_file() && x.dev() == y.dev() && x.ino() == y.ino(),
@@ -216,10 +220,10 @@ fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
     }
 }
 
-/// The basename of a host path: the final `/`-separated element, or the
-/// whole string where it carries none.
-fn basename_of(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or(path)
+/// The basename of a path: the final `/`-separated element, or the whole
+/// path where it carries none.
+fn basename_of(path: &[u8]) -> &[u8] {
+    path.rsplit(|c| *c == b'/').next().unwrap_or(path)
 }
 
 /// The argv the loader execs for a dynamic payload.
@@ -242,16 +246,17 @@ fn basename_of(path: &str) -> &str {
 /// `argv0` and `rest` are bytes, as [`crate::Plan::argv`].
 pub fn loader_argv_for(
     loader_host: &str,
-    payload_host: &str,
+    payload_host: &(impl AsRef<Path> + ?Sized),
     argv0: &OsStr,
     rest: &[OsString],
 ) -> (Vec<OsString>, bool) {
-    let invoked = argv0.as_bytes().rsplit(|c| *c == b'/').next().unwrap_or_default();
-    let resolved = basename_of(payload_host);
+    let payload_host = payload_host.as_ref();
+    let invoked = basename_of(argv0.as_bytes());
+    let resolved = basename_of(payload_host.as_os_str().as_bytes());
     let mut argv: Vec<OsString> = Vec::with_capacity(rest.len() + 3);
     argv.push(loader_host.into());
     argv.push(payload_host.into());
-    let applet = resolved == "busybox" && !invoked.is_empty() && invoked != b"busybox";
+    let applet = resolved == b"busybox" && !invoked.is_empty() && invoked != b"busybox";
     if applet {
         argv.push(OsStr::from_bytes(invoked).to_os_string());
     }
@@ -275,8 +280,9 @@ pub fn loader_argv_for(
 pub fn loader_plan<G: GuestRoot + ?Sized>(
     root: &G,
     interp_guest: &str,
-    payload_host: &str,
+    payload_host: &(impl AsRef<Path> + ?Sized),
 ) -> Result<LoaderPlan, String> {
+    let payload_host = payload_host.as_ref();
     // The table is the root of the resolution of each guest path on this
     // rung; the root of the host is never a fallback. Where the walk
     // fails, the refusal names the plain join beside the guest path, so a
@@ -286,7 +292,7 @@ pub fn loader_plan<G: GuestRoot + ?Sized>(
         Ok(p) => p.display().to_string(),
         Err(_) => format!("{}{interp_guest}", rootfs.trim_end_matches('/')),
     };
-    if !memfd::is_executable(std::path::Path::new(&loader_host)) {
+    if !memfd::is_executable(Path::new(&loader_host)) {
         return Err(format!(
             "{interp_guest} names the image's loader, but {loader_host} is not \
              an executable file on the host side"
@@ -300,12 +306,12 @@ pub fn loader_plan<G: GuestRoot + ?Sized>(
     }
     // The `$ORIGIN` of the program is a guest directory. A payload that no
     // side of the table holds has none: its list is the default one.
-    let dirs = match root.guest_of(std::path::Path::new(payload_host)) {
+    let dirs = match root.guest_of(payload_host) {
         Some(guest) => lib_dirs_for(root, interp_guest, &guest),
         None => lib_dirs(root, interp_guest),
     };
     let inhibit_cache = takes_inhibit_cache(&rootfs, interp_guest, &loader_host);
-    Ok(LoaderPlan { loader_host, payload_host: payload_host.to_string(), lib_dirs: dirs, inhibit_cache })
+    Ok(LoaderPlan { loader_host, payload_host: payload_host.to_path_buf(), lib_dirs: dirs, inhibit_cache })
 }
 
 /// Rewrite the environment for a no-chroot entry.
@@ -410,14 +416,16 @@ pub(crate) fn userland_workdir(root: &RootDir, maps: &Maps, working_dir: &str) -
             None,
         )
     })?;
-    let text = if maps.in_volume(&parts) {
-        host.display().to_string()
+    let bytes = if maps.in_volume(&parts) {
+        host.into_os_string().into_vec()
     } else if parts.is_empty() {
         return Ok(None);
     } else {
-        parts.join("/")
+        parts.join(OsStr::new("/")).into_vec()
     };
-    CBuf::new(&text).map(Some).ok_or_else(|| Error::runtime(Class::Usage, "the working directory contains a NUL byte"))
+    CBuf::from_bytes(&bytes)
+        .map(Some)
+        .ok_or_else(|| Error::runtime(Class::Usage, "the working directory contains a NUL byte"))
 }
 
 #[cfg(test)]

@@ -10,7 +10,7 @@ fn plan(pass: Vec<(i64, i64)>) -> Plan {
         working_dir: "/".to_string(),
         fds: Fds { pass, ctty: None },
         banner: String::new(),
-        path_dirs: vec!["/bin".to_string()],
+        path_dirs: vec!["/bin".into()],
         names: Names::DEFAULT,
         limits: Vec::new(),
         no_new_privs: false,

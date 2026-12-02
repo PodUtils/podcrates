@@ -155,11 +155,11 @@ fn invocation_keeps_the_invoked_name() {
     });
     let resolved = format!("{root}/bin/busybox");
     let got = invocation_path(&root, "sh", &["/bin".to_string()], &resolved);
-    assert_eq!(got, format!("{root}/bin/sh"), "{got}");
-    let slash = invocation_path(&root, "/bin/sh", &[], &resolved);
-    assert_eq!(slash, format!("{root}/bin/sh"), "{slash}");
+    assert_eq!(got, format!("{root}/bin/sh"), "{}", got.display());
+    let slash = invocation_path(&root, "/bin/sh", &[] as &[&str], &resolved);
+    assert_eq!(slash, format!("{root}/bin/sh"), "{}", slash.display());
     let missing = invocation_path(&root, "absent-tool", &["/bin".to_string()], &resolved);
-    assert_eq!(missing, resolved, "{missing}");
+    assert_eq!(missing, resolved, "{}", missing.display());
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -178,7 +178,7 @@ fn invocation_falls_back_where_an_absolute_link_dangles() {
     std::os::unix::fs::symlink("/nonexistent-pod-enter-target/busybox", d.join("bin/sh")).unwrap();
     let resolved = format!("{root}/bin/busybox");
     let got = invocation_path(&root, "sh", &["/bin".to_string()], &resolved);
-    assert_eq!(got, resolved, "{got}");
+    assert_eq!(got, resolved, "{}", got.display());
     let _ = std::fs::remove_dir_all(&d);
 }
 

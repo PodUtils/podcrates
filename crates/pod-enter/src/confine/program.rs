@@ -49,20 +49,18 @@ pub fn check_exec_argv(plan: &Plan, argv: &[OsString]) -> Result<()> {
 /// and each program of a loader.
 ///
 /// A program or an interpreter that does not resolve is `Ok`: the spawn
-/// names it (127). So is a guest path that is not UTF-8: the guest paths
-/// of the table are text. Each other answer is the one of
-/// [`check_exec_argv`].
+/// names it (127). A guest path is bytes, also where it is not UTF-8. Each
+/// other answer is the one of [`check_exec_argv`].
 pub fn check_exec_guest(plan: &Plan, maps: &Maps, argv: &[OsString]) -> Result<()> {
     let Some(spec) = &plan.confine else { return Ok(()) };
-    let Some(first) = argv.first().and_then(|f| f.to_str()) else { return Ok(()) };
+    let Some(first) = argv.first() else { return Ok(()) };
     let Some(first) = crate::ladder::guest_invoked(maps, first, &plan.path_dirs) else { return Ok(()) };
-    let wd = plan.working_dir.trim_end_matches('/');
+    let wd = OsStr::new(&plan.working_dir);
     let resolve = |p: &OsStr| {
-        let p = p.to_str()?;
-        let guest = if p.starts_with('/') { p.to_string() } else { format!("{wd}/{p}") };
+        let guest = if p.as_bytes().starts_with(b"/") { p.to_os_string() } else { crate::plan::on_path(wd, p) };
         crate::abi::resolve_in(maps, &guest).ok()
     };
-    let argv: Vec<OsString> = std::iter::once(first.into()).chain(argv[1..].iter().cloned()).collect();
+    let argv: Vec<OsString> = std::iter::once(first).chain(argv[1..].iter().cloned()).collect();
     match each_file(&spec.exec_table().resolved(), argv, &resolve) {
         Err(Error::NotFound(_)) => Ok(()),
         r => r,
