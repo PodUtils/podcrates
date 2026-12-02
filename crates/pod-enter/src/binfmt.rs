@@ -5,8 +5,11 @@
 //! `binfmt_misc` lets the kernel give an ELF file that it cannot execute
 //! to a registered interpreter, which for a foreign architecture is
 //! `qemu-user`. This module reads the registrations from
-//! `/proc/sys/fs/binfmt_misc` and reports what it found. It never
-//! registers one: a registration changes the whole machine.
+//! `/proc/sys/fs/binfmt_misc` (or from a directory that the caller names)
+//! and reports what it found. [`arch`] is the one table of the
+//! architectures of an image. [`register`] registers a qemu-user in a user
+//! namespace that the caller made, never in the initial one: a
+//! registration there changes the whole machine.
 //!
 //! The `F` flag decides the case of a chroot. With no `F` the kernel opens
 //! the interpreter by path at the time of the exec, which is a path inside
@@ -20,7 +23,17 @@ use std::path::{Path, PathBuf};
 // The reader is in `pod-hostprobe`: its `interp` needs the same
 // registrations for the other question, "is an interpreter registered for
 // the architecture of this process". One parser.
-pub use pod_hostprobe::binfmt::{BINFMT_DIR, Registration, machine_for, registrations};
+pub use pod_hostprobe::binfmt::{BINFMT_DIR, Registration, find_for_header, registrations, registrations_in};
+
+pub use arch::{Arch, by_name, machine_for};
+
+/// The architectures of a foreign image: the OCI name, the name of
+/// qemu-user, the ELF machine, the class, the byte order, the magic and the
+/// mask.
+pub mod arch;
+/// The registration of qemu-user in a user namespace of the caller (Linux
+/// 6.7 and later).
+pub mod register;
 
 /// What the entry can say about a run of `want` on this host.
 #[derive(Debug, Clone)]
@@ -41,46 +54,51 @@ pub enum Support {
 /// Never a guess. Where nothing is registered, the answer carries the
 /// reason, so the refusal names the remedy and not the symptom.
 pub fn support_for(arch: &str, host_arch: &str) -> Support {
-    if arch == host_arch {
+    support_in(Path::new(BINFMT_DIR), arch, host_arch)
+}
+
+/// [`support_for`] with the registrations of `dir`: a process whose
+/// `/proc` has no `binfmt_misc` mount reads the host's through a
+/// descriptor. The match is the rule of the kernel on the ELF header of
+/// the row of `arch` ([`find_for_header`]): a ppc64le registration does
+/// not serve a ppc64 image, with the same machine number.
+pub fn support_in(dir: &Path, arch: &str, host_arch: &str) -> Support {
+    let row = by_name(arch);
+    if arch == host_arch || row.is_some_and(|r| by_name(host_arch) == Some(r)) {
         return Support::Native;
     }
-    let want = match machine_for(arch) {
-        Some(m) => m,
-        None => {
-            return Support::None {
-                why: format!(
-                    "no ELF machine number is known for the architecture {arch:?}, so the entry \
-                     cannot tell whether an interpreter is registered for it"
-                ),
-            };
-        }
-    };
-    if !Path::new(BINFMT_DIR).is_dir() {
+    let Some(row) = row else {
         return Support::None {
             why: format!(
-                "{BINFMT_DIR} is not mounted, so this kernel has no interpreter \
+                "no ELF header is known for the architecture {arch:?} (the table binfmt::arch), so the entry \
+                 cannot tell whether an interpreter is registered for it"
+            ),
+        };
+    };
+    if !dir.is_dir() {
+        return Support::None {
+            why: format!(
+                "{} is not mounted, so this kernel has no interpreter \
                  registrations at all. `mount -t binfmt_misc none {BINFMT_DIR}` \
-                 exposes them where the kernel was built with CONFIG_BINFMT_MISC"
+                 exposes them where the kernel was built with CONFIG_BINFMT_MISC",
+                dir.display()
             ),
         };
     }
-    let all = registrations();
-    for r in &all {
-        if r.machine == Some(want) {
-            return if r.fix_binary {
-                Support::Interpreter(r.clone())
-            } else {
-                Support::InterpreterNeedsCopyIn(r.clone())
-            };
-        }
-    }
-    Support::None {
-        why: format!(
-            "no enabled binfmt_misc registration selects ELF machine 0x{want:x} ({arch}). \
-             {} registration(s) are enabled and none of them match. Installing \
-             qemu-user-static and registering it is what docker and podman rely on too",
-            all.len()
-        ),
+    let (found, count) = find_for_header(dir, &row.magic);
+    match found {
+        Some(r) if r.fix_binary => Support::Interpreter(r),
+        Some(r) => Support::InterpreterNeedsCopyIn(r),
+        None => Support::None {
+            why: format!(
+                "no enabled binfmt_misc registration selects the ELF header of {arch} (machine 0x{:x}, {}-bit, {} \
+                 endian). {count} registration(s) are enabled and none of them match. Installing \
+                 qemu-user-static and registering it is what docker and podman rely on too",
+                row.machine,
+                if row.class64 { 64 } else { 32 },
+                if row.big_endian { "big" } else { "little" },
+            ),
+        },
     }
 }
 

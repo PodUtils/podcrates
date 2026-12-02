@@ -17,7 +17,9 @@
 //! `userns/pid.rs`). The unit gets a devpts instance of its own and a
 //! `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs
 //! of the plan holds its byte limit, and a join finds it (PodUtils/podvm#667,
-//! `userns/tmpfs.rs`).
+//! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance
+//! of a user namespace of the caller and not in the host's
+//! (PodUtils/podvm#719, `userns/binfmt.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of
@@ -46,6 +48,8 @@ use pod_hostprobe::sys;
 use pod_testkit::host::skip_line;
 use pod_testkit::nobody;
 
+#[path = "userns/binfmt.rs"]
+mod binfmt;
 #[path = "userns/ids.rs"]
 mod ids;
 #[path = "userns/nested.rs"]
@@ -189,6 +193,11 @@ fn no_capabilities() -> bool {
         return false;
     }
     true
+}
+
+#[test]
+fn a_registration_of_qemu_goes_to_the_instance_of_the_user_namespace() {
+    binfmt::run("a_registration_of_qemu_goes_to_the_instance_of_the_user_namespace");
 }
 
 #[test]

@@ -182,12 +182,22 @@ fn an_entry_that_cannot_mount_refuses_a_tmpfs_by_name() {
         s.spawn(|| {
             let deny = [pod_confine::Deny::call("unshare", sys::SYS_UNSHARE, sys::ENOSPC.0 as u16)];
             sys::set_no_new_privs().unwrap();
-            sys::seccomp_set_filter(&pod_confine::deny::program(&deny).unwrap(), 0).unwrap();
-            crate::spawn_namespace(&root, &p, &mut err).err().unwrap()
+            match sys::seccomp_set_filter(&pod_confine::deny::program(&deny).unwrap(), 0) {
+                // qemu-user does not give seccomp(2). The job `test` of ci
+                // runs this half on a kernel.
+                Err(sys::ENOSYS) if pod_testkit::host::emulated() => return None,
+                r => r.unwrap(),
+            };
+            Some(crate::spawn_namespace(&root, &p, &mut err).err().unwrap())
         })
         .join()
         .unwrap()
     });
+    let Some(e) = e else {
+        pod_testkit::host::skip_line("qemu-user gives ENOSYS to seccomp(2): no filter refuses unshare(2)");
+        let _ = fs::remove_dir_all(&d);
+        return;
+    };
     assert_eq!(class_of(&e), Some(Class::Unsupported));
     let text = e.to_string();
     assert!(text.contains("the tmpfs /work:size=1048576 needs the namespace rung, and the namespace rung"), "{text}");
