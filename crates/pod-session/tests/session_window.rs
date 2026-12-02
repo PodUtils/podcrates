@@ -6,6 +6,7 @@
 
 use pod_session::record::MAX_DATA;
 use pod_session::replay::{DEFAULT_CAPACITY, PAIR_WINDOW};
+use pod_session::link::HEAD;
 use pod_session::{Link, Record, Settings};
 
 const MIB: usize = 1 << 20;
@@ -44,24 +45,45 @@ fn the_pairs_road_takes_a_window_under_the_relays_bound() {
 }
 
 /// The window bounds what a link sends with no acknowledgement, below the
-/// buffer's room; an acknowledgement frees as much of it.
+/// buffer's room, the head of each record counted (T-1450); an
+/// acknowledgement frees as much of it.
 #[test]
 fn the_window_bounds_the_bytes_in_flight_below_the_buffer() {
     let window = Some(PAIR_WINDOW);
     let mut link = Link::new(0, 0).with_replay(DEFAULT_CAPACITY);
-    assert_eq!(link.room_within(window), PAIR_WINDOW);
+    assert_eq!(link.room_within(window), PAIR_WINDOW - HEAD, "the next record's head");
     assert_eq!(link.room_within(None), DEFAULT_CAPACITY);
     let mut out = Vec::new();
-    link.send(&vec![1u8; PAIR_WINDOW - 1000], &mut out).unwrap();
-    assert_eq!(link.room_within(window), 1000);
-    assert_eq!(link.room_within(None), DEFAULT_CAPACITY - PAIR_WINDOW + 1000);
-    link.send(&[2u8; 1000], &mut out).unwrap();
+    let first = PAIR_WINDOW - 1000;
+    link.send(&vec![1u8; first], &mut out).unwrap();
+    let records = first.div_ceil(MAX_DATA);
+    assert_eq!(link.in_flight(), (first + records * HEAD) as u64);
+    assert_eq!(link.room_within(window), 1000 - (records + 1) * HEAD);
+    assert_eq!(link.room_within(None), DEFAULT_CAPACITY - first);
+    link.send(&vec![2u8; link.room_within(window)], &mut out).unwrap();
     assert_eq!(link.room_within(window), 0, "a whole window in flight: the writer waits");
-    assert_eq!(link.room_within(None), DEFAULT_CAPACITY - PAIR_WINDOW, "the buffer alone would send on");
-    link.on_record(Record::Ack { offset: 64 * 1024 }).unwrap();
-    assert_eq!(link.room_within(window), 64 * 1024, "an ACK frees its bytes of the window");
+    assert_eq!(link.in_flight() as usize, PAIR_WINDOW, "the records fill the window");
+    assert!(link.room_within(None) > 0, "the buffer alone would send on");
+    link.on_record(Record::Ack { offset: MAX_DATA as u64 }).unwrap();
+    assert_eq!(link.room_within(window), MAX_DATA, "an ACK frees its record of the window");
     // A window of nothing still lets a byte go, so a link always moves.
     assert_eq!(Link::new(0, 0).with_replay(DEFAULT_CAPACITY).room_within(Some(0)), 1);
+}
+
+/// Records of one byte: each takes its head of the window, so the bytes of
+/// the records in flight stay within it, not 14 times it (T-1450).
+#[test]
+fn records_of_one_byte_keep_their_heads_within_the_window() {
+    let window = 32 << 10;
+    let mut link = Link::new(0, 0).with_replay(DEFAULT_CAPACITY);
+    let mut out = Vec::new();
+    while link.room_within(Some(window)) > 0 {
+        link.send(&[5], &mut out).unwrap();
+    }
+    assert_eq!(out.len() as u64, link.in_flight());
+    assert!(out.len() <= window, "{} bytes of records in a window of {window}", out.len());
+    assert!(out.len() + 2 * HEAD > window, "the window is used: {} bytes", out.len());
+    assert_eq!(link.sent(), (out.len() / (HEAD + 1)) as u64);
 }
 
 /// With no replay buffer the peer acknowledges nothing, and a window would
@@ -90,9 +112,10 @@ fn bytes_sent_again_wait_for_the_window() {
     let records = split(&again);
     assert!(records.iter().all(|r| carried(r) <= MAX_DATA));
     let fit = records.iter().take_while(|r| link.again_fits(r, window)).count();
-    let in_flight: usize = records[..fit].iter().map(|r| r.len() - 13).sum();
+    let in_flight: usize = records[..fit].iter().map(|r| r.len()).sum();
     assert!(in_flight <= PAIR_WINDOW, "{in_flight} bytes sent again at once, past the window");
-    assert!(in_flight + carried(records[fit]) > PAIR_WINDOW, "each record that fits went: {fit} of them");
+    assert!(in_flight + records[fit].len() > PAIR_WINDOW, "each record that fits went: {fit} of them");
+    let in_flight: usize = records[..fit].iter().map(|r| carried(r)).sum();
     assert!(link.again_fits(records[fit], None), "with no window each record goes at once");
     // The peer's ACK of the first records frees the window for the next.
     link.on_record(Record::Ack { offset: in_flight as u64 }).unwrap();

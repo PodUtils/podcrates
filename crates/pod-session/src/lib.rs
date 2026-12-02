@@ -108,8 +108,9 @@ pub struct Settings {
     pub features: &'static [&'static str],
     /// The capacity of the replay buffer in each direction.
     pub replay_capacity: usize,
-    /// The most bytes that one link carries with no acknowledgement, when
-    /// fewer than the buffer's capacity: on the pair's road, under what the
+    /// The most bytes of records that one link carries with no
+    /// acknowledgement, the head of each record counted, when fewer than the
+    /// buffer's capacity: on the pair's road, under what the
     /// relay holds for a slow receiver. `None`: the buffer alone.
     /// Each link takes it from the settings of its own road, so a session
     /// that resumes on another road takes that road's.

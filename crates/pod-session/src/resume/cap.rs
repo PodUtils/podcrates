@@ -6,11 +6,9 @@
 //! mark are `move_bytes - 1` at most. From that count on, the leg holds
 //! (`pump::Hold`) until the new leg greets, and it still carries:
 //!
-//! - the far end's `DATA` in flight: its window of payload at most, as a
-//!   held leg acknowledges no new byte, with 13 bytes of head for each
-//!   record. The window bounds the payload, not the heads: a far end whose
-//!   application writes one byte at a time sends 14 bytes for each byte of
-//!   its window. A resend can send one record of `MAX_DATA` bytes over a
+//! - the far end's `DATA` in flight: its window at most, as a held leg
+//!   acknowledges no new byte, and the window counts the head of each record
+//!   (T-1450). A resend can send one record of `MAX_DATA` bytes over a
 //!   smaller window;
 //! - the one record that this side's writer took before the hold: a `DATA`
 //!   of `MAX_DATA` bytes at most, as a resend makes them;
@@ -25,20 +23,19 @@
 //! frame (an id, a head of its own) adds them to each record.
 //!
 //! podnet's study gave `move_bytes + PAIR_WINDOW + 2 * CHUNK + 64`. The code
-//! gives more: the heads of the far end's records, the handshake and the
-//! small records are not in that sum. This side adds one record, not two
-//! chunks.
+//! gives more: the handshake and the small records are not in that sum.
+//! This side adds one record, not two chunks.
 
 use pod_core::{Class, Failure, Stage};
 
 use crate::Settings;
-use crate::link::ACK_EVERY;
+use crate::link::{ACK_EVERY, HEAD};
 use crate::record::{HEADER, MAGIC, MAX_BODY, MAX_FEATURE_NAME, MAX_FEATURES, MAX_REASON};
 use crate::secret::{ID_LEN, KEY_LEN};
 
 /// The bytes of a `DATA` record besides its payload: the head and the
 /// offset. An `ACK` has as many.
-const DATA_HEAD: u64 = HEADER as u64 + 8;
+const DATA_HEAD: u64 = HEAD as u64;
 /// The largest record: a `DATA` of `MAX_DATA` bytes, as a resend makes
 /// them.
 const RECORD: u64 = (HEADER + MAX_BODY) as u64;
@@ -65,8 +62,8 @@ const LAST_WORD: u64 = (HEADER + MAX_REASON) as u64;
 /// capacity with no window).
 pub fn after_mark(window: usize) -> u64 {
     let window = window.max(1) as u64;
-    let far = window.saturating_mul(DATA_HEAD + 1).max(RECORD);
-    let acks = (window / ACK_EVERY + 1) * DATA_HEAD;
+    let far = window.max(RECORD);
+    let acks = (window / ACK_EVERY + 1).saturating_mul(DATA_HEAD);
     far.saturating_add(RECORD + acks + HANDSHAKE + HOLD_RECORDS + LAST_WORD)
 }
 
@@ -125,12 +122,16 @@ mod tests {
         assert!(Settings::default().on_the_pair().under_cap(64 * MIB).is_ok());
     }
 
-    /// A cap of 1 MiB: the window of the pair's road holds more than the cap
-    /// in the heads of records of one byte, so no move fits; a window of 64
-    /// KiB fits. At the edge, a move of 0 bytes is no move.
+    /// A cap of 1 MiB: the window counts the heads of the records (T-1450),
+    /// so the window of the pair's road fits, with less than 256 KiB of
+    /// move; a cap of 768 KiB takes a smaller window. At the edge, a move of
+    /// 0 bytes is no move.
     #[test]
-    fn a_cap_of_1_mib_takes_a_smaller_window() {
-        assert_eq!(move_under(MIB, PAIR_WINDOW), None, "14 bytes for each byte of 768 KiB pass 1 MiB");
+    fn a_cap_of_1_mib_takes_the_window_of_the_pair() {
+        let pair = move_under(MIB, PAIR_WINDOW).expect("a move under 1 MiB with the pair's window");
+        assert!(pair < 256 * KIB as u64, "the window and a record leave {pair} bytes");
+        assert!(after_mark(PAIR_WINDOW) < PAIR_WINDOW as u64 + 2 * RECORD, "the window and a record or two");
+        assert_eq!(move_under(PAIR_WINDOW as u64, PAIR_WINDOW), None, "a cap of the window takes a smaller one");
         let most = move_under(MIB, 64 * KIB).expect("a move under 1 MiB with a window of 64 KiB");
         assert_eq!(most + after_mark(64 * KIB), MIB);
         let after = after_mark(64 * KIB);
@@ -143,10 +144,9 @@ mod tests {
             assert!(most <= before, "a larger window {window} gives no larger move");
             before = most;
         }
-        // The widest window saturates; on a target of 32 bits it is 4 GiB,
-        // and 14 bytes for each of its bytes still fit in a u64.
+        // The widest window saturates at u64::MAX, with no overflow.
         let widest = after_mark(usize::MAX);
-        assert!(widest >= (usize::MAX as u64).saturating_mul(DATA_HEAD + 1), "no overflow");
+        assert!(widest > usize::MAX as u64 || widest == u64::MAX, "no overflow");
         assert_eq!(move_under(widest, usize::MAX), None);
         #[cfg(target_pointer_width = "64")]
         assert_eq!(move_under(u64::MAX, usize::MAX), None, "the sum saturates at u64::MAX");
@@ -179,7 +179,9 @@ mod tests {
         let over = Settings { move_bytes: most + 1, ..on_the_pair }.under_cap(MIB).expect_err("a move over the bound");
         assert_eq!((over.stage, over.class), (Stage::Session, Class::Usage), "{over}");
         assert!(over.text().contains(&format!("the largest move under it is {most} bytes")), "{over}");
-        let none = Settings::default().under_cap(MIB).expect_err("no move under 1 MiB with 768 KiB");
+        let default = Settings::default().under_cap(MIB).expect_err("48 MiB over a cap of 1 MiB");
+        assert!(default.text().contains("the largest move under it is"), "{default}");
+        let none = Settings::default().under_cap(512 * KIB as u64).expect_err("no move under 512 KiB with 768 KiB");
         assert_eq!(none.class, Class::Usage);
         assert!(none.text().contains("use a smaller window"), "{none}");
         let window = Settings { window: Some(64 * KIB), move_bytes: most, ..Settings::default() };
