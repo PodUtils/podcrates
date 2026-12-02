@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1177 entries: 225 open, 31 partial, 6 blocked, 915 done.**
+**1178 entries: 226 open, 31 partial, 6 blocked, 915 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 13 | 9 | 0 | 263 | 285 |
 | P2 | 112 | 11 | 4 | 488 | 615 |
-| P3 | 100 | 11 | 2 | 162 | 275 |
-| **All** | 225 | 31 | 6 | 915 | 1177 |
+| P3 | 101 | 11 | 2 | 162 | 276 |
+| **All** | 226 | 31 | 6 | 915 | 1178 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1223,4 +1223,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1735](foundation.md) | P2 | S | M5 | feature | open | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |
 | [T-1740](services.md) | P2 | S | M5 | defect | open | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
 | [T-1741](services.md) | P2 | S | M5 | measurement | open | `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake |
+| [T-1742](services.md) | P3 | S | M5 | chore | open | `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind |
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | open | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |

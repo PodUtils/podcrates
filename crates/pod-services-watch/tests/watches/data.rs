@@ -3,6 +3,10 @@
 
 use std::collections::BTreeSet;
 
+/// Kinds with code and no service of the catalog now, each with the entry
+/// that gives it a service again or removes it.
+const WAITING: [(&str, &str); 1] = [("proxy-banner", "T-1742: the catalog has no public proxy node since T-1661")];
+
 #[test]
 fn each_watch_of_the_data_has_its_kind() {
     let words: Vec<&str> = pod_services_watch::kinds().iter().map(|k| k.kind()).collect();
@@ -11,8 +15,11 @@ fn each_watch_of_the_data_has_its_kind() {
     let used: BTreeSet<&str> = pod_services::all().iter().flat_map(|s| s.watches()).map(|w| w.kind()).collect();
     let missing: Vec<&&str> = used.difference(&unique).collect();
     assert!(missing.is_empty(), "the data names watch kinds with no implementation: {missing:?}");
-    let unused: Vec<&&str> = unique.difference(&used).collect();
+    let waiting: BTreeSet<&str> = WAITING.iter().map(|(k, _)| *k).collect();
+    let unused: Vec<&&str> = unique.difference(&used).filter(|k| !waiting.contains(**k)).collect();
     assert!(unused.is_empty(), "kinds that no service uses: {unused:?}");
+    let stale: Vec<&&str> = waiting.intersection(&used).collect();
+    assert!(stale.is_empty(), "kinds of WAITING that a service uses again: {stale:?}");
 }
 
 /// Each watch of each built-in service has the arguments of its kind, and

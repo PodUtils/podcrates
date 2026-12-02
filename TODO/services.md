@@ -462,3 +462,40 @@ Read the next scheduled run. A failure on a second run in a row is a fact of the
 cargo run -q -p pod-services-watch -- --service leastauthority-mailbox --service leastauthority-transit
 ```
 
+
+# T-1742: `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind
+
+**Source:** the check of `main` after T-1661 (the test `data::each_watch_of_the_data_has_its_kind`).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-1661 removed `node-xhttp-193-160-208-240`, the one public proxy node of
+the catalog (four scheduled runs with no connection). The kind
+`proxy-banner` (`crates/pod-services-watch/src/proxy.rs` and `xhttp.rs`)
+now has code and no service. The test of the data lists it in `WAITING`
+with this entry.
+
+## Premise
+
+- Read: the failure of the test; `crates/pod-services-watch/src/lib.rs`
+  (the table of kinds).
+- Not read: a list of public VLESS or XHTTP nodes that stay up.
+
+## Approach
+
+1. Find a public proxy node that answered from the runners for a week
+   (the rules of `docs/live-calls.md`, calls C153 and C155), and add it to
+   the catalog with a `proxy-banner` watch.
+2. When none exists, remove the kind, its code and its tests.
+3. Remove the row of `WAITING` in both cases.
+
+## Prove
+
+```sh
+cargo test -p pod-services-watch --all-features --test watches data
+```
