@@ -1,0 +1,7 @@
+# The form of a tag takes `vVERSION` alone: the tag `NAME-VERSION` of
+# static-pkgs (`qemu-11.1.3.1`) is refused (T-1861, PodUtils/static-pkgs#3).
+ENTRY=T-1861
+GROUP=release
+EXPECT='a_tag_of_static_pkgs_is_a_tag \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib version::tests'
+LIMIT=900
