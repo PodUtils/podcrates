@@ -1,0 +1,11 @@
+--- a/scripts/issue-sync.py
++++ b/scripts/issue-sync.py
+@@ -190,7 +190,7 @@
+                 comment = comment_text(issue)
+                 what.append("comment")
+         elif state == "open" and item.get("state") == "closed":
+-            hand = closed_by_owner(item, owner)
++            hand = None
+             if hand:
+                 faults.append(hand)
+             else:

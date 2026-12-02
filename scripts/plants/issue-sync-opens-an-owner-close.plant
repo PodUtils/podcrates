@@ -1,0 +1,6 @@
+# The sync opens again an issue that the owner closed by hand (the ruling
+# "A close by hand"); its self-test must fail.
+ENTRY=T-1159
+GROUP=agent
+EXPECT='FAIL  a close by the owner is kept'
+RUN='python3 -I scripts/issue-sync.py --self-test'
