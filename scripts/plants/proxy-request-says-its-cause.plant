@@ -1,0 +1,7 @@
+# The text of a failed request holds the words of its cause, and the cause
+# stays: a reader that joins the chain says them two times; the test of a
+# request through a closed proxy must fail.
+ENTRY=T-1377
+GROUP=proxy
+EXPECT='test a_request_takes_its_own_way_out_and_its_own_user_agent \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-proxy --all-features --test fetch -- a_request_takes_its_own_way_out_and_its_own_user_agent'

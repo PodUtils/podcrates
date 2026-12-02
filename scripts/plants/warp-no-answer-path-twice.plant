@@ -1,0 +1,7 @@
+# The failure of an enrolment with no answer holds the text of its path,
+# and the path is its cause too: a reader that joins the chain says the
+# path two times; the test of the joined chain must fail.
+ENTRY=T-1378
+GROUP=warp
+EXPECT='test provider::tests::a_joined_enrolment_with_no_answer_says_the_path_once \.\.\. FAILED'
+RUN='cargo test -p pod-warp --lib -- provider::tests::a_joined_enrolment_with_no_answer_says_the_path_once'
