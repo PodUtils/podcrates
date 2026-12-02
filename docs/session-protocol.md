@@ -309,7 +309,7 @@ watches them.
        shell only: run `ssh ... bash -lc 'cargo ...'`.
      - `--user user`: a user `user` with uid 1000 and no sudo, with the
        same keys (`ssh --user`): the tests of code that runs with no root.
-     - `--repo OWNER/REPO@REF`: cloned into `/root/src/REPO` (and
+     - `--repo OWNER/NAME@REF`: cloned into `/root/src/NAME` (and
        `/home/user/src`) before the reply.
      - `--key FILE.pub`, repeatable: one more `pubkey` line, approved from
        the start. The key of `setup` is always the first.
@@ -341,7 +341,7 @@ watches them.
      forced restart), `reset` (a new machine from the image under the same
      name; the disk is wiped), `retry` (after `Not accepted:`, `failed to
      start` or `host lost`).
-   - The release is a close of the issue: `release OWNER/REPO#N` closes
+   - The release is a close of the issue: `release OWNER/NAME#N` closes
      it as completed and waits for `Destroyed: NAME, issue closed.` (exit
      0; a few minutes). The GitHub filter of a harness can rewrite a
      comment `/release`, so `send release` refuses and names `release`.
