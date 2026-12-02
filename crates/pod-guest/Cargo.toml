@@ -1,6 +1,6 @@
 [package]
 name = "pod-guest"
-description = "A disposable QEMU guest on Linux: the boot plan on KVM or TCG, a per-run overlay, a FAT16 mailbox, a cmd.exe or DOS agent, QMP, a bounded stop, a warm start from a saved state with a fingerprint and a cold fallback, the store of a base image with its pinned digest, the module set of a guest kernel from its squashfs modloop or from the texts of a module tree, with compressed modules, and an empty ext4 disk in a sparse file."
+description = "A disposable QEMU guest on Linux: the boot plan on KVM or TCG, a per-run overlay, a FAT16 mailbox, a cmd.exe or DOS agent, QMP, a bounded stop, a warm start from a saved state with a fingerprint and a cold fallback, the store of a base image with its pinned digest, the module set of a guest kernel from its squashfs modloop or from the texts of a module tree, with compressed modules, an empty ext4 disk in a sparse file, and an ext4 disk of the tree of an image."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,9 @@ repository.workspace = true
 pod-core = { workspace = true }
 # The machine profile (KVM or TCG) and the group kill of the emulator.
 pod-hostprobe = { workspace = true }
+# The extended attributes of a tree on disk, for a disk of the tree of an
+# image (`ext4::tree`).
+pod-extract = { workspace = true }
 # The digest of a stored base image.
 sha2 = { workspace = true }
 # The xz blocks of a squashfs modloop, with the x86 BCJ filter. `std`

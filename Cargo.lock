@@ -4864,6 +4864,7 @@ version = "0.87.0"
 dependencies = [
  "flate2",
  "pod-core",
+ "pod-extract",
  "pod-hostprobe",
  "pod-testkit",
  "ruzstd",

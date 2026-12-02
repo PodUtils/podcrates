@@ -1,0 +1,9 @@
+# pod-guest: the walk of a tree takes the extended attributes on the tree
+# only, and drops the ones that the image meant and the extraction could
+# not set (`security.capability` of `ping`) (T-1676, PodUtils/podvm#705).
+# The test of the walk must fail.
+ENTRY=T-1676
+GROUP=guest
+EXPECT='test ext4::tests_image::the_walk_takes_the_owners_and_the_attributes_of_the_image \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- ext4::tests_image::the_walk_takes_the_owners_and_the_attributes_of_the_image --exact'
+LIMIT=1800
