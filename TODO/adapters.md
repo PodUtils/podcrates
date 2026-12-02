@@ -2722,7 +2722,7 @@ sh scripts/plant-each.sh warp-door-issuer-unclassed warp-door-cause-twice warp-t
 **Milestone:** M3
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -2743,6 +2743,30 @@ Move each reader of `Display` or `text` of a dial or request failure in the work
 cargo test --workspace --all-features
 ```
 
+## Done
+
+2026-12-02, commit d0f0bf3: the request half. The text of a failed
+request of `Client::send` and `Client::send_streamed` is its request line
+(`within`); a failure that starts with the request line stays as it is;
+the text of a failed redirect is "redirected to URL". The failure of the
+step is the cause. The tests of `pod-proxy` read `Failure::chain`
+(`fetch`, `keep_alive`, `redirect`, `streamed`). A trial of the dial
+half, `pod-proxy`, `pod-dns`, `pod-tor`, `pod-egress`, `pod-ws`,
+`pod-derp`, `pod-warp`, `pod-cloudflare`: only the request half's readers
+of `pod-proxy` failed. Plant `proxy-request-says-its-cause` is caught (run
+by hand).
+
+Left: the dial half, `From<DialError> for Failure` with the step "opening
+the connection" as its text. Its trial failed
+`pod-egress` `tests/via.rs`
+(`the_client_is_a_dialer_and_a_refusal_is_a_typed_failure` reads
+`failure.text()`), and in `pod-proxy`
+`error::tests::each_error_has_its_stage_and_class_and_stays_the_cause` and
+`tests/https_proxy.rs` (`a_wrong_certificate_is_refused_with_the_words_of_pod_tls`).
+The other 20 dependents of `pod-proxy` and the consumers are not tried.
+It needs a worker that may change `pod-egress` and the readers of the
+whole workspace.
+
 # T-1378: `pod-warp`: the failure of an enrolment with no answer says the text of the path three times to a reader that joins the chain
 
 **Source:** T-1351 (a finding of its work).
@@ -2750,7 +2774,7 @@ cargo test --workspace --all-features
 **Milestone:** M3
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2770,6 +2794,21 @@ Give the failure of `NoAnswer` the text "the provider's API did not answer" alon
 ```sh
 cargo test -p pod-warp --all-features
 ```
+
+## Done
+
+2026-12-02, commit 562f0df. `EnrolError::failure` of `NoAnswer` has the
+text `provider::NO_ANSWER` ("the provider's API did not answer") alone;
+`PathFailure::cause` is a failure with the stage and the text of the path
+whose cause reads the causes of the shared failure (`Below`), so a
+reader that joins the chain says the text of the path once.
+`EnrolError::into_failure` (new; `Warp::enrol` calls it) keeps the
+failure of the path whole, with its typed cause (a `DialError`).
+`EnrolError::text` says the chain of the path. `of_api` takes
+`Failure::chain` as the detail. Test
+`provider::tests::a_joined_enrolment_with_no_answer_says_the_path_once`;
+plant `warp-no-answer-path-twice` is caught (run by hand).
+`cargo test -p pod-warp --all-features`: each target passed.
 
 # T-1394: `pod-cloudflare`: the DNS over HTTPS of the edge discovery waits about 35 s behind a proxy with no line, and with no cause at `-v` (PodUtils/podnet#755)
 
@@ -2965,7 +3004,7 @@ sh scripts/plant-each.sh cloudflare-capture-decoder-refusal-drops-end
 **Milestone:** M3
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2990,6 +3029,23 @@ PodUtils/podnet#800 with the tag.
 cargo test -p pod-warp --all-features
 ```
 
+## Done
+
+2026-12-02, commit d90a0fc. `files::check_private_as` gives
+`Class::Permission` (exit 71) for a foreign owner with no consent and for
+a mode that lets other users in: the class of a local mode check of
+`pod-core` ("A file or a directory has the wrong permissions or the wrong
+owner", 71, the row of `pod-harness` "identity file permissions are
+wrong"). Call C1043 changes call C139. Tests:
+`files::tests::a_foreign_owner_is_a_permission_error`,
+`files::tests::a_foreign_owner_reads_with_the_consent_of_the_caller`;
+`crates/pod-warp/tests/register.rs`:
+`a_loose_identity_leads_to_no_registration` (exit 71). Plant
+`warp-loose-identity-config` is caught (run by hand); plant
+`warp-foreign-owner-taken` names the new test. podnet maps
+`Class::Permission` to its exit 71 (`warp::failed`) and can drop
+`foreign::is_os_file_fault`.
+
 # T-1684: `pod-warp`: a reset of an idle MASQUE TCP connection is seen only when a client sends a packet (PodUtils/podnet#802, ask 1)
 
 **Source:** PodUtils/podnet#802 (COORD-144 of podnet, PodUtils/podnet@T-414), ask 1.
@@ -2997,7 +3053,7 @@ cargo test -p pod-warp --all-features
 **Milestone:** M3
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3030,6 +3086,25 @@ PodUtils/podnet#802 with the tag.
 cargo test -p pod-warp --all-features
 ```
 
+## Done
+
+2026-12-02, commit d90a0fc. The connection task of h2 reads the
+transport each time already: the measurement of podnet is a half-open
+connection (the proxy ended its far side and kept the side of the
+client), which only a write finds. The HTTP/2 PING of the liveness check
+is that write: `NetSettings::keepalive` (new; default `net::KEEPALIVE`, now
+5 s, was 15 s; `tun::KEEPALIVE` is the same value) is the interval, and an
+idle session sends a PING after 5 to 10 s with no data. The write meets
+the reset of the proxy, the session closes, and `Live` opens a new one
+with no packet of a client; with no pong in 3 intervals the session is
+dead (15 to 20 s). Call C1044. Test
+`an_idle_session_that_a_proxy_cut_comes_back_with_no_packet_of_a_client`
+(`crates/pod-warp/tests/live_session.rs`, a TCP proxy that ends its far
+side and resets the client at its next byte): with the old interval of
+15 s it failed at its limit of 10 s; plant `warp-idle-session-not-pinged`
+is caught (run by hand). Not measured: Cloudflare's front door with a PING
+each 5 s of idle.
+
 # T-1685: `pod-cloudflare`: one connection of a quick tunnel by default, as cloudflared, against the 530 answers that podnet saw with two (PodUtils/podnet#802, ask 2)
 
 **Source:** PodUtils/podnet#802 (COORD-144 of podnet, PodUtils/podnet@T-488), ask 2.
@@ -3037,7 +3112,7 @@ cargo test -p pod-warp --all-features
 **Milestone:** M3
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3068,6 +3143,20 @@ PodUtils/podnet#802 with the tag.
 ```sh
 cargo test -p pod-cloudflare --all-features
 ```
+
+## Done
+
+2026-12-02, commit 553eec5. `Config::ha_connections` is an
+`Option<u8>`: None takes the default of the credentials,
+`Config::connections()`: `QUICK_CONNECTIONS` (1, as cloudflared) for a
+quick tunnel and `NAMED_CONNECTIONS` (2) for a named tunnel. A value of
+the caller (`TunnelBuilder::ha_connections`, the file's
+`ha-connections`) stays. podnet sets `Some(n)` from its flag and prints
+`config.connections()` in its plan. Tests:
+`config::tests::the_edge_connections_follow_the_kind_of_the_tunnel`;
+`crates/pod-cloudflare/tests/quick_tunnel_standin.rs` registers one leg.
+Plant `cloudflare-quick-tunnel-two-connections` is caught (run by hand).
+`cargo test -p pod-cloudflare --all-features`: each target passed.
 
 # T-1688: `pod-warp`: the L4 door opens a `cf-connect-ip` session on stream 0 first, and each flow takes an IP literal (PodUtils/podnet#804, ask 1)
 

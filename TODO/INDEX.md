@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1186 entries: 211 open, 31 partial, 6 blocked, 938 done.**
+**1187 entries: 205 open, 32 partial, 6 blocked, 944 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 273 | 287 |
-| P2 | 105 | 11 | 4 | 498 | 618 |
-| P3 | 101 | 11 | 2 | 165 | 279 |
-| **All** | 211 | 31 | 6 | 938 | 1186 |
+| P2 | 100 | 11 | 4 | 503 | 618 |
+| P3 | 100 | 12 | 2 | 166 | 280 |
+| **All** | 205 | 32 | 6 | 944 | 1187 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1050,8 +1050,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1373](fleet.md) | P3 | M | M8 | feature | open | `pod-release`: an opt-in fetch of newer Sigstore roots from TUF at run time |
 | [T-1374](upkeep.md) | P2 | M | M5 | chore | done | One session start for each harness and host: `scripts/session-start.sh` sets the identity, the hooks path and `main`, and starts both watchers |
 | [T-1375](foundation.md) | P2 | S | M0 | chore | done | `pod-testkit`: the contract of the source and the driver after podrunner `4fc871c` (the fifth port of `source-driver.md`) |
-| [T-1377](adapters.md) | P3 | M | M3 | defect | open | `pod-proxy`: the failure of a dial and of a request holds the words of its `DialError` or its cause, so a reader that joins the chain says them two times |
-| [T-1378](adapters.md) | P3 | S | M3 | defect | open | `pod-warp`: the failure of an enrolment with no answer says the text of the path three times to a reader that joins the chain |
+| [T-1377](adapters.md) | P3 | M | M3 | defect | partial | `pod-proxy`: the failure of a dial and of a request holds the words of its `DialError` or its cause, so a reader that joins the chain says them two times |
+| [T-1378](adapters.md) | P3 | S | M3 | defect | done | `pod-warp`: the failure of an enrolment with no answer says the text of the path three times to a reader that joins the chain |
 | [T-1379](podvm.md) | P1 | S | M6 | feature | done | `pod-incus`: a typed config PATCH of an instance with an ETag condition, for live limits (PodUtils/podvm#664) |
 | [T-1380](fleet.md) | P2 | M | M8 | feature | open | `pod-tpm`: the transport `Tbs` loads `tbs.dll` when the process starts and bounds no command, so podssh keeps its own copy (PodUtils/podssh#357, ask 1) |
 | [T-1381](fleet.md) | P2 | S | M8 | feature | open | `pod-tpm`: `SoftTpm` has no owner's hierarchy with a password, and `flow` has no fallback to the kept storage key, so podssh wraps the model and keeps the fallback itself (PodUtils/podssh#357, ask 2) |
@@ -1194,12 +1194,12 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1677](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: take podvm's qcow2 writer of a raw disk (PodUtils/podvm#705, ask 2) |
 | [T-1678](podvm.md) | P2 | S | M6 | defect | open | `pod-hostprobe`: the census names the paths of a test fixture in the lines of `probe` and `doctor` (PodUtils/podvm#708) |
 | [T-1679](podvm.md) | P2 | S | M6 | defect | open | `pod-supervise`: a list of the containers that needs no lock, so that `ps -a` works on a read-only store (PodUtils/podvm#709) |
-| [T-1680](transport.md) | P2 | S | M1 | defect | open | `pod-proxy`: a TLS peer that says nothing gives `Stage::Connect` in place of `Stage::Tls` (PodUtils/podnet#800, ask 1) |
-| [T-1681](roads.md) | P2 | S | M4 | defect | open | `pod-derp`: `far::home` tries each DERP server after a failure of the proxy hop, and gives each cause again (PodUtils/podnet#800, ask 2) |
+| [T-1680](transport.md) | P2 | S | M1 | defect | done | `pod-proxy`: a TLS peer that says nothing gives `Stage::Connect` in place of `Stage::Tls` (PodUtils/podnet#800, ask 1) |
+| [T-1681](roads.md) | P2 | S | M4 | defect | done | `pod-derp`: `far::home` tries each DERP server after a failure of the proxy hop, and gives each cause again (PodUtils/podnet#800, ask 2) |
 | [T-1682](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: `names::check_node_name` takes upper-case ASCII letters, which the relay refuses with HTTP 400 (PodUtils/podnet#800, ask 3) |
-| [T-1683](adapters.md) | P2 | S | M3 | defect | open | `pod-warp`: `files::check_private_as` gives `Class::Config` (exit 78) for a loose mode or a foreign owner of an identity file (PodUtils/podnet#800, ask 4) |
-| [T-1684](adapters.md) | P2 | M | M3 | defect | open | `pod-warp`: a reset of an idle MASQUE TCP connection is seen only when a client sends a packet (PodUtils/podnet#802, ask 1) |
-| [T-1685](adapters.md) | P2 | S | M3 | measurement | open | `pod-cloudflare`: one connection of a quick tunnel by default, as cloudflared, against the 530 answers that podnet saw with two (PodUtils/podnet#802, ask 2) |
+| [T-1683](adapters.md) | P2 | S | M3 | defect | done | `pod-warp`: `files::check_private_as` gives `Class::Config` (exit 78) for a loose mode or a foreign owner of an identity file (PodUtils/podnet#800, ask 4) |
+| [T-1684](adapters.md) | P2 | M | M3 | defect | done | `pod-warp`: a reset of an idle MASQUE TCP connection is seen only when a client sends a packet (PodUtils/podnet#802, ask 1) |
+| [T-1685](adapters.md) | P2 | S | M3 | measurement | done | `pod-cloudflare`: one connection of a quick tunnel by default, as cloudflared, against the 530 answers that podnet saw with two (PodUtils/podnet#802, ask 2) |
 | [T-1686](transport.md) | P2 | S | M1 | feature | open | `pod-services`: a service and a watch of the kind `irc` (PodUtils/podnet#803, ask 1) |
 | [T-1687](transport.md) | P3 | M | M1 | feature | open | `pod-services-watch`: the watch of the third-party roads from more than one network, with new verified dates for five kinds (PodUtils/podnet#803, ask 2) |
 | [T-1688](adapters.md) | P2 | M | M3 | defect | done | `pod-warp`: the L4 door opens a `cf-connect-ip` session on stream 0 first, and each flow takes an IP literal (PodUtils/podnet#804, ask 1) |
@@ -1233,3 +1233,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
 | [T-1760](foundation.md) | P3 | S | M5 | defect | open | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
 | [T-1780](fleet.md) | P2 | S | M8 | defect | open | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
+| [T-1830](transport.md) | P3 | S | M1 | defect | open | `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O |
