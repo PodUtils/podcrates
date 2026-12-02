@@ -3,6 +3,7 @@ use std::io::Cursor;
 
 use pod_core::Class;
 
+use super::table::Table;
 use super::*;
 use crate::squashfs::tests::{TAIL, TAIL_XZ, X86, X86_BCJ_XZ};
 use crate::squashfs::writer::{Block, Node, Writer};

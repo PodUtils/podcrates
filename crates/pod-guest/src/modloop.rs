@@ -8,17 +8,29 @@
 //! `modules.dep` of the release, and adds each dependency, as `modprobe`
 //! does: each module once, in load order (dependencies before dependents).
 //! A name that the kernel has built in (`modules.builtin`) needs no file.
+//!
+//! A module tree on a file system (`/lib/modules/RELEASE` of an image)
+//! takes the same closure from the texts of its release ([`closure`],
+//! [`Tree`]), and [`read_module`] reads each module, decompressed.
 
+mod closure;
+mod file;
+mod table;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_tree;
 
-use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek};
 
 use pod_core::{Class, Failure, Stage};
 
 use crate::Result;
 use crate::squashfs::{self, Image, Kind};
+pub use closure::{Closure, Have, Load, Missing, Tree, Want, closure, symbol};
+pub use file::{MAX_MODULE, decompress, read_module, read_module_within};
+use table::is_part;
+pub use table::{SUFFIXES, name_of};
 
 /// The ceiling of the bytes of a module set, checked before a module is
 /// read.
@@ -81,6 +93,10 @@ pub enum Fault {
     Loop(String),
     /// A set larger than its ceiling.
     TooLarge { size: u64, limit: u64 },
+    /// A module file that does not decompress, by its path.
+    Module { path: String, why: String },
+    /// A module file, or its bytes decompressed, over the ceiling.
+    ModuleTooLarge { path: String, limit: u64 },
 }
 
 impl std::fmt::Display for Fault {
@@ -93,6 +109,10 @@ impl std::fmt::Display for Fault {
             Fault::Path(path) => write!(f, "modules.dep names {path:?}, which is not a plain relative path"),
             Fault::Loop(path) => write!(f, "a dependency loop through {path}"),
             Fault::TooLarge { size, limit } => write!(f, "a set of {size} bytes, over the {limit}-byte ceiling"),
+            Fault::Module { path, why } => write!(f, "{path}: the module does not decompress: {why}"),
+            Fault::ModuleTooLarge { path, limit } => {
+                write!(f, "{path}: more than the {limit}-byte ceiling of a module")
+            }
         }
     }
 }
@@ -108,10 +128,12 @@ impl Fault {
         let class = match &self {
             Fault::Release(r) if !is_part(r) => Class::Usage,
             Fault::Release(_) | Fault::Unknown(_) => Class::NotFound,
-            Fault::TooLarge { .. } => Class::Policy,
-            Fault::Dep { .. } | Fault::NotText(_) | Fault::Path(_) | Fault::Loop(_) => Class::Protocol,
+            Fault::TooLarge { .. } | Fault::ModuleTooLarge { .. } => Class::Policy,
+            Fault::Dep { .. } | Fault::NotText(_) | Fault::Path(_) | Fault::Loop(_) | Fault::Module { .. } => {
+                Class::Protocol
+            }
         };
-        Failure::caused(Stage::Host, class, format!("modloop: {self}"), self)
+        Failure::caused(Stage::Host, class, format!("modules: {self}"), self)
     }
 }
 
@@ -153,25 +175,16 @@ where
     let base = release_dir(&mut image, kernel_release)?;
     let dep =
         text(&mut image, &format!("{base}/modules.dep"))?.ok_or_else(|| Fault::Release(kernel_release.to_string()))?;
-    let table = Table::parse(&dep)?;
-    let builtin: HashSet<String> = match text(&mut image, &format!("{base}/modules.builtin"))? {
-        Some(t) => t.lines().map(str::trim).filter(|l| !l.is_empty()).map(name_of).collect(),
-        None => HashSet::new(),
-    };
-    let (mut roots, mut built) = (Vec::new(), Vec::new());
-    for given in names {
-        let name = given.as_ref().replace('-', "_");
-        match table.by_name.get(&name) {
-            Some(&i) => roots.push(i),
-            None if builtin.contains(&name) => {
-                if !built.contains(&name) {
-                    built.push(name);
-                }
-            }
-            None => return Err(Fault::Unknown(given.as_ref().to_string()).into()),
-        }
+    let builtin = text(&mut image, &format!("{base}/modules.builtin"))?;
+    let tree = Tree::parse(&dep, builtin.as_deref(), None)?;
+    let wants: Vec<Want> = names.into_iter().map(|n| Want::need(n.as_ref(), "")).collect();
+    let (order, set) = tree.plan(&wants)?;
+    if let Some(m) = set.missing.first() {
+        let given = wants.iter().find(|w| w.name.replace('-', "_") == m.name).map_or(&m.name, |w| &w.name);
+        return Err(Fault::Unknown(given.clone()).into());
     }
-    let order = table.order(&roots)?;
+    let table = &tree.table;
+    let built = set.builtin;
     let mut files = Vec::with_capacity(order.len());
     let mut size = 0u64;
     for &i in &order {
@@ -196,12 +209,6 @@ where
         modules.push(Module { path: path.clone(), name: name_of(path), bytes: image.read(file)? });
     }
     Ok(ModuleSet { release: kernel_release.to_string(), modules, builtin: built, dep })
-}
-
-/// Whether `s` is one part of a path: not empty, `.` or `..`, and with no
-/// `/` and no NUL.
-fn is_part(s: &str) -> bool {
-    !s.is_empty() && s != "." && s != ".." && !s.contains(['/', '\0'])
 }
 
 /// The directory of the release: the first of [`RELEASE_DIRS`] that holds
@@ -234,107 +241,4 @@ fn text<R: Read + Seek>(image: &mut Image<R>, path: &str) -> Result<Option<Strin
     };
     let bytes = image.read(&file)?;
     String::from_utf8(bytes).map(Some).map_err(|_| Fault::NotText(path.to_string()).into())
-}
-
-/// The suffixes of a module file: plain, or compressed for kmod.
-const SUFFIXES: [&str; 4] = [".ko", ".ko.gz", ".ko.xz", ".ko.zst"];
-
-/// The name of a module from its path: the file name with no suffix of
-/// [`SUFFIXES`], with `_` for `-`, as kmod compares names.
-fn name_of(path: &str) -> String {
-    let file = path.rsplit('/').next().unwrap_or(path);
-    let stem = SUFFIXES.iter().find_map(|s| file.strip_suffix(s)).unwrap_or(file);
-    stem.replace('-', "_")
-}
-
-/// The table of `modules.dep`: each path, its dependencies by index, and
-/// the index of each name. A dependency with no line of its own is a module
-/// with no dependency, as modprobe reads it.
-#[derive(Debug, Default)]
-struct Table {
-    paths: Vec<String>,
-    deps: Vec<Vec<usize>>,
-    /// Whether the path has a line of its own.
-    lined: Vec<bool>,
-    by_path: HashMap<String, usize>,
-    by_name: HashMap<String, usize>,
-}
-
-impl Table {
-    fn parse(text: &str) -> std::result::Result<Table, Fault> {
-        let mut t = Table::default();
-        for (n, line) in text.lines().enumerate() {
-            let line = line.trim();
-            if line.is_empty() {
-                continue;
-            }
-            let Some((path, rest)) = line.split_once(':') else {
-                return Err(Fault::Dep { line: n + 1, why: "no colon" });
-            };
-            let i = t.index(path.trim())?;
-            if std::mem::replace(&mut t.lined[i], true) {
-                return Err(Fault::Dep { line: n + 1, why: "a second line of one module" });
-            }
-            let deps = rest.split_ascii_whitespace().map(|d| t.index(d)).collect::<std::result::Result<Vec<_>, _>>()?;
-            t.deps[i] = deps;
-        }
-        Ok(t)
-    }
-
-    /// The index of `path`, new or known. The first path of a name keeps
-    /// the name.
-    fn index(&mut self, path: &str) -> std::result::Result<usize, Fault> {
-        if let Some(&i) = self.by_path.get(path) {
-            return Ok(i);
-        }
-        if path.starts_with('/') || !path.split('/').all(is_part) {
-            return Err(Fault::Path(path.to_string()));
-        }
-        let i = self.paths.len();
-        self.paths.push(path.to_string());
-        self.deps.push(Vec::new());
-        self.lined.push(false);
-        self.by_path.insert(path.to_string(), i);
-        self.by_name.entry(name_of(path)).or_insert(i);
-        Ok(i)
-    }
-
-    /// The load order of `roots` and of their dependencies: a walk in depth
-    /// with a stack of its own, so that a long chain does not exhaust the
-    /// stack of the thread. The dependencies of a line are taken from its
-    /// end, as modprobe loads them.
-    fn order(&self, roots: &[usize]) -> std::result::Result<Vec<usize>, Fault> {
-        const NEW: u8 = 0;
-        const OPEN: u8 = 1;
-        const DONE: u8 = 2;
-        let mut state = vec![NEW; self.paths.len()];
-        let mut order = Vec::new();
-        for &root in roots {
-            if state[root] == DONE {
-                continue;
-            }
-            state[root] = OPEN;
-            let mut stack = vec![(root, 0usize)];
-            while let Some((node, k)) = stack.last_mut() {
-                let deps = &self.deps[*node];
-                if *k < deps.len() {
-                    let d = deps[deps.len() - 1 - *k];
-                    *k += 1;
-                    match state[d] {
-                        NEW => {
-                            state[d] = OPEN;
-                            stack.push((d, 0));
-                        }
-                        OPEN => return Err(Fault::Loop(self.paths[d].clone())),
-                        _ => {}
-                    }
-                } else {
-                    state[*node] = DONE;
-                    order.push(*node);
-                    stack.pop();
-                }
-            }
-        }
-        Ok(order)
-    }
 }

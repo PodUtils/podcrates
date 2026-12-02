@@ -1,6 +1,6 @@
 [package]
 name = "pod-guest"
-description = "A disposable QEMU guest on Linux: the boot plan on KVM or TCG, a per-run overlay, a FAT16 mailbox, a cmd.exe or DOS agent, QMP, a bounded stop, a warm start from a saved state with a fingerprint and a cold fallback, the store of a base image with its pinned digest, the module set of a guest kernel from its squashfs modloop, and an empty ext4 disk in a sparse file."
+description = "A disposable QEMU guest on Linux: the boot plan on KVM or TCG, a per-run overlay, a FAT16 mailbox, a cmd.exe or DOS agent, QMP, a bounded stop, a warm start from a saved state with a fingerprint and a cold fallback, the store of a base image with its pinned digest, the module set of a guest kernel from its squashfs modloop or from the texts of a module tree, with compressed modules, and an empty ext4 disk in a sparse file."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,8 +14,13 @@ pod-core = { workspace = true }
 pod-hostprobe = { workspace = true }
 # The digest of a stored base image.
 sha2 = { workspace = true }
-# The xz blocks of a squashfs modloop, with the x86 BCJ filter.
-xz4rust = { workspace = true }
+# The xz blocks of a squashfs modloop, with the x86 BCJ filter. `std`
+# gives the reader of a `.ko.xz` module; `crc64` the check of an xz file
+# that a distribution made with the default of `xz`.
+xz4rust = { workspace = true, features = ["std", "crc64"] }
+# A `.ko.gz` and a `.ko.zst` module of a module tree, in Rust.
+flate2 = { workspace = true }
+ruzstd = { workspace = true }
 # The connect with `O_NONBLOCK` of the QMP socket, which never waits in
 # the kernel, and a socket with the queue of QEMU's monitor in the tests.
 socket2 = "0.6"

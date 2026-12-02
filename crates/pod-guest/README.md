@@ -84,7 +84,7 @@ restored at each later run in place of a boot ("The warm start", below).
 | `warm` | `fingerprint(&plan, base_digest, agent)` (`Fingerprint { qemu, cpu, firmware, base, agent, machine }`, `text()`), `qemu_version`, `host_cpu(cpuinfo)`, `machine_line(&plan)`, `stage_idle(&s, qemu_img, base, &plan, agent)`, `save(&plan, &fingerprint, dir, wait)`, `idle(&fat16)`, `restore(&s, qemu_img, &plan, agent, &request, &warm) -> (Child, Swap)`, `incoming_argv(&plan, dir)`, `start(&s, qemu_img, base, &plan, agent, &request, &warm) -> Started { child, how, swap }`, `Warm { dir, fingerprint, wait }`, `Start::{Warm, Cold(Cold)}`, `Cold::{Missing, Stale { saved, now }, Failed { why }}` (`NotFound`, `Config`, `Unavailable`), `cold(&failure)`, the file names `STATE`, `ROOT`, `MAILBOX`, `VARS`, `FINGERPRINT`, `FORMAT`, `Fingerprint::inputs()` ("The warm start") |
 | `warm::line` | the saved state of any machine line, with no `Plan`: `freeze(&Freeze { monitor, stream, transport, fallback, wait }, &mut hooks) -> Frozen { stream, goes_on }`, the trait `Stopped` (`before`, `after`; `()` does nothing), `save(&Save { monitor, stream, record, fingerprint, notes, transport, fallback, unique, wait }, &mut hooks) -> SaveEnd { saved: Result<Saved { bytes, took, transport }>, goes_on }`, `Record { transport, bytes, notes, fingerprint }` (`text`, `parse`, `note`), `RECORD`, `check(stream, record, fingerprint) -> Record`, `first_difference`, `incoming(line, transport, stream)`, `running(monitor, Option<&mut Child>, wait)`, `Transport::{File, Pipe}` (`word`, `of`, `save_uri`, `load_uri`), `Inputs` (`new`, `with`, `emulator`, `file`, `digest`, `machine`, `entries`, `text`), `cpu(accel)` ("A saved state of any machine line") |
 | `swap` | `Swap::new(&plan, token)` (`Usage` for a mailbox that is not `MailboxBus::Usb`), `Swap::restored(&plan)` (the idle mailbox of a warm restore: an empty token), `current()`, `token()`, `poll()` (the settled outcome of the current command; `None` with no command), `next(&mut monitor, &s, agent, &request)` (a new mailbox with the next volume id in the other file, then QMP `blockdev-change-medium` with `force`; `Usage` before a settled result or, after a restore, with no idle agent; `Protocol` for a refusal, and the medium stays); `settled(&fat16, token)` (the code of the token and no `WQGO.TXT`), `change_request(file)` (the device by `id`, not by the deprecated `device`; with `force`: the guest locks its medium), `mailbox_locked(query_block)` (the lock in the entry whose `qdev` is `wqmbox`), `mailbox_file(query_block)` (the file of its medium), `other_file(&plan)` (`MAILBOX.swap`) ("The next command") |
-| `modloop` | `modules(reader, kernel_release, names) -> ModuleSet` (`release`, `modules`: each `Module { path, name, bytes }` in load order, `builtin`, `dep`, `size()`), `Fault`, `fault(&failure)`, `MAX_SET`, `RELEASE_DIRS` |
+| `modloop` | `modules(reader, kernel_release, names) -> ModuleSet` (`release`, `modules`: each `Module { path, name, bytes }` in load order, `builtin`, `dep`, `size()`), `Fault`, `fault(&failure)`, `MAX_SET`, `RELEASE_DIRS`; the module tree: `closure(dep, builtin, config, &wants) -> Closure` (`load`: each `Load { name, path }` in load order, `builtin`, `missing`: each `Missing { name, by, symbol, config }`), `Tree::parse(dep, builtin, config)` with `closure`, `have(name) -> Have`, `config(symbol)`, `Want::need(name, by)`, `Want::optional(name, by)`, `Want::with_symbol`, `symbol(name)`, `read_module(path)`, `read_module_within(path, max)`, `decompress(name, raw, max)`, `MAX_MODULE`, `name_of(path)`, `SUFFIXES` ("The module tree") |
 | `ext4` | `write_empty(&file, bytes, &names)` (an empty file gets the length `bytes` and the metadata of an empty ext4 file system; the rest stays holes), `Names { uuid, hash_seed, label }` (`Names::random(label)`, `Names::from_entropy(&mut entropy, label)`: a version 4 UUID and a hash seed), `Layout::of(bytes)` (`blocks`, `groups`, `inodes_per_group`, `gdt_blocks`, `itable_blocks`, `free_blocks()`, `inodes()`, `group_start(g)`, `group_blocks(g)`, `overhead(g)`, `block_bitmap(g)`, `inode_table(g)`), `Layout::fit(data, inodes)`, `write_heads(&file, &layout, &names, &counts, now)` with `Counts { free_blocks, free_inodes, dirs }`, `bitmap(used, valid)`, `has_super(group)`, `BLOCK`, `BLOCKS_PER_GROUP`, `INODE_SIZE`, `FIRST_INO`, `ROOT_INO`, `MIN_BYTES`, `MAX_BYTES`, `LABEL_LEN` ("The ext4 disk") |
 | `squashfs` | `Image::open(reader)` (`superblock`, `root`, `inode(reference)`, `entries(&dir)`, `lookup(path)`, `file_at(path)`, `read(&file)`, `ids`, `export(number)`), `Superblock::parse`, `Compressor`, `Inode`, `Kind`, `Dir`, `File`, `Entry`, `listing(bytes)`, `Fault`, `fault(&failure)`, the ceilings `MAX_FILE`, `MAX_LISTING`, `MAX_LINK` |
 
@@ -356,10 +356,37 @@ checked against `bytes_used`, a name of a listing is one part of a path,
 and a ceiling holds before each allocation (a file 64 MiB, a listing 16
 MiB, a link 4 KiB, the cache of metadata 8 MiB, a set 256 MiB). Each
 failure is a `pod_core::Failure` with a cause `squashfs::Fault` or
-`modloop::Fault`: `NotFound` for a path, a release or a name that is not
+`modloop::Fault` (its text starts with `modules: `): `NotFound` for a path, a release or a name that is not
 there, `Unsupported` for a version or a compressor, `Policy` for a
 ceiling, `Usage` for a release that is not one part of a path, `Protocol`
 for the rest.
+
+## The module tree
+
+A guest that boots the kernel of an image takes its modules from the
+`/lib/modules/RELEASE` of the image. The caller reads the texts and calls
+`modloop::closure(dep, Some(builtin), config, &wants)`, with
+`Want::need("virtio_blk", "the root disk")` for each driver:
+
+* A driver is a module when `modules.dep` lists it, built in when
+  `modules.builtin` lists it or the config sets its symbol to `y`, and
+  missing otherwise. `load` has the modules in the order of the modloop
+  (each dependency before its dependents, each one time); `builtin` has
+  the built-in drivers of the list; `missing` has each missing driver one
+  time, with each `by` that needs it, its symbol (`symbol(name)`, or
+  `Want::with_symbol`) and its value in the config (`n` when the config
+  does not set it). `Missing` shows as `ext4 (CONFIG_EXT4_FS is not set)
+  for the root disk`. An optional driver (`Want::optional`) is loaded
+  when it is a module and is never missing.
+* The faults of the texts are those of the modloop: a loop, a line with
+  no colon, a second line of one module, a path out of the release.
+* `read_module(path)` gives the bytes of a `.ko`, `.ko.gz`, `.ko.xz`
+  (crc32 or crc64 check) or `.ko.zst`, decompressed, so that the guest
+  kernel needs no decompressor. The file and its bytes decompressed are
+  each at most `MAX_MODULE` (64 MiB): more is `Fault::ModuleTooLarge`,
+  class `Policy`; bytes that do not decompress are `Fault::Module`, class
+  `Protocol`. `decompress(name, raw, max)` takes bytes that the caller
+  read from an archive.
 
 ## The ext4 disk
 
