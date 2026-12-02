@@ -1,0 +1,120 @@
+# The static Node.js 26.14.0 of PodUtils/static-pkgs (MIT, with the
+# licences of its parts in NAME.components.txt): the release node-26.14.0
+# builds the upstream source node-v26.14.0.tar.xz of nodejs.org (an asset,
+# with SHASUMS256.txt and its signature) as a static-pie ELF for an x86_64
+# (amd64) and an arm64 Linux host. Its V8 has JSPI and memory64 of
+# WebAssembly with no flag. It is the runtime of the unkernel tier of podvm
+# (`--podvm-tier=unkernel`, PodUtils/podvm#720). Each archive holds
+# ./bin/node. The release attests each asset (SLSA provenance of its release
+# workflow on main, the asset node-26.14.0.attestation.jsonl).
+id = "static-pkgs-node"
+kind = "tool"
+party = "PodUtils"
+about = "The static Node.js 26.14.0 for an x86_64 or an arm64 Linux host in the release node-26.14.0 of PodUtils/static-pkgs"
+
+[[endpoint]]
+name = "node-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/node-26.14.0/node-26.14.0-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/node-26.14.0", read = 2026-12-02, note = "Node.js 26.14.0 for an x86_64 host: the runtime of the unkernel tier of podvm (PodUtils/podvm#720)" }
+
+[[endpoint]]
+name = "node-arm64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/node-26.14.0/node-26.14.0-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/node-26.14.0", read = 2026-12-02, note = "Node.js 26.14.0 for an arm64 host: the runtime of the unkernel tier of podvm (PodUtils/podvm#720)" }
+
+[[fact]]
+name = "version"
+value = "26.14.0"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/node-26.14.0", read = 2026-12-02, note = "the release builds the upstream source node-v26.14.0.tar.xz of nodejs.org, an asset of the release with SHASUMS256.txt and its signature" }
+
+[[fact]]
+name = "release"
+value = "node-26.14.0"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/node-26.14.0", read = 2026-12-02, note = "published 2026-12-02 by the run 46859799431 of release.yml from main at a6726603 (the attestation node-26.14.0.attestation.jsonl)" }
+
+[[fact]]
+name = "v8"
+value = "14.6.202.34-node.58"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/download/node-26.14.0/node-26.14.0-linux-amd64.features.txt", read = 2026-12-02, note = "the asset NAME.features.txt of each host: the same bytes for amd64 and arm64" }
+
+[[fact]]
+name = "jspi"
+value = true
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/download/node-26.14.0/node-26.14.0-linux-amd64.features.txt", read = 2026-12-02, note = "JavaScript Promise Integration of WebAssembly with no flag: jspi yes" }
+
+[[fact]]
+name = "memory64"
+value = true
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/download/node-26.14.0/node-26.14.0-linux-amd64.features.txt", read = 2026-12-02, note = "the 64-bit memory of WebAssembly with no flag: memory64 yes" }
+
+[[fact]]
+name = "node-amd64-sha256"
+value = "ebfdae118502340fc5d99c6cf0696e782f6d7a96c3f31e470179a9fcf00f611d"
+source = { measured = "the SHA-256 of the archive at the endpoint node-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+
+[[fact]]
+name = "node-amd64-bytes"
+value = 46173135
+unit = "bytes"
+source = { measured = "the length of the archive at the endpoint node-amd64", read = 2026-12-02 }
+
+[[fact]]
+name = "node-amd64-member"
+value = "./bin/node"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+
+[[fact]]
+name = "node-amd64-bin-sha256"
+value = "20b3a25f8b75db3f17da5d62cec2b1d232f59d8b5964522c444666f404b798ab"
+source = { measured = "the SHA-256 of the member ./bin/node", read = 2026-12-02, note = "a static-pie ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh); it holds the text v26.14.0" }
+
+[[fact]]
+name = "node-amd64-bin-bytes"
+value = 124142352
+unit = "bytes"
+source = { measured = "the length of the member ./bin/node", read = 2026-12-02 }
+
+[[fact]]
+name = "node-arm64-sha256"
+value = "4b9cdbd7ef6756a5196b3220f4df9d75a0bad1dd408c7f1d6c5ba2fcb989bf7d"
+source = { measured = "the SHA-256 of the archive at the endpoint node-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+
+[[fact]]
+name = "node-arm64-bytes"
+value = 46249955
+unit = "bytes"
+source = { measured = "the length of the archive at the endpoint node-arm64", read = 2026-12-02 }
+
+[[fact]]
+name = "node-arm64-member"
+value = "./bin/node"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+
+[[fact]]
+name = "node-arm64-bin-sha256"
+value = "b154952d66ac18632232bbf5ba38ed247bc726a55dd676718b388c9f97c508de"
+source = { measured = "the SHA-256 of the member ./bin/node", read = 2026-12-02, note = "a static-pie ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh); it holds the text v26.14.0" }
+
+[[fact]]
+name = "node-arm64-bin-bytes"
+value = 120062800
+unit = "bytes"
+source = { measured = "the length of the member ./bin/node", read = 2026-12-02 }
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "node-amd64"
+fact = "node-amd64-sha256"
+length = "node-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "node-arm64"
+fact = "node-arm64-sha256"
+length = "node-arm64-bytes"

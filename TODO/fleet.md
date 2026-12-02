@@ -11177,7 +11177,7 @@ sh scripts/plant-each.sh actions-workflow-call-output-error-stalls
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11208,3 +11208,7 @@ cargo test -p pod-release --all-features
 python3 -I scripts/release-index.py --self-test
 python3 -I scripts/check-schemas.py
 ```
+
+## Done
+
+2026-12-02, commits `a216693`, `589d665` and the schema commit `99c953d`. `valid_tag` of `crates/pod-release/src/version.rs` takes `NAME-VERSION` (`^[a-z][a-z0-9-]*-[0-9][0-9A-Za-z.+-]*$`) beside `vVERSION`, at most 64 characters and no `..`; `Index::check`, `verify --tag`, `tags_of_api` and `tags_of_atom` follow it. `Index::signed_as` is unchanged; `Version::of_tag` stays `vVERSION`, so the self-update takes no tag of static-pkgs (call C1052). `TAG` of `scripts/release-index.py` is a full match of the two forms (a line end after a tag no longer passes, a fix in place). `schemas/release-index.v1.schema.json`: the `pattern` of `version` has the second form and `maxLength` 64; `schemas/CHANGES.md` has the row `added` of `next`. Tests: `version::tests::a_tag_of_static_pkgs_is_a_tag`, `index::tests::an_index_of_a_tag_of_static_pkgs_is_read` (the schema, `read` and `signed_as` at `refs/tags/qemu-11.1.3.1`), the self-test of `release-index.py` (three tags of static-pkgs, four bad tags), `check-schemas.py` (13 schemas agree), and the plant `release-t1861-named-tag-refused`.

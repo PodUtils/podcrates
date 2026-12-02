@@ -141,6 +141,12 @@ mv "$t/p2" "$t/p2.off"
 check "a failed read of a page gives no comments" "$(pages | wc -c) $(pages > /dev/null || echo failed)" "0 failed"
 
 issue "$reply"
+# The usage and the errors name OWNER/NAME#N (PodUtils/podvm#723).
+run wait_reply PodUtils/podcrates
+check "wait with no #N names OWNER/NAME#N" "$code $(cat "$t/err")" "64 test-machine: wait: give OWNER/NAME#N"
+run wait_reply PodUtils/podcrates#x
+check "wait with no number names OWNER/NAME#N" "$code $(cat "$t/err")" "64 test-machine: wait: give OWNER/NAME#N, not PodUtils/podcrates#x"
+check "the script names no OWNER/REPO" "$(grep -c 'OWNER/REPO' "$here/test-machine.sh")" 0
 run wait_reply PodUtils/podcrates#7
 check "wait: Ready is exit 0 with the block" "$code $(sed -n 3p "$t/out")" "0 name: eph-1-ab"
 check "wait: the ignored fields go to stderr" "$(grep -c 'ignored: arch' "$t/err")" 1

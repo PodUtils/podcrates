@@ -31,8 +31,12 @@ pub struct Index {
     /// The repository of the product, `OWNER/REPO`.
     #[cfg_attr(any(test, feature = "schema"), schemars(regex(pattern = r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")))]
     pub project: String,
-    /// The tag of the release, as `v0.77.0`.
-    #[cfg_attr(any(test, feature = "schema"), schemars(regex(pattern = r"^[v0-9][0-9A-Za-z.+-]{0,63}$")))]
+    /// The tag of the release, as `v0.77.0`, or `NAME-VERSION` of
+    /// static-pkgs, as `qemu-11.1.3.1`: at most 64 characters, no `..`.
+    #[cfg_attr(
+        any(test, feature = "schema"),
+        schemars(regex(pattern = r"^([v0-9][0-9A-Za-z.+-]*|[a-z][a-z0-9-]*-[0-9][0-9A-Za-z.+-]*)$"), length(max = 64))
+    )]
     pub version: String,
     /// The time of the release in UTC, `YYYY-MM-DDTHH:MM:SSZ`.
     #[cfg_attr(

@@ -105,7 +105,8 @@ fn each_sum_of_a_guest_image_is_a_sha256() {
             "fedora-virtio-win",
             "freedos-image",
             "microsoft-validationos",
-            "microsoft-windows-eval"
+            "microsoft-windows-eval",
+            "podos-kernels"
         ]
     );
     for id in ids {
@@ -232,35 +233,36 @@ fn the_archive_of_wasmtime_holds_the_pins_of_podvm() {
     assert_eq!(w.int("bin-bytes"), Some(67_964_264));
 }
 
-/// The static QEMU of podvm's store (PodUtils/podvm#389, PodUtils/podvm#618):
-/// QEMU 11.1.3 of PodUtils/static-pkgs, which migrates an NVMe device (the
-/// warm save of the plan line, T-1035) and holds the fix of the
-/// use-after-free of `address_space_translate_for_iotlb`; each archive and
-/// each binary in it by its SHA-256 and its length.
+/// The static QEMU of podvm's store (PodUtils/podvm#389, PodUtils/podvm#618,
+/// PodUtils/podvm#720): QEMU 11.1.3 of the release `qemu-11.1.3.1` of
+/// PodUtils/static-pkgs, which migrates an NVMe device (the warm save of the
+/// plan line, T-1035) and holds the fix of the use-after-free of
+/// `address_space_translate_for_iotlb`; each archive and each binary in it by
+/// its SHA-256 and its length, and `qboot.rom` in the data archive.
 #[test]
 fn the_static_qemu_is_11_1_3_with_the_migration_of_nvme() {
     let q = service("static-pkgs-qemu");
     assert_eq!(q.party(), "PodUtils");
     assert_eq!(q.text("version"), Some("11.1.3"));
-    assert_eq!(q.text("release"), Some("qemu-11.1.3"));
+    assert_eq!(q.text("release"), Some("qemu-11.1.3.1"));
     assert_eq!(q.text("nvme-commit"), Some("9d378cab537d70d9e02edc11ff6ded7266c1078e"));
     assert_eq!(q.text("fix-commit"), Some("2865bf1c5795371ef441e9029bc22566ccff8299"));
-    let base = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3/";
+    let base = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/";
     // The name of an endpoint is a word: `_` becomes `-`.
     for (file, sha, bytes, bin_sha, bin_bytes) in [
         (
             "qemu-system-x86_64",
-            "368da02758b8b474448a7a37fed601256ec9cd7e11c09656dbb85276e778c888",
-            6_814_799,
-            "5b5c3a2c181ae3381d1881d615ab923ec1ae35188d0274246ef14863b71c14d4",
-            33_571_760,
+            "041d603c42f1b0de859393f017f9a15d6482060e3c0223af8e37172103b9293e",
+            6_825_228,
+            "824a1fa841f2a5702d8720d93eb2d696f88f4d9c8f4379e0de677fa774a5919c",
+            33_657_776,
         ),
         (
             "qemu-system-aarch64",
-            "d8a2cd808f1a16c59be6805aef1bbe24d9dce45b66da49c18d6af3f52e735eb4",
-            8_211_695,
-            "9fba494bd2b25efa022b36d056b840c3c00901d3a65152ed54595e844e98b678",
-            38_909_904,
+            "39dc93ab318bdbbd1dba775f50a8f9c8eef596968bbbf6fccaf6980513a3a9e1",
+            8_223_102,
+            "79e259a90ca027dc897e21138066a568661e45aa8dbb7742f8b812bd6e52940d",
+            38_991_824,
         ),
         (
             "qemu-img",
@@ -273,7 +275,7 @@ fn the_static_qemu_is_11_1_3_with_the_migration_of_nvme() {
         let name = file.replace('_', "-");
         let e = q.endpoint(&name).unwrap();
         assert_eq!(e.host(), "github.com");
-        assert_eq!(e.path(), Some(format!("{base}{file}-11.1.3-linux-amd64.tar.gz").as_str()), "{name}");
+        assert_eq!(e.path(), Some(format!("{base}{file}-11.1.3.1-linux-amd64.tar.gz").as_str()), "{name}");
         assert_eq!(q.text(&format!("{name}-sha256")), Some(sha), "{name}");
         assert_eq!(q.int(&format!("{name}-bytes")), Some(bytes), "{name}");
         assert_eq!(q.text(&format!("{name}-member")), Some(format!("./bin/{file}").as_str()), "{name}");
@@ -281,11 +283,111 @@ fn the_static_qemu_is_11_1_3_with_the_migration_of_nvme() {
         assert_eq!(q.int(&format!("{name}-bin-bytes")), Some(bin_bytes), "{name}");
     }
     let data = q.endpoint("data").unwrap();
-    assert_eq!(data.path(), Some(format!("{base}qemu-data-11.1.3-linux-amd64.tar.gz").as_str()));
-    assert_eq!(q.text("data-sha256"), Some("b11bff496ff7e345c9e4931306ccc3074e55d5eeb62d4a25f9efb70a3500f66e"));
-    assert_eq!(q.int("data-bytes"), Some(18_171_081));
+    assert_eq!(data.path(), Some(format!("{base}qemu-data-11.1.3.1-linux-amd64.tar.gz").as_str()));
+    assert_eq!(q.text("data-sha256"), Some("53208302ba2b5de795e4a8537456f1a5ad1477b8a68d801cc19316d584b6a52e"));
+    assert_eq!(q.int("data-bytes"), Some(18_171_657));
+    assert_eq!(q.text("qboot-member"), Some("./share/qemu/qboot.rom"));
+    assert_eq!(q.text("qboot-sha256"), Some("9b9dfc6c25740d6225625570d71cab6805cc9216e68c8932e343266daaeb8c4b"));
+    assert_eq!(q.int("qboot-bytes"), Some(65_536));
+    assert_eq!(q.endpoints().len(), 4, "scripts/ci/static-qemu.sh fetches each endpoint into one bin/");
     assert!(pod_services::get("hermeticbuild-qemu").is_none(), "QEMU 11.0.0 cannot save an NVMe device");
     assert!(pod_services::get("pkgforge-qemu").is_none(), "QEMU 9.2.0 has no fix of the use-after-free");
+}
+
+/// Each endpoint of a service of `qemu-11.1.3.1` for a host (`-amd64`,
+/// `-arm64`): the archive of the release, its SHA-256 and length, its member
+/// `./bin/NAME`, and the SHA-256 and the length of the binary.
+fn holds_each_host(id: &str, files: &[&str]) {
+    let s = service(id);
+    assert_eq!(s.text("release"), Some("qemu-11.1.3.1"), "{id}");
+    assert_eq!(s.text("version"), Some("11.1.3"), "{id}");
+    let mut names = Vec::new();
+    for host in ["amd64", "arm64"] {
+        for file in files {
+            let name = format!("{}-{host}", file.replace('_', "-"));
+            let e = s.endpoint(&name).unwrap_or_else(|| panic!("{id}: no endpoint {name}"));
+            let path =
+                format!("/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/{file}-11.1.3.1-linux-{host}.tar.gz");
+            assert_eq!((e.host(), e.path()), ("github.com", Some(path.as_str())), "{name}");
+            assert!(s.text(&format!("{name}-sha256")).is_some_and(is_sha256), "{name}");
+            assert!(s.int(&format!("{name}-bytes")).is_some_and(|b| b > 1_000_000), "{name}");
+            assert_eq!(s.text(&format!("{name}-member")), Some(format!("./bin/{file}").as_str()), "{name}");
+            assert!(s.text(&format!("{name}-bin-sha256")).is_some_and(is_sha256), "{name}");
+            assert!(s.int(&format!("{name}-bin-bytes")).is_some_and(|b| b > 3_000_000), "{name}");
+            names.push(name);
+        }
+    }
+    assert_eq!(s.endpoints().iter().map(|e| e.name()).collect::<Vec<_>>(), names, "{id}");
+}
+
+/// PodUtils/podvm#720: the 9 qemu-user emulators and the 4 emulators of the
+/// foreign guests, each for an amd64 and an arm64 host, with the pins of two
+/// of them.
+#[test]
+fn the_qemu_user_and_the_foreign_guests_have_each_host() {
+    let user = ["qemu-aarch64", "qemu-arm", "qemu-i386", "qemu-loongarch64", "qemu-ppc64", "qemu-ppc64le"];
+    let user = [&user[..], &["qemu-riscv64", "qemu-s390x", "qemu-x86_64"]].concat();
+    holds_each_host("static-pkgs-qemu-user", &user);
+    let system = ["qemu-system-riscv64", "qemu-system-loongarch64", "qemu-system-ppc64", "qemu-system-s390x"];
+    holds_each_host("static-pkgs-qemu-system", &system);
+    let u = service("static-pkgs-qemu-user");
+    assert_eq!(
+        u.text("qemu-aarch64-arm64-sha256"),
+        Some("ca4ebed84b463f552103631801e777987347d070a3b4698e0a6a2f944adb5486")
+    );
+    assert_eq!(u.int("qemu-aarch64-arm64-bytes"), Some(2_128_328));
+    let g = service("static-pkgs-qemu-system");
+    assert_eq!(
+        g.text("qemu-system-loongarch64-amd64-sha256"),
+        Some("3a122323d56ac1a6e49e3d4287eece4bca85a9aa9b8e9919ef21c918dc9bfe7a")
+    );
+    assert_eq!(g.int("qemu-system-loongarch64-amd64-bytes"), Some(6_037_300));
+}
+
+/// PodUtils/podvm#720: the static Node.js 26.14.0 of the unkernel tier, with
+/// JSPI and memory64 of WebAssembly, for each host.
+#[test]
+fn the_static_node_is_26_14_0_for_each_host() {
+    let n = service("static-pkgs-node");
+    assert_eq!(n.text("version"), Some("26.14.0"));
+    assert_eq!(n.text("release"), Some("node-26.14.0"));
+    assert_eq!(n.bool("jspi"), Some(true));
+    assert_eq!(n.bool("memory64"), Some(true));
+    for (host, sha, bytes) in [
+        ("amd64", "ebfdae118502340fc5d99c6cf0696e782f6d7a96c3f31e470179a9fcf00f611d", 46_173_135),
+        ("arm64", "4b9cdbd7ef6756a5196b3220f4df9d75a0bad1dd408c7f1d6c5ba2fcb989bf7d", 46_249_955),
+    ] {
+        let name = format!("node-{host}");
+        let path = format!("/PodUtils/static-pkgs/releases/download/node-26.14.0/node-26.14.0-linux-{host}.tar.gz");
+        assert_eq!(n.endpoint(&name).unwrap().path(), Some(path.as_str()));
+        assert_eq!(n.text(&format!("{name}-sha256")), Some(sha));
+        assert_eq!(n.int(&format!("{name}-bytes")), Some(bytes));
+        assert_eq!(n.text(&format!("{name}-member")), Some("./bin/node"));
+        assert!(n.text(&format!("{name}-bin-sha256")).is_some_and(is_sha256));
+    }
+}
+
+/// PodUtils/podvm#720: the kernels of podos for the unkernel, TCG and PVM
+/// guests, each file by its SHA-256 and its length.
+#[test]
+fn the_kernels_of_podos_are_of_one_release() {
+    let k = service("podos-kernels");
+    let release = "kernels-20261202-656c3b3";
+    assert_eq!(k.text("release"), Some(release));
+    assert_eq!(k.text("commit"), Some("656c3b331462925690215ca929b07d8af811a496"));
+    let files = ["unkernel.wasm", "alpine.erofs", "debian.erofs", "distros.json", "tcg-arm64-Image"];
+    let files = [&files[..], &["tcg-riscv64-Image", "tcg-loongarch64-vmlinux", "tcg-ppc64le-vmlinux"]].concat();
+    let files = [&files[..], &["tcg-s390x-bzImage", "pvm-guest-vmlinux", "pvm-guest-bzImage"]].concat();
+    for file in &files {
+        let name = file.replace('.', "-").to_lowercase();
+        let path = format!("/PodUtils/podos/releases/download/{release}/{file}");
+        assert_eq!(k.endpoint(&name).unwrap().path(), Some(path.as_str()), "{name}");
+        assert!(k.text(&format!("{name}-sha256")).is_some_and(is_sha256), "{name}");
+        assert!(k.int(&format!("{name}-bytes")).is_some_and(|b| b > 0), "{name}");
+    }
+    assert_eq!(k.endpoints().len(), files.len());
+    assert_eq!(k.text("debian-erofs-sha256"), Some("3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450"));
+    assert_eq!(k.int("pvm-guest-bzimage-bytes"), Some(16_238_080));
 }
 
 /// The aarch64 netboot of Alpine for podvm's arm64 guest

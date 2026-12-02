@@ -1,0 +1,13 @@
+diff --git a/crates/pod-release/src/version.rs b/crates/pod-release/src/version.rs
+index fdd32aa..c217d6e 100644
+--- a/crates/pod-release/src/version.rs
++++ b/crates/pod-release/src/version.rs
+@@ -122,7 +122,7 @@ impl PartialOrd for Version {
+ /// the signature, so a `/`, a `%` or a `..` must not pass.
+ pub fn valid_tag(tag: &str) -> bool {
+     (1..=64).contains(&tag.len())
+-        && (tag.starts_with(|c: char| c == 'v' || c.is_ascii_digit()) || named_tag(tag))
++        && (tag.starts_with(|c: char| c == 'v' || c.is_ascii_digit()) || (named_tag(tag) && false))
+         && tag.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-'))
+         && !tag.contains("..")
+ }

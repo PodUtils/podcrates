@@ -6,11 +6,11 @@
 #   sh scripts/test-machine.sh request [--size s|m|l|xl] [--kind container|vm]
 #       [--docker yes|no] [--ttl 2h] [--kvm required|not-required]
 #       [--setup vanilla|basic|full] [--user root|user] [--disk 40G]
-#       [--repo OWNER/REPO@REF] [--key FILE.pub]... [--field NAME=VALUE]...
-#       [--open OWNER/REPO] PURPOSE...
-#   sh scripts/test-machine.sh wait OWNER/REPO#N [--timeout SECONDS]
-#   sh scripts/test-machine.sh send OWNER/REPO#N COMMAND [ARGUMENT...]
-#   sh scripts/test-machine.sh release OWNER/REPO#N [--timeout SECONDS]
+#       [--repo OWNER/NAME@REF] [--key FILE.pub]... [--field NAME=VALUE]...
+#       [--open OWNER/NAME] PURPOSE...
+#   sh scripts/test-machine.sh wait OWNER/NAME#N [--timeout SECONDS]
+#   sh scripts/test-machine.sh send OWNER/NAME#N COMMAND [ARGUMENT...]
+#   sh scripts/test-machine.sh release OWNER/NAME#N [--timeout SECONDS]
 #   sh scripts/test-machine.sh ssh [--user] NAME [COMMAND...]
 #   sh scripts/test-machine.sh --self-test   (scripts/test-machine-test.sh)
 #
@@ -347,13 +347,13 @@ for c in data:
 heads() { printf '%s\n' "$out" | grep -v '^	' | grep . || true; }
 show() { printf '%s\n' "$out" | awk -v id="$1" -F '\t' '$1 != "" { on = ($1 == id) } on { print $2 }'; }
 
-# OWNER/REPO#N, then [--timeout SECONDS]: sets repo, n and limit.
+# OWNER/NAME#N, then [--timeout SECONDS]: sets repo, n and limit.
 target() {
     cmd=$1 limit=$2
     shift 2
-    case ${1:-} in ?*/?*#*) ;; *) bad "$cmd: give OWNER/REPO#N" ;; esac
+    case ${1:-} in ?*/?*#*) ;; *) bad "$cmd: give OWNER/NAME#N" ;; esac
     repo=${1%#*} n=${1##*#}
-    case $n in '' | *[!0-9]*) bad "$cmd: give OWNER/REPO#N, not $1" ;; esac
+    case $n in '' | *[!0-9]*) bad "$cmd: give OWNER/NAME#N, not $1" ;; esac
     shift
     case $#-${1:-} in
         0-) ;;
@@ -421,7 +421,7 @@ on_answer() {
 # Post a command of the fleet as the first line of a comment, then wait
 # for its answer.
 send() {
-    [ "$#" -ge 2 ] || bad "send: give OWNER/REPO#N and a command: extend, status, key, reboot, restart, reset or retry"
+    [ "$#" -ge 2 ] || bad "send: give OWNER/NAME#N and a command: extend, status, key, reboot, restart, reset or retry"
     ref=$1 word=$2
     shift 2
     case $word in
