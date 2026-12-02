@@ -252,6 +252,7 @@ mod tests {
         let offer = Offer { max_session_bytes: Some(cap), ..Offer::default() };
         let fit = offer.fit(pod_session::Settings::default());
         assert!(fit.move_bytes < offer.move_bytes(), "a smaller move: {}", fit.move_bytes);
+        assert_eq!(fit.move_bytes, 120_506, "the cap less the bound of a window of 32 KiB");
         assert_eq!(fit.window, offer.window(), "the window of an eighth");
         assert!(fit.under_cap(cap).is_ok(), "{:?}", fit.under_cap(cap).err());
         let tiny = Offer { max_session_bytes: Some(64 << 10), ..Offer::default() };

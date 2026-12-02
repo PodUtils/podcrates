@@ -1,6 +1,7 @@
 //! The chunk of a node's frames on a slow link (PodUtils/podssh#369,
-//! T-1694), offline: `serve` over a stand-in link of 1 Mbit/s each way,
-//! against a scripted relay as in `reverse_fair.rs`, under a paused clock.
+//! T-1694), offline: `serve` against a scripted relay as in
+//! `reverse_fair.rs` that reads the node's socket at 1 Mbit/s, under a
+//! paused clock.
 //! The relay takes a frame whole, so a key's echo at the start of a large
 //! frame waits for the rest of it. The local side writes an echo of one
 //! byte and 63 KiB of bulk at once: with the default chunk of
@@ -18,7 +19,7 @@ use pod_relay::reverse::{Handler, Opening, SessionId, Settings, serve};
 use pod_session::SLOW_CHUNK;
 use pod_ws::frame::{self, Frame, Role};
 use pod_ws::session::RelaySession;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, ReadHalf, WriteHalf};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
@@ -55,21 +56,6 @@ impl Handler for Local {
     }
 }
 
-/// One way of the stand-in link: the bytes of `from` go to `to` a slice at a
-/// time, each after its time on the link.
-async fn slow(mut from: ReadHalf<DuplexStream>, mut to: WriteHalf<DuplexStream>) {
-    let mut buf = vec![0u8; SLICE];
-    while let Ok(n) = from.read(&mut buf).await {
-        if n == 0 {
-            return;
-        }
-        tokio::time::sleep(BYTE_TIME * n as u32).await;
-        if to.write_all(&buf[..n]).await.is_err() {
-            return;
-        }
-    }
-}
-
 /// The relay's side of the socket.
 struct Relay {
     peer: DuplexStream,
@@ -82,7 +68,8 @@ impl Relay {
         self.peer.write_all(&frame::encode(&frame, Role::Server, [0; 4])).await.unwrap();
     }
 
-    /// The node's next frame other than a Ping.
+    /// The node's next frame other than a Ping, read a slice at a time,
+    /// each after its time on a link of 1 Mbit/s.
     async fn next(&mut self) -> Frame {
         let read = tokio::time::timeout(LIMIT, async {
             loop {
@@ -93,10 +80,11 @@ impl Relay {
                     }
                     continue;
                 }
-                let mut chunk = vec![0u8; 64 * KIB];
-                let n = self.peer.read(&mut chunk).await.unwrap();
+                let mut slice = [0u8; SLICE];
+                let n = self.peer.read(&mut slice).await.unwrap();
                 assert!(n > 0, "the node closed the stream");
-                self.buf.extend_from_slice(&chunk[..n]);
+                tokio::time::sleep(BYTE_TIME * n as u32).await;
+                self.buf.extend_from_slice(&slice[..n]);
             }
         });
         read.await.expect("a node frame in time")
@@ -107,12 +95,7 @@ impl Relay {
 /// node's frame of the echo at the relay, with `chunk`; and the largest
 /// payload of a frame of the session.
 async fn echo_behind_bulk(chunk: usize) -> (Duration, usize) {
-    let (client, near) = tokio::io::duplex(256 * KIB);
-    let (far, peer) = tokio::io::duplex(256 * KIB);
-    let (near_r, near_w) = tokio::io::split(near);
-    let (far_r, far_w) = tokio::io::split(far);
-    tokio::spawn(slow(near_r, far_w));
-    tokio::spawn(slow(far_r, near_w));
+    let (client, peer) = tokio::io::duplex(256 * KIB);
     let handler = Local::default();
     let ends = handler.ends.clone();
     let settings = Settings { ping_every: Duration::from_secs(60), pings_allowed: 3, chunk, ..Settings::default() };
