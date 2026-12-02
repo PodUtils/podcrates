@@ -7553,7 +7553,7 @@ The job `workflows` of `ci.yml` passes with the step.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7590,6 +7590,17 @@ advisory: 5.1.0 or later.
 ```sh
 cargo deny --locked check advisories
 ```
+
+## Done
+
+2026-12-02, commit this one. `cargo update -p curve25519-dalek@5.0.0`
+gives 5.1.0. No 4.x release has the fix: `deny.toml` ignores
+RUSTSEC-2026-0620 for 4.1.3 (held by `ed25519-dalek` 2.2.0, `crypto_box`
+0.9.1 and `spake2` 0.4.0), because no build of podcrates turns the
+AVX-512 backend on. T-1720 removes the ignore. `cargo update -p snow`
+(0.10.0 to 0.10.3) also fixes RUSTSEC-2026-0626, which made the same
+check fail. The test is `.github/workflows/deny.yml`: its command
+`cargo deny --locked check advisories` passes.
 
 # T-1658: `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner
 
@@ -7666,3 +7677,44 @@ mirror goes). Read `scripts/fetch-zig.sh` for a use of that mirror.
 ```sh
 python3 -I scripts/check-zig-mirrors.py
 ```
+
+# T-1720: Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5
+
+**Source:** T-1657.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+No 4.x release of `curve25519-dalek` has the fix of RUSTSEC-2026-0620
+(5.1.0 has it). `deny.toml` ignores the advisory for 4.1.3. Three crates
+hold 4.1.3: `ed25519-dalek` 2.2.0 (the workspace pins version 2, T-779),
+`crypto_box` 0.9.1 (`pod-derp`) and `spake2` 0.4.0 (`pod-wormhole`).
+
+## Premise
+
+- Measured (2026-12-02): `cargo tree -i curve25519-dalek@4.1.3
+  --workspace --all-features -e normal --depth 1` names these three
+  crates.
+- Read: `.cargo/config.toml`, the workflows and the scripts set no
+  `target-cpu=native` and no `curve25519_dalek_backend` cfg.
+- Not measured: a release of `crypto_box` or `spake2` on dalek 5.
+
+## Approach
+
+Do T-779 (`ed25519-dalek` 3). Move `crypto_box` and `spake2` to a release
+on dalek 5, or replace each with a crate on dalek 5. Remove the ignore of
+RUSTSEC-2026-0620 from `deny.toml`.
+
+## Prove
+
+```sh
+cargo tree -i curve25519-dalek@4.1.3 --workspace --all-features
+cargo deny --locked check advisories
+```
+
+The first command names no package. The second passes with no ignore of
+RUSTSEC-2026-0620.

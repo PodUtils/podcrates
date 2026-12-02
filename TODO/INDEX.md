@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1164 entries: 217 open, 31 partial, 6 blocked, 910 done.**
+**1165 entries: 217 open, 31 partial, 6 blocked, 911 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 9 | 9 | 0 | 261 | 279 |
-| P2 | 109 | 11 | 4 | 485 | 609 |
+| P1 | 8 | 9 | 0 | 262 | 279 |
+| P2 | 110 | 11 | 4 | 485 | 610 |
 | P3 | 99 | 11 | 2 | 162 | 274 |
-| **All** | 217 | 31 | 6 | 910 | 1164 |
+| **All** | 217 | 31 | 6 | 911 | 1165 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1171,7 +1171,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1654](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `ns_tmpfs::tests::an_entry_that_cannot_mount_refuses_a_tmpfs_by_name` unwraps `Errno(38)` in the emulated nightly jobs |
 | [T-1655](fleet.md) | P2 | S | M8 | defect | open | `pod-manual`: `pager::tests::pager_false_writes_the_text_with_no_pager_after_one_line` writes no text in the i686 nightly job |
 | [T-1656](podvm.md) | P1 | S | M6 | defect | open | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
-| [T-1657](upkeep.md) | P1 | S | M5 | defect | open | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
+| [T-1657](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
 | [T-1658](upkeep.md) | P1 | M | M5 | chore | open | `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner |
 | [T-1659](upkeep.md) | P2 | S | M5 | chore | open | `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org |
 | [T-1660](services.md) | P2 | S | M5 | defect | open | `services.yml`: `hostc` now holds `PROTOCOL_VERSION = 6`; the watch holds 5 |
@@ -1211,3 +1211,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
 | [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
 | [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
+| [T-1720](upkeep.md) | P2 | M | M5 | chore | open | Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5 |
