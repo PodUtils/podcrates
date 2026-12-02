@@ -63,6 +63,12 @@ file a328e8d1b9962ee8b03d01e22bfeb0cbeb7b991c scripts/interop-man.sh -> scripts/
 # podssh keeps its own reader of the variables of its source, which the
 # crate's scan.rs came from, so a fix of it is a port. 843e3c5 (its crates
 # of the iroh and the Tor roads) and 1e5de58 (the source of the crate's
-# pager in its list) change only the list of podssh's sources.
-repo PodUtils/podssh 1e5de588ae2d5c1e68120ce907c352fd84b54e12
-file 4dc07575e142edbfd7f7ecefb468ea0ee80b11c2 crates/podssh-cli/src/man/facts/tests.rs -> crates/pod-manual/src/scan.rs crates/pod-manual/src/check.rs
+# pager in its list) change only the list of podssh's sources. 3d7a04a
+# (T-1750, PodUtils/podssh@T-1073) passes over the quoted words of the
+# families AF_ and CAP_ that a unit's text writes. No port: the reader of
+# the crate takes no quoted word outside a call, clap's env or a constant
+# of LISTS (a_word_of_the_form_of_a_variable_is_no_read), and a name of
+# those families that a call reads stays a read
+# (a_name_of_a_unit_s_families_that_a_call_reads_is_a_read).
+repo PodUtils/podssh 3d7a04ab4a18250a3378ee6eb5d87440510baa10
+file 62553122e2217034ef1992c512668c5a8f631811 crates/podssh-cli/src/man/facts/tests.rs -> crates/pod-manual/src/scan.rs crates/pod-manual/src/check.rs
