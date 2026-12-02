@@ -149,11 +149,13 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
         let lock = Nested { child, parent_lines: None, mount: true, host_root: false, ids: false };
         return Ok((ids.0 == 0).then_some(lock));
     }
+    // Ids that the kernel cannot map are refused for each caller, not only
+    // for uid 0.
+    let ids = plan.userns_ids.map(|_| userns_ids(plan)).transpose()?;
     let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
     if euid != 0 {
         return Ok(None);
     }
-    let ids = plan.userns_ids.map(|_| userns_ids(plan)).transpose()?;
     // The ids of the plan for uid 0 of a user namespace that is not the
     // initial one; host root keeps its ids (T-791).
     if let Some(ids) = nested_ids(ids, euid, || read("uid_map"))? {

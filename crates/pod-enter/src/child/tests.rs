@@ -22,10 +22,31 @@ const SI_QUEUE: i32 = -1;
 fn trapping_payload() -> Option<std::process::Child> {
     let script = "trap 'kill $! 2>/dev/null; exit 3' INT; trap 'kill $! 2>/dev/null; exit 5' QUIT; \
                   trap 'kill $! 2>/dev/null; exit 7' USR1; echo ready; sleep 20 & wait $!";
-    let mut c = Command::new("sh").args(["-c", script]).stdout(Stdio::piped()).spawn().ok()?;
+    let mut c = with_default_actions(Command::new("sh").args(["-c", script]).stdout(Stdio::piped())).spawn().ok()?;
     let mut line = String::new();
     BufReader::new(c.stdout.take()?).read_line(&mut line).ok()?;
     (line == "ready\n").then_some(c)
+}
+
+/// `cmd` with the default action of each signal of the tests. A test
+/// process that ignores a signal (`nohup`, or a list with `&` of a shell
+/// with no job control) gives that to the payload with `execve`, and `sh`
+/// cannot trap a signal that it ignored at its start.
+fn with_default_actions(cmd: &mut Command) -> &mut Command {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: after the fork the closure makes system calls only.
+    unsafe {
+        cmd.pre_exec(|| {
+            // A zero action is the default one, on each layout of the
+            // kernel's `struct sigaction`.
+            let default = [0u64; 5];
+            for sig in [sys::SIGHUP, sys::SIGINT, sys::SIGQUIT, sys::SIGUSR1] {
+                let action = default.as_ptr() as u64;
+                let _ = sys::sys(sys::SYS_RT_SIGACTION, [sig, action, 0, sys::SIGSET_BYTES as u64, 0, 0]);
+            }
+            Ok(())
+        })
+    }
 }
 
 /// Wait on `pid` with the forward, in a thread that blocks `mask` and then
@@ -68,7 +89,7 @@ fn queue(tid: i64, sig: u64, code: i32) {
 /// payload ends with it and nothing stays (PodUtils/podvm#569).
 #[test]
 fn a_sighup_of_the_waiter_reaches_the_payload() {
-    let Ok(payload) = Command::new("sleep").arg("30").spawn() else { return };
+    let Ok(payload) = with_default_actions(Command::new("sleep").arg("30")).spawn() else { return };
     let (code, err) = wait_on(i64::from(payload.id()), sys::sigbit(sys::SIGHUP), |tid| tgkill(tid, sys::SIGHUP));
     assert_eq!(code, Ok(129), "{err}");
     assert!(err.contains("forwarded SIGHUP"), "{err}");
