@@ -293,9 +293,21 @@ EOF
     gh api "repos/$repo/issues" -f title="$title" -f body="$body" --jq '"\(.number) \(.html_url)"'
 }
 
+# The comments of the issue: each page of 100 (the mirror first, gh second)
+# until a page has fewer, as JSON lists one after the other. Nothing when a
+# read fails: a reply can be on the page that is missing.
 comments() {
-    curl -qfsS --max-time 30 "https://forge.web.pkgforge.dev/github/repos/$repo/issues/$n/comments?per_page=100&n=$$$(date +%s)" 2> /dev/null ||
-        gh api "repos/$repo/issues/$n/comments?per_page=100" 2> /dev/null
+    page=1 all=
+    while got=$(curl -qfsS --max-time 30 "https://forge.web.pkgforge.dev/github/repos/$repo/issues/$n/comments?per_page=100&page=$page&n=$$$(date +%s)" 2> /dev/null ||
+        gh api "repos/$repo/issues/$n/comments?per_page=100&page=$page" 2> /dev/null); do
+        all=$all$got$nl
+        # A page that is not a list of 100 is the last; replies checks it.
+        printf '%s' "$got" | python3 -I -c 'import json, sys; sys.exit(len(json.load(sys.stdin)) != 100)' 2> /dev/null &&
+            [ "$page" -lt 50 ] && page=$((page + 1)) && continue
+        printf '%s' "$all"
+        return 0
+    done
+    return 1
 }
 
 # The replies of the team that start with one of the words of $1 (separated
@@ -307,8 +319,13 @@ import json, sys
 team = {"OWNER", "MEMBER", "COLLABORATOR"}
 words = tuple(sys.argv[1].split("|"))
 after = int(sys.argv[2])
+text, at, data = sys.stdin.read(), 0, []
 try:
-    data = json.load(sys.stdin)
+    while at == 0 or text[at:].strip():  # the pages, one after the other
+        page, at = json.JSONDecoder().raw_decode(text, len(text) - len(text[at:].lstrip()))
+        if not isinstance(page, list):
+            sys.exit(3)
+        data += page
 except ValueError:
     sys.exit(3)
 for c in data:
@@ -357,10 +374,7 @@ poll() {
         rc=0
         "$3" || rc=$?
         [ "$rc" = 3 ] || return "$rc"
-        [ "$(date +%s)" -lt "$end" ] || {
-            say "no answer of the team on $repo#$n in $limit s"
-            return 2
-        }
+        [ "$(date +%s)" -lt "$end" ] || { say "no answer of the team on $repo#$n in $limit s" && return 2; }
         sleep 20
     done
 }
@@ -381,14 +395,8 @@ on_wait() {
             [ -z "$name" ] || say "connect: sh $0 ssh $name"
             return 0
             ;;
-        "Not accepted:"* | Destroyed:*)
-            printf '%s\n' "$last"
-            return 1
-            ;;
-        Queued:*)
-            [ "$last" = "$queued" ] || say "$last"
-            queued=$last
-            ;;
+        "Not accepted:"* | Destroyed:*) printf '%s\n' "$last" && return 1 ;;
+        Queued:*) [ "$last" = "$queued" ] || say "$last"; queued=$last ;;
     esac
     return 3
 }

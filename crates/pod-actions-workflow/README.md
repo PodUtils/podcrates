@@ -34,6 +34,8 @@ while !run.is_finished() {
     }
     // when a job ends (all its cells): its result and its outputs
     run.finish("build", Done { result: JobResult::Success, outputs })?;
+    // a call whose outputs do not evaluate: `failure CALLER: ERROR`
+    for ended in run.take_ended() { /* log it */ }
 }
 ```
 
@@ -54,7 +56,12 @@ where `source` implements `Called::text(uses, from)` (T-576,
 PodUtils/podrunner#98). The crate reads no file and no network.
 `expand` of the caller then gives `Outcome::Called`, one `Call` for each
 cell, and the called jobs (`CALLER/CALLEE`) come in `ready`. The caller
-ends when they end; `finish` of the caller is an error.
+ends when they end; `finish` of the caller is an error. When an output of
+`on.workflow_call.outputs` does not evaluate, the caller ends with
+`failure` and no outputs, as GitHub fails the calling job, and the run goes
+on: `finish`, `expand` or `stop` of the last called job gives no error,
+and `run.take_ended()` gives the `Ended` of the caller, with the error as
+its reason (T-1780).
 `plan_with(&workflow, base, assume, source)` is the dry run with calls.
 
 ## API
@@ -72,7 +79,7 @@ ends when they end; `finish` of the caller is an error.
 | `Node`, `Kind`, `Key`, `Mark` | a value of the file with its line and column: `to_value` (as written), `evaluate` (each `${{ }}` evaluated), `text`, `get`, `entries` |
 | `Warning` | an unknown key: its path, its name, its place |
 | `Graph` | `new` (a missing need and a cycle are errors by name), `order`, `edges`, `needs`, `ancestors` |
-| `Run<W>` | `new`, `with_called`, `ready` (owned ids), `expand`, `finish`, `stop` (a waiting job ends with no run: `Ended`), `cancel`, `result`, `is_finished`, `graph` (of the top workflow), `workflow`; `W` is `&Workflow`, or `Workflow` or `Arc<Workflow>` for a run that owns its workflow (T-309) |
+| `Run<W>` | `new`, `with_called`, `ready` (owned ids), `expand`, `finish`, `stop` (a waiting job ends with no run: `Ended`), `take_ended` (each caller that an output of its call failed, once), `cancel`, `result`, `is_finished`, `graph` (of the top workflow), `workflow`; `W` is `&Workflow`, or `Workflow` or `Arc<Workflow>` for a run that owns its workflow (T-309) |
 | `Base` | the contexts that do not change: `github` (a local stand-in of the caller), `vars`, `inputs`; the limits of an expression; `calls` |
 | `Called`, `Call`, `Secrets`, `CallLimits`, `plan_with` | the source of the text of a called workflow (`text(uses, from)`); one call (`job`, `name`, `uses`, `matrix`, `inputs`, `secrets`, `jobs`); the secrets that a job may read (`Run`, or `Passed { from, items }` with each name and its template; `names()`); the limits (10 levels, 50 different called workflows, 10,000 jobs) (T-576) |
 | `Outcome`, `Instance`, `RunsOn`, `Skip` | the concrete jobs (`name`, `matrix`, `strategy`, `needs`, `runs_on`, `uses`, `timeout_minutes`, `continue_on_error`, `inputs`, `secrets`), the skip (`condition` with its implicit `success() &&`, the results of the jobs before it, `cancelled`), or the calls |

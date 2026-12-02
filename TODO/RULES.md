@@ -213,9 +213,8 @@ no XL: make two entries.
   the record opens. Under the ruling "A close by hand" it does not open again an
   issue that the owner closed by hand: it fails with the line "closed by
   hand: close it in the record or answer", and a session changes the record
-  at once. T-1159 makes the code do this; until it is done, the sync waits
-  24 hours before it opens again an issue that a person closed by hand
-  (call C924). Do not edit the block by hand: change the record.
+  at once. The owner is a closer with the right `admin` on the repository
+  (call C1047). Do not edit the block by hand: change the record.
   Do not write the state of an issue in a comment.
 - Each pull request of the list is in one line of `TODO/issues.md` that
   ends with "are pull requests": `#2 and #5 to #7 are pull requests.`

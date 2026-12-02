@@ -82,6 +82,20 @@ def self_test():
            "NEW issue O/me#17 [open] [request] by tester: [gh action] requested",
            "NEW issue O/me#18 [open] by tester: Throwaway test machines for the sessions",
            "NEW PR O/me#19 [open] by tester: [test machine] requested"])
+    since = "2026-12-02T10:00:00Z"
+    old = dict(item(20, "[gh action] requested", "closed", updated="t2"), created_at="2026-10-01T00:00:00Z")
+    check("an old closed issue that the sync edits is no event",
+          issues_step(me, org, "O/me", [old], seen, True, since=since), [])
+    check("its next edit is no event either",
+          issues_step(me, org, "O/me", [dict(old, updated_at="t3", body="v2")], seen, True, since=since), [])
+    check("an old open issue new to the state is CHANGED, not NEW",
+          issues_step(me, org, "O/me", [dict(item(21), created_at="2026-10-01T00:00:00Z")], seen, True,
+                      since=since),
+          ["CHANGED issue O/me#21 [open] by tester: a report"])
+    check("an issue created after the last poll is NEW",
+          issues_step(me, org, "O/me", [dict(item(22), created_at="2026-12-02T10:01:00Z")], seen, True,
+                      since=since),
+          ["NEW issue O/me#22 [open] by tester: a report"])
     check("a pull request of another repository changes with no event",
           issues_step(me, org, "O/x", [item(7, "help", updated="t2", labels=("me",))], seen, True), [])
 

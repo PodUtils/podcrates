@@ -8440,7 +8440,7 @@ of an unknown unit into exit 69.
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8497,6 +8497,31 @@ names the 24 hours. A defect that this entry fixes names its test in `Done`
 
 ```sh
 python3 -I scripts/issue-sync.py --self-test
+```
+
+## Done
+
+2026-12-02, commit `c85d348`. `plan` of `scripts/issue-sync.py` takes
+OWNER, a function of a login (`Api.owner`: `GET
+collaborators/LOGIN/permission`, `admin` is the owner, None when it cannot
+be read; call C1047). An issue that the record holds open and that the
+owner closed by hand stays closed at any age: the run fails (exit 1) with
+`#N: closed by hand: close it in the record or answer (closed by LOGIN)`,
+and the block is still written. A closer whose right cannot be read counts
+as the owner, with a note in the line. A close by a bot, by another person
+and with no closer opens the issue again. `HAND_HOURS` and
+`closed_by_hand` are removed. `TODO/RULES.md`, section 4, and
+`docs/maintenance.md`, "The issues", name the owner and no longer the 24
+hours. `scripts/issue_sync_test.py` has 7 checks of the close by hand; 5
+fail on the code of call C924 (the close by the owner at 2 h and at 30 h,
+the close by another person, the right that cannot be read, the dry run).
+The plant `issue-sync-opens-an-owner-close` is caught. Not verified: the
+read of the right with the `GITHUB_TOKEN` of `issue-sync.yml` on GitHub.
+Finding: T-1850 (no check runs the self-test of the sync).
+
+```sh
+python3 -I scripts/issue-sync.py --self-test
+sh scripts/plant-each.sh issue-sync-opens-an-owner-close
 ```
 
 # T-1162: Answer PodUtils/podvm#570 (COORD-183): name the commit of the sections "Shared code first" and "Quality first" of `docs/session-protocol.md`
@@ -11052,7 +11077,7 @@ finding of an error of the outputs of a call.
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11089,4 +11114,29 @@ such as podrunner then waits for no job or exits.
 
 ```sh
 cargo test -p pod-actions-workflow --all-features --test stop
+```
+
+## Done
+
+2026-12-02, commit `213eac1`. `Run::end` of
+`crates/pod-actions-workflow/src/expand.rs` ends a scope whose outputs do
+not evaluate with `failure` and no outputs, keeps the error (with the
+`uses` of the call) on the scope, and goes on to the calling job. When the
+calling job ends, the run keeps an `Ended` of `failure CALLER: ERROR` (the
+errors of its cells, joined by "; "). The new `Run::take_ended()` gives
+each such `Ended` once; `finish`, `expand` and `stop` of the last called
+job give no error for it. The README and `docs/releases/v0.88.0.md` name
+`take_ended`. The test
+`an_output_of_a_call_that_does_not_evaluate_fails_the_call_and_the_run_goes_on`
+of `tests/stop.rs` is the probe of the Premise: `finish("call/inner")` is
+`Ok`, `result("call")` is `failure`, `take_ended` gives one line that
+names `./.github/workflows/c.yml` and then none, and the run ends with
+`skipped next` and `run after`. The plant
+`actions-workflow-call-output-error-stalls` (the old `?`) is caught; the
+patch of `actions-workflow-call-outputs-dropped` is rebuilt on the new
+lines and is caught. `expand.rs` has 499 lines.
+
+```sh
+cargo test -p pod-actions-workflow --all-features --test stop
+sh scripts/plant-each.sh actions-workflow-call-output-error-stalls
 ```

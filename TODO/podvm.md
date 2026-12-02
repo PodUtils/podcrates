@@ -18175,7 +18175,7 @@ The step of `ci` passes on the runner.
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18201,6 +18201,22 @@ each closed issue of that kind.
 
 ```sh
 python3 -I scripts/agent/watch.py --self-test
+```
+
+## Done
+
+2026-12-02, commit `0e0e9be`. `words` of `scripts/agent/watch.py` takes
+SINCE, the start of the last poll. An item that the state does not hold
+and that was created before SINCE is old: it is `CHANGED` when open and
+gives no line when closed. An item with no `created_at` stays `NEW`.
+`scripts/agent/watch_test.py` has 4 new checks (an old closed issue, its
+next edit, an old open issue, an issue created after the last poll). The
+plant `watch-old-issue-is-new` removes the test of the age; the self-test
+fails on it with 2 checks.
+
+```sh
+python3 -I scripts/agent/watch.py --self-test
+sh scripts/plant-each.sh watch-old-issue-is-new
 ```
 
 # T-1739: `pod-enter`: the test of a join that is not dumpable misses its window once under load ("no try of 40 stopped the child")

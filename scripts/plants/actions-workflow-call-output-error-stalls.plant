@@ -1,0 +1,6 @@
+# pod-actions-workflow: an error of the outputs of a called workflow is an error of the end of its last job, and the calling job stays running, so the run never ends (T-1780).
+ENTRY=T-1780
+GROUP=actions
+EXPECT='test an_output_of_a_call_that_does_not_evaluate_fails_the_call_and_the_run_goes_on \.\.\. FAILED'
+RUN='cargo test -p pod-actions-workflow --test stop'
+LIMIT=900

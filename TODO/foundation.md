@@ -4932,7 +4932,7 @@ machine in this work).
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4956,4 +4956,61 @@ do not see a reply after the first 100, and wait to their limit.
 
 ```sh
 sh scripts/test-machine.sh --self-test
+```
+
+## Done
+
+2026-12-02, commit `1e6cc23`. `comments` of `scripts/test-machine.sh` reads
+page 1, 2 and on (`per_page=100&page=N`, the mirror first and `gh api`
+second) until a page is not a list of 100, at most 50 pages. It prints the
+pages as JSON lists one after the other, and nothing when the read of a
+page fails, so that `poll` tries again. `replies` reads the lists one
+after the other; no answer or an object is exit 3, as no JSON. The script
+has 499 lines: `poll` and `on_wait` put three short cases on one line
+each. `scripts/test-machine-test.sh` has 5 new checks with stubs of curl
+and gh: the reply on page 2, the pages through gh when the mirror fails,
+a failed read of page 2, no answer and an object. The first two fail on
+the script of `main` before this commit.
+
+```sh
+sh scripts/test-machine.sh --self-test
+shellcheck -x -P scripts scripts/test-machine.sh scripts/test-machine-test.sh
+```
+
+# T-1850: No check runs the self-test of `scripts/issue-sync.py` on a clean tree
+
+**Source:** T-1159 (the work on `scripts/issue-sync.py`).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/issue-sync.py --self-test` runs only in the plants of `agent`
+(`plants.yml`), each on a tree with a planted defect. `ci.yml` and
+`scripts/agent/check.sh` do not run it. A change that breaks a check of the
+self-test on a clean tree passes CI, and each plant of the sync is then
+"caught" by a failure that has no relation to it, when its EXPECT line
+matches.
+
+## Premise
+
+- Read: `.github/workflows/ci.yml` (the self-tests of `scripts/`),
+  `scripts/agent/check.sh` (the lint steps), `scripts/plants/issue-sync-*.plant`.
+- Not read: the other scripts of `scripts/` that have a self-test and are
+  in no check.
+
+## Approach
+
+1. Add `python3 -I scripts/issue-sync.py --self-test` to the job of the
+   self-tests of `ci.yml` and to the paths step of `scripts/agent/check.sh`.
+2. List each `--self-test` of `scripts/` that no check runs, and add each.
+
+## Prove
+
+```sh
+grep -n "issue-sync.py --self-test" .github/workflows/ci.yml scripts/agent/check.sh
+sh scripts/agent/check.sh
 ```

@@ -16,9 +16,12 @@ The record gives each issue its kind, its state and its status block
 * closes an issue that the record says is closed, with one comment that
   names the entries and their tags (a report, a deferred issue or a
   tracker; a message and a request to the operator get no comment);
-* opens again an issue that the record says is open, except for HAND_HOURS
-  after a person closed it on GitHub by hand: it reports that close, so that
-  a session changes the record first (call C924).
+* opens again an issue that the record says is open, except when the owner
+  closed it by hand (the owner's ruling "A close by hand"): the close wins,
+  and the run fails with "closed by hand: close it in the record or answer",
+  so that a session changes the record. The owner is a closer with the
+  right `admin` on the repository; a closer whose right cannot be read
+  counts as the owner (call C1047).
 
 It does not edit an issue whose author is outside the team
 (`author_association` not OWNER, MEMBER or COLLABORATOR) and that has no
@@ -47,6 +50,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 START = "<!-- pod-todo:state -->"
@@ -111,9 +115,6 @@ def comment_text(issue):
 
 
 GRACE_DAYS = 3
-# The time that a close by a person is kept, with the record open, before the
-# sync opens the issue again: a session changes the record in that time.
-HAND_HOURS = 24
 
 
 def age_days(item, now):
@@ -125,26 +126,26 @@ def age_days(item, now):
     return (now - made).total_seconds() / 86400
 
 
-def closed_by_hand(item, now):
-    """(login, hours since the close) of an issue that a person closed less
-    than HAND_HOURS ago, else None. A bot, an unknown closer and a close of
-    another age give None."""
+def closed_by_owner(item, owner):
+    """The fault of an issue that the owner closed by hand, else None.
+    OWNER(login) is True for the owner, False for another person, None when
+    the right cannot be read. A bot and an unknown closer give None: the
+    sync opens the issue again."""
     closer = item.get("closed_by") or {}
-    if item.get("state") != "closed" or not closer or closer.get("type") == "Bot":
+    login = closer.get("login")
+    if item.get("state") != "closed" or not login or closer.get("type") == "Bot":
         return None
-    try:
-        closed = datetime.datetime.fromisoformat((item.get("closed_at") or "").replace("Z", "+00:00"))
-    except ValueError:
+    right = owner(login)
+    if right is False:
         return None
-    hours = (now - closed).total_seconds() / 3600
-    if 0 <= hours < HAND_HOURS:
-        return closer.get("login") or "a person", hours
-    return None
+    unread = "" if right else f"; the right of {login} cannot be read"
+    return f"#{item.get('number')}: closed by hand: close it in the record or answer (closed by {login}{unread})"
 
 
-def plan(record, items, now=None):
+def plan(record, items, now=None, owner=lambda login: False):
     """The changes that make GitHub agree with the record: (actions, notes,
-    faults). An action is (number, fields to change, comment or None, what)."""
+    faults). An action is (number, fields to change, comment or None, what).
+    OWNER tells the owner from another closer (`closed_by_owner`)."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     actions, notes, faults = [], [], []
     by_number = {int(i["number"]): i for i in items}
@@ -189,13 +190,9 @@ def plan(record, items, now=None):
                 comment = comment_text(issue)
                 what.append("comment")
         elif state == "open" and item.get("state") == "closed":
-            hand = closed_by_hand(item, now)
+            hand = closed_by_owner(item, owner)
             if hand:
-                notes.append(
-                    f"#{n}: closed by hand by {hand[0]} {hand[1]:.1f} h ago, and the record holds it open: "
-                    f"the sync opens it again after {HAND_HOURS} h; close it in the record, or ask the owner "
-                    "(TODO/RULES.md, section 4)"
-                )
+                faults.append(hand)
             else:
                 fields["state"], fields["state_reason"] = "open", "reopened"
                 what.append("open again")
@@ -207,6 +204,7 @@ def plan(record, items, now=None):
 class Api:
     def __init__(self, base, repo, token):
         self.base, self.repo, self.token = base.rstrip("/"), repo, token
+        self.rights = {}
 
     def call(self, method, path, data=None):
         url = f"{self.base}/repos/{self.repo}/{path}"
@@ -238,6 +236,17 @@ class Api:
                 return items
         raise Unreadable("more than 999 pages of issues")
 
+    def owner(self, login):
+        """True when LOGIN has the right `admin` on the repository, None
+        when the right cannot be read."""
+        if login not in self.rights:
+            try:
+                got = self.call("GET", f"collaborators/{urllib.parse.quote(login)}/permission")
+                self.rights[login] = got.get("permission") == "admin" if isinstance(got, dict) else None
+            except Unreadable:
+                self.rights[login] = None
+        return self.rights[login]
+
     def edit(self, number, fields):
         self.call("PATCH", f"issues/{number}", fields)
 
@@ -247,7 +256,7 @@ class Api:
 
 def sync(record, api, dry_run, pause=1.0, out=print):
     """Print and apply the plan. Returns the exit code."""
-    actions, notes, faults = plan(record, api.issues())
+    actions, notes, faults = plan(record, api.issues(), owner=api.owner)
     for n, _, _, what in actions:
         out(f"{'would ' if dry_run else ''}change #{n}: {what}")
     for line in notes:

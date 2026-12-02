@@ -184,9 +184,9 @@ owner's ruling "Issues"):
   tracker), and opens again one that the record opens. Under the
   ruling "A close by hand" it does not open again an issue that the owner
   closed by hand: it fails with the line "closed by hand: close it in the
-  record or answer", and a session changes the record at once. Until
-  T-1159 changes the code, it keeps closed, for 24 hours, an issue that a
-  person closed by hand (call C924). It fails on drift
+  record or answer", and a session changes the record at once. The owner
+  is a closer with the right `admin` on the repository (call C1047). It
+  opens again an issue that a bot or another person closed. It fails on drift
   that it cannot fix: an open issue with no row, a number that GitHub
   does not have as an issue, a body with a broken block. It does not edit
   an issue of an author outside the team with no label `confirmed`; it

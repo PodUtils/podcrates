@@ -159,3 +159,27 @@ fn a_stopped_job_of_a_called_workflow_ends_its_call() {
     assert_eq!(run.result("call"), Some(JobResult::Failure));
     assert_eq!(lines.last().unwrap(), "run after");
 }
+
+#[test]
+fn an_output_of_a_call_that_does_not_evaluate_fails_the_call_and_the_run_goes_on() {
+    let caller = workflow(
+        "on: push\njobs:\n  call:\n    uses: ./.github/workflows/c.yml\n  next:\n    needs: call\n    runs-on: x\n  \
+         after:\n    needs: call\n    if: always()\n    runs-on: x\n",
+    );
+    let called = "on:\n  workflow_call:\n    outputs:\n      v:\n        value: ${{ fromJSON('{') }}\njobs:\n  \
+                  inner:\n    runs-on: x\n";
+    let mut run = Run::new(&caller, Base::default()).unwrap().with_called(Arc::new(One(called)));
+    assert!(matches!(run.expand("call").unwrap(), Outcome::Called(_)));
+    assert!(matches!(run.expand("call/inner").unwrap(), Outcome::Run(_)));
+    assert!(run.take_ended().is_empty());
+    run.finish("call/inner", Done::of(JobResult::Success)).unwrap();
+    assert_eq!(run.result("call"), Some(JobResult::Failure));
+    let ended = run.take_ended();
+    assert_eq!(ended.len(), 1, "{ended:?}");
+    let line = ended[0].to_string();
+    assert!(line.starts_with("failure call: in the called workflow `./.github/workflows/c.yml`: "), "{line}");
+    assert!(run.take_ended().is_empty(), "each end is given once");
+    let (run, lines) = drive(run, |_| Vec::new(), (JobResult::Failure, ""));
+    assert_eq!(lines, ["skipped next", "run after"]);
+    assert_eq!(run.result("next"), Some(JobResult::Skipped));
+}

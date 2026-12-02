@@ -21,6 +21,7 @@ def record(number, kind="report", state="open", date="2026-11-15", entries=None)
 
 def item(number, body, state="open", association="MEMBER", labels=(), pull=False, created="2026-01-01T00:00:00Z",
          closed_by=None, closed_ago_hours=None):
+    """An issue of the list; CLOSED_BY is (login, type)."""
     out = {
         "created_at": created,
         "number": number,
@@ -43,9 +44,13 @@ def item(number, body, state="open", association="MEMBER", labels=(), pull=False
 class Fake:
     """The issue list of a repository in memory, with each write that came."""
 
-    def __init__(self, items):
+    def __init__(self, items, admins=(), unread=()):
         self.items = {i["number"]: i for i in copy.deepcopy(items)}
         self.writes = []
+        self.admins, self.unread = set(admins), set(unread)
+
+    def owner(self, login):
+        return None if login in self.unread else login in self.admins
 
     def issues(self):
         return copy.deepcopy(list(self.items.values()))
@@ -58,8 +63,8 @@ class Fake:
         self.writes.append(("comment", number, text))
 
 
-def run_sync(sync, rec, items, dry_run=False):
-    api, lines = Fake(items), []
+def run_sync(sync, rec, items, dry_run=False, admins=("boss",), unread=()):
+    api, lines = Fake(items, admins, unread), []
     code = sync.sync(rec, api, dry_run, pause=0, out=lines.append)
     return code, api, lines
 
@@ -117,31 +122,40 @@ def run(sync):
         "an open record opens its closed issue again",
     )
 
-    # An issue that a person closed by hand while the record holds it open
-    # stays closed for HAND_HOURS, with a note; the block is still written.
-    person = ("someone", "User")
-    code, api, lines = run_sync(sync, [record(40)], [item(40, "A.", state="closed", closed_by=person, closed_ago_hours=2)])
+    # The owner's close of an issue that the record holds open wins at any
+    # age: the run fails with the line of the ruling "A close by hand", and
+    # the block is still written. Another closer, a bot and no closer give an
+    # open again.
+    boss, person, bot = ("boss", "User"), ("someone", "User"), ("github-actions[bot]", "Bot")
+    hand = "closed by hand: close it in the record or answer"
+    code, api, lines = run_sync(sync, [record(40)], [item(40, "A.", state="closed", closed_by=boss, closed_ago_hours=2)])
     check(
-        code == 0
+        code == 1
         and not [w for w in api.writes if w[2].get("state")]
         and api.items[40]["state"] == "closed"
         and api.items[40]["body"].endswith(block("open"))
-        and any("#40: closed by hand by someone" in x and "close it in the record" in x for x in lines),
-        "a close by a person is kept, reported, and the block is written",
+        and any(x.startswith("FAIL  #40: " + hand) and "closed by boss" in x for x in lines),
+        "a close by the owner is kept, fails the run, and the block is written",
     )
-    code, api, lines = run_sync(sync, [record(41)], [item(41, "A.", state="closed", closed_by=person, closed_ago_hours=30)])
-    check(code == 0 and api.items[41]["state"] == "open", "a close by a person is reverted after the grace")
-    bot = ("github-actions[bot]", "Bot")
+    code, api, lines = run_sync(sync, [record(41)], [item(41, "A.", state="closed", closed_by=boss, closed_ago_hours=30)])
+    check(code == 1 and api.items[41]["state"] == "closed", "a close by the owner is kept after 24 hours")
+    code, api, lines = run_sync(sync, [record(45)], [item(45, "A.", state="closed", closed_by=person, closed_ago_hours=1)])
+    check(code == 0 and api.items[45]["state"] == "open", "a close by another person is reverted")
     code, api, lines = run_sync(sync, [record(42)], [item(42, "A.", state="closed", closed_by=bot, closed_ago_hours=1)])
     check(code == 0 and api.items[42]["state"] == "open", "a close by a bot is reverted at once")
     code, api, lines = run_sync(sync, [record(43)], [item(43, "A.", state="closed")])
     check(code == 0 and api.items[43]["state"] == "open", "a close with no closer is reverted at once")
+    code, api, lines = run_sync(sync, [record(46)], [item(46, "A.", state="closed", closed_by=person, closed_ago_hours=1)],
+                                unread=("someone",))
+    check(code == 1 and api.items[46]["state"] == "closed" and any("the right of someone cannot be read" in x
+                                                                    for x in lines),
+          "a close by a person whose right cannot be read is kept")
     code, api, lines = run_sync(
-        sync, [record(44)], [item(44, "A.", state="closed", closed_by=person, closed_ago_hours=2)], dry_run=True
+        sync, [record(44)], [item(44, "A.", state="closed", closed_by=boss, closed_ago_hours=2)], dry_run=True
     )
     check(
-        code == 0 and not api.writes and not any("open again" in x for x in lines),
-        "the dry run does not plan an open again inside the grace",
+        code == 1 and not api.writes and not any("open again" in x for x in lines),
+        "the dry run does not plan an open again of a close by the owner",
     )
 
     # The dry run prints each change and writes nothing.

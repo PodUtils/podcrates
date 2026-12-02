@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1186 entries: 211 open, 31 partial, 6 blocked, 938 done.**
+**1187 entries: 208 open, 31 partial, 6 blocked, 942 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 273 | 287 |
-| P2 | 105 | 11 | 4 | 498 | 618 |
-| P3 | 101 | 11 | 2 | 165 | 279 |
-| **All** | 211 | 31 | 6 | 938 | 1186 |
+| P2 | 103 | 11 | 4 | 500 | 618 |
+| P3 | 100 | 11 | 2 | 167 | 280 |
+| **All** | 208 | 31 | 6 | 942 | 1187 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -973,7 +973,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1156](podvm.md) | P1 | S | M6 | feature | done | `pod-incus`: no bound of the answer of a call: a socket that takes the connection and never answers holds the caller (PodUtils/podvm#653) |
 | [T-1157](podvm.md) | P2 | S | M6 | defect | done | `pod-incus`: after a failed write of a body, the answer that incusd already sent is read with no bound and no test, and the documentation does not tell the caller about SIGPIPE (PodUtils/podvm#653) |
 | [T-1158](podvm.md) | P2 | S | M6 | chore | done | podvm removes its work-arounds for `pod-incus` at its take of the tag of T-1155 to T-1157 |
-| [T-1159](fleet.md) | P2 | S | M8 | defect | open | `issue-sync`: a close of an issue by a person is reverted at the next push, before a session can change the record |
+| [T-1159](fleet.md) | P2 | S | M8 | defect | done | `issue-sync`: a close of an issue by a person is reverted at the next push, before a session can change the record |
 | [T-1160](foundation.md) | P1 | S | M0 | chore | done | `pod-testkit`: the fork fact of a job in the fake githome follows podrunner's rule of `e629fa8` (the second port after T-1122) |
 | [T-1161](upkeep.md) | P2 | S | M5 | defect | done | `pod-control`: `a_call_back_meets_one_deadline_for_its_write` fails on riscv64 under the emulation of QEMU (the nightly at `0f5dad6`) |
 | [T-1162](fleet.md) | P3 | S | M8 | chore | done | Answer PodUtils/podvm#570 (COORD-183): name the commit of the sections "Shared code first" and "Quality first" of `docs/session-protocol.md` |
@@ -1224,12 +1224,13 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1734](foundation.md) | P1 | M | M5 | chore | done | a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work |
 | [T-1735](foundation.md) | P2 | S | M5 | feature | done | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |
 | [T-1736](podvm.md) | P1 | S | M6 | defect | open | `ci`: the root path of `tests/locked.rs` skips on the runner: `root-enter-confine-tests.sh` keeps AppArmor's rule on user namespaces |
-| [T-1737](podvm.md) | P3 | S | M5 | defect | open | `watch.py`: an old closed issue that the sync edits shows as `NEW issue` |
+| [T-1737](podvm.md) | P3 | S | M5 | defect | done | `watch.py`: an old closed issue that the sync edits shows as `NEW issue` |
 | [T-1738](foundation.md) | P1 | S | M5 | feature | done | `scripts/test-machine.sh` and item 7 ready for the sibling projects: the gaps of the second blind trial |
 | [T-1739](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the test of a join that is not dumpable misses its window once under load ("no try of 40 stopped the child") |
 | [T-1740](services.md) | P2 | S | M5 | defect | open | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
 | [T-1741](services.md) | P2 | S | M5 | measurement | open | `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake |
 | [T-1742](services.md) | P3 | S | M5 | chore | open | `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind |
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
-| [T-1760](foundation.md) | P3 | S | M5 | defect | open | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
-| [T-1780](fleet.md) | P2 | S | M8 | defect | open | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
+| [T-1760](foundation.md) | P3 | S | M5 | defect | done | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
+| [T-1780](fleet.md) | P2 | S | M8 | defect | done | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
+| [T-1850](foundation.md) | P3 | S | M5 | defect | open | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
