@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1195 entries: 197 open, 32 partial, 6 blocked, 960 done.
+`TODO/INDEX.md` holds 1195 entries: 194 open, 32 partial, 6 blocked, 963 done.
 
 ## State
 
@@ -104,11 +104,10 @@ podnet's, then podssh's:
 
 - podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
   for the parity of PodUtils/podrunner#316); T-977 (a pinned fetch of
-  `runsc`, PodUtils/podvm#604); T-1032 (the launcher of `pod-supervise`
-  blocks before the start of the payload);
+  `runsc`, PodUtils/podvm#604);
   T-1391 (a pinned static `mkfs.erofs`, PodUtils/podvm#668, COORD-251);
   T-1321 (a C backend of `pod-gzip`, measured); T-1522 (podvm's writer of a read-only ext4 disk);
-  T-1679 (PodUtils/podvm#709), T-1678 (#708), T-1674 (#701),
+  T-1674 (PodUtils/podvm#701),
   T-1673 (#698), T-1675 (#703); T-1810 (#705); T-1732
   (#719, ask 3).
 - podnet: T-502 (a headscale harness in podcrates, from podssh's
@@ -118,11 +117,10 @@ podnet's, then podssh's:
   `new_temp_file` are on `main`; the moves of the other crates remain;
   PodUtils/podnet#711, COORD-119); T-1377 (partial: the dial half of a failure
   whose text holds the words of its cause in `pod-proxy`) and T-1830;
-  T-879 (`pod-detach`); T-897; T-1433 and T-1434 (an `https` proxy in
-  `pod-iroh` and `pod-relay`); T-1528 (a wait for the answer of a VLESS
-  server); T-1682 (#800, ask 3); T-1686 and T-1687 (#803).
-- podssh: T-1863 (PodUtils/podssh#378); T-1169 (`pod-link`, the DNS carrier; PodUtils/podssh#349,
-  COORD-139: a test through `unbound`); T-1103 (iroh 1.5 and its fork of
+  T-879 (`pod-detach`); T-897; T-1434 (an `https` proxy in
+  `pod-relay`); T-1528 (a wait for the answer of a VLESS
+  server); T-1686 and T-1687 (#803).
+- podssh: T-1863 (PodUtils/podssh#378); T-1103 (iroh 1.5 and its fork of
   iroh-relay); T-941 (PodUtils/podssh#319); T-1340 (a key file of `pod-tpm`
   in tpm2-openssl and in go-tpm-keyfiles against swtpm;
   PodUtils/podssh#351); T-1380 (the `Tbs` transport of `pod-tpm` loaded at
