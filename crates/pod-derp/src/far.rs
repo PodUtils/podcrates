@@ -25,7 +25,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use super::conn::{Conn, Setup};
 use super::dial::Dial;
 use super::key::Secret;
-use super::servers::Server;
+use super::servers::{Misses, Server, Unanswered, without_server};
 use crate::Names;
 
 /// The kind of the event of a node online at a server.
@@ -103,11 +103,15 @@ pub const MAIN_SEARCH: Duration = Duration::from_secs(60);
 
 /// The node's home: the first of `servers` whose probe answers and whose
 /// DERP handshake under `secret` completes, with that connection; and why
-/// each one before it did not. A server that answers its probe and closes
-/// after the client's info, as a derper with `--verify-clients` closes on
-/// a key that it does not know, sends the node on to the next one. The
-/// servers of the main fleet are tried for [`MAIN_SEARCH`] at most.
-pub async fn home<P, F>(
+/// the ones before it did not, a cause once with its servers
+/// ([`Misses::grouped`]). A server that answers its probe and closes after
+/// the client's info, as a derper with `--verify-clients` closes on a key
+/// that it does not know, sends the node on to the next one. A failure of
+/// the proxy itself, in a probe ([`Unanswered::at_proxy`]) or in a dial,
+/// ends the search: each other server goes through the same proxy
+/// (PodUtils/podnet#800). The servers of the main fleet are tried for
+/// [`MAIN_SEARCH`] at most.
+pub async fn home<P, F, E>(
     secret: &Arc<Secret>,
     dial: &Dial,
     events: &Arc<dyn Events>,
@@ -117,31 +121,42 @@ pub async fn home<P, F>(
 ) -> (Option<(Server, Conn)>, Vec<String>)
 where
     P: Fn(&Server) -> F,
-    F: Future<Output = Result<(), String>>,
+    F: Future<Output = Result<(), E>>,
+    E: Into<Unanswered>,
 {
-    let mut missed = Vec::new();
+    let mut misses = Misses::default();
     let mut main_since: Option<tokio::time::Instant> = None;
     for (at, server) in servers.iter().enumerate() {
+        let left = servers.len() - at - 1;
         if server.fleet_name() == Some(super::servers::MAIN_FLEET) {
             let since = *main_since.get_or_insert_with(tokio::time::Instant::now);
             if since.elapsed() > MAIN_SEARCH {
-                let left = servers.len() - at;
-                missed.push(format!("{left} servers of the main fleet not tried within {} s", MAIN_SEARCH.as_secs()));
+                let left = left + 1;
+                misses.note(format!("{left} servers of the main fleet not tried within {} s", MAIN_SEARCH.as_secs()));
                 break;
             }
         }
         if let Err(why) = probe(server).await {
-            missed.push(why);
+            if misses.add(server, why.into(), left) {
+                break;
+            }
             continue;
         }
         let (events, names) = (events.clone(), names.clone());
         let node = Node { secret: secret.clone(), server: server.clone(), dial: dial.clone(), events, names };
         match connect(&node).await {
-            Ok(conn) => return (Some((server.clone(), conn)), missed),
-            Err(why) => missed.push(format!("{server} answered its probe, then its handshake failed: {why}")),
+            Ok(conn) => return (Some((server.clone(), conn)), misses.grouped()),
+            Err(why) => {
+                let at_proxy = super::servers::at_proxy(&why);
+                let why = without_server(server, &why.to_string());
+                let why = format!("{server} answered its probe, then its handshake failed: {why}");
+                if misses.add(server, Unanswered { why, at_proxy }, left) {
+                    break;
+                }
+            }
         }
     }
-    (None, missed)
+    (None, misses.grouped())
 }
 
 /// Serve the sessions of each link of `node`, for ever, with a keeper of

@@ -188,6 +188,12 @@ pub fn group_errors(errors: &[(SocketAddr, String)]) -> String {
 /// each text: `KEY: TEXT`, or `N NOUN (KEY, KEY, ...): TEXT`. A key is
 /// counted once.
 pub fn group_texts<K: std::fmt::Display + PartialEq>(errors: &[(K, String)], noun: &str) -> String {
+    grouped_texts(errors, noun).join("; ")
+}
+
+/// The entries of [`group_texts`], one for each text, in the order in
+/// which each text first comes.
+pub fn grouped_texts<K: std::fmt::Display + PartialEq>(errors: &[(K, String)], noun: &str) -> Vec<String> {
     let mut groups: Vec<(&str, Vec<&K>)> = Vec::new();
     for (key, text) in errors {
         match groups.iter_mut().find(|(t, _)| *t == text.as_str()) {
@@ -206,8 +212,7 @@ pub fn group_texts<K: std::fmt::Display + PartialEq>(errors: &[(K, String)], nou
                 format!("{} {noun} ({}{more}): {text}", many.len(), shown.join(", "))
             }
         })
-        .collect::<Vec<_>>()
-        .join("; ")
+        .collect()
 }
 
 /// Each address of `addrs` once, in the place where it first comes.
