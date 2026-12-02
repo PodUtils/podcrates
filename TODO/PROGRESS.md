@@ -75,13 +75,12 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the release `v0.87.0`: T-1736 (the last red gate), then the gates
-and the release. Then the red runs of the
-State: T-1741, T-1740, T-1736 (when `ci` passes), T-1739, T-1737, T-1780.
+First, the red runs of the State: T-1741, T-1740, T-1736 (when `ci`
+passes), T-1850 (the self-test of the sync in a check).
+`v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
+the test machines is COORD-161 (#287).
 Then, in podcrates:
-the red nightly (T-916, T-938), the macOS job of `ci` (T-1325), T-1159 (the
-ruling "A close by hand": `scripts/issue-sync.py` does not open again an
-issue that the owner closed), T-1053 (a lossy run of E2-1 that takes 20 s),
+the red nightly (T-916, T-938), the macOS job of `ci` (T-1325), T-1053 (a lossy run of E2-1 that takes 20 s),
 the next scheduled `services.yml` run and the red live runs (T-963,
 T-1504). Then the
 asks of podrunner (COORD-134, #225): each new ask of podrunner; then the
@@ -102,12 +101,11 @@ podnet's, then podssh's:
 - podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
   for the parity of PodUtils/podrunner#316); T-977 (a pinned fetch of
   `runsc`, PodUtils/podvm#604); T-1032 (the launcher of `pod-supervise`
-  blocks before the start of the payload); T-927 (PodUtils/podvm#584);
+  blocks before the start of the payload);
   T-1391 (a pinned static `mkfs.erofs`, PodUtils/podvm#668, COORD-251);
-  T-1321 (a C backend of `pod-gzip`, measured); T-1428 and T-1430
-  (`pod-enter`); T-1522 (podvm's writer of a read-only ext4 disk);
-  T-1679 (PodUtils/podvm#709), T-1678 (#708), T-1674 (#701), T-1672
-  (#697), T-1673 (#698), T-1676 and T-1677 (#705), T-1675 (#703); T-1732
+  T-1321 (a C backend of `pod-gzip`, measured); T-1522 (podvm's writer of a read-only ext4 disk);
+  T-1679 (PodUtils/podvm#709), T-1678 (#708), T-1674 (#701),
+  T-1673 (#698), T-1675 (#703); T-1810 (#705); T-1732
   (#719, ask 3).
 - podnet: T-502 (a headscale harness in podcrates, from podssh's
   `ts-headscale`; PodUtils/podnet#760, COORD-130); T-1451 (`Offer::fit` of
