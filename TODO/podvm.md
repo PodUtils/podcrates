@@ -17817,3 +17817,116 @@ PodUtils/podvm#709 with the tag.
 ```sh
 cargo test -p pod-supervise --all-features
 ```
+
+# T-1730: `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1)
+
+**Source:** PodUtils/podvm#719 (COORD-278 of podvm, ask 1; author of the team).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podvm registers a static qemu-user in binfmt_misc of its own user
+namespace for a foreign image. The child that does it has no binfmt_misc
+mount in its `/proc`, so podvm reads the registrations of the host
+through a descriptor of a named directory. `pod-hostprobe` reads
+`BINFMT_DIR` alone. `machine_for` gives 21 for ppc64 and for ppc64le, so
+`support_for` takes a ppc64le registration for a ppc64 image.
+
+## Premise
+
+- Read: PodUtils/podvm#719 and its patch against `v0.86.0`;
+  `crates/pod-hostprobe/src/binfmt.rs` (`machine_for`, `registrations`).
+- Not measured: the patch on `main`.
+
+## Approach
+
+1. `binfmt::find_for_header(dir, head)`: the registrations of `dir`
+   whose magic and mask match the first bytes of a file, by the rule of
+   the kernel (`head[i] & mask[i] == magic[i]`).
+2. `machine_for` and `support_for` tell the two byte orders of ppc64
+   apart (class and byte order with the machine).
+3. Tests from the table tests of podvm; a test that a ppc64le
+   registration does not serve a ppc64 image.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features binfmt
+```
+
+# T-1731: `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2)
+
+**Source:** PodUtils/podvm#719 (COORD-278 of podvm, ask 2; author of the team).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podvm keeps a local copy of the table of the architectures of a foreign
+image (OCI name, qemu name, `e_machine`, class, byte order, and the
+magic and the mask of qemu 8.2.2) and of the registration in a
+binfmt_misc instance of its own user namespace (Linux 6.7 and later)
+until a tag of podcrates has them (`crossarch.rs` of the crate `podvm` of PodUtils/podvm).
+
+## Premise
+
+- Read: PodUtils/podvm#719 and its patch against `v0.86.0`.
+- Not measured: the patch on `main`; the registration on a host of CI.
+
+## Approach
+
+1. Take the patch of PodUtils/podvm#719 for `crates/pod-enter/src/binfmt/`
+   on `main`, with the table tests of podvm.
+2. `binfmt::register`: mount the instance, register with flags `POF`,
+   read the registration back, and refuse the initial user namespace with
+   words.
+3. A test of each row of the table against its own class, byte order and
+   machine; a test of `register` that skips with a line where the host
+   gives no user namespace.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib binfmt
+```
+
+# T-1732: `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3)
+
+**Source:** PodUtils/podvm#719 (COORD-278 of podvm, ask 3, "later"; author of the team).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podvm registers the qemu of a foreign image in pid 2 of a foreground
+`run` alone. `run -d`, `create` and a root caller do not get it. A step
+in the child of the namespace rung, after its user namespace and before
+the chroot, gives it to each path.
+
+## Premise
+
+- Read: PodUtils/podvm#719, ask 3.
+- Not measured: the place of the step in the rung.
+
+## Approach
+
+1. After T-1731: an option of the namespace rung that names a qemu and
+   its architecture; the child registers it with `binfmt::register`.
+2. A test with a foreign static binary where the host gives a user
+   namespace and binfmt_misc in it; a skip line elsewhere.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test confine
+```

@@ -10941,3 +10941,42 @@ name of 200 characters. Answer PodUtils/podssh#369 with the tag.
 ```sh
 cargo test -p pod-unit --all-features
 ```
+
+# T-1733: `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383)
+
+**Source:** PodUtils/podrunner#383 (COORD-151 of podrunner; author of the team; podrunner T-743, blocked on it).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Run::expand` fails the whole run when the evaluation of one job fails,
+and podrunner then exits 76. GitHub fails only that job and goes on with
+the others. A dry run of podrunner has no outputs of jobs and stops the
+same way at `fromJSON(needs.X.outputs.Y)`.
+
+## Premise
+
+- Read: PodUtils/podrunner#383; `crates/pod-actions-workflow/src/expand.rs`
+  (`Run::expand`, the record of the end of a job).
+- Not measured: each error of `expand_node` that belongs to one job.
+
+## Approach
+
+1. `Run::fail(job, reason)`: end one waiting job with the result
+   `failure` and a reason; each job that needs it is skipped, as GitHub
+   does, and each other job goes on.
+2. Or an `Outcome` of `expand` that carries the failed job apart from the
+   others; take the one form that fits the state machine of `Run`.
+3. Tests: one job with an error of evaluation, a job that needs it, and
+   an independent job; a dry run with no outputs.
+4. Answer PodUtils/podrunner#383 with the tag that has it.
+
+## Prove
+
+```sh
+cargo test -p pod-actions-workflow --all-features
+```

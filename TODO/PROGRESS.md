@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1167 entries: 220 open, 31 partial, 6 blocked, 910 done.
+`TODO/INDEX.md` holds 1171 entries: 224 open, 31 partial, 6 blocked, 910 done.
 
 ## State
 
@@ -80,11 +80,13 @@ ruling "A close by hand": `scripts/issue-sync.py` does not open again an
 issue that the owner closed), T-1053 (a lossy run of E2-1 that takes 20 s),
 the next scheduled `services.yml` run and the red live runs (T-963,
 T-1504). Then the
-asks of podrunner (COORD-134, #225): each new ask of podrunner; then the
+asks of podrunner (COORD-134, #225): each new ask of podrunner (T-1733,
+PodUtils/podrunner#383); then the
 entries that a need of githome or cfb names for their CI: T-106 (partial;
 cfb's A-X-18 waits for cfb's answer on #223, call C792). Then cfb's asks
 that podssh takes (call C782, PodUtils/podssh#316): T-112, T-110, T-111,
-T-117. Then T-1696 (`cargo todo archive`, the ruling "Record archive").
+T-117. Then T-1697, T-1698 and T-1699 (the test-machine requests, #279). Then
+T-1696 (`cargo todo archive`, the ruling "Record archive").
 Then the owner's proposals (the ruling "Q26: the proposals #275 to
 #278"): T-1664, T-1665 (`pod-broker`), T-1668 (the installers), T-1669 and
 T-830 (`pod-release`), T-1667 (`pod-unit`), T-1670 with T-111 (`pod-relay`),
@@ -101,7 +103,8 @@ podnet's, then podssh's:
   T-1321 (a C backend of `pod-gzip`, measured); T-1428 and T-1430
   (`pod-enter`); T-1522 (podvm's writer of a read-only ext4 disk);
   T-1679 (PodUtils/podvm#709), T-1678 (#708), T-1674 (#701), T-1672
-  (#697), T-1673 (#698), T-1676 and T-1677 (#705), T-1675 (#703).
+  (#697), T-1673 (#698), T-1676 and T-1677 (#705), T-1675 (#703); T-1730,
+  T-1731 and T-1732 (#719).
 - podnet: T-502 (a headscale harness in podcrates, from podssh's
   `ts-headscale`; PodUtils/podnet#760, COORD-130); T-1451 (`Offer::fit` of
   `pod-relay` takes `Settings::under_cap`), T-1450 (the record heads against
