@@ -5252,6 +5252,7 @@ dependencies = [
  "pod-ws",
  "proptest",
  "rand 0.10.4",
+ "rsa 0.10.0",
  "rustls",
  "rustls-pki-types",
  "serde",
