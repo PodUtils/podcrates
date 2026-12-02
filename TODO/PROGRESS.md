@@ -29,7 +29,7 @@
   T-1325 (`ci.yml`: the macOS rows of `static` run near their limit of 60
   minutes). `release.yml` has steps that run on a tag only, which the dry
   run does not test (`docs/maintenance.md`, "A release").
-- T-975 and T-977 (podvm's asks) are open: their code is not on `main`.
+- T-975 (podvm's ask) is open: its code is not on `main`.
   T-1103 (iroh 1.5) follows the fork `vendor/iroh-relay` at 1.4.2.
 - podvm's lab guest (PodUtils/podvm@T-1662 to PodUtils/podvm@T-1664) takes
   T-345 to T-347 of `pod-netlab` (T-207, partial) when they are done.
@@ -78,7 +78,7 @@ and "Discipline".
 First, the release `v0.88.0`: the asks that block a sibling are on `main`
 (PodUtils/podssh#376, PodUtils/static-pkgs#3, PodUtils/podvm#720 and
 #723), and the asks of PodUtils/podssh#357 and #368. Then the red runs of
-the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes), T-1900.
+the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes).
 `v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
 the test machines is COORD-161 (#287).
 Then, in podcrates:
@@ -101,22 +101,19 @@ from #278). Then the open asks of the consumers, podvm's first, then
 podnet's, then podssh's:
 
 - podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
-  for the parity of PodUtils/podrunner#316); T-977 (a pinned fetch of
-  `runsc`, PodUtils/podvm#604);
-  T-1391 (a pinned static `mkfs.erofs`, PodUtils/podvm#668, COORD-251);
-  T-1321 (a C backend of `pod-gzip`, measured); T-1522 (podvm's writer of a read-only ext4 disk);
-  T-1675 (PodUtils/podvm#703); T-1732 (#719, ask 3); T-1895, T-1896.
+  for the parity of PodUtils/podrunner#316); T-1391 (blocked: a static
+  `mkfs.erofs` of static-pkgs, COORD-163, #288); T-1321 (a C backend of
+  `pod-gzip`, measured); T-1522 (podvm's writer of a read-only ext4 disk);
+  T-1732 (#719, ask 3); T-1912 (`if`, `with` and `else` of `pod-gotmpl`,
+  #703); T-1905, T-1906, T-1910, T-1911.
 - podnet: T-502 (a headscale harness in podcrates, from podssh's
   `ts-headscale`; PodUtils/podnet#760, COORD-130); T-1343 (partial: `new_temp_dir` and
   `new_temp_file` are on `main`; the moves of the other crates remain;
   PodUtils/podnet#711, COORD-119);
   T-879 (`pod-detach`); T-897; T-1434 (an `https` proxy in
-  `pod-relay`); T-1528 (a wait for the answer of a VLESS
-  server); T-1686 and T-1687 (#803).
+  `pod-relay`); T-1687 (partial, #803) with T-1916; T-1915.
 - podssh: T-1863 (PodUtils/podssh#378); T-1103 (iroh 1.5 and its fork of
-  iroh-relay); T-941 (PodUtils/podssh#319); T-1340 (a key file of `pod-tpm`
-  in tpm2-openssl and in go-tpm-keyfiles against swtpm;
-  PodUtils/podssh#351); T-1840, T-1841.
+  iroh-relay); T-1920.
 
 Then T-899, T-900, T-852, T-851, and T-920.
 Then the ruling "Discipline": T-692 (`pod-lab`, part 2), T-700
