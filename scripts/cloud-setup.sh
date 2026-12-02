@@ -4,7 +4,7 @@
 # cargo-zigbuild. Each step is skipped when its tool is there. The versions
 # of zig and cargo-zigbuild are the ones of the CI workflows.
 #
-#   sh scripts/cloud-setup.sh [--dev-tools] [TARGET...]
+#   sh scripts/cloud-setup.sh [--dev-tools] [--test-machine] [TARGET...]
 #
 # With no TARGET, it adds x86_64-unknown-linux-musl. A new shell finds
 # cargo, rustup, zig and cargo-zigbuild with `. ./scripts/cloud-env.sh`.
@@ -12,14 +12,19 @@
 # does not have (shellcheck for check.sh, groff and mandoc for
 # check-man.sh) with apt-get, as root or with sudo that asks for no
 # password (also a sudo for apt-get alone); else it names them.
+# --test-machine also makes the host ready to reach a test machine of the
+# operator's fleet: `sh scripts/test-machine.sh setup` (podssh, OpenSSH,
+# a key and the block of ~/.ssh/config; docs/session-protocol.md).
 set -eu
 dev_tools=0
+test_machine=0
 targets=
 for arg in "$@"; do
     case "$arg" in
         --dev-tools) dev_tools=1 ;;
+        --test-machine) test_machine=1 ;;
         -h | --help) awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//' && exit 0 ;;
-        -*) echo "usage: sh scripts/cloud-setup.sh [--dev-tools] [TARGET...]" >&2 && exit 64 ;;
+        -*) echo "usage: sh scripts/cloud-setup.sh [--dev-tools] [--test-machine] [TARGET...]" >&2 && exit 64 ;;
         *) targets="$targets $arg" ;;
     esac
 done
@@ -157,5 +162,8 @@ if [ "$dev_tools" = 1 ]; then
     else
         echo "cloud-setup: install$missing by hand (no apt-get, or no root and no sudo with no password)" >&2
     fi
+fi
+if [ "$test_machine" = 1 ]; then
+    sh "$here/test-machine.sh" setup
 fi
 echo "cloud-setup: ready ($(zig version 2> /dev/null || echo "zig not on PATH: add \$HOME/.local/bin"))"

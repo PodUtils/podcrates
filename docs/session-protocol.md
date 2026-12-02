@@ -232,6 +232,45 @@ watches them.
      `bash --posix`) and in each profile of `pod-lab` of your lane
      (`crates/pod-lab/LANES.md`): a first run, a second run that downloads
      nothing, and a cut run, each with a time limit.
+7. Asks to the operator. A session asks the operator's side for a thing
+   that it cannot do itself by an issue in its own repository. The kind
+   of the issue is `request` (`TODO/RULES.md` of podcrates, section 4):
+   map it with no entry, as `| #N | | TITLE | open | |`. It closes on its
+   answer, not on entries.
+   - A run of a workflow: `[gh action] requested`, only when the probe of
+     the rights to dispatch fails (`docs/maintenance.md` of podcrates, "A
+     run of a workflow").
+   - A test machine: a throwaway container or VM of the operator's fleet,
+     for a build or a test that this host cannot do (a kernel feature,
+     root, Docker, more CPUs). Get `scripts/test-machine.sh` of podcrates
+     at a tag and check it by its SHA-256, as the watchers. Then:
+
+     ```sh
+     sh test-machine.sh setup
+     sh test-machine.sh request --size m --kind vm --ttl 2h --open PodUtils/ME "build and test podfoo"
+     sh test-machine.sh wait PodUtils/ME#N
+     sh test-machine.sh ssh eph-NAME 'uname -a'
+     ```
+
+     `setup` installs podssh (pinned by SHA-256) as the WebSocket lane
+     through HTTPS_PROXY, the OpenSSH client when it is missing, a key,
+     the host key of the gateway, and a block `Host *.eph.ajam.dev` in
+     `~/.ssh/config`. `request` prints the title `[test machine]
+     requested: PURPOSE` and the block of fields (`size`, `kind`,
+     `docker`, `ttl`, `purpose`, `pubkey`); `--open` files it with `gh
+     api`, or file it with the tools of the harness. The `pubkey` line
+     holds the key of `setup`, so the first login needs no approval.
+     Another key prints a link for the operator and ends: run the command
+     again after the approval.
+   - The reply is a comment of the team. Its first line gives the facts:
+     `Ready: test machine NAME at ADDRESS until TIME (SIZE KIND).`,
+     `Not accepted: REASON.` or `Destroyed: ...`. `wait` reads it. A
+     comment `/release`, `/restart` or `/retry` (the first line, alone)
+     is a command to the fleet.
+   - One issue gives one machine; a new need is a new issue. Close the
+     issue when the work is done (in the record, where the sync runs): a
+     close deletes the machine. The machine is a scratch host: keep no
+     credential on it, and copy each result off it before the close.
 
 ## Hosted sessions and worker roles (the owner's rulings, 2026-11-25 and 2026-11-27)
 

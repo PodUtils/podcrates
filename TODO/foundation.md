@@ -4518,3 +4518,139 @@ cargo test -p pod-todo --all-features
 cargo todo check
 cargo todo archive --dry-run
 ```
+
+# T-1697: `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1)
+
+**Source:** #279 (a proposal of the fleet side; author of the team), items 1, 2 and 4.
+**Category:** feature
+**Milestone:** M0
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Kind::of_title` (`crates/pod-todo/src/issues.rs`) gives the title
+`[test machine] requested` the kind `report`. A report must name an
+entry, and its state follows its entries. A request of a test machine
+holds no work of its own. A session that opens one and does not map it
+gets a red `issue-sync` after `GRACE_DAYS`. A row with the column `Kind`
+set to `request` gives the block words of a run of a workflow, which are
+wrong for a machine.
+
+## Premise
+
+- Read: #279; `crates/pod-todo/src/issues.rs` (`Kind`, `of_title`);
+  `TODO/RULES.md`, section 4; `scripts/issue-sync.py` (`GRACE_DAYS`).
+- The call C1014 (`docs/decisions.md`) takes option a of #279: one kind
+  `request` for each ask to the operator, matched case-sensitively as the
+  other kinds.
+
+## Approach
+
+1. `Kind::of_title`: a subject that starts with `[gh action] requested`
+   or `[test machine] requested` gives `Kind::Request`.
+2. The block words of `request` fit both asks: "a request to the
+   operator"; open: "the request waits for its answer"; closed: "the
+   request is done". No word names the runs of a workflow.
+3. Tests: `of_title` of `[test machine] requested`, of `[test machine]
+   requested: suffix`, and of `Throwaway test machines ...` (a report);
+   `cargo todo check` on a row with an empty `Kind` and no entry; the
+   block of such a row, open and closed.
+4. `TODO/RULES.md`, section 4: the table of kinds names the title.
+5. `scripts/agent/watch.py`: the line of a new issue names the kind
+   `request` (`NEW issue ... [request] ...`), with a self-test.
+
+## Prove
+
+```sh
+cargo test -p pod-todo --all-features
+cargo todo check
+python3 -I scripts/agent/watch_test.py
+```
+
+# T-1698: the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3)
+
+**Source:** #279, item 3; the owner, 2026-12-02 (the setup script also installs what the test machines need: podssh and the rest).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A session of PodUtils can ask the operator's fleet for a throwaway test
+machine (`[test machine] requested`, PodUtils/podvm#716). The reply names
+the lane of eph-ssh: OpenSSH with a WebSocket ProxyCommand to
+`wss://eph.ajam.dev/ws/NAME`. The gateway runs podssh's gateway mode
+(PodUtils/podssh#374). A cloud session has HTTPS alone, through a proxy.
+It often has no `ssh` and no `ssh-keygen`. The helper of the fleet is a
+Python script that each session downloads with no pin. No document of
+podcrates tells a session how to ask, connect, map and close.
+
+## Premise
+
+- Measured on a cloud session: no `ssh`; `apt-get install
+  openssh-client` works; `podssh pipe - wss://eph.ajam.dev/ws/NAME` of
+  podssh `v1.1.0-beta.3` passes the HTTPS proxy and gets the answer of
+  the gateway (404 for a machine that does not exist).
+- `podssh ssh` refuses a ProxyCommand: OpenSSH is the client, podssh the
+  lane.
+
+## Approach
+
+1. `scripts/test-machine.sh`: `setup` (podssh pinned by SHA-256, OpenSSH
+   by apt-get when it is missing, a key, the host key of the gateway, a
+   block `Host *.eph.ajam.dev` in `~/.ssh/config`), `request` (the title
+   and the block of the issue, with the public key; `--open REPO` files
+   it), `wait` (the first reply of the team), `ssh NAME [COMMAND]`.
+2. `scripts/cloud-setup.sh --test-machine` runs `test-machine.sh setup`.
+3. `docs/session-protocol.md`: the item beside `[gh action] requested`.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
+shellcheck scripts/test-machine.sh
+```
+
+# T-1699: a blind trial of the test-machine request: a worker with the documents alone asks for a machine and builds on it (#279)
+
+**Source:** #279; the owner, 2026-12-02 (a blind test agent uses the setup, asks for a machine and does real work on it).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The item of `docs/session-protocol.md` and `scripts/test-machine.sh`
+(T-1698) are not proved until a session with no other context follows
+them to a working machine.
+
+## Premise
+
+- Read: #279; PodUtils/podvm#716 (four simulated agents got machines
+  through a requester's guide of the fleet).
+- Not measured: a request from a session of podcrates with the script.
+
+## Approach
+
+1. A housekeeper with the protocol item and the script alone opens a
+   `[test machine] requested` issue in podcrates, waits for the reply,
+   connects, and runs the tests of T-1652 and T-1653 on the machine.
+2. Each gap of the documents or the script is fixed in place or written
+   as an entry.
+3. The issue is mapped (`TODO/issues.md`, `TODO/github.txt`) and closed
+   when the work is done.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh ssh eph-NAME 'uname -a'
+```
+
+The report of the worker gives the issue, the time to the reply, the
+commands and their output on the machine.

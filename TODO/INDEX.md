@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1164 entries: 217 open, 31 partial, 6 blocked, 910 done.**
+**1167 entries: 220 open, 31 partial, 6 blocked, 910 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 9 | 9 | 0 | 261 | 279 |
+| P1 | 12 | 9 | 0 | 261 | 282 |
 | P2 | 109 | 11 | 4 | 485 | 609 |
 | P3 | 99 | 11 | 2 | 162 | 274 |
-| **All** | 217 | 31 | 6 | 910 | 1164 |
+| **All** | 220 | 31 | 6 | 910 | 1167 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1211,3 +1211,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
 | [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
 | [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
+| [T-1697](foundation.md) | P1 | S | M0 | feature | open | `pod-todo`: the title `[test machine] requested` gives the kind `request`, whose block words fit each ask to the operator (#279, item 1) |
+| [T-1698](foundation.md) | P1 | S | M5 | feature | open | the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3) |
+| [T-1699](foundation.md) | P1 | S | M5 | chore | open | a blind trial of the test-machine request: a worker with the documents alone asks for a machine and builds on it (#279) |
