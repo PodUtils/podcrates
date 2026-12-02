@@ -146,6 +146,8 @@ fn a_refused_value_names_the_range_or_the_words() {
     assert_eq!(text(&["--tcp", "22,70000"]), "tcp port 70000 is out of its range 1 to 65535");
     assert_eq!(text(&["--udp", "0"]), "udp port 0 is out of its range 1 to 65535");
     assert_eq!(text(&["--mtu", "big"]), "flag --mtu: the value \"big\" is not a whole number");
+    // A sign is no digit: the one parser of pod_core::number refuses it.
+    assert_eq!(text(&["--mtu", "+1300"]), "flag --mtu: the value \"+1300\" is not a whole number");
     assert_eq!(text(&["--mtu", "-1"]), "flag --mtu: the value -1 is negative; give 1280 bytes to 1499 bytes");
     assert_eq!(text(&["--delay", "-5"]), "flag --delay: the value -5 is negative; give 1 ms to 10000 ms");
     assert_eq!(text(&["--loss", "-1"]), "flag --loss: the value -1 is negative; give 0.01% to 20%");

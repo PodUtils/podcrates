@@ -24,10 +24,15 @@ fn number<T: TryFrom<u64>>(flag: &str, value: &str, k: &Ranged) -> Result<T, Kno
     if let Some(e) = negative(flag, value, k) {
         return Err(e);
     }
-    if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(bad(flag, format!("the value {value:?} is not a whole number")));
-    }
-    let n: u64 = value.parse().map_err(|_| k.refuse(value))?;
+    // The digits and the overflow are the one parser of pod_core; the line
+    // of a value out of the range keeps the unit of the knob.
+    let n = match pod_core::number::value(pod_core::number::Kind::Whole, value) {
+        Ok(n) => n,
+        Err(pod_core::number::Edge::Bad) => {
+            return Err(bad(flag, format!("the value {value:?} is not a whole number")));
+        }
+        Err(_) => return Err(k.refuse(value)),
+    };
     if !(k.min..=k.max).contains(&n) {
         return Err(k.refuse(value));
     }
