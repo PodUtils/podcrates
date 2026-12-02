@@ -499,3 +499,73 @@ with this entry.
 ```sh
 cargo test -p pod-services-watch --all-features --test watches data
 ```
+
+# T-1860: `pod-services`: static-pkgs `qemu-11.1.3.1` (the qemu-user emulators and the foreign guests), the service `static-pkgs-node` and the service `podos-kernels` (PodUtils/podvm#720)
+
+**Source:** PodUtils/podvm#720 (COORD-279 of podvm; author of the team).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podvm downloads each pinned part of its cross-architecture rungs through
+`pod-services`. static-pkgs published `qemu-11.1.3.1` and `node-26.14.0`,
+and podos published `kernels-20261202-656c3b3`. The catalog has the old
+`static-pkgs-qemu` alone.
+
+## Premise
+
+- Read: PodUtils/podvm#720 (asks 1 to 3, with the names of each asset).
+- Not read: the `SHA256SUMS` of the three releases.
+
+## Approach
+
+1. `static-pkgs-qemu.toml`: the release `qemu-11.1.3.1`; keep the four
+   endpoints under their new names; add the 9 qemu-user emulators and the
+   4 `qemu-system-*` for `-linux-amd64` and `-linux-arm64`; `qemu-data`
+   with `qboot.rom`.
+2. New `static-pkgs-node.toml` (`node-26.14.0`) and `podos-kernels.toml`
+   (`kernels-20261202-656c3b3` of PodUtils/podos), in the shape of
+   `static-pkgs-qemu.toml` (`source` and `fact`), each SHA-256 from the
+   `SHA256SUMS` asset of its release.
+3. The tests of the catalog; the watches of each new service.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```
+
+# T-1864: `scripts/test-machine.sh`: the usage names `OWNER/REPO#N`, a word that the placeholder check of podvm flags (PodUtils/podvm#723)
+
+**Source:** PodUtils/podvm#723 (COORD-280 of podvm, the take of COORD-161; author of the team).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podvm took `scripts/test-machine.sh` and `scripts/test-machine-test.sh`
+at `b1abac7`. Its placeholder check flags the word `OWNER/REPO#N` of the
+usage text, so podvm exempts the two files by path.
+
+## Premise
+
+- Read: PodUtils/podvm#723.
+
+## Approach
+
+Write the usage and the errors with `OWNER/NAME#N`; keep the self-tests.
+Name the new commit and the SHA-256 of both files in an amendment of
+COORD-161 (#287).
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
+```

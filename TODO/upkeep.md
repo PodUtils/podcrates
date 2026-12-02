@@ -7877,3 +7877,39 @@ another repository when the label ME is on it or the names hold ME or
 `(to other and me)` and `(to Other, Me, and third)` are shown;
 `(to other, meme)` and `(to other and someone)` are not. The old match of
 the exact text `(to me)` fails the first three.
+
+# T-1865: `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes
+
+**Source:** `plants` 46896526745 at `b1abac7` (2026-12-02): shards 0 and 2 were cancelled at 60 minutes; the shards 1, 3, 4 and 5 passed.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The plants grew (54 new in `v0.87.0`, more after it): 1234 plants in 6
+shards. Shard 0 took 53 minutes on 2026-11-26 and passed 60 minutes on
+2026-12-02, so `plants.yml` is red with no missed plant.
+
+## Premise
+
+- Read: the jobs of 46896526745 and of the green run 45895216139.
+
+## Approach
+
+8 shards: `scripts/plant-shard.py 8 N`, the matrix 0 to 7.
+
+## Prove
+
+```sh
+for i in 0 1 2 3 4 5 6 7; do python3 -I scripts/plant-shard.py 8 $i | wc -w; done
+```
+
+## Done
+
+2026-12-02. `.github/workflows/plants.yml` runs 8 shards of about 154
+plants each (155, 154, 154, 154, 154, 154, 154, 155), where 6 shards held
+about 206. `check-workflows.py`: 0 faults. Test: the Prove command, and
+the next run of `plants.yml`.

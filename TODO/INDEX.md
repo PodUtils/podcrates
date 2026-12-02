@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1189 entries: 196 open, 32 partial, 6 blocked, 955 done.**
+**1195 entries: 201 open, 32 partial, 6 blocked, 956 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 5 | 9 | 0 | 273 | 287 |
+| P1 | 8 | 9 | 0 | 274 | 291 |
 | P2 | 92 | 11 | 4 | 511 | 618 |
-| P3 | 99 | 12 | 2 | 169 | 282 |
-| **All** | 196 | 32 | 6 | 955 | 1189 |
+| P3 | 101 | 12 | 2 | 169 | 284 |
+| **All** | 201 | 32 | 6 | 956 | 1195 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1236,3 +1236,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1810](podvm.md) | P3 | S | M6 | feature | open | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
 | [T-1830](transport.md) | P3 | S | M1 | defect | open | `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O |
 | [T-1850](foundation.md) | P3 | S | M5 | defect | open | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
+| [T-1860](services.md) | P1 | M | M6 | feature | open | `pod-services`: static-pkgs `qemu-11.1.3.1` (the qemu-user emulators and the foreign guests), the service `static-pkgs-node` and the service `podos-kernels` (PodUtils/podvm#720) |
+| [T-1861](fleet.md) | P1 | S | M5 | feature | open | `pod-release` and the release index: the release tags `NAME-VERSION` of static-pkgs (PodUtils/static-pkgs#3) |
+| [T-1862](transport.md) | P1 | S | M1 | defect | open | `pod-tls`: the key exchange group secp384r1 in the provider, for the wormhole servers of Least Authority (PodUtils/podssh#376) |
+| [T-1863](transport.md) | P3 | M | M2 | feature | open | `pod-netstack`: a TUN pump and ICMP echo as a flow (PodUtils/podssh#378, ask 1) |
+| [T-1864](services.md) | P3 | S | M5 | chore | open | `scripts/test-machine.sh`: the usage names `OWNER/REPO#N`, a word that the placeholder check of podvm flags (PodUtils/podvm#723) |
+| [T-1865](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes |

@@ -9172,3 +9172,74 @@ find the dial.
 ```sh
 cargo test -p pod-ws -p pod-derp --all-features
 ```
+
+# T-1862: `pod-tls`: the key exchange group secp384r1 in the provider, for the wormhole servers of Least Authority (PodUtils/podssh#376)
+
+**Source:** PodUtils/podssh#376 (COORD-157 of podssh; author of the team; podssh T-1089 is blocked on it, and podssh's gate job `box` is red).
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Since 2026-12-02 the magic-wormhole servers of Least Authority
+(`relay.mw.leastauthority.com`, `mailbox.mw.leastauthority.com`) complete
+TLS 1.3 with `secp384r1` alone. `pod-tls` offers X25519 and secp256r1
+(`ALL_KX_GROUPS`), so each client of `pod-tls` fails there
+("HandshakeFailure"). This is also the cause of T-1741.
+
+## Premise
+
+- Read: PodUtils/podssh#376 (a read with OpenSSL 3.5.9's `s_client`).
+- `p384` is an optional dependency of `pod-tls` already.
+
+## Approach
+
+1. A `SECP384R1` `SupportedKxGroup` in `crates/pod-tls/src/crypto/kx.rs`
+   over the ECDH of `p384`, as `SECP256R1` over `p256`; append it to
+   `ALL_KX_GROUPS` (X25519 stays first in the key share; a server that
+   wants P-384 sends a HelloRetryRequest).
+2. A handshake test against OpenSSL `s_server -groups secp384r1`, and a
+   test of the HelloRetryRequest path.
+3. Close T-1741 when the next `services.yml` run passes the two services.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features
+```
+
+# T-1863: `pod-netstack`: a TUN pump and ICMP echo as a flow (PodUtils/podssh#378, ask 1)
+
+**Source:** PodUtils/podssh#378 (COORD-159 of podssh; author of the team; from evil8io/tailjump).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podssh asks whether `pod-netstack` will pump a TUN descriptor to its
+stack and carry ICMP echo as a flow beside TCP and UDP, for an opt-in L3
+road (podnet's virtual networks first). Ask 2 (lanes for each protocol
+in the stream mux) is a notice: podssh sends its numbers first.
+
+## Premise
+
+- Read: PodUtils/podssh#378; `crates/pod-netstack/README.md`.
+- Not read: the plan of T-197 (`pod-netstack`).
+
+## Approach
+
+1. Answer with the interface: a pump between a TUN fd that the caller
+   opened and the stack, and ICMP echo as a flow.
+2. Write it after T-197, when podnet asks for its virtual networks.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features
+```
