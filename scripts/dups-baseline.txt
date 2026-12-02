@@ -22,7 +22,6 @@ clone:c71a1b1e2644130d  T-917: scripts/agent/watch.py trusted and its copies
 clone:d4b2c85b6d40ca13  T-917: crates/pod-warp/src/tun/probe.rs tcp_packet and its copies
 clone:e19da24559ee654c  T-917: crates/pod-relay/src/h2_road.rs parse and its copies
 test-clone:01aa52b06359aeea  T-918: crates/pod-core/tests/files.rs scratch and its copies
-test-clone:09cc3db354e27990  T-918: crates/pod-enter/src/binfmt/tests.rs the_elf_machine_numbers_are_the_specifications and its copies
 test-clone:0b992bf3d297ec13  T-918: crates/pod-relay/tests/mailbox_harness/mod.rs way and its copies
 test-clone:557474c908957248  T-918: crates/pod-gsr/tests/blocking.rs dial and its copies
 test-clone:0ebb92df39a6a012  T-918: crates/pod-e2e/tests/session_handover.rs client_session and its copies

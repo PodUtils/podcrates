@@ -18202,3 +18202,42 @@ each closed issue of that kind.
 ```sh
 python3 -I scripts/agent/watch.py --self-test
 ```
+
+# T-1739: `pod-enter`: the test of a join that is not dumpable misses its window once under load ("no try of 40 stopped the child")
+
+**Source:** the full check of `main` at `9b288fc` (2026-12-02, `tests/locked.rs`, as uid 65534 in the user namespace of the rung).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test "a join is not dumpable between its join and its exec, with no
+PID namespace" failed once: "no try of 40 stopped the child of the join
+between its join and its exec". Three runs of `--test locked` after it
+passed. The test needs to stop the child in a short window, and a busy
+host can miss each of its 40 tries. A flaky gate stops a release.
+
+## Premise
+
+- Read: the line of the failure; the test passed in each full check of
+  2026-12-02 before this one.
+- Not read: how the test finds the window (a signal, a poll of
+  `/proc/PID/status`), and whether a pause in the child under the test
+  can make the window wide on purpose.
+
+## Approach
+
+1. Read the test (`crates/pod-enter/tests/locked/join_dump.rs`).
+2. Make the window deterministic: a test hook that holds the child
+   between its join and its exec until the test has read its dumpable
+   flag (a pipe the test closes), so no try can miss it.
+3. Run the test 50 times under a parallel build to show it is stable.
+
+## Prove
+
+```sh
+for i in $(seq 1 50); do cargo test -p pod-enter --all-features --test locked || break; done
+```

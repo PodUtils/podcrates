@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1185 entries: 210 open, 31 partial, 6 blocked, 938 done.
+`TODO/INDEX.md` holds 1186 entries: 211 open, 31 partial, 6 blocked, 938 done.
 
 ## State
 
@@ -77,7 +77,7 @@ and "Discipline".
 
 First, the release `v0.87.0`: T-1736 (the last red gate), then the gates
 and the release. Then the red runs of the
-State: T-1741, T-1740, T-1736 (when `ci` passes), T-1737, T-1780.
+State: T-1741, T-1740, T-1736 (when `ci` passes), T-1739, T-1737, T-1780.
 Then, in podcrates:
 the red nightly (T-916, T-938), the macOS job of `ci` (T-1325), T-1159 (the
 ruling "A close by hand": `scripts/issue-sync.py` does not open again an
