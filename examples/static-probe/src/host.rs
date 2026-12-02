@@ -95,8 +95,9 @@ pub(crate) fn guest() -> Option<String> {
 #[cfg(target_os = "linux")]
 pub(crate) fn enter() -> Option<String> {
     let names = pod_enter::Names::DEFAULT;
-    let argv = pod_enter::Plan::argv_for(Some(&["/bin/sh".to_string()]), Some(&["-c".to_string()]), &[], None);
-    let env = pod_enter::Plan::env_for(&names, &[], &[]);
+    let argv =
+        pod_enter::Plan::argv_for(Some(&["/bin/sh".to_string()]), Some(&["-c".to_string()]), &[] as &[String], None);
+    let env = pod_enter::Plan::env_for(&names, &[] as &[String], &[] as &[String]);
     // The reader of ELF files, on this binary; the memfd probe forks once.
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
     let elf =

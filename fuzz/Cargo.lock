@@ -2076,6 +2076,7 @@ dependencies = [
  "pod-core",
  "pod-hostprobe",
  "ruzstd",
+ "serde_json",
  "sha2 0.11.1",
  "tar",
 ]

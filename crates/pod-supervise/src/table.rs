@@ -66,7 +66,7 @@ impl State {
 pub struct Container<X> {
     pub id: String,
     pub name: String,
-    /// The argv of the payload, as bytes ([`words`]).
+    /// The argv of the payload, as bytes (`words`).
     #[serde(with = "words")]
     pub argv: Vec<std::ffi::OsString>,
     /// The environment of the payload, each `NAME=VALUE` as bytes.
