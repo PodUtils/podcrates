@@ -219,6 +219,8 @@ the vectors, and section 8 the versions.
 - Each side numbers its bytes from offset 0, across each link.
 - DATA below the next expected offset loses its overlap; DATA above it ends the link.
 - ACK, PONG and END carry offsets as described in the table.
+- A sender sends a DATA of any length up to the body's limit; a reader takes each.
+- With `replay.v1`, a side acknowledges once 64 KiB of the peer's records reached its application, or half its window where that is less, the 13 bytes of each DATA head counted; else 200 ms after the first byte not acknowledged.
 - CLOSE ends the session; the peer answers with its own CLOSE.
 - RETIRE ends this link alone.
 - END ends one direction; the session goes on for the other.
