@@ -278,6 +278,22 @@ mod tests {
         assert_eq!(no_doh.ips("[::1]", deadline).await.unwrap().len(), 1);
     }
 
+    /// podssh: a dial through the resolver keeps the kinds of the failure,
+    /// and each reader of the chain says the line once (T-1840).
+    #[tokio::test]
+    async fn a_dial_keeps_the_kinds_of_a_name_that_did_not_resolve() {
+        let settings = pod_proxy::Settings::new("podssh", pod_proxy::ProxyChoice::Direct);
+        let dialer = pod_proxy::Dialer::new(settings, Arc::new(Resolver::new(Settings::default())));
+        let err = dialer.tcp("podnet-test.invalid", 443, Duration::from_secs(20)).await.unwrap_err();
+        let unresolved = err.cause().and_then(|c| c.downcast_ref::<Unresolved>()).expect("the kinds are the cause");
+        assert_eq!(unresolved.cause(Source::Doh).map(|c| c.kind), Some(Kind::NotAsked));
+        assert!(err.to_string().ends_with(unresolved.line()), "the line stays: {err}");
+        let failure = Failure::from(err.clone());
+        assert_eq!(Unresolved::of_error(&failure), Some(unresolved));
+        let joined = pod_core::failure::joined(&failure);
+        assert_eq!(joined.matches(unresolved.line()).count(), 1, "{joined}");
+    }
+
     /// The counter of podnet's decisions: one `dns` decision for each lookup,
     /// with the word of its source, or `fail`.
     #[tokio::test]

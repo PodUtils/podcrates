@@ -3,6 +3,8 @@
 //! becomes a [`pod_core::Failure`] with its stage and its class, and stays
 //! its cause, so that a caller reads the variant and its cut back.
 
+use std::error::Error;
+use std::sync::Arc;
 use std::time::Duration;
 
 use pod_core::failure::{lead, strip_lead};
@@ -19,8 +21,13 @@ pub enum DialError {
     InvalidTarget(String),
     /// The proxy settings in the environment could not be understood.
     BadProxy(String),
-    /// The name did not resolve (direct connections only).
-    Resolve { host: String, detail: String },
+    /// The name did not resolve (direct connections only): the line of the
+    /// resolver, and its typed cause when it gave one (the kinds of
+    /// `pod_dns::Unresolved`, an error of I/O of the system resolver). The
+    /// line holds the words of the cause, so the cause is not the
+    /// [`source`](std::error::Error::source) of the error: read it with
+    /// [`DialError::cause`].
+    Resolve { host: String, detail: String, cause: Option<TypedCause> },
     /// Every address failed; the cut of the last one, and the kind of its
     /// error of I/O whole, for a caller that tells more kinds apart than
     /// the cuts (an unreachable network or host, a refusal of this host's
@@ -55,7 +62,7 @@ impl std::fmt::Display for DialError {
             DialError::InvalidTarget(why) => write!(f, "invalid destination: {why}"),
             DialError::BadProxy(why) => write!(f, "the proxy setting is not usable: {why}"),
             // A detail of a dialer of the caller can say the same words.
-            DialError::Resolve { host, detail } => f.write_str(&lead(&format!("could not resolve {host}"), detail)),
+            DialError::Resolve { host, detail, .. } => f.write_str(&lead(&format!("could not resolve {host}"), detail)),
             DialError::Connect { target, detail, .. } => {
                 f.write_str(&lead(&format!("could not connect to {target}"), detail))
             }
@@ -126,6 +133,25 @@ impl DialError {
 }
 
 impl DialError {
+    /// The failure `failure` of the resolver for `host`: the line is its
+    /// chain, and the cause is its innermost typed cause
+    /// ([`Failure::into_root`]).
+    pub fn resolve(host: &str, failure: Failure) -> DialError {
+        let detail = failure.chain();
+        let cause = failure.into_root().1.map(TypedCause::from);
+        DialError::Resolve { host: host.to_string(), detail, cause }
+    }
+
+    /// The typed cause of the error, when it keeps one: a caller downcasts
+    /// it (`pod_dns::Unresolved`, [`std::io::Error`]) and reads the kinds
+    /// with no parse of the line.
+    pub fn cause(&self) -> Option<&TypedCause> {
+        match self {
+            DialError::Resolve { cause, .. } => cause.as_ref(),
+            _ => None,
+        }
+    }
+
     /// True when the proxy itself failed (its setting, its connection, its
     /// protocol, its command, its time limit): each target through it fails
     /// the same way. A refusal of one target (`ProxyRefused`) is not.
@@ -152,6 +178,53 @@ impl DialError {
         None
     }
 }
+
+/// The typed cause of a [`DialError`], shared, so that the error stays
+/// `Clone`. Two causes are equal when their words are equal.
+#[derive(Clone)]
+pub struct TypedCause(Arc<dyn Error + Send + Sync + 'static>);
+
+impl TypedCause {
+    pub fn new(cause: impl Into<Box<dyn Error + Send + Sync + 'static>>) -> TypedCause {
+        TypedCause(Arc::from(cause.into()))
+    }
+
+    /// The cause as an error.
+    pub fn get(&self) -> &(dyn Error + Send + Sync + 'static) {
+        &*self.0
+    }
+
+    /// The cause as `T`, when it is one.
+    pub fn downcast_ref<T: Error + 'static>(&self) -> Option<&T> {
+        self.0.downcast_ref::<T>()
+    }
+}
+
+impl From<Box<dyn Error + Send + Sync + 'static>> for TypedCause {
+    fn from(cause: Box<dyn Error + Send + Sync + 'static>) -> TypedCause {
+        TypedCause(Arc::from(cause))
+    }
+}
+
+impl std::fmt::Debug for TypedCause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&*self.0, f)
+    }
+}
+
+impl std::fmt::Display for TypedCause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(&*self.0, f)
+    }
+}
+
+impl PartialEq for TypedCause {
+    fn eq(&self, other: &TypedCause) -> bool {
+        Arc::ptr_eq(&self.0, &other.0) || self.0.to_string() == other.0.to_string()
+    }
+}
+
+impl Eq for TypedCause {}
 
 /// The failure of a dial, with the error as its cause: [`Cut::of_failure`]
 /// and a downcast read it back.
@@ -223,6 +296,34 @@ mod tests {
         assert!(DialError::of_failure(&Failure::new(Stage::Tls, Class::Timeout, "t")).is_none());
     }
 
+    /// The failure of a resolver keeps its line and its typed cause; the
+    /// cause is not a source, so a join says the line once (T-1840).
+    #[test]
+    fn a_resolve_error_keeps_the_typed_cause_of_the_resolver() {
+        let io = std::io::Error::other("Name or service not known");
+        let failure = Failure::caused(
+            Stage::Dns,
+            Class::Unavailable,
+            "resolving x.invalid",
+            Failure::io(Stage::Dns, "system resolver", io),
+        );
+        let err = DialError::resolve("x.invalid", failure);
+        assert_eq!(
+            err.to_string(),
+            "could not resolve x.invalid: resolving x.invalid: system resolver: Name or service not known"
+        );
+        let cause =
+            err.cause().and_then(|c| c.downcast_ref::<std::io::Error>()).expect("the error of I/O is the cause");
+        assert_eq!(cause.kind(), std::io::ErrorKind::Other);
+        assert!(std::error::Error::source(&err).is_none());
+        assert_eq!(err.clone(), err, "a clone is equal");
+        let joined = pod_core::failure::joined(&Failure::from(err.clone()));
+        assert_eq!(joined.matches("Name or service not known").count(), 1, "{joined}");
+        let bare = DialError::resolve("x.invalid", Failure::new(Stage::Dns, Class::Unavailable, "no addresses"));
+        assert!(bare.cause().is_none() && bare != err);
+        assert!(DialError::BadProxy("x".into()).cause().is_none());
+    }
+
     /// A detail that says the words of the error already is not said
     /// twice (PodUtils/podnet#658).
     #[test]
@@ -244,7 +345,7 @@ mod tests {
         let unnamed = DialError::ProxyUnreachable { proxy: String::new(), detail: "no answer".into() };
         assert_eq!(unnamed.to_string(), "could not reach the proxy: no answer");
         let detail = "could not resolve nowhere.invalid: system resolver: no answer".to_string();
-        let resolve = DialError::Resolve { host: "nowhere.invalid".into(), detail: detail.clone() };
+        let resolve = DialError::Resolve { host: "nowhere.invalid".into(), detail: detail.clone(), cause: None };
         assert_eq!(resolve.to_string(), detail);
         let detail = "could not connect to 127.0.0.1:1: refused".to_string();
         let connect =

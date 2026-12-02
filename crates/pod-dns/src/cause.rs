@@ -95,6 +95,24 @@ impl Unresolved {
     pub fn cause(&self, source: Source) -> Option<&Cause> {
         self.causes.iter().find(|c| c.source == source)
     }
+
+    /// The kinds in the chain of causes of `error`: an `Unresolved` in the
+    /// chain, or the typed cause of a [`pod_proxy::DialError`] of the chain
+    /// (the failure of a dial, a `pod_ws::ConnectError`).
+    pub fn of_error<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Unresolved> {
+        let mut next = Some(error);
+        while let Some(e) = next {
+            if let Some(unresolved) = e.downcast_ref::<Unresolved>() {
+                return Some(unresolved);
+            }
+            let dial = e.downcast_ref::<pod_proxy::DialError>();
+            if let Some(unresolved) = dial.and_then(|d| d.cause()).and_then(|c| c.downcast_ref::<Unresolved>()) {
+                return Some(unresolved);
+            }
+            next = e.source();
+        }
+        None
+    }
 }
 
 impl fmt::Display for Unresolved {

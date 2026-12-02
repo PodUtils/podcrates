@@ -75,7 +75,7 @@ pub use env::{
     Environment, Given, HTTP_PROXY_VARS, HTTP_PROXY_VARS_LOWER, HTTP_PROXY_VARS_UPPER_FIRST, NO_PROXY_VARS,
     NO_PROXY_VARS_UPPER_FIRST, NoProxy, Origin, PROXY_VARS, PROXY_VARS_UPPER_FIRST, Rules, Scheme,
 };
-pub use error::DialError;
+pub use error::{DialError, TypedCause};
 pub use family::FamilyPlan;
 pub use host::authority;
 pub use mptcp::Multipath;
