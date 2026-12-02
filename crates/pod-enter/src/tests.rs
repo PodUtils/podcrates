@@ -228,6 +228,26 @@ fn the_docker_creates_clause_is_said_for_run_only() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A file where the working directory should be: `docker run -w` fails on
+/// it as `docker exec -w` does, so no form says "docker creates it" (T-1428).
+#[test]
+fn a_file_as_the_workdir_has_no_docker_clause_in_each_form() {
+    let dir = std::env::temp_dir().join(format!("pod-enter-workdir-file-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("tmp")).unwrap();
+    std::fs::write(dir.join("f"), "file").unwrap();
+    let root = dir.to_str().unwrap();
+    for made in [WorkdirMade::ByDocker, WorkdirMade::NotMade] {
+        let e = check_workdir_as(root, "/f", "img", made).unwrap_err().to_string();
+        assert!(!e.contains("docker"), "{made:?}: {e}");
+        assert!(e.contains("\"/f\" for image \"img\" is not a directory in the image"), "{made:?}: {e}");
+    }
+    let plan = Plan { working_dir: "/f/".to_string(), ..plain_plan() };
+    let e = crate::ns_volume::check_workdir(&RootDir::open(root).unwrap(), &plan, None).unwrap_err().to_string();
+    assert!(e.contains("is not a directory in the image") && !e.contains("docker"), "{e}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The control that passes. `/`, the empty default
 /// and an image-held `/tmp` all pass, so the refusal above is about the
 /// missing directory rather than about the flag.
@@ -331,12 +351,17 @@ pub(crate) fn pipe_on_two_digits() -> (i64, i64) {
 /// Start `/bin/sh -c script` by the userland entry with the root of the
 /// host, and pass each descriptor of `pass` onto its own number.
 pub(crate) fn spawn_sh(dir: &std::path::Path, script: String, pass: &[i64]) -> Child {
+    spawn_sh_with(dir, script, Fds { pass: pass.iter().map(|&fd| (fd, fd)).collect(), ctty: None })
+}
+
+/// [`spawn_sh`] with the descriptors `fds`.
+pub(crate) fn spawn_sh_with(dir: &std::path::Path, script: String, fds: Fds) -> Child {
     let argv = vec!["/bin/sh".to_string(), "-c".to_string(), script];
     let plan = Plan {
         argv: argv.clone(),
         env: vec!["PATH=/bin:/usr/bin".to_string()],
         working_dir: "/".to_string(),
-        fds: Fds { pass: pass.iter().map(|&fd| (fd, fd)).collect() },
+        fds,
         banner: String::new(),
         path_dirs: vec!["/bin".to_string()],
         names: Names::DEFAULT,

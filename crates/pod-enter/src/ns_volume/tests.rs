@@ -207,6 +207,11 @@ fn a_working_directory_in_a_volume_resolves_in_the_volume() {
     // A long host path is shortened in the text (a long TMPDIR): the test
     // reads the volume by its guest side.
     assert!(e.contains("in the volume ") && e.contains(":/work/v is not a directory in the volume"), "{e}");
+    // A file of the volume (T-1428): the same words.
+    fs::write(host.join("file"), "f").unwrap();
+    p.working_dir = "/work/v/file".to_string();
+    let e = check_workdir(&root, &p, None).err().unwrap().to_string();
+    assert!(e.contains(":/work/v is not a directory in the volume") && !e.contains("docker"), "{e}");
     p.volumes.clear();
     p.working_dir = "/work/v/sub".to_string();
     let e = check_workdir(&root, &p, None).err().unwrap().to_string();

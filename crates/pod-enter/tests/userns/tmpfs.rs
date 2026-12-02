@@ -3,9 +3,12 @@
 //! harness of the volumes, `userns/volumes.rs`). A write under the limit
 //! passes, a write over it gets `ENOSPC`, a limit that the kernel does not
 //! enforce is a refusal by name, and a join of the run finds the mount with
-//! its limit and mounts nothing.
+//! its limit and mounts nothing. A rule of the confinement on a tmpfs that
+//! the image does not hold holds on the tmpfs (T-1430).
 
 use std::num::NonZeroU64;
+
+use pod_confine::{Access, Spec};
 
 use super::*;
 use pod_enter::{NS_TMPFS_LIMIT_STEP, NS_TMPFS_LINK_STEP, TmpfsMount, ns_setup_step, tmpfs_label};
@@ -124,4 +127,42 @@ pub fn joined(root: &Path, _vols: &Path) {
     assert!(!err.contains("entered chroot instead"), "the run fell back: {err}");
     assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "the joined exec as {}: {joined}", who());
     assert!(!joined.contains("does not share the mounts"), "{joined}");
+}
+
+/// A rule of the confinement on a tmpfs of the plan that the image does not
+/// hold (T-1430): the compile before the fork takes the path, and the
+/// child opens it in the tmpfs. A write under the rule passes, and a write
+/// outside each rule fails. A rule under the tmpfs on the working
+/// directory, which the child makes there, holds too.
+pub fn confined(root: &Path, _vols: &Path) {
+    if !nobody::is_root() && !no_capabilities() {
+        return;
+    }
+    if let Err(e) = pod_confine::check() {
+        return skip_line(&format!("no Landlock for the confinement: {e}"));
+    }
+    assert!(!root.join("work").exists(), "the image holds /work");
+    let dir = RootDir::open(root.to_str().unwrap()).unwrap();
+    let spec = |rule: &str| {
+        Spec::new().allow("/bin", Access::READ | Access::EXECUTE).allow(rule, Access::READ | Access::WRITE)
+    };
+    // Exit codes of their own: a plant names the step that it breaks.
+    let script = "echo w > /work/out || exit 21; test \"$(cat /work/out)\" = w || exit 22; \
+         echo n > /tmp/no && exit 23; exit 0";
+    let mut p = plan(script, None);
+    p.tmpfs = vec![work(LIMIT)];
+    p.confine = Some(spec("/work"));
+    let mut err = Vec::new();
+    let code = run_namespace(&dir, &p, &mut err);
+    let err = String::from_utf8_lossy(&err);
+    assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "a rule on the tmpfs /work as {}: {err}", who());
+
+    let mut p = plan("echo w > f || exit 31; echo n > /work/no && exit 32; exit 0", None);
+    p.tmpfs = vec![work(LIMIT)];
+    p.working_dir = "/work/sub".to_string();
+    p.confine = Some(spec("/work/sub"));
+    let mut err = Vec::new();
+    let code = run_namespace(&dir, &p, &mut err);
+    let err = String::from_utf8_lossy(&err);
+    assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "a rule on /work/sub in the tmpfs as {}: {err}", who());
 }

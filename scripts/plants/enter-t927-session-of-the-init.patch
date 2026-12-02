@@ -1,0 +1,21 @@
+diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
+index 9807971..ea73b55 100644
+--- a/crates/pod-enter/src/launch.rs
++++ b/crates/pod-enter/src/launch.rs
+@@ -392,13 +392,13 @@ pub(crate) fn spawn_with(
+ 
+             // The payload of a PID namespace forks here, under its init or
+             // its relay (`ns_pid`).
+-            if let Err((step, e)) = pid_ns.split() {
+-                report(step, e);
+-            }
+             // The terminal of the plan, in the payload alone (`ctty`).
+             if let Some(t) = &ctty {
+                 t.take();
+             }
++            if let Err((step, e)) = pid_ns.split() {
++                report(step, e);
++            }
+             // The payload starts with an empty mask. A mask passes through
+             // `execve`, so a signal that the caller blocks in this thread
+             // would never reach the payload. Here, after the split: the init

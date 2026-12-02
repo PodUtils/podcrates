@@ -14,7 +14,8 @@
 //! (T-786, `userns/ids.rs`); a caller that is uid 0 of a user namespace
 //! gets them through a nested one (T-787, `userns/nested.rs`). With a PID
 //! namespace, the payload sees the processes of its run alone (T-806,
-//! `userns/pid.rs`). The unit gets a devpts instance of its own and a
+//! `userns/pid.rs`); with a terminal of the plan it leads its own session
+//! (PodUtils/podvm#584, `userns/ctty.rs`). The unit gets a devpts instance of its own and a
 //! `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs
 //! of the plan holds its byte limit, and a join finds it (PodUtils/podvm#667,
 //! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance
@@ -50,6 +51,8 @@ use pod_testkit::nobody;
 
 #[path = "userns/binfmt.rs"]
 mod binfmt;
+#[path = "userns/ctty.rs"]
+mod ctty;
 #[path = "userns/ids.rs"]
 mod ids;
 #[path = "userns/nested.rs"]
@@ -236,6 +239,11 @@ fn a_tmpfs_of_the_plan_holds_its_byte_limit() {
 }
 
 #[test]
+fn a_rule_of_the_confinement_holds_on_a_tmpfs_of_the_plan() {
+    volumes::as_root_and_nobody("a_rule_of_the_confinement_holds_on_a_tmpfs_of_the_plan", tmpfs::confined);
+}
+
+#[test]
 fn a_join_finds_the_tmpfs_of_its_run_with_its_limit() {
     volumes::as_root_and_nobody("a_join_finds_the_tmpfs_of_its_run_with_its_limit", tmpfs::joined);
 }
@@ -282,6 +290,15 @@ fn the_init_of_a_pid_namespace_keeps_no_descriptor_of_the_caller() {
 #[test]
 fn the_init_and_the_relay_show_a_title_and_no_environment() {
     pid::as_root_then_nobody("the_init_and_the_relay_show_a_title_and_no_environment", "pid-title", pid::shows_a_title);
+}
+
+#[test]
+fn the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal() {
+    pid::as_root_then_nobody(
+        "the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal",
+        "pid-ctty",
+        ctty::leads_its_session,
+    );
 }
 
 #[test]

@@ -1,0 +1,7 @@
+# pod-enter: the payload takes no session and no controlling terminal for
+# Fds::ctty: tcgetpgrp(0) gives ENOTTY (T-927, PodUtils/podvm#584).
+ENTRY=T-927
+GROUP=enter
+EXPECT='the_pty_of_the_plan_is_the_controlling_terminal_of_the_payload'
+RUN='cargo test -p pod-enter --all-features --lib ctty'
+LIMIT=1200

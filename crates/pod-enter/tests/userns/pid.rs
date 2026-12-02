@@ -11,7 +11,7 @@ use pod_enter::{Bounded, Child};
 
 use super::*;
 
-fn with_pid(script: &str) -> Plan {
+pub fn with_pid(script: &str) -> Plan {
     let mut p = plan(script, None);
     p.pid_namespace = true;
     p
@@ -54,7 +54,7 @@ fn descendants(pid: i64) -> Option<Vec<i64>> {
 }
 
 /// Wait until the payload of `run` has the name `comm`.
-fn wait_for(run: &Child, comm: &str) {
+pub fn wait_for(run: &Child, comm: &str) {
     for _ in 0..200 {
         let kids = descendants(run.pid).unwrap_or_default();
         if kids.iter().any(|k| fs::read_to_string(format!("/proc/{k}/comm")).is_ok_and(|c| c.trim_end() == comm)) {

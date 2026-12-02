@@ -13,6 +13,7 @@ use crate::launch::spawn_with;
 use crate::ns_optional::{NS_PROC_STEP, NS_PTS_STEP, Optional, optional_mounts};
 use crate::ns_overlay::{NS_OVERLAY_DIRS_STEP, NS_OVERLAY_STEP, NS_OVERLAY_TMPFS_STEP, OverlayMount, Root};
 use crate::userland::Maps;
+use crate::workdir::Miss;
 use crate::{Child, ENTERED_RUNG, Error, Names, Plan, Result, RootDir, ladder};
 
 /// Enter `root` and exec the plan. Return when the exec succeeded.
@@ -255,16 +256,16 @@ pub fn chroot_landed(anchored: &sys::Stat, landed: &sys::Stat) -> bool {
 /// Empty and `/` are the root, and always exist. Each other path must
 /// resolve through [`crate::abi::resolve_dir_in`]: an absolute link stays
 /// inside the table, a `..` past the root escapes, and a loop is refused.
-/// A file where a directory must be is `Absent`, as a missing one is: the
-/// `chdir` would fail after the point of no return.
-pub(crate) fn workdir_kind<G: GuestRoot + ?Sized>(root: &G, workdir: &str) -> std::result::Result<(), ResolveKind> {
+/// A file where a directory must be is [`Miss::NotDir`]: the `chdir` would
+/// fail after the point of no return.
+pub(crate) fn workdir_kind<G: GuestRoot + ?Sized>(root: &G, workdir: &str) -> std::result::Result<(), Miss> {
     if workdir.contains('\0') {
         // A NUL byte never reaches the kernel: `CBuf::new` refuses it
         // with its own sentence.
-        return Err(ResolveKind::Absent);
+        return Err(Miss::Walk(ResolveKind::Absent));
     }
     let guest = if workdir.is_empty() { "/" } else { workdir };
-    crate::abi::resolve_dir_in(root, guest).map(|_| ())
+    crate::abi::resolve_dir_in(root, guest).map(|_| ()).map_err(|k| crate::workdir::miss(root, guest, k))
 }
 
 /// The setup step of the namespace rung that a byte of the readiness pipe

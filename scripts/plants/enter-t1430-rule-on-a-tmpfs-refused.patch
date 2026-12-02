@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/confine.rs b/crates/pod-enter/src/confine.rs
+index 841e04a..9f262d2 100644
+--- a/crates/pod-enter/src/confine.rs
++++ b/crates/pod-enter/src/confine.rs
+@@ -56,7 +56,7 @@ pub(crate) fn compile(
+             let view = View::new(r, plan, upper);
+             // The child mounts each tmpfs, and makes a working directory in
+             // it, before it opens the paths of the rules.
+-            let in_tmpfs = |path: &str| crate::ns_tmpfs::holds(plan, path);
++            let in_tmpfs = |_: &str| false;
+             spec.compile_by(abi, |path| {
+                 if in_tmpfs(path) { sys::fcntl(r.fd(), sys::F_DUPFD_CLOEXEC, 0) } else { open_through(&view, r, path) }
+             })?

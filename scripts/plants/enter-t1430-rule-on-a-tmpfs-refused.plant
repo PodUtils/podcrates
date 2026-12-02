@@ -1,0 +1,8 @@
+# pod-enter: the compile of the confinement opens a rule on a tmpfs of the
+# plan in the image, which does not hold it: the entry refuses the run
+# before the fork (T-1430).
+ENTRY=T-1430
+GROUP=enter
+EXPECT='a rule on the tmpfs /work as'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800

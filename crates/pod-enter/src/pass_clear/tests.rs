@@ -8,7 +8,7 @@ fn plan(pass: Vec<(i64, i64)>) -> Plan {
         argv: vec!["/bin/true".to_string()],
         env: Vec::new(),
         working_dir: "/".to_string(),
-        fds: Fds { pass },
+        fds: Fds { pass, ctty: None },
         banner: String::new(),
         path_dirs: vec!["/bin".to_string()],
         names: Names::DEFAULT,

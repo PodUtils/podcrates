@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1187 entries: 208 open, 31 partial, 6 blocked, 942 done.**
+**1187 entries: 204 open, 31 partial, 6 blocked, 946 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 273 | 287 |
-| P2 | 103 | 11 | 4 | 500 | 618 |
-| P3 | 100 | 11 | 2 | 167 | 280 |
-| **All** | 208 | 31 | 6 | 942 | 1187 |
+| P2 | 100 | 11 | 4 | 503 | 618 |
+| P3 | 99 | 11 | 2 | 168 | 280 |
+| **All** | 204 | 31 | 6 | 946 | 1187 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -806,7 +806,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-924](foundation.md) | P1 | S | M0 | feature | done | `pod-core`: a lock wait that a signal ends, and a lock file that the caller cannot write (PodUtils/podrunner#295) |
 | [T-925](fleet.md) | P1 | S | M7 | feature | done | `pod-incus`: the state of an instance, a profile with its devices, and the OOM count (PodUtils/podvm#582) |
 | [T-926](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a refusal of the relay's policy no longer says the relay's cause (PodUtils/podssh#318) |
-| [T-927](fleet.md) | P2 | S | M6 | feature | open | `pod-enter`: a new session with the pty as the controlling terminal of the payload (PodUtils/podvm#584) |
+| [T-927](fleet.md) | P2 | S | M6 | feature | done | `pod-enter`: a new session with the pty as the controlling terminal of the payload (PodUtils/podvm#584) |
 | [T-928](foundation.md) | P3 | M | M0 | chore | open | The other readers of an HTTP/1.1 head take `pod_core::http1` |
 | [T-929](fleet.md) | P1 | S | M8 | defect | done | `static-probe`: the report of `pod-job` lacks the new fields of `RunReport`, so the workspace does not build |
 | [T-930](services.md) | P2 | S | M5 | defect | done | `pod-services`: the Syncthing relay DVWOU27 moved to 61.223.4.2; cloudflared 2026.11.1 changed `quick_tunnel.go` (services 44282821174) |
@@ -1098,8 +1098,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1425](podvm.md) | P2 | S | M6 | feature | done | `pod-oci`: `Config` reads `rootfs`, and `spec::check_layers` checks the count of layers (PodUtils/podvm#677) |
 | [T-1426](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Reference::parse` bounds the name and the tag, and refuses a path component outside docker's grammar (PodUtils/podvm#678) |
 | [T-1427](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the refusal of a missing working directory says "docker creates it" only for `run` (PodUtils/podvm#678) |
-| [T-1428](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: a file where the working directory should be says "docker creates it", which is false for `run` too |
-| [T-1430](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: a rule of the confinement on a tmpfs of the plan that the image does not hold is refused before the fork |
+| [T-1428](podvm.md) | P3 | S | M6 | defect | done | `pod-enter`: a file where the working directory should be says "docker creates it", which is false for `run` too |
+| [T-1430](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a rule of the confinement on a tmpfs of the plan that the image does not hold is refused before the fork |
 | [T-1431](transport.md) | P2 | M | M1 | feature | done | `pod-proxy`: a proxy of the scheme `https`, TLS to the proxy with the caller's trust and then CONNECT, in `Dialer` and in each dial (PodUtils/podnet#779, ask 1) |
 | [T-1432](roads.md) | P2 | S | M4 | feature | done | `pod-egress`: the stand-ins of the second proxy over TLS, of a wstunnel server and of VLESS, Trojan, Shadowsocks and Wisp servers, behind the feature `standin` (PodUtils/podnet#779, ask 2; PodUtils/podnet#782, ask 2) |
 | [T-1433](roads.md) | P2 | S | M4 | defect | open | `pod-iroh`: an `https` proxy goes to iroh's relay dial by its address, so TLS checks the proxy's certificate for the address and not the name |
@@ -1226,7 +1226,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1736](podvm.md) | P1 | S | M6 | defect | open | `ci`: the root path of `tests/locked.rs` skips on the runner: `root-enter-confine-tests.sh` keeps AppArmor's rule on user namespaces |
 | [T-1737](podvm.md) | P3 | S | M5 | defect | done | `watch.py`: an old closed issue that the sync edits shows as `NEW issue` |
 | [T-1738](foundation.md) | P1 | S | M5 | feature | done | `scripts/test-machine.sh` and item 7 ready for the sibling projects: the gaps of the second blind trial |
-| [T-1739](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the test of a join that is not dumpable misses its window once under load ("no try of 40 stopped the child") |
+| [T-1739](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the test of a join that is not dumpable misses its window once under load ("no try of 40 stopped the child") |
 | [T-1740](services.md) | P2 | S | M5 | defect | open | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
 | [T-1741](services.md) | P2 | S | M5 | measurement | open | `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake |
 | [T-1742](services.md) | P3 | S | M5 | chore | open | `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind |

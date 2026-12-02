@@ -397,7 +397,7 @@ pub(crate) fn userland_workdir(root: &RootDir, maps: &Maps, working_dir: &str) -
         refuse_workdir(
             working_dir,
             &format!("in the image's rootfs {:?} or its volumes", root.path),
-            kind,
+            crate::workdir::miss(maps, guest, kind),
             volume.as_deref(),
             None,
         )

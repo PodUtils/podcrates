@@ -5883,7 +5883,7 @@ cargo test -p pod-incus --all-features
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5903,6 +5903,35 @@ An option of the plan, `Fds::ctty: Option<i32>` (the descriptor number in the ch
 ```sh
 cargo test -p pod-enter --all-features
 ```
+
+## Done
+
+2026-12-02. Commit `d06cb0e` (the code and the tests), and the commit of
+the plants and this record.
+
+- `Fds::ctty: Option<i64>` (the number in the child; `i64` as
+  `Fds::pass`, the type of the last state of PodUtils/podvm#584).
+  `src/ctty.rs`: the payload calls `setsid()` and `ioctl(fd, TIOCSCTTY,
+  0)` after the passed descriptors, the confinement and the split of a PID
+  namespace, before the sigmask reset and the exec: the payload, not the
+  init or the relay, leads the session. Each entry goes through
+  `spawn_with`, so `spawn`, `spawn_namespace`, `spawn_joined` and
+  `spawn_userland` get it. A refusal is one line on descriptor 2 of the
+  payload ("PRODUCT: the payload has no controlling terminal: setsid()
+  failed with errno N", or "ioctl(FD, TIOCSCTTY) failed with errno N"),
+  made before the fork, and the payload runs on.
+- Tests: `ctty::tests` (the userland entry with a pty of the test: the
+  payload is its process group, its session and the foreground group of
+  the slave; with no `ctty` it stays in the session of the caller; a
+  `ctty` on a pipe is the one line with errno `ENOTTY`, and exit 0).
+  `tests/userns/ctty.rs` (run by `scripts/ci/userns-tests.sh`): in a PID
+  namespace, as root and as uid 65534, the payload (pid 2) and the payload
+  of a join of the run lead the session of the terminal.
+- Plants: `enter-t927-no-session` (caught by the unit test) and
+  `enter-t927-session-of-the-init` (the session before the split: caught
+  by the userns test, "the payload leads no session of its own").
+- Breaking: `Fds { pass }` literals add `ctty` (four in podvm; the release
+  notes name them).
 
 # T-929: `static-probe`: the report of `pod-job` lacks the new fields of `RunReport`, so the workspace does not build
 

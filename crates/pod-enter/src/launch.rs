@@ -214,6 +214,7 @@ pub(crate) fn spawn_with(
     // The limits as numbers, made before the fork: the child only reads
     // them.
     let limits: Vec<(u64, u64, u64)> = plan.limits.iter().map(|l| (l.resource.number(), l.soft, l.hard)).collect();
+    let ctty = crate::ctty::Ctty::of(plan);
 
     // The parent of the child, for its check after `PR_SET_PDEATHSIG`.
     let parent = sys::getpid();
@@ -393,6 +394,10 @@ pub(crate) fn spawn_with(
             // its relay (`ns_pid`).
             if let Err((step, e)) = pid_ns.split() {
                 report(step, e);
+            }
+            // The terminal of the plan, in the payload alone (`ctty`).
+            if let Some(t) = &ctty {
+                t.take();
             }
             // The payload starts with an empty mask. A mask passes through
             // `execve`, so a signal that the caller blocks in this thread
