@@ -6,9 +6,9 @@
 //! no space and no exponent, and gives [`Edge::Bad`] for a text that is not
 //! a number of the kind, [`Edge::Low`] under the range and [`Edge::High`]
 //! over it (a value past 64 bits, or a product that overflows, included).
-//! It never wraps, clamps or panics. [`line`] gives the one line of each
+//! It never wraps, clamps or panics. [`line()`] gives the one line of each
 //! refusal, for example `-t takes whole seconds from 0 to
-//! 18446744073709551, not "abc"`, and [`check`] is [`parse`] and [`line`].
+//! 18446744073709551, not "abc"`, and [`check`] is [`parse`] and [`line()`].
 //! The caller keeps its own table of rules and adds its own lead
 //! (`TOOL VERB: `) to the line.
 
