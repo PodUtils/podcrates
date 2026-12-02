@@ -39,7 +39,7 @@ pub fn cloudflare(dial: Arc<dyn pod_core::Dial>) -> String {
         protocol: Protocol::Http2,
         transport: Transport::Direct,
         ingress: Ingress::default().catch_all(Service::HelloWorld),
-        ha_connections: 1,
+        ha_connections: Some(1),
         ..Config::default()
     };
     let started = runtime.block_on(async {
