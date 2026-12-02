@@ -11270,7 +11270,7 @@ python3 -I scripts/check-schemas.py
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11301,3 +11301,7 @@ otherwise.
 ```sh
 sh scripts/ci/tpm-tests.sh
 ```
+
+## Done
+
+2026-12-02, commit 600b916. `scripts/ci/tpm-tests.sh` asks for the two lines of `an_owner_with_a_password_makes_the_key_under_the_kept_storage_key` on each TPM, so a skip of the test fails the lane. `sh scripts/ci/tpm-tests.sh` on Ubuntu 24.04 x86_64 (swtpm 0.7.3-0ubuntu5, libtpms 0.9.3-0ubuntu4, ms-tpm-20-ref at ee21db0, built in 18 s): exit 0; each of the two lines on swtpm and on ms-tpm-20-ref. `TPM2_HierarchyChangeAuth` and `TPM2_EvictControl` against the simulator of the reference answer as against swtpm: no change of the test.

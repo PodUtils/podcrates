@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1202 entries: 182 open, 31 partial, 6 blocked, 983 done.**
+**1202 entries: 181 open, 31 partial, 6 blocked, 984 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 278 | 292 |
 | P2 | 80 | 11 | 4 | 525 | 620 |
-| P3 | 97 | 11 | 2 | 178 | 288 |
-| **All** | 182 | 31 | 6 | 983 | 1202 |
+| P3 | 96 | 11 | 2 | 179 | 288 |
+| **All** | 181 | 31 | 6 | 984 | 1202 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1236,7 +1236,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1810](podvm.md) | P3 | S | M6 | feature | done | `pod-extract`: no reader of its sidecar `.meta.jsonl`, so the owners, the modes and the unset attributes of a disk of a tree come from podvm's parser |
 | [T-1830](transport.md) | P3 | S | M1 | defect | done | `pod-ws`: `ConnectError` has no cause, so a reader of the chain of a failure does not find its `DialError` or its error of I/O |
 | [T-1840](transport.md) | P2 | S | M1 | feature | done | `pod-proxy`: `DialError::Resolve` keeps the line of the resolver and drops its typed cause, so the kinds of `pod_dns::Unresolved` do not reach a consumer that dials |
-| [T-1841](fleet.md) | P3 | S | M8 | chore | open | `scripts/ci/tpm-tests.sh` does not ask for the lines of the owner's password (T-1381), and the test of the simulator of the reference did not run |
+| [T-1841](fleet.md) | P3 | S | M8 | chore | done | `scripts/ci/tpm-tests.sh` does not ask for the lines of the owner's password (T-1381), and the test of the simulator of the reference did not run |
 | [T-1850](foundation.md) | P3 | S | M5 | defect | done | No check runs the self-test of `scripts/issue-sync.py` on a clean tree |
 | [T-1860](services.md) | P1 | M | M6 | feature | done | `pod-services`: static-pkgs `qemu-11.1.3.1` (the qemu-user emulators and the foreign guests), the service `static-pkgs-node` and the service `podos-kernels` (PodUtils/podvm#720) |
 | [T-1861](fleet.md) | P1 | S | M5 | feature | done | `pod-release` and the release index: the release tags `NAME-VERSION` of static-pkgs (PodUtils/static-pkgs#3) |
