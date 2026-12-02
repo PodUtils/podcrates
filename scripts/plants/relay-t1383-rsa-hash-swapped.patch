@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/grant/rsa.rs b/crates/pod-relay/src/grant/rsa.rs
+index 67f22cc..4d5b3ba 100644
+--- a/crates/pod-relay/src/grant/rsa.rs
++++ b/crates/pod-relay/src/grant/rsa.rs
+@@ -18,7 +18,7 @@ pub(super) fn verify(e: &[u8], n: &[u8], sha512: bool, signature: &[u8], data: &
+     if key.n().bit_width() < MIN_BITS {
+         return false;
+     }
+-    let result = if sha512 {
++    let result = if !sha512 {
+         key.verify(Pkcs1v15Sign::new::<Sha512>(), &Sha512::digest(data), signature)
+     } else {
+         key.verify(Pkcs1v15Sign::new::<Sha256>(), &Sha256::digest(data), signature)

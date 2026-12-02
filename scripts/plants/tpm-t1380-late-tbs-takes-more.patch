@@ -1,0 +1,13 @@
+diff --git a/crates/pod-tpm/src/transport/tbs.rs b/crates/pod-tpm/src/transport/tbs.rs
+index d18bddb..a2dcb81 100644
+--- a/crates/pod-tpm/src/transport/tbs.rs
++++ b/crates/pod-tpm/src/transport/tbs.rs
+@@ -205,8 +205,6 @@ impl<C: Context> Transport for Bounded<C> {
+                 ),
+             ),
+         };
+-        // The context closes when the thread of the command lets go of it.
+-        self.context = None;
+         Err(why)
+     }
+ }

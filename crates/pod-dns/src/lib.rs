@@ -38,6 +38,7 @@
 //! [`pod_core::Observer`].
 
 mod ask;
+mod cause;
 pub mod doh;
 mod get;
 pub mod h2;
@@ -58,6 +59,7 @@ pub mod txt;
 mod way;
 pub mod wire;
 
+pub use cause::{Cause, Kind, Unresolved};
 pub use doh::{Doh, Form, Names};
 pub use json::Srv;
 pub use kept::{IDLE, Kept};

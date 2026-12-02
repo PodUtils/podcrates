@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_core::{BoxFuture, Class, Connected, Dial, Failure, Stage, Target};
-use pod_dns::{Doh, Names, Nxdomain, Settings, Way};
+use pod_dns::{Doh, Kind, Names, Nxdomain, Resolver, Settings, Source, Way};
 use pod_tls::{Context, TlsRoots, Trust, Words};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -33,6 +33,12 @@ type Asked = Arc<Mutex<Vec<(String, String, String)>>>;
 fn answer_to(path: &str) -> &'static str {
     if path.contains("name=gone.test") || path == "/resolve?name=half.test&type=AAAA" {
         r#"{"Status":3,"Answer":[]}"#
+    } else if path.contains("name=fail.test") {
+        r#"{"Status":2,"Answer":[]}"#
+    } else if path.contains("name=junk.test") {
+        "not the JSON form"
+    } else if path.contains("name=empty.test") {
+        r#"{"Status":0,"Answer":[]}"#
     } else if path.ends_with("type=AAAA") {
         r#"{"Status":0,"Answer":[{"name":"relay.test.","type":28,"TTL":60,"data":"2001:db8::1"}]}"#
     } else if path.ends_with("type=SRV") {
@@ -95,6 +101,19 @@ async fn stand_in() -> (u16, Trust, Asked) {
 struct NamesAlone {
     port: u16,
     targets: Mutex<Vec<String>>,
+}
+
+/// A way out that refuses each target, as a host with no way to a resolver.
+struct Nowhere;
+
+impl Dial for Nowhere {
+    fn label(&self) -> String {
+        "no way out".into()
+    }
+
+    fn dial<'a>(&'a self, _target: &'a Target, _deadline: Instant) -> BoxFuture<'a, Result<Connected, Failure>> {
+        Box::pin(async { Err(Failure::new(Stage::Connect, Class::Unavailable, "Network is unreachable")) })
+    }
 }
 
 impl Dial for NamesAlone {
@@ -201,4 +220,40 @@ async fn an_nxdomain_of_aaaa_after_the_addresses_of_a_keeps_them() {
     let found = way.lookup("half.test", Instant::now() + LIMIT).await;
     assert_eq!(found, Ok(vec!["192.0.2.1".parse().unwrap()]));
     assert_eq!(asked.lock().unwrap().len(), 2, "A, then AAAA");
+}
+
+/// The kind of DNS over HTTPS when a name does not resolve, with no read of
+/// the line (PodUtils/podssh#368, ask 3): the name does not exist, or has no
+/// address; the resolver said an error; its answer is not of the form; no
+/// resolver could be reached. The system resolver is named first, with its
+/// own kind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_source_of_a_name_that_does_not_resolve_has_a_kind() {
+    pod_testkit::need_loopback!();
+    let (port, trust, _) = stand_in().await;
+    let settings = Settings { nxdomain: Nxdomain::End, system: Some(Duration::from_secs(2)), ..podnet(trust) };
+    let context = Arc::new(Context::new(
+        Arc::new(rustls::crypto::ring::default_provider()),
+        pod_tls::Settings::new(Words::new("podnet")),
+    ));
+    let dial = Arc::new(NamesAlone { port, targets: Mutex::new(Vec::new()) });
+    let resolver = Resolver::new(settings.clone()).with_doh(context.clone(), dial);
+    let kinds = [
+        ("gone.test", Kind::NoAddress),
+        ("empty.test", Kind::NoAddress),
+        ("fail.test", Kind::Said),
+        ("junk.test", Kind::Unreadable),
+    ];
+    for (name, kind) in kinds {
+        let unresolved = resolver.lookup(name, 443, Instant::now() + LIMIT, None).await.unwrap_err();
+        let sources: Vec<Source> = unresolved.causes.iter().map(|c| c.source).collect();
+        assert_eq!(sources, [Source::System, Source::Doh], "{name}: {unresolved}");
+        assert_eq!(unresolved.cause(Source::Doh).map(|c| c.kind), Some(kind), "{name}: {unresolved}");
+        assert!(unresolved.line().contains("DNS over HTTPS: "), "the line stays: {unresolved}");
+    }
+    let nowhere = Resolver::new(settings).with_doh(context, Arc::new(Nowhere));
+    let unresolved = nowhere.lookup("relay.test", 443, Instant::now() + LIMIT, None).await.unwrap_err();
+    let doh = unresolved.cause(Source::Doh).expect("DNS over HTTPS was asked");
+    assert_eq!(doh.kind, Kind::Unreachable, "{unresolved}");
+    assert!(doh.words.contains("Network is unreachable"), "{}", doh.words);
 }

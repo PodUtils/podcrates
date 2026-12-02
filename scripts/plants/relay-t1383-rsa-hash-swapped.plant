@@ -1,0 +1,6 @@
+# pod-relay: the check of the signature of an RSA CA takes SHA-256 for rsa-sha2-512 and SHA-512 for rsa-sha2-256 (T-1383).
+ENTRY=T-1383
+GROUP=relay
+EXPECT='the_certificates_of_an_ecdsa_and_an_rsa_ca_read_and_verify'
+RUN='cargo test -p pod-relay --features grant-ecdsa,grant-rsa --test grant_ca'
+LIMIT=1200

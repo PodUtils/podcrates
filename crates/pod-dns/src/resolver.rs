@@ -9,9 +9,9 @@ use pod_core::{BoxFuture, Class, Dial, Failure, NoObserver, Observer, Resolve, S
 use pod_tls::Context;
 use tokio::time::Instant;
 
+use crate::cause::{Kind, Unresolved, Why};
 use crate::dns_safe;
 use crate::kept::Kept;
-use crate::line::Phrase;
 use crate::memory::{Memory, now_ms, split};
 use crate::order::{Found, Known, Source, resolve_in};
 use crate::settings::{Settings, key};
@@ -119,6 +119,18 @@ impl Resolver {
     /// again when the addresses of a source that [falls back](Source::falls_back)
     /// did not connect. The error names every source that was tried.
     pub async fn find(&self, host: &str, port: u16, deadline: Instant, after: Option<Source>) -> Result<Found, String> {
+        self.lookup(host, port, deadline, after).await.map_err(String::from)
+    }
+
+    /// [`Resolver::find`] with the failure of each source as a kind
+    /// ([`Unresolved::causes`]) beside the line.
+    pub async fn lookup(
+        &self,
+        host: &str,
+        port: u16,
+        deadline: Instant,
+        after: Option<Source>,
+    ) -> Result<Found, Unresolved> {
         let known = self.known(host);
         // DNS over HTTPS leaves the old addresses their turn.
         let doh_by =
@@ -141,7 +153,7 @@ impl Resolver {
     }
 
     /// The system resolver, within the bound of the settings and `deadline`.
-    async fn system(&self, host: &str, port: u16, deadline: Instant) -> Result<Vec<SocketAddr>, String> {
+    async fn system(&self, host: &str, port: u16, deadline: Instant) -> Result<Vec<SocketAddr>, Why> {
         let until = self.settings.system.map_or(deadline, |bound| deadline.min(Instant::now() + bound));
         let bound = until.saturating_duration_since(Instant::now());
         match tokio::time::timeout_at(until, tokio::net::lookup_host((host, port))).await {
@@ -152,19 +164,22 @@ impl Resolver {
                         found.push(addr);
                     }
                 }
-                if found.is_empty() { Err("no address".into()) } else { Ok(found) }
+                if found.is_empty() { Err(Why::new(Kind::NoAddress, "no address")) } else { Ok(found) }
             }
-            Ok(Err(e)) => Err(e.to_string()),
-            Err(_) => Err(format!("no answer in {} s", bound.as_secs())),
+            // The words of getaddrinfo tell a name that is not there from a
+            // resolver that did not answer; its error of I/O has no kind of
+            // its own, so the words go to the caller as they are.
+            Ok(Err(e)) => Err(Why::new(Kind::Said, e.to_string())),
+            Err(_) => Err(Why::new(Kind::Timeout, format!("no answer in {} s", bound.as_secs()))),
         }
     }
 
     /// DNS over HTTPS through the way of the resolver, or why it is not
     /// asked.
-    async fn doh_lookup(&self, host: &str, deadline: Instant) -> Result<Vec<IpAddr>, Phrase> {
+    async fn doh_lookup(&self, host: &str, deadline: Instant) -> Result<Vec<IpAddr>, Why> {
         match self.way() {
             Some(way) => way.lookup_in(&self.settings.resolvers, host, deadline).await,
-            None => Err("not asked for this name".into()),
+            None => Err(Why::new(Kind::NotAsked, "not asked for this name")),
         }
     }
 }
@@ -185,16 +200,18 @@ impl Resolve for Resolver {
         after: Option<pod_core::Source>,
     ) -> BoxFuture<'a, Result<pod_core::Found, Failure>> {
         Box::pin(async move {
-            match self.find(host, port, deadline, after.and_then(Source::of)).await {
+            match self.lookup(host, port, deadline, after.and_then(Source::of)).await {
                 Ok(found) => {
                     tracing::debug!(%host, source = found.source.name(), addrs = ?found.addrs, "resolved");
                     self.observer.decision("dns", found.source.name());
                     Ok(pod_core::Found { addrs: found.addrs, source: found.source.core(), more: found.more })
                 }
-                Err(detail) => {
+                Err(unresolved) => {
                     self.observer.decision("dns", "fail");
                     let class = if Instant::now() >= deadline { Class::Timeout } else { Class::Unavailable };
-                    Err(Failure::new(Stage::Dns, class, detail))
+                    // The cause holds the kind of each source; its line is
+                    // the text, so the chain says it once.
+                    Err(Failure::caused(Stage::Dns, class, unresolved.line().to_string(), unresolved))
                 }
             }
         })
@@ -244,6 +261,19 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(20);
         let err = no_doh.ips("podnet-test.invalid", deadline).await.unwrap_err();
         assert!(err.contains("DNS over HTTPS: not asked"), "{err}");
+        // The same failure as kinds: the system's (its kind is the host's),
+        // then DNS over HTTPS, not asked.
+        let unresolved = no_doh.lookup("podnet-test.invalid", 443, deadline, None).await.unwrap_err();
+        let sources: Vec<Source> = unresolved.causes.iter().map(|c| c.source).collect();
+        assert_eq!(sources, [Source::System, Source::Doh], "{unresolved}");
+        let doh = unresolved.cause(Source::Doh).unwrap();
+        assert_eq!((doh.kind, doh.words.as_str()), (Kind::NotAsked, "not asked for this name"));
+        // A caller of the dial reads the kinds from the cause of the failure.
+        let failed = no_doh.resolve("podnet-test.invalid", 443, deadline).await.unwrap_err();
+        let (line, cause) = failed.into_root();
+        let cause = cause.and_then(|c| c.downcast::<Unresolved>().ok()).expect("the kinds are the cause");
+        assert_eq!(cause.cause(Source::Doh).map(|c| c.kind), Some(Kind::NotAsked));
+        assert_eq!(line, cause.line(), "the chain says the line once");
         // An IP address needs no step.
         assert_eq!(no_doh.ips("[::1]", deadline).await.unwrap().len(), 1);
     }

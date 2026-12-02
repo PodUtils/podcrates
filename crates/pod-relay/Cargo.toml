@@ -22,6 +22,13 @@ code = ["pair", "dep:pod-wormhole"]
 # Grants used once: an OpenSSH user certificate of an Ed25519 key, the
 # node's check of one, and its record of each grant used.
 grant = []
+# A CA of ECDSA P-256 for a certificate of `grant` (`grant::EcdsaP256`), and
+# the check of its signature: p256, pure Rust.
+grant-ecdsa = ["grant", "dep:p256"]
+# The check of the signature of an RSA CA (`rsa-sha2-256`, `rsa-sha2-512`):
+# the public key alone, by the `rsa` crate. An RSA CA signs through the
+# caller (`grant::Detached`).
+grant-rsa = ["grant", "dep:rsa"]
 # QUIC on UDP to a relay that offers it, raced with the TCP roads after a
 # probe of UDP (pod-quic, noq).
 quic = ["dep:pod-quic", "dep:noq", "dep:rustls"]
@@ -75,6 +82,10 @@ zeroize = { workspace = true }
 sha2 = { workspace = true }
 hmac = { workspace = true }
 ed25519-dalek = { workspace = true, features = ["zeroize"] }
+# The CA of ECDSA P-256 of a certificate (feature `grant-ecdsa`).
+p256 = { workspace = true, optional = true }
+# The check of the signature of an RSA CA (feature `grant-rsa`).
+rsa = { workspace = true, optional = true }
 base64 = { workspace = true }
 tracing = { workspace = true }
 

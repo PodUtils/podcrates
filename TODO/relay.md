@@ -12664,7 +12664,7 @@ podssh's gateway can sign with
 **Milestone:** M2
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12696,6 +12696,49 @@ cargo clippy -p pod-relay --all-targets --all-features -- -D warnings
 ```
 
 A test signs with an ECDSA issuer and with a closure issuer, and `ssh-keygen -L` reads the certificate.
+
+## Done
+
+2026-12-02. Commits: see `git log` for T-1383.
+
+- API (feature `grant`): the trait `grant::Issuer` (`key_blob`, `sign`:
+  the SSH blob of the signature), with `Identity` as one; `Detached::new(
+  key_blob, closure)`; `Mint::unsigned(issuer_key_blob, extensions) ->
+  ToSign` (`data`, `finish(signature)`) for a signer that answers later;
+  `Mint::sign_by(&dyn Issuer, extensions) -> ForeignCert`; `ForeignCert`
+  (the fields of `Cert`, `issuer` blob, `issuer_type`, `signature_type`,
+  `from_text`, `from_blob`, `signed_by_issuer() -> Result<bool, String>`,
+  `blob`, `to_line`). Feature `grant-ecdsa`: `EcdsaP256` (`p256`,
+  RFC 6979) and the check of its signature. Feature `grant-rsa`: the check
+  of `rsa-sha2-256` and `rsa-sha2-512` by the public key (`rsa`); an RSA
+  CA signs through `Detached`. The name `ToSign`: `Unsigned` is the
+  bearer's.
+- `Cert`, `Mint::sign` and `Mint::sign_with` keep their bytes (the vector
+  of `extension_tests.rs`). The types of a CA: `ssh-ed25519`,
+  `ecdsa-sha2-nistp256`, `-nistp384`, `-nistp521`, `ssh-rsa` with
+  `rsa-sha2-256` or `rsa-sha2-512`; `ssh-rsa` of SHA-1 and another key are
+  refused.
+- The Premise asked podssh by a COORD issue before the API: podssh's code
+  answers it (call C1045), so no issue was opened.
+- Tests: `tests/grant_ca.rs` (5): the certificates of `ssh-keygen -s` of
+  OpenSSH 9.6 with an ECDSA P-256 CA and an RSA CA of 3072 bits (SHA-512
+  and SHA-256) read and verify, and a changed byte does not; the bytes
+  that the ECDSA CA signs are those of a second writer (Python, with its
+  own arithmetic of P-256); a closure issuer gives the bytes of its key;
+  the refusals; `ssh-keygen -L` reads the certificate of the ECDSA CA (it
+  checks the signature: a changed byte gives "invalid key: incorrect
+  signature", by hand). Unit tests of `issuer`, `ecdsa` and `rsa`.
+- Plant `relay-t1383-rsa-hash-swapped`: run by hand, caught.
+- `cargo test -p pod-relay --all-features`: 0 failed. `cargo clippy -p
+  pod-relay --all-targets --all-features -- -D warnings`, and with
+  `--features grant` alone: clean.
+- Not done: a login to a stock sshd with a certificate of an ECDSA CA (no
+  live service here).
+- podssh: `certified` of `server/gateway/upstream.rs` becomes
+  `mint.sign_by(&Detached::new(ca_key_blob, sign), &PERMITS)` with the
+  signer of its RSA or ECDSA CA, and `Certificate::from_bytes(&cert.blob())`;
+  `cert::certify_with_agent` can use `unsigned` and `finish`.
+
 
 # T-1395: `pod-session`: `resume::move_under`, the largest move under the cap of a relay, and `Settings::under_cap` (PodUtils/podnet#756)
 

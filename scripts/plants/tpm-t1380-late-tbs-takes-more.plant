@@ -1,0 +1,6 @@
+# pod-tpm: the TBS transport takes a next command after one that did not answer in its time (T-1380).
+ENTRY=T-1380
+GROUP=tpm
+EXPECT='a_late_command_is_cancelled_and_the_context_takes_no_more'
+RUN='cargo test -p pod-tpm --features tbs --test tbs'
+LIMIT=900

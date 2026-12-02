@@ -4,6 +4,7 @@ use pod_tls::Words;
 use rustls::CertificateError;
 
 use super::*;
+use crate::cause::{Kind, Why};
 use crate::lookup::fold;
 use crate::order::{Known, LEAST, LINE, most, resolve_in};
 
@@ -42,9 +43,9 @@ fn other_name(ip: &str) -> String {
 /// resolver and of each resolver of DNS over HTTPS.
 async fn line(host: &str, system: &str, resolvers: &[(String, String)]) -> String {
     let known = Known { asks: true, ..Default::default() };
-    let system = async { Err(system.to_string()) };
-    let doh = async { Err(fold(resolvers)) };
-    let detail = resolve_in(&known, host, 80, None, system, doh).await.unwrap_err();
+    let system = async { Err(Why::new(Kind::Said, system)) };
+    let doh = async { Err(Why { kind: Kind::Unreachable, phrase: fold(resolvers) }) };
+    let detail = resolve_in(&known, host, 80, None, system, doh).await.unwrap_err().to_string();
     assert!(detail.len() <= most(host), "{} bytes: {detail}", detail.len());
     pod_proxy::DialError::Resolve { host: host.into(), detail }.to_string()
 }

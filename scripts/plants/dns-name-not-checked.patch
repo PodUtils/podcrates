@@ -1,13 +1,13 @@
 diff --git a/crates/pod-dns/src/ask.rs b/crates/pod-dns/src/ask.rs
-index 127a2ba..d20cf81 100644
+index 5d506f1..078c118 100644
 --- a/crates/pod-dns/src/ask.rs
 +++ b/crates/pod-dns/src/ask.rs
-@@ -31,7 +31,7 @@ pub(crate) async fn ask_kept(
+@@ -33,7 +33,7 @@ pub(crate) async fn ask_kept(
      deadline: Instant,
- ) -> Result<(Vec<IpAddr>, Form), Missed> {
+ ) -> Result<(Vec<IpAddr>, Form), Fault> {
      // A name with a space, `&`, `#` or `%` would change the question.
 -    if !dns_safe(host) {
 +    if false && !dns_safe(host) {
-         return Err(Missed::words(format!("{at}: {host:?} is not a DNS name")));
+         return Err(Fault::new(Kind::NotAsked, Missed::words(format!("{at}: {host:?} is not a DNS name"))));
      }
      let each = (Instant::now() + way.settings.each).min(deadline);

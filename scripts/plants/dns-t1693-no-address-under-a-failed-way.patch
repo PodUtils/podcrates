@@ -1,0 +1,13 @@
+diff --git a/crates/pod-dns/src/cause.rs b/crates/pod-dns/src/cause.rs
+index 2eceb85..92d772c 100644
+--- a/crates/pod-dns/src/cause.rs
++++ b/crates/pod-dns/src/cause.rs
+@@ -50,7 +50,7 @@ impl Kind {
+     /// has no address is an answer; a source whose resolvers all ran out of
+     /// time timed out; another mix of failures of the way is `Unreachable`.
+     pub(crate) fn over(kinds: &[Kind]) -> Kind {
+-        for kind in [Kind::NoAddress, Kind::Said, Kind::Unreadable] {
++        for kind in [Kind::Said, Kind::Unreadable] {
+             if kinds.contains(&kind) {
+                 return kind;
+             }

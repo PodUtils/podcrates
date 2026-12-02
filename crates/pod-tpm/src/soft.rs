@@ -42,7 +42,7 @@ use sha2::{Digest, Sha256};
 use crate::cmd::*;
 use crate::rc::Code;
 use crate::transport::Transport;
-use crate::wire::{HEADER, In, Out, RS_PW, ST_NO_SESSIONS, ST_SESSIONS};
+use crate::wire::{HEADER, In, Out, RH_OWNER, RS_PW, ST_NO_SESSIONS, ST_SESSIONS};
 
 /// A response code, as the TPM gives it.
 type Rc = u32;
@@ -90,6 +90,8 @@ pub struct SoftTpm {
     sessions: BTreeMap<u32, Session>,
     next: u32,
     sent: Vec<Vec<u8>>,
+    /// The password of the owner's hierarchy; empty by default.
+    owner: Vec<u8>,
 }
 
 impl SoftTpm {
@@ -105,6 +107,7 @@ impl SoftTpm {
             sessions: BTreeMap::new(),
             next: 0,
             sent: Vec::new(),
+            owner: Vec::new(),
         }
     }
 
@@ -123,7 +126,18 @@ impl SoftTpm {
     pub fn persist(&mut self, handle: u32) {
         let secret = self.derive(b"persistent", &[&handle.to_be_bytes()]);
         let name = handle.to_be_bytes().to_vec();
-        self.persistent.insert(handle, Object::Storage { name, secret, hierarchy: crate::wire::RH_OWNER });
+        self.persistent.insert(handle, Object::Storage { name, secret, hierarchy: RH_OWNER });
+    }
+
+    /// Give the owner's hierarchy (`0x40000001`) the password `password`,
+    /// as `tpm2_changeauth -c owner` does, and as Windows keeps one that
+    /// nobody knows. A password session on the owner with another password
+    /// (the empty one of [`crate::flow::primary`] too) then gives
+    /// `TPM_RC_BAD_AUTH` of its session. The empty password is the default.
+    pub fn set_owner_password(&mut self, password: &[u8]) {
+        // A TPM drops the zeros at the end of a password (part 1, 19.6.4.3).
+        let end = password.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
+        self.owner = password[..end].to_vec();
     }
 
     /// The value of PCR `pcr` of the SHA-256 bank.
@@ -230,14 +244,21 @@ impl SoftTpm {
     }
 
     /// The authorization of the entity `entity` by `auth`, the session `n`.
-    /// Each object, hierarchy and PCR of the model has the empty password;
-    /// a signing key has no `userWithAuth` and takes its policy alone.
+    /// The owner's hierarchy has the password of
+    /// [`SoftTpm::set_owner_password`]; another one gives `TPM_RC_BAD_AUTH`,
+    /// as a hierarchy is not under the lockout. Each other object,
+    /// hierarchy and PCR of the model has the empty password; a signing key
+    /// has no `userWithAuth` and takes its policy alone.
     fn authorize(&self, entity: u32, auth: &AuthIn, n: u32) -> Result<(), Rc> {
         let key = match self.objects.get(&entity) {
             Some(Object::Key { area, .. }) => Some(area),
             _ => None,
         };
         if auth.handle == RS_PW {
+            let end = auth.hmac.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
+            if entity == RH_OWNER {
+                return if auth.hmac[..end] == self.owner[..] { Ok(()) } else { Err(on_session(Code::BadAuth, n)) };
+            }
             if !auth.hmac.is_empty() {
                 return Err(on_session(Code::AuthFail, n));
             }

@@ -1,0 +1,6 @@
+# pod-tpm: create_signing_kept does not fall back to the kept storage key on TPM_RC_BAD_AUTH of the owner (T-1381).
+ENTRY=T-1381
+GROUP=tpm
+EXPECT='an_owner_with_a_password_makes_the_key_under_the_kept_storage_key'
+RUN='cargo test -p pod-tpm --features soft,device --test soft'
+LIMIT=900

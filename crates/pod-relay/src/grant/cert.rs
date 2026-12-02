@@ -17,7 +17,7 @@ use super::Extension;
 /// The type of a certificate of an Ed25519 key.
 pub const CERT_TYPE: &str = "ssh-ed25519-cert-v01@openssh.com";
 /// The type of an Ed25519 key, and of its signature.
-const KEY_TYPE: &str = "ssh-ed25519";
+pub(super) const KEY_TYPE: &str = "ssh-ed25519";
 /// A user certificate, the one kind that is a grant.
 pub const USER: u32 = 1;
 /// A host certificate.
@@ -52,41 +52,15 @@ impl Cert {
     /// The certificate in `text`: its first line that is no comment, `TYPE
     /// BASE64 [COMMENT]`, as `ssh-keygen -s` writes `KEY-cert.pub`.
     pub fn from_text(text: &str) -> Result<Cert, String> {
-        let line =
-            text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).ok_or("no certificate in it")?;
-        let mut words = line.split_whitespace();
-        let kind = words.next().unwrap_or_default();
-        if kind != CERT_TYPE {
-            return Err(format!("{kind:?} is not {CERT_TYPE}, the certificate of an Ed25519 key"));
-        }
-        let encoded = words.next().unwrap_or_default();
-        let blob =
-            base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_| "it is not base64".to_string())?;
-        Cert::from_blob(&blob)
+        Cert::from_blob(&blob_of_line(text)?)
     }
 
     /// The certificate in its wire form: each field checked for its shape,
     /// and nothing after the signature. The signature is checked by
     /// [`Cert::signed_by_issuer`].
     pub fn from_blob(blob: &[u8]) -> Result<Cert, String> {
-        if blob.len() > super::MAX_GRANT {
-            return Err(format!("a certificate of {} bytes, more than a grant can be", blob.len()));
-        }
         let mut r = Reader(blob);
-        if r.bytes()? != CERT_TYPE.as_bytes() {
-            return Err(format!("not {CERT_TYPE}, the certificate of an Ed25519 key"));
-        }
-        let nonce = r.bytes()?.to_vec();
-        let key = PublicKey(key32(r.bytes()?)?);
-        let serial = r.u64()?;
-        let kind = r.u32()?;
-        let key_id = String::from_utf8_lossy(r.bytes()?).into_owned();
-        let principals = strings(r.bytes()?)?;
-        let valid_after = r.u64()?;
-        let valid_before = r.u64()?;
-        let critical = options(r.bytes()?)?;
-        let extensions = options(r.bytes()?)?;
-        let _reserved = r.bytes()?;
+        let f = Fields::read(&mut r)?;
         let issuer = PublicKey(issuer_key(r.bytes()?)?);
         let signed = blob[..blob.len() - r.0.len()].to_vec();
         let signature = signature_of(r.bytes()?)?;
@@ -94,16 +68,16 @@ impl Cert {
             return Err("bytes after its signature".into());
         }
         Ok(Cert {
-            nonce,
-            key,
-            serial,
-            kind,
-            key_id,
-            principals,
-            valid_after,
-            valid_before,
-            critical,
-            extensions,
+            nonce: f.nonce,
+            key: f.key,
+            serial: f.serial,
+            kind: f.kind,
+            key_id: f.key_id,
+            principals: f.principals,
+            valid_after: f.valid_after,
+            valid_before: f.valid_before,
+            critical: f.critical,
+            extensions: f.extensions,
             issuer,
             signature,
             signed,
@@ -136,11 +110,71 @@ impl Cert {
 
     /// The line of `KEY-cert.pub`, with `comment` after it when one is given.
     pub fn to_line(&self, comment: &str) -> String {
-        let encoded = base64::engine::general_purpose::STANDARD.encode(self.blob());
-        match comment.trim() {
-            "" => format!("{CERT_TYPE} {encoded}"),
-            comment => format!("{CERT_TYPE} {encoded} {comment}"),
+        line_of_blob(&self.blob(), comment)
+    }
+}
+
+/// The blob of the first line of `text` that is no comment, `TYPE BASE64
+/// [COMMENT]`, as `ssh-keygen -s` writes `KEY-cert.pub`.
+pub(super) fn blob_of_line(text: &str) -> Result<Vec<u8>, String> {
+    let line =
+        text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).ok_or("no certificate in it")?;
+    let mut words = line.split_whitespace();
+    let kind = words.next().unwrap_or_default();
+    if kind != CERT_TYPE {
+        return Err(format!("{kind:?} is not {CERT_TYPE}, the certificate of an Ed25519 key"));
+    }
+    let encoded = words.next().unwrap_or_default();
+    base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_| "it is not base64".to_string())
+}
+
+/// The line of `KEY-cert.pub` of `blob`, with `comment` after it when one
+/// is given.
+pub(super) fn line_of_blob(blob: &[u8], comment: &str) -> String {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(blob);
+    match comment.trim() {
+        "" => format!("{CERT_TYPE} {encoded}"),
+        comment => format!("{CERT_TYPE} {encoded} {comment}"),
+    }
+}
+
+/// The fields of a certificate before its issuer's key, read: the bound of
+/// a grant, the type, and the shape of each field.
+pub(super) struct Fields {
+    pub nonce: Vec<u8>,
+    pub key: PublicKey,
+    pub serial: u64,
+    pub kind: u32,
+    pub key_id: String,
+    pub principals: Vec<String>,
+    pub valid_after: u64,
+    pub valid_before: u64,
+    pub critical: Options,
+    pub extensions: Options,
+}
+
+impl Fields {
+    pub(super) fn read(r: &mut Reader<'_>) -> Result<Fields, String> {
+        if r.0.len() > super::MAX_GRANT {
+            return Err(format!("a certificate of {} bytes, more than a grant can be", r.0.len()));
         }
+        if r.bytes()? != CERT_TYPE.as_bytes() {
+            return Err(format!("not {CERT_TYPE}, the certificate of an Ed25519 key"));
+        }
+        let fields = Fields {
+            nonce: r.bytes()?.to_vec(),
+            key: PublicKey(key32(r.bytes()?)?),
+            serial: r.u64()?,
+            kind: r.u32()?,
+            key_id: String::from_utf8_lossy(r.bytes()?).into_owned(),
+            principals: strings(r.bytes()?)?,
+            valid_after: r.u64()?,
+            valid_before: r.u64()?,
+            critical: options(r.bytes()?)?,
+            extensions: options(r.bytes()?)?,
+        };
+        let _reserved = r.bytes()?;
+        Ok(fields)
     }
 }
 
@@ -176,17 +210,46 @@ impl Mint<'_> {
     /// [`Extension::Other`] that names an extension of OpenSSH, because the
     /// variant of that extension writes it with its correct data.
     pub fn sign_with(&self, issuer: &Identity, extensions: &[Extension]) -> Result<Cert, String> {
+        self.check(extensions)?;
+        Ok(self.write(issuer, extensions))
+    }
+
+    fn write(&self, issuer: &Identity, extensions: &[Extension]) -> Cert {
+        let (signed, critical, extensions) = self.body(&key_blob(&issuer.public()), extensions);
+        let signature = issuer.sign(&signed);
+        Cert {
+            nonce: self.nonce.to_vec(),
+            key: self.key,
+            serial: self.serial,
+            kind: USER,
+            key_id: self.key_id.to_string(),
+            principals: self.principals.to_vec(),
+            valid_after: self.valid_after,
+            valid_before: self.valid_before,
+            critical,
+            extensions,
+            issuer: issuer.public(),
+            signature,
+            signed,
+        }
+    }
+
+    /// The checks of [`Mint::sign_with`]: each critical option and each
+    /// extension once, and no [`Extension::Other`] of a name of OpenSSH.
+    pub(super) fn check(&self, extensions: &[Extension]) -> Result<(), String> {
         once("critical option", self.critical.iter().map(|(name, _)| *name))?;
         if let Some(Extension::Other(name, _)) =
             extensions.iter().find(|e| matches!(e, Extension::Other(name, _) if Extension::known(name).is_some()))
         {
             return Err(format!("the extension {name} is an extension of OpenSSH: give its own variant"));
         }
-        once("extension", extensions.iter().map(Extension::name))?;
-        Ok(self.write(issuer, extensions))
+        once("extension", extensions.iter().map(Extension::name))
     }
 
-    fn write(&self, issuer: &Identity, extensions: &[Extension]) -> Cert {
+    /// Each field before the signature, with `issuer` (the SSH blob of the
+    /// issuer's key) as the key that signs; and the critical options and
+    /// the extensions in the order written.
+    pub(super) fn body(&self, issuer: &[u8], extensions: &[Extension]) -> (Vec<u8>, Options, Options) {
         let mut signed = Vec::with_capacity(512);
         put(&mut signed, CERT_TYPE.as_bytes());
         put(&mut signed, &self.nonce);
@@ -207,27 +270,15 @@ impl Mint<'_> {
         put(&mut signed, &options_blob(&extensions));
         // The field reserved, empty.
         put(&mut signed, &[]);
-        put(&mut signed, &key_blob(&issuer.public()));
-        let signature = issuer.sign(&signed);
+        put(&mut signed, issuer);
         let owned =
             |list: &[(&str, &[u8])]| list.iter().map(|(name, data)| (name.to_string(), data.to_vec())).collect();
-        Cert {
-            nonce: self.nonce.to_vec(),
-            key: self.key,
-            serial: self.serial,
-            kind: USER,
-            key_id: self.key_id.to_string(),
-            principals: self.principals.to_vec(),
-            valid_after: self.valid_after,
-            valid_before: self.valid_before,
-            critical: owned(&critical),
-            extensions: owned(&extensions),
-            issuer: issuer.public(),
-            signature,
-            signed,
-        }
+        (signed, owned(&critical), owned(&extensions))
     }
 }
+
+/// Critical options or extensions: each name and its data.
+pub(super) type Options = Vec<(String, Vec<u8>)>;
 
 /// The options in the order of their names, as PROTOCOL.certkeys requires
 /// and OpenSSH writes them.
@@ -270,7 +321,7 @@ pub fn parse_public(text: &str) -> Option<PublicKey> {
 }
 
 /// The SSH encoding of an Ed25519 key: its type, then its 32 bytes.
-fn key_blob(key: &PublicKey) -> Vec<u8> {
+pub(super) fn key_blob(key: &PublicKey) -> Vec<u8> {
     let mut out = Vec::with_capacity(51);
     put(&mut out, KEY_TYPE.as_bytes());
     put(&mut out, &key.0);
@@ -278,34 +329,34 @@ fn key_blob(key: &PublicKey) -> Vec<u8> {
 }
 
 /// `bytes` after its length, in four bytes.
-fn put(out: &mut Vec<u8>, bytes: &[u8]) {
+pub(super) fn put(out: &mut Vec<u8>, bytes: &[u8]) {
     out.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
     out.extend_from_slice(bytes);
 }
 
 /// The fields of the wire, one after another.
-struct Reader<'a>(&'a [u8]);
+pub(super) struct Reader<'a>(pub(super) &'a [u8]);
 
 impl<'a> Reader<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+    pub(super) fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
         let data: &'a [u8] = self.0;
         let (taken, rest) = data.split_at_checked(n).ok_or_else(|| "the certificate ends too soon".to_string())?;
         self.0 = rest;
         Ok(taken)
     }
 
-    fn u32(&mut self) -> Result<u32, String> {
+    pub(super) fn u32(&mut self) -> Result<u32, String> {
         let bytes: [u8; 4] = self.take(4)?.try_into().map_err(|_| "a number cut short".to_string())?;
         Ok(u32::from_be_bytes(bytes))
     }
 
-    fn u64(&mut self) -> Result<u64, String> {
+    pub(super) fn u64(&mut self) -> Result<u64, String> {
         let bytes: [u8; 8] = self.take(8)?.try_into().map_err(|_| "a number cut short".to_string())?;
         Ok(u64::from_be_bytes(bytes))
     }
 
     /// A string of the wire: its length, then its bytes.
-    fn bytes(&mut self) -> Result<&'a [u8], String> {
+    pub(super) fn bytes(&mut self) -> Result<&'a [u8], String> {
         let len = self.u32()? as usize;
         self.take(len)
     }
@@ -327,7 +378,7 @@ fn strings(blob: &[u8]) -> Result<Vec<String>, String> {
 }
 
 /// The options: each a name and its data, each name once.
-fn options(blob: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+fn options(blob: &[u8]) -> Result<Options, String> {
     let mut r = Reader(blob);
     let mut out: Vec<(String, Vec<u8>)> = Vec::new();
     while !r.0.is_empty() {

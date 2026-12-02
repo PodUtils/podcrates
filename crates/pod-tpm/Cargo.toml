@@ -12,9 +12,10 @@ repository.workspace = true
 # libc) and of a socket of a TPM in software (swtpm, the simulator of the
 # reference): std alone for the socket.
 device = ["dep:libc"]
-# The transport of the TBS of Windows (`tbs.dll`, a DLL of the system, by
-# the raw-dylib imports of windows-sys: no import library). On another
-# system the feature holds the map of the codes of TBS alone.
+# The transport of the TBS of Windows (`tbs.dll`, a DLL of the system,
+# loaded from System32 at run time: no import of it, no import library).
+# On another system the feature holds the map of the codes of TBS and the
+# bound of a command.
 tbs = ["dep:windows-sys"]
 # A TPM in software (`soft::SoftTpm`) for the tests of this crate and of a
 # consumer: the fourteen commands with each field of each response, its
@@ -41,8 +42,12 @@ libc = { version = "0.2", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # Win32_Foundation: the TBS_E_ codes, compared with the crate's own at
-# build time.
-windows-sys = { version = "0.61", optional = true, features = ["Win32_Foundation", "Win32_System_TpmBaseServices"] }
+# build time. LibraryLoader: LoadLibraryExW and GetProcAddress of tbs.dll.
+windows-sys = { version = "0.61", optional = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_TpmBaseServices",
+] }
 
 [dev-dependencies]
 # The guards of a test host and the socket directory of a test.

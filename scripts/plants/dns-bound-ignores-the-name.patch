@@ -1,13 +1,13 @@
 diff --git a/crates/pod-dns/src/order.rs b/crates/pod-dns/src/order.rs
-index 8ff862dc..2f652d20 100644
+index 192205d..8b08544 100644
 --- a/crates/pod-dns/src/order.rs
 +++ b/crates/pod-dns/src/order.rs
-@@ -166,7 +166,7 @@ where
-             Err(e) => reasons.push(e),
-         }
+@@ -175,7 +175,7 @@ where
+             _ => why.phrase,
+         });
      }
--    Err(if reasons.is_empty() { "no source gave an address".into() } else { fit(reasons, most(host)) })
-+    Err(if reasons.is_empty() { "no source gave an address".into() } else { fit(reasons, most("")) })
+-    let line = if reasons.is_empty() { "no source gave an address".into() } else { fit(reasons, most(host)) };
++    let line = if reasons.is_empty() { "no source gave an address".into() } else { fit(reasons, most("")) };
+     Err(Unresolved::new(causes, line))
  }
  
- /// The most bytes of the line of the dialer, `could not resolve HOST: ` and

@@ -6,10 +6,10 @@
 use std::future::Future;
 use std::net::IpAddr;
 
-use pod_proxy::Missed;
 use tokio::time::Instant;
 
 use crate::NXDOMAIN;
+use crate::cause::{Fault, Kind, Why};
 use crate::doh::{Doh, Form};
 use crate::line::Phrase;
 use crate::settings::Nxdomain;
@@ -24,12 +24,14 @@ pub(crate) async fn over<F, Fut>(
     host: &str,
     deadline: Instant,
     ask: F,
-) -> Result<Vec<IpAddr>, Phrase>
+) -> Result<Vec<IpAddr>, Why>
 where
     F: Fn(usize, String) -> Fut,
-    Fut: Future<Output = Result<(Vec<IpAddr>, Form), Missed>>,
+    Fut: Future<Output = Result<(Vec<IpAddr>, Form), Fault>>,
 {
     let mut reasons = Vec::new();
+    // The kind of each failure, for the kind of the source.
+    let mut kinds = Vec::new();
     // The operators that said that the name does not exist.
     let mut said: Vec<&str> = Vec::new();
     for (i, at) in order {
@@ -39,27 +41,33 @@ where
         }
         if Instant::now() >= deadline {
             reasons.push((String::new(), "out of time".to_string()));
+            kinds.push(Kind::Timeout);
             break;
         }
         match ask(i, at.clone()).await {
             Ok((ips, _)) => return Ok(ips),
-            Err(e) if e.why.ends_with(NXDOMAIN) && rule == Nxdomain::End => return Err(e.why.into()),
-            Err(e) if e.why.ends_with(NXDOMAIN) => {
-                said.push(operator);
-                reasons.push((at, e.why));
+            Err(e) if e.missed.why.ends_with(NXDOMAIN) && rule == Nxdomain::End => {
+                return Err(Why::new(Kind::NoAddress, e.missed.why));
             }
-            Err(e) => reasons.push((at, e.why)),
+            Err(e) if e.missed.why.ends_with(NXDOMAIN) => {
+                said.push(operator);
+                reasons.push((at, e.missed.why));
+            }
+            Err(e) => {
+                kinds.push(e.kind);
+                reasons.push((at, e.missed.why));
+            }
         }
     }
     if !said.is_empty() {
         let verb = if said.len() > 1 { "say" } else { "says" };
-        return Err(format!("{} {verb} that {host} does not exist", said.join(" and ")).into());
+        return Err(Why::new(Kind::NoAddress, format!("{} {verb} that {host} does not exist", said.join(" and "))));
     }
     if reasons.is_empty() {
-        return Err("no resolver answered".into());
+        return Err(Why::new(Kind::NotAsked, "no resolver answered"));
     }
     tracing::debug!(%host, failures = %each(&reasons), "each resolver of DNS over HTTPS failed");
-    Err(fold(&reasons))
+    Err(Why { kind: Kind::over(&kinds), phrase: fold(&reasons) })
 }
 
 /// The failures of the resolvers, each `(address, why)`, in groups of the
@@ -165,6 +173,8 @@ pub(crate) fn fold(reasons: &[(String, String)]) -> Phrase {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
+
+    use pod_proxy::Missed;
     use std::time::Duration;
 
     use super::*;
@@ -227,10 +237,10 @@ mod tests {
         plain.extend(v4.iter().map(|ip| (ip.to_string(), tls(ip))));
         for reasons in [lab, plain] {
             let known = crate::order::Known { asks: true, ..Default::default() };
-            let system = async { Err("failed to lookup address information: Try again".to_string()) };
-            let doh = async { Err(fold(&reasons)) };
+            let system = async { Err(Why::new(Kind::Said, "failed to lookup address information: Try again")) };
+            let doh = async { Err(Why { kind: Kind::Unreachable, phrase: fold(&reasons) }) };
             let host = "nowhere.invalid";
-            let detail = crate::order::resolve_in(&known, host, 80, None, system, doh).await.unwrap_err();
+            let detail = crate::order::resolve_in(&known, host, 80, None, system, doh).await.unwrap_err().to_string();
             let line = pod_proxy::DialError::Resolve { host: host.into(), detail }.to_string();
             assert!(line.len() <= crate::order::LINE, "{} bytes: {line}", line.len());
             assert!(line.contains("system resolver: Try again") && line.contains("DNS over HTTPS: "), "{line}");
@@ -259,8 +269,8 @@ mod tests {
         servers.iter().enumerate().map(|(i, s)| (i, s.ip.to_string())).collect()
     }
 
-    fn nx(at: &str) -> Missed {
-        Missed::words(format!("{at}: {NXDOMAIN}"))
+    fn nx(at: &str) -> Fault {
+        Fault::new(Kind::NoAddress, Missed::words(format!("{at}: {NXDOMAIN}")))
     }
 
     fn ips(list: &[&str]) -> Vec<IpAddr> {
@@ -296,7 +306,8 @@ mod tests {
             async move { if operator == "Cloudflare" { Err(nx(&at)) } else { Ok((ips(&["192.0.2.9"]), Form::Json)) } }
         })
         .await;
-        assert_eq!(found.unwrap_err().to_string(), format!("1.1.1.1: {NXDOMAIN}"));
+        let why = found.unwrap_err();
+        assert_eq!((why.kind, why.phrase.to_string()), (Kind::NoAddress, format!("1.1.1.1: {NXDOMAIN}")));
     }
 
     #[tokio::test]
@@ -307,7 +318,8 @@ mod tests {
             over(&servers, by_address(&servers), rule, "no.example", deadline(), |_, at| async move { Err(nx(&at)) })
                 .await
                 .unwrap_err();
-        assert_eq!(err.to_string(), "Cloudflare and Google say that no.example does not exist");
+        assert_eq!(err.phrase.to_string(), "Cloudflare and Google say that no.example does not exist");
+        assert_eq!(err.kind, Kind::NoAddress);
     }
 
     #[tokio::test]
@@ -316,7 +328,7 @@ mod tests {
         let rule = Nxdomain::NextOperator;
         let found = over(&servers, by_address(&servers), rule, "x.example", deadline(), |_, at| async move {
             if at == "1.1.1.1" {
-                return Err(Missed::words(format!("{at}: timed out")));
+                return Err(Fault::new(Kind::Timeout, Missed::words(format!("{at}: timed out"))));
             }
             Ok((ips(&["2001:db8::1"]), Form::Json))
         })

@@ -5,6 +5,7 @@
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 
+use crate::cause::{Cause, Kind, Unresolved, Why};
 use crate::line::{Phrase, fit};
 
 /// Where an address came from, in the order that a resolver asks.
@@ -123,8 +124,9 @@ pub(crate) fn next(after: Option<Source>, known: &Known) -> Option<Source> {
 /// The addresses of the first source after `after` over what is `known`,
 /// with the asking of the system resolver and of DNS over HTTPS given: each
 /// is awaited at most once, and only when the order reaches it. The caller
-/// names the host ("could not resolve HOST: ..."), so the error says only
-/// what each source answered, in the bytes that [`most`] gives for `host`.
+/// names the host ("could not resolve HOST: ..."), so the line of the error
+/// says only what each source answered, in the bytes that [`most`] gives
+/// for `host`; the error keeps the kind and the whole words of each source.
 pub(crate) async fn resolve_in<S, D>(
     known: &Known,
     host: &str,
@@ -132,14 +134,15 @@ pub(crate) async fn resolve_in<S, D>(
     after: Option<Source>,
     system: S,
     doh: D,
-) -> Result<Found, String>
+) -> Result<Found, Unresolved>
 where
-    S: Future<Output = Result<Vec<SocketAddr>, String>>,
-    D: Future<Output = Result<Vec<IpAddr>, Phrase>>,
+    S: Future<Output = Result<Vec<SocketAddr>, Why>>,
+    D: Future<Output = Result<Vec<IpAddr>, Why>>,
 {
     let (mut system, mut doh) = (Some(system), Some(doh));
     let at = |ips: &[IpAddr]| ips.iter().map(|ip| SocketAddr::new(*ip, port)).collect::<Vec<_>>();
     let mut reasons: Vec<Phrase> = Vec::new();
+    let mut causes: Vec<Cause> = Vec::new();
     let mut source = after;
     while let Some(asked) = next(source, known) {
         source = Some(asked);
@@ -149,24 +152,31 @@ where
             Source::Cache => Ok(at(&known.fresh)),
             Source::OldCache => Ok(at(&known.old)),
             Source::System => match system.take() {
-                Some(ask) => ask.await.map_err(|e| Phrase::of(e).led("system resolver: ")),
+                Some(ask) => ask.await,
                 None => continue,
             },
             Source::Doh => match doh.take() {
-                Some(ask) => ask.await.map(|ips| at(&ips)).map_err(|e| e.led("DNS over HTTPS: ")),
+                Some(ask) => ask.await.map(|ips| at(&ips)),
                 None => continue,
             },
         };
-        match got {
+        let why = match got {
             Ok(addrs) if !addrs.is_empty() => {
                 let more = asked.falls_back() && next(Some(asked), known).is_some();
                 return Ok(Found { addrs, source: asked, more });
             }
-            Ok(_) => reasons.push(Phrase::of(format!("{}: no addresses", asked.words()))),
-            Err(e) => reasons.push(e),
-        }
+            Ok(_) => Why::new(Kind::NoAddress, format!("{}: no addresses", asked.words())),
+            Err(why) => why,
+        };
+        causes.push(Cause { source: asked, kind: why.kind, words: why.phrase.to_string() });
+        reasons.push(match asked {
+            Source::System => why.phrase.led("system resolver: "),
+            Source::Doh => why.phrase.led("DNS over HTTPS: "),
+            _ => why.phrase,
+        });
     }
-    Err(if reasons.is_empty() { "no source gave an address".into() } else { fit(reasons, most(host)) })
+    let line = if reasons.is_empty() { "no source gave an address".into() } else { fit(reasons, most(host)) };
+    Err(Unresolved::new(causes, line))
 }
 
 /// The most bytes of the line of the dialer, `could not resolve HOST: ` and
@@ -211,7 +221,7 @@ mod tests {
         after: Option<Source>,
         system: Result<Vec<SocketAddr>, String>,
         doh: Result<Vec<IpAddr>, String>,
-    ) -> (Result<Found, String>, Vec<&'static str>) {
+    ) -> (Result<Found, Unresolved>, Vec<&'static str>) {
         let asked = RefCell::new(Vec::new());
         let found = resolve_in(
             known,
@@ -220,11 +230,11 @@ mod tests {
             after,
             async {
                 asked.borrow_mut().push("system");
-                system
+                system.map_err(|e| Why::new(Kind::Said, e))
             },
             async {
                 asked.borrow_mut().push("doh");
-                doh.map_err(Phrase::of)
+                doh.map_err(|e| Why::new(Kind::Unreachable, e))
             },
         )
         .await;
@@ -281,7 +291,9 @@ mod tests {
         assert_eq!(found.unwrap().source, Source::Doh);
         assert_eq!(asked, ["system", "doh"]);
         let (found, _) = run(&stale, Some(Source::OldCache), Err("x".into()), Err("y".into())).await;
-        assert_eq!(found.unwrap_err(), "no source gave an address", "nothing after the last");
+        let unresolved = found.unwrap_err();
+        assert_eq!(unresolved.line(), "no source gave an address", "nothing after the last");
+        assert!(unresolved.causes.is_empty());
     }
 
     /// An IP address and a pin ask nothing; a failure names each source in
@@ -298,9 +310,16 @@ mod tests {
         assert_eq!((found.source, found.addrs, found.more, asked.len()), (Source::Pin, at(&["192.0.2.9"]), false, 0));
         let nothing = Known { asks: true, ..Known::default() };
         let (found, _) = run(&nothing, None, Err("Name or service not known".into()), Err("no answer".into())).await;
-        assert_eq!(found.unwrap_err(), "system resolver: Name or service not known; DNS over HTTPS: no answer");
+        let unresolved = found.unwrap_err();
+        assert_eq!(unresolved.line(), "system resolver: Name or service not known; DNS over HTTPS: no answer");
+        let kinds: Vec<(Source, Kind, &str)> =
+            unresolved.causes.iter().map(|c| (c.source, c.kind, c.words.as_str())).collect();
+        assert_eq!(
+            kinds,
+            [(Source::System, Kind::Said, "Name or service not known"), (Source::Doh, Kind::Unreachable, "no answer")]
+        );
         let unsafe_name = Known::default();
         let (found, asked) = run(&unsafe_name, None, Err("bad name".into()), Ok(ips(&["203.0.113.1"]))).await;
-        assert_eq!((found.unwrap_err(), asked), ("system resolver: bad name".to_string(), vec!["system"]));
+        assert_eq!((found.unwrap_err().to_string(), asked), ("system resolver: bad name".to_string(), vec!["system"]));
     }
 }

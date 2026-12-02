@@ -3322,7 +3322,6 @@ cargo test -p pod-lab --all-features
 - Plants (group `lab`): 11 new, each caught by `plant-each.sh`. The rules
   of `raw-denied` have no plant: only a run as root proves them (C704).
 
-
 # T-702: one POSIX installer for each project, hermetic, idempotent and fast, run in the labs (the ruling "Installer")
 
 **Source:** the owner's ruling "Installer" (2026-11-15); podrunner's lessons (asked in the COORD issue of the ruling).
@@ -3761,7 +3760,6 @@ plant. The static job runs the check on the static probe of each target.
 ```sh
 python3 -I scripts/check-strings.py --plant /bin/ls
 ```
-
 
 # T-714: `pod-hostprobe`: the rows of the socket classes of podssh and podnet (bind alone, listen, UDP, raw and packet sockets, the loopback)
 
@@ -4297,7 +4295,6 @@ cargo test -p pod-lab --all-features
 ## Done
 
 2026-11-16. Part 1: `pod-hostprobe`: `Settings::network` (`Network`: a name and its port, another name, a closed port, an IP literal, a time limit), off by default; nine census rows of `Kind::Network` (`probes::NETWORK_ROWS`, `crates/pod-hostprobe/src/probes/send.rs`): four `CONNECT` rows through the proxy of the host (with and with no credential, another name, a literal), the closed port with an SSH banner, three TLS rows (a ClientHello of TLS 1.2 with no TLS library, `probes/send/hello.rs`; the certificate of `SSL_CERT_FILE` that issued the chain), and a lookup. With no setting each row is a skip that names it, and no child runs; the spawner gives the targets in `POD_HOSTPROBE_NETWORK` and drops that variable of the caller. The schema names the rows. Tests: `probes::send::tests` (the setting through the variable, the URL of a proxy and a reason with no host or credential, a `CONNECT` on the loopback with and with no credential, the end of a `CONNECT` with no status, the chain across records, the issuer in a PEM file, base64) and `the_rows_that_send_a_packet_are_off_by_default` (plant `hostprobe-network-rows-on-by-default`). Here: `cargo test -p pod-hostprobe --all-features` (174 unit tests). Part 2: `pod-lab`: the parts of the network classes that need a packet out read these rows (`crates/pod-lab/src/table/network.rs`): `proxy-reaches` (`status 200`, `hello 1`), `proxy-credential` (407), `port-refused` (403), `tls-reterminated` (`issuer file` for the name, `hello 1` for the other), `ssh-port-silent` (200, `bytes 0`), `answer-per-name` (200, 504, `end reset` for the literal), `sni-reset` (`hello 1`, then `end reset` for the other name and for no name), `literal-reaches` and `ipv6-reaches` (`hello 1` to the literal); the facts of the stand-ins stay beside them as `LabCheck`. `upgrade-refused` has no row; `no-resolver` keeps its rows with no packet out (a part holds only when each row holds, and the lookup is no fact of the class). A lab measures the rows against its stand-ins (`net::lab_targets`: `listed.test:443`, `other.test`, port 22, the address outside of IPv4 or IPv6). `podlab check PROFILE --network NAME:PORT` (`--network-other`, `--network-literal`, `--network-closed`) runs them on this host; with no option they are skips that name the setting. Tests: `check::rows::the_rows_that_send_a_packet_out_decide_the_network_parts` (holds, fails, unseen with no row and with a skip, through a report), `tests/cli.rs` `the_targets_of_the_rows_that_send_a_packet_out`, and the lab: each network class holds with the rows measured inside (TLS 1.2 hellos to the stand-ins included). Here (root, kernel 6.18): `cargo test -p pod-hostprobe --all-features` (174 unit tests), `cargo test -p pod-lab --all-features` (51 unit tests, the binary 7, `cli` 5, `lab` as root and as uid 65534: each case ok). The pod-manual model of `podlab` gives the three `requires` of the targets; the manual is generated again.
-
 
 # T-723: `pod-todo`: a kind `reference` for an issue that holds no work (PodUtils/podvm#435)
 
@@ -5340,7 +5337,6 @@ sh scripts/ci/userns-tests.sh
 
 2026-11-17, 78a6d8486, bb012c5eb. `pod-lab` has the profile `bind-netns-vm-denied` (source podnet), four parts: `tcp-bind-refused` (`bind(127.0.0.1:0)` EACCES, `connect(127.0.0.1:1)` allowed, inside the lab the bind of `[::1]:0` EACCES; held by `Hold::LandlockBind`, a Landlock ruleset of the TCP bind alone, ABI 4), `netns-refused` (`clone(CLONE_NEWUSER|NEWNET)` EPERM or ENOSPC; seccomp of `unshare` and `clone` with `CLONE_NEWNET`, `clone3` ENOSYS), `vm-write-refused` (`process_vm_writev(own pid)` EPERM; seccomp) and `unix-allowed`. `pod-hostprobe` has the two rows `clone(CLONE_NEWUSER|NEWNET)` and `process_vm_writev(own pid)` (90 rows; the schema of the report names them), so a check of a report sees the class on a host. Tests: `the_table`'s tests name the profile; `check::rows::bind_netns_vm_denied_reads_each_row` (a report of the class holds; an allowed write, a refused connect and an allowed namespace each fail their part); `tests/lab/hosts.rs` `bind_netns_vm_denied` runs a payload in the lab, as root and as uid 65534: a TCP bind EACCES, a connect ECONNREFUSED, `unshare(CLONE_NEWUSER|CLONE_NEWNET)` EPERM, `process_vm_writev` EPERM, AF_UNIX allowed. The manual of `podlab` lists the profile. Plant `lab-bind-hold-refuses-connect` (the hold refuses the connect too), caught.
 
-
 # T-867: `pod-manual`: a check of each example of the model against the consumer's parser (PodUtils/podnet#649)
 
 **Source:** PodUtils/podnet#649 (COORD-102 of podnet, PodUtils/podnet@T-451), ask 2.
@@ -5371,7 +5367,6 @@ cargo test -p pod-manual --all-features
 ## Done
 
 2026-11-17, f9ddb6e37: `pod_manual::check::examples(manual, parse)`: each example whose program is the manual's (after the variables that the shell sets) goes to the consumer's `parse` as the words after the program, as a POSIX shell splits them (quotes and a backslash hold; `|`, `;`, `&`, `<` and `>` end the command); a refusal is a finding with the example and the parser's words, and a quote that does not end is a finding too; an example of another program is not read. With `check::flags` (each command and flag of the model against the parser), a consumer tests each promise of its help. Tests: `a_line_splits_as_a_shell_splits_it`, `an_example_that_the_parser_refuses_is_a_finding`. The tests of `pod-manual` pass. Plant `manual-examples-not-parsed`, caught.
-
 
 # T-883: the installer core: one proxy line for one proxy, and a default prefix on a noexec mount (PodUtils/podnet#650)
 
@@ -5489,7 +5484,6 @@ cargo test -p pod-actions-store --all-features --lib lock
 
 2026-11-17, 02d77fd97, 4a1dd17b8: `Lock::parse` keeps each digest of a pin and of a `docker://` line in lowercase. Test `a_digest_in_uppercase_is_the_same_pin`; the tests of `lock` pass. Plant `actions-store-digest-case-kept`, caught.
 
-
 # T-905: `pod-lab`: a row of a failure in a lane: `podlab run --expect-exit CODE --expect-stderr TEXT` (PodUtils/podnet#649)
 
 **Source:** PodUtils/podnet#649 (COORD-102 of podnet, PodUtils/podnet@T-452), ask 3.
@@ -5553,7 +5547,6 @@ cargo test -p pod-actions-store --all-features
 ## Done
 
 2026-11-18, 14b8a805a. `checkout_target`: `ref:` with no value, an empty or a blank ref gives `HEAD`. `Git::resolve`: 40 hex digits are the commit, given back in lowercase with no `ls-remote` (the fetch of the tree takes it); a ref that starts with `refs/` is looked up as it is, with its peeled line; a short ref is a tag, then a branch, as before. `store::fetch` already took a commit id with no forge. Tests: `a_checkout_of_another_repository_is_a_tree_to_pin` (the empty forms, a full ref kept), `tests/git.rs` `git_resolves_a_full_ref_and_a_commit_id` (a full branch, a full tag, a full annotated tag, a tag asked as a branch refused by name, an uppercase commit id, a commit id with no reachable forge, the tree of a commit id). Plant `actions-store-full-ref-prefixed`, caught.
-
 
 # T-907: A reader of the zone files (TZif) and the cron of `on.schedule` in its `timezone` (PodUtils/podrunner#291)
 
@@ -6991,7 +6984,6 @@ on macOS verifies with the keychains and reads no SSL_CERT_FILE or
 SSL_CERT_DIR", then `go_takes_the_bundle_by_ssl_cert_file ... ok`, on
 each.
 
-
 # T-1023: `pod-control`: the bytes of a line that holds a token or a secret are not wiped
 
 **Source:** T-1000 (the control of `pod-broker` on `pod-control`)
@@ -7048,7 +7040,6 @@ caught; each other wipe, removed in turn, also fails the test. Not wiped:
 the scratch buffer of `serde_json` for a string with an escape (T-1048),
 the copies in the socket buffers of the kernel, and a copy that a host
 makes itself.
-
 
 # T-1026: `pod-unit`: a dispatcher of the service control manager, so that a static program runs as a Windows service
 
@@ -7291,7 +7282,6 @@ tests of the skip itself (`no-such-tool-of-pod-testkit`,
 namespaces, `pod-hostprobe`); each job has 534 "test result: ok" lines
 and no failed one.
 
-
 # T-1031: `pod-broker`: a Go job on macOS refuses the leaf of the job, and no variable gives Go the CA
 
 **Source:** T-1022 (a finding: the read of `crypto/x509` of Go 1.26.11).
@@ -7392,7 +7382,6 @@ The proof on the runners: the nightly run 44792996234 at `62b8039`, the jobs
 (136485246656): `crates\pod-control\src\conformance.rs - conformance
 (line 10) - compile ... ok` on each.
 
-
 # T-1041: `pod-control`: on macOS the timeout of a Unix socket whose peer closed fails with EINVAL, so a read of the end is an error
 
 **Source:** nightly run 44739339618 at `8a2cdd9`, the jobs `test (macos-15)` (136298712070) and `test (macos-15-intel)` (136298712134).
@@ -7459,7 +7448,6 @@ passed: `frame::tests::two_lines_in_one_read_are_two_lines`,
 `frame::tests::a_closed_peer_with_bytes_left_gives_the_bytes_then_the_end`
 (the unit tests of `pod-control`) and `a_reply_before_the_request_is_read`
 (`tests/server.rs`).
-
 
 # T-1042: `pod-broker`: the Node.js of Homebrew reads `SSL_CERT_FILE`, so the node and npm legs of `tls_clients` fail on macOS
 
@@ -7610,7 +7598,6 @@ no copy: the writer of `serde_json` writes each escape from a constant or
 from the stack to the formatter. Not wiped: the copies in the socket buffers of the kernel,
 and a value that the host copies itself; the side paths of the server
 that drop an answer are T-1060.
-
 
 # T-1060: `pod-control`: an answer that the server drops on a side path, after a timeout or a spent budget, is not wiped
 
@@ -8230,7 +8217,6 @@ with `Class::Config` and an accepted short mark):
 `an_older_mark_of_the_program_takes_its_unit_of_the_system`
 (`crates/pod-unit/tests/install_system.rs`: 9 passed).
 
-
 # T-1107: `pod-unit`: a unit of the system that runs as a named account removes the IPC of that account at its stop (`RemoveIPC=yes`) (PodUtils/podssh#342)
 
 **Source:** PodUtils/podssh#342 (COORD-135 of podssh), ask (c).
@@ -8295,7 +8281,6 @@ at the assert of no `RemoveIPC=yes` line):
 `a_named_account_keeps_its_ipc_and_an_account_of_the_service_loses_it`
 (`crates/pod-unit/tests/systemd.rs`: 13 passed).
 
-
 # T-1108: `pod-unit`: a unit of systemd has no limit of starts for systemd older than 230 (`StartLimitInterval=0`) (PodUtils/podssh#342)
 
 **Source:** PodUtils/podssh#342 (COORD-135 of podssh), ask (d).
@@ -8351,7 +8336,6 @@ here: no warning for the old name in `[Service]`. Tests (the first failed
 before the fix): `a_unit_restarts_after_each_end_with_no_limit_of_starts`,
 `a_unit_that_restarts_after_a_failure_alone_keeps_the_limit_of_starts`
 (`crates/pod-unit/tests/systemd.rs`: 13 passed).
-
 
 # T-1110: `pod-unit`: podrunner's unit of the system loses `RemoveIPC=yes` at its take of the tag of T-1107, and its test of the unit fails
 
@@ -8460,7 +8444,6 @@ PodUtils/podnet=CLONE --clone PodUtils/podssh=CLONE pod-unit` gives 0
 changes for both. The adoption map of `crates/pod-unit/README.md` names
 the call. Release notes: `pod-unit`: `Removed::of_named` turns the removal
 of an unknown unit into exit 69.
-
 
 # T-1159: `issue-sync`: a close of an issue by a person is reverted at the next push, before a session can change the record
 
@@ -8746,7 +8729,6 @@ name ...: give 1 to 64 of A-Z a-z 0-9 _.-@". After the change,
 The answer to podssh: `unit.hardening.family("AF_NETLINK", WHY)` adds the
 family to a unit of the user. For the hand-off: no break; `Unit::NAME_MAX`
 is additive. podssh can remove its own length check at the tag.
-
 
 # T-1217: `pod-tpm`: the crate, the TPM 2.0 command frame, the response codes and the commands of podssh's module, and the trait `Transport` (PodUtils/podssh#351)
 
@@ -9522,7 +9504,7 @@ release of podcrates carries it.
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9557,6 +9539,45 @@ sh scripts/agent/check-windows.sh
 
 The job `test (windows-2025)` of `nightly.yml` runs the new tests of the bound with the feature `tbs`.
 
+## Done
+
+2026-12-02. Commits: see `git log` for T-1380.
+
+- `tbs.dll` loads at the first `Tbs::open` or `Tbs::probe`
+  (`LoadLibraryExW` with `LOAD_LIBRARY_SEARCH_SYSTEM32`, then
+  `GetProcAddress` of `Tbsi_Context_Create`, `Tbsip_Submit_Command`,
+  `Tbsip_Cancel_Commands`, `Tbsip_Context_Close` and
+  `Tbsi_GetDeviceInfo`). The crate calls no function of `tbs.dll` of
+  `windows-sys`, so `windows-link` puts none of them in the import table.
+  No `tbs.dll`, or a missing function, is `Unavailable`.
+- `Tbs::open(limits)` (a change of API): each command goes through
+  `tbs::Bounded` over a `tbs::Context`: a thread for each command,
+  `Limits::command`, then `Tbsip_Cancel_Commands`, `tbs::GRACE` (5 s)
+  more, then `Timeout`; the thread of a command that does not end is left
+  behind. After a late command or a failed thread, the transport lets go
+  of its context and refuses each next command with `Unavailable`; the
+  context closes when its last user lets go of it.
+- `Tbs::probe()` gives `Probe::NoTpm(words)`, `Probe::Tpm12` or
+  `Probe::Tpm20`; `tbs::probe_of(code, version)` reads it on each system.
+  `transport::Limits` is in the feature `tbs` too.
+- Tests (`tests/tbs.rs`, each system): the three answers of the probe;
+  `Bounded` over a context of the test: a command in time, a late command
+  that the cancel ends, a command that never ends, a thread that panics.
+  The test of the host on Windows probes first, then opens with
+  `Limits::default()`.
+- Windows: `cargo clippy -p pod-tpm --all-targets --all-features --target
+  x86_64-pc-windows-msvc -- -D warnings` and the same for
+  `x86_64-pc-windows-gnu`: clean. Not run: a Windows host, and
+  `scripts/agent/check-windows.sh` (no zig on this host). The job `test
+  (windows-2025)` of `nightly.yml` runs the workspace with
+  `--all-features`, so it runs the new tests with the feature `tbs`: no
+  change of the workflow.
+- `crates/pod-tpm/SOURCES`: the `skip` lines of `tbs.rs` and `windows.rs`
+  are `file` lines at `806e0a4^`. `python3 -I scripts/check-sources.py
+  --clone PodUtils/podssh=CLONE pod-tpm`: 18 files, 0 changes.
+- Plant `tpm-t1380-late-tbs-takes-more`: run by hand, caught.
+- `cargo test -p pod-tpm --all-features`: 0 failed.
+
 # T-1381: `pod-tpm`: `SoftTpm` has no owner's hierarchy with a password, and `flow` has no fallback to the kept storage key, so podssh wraps the model and keeps the fallback itself (PodUtils/podssh#357, ask 2)
 
 **Source:** PodUtils/podssh#357 (COORD-147 of podssh, the take of `v0.84.0` at `806e0a4`), ask 2, by a member of the team; T-1220, T-1222.
@@ -9564,7 +9585,7 @@ The job `test (windows-2025)` of `nightly.yml` runs the new tests of the bound w
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9598,6 +9619,37 @@ sh scripts/ci/tpm-tests.sh
 ```
 
 A key of a TPM with an owner password and a kept storage key loads and signs in `SoftTpm` and in swtpm; with no kept storage key, one line says both reasons.
+
+## Done
+
+2026-12-02. Commits: see `git log` for T-1381.
+
+- `SoftTpm::set_owner_password(password)`: a password session on
+  `0x40000001` with another password, the empty one too, gives
+  `TPM_RC_BAD_AUTH` of its session (`0x9A2` for session 1); zeros at the
+  end of a password do not count. A password on the owner with no
+  password set gives `TPM_RC_BAD_AUTH` too (it was `TPM_RC_AUTH_FAIL`): a
+  hierarchy is not under the lockout. Each other entity is as before.
+- `flow::create_signing_kept(transport, entropy, policy)` and
+  `flow::KEPT_STORAGE_KEY` (`0x81000001`): the owner's primary, then the
+  kept storage key on `BadAuth` or `AuthFail`; the key file names the
+  parent. With no kept key, one line: "the hierarchy 0x40000001 has a
+  password, and the crate gives the empty one; and no storage key kept at
+  0x81000001 takes the key: ...". `create_signing` is as it was.
+- Tests: `an_owner_with_a_password_makes_the_key_under_the_kept_storage_key`
+  in `tests/soft.rs`, `tests/swtpm.rs` and `tests/mssim.rs`, with the
+  helpers of `tests/common/proof.rs` (`TPM2_HierarchyChangeAuth`,
+  `TPM2_EvictControl`).
+- swtpm 0.7.3 (`scripts/ci/swtpm.sh` on this host):
+  `POD_TPM_TEST_SWTPM=required cargo test -p pod-tpm --features
+  device,soft --test swtpm -- --nocapture`: 8 passed, and both lines of the
+  owner's password said. Not run: the simulator of the reference (not
+  built on this host); T-1841 holds the check of its lines.
+- `crates/pod-tpm/SOURCES`: the line `taken 0c6e9c4` is gone, and the
+  blobs of `flow.rs`, `flow_signed.rs`, `flow_tests.rs`, `other.rs` and
+  `soft.rs` are those of `806e0a4^`; `scripts/check-sources.py`: 0
+  changes. The README names the new items.
+- Plant `tpm-t1381-bad-auth-not-kept`: run by hand, caught.
 
 # T-1420: `pod-job`: the rule of a plain name of a file of a credential, shared by the source and podrunner
 
@@ -9858,7 +9910,6 @@ sh scripts/plant-each.sh manual-t1412-failed-pager-hides-text
 - `cargo test -p pod-session -p pod-release -p pod-manual --all-features`: 365 passed, 0 failed (pod-manual 89). `cargo clippy -p pod-session -p pod-release -p pod-manual --all-targets --all-features -- -D warnings` and `cargo fmt --all --check`: clean.
 - Not verified: a real pseudo terminal, and Windows (the stand-in there is `cmd /C exit 1`).
 - No consumer calls `run_program` (podssh re-exports it in `PodUtils/podssh:crates/podssh-cli/src/pager.rs`): no consumer must change. PodUtils/podssh@T-975 can drop its own line, as the crate writes it.
-
 
 # T-1411: `pod-release`: former signers of a moved repository, and the hint of Sigstore's roots only for a chain that failed
 
@@ -10570,7 +10621,6 @@ the end of the pager, and its control) and
 `manual-t1412-failed-pager-hides-text` is caught. Not measured: the next
 nightly with the fix; the race window cannot be made on demand.
 
-
 # T-1662: `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275)
 
 **Source:** GitHub #275 (the owner, 2026-11-28).
@@ -11212,3 +11262,42 @@ python3 -I scripts/check-schemas.py
 ## Done
 
 2026-12-02, commits `a216693`, `589d665` and the schema commit `99c953d`. `valid_tag` of `crates/pod-release/src/version.rs` takes `NAME-VERSION` (`^[a-z][a-z0-9-]*-[0-9][0-9A-Za-z.+-]*$`) beside `vVERSION`, at most 64 characters and no `..`; `Index::check`, `verify --tag`, `tags_of_api` and `tags_of_atom` follow it. `Index::signed_as` is unchanged; `Version::of_tag` stays `vVERSION`, so the self-update takes no tag of static-pkgs (call C1052). `TAG` of `scripts/release-index.py` is a full match of the two forms (a line end after a tag no longer passes, a fix in place). `schemas/release-index.v1.schema.json`: the `pattern` of `version` has the second form and `maxLength` 64; `schemas/CHANGES.md` has the row `added` of `next`. Tests: `version::tests::a_tag_of_static_pkgs_is_a_tag`, `index::tests::an_index_of_a_tag_of_static_pkgs_is_read` (the schema, `read` and `signed_as` at `refs/tags/qemu-11.1.3.1`), the self-test of `release-index.py` (three tags of static-pkgs, four bad tags), `check-schemas.py` (13 schemas agree), and the plant `release-t1861-named-tag-refused`.
+
+# T-1841: `scripts/ci/tpm-tests.sh` does not ask for the lines of the owner's password (T-1381), and the test of the simulator of the reference did not run
+
+**Source:** T-1381, a finding.
+**Category:** chore
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-1381 added `an_owner_with_a_password_makes_the_key_under_the_kept_storage_key`
+to `crates/pod-tpm/tests/swtpm.rs` and `tests/mssim.rs`. Each prints two
+lines ("with an owner's password and no kept storage key, one line said
+both reasons"; "with an owner's password, the key was made under the
+kept storage key and signed"). `scripts/ci/tpm-tests.sh` asks for each
+line of the proof on each TPM, but not for these two, so a skip of the
+test does not fail the lane. The test against swtpm passed on the host of
+T-1381; the test against the simulator of the reference was not run
+(`TPM2_HierarchyChangeAuth` and `TPM2_EvictControl` against it are not
+measured).
+
+## Premise
+
+- Read: `scripts/ci/tpm-tests.sh` (the list of lines in its loop).
+- Not measured: the simulator of the reference with the two commands.
+
+## Approach
+
+Add the two lines to the loop of `scripts/ci/tpm-tests.sh`, run the lane
+(`sh scripts/ci/tpm-tests.sh`), and fix the test if the simulator answers
+otherwise.
+
+## Prove
+
+```sh
+sh scripts/ci/tpm-tests.sh
+```
