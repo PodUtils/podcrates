@@ -176,7 +176,15 @@ impl std::fmt::Display for ConnectError {
     }
 }
 
-impl std::error::Error for ConnectError {}
+impl std::error::Error for ConnectError {
+    // A reader of the chain finds the dial (`pod_proxy::Cut::of_failure`).
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ConnectError::Dial(e) => Some(e),
+            _ => None,
+        }
+    }
+}
 
 impl ConnectError {
     /// How the connection ended, where an error of I/O or a bound ended it:

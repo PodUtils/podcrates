@@ -130,15 +130,15 @@ async fn a_wrong_certificate_is_refused_with_the_words_of_pod_tls() {
     let failure = wrong.dial(&target, tokio::time::Instant::now() + LIMIT).await.expect_err("a refusal");
     assert_eq!((failure.stage, failure.class), (Stage::Proxy, Class::Unavailable), "{failure}");
     let words = format!("could not reach the proxy {OTHER}:{}: TLS: ", stand.port);
-    assert!(failure.text().starts_with(&words), "{failure}");
+    assert!(failure.chain().starts_with(&format!("opening the connection: {words}")), "{failure}");
     let said = format!("certificate not valid for name \"{OTHER}\"; certificate is only valid for {NAME}");
-    assert!(failure.text().ends_with(&said), "{failure}");
+    assert!(failure.chain().ends_with(&said), "{failure}");
     let cause = std::error::Error::source(&failure).and_then(|e| e.downcast_ref::<DialError>());
     assert!(matches!(cause, Some(DialError::ProxyUnreachable { .. })), "{cause:?}");
     let none = dialer(via(NAME, stand.port), None);
     let failure = none.dial(&target, tokio::time::Instant::now() + LIMIT).await.expect_err("no TLS");
     assert_eq!((failure.stage, failure.class), (Stage::Proxy, Class::Config), "{failure}");
-    assert!(failure.text().contains("has no TLS context for a proxy"), "{failure}");
+    assert!(failure.chain().contains("has no TLS context for a proxy"), "{failure}");
     assert!(stand.seen.connects().is_empty(), "{:?}", stand.seen.connects());
 }
 
