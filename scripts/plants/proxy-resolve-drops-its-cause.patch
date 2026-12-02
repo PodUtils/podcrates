@@ -1,0 +1,13 @@
+diff --git a/crates/pod-proxy/src/error.rs b/crates/pod-proxy/src/error.rs
+index 83a14ea..01737d6 100644
+--- a/crates/pod-proxy/src/error.rs
++++ b/crates/pod-proxy/src/error.rs
+@@ -138,7 +138,7 @@ impl DialError {
+     /// ([`Failure::into_root`]).
+     pub fn resolve(host: &str, failure: Failure) -> DialError {
+         let detail = failure.chain();
+-        let cause = failure.into_root().1.map(TypedCause::from);
++        let cause = failure.into_root().1.map(TypedCause::from).filter(|_| false);
+         DialError::Resolve { host: host.to_string(), detail, cause }
+     }
+ 
