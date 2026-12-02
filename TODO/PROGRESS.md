@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1189 entries: 196 open, 32 partial, 6 blocked, 955 done.
+`TODO/INDEX.md` holds 1195 entries: 201 open, 32 partial, 6 blocked, 956 done.
 
 ## State
 
@@ -116,12 +116,11 @@ podnet's, then podssh's:
   `pod-relay` takes `Settings::under_cap`), T-1450 (the record heads against
   the window of a link), T-1452; T-1343 (partial: `new_temp_dir` and
   `new_temp_file` are on `main`; the moves of the other crates remain;
-  PodUtils/podnet#711, COORD-119); T-1377 and T-1378 (a failure whose text
-  holds the words of its cause: `pod-proxy`, the enrolment of `pod-warp`);
+  PodUtils/podnet#711, COORD-119); T-1377 (partial: the dial half of a failure
+  whose text holds the words of its cause in `pod-proxy`) and T-1830;
   T-879 (`pod-detach`); T-897; T-1433 and T-1434 (an `https` proxy in
   `pod-iroh` and `pod-relay`); T-1528 (a wait for the answer of a VLESS
-  server); T-1684 and
-  T-1685 (#802); T-1680 to T-1683 (#800); T-1686 and T-1687 (#803).
+  server); T-1682 (#800, ask 3); T-1686 and T-1687 (#803).
 - podssh: T-1863 (PodUtils/podssh#378); T-1169 (`pod-link`, the DNS carrier; PodUtils/podssh#349,
   COORD-139: a test through `unbound`); T-1103 (iroh 1.5 and its fork of
   iroh-relay); T-941 (PodUtils/podssh#319); T-1340 (a key file of `pod-tpm`
