@@ -158,6 +158,21 @@ impl fmt::Display for Skip {
     }
 }
 
+/// A job that [`Run::stop`](crate::Run::stop) ended with no run, with its
+/// result and its reason. It shows as `RESULT JOB: REASON`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ended {
+    pub job: String,
+    pub result: JobResult,
+    pub reason: String,
+}
+
+impl fmt::Display for Ended {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} {}: {}", self.result, self.job, self.reason)
+    }
+}
+
 /// What a job becomes when its needs are done.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outcome {

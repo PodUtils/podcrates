@@ -15,7 +15,7 @@ does no I/O.
 ## Use
 
 ```rust
-use pod_actions_workflow::{Base, Done, JobResult, Outcome, Run};
+use pod_actions_workflow::{Base, Done, ErrorKind, JobResult, Outcome, Run};
 
 let parsed = pod_actions_workflow::parse(&text)?;     // YAML, schema, ids, templates
 for warning in &parsed.warnings { /* an unknown key, kept as data */ }
@@ -23,16 +23,27 @@ let base = Base { github, vars, inputs, ..Base::default() };
 let mut run = Run::new(&parsed.workflow, base)?;      // needs: missing, cycle
 while !run.is_finished() {
     for id in run.ready() {                           // needs done, topological order
-        match run.expand(&id)? {
-            Outcome::Skipped(skip) => { /* `skip` says why; the job is done as skipped */ }
-            Outcome::Run(cells) => { /* one job offer for each cell */ }
-            Outcome::Called(calls) => { /* the called jobs are now in `ready` */ }
+        match run.expand(&id) {
+            Ok(Outcome::Skipped(skip)) => { /* `skip` says why; the job is done as skipped */ }
+            Ok(Outcome::Run(cells)) => { /* one job offer for each cell */ }
+            Ok(Outcome::Called(calls)) => { /* the called jobs are now in `ready` */ }
+            Err(e) if matches!(e.kind, ErrorKind::Usage(_)) => return Err(e),
+            // an error of the job: end that job alone, as GitHub does
+            Err(e) => { let ended = run.stop(&id, JobResult::Failure, e.to_string())?; }
         }
     }
     // when a job ends (all its cells): its result and its outputs
     run.finish("build", Done { result: JobResult::Success, outputs })?;
 }
 ```
+
+An error of the evaluation of one job (its `if`, its matrix, its
+`runs-on`, its call) changes nothing: the job still waits.
+`run.stop(&id, result, reason)` ends it with no run: `failure` as GitHub
+fails that job alone, or `skipped` in a dry run that has no outputs
+(T-1733, PodUtils/podrunner#383). A job that needs it sees its result, so
+the default `success()` skips it; each other job goes on. The `Ended`
+value shows as `failure JOB: REASON`.
 
 `plan(&workflow, base, JobResult::Success)` is a dry run: each job in
 order, each job that runs ends with the given result and no output.
@@ -61,7 +72,7 @@ ends when they end; `finish` of the caller is an error.
 | `Node`, `Kind`, `Key`, `Mark` | a value of the file with its line and column: `to_value` (as written), `evaluate` (each `${{ }}` evaluated), `text`, `get`, `entries` |
 | `Warning` | an unknown key: its path, its name, its place |
 | `Graph` | `new` (a missing need and a cycle are errors by name), `order`, `edges`, `needs`, `ancestors` |
-| `Run<W>` | `new`, `with_called`, `ready` (owned ids), `expand`, `finish`, `cancel`, `result`, `is_finished`, `graph` (of the top workflow), `workflow`; `W` is `&Workflow`, or `Workflow` or `Arc<Workflow>` for a run that owns its workflow (T-309) |
+| `Run<W>` | `new`, `with_called`, `ready` (owned ids), `expand`, `finish`, `stop` (a waiting job ends with no run: `Ended`), `cancel`, `result`, `is_finished`, `graph` (of the top workflow), `workflow`; `W` is `&Workflow`, or `Workflow` or `Arc<Workflow>` for a run that owns its workflow (T-309) |
 | `Base` | the contexts that do not change: `github` (a local stand-in of the caller), `vars`, `inputs`; the limits of an expression; `calls` |
 | `Called`, `Call`, `Secrets`, `CallLimits`, `plan_with` | the source of the text of a called workflow (`text(uses, from)`); one call (`job`, `name`, `uses`, `matrix`, `inputs`, `secrets`, `jobs`); the secrets that a job may read (`Run`, or `Passed { from, items }` with each name and its template; `names()`); the limits (10 levels, 50 different called workflows, 10,000 jobs) (T-576) |
 | `Outcome`, `Instance`, `RunsOn`, `Skip` | the concrete jobs (`name`, `matrix`, `strategy`, `needs`, `runs_on`, `uses`, `timeout_minutes`, `continue_on_error`, `inputs`, `secrets`), the skip (`condition` with its implicit `success() &&`, the results of the jobs before it, `cancelled`), or the calls |

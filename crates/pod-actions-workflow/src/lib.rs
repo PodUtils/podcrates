@@ -76,7 +76,7 @@ pub use graph::Graph;
 pub use model::{Defaults, Job, Step, Strategy, Workflow};
 pub use on::{DEFAULT_PR_TYPES, Event, Filter, On, Trigger};
 pub use pattern::Pattern;
-pub use run::{Base, Done, Instance, JobResult, Outcome, RunsOn, Skip};
+pub use run::{Base, Done, Ended, Instance, JobResult, Outcome, RunsOn, Skip};
 pub use yaml::{Key, Kind, Limits, Mark, Node};
 
 /// A workflow and the warnings of its unknown keys.
