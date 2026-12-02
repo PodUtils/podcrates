@@ -7674,7 +7674,7 @@ python3 -I scripts/check-zig-mirrors.py
 **Milestone:** M0
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7706,3 +7706,14 @@ the message and its comments.
 ```sh
 python3 -I scripts/agent/watch.py --self-test
 ```
+
+## Done
+
+2026-12-02, commit `ce3fb4b`. `addressees(title)` of
+`scripts/agent/watch.py` gives the names of each group `(to ...)`, split
+on commas and on the word `and`, in lower case; `meant` takes an item of
+another repository when the label ME is on it or the names hold ME or
+`all`. The self-test passes with five new titles: `(to other, me)`,
+`(to other and me)` and `(to Other, Me, and third)` are shown;
+`(to other, meme)` and `(to other and someone)` are not. The old match of
+the exact text `(to me)` fails the first three.

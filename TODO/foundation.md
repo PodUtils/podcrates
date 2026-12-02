@@ -4526,7 +4526,7 @@ cargo todo archive --dry-run
 **Milestone:** M0
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4568,6 +4568,35 @@ cargo test -p pod-todo --all-features
 cargo todo check
 python3 -I scripts/agent/watch.py --self-test
 ```
+
+## Done
+
+2026-12-02, commit `ce3fb4b`. `Kind::of_title` gives `Kind::Request` to
+a subject that starts with `[gh action] requested` or `[test machine]
+requested` (the constant `REQUESTS` of `issues.rs`; case-sensitive, a
+suffix allowed). The block words of `request` (`block.rs`, the one
+source; `scripts/issue-sync.py` takes the block from `pod-todo issues
+--json`): "a request to the operator"; open: "the request waits for its
+answer"; closed: "the request is done". The module docs of `issues.rs`,
+the kind table of `TODO/RULES.md` section 4 and the docstring of
+`scripts/issue-sync.py` name both titles. `scripts/agent/watch.py` adds
+`[request]` after the state on the line of an issue with such a title (not
+on a pull request). Tests: `of_title` of `[test machine] requested`, of
+`[test machine] requested: podnet kernel tests`, of `Throwaway test
+machines for the sessions` (report) and of `[Test Machine] requested`
+(report); the rules pass on the rows `| #7 |  | [test machine] requested:
+... | open | |` and `| #8 |  | [test machine] requested | closed | |`; the
+block of a request, open and closed, has the new words and no word of a
+run. `cargo test -p pod-todo --all-features` passes (147 tests), clippy
+of pod-todo with `-D warnings` and `cargo fmt --all --check` pass;
+`watch.py --self-test`, `runs.py --self-test` and `issue-sync.py
+--self-test` pass. A trial on a scratch copy of the record with the rows
+#280 (open) and #281 (closed) of that form: `pod-todo check` finds no
+problem of the map, and `pod-todo issues --block 280` and `281` give the
+new words. `cargo todo issues --block 274` gives "closed: the request is
+done". The Prove line of the self-test of `watch.py` is
+`watch.py --self-test`: `python3 -I watch_test.py` does not find the
+module `watch` (`-I` puts no script directory on the path).
 
 # T-1698: the setup of a test machine: `scripts/test-machine.sh` with podssh, and the item of `docs/session-protocol.md` (#279, item 3)
 
