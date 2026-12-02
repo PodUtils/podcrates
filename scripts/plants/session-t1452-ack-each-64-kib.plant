@@ -1,0 +1,6 @@
+# A receiver acknowledges each 64 KiB whatever the window of its road: a
+# sender with a window of 32 KiB waits 200 ms for each window (T-1452).
+ENTRY=T-1452
+GROUP=session
+EXPECT='took 25'
+RUN='cargo test -p pod-session --all-features --test session_ack'
