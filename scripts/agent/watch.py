@@ -156,15 +156,21 @@ def facts(item):
     }
 
 
-def words(before, now, item, own):
+def words(before, now, item, own, since=None):
     """The event words of one item between two polls: NEW, CLOSED,
     MERGED, REOPENED, AMENDED (the title or the body of a COORD message
     changed), CHANGED (the same, of a pull request of ORG/ME). A comment is
     a line of its own (`comments_step`); a comment moves the `updated_at`
     of its item, so the text of an item is compared by its hash. An edit of
     an issue that is not a COORD message is no event (a writer keeps tables
-    there)."""
+    there). An item that the state does not hold and that was created
+    before SINCE (the start of the last poll) is old, not new: an edit of
+    the sync moves it into the search. It is CHANGED when open, and no
+    event when closed."""
     if before is None:
+        made = item.get("created_at")
+        if since and isinstance(made, str) and made < since:
+            return [] if now["state"] == "closed" else ["CHANGED"]
         return ["NEW"]
     out = []
     if before["state"] != now["state"]:
@@ -205,9 +211,10 @@ def keep(state_dir, repo, item):
     save(path, copy)
 
 
-def issues_step(me, org, repo, items, seen, announce, state_dir=None):
+def issues_step(me, org, repo, items, seen, announce, state_dir=None, since=None):
     """The lines of one repository's issue list; `seen` maps
-    `REPO#N` to the facts of the last poll."""
+    `REPO#N` to the facts of the last poll; SINCE is the start of the last
+    poll (`words`)."""
     out = []
     own = repo == f"{org}/{me}"
     for item in reversed(items):
@@ -218,7 +225,7 @@ def issues_step(me, org, repo, items, seen, announce, state_dir=None):
             continue
         key = f"{repo}#{item.get('number')}"
         now = facts(item)
-        found = words(seen.get(key), now, item, own)
+        found = words(seen.get(key), now, item, own, since)
         seen[key] = now
         if not found:
             continue
@@ -423,7 +430,7 @@ def main(argv):
         for repo in sorted({(i.get("repository_url") or "").split("/repos/")[-1] for i in found}):
             items = [i for i in found if (i.get("repository_url") or "").endswith(f"/repos/{repo}")]
             before = {k: dict(v) for k, v in state["issues"].items() if k.startswith(f"{repo}#")}
-            for text in issues_step(me, org, repo, items, state["issues"], speak, state_dir):
+            for text in issues_step(me, org, repo, items, state["issues"], speak, state_dir, since):
                 print(text, flush=True)
             changed += [(repo, i) for i in items if f"{repo}#{i.get('number')}" in state["issues"]
                         and before.get(f"{repo}#{i.get('number')}") != state["issues"][f"{repo}#{i.get('number')}"]]

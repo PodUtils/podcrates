@@ -1,0 +1,12 @@
+--- a/scripts/agent/watch.py
++++ b/scripts/agent/watch.py
+@@ -168,9 +168,6 @@
+     the sync moves it into the search. It is CHANGED when open, and no
+     event when closed."""
+     if before is None:
+-        made = item.get("created_at")
+-        if since and isinstance(made, str) and made < since:
+-            return [] if now["state"] == "closed" else ["CHANGED"]
+         return ["NEW"]
+     out = []
+     if before["state"] != now["state"]:

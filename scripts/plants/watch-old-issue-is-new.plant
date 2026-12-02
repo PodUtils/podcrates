@@ -1,0 +1,6 @@
+# The watcher shows an old closed issue that the sync edits as a NEW
+# issue; its self-test must fail.
+ENTRY=T-1737
+GROUP=agent
+EXPECT='FAIL an old closed issue that the sync edits is no event'
+RUN='python3 -I scripts/agent/watch.py --self-test'
