@@ -94,6 +94,26 @@ write_lane() {
     mv "$tmp" "$lane"
 }
 
+# The answer of the gateway's known_hosts: one line or more, each
+# "HOSTS TYPE KEY", HOSTS a list with commas of *.DOMAIN and DOMAIN alone
+# (the gateway gives "*.DOMAIN,DOMAIN ssh-ed25519 ..."), and *.DOMAIN in
+# the list of each line.
+known_ok() {
+    [ -n "$1" ] || return 1
+    printf '%s\n' "$1" | awk -v d="$DOMAIN" '
+        NF < 3 || $2 !~ /^(ssh-|ecdsa-)/ { bad = 1; next }
+        {
+            n = split($1, h, ",")
+            wild = 0
+            for (i = 1; i <= n; i++) {
+                if (h[i] == "*." d) wild = 1
+                else if (h[i] != d) bad = 1
+            }
+            if (!wild) bad = 1
+        }
+        END { exit bad }'
+}
+
 # The first key of ~/.ssh, as ssh tries them.
 key_file() {
     for k in id_ed25519 id_ecdsa id_rsa; do
@@ -192,10 +212,7 @@ setup() {
     say "podssh $PODSSH_VERSION: $podssh"
     install_ssh
     known=$(curl -qfsS --max-time 30 "$ORIGIN/known_hosts") || die "could not read $ORIGIN/known_hosts"
-    case $known in
-        "*.$DOMAIN "*) ;;
-        *) die "unexpected answer from $ORIGIN/known_hosts" ;;
-    esac
+    known_ok "$known" || die "unexpected answer from $ORIGIN/known_hosts: each line must be 'HOSTS TYPE KEY', the hosts *.$DOMAIN or $DOMAIN"
     touch "$HOME/.ssh/known_hosts"
     grep -qxF "$known" "$HOME/.ssh/known_hosts" || printf '%s\n' "$known" >> "$HOME/.ssh/known_hosts"
     if ! key=$(key_file); then
@@ -321,6 +338,12 @@ self_test() {
     check "a bare name takes eph-" "$(machine_of 12021017-ab12)" eph-12021017-ab12
     check "a name with a capital is refused" "$(machine_of eph-AB || echo refused)" refused
     check "an empty name is refused" "$(machine_of eph- || echo refused)" refused
+    check "the known_hosts form of the gateway" "$(known_ok "*.eph.ajam.dev,eph.ajam.dev ssh-ed25519 AAAAC3Nz" && echo ok)" ok
+    check "a wildcard alone" "$(known_ok "*.eph.ajam.dev ssh-ed25519 AAAAC3Nz" && echo ok)" ok
+    check "another host in the list is refused" "$(known_ok "*.eph.ajam.dev,evil.example ssh-ed25519 AAAA" || echo refused)" refused
+    check "a line with no wildcard is refused" "$(known_ok "eph.ajam.dev ssh-ed25519 AAAA" || echo refused)" refused
+    check "an HTML page is refused" "$(known_ok "<html><body>oops</body></html>" || echo refused)" refused
+    check "an empty answer is refused" "$(known_ok "" || echo refused)" refused
     HOME=$t
     mkdir -p "$t/.ssh"
     printf 'Host *\n  User me\n' > "$t/.ssh/config"

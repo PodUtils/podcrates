@@ -242,8 +242,15 @@ watches them.
      run of a workflow").
    - A test machine: a throwaway container or VM of the operator's fleet,
      for a build or a test that this host cannot do (a kernel feature,
-     root, Docker, more CPUs). Get `scripts/test-machine.sh` of podcrates
-     at a tag and check it by its SHA-256, as the watchers. Then:
+     root, Docker, more CPUs). Get
+     `https://raw.githubusercontent.com/PodUtils/podcrates/TAG/scripts/test-machine.sh`
+     (TAG: the tag that the last COORD issue of podcrates on the test
+     machines names, with the SHA-256 of the file) and check it with
+     `sha256sum -c`, as the watchers. The script needs `curl`, `awk` and
+     `python3` (for `wait`); `setup` installs the OpenSSH client
+     (`ssh`, `ssh-keygen`) with `apt-get` or `apk` as root or with `sudo`
+     that asks for no password, else it names the package to install.
+     Then:
 
      ```sh
      sh test-machine.sh setup
@@ -258,15 +265,23 @@ watches them.
      `~/.ssh/config`. `request` prints the title `[test machine]
      requested: PURPOSE` and the block of fields (`size`, `kind`,
      `docker`, `ttl`, `purpose`, `pubkey`); `--open` files it with `gh
-     api`, or file it with the tools of the harness. The `pubkey` line
+     api` (the repository must be one that the harness can write to: your
+     own), or file it with the tools of the harness. The fields: `size` s,
+     m or l (m: about 2 CPUs, 2 GB of memory and 20 GB of disk); `kind` container or
+     vm; `docker` yes or no; `ttl` a duration such as `2h` (the fleet
+     sets the maximum and says it in a `Not accepted:` reply). The `pubkey` line
      holds the key of `setup`, so the first login needs no approval.
      Another key prints a link for the operator and ends: run the command
      again after the approval.
    - The reply is a comment of the team. Its first line gives the facts:
      `Ready: test machine NAME at ADDRESS until TIME (SIZE KIND).`,
-     `Not accepted: REASON.` or `Destroyed: ...`. `wait` reads it. A
-     comment `/release`, `/restart` or `/retry` (the first line, alone)
-     is a command to the fleet.
+     `Not accepted: REASON.` or `Destroyed: ...` (KIND is written `VM` or
+     `container`). `wait` reads it: exit 0 on `Ready:`, 1 on `Not
+     accepted:` or `Destroyed:`, 2 when no reply comes in `--timeout`
+     seconds (900 by default; run it again). A comment of the team
+     `/release`, `/restart` or `/retry`, the first line alone, is a
+     command to the fleet; #279 of podcrates holds the open questions on
+     their effects.
    - One issue gives one machine; a new need is a new issue. Close the
      issue when the work is done (in the record, where the sync runs): a
      close deletes the machine. The machine is a scratch host: keep no
