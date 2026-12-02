@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1186 entries: 211 open, 31 partial, 6 blocked, 938 done.**
+**1188 entries: 209 open, 31 partial, 6 blocked, 942 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 273 | 287 |
-| P2 | 105 | 11 | 4 | 498 | 618 |
-| P3 | 101 | 11 | 2 | 165 | 279 |
-| **All** | 211 | 31 | 6 | 938 | 1186 |
+| P2 | 103 | 11 | 4 | 501 | 619 |
+| P3 | 101 | 11 | 2 | 166 | 280 |
+| **All** | 209 | 31 | 6 | 942 | 1188 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1053,10 +1053,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1377](adapters.md) | P3 | M | M3 | defect | open | `pod-proxy`: the failure of a dial and of a request holds the words of its `DialError` or its cause, so a reader that joins the chain says them two times |
 | [T-1378](adapters.md) | P3 | S | M3 | defect | open | `pod-warp`: the failure of an enrolment with no answer says the text of the path three times to a reader that joins the chain |
 | [T-1379](podvm.md) | P1 | S | M6 | feature | done | `pod-incus`: a typed config PATCH of an instance with an ETag condition, for live limits (PodUtils/podvm#664) |
-| [T-1380](fleet.md) | P2 | M | M8 | feature | open | `pod-tpm`: the transport `Tbs` loads `tbs.dll` when the process starts and bounds no command, so podssh keeps its own copy (PodUtils/podssh#357, ask 1) |
-| [T-1381](fleet.md) | P2 | S | M8 | feature | open | `pod-tpm`: `SoftTpm` has no owner's hierarchy with a password, and `flow` has no fallback to the kept storage key, so podssh wraps the model and keeps the fallback itself (PodUtils/podssh#357, ask 2) |
+| [T-1380](fleet.md) | P2 | M | M8 | feature | done | `pod-tpm`: the transport `Tbs` loads `tbs.dll` when the process starts and bounds no command, so podssh keeps its own copy (PodUtils/podssh#357, ask 1) |
+| [T-1381](fleet.md) | P2 | S | M8 | feature | done | `pod-tpm`: `SoftTpm` has no owner's hierarchy with a password, and `flow` has no fallback to the kept storage key, so podssh wraps the model and keeps the fallback itself (PodUtils/podssh#357, ask 2) |
 | [T-1382](upkeep.md) | P2 | S | M8 | chore | done | `adoption/podssh`: the trials `pod-tpm` and `pod-h2` stay after podssh took `v0.84.0`, and the list of the files of `tpm/` in `pod-tpm.run` is not podssh's (PodUtils/podssh#357, ask 3) |
-| [T-1383](relay.md) | P3 | M | M2 | feature | open | `pod-relay`: `Mint` signs a certificate with an Ed25519 issuer alone, so a gateway whose CA is ECDSA or RSA keeps its own signer (PodUtils/podssh#357, ask 4) |
+| [T-1383](relay.md) | P3 | M | M2 | feature | done | `pod-relay`: `Mint` signs a certificate with an Ed25519 issuer alone, so a gateway whose CA is ECDSA or RSA keeps its own signer (PodUtils/podssh#357, ask 4) |
 | [T-1384](upkeep.md) | P1 | S | M5 | defect | done | `scripts/agent/check.sh`: a full check in the main checkout runs test binaries that a worktree built in the shared target |
 | [T-1385](upkeep.md) | P1 | M | M8 | chore | done | agent tooling: read the latest commits of the sibling repositories and take each improvement of their agent tooling (Q23) |
 | [T-1386](upkeep.md) | P3 | S | M5 | chore | open | `scripts/agent/check.sh`: the tests run in a temp directory of their own, and an entry that a test leaves there is a fault |
@@ -1207,7 +1207,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1690](adapters.md) | P3 | S | M3 | feature | done | `pod-warp`: `device::Account` keeps `managed` and `organization` of a team account (PodUtils/podnet#804, note 3) |
 | [T-1691](roads.md) | P2 | S | M4 | defect | done | `pod-egress`: `ForwarderError::line` carries "(os error N)" (PodUtils/podssh#368, ask 1) |
 | [T-1692](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2) |
-| [T-1693](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3) |
+| [T-1693](transport.md) | P2 | S | M1 | feature | done | `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3) |
 | [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
 | [T-1695](fleet.md) | P3 | S | M8 | defect | done | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |
 | [T-1696](foundation.md) | P2 | M | M0 | feature | open | `pod-todo`: `cargo todo archive` moves the done entries out of the area files into an archive that the checker still reads |
@@ -1233,3 +1233,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
 | [T-1760](foundation.md) | P3 | S | M5 | defect | open | `scripts/test-machine.sh`: the replies after the first 100 comments of an issue are not read |
 | [T-1780](fleet.md) | P2 | S | M8 | defect | open | `pod-actions-workflow`: an error of the outputs of a called workflow leaves its call running, and the run never ends |
+| [T-1840](transport.md) | P2 | S | M1 | feature | open | `pod-proxy`: `DialError::Resolve` keeps the line of the resolver and drops its typed cause, so the kinds of `pod_dns::Unresolved` do not reach a consumer that dials |
+| [T-1841](fleet.md) | P3 | S | M8 | chore | open | `scripts/ci/tpm-tests.sh` does not ask for the lines of the owner's password (T-1381), and the test of the simulator of the reference did not run |

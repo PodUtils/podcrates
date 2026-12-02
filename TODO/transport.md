@@ -9087,7 +9087,7 @@ cargo test -p pod-services-watch --all-features
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9111,5 +9111,85 @@ the line. A test for each kind. Answer PodUtils/podssh#368 with the tag.
 ## Prove
 
 ```sh
+cargo test -p pod-dns --all-features
+```
+
+## Done
+
+2026-12-02. Commits: see `git log` for T-1693.
+
+- API: `pod_dns::Unresolved` (`causes`, `cause(source)`, `line`; its
+  `Display` is the line; `From<Unresolved> for String`), `Cause { source,
+  kind, words }`, `Kind` (`NoAddress`, `Said`, `Unreachable`, `Timeout`,
+  `Unreadable`, `NotAsked`; `name`), and `Resolver::lookup(host, port,
+  deadline, after) -> Result<Found, Unresolved>`. `Resolver::find` and
+  `Resolver::ips` keep the line as a `String`, so `pod-cloudflare` and
+  podnet build as they are. The words of the line do not change.
+- `Resolve::resolve_from` of `Resolver` gives `Failure::caused(Stage::Dns,
+  class, line, unresolved)`: `Failure::into_root` and a downcast give the
+  kinds, and `Failure::chain` says the line once.
+- The kind of DNS over HTTPS comes from the kind of each resolver
+  (`ask_kept`: NXDOMAIN or an answer with no address is `NoAddress`, a DNS
+  status is `Said`, an answer of another form is `Unreadable`, a failure
+  of the way is `Unreachable`, no answer in time is `Timeout`): an answer
+  comes before a way that failed (`Kind::over`). The system resolver: its
+  error is `Said` with its words, an empty list `NoAddress`, its bound
+  `Timeout` (call C1046).
+- Tests: `cause::tests`, the kinds in `order::tests`, the downcast in
+  `resolver::tests`, and `each_source_of_a_name_that_does_not_resolve_has_a_kind`
+  (`tests/doh_json.rs`: NXDOMAIN, an empty answer, status 2, an answer
+  that is not JSON, a way that refuses each target).
+- Plant `dns-t1693-no-address-under-a-failed-way`: run by hand, caught.
+- `cargo test -p pod-dns --all-features`: 0 failed. `cargo clippy -p
+  pod-dns --all-targets --all-features -- -D warnings` and `cargo fmt
+  --all --check`: clean.
+- Not done here: a consumer that dials through `pod_proxy::Dialer` does
+  not get the kinds: `race.rs` makes `DialError::Resolve { host, detail:
+  e.chain() }` and drops the cause. T-1840 holds it. podssh's
+  `podssh-ws/src/resolve.rs` calls `Resolver::find`, and `lookup` gives
+  it the kinds now.
+
+# T-1840: `pod-proxy`: `DialError::Resolve` keeps the line of the resolver and drops its typed cause, so the kinds of `pod_dns::Unresolved` do not reach a consumer that dials
+
+**Source:** T-1693 (PodUtils/podssh#368, ask 3), a finding.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-1693 gives the failure of `pod_dns::Resolver::resolve_from` the cause
+`pod_dns::Unresolved` (the kind of each source). The dial of `pod-proxy`
+makes `DialError::Resolve { host, detail: e.chain() }` of that failure
+(`crates/pod-proxy/src/race.rs`, `resolve_error`), and the cause goes. A
+consumer that dials through `pod_proxy::Dialer` (podssh's relay roads,
+podnet's egress) gets the line alone, so podssh still reads the text
+"DNS over HTTPS: " for its words (`podssh-ws/src/text.rs`, `unresolved`).
+
+## Premise
+
+- Read: `crates/pod-proxy/src/race.rs` (`resolve_error`),
+  `crates/pod-proxy/src/error.rs` (`DialError` derives `Clone`,
+  `PartialEq` and `Eq`; `From<DialError> for Failure` keeps the error as
+  the cause).
+- Not read: each place that matches `DialError::Resolve` in podssh and
+  podnet.
+
+## Approach
+
+Keep the cause of the resolver in `DialError::Resolve` (for example a
+field `cause: Option<Arc<dyn Error + Send + Sync>>` with `PartialEq` by
+the line, or the `Failure` of the resolver), and give it as the `source`
+of the error, so that `Failure::into_root` and a downcast to
+`pod_dns::Unresolved` read the kinds through the dial. The line stays.
+A test: a dial with the resolver of `pod-dns` and no way to DNS over
+HTTPS downcasts the kind `NotAsked`. A plant.
+
+## Prove
+
+```sh
+cargo test -p pod-proxy --all-features
 cargo test -p pod-dns --all-features
 ```

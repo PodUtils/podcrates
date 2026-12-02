@@ -9468,7 +9468,7 @@ release of podcrates carries it.
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9503,6 +9503,46 @@ sh scripts/agent/check-windows.sh
 
 The job `test (windows-2025)` of `nightly.yml` runs the new tests of the bound with the feature `tbs`.
 
+## Done
+
+2026-12-02. Commits: see `git log` for T-1380.
+
+- `tbs.dll` loads at the first `Tbs::open` or `Tbs::probe`
+  (`LoadLibraryExW` with `LOAD_LIBRARY_SEARCH_SYSTEM32`, then
+  `GetProcAddress` of `Tbsi_Context_Create`, `Tbsip_Submit_Command`,
+  `Tbsip_Cancel_Commands`, `Tbsip_Context_Close` and
+  `Tbsi_GetDeviceInfo`). The crate calls no function of `tbs.dll` of
+  `windows-sys`, so `windows-link` puts none of them in the import table.
+  No `tbs.dll`, or a missing function, is `Unavailable`.
+- `Tbs::open(limits)` (a change of API): each command goes through
+  `tbs::Bounded` over a `tbs::Context`: a thread for each command,
+  `Limits::command`, then `Tbsip_Cancel_Commands`, `tbs::GRACE` (5 s)
+  more, then `Timeout`; the thread of a command that does not end is left
+  behind. After a late command or a failed thread, the transport lets go
+  of its context and refuses each next command with `Unavailable`; the
+  context closes when its last user lets go of it.
+- `Tbs::probe()` gives `Probe::NoTpm(words)`, `Probe::Tpm12` or
+  `Probe::Tpm20`; `tbs::probe_of(code, version)` reads it on each system.
+  `transport::Limits` is in the feature `tbs` too.
+- Tests (`tests/tbs.rs`, each system): the three answers of the probe;
+  `Bounded` over a context of the test: a command in time, a late command
+  that the cancel ends, a command that never ends, a thread that panics.
+  The test of the host on Windows probes first, then opens with
+  `Limits::default()`.
+- Windows: `cargo clippy -p pod-tpm --all-targets --all-features --target
+  x86_64-pc-windows-msvc -- -D warnings` and the same for
+  `x86_64-pc-windows-gnu`: clean. Not run: a Windows host, and
+  `scripts/agent/check-windows.sh` (no zig on this host). The job `test
+  (windows-2025)` of `nightly.yml` runs the workspace with
+  `--all-features`, so it runs the new tests with the feature `tbs`: no
+  change of the workflow.
+- `crates/pod-tpm/SOURCES`: the `skip` lines of `tbs.rs` and `windows.rs`
+  are `file` lines at `806e0a4^`. `python3 -I scripts/check-sources.py
+  --clone PodUtils/podssh=CLONE pod-tpm`: 18 files, 0 changes.
+- Plant `tpm-t1380-late-tbs-takes-more`: run by hand, caught.
+- `cargo test -p pod-tpm --all-features`: 0 failed.
+
+
 # T-1381: `pod-tpm`: `SoftTpm` has no owner's hierarchy with a password, and `flow` has no fallback to the kept storage key, so podssh wraps the model and keeps the fallback itself (PodUtils/podssh#357, ask 2)
 
 **Source:** PodUtils/podssh#357 (COORD-147 of podssh, the take of `v0.84.0` at `806e0a4`), ask 2, by a member of the team; T-1220, T-1222.
@@ -9510,7 +9550,7 @@ The job `test (windows-2025)` of `nightly.yml` runs the new tests of the bound w
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9544,6 +9584,38 @@ sh scripts/ci/tpm-tests.sh
 ```
 
 A key of a TPM with an owner password and a kept storage key loads and signs in `SoftTpm` and in swtpm; with no kept storage key, one line says both reasons.
+
+## Done
+
+2026-12-02. Commits: see `git log` for T-1381.
+
+- `SoftTpm::set_owner_password(password)`: a password session on
+  `0x40000001` with another password, the empty one too, gives
+  `TPM_RC_BAD_AUTH` of its session (`0x9A2` for session 1); zeros at the
+  end of a password do not count. A password on the owner with no
+  password set gives `TPM_RC_BAD_AUTH` too (it was `TPM_RC_AUTH_FAIL`): a
+  hierarchy is not under the lockout. Each other entity is as before.
+- `flow::create_signing_kept(transport, entropy, policy)` and
+  `flow::KEPT_STORAGE_KEY` (`0x81000001`): the owner's primary, then the
+  kept storage key on `BadAuth` or `AuthFail`; the key file names the
+  parent. With no kept key, one line: "the hierarchy 0x40000001 has a
+  password, and the crate gives the empty one; and no storage key kept at
+  0x81000001 takes the key: ...". `create_signing` is as it was.
+- Tests: `an_owner_with_a_password_makes_the_key_under_the_kept_storage_key`
+  in `tests/soft.rs`, `tests/swtpm.rs` and `tests/mssim.rs`, with the
+  helpers of `tests/common/proof.rs` (`TPM2_HierarchyChangeAuth`,
+  `TPM2_EvictControl`).
+- swtpm 0.7.3 (`scripts/ci/swtpm.sh` on this host):
+  `POD_TPM_TEST_SWTPM=required cargo test -p pod-tpm --features
+  device,soft --test swtpm -- --nocapture`: 8 passed, and both lines of the
+  owner's password said. Not run: the simulator of the reference (not
+  built on this host); T-1841 holds the check of its lines.
+- `crates/pod-tpm/SOURCES`: the line `taken 0c6e9c4` is gone, and the
+  blobs of `flow.rs`, `flow_signed.rs`, `flow_tests.rs`, `other.rs` and
+  `soft.rs` are those of `806e0a4^`; `scripts/check-sources.py`: 0
+  changes. The README names the new items.
+- Plant `tpm-t1381-bad-auth-not-kept`: run by hand, caught.
+
 
 # T-1420: `pod-job`: the rule of a plain name of a file of a credential, shared by the source and podrunner
 
@@ -11089,4 +11161,43 @@ such as podrunner then waits for no job or exits.
 
 ```sh
 cargo test -p pod-actions-workflow --all-features --test stop
+```
+
+# T-1841: `scripts/ci/tpm-tests.sh` does not ask for the lines of the owner's password (T-1381), and the test of the simulator of the reference did not run
+
+**Source:** T-1381, a finding.
+**Category:** chore
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-1381 added `an_owner_with_a_password_makes_the_key_under_the_kept_storage_key`
+to `crates/pod-tpm/tests/swtpm.rs` and `tests/mssim.rs`. Each prints two
+lines ("with an owner's password and no kept storage key, one line said
+both reasons"; "with an owner's password, the key was made under the
+kept storage key and signed"). `scripts/ci/tpm-tests.sh` asks for each
+line of the proof on each TPM, but not for these two, so a skip of the
+test does not fail the lane. The test against swtpm passed on the host of
+T-1381; the test against the simulator of the reference was not run
+(`TPM2_HierarchyChangeAuth` and `TPM2_EvictControl` against it are not
+measured).
+
+## Premise
+
+- Read: `scripts/ci/tpm-tests.sh` (the list of lines in its loop).
+- Not measured: the simulator of the reference with the two commands.
+
+## Approach
+
+Add the two lines to the loop of `scripts/ci/tpm-tests.sh`, run the lane
+(`sh scripts/ci/tpm-tests.sh`), and fix the test if the simulator answers
+otherwise.
+
+## Prove
+
+```sh
+sh scripts/ci/tpm-tests.sh
 ```
