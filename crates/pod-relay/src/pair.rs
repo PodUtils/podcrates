@@ -322,17 +322,17 @@ impl std::fmt::Debug for OperatorPart {
 /// whole pair, whose connect token alone is taken. A private file, as for
 /// [`read_file`].
 pub fn read_operator_file(path: &Path) -> Result<OperatorPart, PairError> {
-    let text = Zeroizing::new(cache::read_private(path).map_err(PairError::Store)?);
-    let what = format!("the file {}", path.display());
-    let stored: OperatorStored = serde_json::from_str(&text)
-        .map_err(|_| PairError::Store(format!("{what} holds no operator's part of a pair")))?;
+    let text = Zeroizing::new(cache::read_private(path).map_err(|line| error::file(path, line))?);
+    let refused = |why: &str| PairError::File { path: path.to_path_buf(), why: why.to_string() };
+    let stored: OperatorStored =
+        serde_json::from_str(&text).map_err(|_| refused("it holds no operator's part of a pair"))?;
     let OperatorStored { relay, name, connect_token, expires, once } = stored;
     let connect_token = Zeroizing::new(connect_token);
-    check_node_name(&name).map_err(|_| PairError::Store(format!("{what} names no pair")))?;
+    check_node_name(&name).map_err(|_| refused("it names no pair"))?;
     if !valid_token(&connect_token) {
-        return Err(PairError::Store(format!("{what} holds no usable connect token")));
+        return Err(refused("it holds no usable connect token"));
     }
-    let relay = parse_relay(&relay).map_err(|_| PairError::Store(format!("{what} names no relay")))?;
+    let relay = parse_relay(&relay).map_err(|_| refused("it names no relay"))?;
     Ok(OperatorPart { relay, name, connect_token, expires_ms: expires, once })
 }
 
@@ -374,33 +374,32 @@ pub fn load(cache: &Cache, label: &str) -> Result<Option<Pair>, PairError> {
 /// [`load`] over explicit directories (for tests).
 pub fn load_from(dirs: &[PathBuf], label: &str) -> Result<Option<Pair>, PairError> {
     let Some(text) = cache::load_file_from(dirs, &file_name(label)?) else { return Ok(None) };
-    parse_stored(&Zeroizing::new(text), &format!("the pair stored under {label:?}")).map(Some)
+    parse_stored(&Zeroizing::new(text))
+        .map(Some)
+        .map_err(|why| PairError::Store(format!("the pair stored under {label:?} {why}")))
 }
 
 /// A pair from a file of the store's form, as a user names one: a regular
 /// file of this user that nobody else can read (`podssh node --pair-file`).
 pub fn read_file(path: &Path) -> Result<Pair, PairError> {
-    let text = Zeroizing::new(cache::read_private(path).map_err(PairError::Store)?);
-    parse_stored(&text, &format!("the pair in {}", path.display()))
+    let text = Zeroizing::new(cache::read_private(path).map_err(|line| error::file(path, line))?);
+    parse_stored(&text).map_err(|why| PairError::File { path: path.to_path_buf(), why: format!("it {why}") })
 }
 
-/// A pair as the store writes it; `what` names it in an error, with no token.
-fn parse_stored(text: &str, what: &str) -> Result<Pair, PairError> {
+/// A pair as the store writes it, or what is wrong with it, said with no
+/// subject ("is not readable") and no token.
+fn parse_stored(text: &str) -> Result<Pair, &'static str> {
     let stored: Stored = serde_json::from_str(text).map_err(|_| {
         // The operator's part has the connect token alone: a node needs the
         // whole pair.
         let operator_part = serde_json::from_str::<serde_json::Value>(text)
             .is_ok_and(|v| v.get("connect_token").is_some() && v.get("node_token").is_none());
-        PairError::Store(if operator_part {
-            format!("{what} is the operator's part of a pair, with no node token")
-        } else {
-            format!("{what} is not readable")
-        })
+        if operator_part { "is the operator's part of a pair, with no node token" } else { "is not readable" }
     })?;
     let Stored { relay, name, node_token, connect_token, stop_token, expires, once } = stored;
     let (node_token, connect_token, stop_token) =
         (Zeroizing::new(node_token), Zeroizing::new(connect_token), Zeroizing::new(stop_token));
-    let relay = parse_relay(&relay).map_err(|_| PairError::Store(format!("{what} names no relay")))?;
+    let relay = parse_relay(&relay).map_err(|_| "names no relay")?;
     Ok(Pair { relay, name, node_token, connect_token, stop_token, expires_ms: expires, once })
 }
 

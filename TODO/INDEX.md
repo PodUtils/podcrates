@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1183 entries: 221 open, 31 partial, 6 blocked, 925 done.**
+**1183 entries: 220 open, 31 partial, 6 blocked, 926 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 8 | 9 | 0 | 270 | 287 |
-| P2 | 110 | 11 | 4 | 491 | 616 |
+| P2 | 109 | 11 | 4 | 492 | 616 |
 | P3 | 103 | 11 | 2 | 162 | 278 |
-| **All** | 221 | 31 | 6 | 925 | 1183 |
+| **All** | 220 | 31 | 6 | 926 | 1183 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1206,7 +1206,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1689](adapters.md) | P2 | S | M3 | defect | open | `pod-warp`: `identity::warp_plus_label` follows the closed set of account types of `warp-svc` (PodUtils/podnet#804, ask 2) |
 | [T-1690](adapters.md) | P3 | S | M3 | feature | open | `pod-warp`: `device::Account` keeps `managed` and `organization` of a team account (PodUtils/podnet#804, note 3) |
 | [T-1691](roads.md) | P2 | S | M4 | defect | done | `pod-egress`: `ForwarderError::line` carries "(os error N)" (PodUtils/podssh#368, ask 1) |
-| [T-1692](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2) |
+| [T-1692](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2) |
 | [T-1693](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3) |
 | [T-1694](relay.md) | P2 | M | M2 | feature | open | `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1) |
 | [T-1695](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: `Unit::state_dir` takes 64 characters while `Unit::name` takes 200 (PodUtils/podssh#369, ask 2) |

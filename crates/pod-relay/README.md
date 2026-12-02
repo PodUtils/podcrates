@@ -79,6 +79,7 @@ stage and the class of `pod-ws`; an answer of the relay is at the stage
 | `PairError::BadAnswer` | `Protocol` |
 | `PairError::BadLabel` | `Usage` |
 | `PairError::Store` | `Config` (stage `Host`) |
+| `PairError::File { path, why }` (a file that the caller named: `read_file`, `read_operator_file`; `why` does not name the path) | `Config` (stage `Host`) |
 | `HealthError::Answer` | `Protocol` |
 
 `open::Failure` is classed by its last attempt.
