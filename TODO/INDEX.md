@@ -1173,9 +1173,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1656](podvm.md) | P1 | S | M6 | defect | open | `plants.yml`: the plants `enter-pipe-on-a-passed-number` and `enter-pass-onto-the-root` are not caught on the runner |
 | [T-1657](upkeep.md) | P1 | S | M5 | defect | open | `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0 |
 | [T-1658](upkeep.md) | P1 | M | M5 | chore | open | `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner |
-| [T-1659](upkeep.md) | P2 | S | M5 | chore | open | `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org |
-| [T-1660](services.md) | P2 | S | M5 | defect | open | `services.yml`: `hostc` now holds `PROTOCOL_VERSION = 6`; the watch holds 5 |
-| [T-1661](services.md) | P2 | S | M5 | measurement | open | `services.yml`: four services gave no answer or a 503 (openwebtorrent-tracker, litterbox, quad9-doh, node-xhttp-193-160-208-240) |
+| [T-1659](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org |
+| [T-1660](services.md) | P2 | S | M5 | defect | done | `services.yml`: `hostc` now holds `PROTOCOL_VERSION = 6`; the watch holds 5 |
+| [T-1661](services.md) | P2 | S | M5 | measurement | done | `services.yml`: four services gave no answer or a 503 (openwebtorrent-tracker, litterbox, quad9-doh, node-xhttp-193-160-208-240) |
 | [T-1662](fleet.md) | P2 | L | M8 | feature | open | `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275) |
 | [T-1663](fleet.md) | P2 | L | M8 | feature | open | `pod-sysinfo`: the census of the OS, the hardware, the disks, cgroup `memory.low` and the listeners, in Rust alone (GitHub #275) |
 | [T-1664](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
@@ -1218,3 +1218,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1731](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |
 | [T-1732](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
 | [T-1733](fleet.md) | P1 | S | M8 | feature | open | `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383) |
+| [T-1740](services.md) | P2 | S | M5 | defect | open | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
+| [T-1741](services.md) | P2 | S | M5 | measurement | open | `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake |

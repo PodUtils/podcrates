@@ -7643,7 +7643,7 @@ python3 -I scripts/check-sources.py
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7666,3 +7666,7 @@ mirror goes). Read `scripts/fetch-zig.sh` for a use of that mirror.
 ```sh
 python3 -I scripts/check-zig-mirrors.py
 ```
+
+## Done
+
+2026-12-02. `scripts/zig-mirrors.txt` has no `https://zig.karearl.com/zig`; no other file reads that mirror (call C1025). `python3 -I scripts/check-zig-mirrors.py` gives `ok ... the 16 mirrors of https://ziglang.org/download/community-mirrors.txt`. Commit: see `git log` for T-1659.

@@ -321,7 +321,7 @@ cargo run -q -p pod-services-watch -- --service github-actions-runner
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -350,6 +350,10 @@ any incompatible wire change. Client and server must match exactly."
 cargo run -q -p pod-services-watch -- --service hostc
 ```
 
+## Done
+
+2026-12-02. No crate of podcrates speaks the wire of hostc: only the catalog entry `crates/pod-services/services/hostc.toml` names it, and `crates/pod-services/tests/api.rs` reads it. The commit `7ea9401` of hostc (2026-11-27, "per-tunnel usage limits and protocol v6, CLI 2.2.0") sets `PROTOCOL_VERSION = 6`, adds the close code 4002 (`CLOSE_LIMIT_REACHED`: the client must not reconnect) and the header `hostc-protocol: 6` (the server answers 426 to another version). The fact `protocol-version` and the watch of `hostc.toml` are 6 (with the source at that commit), and the test `the_servers_of_smee_io_and_hostc` and the README of `pod-services` say 6 (call C1024). Nothing to port here: T-1740 hands the change to podssh. Commit: see `git log` for T-1660.
+
 # T-1661: `services.yml`: four services gave no answer or a 503 (openwebtorrent-tracker, litterbox, quad9-doh, node-xhttp-193-160-208-240)
 
 **Source:** the scheduled run `services` 46410735238 at `04c5d29d` (2026-11-30, job `watch`).
@@ -357,7 +361,7 @@ cargo run -q -p pod-services-watch -- --service hostc
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -390,5 +394,71 @@ node.
 ## Prove
 
 ```sh
-cargo run -q -p pod-services-watch -- --service openwebtorrent-tracker --service litterbox --service quad9-doh --service node-xhttp-193-160-208-240
+cargo run -q -p pod-services-watch -- --service openwebtorrent-tracker --service litterbox --service quad9-doh
 ```
+
+## Done
+
+2026-12-02. The last five scheduled runs of `services.yml`: 2026-11-27 passed; 2026-11-28, 2026-11-29, 2026-11-30 and 2026-12-01 failed. `node-xhttp-193-160-208-240` failed all four with `connecting to 193.160.208.240:443 timed out after 29s` (a failure, not a first no answer, in each). Its file is gone and the row `node-*` of `crates/pod-services/README.md` is gone (call C1023); `docs/live-calls.md` L21 names no node. `openwebtorrent-tracker` (HTTP 503; T-963), `litterbox` and `quad9-doh` failed on 2026-11-30 only and held on the three other runs, so they stay. A probe from this host: `litterbox.catbox.moe/tools.php` gave 200 and the DoH of dns.quad9.net gave 200 (through the HTTPS proxy of the host); the tracker upgrade and the node gave no usable answer, and the node answer here came from the proxy's own certificate, so the probe of the node is not evidence. The run of 2026-12-01 also gave two new findings: T-1741. Not verified: a run of `pod-services-watch` from a runner after the change. Commit: see `git log` for T-1661.
+
+# T-1740: podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002
+
+**Source:** T-1660 (the commit `7ea9401` of akazwz/hostc).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The hosted server of hostc speaks protocol 6 and answers 426 to version 5 ("there is no fallback to older versions"). Version 6 adds the close code 4002 (a usage or lifetime limit of a tunnel; the client must not reconnect). The catalog fact `protocol-version` of `hostc` is 6 now. The last fallback of podssh (PodUtils/podssh#213) sends 5, so it fails against the hosted server.
+
+## Premise
+
+- Read: `docs/protocol.md` and `packages/protocol/src/constants.ts` of hostc at `7ea9401`; the diff of `packages/client/src/tunnel.ts` and `api.ts`.
+- Not read: the code of podssh that speaks hostc (a session of podcrates does not edit podssh).
+
+## Approach
+
+Open a COORD issue `COORD-NNN: hostc protocol 6 (to podssh)` that names the catalog fact `protocol-version`, the header, the close code 4002 and its rule (no reconnect). The session of podssh takes the value from `pod_services::get("hostc")`, not a literal.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```
+
+# T-1741: `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake
+
+**Source:** the scheduled run `services` 46724439663 at `fef697f6` (2026-12-01, job `watch`).
+**Category:** measurement
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Two watches failed on one run (the runs of 2026-11-27 to 2026-11-30 held them):
+
+```text
+FAILED leastauthority-mailbox websocket-upgrade: TLS with mailbox.mw.leastauthority.com failed: received fatal alert: HandshakeFailure
+FAILED leastauthority-transit websocket-upgrade: TLS with relay.mw.leastauthority.com failed: received fatal alert: HandshakeFailure
+```
+
+## Premise
+
+- Read: the log of the run; a GET of `https://mailbox.mw.leastauthority.com/` from this host gave 200 (through the HTTPS proxy, so the probe is weak).
+- Not read: the next scheduled runs; the TLS settings of the server (a change of its cipher suites or its groups).
+
+## Approach
+
+Read the next scheduled run. A failure on a second run in a row is a fact of the server: read its TLS offer (`openssl s_client`, the groups and suites of `pod-tls`), and change the watch or the client list of suites. A hold means a single event: close the entry with the run ids. C153 counts a fatal alert as a failure of another class than no answer, so the watch does not wait.
+
+## Prove
+
+```sh
+cargo run -q -p pod-services-watch -- --service leastauthority-mailbox --service leastauthority-transit
+```
+
