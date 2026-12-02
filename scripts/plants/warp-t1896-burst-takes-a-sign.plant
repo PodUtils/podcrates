@@ -1,0 +1,7 @@
+# The TCP burst is read with str::parse, which takes a sign: "+8" is a
+# burst of 8, not a refusal of pod_core::number (T-1896).
+ENTRY=T-1896
+GROUP=warp
+EXPECT='the_tcp_burst_variable_is_checked'
+RUN='cargo test -p pod-warp --lib net::settings'
+LIMIT=1800
