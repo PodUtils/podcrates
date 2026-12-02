@@ -20,7 +20,7 @@ scheme = "wss"
 host = "public.cloud.shiftr.io"
 port = 443
 path = "/"
-source = { url = "https://www.shiftr.io/docs/manuals/javascript", read = 2026-11-12, note = "the browser example dials wss:// with the public login at public.cloud.shiftr.io and no path (MQTT.js takes /); docs/broker/mqtt-interface names the secure WebSocket port 443; measured: / and /mqtt both upgrade" }
+source = { url = "https://www.shiftr.io/docs/manuals/javascript", read = 2026-12-02, note = "the browser example dials wss:// with the public login at public.cloud.shiftr.io and no path (MQTT.js takes /); docs/broker/mqtt-interface names the secure WebSocket port 443; measured: / and /mqtt both upgrade" }
 
 [[endpoint]]
 name = "try"

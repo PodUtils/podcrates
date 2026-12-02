@@ -13,7 +13,7 @@ name = "relay"
 scheme = "tcp"
 host = "transit.magic-wormhole.io"
 port = 4001
-source = { url = "https://github.com/magic-wormhole/magic-wormhole/blob/657bd5d51c67db2109219ff57b7d997afa57261f/src/wormhole/cli/public_relay.py", read = 2026-11-14, note = "TRANSIT_RELAY = \"tcp:transit.magic-wormhole.io:4001\"" }
+source = { url = "https://github.com/magic-wormhole/magic-wormhole/blob/e2c3f35fa4f351e2f499ad5a378784e309ae4adc/src/wormhole/cli/public_relay.py", read = 2026-12-02, note = "TRANSIT_RELAY = \"tcp:transit.magic-wormhole.io:4001\"" }
 
 # The default branch of magic-wormhole still names the host.
 [[watch]]

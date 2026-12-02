@@ -14,7 +14,7 @@ name = "server"
 scheme = "https"
 host = "p.kokoro.serv00.net"
 port = 443
-source = { url = "https://p.kokoro.serv00.net/version", read = 2026-11-14, note = "/version answered 1.12.9; the name with www. serves too (podssh)" }
+source = { url = "https://p.kokoro.serv00.net/version", read = 2026-12-02, note = "/version answered 1.12.9; the name with www. serves too (podssh)" }
 
 # The server gives the body of a request to the receiver only when the
 # request ends: a road through it sends numbered pieces, not a stream.
