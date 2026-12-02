@@ -279,12 +279,15 @@ watches them.
      - `--kind` container or vm; `--docker` yes or no; `--ttl` up to 2d.
      - `--kvm required`: `/dev/kvm` in the machine; with no room, the
        request waits in the queue.
-     - `--setup` vanilla (Debian 13 with git, build-essential, python3,
-       Docker and rustup for root), basic (also tmux, strace, zstd,
-       iproute2) or full (also the toolchain of `rust-toolchain.toml` of
-       `--repo`, the musl targets, zig, cargo-zigbuild, qemu-user-static,
-       groff and mandoc). rustup is on the PATH of a login shell only:
-       run `ssh ... bash -lc 'cargo ...'`.
+     - `--setup` vanilla (the default: Debian 13 with nothing but what the
+       connection needs), basic (git, build-essential, pkg-config, curl,
+       jq, rsync, python3, shellcheck, nftables, wireguard-tools, Docker,
+       rustup for root, tmux, strace, zstd, unzip, iproute2) or full
+       (basic, plus the toolchain of `rust-toolchain.toml` of `--repo`, the
+       musl targets, zig, cargo-zigbuild, qemu-user-static, groff and
+       mandoc); the owner's ruling "Test-machine setup levels". Ask for
+       basic or full for each build. rustup is on the PATH of a login
+       shell only: run `ssh ... bash -lc 'cargo ...'`.
      - `--user user`: a user `user` with uid 1000 and no sudo, with the
        same keys (`ssh --user`): the tests of code that runs with no root.
      - `--repo OWNER/REPO@REF`: cloned into `/root/src/REPO` (and
