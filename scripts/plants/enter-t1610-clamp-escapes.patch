@@ -1,9 +1,11 @@
+diff --git a/crates/pod-enter/src/abi/search.rs b/crates/pod-enter/src/abi/search.rs
+index 52bac6e..2aa8d24 100644
 --- a/crates/pod-enter/src/abi/search.rs
 +++ b/crates/pod-enter/src/abi/search.rs
-@@ -407,7 +407,7 @@
+@@ -436,7 +436,7 @@ pub(crate) fn walk_in_at<G: GuestRoot + ?Sized>(
              continue;
          }
-         if p == ".." {
+         if p.as_bytes() == b".." {
 -            if out.pop().is_none() && at_root == AtRoot::Escape {
 +            if out.pop().is_none() {
                  return Err(ResolveKind::Escapes);
