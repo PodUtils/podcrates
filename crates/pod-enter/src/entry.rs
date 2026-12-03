@@ -384,8 +384,15 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
         return chroot(err, "the /tmp mount point contains a NUL byte", banner);
     };
     let optional = optional_mounts(&root.path, names);
-    let mut mount =
-        NsMount { user: None, tmp_target: target, optional, overlay: None, devices: None, caller_userns: false, binfmt: None };
+    let mut mount = NsMount {
+        user: None,
+        tmp_target: target,
+        optional,
+        overlay: None,
+        devices: None,
+        caller_userns: false,
+        binfmt: None,
+    };
     let own = crate::ns_user::spawn_own(root, plan, &mut mount, banner, err);
     match (own.result, own.first) {
         (Err(Error::NsSetup { step, errno }), Some((first, e))) => {

@@ -1,0 +1,7 @@
+# pod-enter: the chroot rung and the entry with no chroot take a plan with
+# a qemu, and the foreign payload runs with no interpreter (T-1732).
+ENTRY=T-1732
+GROUP=enter
+EXPECT='an_entry_with_no_user_namespace_refuses_a_qemu'
+RUN='cargo test -p pod-enter --lib -- ns_binfmt::tests::an_entry_with_no_user_namespace_refuses_a_qemu --exact'
+LIMIT=1800

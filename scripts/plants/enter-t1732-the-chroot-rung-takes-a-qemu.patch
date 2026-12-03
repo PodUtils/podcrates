@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_binfmt.rs b/crates/pod-enter/src/ns_binfmt.rs
+index e254797..79cdd1e 100644
+--- a/crates/pod-enter/src/ns_binfmt.rs
++++ b/crates/pod-enter/src/ns_binfmt.rs
+@@ -83,7 +83,7 @@ pub(crate) fn apply(p: &Prepared) -> std::result::Result<(), (u8, Errno, u8)> {
+ /// its own for the registration.
+ pub(crate) fn refuse_without_namespace(plan: &Plan, ns: Option<&NsEntry<'_>>, entry: &str) -> Result<()> {
+     match &plan.qemu {
+-        Some(q) if !matches!(ns, Some(NsEntry::Join(..))) => Err(Error::runtime(
++        Some(q) if matches!(ns, Some(NsEntry::Own(..))) => Err(Error::runtime(
+             Class::Unsupported,
+             format!(
+                 "the qemu of the plan for {} needs the namespace rung; {entry} has no user namespace of its own for \

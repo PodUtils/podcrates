@@ -47,7 +47,7 @@ fn a_file() -> String {
 }
 
 fn refusal(p: &Plan) -> String {
-    prepare(p).err().expect("refused").to_string()
+    prepare(p).expect_err("refused").to_string()
 }
 
 /// A plan with no qemu registers nothing; a foreign row with a file

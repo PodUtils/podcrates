@@ -1,6 +1,7 @@
 #!/bin/sh
 # The namespace rung for a caller with no capabilities (T-670): the entry
-# of pod-enter in a user namespace (tests/userns.rs), its refused exec
+# of pod-enter in a user namespace (tests/userns.rs, also the qemu of a
+# plan: T-1732), its refused exec
 # (tests/exec_refused.rs, T-1080) and the locks of its mounts against the
 # payload (tests/locked.rs, T-1560), the leg of
 # pod-hostprobe (tests/userns_leg.rs), the rows of the host classes
