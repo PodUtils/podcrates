@@ -1249,7 +1249,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1868](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: the test of the chunk of the operator's input asks a large frame of the default, which a socket does not promise |
 | [T-1869](upkeep.md) | P1 | S | M5 | defect | done | the gates of `eea6387`: the static probe on Windows and the plant of the byte budget of the layer |
 | [T-1870](adapters.md) | P2 | S | M3 | defect | done | `pod-warp`: the test of an idle session that a proxy cut reads the count of the reconnects before `Live` writes it |
-| [T-1871](upkeep.md) | P1 | S | M5 | defect | partial | `plants.yml`: shard 1 of 8 meets its limit of 60 minutes |
+| [T-1871](upkeep.md) | P1 | S | M5 | defect | partial | `plants.yml`: a group of plants heavier than its share (the relay group) needs a limit of 90 minutes for its shard |
 | [T-1895](podvm.md) | P3 | M | M6 | feature | done | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
 | [T-1896](foundation.md) | P3 | S | M5 | chore | done | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | done | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |

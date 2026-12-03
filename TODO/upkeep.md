@@ -8235,7 +8235,7 @@ tests), `cargo test -p pod-relay --all-features --test
 reverse_https_proxy` (4 tests) and the two unit tests of `echo`: each
 passes.
 
-# T-1871: `plants.yml`: shard 1 of 8 meets its limit of 60 minutes
+# T-1871: `plants.yml`: a group of plants heavier than its share (the relay group) needs a limit of 90 minutes for its shard
 
 **Source:** `plants` 47020293964 at `5feaacd` (2026-12-03): shard 1 was cancelled at 60 minutes; shard 2 missed `enter-userns-no-maps` on its words alone (fixed in `e85ae2a`).
 **Category:** defect
