@@ -8278,7 +8278,7 @@ The next run of `plants.yml` passes each shard.
 **Milestone:** M0
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8325,3 +8325,39 @@ cargo test -p pod-h2 --all-features
 sh scripts/agent/check.sh
 cargo deny check
 ```
+
+## Done
+
+2026-12-03. Commits: `c2c3183`, `a8990e1`, `989689f`, `9432cdc` and the
+commit of this Done section.
+
+- #289: TruffleHog 3.100.1 by the digest of its index (`c2c3183`).
+- #290: `sigstore/cosign-installer` v4.1.4 by the full commit SHA of its
+  tag (`a8990e1`); `check-workflows.py`: 0 faults. The input
+  `cosign-release: v3.1.4` stays.
+- #293: toml 1.2.3, clap 4.6.10 (clap_builder 4.6.10), blake3 1.8.9
+  (constant_time_eq 0.6.2, which adds the build-time crate `rustversion`
+  that is already in the lock), plist 1.10.5 and quickcheck 1.1.0, from
+  the lock diff of the pull request (`989689f`). The lock diff agrees line
+  for line with the pull request; `cargo metadata --locked` passes.
+  `quickcheck` 1.1.0 builds `rand` 0.10.4; `rand` 0.8.8 stays for
+  `num-bigint-dig` and the dev-dependency of `pod-h2`. `pod-h2` has
+  `test = false` and `autotests = false`, so its dev-dependencies do not
+  build (`cargo test -p pod-h2 --all-features` builds nothing and passes).
+- #291: closed by Dependabot and replaced by #293 (`main` has `iroh-dns`
+  1.6.0); no change.
+- #292 declined: the change of `vendor/h2/Cargo.toml` is not in
+  `vendor/patches/h2/`, so `check-vendor.py` fails; h2 0.4.20 and 0.4.21
+  require `env_logger` `^0.10`; and the dev-dependency does not build
+  (`test = false`). The fork follows its upstream.
+- `docs/maintenance.md`, "Rules of the work": apply the lock of a
+  Dependabot pull request from its diff, not by `cargo update -p`
+  (`9432cdc`).
+- `TODO/github.txt` has #289 to #293 as `pull closed`, and the line of
+  pull requests of `TODO/issues.md` names them. `check-github-numbers.py`
+  lists #289, #290, #292 and #293 until the four pull requests close.
+
+The full check passed on the final tree (see the commit of this entry).
+Not run: `cargo deny check` (this host has no `cargo-deny`; CI runs it).
+Not verified here: the TruffleHog image in a run of `secrets.yml` (CI)
+and the release job with the new cosign-installer (a run on a tag).
