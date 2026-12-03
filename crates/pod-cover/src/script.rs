@@ -15,6 +15,7 @@ use serde::Deserialize;
 
 /// One bucket of the record-size histogram.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SizeBucket {
     /// The fewest bytes of a record of this bucket.
     pub min: usize,
@@ -26,6 +27,7 @@ pub struct SizeBucket {
 
 /// One bucket of the inter-record timing distribution.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TimingBucket {
     /// The delay of this bucket, in microseconds.
     pub micros: u64,
@@ -38,6 +40,7 @@ pub struct TimingBucket {
 
 /// How the cover splits a TLS record: the smallest and the largest record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SplitPolicy {
     pub min: usize,
     pub max: usize,
@@ -103,11 +106,18 @@ impl fmt::Display for ScriptError {
             }
             ScriptError::Io { path, error } => write!(f, "the cover script {}: {error}", path.display()),
             ScriptError::Parse(why) => write!(f, "the cover script is not TOML of a script: {why}"),
-            ScriptError::MissingDate => write!(f, "the cover script has no date; a script with no date is deleted"),
-            ScriptError::MissingCoverVersion => {
-                write!(f, "the cover script has no cover_version; a measurement names the cover it read")
-            }
-            ScriptError::MissingSplit => write!(f, "the cover script has no split policy"),
+            ScriptError::MissingDate => write!(
+                f,
+                "the cover script has no date: set the key `date` to the day of the measurement, YYYY-MM-DD; a script with no date is deleted"
+            ),
+            ScriptError::MissingCoverVersion => write!(
+                f,
+                "the cover script has no cover_version: set the key `cover_version` to the version of the cover that the measurement read"
+            ),
+            ScriptError::MissingSplit => write!(
+                f,
+                "the cover script has no split policy: add the table `split` with the keys `min` and `max`, in bytes, within {MIN_RECORD}..={MAX_RECORD}"
+            ),
             ScriptError::Invalid(why) => write!(f, "the cover script is not valid: {why}"),
         }
     }
@@ -116,7 +126,10 @@ impl fmt::Display for ScriptError {
 impl std::error::Error for ScriptError {}
 
 /// The TOML document, before its checks.
+// An unknown key is refused: a skipped key hides a typing fault of the
+// operator behind a later fault of a missing key.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Raw {
     date: Option<String>,
     cover_version: Option<String>,
@@ -239,13 +252,15 @@ fn check_date(date: &str) -> Result<(), ScriptError> {
         && bytes[7] == b'-'
         && bytes.iter().enumerate().all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit());
     if !shape {
-        return Err(ScriptError::Invalid(format!("the date {date:?} is not YYYY-MM-DD")));
+        return Err(ScriptError::Invalid(format!("the key `date` = {date:?} is not YYYY-MM-DD")));
     }
     let number = |from: usize, to: usize| date[from..to].parse::<u32>().ok();
     let (year, month, day) = (number(0, 4), number(5, 7), number(8, 10));
     let okay = matches!(year, Some(2000..=2100)) && matches!(month, Some(1..=12)) && matches!(day, Some(1..=31));
     if !okay {
-        return Err(ScriptError::Invalid(format!("the date {date:?} is not a day")));
+        return Err(ScriptError::Invalid(format!(
+            "the key `date` = {date:?} is not a day: YYYY-MM-DD with a year in 2000..=2100, a month in 1..=12 and a day in 1..=31"
+        )));
     }
     Ok(())
 }
@@ -253,30 +268,38 @@ fn check_date(date: &str) -> Result<(), ScriptError> {
 /// Each bucket holds at least one record, and each range is a range.
 fn check_buckets(sizes: &[SizeBucket], timing: &[TimingBucket]) -> Result<(), ScriptError> {
     if sizes.is_empty() {
-        return Err(ScriptError::Invalid("the record-size histogram is empty".into()));
+        return Err(ScriptError::Invalid(format!(
+            "the record-size histogram is empty: add one table `[[record_size]]` or more, with the keys `min` and `max` (bytes, within 1..={MAX_RECORD}) and `count` (records, 1 or more)"
+        )));
     }
     let mut total = 0u64;
     for bucket in sizes {
         if bucket.min == 0 || bucket.min > bucket.max || bucket.max > MAX_RECORD || bucket.count == 0 {
             return Err(ScriptError::Invalid(format!(
-                "the record-size bucket {}..={} count {} is not a measurement of a TLS record",
+                "the `[[record_size]]` bucket `min` = {} `max` = {} `count` = {} is not a measurement of a TLS record: `min` and `max` are bytes within 1..={MAX_RECORD}, `min` is not more than `max`, and `count` is 1 or more",
                 bucket.min, bucket.max, bucket.count
             )));
         }
-        total = total.checked_add(bucket.count).ok_or_else(|| ScriptError::Invalid("the counts overflow".into()))?;
+        total = total.checked_add(bucket.count).ok_or_else(|| {
+            ScriptError::Invalid("the sum of the `count` keys of `[[record_size]]` is more than 2^64 - 1".into())
+        })?;
     }
     if timing.is_empty() {
-        return Err(ScriptError::Invalid("the timing distribution is empty".into()));
+        return Err(ScriptError::Invalid(
+            "the timing distribution is empty: add one table `[[timing]]` or more, with the keys `micros` (microseconds), `jitter_micros` (microseconds, within 0..=1000000, optional) and `count` (records, 1 or more)".into(),
+        ));
     }
     let mut total = 0u64;
     for bucket in timing {
         if bucket.count == 0 || bucket.jitter_micros > 1_000_000 {
             return Err(ScriptError::Invalid(format!(
-                "the timing bucket {} us jitter {} us count {} is not a measurement",
+                "the `[[timing]]` bucket `micros` = {} `jitter_micros` = {} `count` = {} is not a measurement: `jitter_micros` is microseconds within 0..=1000000, and `count` is 1 or more",
                 bucket.micros, bucket.jitter_micros, bucket.count
             )));
         }
-        total = total.checked_add(bucket.count).ok_or_else(|| ScriptError::Invalid("the counts overflow".into()))?;
+        total = total.checked_add(bucket.count).ok_or_else(|| {
+            ScriptError::Invalid("the sum of the `count` keys of `[[timing]]` is more than 2^64 - 1".into())
+        })?;
     }
     Ok(())
 }
@@ -284,7 +307,7 @@ fn check_buckets(sizes: &[SizeBucket], timing: &[TimingBucket]) -> Result<(), Sc
 fn check_split(split: SplitPolicy) -> Result<(), ScriptError> {
     if split.min < MIN_RECORD || split.max > MAX_RECORD || split.min > split.max {
         return Err(ScriptError::Invalid(format!(
-            "the split policy {}..={} is not within {MIN_RECORD}..={MAX_RECORD}",
+            "the `split` policy `min` = {} `max` = {} is not valid: `min` and `max` are bytes within {MIN_RECORD}..={MAX_RECORD}, and `min` is not more than `max`",
             split.min, split.max
         )));
     }

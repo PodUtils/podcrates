@@ -316,9 +316,42 @@ fn a_form_of_the_user_alone_is_refused_for_the_system_and_a_probe_finds_the_mana
         return;
     }
     assert_eq!(install::probe_system(&host()).expect("a form"), Form::Systemd);
-    assert_eq!(install::probe_system(&Fake { booted: false, ..host() }).expect("a form"), Form::Launchd);
+    let launchd = install::probe_system(&Fake { booted: false, ..host() });
+    if cfg!(target_os = "macos") {
+        assert_eq!(launchd.expect("a form"), Form::Launchd);
+    } else {
+        assert_eq!(launchd.expect_err("no launchd here").class, Class::Unavailable);
+    }
     let none = Fake { booted: false, fail: vec!["launchctl"], ..host() };
     let fault = install::probe_system(&none).expect_err("no manager");
     assert_eq!(fault.class, Class::Unavailable);
     assert!(fault.text().contains("/run/systemd/system"), "{}", fault.text());
+}
+
+/// PodUtils/podnet#864: the root check and each probe name only the forms
+/// of this platform. The Windows words are for Windows alone, and launchctl
+/// runs on macOS alone.
+#[test]
+fn the_root_check_and_the_probes_name_only_this_platform() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let user = Fake { admin: false, ..host() };
+    let text = install::remove_system(&node(), Form::Systemd, &places(dir.path()), &user)
+        .expect_err("no root")
+        .text()
+        .to_string();
+    assert_eq!(text.contains("Windows"), cfg!(windows), "{text}");
+    assert_eq!(text.contains("as root (such as with sudo)"), !cfg!(windows), "{text}");
+    if cfg!(windows) {
+        return;
+    }
+    let none = Fake { booted: false, fail: vec!["systemctl", "launchctl", "crontab"], ..host() };
+    let system = install::probe_system(&none).expect_err("no manager").chain();
+    let user_places = install::Places::of_home(dir.path(), dir.path(), 1000, "HOST\\ci");
+    let of_user = install::probe(&none, &user_places).expect_err("no form").chain();
+    let macos = cfg!(target_os = "macos");
+    let runs = none.runs.take();
+    assert_eq!(runs.iter().any(|r| r.starts_with("launchctl")), macos, "{runs:?}");
+    assert_eq!(system.contains("launchctl"), macos, "{system}");
+    assert_eq!(of_user.contains("launchctl"), macos, "{of_user}");
+    assert!(of_user.contains("systemctl") && of_user.contains("crontab"), "{of_user}");
 }

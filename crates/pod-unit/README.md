@@ -181,7 +181,7 @@ explicit calls; the crate chooses no directory (`Places`) and runs each
 program through the caller's `Host` (`System` runs it within a limit, by
 `pod_core::process::run_bounded`). `install::probe` finds the first form of
 this host: `schtasks` on Windows; else `systemctl --user`, `launchctl` with
-the login session `gui/UID`, then `crontab -l`.
+the login session `gui/UID` (on macOS alone), then `crontab -l`.
 
 | Form | Install | Removal |
 | --- | --- | --- |
@@ -200,8 +200,10 @@ another mark is refused (`Class::Config`) and stays.
 `SystemPlaces::default()` gives `/etc/systemd/system` and
 `/Library/LaunchDaemons`; a test gives its own. `install::probe_system`
 finds the manager: a service on Windows; else systemd when
-`/run/systemd/system` is a directory, then launchd when `launchctl print
-system` passes.
+`/run/systemd/system` is a directory, then (on macOS alone) launchd when
+`launchctl print system` passes. A caller with no privilege is refused with
+the words of its platform alone: root (such as with sudo), or an
+administrator on Windows.
 
 The checks come before any write, in this order:
 

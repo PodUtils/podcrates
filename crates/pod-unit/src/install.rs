@@ -196,8 +196,8 @@ impl Removed {
 
 /// The first form of the user that this host has, by a probe of each in
 /// order: `schtasks` on Windows; else `systemctl --user`, `launchctl` with
-/// the login session of the user, then `crontab -l`. With none, the reason
-/// of each.
+/// the login session of the user (on macOS alone), then `crontab -l`. With
+/// none, the reason of each.
 pub fn probe(host: &dyn Host, places: &Places) -> Result<Form, Failure> {
     let mut why = Vec::new();
     let mut try_form = |form: Form, program: &str, args: &[&str]| match host.run(program, args, None) {
@@ -222,7 +222,10 @@ pub fn probe(host: &dyn Host, places: &Places) -> Result<Form, Failure> {
         if try_form(Form::Systemd, "systemctl", &["--user", "show-environment"]) {
             return Ok(Form::Systemd);
         }
-        if try_form(Form::Launchd, "launchctl", &["print", &format!("gui/{}", places.uid)]) {
+        // launchd is on macOS alone: a probe elsewhere adds a fault that
+        // is not of this host to the reasons.
+        if cfg!(target_os = "macos") && try_form(Form::Launchd, "launchctl", &["print", &format!("gui/{}", places.uid)])
+        {
             return Ok(Form::Launchd);
         }
         if try_form(Form::Cron, "crontab", &["-l"]) {
@@ -233,8 +236,8 @@ pub fn probe(host: &dyn Host, places: &Places) -> Result<Form, Failure> {
 }
 
 /// The form of the system of this host: a Windows service on Windows; else
-/// systemd when it is the service manager, then launchd when `launchctl`
-/// reads the domain `system`. With none, the reason of each.
+/// systemd when it is the service manager, then (on macOS) launchd when
+/// `launchctl` reads the domain `system`. With none, the reason of each.
 pub fn probe_system(host: &dyn Host) -> Result<Form, Failure> {
     if cfg!(windows) {
         return Ok(Form::Service);
@@ -242,16 +245,16 @@ pub fn probe_system(host: &dyn Host) -> Result<Form, Failure> {
     if host.systemd_booted() {
         return Ok(Form::Systemd);
     }
-    let launchd = match host.run("launchctl", &["print", "system"], None) {
-        Ok(ran) if ran.success() => return Ok(Form::Launchd),
-        Ok(ran) => format!("launchctl: {}", ran.said()),
-        Err(e) => pod_core::text::plain(&e.chain()),
-    };
-    Err(Failure::new(
-        Stage::Host,
-        Class::Unavailable,
-        format!("no service manager of the system: {SYSTEMD_BOOTED} is not there; {launchd}"),
-    ))
+    let mut why = format!("no service manager of the system: {SYSTEMD_BOOTED} is not there");
+    if cfg!(target_os = "macos") {
+        let launchd = match host.run("launchctl", &["print", "system"], None) {
+            Ok(ran) if ran.success() => return Ok(Form::Launchd),
+            Ok(ran) => format!("launchctl: {}", ran.said()),
+            Err(e) => pod_core::text::plain(&e.chain()),
+        };
+        why = format!("{why}; {launchd}");
+    }
+    Err(Failure::new(Stage::Host, Class::Unavailable, why))
 }
 
 /// Install `unit`, a unit of the user, in `form`, and start it now. The

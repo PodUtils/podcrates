@@ -159,7 +159,8 @@ fn a_missing_program_is_said_in_the_words_of_the_system_alone() {
     assert!(!text.contains("os error"), "{text}");
     let host = Fake { missing: vec!["launchctl"], ..Fake::default() };
     let text = install::probe_system(&host).expect_err("no form of the system").chain();
-    assert!(text.contains("launchctl print system") && !text.contains("os error"), "{text}");
+    assert!(!text.contains("os error"), "{text}");
+    assert_eq!(text.contains("launchctl print system"), cfg!(target_os = "macos"), "{text}");
     install::install(&podrunner(), Form::Systemd, &places, &Fake::default()).expect("an install");
     let host = Fake { missing: vec!["systemctl"], ..Fake::default() };
     let Removed::Done(lines) = install::remove(&podrunner(), Form::Systemd, &places, &host).expect("a removal") else {

@@ -16,6 +16,14 @@ use crate::service;
 /// The time limit of one API request.
 pub const API_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The wait before the second try of an idempotent call on the last host,
+/// when the answer gives no `Retry-After`.
+pub const RETRY_WAIT: Duration = Duration::from_secs(2);
+
+/// The longest wait that a `Retry-After` of a 5xx gets before the second
+/// try: a longer wait holds the caller for no gain.
+pub const RETRY_WAIT_MAX: Duration = Duration::from_secs(10);
+
 /// A WARP API answer that is not a success: its HTTP status and body. It is
 /// the cause of the [`Failure`] of the call ([`api_status`] reads it).
 #[derive(Debug)]
@@ -155,7 +163,10 @@ impl Api {
     /// until one answers with a status under 500. The failure names each
     /// base once (`each_failed`). A `POST` goes on only after a failure
     /// with no answer: any answer of the service is final
-    /// (PodUtils/podnet@T-241), as it may have made a device.
+    /// (PodUtils/podnet@T-241), as it may have made a device. An idempotent
+    /// call that gets a 5xx or no answer from the last base tries that base
+    /// one time more, after [`RETRY_WAIT`] or the `Retry-After` of the
+    /// answer (PodUtils/podnet#830).
     pub async fn send(&self, request: Request) -> Result<Response, Failure> {
         let base = service::api_base();
         let path = request.url.strip_prefix(base.as_str()).unwrap_or(&request.url).to_string();
@@ -165,7 +176,18 @@ impl Api {
             let mut attempt = request.clone();
             attempt.url = format!("{base}{path}");
             let last = i + 1 == count;
-            match self.client.send(attempt).await {
+            let mut result = self.client.send(attempt.clone()).await;
+            if last && idempotent(request.method) && !result.as_ref().is_ok_and(|r| r.status < 500) {
+                let wait = retry_wait(result.as_ref().ok());
+                let said = match &result {
+                    Ok(response) => format!("{base}: HTTP {}", response.status),
+                    Err(err) => err.chain(),
+                };
+                tracing::info!(failed = %said, wait_ms = wait.as_millis() as u64, "the WARP API: the last host is tried again");
+                tokio::time::sleep(wait).await;
+                result = self.client.send(attempt).await;
+            }
+            match result {
                 Ok(response) if response.status < 500 || last || request.method == "POST" => {
                     if response.status < 500 {
                         *self.answered.lock().unwrap_or_else(PoisonError::into_inner) = Some(base.clone());
@@ -182,6 +204,21 @@ impl Api {
         }
         Err(each_failed(failed))
     }
+}
+
+/// A method that a second send does not change more than the first:
+/// a second `POST /reg` can make a second device.
+fn idempotent(method: &str) -> bool {
+    matches!(method, "GET" | "HEAD" | "PUT" | "PATCH" | "DELETE")
+}
+
+/// The wait before the second try after `response`: its `Retry-After` in
+/// seconds up to [`RETRY_WAIT_MAX`], else [`RETRY_WAIT`].
+fn retry_wait(response: Option<&Response>) -> Duration {
+    response
+        .and_then(|r| r.header("Retry-After"))
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map_or(RETRY_WAIT, |secs| Duration::from_secs(secs).min(RETRY_WAIT_MAX))
 }
 
 /// The failure of the API when no base answered: each base with its HTTP
@@ -390,6 +427,27 @@ mod tests {
             one.chain()
         );
         assert!(one.chain().starts_with("the WARP API: POST https://a.example/"), "{}", one.chain());
+    }
+
+    #[test]
+    fn the_api_retry_wait_reads_retry_after_within_its_bound() {
+        let answer = |value: Option<&str>| Response {
+            status: 503,
+            reason: String::new(),
+            headers: value.map(|v| vec![("retry-after".to_string(), v.to_string())]).unwrap_or_default(),
+            body: Vec::new(),
+            url: String::new(),
+        };
+        assert_eq!(retry_wait(None), RETRY_WAIT, "no answer");
+        assert_eq!(retry_wait(Some(&answer(None))), RETRY_WAIT);
+        assert_eq!(retry_wait(Some(&answer(Some("0")))), Duration::ZERO);
+        assert_eq!(retry_wait(Some(&answer(Some(" 5 ")))), Duration::from_secs(5));
+        assert_eq!(retry_wait(Some(&answer(Some("3600")))), RETRY_WAIT_MAX);
+        assert_eq!(retry_wait(Some(&answer(Some("Wed, 21 Oct 2026 07:28:00 GMT")))), RETRY_WAIT);
+        for method in ["GET", "PATCH", "DELETE"] {
+            assert!(idempotent(method), "{method}");
+        }
+        assert!(!idempotent("POST"));
     }
 
     #[test]
