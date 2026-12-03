@@ -1,6 +1,6 @@
 //! The strict reading of a target: one host, one port and one path, or 400.
 
-use pod_broker::target::{Host, normal_path, parse_absolute, parse_authority, parse_host};
+use pod_broker::target::{Host, normal_path, parse_absolute, parse_authority};
 
 #[test]
 fn an_authority_is_host_and_port_with_v6_in_brackets() {
