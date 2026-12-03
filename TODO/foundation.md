@@ -5127,3 +5127,136 @@ and the commit of this record.
   `cargo test -p pod-netlab --all-features` passes (a sign added to the
   test of the lines). Plant `warp-t1896-burst-takes-a-sign`: caught.
 
+
+# T-1940: the test machines follow https://eph.ajam.dev/llms.txt
+
+**Source:** the owner, 2026-12-03 (the documents, the scripts and the COORD issue of podcrates on the test machines are likely out of date; https://eph.ajam.dev/llms.txt is the latest source of the fleet's side).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`scripts/test-machine.sh`, its self-test, item 7 of
+`docs/session-protocol.md`, the section "Test machines" of
+`docs/HANDOFF.md` and COORD-161 (#287) state facts of the fleet from
+#279 and from the trials of T-1699 and T-1734. The fleet publishes its
+own facts at https://eph.ajam.dev/llms.txt and in the pages that it
+links. A fact of podcrates that differs from the fleet gives a request
+that the fleet refuses, or a reply that the script does not read.
+
+## Premise
+
+- Read: https://eph.ajam.dev/llms.txt, `llms-full.txt`, `status`,
+  `setup.sh`, `known_hosts` and `SHA256SUMS`.
+- Not measured: a request with the new fields; this entry asks for no
+  machine.
+
+## Approach
+
+1. Compare each field, default, size, limit, reply line, block key,
+   command, the lane, the gateway key and the setup levels of the source
+   with the script and the documents.
+2. Make the script and its self-test match, with a self-test for each
+   change; keep each behaviour that the source does not change.
+3. Make item 7, the section "Test machines" and the other lines that
+   state facts of the fleet match, and name the source.
+4. Write the new body of COORD-161 for the lead.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
+shellcheck -x scripts/test-machine.sh scripts/test-machine-test.sh
+```
+
+## Done
+
+2026-12-03, commits `bb7d53a` (the script) and the commit of this Done
+section (the documents). The source: https://eph.ajam.dev/llms.txt,
+`llms-full.txt`, `status`, `setup.sh`, `known_hosts` and `SHA256SUMS`,
+read on 2026-12-03; `sha256sum -c` of `SHA256SUMS` passes for `setup.sh`,
+`ssh.py` and `known_hosts`, and `ssh-keygen -lf known_hosts` gives the
+pin `SHA256:YkTj5waCvest8fUX2b+WWBwEc8NlQz3hoDbMNfpmIgQ`. Equal to the
+source, no change: the fields of spec 2 and their defaults, the presets
+s, m, l and xl, the commands, the limits (2 for each repository, 6 in the
+fleet, 2d, 80G), the lane `wss://eph.ajam.dev/ws/NAME`, the form of
+`known_hosts`, the gateway key, the release by a close. Different, and
+changed:
+
+- `size` takes an exact spec (`6v12g40d`, `2v1536m20d`, `4v8g1k50d`,
+  `large-4v8g50d`); `docker` takes `auto` (the default). `request` checks
+  each value against the form of the source (exit 64), also `ttl`,
+  `disk` and `repo`, and refuses a value with a new line (it would add a
+  field). `send extend` checks its duration.
+- The replies `Not made:` (the create failed) and `Stopped:` (stopped
+  with its host): `wait` read neither and polled to its limit; now each is
+  exit 1. `release` waits for the `Destroyed:` line of a `Stopped:`
+  machine and does not wait after `Not made:`.
+- The block keys `size-asked`, `setup: ... (failed: ...)` and
+  `gateway-key`: `wait` writes a note on stderr for each, and for a
+  `gateway-key` that is not the pin.
+- The setup levels: the fleet landed the owner's ruling "Test-machine
+  setup levels" (vanilla bare and the default, basic with the build tools,
+  Docker and Rust, full with the cross toolchain, zig 0.16.0 and
+  cargo-zigbuild 0.23.4). `request` with no `--setup` writes a note.
+  Item 7 and `docs/HANDOFF.md` give the lists of the source.
+- Item 7 of `docs/session-protocol.md`: the source, the exact sizes, the
+  VM classes, `docker`, the reply lines and keys, the commands (`reset`
+  and its new address, `restart` after 3 minutes, `retry` after `Not
+  made:`), `fits_now`, the lane frames, the direct lane on TCP 22, `apt-get
+  update`, `df /`. `docs/HANDOFF.md`, "Test machines": the source and the
+  landed levels. T-1916: its premise reads the source.
+- The new body of COORD-161 (#287) is a draft for the lead, with
+  `COMMIT`, `SHA256_SCRIPT` and `SHA256_TEST` for the pin.
+
+The source differs from the trials; the source holds: T-1734 got an `s`
+VM (#283), and the source refuses a VM of `s` now; T-1734 got `ignored:
+disk` for 60G on xl, and the source applies a disk that the size gives;
+item 7 said that `/tmp` of a container is a tmpfs (7.9 GB on xl), and the
+source gives `tmp: disk`.
+
+Not verified: no machine was asked for and no live ssh ran; the forms of
+`size-asked:` and of the `Not made:` and `Stopped:` lines come from the
+source alone. Test: `sh scripts/test-machine.sh --self-test` passes (100
+checks, in dash and `bash --posix`; 21 fail with the script of `main`);
+`shellcheck -x` of both files is clean from the root and from
+`scripts/`; the script has 500 lines. SHA-256: `test-machine.sh`
+`166e7821be86cde8e091d110527a4710eb09fea415e7c7e34a8229333ae2d607`,
+`test-machine-test.sh`
+`58a4f14f465abc7e8f18b9db39107549a4c50d90ea01dc29a8a82702c557e8e2`.
+
+# T-1941: no check runs shellcheck on `scripts/test-machine.sh` and its self-test
+
+**Source:** T-1940 (a finding).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/agent/check.sh` and `scripts/install/test.sh` run `shellcheck
+-x --shell=sh` on the installer and the start scripts, not on
+`scripts/test-machine.sh` and `scripts/test-machine-test.sh`. The sibling
+projects pin the two files by SHA-256; a fault of shellcheck in them
+reaches each sibling, and only a run by hand finds it.
+
+## Premise
+
+- Read: `scripts/agent/check.sh` (the shellcheck step); `.github/workflows/ci.yml`
+  (the job `install` installs shellcheck); T-1940 (both files are clean).
+
+## Approach
+
+Add the two files to the shellcheck step of `scripts/agent/check.sh` and
+of `scripts/install/test.sh` (the lint of CI).
+
+## Prove
+
+```sh
+sh scripts/agent/check.sh notest
+```

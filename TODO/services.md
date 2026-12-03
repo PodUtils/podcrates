@@ -653,8 +653,8 @@ there.
 ## Premise
 
 - Read: `.github/workflows/services.yml` (one job `watch` on
-  `ubuntu-24.04`); COORD-161 (the test machines of the operator's fleet:
-  Debian 13, x86_64, no `egress` field yet).
+  `ubuntu-24.04`); https://eph.ajam.dev/llms.txt (the test machines of
+  the operator's fleet: Debian 13, x86_64, `egress: internet` only).
 - Not read: whether a runner of arm64 leaves from another network than a
   runner of x64; whether a test machine of the fleet reaches TCP ports
   other than 443.

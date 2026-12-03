@@ -66,15 +66,19 @@ is done. Git and the record keep finished work.
 ## Test machines
 
 - The fleet of the operator serves throwaway machines (spec 2, #279,
-  closed). `scripts/test-machine.sh` (setup, request, wait, ssh, send,
-  release) and item 7 of `docs/session-protocol.md` give the use; COORD-161
-  (#287) is the hand-off to the siblings, pinned at `b1abac7` by SHA-256.
-  Amend its "Takes" at each take. After
-  T-1864, name the new commit and sums there.
+  closed). https://eph.ajam.dev/llms.txt is the latest source of the
+  fleet's side; `scripts/test-machine.sh` is the client of podcrates
+  (setup, request, wait, ssh, send, release), and item 7 of
+  `docs/session-protocol.md` gives the use. When they differ from the
+  source, the source is correct: change the script and item 7 (T-1940).
+- COORD-161 (#287) is the hand-off to the siblings, pinned at `b1abac7` by
+  SHA-256. Amend its "Takes" at each take. Its new body (T-1940, after
+  T-1864) names the new commit and sums.
 - Release a machine by a close of its issue: the GitHub filter of the
   harness rewrites a comment `/release`.
-- The owner's ruling "Test-machine setup levels" waits for the fleet's
-  `Landed: setup levels`.
+- The fleet applies the owner's ruling "Test-machine setup levels":
+  `vanilla` (the default) is bare, `basic` has the build tools, Docker and
+  Rust, `full` adds the cross toolchain.
 
 ## Open asks of the consumers
 
