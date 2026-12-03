@@ -706,3 +706,34 @@ podssh's hostc road speaks protocol 6 since `fdd91a4` (PodUtils/podssh@T-1093). 
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+# T-2066: `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2)
+
+**Source:** PodUtils/podos#5 (COORD-004 of podos, to all, ask 2; the owner's ruling of 2026-12-03 "all kernels, distros, os, hypervisors are build & belong to podos"; author COLLABORATOR, label `confirmed`).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The owner ruled on 2026-12-03 that podos builds each kernel, image and hypervisor of PodUtils. The Linux targets (`pvm-guest`, `pvm-host`, `native-*`, `tcg-*`), the UML kernels (`uml`, `uml-smp`, `uml-smp-bbr3`), the LKL library and the unkernel bundle are in the release `podos-20261203-ac8389b`; the images `agent-box` and `host` are in it too, and on `ghcr.io/podutils/podos`. podos builds QEMU and Cloud Hypervisor from source, static, for amd64 and arm64 hosts; until a podos release holds them, the releases of static-pkgs stay the source. The ask to podcrates: for `podos-kernels` of `pod-services` (PodUtils/podvm#720), pin the latest podos release, and later the hypervisor assets of podos in place of `static-pkgs-qemu`. (The kernel of T-975 is the other part of the ask.)
+
+## Premise
+
+- Read: the ask; `crates/pod-services/services/podos-kernels.toml` (11 endpoints of the release `kernels-20261202-656c3b3`: the unkernel bundle, the TCG guest kernels and the PVM guest kernel; no UML kernel); `crates/pod-services/services/static-pkgs-qemu.toml` and its two siblings (T-1860, call C1051).
+- Not read: the release `podos-20261203-ac8389b` (its assets, `SHA256SUMS`, the names of the UML kernels and of their `TARGET-artifact.json`).
+
+## Approach
+
+1. Read the release `podos-20261203-ac8389b`: pin each asset that `podos-kernels` has now at its new path and SHA-256, and add the UML kernels (`uml-linux`, `uml-smp-linux`) with their `TARGET-artifact.json`, each with its line of `SHA256SUMS`.
+2. The watch of the service follows the latest release of podos (a `github-release` watch), so a new release is a `MOVED` line.
+3. When a podos release holds QEMU and Cloud Hypervisor, move `static-pkgs-qemu` and its siblings to services of podos with the same facts (a later step of this entry; podos amends its issue with the tag).
+4. Tell podvm the new pins in the hand-off.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```

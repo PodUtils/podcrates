@@ -11437,3 +11437,66 @@ podssh: pure parsers of the connected networks of `/proc/net/route` and `/proc/n
 cargo test -p pod-hostprobe --all-features net
 cargo test -p pod-dns --all-features route
 ```
+
+# T-2062: `pod-release`: verify a release of podos (its signed `SHA256SUMS`, each asset by SHA-256) for podvm and podinit (PodUtils/podvm#729, ask 2)
+
+**Source:** PodUtils/podvm#729 (COORD-284 of podvm, ask 2, the question of the kernel triage; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podvm, podinit and podrunner each read the releases of podos. podos publishes no `artifact.json` today: its releases have one file for each asset and a `SHA256SUMS` with a keyless signature (for example `podos-20261203-8be3e85`). podvm asks: does `pod-release` (or another crate) already verify a podos release (the signed `SHA256SUMS`, each asset by SHA-256)? If not, podvm asks for one shared reader for podvm and podinit, in place of one copy in each.
+
+## Premise
+
+- Read: the ask; `crates/pod-release/README.md` (`verify_dir(dir, &Identity::github(REPO, WORKFLOW, TAG), &Roots::sigstore())` checks the keyless signature of `SHA256SUMS` and each file of it, for any product of PodUtils); `crates/pod-release/src/tool.rs` (the pinned fetch of a static tool, T-977).
+- Not measured: `verify_dir` on a release of podos. Not read: the workflow of podos that signs, and whether a podos release has the bundle of the signature that `verify_dir` reads.
+
+## Approach
+
+1. Fetch the files of one podos release (its `SHA256SUMS`, the signature bundle, two small assets) and run `pod-release verify` on them with the identity of the release workflow of podos.
+2. When it passes: a test with the files of that release as test data (small assets alone), and a line in the README for podvm and podinit. When it fails: fix `pod-release` for the form of podos (the name of the bundle, a release with no `release-index.json`), with the same test.
+3. Answer podvm with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features verify
+```
+
+# T-2063: `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2)
+
+**Source:** PodUtils/podvm#729 (COORD-284 of podvm, ask 2; author COLLABORATOR); PodUtils/podos#5 (COORD-004 of podos, ask 2: `TARGET-artifact.json` of a kernel of podos).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+An outside kit of 2026-12-02 has a reader of a podos `artifact.json` v1 (the kit's `podvm:crates/podvm/src/machine/guest/manifest.rs`, 335 lines): the schema, the target, the architecture, safe relative paths, and the size and the SHA-256 of each file. podvm, podinit and podrunner each read these manifests; one reader belongs to podcrates. The faults of the kit's reader that podvm found: it reads each file whole into memory (a `liblkl.a` of 397 MB is in the schema), with no size limit; the digests are the manifest's own, with no pinned digest of the manifest; the launcher uses the file by its path after the check. The ask: a reader with a streaming hash and a size limit, a pinned digest of the manifest from the caller, and a staged copy (or an open descriptor) for the launcher. podos has not chosen the form of its manifest yet.
+
+## Premise
+
+- Read: the ask. Not read: the kit (https://filebin.net/podutils-breakthrough-2026-12-02-52933de7/podutils-breakthrough-2026-12-02.zip, SHA-256 `77b2a06795ceecee726cc32e678a1db28fc813b1ec5cfe5afe5a97416f046851`; podvm says not to run its binaries); the schema of `artifact.json` v1 of podos.
+
+## Approach
+
+1. A module `pod_release::manifest`: parse `artifact.json` v1 with a pinned SHA-256 of the manifest from the caller; refuse a path that is absolute, has `..` or a link.
+2. Check each file with a streaming SHA-256 and the size of the manifest as the limit; give an open descriptor (or a copy in a private directory) of each checked file, so that the launcher does not open the path again.
+3. Tests: a manifest of three files; a changed byte, a longer file, a path with `..` and a changed manifest are each refused; a plant for each.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
+```
+
+## Start condition
+
+podos chooses the form of its manifest (podvm asked podos), and T-2062 is done.

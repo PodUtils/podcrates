@@ -8538,3 +8538,44 @@ The take of `v0.87.0` by podssh met a struct of a public API that gained a field
 ```sh
 python3 -I scripts/check-api-fields.py --self-test
 ```
+
+# T-2064: One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730)
+
+**Source:** PodUtils/podvm#730 (COORD-285 of podvm, rule 2a, item 3; for PodUtils/podvm#715, AC 3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+PodUtils/podvm#715 (AC 3) asks for a measured ratio of CPU, spawn and I/O for each rung. The `bench` of podinit (PodUtils/podinit#5) and the `RESULTS.md` of the measured crates of podcrates need the same check. Until podcrates answers, podvm measures with numbered experiments and publishes no cost for each rung.
+
+The asks:
+
+1. One versioned trial record: the case, the run, the argv, the exit, the signal, the timeout, the monotonic time, the metrics, the SHA-256 of stdout and of stderr, the outcome of the setup and of the cleanup. No host name in it.
+2. One validator that maps each case and run of the manifest to exactly one command record and one raw trial, compares each argv with the manifest, parses the metrics again from the stored output, binds the summary to the SHA-256 of the manifest and of each raw file, and fails on a failed setup or a leftover process.
+3. One table-driven negative test: the seven forged results of the kit, and H1 to H4 of podvm: H1, a failed trial hides when the summary lowers `n_ok` (the validator reads the trials 1 to `n_ok` only); H2, a metric changed in the raw file and the summary together (the stored output is not parsed again); H3, a recorded argv that differs from the argv of the manifest; H4, the same evidence against another manifest (no digest binds them).
+4. A form that a static binary can call (a crate with a small CLI), so that a released `probe` can check a cost before it shows it. A script under `scripts/` is enough for the first version.
+
+Ideas of the kit (an outside kit of 2026-12-02, its `benchmarks/`) to take: the full argv of each trial goes to a command log before the child starts; a trial fails on a failure marker also with exit 0, on zero work, and on a metric that is not finite; oracle groups (arms that must give the same checksum); the validator computes the median, the minimum, the maximum and p95 again from the raw trials; each cell has a status `measured`, `failed`, `unavailable` or `not_applicable` with a reason. The faults of the kit by reading: a failed setup command does not fail the trial; a child that leaves the process group is not found; stdout has no size limit; the record of the host holds the host name.
+
+## Premise
+
+- Read: the ask; `scripts/check-results.py` (it checks the table of a `RESULTS.md` alone: columns, a date and a commit); `crates/pod-harness` checks traffic classifiers, not trials.
+- Not read: the kit (podvm says not to run its binaries).
+
+## Approach
+
+1. A crate `pod-trial` (library and a small CLI `pod-trial run|check`, static): the record of ask 1 as JSON lines, a runner that writes the argv before the start, runs the child in its own process group with a byte limit on stdout and stderr, kills the group at the timeout, and records a leftover process.
+2. The validator of ask 2, with the statistics computed from the raw trials alone.
+3. The negative table of ask 3 as tests, each forged case refused with its own reason.
+4. `scripts/check-results.py` reads the summary of a trial for a row of `RESULTS.md` when the row names one.
+
+## Prove
+
+```sh
+cargo test -p pod-trial --all-features
+python3 -I scripts/check-results.py --self-test
+```

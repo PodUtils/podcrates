@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1265 entries: 203 open, 32 partial, 8 blocked, 1022 done.**
+**1270 entries: 208 open, 32 partial, 8 blocked, 1022 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 10 | 0 | 286 | 305 |
-| P2 | 95 | 10 | 5 | 536 | 646 |
-| P3 | 99 | 12 | 3 | 198 | 312 |
-| **All** | 203 | 32 | 8 | 1022 | 1265 |
+| P2 | 99 | 10 | 5 | 536 | 650 |
+| P3 | 100 | 12 | 3 | 198 | 313 |
+| **All** | 208 | 32 | 8 | 1022 | 1270 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1312,3 +1312,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2059](relay.md) | P3 | S | M2 | feature | open | `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2) |
 | [T-2060](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5) |
 | [T-2061](upkeep.md) | P3 | S | M5 | chore | open | The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6) |
+| [T-2062](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: verify a release of podos (its signed `SHA256SUMS`, each asset by SHA-256) for podvm and podinit (PodUtils/podvm#729, ask 2) |
+| [T-2063](fleet.md) | P3 | M | M8 | feature | open | `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2) |
+| [T-2064](upkeep.md) | P2 | M | M5 | feature | open | One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730) |
+| [T-2065](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731) |
+| [T-2066](services.md) | P2 | S | M5 | feature | open | `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2) |
