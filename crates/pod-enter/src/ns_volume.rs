@@ -419,9 +419,7 @@ pub(crate) fn failure(plan: &Plan, step: u8, e: Errno, at: u8) -> Option<Error> 
     let label = label();
     let (class, text) = if step == NS_VOLUME_CALLER_STEP && e == sys::EXDEV {
         (Class::Policy, format!("the volume {label} is refused: {words}"))
-    } else if step == NS_VOLUME_LINK_STEP
-        || (step == NS_VOLUME_SOURCE_STEP && (e == sys::ELOOP || e == sys::EXDEV))
-    {
+    } else if step == NS_VOLUME_LINK_STEP || (step == NS_VOLUME_SOURCE_STEP && (e == sys::ELOOP || e == sys::EXDEV)) {
         (Class::Policy, format!("the volume {label} is refused: {words} ({} ({}))", e.name(), e.0))
     } else {
         (errno_class(e), format!("the volume {label} could not be bound: {words} failed with {} ({})", e.name(), e.0))

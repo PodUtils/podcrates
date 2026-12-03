@@ -187,8 +187,15 @@ pub(crate) fn devices(root: &crate::RootDir, names: &Names, fresh: bool) -> Devi
     let lit = |s: &str| CBuf::new(s).expect("a literal");
     let dir = CBuf::new(&format!("{}/dev", root.path.trim_end_matches('/'))).unwrap_or_else(sys::cempty);
     let root_path = CBuf::new(&root.path).unwrap_or_else(sys::cempty);
-    let mut out =
-        Devices { dir, root: root_path, fresh, empty: sys::cempty(), binds: Vec::new(), skipped: Vec::new(), ptmx: None };
+    let mut out = Devices {
+        dir,
+        root: root_path,
+        fresh,
+        empty: sys::cempty(),
+        binds: Vec::new(),
+        skipped: Vec::new(),
+        ptmx: None,
+    };
     let flags = sys::O_PATH | sys::O_DIRECTORY | sys::O_NOFOLLOW | sys::O_CLOEXEC;
     let dev = match sys::openat(root.fd(), &lit("dev"), flags, 0) {
         Ok(dev) if !fresh => dev,

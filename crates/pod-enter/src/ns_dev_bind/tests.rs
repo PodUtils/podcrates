@@ -204,7 +204,8 @@ fn dev_bind_makes_no_file_in_a_dev_of_the_caller() {
         bind(&m, &t.join("dev"));
         let dir = crate::RootDir::open(t.to_str().unwrap()).unwrap();
         let d = devices(&dir, &Names::DEFAULT, false);
-        let missing: Vec<&str> = d.binds.iter().chain(d.ptmx.iter().flatten()).filter(|b| b.create).map(|b| b.label).collect();
+        let missing: Vec<&str> =
+            d.binds.iter().chain(d.ptmx.iter().flatten()).filter(|b| b.create).map(|b| b.label).collect();
         for b in d.binds.iter().chain(d.ptmx.iter().flatten()) {
             let want = caller_line(&Names::DEFAULT, b.label);
             assert_eq!(b.caller_line, if b.create { want.into_bytes() } else { Vec::new() }, "{}", b.label);
@@ -214,7 +215,8 @@ fn dev_bind_makes_no_file_in_a_dev_of_the_caller() {
         let dev = t.join("dev");
         assert!(std::fs::symlink_metadata(dev.join("zero")).unwrap().file_type().is_symlink());
         for name in ["null", "random"] {
-            let kind = std::os::unix::fs::FileTypeExt::is_char_device(&std::fs::metadata(dev.join(name)).unwrap().file_type());
+            let kind =
+                std::os::unix::fs::FileTypeExt::is_char_device(&std::fs::metadata(dev.join(name)).unwrap().file_type());
             assert!(kind || !host_node(&CBuf::new(&format!("/dev/{name}")).unwrap()).is_some(), "{name} took no bind");
         }
     });
