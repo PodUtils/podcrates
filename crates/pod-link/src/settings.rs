@@ -34,6 +34,9 @@ pub const CONTROL_LIMIT: usize = 8192;
 /// ([`Settings::queue_limit`]).
 pub const MIN_QUEUE: usize = 64 << 10;
 
+/// The longest [`Settings::linger`]: 1 s.
+pub const MAX_LINGER: Duration = Duration::from_secs(1);
+
 /// What one end of a link allows and sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Settings {
@@ -60,11 +63,19 @@ pub struct Settings {
     /// How long the link is silent before this end ends it as dead
     /// ([`crate::Error::Dead`]). Longer than `keepalive`.
     pub dead_after: Duration,
+    /// How long the writer holds the `DATA` frames that wait, so that small
+    /// writes go to the carrier in one write: at most this time after the
+    /// first of them. The batch goes at once when it is full (64 KiB), when
+    /// a frame other than `DATA` waits (the end of a stream, for example),
+    /// or when a writer waits for credit or room. `WINDOW`, `PING` and
+    /// `PONG` go at once. 0 (the default) holds nothing. 0 to
+    /// [`MAX_LINGER`].
+    pub linger: Duration,
 }
 
 impl Default for Settings {
     /// 1 MiB for each stream, 8 MiB for the link, 256 streams, frames of
-    /// 16 KiB, a `PING` after 10 s of silence, dead after 30 s.
+    /// 16 KiB, a `PING` after 10 s of silence, dead after 30 s, no linger.
     fn default() -> Settings {
         Settings {
             stream_window: 1 << 20,
@@ -73,6 +84,7 @@ impl Default for Settings {
             frame_size: 16 << 10,
             keepalive: Duration::from_secs(10),
             dead_after: Duration::from_secs(30),
+            linger: Duration::ZERO,
         }
     }
 }
@@ -102,6 +114,9 @@ impl Settings {
         if self.keepalive.is_zero() || self.dead_after <= self.keepalive {
             return Err(SettingsError::Keepalive { keepalive: self.keepalive, dead_after: self.dead_after });
         }
+        if self.linger > MAX_LINGER {
+            return Err(SettingsError::Linger(self.linger));
+        }
         Ok(())
     }
 }
@@ -114,6 +129,7 @@ pub enum SettingsError {
     MaxStreams(usize),
     FrameSize(usize),
     Keepalive { keepalive: Duration, dead_after: Duration },
+    Linger(Duration),
 }
 
 impl fmt::Display for SettingsError {
@@ -134,6 +150,7 @@ impl fmt::Display for SettingsError {
                 f,
                 "a keepalive of {keepalive:?} and a dead time of {dead_after:?}: the keepalive is more than 0, and the dead time is longer"
             ),
+            SettingsError::Linger(v) => write!(f, "a linger of {v:?}: give 0 to {MAX_LINGER:?}"),
         }
     }
 }

@@ -82,6 +82,7 @@ pub mod icmp;
 #[cfg(feature = "imap")]
 pub mod imap;
 mod inbound;
+mod linger;
 mod link;
 #[cfg(any(feature = "tcp", feature = "imap", feature = "smtp"))]
 mod loopback;
@@ -124,8 +125,8 @@ pub use error::{Error, GoAwayCode, ResetCode};
 pub use frame::{Decoder, Frame, FrameError, MAX_RECORD};
 pub use link::Link;
 pub use settings::{
-    CONTROL_LIMIT, INITIAL_WINDOW, MAX_CREDIT, MAX_STREAMS, MAX_WINDOW, MIN_FRAME, MIN_QUEUE, MIN_WINDOW, Settings,
-    SettingsError,
+    CONTROL_LIMIT, INITIAL_WINDOW, MAX_CREDIT, MAX_LINGER, MAX_STREAMS, MAX_WINDOW, MIN_FRAME, MIN_QUEUE, MIN_WINDOW,
+    Settings, SettingsError,
 };
 pub use state::Role;
 pub use stream::Stream;

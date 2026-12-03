@@ -128,6 +128,7 @@ impl State {
             if stream_credit > 0 {
                 self.block(id);
             }
+            self.writer_waits();
             return Poll::Pending;
         }
         slot.send_credit -= n as u64;
