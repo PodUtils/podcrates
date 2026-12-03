@@ -1,12 +1,13 @@
 diff --git a/crates/pod-hostprobe/src/probes/census.rs b/crates/pod-hostprobe/src/probes/census.rs
+index 20c8f06..293070b 100644
 --- a/crates/pod-hostprobe/src/probes/census.rs
 +++ b/crates/pod-hostprobe/src/probes/census.rs
-@@ -287,7 +287,7 @@ pub(super) fn p_exec_file() -> Outcome {
+@@ -295,7 +295,7 @@ pub(super) fn p_exec_file() -> Outcome {
      if let Err(o) = need_sh() {
          return o;
      }
--    let target = unique(EXEC_TARGET);
-+    let target = EXEC_TARGET.to_string();
-     let fd = match create_exclusive(&target, 0o755) {
-         Ok(fd) => fd,
-         Err(sys::EEXIST) => return already_there(&target),
+-    let (target, fd) = match make_new(EXEC_TARGET, |path| create_exclusive(path, 0o755)) {
++    let (target, fd) = match create_exclusive(EXEC_TARGET, 0o755).map(|fd| (EXEC_TARGET.to_string(), fd)) {
+         Ok(made) => made,
+         Err(sys::EEXIST) => return already_there(EXEC_TARGET),
+         Err(e) => return precondition(&format!("creating {EXEC_TARGET}"), e),
