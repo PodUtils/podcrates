@@ -26,6 +26,9 @@ pub fn of_the_image(root: &Path) {
     fs::write(mine.join("mine.txt"), "mine").unwrap();
     std::os::unix::fs::symlink("../zero-of-the-image", mine.join("zero")).unwrap();
     if nobody::is_root() {
+        // The user of the test owns the directory, as the caller owns DIR:
+        // a write of the entry would land.
+        std::os::unix::fs::chown(&mine, Some(nobody::NOBODY), Some(nobody::NOBODY)).unwrap();
         let node = sys::CBuf::new(mine.join("random").to_str().unwrap()).unwrap();
         sys::mknodat(sys::AT_FDCWD as i64, &node, sys::S_IFCHR | 0o666, sys::makedev(1, 8)).unwrap();
     }
