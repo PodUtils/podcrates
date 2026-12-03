@@ -9,7 +9,7 @@ use std::io;
 
 use std::net::SocketAddr;
 
-use pod_core::{Class, Connected, Dial, Failure, Resolve, Target};
+use pod_core::{Class, Connected, Dial, Failure, Resolve, Stage, Target};
 use pod_identity::{KeyName, PublicKey};
 use pod_tls::peer::{self, refusal};
 use rustls::pki_types::ServerName;
@@ -123,8 +123,13 @@ pub(crate) fn of_failure(carrier: &'static str, target: &Target, label: &str, fa
         Class::Protocol => CarrierErrorKind::Io(io::ErrorKind::InvalidData),
         _ => CarrierErrorKind::Unavailable,
     };
-    let text = format!("connect to {target} through {label}");
-    CarrierError::with_source(carrier, kind, text, io::Error::other(failure))
+    let text = match failure.stage {
+        Stage::Dns => format!("resolve {target} through {label}"),
+        _ => format!("connect to {target} through {label}"),
+    };
+    // The failure itself is the source: inside an io::Error, a walk of the
+    // chain skips it and its stage.
+    CarrierError::with_source(carrier, kind, text, failure)
 }
 
 /// The alert of TLS in `e` with which the peer refused the certificate of
@@ -253,5 +258,27 @@ mod tests {
         for each in chain(&e) {
             assert!(!each.contains('('), "a Debug dump in the chain: {each}");
         }
+    }
+
+    /// A failed resolution of the way out says "resolve", and the chain
+    /// holds the `Failure` with its stage; the failure of the carrier keeps
+    /// that stage. A failure of another stage says "connect".
+    #[test]
+    fn a_failed_resolution_of_the_way_out_keeps_its_stage_in_the_pin_chain() {
+        let target: Target = "far.example:443".parse().unwrap();
+        let failure = Failure::new(Stage::Dns, Class::NotFound, "far.example has no address");
+        let e = of_failure("tcp", &target, "the resolver", failure);
+        let line = e.to_string();
+        assert!(line.starts_with("the tcp carrier: resolve far.example:443 through the resolver: "), "{line}");
+        let source = std::error::Error::source(&e).expect("a source");
+        let inner = source.downcast_ref::<Failure>().expect("the failure of the way out in the chain");
+        assert_eq!(inner.stage, Stage::Dns);
+        assert_eq!(e.kind, CarrierErrorKind::NotFound);
+        assert_eq!(Failure::from(e).stage, Stage::Dns);
+
+        let failure = Failure::new(Stage::Proxy, Class::Refused, "the proxy said 403");
+        let e = of_failure("tcp", &target, "the proxy", failure);
+        assert!(e.to_string().starts_with("the tcp carrier: connect to far.example:443 through the proxy: "), "{e}");
+        assert_eq!(Failure::from(e).stage, Stage::Proxy);
     }
 }

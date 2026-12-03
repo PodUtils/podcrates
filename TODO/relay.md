@@ -14633,7 +14633,7 @@ cargo test -p pod-offline --all-features jobs
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14657,6 +14657,20 @@ cargo test -p pod-link --all-features pin
 cargo test -p pod-tls --all-features peer
 ```
 
+## Done
+
+2026-12-03, commit 2b7384ff (call C1170). The Display of
+`pod_tls::peer::Refusal` names the key one time, as its `SHA256:`
+fingerprint. `pin::tls_error` gives the `Refusal` itself as the source of a
+`Refused` error, not the error of rustls around it, and its text does not
+repeat the refusal: the line is `the CARRIER carrier: TEXT: the peer's key
+SHA256:... is not pinned`, and no error of the chain writes a Debug dump.
+`CarrierError` keeps a source of type `Box<dyn Error + Send + Sync>`, and
+`CarrierError::with_source` takes any error. `tcp::refusal` finds the
+refusal as before. Test: `pin::tests::a_key_that_the_pin_refused_is_named_once_with_no_debug_text`
+(`crates/pod-link/src/pin.rs`); `crates/pod-tls/tests/peer.rs` checks one
+form. Plant: `scripts/plants/link-t2052-refusal-debug-dump.plant`.
+
 # T-2053: `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2)
 
 **Source:** PodUtils/podnet#868 (COORD-167 of podnet, ask 2, podnet@T-718, PodUtils/podnet#854; author COLLABORATOR).
@@ -14664,7 +14678,7 @@ cargo test -p pod-tls --all-features peer
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14672,7 +14686,7 @@ cargo test -p pod-tls --all-features peer
 
 ## Premise
 
-- Read: the ask; `crates/pod-link/src/pin.rs:127` says "CarrierError::with_source(carrier, kind, text, io::Error::other(failure))"; the text of the line before it is "connect to {target} through {label}" for each stage.
+- Read: the ask; `of_failure` of `crates/pod-link/src/pin.rs` gave the `Failure` inside `io::Error::other` as the source of the `CarrierError`, and its text was "connect to {target} through {label}" for each stage.
 - `io::Error::other(failure)` keeps the `Failure` as the inner error; `Error::source` of an `io::Error` gives the inner error's source, not the inner error, so a walk of the chain skips the `Failure`.
 
 ## Approach
@@ -14686,6 +14700,18 @@ cargo test -p pod-tls --all-features peer
 ```sh
 cargo test -p pod-link --all-features pin
 ```
+
+## Done
+
+2026-12-03, commit HASH2053 (call C1171). `pin::of_failure` gives the
+`pod_core::Failure` of the way out as the direct source of the
+`CarrierError`, so a walk of the chain finds it with its stage. The text of
+a failure of the stage `dns` is `resolve TARGET through LABEL`; each other
+stage keeps `connect to TARGET through LABEL`. `Failure::from(CarrierError)`
+takes the stage of a `Failure` in the source (`dns`, `proxy`), else
+`connect`. Test: `pin::tests::a_failed_resolution_of_the_way_out_keeps_its_stage_in_the_pin_chain`
+(`crates/pod-link/src/pin.rs`). Plant:
+`scripts/plants/link-t2053-way-failure-hidden.plant`.
 
 # T-2054: `pod-link`: the udp and quic dials wait 10 s after an ICMP refusal, since they send from a socket that is not connected (PodUtils/podnet#868, ask 3)
 

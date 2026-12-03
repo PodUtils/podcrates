@@ -1,0 +1,6 @@
+# pod-link: a failure of the way out goes inside an io::Error, where a walk of the chain skips it, and a failed resolution reads as a connect (T-2053); the test of the stage of a resolution must fail.
+ENTRY=T-2053
+GROUP=link
+EXPECT='test pin::tests::a_failed_resolution_of_the_way_out_keeps_its_stage_in_the_pin_chain \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --lib pin::tests::a_failed_resolution_of_the_way_out_keeps_its_stage_in_the_pin_chain'
+LIMIT=1800

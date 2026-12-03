@@ -329,8 +329,11 @@ impl std::error::Error for CarrierError {
 }
 
 impl From<CarrierError> for Failure {
+    /// The stage of a failure of the way out in the source stays the
+    /// stage: a failed resolution is `Dns`, not `Connect`.
     fn from(e: CarrierError) -> Failure {
-        Failure::caused(Stage::Connect, e.class(), e.to_string(), e)
+        let stage = e.source.as_deref().and_then(|s| s.downcast_ref::<Failure>()).map_or(Stage::Connect, |f| f.stage);
+        Failure::caused(stage, e.class(), e.to_string(), e)
     }
 }
 

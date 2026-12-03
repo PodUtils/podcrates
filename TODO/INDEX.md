@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1298 entries: 219 open, 34 partial, 9 blocked, 1036 done.**
+**1298 entries: 217 open, 34 partial, 9 blocked, 1038 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 14 | 12 | 0 | 289 | 315 |
-| P2 | 99 | 10 | 6 | 546 | 661 |
+| P2 | 97 | 10 | 6 | 548 | 661 |
 | P3 | 106 | 12 | 3 | 199 | 320 |
-| **All** | 219 | 34 | 9 | 1036 | 1298 |
+| **All** | 217 | 34 | 9 | 1038 | 1298 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1304,8 +1304,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2049](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4) |
 | [T-2050](relay.md) | P2 | M | M2 | feature | open | `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823) |
 | [T-2051](relay.md) | P2 | M | M2 | feature | open | `pod-offline`: a queue of jobs over the spool, run one time with no shell and collected by id (PodUtils/podnet#824) |
-| [T-2052](relay.md) | P2 | S | M2 | defect | open | `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1) |
-| [T-2053](relay.md) | P2 | S | M2 | defect | open | `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2) |
+| [T-2052](relay.md) | P2 | S | M2 | defect | done | `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1) |
+| [T-2053](relay.md) | P2 | S | M2 | defect | done | `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2) |
 | [T-2054](relay.md) | P2 | S | M2 | defect | open | `pod-link`: the udp and quic dials wait 10 s after an ICMP refusal, since they send from a socket that is not connected (PodUtils/podnet#868, ask 3) |
 | [T-2055](relay.md) | P2 | S | M2 | feature | open | `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869) |
 | [T-2056](relay.md) | P2 | S | M2 | defect | open | `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870) |
