@@ -36,6 +36,9 @@
 //! * [`github`] (feature `github`): a fake GitHub for the CI of a
 //!   consumer (an App, JIT runners, their broker, `workflow_job` webhooks),
 //!   and its binary `pod-fake-github`.
+//! * [`headscale`] (feature `headscale`, Unix): a stand-in tailnet,
+//!   headscale with its DERP server and nodes of `tailscaled`, each a child
+//!   process on 127.0.0.1.
 //! * [`githome`] (feature `githome`): a fake of githome's source of jobs for
 //!   the CI of podrunner, and its binary `pod-fake-githome`.
 //!
@@ -55,6 +58,8 @@ pub mod freed;
 pub mod githome;
 #[cfg(feature = "github")]
 pub mod github;
+#[cfg(all(feature = "headscale", unix))]
+pub mod headscale;
 #[cfg(unix)]
 pub mod held;
 pub mod host;

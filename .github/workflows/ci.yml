@@ -237,6 +237,12 @@ jobs:
       # the step.
       - name: pod-dns against CoreDNS
         run: sh scripts/ci/coredns-tests.sh
+      # The stand-in tailnet of pod-testkit against headscale and tailscaled
+      # on 127.0.0.1 (T-502): the release binary of headscale 0.29.7, checked
+      # by its SHA-256, and the programs of Tailscale's image 1.104.7, pinned
+      # to a digest. A skip fails the step.
+      - name: pod-testkit against headscale and tailscaled
+        run: sh scripts/ci/headscale-tests.sh
       # The DNS carrier of pod-link through unbound with its default
       # settings on 127.0.0.1 (T-1169): the package of Ubuntu 24.04, checked
       # by its SHA-256, unpacked and not installed. A skip fails the step.

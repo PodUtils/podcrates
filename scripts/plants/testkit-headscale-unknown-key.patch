@@ -1,0 +1,12 @@
+diff --git a/crates/pod-testkit/src/headscale.rs b/crates/pod-testkit/src/headscale.rs
+--- a/crates/pod-testkit/src/headscale.rs
++++ b/crates/pod-testkit/src/headscale.rs
+@@ -337,7 +337,7 @@
+     /// peer with it. `Err`: the first part that did not start, and why.
+     pub fn start(tools: &Tools) -> Result<Tailnet, String> {
+         let headscale = Headscale::start(tools)?;
+-        let key = headscale.key(false)?;
++        let key = headscale.unknown_key()?;
+         let target = headscale.join("target", &key, true)?;
+         let peer = headscale.join("peer", &key, false)?;
+         Ok(Tailnet { target, peer, headscale, key })

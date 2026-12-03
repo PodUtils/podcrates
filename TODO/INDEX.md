@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1214 entries: 175 open, 32 partial, 8 blocked, 999 done.**
+**1215 entries: 174 open, 32 partial, 8 blocked, 1001 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 532 | 622 |
-| P3 | 96 | 12 | 3 | 186 | 297 |
-| **All** | 175 | 32 | 8 | 999 | 1214 |
+| P3 | 95 | 12 | 3 | 188 | 298 |
+| **All** | 174 | 32 | 8 | 1001 | 1215 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -441,7 +441,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-499](relay.md) | P2 | L | M2 | feature | open | `pod-link`: NAT traversal with a fall back to the relay (PodUtils/podnet#521) |
 | [T-500](relay.md) | P2 | M | M2 | feature | done | `pod-link`: one session over an up carrier and a down carrier (PodUtils/podnet#521) |
 | [T-501](transport.md) | P2 | M | M1 | feature | done | `pod-turn`: the TCP relay of RFC 6062 (PodUtils/podnet#521) |
-| [T-502](transport.md) | P3 | M | M1 | feature | open | `pod-testkit`: a headscale harness for the tests of a Tailscale node (PodUtils/podnet#521) |
+| [T-502](transport.md) | P3 | M | M1 | feature | done | `pod-testkit`: a headscale harness for the tests of a Tailscale node (PodUtils/podnet#521) |
 | [T-503](podvm.md) | P3 | S | M6 | defect | done | `pod-netlab`: three fixes of the knob flags: an empty `--udp`, the range of a number, the words of a flag (PodUtils/podvm#298) |
 | [T-504](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: a bind of the host's `/dev/pts` on the `/dev/pts` of the image in the namespace rung (PodUtils/podvm#296) |
 | [T-505](fleet.md) | P1 | S | M8 | feature | done | `pod-job`: the actor classes `agent` and `bot` in `job-offer.v1` (PodUtils/podrunner#80) |
@@ -1103,7 +1103,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1431](transport.md) | P2 | M | M1 | feature | done | `pod-proxy`: a proxy of the scheme `https`, TLS to the proxy with the caller's trust and then CONNECT, in `Dialer` and in each dial (PodUtils/podnet#779, ask 1) |
 | [T-1432](roads.md) | P2 | S | M4 | feature | done | `pod-egress`: the stand-ins of the second proxy over TLS, of a wstunnel server and of VLESS, Trojan, Shadowsocks and Wisp servers, behind the feature `standin` (PodUtils/podnet#779, ask 2; PodUtils/podnet#782, ask 2) |
 | [T-1433](roads.md) | P2 | S | M4 | defect | done | `pod-iroh`: an `https` proxy goes to iroh's relay dial by its address, so TLS checks the proxy's certificate for the address and not the name |
-| [T-1434](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: the dial of a reverse TCP target takes a plain TCP connection only, so a proxy over TLS, on a Unix socket or at a command is refused |
+| [T-1434](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: the dial of a reverse TCP target takes a plain TCP connection only, so a proxy over TLS, on a Unix socket or at a command is refused |
 | [T-1444](upkeep.md) | P1 | S | M5 | defect | done | `pod-core`: `a_path_that_is_there_is_never_opened_truncated_or_removed` fails on Windows: a file made at the name of a directory gives "Access is denied", not `AlreadyExists` |
 | [T-1445](upkeep.md) | P1 | S | M5 | defect | done | `pod-tpm`: two tests of `tests/socket.rs` fail on macOS: `set_read_timeout` on a stream whose peer closed gives an error, so the call says `Unavailable`, not `Protocol` |
 | [T-1446](upkeep.md) | P1 | S | M5 | defect | done | `pod-warp`: `warp_exec_finds_warp_up_of_another_state_directory` fails on macOS: its socket path is longer than 104 bytes |
@@ -1260,4 +1260,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1915](services.md) | P3 | S | M5 | chore | done | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
 | [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
+| [T-1930](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
 | [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |

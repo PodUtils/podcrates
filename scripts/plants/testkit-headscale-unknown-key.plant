@@ -1,0 +1,8 @@
+# The stand-in tailnet joins its nodes with a pre-auth key that headscale
+# does not know, as podssh's plant TS_HS_PLANT=unknown-key does: the run
+# against headscale must fail at the join of the target.
+ENTRY=T-502
+GROUP=testkit
+EXPECT='the tailnet did not start: node target: tailscale up exited'
+RUN='sh scripts/ci/headscale-tests.sh'
+LIMIT=1800

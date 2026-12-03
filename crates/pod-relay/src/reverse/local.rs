@@ -115,7 +115,8 @@ impl Handler for ChannelHandler {
 pub async fn connect(target: &Target, dialer: &Dialer, timeout: Duration) -> Result<BoxedIo, String> {
     match target {
         Target::Tcp { host, port } => {
-            let stream = dialer.tcp(host, *port, timeout).await.map_err(|e| e.to_string())?;
+            // Each kind of stream: the TLS of an `https://` proxy too (T-1434).
+            let (stream, _) = dialer.stream(host, *port, timeout).await.map_err(|e| e.to_string())?;
             Ok(Box::new(stream))
         }
         #[cfg(unix)]

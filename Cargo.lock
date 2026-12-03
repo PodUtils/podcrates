@@ -5443,6 +5443,7 @@ dependencies = [
  "pod-job",
  "pod-manual",
  "pod-time",
+ "rcgen",
  "ring",
  "serde_json",
  "tokio",
