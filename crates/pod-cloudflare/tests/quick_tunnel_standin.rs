@@ -352,3 +352,76 @@ fn quick_tunnel_standin_serves_the_metrics_of_the_consumer() {
     assert_eq!(handle.metrics().snapshot().streams_total, metrics.snapshot().streams_total);
     standin.block_on(handle.shutdown());
 }
+
+/// The QUIC leg end to end: the client registers on the QUIC edge of the
+/// stand-in, a visitor reaches the origin through a stream that the edge
+/// opens, and a shutdown unregisters the connection.
+#[test]
+fn quick_tunnel_standin_serves_a_visitor_over_quic() {
+    pod_testkit::need_loopback!();
+    let Some(standin) = standin_quic() else { return };
+    let (port, seen) = standin::origin("origin says hello over quic\n");
+    let (mut host, _) = standin.host(true, None);
+    host.settings.udp = pod_cloudflare::udp::Choice::On;
+    let service = Service::Http(format!("http://127.0.0.1:{port}"));
+    let config = pod_cloudflare::config::Config { protocol: Protocol::Quic, ..standin.config(service) };
+    let handle = standin.run(host, config).expect("the tunnel starts");
+    let name = hostname_of(handle.url());
+    assert_eq!(handle.leg(), "quic");
+    assert!(standin.block_on(standin.edge.wait_registered(&name, Duration::from_secs(20))));
+    let issued = standin.api.issued.lock().unwrap().clone();
+    let registrations = standin.edge.registrations.lock().unwrap().clone();
+    assert!(!registrations.is_empty(), "no registration");
+    for registration in &registrations {
+        assert!(registration.accepted, "{registration:?}");
+        assert_eq!(registration.leg, "quic", "{registration:?}");
+        assert_eq!(registration.secret, issued[0].secret);
+        assert_eq!(registration.tunnel_id, issued[0].id);
+    }
+
+    let (status, headers, body) = standin.visit(&name, "/over/quic?q=2", &[("X-Visitor", "quic")]);
+    assert_eq!((status, body.as_str()), (200, "origin says hello over quic\n"));
+    assert!(headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("x-origin") && v == "standin"), "{headers:?}");
+    let head = seen.lock().unwrap().first().cloned().expect("the origin got a request");
+    assert!(head.starts_with("GET /over/quic?q=2 "), "{head}");
+    assert!(head.to_lowercase().contains("x-visitor: quic"), "{head}");
+
+    standin.block_on(handle.shutdown());
+    assert!(standin.block_on(standin.edge.wait_closed(&name, Duration::from_secs(5))), "a connection stays");
+    assert!(standin.edge.unregistrations.load(std::sync::atomic::Ordering::SeqCst) >= 1);
+    let (status, _, body) = standin.visit(&name, "/", &[]);
+    assert_eq!(status, 530, "{body}");
+}
+
+/// A refusal of the registration on the QUIC leg ends the start with one
+/// line that gives the cause of the edge once.
+#[test]
+fn quick_tunnel_standin_quic_refusal_gives_one_line() {
+    pod_testkit::need_loopback!();
+    let Some(standin) = standin_quic() else { return };
+    standin.edge.answer(Reply::Refuse("the tunnel is deleted".into()));
+    let (mut host, _) = standin.host(true, None);
+    host.settings.udp = pod_cloudflare::udp::Choice::On;
+    let config = pod_cloudflare::config::Config { protocol: Protocol::Quic, ..standin.config(Service::HelloWorld) };
+    let err = standin.run(host, config).err().expect("the start gives up");
+    let text = err.chain();
+    assert_eq!(text.matches("the tunnel is deleted").count(), 1, "{text}");
+    assert!(!text.contains('\n'), "{text}");
+    let registrations = standin.edge.registrations.lock().unwrap().clone();
+    assert!(!registrations.is_empty(), "no registration");
+    assert!(registrations.iter().all(|r| !r.accepted && r.leg == "quic"), "{registrations:?}");
+}
+
+/// A stand-in with the QUIC leg of the edge. A host that refuses each port
+/// pair of TCP and UDP skips the test with the reason.
+fn standin_quic() -> Option<Standin> {
+    use std::io::ErrorKind::{AddrInUse, PermissionDenied};
+    match Standin::start_quic() {
+        Ok(standin) => Some(standin),
+        Err(e) if matches!(e.kind(), AddrInUse | PermissionDenied) => {
+            pod_testkit::host::skip_line(&format!("this host refuses each port pair of TCP and UDP: {e}"));
+            None
+        }
+        Err(e) => panic!("the stand-in with the QUIC leg: {e}"),
+    }
+}

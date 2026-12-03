@@ -1,0 +1,7 @@
+# The QUIC leg of the stand-in edge drops the control stream and serves no
+# registerConnection (PodUtils/podnet#825); the test of a visitor over QUIC
+# must fail.
+ENTRY=T-1961
+GROUP=cloudflare
+EXPECT='test quick_tunnel_standin_serves_a_visitor_over_quic \.\.\. FAILED'
+RUN='cargo test -p pod-cloudflare --all-features --test quick_tunnel_standin -- quick_tunnel_standin_serves_a_visitor_over_quic'

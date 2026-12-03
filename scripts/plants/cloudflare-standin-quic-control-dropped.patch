@@ -1,0 +1,13 @@
+diff --git a/crates/pod-cloudflare/src/standin/edge/quic.rs b/crates/pod-cloudflare/src/standin/edge/quic.rs
+index 24b0e6f1..8cc5d841 100644
+--- a/crates/pod-cloudflare/src/standin/edge/quic.rs
++++ b/crates/pod-cloudflare/src/standin/edge/quic.rs
+@@ -25,7 +25,7 @@ pub fn serve(edge: Arc<Edge>, endpoint: noq::Endpoint) {
+                 let Ok(conn) = incoming.await else { return };
+                 // The first stream of the client is the control stream.
+                 let Ok((send, recv)) = conn.accept_bi().await else { return };
+-                let _ = rpc::control(&edge, recv, send, Leg::Quic(conn.clone())).await;
++                drop((send, recv));
+                 conn.close(0u32.into(), b"the control stream ended");
+             });
+         }
