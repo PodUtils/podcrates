@@ -88,13 +88,7 @@ pub fn rung(test: &str) {
         Ok(bb) => bb,
         Err(why) => return skip_line(&format!("no static busybox: {why}")),
     };
-    let root = image(&bb, "binfmt-rung");
-    fs::create_dir_all(root.join("x")).unwrap();
-    fs::set_permissions(root.join("x"), fs::Permissions::from_mode(0o755)).unwrap();
-    let mut head = foreign().magic.to_vec();
-    head.resize(64, 0);
-    fs::write(root.join("x/echo"), &head).unwrap();
-    fs::set_permissions(root.join("x/echo"), fs::Permissions::from_mode(0o755)).unwrap();
+    let root = foreign_image(&bb, "binfmt-rung");
     through_the_rung(&root);
     if nobody::is_root() {
         let args = [test, "--exact", "--nocapture", "--test-threads=1"];
@@ -108,6 +102,64 @@ pub fn rung(test: &str) {
     let _ = fs::remove_dir_all(&root);
     let name = format!("{}-qemu-{}", Names::DEFAULT.product, foreign().qemu);
     assert!(!Path::new(BINFMT_DIR).join(&name).exists(), "the registration {name} is in the host's instance");
+}
+
+/// The image of the test of the rung: `/x/echo` holds the ELF header of a
+/// foreign row alone.
+fn foreign_image(bb: &Path, tag: &str) -> PathBuf {
+    let root = image(bb, tag);
+    fs::create_dir_all(root.join("x")).unwrap();
+    fs::set_permissions(root.join("x"), fs::Permissions::from_mode(0o755)).unwrap();
+    let mut head = foreign().magic.to_vec();
+    head.resize(64, 0);
+    fs::write(root.join("x/echo"), &head).unwrap();
+    fs::set_permissions(root.join("x/echo"), fs::Permissions::from_mode(0o755)).unwrap();
+    root
+}
+
+/// The user namespace that the rung makes for the qemu of a host root is
+/// the identity of each id (T-1925): a file of uid and gid 33 shows as
+/// 33:33 in the payload, not as 65534, and a file of root as 0. The nested
+/// namespace of the lock keeps the identity too, and the lock holds: the
+/// payload cannot unmount the tmpfs of `/tmp`. Only a host root sees it:
+/// as another user the test says so and passes, and
+/// `scripts/ci/root-enter-confine-tests.sh` runs it as root.
+pub fn owners() {
+    if !nobody::is_root() {
+        return println!("not seen here: the identity of the rung is for a host root alone");
+    }
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let bb = match busybox() {
+        Ok(bb) => bb,
+        Err(why) => return skip_line(&format!("no static busybox: {why}")),
+    };
+    let root = foreign_image(&bb, "binfmt-owners");
+    for applet in ["stat", "umount"] {
+        std::os::unix::fs::symlink("busybox", root.join("bin").join(applet)).unwrap();
+    }
+    fs::write(root.join("x/of-33"), "x").unwrap();
+    std::os::unix::fs::chown(root.join("x/of-33"), Some(33), Some(33)).unwrap();
+    let dir = RootDir::open(root.to_str().unwrap()).unwrap();
+    let script = "test \"$(stat -c %u:%g /x/of-33)\" = 33:33 || exit 5; \
+                  test \"$(stat -c %u:%g /bin/busybox)\" = 0:0 || exit 6; \
+                  test \"$(cat /proc/self/uid_map | tr -s ' ')\" = ' 0 0 4294967295' || exit 7; \
+                  out=$(/x/echo hello) || exit 3; test \"$out\" = '/x/echo hello' || exit 4; \
+                  if umount /tmp; then exit 8; fi";
+    let mut p = plan(script, None);
+    p.qemu = Some(pod_enter::Qemu { arch: *foreign(), interpreter: root.join("bin/busybox") });
+    let mut err = Vec::new();
+    let code = run_namespace(&dir, &p, &mut err);
+    let _ = fs::remove_dir_all(&root);
+    let err = String::from_utf8_lossy(&err);
+    if let Err(e) = &code
+        && e.to_string().contains("mount -t binfmt_misc")
+    {
+        return skip_line(&format!("the kernel gives this user namespace no binfmt_misc instance: {e}"));
+    }
+    // 5: an owner of the image is not its own id; 7: the maps are not the
+    // identity; 8: the payload unmounted a mount of the rung.
+    assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "the owners of the image as a host root with a qemu: {err}");
+    assert!(!err.contains("entered chroot instead"), "{err}");
 }
 
 fn through_the_rung(root: &Path) {

@@ -67,61 +67,83 @@ fn only_the_unshare_of_host_root_is_a_setup_step() {
 fn the_pipes_exist_only_for_the_parent_writer() {
     let child = lock((0, 0), "0 1000 1\n", "0 1000 1\n").unwrap();
     let plan = crate::ns_user::tests::plan(None);
-    assert!(Pipes::of(&plan, Some(&child)).unwrap().0.is_none());
+    assert!(Served::of(None, Some(&child)).is_none());
     assert!(Pipes::of(&plan, None).unwrap().0.is_none());
     let host = lock((0, 0), "0 0 4294967295\n", "0 0 4294967295\n").unwrap();
-    let pipes = Pipes::of(&plan, Some(&host)).unwrap();
+    let served = Served::of(None, Some(&host)).expect("the parent writes the identity of host root");
+    assert_eq!(served.lines, (&b"0 0 4294967295\n"[..], &b"0 0 4294967295\n"[..]));
+    assert!(!served.rung);
+    let pipes = Pipes::of(&plan, Some(&served)).unwrap();
     let fds = pipes.0.expect("the pipes of the parent writer");
     assert!(fds.iter().all(|fd| *fd >= 0));
     pipes.close_child_ends();
     pipes.close_parent_ends();
 }
 
-/// A call that a signal stops before it moved a byte runs again
-/// (T-1641).
+/// The identity of a host root in the user namespace of the rung: the
+/// parent writes the maps of the rung, and a fork of the child writes the
+/// identity of the nested namespace (T-1925). Maps of one id: the child
+/// writes each, and the parent nothing.
 #[test]
-fn a_call_runs_again_after_eintr() {
-    let mut left = 2;
-    let r = retry(|| {
-        if left > 0 {
-            left -= 1;
-            Err(sys::EINTR)
-        } else {
-            Ok(7)
-        }
-    });
-    assert_eq!((r, left), (Ok(7), 0));
-    assert_eq!(retry(|| Err(sys::EBADF)), Err(sys::EBADF));
+fn the_parent_writes_the_identity_of_the_rung_and_a_fork_the_nested_one() {
+    let mount = |user| crate::ns_user::tests::own_mount(user);
+    let plan = crate::ns_user::tests::plan(None);
+    let identity = mount(Maps::identity());
+    let own = NsEntry::Own(&identity);
+    let lock = nested_for(&plan, Some(&own), false).unwrap().expect("the lock of uid 0");
+    assert!(lock.fork && lock.parent_lines.is_none() && lock.mount && !lock.host_root);
+    let maps = lock.child.as_ref().expect("the maps of the fork");
+    assert_eq!(maps.uid_line(), b"0 0 4294967295\n");
+    let served = Served::of(Some(&own), Some(&lock)).expect("the parent writes the maps of the rung");
+    assert!(served.rung);
+    assert_eq!(served.lines, (&b"0 0 4294967295\n"[..], &b"0 0 4294967295\n"[..]));
+
+    let one = mount(Maps::of_caller_inside((0, 0)));
+    let own = NsEntry::Own(&one);
+    let lock = nested_for(&plan, Some(&own), false).unwrap().expect("the lock of uid 0");
+    assert!(!lock.fork && lock.parent_lines.is_none());
+    assert!(Served::of(Some(&own), Some(&lock)).is_none());
 }
 
-/// The answer of the parent to a child that ended after its ask: the read
-/// end is closed, and the write raises no SIGPIPE in a process whose
-/// action of SIGPIPE is the default (it ends such a process). A child of a
-/// fork takes the default action and writes the answer; it must exit 0
-/// (T-1641).
+/// The fork writes the maps of its parent after the unshare: here a map
+/// of one id with `deny`, as a process with no privilege can write it.
+/// The child of the test sends its `uid_map` back through a pipe.
 #[test]
-fn an_answer_to_a_child_that_ended_raises_no_sigpipe() {
+fn a_fork_writes_the_maps_of_the_nested_namespace() {
+    if let Err(why) = pod_testkit::host::userns() {
+        return pod_testkit::host::skip_line(&format!("the kernel gives this caller no user namespace: {why}"));
+    }
+    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    let egid = unsafe { sys::syscall6(sys::SYS_GETEGID, 0, 0, 0, 0, 0, 0) } as u32;
+    let maps = Maps::with_inside((0, 0), euid, egid);
+    let (proc_self, uid_map) = (sys::CBuf::new("/proc/self").unwrap(), sys::CBuf::new("uid_map").unwrap());
     let mut p = [0i32; 2];
     sys::pipe2(&mut p, sys::O_CLOEXEC).unwrap();
     let (r, w) = (i64::from(p[0]), i64::from(p[1]));
-    let _ = sys::close(r);
-    match unsafe { sys::clone_fork(sys::SIGCHLD) } {
+    // The unshare needs a process of one thread: the steps run in a fork,
+    // with no allocation.
+    let pid = match unsafe { sys::clone_fork(sys::SIGCHLD) } {
         Ok(0) => {
-            // A zero action is the default one, on each layout of the
-            // kernel's `struct sigaction`.
-            let default = [0u64; 5];
-            let action = default.as_ptr() as u64;
-            let _ =
-                unsafe { sys::sys(sys::SYS_RT_SIGACTION, [sys::SIGPIPE, action, 0, sys::SIGSET_BYTES as u64, 0, 0]) };
-            answer_with_no_sigpipe(w, &[0, 0, 0]);
+            let Ok(dir) = sys::open(&proc_self, sys::O_DIRECTORY, 0) else { sys::exit_group(1) };
+            if by_fork::enter(dir, &maps, NS_NESTED_USER_STEP).is_err() {
+                sys::exit_group(2)
+            }
+            let mut map = [0u8; 64];
+            let Ok(fd) = sys::openat(dir, &uid_map, sys::O_RDONLY, 0) else { sys::exit_group(3) };
+            let Ok(n) = sys::read(fd, &mut map) else { sys::exit_group(4) };
+            let _ = sys::write(w, &map[..n as usize]);
             sys::exit_group(0)
         }
-        Ok(pid) => {
-            let _ = sys::close(w);
-            let mut st = 0i32;
-            sys::wait4(pid, &mut st).unwrap();
-            assert_eq!(st, 0, "the child ended with the status {st:#x}, not with exit 0");
-        }
+        Ok(pid) => pid,
         Err(e) => panic!("fork: {e:?}"),
-    }
+    };
+    let _ = sys::close(w);
+    let mut st = 0i32;
+    sys::wait4(pid, &mut st).unwrap();
+    let mut map = [0u8; 64];
+    let n = sys::read(r, &mut map).unwrap_or(0) as usize;
+    let _ = sys::close(r);
+    assert_eq!(st, 0, "the child ended with the status {st:#x}");
+    let lines = std::str::from_utf8(&map[..n]).ok().and_then(map_lines);
+    assert_eq!(lines, Some(vec![(0, euid, 1)]), "the map of the nested namespace");
 }

@@ -164,20 +164,39 @@ fn a_refused_nested_step_names_the_ids_and_the_call() {
 /// payload of other ids holds no capability after its exec, and takes none.
 #[test]
 fn the_payload_of_uid_0_of_the_rung_takes_the_lock() {
-    let tmp = pod_hostprobe::sys::CBuf::new("/tmp").unwrap();
-    let mount = NsMount {
-        user: Some(Maps::of_caller_inside((0, 0))),
-        tmp_target: tmp,
-        optional: Vec::new(),
-        overlay: None,
-        devices: None,
-        caller_userns: false,
-        binfmt: None,
-    };
+    let mount = own_mount(Maps::of_caller_inside((0, 0)));
     let own = NsEntry::Own(&mount);
     let lock = nested_for(&plan(None), Some(&own), false).unwrap().expect("the lock of uid 0");
     assert_eq!(lock.at(), 1, "the refusal of the lock names the lock");
     assert!(lock.parent_lines.is_none(), "the child writes the map of one id");
     assert!(nested_for(&plan(Some((0, 0))), Some(&own), false).unwrap().is_some());
     assert!(nested_for(&plan(Some((1001, 1001))), Some(&own), false).unwrap().is_none());
+}
+
+/// The mounts of the rung with the user namespace `user` and nothing else.
+pub(crate) fn own_mount(user: Maps) -> NsMount {
+    NsMount {
+        user: Some(user),
+        tmp_target: pod_hostprobe::sys::CBuf::new("/tmp").unwrap(),
+        optional: Vec::new(),
+        overlay: None,
+        devices: None,
+        caller_userns: false,
+        binfmt: None,
+    }
+}
+
+/// A host root with no ids of the plan gets the identity for the rung of
+/// a qemu; ids of the plan or another caller get the map of one id
+/// (T-1925).
+#[test]
+fn a_host_root_with_no_ids_gets_the_identity_for_the_rung() {
+    let m = rung_maps(&plan(None), (0, 0), 0);
+    assert!(m.needs_privilege());
+    assert_eq!(m.uid_line(), b"0 0 4294967295\n");
+    let ids = plan(Some((1001, 1001)));
+    let m = rung_maps(&ids, userns_ids(&ids).unwrap(), 0);
+    assert!(!m.needs_privilege());
+    assert!(m.uid_line().starts_with(b"1001 "));
+    assert!(!rung_maps(&plan(None), (0, 0), 1000).needs_privilege());
 }

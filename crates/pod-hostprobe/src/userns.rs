@@ -4,7 +4,9 @@
 //! `gid_map` (the id of the caller to 0, or to the ids that the caller
 //! names: [`Maps::with_inside`]). In that namespace the process holds each
 //! capability, whatever its id inside, so a mount namespace that it makes
-//! after this takes mounts.
+//! after this takes mounts. [`Maps::identity`] maps each id to itself: a
+//! holder of `CAP_SETUID` and `CAP_SETGID` in the parent namespace writes
+//! it, not the process itself.
 //!
 //! The namespace rung of `pod-enter` and the probe leg
 //! [`crate::probes::USERNS_LEG`] call [`enter`], so the two cannot drift
@@ -44,6 +46,9 @@ pub struct Maps {
     names: [CBuf; 3],
     uid_line: Vec<u8>,
     gid_line: Vec<u8>,
+    /// `deny` goes into `setgroups` before the maps: the kernel needs it for
+    /// a map that the process writes itself.
+    deny: bool,
 }
 
 /// One line of a map: `<inside> <id> 1`, the id `id` of the parent
@@ -70,7 +75,25 @@ impl Maps {
             names: [c("setgroups"), c("uid_map"), c("gid_map")],
             uid_line: map_line(inside.0, uid).into_bytes(),
             gid_line: map_line(inside.1, gid).into_bytes(),
+            deny: true,
         }
+    }
+
+    /// The identity of each id, `0 0 4294967295` for the uid and the gid.
+    /// The kernel takes it only from a holder of `CAP_SETUID` and
+    /// `CAP_SETGID` in the parent namespace ([`Maps::needs_privilege`]).
+    /// `setgroups` stays `allow`, so a payload of uid 0 can change its
+    /// groups.
+    pub fn identity() -> Maps {
+        let full = format!("0 0 {}\n", u32::MAX).into_bytes();
+        Maps { uid_line: full.clone(), gid_line: full, deny: false, ..Maps::new(0, 0) }
+    }
+
+    /// Does the kernel take these maps only from a holder of `CAP_SETUID`
+    /// and `CAP_SETGID` in the parent namespace? The maps of one id
+    /// ([`Maps::new`]) the process writes itself.
+    pub fn needs_privilege(&self) -> bool {
+        !self.deny
     }
 
     /// The maps of the effective ids of this process to 0: the probe legs.
@@ -150,7 +173,7 @@ pub fn write_maps_at(proc_self: i64, m: &Maps) -> Result<(), (Step, Errno)> {
 fn write_three(dir: i64, [setgroups, uid_map, gid_map]: [&CBuf; 3], m: &Maps) -> Result<(), (Step, Errno)> {
     // A kernel before 3.19 has no `setgroups` file, and takes the map of
     // the group with no `deny`.
-    match write_file_at(dir, setgroups, b"deny") {
+    match if m.deny { write_file_at(dir, setgroups, b"deny") } else { Ok(()) } {
         Ok(()) | Err(sys::ENOENT) => {}
         Err(e) => return Err((Step::Setgroups, e)),
     }
@@ -192,6 +215,17 @@ mod tests {
         let m = Maps::of_caller_inside((1001, 1001));
         assert_eq!(m.uid_line(), map_line(1001, euid).as_bytes());
         assert_eq!(m.gid_line(), map_line(1001, egid).as_bytes());
+    }
+
+    /// The identity maps the full range of ids from 0, and only it needs a
+    /// writer with privilege.
+    #[test]
+    fn the_identity_maps_each_id_to_itself() {
+        let m = Maps::identity();
+        assert_eq!((m.uid_line(), m.gid_line()), (&b"0 0 4294967295\n"[..], &b"0 0 4294967295\n"[..]));
+        assert!(is_initial_map(std::str::from_utf8(m.uid_line()).unwrap()));
+        assert!(m.needs_privilege());
+        assert!(!Maps::new(1000, 100).needs_privilege() && !Maps::of_caller_inside((1, 1)).needs_privilege());
     }
 
     /// The kernel writes each field in a width of 10; only one line of the

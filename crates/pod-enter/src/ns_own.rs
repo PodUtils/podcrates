@@ -52,13 +52,15 @@ impl<'a> OwnSteps<'a> {
     }
 
     /// In the child: each step to the pivot. `Err` gives the step, the
-    /// errno and the index of a volume or a tmpfs. Async-signal-safe.
-    pub(crate) fn run(&self) -> std::result::Result<(), (u8, Errno, u8)> {
+    /// errno and the index of a volume or a tmpfs. `pipes` go to the
+    /// parent where it writes the maps of the user namespace.
+    /// Async-signal-safe.
+    pub(crate) fn run(&self, pipes: &crate::ns_lock::Pipes) -> std::result::Result<(), (u8, Errno, u8)> {
         let m = self.m;
         let one = |(step, e): (u8, Errno)| (step, e, 0);
         // A user namespace first, where the rung needs one (`ns_user`).
         if let Some(u) = &m.user {
-            crate::ns_user::enter_with(u, self.cloned_user).map_err(one)?;
+            crate::ns_user::enter_with(u, self.cloned_user, pipes).map_err(one)?;
         }
         // The lower layer of an overlay is the working directory: the
         // unshare moves it into the new namespace, and a descriptor of the

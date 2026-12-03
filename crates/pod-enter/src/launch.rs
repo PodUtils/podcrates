@@ -195,7 +195,8 @@ pub(crate) fn spawn_with(
         let _ = (sys::close(read_end), sys::close(write_end));
     })?;
     // The two pipes of the maps that the parent writes (`ns_lock`).
-    let maps_pipes = crate::ns_lock::Pipes::of(plan, nested.as_ref()).inspect_err(|_| {
+    let served = crate::ns_lock::Served::of(ns.as_ref(), nested.as_ref());
+    let maps_pipes = crate::ns_lock::Pipes::of(plan, served.as_ref()).inspect_err(|_| {
         let _ = (sys::close(read_end), sys::close(write_end));
         pid_ns.close();
     })?;
@@ -262,7 +263,7 @@ pub(crate) fn spawn_with(
                 Some(Ok(fd)) => fd,
                 None => -1,
             };
-            if let Some(Err((step, e, at))) = own.as_ref().map(crate::ns_own::OwnSteps::run) {
+            if let Some(Err((step, e, at))) = own.as_ref().map(|o| o.run(&maps_pipes)) {
                 report_at(step, e, at);
             }
             // The nested user namespace (`ns_lock`): after each mount, and
@@ -439,7 +440,7 @@ pub(crate) fn spawn_with(
     pid_ns.close();
     // The maps of the nested namespace that the parent writes (`ns_lock`).
     maps_pipes.close_child_ends();
-    maps_pipes.serve(nested.as_ref(), pid);
+    maps_pipes.serve(served.as_ref(), pid);
     maps_pipes.close_parent_ends();
 
     // The parent closes its write end first. Otherwise the read below
