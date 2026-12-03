@@ -11,7 +11,7 @@
 use std::time::Duration;
 
 use iroh::{Endpoint, RelayUrl, Watcher};
-use iroh_relay::http::{ProtocolVersion, RELAY_PATH};
+use iroh_relay::http::{ProtocolVersion, RELAY_RELATIVE_PATH};
 use pod_proxy::authority;
 use pod_tls::Trust;
 use pod_ws::Way;
@@ -19,7 +19,7 @@ use pod_ws::client::ConnectError;
 
 /// The iroh of this build, which the notice names; a test holds it to the
 /// version that the lock builds.
-pub const IROH: &str = "1.4.2";
+pub const IROH: &str = "1.6.0";
 
 /// The bound on the question, the connection included.
 pub const LIMIT: Duration = Duration::from_secs(5);
@@ -43,6 +43,12 @@ fn names_the_version(body: &str) -> bool {
     body.contains("unsupported relay version") || body.contains("relay protocol version")
 }
 
+/// The path of iroh's dial to `relay`: the relay URL's own path, with its
+/// prefix, and `relay` joined onto it.
+fn dial_path(relay: &RelayUrl) -> Result<String, url::ParseError> {
+    relay.join(RELAY_RELATIVE_PATH).map(|url| url.path().to_string())
+}
+
 /// iroh's upgrade to `relay`, offering `versions`, through `way`, with
 /// `relay`'s certificate checked against `trust`, within `limit`.
 pub async fn ask_with(relay: &RelayUrl, versions: &str, trust: &Trust, way: &Way, limit: Duration) -> Answer {
@@ -54,10 +60,14 @@ pub async fn ask_with(relay: &RelayUrl, versions: &str, trust: &Trust, way: &Way
         Err(e) => return Answer::Unknown(e.to_string()),
     };
     let host_header = if port == 443 { host.to_string() } else { authority(host, port) };
+    let path = match dial_path(relay) {
+        Ok(path) => path,
+        Err(e) => return Answer::Unknown(format!("{relay}: {e}")),
+    };
     // No CR or LF in the user agent: it would end the line of its header.
     let agent: String = way.user_agent.chars().filter(|c| !c.is_control()).collect();
     let request = format!(
-        "GET {RELAY_PATH} HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: {agent}\r\nUpgrade: websocket\r\n\
+        "GET {path} HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: {agent}\r\nUpgrade: websocket\r\n\
          Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\
          Sec-WebSocket-Protocol: {versions}\r\n\r\n"
     );
@@ -77,9 +87,16 @@ pub async fn ask_with(relay: &RelayUrl, versions: &str, trust: &Trust, way: &Way
     }
 }
 
+/// The versions that this build's iroh offers, newest first, as iroh's
+/// endpoint offers them (each at or above the oldest).
+pub fn versions() -> String {
+    let all: Vec<&str> = ProtocolVersion::at_least(ProtocolVersion::OLDEST).map(|v| v.to_str()).collect();
+    all.join(", ")
+}
+
 /// [`ask_with`] with this build's versions.
 pub async fn ask(relay: &RelayUrl, trust: &Trust, way: &Way, limit: Duration) -> Answer {
-    ask_with(relay, &ProtocolVersion::all_joined(), trust, way, limit).await
+    ask_with(relay, &versions(), trust, way, limit).await
 }
 
 /// What a client or a node says when `relay` refused this build's iroh,
@@ -91,7 +108,7 @@ pub fn notice(relay: &RelayUrl, words: &str, remedy: &str) -> String {
     format!(
         "{host} refuses the iroh of this binary (iroh {IROH}, the relay protocol {}): \"{words}\". n0's public \
          relays serve the newest iroh only: {remedy}",
-        ProtocolVersion::all_joined()
+        versions()
     )
 }
 
@@ -141,15 +158,23 @@ pub async fn online(
             if now.iter().any(|status| status.is_connected()) {
                 return Ok(());
             }
-            let failed: Vec<RelayUrl> = now
+            // A relay of iroh 1.6 or later says so itself when it takes none
+            // of the versions; an older relay's words come from the question.
+            let failed: Vec<(RelayUrl, Option<String>)> = now
                 .iter()
                 .filter(|status| status.last_error().is_some() && !asked.contains(status.url()))
-                .map(|status| status.url().clone())
+                .map(|status| {
+                    let said = status.is_protocol_incompatible().then(|| status.last_error().map(|e| e.to_string()));
+                    (status.url().clone(), said.flatten())
+                })
                 .collect();
-            for relay in failed {
+            for (relay, incompatible) in failed {
                 asked.push(relay.clone());
-                if let Answer::Refuses(words) = ask(&relay, trust, way, LIMIT).await {
-                    return Err(Offline::Refused(notice(&relay, &words, remedy)));
+                match (ask(&relay, trust, way, LIMIT).await, incompatible) {
+                    (Answer::Refuses(words), _) | (_, Some(words)) => {
+                        return Err(Offline::Refused(notice(&relay, &pod_core::text::one_line(&words), remedy)));
+                    }
+                    _ => {}
                 }
             }
             now = match watcher.updated().await {
@@ -183,6 +208,22 @@ mod tests {
             "--iroh-relay URL",
         ] {
             assert!(said.contains(part), "{part}: {said}");
+        }
+    }
+
+    /// The question offers what iroh's endpoint offers: version 3 first,
+    /// down to the oldest.
+    #[test]
+    fn the_question_offers_each_version_of_iroh_newest_first() {
+        assert_eq!(versions(), "iroh-relay-v3, iroh-relay-v2, iroh-relay-v1");
+    }
+
+    /// The question goes where iroh dials: a relay under a path keeps it.
+    #[test]
+    fn the_question_keeps_the_path_of_the_relay() {
+        for (relay, path) in [("https://r.example", "/relay"), ("https://r.example/prefix/", "/prefix/relay")] {
+            let relay: RelayUrl = relay.parse().unwrap();
+            assert_eq!(dial_path(&relay).unwrap(), path, "{relay}");
         }
     }
 

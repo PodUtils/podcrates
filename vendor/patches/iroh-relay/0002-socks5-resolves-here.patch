@@ -1,6 +1,8 @@
+diff --git a/src/client/socks5.rs b/src/client/socks5.rs
+index 19ab334..f088a7c 100644
 --- a/src/client/socks5.rs
 +++ b/src/client/socks5.rs
-@@ -35,12 +35,17 @@
+@@ -35,12 +35,17 @@ const EXCHANGE_TIMEOUT: Duration = Duration::from_secs(10);
  /// The port of a SOCKS5 proxy whose URL names none.
  pub(super) const DEFAULT_PORT: u16 = 1080;
  
@@ -20,9 +22,11 @@
  /// Where the proxy is asked to go.
  #[derive(Debug, Clone, Copy)]
  pub(super) enum Target<'a> {
+diff --git a/src/client/tls.rs b/src/client/tls.rs
+index ea26f5f..ccd6dbb 100644
 --- a/src/client/tls.rs
 +++ b/src/client/tls.rs
-@@ -239,9 +239,10 @@
+@@ -241,9 +241,10 @@ impl MaybeTlsStreamBuilder {
      }
  
      /// A tunnel to the relay through the SOCKS5 proxy of `proxy_url`, over
@@ -36,7 +40,7 @@
      async fn dial_socks5(
          &self,
          proxy_url: &Url,
-@@ -253,7 +254,17 @@
+@@ -255,7 +256,17 @@ impl MaybeTlsStreamBuilder {
              })
          })?;
          let port = url_port(&self.url).ok_or_else(|| e!(DialError::InvalidTargetPort))?;

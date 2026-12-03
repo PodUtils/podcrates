@@ -1,6 +1,6 @@
 # pod-iroh
 
-The iroh road between two ends: QUIC between Ed25519 keys (iroh 1.4),
+The iroh road between two ends: QUIC between Ed25519 keys (iroh 1.6),
 through an iroh relay (HTTPS on port 443, upgraded to a WebSocket) when UDP
 is refused, and directly when a probe shows that a datagram comes back. A
 session is one QUIC stream that carries the records of the resumable layer
@@ -13,7 +13,7 @@ that a client with an old ticket, or with the node's key alone, finds it.
 
 The base is podssh's `crates/podssh-iroh` (PodUtils/podssh@T-162,
 PodUtils/podssh@T-163, PodUtils/podssh@T-350, PodUtils/podssh@T-445,
-PodUtils/podssh@T-665 and others), with a copy of `iroh-relay` 1.4.2 and
+PodUtils/podssh@T-665 and others), with a copy of `iroh-relay` 1.6.0 and
 podssh's patch in `vendor/` (see "The fork of iroh-relay"). iroh builds with `tls-ring`, so no aws-lc is in the tree
 (`cargo tree -i aws-lc-sys` finds none); the endpoint takes the caller's
 provider all the same. The static probe links it and makes an endpoint with
@@ -144,19 +144,30 @@ both, PodUtils/podssh@T-280).
 
 ## The fork of iroh-relay
 
-- **Upstream**: the crate `iroh-relay` 1.4.2 as crates.io publishes it
+- **Upstream**: the crate `iroh-relay` 1.6.0 as crates.io publishes it
   (SHA-256
-  `ffa03fd9a865148bd5d2f4a617232bcb77cf23956da50ef4f8204d6772f72c79`, the
+  `4fe759bdaf2395995b4ae7411c8a6cd2e80cf52da9bb346cccc743228593d0f6`, the
   `cksum` of the crates.io index), from n0-computer/iroh at
-  `2131f266da11d37700e7afb6b6b59925cdaa7037` (its `.cargo_vcs_info.json`). License: MIT OR Apache-2.0, with the
+  `9432590936f1bb9b7ad6d3933d5584c0da1478fd` (its `.cargo_vcs_info.json`). License: MIT OR Apache-2.0, with the
   BSD-3-Clause notice of the code that it took from Tailscale
   (`LICENSE-BSD3`).
 - **The tree**: `vendor/iroh-relay` is that crate byte for byte (but
   cargo's marker `.cargo-ok`), with the patches of
-  `vendor/patches/iroh-relay/` applied in order: `0001-socks5-proxy.patch`,
-  as podssh carried it at `0370b0b` (`SOURCES`), and
-  `0002-socks5-resolves-here.patch` of podcrates (T-808).
-- **The patch**: the relay dial (`dial_url_proxy`) spoke HTTP `CONNECT`
+  `vendor/patches/iroh-relay/` applied in order. `scripts/check-vendor.py`
+  (CI) compares the two.
+- **0001-socks5-proxy.patch** (podssh's patch at `0370b0b`, `SOURCES`;
+  T-280): the relay dial through a SOCKS5 proxy, and reqwest's feature
+  `socks`. It is in the fork because iroh-relay dials a relay through HTTP
+  `CONNECT` only. The defect without it:
+  `cargo test -p pod-iroh --all-features --test proxy_env socks5` fails (no
+  tunnel within 60 s). The patch no longer changes the debug line of the
+  proxy URL: iroh-relay 1.5.0 masks the password of that URL itself (T-1103).
+- **0002-socks5-resolves-here.patch** (T-808): a `socks5://` proxy gets an
+  address of the relay from the client's resolver. The defect without it:
+  `cargo test -p pod-iroh --all-features --test proxy_env
+  a_socks5_proxy_without_h_gets_the_relay_s_address` fails (plant
+  `iroh-socks5-sends-the-name`).
+- **What the patches do**: the relay dial (`dial_url_proxy`) spoke HTTP `CONNECT`
   only. A `socks5://` or `socks5h://` proxy gets the exchange of RFC 1928,
   with no TLS of its own: for `socks5h://` the relay's name with the
   address type 3, for `socks5://` an address of the relay from the
@@ -174,9 +185,12 @@ both, PodUtils/podssh@T-280).
   compare its SHA-256 with the `cksum` of that version in
   `https://index.crates.io/ir/oh/iroh-relay`, and unpack it into
   `vendor/iroh-relay` (remove `.cargo-ok`). Run
-  `git apply --directory=vendor/iroh-relay vendor/patches/iroh-relay/*.patch`.
-  When a hunk applies with an offset, make that patch again from the
-  unpacked crate, so that each patch applies with no offset. Move the
+  `git apply --directory=vendor/iroh-relay vendor/patches/iroh-relay/*.patch`,
+  and write the version and the SHA-256 in `FORKS` of
+  `scripts/check-vendor.py`. When a hunk applies with an offset, make that
+  patch again from the unpacked crate, so that each patch applies with no
+  offset. Run the command of each patch on the crate with no patch: drop a
+  patch only when its command passes. Move the
   ranges of `iroh` and `iroh-dns` in this crate, and run
   `cargo update -p iroh -p iroh-relay`. An iroh that asks for another
   iroh-relay leaves the patch unused: cargo says so, and the SOCKS5 test of
@@ -184,7 +198,7 @@ both, PodUtils/podssh@T-280).
 
 ## Tests
 
-`cargo test -p pod-iroh --all-features`: 72 tests, each with its name of
+`cargo test -p pod-iroh --all-features`: 76 tests, each with its name of
 the source. The unit tests: the credentials of a proxy, the probe of UDP
 against iroh's relay server, the arms of QUIC, the record and its checks,
 the choice of a server of pkarr, the notice of a refused version.
