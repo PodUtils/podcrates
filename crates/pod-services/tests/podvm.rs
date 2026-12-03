@@ -429,7 +429,7 @@ fn the_gvisor_release_pins_runsc_and_gvisor_bin_for_each_host() {
         // The mirror of a release of podcrates (T-1905, C1076): the same
         // bytes, under the name of the release.
         let mirror = g.endpoint(&format!("mirror-{host}")).unwrap();
-        let path = format!("/PodUtils/podcrates/releases/download/v0.89.0/gvisor-20261102.0-{arch}.tar.bz2");
+        let path = format!("/PodUtils/podcrates/releases/download/v0.88.0/gvisor-20261102.0-{arch}.tar.bz2");
         assert_eq!((mirror.host(), mirror.path()), ("github.com", Some(path.as_str())));
         for member in members.iter() {
             let fact = format!("{host}-{}", member.replace(['/', '_'], "-"));

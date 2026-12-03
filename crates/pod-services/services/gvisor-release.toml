@@ -9,10 +9,10 @@
 # image in the sandbox; the pinned fetch of pod-release (`tool`, T-977)
 # fetches the archive and keeps the members of the fact members, each by
 # its SHA-256 (PodUtils/podvm#604). The shim of containerd is not a member.
-# Each release of podcrates from v0.89.0 carries each archive unchanged as
+# Each release of podcrates from v0.88.0 carries each archive unchanged as
 # gvisor-20261102.0-ARCH.tar.bz2 and gVisor's LICENSE as
 # gvisor-20261102.0.LICENSE (T-1905, call C1076): the endpoints mirror-ARCH
-# name the assets of the tag v0.89.0, a second URL for Asset::mirror on a
+# name the assets of the tag v0.88.0, a second URL for Asset::mirror on a
 # host whose way out allows github.com and not storage.googleapis.com.
 id = "gvisor-release"
 kind = "tool"
@@ -40,7 +40,7 @@ name = "mirror-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podcrates/releases/download/v0.89.0/gvisor-20261102.0-x86_64.tar.bz2"
+path = "/PodUtils/podcrates/releases/download/v0.88.0/gvisor-20261102.0-x86_64.tar.bz2"
 source = { ruling = "PodUtils/podcrates docs/decisions.md, call C1076: the release workflow publishes the archive of archive-amd64 unchanged, after a check of its SHA-256 and its length", read = 2026-12-03, note = "the same bytes as archive-amd64: the facts archive-amd64-sha256 and archive-amd64-bytes pin it" }
 
 [[endpoint]]
@@ -48,7 +48,7 @@ name = "mirror-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podcrates/releases/download/v0.89.0/gvisor-20261102.0-aarch64.tar.bz2"
+path = "/PodUtils/podcrates/releases/download/v0.88.0/gvisor-20261102.0-aarch64.tar.bz2"
 source = { ruling = "PodUtils/podcrates docs/decisions.md, call C1076: the release workflow publishes the archive of archive-arm64 unchanged, after a check of its SHA-256 and its length", read = 2026-12-03, note = "the same bytes as archive-arm64: the facts archive-arm64-sha256 and archive-arm64-bytes pin it" }
 
 [[endpoint]]

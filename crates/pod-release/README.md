@@ -188,9 +188,9 @@ let runsc = Tool::new("gvisor", "20261102.0").asset(
         .member("runsc", RUNSC_SHA256)
         .member("gvisor-bin/gvisor_sentry", SENTRY_SHA256)
         // Optional: tried after the first URL. Each release of podcrates from
-        // v0.89.0 carries the archive (the endpoints mirror-ARCH of the
+        // v0.88.0 carries the archive (the endpoints mirror-ARCH of the
         // service gvisor-release of pod-services).
-        .mirror("https://github.com/PodUtils/podcrates/releases/download/v0.89.0/gvisor-20261102.0-x86_64.tar.bz2"),
+        .mirror("https://github.com/PodUtils/podcrates/releases/download/v0.88.0/gvisor-20261102.0-x86_64.tar.bz2"),
 );
 let fetcher = pod_release::fetch::Fetcher::new(client); // the consumer's pod_proxy::Client
 let installed = tool::fetch(&fetcher, &runsc, &store.join("tools"), &Limits::default()).await?;

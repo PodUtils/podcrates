@@ -29,13 +29,14 @@ permissions:
   contents: read
 
 # The plants run in shards: one job ran each plant in turn and passed its
-# limit of 60 minutes. scripts/plant-shard.py keeps each group in one shard
-# and gives each shard about the same count.
+# limit. scripts/plant-shard.py keeps each group in one shard and gives each
+# shard about the same count; a shard of a heavy group (relay) needs more
+# than 60 minutes, so the limit is 90 (T-1871).
 jobs:
   plants:
     name: plants (shard ${{ matrix.shard }} of 8)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

@@ -18849,9 +18849,9 @@ cargo test -p pod-services --all-features
 
 ## Done
 
-2026-12-03, commit `5bfe962`. `release.yml` has the step "The archives of gVisor" before the assets of podlab, in each run (the dry run too): an inline Python of the standard library reads `gvisor-release.toml` (`tomllib`) and gives the URL, the SHA-256, the length and the name of three files; `curl` (through `scripts/retry.sh`) fetches each into `dist/`, and a SHA-256 or a length that is not the fact's fails the run. The files are `gvisor-20261102.0-x86_64.tar.bz2`, `gvisor-20261102.0-aarch64.tar.bz2` and `gvisor-20261102.0.LICENSE`; the release index and `SHA256SUMS` take `gvisor-*`, so `pod-release sums --all`, the signature and `pod-release verify --all` on the tag cover them, and Publish sends `dist/*`. `gvisor-release` has the endpoints `mirror-amd64` and `mirror-arm64` (`github.com/PodUtils/podcrates/releases/download/v0.89.0/...`, call C1076) and `licence-file` (gVisor's `LICENSE` at `release-20261102.0`, 14110 bytes, SHA-256 `0fbab5c5...`, with an `http-sha256` watch). The README of `pod-release` shows `Asset::mirror` with the URL of the asset. Proved: the step, taken out of the workflow by PyYAML, ran here with `shellcheck` clean, fetched the three files and matched each pin; `scripts/release-index.py` takes the three names; `check-workflows.py` passes; `cargo test -p pod-services --all-features` passes (the test of `gvisor-release` checks the mirror and licence endpoints); `pod-services-watch --service gvisor-release` holds 3 of 3. Not verified: a run of `release.yml` on GitHub (the lead dispatches the dry run). The watch of the mirror endpoints waits for the tag (T-1935).
+2026-12-03, commit `5bfe962`. `release.yml` has the step "The archives of gVisor" before the assets of podlab, in each run (the dry run too): an inline Python of the standard library reads `gvisor-release.toml` (`tomllib`) and gives the URL, the SHA-256, the length and the name of three files; `curl` (through `scripts/retry.sh`) fetches each into `dist/`, and a SHA-256 or a length that is not the fact's fails the run. The files are `gvisor-20261102.0-x86_64.tar.bz2`, `gvisor-20261102.0-aarch64.tar.bz2` and `gvisor-20261102.0.LICENSE`; the release index and `SHA256SUMS` take `gvisor-*`, so `pod-release sums --all`, the signature and `pod-release verify --all` on the tag cover them, and Publish sends `dist/*`. `gvisor-release` has the endpoints `mirror-amd64` and `mirror-arm64` (`github.com/PodUtils/podcrates/releases/download/v0.88.0/...`, call C1076) and `licence-file` (gVisor's `LICENSE` at `release-20261102.0`, 14110 bytes, SHA-256 `0fbab5c5...`, with an `http-sha256` watch). The README of `pod-release` shows `Asset::mirror` with the URL of the asset. Proved: the step, taken out of the workflow by PyYAML, ran here with `shellcheck` clean, fetched the three files and matched each pin; `scripts/release-index.py` takes the three names; `check-workflows.py` passes; `cargo test -p pod-services --all-features` passes (the test of `gvisor-release` checks the mirror and licence endpoints); `pod-services-watch --service gvisor-release` holds 3 of 3. Not verified: a run of `release.yml` on GitHub (the lead dispatches the dry run). The watch of the mirror endpoints waits for the tag (T-1935).
 
-# T-1935: `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0
+# T-1935: `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.88.0
 
 **Source:** T-1905 (call C1076), a finding.
 **Category:** chore
@@ -18863,7 +18863,7 @@ cargo test -p pod-services --all-features
 ## Problem
 
 The endpoints `mirror-amd64` and `mirror-arm64` of `gvisor-release` name
-the assets of the release `v0.89.0` of podcrates. The tag does not exist
+the assets of the release `v0.88.0` of podcrates. The tag does not exist
 yet, so the endpoints have no watch: a watch now fails each run of
 `services.yml`. With no watch, a release that does not carry the archives
 or carries other bytes is not seen.
@@ -18878,11 +18878,11 @@ or carries other bytes is not seen.
 
 ## Approach
 
-When the release `v0.89.0` exists, add a watch `http-sha256` for each
+When the release `v0.88.0` exists, add a watch `http-sha256` for each
 mirror endpoint, with the facts `archive-ARCH-sha256` and
 `archive-ARCH-bytes`. Run it once by hand; if the watch does not follow the
 redirect, fix the watch in `pod-services-watch`. Blocked until the tag
-`v0.89.0` exists.
+`v0.88.0` exists.
 
 ## Prove
 
@@ -18892,7 +18892,7 @@ cargo run -q -p pod-services-watch -- --service gvisor-release
 
 ## Blocker
 
-The release `v0.89.0` of podcrates (the lead makes it): the endpoints name
+The release `v0.88.0` of podcrates (the lead makes it): the endpoints name
 its assets. The tag unblocks the entry.
 
 # T-1906: `pod-release`: the pinned fetch of a tool does not resume a broken download

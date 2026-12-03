@@ -8234,3 +8234,39 @@ exit 0; `cargo test -p pod-proxy --all-features --test https_proxy` (5
 tests), `cargo test -p pod-relay --all-features --test
 reverse_https_proxy` (4 tests) and the two unit tests of `echo`: each
 passes.
+
+# T-1871: `plants.yml`: shard 1 of 8 meets its limit of 60 minutes
+
+**Source:** `plants` 47020293964 at `5feaacd` (2026-12-03): shard 1 was cancelled at 60 minutes; shard 2 missed `enter-userns-no-maps` on its words alone (fixed in `e85ae2a`).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`plant-shard.py` balances the count of plants, not their time. A group
+stays in one shard, and a heavy group (the plants of `pod-relay` build and
+run the relay tests each time) fills shard 1 past 60 minutes even with 8
+shards (T-1865).
+
+## Premise
+
+- Read: the jobs of 47020293964 (shards 3 to 7 ended in 19 to 54 minutes;
+  shard 1 was cancelled at 60).
+
+## Approach
+
+1. The limit of a shard is 90 minutes.
+2. Then a balance by the measured time of each group, as
+   `scripts/ci/test-shard.py` balances the nightly (T-938), when a run
+   gives the times.
+
+## Prove
+
+```sh
+python3 -I scripts/check-workflows.py
+```
+
+The next run of `plants.yml` passes each shard.
