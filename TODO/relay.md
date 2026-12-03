@@ -14387,6 +14387,29 @@ The ask: while `spawn::start` waits for the exec, poll the exec pipe and the lis
 cargo test -p pod-hold --all-features spawn
 ```
 
+The plant `hold-spawn-listener-not-polled` is caught.
+
+## Done
+
+2026-12-03, commit a7db7a37. `spawn::start` polls the exec pipe and the
+listener together until the `execve` ends (`exec_errno_answered`). It
+answers each stopped call of the child before the `execve`: the kernel
+runs `close` (`SECCOMP_USER_NOTIF_FLAG_CONTINUE`), each other call fails
+with `EPERM`, after a check of the id (`SECCOMP_IOCTL_NOTIF_ID_VALID`).
+The pipe comes first: a call after its end is a call of the program, for
+the caller. The child closes its copy of the listener with `close_range`
+(not a stopped call): a child whose parent dies in the wait gets `ENOSYS`
+and does not wait for ever. `listen::receive` is the one
+`SECCOMP_IOCTL_NOTIF_RECV` of the crate. Test:
+`spawn::tests::spawn_answers_each_stopped_call_of_the_child_before_its_execve`
+(a stand-in for an emulator of `execve` closes a descriptor and opens a
+socket, then runs `/bin/true`; a time limit of 20 s). Before the fix it
+failed by its time limit; after it, `cargo test -p pod-hold --all-features
+spawn`: 3 passed in the unit tests, and each test of `tests/hold.rs` and
+`tests/veth.rs` passed (as root on Linux 6.18, with a seccomp listener).
+The plant `hold-spawn-listener-not-polled` is caught (FAILED by the time
+limit).
+
 # T-2044: The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1)
 
 **Source:** PodUtils/podnet#819 (COORD-151 of podnet, ask 1, podnet@T-368, the ruling "Shared code"; author COLLABORATOR).
