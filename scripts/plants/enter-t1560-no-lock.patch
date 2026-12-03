@@ -1,19 +1,18 @@
 diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
-index 88746f0..66550e7 100644
 --- a/crates/pod-enter/src/ns_lock.rs
 +++ b/crates/pod-enter/src/ns_lock.rs
-@@ -147,7 +147,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
-         let ids = userns_ids(plan)?;
-         let child = Some(Maps::with_inside(ids, ids.0, ids.1));
-         let lock = Nested { child, parent_lines: None, mount: true, host_root: false, ids: false };
+@@ -158,7 +158,7 @@
+             false => (Maps::with_inside(ids, ids.0, ids.1), false),
+         };
+         let lock = Nested { child: Some(child), fork, parent_lines: None, mount: true, host_root: false, ids: false };
 -        return Ok((ids.0 == 0).then_some(lock));
 +        return Ok(false.then_some(lock));
      }
      // Ids that the kernel cannot map are refused for each caller, not only
      // for uid 0.
-@@ -162,7 +162,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
-         let maps = Maps::of_caller_inside(ids);
-         return Ok(Some(Nested { child: Some(maps), parent_lines: None, mount: own, host_root: false, ids: true }));
+@@ -175,7 +175,7 @@
+             Nested { child: Some(maps), fork: false, parent_lines: None, mount: own, host_root: false, ids: true };
+         return Ok(Some(nested));
      }
 -    if !own {
 +    if true || !own {

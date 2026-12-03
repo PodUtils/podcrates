@@ -1,9 +1,9 @@
 --- a/crates/pod-relay/src/reverse/tcp.rs
 +++ b/crates/pod-relay/src/reverse/tcp.rs
-@@ -49,7 +49,7 @@
+@@ -52,7 +52,7 @@
      timeout: Duration,
      sshd: bool,
- ) -> Result<Stream, String> {
+ ) -> Result<Prefixed<Stream>, String> {
 -    let unix = super::unix_target::unix_path(host);
 +    let unix: Option<&str> = None;
      let stream = match unix {
