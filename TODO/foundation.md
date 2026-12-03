@@ -5345,7 +5345,7 @@ cargo test -p pod-ws --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5353,7 +5353,7 @@ cargo test -p pod-ws --all-features
 
 ## Premise
 
-- Read: the ask; `crates/pod-broker/src/deny.rs` (303 lines). `crates/pod-broker/src/deny.rs:146` says "pub fn fixed() -> DenyList {". The module uses `pod_core` and `crate::target::{Host, parse_host}` alone. `check_ip` checks the IPv4 address inside a mapped, compatible, NAT64 or 6to4 address against the IPv4 nets, but no mode denies these IPv6 nets whole.
+- Read: the ask; crates/pod-broker/src/deny.rs at `ffb4243d` (303 lines; line 146 says "pub fn fixed() -> DenyList {"; the module is `crates/pod-core/src/deny/` now). The module uses `pod_core` and `crate::target::{Host, parse_host}` alone. `check_ip` checks the IPv4 address inside a mapped, compatible, NAT64 or 6to4 address against the IPv4 nets, but no mode denies these IPv6 nets whole.
 - `pod-proxy` cannot take a type of `pod-broker`: `pod-broker` depends on `pod-proxy` (`crates/pod-broker/Cargo.toml`). T-2042 needs the list in a lower crate.
 
 ## Approach
@@ -5367,6 +5367,40 @@ cargo test -p pod-ws --all-features
 ```sh
 cargo test -p pod-core --all-features deny
 cargo test -p pod-broker --all-features
+```
+
+## Done
+
+2026-12-03, commits `55bde451`, `5b75a278` and `8ec580cb`. `pod_core::deny` (`crates/pod-core/src/deny/`) holds `DenyList`, `Net`, `NameRule`, `check_port`, `plain`, the fixed tables and the strict read of a host (`Host`, `parse_host`, `Bad`); it adds no dependency to `pod-core` and builds with no default feature. `pod-broker` re-exports the module as `pod_broker::deny` and the host as `pod_broker::target::{Host, parse_host, Bad}`: its callers do not change. The mode: `DenyList::embedded_v4()` denies `::ffff:0:0/96` (`fixed:mapped`), `64:ff9b::/96` and `64:ff9b:1::/48` (`fixed:nat64`) whole; after `fixed()` (`extend`), a fixed net inside one of them keeps its own rule. `check_ip` checks an address as it is too, so that a net of IPv4-mapped addresses holds one. T-2042: `pod-proxy` has no copy of the list; it implements `Screen` for `DenyList`, so `Dialer::with_screen(Arc::new(list))` takes the list (call C1180). The copy of `Net` in `pod-warp` is T-2220; the deny file reader joins T-2160. Tests: `crates/pod-core/tests/deny.rs` (the tests moved from `pod-broker`, and the table test `the_nets_that_carry_an_ipv4_address_are_denied_whole`), `deny::tests` (3), `screen::tests::screen_the_deny_list_of_pod_core_is_a_check`. `cargo test -p pod-core -p pod-broker -p pod-proxy --all-features`: 557 passed, 0 failed. The plant `core-deny-nat64-dropped` (the mode with no `64:ff9b::/96`) fails the table test at `64:ff9b::808:808`.
+
+# T-2220: `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it
+
+**Source:** T-2041 (a finding of its move: `codegraph.py similar` gives the two nets as twins).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_warp::rules::matcher::Net` reads `ADDR/PREFIX` and tells whether a net holds an address, as `pod_core::deny::Net` does. The two copies differ: the copy of `pod-warp` takes an address in brackets, keeps the bits after the prefix, holds an IPv4-mapped address as its IPv4 address, and has public fields and `Display`. A fix of one copy does not go to the other. `pod-warp` could not take the net of `pod-broker`; T-2041 moves it to `pod-core`.
+
+## Premise
+
+- Read: `crates/pod-warp/src/rules/matcher.rs:133` says "pub struct Net {" (with `in_cidr` and `load_nets` in the same file); `crates/pod-core/src/deny/net.rs:10` says "pub struct Net {".
+- Not measured: the users of `pod_warp::rules::Net` in podnet (`warp proxy --rules`).
+
+## Approach
+
+1. Give `pod_core::deny::Net` the reads `addr()` and `prefix()` and `Display` (`ADDR/PREFIX`).
+2. `pod-warp` reads a `cidr` rule with it: the brackets are taken away before, and the error becomes a `Failure` of the stage `Warp`. `RuleMatch::matches` keeps its read of an IPv4-mapped address (`to_canonical`). `pod_warp::rules::Net` becomes a re-export; `in_cidr` uses the net or goes.
+3. The tests of the rules of `pod-warp` pass with no change.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features rules
 ```
 
 # T-2160: the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open
@@ -5385,12 +5419,13 @@ T-2058 makes each reader of `pod_core::files` open with no wait and check the op
 ## Premise
 
 - Read: `crates/pod-relay/src/grant/mod.rs:88` says "let meta = std::fs::metadata(path)" (a check of the path, then a second open); `crates/pod-cloudflare/src/config.rs:80` says "std::fs::read_to_string(path)"; `crates/pod-oci/src/credentials.rs:164` says "std::fs::read_to_string(path)".
+- Read: `crates/pod-core/src/deny/mod.rs:151` (`DenyList::read`, the deny file of a host, moved from `pod-broker` by T-2041) says "let size = std::fs::metadata(path)" and then opens the path again with `read_to_string`: the same check of the path and second open as `grant::read_file`.
 - Not measured: the hang of each (a test with `mkfifo` gives it).
 
 ## Approach
 
 1. A secret file (the credentials of `pod-cloudflare` and of `pod-oci`) takes `pod_core::files::read_secret`, or `read_own_bytes` when others may read it.
-2. A public file that a user names (a grant, a config) takes one public reader of `pod-core` that opens with no wait, checks the open file and reads up to a bound; search for it first (`codegraph.py similar`).
+2. A public file that a user names (a grant, a config, the deny file of `DenyList::read`) takes one public reader of `pod-core` that opens with no wait, checks the open file and reads up to a bound; search for it first (`codegraph.py similar`).
 3. Tests: a FIFO with no writer at each path is refused under a time limit.
 
 ## Prove

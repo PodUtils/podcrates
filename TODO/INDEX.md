@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1301 entries: 215 open, 34 partial, 9 blocked, 1043 done.**
+**1302 entries: 215 open, 34 partial, 9 blocked, 1044 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 294 | 317 |
-| P2 | 97 | 10 | 6 | 548 | 661 |
-| P3 | 107 | 12 | 3 | 199 | 321 |
-| **All** | 215 | 34 | 9 | 1043 | 1301 |
+| P2 | 96 | 10 | 6 | 549 | 661 |
+| P3 | 108 | 12 | 3 | 199 | 322 |
+| **All** | 215 | 34 | 9 | 1044 | 1302 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1294,7 +1294,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1979](upkeep.md) | P1 | S | M5 | defect | done | `pod-enter`: two unit tests share one scratch directory, and `ci` fails at random |
 | [T-2030](roads.md) | P3 | M | M4 | feature | open | `pod-iroh`: QUIC datagrams beside the session's stream, named in the layer's features, when podssh's measure asks (PodUtils/podssh#387) |
 | [T-2040](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
-| [T-2041](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: the deny list of addresses and names with no broker, with a mode that denies each IPv4-mapped and NAT64 net (PodUtils/podnet#816, ask 1) |
+| [T-2041](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: the deny list of addresses and names with no broker, with a mode that denies each IPv4-mapped and NAT64 net (PodUtils/podnet#816, ask 1) |
 | [T-2042](transport.md) | P1 | S | M1 | feature | done | `pod-proxy`: a check of each resolved address before the connect of a `Dialer` (PodUtils/podnet#816, ask 2) |
 | [T-2043](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4) |
 | [T-2044](relay.md) | P3 | M | M2 | feature | open | The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1) |
@@ -1347,4 +1347,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
 | [T-2180](relay.md) | P2 | S | M2 | defect | open | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
+| [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |
 | [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |

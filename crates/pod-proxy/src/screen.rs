@@ -29,6 +29,13 @@ impl<F: Fn(IpAddr) -> Option<String> + Send + Sync> Screen for F {
     }
 }
 
+/// The deny list of `pod-core` is a check: `with_screen(Arc::new(DenyList::fixed()))`.
+impl Screen for pod_core::deny::DenyList {
+    fn check(&self, ip: IpAddr) -> Option<String> {
+        self.check_ip(ip).map(str::to_string)
+    }
+}
+
 /// The rule that denies `ip`: the address as it is, then the IPv4 address
 /// of an IPv4-mapped one, so that rules of IPv4 alone hold for that form.
 pub(crate) fn rule(screen: &dyn Screen, ip: IpAddr) -> Option<String> {
@@ -96,5 +103,21 @@ mod tests {
         assert_eq!(e.to_string(), "each address of evil.test is denied: 2 addresses (127.0.0.1, ::1): loopback");
         assert_eq!(allowed(None, "x", vec![a("127.0.0.1:1")]).unwrap(), [a("127.0.0.1:1")]);
         assert!(allowed(Some(&loopback), "x", Vec::new()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn screen_the_deny_list_of_pod_core_is_a_check() {
+        use pod_core::deny::DenyList;
+        let a = |s: &str| s.parse::<SocketAddr>().unwrap();
+        let mut list = DenyList::fixed();
+        let addrs = || vec![a("127.0.0.1:1"), a("[64:ff9b::808:808]:1"), a("[::ffff:8.8.8.8]:1"), a("8.8.8.8:1")];
+        let mut refused = Vec::new();
+        assert_eq!(keep(Some(&list), addrs(), &mut refused).len(), 3);
+        assert_eq!(refused, [(a("127.0.0.1:1").ip(), "fixed:loopback".to_string())]);
+        list.extend(&DenyList::embedded_v4());
+        refused.clear();
+        assert_eq!(keep(Some(&list), addrs(), &mut refused), [a("8.8.8.8:1")]);
+        let rules: Vec<&str> = refused.iter().map(|(_, rule)| rule.as_str()).collect();
+        assert_eq!(rules, ["fixed:loopback", "fixed:nat64", "fixed:mapped"]);
     }
 }

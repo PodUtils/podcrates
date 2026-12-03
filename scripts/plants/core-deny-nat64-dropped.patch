@@ -1,0 +1,13 @@
+diff --git a/crates/pod-core/src/deny/mod.rs b/crates/pod-core/src/deny/mod.rs
+index 049f3236..e7eb127e 100644
+--- a/crates/pod-core/src/deny/mod.rs
++++ b/crates/pod-core/src/deny/mod.rs
+@@ -51,7 +51,7 @@ pub const FIXED_NETS: &[(&str, &str)] = &[
+ /// (RFC 6052, RFC 8215). A router that has no IPv4 path of its own denies
+ /// them whole, so that no IPv4 host is reached through IPv6.
+ pub const EMBEDDED_V4_NETS: &[(&str, &str)] =
+-    &[("::ffff:0:0/96", "mapped"), ("64:ff9b::/96", "nat64"), ("64:ff9b:1::/48", "nat64")];
++    &[("::ffff:0:0/96", "mapped"), ("64:ff9b:1::/48", "nat64")];
+ 
+ /// The fixed denies of a name: the names of the metadata services and of
+ /// loopback. A `*.` rule holds each name below it.

@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1301 entries: 215 open, 34 partial, 9 blocked, 1043 done.
+`TODO/INDEX.md` holds 1302 entries: 215 open, 34 partial, 9 blocked, 1044 done.
 
 ## State
 
@@ -72,7 +72,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the release `v0.89.0`. Then the other asks of that triage, in this
-order: T-2041, T-2052, T-2053, T-2054, T-2056, T-2047,
+order: T-2052, T-2053, T-2054, T-2056, T-2047,
 T-2066, T-2062, T-2063, T-2065, T-2046, T-2050, T-2051, T-2064, T-2180
 (PodUtils/podssh#388); then the P3 asks T-2181, T-2160,
 T-2043, T-2059, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,

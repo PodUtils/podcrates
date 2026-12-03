@@ -1,15 +1,6 @@
 //! The strict reading of a target: one host, one port and one path, or 400.
 
-use pod_broker::target::{Host, normal_path, parse_absolute, parse_authority, parse_host};
-
-#[test]
-fn an_ip_in_another_spelling_is_refused() {
-    for bad in ["2130706433", "0x7f000001", "0177.0.0.1", "0x7f.0.0.1", "127.1", "127.0.1", "010.0.0.1", "1.2.3.4.5"] {
-        assert!(parse_host(bad).is_err(), "{bad}");
-    }
-    assert_eq!(parse_host("169.254.169.254"), Ok(Host::Ip("169.254.169.254".parse().unwrap())));
-    assert_eq!(parse_host("a1.0x10.example"), Ok(Host::Name("a1.0x10.example".into())));
-}
+use pod_broker::target::{Host, normal_path, parse_absolute, parse_authority};
 
 #[test]
 fn an_authority_is_host_and_port_with_v6_in_brackets() {

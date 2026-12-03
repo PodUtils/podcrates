@@ -988,7 +988,7 @@ path of `/tmp`, with mode 0600 set after the bind.
 
 ## Premise
 
-- Read (this tree): `crates/pod-broker/src/target.rs:187-189`:
+- Read (this tree): `crates/pod-broker/src/target.rs:92-94`:
   `parse_absolute` refuses a target in origin form ("a proxy takes a
   request-target in absolute form"). `crates/pod-broker/README.md:291`
   lists that 400. They agree with the review.

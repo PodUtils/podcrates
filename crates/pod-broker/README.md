@@ -185,7 +185,7 @@ policy keeps the rule, `JobInfo::flagged` and the control answer
 | `Policy`, `Mode`, `Rule` | the policy of a job, version 1: `from_json`, `from_toml`, `from_value`, `read` (TOML for `.toml`, else JSON), `compile` |
 | `Compiled`, `Verdict` | a checked policy: `verdict(target, path)` gives `Allow(rule)`, `PathsOnly` or `Deny(rule)`; `allows_path` for a TLS end |
 | `Compiled::no_rule(target)`, `NoRule` | why no rule allows a target: `Host`, `Port(ports)` (the ports that the rules of the host take) or `Path`; `NoRule::words(target)` is the text of the 403 (T-609) |
-| `DenyList` | nets, addresses and names: `fixed()`, `host_addresses(..)`, `parse(text, prefix)`, `read(path)`, `check_ip`, `check_name`, `check_host`; `deny::check_port` |
+| `DenyList` | nets, addresses and names: `fixed()`, `embedded_v4()`, `host_addresses(..)`, `parse(text, prefix)`, `read(path)`, `check_ip`, `check_name`, `check_host`; `deny::check_port`. The module is `pod_core::deny`, re-exported as `deny`; `target::{Host, parse_host}` are of the same module |
 | `target::{parse_host, parse_authority, parse_absolute, normal_path}` | the strict reading of a target (400 on an ambiguous one) |
 | `Broker::new(settings, resolve, dial)` | a broker; `with_audit`, `with_tunnel_end` |
 | `Broker::load(Load)`, `drop_job(job)`, `list()` | the jobs; `Load { job, token: Token, ttl, policy }`, `JobInfo` |
