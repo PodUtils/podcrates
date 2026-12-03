@@ -51,7 +51,8 @@ async fn measure(link: Link, keys: usize, every: Duration) -> Measured {
     let dial = road.near.connect(road.far_addr(), pod_iroh::ALPN);
     let connection = tokio::time::timeout(limit(), dial).await.expect("a connection in time").expect("a connection");
     let stream = pod_iroh::open_session(&connection).await.expect("a session's stream");
-    let start = client::start(stream, Ask::New, Settings::default(), &mut OsEntropy);
+    let mut entropy = OsEntropy;
+    let start = client::start(stream, Ask::New, Settings::default(), &mut entropy);
     let session = tokio::time::timeout(limit(), start).await.expect("the handshake in time").expect("the handshake");
     assert!(matches!(session.found(), Found::Layer { .. }), "{:?}", session.found());
     let (app, app_end) = tokio::io::duplex(PIPE);

@@ -99,7 +99,10 @@ impl Forwarder {
     }
 
     pub fn counts(&self) -> Counts {
-        Counts { passed: self.tally.passed.load(Ordering::Relaxed), dropped: self.tally.dropped.load(Ordering::Relaxed) }
+        Counts {
+            passed: self.tally.passed.load(Ordering::Relaxed),
+            dropped: self.tally.dropped.load(Ordering::Relaxed),
+        }
     }
 }
 
@@ -153,7 +156,7 @@ async fn up(
     out: mpsc::UnboundedSender<Held>,
 ) {
     let mut buf = vec![0u8; MAX_DATAGRAM];
-    for n in 0u64.. {
+    for n in 0..u64::MAX {
         let Ok((len, from)) = front.recv_from(&mut buf).await else { return };
         *near.lock().unwrap_or_else(PoisonError::into_inner) = Some(from);
         pass(&link, &tally, 0, n, &buf[..len], &out);
@@ -162,7 +165,7 @@ async fn up(
 
 async fn down(back: Arc<UdpSocket>, link: Link, tally: Arc<Tally>, out: mpsc::UnboundedSender<Held>) {
     let mut buf = vec![0u8; MAX_DATAGRAM];
-    for n in 0u64.. {
+    for n in 0..u64::MAX {
         // A refused send of before comes back as an error of a read: the
         // next datagram still comes.
         let Ok(len) = back.recv(&mut buf).await else { continue };
@@ -379,6 +382,9 @@ mod tests {
         assert_eq!(summary.max, Duration::from_millis(100));
         assert_eq!(Summary::of(&[]), None);
         let one = Summary::of(&[Duration::from_millis(7)]).expect("a summary");
-        assert_eq!((one.p50, one.p95, one.max), (Duration::from_millis(7), Duration::from_millis(7), Duration::from_millis(7)));
+        assert_eq!(
+            (one.p50, one.p95, one.max),
+            (Duration::from_millis(7), Duration::from_millis(7), Duration::from_millis(7))
+        );
     }
 }
