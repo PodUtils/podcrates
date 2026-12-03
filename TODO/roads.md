@@ -2773,6 +2773,62 @@ cargo test -p pod-egress --all-features --lib wisp
 - `cargo test -p pod-egress --all-features`: each target passes. Clippy:
   clean.
 
+# T-1978: `pod-egress`: the Wisp stand-in registers a connection after its CONTINUE, so `Stand::end_all` can miss it and `wisp_more` fails on a busy runner
+
+**Source:** `ci` run 47128586604 at `551e554` (push, 2026-12-03), job `test` (144331707173), `cargo test -p pod-egress --all-features --test wisp_more`.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The job `test` of `ci` run 47128586604 failed:
+
+```text
+thread 'a_reopening_road_opens_a_new_connection_on_the_next_dial_after_the_end'
+panicked at crates/pod-egress/tests/wisp_more.rs:95:9:
+the end of both connections: not within 30s
+test result: FAILED. 4 passed; 1 failed
+```
+
+Line 95 is the `until` after `stand.end_all()`. The push changed no file
+of `pod-egress`. The full local check of the same tree passed. CI runs the
+tests as a normal user, on a busy runner.
+
+## Premise
+
+- Read: the log of the job 144331707173 (`gh api`).
+- Read: `crates/pod-egress/src/standin/wisp.rs` (`serve`): the stand-in
+  sends its CONTINUE on stream 0, then adds the connection to `conns`.
+  `Stand::end_all` closes only the connections in `conns`.
+- Read: `crates/pod-egress/src/wisp/handshake.rs`: `Wisp::connect`
+  returns when the CONTINUE on stream 0 comes. So the test can call
+  `end_all` before the stand-in task adds the `plain` connection. Then
+  `plain` stays open, and the `until` fails after 30 s.
+- Read: the Wisp client reads its upgrade with `pod-ws`, not with
+  `pod_core::http1::Exact` or `read_head_exact`; the change of the push is
+  not in the path of this test.
+- Not measured yet: the failure on this host under load.
+
+## Approach
+
+1. Reproduce: a pause in the stand-in between the CONTINUE and the
+   registration makes the test fail at each run.
+2. The stand-in adds the connection to `conns` before it sends its
+   CONTINUE on stream 0: a client that holds an open connection is then
+   always in `conns`.
+3. The test keeps what it proves: both connections end after `end_all`,
+   and the next dial opens a third connection.
+
+## Prove
+
+```sh
+cargo test -p pod-egress --all-features --test wisp_more
+cargo clippy -p pod-egress --all-targets --all-features -- -D warnings
+```
+
 # T-1528: `pod-egress`: a wait for the answer of a VLESS server that does not delay a protocol where the client speaks first (PodUtils/podnet#782, ask 5)
 
 **Source:** PodUtils/podnet#782 (COORD-137 of podnet), ask 5; PodUtils/podnet@T-127; author MEMBER
