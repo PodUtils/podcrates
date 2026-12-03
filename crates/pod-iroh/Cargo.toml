@@ -30,8 +30,8 @@ test-relay = [
 # proxy too (the root's [patch.crates-io]). `unstable-net-report`: the
 # endpoint's report of the network, whose QUIC address discovery says that a
 # datagram came back. iroh keeps that API out of its semver, so the range
-# ends before 1.5: a new minor version comes as an update to read.
-iroh = { version = ">=1.4.2, <1.5", default-features = false, features = ["tls-ring", "unstable-net-report"] }
+# ends before 1.7: a new minor version comes as an update to read.
+iroh = { version = ">=1.6.0, <1.7", default-features = false, features = ["tls-ring", "unstable-net-report"] }
 # The failure types, the dial and resolver traits, the files of the keys,
 # the text made safe to print, the check of a host name.
 pod-core = { workspace = true, features = ["async"] }
@@ -68,7 +68,7 @@ n0-future = "0.3"
 # iroh takes a controller's factory, and does not name one. The noq-proto
 # that iroh builds, at iroh's requirement and with none of its features, so
 # no crate is added and the two move together.
-noq-proto = { version = "1.4.0", default-features = false }
+noq-proto = { version = "1.6.0", default-features = false }
 # The check of the proxy's credentials against iroh's encoding of them, and
 # the pin of a Pinggy address.
 base64 = { workspace = true }
@@ -79,15 +79,15 @@ iroh-tickets = "1"
 # A node's record of pkarr as iroh writes and reads it, its signature
 # checked: the iroh-dns that iroh builds, in iroh's range, so no crate is
 # added and the two move together.
-iroh-dns = { version = ">=1.4.2, <1.5", default-features = false }
+iroh-dns = { version = ">=1.6.0, <1.7", default-features = false }
 # The DNS packet of a record with the `_podssh` names beside iroh's `_iroh`,
 # which iroh-dns builds for one name alone: the simple-dns that iroh-dns
 # builds and reads with, so no crate is added.
-simple-dns = "0.12"
+simple-dns = "0.13"
 # The versions of iroh's relay protocol, which the question of a refused
 # version offers, and, with the feature `test-relay` only, iroh's relay
 # server: the iroh-relay that iroh builds, so no crate is added.
-iroh-relay = { version = "1", default-features = false }
+iroh-relay = { version = "1.6.0", default-features = false }
 # A certificate under any name, for the feature `test-relay` only.
 rcgen = { version = "0.14", optional = true }
 # The TLS of the stand-in server of pkarr, for the feature `test-relay`

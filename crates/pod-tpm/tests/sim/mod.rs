@@ -141,14 +141,19 @@ fn wait_for<T>(sim: &mut Simulator, mut connect: impl FnMut() -> Option<T>) -> T
 }
 
 /// The simulator of the reference, manufactured new on a free port of
-/// 127.0.0.1 (the command port, and the platform port after it), powered
-/// on and started, with a transport to its command channel
+/// 127.0.0.1 (the command port, and the platform port after it, each held
+/// by the simulator itself), powered on and started, with a transport to its command channel
 /// (`Framing::Mssim`). `None` when this host has no simulator.
 pub fn mssim(tag: &str) -> Option<(Simulator, Socket)> {
     let program = found("POD_TPM_TEST_MSSIM", "tpm2-simulator")?;
     let dir = scratch(tag);
-    let (child, port) = pod_testkit::listener::start(pod_testkit::host::scaled(START), |port| {
-        Command::new(&program)
+    let limit = pod_testkit::host::scaled(START);
+    // The platform port, the next port, is another process's too: the
+    // child must hold it as it holds the command port. A child that does
+    // not is killed here, and `start` then tries a new port pair.
+    let mut platform_why = String::new();
+    let (child, port) = pod_testkit::listener::start(limit, |port| {
+        let mut child = Command::new(&program)
             .arg("-m")
             .arg(port.to_string())
             .current_dir(dir.join("state"))
@@ -156,9 +161,23 @@ pub fn mssim(tag: &str) -> Option<(Simulator, Socket)> {
             .stdout(std::fs::File::create(dir.join("log")).unwrap())
             .stderr(Stdio::null())
             .spawn()
-            .expect("the simulator starts")
+            .expect("the simulator starts");
+        let held = match port.checked_add(1) {
+            Some(next) => {
+                pod_testkit::listener::own_listener(&mut child, SocketAddr::from((Ipv4Addr::LOCALHOST, next)), limit)
+                    .map_err(|not| format!("the platform port {next}: {not}"))
+            }
+            None => Err(format!("the command port {port} has no platform port after it")),
+        };
+        if let Err(not) = held {
+            eprintln!("the simulator did not take {not}; a new port pair");
+            let _ = child.kill();
+            let _ = child.wait();
+            platform_why = not;
+        }
+        child
     })
-    .expect("the simulator listens on 127.0.0.1");
+    .unwrap_or_else(|why| panic!("the simulator listens on 127.0.0.1: {why}; last: {platform_why}"));
     let mut sim = Simulator { child, dir, name: "ms-tpm-20-ref".into() };
     let platform = SocketAddr::from((Ipv4Addr::LOCALHOST, port + 1));
     let mut signals = wait_for(&mut sim, || TcpStream::connect(platform).ok());

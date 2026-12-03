@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.91"
 name = "iroh-relay"
-version = "1.4.2"
+version = "1.6.0"
 authors = ["n0 team"]
 build = "build.rs"
 autolib = false
@@ -66,7 +66,7 @@ default = [
     "metrics",
     "tls-ring",
 ]
-metrics = ["iroh-metrics/metrics"]
+metrics = ["iroh-metrics?/metrics"]
 platform-verifier = ["dep:rustls-platform-verifier"]
 server = [
     "metrics",
@@ -88,6 +88,7 @@ server = [
     "dep:tracing-subscriber",
     "noq/platform-verifier",
     "noq/runtime-tokio",
+    "dep:iroh-metrics",
     "iroh-metrics/service",
     "tls-ring",
 ]
@@ -121,6 +122,10 @@ path = "src/main.rs"
 required-features = ["server"]
 
 [[test]]
+name = "accept_emfile"
+path = "tests/accept_emfile.rs"
+
+[[test]]
 name = "relay_axum"
 path = "tests/relay_axum.rs"
 
@@ -131,6 +136,10 @@ path = "tests/relay_hyper.rs"
 [[test]]
 name = "runtime_auth"
 path = "tests/runtime_auth.rs"
+
+[[test]]
+name = "timeouts"
+path = "tests/timeouts.rs"
 
 [dependencies.blake3]
 version = "1.8.2"
@@ -178,7 +187,7 @@ features = [
 version = "0.1.1"
 
 [dependencies.iroh-base]
-version = "1.4.2"
+version = "1.6.0"
 features = [
     "key",
     "relay",
@@ -186,14 +195,15 @@ features = [
 default-features = false
 
 [dependencies.iroh-dns]
-version = "1.4.2"
+version = "1.6.0"
 
 [dependencies.iroh-metrics]
 version = "1.0.2"
+optional = true
 default-features = false
 
 [dependencies.lru]
-version = "0.18.3"
+version = "0.19.0"
 
 [dependencies.n0-error]
 version = "1.0.0"
@@ -202,12 +212,12 @@ version = "1.0.0"
 version = "0.3"
 
 [dependencies.noq]
-version = "1.4.0"
+version = "1.6.0"
 features = ["rustls"]
 default-features = false
 
 [dependencies.noq-proto]
-version = "1.4.0"
+version = "1.6.0"
 default-features = false
 
 [dependencies.num_enum]
@@ -308,7 +318,7 @@ features = ["logging"]
 default-features = false
 
 [dependencies.tokio-rustls-acme]
-version = "0.9"
+version = "0.11"
 optional = true
 
 [dependencies.tokio-util]

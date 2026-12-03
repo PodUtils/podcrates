@@ -2060,7 +2060,7 @@ Release notes: `pod-iroh`: iroh 1.4.2, with the fork of iroh-relay 1.4.2
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2095,6 +2095,35 @@ cargo tree -p pod-iroh -i iroh-relay -e normal
 cargo test -p pod-iroh --all-features
 sh scripts/plant-each.sh iroh-socks5-sends-the-name
 ```
+
+## Done
+
+2026-12-03, d625db4. `pod-iroh` builds iroh 1.6.0, iroh-dns 1.6.0, iroh-base
+1.6.0, noq and noq-proto 1.6.0 and simple-dns 0.13.1 (call C1081: 1.6.0
+is on crates.io, so the range is `>=1.6.0, <1.7`, not 1.5).
+`vendor/iroh-relay` is iroh-relay 1.6.0 (SHA-256 `4fe759bd...`, the
+`cksum` of the index) with patches 0001 and 0002 made again with no
+offset; 0001 no longer changes the debug line of the proxy URL, which
+iroh-relay 1.5.0 masks itself. The command of each patch fails on the
+crate with no patch (`cargo test -p pod-iroh --all-features --test
+proxy_env socks5`: 2 failed, no tunnel within 60 s) and passes with the
+patches; the plant `iroh-socks5-sends-the-name` is caught.
+`crates/pod-iroh/README.md` records each patch with its command. The
+values of `src/tuning.rs` are the same in noq-proto 1.6.0 (only the
+deprecated `send_fairness` changed). The question of a refused version
+offers relay protocol 3 (`version::versions()`), goes to the path of the
+relay URL (iroh 1.5 keeps a path prefix), and `online` gives the notice
+of a relay that iroh marks with `is_protocol_incompatible`. Tests:
+`cargo test -p pod-iroh --all-features` 76 passed; `pod-quic` and
+`pod-cloudflare` (noq 1.6) pass; clippy of `pod-iroh`, `pod-quic`,
+`pod-cloudflare`, `pod-relay`, `pod-link` and `static-probe` with `-D
+warnings` passes; `python3 -I scripts/check-vendor.py` passes; `cargo tree
+-p pod-iroh -i iroh-relay -e normal` shows the fork 1.6.0. New plant
+`iroh-t1103-question-at-the-root`. `cargo test -p pod-link --all-features
+--test quic`: 11 passed. Not run here: the other tests of `pod-link` and
+the tests of `pod-relay` (they build noq 1.6 and pass clippy), and cargo
+deny (CI).
+
 
 # T-1129: `pod-ws`: a refusal of the proxy from a dialer of the caller loses the stage Proxy, and its line names the target two times (PodUtils/podnet#707, ask 5)
 

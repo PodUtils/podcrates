@@ -167,7 +167,7 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["loggin
 rustls-pki-types = "1"
 # QUIC (pod-quic, call C43): noq with no default feature, so no ring and no
 # aws-lc. The keys of an endpoint are pod-quic's, over HMAC in pure Rust.
-noq = { version = "1.4", default-features = false, features = ["runtime-tokio", "rustls"] }
+noq = { version = "1.6", default-features = false, features = ["runtime-tokio", "rustls"] }
 # The userspace stack of pod-netstack, with podnet's features: the medium ip,
 # IPv4 and IPv6, TCP and UDP, the congestion controllers of WARP's --cc,
 # and 32 out-of-order ranges in a TCP receive buffer (a large window with
@@ -246,7 +246,7 @@ snow = { version = "0.10", default-features = false, features = [
 ] }
 
 # iroh's relay client with the patch of vendor/patches/iroh-relay/: its relay
-# dial speaks SOCKS5 too, where iroh-relay 1.4.2 speaks HTTP CONNECT only,
+# dial speaks SOCKS5 too, where iroh-relay 1.6.0 speaks HTTP CONNECT only,
 # and iroh's HTTPS probe of the relays gets reqwest's SOCKS5
 # (crates/pod-iroh/README.md, "The fork of iroh-relay"). vendor/iroh-relay is
 # the crate as crates.io publishes it, and the patch. Only pod-iroh builds

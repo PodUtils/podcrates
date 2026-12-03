@@ -7165,7 +7165,7 @@ The full check and `cargo deny check` passed on the final tree (see the commit o
 **Milestone:** M0
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7189,6 +7189,18 @@ cargo test -p pod-iroh --all-features
 sh scripts/agent/check.sh
 ```
 `cargo tree` shows one version of `simple-dns`.
+
+## Done
+
+2026-12-03, d625db4, with T-1103 (the same work). iroh, iroh-dns and
+simple-dns move together, to iroh 1.6.0, iroh-dns 1.6.0 and simple-dns
+0.13 (call C1081), with n0-dns-resolver 0.1.2. `cargo tree -i simple-dns
+--workspace --all-features` shows one version, 0.13.1, and `Cargo.lock`
+has one `simple-dns`. The code of `pod-iroh` needed no change for
+simple-dns 0.13. The fork of iroh-relay is carried to 1.6.0, because iroh
+1.6.0 asks for iroh-relay ^1.6.0. `cargo test -p pod-iroh --all-features`:
+76 passed.
+
 
 # T-1517: `pod-core`: podssh's words of an I/O error with no "(os error N)" in the files of the cache and in `text.rs` (port of podssh's T-952)
 

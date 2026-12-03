@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1223 entries: 173 open, 31 partial, 8 blocked, 1011 done.**
+**1223 entries: 170 open, 31 partial, 8 blocked, 1014 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 280 | 296 |
-| P2 | 75 | 10 | 5 | 533 | 623 |
-| P3 | 91 | 12 | 3 | 196 | 302 |
-| **All** | 173 | 31 | 8 | 1011 | 1223 |
+| P2 | 74 | 10 | 5 | 534 | 623 |
+| P3 | 89 | 12 | 3 | 198 | 302 |
+| **All** | 170 | 31 | 8 | 1014 | 1223 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -925,7 +925,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1097](foundation.md) | P2 | S | M0 | chore | done | `pod-testkit`: the change of podnet to `tests/test_host/mod.rs` (port review) |
 | [T-1098](fleet.md) | P1 | S | M8 | feature | done | `pod-job`: `run-report.v1` refuses a reason of a time that the report does not know (`start_s`) (PodUtils/podrunner#342) |
 | [T-1102](roads.md) | P1 | S | M4 | chore | done | `pod-iroh`: the fork of iroh-relay at 1.4.2, so that iroh 1.4.2 builds it (PodUtils/podssh#341) |
-| [T-1103](roads.md) | P2 | M | M4 | chore | open | `pod-iroh`: iroh 1.5 and iroh-relay 1.5, past the range of the crate (T-1102) |
+| [T-1103](roads.md) | P2 | M | M4 | chore | done | `pod-iroh`: iroh 1.5 and iroh-relay 1.5, past the range of the crate (T-1102) |
 | [T-1104](fleet.md) | P1 | S | M8 | defect | done | `pod-unit`: a path after a `.` reads as a long random word, so a config under a directory of `mktemp -d` is refused (PodUtils/podrunner#343) |
 | [T-1105](fleet.md) | P2 | S | M8 | defect | done | `pod-unit`: the check of a secret refuses a public key of OpenSSH and a fingerprint as a long random word (PodUtils/podssh#342 ask (a)) |
 | [T-1106](fleet.md) | P1 | S | M8 | feature | done | `pod-unit`: a removal and an install refuse what an older version of the program wrote, as its mark differs (PodUtils/podssh#342) |
@@ -1117,7 +1117,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1473](relay.md) | P3 | S | M2 | chore | done | `pod-relay`: `grant::openssh_public` and `grant::parse_public` are a second encoder and reader of OpenSSH's public line of an Ed25519 key |
 | [T-1474](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: after the plain certificate words of T-1409, the line of a name that does not resolve shortens the second cause to "could not connect" |
 | [T-1480](upkeep.md) | P3 | S | M5 | chore | done | three crates keep their own guard that aborts a tokio task on drop |
-| [T-1484](upkeep.md) | P3 | M | M0 | chore | open | `pod-iroh`: the move to iroh 1.5, iroh-dns 1.5 and simple-dns 0.13 together |
+| [T-1484](upkeep.md) | P3 | M | M0 | chore | done | `pod-iroh`: the move to iroh 1.5, iroh-dns 1.5 and simple-dns 0.13 together |
 | [T-1488](relay.md) | P3 | S | M2 | defect | done | `pod-link`: the line of the loopback bind keeps " (os error 13)" after the rule of T-1421 |
 | [T-1500](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: `ext4::write_empty`, an empty ext4 file system in a sparse file with no tool of the host (PodUtils/podvm#680) |
 | [T-1504](transport.md) | P3 | S | M5 | defect | open | `live.yml` 45797952128: the upload of temp.sh answered HTTP 500 |
@@ -1259,7 +1259,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1912](podvm.md) | P3 | M | M6 | feature | done | `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part) |
 | [T-1915](services.md) | P3 | S | M5 | chore | done | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
-| [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
+| [T-1920](fleet.md) | P3 | S | M8 | defect | done | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
 | [T-1925](podvm.md) | P3 | S | M6 | feature | done | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |
 | [T-1930](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
 | [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |

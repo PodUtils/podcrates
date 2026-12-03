@@ -33,7 +33,7 @@ VENDOR = ROOT / "vendor"
 # The fork: (crate, version, SHA-256 of the .crate file).
 FORKS = {
     "h2": ("h2", "0.4.20", "7d29020232d6aa3fb1daca64c1127cf662cf97f254ae16c18c05b8ab635fc118"),
-    "iroh-relay": ("iroh-relay", "1.4.2", "ffa03fd9a865148bd5d2f4a617232bcb77cf23956da50ef4f8204d6772f72c79"),
+    "iroh-relay": ("iroh-relay", "1.6.0", "4fe759bdaf2395995b4ae7411c8a6cd2e80cf52da9bb346cccc743228593d0f6"),
 }
 IGNORED = {".cargo-ok"}
 
