@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1216 entries: 171 open, 32 partial, 8 blocked, 1005 done.**
+**1216 entries: 170 open, 32 partial, 8 blocked, 1006 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 532 | 622 |
-| P3 | 92 | 12 | 3 | 192 | 299 |
-| **All** | 171 | 32 | 8 | 1005 | 1216 |
+| P3 | 91 | 12 | 3 | 193 | 299 |
+| **All** | 170 | 32 | 8 | 1006 | 1216 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1260,6 +1260,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1915](services.md) | P3 | S | M5 | chore | done | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
 | [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
-| [T-1925](podvm.md) | P3 | S | M6 | feature | open | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |
+| [T-1925](podvm.md) | P3 | S | M6 | feature | done | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |
 | [T-1930](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
 | [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |

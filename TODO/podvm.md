@@ -19118,7 +19118,7 @@ plant.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19149,3 +19149,38 @@ uid 0 has no capability over it.
 ```sh
 sh scripts/ci/userns-tests.sh
 ```
+
+## Done
+
+2026-12-03. Commits `3712ba1` (the code and the tests) and `1275381` (the
+fork of the nested maps, the plant and the root tests).
+
+- `pod_hostprobe::userns::Maps::identity()`: `0 0 4294967295` for the uid
+  and the gid, with no `deny` in `setgroups`; `Maps::needs_privilege()`.
+- `ns_user::rung_maps`: a host root with a qemu and no ids of the plan
+  gets the identity in the user namespace of the rung; with ids, the maps
+  of one id stay.
+- The Approach was not enough: the child cannot write a map of more than
+  one id for its own namespace, and the lock of the payload (`ns_lock`)
+  made a nested namespace of one id under the rung's, so each other owner
+  showed as 65534 again. The kernel takes such a map only from a writer
+  with `CAP_SETUID` in the parent of the namespace that is in that parent
+  or in the namespace itself (call C1079). The parent of the fork writes
+  the maps of the rung through `/proc/PID` (`ns_lock::Served`, the pipes
+  of the lock); a fork of the child in the namespace of the rung writes
+  the identity of the nested namespace through the child's descriptor of
+  `/proc/self` (`ns_lock::by_fork`).
+- Tests: `cargo test -p pod-enter --all-features --lib`: the new
+  `the_parent_writes_the_identity_of_the_rung_and_a_fork_the_nested_one`,
+  `a_fork_writes_the_maps_of_the_nested_namespace` (a real fork and
+  namespace), `a_host_root_with_no_ids_gets_the_identity_for_the_rung`;
+  `pod-hostprobe` `the_identity_maps_each_id_to_itself`.
+  `tests/userns.rs` `a_host_root_with_a_qemu_keeps_each_owner_of_the_image`
+  as the host root here: a file of 33:33 shows as 33:33, a file of root as
+  0:0, `uid_map` is the identity, the foreign program runs through the
+  qemu, and `umount /tmp` fails with `EINVAL` (the lock holds). With the
+  old map the test fails with exit 5 (the file shows as 65534). As another
+  user it says "not seen here": `scripts/ci/root-enter-confine-tests.sh`
+  runs the tests of the qemu of `tests/userns.rs` as root (passed here,
+  no skip). `sh scripts/ci/userns-tests.sh`: passed here as root. Plant
+  `enter-t1925-a-host-root-maps-one-id` (caught here).
