@@ -26,13 +26,19 @@ impl Ca {
     /// The TLS server configuration for `names`. It offers no ALPN: the
     /// edge of Cloudflare speaks HTTP/2 on a connection with no ALPN.
     pub fn server_config(&self, names: &[&str]) -> Arc<rustls::ServerConfig> {
+        self.server_config_alpn(names, &[])
+    }
+
+    /// The TLS server configuration for `names` with the ALPN `alpn`: the
+    /// QUIC leg of the edge takes `argotunnel`.
+    pub fn server_config_alpn(&self, names: &[&str], alpn: &[&[u8]]) -> Arc<rustls::ServerConfig> {
         let key = KeyPair::generate().expect("a leaf key");
         let leaf = CertificateParams::new(names.iter().map(|n| n.to_string()).collect::<Vec<_>>())
             .expect("leaf parameters")
             .signed_by(&key, &self.issuer)
             .expect("a leaf certificate");
         let provider = Arc::new(rustls::crypto::ring::default_provider());
-        let config = rustls::ServerConfig::builder_with_provider(provider)
+        let mut config = rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .expect("TLS versions")
             .with_no_client_auth()
@@ -41,6 +47,7 @@ impl Ca {
                 rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into()),
             )
             .expect("a server configuration");
+        config.alpn_protocols = alpn.iter().map(|a| a.to_vec()).collect();
         Arc::new(config)
     }
 }

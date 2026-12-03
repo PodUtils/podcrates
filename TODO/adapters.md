@@ -2039,7 +2039,7 @@ At a shutdown, the HTTP/2 reactor aborted its connection task and did not wait f
 ## Premise
 
 - Read: the QUIC reactor of `crates/pod-cloudflare/src/tunnel/`; the fix of the HTTP/2 reactor in the commit of the moved tests of T-029.
-- Not measured: the stand-in has no QUIC edge.
+- Not measured: the close of the QUIC connection at a shutdown. T-1961 gives the QUIC edge of the stand-in (`Standin::start_quic`).
 
 ## Approach
 
@@ -3343,3 +3343,88 @@ cargo test -p pod-warp --all-features --test live_session
 `reconnects() >= 1` and asserts `edge.tunnels() == reconnects + 1`; 10
 runs passed. The plant of `egress-vless-refusal-unsaid` is rebuilt for the
 code of T-1528 (caught).
+
+# T-1961: `pod-cloudflare`: the QUIC leg of the stand-in edge (PodUtils/podnet#825)
+
+**Source:** PodUtils/podnet#825 (COORD-157 of podnet, a collaborator);
+T-360; T-842.
+**Category:** feature
+**Milestone:** M3
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The stand-in of `pod-cloudflare` (feature `standin`) has the HTTP/2 leg of
+the edge only (`src/standin.rs`: "It has no QUIC leg"). `src/standin/quic.rs`
+gives a QUIC pair in memory, but no edge that answers `registerConnection`.
+A consumer cannot test its QUIC leg end to end with no network, and T-842
+(the close of a QUIC connection at a shutdown) has no QUIC edge to test
+against.
+
+podnet asks (PodUtils/podnet#825): take the QUIC leg of its tests
+(`tests/standin/quic.rs` at podnet `6f94db7`, PodUtils/podnet@T-316) into
+the crate, beside `src/standin/edge.rs`:
+
+- a QUIC server on the UDP port of the TCP edge, ALPN `argotunnel`, the
+  name `quic.cftunnel.com`, a leaf of the CA of the stand-in;
+- the first client stream is the control stream: the bootstrap,
+  `registerConnection` and `unregisterConnection`, with the check of the
+  account tag and the secret against the stand-in API, and `Reply`;
+- one server stream for each visitor request (`ConnectRequest` with
+  `HttpMethod`, `HttpHost`, `HttpHeader:*`; then `ConnectResponse` and the
+  body), and the front maps `Host` to the QUIC tunnel (530, error 1033,
+  for a tunnel that is not connected);
+- the tests `quick_tunnel_standin_serves_a_visitor_over_quic` and
+  `quick_tunnel_standin_quic_refusal_gives_one_line`.
+
+Their design: one RPC side for the two legs, one map of the tunnels for
+the two legs, the UDP socket on the port of the TCP edge, and a new
+comment in `src/standin.rs`.
+
+## Premise
+
+- Read: the body of PodUtils/podnet#825; `src/standin.rs`,
+  `src/standin/edge.rs`, `src/standin/ca.rs`, `src/standin/quic.rs`;
+  the QUIC client of the crate (`src/cloudflare/quic.rs`,
+  `src/cloudflare/rpc.rs`, `src/cloudflare/stream.rs`, `src/proxy.rs`,
+  `src/tunnel/reactor.rs`); `tests/quick_tunnel_standin.rs`.
+- Not read: `tests/standin/quic.rs` of podnet. The commit `6f94db7` is not
+  on a branch of PodUtils/podnet (main at `525693d` and the three `wip/`
+  branches), so the code is written again from the client of the crate.
+- Measured: `quick_tunnel_standin_falls_back_to_http2_when_quic_has_no_listener`
+  and `quick_tunnel_standin_falls_back_to_http2_when_udp_is_dropped` need
+  an edge with no QUIC listener on its port.
+
+## Approach
+
+1. `src/standin/edge/rpc.rs`: the RPC side of the control stream, generic
+   over the reader and the writer, for the two legs. The connection leaves
+   the map of the tunnels at the end of its control stream.
+2. `Edge` keeps one map of the tunnels for the two legs (`Leg::H2` with
+   the HTTP/2 sender, `Leg::Quic` with the QUIC connection).
+   `Edge::visit`, `Edge::wait_registered`, the front and the scripts of
+   `Reply` work on each leg. `Registration::leg` names the leg.
+3. `src/standin/edge/quic.rs`: the QUIC server (`serve_quic`,
+   `quic_server_config`) and the visit on a stream that the edge opens.
+   `Ca::server_config_alpn` gives the leaf with the ALPN `argotunnel`.
+4. `Standin::start_quic`: the UDP socket binds first, then the TCP edge
+   takes its port; a refused port pair goes again on a new port.
+5. The two tests of podnet in `tests/quick_tunnel_standin.rs`, the client
+   through the crate's own QUIC leg; a plant that drops the control
+   stream of the QUIC leg.
+
+## Decision
+
+The QUIC leg is opt-in (`Standin::start_quic`), not in `Standin::start_at`
+as podnet proposed: two tests of the race of the legs need an edge with no
+QUIC listener on the port of the edge, and a consumer test that takes the
+protocol `auto` keeps the leg `http2` that it has now.
+
+## Prove
+
+```sh
+cargo test -p pod-cloudflare --all-features --test quick_tunnel_standin
+sh scripts/plant-each.sh cloudflare-standin-quic-control-dropped
+```

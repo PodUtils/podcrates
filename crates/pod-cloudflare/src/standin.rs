@@ -5,7 +5,8 @@
 //! the discovery and the CA file of the stand-in as its roots.
 //!
 //! * [`api`]: `POST /tunnel` on the loopback, with a 429 mode.
-//! * [`edge`]: TLS on TCP, HTTP/2, `registerConnection`, visitor streams.
+//! * [`edge`]: TLS on TCP, HTTP/2, `registerConnection`, visitor streams;
+//!   with [`Standin::start_quic`], also QUIC on the UDP port of the edge.
 //! * [`front`]: an HTTP server that maps the `Host` of a visitor to a tunnel.
 //! * [`ca`]: a test CA, made at run time. The host of a test trusts it as
 //!   the CA file of its TLS context, as a consumer does with
@@ -14,8 +15,10 @@
 //! * [`quic`]: a QUIC connection in memory, the edge on one side.
 //!
 //! The stand-in tests the crate against the protocol as the crate reads
-//! it. It does not show that the real edge accepts a change. It has no QUIC
-//! leg.
+//! it. It does not show that the real edge accepts a change. The QUIC leg
+//! of the edge is there only when the test asks for it
+//! ([`Standin::start_quic`]): a test of the race of the legs needs an edge
+//! with no QUIC listener.
 //!
 //! Each test that uses it starts with `pod_testkit::need_loopback!()`.
 
@@ -61,12 +64,37 @@ impl Standin {
     /// `edge`. A bind error of the edge goes to the caller, which can take
     /// a different port.
     pub fn start_at(edge: SocketAddr) -> std::io::Result<Standin> {
+        Standin::start_on(edge, None)
+    }
+
+    /// The stand-ins as [`Standin::start`] gives them, and the QUIC leg of
+    /// the edge on the UDP port of the TCP edge: the ALPN `argotunnel`, a
+    /// leaf for the names of the edge from the CA of the stand-in. The
+    /// ports of TCP and UDP are separate: the UDP socket binds first, and
+    /// the TCP edge takes its port. A port pair that the host refuses goes
+    /// again on a different port; the error of the last try goes to the
+    /// caller.
+    pub fn start_quic() -> std::io::Result<Standin> {
+        use std::io::ErrorKind::{AddrInUse, PermissionDenied};
+        let mut last = None;
+        for _ in 0..8 {
+            let tried = std::net::UdpSocket::bind("127.0.0.1:0")
+                .and_then(|udp| Standin::start_on(udp.local_addr()?, Some(udp)));
+            match tried {
+                Err(e) if matches!(e.kind(), AddrInUse | PermissionDenied) => last = Some(e),
+                other => return other,
+            }
+        }
+        Err(last.expect("a try"))
+    }
+
+    fn start_on(edge: SocketAddr, udp: Option<std::net::UdpSocket>) -> std::io::Result<Standin> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
             .build()
             .expect("a runtime for the stand-in");
-        let mut standin = runtime.block_on(Standin::start_here_at(edge))?;
+        let mut standin = runtime.block_on(Standin::start_here_at(edge, udp))?;
         standin.runtime = Some(runtime);
         Ok(standin)
     }
@@ -76,10 +104,10 @@ impl Standin {
     /// [`Standin::run`], [`Standin::block_on`] and [`Standin::proxy`]: they
     /// need the runtime of [`Standin::start`].
     pub async fn start_here() -> Standin {
-        Standin::start_here_at(SocketAddr::from(([127, 0, 0, 1], 0))).await.expect("bind the edge")
+        Standin::start_here_at(SocketAddr::from(([127, 0, 0, 1], 0)), None).await.expect("bind the edge")
     }
 
-    async fn start_here_at(edge_at: SocketAddr) -> std::io::Result<Standin> {
+    async fn start_here_at(edge_at: SocketAddr, udp: Option<std::net::UdpSocket>) -> std::io::Result<Standin> {
         let dir = tempfile::tempdir().expect("a directory");
         let ca = ca::Ca::new();
         let ca_file = dir.path().join("standin-ca.pem");
@@ -90,6 +118,11 @@ impl Standin {
         let (listener, edge_addr) = edge::listen_at(edge_at).await?;
         let names = [crate::cloudflare::h2_sni(), crate::cloudflare::quic_sni()];
         edge::serve(edge.clone(), listener, ca.server_config(&names));
+        if let Some(udp) = udp {
+            let config = edge::quic_server_config(ca.server_config_alpn(&names, &[crate::cloudflare::quic_alpn()]));
+            let endpoint = pod_quic::endpoint::on_socket(udp, Some(config)).map_err(std::io::Error::other)?;
+            edge::serve_quic(edge.clone(), endpoint);
+        }
         let front_addr = front::serve(edge.clone()).await;
         Ok(Standin {
             runtime: None,
