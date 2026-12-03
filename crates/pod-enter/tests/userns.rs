@@ -21,7 +21,8 @@
 //! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance
 //! of a user namespace of the caller and not in the host's, and the
 //! namespace rung registers the qemu of its plan (PodUtils/podvm#719,
-//! `userns/binfmt.rs`).
+//! `userns/binfmt.rs`); for a host root its user namespace is the
+//! identity of each id (T-1925).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of
@@ -208,6 +209,11 @@ fn a_registration_of_qemu_goes_to_the_instance_of_the_user_namespace() {
 #[test]
 fn the_namespace_rung_registers_the_qemu_of_a_foreign_image() {
     binfmt::rung("the_namespace_rung_registers_the_qemu_of_a_foreign_image");
+}
+
+#[test]
+fn a_host_root_with_a_qemu_keeps_each_owner_of_the_image() {
+    binfmt::owners();
 }
 
 #[test]

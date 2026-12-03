@@ -16076,7 +16076,7 @@ that is not a whole number of blocks is then refused.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16117,6 +16117,31 @@ guests boot from an initramfs) would copy it.
 cargo test -p pod-guest --all-features --lib -- ext4::
 python3 -I scripts/check-sources.py --clone PodUtils/podvm=PODVM pod-guest
 ```
+
+## Done
+
+2026-12-03. Commit `0aca0a1` (the note of `crates/pod-guest/SOURCES`).
+
+- The writer is in `pod-guest` already: T-1676 took `image.rs`,
+  `inode.rs`, `tree.rs` and the tests of the disk of `image_tests.rs` from
+  podvm `f609146` (a later commit than `a00e3a4`) as `ext4::image`,
+  `ext4::inode`, `ext4::tree` and `ext4::tests_image`, on the ask of
+  PodUtils/podvm#705 (podvm, with podrunner's hosted snapshot as the
+  second consumer). That ask is the answer of step 1; step 3 has no place.
+  `root.rs` (the cache of the disk and the store of podvm) stays in podvm,
+  as the Approach says.
+- The fixture of `the_disk_keeps_each_kind_of_file_and_each_attribute`
+  holds each part of the Problem: owners and modes, a hard link, links, a
+  FIFO, `security.capability`, `user.*` attributes (one of 2000 bytes) and
+  a POSIX ACL, read back with `debugfs` and `e2fsck -fn`.
+- The block of T-1518 in `SOURCES` said that the writer stays in podvm: it
+  names T-1676 now.
+- Tests: `cargo test -p pod-guest --all-features --lib -- ext4::`: 19
+  passed (with `debugfs` and `e2fsck` of the host).
+  `python3 -I scripts/check-sources.py --clone PodUtils/podvm=PODVM
+  pod-guest` against podvm `main` (`ed1cc9b`): each block 0 changes (the
+  four files of `f609146` too).
+
 
 # T-1580: `pod-oci`: no `GET /v2/` ping, so `podvm login` checks no password (PodUtils/podvm#692, ask 1)
 
@@ -19118,7 +19143,7 @@ plant.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19148,4 +19173,82 @@ uid 0 has no capability over it.
 
 ```sh
 sh scripts/ci/userns-tests.sh
+```
+
+## Done
+
+2026-12-03. Commits `3712ba1` (the code and the tests) and `1275381` (the
+fork of the nested maps, the plant and the root tests).
+
+- `pod_hostprobe::userns::Maps::identity()`: `0 0 4294967295` for the uid
+  and the gid, with no `deny` in `setgroups`; `Maps::needs_privilege()`.
+- `ns_user::rung_maps`: a host root with a qemu and no ids of the plan
+  gets the identity in the user namespace of the rung; with ids, the maps
+  of one id stay.
+- The Approach was not enough: the child cannot write a map of more than
+  one id for its own namespace, and the lock of the payload (`ns_lock`)
+  made a nested namespace of one id under the rung's, so each other owner
+  showed as 65534 again. The kernel takes such a map only from a writer
+  with `CAP_SETUID` in the parent of the namespace that is in that parent
+  or in the namespace itself (call C1079). The parent of the fork writes
+  the maps of the rung through `/proc/PID` (`ns_lock::Served`, the pipes
+  of the lock); a fork of the child in the namespace of the rung writes
+  the identity of the nested namespace through the child's descriptor of
+  `/proc/self` (`ns_lock::by_fork`).
+- Tests: `cargo test -p pod-enter --all-features --lib`: the new
+  `the_parent_writes_the_identity_of_the_rung_and_a_fork_the_nested_one`,
+  `a_fork_writes_the_maps_of_the_nested_namespace` (a real fork and
+  namespace), `a_host_root_with_no_ids_gets_the_identity_for_the_rung`;
+  `pod-hostprobe` `the_identity_maps_each_id_to_itself`.
+  `tests/userns.rs` `a_host_root_with_a_qemu_keeps_each_owner_of_the_image`
+  as the host root here: a file of 33:33 shows as 33:33, a file of root as
+  0:0, `uid_map` is the identity, the foreign program runs through the
+  qemu, and `umount /tmp` fails with `EINVAL` (the lock holds). With the
+  old map the test fails with exit 5 (the file shows as 65534). As another
+  user it says "not seen here": `scripts/ci/root-enter-confine-tests.sh`
+  runs the tests of the qemu of `tests/userns.rs` as root (passed here,
+  no skip). `sh scripts/ci/userns-tests.sh`: passed here as root. Plant
+  `enter-t1925-a-host-root-maps-one-id` (caught here).
+
+# T-1945: `pod-enter`: a host root with a qemu and a PID namespace cannot raise a hard limit of its plan
+
+**Source:** the work of T-1925 (2026-12-03).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A host root whose plan has a qemu gets the user namespace of the rung at
+once (T-1732). With a PID namespace, `clone(CLONE_NEWUSER | CLONE_NEWPID)`
+makes that user namespace, so the child is in it before
+`limits::raise_hard`. The raise of a hard limit needs `CAP_SYS_RESOURCE`
+in the initial user namespace, and the payload does not run: "the payload
+could not be started: setrlimit(RLIMIT_NOFILE): EPERM (1)". The same plan
+with no qemu runs.
+
+## Premise
+
+- Measured: `tests/userns/binfmt.rs` `owners` as the host root, with
+  `pid_namespace: true` and the limit `nofile` 1024:40000 over a hard
+  limit of 20000 (a change of the test that was not kept).
+- Read: `crates/pod-enter/src/launch.rs` (the clone, then `raise_hard`),
+  `crates/pod-enter/src/ns_pid.rs` (`Pid::of`).
+
+## Approach
+
+1. Where the clone makes the user namespace of the rung of a host root,
+   the parent raises the hard limits of the child with `prlimit(PID, ...)`
+   after the clone and before its answer of the maps (the child waits on
+   the pipes of `ns_lock::Served`); the child does not raise them.
+2. A test as root in `tests/userns/binfmt.rs`: a qemu, a PID namespace
+   and a hard limit over the one of the caller; the payload reads the
+   limit.
+
+## Prove
+
+```sh
+sh scripts/ci/root-enter-confine-tests.sh
 ```

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1222 entries: 174 open, 31 partial, 8 blocked, 1009 done.**
+**1223 entries: 173 open, 31 partial, 8 blocked, 1011 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 9 | 0 | 280 | 296 |
 | P2 | 75 | 10 | 5 | 533 | 623 |
-| P3 | 92 | 12 | 3 | 194 | 301 |
-| **All** | 174 | 31 | 8 | 1009 | 1222 |
+| P3 | 91 | 12 | 3 | 196 | 302 |
+| **All** | 173 | 31 | 8 | 1011 | 1223 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1132,7 +1132,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1519](upkeep.md) | P2 | S | M5 | chore | done | `pod-gzip`: podvm took `Members` at `04c8b7f`, and the block of `SOURCES` has no `taken` line |
 | [T-1520](foundation.md) | P2 | S | M0 | chore | done | `pod-testkit`: the contract of the source and the driver after podrunner `7e79860` (the seventh port of `source-driver.md`) |
 | [T-1521](fleet.md) | P2 | S | M0 | chore | done | `pod-unit`: podssh's words of an I/O error with no "(os error N)" in podssh's node install after `9f788985` (port) |
-| [T-1522](podvm.md) | P3 | M | M6 | feature | open | `pod-guest`: podvm's writer of a read-only ext4 disk of the tree of an image stays in podvm (podvm `a00e3a4`) |
+| [T-1522](podvm.md) | P3 | M | M6 | feature | done | `pod-guest`: podvm's writer of a read-only ext4 disk of the tree of an image stays in podvm (podvm `a00e3a4`) |
 | [T-1525](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a Wisp road that opens a new connection on the next dial after its connection ended, with a bound on the tries and a backoff (PodUtils/podnet#782, ask 1) |
 | [T-1526](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a Shadowsocks node that a key file builds whole (an Outline key with a `wss://` URL), and the salt prefix of Outline's keys (PodUtils/podnet#782, ask 3) |
 | [T-1527](roads.md) | P2 | S | M4 | feature | done | `pod-egress`: the password extension of Wisp v2, from a secret of the caller (PodUtils/podnet#782, ask 4) |
@@ -1260,11 +1260,12 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1915](services.md) | P3 | S | M5 | chore | done | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
 | [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
-| [T-1925](podvm.md) | P3 | S | M6 | feature | open | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |
+| [T-1925](podvm.md) | P3 | S | M6 | feature | done | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |
 | [T-1930](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
 | [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |
 | [T-1940](foundation.md) | P1 | S | M5 | chore | done | the test machines follow https://eph.ajam.dev/llms.txt |
 | [T-1941](foundation.md) | P3 | S | M5 | chore | done | no check runs shellcheck on `scripts/test-machine.sh` and its self-test |
+| [T-1945](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: a host root with a qemu and a PID namespace cannot raise a hard limit of its plan |
 | [T-1955](relay.md) | P1 | S | M2 | defect | open | `pod-relay`: the handover of a session of `Routed` fails since its target is a `pod_proxy::Stream` |
 | [T-1956](upkeep.md) | P3 | S | M5 | chore | open | Three twins of `pod_core::Prefixed`: a stream that gives back the bytes that a reader took |
 | [T-1957](upkeep.md) | P2 | S | M5 | defect | open | Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline` |

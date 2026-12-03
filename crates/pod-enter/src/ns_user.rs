@@ -12,7 +12,8 @@
 //! `/proc/self/setgroups`, one line in `uid_map` and in `gid_map` (the
 //! effective ids of the caller to the ids of [`Plan::userns_ids`], 0 by
 //! default), all of [`pod_hostprobe::userns`], the sequence of the probe
-//! leg too. The maps come before each mount: a directory that the overlay
+//! leg too. A host root with a qemu and no ids gets the identity of each
+//! id instead, which the parent writes ([`rung_maps`]). The maps come before each mount: a directory that the overlay
 //! root makes needs a mapped owner. The files of the caller show as owned
 //! by the ids inside in the payload, each other owner as the overflow id
 //! (65534).
@@ -80,12 +81,32 @@ pub(crate) fn enter(maps: &Maps) -> std::result::Result<(), (u8, Errno)> {
 }
 
 /// [`enter`], or the maps alone where the clone of the child made the user
-/// namespace (`cloned`, with a PID namespace: `ns_pid`).
-pub(crate) fn enter_with(maps: &Maps, cloned: bool) -> std::result::Result<(), (u8, Errno)> {
+/// namespace (`cloned`, with a PID namespace: `ns_pid`). The parent writes
+/// maps that need privilege (the identity of a host root): the child asks
+/// it through `pipes` ([`crate::ns_lock::Pipes::ask`]).
+pub(crate) fn enter_with(
+    maps: &Maps,
+    cloned: bool,
+    pipes: &crate::ns_lock::Pipes,
+) -> std::result::Result<(), (u8, Errno)> {
+    if maps.needs_privilege() {
+        if !cloned {
+            sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (NS_USER_STEP, e))?;
+        }
+        return pipes.ask(NS_UID_MAP_STEP);
+    }
     if !cloned {
         return enter(maps);
     }
     pod_hostprobe::userns::write_maps(maps).map_err(|(step, e)| (step_byte(step), e))
+}
+
+/// The maps of the user namespace that the rung makes for a caller in the
+/// initial one with a qemu: the identity for a host root with no ids of
+/// the plan, so each owner of the image keeps its id (T-1925); else the
+/// effective ids of the caller to the ids of the plan.
+pub(crate) fn rung_maps(plan: &Plan, ids: (u32, u32), euid: u32) -> Maps {
+    if euid == 0 && plan.userns_ids.is_none() { Maps::identity() } else { Maps::of_caller_inside(ids) }
 }
 
 /// Does this refusal of the rung call for the form with a user namespace?
@@ -180,7 +201,8 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
         Err(e) => return Own { result: Err(e), first: None },
     };
     if mount.binfmt.is_some() && !crate::ns_overlay::caller_in_user_namespace() {
-        mount.user = Some(Maps::of_caller_inside(ids));
+        let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+        mount.user = Some(rung_maps(plan, ids, euid));
         mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
     }
     let word = Rung::Namespace.word();

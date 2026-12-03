@@ -1,0 +1,7 @@
+# pod-enter: the user namespace of the rung of a host root with a qemu maps
+# one id, so each other owner of the image shows as 65534 (T-1925).
+ENTRY=T-1925
+GROUP=enter
+EXPECT='a_host_root_with_no_ids_gets_the_identity_for_the_rung'
+RUN='cargo test -p pod-enter --lib -- ns_user::tests::a_host_root_with_no_ids_gets_the_identity_for_the_rung --exact'
+LIMIT=1800

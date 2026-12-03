@@ -20,7 +20,11 @@
 //! namespace. The kernel takes a map of one id from the process itself
 //! (with `deny` in `setgroups`); a map of more ids needs `CAP_SETUID` in the
 //! outer namespace, so the parent of the fork writes it, which stays there.
-//! `setgroups` then stays as it is. With ids of the plan
+//! `setgroups` then stays as it is. Where the user namespace of the rung
+//! is the identity of a host root (`ns_user::rung_maps`), the parent is in
+//! the initial namespace and the kernel refuses its write: a fork of the
+//! child in the namespace of the rung writes the identity ([`by_fork`]).
+//! With ids of the plan
 //! ([`Plan::userns_ids`]), a caller that is uid 0 of a user namespace that
 //! is not the initial one gets the map `<uid> 0 1` instead (`ns_user`).
 //!
@@ -57,6 +61,9 @@ pub(crate) struct Nested {
     /// The maps that the child writes itself, or `None` where the parent
     /// writes them ([`Nested::parent_lines`]).
     child: Option<Maps>,
+    /// A fork of the child writes `child`, not the child: the maps need
+    /// privilege in the namespace of the child.
+    fork: bool,
     /// The lines of `uid_map` and of `gid_map` that the parent writes.
     pub(crate) parent_lines: Option<(Vec<u8>, Vec<u8>)>,
     /// A mount namespace after the maps: each entry of the namespace rung.
@@ -125,7 +132,7 @@ pub(crate) fn lock(ids: (u32, u32), uid_map: &str, gid_map: &str) -> Result<Nest
         _ => None,
     };
     let parent_lines = child.is_none().then(|| (identity(&uids), identity(&gids)));
-    Ok(Nested { child, parent_lines, mount: true, host_root, ids: false })
+    Ok(Nested { child, fork: false, parent_lines, mount: true, host_root, ids: false })
 }
 
 /// The nested namespace of `plan` on an entry, built before the fork, or
@@ -141,12 +148,16 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     let own = matches!(ns, Some(NsEntry::Own(_)));
     // The user namespace of the rung maps the caller to the ids of the
     // plan: a payload of uid 0 there takes the lock with a map of one id.
+    // The identity of a host root takes the identity again (T-1925).
     if let Some(NsEntry::Own(m)) = ns
-        && m.user.is_some()
+        && let Some(user) = &m.user
     {
         let ids = userns_ids(plan)?;
-        let child = Some(Maps::with_inside(ids, ids.0, ids.1));
-        let lock = Nested { child, parent_lines: None, mount: true, host_root: false, ids: false };
+        let (child, fork) = match user.needs_privilege() {
+            true => (Maps::identity(), true),
+            false => (Maps::with_inside(ids, ids.0, ids.1), false),
+        };
+        let lock = Nested { child: Some(child), fork, parent_lines: None, mount: true, host_root: false, ids: false };
         return Ok((ids.0 == 0).then_some(lock));
     }
     // Ids that the kernel cannot map are refused for each caller, not only
@@ -160,7 +171,9 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     // initial one; host root keeps its ids (T-791).
     if let Some(ids) = nested_ids(ids, euid, || read("uid_map"))? {
         let maps = Maps::of_caller_inside(ids);
-        return Ok(Some(Nested { child: Some(maps), parent_lines: None, mount: own, host_root: false, ids: true }));
+        let nested =
+            Nested { child: Some(maps), fork: false, parent_lines: None, mount: own, host_root: false, ids: true };
+        return Ok(Some(nested));
     }
     if !own {
         return Ok(None);
@@ -202,37 +215,49 @@ impl Nested {
     /// of root; `pipes` go to the parent where it writes the maps.
     /// Async-signal-safe.
     pub(crate) fn enter(&self, proc_self: i64, pipes: &Pipes) -> std::result::Result<(), (u8, Errno)> {
-        let (ask, answer) = pipes.0.map_or((-1, -1), |[_, ask, answer, _]| (ask, answer));
         let unshare = if self.host_root { NS_LOCK_USER_STEP } else { NS_NESTED_USER_STEP };
-        sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e))?;
         match &self.child {
-            Some(maps) => pod_hostprobe::userns::write_maps_at(proc_self, maps).map_err(|(step, e)| {
-                let byte = match step {
-                    Step::Unshare => NS_NESTED_USER_STEP,
-                    Step::Setgroups => NS_NESTED_SETGROUPS_STEP,
-                    Step::UidMap => NS_NESTED_UID_MAP_STEP,
-                    Step::GidMap => NS_NESTED_GID_MAP_STEP,
-                };
-                (byte, e)
-            })?,
+            // The fork makes its copy before the unshare, so it stays in
+            // the namespace of the child.
+            Some(maps) if self.fork => by_fork::enter(proc_self, maps, unshare)?,
+            Some(maps) => {
+                sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e))?;
+                pod_hostprobe::userns::write_maps_at(proc_self, maps).map_err(|(step, e)| (nested_byte(step), e))?
+            }
             None => {
-                // One byte asks the parent; three come back: the step and
-                // the errno, or a zero step. A signal can stop either call
-                // before it moved a byte: try it again.
-                retry(|| sys::write(ask, &[1])).map_err(|e| (NS_NESTED_UID_MAP_STEP, e))?;
-                let mut got = [0u8; 3];
-                match retry(|| sys::read(answer, &mut got)) {
-                    Ok(3) if got[0] == 0 => {}
-                    Ok(3) => return Err((got[0], Errno(i32::from(got[1]) | (i32::from(got[2]) << 8)))),
-                    Ok(_) => return Err((NS_NESTED_UID_MAP_STEP, sys::EIO)),
-                    Err(e) => return Err((NS_NESTED_UID_MAP_STEP, e)),
-                }
+                sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e))?;
+                pipes.ask(NS_NESTED_UID_MAP_STEP)?
             }
         }
         if self.mount {
             sys::unshare(sys::CLONE_NEWNS).map_err(|e| (NS_NESTED_NS_STEP, e))?;
         }
         Ok(())
+    }
+}
+
+/// The step byte of a refused write of the maps of the nested namespace.
+fn nested_byte(step: Step) -> u8 {
+    match step {
+        Step::Unshare => NS_NESTED_USER_STEP,
+        Step::Setgroups => NS_NESTED_SETGROUPS_STEP,
+        Step::UidMap => NS_NESTED_UID_MAP_STEP,
+        Step::GidMap => NS_NESTED_GID_MAP_STEP,
+    }
+}
+
+/// Ask the writer of the maps on `ask` and read its answer on `answer`:
+/// one byte goes; three come back, the step and the errno, or a zero
+/// step. A signal can stop either call before it moved a byte: try it
+/// again. `step` names a refused call of the pipes. Async-signal-safe.
+fn ask_writer(ask: i64, answer: i64, step: u8) -> std::result::Result<(), (u8, Errno)> {
+    retry(|| sys::write(ask, &[1])).map_err(|e| (step, e))?;
+    let mut got = [0u8; 3];
+    match retry(|| sys::read(answer, &mut got)) {
+        Ok(3) if got[0] == 0 => Ok(()),
+        Ok(3) => Err((got[0], Errno(i32::from(got[1]) | (i32::from(got[2]) << 8)))),
+        Ok(_) => Err((step, sys::EIO)),
+        Err(e) => Err((step, e)),
     }
 }
 
@@ -246,16 +271,40 @@ fn retry(mut call: impl FnMut() -> sys::Sysres) -> sys::Sysres {
     }
 }
 
+/// The maps that the parent writes into the child: the lines of
+/// `uid_map` and of `gid_map`, and whether they are of the user namespace
+/// of the rung (`ns_user`) or of the nested one. One fork has one of them
+/// at most: where the rung's need the parent, a fork of the child writes
+/// the nested ones ([`by_fork`]).
+pub(crate) struct Served<'a> {
+    pub(crate) lines: (&'a [u8], &'a [u8]),
+    pub(crate) rung: bool,
+}
+
+impl<'a> Served<'a> {
+    /// The maps of the user namespace of the rung of `ns` where they need
+    /// privilege, else the lines of `nested` that the parent writes.
+    pub(crate) fn of(ns: Option<&'a NsEntry<'_>>, nested: Option<&'a Nested>) -> Option<Served<'a>> {
+        if let Some(NsEntry::Own(m)) = ns
+            && let Some(user) = m.user.as_ref().filter(|u| u.needs_privilege())
+        {
+            return Some(Served { lines: (user.uid_line(), user.gid_line()), rung: true });
+        }
+        let lines = nested?.parent_lines.as_ref()?;
+        Some(Served { lines: (&lines.0, &lines.1), rung: false })
+    }
+}
+
 /// The two pipes between the child and the parent where the parent writes
 /// the maps: the read end of the ask, its write end, the read end of the
 /// answer and its write end. `None` where the child writes them.
 pub(crate) struct Pipes(Option<[i64; 4]>);
 
 impl Pipes {
-    /// The pipes for `nested`, made before the fork, clear of the passed
+    /// The pipes for `served`, made before the fork, clear of the passed
     /// descriptors.
-    pub(crate) fn of(plan: &Plan, nested: Option<&Nested>) -> Result<Pipes> {
-        if nested.is_none_or(|n| n.parent_lines.is_none()) {
+    pub(crate) fn of(plan: &Plan, served: Option<&Served<'_>>) -> Result<Pipes> {
+        if served.is_none() {
             return Ok(Pipes(None));
         }
         let mut fds = [-1i64; 4];
@@ -297,11 +346,18 @@ impl Pipes {
         }
     }
 
+    /// In the child: ask the parent for its maps, after the unshare.
+    /// `step` names a refused call of the pipes. Async-signal-safe.
+    pub(crate) fn ask(&self, step: u8) -> std::result::Result<(), (u8, Errno)> {
+        let (ask, answer) = self.0.map_or((-1, -1), |[_, ask, answer, _]| (ask, answer));
+        ask_writer(ask, answer, step)
+    }
+
     /// In the parent, after the fork: the maps of the child `pid` where the
     /// parent writes them ([`serve`]).
-    pub(crate) fn serve(&self, nested: Option<&Nested>, pid: i64) {
-        if let (Some([ask, _, _, answer]), Some(lines)) = (self.0, nested.and_then(|n| n.parent_lines.as_ref())) {
-            serve(lines, pid, ask, answer);
+    pub(crate) fn serve(&self, served: Option<&Served<'_>>, pid: i64) {
+        if let (Some([ask, _, _, answer]), Some(served)) = (self.0, served) {
+            serve(served, pid, ask, answer);
         }
     }
 }
@@ -310,7 +366,14 @@ impl Pipes {
 /// ask of the child `pid` on `ask`, write the lines into its maps, and
 /// give the answer on `answer`. An end of file on `ask` is a child that
 /// stopped before it asked: nothing to write.
-fn serve(lines: &(Vec<u8>, Vec<u8>), pid: i64, ask: i64, answer: i64) {
+fn serve(served: &Served<'_>, pid: i64, ask: i64, answer: i64) {
+    let lines = served.lines;
+    // A refusal names the map of the rung's user namespace, a setup step
+    // of the rung, or of the nested one.
+    let (uid_step, gid_step, proc_step) = match served.rung {
+        true => (crate::ns_user::NS_UID_MAP_STEP, crate::ns_user::NS_GID_MAP_STEP, crate::ns_user::NS_UID_MAP_STEP),
+        false => (NS_NESTED_UID_MAP_STEP, NS_NESTED_GID_MAP_STEP, NS_LOCK_PROC_STEP),
+    };
     let mut b = [0u8; 1];
     let asked = loop {
         match sys::read(ask, &mut b) {
@@ -338,11 +401,11 @@ fn serve(lines: &(Vec<u8>, Vec<u8>), pid: i64, ask: i64, answer: i64) {
         }
     };
     let errno = |e: std::io::Error| Errno(e.raw_os_error().unwrap_or(sys::EIO.0));
-    let (step, e) = match write("uid_map", &lines.0) {
-        Err(_) if !ours => (NS_LOCK_PROC_STEP, sys::EXDEV),
-        Err(e) => (NS_NESTED_UID_MAP_STEP, errno(e)),
-        Ok(()) => match write("gid_map", &lines.1) {
-            Err(e) => (NS_NESTED_GID_MAP_STEP, errno(e)),
+    let (step, e) = match write("uid_map", lines.0) {
+        Err(_) if !ours => (proc_step, sys::EXDEV),
+        Err(e) => (uid_step, errno(e)),
+        Ok(()) => match write("gid_map", lines.1) {
+            Err(e) => (gid_step, errno(e)),
             Ok(()) => (0, Errno(0)),
         },
     };
@@ -398,6 +461,8 @@ pub(crate) fn failure(plan: &Plan, byte: u8, errno: Errno, at: u8) -> Option<Err
         format!("{need}, and {call} failed with {} ({}); the payload did not run", errno.name(), errno.0),
     ))
 }
+
+mod by_fork;
 
 #[cfg(test)]
 mod tests;
