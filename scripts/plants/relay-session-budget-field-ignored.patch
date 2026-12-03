@@ -1,0 +1,11 @@
+--- a/crates/pod-relay/src/relay.rs
++++ b/crates/pod-relay/src/relay.rs
+@@ -69,7 +69,7 @@
+ /// [`Settings::session_budget_from`]: crate::settings::Settings::session_budget_from
+ /// [`Settings::session_budget`]: crate::settings::Settings::session_budget
+ pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {
+-    let given = env.and_then(crate::settings::Settings::session_budget_from).or(ctx.settings.session_budget);
++    let given = env.and_then(crate::settings::Settings::session_budget_from);
+     lowered(budget_of(&ctx.in_use()), given)
+ }
+ 

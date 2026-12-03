@@ -46,6 +46,9 @@ pub struct Offer {
     /// (`limits.max_session_bytes`, by the rule of
     /// [`crate::pool::parse_limits`]); `None`: the host gave none.
     pub max_session_bytes: Option<u64>,
+    /// Whether the document is of podssh's relay role: it has the member
+    /// `forward`, which a relay of the contract does not have.
+    pub role: bool,
 }
 
 impl Offer {
@@ -89,11 +92,27 @@ impl Offer {
     /// move keeps the old link under the cap, and a resume carries the
     /// session on when the relay ends the link.
     pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {
+        self.fit_at(settings, false)
+    }
+
+    /// [`Offer::fit`] at the user's own relay when `own`
+    /// (`crate::relay::own_cap`): there a cap above the default
+    /// deployment's cap moves a link at three quarters of it, not at
+    /// [`MOVE_BYTES`], within `move_under`; under
+    /// [`crate::relay::UNLIMITED`] no link moves for its bytes, and the
+    /// window of the settings stays. Each other cap, and each cap where not
+    /// `own`, is as [`Offer::fit`].
+    pub fn fit_at(&self, settings: pod_session::Settings, own: bool) -> pod_session::Settings {
+        let cap = self.max_session_bytes.filter(|cap| own && *cap > crate::relay::session_byte_cap());
+        if cap == Some(crate::relay::UNLIMITED) {
+            return pod_session::Settings { move_bytes: 0, ..settings };
+        }
         let window = match (settings.window, self.window()) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
-        let fit = pod_session::Settings { move_bytes: self.move_bytes(), window, ..settings };
+        let moves = cap.map_or_else(|| self.move_bytes(), crate::relay::three_quarters);
+        let fit = pod_session::Settings { move_bytes: moves, window, ..settings };
         match (self.max_session_bytes, window) {
             (Some(cap), Some(window)) => match move_under(cap, window) {
                 Some(most) => pod_session::Settings { move_bytes: fit.move_bytes.min(most), ..fit },
@@ -133,7 +152,8 @@ pub fn of(body: &[u8], asked: &Relay) -> Offer {
     let quic = quic.and_then(|port| u16::try_from(port).ok()).filter(|port| *port != 0);
     let liveness = crate::liveness::pace(forward.and_then(|forward| forward.get(crate::liveness::MEMBER)));
     let max_session_bytes = crate::pool::parse_limits(body).max_session_bytes;
-    let mut offer = Offer { layer, quic, liveness, max_session_bytes, ..Offer::default() };
+    let role = forward.is_some_and(serde_json::Value::is_object);
+    let mut offer = Offer { layer, quic, liveness, max_session_bytes, role, ..Offer::default() };
     match forward.and_then(|forward| forward.get("host")) {
         None | Some(serde_json::Value::Null) => {}
         Some(serde_json::Value::String(name)) => match named(asked, name) {
@@ -296,6 +316,61 @@ mod tests {
         }
         assert_eq!(of(br#"{"forward":{"layer":true}}"#, &asked).move_bytes(), MOVE_BYTES);
         assert_eq!(Offer::default().move_bytes(), pod_session::Settings::default().move_bytes);
+    }
+
+    /// At the user's own relay (PodUtils/podssh#381, ask 2), one table of
+    /// (own, the published cap, the move of a link): a cap above the
+    /// default deployment's cap moves a link at three quarters of it there
+    /// alone; `UNLIMITED` moves none and keeps the window of the settings;
+    /// each other cap is as `fit`. Each fit passes `under_cap`.
+    #[test]
+    fn the_move_of_a_link_at_the_own_relay() {
+        use crate::relay::UNLIMITED;
+        const MIB: u64 = 1 << 20;
+        let rows: [(bool, Option<u64>, u64); 10] = [
+            (false, None, MOVE_BYTES),
+            (true, None, MOVE_BYTES),
+            (true, Some(8 * MIB), 6 * MIB),
+            (true, Some(64 * MIB), MOVE_BYTES),
+            (false, Some(256 * MIB), MOVE_BYTES),
+            (true, Some(256 * MIB), 192 * MIB),
+            (true, Some(65 * MIB), 65 * MIB / 4 * 3),
+            (true, Some(4096 * MIB), 3072 * MIB),
+            (true, Some(UNLIMITED), 0),
+            (false, Some(UNLIMITED), MOVE_BYTES),
+        ];
+        for (own, cap, moves) in rows {
+            let offer = Offer { max_session_bytes: cap, ..Offer::default() };
+            for settings in [pod_session::Settings::default(), pod_session::Settings::default().on_the_pair()] {
+                let fit = offer.fit_at(settings, own);
+                assert_eq!(fit.move_bytes, moves, "own {own}, cap {cap:?}");
+                if let Some(cap) = cap {
+                    assert!(fit.under_cap(cap).is_ok(), "own {own}, cap {cap}: {:?}", fit.under_cap(cap).err());
+                }
+                if !own {
+                    let plain = offer.fit(settings);
+                    assert_eq!((fit.move_bytes, fit.window), (plain.move_bytes, plain.window), "fit is fit_at(false)");
+                }
+            }
+        }
+        let unlimited = Offer { max_session_bytes: Some(UNLIMITED), ..Offer::default() };
+        let small = pod_session::Settings { window: Some(64 << 10), ..pod_session::Settings::default() };
+        assert_eq!(unlimited.fit_at(small, true).window, Some(64 << 10));
+        assert_eq!(unlimited.fit_at(pod_session::Settings::default(), true).window, None);
+        let role = Offer { max_session_bytes: Some(256 * MIB), ..Offer::default() };
+        assert_eq!(role.fit_at(pod_session::Settings::default(), true).window, Some(32 << 20), "an eighth");
+    }
+
+    /// The member `forward` tells a document of podssh's relay role from one
+    /// of a relay of the contract (PodUtils/podssh#381, ask 2).
+    #[test]
+    fn the_member_forward_tells_the_role() {
+        let asked = relay("relay.example.org", 443);
+        assert!(of(br#"{"forward":{"layer":false}}"#, &asked).role);
+        assert!(of(br#"{"forward":{}}"#, &asked).role);
+        for body in [&br#"{"pool":[]}"#[..], br#"{"forward":true}"#, br#"{"forward":null}"#, b"not json"] {
+            assert!(!of(body, &asked).role, "{}", String::from_utf8_lossy(body));
+        }
     }
 
     #[test]

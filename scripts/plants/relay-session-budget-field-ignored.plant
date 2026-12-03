@@ -1,0 +1,7 @@
+# The byte budget of a run no longer reads the session budget of the
+# settings, so the edge leg and the meter of a stream keep the budget of the
+# relay; the table test of the session budget must fail.
+ENTRY=T-2047
+GROUP=relay
+EXPECT='test relay::own::tests::the_session_budget_of_each_field_and_cap \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- relay::own::tests::the_session_budget_of_each_field_and_cap'
