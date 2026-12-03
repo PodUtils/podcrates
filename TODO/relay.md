@@ -13976,7 +13976,7 @@ cargo test -p pod-relay --all-features --test reverse_operator
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -13991,7 +13991,7 @@ no plain TCP connection (PROXY), and the check of an SSH server needs one".
 
 - Read: `crates/pod-relay/src/reverse/tcp.rs` (`dial_target`),
   `crates/pod-relay/src/reverse/sshd.rs` (`check`, `version_line`, `judge`);
-  `crates/pod-broker/src/prefixed.rs` (`Prefixed`: the bytes read first,
+  the module `prefixed` of `pod-broker` (`Prefixed`: the bytes read first,
   then the stream), which `pod-relay` cannot take as a dependency.
 - A target on the loopback goes direct: the dialer keeps it off each proxy.
 
@@ -14008,4 +14008,81 @@ through the stand-in proxy over TLS of `tests/reverse_https_proxy.rs`.
 ```sh
 cargo test -p pod-relay --all-features --test reverse_https_proxy --test sshd_check
 cargo test -p pod-broker --all-features
+```
+
+## Done
+
+2026-12-03, commit bacc431. `Prefixed` of `pod-broker` is `pod_core::Prefixed`
+(`crates/pod-core/src/prefixed.rs`, feature `async`), with `unread`, `get_ref`
+and `into_parts`; `pod-broker` takes it from there. The search
+(`codegraph.py similar prefixed stream peek`) found three more twins outside
+the files of this entry: T-1956. `reverse::sshd::check_reading` reads until
+`judge` gives a verdict, at most `READ_MAX` bytes, and gives each byte back
+in front of the stream. `dial_target`, `TcpHandler` (its `Stream`),
+`Routes::open` and `Routes::open_with` give a `Prefixed<pod_proxy::Stream>`:
+a roost's target through a proxy over TLS, on a Unix socket or at a command
+is checked, and the refusal "is reached through a proxy that gives no plain
+TCP connection" is gone. The roost's dial reads for each kind of stream (one
+path); `check` still peeks at a `TcpStream` for a caller that holds one.
+Tests: `reverse_https_proxy.rs`
+(`a_roost_s_check_through_an_https_proxy_leaves_the_line_for_the_session`:
+the session reads the banner and its echo through the TLS of the stand-in),
+`sshd_check.rs` (`a_check_that_reads_gives_each_byte_back`,
+`a_check_that_reads_refuses_as_the_check_that_peeks`), `routes_unix.rs` (a
+move takes the parts, with no byte given back), and three unit tests of
+`pod_core::prefixed`. `cargo test -p pod-core -p pod-broker --all-features`
+(24 targets) and `cargo test -p pod-relay --all-features` (60 targets): each
+passes; `cargo clippy -p pod-core -p pod-broker -p pod-relay --all-targets
+--all-features -- -D warnings` and `cargo fmt --all --check`: exit 0. The
+plant `relay-roost-check-drops-the-line` (the check gives no byte back) fails
+the test through the proxy with "the bytes within the limit: Elapsed"; the
+plant `relay-reverse-target-takes-tcp-only` still applies. Finding: the
+handover of a session of `Routed` fails since T-1434 (T-1955).
+
+# T-1955: `pod-relay`: the handover of a session of `Routed` fails since its target is a `pod_proxy::Stream`
+
+**Source:** T-1930 (a finding of the work on the roost's check)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-1434 (ad0c6a1) made `Routes::open` give a `pod_proxy::Stream`, and T-1930
+gives a `pod_core::Prefixed<pod_proxy::Stream>`, where it gave a
+`tokio::net::TcpStream`. `Routed` hands that target to
+`pod_e2e::ends::serve_asked`. A handover (`Holds::move_out`,
+`crates/pod-e2e/src/hold/mod.rs`) boxes the target as `dyn Any` and takes it
+back with `downcast::<TcpStream>()`: each session of a routed node now fails
+its move with "its target is no TCP connection". podssh moves the sessions
+of its node with `hand_over_with(|pipe, id| node.holds.move_out(pipe, id))`.
+The change is on `main` and in no tag yet.
+
+## Premise
+
+- Read: `crates/pod-e2e/src/hold/mod.rs` (`give`, `move_out`),
+  `crates/pod-relay/src/reverse/routes.rs` (`Routed`),
+  `crates/pod-session/src/handover/mod.rs` (`Movable`, `Moved`).
+- Not measured: no test moves a session of `Routed`; the defect is read
+  from the code.
+
+## Approach
+
+A trait in `pod-core` (feature `async`) for a target that gives its socket:
+`into_socket(self: Box<Self>) -> Result<std::net::TcpStream, String>`, for
+`tokio::net::TcpStream`, for `Prefixed<S>` (a refusal when bytes given back
+are not read yet, or carry them in `Moved`), and in `pod-proxy` for
+`Stream` (TCP only; another kind refuses with the proxy's label). The hold
+keeps `Box<dyn IntoSocket + Send>` in place of `dyn Any`, and
+`serve_asked` asks the bound. A test in `pod-relay`: a session of `Routed`
+to a target on the loopback moves to a second node and carries bytes both
+ways; a target through a proxy over TLS refuses the move with its reason.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features --test session_handover
+cargo test -p pod-relay --all-features
 ```

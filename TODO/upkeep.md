@@ -3418,6 +3418,8 @@ cargo test -p pod-iroh --all-features --test road --test share --test tickets
 - `cross (riscv64gc-unknown-linux-musl, riscv64, 150)` (job 139861405165): cancelled at the time limit of the job (T-938).
 - The other failed jobs of the run are T-1600 (Windows and macOS) and T-1601 (arm, armv7, i686).
 
+- 2026-12-03, commit 45c0dd1, partial: the measure of the ruling "Emulated nightly jobs" (step 2 of T-978) is a row of the job `cross` of `nightly.yml`: `cross (riscv64gc-unknown-linux-musl, pod-iroh with the dependencies at opt-level 2)` builds the tests of `pod-iroh` with `--config 'profile.dev.package."*".opt-level=2'` and runs them; a shard of riscv64 runs the same binaries at opt-level 0. The next nightly gives the seconds and the results of `road.rs` and `share.rs` in both builds; then step 2 of T-978 keeps or drops the change. The last runs: on riscv64 `road.rs` failed in 46135405563 (87 s), 46411305575 (222 s) and 46725371411 (245 s), and `share.rs` in 46135405563 and 46725371411 (308 s, `Elapsed` at `share.rs:155`); on powerpc64le `share.rs` failed in 47004040054 (306 s, "each session's bytes within the limit: Elapsed" at `share.rs:155`). No skip.
+
 # T-917: The copies of product code that `codegraph.py dups` finds: one place for each
 
 **Source:** the first run of `python3 -I scripts/codegraph.py dups` (the ruling "Shared code").
@@ -3729,6 +3731,8 @@ The next run of `nightly.yml`: each cross job ends, none cancelled.
 - 2026-11-25, `nightly.yml` run 45504345202 at `6f5f4951`: the riscv64 job (138835537702) ended in 127 minutes (22:48 to 00:55; the step "Run the tests" 117 minutes), not cancelled, under its limit of 150. Each of the 557 test binaries ran and printed its seconds; `session_resume_twice` passed in 91 s (the binary that hung at the last nightly), and the job failed on the two binaries of `pod-iroh` of T-916. The longest binaries: `pairing` 846 s, `modes` 816 s, `new_address` 383 s, `blocking_streamed` 251 s, `streamed` 235 s; none met the limit of 2700 s. The margin of the job is 23 minutes: a slower runner can still cancel it. The loongarch64 job ended in 48 minutes, aarch64 in 36, arm in 48, armv7 in 46 and powerpc64le in 47. The hang of `session_resume_twice` did not come back (one run); keep the entry `partial` until a second run passes.
 
 2026-11-25, seen: `nightly.yml` run 45603454952 at `cd7cb5a`: `cross (riscv64gc-unknown-linux-musl, riscv64, 150)` (job 139168091852) was cancelled at its limit of 150 minutes in `session_handover` of `pod-e2e`, after 374 of 557 test binaries (the run 45504345202 ran 557 in the limit). The runner was slow: `modes` of `pod-term` took 1900 s (816 s before), `pairing` of `pod-offline` 968 s, `new_address` of `pod-iroh` 758 s. The margin of 150 minutes does not hold on a slow night; the step has no limit for a binary, so one binary of 1900 s takes a share of the job. Next: measure the seconds of the 20 longest binaries of the two runs and decide on a split of the job by crate or a limit for a binary (`scripts/ci/test-limited.sh` runs the binaries of the jobs `test` only).
+
+- 2026-12-03, commit 45c0dd1, partial (the proof is the next run of `nightly.yml`: each job `cross` ends, none cancelled). Measures: the riscv64 jobs of the nightly runs 45985960020, 46135405563, 46252377362, 46411305575 and 46725371411 met the limit of 150 minutes four times; 46135405563 ended in 149 minutes. "Build the tests" takes 10 to 12 minutes; "Run the tests" is the sum of the seconds of the binaries (8239 s for 581 binaries in 46135405563; 8251 to 8505 s for 363 to 418 binaries in the cancelled jobs). The longest: `modes` of `pod-term` 1529 to 2700 s (the limit of a binary in 46725371411), `pairing` of `pod-offline` 919 to 976 s, `new_address` 338 to 546 s, `blocking_streamed` 256 to 362 s; the 534 binaries under 30 s take 2.3 s on average. The jobs of arm took 63 to 79 minutes, armv7 48 to 76 and powerpc64le 46 to 84 of their 90 (runs 45985960020 to 47004040054). The fix: the binaries of riscv64 run in four shards and those of arm, armv7 and powerpc64le in two, each shard a job (`cross (TARGET, N of M)`) under the limit of 90 minutes; the limit of 150 of the riscv64 row is gone. `scripts/ci/test-shard.py` gives each binary to the shard with the least load, from the heaviest down, by the seconds of `scripts/ci/emulated-seconds.txt` (the most of the five riscv64 jobs for each of the 55 binaries of 30 s or more; 3 s for each other). On the real seconds of 46135405563 the four shards take 1702, 2384, 2079 and 2074 s: 52 minutes with the build for the longest; with the most of each binary in five jobs, 2970 s each, 62 minutes. Two shards of arm take 1822 and 2271 s, of armv7 1600 and 2283 s, of powerpc64le 1575 and 2818 s (58 minutes with the build). Each line of a binary names its package (`== PACKAGE EXE`), so that the next seconds come from the log. `python3 -I scripts/ci/test-shard.py --self-test` (in the step) passes; `python3 -I scripts/check-workflows.py`: 0 faults. Not verified: a run of `nightly.yml` with the shards. The slowest binaries are T-1957.
 
 # T-943: The static job of `aarch64-apple-darwin` in `ci.yml` gets no runner, four runs in a row
 
@@ -5516,7 +5520,7 @@ and it fails at the end. The Windows jobs must run `limit.sh` with the
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -5601,6 +5605,18 @@ whole step), and it has no end at the cancel at 07:14:59Z. So the whole
 build runs slower on that runner (the dependencies took 29 minutes), and the
 last crate had run 9 minutes when the job was cancelled. The log does not
 show how long the last crate needs in a green run.
+
+2026-12-03, closed with the times of the runs that ended. In the last 100 runs of `ci.yml` that ended (2026-11-24 to 2026-12-02), 119 jobs of the macOS rows of `static` passed: 824 s at least, 1266 s at the median, 1634 s at the 90th percentile, 2094 s at most (35 minutes, run 46937497728); none ran 40 minutes, and none met the limit of 60. The two jobs cancelled at 2422 and 2431 s (runs 45487233017 and 45561305578) are the ones of this entry, under the limit of 40; the others were cancelled with their run. The last five runs that ended, the job and the step "Build the probe" in seconds:
+
+| Run | aarch64-apple-darwin | x86_64-apple-darwin |
+| --- | --- | --- |
+| 46968835985 | 921 (891) | 1350 (1304) |
+| 46946655018 | 1396 (1335) | 1575 (1517) |
+| 46896526835 | 1133 (1096) | 1131 (1098) |
+| 46884055278 | 1339 (1296) | 1413 (1377) |
+| 46877144500 | 1156 (1113) | 1101 (1074) |
+
+The step of the two rows of Windows took 584 to 1421 s in the same runs. The limit of 60 holds a margin of 70 % over the longest job, so no cache or split is necessary; a cache of `target/` for a release build of each row of macOS would take 2 of the 10 GB of the caches of the repository. No workflow change.
 
 # T-1326: Three readers of the fields after the name in `/proc/PID/stat`: `pod-hostprobe`, `pod-supervise` and `pod-enter`
 
@@ -8071,3 +8087,86 @@ takes "a window of an eighth of the cap" too (caught here);
 of `v0.89.0` ships in `v0.88.0`: `docs/releases/v0.88.0.md` holds its
 lines. Test: `.github/workflows/ci.yml` (job `static` on Windows) and
 `scripts/plant-each.sh`.
+
+# T-1956: Three twins of `pod_core::Prefixed`: a stream that gives back the bytes that a reader took
+
+**Source:** T-1930 (`codegraph.py similar prefixed stream peek`)
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_core::Prefixed` (T-1930) is the shared stream that reads the bytes
+given back first, then its stream. Three crates keep a type of their own
+for the same work: `pod_session::client::Rewound` (public, the bytes of the
+wait for a greeting), `pod-link` `h2::primed::Primed` (the first answer of a
+listener before HTTP/2) and `pod-warp` `proxy::client::Prefixed` (one byte
+put back). `pod-egress` `trojan::answer::Answered` reads its first bytes
+itself, and gives them back the same way.
+
+## Premise
+
+- Read: the four types; each forwards the writes to its stream and reads
+  the bytes given back first.
+
+## Approach
+
+Each crate takes `pod_core::Prefixed`: `Rewound` becomes an alias or goes
+(a change of the API of `pod-session`, a line in the release), `Primed` and
+the `Prefixed` of `pod-warp` go; `Answered` keeps its read of the first
+bytes and holds a `Prefixed` for the rest. `codegraph.py similar` finds no
+twin after it.
+
+## Prove
+
+```sh
+cargo test -p pod-session -p pod-link -p pod-warp -p pod-egress --all-features
+python3 -I scripts/codegraph.py dups
+```
+
+# T-1957: Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline`
+
+**Source:** T-938 (the seconds of each test binary of five riscv64 jobs)
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Under QEMU (riscv64) the binary `modes` of `pod-term` took 1529, 1542,
+1878, 2562 s and met the limit of a binary (2700 s) in `nightly.yml` run
+46725371411; one test of it runs all that time:
+`restore_of_the_modes_at_a_cut_and_the_rest_give_the_modes_of_the_whole_stream`
+(at most `CUTS` cuts of each capture, and at each cut a new `Modes`, a new
+vte parser and a new model `Screen` over the whole replay). `pairing` of
+`pod-offline` took 919 to 976 s. The other 579 binaries take about 5900 s
+in all. On arm the two take 566 and 383 s, on powerpc64le 513 and 157 s.
+
+## Premise
+
+- Read: the logs of the riscv64 jobs of nightly runs 45985960020,
+  46135405563, 46252377362, 46411305575 and 46725371411
+  (`scripts/ci/emulated-seconds.txt` has the seconds).
+- Not measured: which part of each test takes the time under QEMU.
+
+## Approach
+
+Measure the parts of each test on riscv64 (or with the dependencies at
+opt-level 2, T-916). Take fewer cuts under `pod_testkit::host::emulated()`,
+or keep one walk of the stream and check each cut against it, so that the
+test is linear in the bytes. The same for `pairing`. Then make
+`scripts/ci/emulated-seconds.txt` the new seconds.
+
+## Prove
+
+```sh
+cargo test -p pod-term --all-features --test modes
+cargo test -p pod-offline --all-features --test pairing
+```
+
+The next riscv64 shards of `nightly.yml`: `modes` under 600 s.

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1216 entries: 171 open, 32 partial, 8 blocked, 1005 done.**
+**1219 entries: 173 open, 31 partial, 8 blocked, 1007 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 5 | 9 | 0 | 279 | 293 |
-| P2 | 74 | 11 | 5 | 532 | 622 |
-| P3 | 92 | 12 | 3 | 192 | 299 |
-| **All** | 171 | 32 | 8 | 1005 | 1216 |
+| P1 | 6 | 9 | 0 | 279 | 294 |
+| P2 | 75 | 10 | 5 | 533 | 623 |
+| P3 | 92 | 12 | 3 | 193 | 300 |
+| **All** | 173 | 31 | 8 | 1007 | 1219 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1026,7 +1026,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1303](upkeep.md) | P2 | S | M5 | defect | done | The step "Test" of the jobs `test` of `nightly.yml` has no limit for each test binary, so one hung binary hides the later binaries of macOS and Windows |
 | [T-1307](podvm.md) | P3 | S | M6 | feature | done | `pod-incus`: a cut `error` envelope has no flag, so a caller reads the words of its text to know that the answer was over `max_body` (PodUtils/podvm#663) |
 | [T-1321](podvm.md) | P3 | S | M6 | measurement | open | `pod-gzip`: measure a C backend of deflate against `miniz_oxide` at four threads |
-| [T-1325](upkeep.md) | P2 | S | M5 | defect | partial | `ci.yml`: the job `static (aarch64-apple-darwin, macos-15-intel)` met its limit of 40 minutes in "Build the probe" |
+| [T-1325](upkeep.md) | P2 | S | M5 | defect | done | `ci.yml`: the job `static (aarch64-apple-darwin, macos-15-intel)` met its limit of 40 minutes in "Build the probe" |
 | [T-1326](upkeep.md) | P3 | S | M5 | chore | done | Three readers of the fields after the name in `/proc/PID/stat`: `pod-hostprobe`, `pod-supervise` and `pod-enter` |
 | [T-1339](fleet.md) | P2 | S | M8 | chore | done | `pod-tpm`: the fuzz targets of the response reader and of the key file reader, and a plant for each bound of T-1217 and T-1219 |
 | [T-1340](fleet.md) | P2 | M | M8 | measurement | done | `pod-tpm`: a key file that the crate writes loads and signs in tpm2-openssl and in go-tpm-keyfiles against swtpm |
@@ -1261,5 +1261,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
 | [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
 | [T-1925](podvm.md) | P3 | S | M6 | feature | open | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |
-| [T-1930](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
+| [T-1930](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
 | [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |
+| [T-1955](relay.md) | P1 | S | M2 | defect | open | `pod-relay`: the handover of a session of `Routed` fails since its target is a `pod_proxy::Stream` |
+| [T-1956](upkeep.md) | P3 | S | M5 | chore | open | Three twins of `pod_core::Prefixed`: a stream that gives back the bytes that a reader took |
+| [T-1957](upkeep.md) | P2 | S | M5 | defect | open | Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline` |
