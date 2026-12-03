@@ -13659,7 +13659,7 @@ sh scripts/plant-each.sh --apply
 
 # T-1434: `pod-relay`: the dial of a reverse TCP target takes a plain TCP connection only, so a proxy over TLS, on a Unix socket or at a command is refused
 
-**Source:** T-1431 (a finding of the work on PodUtils/podnet#779)
+**Source:** T-1431 (a finding of the work on PodUtils/podnet#779); PodUtils/podssh#381 (COORD-162 of podssh, ask 3, PodUtils/podssh@T-1097) asks the same after `v0.87.0`; `v0.88.0` has the fix.
 **Category:** defect
 **Milestone:** M2
 **Priority:** P3
@@ -14320,4 +14320,433 @@ cargo test -p pod-link --all-features listen
 
 ```sh
 cargo test -p pod-cover --all-features script
+```
+
+# T-2040: `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817)
+
+**Source:** PodUtils/podnet#817 (COORD-149 of podnet, podnet@T-660; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_hold::spawn::start` (0.87.0) waits in `exec_errno`, a blocking `read` of the exec pipe, before it gives back the notification descriptor. The filter of `Calls::sockets` stops `close`. When the child makes a stopped call before the `execve` of the kernel, nobody answers it: the parent and the child wait for each other for ever.
+
+podnet meets it under podvm `v0.2.0-beta.41` on the native-static rung (the syscall tier, and the userland rung with `PODVM_USERNS=0`). There, Syscall User Dispatch gives the `execve` of the child to the handler of podvm (`PodUtils/podvm:crates/podvm-dispatch/src/exec.rs`, `check`). The handler calls `close` on its descriptor of the program before the real `execve`. Each emulator of `execve` in the process does the same, so the call is valid.
+
+podnet's measurement: the parent has one thread, `Seccomp: 0`, fd 7 is `anon_inode:seccomp notify`, and it waits in `read(3)` (`anon_pipe_read`; fd 3 is the read end of the exec pipe). The child has `Seccomp: 2`, `Seccomp_filters: 1`, and its kernel stack is `seccomp_do_user_notification` on syscall 3 (`close`) with argument 8. The reproduction: `podvm run --podvm-tier=syscall IMG /podnet pod --backend seccomp -x http://127.0.0.1:1 -- /payload` waits until it is killed (the row `inside-seccomp` of `PodUtils/podnet:scripts/pod-podvm-matrix.sh`, marked as known with podnet@T-660).
+
+The ask: while `spawn::start` waits for the exec, poll the exec pipe and the listener together. Answer each notification of the child before the exec: `close` gets `SECCOMP_USER_NOTIF_FLAG_CONTINUE`; each other stopped call gets `EPERM`, so no socket gets past the hold before the exec. podnet takes the tag that has it and removes the known rule of its matrix.
+
+## Premise
+
+- Read: the ask; `crates/pod-hold/src/spawn.rs` and `crates/pod-hold/src/filter.rs`. `crates/pod-hold/src/spawn.rs:166` says "if let Some(errno) = exec_errno(&read_end) {": the read of the pipe comes before `Ok(Started { listener, .. })`, and no thread reads the listener in that time. `crates/pod-hold/src/filter.rs:48` says "libc::SYS_close,": `close` is a stopped call of `Calls::sockets`. The exec pipe came with T-1125.
+- Not measured: the deadlock on this host (it needs podvm's dispatch, or a child that calls `close` before its `execve`).
+
+## Approach
+
+1. In `spawn::start`, after the helper thread gives the listener, `poll` the read end of the exec pipe and the listener together until the pipe ends (a good `execve`) or gives an errno.
+2. For each notification before the exec: `close` gets the answer `SECCOMP_USER_NOTIF_FLAG_CONTINUE`; each other call gets `EPERM`. Check the id of each notification (`SECCOMP_IOCTL_NOTIF_ID_VALID`) before the answer.
+3. A test that stands in for an emulator: a child that calls `close` on a descriptor, then a stopped `socket`, then `execve` of `/bin/true`. Before the fix the test hangs; it runs under a time limit. A plant that takes out the poll of the listener.
+
+## Prove
+
+```sh
+cargo test -p pod-hold --all-features spawn
+```
+
+# T-2044: The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1)
+
+**Source:** PodUtils/podnet#819 (COORD-151 of podnet, ask 1, podnet@T-368, the ruling "Shared code"; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podnet has the wire codec of an IRC road of its own (`PodUtils/podnet:src/roads/third_party/irc.rs`, 421 lines, commit `8818d27`, PodUtils/podnet#489): the registration (`NICK`, `USER`), `PING` and `PONG`, `PRIVMSG` in base64 chunks, and a byte stream over one channel. The ruling "Shared code" puts it in podcrates. The ask: take it into a crate of podcrates (a new `pod-irc`, or a module of `pod-link`), with its loopback stand-in. The file is not frozen until a block `repo PodUtils/podnet` of `crates/*/SOURCES` names it; until the take, podnet gives it fixes only.
+
+## Premise
+
+- Read: the ask; `crates/pod-services-watch/src/irc.rs` (a parser of an IRC line and of the welcome, for the watch of the service kind `irc` of T-1686).
+- Not read: podnet's `irc.rs` and its tests.
+
+## Approach
+
+1. The procedure for one crate (`docs/design.md`, section 8): read the source at its commit, write the block of `SOURCES`, port the tests first.
+2. Put the codec in `pod-link` as a carrier (feature `irc`), or in a crate of its own when the study shows no use of a link; one parser of a line with `pod-services-watch` (it takes the parser of the crate).
+3. The stand-in: an IRC server on the loopback that relays `PRIVMSG` of one channel. A test of a byte stream of 1 MiB through it; a plant.
+4. Answer podnet with the tag; podnet removes its copy.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features irc
+cargo test -p pod-services-watch --all-features irc
+```
+
+# T-2045: The Syncthing Relay Protocol v1 codec of podnet's third-party road, with its stand-in (PodUtils/podnet#819, ask 2)
+
+**Source:** PodUtils/podnet#819 (COORD-151 of podnet, ask 2, podnet@T-368, the ruling "Shared code"; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podnet has the codec of the Syncthing Relay Protocol v1 (`PodUtils/podnet:src/roads/third_party/syncthing.rs`, 389 lines, commit `8818d27`): the join, the session invitation and the session connect. The ask: take it into podcrates in the same way as the IRC codec (T-2044). The file is not frozen until a block `repo PodUtils/podnet` of `crates/*/SOURCES` names it.
+
+## Premise
+
+- Read: the ask; `crates/pod-services/services/syncthing-relay.toml` (the public relays and their device IDs, T-276).
+- Not read: podnet's `syncthing.rs` and its tests.
+
+## Approach
+
+1. The procedure for one crate (`docs/design.md`, section 8), with the block of `SOURCES`.
+2. Put the codec in `pod-link` as a carrier (feature `syncthing`), or in a crate of its own when the study shows no use of a link. The relays come from the service `syncthing-relay`.
+3. A stand-in relay on the loopback (the join, the invitation, the session connect, TLS with a device certificate); a test of a byte stream through it; a plant.
+4. Answer podnet with the tag; podnet removes its copy.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features syncthing
+```
+
+# T-2047: `pod-relay`: a session budget in `Settings` that `byte_budget`, `meter_for` and the edge leg of `pod-cloudflare` read (PodUtils/podnet#821)
+
+**Source:** PodUtils/podnet#821 (COORD-153 of podnet, podnet@T-682, PodUtils/podnet#497, rule POOL-5; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A user on a metered host must set a lower session budget for a relay deployment. podnet adds `PODNET_RELAY_SESSION_BUDGET` and `--relay-budget` (podnet@T-681). In v0.87.0, `byte_budget(ctx, env)` takes the text of the setting and `byte_budget_under` lowers the budget to it (1 MiB at least; it never raises the budget). `pod_relay::Settings` has no field for it: the README says that the variable is the caller's own. `pod-cloudflare` calls `byte_budget(context, None)` for the HTTP/2 edge leg through a relay, so a caller cannot give its value to that leg. The asks:
+
+1. Add `session_budget: Option<String>` (or a parsed `Option<u64>`) to `pod_relay::Settings`.
+2. `byte_budget(ctx, None)` uses `ctx.settings.session_budget` when it is set; the rules of `byte_budget_under` stay: the floor of 1 MiB, never over the constant, never over the cap of the relay.
+3. `RelayBudget::meter_for(ctx, io)` and the edge leg of `pod-cloudflare` follow the field with no change of their callers.
+4. One table test: rows of (field, published cap, budget), with the edge leg as one row.
+
+## Premise
+
+- Read: the ask; `crates/pod-relay/src/relay.rs:66` says "pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {"; `crates/pod-relay/src/budget.rs:39` says "RelayBudget::meter(io, byte_budget(ctx, None), time_budget(&ctx.in_use()))"; `crates/pod-cloudflare/src/edge_h2.rs:259` says "(budget, spent, pod_relay::relay::byte_budget(context, None))"; `crates/pod-relay/src/settings.rs` (no budget field).
+- T-2059 (podssh's own-role budget) changes the same function: do both in one change, or this one first.
+
+## Approach
+
+1. `Settings::session_budget: Option<u64>` (parsed by the caller; a `Settings::session_budget_from(text)` helper keeps the parse of `byte_budget_under`).
+2. `byte_budget(ctx, env)`: `env` when given, else the field; then `byte_budget_under`.
+3. The table test of the ask, with `meter_for` and a context of the edge leg as rows. A plant that ignores the field.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features budget
+cargo test -p pod-cloudflare --all-features edge_h2
+```
+
+# T-2050: `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823)
+
+**Source:** PodUtils/podnet#823 (COORD-155 of podnet, podnet@T-687, PodUtils/podnet#498, rules PROF-1 to PROF-3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A link at 572 bit/s sends a record of 1 KiB in 14.3 s; a dead time of 30 s is then two records. A deployment on a radio or a satellite link must select a profile, and each timeout of the session must come from it. In v0.87.0: `pod_session::pump::PING_EVERY` (10 s) and `DEAD_AFTER` (30 s) are constants, not fields of `Settings`; `pod_link::Settings::dead_after` (30 s) and the RTO bounds of `ArqSettings` (200 ms to 8 s) are settings; the handshake timeout of each carrier (20 s) is a field of the carrier; `pod_offline::hf::DeferArq::DEGRADED` is one fixed policy for the `hf` carrier. The asks:
+
+1. The ping time and the dead time of the pump are fields of `pod_session::Settings`, with the present values as the defaults.
+2. A type `Profile` in `pod-link`: bandwidth, latency, loss, jitter, the longest outage and the reconnection budget, with one function that returns the `link::Settings`, the `ArqSettings`, the handshake timeout of a carrier and the `pod_session::Settings`.
+3. No timeout is less than the time of one record under the profile, and the dead time is more than the longest outage.
+4. Two named profiles: `default` (the present values) and `degraded` (1 kbit/s, 5 % loss, an outage of 60 s).
+5. One table test: rows of (profile, each derived timeout, the time of one record).
+
+The user selects the profile; it is never measured (PROF-3). podssh can use the same type.
+
+## Premise
+
+- Read: the ask; `crates/pod-session/src/pump.rs:72` says "pub const PING_EVERY: Duration = Duration::from_secs(10);" and `crates/pod-session/src/pump.rs:75` says "pub const DEAD_AFTER: Duration = Duration::from_secs(30);"; `crates/pod-link/src/settings.rs:75` says "dead_after: Duration::from_secs(30),"; `crates/pod-offline/src/hf.rs:68` says "pub const DEGRADED: DeferArq = DeferArq::new(5);".
+- `pod-link` does not depend on `pod-session`, and `pod-session` does not depend on `pod-link` (their `Cargo.toml`). A function in `pod-link` that returns `pod_session::Settings` adds a dependency.
+
+## Approach
+
+1. `pod_session::Settings::{ping_every, dead_after}`; `pump` and `beside` read them.
+2. `Profile` in `pod-core` (no dependency between the two crates), with `Profile::record_time(bytes)`; `pod_link::Settings::for_profile`, `ArqSettings::for_profile` and `pod_session::Settings::for_profile` derive each value by the rules of ask 3; a carrier takes its handshake timeout from it.
+3. `Profile::DEFAULT` gives the present values exactly (a test compares each field); `Profile::DEGRADED` as the ask says.
+4. The table test of ask 5; a plant that breaks the rule of the outage.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features profile
+cargo test -p pod-link --all-features profile
+cargo test -p pod-session --all-features profile
+```
+
+# T-2051: `pod-offline`: a queue of jobs over the spool, run one time with no shell and collected by id (PodUtils/podnet#824)
+
+**Source:** PodUtils/podnet#824 (COORD-156 of podnet, podnet@T-688, PodUtils/podnet#498, rules SHELL-1 and SHELL-2; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podnet's `exec` service of a link runs one program for each stream, only while the stream lives. The spool of `pod-offline` keeps entries across a disconnect and consumes an entry only after the receiver took it. `pod-job` holds the records of a CI runner. No crate has a queue of commands that survives a disconnect. The asks:
+
+1. A module `jobs` of `pod-offline` over its spool. A job is an argv, the names of an environment allow list and the bytes of stdin, with an id.
+2. A runner that runs each job one time, with no shell. It keeps the output to a stated limit. Over the limit it stops the copy, keeps a mark of the truncation and the count of the bytes that it cut, and the job does not fill the disk.
+3. A collect by id. The job and its output are deleted only after the collector took them. A second collect of the same id gets "no such job".
+4. A table test: a job queued with no peer runs at the next connection and is collected by id; an output of 1 GiB stops at the limit with the truncation recorded.
+
+The environment of a job is the allow list of the runner, never the environment of the sender.
+
+## Premise
+
+- Read: the ask; `crates/pod-offline/src/spool.rs` (`Spool::put`, `receive`, `consume`, `check`).
+- Not read: podnet's `exec` service.
+
+## Approach
+
+1. `pod_offline::jobs`: `Job { id, argv, env_names, stdin }` as a body of the spool; `Queue::submit`, `Runner::run_next`, `Queue::collect(id)`.
+2. The runner: `execve` of an absolute path with the environment of the runner's allow list, stdout and stderr to files of the spool with a byte limit; a run is marked before it starts, so a crash does not run it again.
+3. The collect gives the result and deletes it after the collector says that it took it; a second collect gives `Class::NotFound`.
+4. The table test of ask 4 (the 1 GiB output is a program that writes without end); plants for the limit and for the second collect.
+
+## Prove
+
+```sh
+cargo test -p pod-offline --all-features jobs
+```
+
+# T-2052: `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1)
+
+**Source:** PodUtils/podnet#868 (COORD-167 of podnet, ask 1, podnet@T-717, PodUtils/podnet#853; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_link::pin::tls_error` writes `TEXT: {Refusal}` and keeps the rustls `io::Error` as the source. The Display of `rustls::CertificateError::Other` is a Debug dump (`Other(OtherError(Unpinned(PublicKey(..))))`), and `Refusal` names the key two times. The ask: the Display of `Refusal` names the key one time, and the source of a refusal has no Debug text. podnet's stopgap: `podnet::link::fault_at` (`PodUtils/podnet:src/link/words.rs`) cuts the cause.
+
+## Premise
+
+- Read: the ask; `tls_error` of `crates/pod-link/src/pin.rs` gives the rustls `io::Error` as the source of a refusal; the Display of `Refusal` in `crates/pod-tls/src/peer.rs` writes `key.fingerprint()` and then `key.display_fingerprint()`, two forms of one key.
+- Not measured: the text of the chain (podnet's measure).
+
+## Approach
+
+1. `Refusal`'s Display names the key in one form (`fingerprint`).
+2. `tls_error` keeps the `Refusal` itself as the source, not the rustls error, when it finds one.
+3. A test of the whole chain of a refused key (each source's Display) with no `(` of a Debug dump and one fingerprint; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features pin
+cargo test -p pod-tls --all-features peer
+```
+
+# T-2053: `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2)
+
+**Source:** PodUtils/podnet#868 (COORD-167 of podnet, ask 2, podnet@T-718, PodUtils/podnet#854; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pin::of_failure` puts the `pod_core::Failure` inside `io::Error::other`, where an error chain cannot see it. Its stage `dns` is lost, and the text says "connect to HOST through the resolver" for a resolution. The ask: keep the `Failure` in the chain, and use the words of a resolution. podnet's stopgap: `fault_at` tags a failure of the stage `dns` with the dns hop.
+
+## Premise
+
+- Read: the ask; `crates/pod-link/src/pin.rs:127` says "CarrierError::with_source(carrier, kind, text, io::Error::other(failure))"; the text of the line before it is "connect to {target} through {label}" for each stage.
+- `io::Error::other(failure)` keeps the `Failure` as the inner error; `Error::source` of an `io::Error` gives the inner error's source, not the inner error, so a walk of the chain skips the `Failure`.
+
+## Approach
+
+1. `CarrierError` takes the `Failure` as its source directly (a source of type `Box<dyn Error>`), or gives it by a method `failure()`.
+2. The text by the stage: `resolve HOST through LABEL` for `Stage::Dns`, `connect to HOST through LABEL` for each other stage.
+3. A test: a way out that fails at the stage `Dns` gives the resolve words and a chain that holds the `Failure` with its stage; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features pin
+```
+
+# T-2054: `pod-link`: the udp and quic dials wait 10 s after an ICMP refusal, since they send from a socket that is not connected (PodUtils/podnet#868, ask 3)
+
+**Source:** PodUtils/podnet#868 (COORD-167 of podnet, ask 3, podnet@T-719, PodUtils/podnet#855; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The quic and udp dials send from a socket that is not connected, and the QUIC endpoint drops the errors of its sends. ECONNREFUSED, ENETUNREACH and EHOSTUNREACH do not end the dial, so it waits 10 s (podnet exits 124). The ask: a connected socket for the dial, or an error path for these errno values. podnet's stopgap: `PodUtils/podnet:src/link_keyed/reach.rs` probes beside the dial.
+
+## Premise
+
+- Read: the ask; `crates/pod-link/src/udp/ends.rs:29` says "Box::pin(pod_core::datagrams::send_to(&*self.socket, datagram, self.peer))" (the dial sends with `send_to` on a socket of many peers); `crates/pod-link/src/quic.rs` (`connect` makes an endpoint for the target).
+- Linux gives an ICMP error of a UDP socket to the next call only on a connected socket.
+- Not measured: the 10 s wait.
+
+## Approach
+
+1. A dial with no way out connects its own socket to the peer (`connect(2)`) and sends with `send`; the receive side keeps the check of the address.
+2. ECONNREFUSED, ENETUNREACH and EHOSTUNREACH of a send or a receive end the dial at once with `CarrierErrorKind::Refused` or `Unavailable` and the errno's name.
+3. The QUIC endpoint of a dial gives the error of a send to the dial (the same connected socket).
+4. A test on the loopback: a dial to a closed UDP port fails in less than 1 s with the refusal, for udp and quic; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --test udp_loss
+cargo test -p pod-link --all-features quic
+```
+
+# T-2055: `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869)
+
+**Source:** PodUtils/podnet#869 (COORD-168 of podnet, podnet@T-701, PodUtils/podnet#837; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_session::client::start` (v0.87.0) falls back to `Found::Plain` when the first byte of the far end is not `GREETING`. A caller that needs the resume (podnet `link --resume`) must check `Client::found()` itself; if it does not, the link runs with no resume and gives no notice. The ask: a setting (for example `Settings::require_layer`) that makes `start` return an error when the far end offers no layer. podnet checks `found()` today and exits 69.
+
+## Premise
+
+- Read: the ask; `crates/pod-session/src/client.rs:264` says "let found = Found::Plain { first: first.first().copied() };" and the next line gives back `Ok(Client { .. })`.
+
+## Approach
+
+1. `Settings::require_layer: bool` (default `false`).
+2. With it, `start` gives `ClientError::NoLayer(Found)` in place of a plain client; its text is the Display of `Found`, and its class is `Protocol`.
+3. A test with a far end that sends an SSH version line: a plain client by default, the error with the setting; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features client
+```
+
+# T-2056: `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870)
+
+**Source:** PodUtils/podnet#870 (COORD-169 of podnet, podnet@T-701, PodUtils/podnet#837; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The far end can send bytes that are not the preface of `pod-link` (for example a `GREETING` of `pod-session`) and then close. Then the dialer of `pod-link` (v0.87.0) sometimes reports `the carrier of the link failed: Broken pipe`. The correct report is `the peer did not start with the preface of pod-link version 1`. The write of the preface fails before the dialer reads what the peer sent. The ask: on a failed write before the preface is read, read what the peer sent already and report the fault of the preface, as `heard_before` of `pod-session` (`client.rs`) does.
+
+## Premise
+
+- Read: the ask; `crates/pod-link/src/link.rs` (`drive`): `crates/pod-link/src/link.rs:154` says "() = write_loop(&shared, writer) => {}", and the `select!` ends the task at the first of the writer, the reader and the keepalive, so a failed write can end the link before the reader decodes the bytes of the peer; `heard_before` of `crates/pod-session/src/client.rs` drains the link for a bounded time after a failed write.
+- Not measured: the race (podnet sees it "sometimes").
+
+## Approach
+
+1. When the writer fails before the reader saw a whole preface, read the bytes that wait for a bounded time (as `pod_session::client::DRAIN`) and give them to the decoder; a fault of the preface wins over the broken pipe.
+2. A test with a peer that writes a `GREETING` and closes before it reads: the error is the fault of the preface in each of 100 runs; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features preface
+```
+
+# T-2059: `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2)
+
+**Source:** PodUtils/podssh#381 (COORD-162 of podssh, ask 2, PodUtils/podssh@T-1084; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podssh's glue (`podssh_relay::relay`, `6937bc8`) takes the `max_session_bytes` that a role publishes above 64 MiB when the relay is the user's own. The ask, so that the copy of the glue goes: `relay::byte_budget_under_at(env, &Limits, own: bool)` (or `Limits::own`) with `UNLIMITED = u64::MAX`, also used by `RelayBudget::meter_for`; `relay::default_deployment(host)` and `own_cap(explicit, host, published)`; `Offer::fit_at(settings, own)` (a layer link moved at 3/4 of a cap above the default, none under unlimited); `Offer::role: bool`.
+
+## Premise
+
+- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:91` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
+- T-2047 changes `byte_budget` too: do both in one change, or T-2047 first.
+- Not read: podssh's glue at `6937bc8`.
+
+## Approach
+
+1. `Limits::own: bool` (set by the caller for its own role) and `relay::UNLIMITED`. Under `own`, `byte_budget_under` takes three quarters of a published cap above the default, and no cap with none published.
+2. `relay::default_deployment(host)` (the hosts of the default deployment from `pod-services`) and `own_cap(explicit, host, published)`.
+3. `Offer::role` and `Offer::fit_at(settings, own)` by the rule of the ask; `fit` stays `fit_at(settings, false)`.
+4. A table test of (own, published cap, budget, the move of a layer link); a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features budget
+cargo test -p pod-relay --all-features offer
+```
+
+# T-2060: `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5)
+
+**Source:** PodUtils/podssh#381 (COORD-162 of podssh, ask 5, PodUtils/podssh@T-1085; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podssh serve --allow-vsock` opens the `AF_VSOCK` stream of a guest for the jump of a client (`-J HOST vsock://CID:PORT`). Its dialer (`PodUtils/podssh:crates/podssh-ssh/src/vsock.rs`: `sockaddr_vm`, a non-blocking connect under the `AsyncFd` of tokio, half-close) is code that podvm and podrunner can use too, so it belongs in a shared crate (`pod-link`, or a crate of its own). podssh's copy goes once a tag has it.
+
+## Premise
+
+- Read: the ask. No crate of podcrates opens an `AF_VSOCK` socket: `crates/pod-unit/src/hardening.rs` names the family in a list of the unit's restrictions alone.
+- Not read: podssh's `vsock.rs`.
+
+## Approach
+
+1. `pod_link::vsock` (feature `vsock`, Linux alone): `VsockAddr { cid, port }`, its parse of `vsock://CID:PORT`, and `connect(addr, timeout) -> VsockStream` (a non-blocking connect under `AsyncFd`, `AsyncRead`, `AsyncWrite`, `shutdown` of the write half).
+2. On another target the module gives `Class::Unsupported` with its words.
+3. Tests: the parse (a table); a connect to the local CID (`VMADDR_CID_LOCAL`, 1) where the kernel has `vsock_loopback`, else a skip with its reason; a refused port gives its class.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features vsock
 ```

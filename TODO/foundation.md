@@ -5337,3 +5337,66 @@ cargo test -p pod-ws --all-features
 ## Done
 
 2026-12-03, commit `65156019`. `Failure::said(stage, class, text, cause)` is a failure whose text says its cause in its own words. `chain_of` (and `Failure::chain`) does not name the direct cause of such a failure; the causes of that cause are named as usual. The typed cause stays as the direct source, so `pod-ws` `way::dial_error` and `pod-cloudflare` `fail::find` find the `DialError`. The call is C1095. A dialer of podnet gives its refusal with `Failure::said`, and podnet can drop the stopgap of `exit::tidy`. `joined` (the line of anyhow's `{:#}`) has no check, as before. Test: `failure::tests::a_cause_said_in_other_words_is_named_once`. Plant: with the mark not read in `chain_of`, the test fails with the doubled text of the ask.
+
+# T-2041: `pod-core`: the deny list of addresses and names with no broker, with a mode that denies each IPv4-mapped and NAT64 net (PodUtils/podnet#816, ask 1)
+
+**Source:** PodUtils/podnet#816 (COORD-148 of podnet, ask 1, podnet@T-634; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podnet route` applies default blocks to each guest wire (PodUtils/podnet#805). Its list is `pod_broker::DenyList::fixed`, so podnet links `pod-broker` for one list. The ask: move `pod_broker::deny` (`DenyList`, `Net`, `NameRule`) to a crate with no broker (for example `pod-core`), with a mode that denies each IPv4-mapped address (`::ffff:0:0/96`) and each NAT64 net (`64:ff9b::/96`, `64:ff9b:1::/48`). podnet adds these nets itself now.
+
+## Premise
+
+- Read: the ask; `crates/pod-broker/src/deny.rs` (303 lines). `crates/pod-broker/src/deny.rs:146` says "pub fn fixed() -> DenyList {". The module uses `pod_core` and `crate::target::{Host, parse_host}` alone. `check_ip` checks the IPv4 address inside a mapped, compatible, NAT64 or 6to4 address against the IPv4 nets, but no mode denies these IPv6 nets whole.
+- `pod-proxy` cannot take a type of `pod-broker`: `pod-broker` depends on `pod-proxy` (`crates/pod-broker/Cargo.toml`). T-2042 needs the list in a lower crate.
+
+## Approach
+
+1. Move `deny.rs` and the part of `target.rs` that it needs (`Host`, `parse_host`) to `pod_core::deny`. `pod-broker` re-exports them, and its callers do not change.
+2. Add `DenyList::embedded_v4()` (or a flag of `fixed`): the nets `::ffff:0:0/96`, `64:ff9b::/96` and `64:ff9b:1::/48` under the rules `fixed:mapped` and `fixed:nat64`.
+3. Move the tests with the module; a table test of the new mode. A plant that drops the NAT64 net.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features deny
+cargo test -p pod-broker --all-features
+```
+
+# T-2058: `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1)
+
+**Source:** PodUtils/podssh#381 (COORD-162 of podssh, ask 1, PodUtils/podssh@T-1081 and PodUtils/podssh@T-1101; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The defect: `pod_core::files::read_own`, `read_private_up_to` and the key read of `pod-identity` open the path in blocking mode before they check that it is a regular file, so a path that is a FIFO hangs the run. The ask: `pod_core::files::read_secret(path, most)`: open with `O_NOFOLLOW | O_NONBLOCK | O_NOCTTY`, then `fstat` the open file and refuse a link, another owner, `mode & 0o077`, a hard link (`st_nlink > 1`), a file that is not regular, and one over `most`, each with its own cause and never the contents; on Windows, `FILE_FLAG_OPEN_REPARSE_POINT` and `files::closed`. A form that gives bytes is wanted too (PodUtils/podssh@T-1101 reads a binary KRL for `serve --revoked-keys`). podssh's `PodUtils/podssh:crates/podssh-cli/src/secret_file.rs` (`48be51c`) becomes glue over it, and the devtunnel token of `podssh-relay` takes it too.
+
+## Premise
+
+- Read: the ask; `crates/pod-core/src/files.rs:132` says "let file = std::fs::File::open(path).map_err(|e| format!(" (`read_private_up_to` opens with no flag); `crates/pod-core/src/files.rs:204` says "std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(path)" (`open_no_follow`, which `open_own` of `crates/pod-core/src/files/own.rs` uses, has no `O_NONBLOCK`). An `open` of a FIFO for reading with no writer blocks until a writer comes. No check of `st_nlink` is in the crate.
+- `files::read_own_bytes` (the form that gives bytes) exists since `7089904d` (T-1960), in `v0.88.0`.
+- Not measured: the hang (a test with `mkfifo` gives it).
+
+## Approach
+
+1. `open_no_follow` and `read_private_up_to` open with `O_NOFOLLOW | O_NONBLOCK | O_NOCTTY`, then check the open file; after the checks, clear `O_NONBLOCK` (`fcntl`) for the read.
+2. `files::read_secret(path, most) -> Result<Vec<u8>, String>`: the checks of the ask on the open file, the hard link included, each with its own words and no contents. `read_own`, `read_own_bytes`, `read_private_up_to` and the key read of `pod-identity` share its open and its checks.
+3. Tests: a FIFO is refused at once (under a time limit) by each reader; a hard link, a mode of `0o640`, a link and a large file are refused with their words. A plant that drops `O_NONBLOCK`.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features files
+cargo test -p pod-identity --all-features
+```

@@ -10454,7 +10454,7 @@ cargo test -p pod-extract --all-features --lib pax
 
 # T-975: `pod-microvm`: a User-Mode Linux kernel in seccomp mode and its launcher, for a guest with no KVM, no ptrace and no namespace
 
-**Source:** PodUtils/podvm#602 (COORD-206 of podvm, under the ruling "Shared code"; PodUtils/podvm@T-2005), for the parity table of PodUtils/podrunner#316
+**Source:** PodUtils/podvm#602 (COORD-206 of podvm, under the ruling "Shared code"; PodUtils/podvm@T-2005), for the parity table of PodUtils/podrunner#316; PodUtils/podvm#729 (COORD-284 of podvm, ask 1: the donor code of a launcher); PodUtils/podos#5 (COORD-004 of podos, ask 2: the kernel is an asset of podos)
 **Category:** feature
 **Milestone:** M6
 **Priority:** P2
@@ -10471,11 +10471,14 @@ podvm's rung with no namespace, no root and no ptrace must run an image with sys
 - Not read: podvm's experiment 467 (`experiments/467-uml-seccomp.sh`, `experiments/results/uml-seccomp.txt`); the 8 patches of pocket_vm (Apache-2.0 and MIT, https://github.com/flyinghorse0510/pocket_vm) on Linux 7.2: an SMP fault in `chan_kern.c` (`free_irq` from the SIGIO handler), a deadlock of the vector network driver, and the vector driver in a static kernel.
 - podvm's answers (PodUtils/podvm#602, 2026-11-20): x86_64 alone (upstream `ARCH=um` runs on x86 hosts; one architecture is enough for podvm's rung); no patch of pocket_vm was needed (experiment 467 and the Debian 12 test ran on a stock Linux 7.3.5 with no network; pocket_vm's fixes are for a console under SMP and the vector network driver); the channel gives the exit code and the stdout and stderr of the guest's command as two streams, as the mailbox of `pod-guest` does; volumes come after the first release of the launcher.
 - Not measured: a static `ARCH=um` kernel built in the CI of podcrates.
+- PodUtils/podos#5 (2026-12-03): the owner ruled that podos builds each kernel, image and hypervisor of PodUtils ("all kernels, distros, os, hypervisors are build & belong to podos"). The UML kernels `uml`, `uml-smp` and `uml-smp-bbr3` are in the podos release `podos-20261203-ac8389b`. The ask: pin `uml-smp-linux` (or `uml-linux`) and its `TARGET-artifact.json` from a podos release; the launcher stays in `pod-microvm`.
+- PodUtils/podvm#729 (2026-12-03): an outside kit of 2026-12-02 has a working launcher for podvm (`patches/podvm-core-tiers.patch`, the files `uml.rs` (486 lines) and `run/uml.rs` of the crate `podvm` of the kit; the patch is against podvm `ce11d209`). It starts the kernel with `seccomp=on`, an initramfs (the image and an init script), `con0=fd:0,fd:1` and no network; it refuses `seccomp=auto`; it needs the kernel line `UML userspace mode: seccomp` before a nonce-bound `PODVM-READY-<nonce>`, reads the exit code from `PODVM-EXIT-<nonce> <code>`, and puts the kernel in its own process group. The kit's numbers (one VM host, Linux 6.18.65, no `/dev/kvm`, n=5 for each cell): UML 7.3.7 in seccomp mode against ptrace mode 1.25x on `getppid`, 1.40x on a minor fault, 1.08x on fork and exec; against the host, `getppid` 13.3x of 1,037 ns, a minor fault 153x, a CPU loop 1.0x; SMP 3.55x at `ncpus=4` against `ncpus=1`; one `podvm run --podvm-tier=uml` with exit 7 in 183.0 ms. The faults that podvm found in it, to fix in the crate, not in a copy: (1) a race: the mode line comes on stderr and READY on stdout, so a late reader of stderr makes READY see no mode and the run is refused (exit 125); (2) the timeout is checked only between lines, so a silent guest blocks for ever and the kernel stays; (3) output that is not UTF-8 ends the read with a false message; (4) the stdout and the stderr of the payload are one stream, and stdin is `/dev/null`.
+- Not read: the kit (https://filebin.net/podutils-breakthrough-2026-12-02-52933de7/podutils-breakthrough-2026-12-02.zip, SHA-256 `77b2a06795ceecee726cc32e678a1db28fc813b1ec5cfe5afe5a97416f046851`, which expires in some days; podvm says not to run the binaries of its `artifacts/`).
 
 ## Approach
 
-1. A reproducible build of a static `ARCH=um` kernel for x86_64 (a stock mainline release, 7.3.5 or later, `CONFIG_STATIC_LINK`, seccomp mode, SMP, no network), with no patch unless a test of podcrates meets a fault of pocket_vm's list (then the patch with its source and licence), built in CI and published as an asset of each release with its SHA-256 in `SHA256SUMS` and `release-index.json` (the one rule: a static binary). The kernel is GPL-2.0: the release carries the source of the kernel, with each patch, as an asset of the same release, with its SHA-256 in `SHA256SUMS` and `release-index.json` (the ruling "Assets of other licences", 2026-11-25).
-2. A launcher in `pod-microvm`: start the kernel with `seccomp=on ncpus=N`, the copy-on-write block device (`ubd0=COW,BASE`), and a channel that gives back the exit code and the stdout and stderr of the guest's command as two streams, in the form of the mailbox of `pod-guest`. Volumes wait for a later release.
+1. The kernel is an asset of podos (PodUtils/podos#5): pin the static `ARCH=um` kernel of a podos release (`uml-smp-linux`, or `uml-linux`, with its `TARGET-artifact.json`) as endpoints of a service of `pod-services`, each with its SHA-256 (T-2066 moves `podos-kernels` to the release that has them). podcrates builds no kernel and carries no source of a kernel.
+2. A launcher in `pod-microvm`: start the kernel with `seccomp=on ncpus=N`, the copy-on-write block device (`ubd0=COW,BASE`), and a channel that gives back the exit code and the stdout and stderr of the guest's command as two streams, in the form of the mailbox of `pod-guest`. Volumes wait for a later release. Take the launcher of PodUtils/podvm#729 as donor input, with its four faults fixed: the mode of the kernel goes in the nonce-bound READY line (the init reads it from `/dev/kmsg` before the payload starts); a watchdog kills the process group at the timeout; the reader reads bytes, not UTF-8 text; stdout and stderr stay two streams, and stdin is the caller's.
 3. A test that starts the kernel under a launcher that gives EPERM to `ptrace`, `unshare`, `setns`, `chroot` and `mount`, boots a small image to its PID 1, and reads its exit code.
 
 Answer podvm on a COORD issue: podcrates takes it.
@@ -19458,4 +19461,38 @@ Since `v0.87.0`, where the caller is in a user namespace, the namespace rung bin
 
 ```sh
 cargo test -p pod-enter --all-features dev_bind
+```
+
+# T-2065: `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731)
+
+**Source:** PodUtils/podvm#731 (COORD-286 of podvm, rule 2a; PodUtils/podvm@T-2160; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The native-static rung and the syscall tier of podvm depend on `prctl(PR_SET_SYSCALL_USER_DISPATCH)`. podvm probes it in its own crate (`PodUtils/podvm:crates/podvm-dispatch/src/lib.rs`, `probe_prctl`); `pod-hostprobe` at `v0.87.0` has no such leg. A new fact: Linux has a sysctl `kernel.syscall_user_dispatch` (`tip core/entry`, 2026-07-08; mainline `Documentation/admin-guide/sysctl/kernel.rst`). With the value 0, each new arm gives EPERM. A task that armed keeps it, and a disarm is always allowed. Each fork and each exec resets dispatch to off, so each new process and thread must arm again. A host can set the value to 0 during a run. The asks:
+
+1. A leg that arms dispatch in a disposable child, with a valid exempt range for its signal return, and gives the errno, never a boolean.
+2. The value of `/proc/sys/kernel/syscall_user_dispatch` beside it: 0, 1, or absent (an older kernel).
+3. "Could not run" as its own state, as the other legs.
+
+## Premise
+
+- Read: the ask; `crates/pod-hostprobe/src/verdict.rs` (the verdict `Skip`: "could not run" never reads as a refusal); `crates/pod-hostprobe/src/probes.rs` (the rows; none names dispatch). No crate calls `PR_SET_SYSCALL_USER_DISPATCH`.
+- Not read: the kernel document of the sysctl (podvm read it).
+
+## Approach
+
+1. A row `syscall_user_dispatch` of the group of the kernel: a child (fork) arms with `PR_SYS_DISPATCH_ON`, an exempt range that holds its own code, and a selector byte set to allow; it disarms and exits with the errno of the arm (0 on success).
+2. The reason holds the value of the sysctl: `sysctl=0`, `sysctl=1` or `sysctl=absent`. A fork that fails, or an architecture with no dispatch, gives `Skip` with its words.
+3. Tests: the row runs on the host of CI and gives `ok` or a denied errno, never a crash of the probe; a parse table of the sysctl text.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features dispatch
 ```
