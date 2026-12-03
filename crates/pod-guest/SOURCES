@@ -37,8 +37,9 @@ file 81ea50fbe1b18c654cdbd464284cc1e5bdb18442 crates/podvm/src/machine/guest/sta
 # T-1518: podvm a00e3a4 (its T-1994) made the parts of ext.rs public for
 # its writer of a disk of an image tree: Layout::fit, the counts of each
 # group in write_heads, bitmap. They came. The writer (image.rs, inode.rs,
-# tree.rs, root.rs) stays in podvm (T-1522). The block moved to 846e733
-# (T-1658) with no port: podvm's group_nr records 65535 for the copy of a
+# tree.rs) came by T-1676 (the block of f609146 below; T-1522); root.rs
+# (the cache of the disk and the store of podvm) stays in podvm. The block
+# moved to 846e733 (T-1658) with no port: podvm's group_nr records 65535 for the copy of a
 # group past 65535, the fix of T-1500 that is here (write_heads in
 # src/ext4/blocks.rs; a_superblock_copy_past_group_65535_records_65535).
 repo PodUtils/podvm 846e733cafa5c9ec72a5887d499b3a8b2c898777
