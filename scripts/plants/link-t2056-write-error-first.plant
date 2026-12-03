@@ -1,0 +1,6 @@
+# pod-link: a write that fails before the preface of the peer ends the link at once, before the reader takes the bytes of the peer (T-2056); the test of a peer of another protocol must fail.
+ENTRY=T-2056
+GROUP=link
+EXPECT='test a_failed_write_of_the_preface_reports_the_bytes_of_the_peer \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --test preface a_failed_write_of_the_preface_reports_the_bytes_of_the_peer'
+LIMIT=1800

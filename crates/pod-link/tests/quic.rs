@@ -274,3 +274,22 @@ async fn the_carrier_says_what_it_gives_and_why_it_cannot_run() {
     let shown = format!("{way:?}");
     assert!(shown.contains(&id(1).public().fingerprint()) && shown.contains("test-udp"), "{shown}");
 }
+
+/// A quic dial to a closed port of the loopback ends at the ICMP refusal
+/// of the host, not at the limit of the handshake: the socket of the dial
+/// is connected to its peer (T-2054).
+#[tokio::test]
+async fn a_quic_dial_to_a_closed_port_ends_at_the_refusal_of_the_host() {
+    pod_testkit::need_loopback!();
+    let closed = std::net::UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let address = format!("{}@{closed}", id(1).public().hex());
+    let started = std::time::Instant::now();
+    let e = timeout(limit(), carrier(2, &[]).dial(&address))
+        .await
+        .expect("the dial in time")
+        .err()
+        .expect("a dial to a closed port");
+    assert!(started.elapsed() < Duration::from_secs(1), "{:?}: {e}", started.elapsed());
+    assert_eq!(e.kind, CarrierErrorKind::NotFound, "{e}");
+    assert!(e.to_string().contains("refused"), "{e}");
+}

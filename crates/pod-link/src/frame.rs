@@ -223,6 +223,11 @@ impl Decoder {
         self.buf.extend_from_slice(bytes);
     }
 
+    /// True while the decoder waits for the whole [`PREFACE`].
+    pub fn wants_preface(&self) -> bool {
+        self.preface
+    }
+
     /// The bytes that wait for a frame.
     pub fn buffered(&self) -> usize {
         self.buf.len() - self.start

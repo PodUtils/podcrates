@@ -1,0 +1,12 @@
+diff --git a/crates/pod-link/src/link.rs b/crates/pod-link/src/link.rs
+--- a/crates/pod-link/src/link.rs
++++ b/crates/pod-link/src/link.rs
+@@ -248,7 +248,7 @@
+                 };
+                 if let Err(e) = written {
+                     let e = Error::io(&e);
+-                    if !start.heard.load(Ordering::Relaxed) {
++                    if false && !start.heard.load(Ordering::Relaxed) {
+                         drain(shared, start, e.clone()).await;
+                     }
+                     shared.fail(e);

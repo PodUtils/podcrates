@@ -1,0 +1,24 @@
+diff --git a/crates/pod-link/src/pin.rs b/crates/pod-link/src/pin.rs
+--- a/crates/pod-link/src/pin.rs
++++ b/crates/pod-link/src/pin.rs
+@@ -154,7 +154,7 @@
+ /// the error of rustls around it writes a Debug dump.
+ pub(crate) fn tls_error(carrier: &'static str, text: String, e: io::Error) -> CarrierError {
+     if let Some(found) = refusal(&e) {
+-        return CarrierError::with_source(carrier, CarrierErrorKind::Refused, text, found);
++        return CarrierError::with_source(carrier, CarrierErrorKind::Refused, format!("{text}: {found}"), e);
+     }
+     match refused_alert(&e) {
+         Some(alert) => CarrierError::with_source(
+diff --git a/crates/pod-tls/src/peer.rs b/crates/pod-tls/src/peer.rs
+--- a/crates/pod-tls/src/peer.rs
++++ b/crates/pod-tls/src/peer.rs
+@@ -81,7 +81,7 @@
+     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+         match self {
+             Refusal::Unpinned(key) => {
+-                write!(f, "the peer's key {} is not pinned", key.fingerprint())
++                write!(f, "the peer's key {} ({}) is not pinned", key.fingerprint(), key.display_fingerprint())
+             }
+             Refusal::NotEd25519 => f.write_str("the peer's certificate holds no Ed25519 key"),
+         }
