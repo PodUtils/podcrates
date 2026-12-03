@@ -585,7 +585,7 @@ sh scripts/test-machine.sh --self-test
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -622,6 +622,10 @@ uptime.
 cargo test -p pod-services --all-features --test syncthing
 cargo run -q -p pod-services-watch -- --service syncthing-relay
 ```
+
+## Done
+
+2026-12-03, commit `e7079bd`. The read of `/endpoint/full` on 2026-12-03 (through fetch.web.pkgforge.dev): 990 relays, 66 on port 443 with an IP literal, 52 of them up 7 days or more. GQVR4DG left the pool (the red run `services.yml` 47003624803), and the file drops it. The file has 60 relays: 15 of the set that are up 7 days or more, 37 new ones by C104, and 8 of the set that restarted at the same address (33VTYKN, 53SMKMZ, C7YKBQX, JJUWNXJ, MVTEA7V, VUZBK4M, YD5LHXN, ZE6KEEO; uptime 0.1 to 3.8 days). Call C1075 keeps a relay of the set that restarted at the same address: the watch holds the address, the port and the device ID, and a restart changes none of them. Each `read` is 2026-12-03; the README counts 60. `cargo test -p pod-services --all-features` passes (`tests/syncthing.rs` 3 of 3); `cargo run -p pod-services-watch -- --service syncthing-relay` holds: 60 endpoints, 66 of 989 items with port 443, 6 of them not in the file.
 
 # T-1916: `services.yml`: a run of the third-party roads from a second network, each result with its network
 
