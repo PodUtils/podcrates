@@ -75,19 +75,24 @@ refused (`Bad::Table`).
 | `render`, `render_with_documents`, `render_typed` | parse and render one document in one call |
 | `go_text(&Value)`, `header(chain, overrides)`, `align(text)` | the text of a value, the name of a column, the alignment |
 | `Bad` | `Unterminated`, `Unsupported`, `UnknownField` (with the known names), `Parse` and `Exec` (the action and why), `TooLarge`, `TooDeep`, `Table`; `Display` is one line; `short()` leaves out the known names |
-| `MAX_TEMPLATE`, `MAX_DEPTH`, `MAX_OUTPUT`, `MAX_STEPS` | 64 KiB of template, 16 levels of `range` and `( )`, 16 MiB of output and of each value, 1,000,000 steps |
+| `MAX_TEMPLATE`, `MAX_DEPTH`, `MAX_OUTPUT`, `MAX_STEPS`, `MAX_MADE` | 64 KiB of template, 16 levels of the blocks and `( )`, 16 MiB of output and of each value, 1,000,000 steps, 256 MiB of text that the functions of one render make |
 
 ## The bounds
 
 No input panics or runs with no end; each bound ends with one line.
 
-* The template has at most 64 KiB, and `range` and `( )` nest at most 16
-  levels.
+* The template has at most 64 KiB, and the blocks (`range`, `if`,
+  `with`, each `else if` and `else with`) and `( )` nest at most 16 levels.
 * A run has at most 1,000,000 steps (an action, a command, a pass of
   `range`) and 16 MiB of output.
 * The text that one function gives has at most 16 MiB: a pipeline of `json`
   that doubles a text at each step stops, also when `len` consumes it.
-  `println` stops before the join.
+  `println` stops before the join. The functions of one render make at
+  most 256 MiB of text together (`MAX_MADE`): `json` of a large field at
+  each step stops.
+* A read copies nothing: a field, `.`, an element of `range`, the dot of
+  `with`, a step of `index` and a string literal borrow their value. The
+  time of a read does not grow with the size of the value.
 * The aligned table has at most 16 MiB: one wide cell over many short lines
   pads each line. The alignment works on the cells, not on a square of the
   lines and the columns.

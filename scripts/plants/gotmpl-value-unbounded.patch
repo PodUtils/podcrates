@@ -1,19 +1,14 @@
 diff --git a/crates/pod-gotmpl/src/eval.rs b/crates/pod-gotmpl/src/eval.rs
-index 396aae6..35e3470 100644
+index 52fc565..0b98ff2 100644
 --- a/crates/pod-gotmpl/src/eval.rs
 +++ b/crates/pod-gotmpl/src/eval.rs
-@@ -133,13 +133,7 @@ impl<'a> Run<'a> {
-                     if let Some(l) = last.take() {
-                         vals.push(l);
+@@ -188,9 +188,6 @@ impl<'a> Run<'a> {
                      }
--                    let v = call(*f, vals, p)?;
--                    if let Value::String(t) = &v.json
--                        && t.len() > MAX_OUTPUT
--                    {
--                        return Err(too_large());
--                    }
--                    v
-+                    call(*f, vals, p)?
-                 }
-             };
-             last = Some(v);
+                     let v = call(*f, vals, p)?;
+                     if let Cow::Owned(Value::String(t)) = &v.json {
+-                        if t.len() > MAX_OUTPUT {
+-                            return Err(too_large());
+-                        }
+                         self.made += t.len();
+                         if self.made > MAX_MADE {
+                             return Err(Bad::TooLarge(format!(

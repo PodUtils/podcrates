@@ -16,9 +16,11 @@
 //! like a right one.
 //!
 //! **Bounded.** The template ([`MAX_TEMPLATE`]), its nesting
-//! ([`MAX_DEPTH`]), its output and each value ([`MAX_OUTPUT`]) and its
-//! steps ([`MAX_STEPS`]) have limits, and each limit ends with one true
-//! line. No input panics or runs with no end.
+//! ([`MAX_DEPTH`]), its output and each value ([`MAX_OUTPUT`]), its
+//! steps ([`MAX_STEPS`]) and the text that its functions make
+//! ([`MAX_MADE`]) have limits, and each limit ends with one true line. No
+//! input panics or runs with no end. A read borrows its value: the time of
+//! a read does not grow with the size of the data.
 //!
 //! ```
 //! use pod_gotmpl::{Data, Template};
