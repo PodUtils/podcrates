@@ -39,7 +39,8 @@ mod broker;
 pub mod ca;
 pub mod control;
 pub mod credentials;
-pub mod deny;
+// The deny list is in `pod-core` (no broker); this path stays for the callers.
+pub use pod_core::deny;
 mod forward;
 pub mod inner;
 pub mod jobs;

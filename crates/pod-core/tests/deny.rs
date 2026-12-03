@@ -1,12 +1,11 @@
 //! The denies: each fixed deny in IPv4 and IPv6, the addresses inside an
-//! IPv6 address, the names, the port, the addresses of the host and the
-//! deny file.
+//! IPv6 address, the nets that carry an IPv4 address, the names, the port,
+//! the addresses of the host, the deny file and the strict read of a host.
 
 use std::net::IpAddr;
 
-use pod_broker::DenyList;
-use pod_broker::deny::{FIXED_NETS, check_port};
 use pod_core::Class;
+use pod_core::deny::{DenyList, EMBEDDED_V4_NETS, FIXED_NAMES, FIXED_NETS, Host, check_port, parse_host};
 
 fn ip(text: &str) -> IpAddr {
     text.parse().unwrap()
@@ -49,7 +48,7 @@ fn each_fixed_deny_holds_its_addresses() {
     for public in ["8.8.8.8", "93.184.215.14", "172.32.0.1", "100.128.0.1", "2606:4700::1111", "192.0.2.10"] {
         assert_eq!(fixed.check_ip(ip(public)), None, "{public}");
     }
-    assert_eq!(fixed.len(), FIXED_NETS.len() + pod_broker::deny::FIXED_NAMES.len());
+    assert_eq!(fixed.len(), FIXED_NETS.len() + FIXED_NAMES.len());
 }
 
 /// An IPv4 address inside an IPv6 address is denied as the IPv4 address.
@@ -66,6 +65,49 @@ fn a_mapped_address_is_denied_as_its_ipv4_address() {
         ("2002:0a00:0001::1", "fixed:private"),
     ] {
         assert_eq!(fixed.check_ip(ip(address)), Some(rule), "{address}");
+    }
+}
+
+/// The mode of the nets that carry an IPv4 address: each IPv4-mapped and
+/// each NAT64 address is denied whole, and a fixed net inside one keeps its
+/// own rule when the fixed list comes first.
+#[test]
+fn the_nets_that_carry_an_ipv4_address_are_denied_whole() {
+    let embedded = DenyList::embedded_v4();
+    let mut both = DenyList::fixed();
+    both.extend(&embedded);
+    // (address, the rule of embedded_v4 alone, the rule of fixed and embedded_v4)
+    let cases: &[(&str, Option<&str>, Option<&str>)] = &[
+        ("::ffff:8.8.8.8", Some("fixed:mapped"), Some("fixed:mapped")),
+        ("::ffff:0.0.0.0", Some("fixed:mapped"), Some("fixed:unspecified")),
+        ("::ffff:255.255.255.255", Some("fixed:mapped"), Some("fixed:reserved")),
+        ("::ffff:127.0.0.1", Some("fixed:mapped"), Some("fixed:loopback")),
+        ("::ffff:169.254.169.254", Some("fixed:mapped"), Some("fixed:metadata")),
+        ("64:ff9b::808:808", Some("fixed:nat64"), Some("fixed:nat64")),
+        ("64:ff9b::", Some("fixed:nat64"), Some("fixed:unspecified")),
+        ("64:ff9b::ffff:ffff", Some("fixed:nat64"), Some("fixed:reserved")),
+        ("64:ff9b::7f00:1", Some("fixed:nat64"), Some("fixed:loopback")),
+        ("64:ff9b:1::808:808", Some("fixed:nat64"), Some("fixed:nat64")),
+        ("64:ff9b:1:ffff:ffff:ffff:ffff:ffff", Some("fixed:nat64"), Some("fixed:nat64")),
+        // The edges: the nets next to each of these are not denied.
+        ("::fffe:808:808", None, None),
+        ("::1:ffff:808:808", None, None),
+        ("64:ff9b::1:0:0", None, None),
+        ("64:ff9b:2::1", None, None),
+        ("64:ff9a:ffff:ffff:ffff:ffff:ffff:ffff", None, None),
+        ("8.8.8.8", None, None),
+        ("2606:4700::1111", None, None),
+        ("127.0.0.1", None, Some("fixed:loopback")),
+    ];
+    for (address, alone, with_fixed) in cases {
+        assert_eq!(embedded.check_ip(ip(address)), *alone, "{address}, embedded_v4 alone");
+        assert_eq!(both.check_ip(ip(address)), *with_fixed, "{address}, fixed and embedded_v4");
+    }
+    assert_eq!(embedded.len(), EMBEDDED_V4_NETS.len());
+    assert_eq!(embedded.check_name("localhost"), None);
+    // The fixed list alone denies a public IPv4 address in no IPv6 form.
+    for public in ["::ffff:8.8.8.8", "64:ff9b::808:808", "64:ff9b:1::808:808"] {
+        assert_eq!(DenyList::fixed().check_ip(ip(public)), None, "{public}");
     }
 }
 
@@ -118,11 +160,20 @@ fn a_deny_file_has_nets_addresses_and_names_with_their_lines() {
 
 #[test]
 fn a_deny_file_reads_from_its_path() {
-    let dir = std::env::temp_dir().join(format!("pod-broker-deny-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("pod-core-deny-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("deny.txt");
     std::fs::write(&path, "203.0.113.0/24\n").unwrap();
     assert_eq!(DenyList::read(&path).unwrap().check_ip(ip("203.0.113.1")), Some("file:1"));
     assert!(DenyList::read(&dir.join("none.txt")).is_err());
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_ip_in_another_spelling_is_refused() {
+    for bad in ["2130706433", "0x7f000001", "0177.0.0.1", "0x7f.0.0.1", "127.1", "127.0.1", "010.0.0.1", "1.2.3.4.5"] {
+        assert!(parse_host(bad).is_err(), "{bad}");
+    }
+    assert_eq!(parse_host("169.254.169.254"), Ok(Host::Ip("169.254.169.254".parse().unwrap())));
+    assert_eq!(parse_host("a1.0x10.example"), Ok(Host::Name("a1.0x10.example".into())));
 }

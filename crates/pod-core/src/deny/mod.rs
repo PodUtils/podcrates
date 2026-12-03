@@ -1,15 +1,23 @@
-//! The denies: the fixed denies that no policy lifts, the addresses of the
-//! host, the deny file of the host and the extra denies of a policy. An
-//! address is checked in its plain form: an IPv4 address inside an IPv6
+//! The denies of a way out: the fixed denies that no policy lifts, the
+//! nets that carry an IPv4 address in an IPv6 address, the addresses of
+//! the host, a deny file and the extra denies of a caller. An address is
+//! checked as it is and in its plain form: an IPv4 address inside an IPv6
 //! address (mapped `::ffff:a.b.c.d`, compatible `::a.b.c.d`, NAT64
 //! `64:ff9b::/96`, 6to4 `2002::/16`) is checked as IPv4 too.
+//!
+//! The module has no broker and no tokio: `pod-broker`, a dialer of
+//! `pod-proxy` and a router of a consumer take the same list.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+mod host;
+mod net;
+
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
 
-use pod_core::{Class, Failure, Stage};
+use crate::{Class, Failure, Stage};
 
-use crate::target::{Host, parse_host};
+pub use host::{Bad, Host, parse_host};
+pub use net::{NameRule, Net};
 
 /// The fixed denies of an address: each net and the name of its rule
 /// (`fixed:NAME`). The first net that holds an address names the rule, so a
@@ -38,6 +46,13 @@ pub const FIXED_NETS: &[(&str, &str)] = &[
     ("ff00::/8", "multicast"),
 ];
 
+/// The IPv6 nets that carry an IPv4 address to an IPv4 host
+/// ([`DenyList::embedded_v4`]): IPv4-mapped (RFC 4291) and the NAT64 nets
+/// (RFC 6052, RFC 8215). A router that has no IPv4 path of its own denies
+/// them whole, so that no IPv4 host is reached through IPv6.
+pub const EMBEDDED_V4_NETS: &[(&str, &str)] =
+    &[("::ffff:0:0/96", "mapped"), ("64:ff9b::/96", "nat64"), ("64:ff9b:1::/48", "nat64")];
+
 /// The fixed denies of a name: the names of the metadata services and of
 /// loopback. A `*.` rule holds each name below it.
 pub const FIXED_NAMES: &[(&str, &str)] = &[
@@ -53,83 +68,6 @@ pub const FIXED_NAMES: &[(&str, &str)] = &[
 /// The fixed denies of a port: SMTP.
 pub const FIXED_PORTS: &[(u16, &str)] = &[(25, "smtp")];
 
-/// A net of addresses: an address and the length of its prefix.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Net {
-    addr: IpAddr,
-    prefix: u8,
-}
-
-impl Net {
-    /// `ADDR/PREFIX`, or one address. The bits after the prefix are cleared.
-    pub fn parse(text: &str) -> Result<Net, String> {
-        let (addr, prefix) = match text.split_once('/') {
-            Some((addr, prefix)) => (addr, Some(prefix)),
-            None => (text, None),
-        };
-        let addr: IpAddr = addr.parse().map_err(|_| format!("{text:?} is not an address or a net"))?;
-        let most = if addr.is_ipv4() { 32 } else { 128 };
-        let prefix = match prefix {
-            Some(p) => p.parse::<u8>().ok().filter(|p| *p <= most).ok_or_else(|| format!("{text:?}: a bad prefix"))?,
-            None => most,
-        };
-        let addr = match addr {
-            IpAddr::V4(ip) => IpAddr::V4(Ipv4Addr::from(u32::from(ip) & mask32(prefix))),
-            IpAddr::V6(ip) => IpAddr::V6(Ipv6Addr::from(u128::from(ip) & mask128(prefix))),
-        };
-        Ok(Net { addr, prefix })
-    }
-
-    pub fn contains(&self, ip: IpAddr) -> bool {
-        match (self.addr, ip) {
-            (IpAddr::V4(net), IpAddr::V4(ip)) => u32::from(ip) & mask32(self.prefix) == u32::from(net),
-            (IpAddr::V6(net), IpAddr::V6(ip)) => u128::from(ip) & mask128(self.prefix) == u128::from(net),
-            _ => false,
-        }
-    }
-}
-
-fn mask32(prefix: u8) -> u32 {
-    if prefix == 0 { 0 } else { u32::MAX << (32 - u32::from(prefix)) }
-}
-
-fn mask128(prefix: u8) -> u128 {
-    if prefix == 0 { 0 } else { u128::MAX << (128 - u32::from(prefix)) }
-}
-
-/// A name rule: one name, or each name below a suffix (`*.example.com`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum NameRule {
-    Exact(String),
-    /// The suffix with its leading dot: `.example.com`.
-    Below(String),
-}
-
-impl NameRule {
-    /// `NAME` or `*.NAME`, in the form of a target's host.
-    pub fn parse(text: &str) -> Result<NameRule, String> {
-        let (below, name) = match text.strip_prefix("*.") {
-            Some(rest) => (true, rest),
-            None => (false, text),
-        };
-        match parse_host(name) {
-            Ok(Host::Name(name)) if below => Ok(NameRule::Below(format!(".{name}"))),
-            Ok(Host::Name(name)) => Ok(NameRule::Exact(name)),
-            Ok(Host::Ip(_)) => Err(format!("{text:?}: an address is not a name rule")),
-            Err(e) => Err(format!("{text:?}: {e}")),
-        }
-    }
-
-    /// Whether the rule holds `name` (a name of [`parse_host`]), on whole
-    /// labels.
-    pub fn holds(&self, name: &str) -> bool {
-        match self {
-            NameRule::Exact(rule) => name == rule,
-            NameRule::Below(suffix) => name.len() > suffix.len() && name.ends_with(suffix.as_str()),
-        }
-    }
-}
-
 /// A list of denies: nets and names, each with the name of its rule.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DenyList {
@@ -144,12 +82,26 @@ impl DenyList {
 
     /// The fixed denies.
     pub fn fixed() -> DenyList {
-        let mut list = DenyList::new();
-        for (net, why) in FIXED_NETS {
-            list.nets.push((Net::parse(net).expect("a fixed net"), format!("fixed:{why}")));
-        }
+        let mut list = DenyList::fixed_nets(FIXED_NETS);
         for (name, why) in FIXED_NAMES {
             list.names.push((NameRule::parse(name).expect("a fixed name"), format!("fixed:{why}")));
+        }
+        list
+    }
+
+    /// The IPv6 nets that carry an IPv4 address, each denied whole: the
+    /// rules `fixed:mapped` (`::ffff:0:0/96`) and `fixed:nat64`
+    /// (`64:ff9b::/96`, `64:ff9b:1::/48`). Put it after [`DenyList::fixed`]
+    /// (`list.extend(&DenyList::embedded_v4())`): an address of a fixed net
+    /// inside one of these nets keeps the rule of its fixed net.
+    pub fn embedded_v4() -> DenyList {
+        DenyList::fixed_nets(EMBEDDED_V4_NETS)
+    }
+
+    fn fixed_nets(nets: &[(&str, &str)]) -> DenyList {
+        let mut list = DenyList::new();
+        for (net, why) in nets {
+            list.nets.push((Net::parse(net).expect("a fixed net"), format!("fixed:{why}")));
         }
         list
     }
@@ -160,7 +112,7 @@ impl DenyList {
         for ip in addrs {
             let ip = plain(*ip);
             let prefix = if ip.is_ipv4() { 32 } else { 128 };
-            list.nets.push((Net { addr: ip, prefix }, "host:address".into()));
+            list.nets.push((Net::new(ip, prefix), "host:address".into()));
         }
         list
     }
@@ -221,8 +173,9 @@ impl DenyList {
         self.len() == 0
     }
 
-    /// The rule that denies `ip`, in its plain form and as each IPv4
-    /// address that it holds.
+    /// The rule that denies `ip`, as it is, in its plain form and as each
+    /// IPv4 address that it holds. The first net that holds a form names
+    /// the rule.
     pub fn check_ip(&self, ip: IpAddr) -> Option<&str> {
         let forms = forms(ip);
         self.nets
@@ -258,11 +211,13 @@ pub fn plain(ip: IpAddr) -> IpAddr {
     }
 }
 
-/// `ip` in its plain form, and the IPv4 address that an IPv6 address holds
-/// (compatible, NAT64, 6to4), when it holds one.
-fn forms(ip: IpAddr) -> [Option<IpAddr>; 2] {
+/// `ip` as it is (a net of IPv4-mapped addresses holds it), its plain
+/// form, and the IPv4 address that an IPv6 address holds (compatible,
+/// NAT64, 6to4), when it holds one.
+fn forms(ip: IpAddr) -> [Option<IpAddr>; 3] {
+    let as_is = Some(ip).filter(|ip| plain(*ip) != *ip);
     let ip = plain(ip);
-    let IpAddr::V6(v6) = ip else { return [Some(ip), None] };
+    let IpAddr::V6(v6) = ip else { return [as_is, Some(ip), None] };
     let bits = u128::from(v6);
     let low = Ipv4Addr::from(bits as u32);
     let compatible = bits >> 32 == 0 && bits > 1;
@@ -274,30 +229,8 @@ fn forms(ip: IpAddr) -> [Option<IpAddr>; 2] {
     } else {
         None
     };
-    [Some(ip), inner.map(IpAddr::V4)]
+    [as_is, Some(ip), inner.map(IpAddr::V4)]
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_net_clears_its_host_bits_and_holds_its_range() {
-        let net = Net::parse("10.1.2.3/8").unwrap();
-        assert!(net.contains("10.200.0.1".parse().unwrap()) && !net.contains("11.0.0.1".parse().unwrap()));
-        assert!(Net::parse("0.0.0.0/0").unwrap().contains("8.8.8.8".parse().unwrap()));
-        assert!(!Net::parse("::/0").unwrap().contains("8.8.8.8".parse().unwrap()));
-        for bad in ["10.0.0.0/33", "::/129", "x/8", "10.0.0.0/"] {
-            assert!(Net::parse(bad).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn an_ipv4_address_inside_an_ipv6_address_is_checked_as_ipv4() {
-        let fixed = DenyList::fixed();
-        for ip in ["::ffff:169.254.169.254", "::169.254.169.254", "64:ff9b::a9fe:a9fe", "2002:a9fe:a9fe::1"] {
-            assert_eq!(fixed.check_ip(ip.parse().unwrap()), Some("fixed:metadata"), "{ip}");
-        }
-        assert_eq!(fixed.check_ip("64:ff9b::808:808".parse().unwrap()), None);
-    }
-}
+mod tests;

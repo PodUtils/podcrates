@@ -8,6 +8,8 @@
 //! * [`failure`]: a [`Failure`] with its [`Stage`] and its [`Class`];
 //! * [`event`]: [`Event`]s for the user and an [`Observer`] of decisions, in
 //!   place of output of a crate's own;
+//! * [`deny`]: the deny list of addresses, names and ports of a way out,
+//!   with the strict read of a host;
 //! * [`files`]: the private files of a program and of a user, in the
 //!   places of its [`files::App`];
 //! * [`entropy`]: the random source, which a test can plant;
@@ -32,6 +34,7 @@ pub mod backoff;
 pub mod clock;
 #[cfg(feature = "async")]
 pub mod datagrams;
+pub mod deny;
 #[cfg(feature = "async")]
 pub mod dial;
 pub mod entropy;
