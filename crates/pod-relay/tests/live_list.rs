@@ -10,11 +10,7 @@ use pod_relay::relay::{LiveList, RelayList, default_relay_host, select_relays};
 
 /// A fresh, empty scratch directory unique to one test.
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("pod-relay-live-list-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    pod_relay::cache::private_dir(&dir).unwrap();
-    cleanup::at_test_end(&dir);
-    dir
+    cleanup::private_scratch("pod-relay-live-list", name)
 }
 
 /// A pool file of a test.

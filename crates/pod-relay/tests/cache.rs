@@ -17,11 +17,7 @@ const TOKEN: &str = "ephm1.1900000000000.forward.TESTONLYNOTACREDENTIAL";
 
 /// A fresh, empty scratch directory unique to one test.
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("podssh-token-cache-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    pod_relay::cache::private_dir(&dir).unwrap();
-    cleanup::at_test_end(&dir);
-    dir
+    cleanup::private_scratch("podssh-token-cache", name)
 }
 
 #[test]

@@ -27,3 +27,13 @@ thread_local!(static MADE: Made = const { Made(RefCell::new(Vec::new())) });
 pub fn at_test_end(dir: &Path) {
     MADE.with(|made| made.0.borrow_mut().push(dir.to_path_buf()));
 }
+
+/// A fresh, empty private directory `PREFIX-NAME-PID` in the temporary
+/// directory, removed when this test ends.
+pub fn private_scratch(prefix: &str, name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("{prefix}-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    pod_relay::cache::private_dir(&dir).unwrap();
+    at_test_end(&dir);
+    dir
+}
