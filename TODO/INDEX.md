@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1212 entries: 177 open, 32 partial, 7 blocked, 996 done.**
+**1212 entries: 176 open, 32 partial, 7 blocked, 997 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 531 | 621 |
-| P3 | 98 | 12 | 2 | 184 | 296 |
-| **All** | 177 | 32 | 7 | 996 | 1212 |
+| P3 | 97 | 12 | 2 | 185 | 296 |
+| **All** | 176 | 32 | 7 | 997 | 1212 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1252,7 +1252,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1896](foundation.md) | P3 | S | M5 | chore | done | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | done | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |
 | [T-1905](podvm.md) | P3 | S | M6 | feature | open | A release of podcrates carries gVisor's `runsc` and `gvisor-bin/` as a mirror of the pinned fetch |
-| [T-1906](podvm.md) | P3 | M | M6 | feature | open | `pod-release`: the pinned fetch of a tool does not resume a broken download |
+| [T-1906](podvm.md) | P3 | M | M6 | feature | done | `pod-release`: the pinned fetch of a tool does not resume a broken download |
 | [T-1910](podvm.md) | P3 | S | M6 | chore | open | `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/` |
 | [T-1911](podvm.md) | P3 | M | M6 | defect | open | `pod-gotmpl`: the evaluator copies the value of each field it reads |
 | [T-1912](podvm.md) | P3 | M | M6 | feature | open | `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part) |

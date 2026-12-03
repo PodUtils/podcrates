@@ -18794,7 +18794,7 @@ cargo test -p pod-services --all-features
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18824,6 +18824,10 @@ the body once.
 ```sh
 cargo test -p pod-release --all-features tool
 ```
+
+## Done
+
+2026-12-03, commits `31c798f` and `8d04f5f`. `pod_release::tool` keeps the partial file after a break (an error of the read, a body that ends before the pinned length, an HTTP failure or a 404 of a later URL); a refusal of the bytes, a full disk and a success remove it. The next URL, or the next call under the lock, takes a partial file of 1 to `bytes - 1` bytes (a regular file; another file at the name is removed), hashes its bytes into the SHA-256, and sends `Range: bytes=N-`. A `206` must have a `Content-Range` (the parse of `pod_core::http1::parse_content_range`) from N to the end of the pinned length, with no other total, and a `Content-Length` of the rest; else `Refused`. A `200` starts the file again; a `416` removes it and sends the request again with no range. The open of the partial file has `O_NOFOLLOW`. `src/tool/tests/resume.rs` (4 tests): a stand-in that cuts the body after 100 bytes, then a call that resumes with `bytes=100-`; a mirror that resumes the break of the first URL in the same call; a `200`, a `416` and a partial file of the pinned length start again; old bytes that the pin refuses, a `206` from byte 99 and a `206` of another total end the partial file. `cargo test -p pod-release --all-features` passes (87; five runs); clippy is clean. The plant `release-t1906-range-unchecked` (a `range_holds` that takes each `206`) fails `a_wrong_range_or_wrong_old_bytes_end_the_partial_file`. The policy is the policy of `pod_guest::fetch::store`; the two stay apart, as that one is synchronous over its own `Origin`.
 
 # T-1910: `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/`
 
