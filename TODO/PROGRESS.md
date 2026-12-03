@@ -72,8 +72,9 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the new asks of the consumers: T-1976 (P1, `pod-enter`,
-PodUtils/podvm#737); then podnet's T-1965 to T-1968 and T-1970 to T-1974
-(PodUtils/podnet#826 to #830, #864 to #867); then T-1975 (`pod-iroh`,
+PodUtils/podvm#737); then podnet's T-1966 to T-1968, T-1970,
+T-1971, T-1973 and T-1974 (PodUtils/podnet#827 to #830, #864, #866,
+#867); then T-1975 (`pod-iroh`,
 PodUtils/podssh#387). Then the release `v0.89.0`. Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes).
 Then, in podcrates:
