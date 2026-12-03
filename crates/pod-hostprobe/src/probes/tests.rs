@@ -266,9 +266,15 @@ fn the_rows_that_send_a_packet_are_off_by_default() {
 /// make the row of exec a skip (PodUtils/podvm#569).
 #[test]
 fn a_scratch_path_is_new_for_each_probe() {
-    let (a, b) = (scratch::unique("/tmp/execprobe"), scratch::unique("/tmp/execprobe"));
+    let make = || scratch::make_new("/tmp/execprobe", |p| scratch::create_exclusive(p, 0o600)).unwrap();
+    let ((a, fa), (b, fb)) = (make(), make());
+    for (path, fd) in [(&a, fa), (&b, fb)] {
+        let _ = sys::close(fd);
+        scratch::unscratch(path);
+    }
     assert_ne!(a, b);
-    assert!(a.starts_with(&format!("/tmp/execprobe.{}.", sys::getpid())), "{a}");
+    let random = a.strip_prefix("/tmp/execprobe-").unwrap_or_else(|| panic!("{a}"));
+    assert!(random.len() == 16 && random.bytes().all(|b| b.is_ascii_hexdigit()), "{a}");
     let old = "/tmp/execprobe";
     let made = !std::path::Path::new(old).exists() && std::fs::write(old, b"left by another run").is_ok();
     let out = census::p_exec_file();

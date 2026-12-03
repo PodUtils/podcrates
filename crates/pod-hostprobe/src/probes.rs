@@ -393,7 +393,7 @@ pub fn find(name: &str) -> Option<&'static Probe> {
 
 mod scratch;
 pub use scratch::Step;
-pub(crate) use scratch::unique;
+pub(crate) use scratch::make_new;
 use scratch::*;
 
 mod census;

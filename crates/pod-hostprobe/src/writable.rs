@@ -76,11 +76,15 @@ fn probe_one(path: &str, source: &str) -> WriteProbe {
     // A new name for each call: two probes of one pid (two threads, or two
     // PID namespaces) never take one name, and an EEXIST is then not the
     // answer of a candidate that this machine can write.
-    let file = crate::probes::unique(&format!("{}/.pod-hostprobe-write", path.trim_end_matches('/')));
-    let outcome = match crate::sys::CBuf::new(&file) {
+    let base = format!("{}/.pod-hostprobe-write", path.trim_end_matches('/'));
+    let create = |f: &str| {
+        let p = crate::sys::CBuf::new(f).ok_or(sys::EINVAL)?;
+        sys::open(&p, sys::O_WRONLY | sys::O_CREAT | sys::O_EXCL, 0o600).map(|fd| (fd, p))
+    };
+    let outcome = match crate::sys::CBuf::new(&base) {
         None => Outcome::skip(None, "the path contains a NUL and cannot reach the kernel"),
-        Some(p) => match sys::open(&p, sys::O_WRONLY | sys::O_CREAT | sys::O_EXCL, 0o600) {
-            Ok(fd) => {
+        Some(_) => match crate::probes::make_new(&base, create) {
+            Ok((_, (fd, p))) => {
                 // Write bytes, not just create. A filesystem that is full,
                 // or read-only in a way `open` does not reach, answers here.
                 let wrote = sys::write(fd, b"probe\n");
@@ -91,9 +95,10 @@ fn probe_one(path: &str, source: &str) -> WriteProbe {
                     Err(e) => Outcome::denied(e),
                 }
             }
-            Err(sys::EEXIST) => {
-                Outcome::skip(Some(sys::EEXIST), format!("{file} already exists and this probe does not overwrite"))
-            }
+            Err(sys::EEXIST) => Outcome::skip(
+                Some(sys::EEXIST),
+                format!("each new name {base}-RANDOM is taken, and this probe does not overwrite"),
+            ),
             Err(sys::ENOENT) => Outcome::skip(
                 Some(sys::ENOENT),
                 format!("{path} does not exist on this machine, so no write was attempted"),

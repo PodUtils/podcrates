@@ -171,8 +171,9 @@ fn write_test(dir: &Path) -> Result<(), Errno> {
     // A random part: two probes of one pid in two PID namespaces can share
     // the cgroup tree.
     let base = dir.join("pod-hostprobe");
-    let child = CBuf::new(&crate::probes::unique(base.to_str().ok_or(sys::EINVAL)?)).ok_or(sys::EINVAL)?;
-    sys::mkdir(&child, 0o755)?;
+    let mkdir = |p: &str| sys::mkdir(&CBuf::new(p).ok_or(sys::EINVAL)?, 0o755);
+    let (child, _) = crate::probes::make_new(base.to_str().ok_or(sys::EINVAL)?, mkdir)?;
+    let child = CBuf::new(&child).ok_or(sys::EINVAL)?;
     sys::unlinkat(sys::AT_FDCWD as i64, &child, sys::AT_REMOVEDIR)?;
     let fd = sys::open(&path(&dir.join("cgroup.subtree_control"))?, sys::O_WRONLY | sys::O_CLOEXEC, 0)?;
     let _ = sys::close(fd);
