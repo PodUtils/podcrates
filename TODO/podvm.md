@@ -18867,7 +18867,7 @@ cargo test -p pod-release --all-features tool
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18897,6 +18897,30 @@ one line.
 cargo check --manifest-path fuzz/Cargo.toml --bins
 cargo test --manifest-path fuzz/Cargo.toml --lib
 ```
+
+## Done
+
+2026-12-03. Commit `b4ca362`.
+
+- `fuzz/src/targets/gotmpl.rs` `gotmpl_template`: the input as text;
+  `check` and `list_template` against six names; `Template::parse`, the
+  render of one row two times (the same answer) and `render_list` of three
+  rows with the header of `table`. Each refusal is one line
+  (`is_one_line`). The rows hold each kind of value: a text, an empty
+  text, a list, an empty list, a map, a null and a field with a text of
+  its own.
+- The dependency line of `pod-gotmpl`, the binary, the row of `TARGETS`,
+  `fuzz/Cargo.lock`, the two rows of `fuzz/README.md`, and 12 seeds from
+  the tables of the tests of the crate (with `if`, `with` and `else` of
+  T-1912, and a seed of refusals). `scripts/fuzz.sh` takes the target from
+  `cargo fuzz list`: no change.
+- Tests: `cargo check --manifest-path fuzz/Cargo.toml --bins` and
+  `cargo clippy --manifest-path fuzz/Cargo.toml --all-targets -- -D
+  warnings`: clean. `cargo test --manifest-path fuzz/Cargo.toml --lib`: 17
+  passed (`each_target_has_a_binary_and_seeds`,
+  `each_target_survives_mutations`: the seeds and 2000 mutations). Not
+  run here: libFuzzer on a nightly Rust (`fuzz.yml`).
+
 
 # T-1911: `pod-gotmpl`: the evaluator copies the value of each field it reads
 
