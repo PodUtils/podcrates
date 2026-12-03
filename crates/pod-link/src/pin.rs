@@ -145,10 +145,11 @@ fn refused_alert(e: &io::Error) -> Option<rustls::AlertDescription> {
 
 /// A failed handshake: `Refused` with the key that the peer proved, when
 /// the pin of this end refused it; `KeyRefused` when the peer refused the
-/// key of this end.
+/// key of this end. The source of a refusal is the typed refusal itself:
+/// the error of rustls around it writes a Debug dump.
 pub(crate) fn tls_error(carrier: &'static str, text: String, e: io::Error) -> CarrierError {
     if let Some(found) = refusal(&e) {
-        return CarrierError::with_source(carrier, CarrierErrorKind::Refused, format!("{text}: {found}"), e);
+        return CarrierError::with_source(carrier, CarrierErrorKind::Refused, text, found);
     }
     match refused_alert(&e) {
         Some(alert) => CarrierError::with_source(
@@ -217,4 +218,40 @@ pub(crate) fn proved(
 pub(crate) fn available(carrier: &'static str, provider: &rustls::crypto::CryptoProvider) -> Result<(), CarrierError> {
     peer::supports(provider).map_err(|why| CarrierError::new(carrier, CarrierErrorKind::Unavailable, why))?;
     crate::loopback::tcp_available(carrier)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pod_identity::Identity;
+    use pod_tls::peer::Refusal;
+
+    /// Each error of a chain, from the top.
+    fn chain(e: &(dyn std::error::Error + 'static)) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut at = Some(e);
+        while let Some(e) = at {
+            out.push(e.to_string());
+            at = e.source();
+        }
+        out
+    }
+
+    /// A key that the pin refused: the chain names the key one time, in
+    /// one form, and no error of the chain writes a Debug dump. The typed
+    /// refusal stays in the chain.
+    #[test]
+    fn a_key_that_the_pin_refused_is_named_once_with_no_debug_text() {
+        let key = Identity::from_seed(&[7; 32]).public();
+        let handshake = io::Error::new(io::ErrorKind::InvalidData, rustls::Error::from(Refusal::Unpinned(key)));
+        let e = tls_error("tcp", "the TLS handshake with 127.0.0.1:1".into(), handshake);
+        assert_eq!(e.kind, CarrierErrorKind::Refused);
+        assert_eq!(refusal(&e), Some(Refusal::Unpinned(key)), "{e}");
+        let line = e.to_string();
+        assert_eq!(line.matches(&key.fingerprint()).count(), 1, "{line}");
+        assert!(!line.contains(&key.display_fingerprint()), "{line}");
+        for each in chain(&e) {
+            assert!(!each.contains('('), "a Debug dump in the chain: {each}");
+        }
+    }
 }

@@ -138,7 +138,7 @@ async fn the_client_refuses_a_server_of_another_key_and_names_it() {
         let found = refusal(&e).unwrap_or_else(|| panic!("{label}: no refusal in {e}"));
         assert_eq!(found, Refusal::Unpinned(server.public()), "{label}");
         assert!(found.to_string().contains(&server.public().fingerprint()), "{label}: {found}");
-        assert!(found.to_string().contains(&server.public().display_fingerprint()), "{label}: {found}");
+        assert!(!found.to_string().contains(&server.public().display_fingerprint()), "one form: {label}: {found}");
         task.abort();
     }
 }

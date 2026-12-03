@@ -251,7 +251,10 @@ pub struct CarrierError {
     pub carrier: &'static str,
     pub kind: CarrierErrorKind,
     text: String,
-    source: Option<io::Error>,
+    /// The cause: an error of the system, or a typed error of a crate (a
+    /// refused key, a failure of the way out) that a walk of the chain
+    /// finds.
+    source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
 }
 
 impl CarrierError {
@@ -264,9 +267,9 @@ impl CarrierError {
         carrier: &'static str,
         kind: CarrierErrorKind,
         text: impl Into<String>,
-        e: io::Error,
+        e: impl Into<Box<dyn std::error::Error + Send + Sync + 'static>>,
     ) -> CarrierError {
-        CarrierError { carrier, kind, text: text.into(), source: Some(e) }
+        CarrierError { carrier, kind, text: text.into(), source: Some(e.into()) }
     }
 
     /// An I/O error, with the kind of its errno where a kind fits.
@@ -278,7 +281,7 @@ impl CarrierError {
             io::ErrorKind::InvalidInput => CarrierErrorKind::Usage,
             other => CarrierErrorKind::Io(other),
         };
-        CarrierError { carrier, kind, text: text.into(), source: Some(e) }
+        CarrierError { carrier, kind, text: text.into(), source: Some(Box::new(e)) }
     }
 
     /// A listen that cannot bind `addr`: the text names the address, the
@@ -321,7 +324,7 @@ impl fmt::Display for CarrierError {
 
 impl std::error::Error for CarrierError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.source.as_ref().map(|e| e as _)
+        self.source.as_deref().map(|e| e as _)
     }
 }
 

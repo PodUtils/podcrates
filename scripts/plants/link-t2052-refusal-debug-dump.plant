@@ -1,0 +1,6 @@
+# pod-link: a key that the pin refused keeps the error of rustls as its source (a Debug dump) and names the key two times (T-2052); the test of the chain of a refused key must fail.
+ENTRY=T-2052
+GROUP=link
+EXPECT='test pin::tests::a_key_that_the_pin_refused_is_named_once_with_no_debug_text \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --lib pin::tests::a_key_that_the_pin_refused_is_named_once_with_no_debug_text'
+LIMIT=1800
