@@ -1,0 +1,6 @@
+# pod-link: the socket of a udp dial is not connected to its peer, so the host does not give it the ICMP refusal and the dial waits for its handshake limit (T-2054); the test of a dial to a closed port must fail.
+ENTRY=T-2054
+GROUP=link
+EXPECT='test a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --test udp_loss a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host'
+LIMIT=1800

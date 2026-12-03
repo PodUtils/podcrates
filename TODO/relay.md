@@ -14703,7 +14703,7 @@ cargo test -p pod-link --all-features pin
 
 ## Done
 
-2026-12-03, commit HASH2053 (call C1171). `pin::of_failure` gives the
+2026-12-03, commit 0b6f463e (call C1171). `pin::of_failure` gives the
 `pod_core::Failure` of the way out as the direct source of the
 `CarrierError`, so a walk of the chain finds it with its stage. The text of
 a failure of the stage `dns` is `resolve TARGET through LABEL`; each other

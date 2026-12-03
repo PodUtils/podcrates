@@ -332,3 +332,22 @@ async fn one_vectored_write_takes_each_buffer() {
     timeout(limit(), far.read_exact(&mut got)).await.expect("the bytes in time").unwrap();
     assert_eq!(&got, b"ccsthe alert");
 }
+
+/// A dial to a closed port of the loopback ends at the ICMP refusal of the
+/// host, not at the limit of the handshake: the socket of the dial is
+/// connected to its peer (T-2054).
+#[tokio::test]
+async fn a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host() {
+    pod_testkit::need_loopback!();
+    let closed = std::net::UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let address = format!("{}@{closed}", id(1).public().hex());
+    let started = Instant::now();
+    let e = timeout(limit(), pod_link::Carrier::dial(&carrier(2, &[]), &address))
+        .await
+        .expect("the dial in time")
+        .err()
+        .expect("a dial to a closed port");
+    assert!(started.elapsed() < Duration::from_secs(1), "{:?}: {e}", started.elapsed());
+    assert_eq!(e.kind, pod_link::CarrierErrorKind::NotFound, "{e}");
+    assert!(e.to_string().contains("refused"), "{e}");
+}

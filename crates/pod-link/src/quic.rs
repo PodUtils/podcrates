@@ -44,7 +44,7 @@ use tokio::time::timeout;
 pub use listen::QuicListener;
 
 use crate::carrier::{BoxIo, Carrier, CarrierError, CarrierErrorKind, Facts, Listener, Pending};
-use crate::pin;
+use crate::{pin, reach};
 
 /// The name of the carrier.
 pub const NAME: &str = "quic";
@@ -198,11 +198,23 @@ impl Quic {
         transport
     }
 
-    /// The endpoint of one dial toward `addr`.
-    async fn endpoint(&self, target: &Target, addr: SocketAddr) -> Result<noq::Endpoint, CarrierError> {
+    /// The endpoint of one dial toward `addr`; with no way out, also the
+    /// connected socket of the system that ends the dial at an error of
+    /// the peer ([`reach`]): the endpoint drops the errors of its sends.
+    async fn endpoint(
+        &self,
+        target: &Target,
+        addr: SocketAddr,
+    ) -> Result<(noq::Endpoint, Option<Arc<reach::Reach>>), CarrierError> {
         let failed = |label: &str, f| pin::of_failure(NAME, target, label, f);
         match &self.way {
-            None => pod_quic::endpoint::system(addr.is_ipv6()).map_err(|f| failed("the system", f)),
+            None => {
+                let socket = reach::connect(addr)
+                    .await
+                    .map_err(|e| CarrierError::io(NAME, format!("a UDP socket toward {target}"), e))?;
+                let endpoint = pod_quic::endpoint::over(socket.clone(), None).map_err(|f| failed("the system", f))?;
+                Ok((endpoint, Some(socket)))
+            }
             Some(way) => {
                 let label = way.label();
                 let datagrams = timeout(self.connect_timeout, way.datagrams())
@@ -211,7 +223,7 @@ impl Quic {
                         io_timeout(format!("the datagrams of {label} took more than {:?}", self.connect_timeout))
                     })?
                     .map_err(|f| failed(&label, f))?;
-                pod_quic::endpoint::over(datagrams, None).map_err(|f| failed(&label, f))
+                Ok((pod_quic::endpoint::over(datagrams, None).map_err(|f| failed(&label, f))?, None))
             }
         }
     }
@@ -225,16 +237,19 @@ impl Quic {
         let addr = pin::resolve(NAME, self.resolver.as_deref(), target, self.connect_timeout).await?;
         let mut config = noq::ClientConfig::new(Arc::new(crypto));
         config.transport_config(Arc::new(self.transport_config(addr.is_ipv6(), 1)));
-        let endpoint = self.endpoint(target, addr).await?;
+        let (endpoint, reach) = self.endpoint(target, addr).await?;
         let name = match target {
             Target::Name { host, .. } => host.clone(),
             Target::Addr(addr) => addr.ip().to_string(),
         };
         let own = self.identity.public();
         let shake = io::dial(&endpoint, config, addr, &name, self.alpn, &own, target);
-        let (io, key) = timeout(self.handshake_timeout, shake).await.unwrap_or_else(|_| {
-            Err(io_timeout(format!("the QUIC handshake with {target} took more than {:?}", self.handshake_timeout)))
-        })?;
+        let limited = async {
+            timeout(self.handshake_timeout, shake).await.unwrap_or_else(|_| {
+                Err(io_timeout(format!("the QUIC handshake with {target} took more than {:?}", self.handshake_timeout)))
+            })
+        };
+        let (io, key) = reach::race(NAME, target, reach.as_deref(), limited).await?;
         Ok((Box::new(io.linger(self.linger, Some(endpoint))) as BoxIo, key))
     }
 
