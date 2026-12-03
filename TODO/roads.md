@@ -2780,7 +2780,7 @@ cargo test -p pod-egress --all-features --lib wisp
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2810,7 +2810,11 @@ tests as a normal user, on a busy runner.
 - Read: the Wisp client reads its upgrade with `pod-ws`, not with
   `pod_core::http1::Exact` or `read_head_exact`; the change of the push is
   not in the path of this test.
-- Not measured yet: the failure on this host under load.
+- Measured: a pause of 200 ms in the stand-in between its CONTINUE and
+  the registration makes the test fail with the same text at each run.
+  With the registration before the CONTINUE and the same pause, the five
+  tests of `wisp_more` pass.
+- Not measured: the failure on this host under load with no pause.
 
 ## Approach
 
@@ -2828,6 +2832,22 @@ tests as a normal user, on a busy runner.
 cargo test -p pod-egress --all-features --test wisp_more
 cargo clippy -p pod-egress --all-targets --all-features -- -D warnings
 ```
+
+## Done
+
+2026-12-03. Commit: see `git log` for T-1978.
+
+- `crates/pod-egress/src/standin/wisp.rs` (`serve`): the stand-in adds
+  the connection to `conns` before it sends its CONTINUE on stream 0. The
+  test `a_reopening_road_opens_a_new_connection_on_the_next_dial_after_the_end`
+  of `tests/wisp_more.rs` does not change, and it proves the same.
+- The cause is the stand-in, not `Reopening` or `Wisp`, and not
+  `pod-core`.
+- The test binary of `wisp_more`, 50 runs as the user nobody with
+  `--test-threads=16` and 8 busy loops of CPU: 50 passed.
+- `cargo test -p pod-egress --all-features`: each target passes.
+  `cargo clippy -p pod-egress --all-targets --all-features -- -D
+  warnings`: clean. The five plants of Wisp still apply.
 
 # T-1528: `pod-egress`: a wait for the answer of a VLESS server that does not delay a protocol where the client speaks first (PodUtils/podnet#782, ask 5)
 
