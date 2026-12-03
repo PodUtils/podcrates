@@ -1,0 +1,9 @@
+# The RUN of a plant runs 0 tests and exits 0, as a cargo filter that
+# matches no test does. RUN writes such a plant in the worktree of this
+# plant and runs it: it must be STALE, not MISSED.
+ENTRY=T-1964
+GROUP=lint
+EXPECT='STALE plants-zero-run \(T-1964\): RUN ran 0 tests'
+RUN='printf "%s\n" ENTRY=T-1964 EXPECT=never "RUN=\"echo running 0 tests\"" SWITCH=1 > scripts/plants/plants-zero-run.plant && sh scripts/plant-each.sh plants-zero-run'
+LIMIT=120
+SWITCH=1

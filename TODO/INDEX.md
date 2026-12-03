@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1225 entries: 168 open, 32 partial, 8 blocked, 1017 done.**
+**1226 entries: 169 open, 32 partial, 8 blocked, 1017 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 5 | 10 | 0 | 283 | 298 |
+| P1 | 6 | 10 | 0 | 283 | 299 |
 | P2 | 74 | 10 | 5 | 534 | 623 |
 | P3 | 89 | 12 | 3 | 198 | 302 |
-| **All** | 168 | 32 | 8 | 1017 | 1225 |
+| **All** | 169 | 32 | 8 | 1017 | 1226 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1272,3 +1272,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1957](upkeep.md) | P2 | S | M5 | defect | open | Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline` |
 | [T-1958](upkeep.md) | P1 | S | M5 | chore | done | `codegraph.py dups` fails on `main`: `carries` of the tests through a proxy over TLS is in two files |
 | [T-1959](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a caller in its own user namespace gets a new devpts instance since `v0.87.0`, so the pty that it opened for the payload has no name there (PodUtils/podvm#736) |
+| [T-1964](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: two plants of T-1641 are missed since their tests are gone, and `plant-each.sh` calls a run of 0 tests MISSED |

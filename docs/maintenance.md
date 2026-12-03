@@ -502,7 +502,9 @@ fourth argument of the script names the list when it is elsewhere.
   -- FILE > SCRATCH; cp SCRATCH scripts/plants/ID.patch`): a redirect into
   a tracked patch file puts that file into its own diff. A change of a
   file that a plant patches makes the plant stale: `check.sh` runs
-  `plant-each.sh --apply`.
+  `plant-each.sh --apply`. A test that a change removes or renames makes
+  its plant stale too: `--apply` finds the `fn` of the test that EXPECT
+  names, and a run of the plant that runs 0 tests is STALE.
 * Take a new entry id or call number with `cargo todo next` just before
   the commit; sessions and agents add entries in parallel. Give each agent
   its own range of ids and calls in its brief (`cargo todo next --from

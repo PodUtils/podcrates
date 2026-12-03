@@ -19352,3 +19352,57 @@ the next commit (the plant).
   its logs into one directory for each host, so the checks of two
   worktrees at one time wrote into the same logs. Now each checkout has
   its own log directory.
+
+# T-1964: `pod-enter`: two plants of T-1641 are missed since their tests are gone, and `plant-each.sh` calls a run of 0 tests MISSED
+
+**Source:** `plants` 47050125704 at `d5d29802` (2026-12-03): `enter-t1641-answer-raises-sigpipe` and `enter-t1641-no-retry-at-eintr` MISSED with exit 0.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+1. The commit `3712ba19` (T-1925) changed `crates/pod-enter/src/ns_lock/tests.rs`
+   and removed two tests of T-1641:
+   `ns_lock::tests::a_call_runs_again_after_eintr` and
+   `ns_lock::tests::an_answer_to_a_child_that_ended_raises_no_sigpipe`.
+   The guarded code (`retry` and `answer_with_no_sigpipe` of
+   `ns_lock.rs`) stays. The patches of the two plants still apply, the
+   filter of each RUN matches no test, and cargo exits 0.
+2. `scripts/plant-each.sh` calls a RUN that ran 0 tests MISSED, as a RUN
+   that passed. `plant-each.sh --apply` (`check.sh`, `ci.yml`) checks only
+   that each patch applies: a removed test is found only in the next run
+   of `plants.yml`.
+
+## Premise
+
+- Read: `git show 3712ba19^:crates/pod-enter/src/ns_lock/tests.rs`, the
+  current `ns_lock.rs` and its tests, `scripts/plant-each.sh`, the plant
+  `plants-stale` (the self-test of `--apply`).
+- Measured: 596 of 1293 plants name their test in EXPECT as
+  `test PATH \.\.\. FAILED`; each such test has its `fn` in a Rust file of
+  the tree after the fix.
+
+## Approach
+
+1. Restore the two tests in `ns_lock/tests.rs`; they compile against the
+   current helpers with no change.
+2. `plant-each.sh`: a RUN whose output has `running 0 tests` and no
+   `running N tests` with N above 0 is STALE ("RUN ran 0 tests: the test of
+   the plant is gone").
+3. `plant-each.sh --apply`: for each plant (also a SWITCH plant) whose
+   EXPECT is `test PATH \.\.\. FAILED`, the last part of PATH must be a
+   `fn` in a tracked Rust file; else STALE.
+4. Self-tests as plants of the group `lint`: `plants-zero-tests` (a plant
+   whose RUN prints `running 0 tests`) and `plants-test-gone` (the test of
+   `enter-t1641-no-retry-at-eintr` renamed).
+
+## Prove
+
+```sh
+cargo test -p pod-enter --lib -- ns_lock::tests::
+sh scripts/plant-each.sh enter-t1641-answer-raises-sigpipe enter-t1641-no-retry-at-eintr plants-zero-tests plants-test-gone
+sh scripts/plant-each.sh --apply
+```

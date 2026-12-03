@@ -1,0 +1,9 @@
+# A change of a test file removes the test of a plant, and the patch of
+# the plant still applies. RUN renames the test of one plant in the
+# worktree of this plant.
+ENTRY=T-1964
+GROUP=lint
+EXPECT='STALE enter-t1641-no-retry-at-eintr: the test of the plant is gone'
+RUN='sed -i "s/fn a_call_runs_again_after_eintr(/fn a_call_runs_again(/" crates/pod-enter/src/ns_lock/tests.rs && sh scripts/plant-each.sh --apply enter-t1641-no-retry-at-eintr'
+LIMIT=60
+SWITCH=1
