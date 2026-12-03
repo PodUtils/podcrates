@@ -108,8 +108,7 @@ podnet's, then podssh's:
 - podnet: T-1343 (partial: `new_temp_dir` and
   `new_temp_file` are on `main`; the moves of the other crates remain;
   PodUtils/podnet#711, COORD-119);
-  T-879 (`pod-detach`); T-897; T-1955 and T-1958 (the
-  handover of a `Routed` session; before the push of `v0.89.0`); T-1956;
+  T-879 (`pod-detach`); T-897; T-1956;
   T-1687 (partial, #803) with T-1916.
 - podssh: T-1863 (PodUtils/podssh#378); T-1957.
 
