@@ -1,0 +1,7 @@
+# The live relay list never sees the change of the pool file, so a long run
+# keeps the pool of its start after a mint wrote a new pool; the table test
+# of the pool that changed during the run must fail.
+ENTRY=T-1967
+GROUP=relay
+EXPECT='test a_live_list_reads_the_pool_that_changed_during_the_run \.\.\. FAILED'
+RUN='cargo test -p pod-relay --test live_list -- a_live_list_reads_the_pool_that_changed_during_the_run --exact'
