@@ -18941,7 +18941,7 @@ cargo test -p pod-gotmpl --all-features
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18969,6 +18969,38 @@ templates of each form and of each refusal to the table of the tests, and
 ```sh
 cargo test -p pod-gotmpl --all-features
 ```
+
+## Done
+
+2026-12-03. Commit `37a1d3e` (the code and the tests) and the commit of the
+plant.
+
+- The parser keeps its open blocks in `blocks::Stack`: `Node::Block`
+  (`Block { kind, pipe, body, other }`, `Kind::{Range, If, With}`) in the
+  place of `Node::Range`. `{{else}}` starts the `else` part of the
+  innermost `range`, `if` or `with`; `{{else if P}}` (in an `if`) and
+  `{{else with P}}` (in a `with`) open a chained block that the one
+  `{{end}}` closes, as Go's parser does. Each block and each link of a
+  chain counts toward `MAX_DEPTH`. A second `else`, an `else` or an `end`
+  with no block, `else` with other words, and a block with no `end` are
+  refused with one line.
+- `eval::truth`: `false`, a zero, `""`, an empty list or map and a null
+  are empty. `if` walks its body or its `else` part with the same dot;
+  `with` gives its value to the body as the dot ("the value of with" in a
+  refusal); `range` walks its `else` part for an empty list or map.
+  `true` and `false` are literals (`Arg::Bool`). `check` reads the body of
+  `if` and each `else` part at the root.
+- `REFUSED` keeps `define`, `template`, `block`, `break`, `continue` and
+  `nil`; `range`, `if`, `with`, `else` and `end` in a pipeline are "the
+  first word of an action, not a function". The words of
+  `Bad::Unsupported` and `Bad::TooDeep` name the new parts.
+- Tests: `cargo test -p pod-gotmpl --all-features`: 11 passed and the doc
+  test (`the_blocks_follow_the_rules_of_go`: 35 templates, the check and
+  a table header; the generator takes `with`, `else`, `true` and
+  `false`). Plant `gotmpl-zero-is-not-empty` (caught here).
+- Not done here: the row of `pod-gotmpl` in `docs/design.md` still lists
+  the language before this entry (the file is not in the scope of this
+  work; the lead updates it).
 
 # T-1925: `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534
 
