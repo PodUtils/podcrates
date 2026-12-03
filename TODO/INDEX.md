@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1307 entries: 213 open, 34 partial, 9 blocked, 1051 done.**
+**1307 entries: 212 open, 35 partial, 9 blocked, 1051 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 294 | 317 |
-| P2 | 94 | 10 | 6 | 554 | 664 |
+| P2 | 93 | 11 | 6 | 554 | 664 |
 | P3 | 108 | 12 | 3 | 201 | 324 |
-| **All** | 213 | 34 | 9 | 1051 | 1307 |
+| **All** | 212 | 35 | 9 | 1051 | 1307 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1319,7 +1319,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2063](fleet.md) | P3 | M | M8 | feature | open | `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2) |
 | [T-2064](upkeep.md) | P2 | M | M5 | feature | open | One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730) |
 | [T-2065](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731) |
-| [T-2066](services.md) | P2 | S | M5 | feature | open | `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2) |
+| [T-2066](services.md) | P2 | S | M5 | feature | partial | `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2) |
 | [T-2100](transport.md) | P1 | M | M1 | feature | done | `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294) |
 | [T-2101](transport.md) | P1 | S | M1 | feature | done | `pod-tls`: a function that puts X25519MLKEM768 first in any provider, a kept hint that does not put a classical group first, and the name of the group taken (GitHub #294) |
 | [T-2102](relay.md) | P1 | M | M2 | feature | open | `pod-quic` and `pod-cloudflare`: QUIC handshakes with X25519MLKEM768 (GitHub #294) |
