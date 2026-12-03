@@ -82,6 +82,12 @@ impl Cache {
         peek_from(&self.read_dirs(), relay_host)
     }
 
+    /// Each cached token without the token: the key and the [`Peek`] of each
+    /// `relay-token-*.json` in the read directories ([`peek_all_from`]).
+    pub fn peek_all(&self) -> Vec<(String, Peek)> {
+        peek_all_from(&self.read_dirs())
+    }
+
     /// Save a token under `key` (see `token::token_key`), with the relay
     /// that minted it, with the refusals of the directories that came first.
     pub fn store_noted(&self, key: &str, token: &str, expires_ms: i64, minted_at: &str) -> Result<Stored, String> {
@@ -177,11 +183,35 @@ struct Meta {
 /// [`Cache::peek`] over explicit directories.
 pub fn peek_from(dirs: &[PathBuf], relay_host: &str) -> Option<Peek> {
     let name = file_name(relay_host);
-    dirs.iter().find_map(|dir| {
-        let path = dir.join(&name);
-        let meta: Meta = serde_json::from_str(&read_trusted(&path)?).ok()?;
-        Some(Peek { expires_ms: meta.expires, path, minted_at: meta.minted_at })
-    })
+    dirs.iter().find_map(|dir| peek_at(dir.join(&name)))
+}
+
+/// The [`Peek`] of the file at `path`, when the cache would read it.
+fn peek_at(path: PathBuf) -> Option<Peek> {
+    let meta: Meta = serde_json::from_str(&read_trusted(&path)?).ok()?;
+    Some(Peek { expires_ms: meta.expires, path, minted_at: meta.minted_at })
+}
+
+/// [`Cache::peek_all`] over explicit directories: the keys of the first
+/// directory first, each in the order of its file name, and each key once,
+/// from the first directory that has a file that the cache would read (as
+/// [`peek_from`] finds it). A file that the cache refuses, or whose name
+/// [`file_name`] does not write, is passed over. No token is read into an
+/// entry.
+pub fn peek_all_from(dirs: &[PathBuf]) -> Vec<(String, Peek)> {
+    let mut all: Vec<(String, Peek)> = Vec::new();
+    for dir in dirs {
+        for name in names_from(std::slice::from_ref(dir), TOKEN_PREFIX, TOKEN_SUFFIX) {
+            let Some(key) = key_of(&name) else { continue };
+            if all.iter().any(|(seen, _)| *seen == key) {
+                continue;
+            }
+            if let Some(peek) = peek_at(dir.join(&name)) {
+                all.push((key, peek));
+            }
+        }
+    }
+    all
 }
 
 /// The body of an entry, or the refusal of what is no relay token.
@@ -209,9 +239,36 @@ pub fn remove_from(dirs: &[PathBuf], relay_host: &str) {
     remove_named_from(dirs, &file_name(relay_host));
 }
 
+const TOKEN_PREFIX: &str = "relay-token-";
+const TOKEN_SUFFIX: &str = ".json";
+
 /// `relay-token-<host>.json`, with anything but `[a-z0-9.-]` replaced.
 pub fn file_name(relay_host: &str) -> String {
-    format!("relay-token-{}.json", pod_core::files::exact_name(relay_host))
+    format!("{TOKEN_PREFIX}{}{TOKEN_SUFFIX}", pod_core::files::exact_name(relay_host))
+}
+
+/// The key of a token file: the inverse of [`file_name`], the key in lower
+/// case. `None` for a name that [`file_name`] does not write: another
+/// prefix, an escape that is not `_` and two hex digits in lower case, a byte
+/// escaped that needs no escape, an empty key or a key that is not UTF-8.
+pub fn key_of(name: &str) -> Option<String> {
+    let exact = name.strip_prefix(TOKEN_PREFIX)?.strip_suffix(TOKEN_SUFFIX)?;
+    let mut bytes = Vec::with_capacity(exact.len());
+    let mut rest = exact.as_bytes();
+    while let Some((&b, tail)) = rest.split_first() {
+        if b == b'_' {
+            let hex = std::str::from_utf8(tail.get(..2)?).ok()?;
+            bytes.push(u8::from_str_radix(hex, 16).ok()?);
+            rest = &tail[2..];
+        } else {
+            bytes.push(b);
+            rest = tail;
+        }
+    }
+    let key = String::from_utf8(bytes).ok().filter(|k| !k.is_empty())?;
+    // One name for each key: a byte escaped that needs no escape, a sign or
+    // a letter in upper case is no name of `file_name`.
+    (pod_core::files::exact_name(&key) == exact).then_some(key)
 }
 
 /// Whether `path` is a file that the cache would read.

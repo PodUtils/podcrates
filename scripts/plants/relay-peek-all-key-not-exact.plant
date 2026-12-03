@@ -1,0 +1,7 @@
+# The inverse of the name of a token file takes a name that `file_name`
+# never writes (`_61` for `a`), so two files give one key in the listing of
+# `peek_all`; the test of the round trip must fail.
+ENTRY=T-1968
+GROUP=relay
+EXPECT='test peek_all_keys_round_trip_through_their_file_names \.\.\. FAILED'
+RUN='cargo test -p pod-relay --test cache -- peek_all_keys_round_trip_through_their_file_names --exact'
