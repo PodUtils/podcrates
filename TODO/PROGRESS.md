@@ -78,7 +78,7 @@ and "Discipline".
 First, the release `v0.88.0`: the asks that block a sibling are on `main`
 (PodUtils/podssh#376, PodUtils/static-pkgs#3, PodUtils/podvm#720 and
 #723), and the asks of PodUtils/podssh#357 and #368. Then the red runs of
-the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1915 (the pool of `syncthing-relay`, `services.yml` 47003624803), T-1740, T-1736 (when `ci` passes).
+the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes).
 `v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
 the test machines is COORD-161 (#287).
 Then, in podcrates:
@@ -104,14 +104,13 @@ podnet's, then podssh's:
   for the parity of PodUtils/podrunner#316); T-1391 (blocked: a static
   `mkfs.erofs` of static-pkgs, COORD-163, #288); T-1321 (a C backend of
   `pod-gzip`, measured); T-1522 (podvm's writer of a read-only ext4 disk);
-  T-1732 (#719, ask 3); T-1912 (`if`, `with` and `else` of `pod-gotmpl`,
-  #703); T-1905, T-1906, T-1910, T-1911.
-- podnet: T-502 (a headscale harness in podcrates, from podssh's
-  `ts-headscale`; PodUtils/podnet#760, COORD-130); T-1343 (partial: `new_temp_dir` and
+  T-1925 (the identity map of a host root on the rung); T-1935 (blocked:
+  the watches of the mirror of gVisor wait for the tag).
+- podnet: T-1343 (partial: `new_temp_dir` and
   `new_temp_file` are on `main`; the moves of the other crates remain;
   PodUtils/podnet#711, COORD-119);
-  T-879 (`pod-detach`); T-897; T-1434 (an `https` proxy in
-  `pod-relay`); T-1687 (partial, #803) with T-1916; T-1915.
+  T-879 (`pod-detach`); T-897; T-1930 (a peek of `sshd`
+  through a proxy with no plain TCP); T-1687 (partial, #803) with T-1916.
 - podssh: T-1863 (PodUtils/podssh#378); T-1103 (iroh 1.5 and its fork of
   iroh-relay); T-1920.
 
@@ -143,7 +142,7 @@ for podnet: T-526. Then the items below, in order.
    path), T-803 (a parity datagram of the ARQ, #213, after T-515), T-514
    (a stream-aware ARQ, when podnet asks), T-214 and T-215 (`pod-transit`,
    `pod-wormhole`). Then: T-030 (`pod-cloudflare`), T-302 (`pod-egress`),
-   T-039 (`pod-ts`), T-502 (a headscale harness). The rest of `pod-warp`:
+   T-039 (`pod-ts`). The rest of `pod-warp`:
    T-339 (the trial patches and the live run), T-482, T-481, T-470, T-410,
    T-409; T-407 (the fuzz targets of the server face of `pod-proxy`).
    T-121 and T-124 (the asks of podnet).
