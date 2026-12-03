@@ -408,7 +408,7 @@ cargo run -q -p pod-services-watch -- --service openwebtorrent-tracker --service
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -428,6 +428,10 @@ Open a COORD issue `COORD-NNN: hostc protocol 6 (to podssh)` that names the cata
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+## Done
+
+2026-12-03. COORD-160 (#281) gave the ask to podssh. podssh took hostc protocol 6 at `fdd91a4` (PodUtils/podssh#380, COORD-161 of podssh): the version comes from `pod_services::get("hostc")`, the header is `hostc-protocol: 6`, and the client does not reconnect after the close code 4002. #281 closes with this result. Test: `api::the_servers_of_smee_io_and_hostc` (`pod-services`) holds `protocol-version` 6 of `hostc`; `cargo test -p pod-services --all-features` passes on `main`.
 
 # T-1741: `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake
 

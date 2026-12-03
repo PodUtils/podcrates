@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1294 entries: 227 open, 34 partial, 9 blocked, 1024 done.
+`TODO/INDEX.md` holds 1294 entries: 226 open, 34 partial, 9 blocked, 1025 done.
 
 ## State
 
@@ -75,8 +75,15 @@ First, the new asks of the consumers: T-1976 (P1, `pod-enter`,
 PodUtils/podvm#737); then podnet's T-1966 to T-1968, T-1970,
 T-1971, T-1973 and T-1974 (PodUtils/podnet#827 to #830, #864, #866,
 #867); then T-1975 (`pod-iroh`,
-PodUtils/podssh#387). Then the release `v0.89.0`. Then the red runs of
-the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes).
+PodUtils/podssh#387). Then the P1 asks of the triage of 2026-12-03: T-2040
+(`pod-hold`: a deadlock of `spawn::start`, PodUtils/podnet#817) and T-2042
+(`pod-proxy`: the dialer checks each resolved address, PodUtils/podnet#816).
+Then the release `v0.89.0`. Then the other asks of that triage, in this
+order: T-2041, T-2058, T-2052, T-2053, T-2054, T-2056, T-2055, T-2047,
+T-2066, T-2062, T-2065, T-2046, T-2050, T-2051, T-2064; then the P3 asks
+T-2043, T-2059, T-2060, T-2061, T-2057, T-2044, T-2045, T-2063, T-2048,
+T-2049. Then the red runs of
+the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
 Then, in podcrates:
 the red nightly (T-916, T-938), T-1053 (a lossy run of E2-1 that takes 20 s),
 the next scheduled `services.yml` run and the red live runs (T-963,
@@ -109,8 +116,12 @@ podnet's, then podssh's:
   T-1687 (partial, #803) with T-1916.
 - podssh: T-1863 (PodUtils/podssh#378); T-1957.
 
-Then the post-quantum plan of #294 (T-1977): its triage into entries
-first, then the hybrid key exchange of `pod-tls` and QUIC.
+Then the post-quantum plan of #294 (T-1977, partial; the inventory is
+`docs/research/post-quantum.md`): T-2100, T-2101, T-2103, T-2102, T-2104,
+T-2105, T-2106, T-2108 (the COORD issue to all, after a tag with T-2100
+and T-2101), T-2107; then the signatures T-2109, T-2110, T-2111, T-2115,
+T-2116, T-2112, T-2113 (blocked on Q27); then T-2114, T-2117, T-2118; then
+T-2119 to T-2123.
 
 Then T-899, T-900, T-852, T-851, and T-920.
 Then the ruling "Discipline": T-692 (`pod-lab`, part 2), T-700

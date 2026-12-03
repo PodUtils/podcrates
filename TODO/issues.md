@@ -271,7 +271,7 @@ kinds and the rules.
 | #277 | report | Provisioner foundations: pod-unit OpenRC, runit and mount units, installer guards, a rollback floor and a custom CA in pod-release, renewal and bootstrap leases in pod-relay (the owner's proposal) | open (the ruling "Q26: the proposals #275 to #278") | T-1667, T-1668, T-830, T-1669, T-1670, T-111, T-036 |
 | #279 | report | Test-machine requests: a kind in pod-todo and an item of the session protocol, as for [gh action] requested (a proposal of the fleet side) | closed (the kind `request` of a test machine, the script and item 7, two blind trials; comment 7345768061) | T-1697, T-1698, T-1699, T-1734, T-1735 |
 | #280 | request | [test machine] requested: podcrates: run the pod-enter tests of T-1652 and T-1653 on a fresh VM, as on a GitHub runner | closed (the blind trial of T-1699 is done) | T-1699 |
-| #281 | coord | COORD-160: hostc protocol 6: the header hostc-protocol: 6 and no reconnect on the close code 4002 (to podssh) | open | T-1740 |
+| #281 | coord | COORD-160: hostc protocol 6: the header hostc-protocol: 6 and no reconnect on the close code 4002 (to podssh) | closed (podssh took hostc protocol 6 at `fdd91a4`, PodUtils/podssh#380) | T-1740 |
 | #282 | request | [test machine] requested: podcrates: the workspace tests of the unpushed main as uid 1000, and transfer trials | closed (the second blind trial of T-1734 is done) | T-1734 |
 | #283 | request | [test machine] requested: podcrates: lifecycle trial of a small KVM VM (reboot, restart, reset, expiry) | closed (the second blind trial of T-1734 is done) | T-1734 |
 | #284 | request | [test machine] requested: podcrates: refusal trial, arch aarch64 (no machine wanted) | closed (the refusal of `arch`, T-1734) | T-1734 |

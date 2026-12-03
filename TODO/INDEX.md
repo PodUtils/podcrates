@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1294 entries: 227 open, 34 partial, 9 blocked, 1024 done.**
+**1294 entries: 226 open, 34 partial, 9 blocked, 1025 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 16 | 12 | 0 | 286 | 314 |
-| P2 | 106 | 10 | 6 | 538 | 660 |
+| P2 | 105 | 10 | 6 | 539 | 660 |
 | P3 | 105 | 12 | 3 | 198 | 318 |
-| **All** | 227 | 34 | 9 | 1024 | 1294 |
+| **All** | 226 | 34 | 9 | 1025 | 1294 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1227,7 +1227,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1737](podvm.md) | P3 | S | M5 | defect | done | `watch.py`: an old closed issue that the sync edits shows as `NEW issue` |
 | [T-1738](foundation.md) | P1 | S | M5 | feature | done | `scripts/test-machine.sh` and item 7 ready for the sibling projects: the gaps of the second blind trial |
 | [T-1739](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the test of a join that is not dumpable misses its window once under load ("no try of 40 stopped the child") |
-| [T-1740](services.md) | P2 | S | M5 | defect | open | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
+| [T-1740](services.md) | P2 | S | M5 | defect | done | podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002 |
 | [T-1741](services.md) | P2 | S | M5 | measurement | open | `services.yml` 46724439663: `leastauthority-mailbox` and `leastauthority-transit` fail the TLS handshake |
 | [T-1742](services.md) | P3 | S | M5 | chore | open | `pod-services-watch`: the kind `proxy-banner` has no service of the catalog: a live public proxy node, or the removal of the kind |
 | [T-1750](upkeep.md) | P2 | S | M5 | chore | done | `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`) |
