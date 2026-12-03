@@ -496,7 +496,8 @@ holds. The owner, 2026-11-09: they wait until after the first release on crates.
 Several tunnels in one process, each with its own token and metrics, and an upgrade with no downtime. A
 pool service in the ingress (several origins, a health check, one retry). The Host header form, the path
 rewrite and the Unix origins of a Workers runtime. A Workers VPC allow list of local targets. A rate limit
-and a byte meter for each hostname. A hybrid post-quantum group on the edge legs, with a switch.
+and a byte meter for each hostname. A hybrid post-quantum group on the edge legs, with a switch: T-2102 (GitHub #294)
+gives the group with no wait for this start condition.
 
 ## Prove
 

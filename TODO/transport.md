@@ -9112,7 +9112,6 @@ Plant `services-irc-network-not-compared` caught. Not verified: the watch
 TCP to 6667 and 6697); the page and `ircd.yaml` watches held from this host.
 The first run of `services.yml` proves it.
 
-
 # T-1687: `pod-services-watch`: the watch of the third-party roads from more than one network, with new verified dates for five kinds (PodUtils/podnet#803, ask 2)
 
 **Source:** PodUtils/podnet#803 (COORD-145 of podnet), ask 2.
@@ -9173,7 +9172,6 @@ are under the 7 days of call C104 (T-1915); a second network in
 (COORD-161), which this entry needs for the rule "more than one network"
 of PodUtils/podnet#489 (T-1916; the workflow is outside the files of this
 work). `cargo test -p pod-services-watch --all-features`: 74 passed.
-
 
 # T-1693: `pod-dns`: the cause of each source of a name that does not resolve as a kind, not as one joined line (PodUtils/podssh#368, ask 3)
 
@@ -9432,7 +9430,6 @@ holds `ProxyUnreachable` under `ConnectError::Dial` (and alone) true, and
 `cargo test -p pod-derp --all-features`: 33 unit tests and each target
 passed; clippy clean.
 
-
 # T-1840: `pod-proxy`: `DialError::Resolve` keeps the line of the resolver and drops its typed cause, so the kinds of `pod_dns::Unresolved` do not reach a consumer that dials
 
 **Source:** T-1693 (PodUtils/podssh#368, ask 3), a finding.
@@ -9513,3 +9510,231 @@ With `dns: fake`, a flow of a podnet guest goes out by its name. A network that 
 ```sh
 cargo test -p pod-proxy --all-features screen
 ```
+
+# T-2100: `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), step 2 of T-1977.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Add `X25519MLKEM768` (`NamedGroup::X25519MLKEM768`) as the first/preferred group in `crypto/kx.rs` & `ALL_KX_GROUPS` using `ml-kem 0.3` (`zeroize`) + `x25519-dalek`". A TLS 1.3 or QUIC connection of the pure provider that an attacker records today is open to a later break of X25519: the provider has no post-quantum group.
+
+## Premise
+
+- Read: `crates/pod-tls/src/crypto/kx.rs` (X25519, secp256r1 and secp384r1) and `crates/pod-tls/src/crypto/suites.rs` (`ALL_KX_GROUPS` is X25519, secp256r1, secp384r1). rustls 0.23.46 names `NamedGroup::X25519MLKEM768` (0x11ec) and has the trait methods `ActiveKeyExchange::hybrid_component` and `complete_hybrid_component`; its ring provider has no hybrid group, its aws-lc-rs provider has one. `Cargo.lock` has ml-kem 0.3.4 (Apache-2.0 OR MIT, pure Rust) through russh 0.65.4 only; x25519-dalek 3.0.0 is in the pure provider.
+- Not measured: the time of a hybrid handshake on each target; the size of the ClientHello with the two shares.
+
+## Approach
+
+1. `ml-kem = { version = "0.3", default-features = false, features = ["zeroize"] }` in the workspace, in the feature `pure` of `pod-tls`.
+2. `X25519MLKEM768` in `kx.rs` (draft-ietf-tls-ecdhe-mlkem): the client share is the ML-KEM-768 encapsulation key (1184 bytes) then the X25519 key (32 bytes); the server share is the ciphertext (1088 bytes) then the X25519 key; the secret is the ML-KEM secret then the X25519 secret. The client and the server side, with `hybrid_component` so that rustls sends one X25519 share for both groups. Each secret wipes on drop, with a `ZeroizeOnDrop` assertion as for `StaticSecret`.
+3. `ALL_KX_GROUPS` is X25519MLKEM768, X25519, secp256r1, secp384r1. A server that does not know the hybrid group takes the X25519 share with no retry.
+4. Tests: the vectors of the draft; a handshake of the pure provider with itself and with rustls on aws-lc-rs (a dev-dependency) in each direction; a handshake with OpenSSL 3.5 `s_server -groups X25519MLKEM768` where the host has it; a test of the size of the ClientHello. A live check against a Cloudflare host in `live.yml` names the group that the server took.
+5. The doc of the crate and `docs/research/post-quantum.md` (table 1) say the new state.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features hybrid
+cargo test -p pod-tls --all-features --test tls_group
+```
+
+# T-2101: `pod-tls`: a function that puts X25519MLKEM768 first in any provider, a kept hint that does not put a classical group first, and the name of the group taken (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), step 2 of T-1977.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#294: podnet, podvm and podrunner use rustls's ring provider, "Zero PQ TLS/QUIC"; it asks for "a diagnostics helper reporting whether negotiated TLS group was PQ-hybrid". A consumer that keeps ring for its suites must get the hybrid group with one call. The group hint of `pod-tls` can also keep a classical group first: `crates/pod-tls/src/store.rs` gives rustls the group that a server took on an earlier run, for 30 days (`crates/pod-tls/src/groups.rs`), and rustls then offers only that share first. A server that took X25519 from a binary of today gets an X25519 share first from the binary with the hybrid group, and can take it.
+
+## Premise
+
+- Read: `crates/pod-tls/src/store.rs` (`kx_hint` gives the hint of this process, then the kept one); `crates/pod-tls/src/groups.rs` (`HEADER` "pod-tls groups 1", `MAX_AGE_MS` 30 days); the Cargo files of podnet (rustls with `ring`), podvm (rustls with `ring`) and podrunner (`ring` 0.17) through the forge mirror.
+- Not measured: the answer of Cloudflare, Google and OpenSSL 3.5 servers to an X25519 first share from a client that also offers the hybrid group.
+
+## Approach
+
+1. `pod_tls::crypto::hybrid_first(provider: CryptoProvider) -> CryptoProvider` (feature `pure` or a smaller feature with only `ml-kem` and `x25519-dalek`): it puts the group of T-2100 first and keeps the other groups and the suites of the caller.
+2. The hint: when the provider has a hybrid group, a hint of a classical group is not given to rustls (the server then answers the hybrid share, or a HelloRetryRequest that costs one round trip). The header of the kept file goes to "pod-tls groups 2", so that each hint of a binary of today is dropped.
+3. `pod_tls::groups::is_post_quantum(NamedGroup) -> bool` and the group of a connection in the diagnostics of `Context`, so that `podssh doctor`, `podnet doctor` and `podstat-probe` can say "hybrid" or "classical"; a TLS 1.2 connection is classical.
+4. Tests: a ring provider through `hybrid_first` completes a hybrid handshake with the pure provider; a kept X25519 hint gives a hybrid first share; a file of version 1 reads as empty.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features hybrid_first
+cargo test -p pod-tls --all-features groups
+```
+
+# T-2109: `pod-identity` v2: a hybrid Ed25519 and ML-DSA-65 identity from the same seed (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Derive deterministic ML-DSA-65 signing keypair (and optional ML-KEM-768 static keypair) from the 32-byte master seed via domain-separated HKDF-SHA-256"; keep "PublicKey fingerprints hash-based (SHA256: over canonical hybrid pubkey blob)"; "Support dual verification (Ed25519 && ML-DSA-65)". Each identity of PodUtils is Ed25519 alone.
+
+## Premise
+
+- Read: `crates/pod-identity/src/lib.rs` (Ed25519 from a 32-byte seed with ed25519-dalek 2.2.0, the Noise X25519 key from the seed by HKDF). crates.io has ml-dsa 0.1.2 (Apache-2.0 OR MIT, pure Rust, a key from a 32-byte seed `xi` in FIPS 204).
+- Not measured: the time of an ML-DSA-65 key from a seed, a signature and a check on the slowest target (armv7 musl); the size of a key file.
+
+## Approach
+
+1. The ML-DSA-65 key from the seed: `xi = HKDF-SHA256(seed, "podutils identity v2 ml-dsa-65")`, FIPS 204 `ML-DSA.KeyGen_internal(xi)`. No new key file: the seed of today gives both keys.
+2. `PublicKey` v2: the Ed25519 key and the ML-DSA-65 key (1952 bytes); the fingerprint is SHA256 of a canonical form of both, so `KeyName`, the allowlists and the pins keep their form. A hybrid signature is both signatures over the same message with a domain label; a check needs both.
+3. The display form, the OpenSSH form of the Ed25519 half (`crates/pod-identity/src/openssh.rs`) for the tools of other parties, and the rotation (`crates/pod-identity/src/rotate.rs`) with the new key.
+4. Tests: vectors of FIPS 204 for `KeyGen_internal`; the same seed gives the same key; a signature with one half changed fails.
+
+## Prove
+
+```sh
+cargo test -p pod-identity --all-features
+```
+
+# T-2114: `pod-tls`: the TLS 1.3 suite ChaCha20-Poly1305 in the pure provider and its QUIC header protection (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#294: "Add `TLS13_CHACHA20_POLY1305_SHA256` to `ALL_CIPHER_SUITES` (keep 256-bit suites ahead of `AES_128_GCM`)". A host with no AES instructions runs AES in software in TLS 1.3, and the pure provider has no 256-bit suite other than AES-256-GCM.
+
+## Premise
+
+- Read: `crates/pod-tls/src/crypto/suites.rs` (TLS 1.3: AES-256-GCM, then AES-128-GCM; TLS 1.2 has ChaCha20-Poly1305) and `crates/pod-tls/src/crypto/quic.rs` ("No suite offers ChaCha20-Poly1305 for TLS 1.3 here"; no header protection of RFC 9001, section 5.4.4).
+- Not measured: the speed of each suite on armv7, riscv64 and i686.
+
+## Approach
+
+1. `TLS13_CHACHA20_POLY1305_SHA256` with the AEAD of `crates/pod-tls/src/crypto/aead.rs`. The order: AES-256-GCM, ChaCha20-Poly1305, AES-128-GCM.
+2. The QUIC keys of the suite: the packet key and the ChaCha20 header protection of RFC 9001, section 5.4.4, with the vectors of RFC 9001, appendix A.5.
+3. A handshake with rustls on ring that offers ChaCha20 alone; a QUIC handshake through `pod-quic` with the suite.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features chacha
+cargo test -p pod-quic --all-features chacha
+```
+
+# T-2115: `pod-tls::peer` and `pod-cover`: a hybrid proof of the key of each end (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Extend `pod-tls::peer` (or pair with `pod-e2e` v2) for hybrid PQ peer auth once `pod-identity` v2 lands"; `pod-link` "Add hybrid PQ peer auth via `pod-tls::peer` v2". The mutual TLS of `peer` and the delegated credential of `pod-cover` are Ed25519 alone.
+
+## Premise
+
+- Read: `crates/pod-tls/src/peer.rs` (TLS 1.3, the scheme Ed25519 only, self-signed certificates of pinned keys); `crates/pod-cover/src/credential.rs` (an Ed25519 credential, bound to the exporter when the issuer asks).
+- Not read: a TLS signature scheme of ML-DSA in rustls 0.23.46.
+
+## Approach
+
+1. After the handshake of `peer`, each end sends the ML-DSA-65 signature (T-2109) of the TLS exporter under a label; the pins check the hybrid fingerprint. No change of the TLS handshake: rustls has no ML-DSA scheme.
+2. The credential of `pod-cover` takes the hybrid signature of T-2109.
+3. Tests: an end with the Ed25519 half alone is refused; a signature of another exporter is refused.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features peer
+cargo test -p pod-cover --all-features credential
+```
+
+## Start condition
+
+T-2109 is done.
+
+# T-2121: `pod-tls`: the hybrid groups SecP256r1MLKEM768 and SecP384r1MLKEM1024 for servers that take NIST curves alone (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#294: "optional `SecP384r1MLKEM1024` (`0x11ed`, CNSA 2.0)". A server under FIPS rules takes a NIST curve alone; with X25519MLKEM768 alone, it stays classical.
+
+## Premise
+
+- Read: rustls 0.23.46 names `secp256r1MLKEM768` (0x11eb) and not 0x11ed; `crates/pod-tls/src/groups.rs` says that some proxies under FIPS rules take P-256 alone. crates.io has ml-kem 0.3.4 with ML-KEM-1024.
+- Not measured: a server that offers either group.
+
+## Approach
+
+1. After T-2100: SecP256r1MLKEM768 and SecP384r1MLKEM1024 (`NamedGroup::Unknown(0x11ed)`) in `kx.rs`, after the classical groups in the order, so that only a server that asks for one gets it by a HelloRetryRequest.
+2. Tests with rustls on aws-lc-rs for 0x11eb, and with OpenSSL 3.5 where the host has it.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features secp256r1mlkem768
+```
+
+## Start condition
+
+T-2100 is done.
+
+# T-2122: `pod-tls` ECH: a post-quantum HPKE KEM (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Add PQ-HPKE (`X-Wing` / `ML-KEM-768` HPKE) to `crypto/hpke.rs` as ECH servers adopt it". The sealed ClientHello of ECH uses DHKEM(X25519): a recorded hello shows its inner name after a break of X25519.
+
+## Premise
+
+- Read: `crates/pod-tls/src/crypto/hpke.rs` (DHKEM(X25519, HKDF-SHA256) with AES-128-GCM first, then ChaCha20-Poly1305). crates.io has x-wing 0.1.1 and hpke 0.15.2. The server selects the KEM in its ECH configuration.
+- Not measured: an ECH configuration of a public server with a post-quantum KEM.
+
+## Approach
+
+1. The KEM of draft-ietf-hpke-pq (X-Wing, or ML-KEM-768) in `hpke.rs`, from `x-wing` or from the parts of T-2100, with the vectors of the draft.
+2. The client takes the post-quantum suite when the configuration offers it; the AEAD order puts ChaCha20-Poly1305 or AES-256-GCM before AES-128-GCM.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features hpke
+```
+
+## Start condition
+
+A public server (Cloudflare) publishes an ECH configuration with a post-quantum KEM.

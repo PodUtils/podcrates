@@ -11500,3 +11500,102 @@ cargo test -p pod-release --all-features manifest
 ## Start condition
 
 podos chooses the form of its manifest (podvm asked podos), and T-2062 is done.
+
+# T-2112: `pod-release`: the check of a post-quantum co-signature of `SHA256SUMS` beside the Sigstore bundle (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "verify existing keyless Sigstore bundle AND an additional compiled-in PodUtils PQ root signature (`SHA256SUMS.pqsig`, signed with `SLH-DSA-SHA2-128s` or `ML-DSA-87`). Pair with rollback floor (#277 / T-830). Make PQ co-sig mandatory once CI release workflows emit it." The root of trust of each update is Fulcio and Rekor, ECDSA and Ed25519.
+
+## Premise
+
+- Read: `crates/pod-release/src/sigstore.rs` (the offline check of the bundle of `SHA256SUMS`). crates.io: slh-dsa 0.1.0 is the stable release, 0.2.0-rc.5 the newest; ml-dsa 0.1.2. SLH-DSA-SHA2-128s has a 32-byte public key and a 7856-byte signature, and rests on hashes alone.
+- Not measured: the time of a check of SLH-DSA-SHA2-128s on armv7.
+
+## Approach
+
+1. `pod_release::pq::verify(sums, signature, key)` with SLH-DSA-SHA2-128s; the public key compiled in by the caller (a constant of each consumer, or of `pod-release` for PodUtils).
+2. `verify` of a release needs the Sigstore bundle and the co-signature when the index says that the release has one; a release with an index that names one and has no `SHA256SUMS.pqsig` is refused.
+3. The crate takes slh-dsa 0.1.0, or 0.2 when a stable 0.2 is on crates.io and passes the vectors of FIPS 205.
+4. Tests: the vectors of FIPS 205; a changed `SHA256SUMS` fails; a missing co-signature fails when the index names one.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features pq
+```
+
+# T-2118: `pod-tpm`: seal a 32-byte seed under a PCR policy (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Add `TPM2_Create` / `TPM2_Unseal` symmetric sealing (`TPM_ALG_KEYEDHASH` / AES-256-CFB under storage primary + PCR policy) so `podnode`/`podkey`/`podssh` can seal a 32-byte `pod-identity` v2 / `age-pq` master seed in the TPM". A TPM signs with ECDSA P-256 and RSA, and has no ML-DSA.
+
+## Premise
+
+- Read: `crates/pod-tpm/src/lib.rs` (an ECDSA P-256 key under PolicyPCR or PolicyAuthorize); call C931 ("It has no `Unseal` ... A consumer that needs an unsealed seed opens a COORD issue, and an entry adds `Unseal`"); `crates/pod-tpm/src/alg.rs` names `ALG_KEYEDHASH`.
+- Not measured: `TPM2_Unseal` on a hardware TPM and on swtpm.
+
+## Approach
+
+1. `TPM2_Create` of a keyed-hash data object with the seed, under the storage primary, with the policy of the key of today; `TPM2_Unseal` under the same policy; the key file reads the type `Sealed`.
+2. The soft TPM of the tests (`crates/pod-tpm/src/soft.rs`) gets `Unseal`.
+3. Tests: unseal under the right PCRs; a changed PCR refuses.
+
+## Prove
+
+```sh
+cargo test -p pod-tpm --all-features unseal
+```
+
+## Start condition
+
+A consumer asks for an unsealed seed by a COORD issue (call C931); T-2108 asks podssh and podnet.
+
+# T-2123: `pod-acme` and `pod-broker`: keys of a type that can change, for ML-DSA certificates (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#294: "Keep `pod-acme` / `pod-broker` key traits agile so ML-DSA certs can be enabled when ACME CAs & guest runtimes adopt RFC/IETF PQ X.509." The keys of both crates are P-256 alone.
+
+## Premise
+
+- Read: `crates/pod-acme/Cargo.toml` (P-256 keys with `p256`, `rcgen`); `crates/pod-broker/Cargo.toml` (`rcgen`). The public CAs and the trust stores of guests take ECDSA and RSA.
+- Not read: an ACME CA that issues an ML-DSA certificate.
+
+## Approach
+
+1. A key type in the API of each crate in place of a fixed P-256 key, with P-256 as the one value now.
+2. ML-DSA when a public CA issues it and rustls has the scheme.
+
+## Prove
+
+```sh
+cargo test -p pod-acme --all-features
+cargo test -p pod-broker --all-features
+```
+
+## Start condition
+
+A public ACME CA issues ML-DSA certificates.

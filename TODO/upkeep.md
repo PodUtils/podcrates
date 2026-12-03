@@ -8484,7 +8484,7 @@ and the release job with the new cosign-installer (a run on a tag).
 **Milestone:** M5
 **Priority:** P1
 **Effort:** L
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -8494,13 +8494,15 @@ and the release job with the new cosign-installer (a run on a tag).
 
 - Read: the issue. A triage of a worker found these facts in the code (to verify again): the pure provider of `pod-tls` has X25519, secp256r1 and secp384r1 and no hybrid group, and no TLS 1.3 ChaCha20 suite; `pod-e2e` is Noise_XX_25519_ChaChaPoly_SHA256 through snow 0.10.3, which has no ML-KEM (only Kyber1024 through C code); ml-kem 0.3.4 is in `Cargo.lock` through russh 0.65.4, whose order puts `mlkem768x25519-sha256` first; podnet and podvm build rustls with ring, which has no hybrid group; `slh-dsa` has no stable 0.2; a grant of `pod-relay` is an OpenSSH certificate, and OpenSSH has no ML-DSA certificate.
 - Not read: the triage's 21 entries were lost before they reached `main`.
+- Read again for step 1 (2026-12-03), each fact of the first item true: `crates/pod-tls/src/crypto/suites.rs` (`ALL_KX_GROUPS` is X25519, secp256r1, secp384r1; TLS 1.3 has AES-256-GCM and AES-128-GCM, no ChaCha20-Poly1305); `crates/pod-e2e/src/lib.rs` (`PATTERN` "Noise_XX_25519_ChaChaPoly_SHA256") and snow 0.10.3 on crates.io (Kyber1024 through `pqcrypto-kyber`, C; no ML-KEM); `Cargo.lock` (ml-kem 0.3.4 only through russh 0.65.4); Eugeny/russh:russh/src/negotiation.rs at v0.65.4 (`SAFE_KEX_ORDER` starts with `MLKEM768X25519_SHA256`); the Cargo files of podnet and podvm (rustls with the feature `ring`) and podrunner (`ring` 0.17) through the forge mirror; rustls 0.23.46 (X25519MLKEM768 only in its aws-lc-rs provider); crates.io (slh-dsa 0.1.0 stable and 0.2.0-rc.5, ml-dsa 0.1.2, x-wing 0.1.1, age 0.13.0); `crates/pod-relay/src/grant/cert.rs` (an OpenSSH certificate of an Ed25519 key). New facts: the kept group hint of `pod-tls` can put X25519 before a hybrid group (T-2101); russh 0.65.4 does not wipe its hybrid secret (T-2119). `docs/research/post-quantum.md` has the inventory.
 
 ## Approach
 
-1. Do the triage again: one entry for each item, with priorities (confidentiality first), in the area files; map them to #294.
-2. First items: `pod-tls` puts X25519MLKEM768 first in the pure provider and gives a function that puts it first in any provider; QUIC with the hybrid group; an inventory document and a check that fails on a new classical-only key exchange; then `pod-e2e` wire 2 with ML-KEM-768 (a fork of snow in `vendor/` or a Noise of our own).
-3. The question for the owner of who makes and holds the post-quantum root key of the releases, with a recommendation.
-4. A COORD issue to all for the work of the other repositories.
+1. Done (2026-12-03): the triage, 24 entries mapped to #294 in `TODO/issues.md`, and the inventory `docs/research/post-quantum.md`. The order: hybrid key exchange (P1) T-2100, T-2101, T-2102, T-2103, T-2104, T-2105, T-2106, T-2107, T-2108; signatures (P2) T-2109, T-2110, T-2111, T-2112, T-2113, T-2115, T-2116; the rest T-2114, T-2117, T-2118 (P2), T-2119, T-2120, T-2121, T-2122, T-2123 (P3).
+2. First items: `pod-tls` puts X25519MLKEM768 first in the pure provider (T-2100) and gives a function that puts it first in any provider (T-2101); QUIC with the hybrid group (T-2102); the inventory and a check that fails on a new classical-only key exchange (T-2103); then `pod-e2e` wire 2 with ML-KEM-768 (T-2104).
+3. Done: the question for the owner of who makes and holds the post-quantum root key of the releases (Q27); the release job waits for it (T-2113, blocked).
+4. A COORD issue to all for the work of the other repositories (T-2108).
+5. The entry is done when each entry of step 1 is done.
 
 ## Prove
 
@@ -8579,3 +8581,136 @@ Ideas of the kit (an outside kit of 2026-12-02, its `benchmarks/`) to take: the 
 cargo test -p pod-trial --all-features
 python3 -I scripts/check-results.py --self-test
 ```
+
+# T-2103: The post-quantum inventory and a check that fails on a new classical-only key exchange (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), step 2 of T-1977.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+#294 asks for a "Complete Cryptographic Inventory & Required Changes". With no check, a new crate or a new road can add an X25519, ECDH or SPAKE2 exchange that has no post-quantum part, and nobody sees it.
+
+## Premise
+
+- Read: the sources of `crates/` for the names of key exchanges (`x25519_dalek`, `StaticSecret`, `NamedGroup::`, `Noise_`, `crypto_box`, `spake2`, `KEX_ECDH`, `DHKEM`), `Cargo.lock`, the Cargo files of podnet, podvm, podrunner, podssh and podstat (forge mirror), and crates.io (fetch mirror). The result is `docs/research/post-quantum.md`.
+- Not read: each call of `rustls::crypto::ring::default_provider()` in the consumers.
+
+## Approach
+
+1. Done: `docs/research/post-quantum.md`, with table 1 (key exchanges), table 2 (signatures), table 3 (symmetric suites), the dependencies and the consumers.
+2. A script scripts/check-pq.py (CI, `ci.yml`, and `scripts/agent/check.sh`): it reads table 1; it fails on a file of `crates/` that names a key exchange and is not in the table, on a new dependency of a key exchange (`x25519-dalek`, `crypto_box`, `spake2`, `snow`, the feature `ecdh` of `p256` or `p384`) in a crate that is not in the table, and on a `classical` row whose entry is done. `--self-test` and `--plant` as the other checks.
+3. Each entry of #294 that changes a row changes the table in the same commit.
+
+## Prove
+
+```sh
+python3 -I scripts/check-pq.py
+python3 -I scripts/check-pq.py --plant
+```
+
+# T-2108: A COORD issue to all: the post-quantum work of the other repositories of PodUtils (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), step 4 of T-1977.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#294 lists work in the other repositories: podnet, podvm and podrunner replace `rustls::crypto::ring::default_provider()` with the provider of `pod-tls`; podssh wipes `combined` in its vendored russh, shows the group in `podssh doctor` and adds `--require-pq`; podstat reports the group of each probe; podrunner signs its pin lists with the hybrid identity and builds its Go sidecars with Go 1.24 or later; podswarm changes its specification (the hybrid provider on each road, `pod-identity` v2, an HMAC invite verifier); static-pkgs pins OpenSSL 3.5 or later and OpenSSH 9.9p1 or later; podsnap and podkey take `age` post-quantum recipients; each release workflow adds the post-quantum co-signature. A session of podcrates does not edit another repository.
+
+## Premise
+
+- Read: the Cargo files of podnet, podvm, podrunner, podssh and podstat through the forge mirror (`docs/research/post-quantum.md`, section 5).
+- Not read: the specifications of podswarm and podsnap.
+
+## Approach
+
+1. When T-2100 and T-2101 are in a tag: one COORD issue `(to all)` with the tag, `pod_tls::crypto::hybrid_first`, and the list of asks of each repository, one line for each, from #294.
+2. A second COORD issue with the tag of T-2104 and T-2105 (the wires change together).
+3. Each answer maps to the entries of this record; podswarm's ask waits for its session (the ruling "podswarm").
+
+## Prove
+
+```sh
+cargo todo check
+```
+
+## Start condition
+
+T-2100 and T-2101 are in a release tag.
+
+# T-2113: The release job signs `SHA256SUMS` with the post-quantum root key (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), step 3 of T-1977.
+**Category:** release
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** blocked
+
+## Problem
+
+#294: "Add PodUtils PQ release co-signature (`SHA256SUMS.pqsig`, `SLH-DSA-SHA2-128s` or `ML-DSA-87`) alongside Sigstore in release workflows". The job needs a private key that somebody makes and holds.
+
+## Premise
+
+- Read: `.github/workflows/release.yml` (keyless Sigstore of `SHA256SUMS`); Q27 in `TODO/PROGRESS.md`.
+- Not read: the release workflows of the other repositories.
+
+## Approach
+
+1. After the ruling of Q27: the job `release` reads the key from the organization secret on a tag `v*` only, signs `SHA256SUMS` with SLH-DSA-SHA2-128s (T-2112) and uploads `SHA256SUMS.pqsig`.
+2. A dry run of the job on a fork tag checks the signature with `pod-release`.
+3. T-2108 gives the step to the other repositories.
+
+## Prove
+
+```sh
+python3 -I scripts/check-workflows.py
+```
+
+## Blocker
+
+The owner answers Q27 (`TODO/PROGRESS.md`): who makes and holds the post-quantum root key.
+
+# T-2116: `pod-offline`: hybrid signatures of the discovery, the bundles and the log (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#294: "Upgrade signatures to `pod-identity` v2 (hybrid `Ed25519 + ML-DSA-65`)" for the discovery announcements, the offline bundles and the replication log of `pod-offline`.
+
+## Premise
+
+- Read: `crates/pod-offline/src/lib.rs` and `crates/pod-offline/src/discovery.rs` (Ed25519 announcements, the eight-word pairing bound to an Ed25519 key).
+- Not measured: an announcement with an ML-DSA-65 signature against the size of a radio frame (AX.25).
+
+## Approach
+
+1. Each signature of the crate is the hybrid signature of T-2109; the formats change their version.
+2. An announcement that is too large for one frame carries the fingerprint and the Ed25519 half, and the ML-DSA half follows in the first exchange.
+3. Tests: each half changed fails.
+
+## Prove
+
+```sh
+cargo test -p pod-offline --all-features
+```
+
+## Start condition
+
+T-2109 is done.

@@ -9555,7 +9555,7 @@ The header of a record of `pod-e2e` goes in clear after a constant magic; an idl
 
 ## Approach
 
-First the JA4 pin test of the default hello of `pod-tls` (with T-490). Then the mask of the header with a key from the exporter for each direction and epoch (a bump of the version of the record). Then the hybrid of ML-KEM-768 in the handshake of `pod-e2e`. Cover traffic, off by default, last. WR-4 waits for a ruling of the owner: write the question.
+First the JA4 pin test of the default hello of `pod-tls` (with T-490). Then the mask of the header with a key from the exporter for each direction and epoch (a bump of the version of the record). The hybrid of ML-KEM-768 in the handshake of `pod-e2e` is T-2104 (GitHub #294). Cover traffic, off by default, last. WR-4 waits for a ruling of the owner: write the question.
 
 ## Prove
 
@@ -12739,7 +12739,6 @@ A test signs with an ECDSA issuer and with a closure issuer, and `ssh-keygen -L`
   signer of its RSA or ECDSA CA, and `Certificate::from_bytes(&cert.blob())`;
   `cert::certify_with_agent` can use `unsigned` and `finish`.
 
-
 # T-1395: `pod-session`: `resume::move_under`, the largest move under the cap of a relay, and `Settings::under_cap` (PodUtils/podnet#756)
 
 **Source:** PodUtils/podnet#756 (COORD-126 of podnet, PodUtils/podnet@T-476; author MEMBER)
@@ -14749,4 +14748,266 @@ cargo test -p pod-relay --all-features offer
 
 ```sh
 cargo test -p pod-link --all-features vsock
+```
+
+# T-2102: `pod-quic` and `pod-cloudflare`: QUIC handshakes with X25519MLKEM768 (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), step 2 of T-1977.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Zero-code-change PQ TLS/QUIC upgrade once `pod-tls::crypto::provider()` adds `X25519MLKEM768`"; "Cloudflare WARP MASQUE & Cloudflare Tunnels edges already support `X25519MLKEM768`". A hybrid share makes the ClientHello larger than one QUIC Initial packet of 1200 bytes; this is not proven on noq.
+
+## Premise
+
+- Read: `crates/pod-quic/src/lib.rs` (noq with rustls and the caller's provider; its keys in pure Rust); `crates/pod-tls/src/crypto/quic.rs`; `crates/pod-iroh/src/endpoint.rs` (the caller's provider). T-114 has "A hybrid post-quantum group on the edge legs, with a switch" (A-N-16), behind the first release on crates.io.
+- Not measured: the Initial packets of noq with a ClientHello of about 1.5 KB; the anti-amplification limit of a server with it; the answer of the Cloudflare edge.
+
+## Approach
+
+1. After T-2100: a loopback QUIC handshake of `pod-quic` on the pure provider with the hybrid group, client and server, and the group taken in a test.
+2. The ClientHello over two Initial packets: a test of noq with a loss of the second packet.
+3. `pod-cloudflare`: the edge legs take the hybrid group of the caller's provider; a check in `live.yml` names the group that the edge took. This takes the post-quantum part of T-114 out of its start condition.
+4. `pod-iroh`: a handshake between two ends with the hybrid group.
+
+## Prove
+
+```sh
+cargo test -p pod-quic --all-features hybrid
+cargo test -p pod-iroh --all-features hybrid
+```
+
+## Start condition
+
+T-2100 is done.
+
+# T-2104: `pod-e2e` wire 2: a hybrid ML-KEM-768 and X25519 handshake, with an optional 256-bit PSK (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), step 2 of T-1977.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** L
+**Status:** open
+
+## Problem
+
+#294: "Implement `podssh-e2e/2`": "Msg 1: Noise `e` + `e_pq` (1184 B ML-KEM-768 encapsulation key)"; "Msg 2: Noise `e, ee` + `ct_pq` (1088 B ML-KEM-768 ciphertext); `k_pq = Decap(ct_pq)` is mixed into Noise chaining key via `MixKey(k_pq)` (and optional pre-shared 256-bit `psk`) before encrypting Responder's static key"; "Confidentiality: Secure if any one of {X25519, ML-KEM-768, optional 256-bit PSK} holds". Each relay of PodUtils can record the channel of today and open it after a break of X25519.
+
+## Premise
+
+- Read: `crates/pod-e2e/src/lib.rs` (`MAGIC` "podssh-e2e/1", `PATTERN` "Noise_XX_25519_ChaChaPoly_SHA256", `MAX_MESSAGE`); `crates/pod-e2e/src/handshake.rs` (snow's `Builder` with the X25519 key of `pod-identity`). snow 0.10.3 on crates.io: its post-quantum part is the pattern modifier `hfs` with Kyber1024 through `pqcrypto-kyber` (C code of PQClean), not ML-KEM. ml-kem 0.3.4 and x-wing 0.1.1 are pure Rust. T-821 has the ML-KEM hybrid as WR-5 of the ingest study; this entry does it.
+- Not measured: the time of the handshake on armv7; the code size of a fork of snow against a Noise of our own.
+
+## Approach
+
+1. Choose (a call in `docs/decisions.md`): a fork of snow in `vendor/` with an ML-KEM-768 KEM for `hfs` (`Noise_XXhfs+psk..._25519+MLKEM768_ChaChaPoly_SHA256`), or the XX pattern written here over `ml-kem`, `x25519-dalek`, `chacha20poly1305` and `sha2` (the symmetric state of the Noise specification is short). The choice with less code and no C wins.
+2. Wire 2: `MAGIC` "podssh-e2e/2", the prologue "podssh-e2e/2"; message 1 adds the encapsulation key, message 2 the ciphertext; the KEM secret goes into the chaining key before the responder's static key is sent. An optional 256-bit PSK of the caller mixes in at the start. No wire 1: the rule of no backwards compatibility.
+3. `Exporter`, the records, the envelope and the hold stay; the binding of the grants and bearers (call C936) takes the new handshake hash.
+4. Tests: the vectors of the chosen Noise; each message of a test vector byte by byte in `docs/wire.md` (`scripts/check-wire-vectors.py`); an end of wire 1 is refused by name; a fuzz target of the new messages.
+5. A COORD issue (T-2108) gives the change to podssh, podnet and podvm with the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features
+python3 -I scripts/check-wire-vectors.py
+```
+
+# T-2105: `pod-session`: the resume secret from a hybrid ML-KEM-768 and X25519 exchange (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Classical X25519 on the first link lets a passive relay recover the `resume` secret"; "perform hybrid ML-KEM-768 + X25519 in `ClientHandshake`/`FarHandshake` and mix `k_pq || k_cl` into HKDF-SHA-256 for `Secret`". The relay terminates TLS and sees each byte of the handshake of the session layer.
+
+## Premise
+
+- Read: `crates/pod-session/src/secret.rs` (an X25519 exchange through HKDF-SHA256 over both nonces; HMAC-SHA256 proofs; the labels "podssh-session v1 ..."); `crates/pod-session/src/lib.rs` (`FEATURES`).
+- Not measured: the size of a record with the two ML-KEM parts against `MAX_BODY`.
+
+## Approach
+
+1. The client sends an ML-KEM-768 encapsulation key beside its X25519 key; the far end answers with the ciphertext; the secret is HKDF-SHA256 over the ML-KEM secret, the X25519 secret and both nonces, with the labels "podssh-session v2 ...".
+2. No feature name and no v1: both ends move together (the rule of no backwards compatibility); the magic of the layer changes, so an end of v1 is refused by name.
+3. Tests: the vectors of the secret; a recorded handshake with the X25519 secret known does not give the secret.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features secret
+```
+
+# T-2107: `pod-wg`: a preshared key from an ML-KEM-768 exchange, rotated at each rekey, between two ends of PodUtils (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "add a lightweight ML-KEM-768 / X-Wing PSK negotiator (Rosenpass-style out-of-band/in-band 2-message KEM exchange rotating WireGuard's 256-bit `psk` every rekey) for PodUtils-to-PodUtils WG (`podnet`, `podmesh`)". WireGuard is `Noise_IKpsk2`: with no high-entropy PSK, a recorded tunnel opens after a break of X25519.
+
+## Premise
+
+- Read: `crates/pod-wg/src/handshake.rs` (IKpsk2; `Keys::preshared` is a fixed key or none). WARP's server is Cloudflare's and takes no PSK exchange: WARP stays classical.
+- Not measured: the cost of a KEM exchange each two minutes; the design of Rosenpass against a simpler exchange inside the tunnel.
+
+## Approach
+
+1. A sans-IO exchange of two messages: the initiator sends an ML-KEM-768 encapsulation key, the responder answers with the ciphertext, both authenticated by the static keys of the ends (or inside `pod-e2e` wire 2, T-2104); the shared secret through HKDF gives the PSK of the next handshake.
+2. The first PSK comes from `pod-e2e` wire 2 at the pairing of the two ends; each rekey of WireGuard takes the next PSK, so a recorded tunnel needs a break of ML-KEM.
+3. Tests: two `Tunnel`s rotate the PSK across rekeys; a lost exchange keeps the last PSK.
+
+## Prove
+
+```sh
+cargo test -p pod-wg --all-features psk
+```
+
+## Start condition
+
+T-2104 is done.
+
+# T-2110: `pod-e2e` wire 2: the hybrid proof of each end (Ed25519 and ML-DSA-65) (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Encrypted payload carries Responder's `pod-identity` v2 proof (`Ed25519` 64 B + `ML-DSA-65` 3309 B signature over `BINDING_V2_LABEL || handshake_hash || s_noise`)"; "Authentication: Secure if either `Ed25519` or `ML-DSA-65` holds". An attacker with a quantum computer at the time of a handshake can forge the Ed25519 proof of today.
+
+## Premise
+
+- Read: `crates/pod-e2e/src/binding.rs` (the Ed25519 proof of the Noise static key, 1+32+64 bytes); `MAX_MESSAGE` 65535 in `crates/pod-e2e/src/lib.rs`.
+- Not measured: the time of an ML-DSA-65 signature and check on armv7.
+
+## Approach
+
+1. The proof of each end is the hybrid signature of T-2109 over a label, the handshake hash and the Noise static key, inside messages 2 and 3 of wire 2 (T-2104).
+2. The pins and the allowlists check the hybrid fingerprint; a proof with one half is refused.
+3. Tests: each half changed fails; the size of message 3 with a grant under `MAX_MESSAGE`.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features binding
+```
+
+## Start condition
+
+T-2104 and T-2109 are done.
+
+# T-2111: `pod-relay`: grants and bearers with a hybrid signature (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Add hybrid `Ed25519 + ML-DSA-65` grant & bearer signature format (fits within existing `MAX_GRANT = 8 KiB`; bump `MAX_GRANT` to `16 KiB` if needed). Keep `grant-ecdsa`/`grant-rsa` strictly for interop with stock `sshd`." A grant is an OpenSSH certificate, and OpenSSH has no ML-DSA certificate type.
+
+## Premise
+
+- Read: `crates/pod-relay/src/grant/mod.rs` and `crates/pod-relay/src/grant/cert.rs` (`ssh-ed25519-cert-v01@openssh.com`, Ed25519 issuers; ECDSA and RSA CAs behind features); `MAX_GRANT` 8 KiB (`crates/pod-e2e/src/lib.rs`); the bearer `pod-bearer/1` (call C936). An ML-DSA-65 key and signature are 1952 and 3309 bytes.
+- Not read: OpenSSH releases after 10.2.
+
+## Approach
+
+1. A grant keeps its OpenSSH form for `ssh-keygen -s` and a stock sshd, and adds an extension that holds the ML-DSA-65 signature of the issuer over the certificate; a node that knows a hybrid issuer needs both signatures.
+2. The bearer v2 carries the hybrid signature of T-2109 (about 3.4 KB).
+3. `MAX_GRANT` stays 8 KiB when a test shows that a full grant fits; else 16 KiB.
+4. Tests: a grant with the extension removed is refused by a hybrid issuer; a stock-sshd grant of an ECDSA CA stays as it is.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features grant
+```
+
+## Start condition
+
+T-2109 is done.
+
+# T-2119: russh 0.65.4 does not wipe the hybrid secret of `mlkem768x25519-sha256` (`pod-devtunnel`, `pod-services-watch`) (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#294: "Patch PodUtils/podssh:vendor/russh/src/kex/hybrid_mlkem.rs to wrap `combined` (`k_pq || k_cl`) in `Zeroizing`" (for podssh). The same code is in the russh of podcrates: the concatenated shared secret stays in freed memory after the exchange.
+
+## Premise
+
+- Read: Eugeny/russh:russh/src/kex/hybrid_mlkem.rs at the tag v0.65.4 through the forge mirror: the server and the client each build `let mut combined = Vec::new()` from `k_pq` and `k_cl` and hash it, with no wipe. `Cargo.lock` has russh 0.65.4 for `pod-devtunnel` and `pod-services-watch`; podcrates has no fork of russh in `vendor/`.
+- Not measured: the size of a fork of russh in `vendor/` against `scripts/check-vendor.py`.
+
+## Approach
+
+1. A fork of russh 0.65.4 in `vendor/` with one patch (the ruling "Vendoring"): `combined` in `Zeroizing`; the record of the patch with a command that shows the defect.
+2. When a fork costs more than the defect is worth, write the reason as a call and keep the entry blocked on the owner.
+3. A test that the fork builds the two crates.
+
+## Prove
+
+```sh
+python3 -I scripts/check-vendor.py
+cargo test -p pod-devtunnel --all-features
+```
+
+# T-2120: `pod-wg`: ChaCha20-Poly1305 of RustCrypto in place of ring (call C8) (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** measurement
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#294: "Replace `ring` ChaCha20-Poly1305 with workspace `chacha20poly1305` (pure Rust, `zeroize`) or keep `ring` only if benchmarked necessary." Call C8 keeps `pod-wg` on ring, the code of podnet.
+
+## Premise
+
+- Read: `crates/pod-wg/Cargo.toml` (ring for ChaCha20-Poly1305, call C8; RustCrypto's XChaCha20-Poly1305 as a dev-dependency); `crates/pod-wg/src/crypto.rs`.
+- Not measured: the speed of each AEAD on the targets of podnet.
+
+## Approach
+
+1. A bench of ring against `chacha20poly1305` 0.11 on x86_64, aarch64 and armv7 for packets of 1420 bytes.
+2. When the pure crate is within 10 percent, change the AEAD and ask podnet by a COORD issue to retire call C8; else record the numbers and keep ring.
+
+## Prove
+
+```sh
+cargo test -p pod-wg --all-features
 ```
