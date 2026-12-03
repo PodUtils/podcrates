@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1218 entries: 172 open, 32 partial, 8 blocked, 1006 done.**
+**1218 entries: 171 open, 32 partial, 8 blocked, 1007 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 280 | 294 |
 | P2 | 74 | 11 | 5 | 532 | 622 |
-| P3 | 93 | 12 | 3 | 192 | 300 |
-| **All** | 172 | 32 | 8 | 1006 | 1218 |
+| P3 | 92 | 12 | 3 | 193 | 300 |
+| **All** | 171 | 32 | 8 | 1007 | 1218 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1264,4 +1264,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1930](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
 | [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |
 | [T-1940](foundation.md) | P1 | S | M5 | chore | done | the test machines follow https://eph.ajam.dev/llms.txt |
-| [T-1941](foundation.md) | P3 | S | M5 | chore | open | no check runs shellcheck on `scripts/test-machine.sh` and its self-test |
+| [T-1941](foundation.md) | P3 | S | M5 | chore | done | no check runs shellcheck on `scripts/test-machine.sh` and its self-test |

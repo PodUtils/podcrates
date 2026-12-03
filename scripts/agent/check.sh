@@ -109,7 +109,7 @@ python3 -I scripts/codegraph.py new --base origin/main 2>&1 | grep -v "^codegrap
 if command -v shellcheck > /dev/null 2>&1; then
     shellcheck -x --shell=sh scripts/install/core.sh scripts/install/core-net.sh scripts/install/podlab.sh \
         scripts/install/test.sh scripts/install/test-cases.sh scripts/session-start.sh scripts/cloud-setup.sh \
-        scripts/cloud-env.sh scripts/agent/check.sh .claude/session-start.sh > "$log/shellcheck.log" 2>&1; sc=$?
+        scripts/cloud-env.sh scripts/agent/check.sh .claude/session-start.sh scripts/test-machine.sh scripts/test-machine-test.sh > "$log/shellcheck.log" 2>&1; sc=$?
     echo "shellcheck $sc"; [ "$sc" -eq 0 ] || { rc=1; head -20 "$log/shellcheck.log"; }
 fi
 if [ -f examples/static-probe/Cargo.toml ] && command -v zig > /dev/null 2>&1; then

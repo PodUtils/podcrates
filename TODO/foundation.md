@@ -5235,7 +5235,7 @@ checks, in dash and `bash --posix`; 21 fail with the script of `main`);
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5260,3 +5260,11 @@ of `scripts/install/test.sh` (the lint of CI).
 ```sh
 sh scripts/agent/check.sh notest
 ```
+
+## Done
+
+2026-12-03. `scripts/agent/check.sh` runs shellcheck on
+`scripts/test-machine.sh` and `scripts/test-machine-test.sh` beside the
+installer (`-x --shell=sh`; both pass). The install test of the labs
+(`scripts/install/test.sh`) holds no test-machine file, so no line goes
+there. Test: `scripts/agent/check.sh` (step `shellcheck`).
