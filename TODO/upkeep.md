@@ -5849,6 +5849,48 @@ Remains:
 
 2026-11-25, seen: `nightly.yml` run 45603454952 at `cd7cb5a`, the jobs `test (windows-2025)` (139168091494) and `test (windows-11-arm)` (139168091781), step "Test", binary `pod_core`: `files::temp::tests::a_path_that_is_there_is_never_opened_truncated_or_removed` fails at `tests.rs:91` with `Os { code: 5, kind: PermissionDenied, message: "Access is denied." }`. T-1444 holds it. The test `warp_exec_finds_warp_up_of_another_state_directory` of `pod-warp` failed on macOS because `test_dir` takes a name of 16 more hex digits than before: T-1446 (done).
 
+2026-12-03 (partial, the third pass). Step 2 is complete for the product
+code: a search for `process::id()` in `crates/*/src` finds no other name of
+a path outside the tests (`pod-supervise/src/lib.rs` makes an id, not a
+path; `pod-core/src/files/temp.rs` mixes the pid into the fallback).
+
+- `81ceeaf`, `pod-guest`: `scratch_dir(&s, tag)` is
+  `new_temp_dir(scratch_root, PREFIX + TAG)`: the directory `PREFIX` +
+  `TAG-RANDOM`, mode 0700. A directory that is there is never taken; a
+  second call with the same tag gives a new directory. The callers in
+  podvm (`podvm-windows::scratch_dir`, `windows/plan.rs`, `windows/dos.rs`,
+  at its `main`) call it once for each run and keep the path, so the new
+  name changes no caller; only the test `podvm_gives_its_names_to_the_guest`
+  of `podvm-windows` matches the old name (the release notes give the fix).
+  The test `a_scratch_directory_is_new_for_each_run_and_closed_to_others`
+  replaces the test of the same directory: the name, the mode, a second
+  call that keeps the file of the first directory, and a tag with `..`
+  refused. `9dfcd10`: the plant `guest-t1343-scratch-of-the-pid` (a name
+  of the pid, a directory that is there taken) fails that test.
+- `138d5cd`, `pod-hostprobe`: the decision of the second pass.
+  `probes::unique` is gone: `probes::make_new(base, create)` gives each
+  scratch path `BASE-RANDOM` through `pod_core::files::new_temp_with`, and
+  `create` is the raw call of the probe (`open` with `O_EXCL`, `mknod`,
+  `mkdir`), so the raw call stays the instrument and its errno stays the
+  answer; a name that is there gives a new name, up to 8. The sites:
+  `mknod` of `census.rs` (both rows), the chown target, the exec target,
+  `creat($HOME/.pod-hostprobe)`, `creat` at `/`, the directory of
+  `move_mount`, the child cgroup of `cgroup.rs` and the write probe of
+  `writable.rs`. `make_scratch` (one caller) is gone. `91963b3`: the plant
+  `hostprobe-scratch-path-fixed` follows (the exec probe at its fixed path)
+  and is caught.
+- Measured: `cargo test -p pod-guest --all-features` (229 lib tests, 1
+  ignored, and the rest) and `cargo test -p pod-hostprobe --all-features`
+  (206 lib tests and the rest) pass; clippy with `-D warnings` of both
+  crates passes; no scratch file of a probe stays in `/tmp`.
+
+Remains:
+
+- Step 3: the directories of the tests through `pod-testkit` (about 40
+  files name a directory with the pid alone), and the check of T-932.
+- Step 5: the next tag carries the functions; answer PodUtils/podnet#711
+  and PodUtils/podvm#567 with it.
+
 # T-1359: `pod-core`: three tests of `files::socket` fail on macOS because the temporary directory is longer than their directory of 40 bytes
 
 **Source:** `nightly.yml` run 45504345202 at `6f5f4951`, the jobs `test (macos-15)` (138835537563) and `test (macos-15-intel)` (138835541002), step "Test", binary `pod_core` (lib tests).
