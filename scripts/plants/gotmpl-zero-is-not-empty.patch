@@ -1,0 +1,13 @@
+diff --git a/crates/pod-gotmpl/src/eval.rs b/crates/pod-gotmpl/src/eval.rs
+index d349f3a..8a23384 100644
+--- a/crates/pod-gotmpl/src/eval.rs
++++ b/crates/pod-gotmpl/src/eval.rs
+@@ -187,7 +187,7 @@ pub fn truth(v: &Value) -> bool {
+     match v {
+         Value::Null => false,
+         Value::Bool(b) => *b,
+-        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
++        Value::Number(_) => true,
+         Value::String(s) => !s.is_empty(),
+         Value::Array(a) => !a.is_empty(),
+         Value::Object(o) => !o.is_empty(),
