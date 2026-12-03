@@ -1,0 +1,13 @@
+diff --git a/crates/pod-iroh/src/version.rs b/crates/pod-iroh/src/version.rs
+index 2f0d0dd..5f2ea34 100644
+--- a/crates/pod-iroh/src/version.rs
++++ b/crates/pod-iroh/src/version.rs
+@@ -46,7 +46,7 @@ fn names_the_version(body: &str) -> bool {
+ /// The path of iroh's dial to `relay`: the relay URL's own path, with its
+ /// prefix, and `relay` joined onto it.
+ fn dial_path(relay: &RelayUrl) -> Result<String, url::ParseError> {
+-    relay.join(RELAY_RELATIVE_PATH).map(|url| url.path().to_string())
++    relay.join("/relay").map(|url| url.path().to_string())
+ }
+ 
+ /// iroh's upgrade to `relay`, offering `versions`, through `way`, with

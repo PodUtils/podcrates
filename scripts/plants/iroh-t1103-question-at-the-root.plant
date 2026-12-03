@@ -1,0 +1,7 @@
+# The question of a refused version goes to /relay at the root of the host,
+# and not to the path of the relay URL: the unit test must see the prefix
+# lost.
+ENTRY=T-1103
+GROUP=link
+EXPECT='the_question_keeps_the_path_of_the_relay'
+RUN='cargo test -p pod-iroh --all-features --lib version::tests::the_question_keeps_the_path_of_the_relay'
