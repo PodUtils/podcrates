@@ -1,0 +1,61 @@
+# The seconds of each slow test binary of the jobs `cross` of nightly.yml
+# under QEMU: the most of five riscv64 jobs (nightly.yml runs 45985960020,
+# 46135405563, 46252377362, 46411305575, 46725371411). A binary that this
+# file does not name took less than 30 s there (2.3 s on average).
+# scripts/ci/test-shard.py reads it to balance the shards of a job.
+# SECONDS NAME (the binary without the hash of cargo)
+2700 modes
+976 pairing
+546 new_address
+362 blocking_streamed
+339 streamed
+308 share
+287 grammar_boundary
+275 udp_loss
+245 road
+218 vless
+207 members
+169 dns_hold
+168 session_resume
+168 h2_road
+164 http_road_acks
+147 tls_clients
+145 oracle
+142 transfer_pty
+136 http_road_one_h2
+136 http_road_flow
+108 golden
+102 pod_offline
+97 session_resume_twice
+96 session_echo
+95 e2e_layered
+93 session_replay
+90 pod_derp
+86 pod_cloudflare
+82 pod_netstack
+82 pod_guest
+80 session_handover
+73 session_move
+71 poll_lanes
+70 pod_egress
+68 derp_link
+67 poll
+66 serve
+66 default_relay
+60 datagrams
+53 split
+53 flatten_random
+50 quic
+50 http_road_one
+47 reverse_window
+47 pod_release
+44 session_resume_again
+44 pod_gzip
+43 stack
+37 pod_hold
+36 pod_term
+35 migrate
+35 dns_doh
+34 udp
+33 repository
+33 opentunnel_link
