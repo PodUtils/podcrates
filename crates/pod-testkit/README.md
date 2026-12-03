@@ -32,6 +32,9 @@ consumer that wants it. It is never a dependency of a release binary.
   a Unix listener until it takes one connect, then runs its exec; `join`
   gives its exit status. A test closes its own listener after the call, and
   the stale socket then takes one connect. Unix only.
+* `echo::carries(io, banner, sent, limit)` (feature `echo`): the banner
+  from a stream to a target, then `sent` back through it, each byte within
+  `limit`, for the test of a stream that a dial gives.
 * `tamper::flip(path, at)`: one bit of the byte `at` of a file changed
   (the last byte for an `at` past the end), for the test of a check that
   must refuse one changed byte.

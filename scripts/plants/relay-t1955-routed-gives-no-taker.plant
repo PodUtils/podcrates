@@ -1,0 +1,9 @@
+# Routed::new no longer gives the taker of pod-relay's targets to the holds
+# of its node: the move of a session of a route fails, as it did on main
+# after T-1434; the test of a session of a route across a handover must
+# fail.
+ENTRY=T-1955
+GROUP=relay
+EXPECT='its target is no TCP connection'
+RUN='cargo test -p pod-relay --features pair --test routed_handover'
+LIMIT=1800

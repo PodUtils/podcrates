@@ -14046,7 +14046,7 @@ handover of a session of `Routed` fails since T-1434 (T-1955).
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14086,3 +14086,43 @@ ways; a target through a proxy over TLS refuses the move with its reason.
 cargo test -p pod-e2e --all-features --test session_handover
 cargo test -p pod-relay --all-features
 ```
+
+## Done
+
+2026-12-03, commits 3a5c2f0 and the next one (the plants). The Approach
+(a trait `IntoSocket` in `pod-core`, with its impl for `Stream` in
+`pod-proxy`) needs a bound on `serve_asked`, `serve_routed`, `serve_node`
+and each generic caller of a consumer (podssh `exit_caller::serve`,
+`piped`); and `pod-e2e` cannot name `pod_proxy::Stream` (no such
+dependency in `docs/design.md`, section 4). So the hold keeps the target
+whole, boxed, until the move, and the move takes its socket by a taker:
+`pod_e2e::hold::{Socket, Taker, tcp, unprefixed}` and
+`Holds::take_with(taker)` (a taker given again stays one). `pod-e2e`'s own
+taker moves a tokio `TcpStream`, plain or `Prefixed`; `unprefixed` takes
+`Prefixed::into_parts` and refuses the move when bytes given back are not
+read yet ("its target gave back N bytes that the channel did not read yet,
+and a socket that moves cannot carry them"). `pod_relay::reverse::tcp::socket`
+takes a `pod_proxy::Stream`, plain or `Prefixed`: `Stream::into_tcp`, and a
+stream through a proxy refuses with its kind ("its target is a TLS session
+to an https:// proxy, and only a plain TCP connection can move to the next
+binary"). `Routed::new` and `E2e::new` give it to the holds of their node, so
+podssh's `hand_over_with(|pipe, id| node.holds.move_out(pipe, id))` moves a
+session of `Routed` with no change. podssh's own handler of routes
+(`node_unix_open.rs`) gives the taker to its process holds once
+(`holds().take_with(pod_relay::reverse::tcp::socket)`). Tests:
+`pod-relay` `tests/routed_handover.rs` (a session of `Routed` to an echo
+target on the loopback: 300 KiB each way, the move, `hold::resume` over the
+moved socket, 300 KiB each way again, one connection to the target, no
+line "ended"); on `main` it fails with "the session of a route did not
+move: its target is no TCP connection". `reverse_https_proxy.rs`
+`a_target_through_an_https_proxy_refuses_a_handover_with_its_reason` (the
+TLS kind, and the roost's line not read yet); three unit tests of
+`pod-e2e` `hold::socket`. `cargo test -p pod-e2e --all-features` (15
+targets), `cargo test -p pod-relay --all-features` (61 targets) and `cargo
+test -p pod-proxy --all-features`: each passes with `--test-threads=4`;
+`cargo clippy -p pod-e2e -p pod-relay -p pod-proxy -p pod-testkit
+--all-targets --all-features -- -D warnings` and `cargo fmt --all
+--check`: exit 0. Plants: `relay-t1955-routed-gives-no-taker` (the test of
+`Routed` fails with "its target is no TCP connection"),
+`e2e-t1955-unread-bytes-dropped` (the unit test of the refusal fails); each
+is caught.

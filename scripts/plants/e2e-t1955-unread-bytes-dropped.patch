@@ -1,0 +1,14 @@
+diff --git a/crates/pod-e2e/src/hold/socket.rs b/crates/pod-e2e/src/hold/socket.rs
+index 04757c3..d2907a2 100644
+--- a/crates/pod-e2e/src/hold/socket.rs
++++ b/crates/pod-e2e/src/hold/socket.rs
+@@ -38,7 +38,8 @@ pub fn tcp(tcp: TcpStream) -> Socket {
+ /// read each of them already.
+ pub fn unprefixed<S>(prefixed: Prefixed<S>) -> Result<S, String> {
+     match prefixed.into_parts() {
+-        (unread, stream) if unread.is_empty() => Ok(stream),
++        (_, stream) => Ok(stream),
++        #[allow(unreachable_patterns)]
+         (unread, _) => Err(format!(
+             "its target gave back {} bytes that the channel did not read yet, and a socket that moves cannot carry them",
+             unread.len()

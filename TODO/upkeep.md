@@ -8190,7 +8190,7 @@ The next riscv64 shards of `nightly.yml`: `modes` under 600 s.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8218,3 +8218,19 @@ python3 -I scripts/codegraph.py dups
 cargo test -p pod-proxy --all-features --test https_proxy
 cargo test -p pod-relay --all-features --test reverse_https_proxy
 ```
+
+## Done
+
+2026-12-03, commit 3a5c2f0. `pod_testkit::echo::carries(io, banner, sent,
+limit)` (the feature `echo` of `pod-testkit`, on tokio): the banner, then
+`sent` back, within the limit; its panic keeps the words "the bytes within
+the limit" of the plant `relay-roost-check-drops-the-line`. The search
+(`codegraph.py similar carries proxy`) found no helper of the kind.
+`pod-proxy` `tests/https_proxy.rs` and `pod-relay`
+`tests/reverse_https_proxy.rs` call it with their `BANNER` and `LIMIT`; the
+line `test-clone:3fb322115f48009b` left `scripts/dups-baseline.txt`.
+`python3 -I scripts/codegraph.py dups`: "83 known findings, no new one",
+exit 0; `cargo test -p pod-proxy --all-features --test https_proxy` (5
+tests), `cargo test -p pod-relay --all-features --test
+reverse_https_proxy` (4 tests) and the two unit tests of `echo`: each
+passes.

@@ -47,7 +47,7 @@ tracing = { workspace = true }
 libc = "0.2"
 
 [dev-dependencies]
-pod-testkit = { workspace = true, features = ["refused"] }
+pod-testkit = { workspace = true, features = ["refused", "echo"] }
 # The stand-in of a forward proxy over TLS (tests/https_proxy.rs). A path
 # alone: pod-egress depends on this crate, and a version here would make a
 # cycle of the publish order (scripts/check-publish-order.py).

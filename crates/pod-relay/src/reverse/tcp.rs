@@ -1,10 +1,12 @@
 //! A handler that offers a TCP service: each session of the relay is one
 //! connection to TARGET.
 
+use std::any::Any;
 use std::sync::Arc;
 use std::time::Duration;
 
 use pod_core::Prefixed;
+use pod_e2e::hold::{self, Socket};
 use pod_proxy::{Dialer, Stream};
 
 use super::framing::SessionId;
@@ -66,4 +68,31 @@ pub async fn dial_target(
         return Ok(checked);
     }
     Ok(Prefixed::new(Vec::new(), stream))
+}
+
+/// The taker of the targets of this crate at a handover
+/// (`pod_e2e::hold::Holds::take_with`): the socket of a [`Stream`], plain or
+/// `Prefixed` as [`dial_target`] gives it, when it is plain TCP. A stream
+/// through a proxy has no socket of its own to move, and refuses with its
+/// kind. [`super::routes::Routed`] and [`super::E2e`] give it to the holds of their
+/// node.
+pub fn socket(target: Box<dyn Any + Send>) -> Socket {
+    let stream = match target.downcast::<Prefixed<Stream>>() {
+        Ok(prefixed) => match hold::unprefixed(*prefixed) {
+            Ok(stream) => stream,
+            Err(why) => return Socket::Refused(why),
+        },
+        Err(target) => match target.downcast::<Stream>() {
+            Ok(stream) => *stream,
+            Err(other) => return Socket::Other(other),
+        },
+    };
+    let kind = match stream.into_tcp() {
+        Ok(tcp) => return hold::tcp(tcp),
+        Err(Stream::Tls(_)) => "a TLS session to an https:// proxy",
+        #[cfg(unix)]
+        Err(Stream::Unix(_)) => "a stream through a proxy on a Unix socket",
+        Err(_) => "a stream through a proxy command",
+    };
+    Socket::Refused(format!("its target is {kind}, and only a plain TCP connection can move to the next binary"))
 }

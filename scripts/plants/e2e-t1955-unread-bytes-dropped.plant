@@ -1,0 +1,7 @@
+# The move of a Prefixed target drops the bytes given back that the
+# channel did not read yet, where it must refuse the move: the operator
+# would never get them. The unit test of that refusal must fail.
+ENTRY=T-1955
+GROUP=e2e
+EXPECT='test hold::socket::tests::bytes_given_back_and_not_read_refuse_the_move_with_their_count \.\.\. FAILED'
+RUN='cargo test -p pod-e2e --lib -- hold::socket'

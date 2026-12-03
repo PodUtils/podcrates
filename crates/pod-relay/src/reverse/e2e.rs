@@ -23,7 +23,10 @@ pub struct E2e<H: Handler> {
 }
 
 impl<H: Handler> E2e<H> {
+    /// The handler; a handover moves the socket of each target of this
+    /// crate's kinds ([`super::tcp::socket`]).
     pub fn new(inner: H, node: Node) -> E2e<H> {
+        node.holds.take_with(super::tcp::socket);
         E2e { inner: Arc::new(inner), node }
     }
 }

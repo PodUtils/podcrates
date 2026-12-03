@@ -135,7 +135,10 @@ pub struct Routed {
 }
 
 impl Routed {
+    /// The handler; a handover moves the socket of each target of `routes`
+    /// ([`super::tcp::socket`]).
     pub fn new(routes: Routes, node: Node) -> Routed {
+        node.holds.take_with(super::tcp::socket);
         Routed { routes, node }
     }
 }

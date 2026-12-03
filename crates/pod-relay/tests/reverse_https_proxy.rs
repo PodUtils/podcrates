@@ -4,19 +4,22 @@
 //! was the only kind. The proxy is a stand-in on the loopback: TLS with a
 //! certificate of the test CA of `pod-tls`, then CONNECT inside the TLS. A
 //! roost's check of the SSH version line reads through the TLS and gives
-//! the line back for the session (T-1930).
+//! the line back for the session (T-1930). A handover refuses to move such
+//! a target, with its reason (T-1955).
 #![cfg(feature = "pair")]
 
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use pod_e2e::hold::Socket;
 use pod_proxy::resolve::System;
 use pod_proxy::{Dialer, Proxy, ProxyChoice, Settings, Stream};
 use pod_relay::reverse::local::{Target, connect};
-use pod_relay::reverse::tcp::dial_target;
+use pod_relay::reverse::tcp::{dial_target, socket};
+use pod_testkit::echo;
 use pod_tls::{Context, TlsRoots, Trust, Words};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
 // The certificates of the tests of pod-tls, minted in pure Rust.
@@ -98,19 +101,6 @@ fn dialer(port: u16, context: Arc<Context>, trust: Trust) -> Dialer {
     Dialer::new(Settings::new("podnet", ProxyChoice::Via(proxy)), Arc::new(pins)).with_proxy_tls(context, trust)
 }
 
-/// The banner, then `sent` back, through `io`.
-async fn carries(io: &mut (impl AsyncReadExt + AsyncWriteExt + Unpin), sent: &[u8]) {
-    let mut banner = vec![0u8; BANNER.len()];
-    let mut back = vec![0u8; sent.len()];
-    let both = async {
-        io.read_exact(&mut banner).await.unwrap();
-        io.write_all(sent).await.unwrap();
-        io.read_exact(&mut back).await.unwrap();
-    };
-    tokio::time::timeout(LIMIT, both).await.expect("the bytes within the limit");
-    assert_eq!((banner.as_slice(), back.as_slice()), (BANNER, sent));
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_target_through_an_https_proxy_is_reached() {
     pod_testkit::need_loopback!();
@@ -119,12 +109,12 @@ async fn a_target_through_an_https_proxy_is_reached() {
 
     let mut stream = dial_target(&dialer, "127.0.0.1", to, LIMIT, false).await.unwrap_or_else(|e| panic!("{e}"));
     assert!(matches!(stream.get_ref(), Stream::Tls(_)), "{:?}", stream.get_ref());
-    carries(&mut stream, b"the node's dial").await;
+    echo::carries(&mut stream, BANNER, b"the node's dial", LIMIT).await;
 
     let mut io = connect(&Target::Tcp { host: "127.0.0.1".into(), port: to }, &dialer, LIMIT)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
-    carries(&mut io, b"the operator's local side").await;
+    echo::carries(&mut io, BANNER, b"the operator's local side", LIMIT).await;
 
     let connects = seen.lock().unwrap().clone();
     assert_eq!(connects, vec![format!("CONNECT 127.0.0.1:{to} HTTP/1.1"); 2]);
@@ -140,6 +130,33 @@ async fn a_roost_s_check_through_an_https_proxy_leaves_the_line_for_the_session(
     let dialer = dialer(port, context, trust);
     let mut stream = dial_target(&dialer, "127.0.0.1", to, LIMIT, true).await.unwrap_or_else(|e| panic!("{e}"));
     assert!(matches!(stream.get_ref(), Stream::Tls(_)), "{:?}", stream.get_ref());
-    carries(&mut stream, b"the roost's session").await;
+    echo::carries(&mut stream, BANNER, b"the roost's session", LIMIT).await;
     assert_eq!(seen.lock().unwrap().clone(), vec![format!("CONNECT 127.0.0.1:{to} HTTP/1.1")]);
+}
+
+/// The refusal of a handover's taker, or a panic.
+fn refused(target: Socket) -> String {
+    match target {
+        Socket::Refused(why) => why,
+        Socket::Moved(_) => panic!("a socket moved"),
+        Socket::Other(_) => panic!("the taker did not know its own target"),
+    }
+}
+
+/// A handover cannot move the TLS session to the proxy: the move of the
+/// target says so, with its kind. A roost's line that the session did not
+/// read yet cannot go with a socket either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_target_through_an_https_proxy_refuses_a_handover_with_its_reason() {
+    pod_testkit::need_loopback!();
+    let (to, (port, _, context, trust)) = (target().await, proxy().await);
+    let dialer = dialer(port, context, trust);
+    let stream = dial_target(&dialer, "127.0.0.1", to, LIMIT, false).await.unwrap_or_else(|e| panic!("{e}"));
+    let why = refused(socket(Box::new(stream)));
+    assert!(why.contains("a TLS session to an https:// proxy"), "{why}");
+    assert!(why.contains("only a plain TCP connection can move"), "{why}");
+    let checked = dial_target(&dialer, "127.0.0.1", to, LIMIT, true).await.unwrap_or_else(|e| panic!("{e}"));
+    let why = refused(socket(Box::new(checked)));
+    assert!(why.contains("gave back") && why.contains("did not read yet"), "{why}");
+    assert!(matches!(socket(Box::new(1u8)), Socket::Other(_)), "another kind goes to the next taker");
 }
