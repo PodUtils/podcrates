@@ -9513,7 +9513,7 @@ cargo test -p pod-proxy --all-features screen
 
 ## Done
 
-2026-12-03, `1440dd90` and `04678f92` (the plant). `pod_proxy::Screen`
+2026-12-03, `1440dd90`, `a40982c4` and `04678f92` (the plant). `pod_proxy::Screen`
 (`fn check(&self, ip: IpAddr) -> Option<String>`, the rule that denies; a
 closure of that shape is one) and `Dialer::with_screen(Arc<dyn Screen>)`
 (`crates/pod-proxy/src/screen.rs`). The direct dial checks each address
