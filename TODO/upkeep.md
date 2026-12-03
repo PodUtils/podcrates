@@ -8270,3 +8270,44 @@ python3 -I scripts/check-workflows.py
 ```
 
 The next run of `plants.yml` passes each shard.
+
+# T-1963: Tests of `pod-core` and `pod-enter` fail when `TMPDIR` is a long path
+
+**Source:** the check of a worktree (the QUIC leg of the stand-in of `pod-cloudflare`) with `TMPDIR` in the scratch directory of the session (2026-12-03): six tests failed; with the default `TMPDIR` they pass.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The socket tests of `pod-core`, `ns_upper` of `pod-enter` and
+`crates/pod-enter/tests/confine/image.rs` put a Unix socket or a mount
+path under `TMPDIR`. A long `TMPDIR` makes the path of a socket longer than
+`sun_path` (108 bytes), so the tests fail with a cause that is not in the
+code under test. A session or a runner with a long `TMPDIR` gets a false
+red.
+
+## Premise
+
+- Read: the log of that check (six failures, all under a long
+  `TMPDIR`); `cargo test -p pod-core -p pod-enter --all-features` with the
+  default `TMPDIR` gives 0 failures.
+- Not read: which of the six fail on `sun_path` and which on another limit
+  of a path.
+
+## Approach
+
+1. Find each test that puts a socket under `TMPDIR`.
+2. Give these tests a short directory of their own (for example under
+   `/tmp`, or a path relative to a short working directory), as the test
+   helpers of `pod-testkit` do, if they do.
+3. Add a case that runs one socket test with a long `TMPDIR`.
+
+## Prove
+
+```sh
+TMPDIR=$(mktemp -d /tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.XXXXXX) \
+  cargo test -p pod-core -p pod-enter --all-features
+```
