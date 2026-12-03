@@ -41,6 +41,7 @@ fn plan(argv: &[&str], env: Vec<String>, path_dirs: &[&str]) -> Plan {
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
+        qemu: None,
     }
 }
 

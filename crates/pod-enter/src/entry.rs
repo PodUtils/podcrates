@@ -148,6 +148,8 @@ pub struct NsMount {
     /// namespace owns the mount namespace of the rung where the rung makes
     /// none of its own (`ns_user::spawn_own`).
     pub(crate) caller_userns: bool,
+    /// The registration of the qemu of the plan (`ns_binfmt`).
+    pub(crate) binfmt: Option<crate::binfmt::register::Prepared>,
 }
 
 impl NsMount {
@@ -345,6 +347,8 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
                 format!("the PID namespace needs the namespace rung, and {cause}"),
             ));
         }
+        // Nor a qemu: the chroot rung has no user namespace for it.
+        crate::ns_binfmt::refuse_fallback(plan, cause)?;
         // A volume or a tmpfs has no place on the chroot rung either.
         if let Some(mount) = crate::ns_volume::first_mount(plan) {
             return Err(Error::runtime(Class::Unsupported, format!("{mount} needs the namespace rung, and {cause}")));
@@ -381,7 +385,7 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
     };
     let optional = optional_mounts(&root.path, names);
     let mut mount =
-        NsMount { user: None, tmp_target: target, optional, overlay: None, devices: None, caller_userns: false };
+        NsMount { user: None, tmp_target: target, optional, overlay: None, devices: None, caller_userns: false, binfmt: None };
     let own = crate::ns_user::spawn_own(root, plan, &mut mount, banner, err);
     match (own.result, own.first) {
         (Err(Error::NsSetup { step, errno }), Some((first, e))) => {

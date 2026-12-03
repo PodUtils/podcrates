@@ -178,11 +178,20 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
     // namespace owns it, so the image holds no device node either
     // (PodUtils/podvm#689).
     mount.caller_userns = crate::ns_overlay::caller_in_user_namespace();
-    if mount.caller_userns {
+    mount.binfmt = match crate::ns_binfmt::prepare(plan) {
+        Ok(p) => p,
+        Err(e) => return Own { result: Err(e), first: None },
+    };
+    // A qemu of the plan registers in a user namespace that is not the
+    // initial one: a caller in the initial one gets the rung's at once.
+    if mount.binfmt.is_some() && !mount.caller_userns {
+        mount.user = Some(Maps::of_caller_inside(ids));
+    }
+    if mount.caller_userns || mount.user.is_some() {
         mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
     }
     match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), banner, err) {
-        Err(Error::NsSetup { step, errno }) if calls_for_user_namespace(step, errno) => {
+        Err(Error::NsSetup { step, errno }) if mount.user.is_none() && calls_for_user_namespace(step, errno) => {
             mount.user = Some(Maps::of_caller_inside(ids));
             if mount.devices.is_none() {
                 mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));

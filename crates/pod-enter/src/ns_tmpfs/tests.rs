@@ -31,6 +31,7 @@ fn plan(tmpfs: Vec<TmpfsMount>, volumes: Vec<VolumeBind>) -> Plan {
         tmpfs,
         relay_title: None,
         read_only_root: false,
+        qemu: None,
     }
 }
 
