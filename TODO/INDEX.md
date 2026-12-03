@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1212 entries: 178 open, 32 partial, 7 blocked, 995 done.**
+**1213 entries: 178 open, 32 partial, 7 blocked, 996 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 531 | 621 |
-| P3 | 99 | 12 | 2 | 183 | 296 |
-| **All** | 178 | 32 | 7 | 995 | 1212 |
+| P3 | 99 | 12 | 2 | 184 | 297 |
+| **All** | 178 | 32 | 7 | 996 | 1213 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1219,7 +1219,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1720](upkeep.md) | P2 | M | M5 | chore | open | Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5 |
 | [T-1730](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1) |
 | [T-1731](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |
-| [T-1732](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
+| [T-1732](podvm.md) | P3 | M | M6 | feature | done | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
 | [T-1733](fleet.md) | P1 | S | M8 | feature | done | `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383) |
 | [T-1734](foundation.md) | P1 | M | M5 | chore | done | a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work |
 | [T-1735](foundation.md) | P2 | S | M5 | feature | done | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |
@@ -1259,3 +1259,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1915](services.md) | P3 | S | M5 | chore | open | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
 | [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
+| [T-1925](podvm.md) | P3 | S | M6 | feature | open | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |

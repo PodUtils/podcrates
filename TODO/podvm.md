@@ -18381,7 +18381,7 @@ the plants and this record.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18410,8 +18410,43 @@ the chroot, gives it to each path.
 ## Prove
 
 ```sh
-cargo test -p pod-enter --all-features --test confine
+cargo test -p pod-enter --all-features --lib ns_binfmt
+sh scripts/ci/userns-tests.sh
 ```
+
+## Done
+
+2026-12-03. Commits `2c11feb` (the code and the tests) and `fbacf24` (the
+plant).
+
+- `Plan::qemu: Option<Qemu>` (`Qemu { arch, interpreter }`, `NS_BINFMT_STEP`
+  73): `ns_binfmt::prepare` builds `binfmt::register::Prepared` before the
+  fork as `PRODUCT-qemu-NAME` and refuses the architecture of this process,
+  a relative path and a path that is not a regular file. `OwnSteps::run`
+  calls `Prepared::apply` after the private remount of `/` and before the
+  root mount and the pivot, so the kernel opens the interpreter in the
+  host's root. A refused step stops the payload with the words of
+  `Prepared::refusal` and is not a setup step of the rung: no fallback to
+  chroot.
+- A caller in the initial user namespace (a host root) gets the user
+  namespace of the rung at once where the plan has a qemu (call C1071).
+  The cost: the one-line map shows each other owner as 65534; T-1925
+  gives a host root the identity map.
+- A join of a run registers nothing (the instance of the run serves it);
+  the chroot rung and the entry with no chroot refuse the plan, also as
+  the fallback of the rung.
+- The Prove of the entry named `--test confine`; the test is in
+  `tests/userns.rs`, because `scripts/ci/userns-tests.sh` runs that binary
+  as root and as uid 65534 and fails on a skip.
+- Tests: `cargo test -p pod-enter --all-features --lib ns_binfmt`: 4 passed.
+  `tests/userns.rs` `the_namespace_rung_registers_the_qemu_of_a_foreign_image`:
+  passed here as the host root and again as uid 65534 (the static busybox
+  of the image is the "qemu", `/x/echo` holds the ELF header of s390x
+  alone; strace showed the mount and the registration in the child before
+  the bind of the root, and no registration on the host). The same program
+  with no qemu does not run; `run` (the chroot rung) refuses the plan.
+  `cargo test -p pod-enter --all-features`: each target passed. Plant
+  `enter-t1732-the-chroot-rung-takes-a-qemu` (caught here).
 
 # T-1710: `pod-enter`: the raise of a hard limit and the final limits report the same step, so a refusal does not tell which call failed
 
@@ -18933,4 +18968,43 @@ templates of each form and of each refusal to the table of the tests, and
 
 ```sh
 cargo test -p pod-gotmpl --all-features
+```
+
+# T-1925: `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534
+
+**Source:** finding of T-1732 (PodUtils/podvm#719).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A host root whose plan has a qemu gets a user namespace of the rung for
+the registration (`ns_user::spawn_own`). Its maps are the one-line maps
+of the caller (`Maps::of_caller_inside`): `0 0 1`. Each file of the image
+of another owner (for example uid 33) shows as 65534, and the payload of
+uid 0 has no capability over it.
+
+## Premise
+
+- Read: `crates/pod-hostprobe/src/userns.rs` (`Maps` makes one line
+  alone), `crates/pod-enter/src/ns_user.rs`.
+- Not measured: whether podvm's images of a host root hold files of other
+  owners.
+
+## Approach
+
+1. `pod_hostprobe::userns::Maps::identity()`: the lines `0 0 4294967295`
+   for the uid and the gid (a holder of `CAP_SETUID` and `CAP_SETGID` in
+   the parent namespace writes them).
+2. `spawn_own` gives it to a host root with a qemu, with no ids of the
+   plan; with ids, the one-line maps stay.
+3. A test as root: a file of uid 33 in the image shows as 33.
+
+## Prove
+
+```sh
+sh scripts/ci/userns-tests.sh
 ```
