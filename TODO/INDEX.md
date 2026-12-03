@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1243 entries: 181 open, 32 partial, 8 blocked, 1022 done.**
+**1243 entries: 180 open, 32 partial, 8 blocked, 1023 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 7 | 10 | 0 | 286 | 303 |
+| P1 | 6 | 10 | 0 | 287 | 303 |
 | P2 | 84 | 10 | 5 | 536 | 635 |
 | P3 | 90 | 12 | 3 | 198 | 303 |
-| **All** | 181 | 32 | 8 | 1022 | 1243 |
+| **All** | 180 | 32 | 8 | 1023 | 1243 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1288,5 +1288,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1973](relay.md) | P2 | S | M2 | defect | open | `pod-link`: a refused TCP listen names the loopback probe, not the address of the listen (PodUtils/podnet#866) |
 | [T-1974](relay.md) | P2 | S | M2 | defect | open | `pod-cover`: the cover script skips an unknown key, and its faults do not name their key (PodUtils/podnet#867) |
 | [T-1975](roads.md) | P2 | M | M4 | feature | open | `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387) |
-| [T-1976](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
+| [T-1976](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
 | [T-1977](upkeep.md) | P1 | L | M5 | feature | open | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
