@@ -3352,7 +3352,7 @@ T-360; T-842.
 **Milestone:** M3
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3428,3 +3428,19 @@ protocol `auto` keeps the leg `http2` that it has now.
 cargo test -p pod-cloudflare --all-features --test quick_tunnel_standin
 sh scripts/plant-each.sh cloudflare-standin-quic-control-dropped
 ```
+
+## Done
+
+2026-12-03, commit 91ab4d77. The stand-in has the QUIC leg of the edge:
+`Standin::start_quic` serves QUIC (ALPN `argotunnel`, a leaf for
+`quic.cftunnel.com` of the CA of the stand-in) on the UDP port of the TCP
+edge, with one RPC side (`src/standin/edge/rpc.rs`) and one map of the
+tunnels for the two legs; `Registration::leg` names the leg. Tests:
+`crates/pod-cloudflare/tests/quick_tunnel_standin.rs`,
+`quick_tunnel_standin_serves_a_visitor_over_quic` and
+`quick_tunnel_standin_quic_refusal_gives_one_line` (15 tests of the target
+pass; 30 runs passed). The plant `cloudflare-standin-quic-control-dropped`
+(the QUIC edge drops the control stream) is caught. No adoption patch
+changes: `adoption/podnet/` has no `pod-cloudflare.patch` (podnet took the
+crate), and podnet main has no `tests/standin/quic.rs`; podnet moves its
+own two tests onto `Standin::start_quic`.

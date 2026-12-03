@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1225 entries: 169 open, 32 partial, 8 blocked, 1016 done.**
+**1225 entries: 168 open, 32 partial, 8 blocked, 1017 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 10 | 0 | 282 | 297 |
-| P2 | 75 | 10 | 5 | 534 | 624 |
+| P2 | 74 | 10 | 5 | 535 | 624 |
 | P3 | 89 | 12 | 3 | 198 | 302 |
-| **All** | 169 | 32 | 8 | 1016 | 1225 |
+| **All** | 168 | 32 | 8 | 1017 | 1225 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1271,4 +1271,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1956](upkeep.md) | P3 | S | M5 | chore | open | Three twins of `pod_core::Prefixed`: a stream that gives back the bytes that a reader took |
 | [T-1957](upkeep.md) | P2 | S | M5 | defect | open | Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline` |
 | [T-1958](upkeep.md) | P1 | S | M5 | chore | done | `codegraph.py dups` fails on `main`: `carries` of the tests through a proxy over TLS is in two files |
-| [T-1961](adapters.md) | P2 | M | M3 | feature | open | `pod-cloudflare`: the QUIC leg of the stand-in edge (PodUtils/podnet#825) |
+| [T-1961](adapters.md) | P2 | M | M3 | feature | done | `pod-cloudflare`: the QUIC leg of the stand-in edge (PodUtils/podnet#825) |
