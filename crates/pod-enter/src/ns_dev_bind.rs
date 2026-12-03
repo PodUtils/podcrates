@@ -21,7 +21,9 @@
 //! too: of the `ptmx` of the devpts on that directory, the new instance
 //! (`ns_pts`) or, where the kernel refused it, the host's devpts. Not the
 //! host's `/dev/ptmx`: a bind of that one node never opens, as the kernel
-//! looks for the devpts at `pts` beside it in the same mount.
+//! looks for the devpts at `pts` beside it in the same mount. A link at
+//! `/dev/ptmx` to `pts/ptmx` (or `/dev/pts/ptmx`) takes no bind and no
+//! line: it reaches that `ptmx` in the payload ([`ptmx_link_reaches_pts`]).
 
 use pod_hostprobe::sys::{self, CBuf, Errno};
 
@@ -189,14 +191,27 @@ pub(crate) fn devices(root: &crate::RootDir, names: &Names, fresh: bool) -> Devi
         }
     }
     if let Some(pts) = crate::ns_optional::ns_pts_target(&root.path) {
-        let source = lit(&crate::ns_pts::ptmx_of(&pts));
-        let ptmx = plan_one(names, "ptmx", source, kind("ptmx"), Some(false), crate::ns_pts::NS_PTMX_BIND_STEP);
-        out.ptmx = Some(ptmx);
+        let image = kind("ptmx");
+        let reaches =
+            image == Kind::Link && sys::readlinkat(dev, &lit("ptmx")).is_ok_and(|t| ptmx_link_reaches_pts(&t));
+        if !reaches {
+            let source = lit(&crate::ns_pts::ptmx_of(&pts));
+            let ptmx = plan_one(names, "ptmx", source, image, Some(false), crate::ns_pts::NS_PTMX_BIND_STEP);
+            out.ptmx = Some(ptmx);
+        }
     }
     if dev >= 0 {
         let _ = sys::close(dev);
     }
     out
+}
+
+/// Does a link at `/dev/ptmx` of the image with the target `target` reach
+/// the `ptmx` of the devpts on `/dev/pts` (docker's and udev's link)? Then
+/// that link needs no bind and takes no line: in the payload it resolves to
+/// the new instance or to the caller's devpts ([`crate::PtsSource`]).
+pub fn ptmx_link_reaches_pts(target: &[u8]) -> bool {
+    matches!(target, b"pts/ptmx" | b"./pts/ptmx" | b"/dev/pts/ptmx")
 }
 
 /// The kind of `name` in the directory `dev` of the image, not followed.

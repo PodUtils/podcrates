@@ -18,11 +18,17 @@ const PTY_UNLOCK_AND_NUMBER: [u64; 2] = [0x8004_5431, 0x4004_5430];
 
 /// The master and the slave of a new pty, or a skip line.
 fn pty() -> Option<(fs::File, fs::File)> {
+    pty_at("/dev/ptmx").map(|(master, slave, _)| (master, slave))
+}
+
+/// The master, the slave and the number of a new pty of the `ptmx` at
+/// `ptmx`, or a skip line.
+pub fn pty_at(ptmx: &str) -> Option<(fs::File, fs::File, u32)> {
     let open = |path: &str| fs::OpenOptions::new().read(true).write(true).custom_flags(sys::O_NOCTTY as i32).open(path);
-    let master = match open("/dev/ptmx") {
+    let master = match open(ptmx) {
         Ok(m) => m,
         Err(e) => {
-            skip_line(&format!("/dev/ptmx gives no pty here: {e}"));
+            skip_line(&format!("{ptmx} gives no pty here: {e}"));
             return None;
         }
     };
@@ -32,7 +38,7 @@ fn pty() -> Option<(fs::File, fs::File)> {
         // SAFETY: each request reads or writes one 32-bit value at `arg`.
         unsafe { sys::sys(sys::SYS_IOCTL, [master.as_raw_fd() as u64, request, arg, 0, 0, 0]) }.ok()?;
     }
-    Some((master, open(&format!("/dev/pts/{number}")).ok()?))
+    Some((master, open(&format!("/dev/pts/{number}")).ok()?, number))
 }
 
 /// The payload writes the line of its `/proc/self/stat` to descriptor 3.

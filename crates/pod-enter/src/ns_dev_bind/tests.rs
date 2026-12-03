@@ -129,7 +129,9 @@ fn the_binds_of_an_image() {
 
 /// `/dev/ptmx` takes a bind only where the image has a `/dev/pts`
 /// directory: of the `ptmx` of the devpts there, never of the host's
-/// `/dev/ptmx`. A link at `/dev/ptmx` takes none.
+/// `/dev/ptmx`. A link at `/dev/ptmx` takes none: a link to `pts/ptmx`
+/// reaches that `ptmx` and takes no line either (PodUtils/podvm#736), each
+/// other link takes the line.
 #[test]
 fn the_binds_of_ptmx() {
     let root = std::env::temp_dir().join(format!("pod-enter-dev-bind-ptmx-{}", std::process::id()));
@@ -146,11 +148,29 @@ fn the_binds_of_ptmx() {
     assert_eq!(own.remount & (sys::MS_NODEV | sys::MS_RDONLY), 0);
     let line = String::from_utf8_lossy(&own.bind_refused).into_owned();
     assert!(line.contains("/dev/ptmx: binding the ptmx of the devpts on /dev/pts failed"), "{line}");
-    std::os::unix::fs::symlink("pts/ptmx", root.join("dev/ptmx")).unwrap();
+    for target in ["pts/ptmx", "/dev/pts/ptmx"] {
+        std::os::unix::fs::symlink(target, root.join("dev/ptmx")).unwrap();
+        assert!(devices(&dir, &Names::DEFAULT, false).ptmx.is_none(), "a link to {target}: no bind and no line");
+        std::fs::remove_file(root.join("dev/ptmx")).unwrap();
+    }
+    assert!(devices(&dir, &Names::DEFAULT, true).ptmx.is_some(), "a fresh /dev: a bind of /dev/ptmx");
+    std::os::unix::fs::symlink("/dev/elsewhere", root.join("dev/ptmx")).unwrap();
     let p = devices(&dir, &Names::DEFAULT, false).ptmx.unwrap();
     let line = String::from_utf8_lossy(p.as_ref().err().expect("no bind over a link")).into_owned();
     assert!(line.contains("/dev/ptmx: the image holds a symbolic link"), "{line}");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The links at `/dev/ptmx` that reach the `ptmx` of the devpts on
+/// `/dev/pts`, and the ones that do not.
+#[test]
+fn a_link_to_the_ptmx_of_pts_needs_no_bind() {
+    for target in [&b"pts/ptmx"[..], b"./pts/ptmx", b"/dev/pts/ptmx"] {
+        assert!(ptmx_link_reaches_pts(target), "{}", String::from_utf8_lossy(target));
+    }
+    for target in [&b"/dev/ptmx"[..], b"ptmx", b"../pts/ptmx", b"/pts/ptmx", b"pts/ptmx/", b""] {
+        assert!(!ptmx_link_reaches_pts(target), "{}", String::from_utf8_lossy(target));
+    }
 }
 
 /// The text of a C string of a plan.

@@ -60,6 +60,7 @@ fn plan(confine: Option<Spec>, working_dir: &str, path_dirs: &[&str]) -> Plan {
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: crate::PtsSource::New,
     }
 }
 

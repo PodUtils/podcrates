@@ -72,6 +72,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: crate::PtsSource::New,
     }
 }
 
@@ -183,6 +184,7 @@ pub(crate) fn own_mount(user: Maps) -> NsMount {
         devices: None,
         caller_userns: false,
         binfmt: None,
+        pts: crate::PtsSource::New,
     }
 }
 

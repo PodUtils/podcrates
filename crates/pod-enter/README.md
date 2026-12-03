@@ -140,9 +140,22 @@ The entries:
   and binds its `ptmx` on `/dev/ptmx`, which opens only where the host's
   `ptmxmode` lets the caller open it. A bind of the host's `/dev/ptmx`
   never opens: the kernel looks for the devpts at `pts` beside that node
-  in the same mount. A link at `/dev/ptmx`
-  takes one line and no bind. The rung as root keeps the bind of the
-  host's `/dev/pts`.
+  in the same mount. A link at `/dev/ptmx` to `pts/ptmx` (or
+  `/dev/pts/ptmx`) takes no bind and no line: it reaches that `ptmx` in
+  the payload (`ptmx_link_reaches_pts`); each other link takes one line and
+  no bind. The rung as root keeps the bind of the host's `/dev/pts`.
+* The devpts of the payload (`Plan::pts`, `PtsSource`, PodUtils/podvm#736).
+  `PtsSource::New`, the default, gives the new devpts instance above where
+  a user namespace owns the mounts (the one of the rung or one of the
+  caller), and the bind of the caller's `/dev/pts` elsewhere.
+  `PtsSource::Caller` binds the caller's `/dev/pts` on each rung, and, where
+  a user namespace owns the mounts, its `ptmx` on `/dev/ptmx`. A caller that
+  opens a pty in its own devpts before the entry (podvm's `run -t` in its
+  user namespace) sets `Caller`: the slave is `/dev/pts/N` in the payload
+  too, and `ttyname` finds it. With `New` the payload has another instance,
+  and `ttyname` of that slave fails. `devpts_instance(pts, rung_userns,
+  caller_userns)` is the choice. A join of a run keeps the devpts of the
+  run.
 * The volumes of a plan on the namespace rung (`Plan::volumes`, a
   `Vec<VolumeBind { host, guest, read_only, host_base, overlay }>`,
   PodUtils/podvm#440), as

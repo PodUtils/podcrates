@@ -134,6 +134,7 @@ fn plan(argv: Vec<String>, confine: Option<Spec>) -> Plan {
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: pod_enter::PtsSource::New,
         confine,
     }
 }

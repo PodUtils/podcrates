@@ -36,6 +36,7 @@ fn plan_with(limits: Vec<Limit>, no_new_privs: bool, die_with_parent: bool) -> P
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: crate::PtsSource::New,
     }
 }
 

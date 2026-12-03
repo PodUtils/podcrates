@@ -377,6 +377,7 @@ pub(crate) fn spawn_sh_with(dir: &std::path::Path, script: String, fds: Fds) -> 
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: crate::PtsSource::New,
     };
     let maps = crate::userland::Maps::of_root(dir.to_str().unwrap());
     let root = RootDir::open(maps.rootfs()).unwrap();
@@ -457,5 +458,6 @@ pub(crate) fn plain_plan() -> Plan {
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: crate::PtsSource::New,
     }
 }

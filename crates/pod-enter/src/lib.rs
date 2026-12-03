@@ -98,7 +98,7 @@ pub use names::Names;
 pub use ns_binfmt::{NS_BINFMT_STEP, Qemu};
 pub use ns_dev_bind::{
     Choice, DEVICES, Kind, NS_DEV_BIND_STEP, NS_DEV_POINT_STEP, NS_DEV_REMOUNT_STEP, choose, kind_of, no_dev_line,
-    refused_start as ns_dev_refused_start, skipped_line as ns_dev_skipped_line,
+    ptmx_link_reaches_pts, refused_start as ns_dev_refused_start, skipped_line as ns_dev_skipped_line,
 };
 pub use ns_join::{
     Member, NS_JOIN_OWNER_STEP, NS_JOIN_PID_STEP, NS_JOIN_USER_PID_STEP, NS_JOIN_USER_STEP, fdinfo_pid, ids_of,
@@ -107,7 +107,9 @@ pub use ns_join::{
 pub use ns_layer::{NS_LAYER_LOWER_STEP, NS_LAYER_MOUNT_STEP, NS_LAYER_OVERLAP_STEP, mount_step as layer_mount_step};
 pub use ns_lock::{NS_LOCK_PROC_STEP, NS_LOCK_USER_STEP, NS_NESTED_NS_STEP};
 pub use ns_mask::{NS_PROC_MASK_STEP, PROC_MASKED, PROC_READ_ONLY};
-pub use ns_optional::{NS_PROC_STEP, NS_PTS_STEP, ns_proc_refused, ns_proc_target, ns_pts_target, ns_refused_line};
+pub use ns_optional::{
+    NS_PROC_STEP, NS_PTS_STEP, devpts_instance, ns_proc_refused, ns_proc_target, ns_pts_target, ns_refused_line,
+};
 pub use ns_overlay::{
     NS_OVERLAY_DIRS_STEP, NS_OVERLAY_STEP, NS_OVERLAY_TMPFS_STEP, OVERLAY_OPTIONS_MOST, Root, USERXATTR, Upper,
     overlay_escape, overlay_options, run_namespace_root, spawn_namespace_root,
@@ -132,7 +134,7 @@ pub use ns_volume::{
     MOST as VOLUMES_MOST, NS_VOLUME_BIND_STEP, NS_VOLUME_LINK_STEP, NS_VOLUME_POINT_STEP, NS_VOLUME_REMOUNT_STEP,
     guest_parts as volume_guest_parts, remount_flags as volume_remount_flags, volume_label,
 };
-pub use plan::{OverlayLayers, Plan, Program, TmpfsMount, VolumeBind};
+pub use plan::{OverlayLayers, Plan, Program, PtsSource, TmpfsMount, VolumeBind};
 /// Block [`WAIT_FORWARDED`] in the calling thread, and report the earlier
 /// mask for `sys::sigrestore`: the call for each other thread of a process
 /// that waits with [`Child::wait_forwarding`].

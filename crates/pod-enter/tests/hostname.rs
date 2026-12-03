@@ -66,6 +66,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: pod_enter::PtsSource::New,
     }
 }
 

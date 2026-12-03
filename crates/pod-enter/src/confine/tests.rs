@@ -103,6 +103,7 @@ fn plan(confine: Option<Spec>, env: Vec<String>) -> Plan {
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: crate::PtsSource::New,
         confine,
     }
 }

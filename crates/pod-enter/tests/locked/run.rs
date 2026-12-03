@@ -95,6 +95,7 @@ pub fn bare(ops: &[String], pid: bool, read_only_root: bool) -> Plan {
         relay_title: None,
         read_only_root,
         qemu: None,
+        pts: pod_enter::PtsSource::New,
     }
 }
 

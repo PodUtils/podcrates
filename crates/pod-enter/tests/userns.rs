@@ -136,6 +136,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: pod_enter::PtsSource::New,
     }
 }
 
@@ -154,7 +155,7 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
     if tag == "dev" {
         dev_of_the_image(&root);
     }
-    if tag == "pts" {
+    if tag == "pts" || tag == "pts-caller" {
         pts::of_the_image(&root);
     }
     if tag == "ids" || tag == "nested" {
@@ -167,7 +168,7 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
     // none, so that a host whose proc has them already does not hide a
     // missing remount (T-689). The nested test starts again as uid 0 of a
     // user namespace also as another user.
-    let bare = tag == "run" || tag == "nested";
+    let bare = tag == "run" || tag == "nested" || tag == "pts-caller";
     if !nobody::is_root() && !bare {
         body(&root);
         let _ = fs::remove_dir_all(&root);
@@ -179,7 +180,7 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
     // a host whose /dev has them does not hide a missing remount (T-736).
     let code = match tag {
         "run" => nobody::again_over_a_bare_proc(&args, &env[..1]),
-        "nested" => nobody::again_as_root_of_a_user_namespace(&args, &env[..1]),
+        "nested" | "pts-caller" => nobody::again_as_root_of_a_user_namespace(&args, &env[..1]),
         "dev" => nobody::again_over_a_bare_dev(&args, &env),
         _ => nobody::again(&args, &env[..1]),
     };
@@ -234,6 +235,11 @@ fn a_caller_with_no_capabilities_gets_a_pty() {
 #[test]
 fn a_refused_devpts_instance_falls_back_to_the_host_s_pts() {
     as_nobody("a_refused_devpts_instance_falls_back_to_the_host_s_pts", "pts", pts::a_refused_instance);
+}
+
+#[test]
+fn the_payload_keeps_the_pty_of_a_caller_in_a_user_namespace() {
+    as_nobody("the_payload_keeps_the_pty_of_a_caller_in_a_user_namespace", "pts-caller", pts::of_the_caller);
 }
 
 #[test]

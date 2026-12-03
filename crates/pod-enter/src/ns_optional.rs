@@ -1,7 +1,8 @@
 //! The mounts of the namespace rung that do not stop it: a fresh proc on
 //! the `/proc` of the image, and a bind of the host's `/dev/pts` on the
 //! `/dev/pts` of the image (in a user namespace, first a new devpts
-//! instance: `ns_pts`). Each is made where the image has that
+//! instance: `ns_pts`, unless the plan names the caller's devpts:
+//! [`devpts_instance`]). Each is made where the image has that
 //! directory (not a link). A refused one writes one line to the payload's
 //! standard error, and the payload runs as on the chroot rung.
 //!
@@ -17,6 +18,7 @@ use crate::entry::{decimal, ns_dir_target, ns_setup_step};
 use crate::names::Names;
 use crate::ns_proc_bind::Fallback;
 use crate::ns_pts::NewPts;
+use crate::plan::PtsSource;
 
 /// The step byte of the proc mount. It names its step but never goes to
 /// the readiness pipe: a refused proc mount does not stop the rung.
@@ -90,16 +92,33 @@ pub(crate) fn optional_mounts(root: &str, names: &Names) -> Vec<Optional> {
     out
 }
 
+/// Does the child mount a new devpts instance on the `/dev/pts` of the
+/// image (`ns_pts`), or bind the caller's `/dev/pts` there? `rung_userns`:
+/// the rung makes its own user namespace; `caller_userns`: the caller is in
+/// one that is not the initial one. A new instance only where the plan
+/// asks for it ([`PtsSource::New`]) and a user namespace owns the mount
+/// namespace. [`PtsSource::Caller`] binds the caller's devpts on each rung,
+/// so that a pty that the caller opened keeps its name in the payload
+/// (PodUtils/podvm#736).
+pub fn devpts_instance(pts: PtsSource, rung_userns: bool, caller_userns: bool) -> bool {
+    match pts {
+        PtsSource::New => rung_userns || caller_userns,
+        PtsSource::Caller => false,
+    }
+}
+
 /// Make each optional mount, in the child after the tmpfs on `/tmp`: no
 /// allocation. A refused one writes its line and the next one goes on.
 /// Where a user namespace owns the mount namespace (the one of the rung, or
 /// one of the caller), `/dev/pts` is first a new devpts instance
-/// (`ns_pts`), `EPERM` calls for the fallback of the mount, and the host's
-/// devices come after (`ns_dev_bind`).
+/// (`ns_pts`) where [`devpts_instance`] says so, `EPERM` calls for the
+/// fallback of the mount, and the host's devices come after
+/// (`ns_dev_bind`): with them the `ptmx` of the devpts on `/dev/pts`.
 pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
     let user = ns.userns();
+    let instance = devpts_instance(ns.pts, ns.user.is_some(), ns.caller_userns);
     for m in &ns.optional {
-        if let Some(n) = m.devpts.as_ref().filter(|_| user)
+        if let Some(n) = m.devpts.as_ref().filter(|_| instance)
             && n.mount(&m.target).is_ok()
         {
             continue;
@@ -124,3 +143,6 @@ pub(crate) fn refused_line(start: &[u8], e: sys::Errno) {
     let _ = sys::write(2, decimal(e.0.unsigned_abs(), &mut digits));
     let _ = sys::write(2, b"\n");
 }
+
+#[cfg(test)]
+mod tests;

@@ -150,6 +150,8 @@ pub struct NsMount {
     pub(crate) caller_userns: bool,
     /// The registration of the qemu of the plan (`ns_binfmt`).
     pub(crate) binfmt: Option<crate::binfmt::register::Prepared>,
+    /// The devpts of the payload ([`crate::Plan::pts`], `ns_optional`).
+    pub(crate) pts: crate::PtsSource,
 }
 
 impl NsMount {
@@ -392,6 +394,7 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
         devices: None,
         caller_userns: false,
         binfmt: None,
+        pts: plan.pts,
     };
     let own = crate::ns_user::spawn_own(root, plan, &mut mount, banner, err);
     match (own.result, own.first) {

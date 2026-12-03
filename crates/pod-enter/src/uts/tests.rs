@@ -22,6 +22,7 @@ fn plan(hostname: Option<&str>) -> Plan {
         relay_title: None,
         read_only_root: false,
         qemu: None,
+        pts: crate::PtsSource::New,
     }
 }
 

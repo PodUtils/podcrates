@@ -19252,3 +19252,65 @@ with no qemu runs.
 ```sh
 sh scripts/ci/root-enter-confine-tests.sh
 ```
+
+# T-1959: `pod-enter`: a caller in its own user namespace gets a new devpts instance since `v0.87.0`, so the pty that it opened for the payload has no name there (PodUtils/podvm#736)
+
+**Source:** PodUtils/podvm#736 (COORD-289 of podvm; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`ns_optional::mount_each` in `v0.87.0` chooses the new devpts instance
+(`ns_pts::NewPts`) with `ns.userns()`, which is also true where only the
+caller is in a user namespace (`NsMount::caller_userns`). At `v0.85.0` it
+read `ns.user.is_some()` (the user namespace of the rung only), so a
+caller in its own user namespace had its own /dev/pts bound on the tree."
+podvm's `run -t` opens the pty of the payload in its own devpts instance
+before the entry. Since `v0.87.0` the payload gets a new instance, and
+`ttyname` of `/dev/pts/N` fails ("not a tty"). The ask: a field of the plan
+that names the devpts of the payload, for example `Plan::pts: PtsSource {
+New, Caller }`. `New` (the default) keeps the behaviour of `v0.87.0`;
+`Caller` binds the caller's `/dev/pts` on the tree and its `ptmx` on
+`/dev/ptmx`, also where `/dev/ptmx` of the image is a link.
+
+## Premise
+
+- Read: the body of PodUtils/podvm#736 (as the lead gave it);
+  `crates/pod-enter/src/ns_optional.rs` (`mount_each`),
+  `crates/pod-enter/src/ns_dev_bind.rs` (the bind of the `ptmx` of the
+  devpts on `/dev/pts`, and no bind over a link),
+  `crates/pod-enter/src/ns_pts.rs`.
+- The pickaxe search of `ns.userns()` in `ns_optional.rs`: the change came
+  with T-1613 (`d1f0645c`, call C1004). It fixed another defect: a caller
+  in a user namespace had no `/dev/ptmx` that opens, as the host's devpts
+  has `ptmxmode=000` and the image holds no node. That fix stays the
+  default (`New`).
+- Not measured: podvm's run with `-t` on this tree.
+
+## Approach
+
+1. `Plan::pts: PtsSource { New, Caller }` (`crates/pod-enter/src/plan.rs`),
+   `New` by default; `NsMount::pts` takes it.
+2. `ns_optional::devpts_instance(pts, rung_userns, caller_userns)`, a pure
+   function: a new instance only for `New` where a user namespace owns the
+   mounts. `mount_each` calls it. The binds of the devices stay where a user
+   namespace owns the mounts, so `Caller` binds the `ptmx` of the caller's
+   devpts on `/dev/ptmx`.
+3. A link at `/dev/ptmx` of the image to `pts/ptmx` or `/dev/pts/ptmx`
+   reaches that `ptmx` in the payload: no bind and no line
+   (`ns_dev_bind::ptmx_link_reaches_pts`).
+4. Tests: a table of the choice; a test as uid 0 of a user namespace with a
+   devpts instance and a pty of its own (`tests/userns/pts.rs`). A plant
+   that reverts the choice.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib -- ns_optional:: ns_dev_bind::
+cargo test -p pod-enter --test userns -- the_payload_keeps_the_pty_of_a_caller_in_a_user_namespace --exact
+sh scripts/plant-each.sh enter-t1959-a-new-devpts-for-the-caller
+```

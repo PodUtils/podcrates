@@ -118,6 +118,33 @@ pub struct Plan {
     /// the registration. Each other entry refuses the plan, and the
     /// namespace rung does not fall back to chroot with it.
     pub qemu: Option<crate::Qemu>,
+    /// The devpts of the payload on the namespace rung ([`PtsSource`]).
+    /// `New` (the default) mounts a new devpts instance where a user
+    /// namespace owns the mounts. `Caller` binds the caller's `/dev/pts`
+    /// on each rung: a pty that the caller opened before the entry
+    /// (`run -t`) keeps its name in the payload. A join of a run keeps the
+    /// devpts of the run. Each other entry ignores it.
+    pub pts: PtsSource,
+}
+
+/// The devpts on the `/dev/pts` of the image on the namespace rung
+/// ([`Plan::pts`], PodUtils/podvm#736). The rung mounts nothing where the
+/// image holds no `/dev/pts` directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PtsSource {
+    /// Where a user namespace owns the mount namespace (the one of the
+    /// rung, or one of the caller): a new devpts instance of the payload
+    /// (`ns_pts`), and its `ptmx` on `/dev/ptmx`. Elsewhere a bind of the
+    /// caller's `/dev/pts`.
+    #[default]
+    New,
+    /// A recursive bind of the caller's `/dev/pts` on each rung, and, where
+    /// a user namespace owns the mounts, its `ptmx` on `/dev/ptmx`. The
+    /// slave of a pty that the caller opened before the entry is then
+    /// `/dev/pts/N` in the payload too, and `ttyname` finds it. A
+    /// `/dev/ptmx` of the image that is a link to `pts/ptmx` reaches that
+    /// `ptmx` with no bind.
+    Caller,
 }
 
 /// One volume of the namespace rung: a recursive bind of the host path
