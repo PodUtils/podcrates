@@ -234,6 +234,29 @@ fn on_windows_a_directory_open_to_others_is_made_private() {
     assert_eq!(read_own(&file, Others::NoAccess).unwrap().as_deref(), Some("x"), "closed now");
 }
 
+/// `read_own_bytes` reads a file that is not text, such as a binary key
+/// revocation list, up to its bound; a larger file is refused with the
+/// bound, and no file is `None` (podssh 1211750d).
+#[test]
+fn a_file_of_bytes_is_read_whole_up_to_its_bound() {
+    use pod_core::files::{Others, read_own, read_own_bytes};
+    let dir = scratch("own-bytes");
+    let krl = dir.join("revoked.krl");
+    let body: Vec<u8> = b"SSHKRL\n\0\xff\xfe".iter().copied().chain(std::iter::repeat_n(0u8, 2038)).collect();
+    std::fs::write(&krl, &body).unwrap();
+    assert!(read_own(&krl, Others::Read).is_err(), "the bytes are not text");
+    assert_eq!(read_own_bytes(&krl, Others::Read, 2048).unwrap(), Some(body.clone()), "a file at its bound");
+    let why = read_own_bytes(&krl, Others::Read, 1024).unwrap_err();
+    assert!(why.contains("revoked.krl") && why.contains("holds more than 1 KiB"), "{why}");
+    assert_eq!(read_own_bytes(&dir.join("none"), Others::Read, 2048).unwrap(), None);
+    #[cfg(unix)]
+    {
+        let link = dir.join("link");
+        std::os::unix::fs::symlink(&krl, &link).unwrap();
+        assert!(read_own_bytes(&link, Others::Read, 2048).unwrap_err().contains("symbolic link"));
+    }
+}
+
 /// Threads that store one name at once each succeed, and the file is one
 /// whole body: the temporary name is of the call, not of the process
 /// (T-195).

@@ -53,7 +53,12 @@ file 9516175251102a1892fb101be00e0be39f3566d9 crates/podssh-cli/src/node_install
 # that the host clears at a reboot or a logout, exit 78). That check is
 # of the command line of podnet; this crate takes the program from its
 # caller and renders units for another host. The shared check is T-1460.
+# podnet took v0.87.0 at a33ede72 (its T-219): autostart.rs renders and
+# installs each unit through this crate. The file was unchanged before the
+# take (T-1960). After it, 7ddde8a (podnet_core::system_unit) and e745878
+# are podnet's own.
 repo PodUtils/podnet 83d4fddbe4de944944c4e5a989d34dc23a8b2f1a
+taken a33ede721f88f3d763bbc06dabee1aabc94dd335
 file 43f94c4c5893aa8c44fba88cd378bba5eda4eb4c crates/podnet-core/src/autostart.rs -> crates/pod-unit/src/cron.rs crates/pod-unit/src/install.rs
 
 # podrunner: `print_unit` of `crates/podrunner/src/cli.rs` (blob
