@@ -14799,7 +14799,7 @@ cargo test -p pod-session --all-features client
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14820,6 +14820,21 @@ The far end can send bytes that are not the preface of `pod-link` (for example a
 ```sh
 cargo test -p pod-link --all-features preface
 ```
+
+## Done
+
+2026-12-03, commit 6148567b (call C1173). A write of the link that fails
+before the reader took the whole preface of the peer waits at most 2 s
+(`DRAIN`) for the reader. A fault of the preface in the bytes of the peer
+is the reason of the end (`Error::Frame(FrameError::Preface)`). When the
+carrier ends with no such fault, the error of the write stays the reason.
+`Decoder::wants_preface` tells whether the decoder waits for the preface.
+Tests: `crates/pod-link/tests/preface.rs`
+(`a_failed_write_of_the_preface_reports_the_bytes_of_the_peer`: a carrier
+whose write fails before its read, 100 runs;
+`a_failed_write_of_the_preface_with_no_bytes_of_the_peer_keeps_its_error`;
+`a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface`: 100
+runs on the loopback). Plant: `scripts/plants/link-t2056-write-error-first.plant`.
 
 # T-2059: `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2)
 
