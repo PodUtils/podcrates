@@ -60,6 +60,7 @@ fn run_in_overlay(lower: &Path, upper: &Path, argv: &[&str]) -> Result<i32, Stri
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
+        qemu: None,
         confine: None,
     };
     let root = Root::Overlay { lower: &lower, upper: Upper::Dir { upper: &upper, work: &work } };

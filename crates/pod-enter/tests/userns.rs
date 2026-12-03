@@ -19,8 +19,9 @@
 //! `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs
 //! of the plan holds its byte limit, and a join finds it (PodUtils/podvm#667,
 //! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance
-//! of a user namespace of the caller and not in the host's
-//! (PodUtils/podvm#719, `userns/binfmt.rs`).
+//! of a user namespace of the caller and not in the host's, and the
+//! namespace rung registers the qemu of its plan (PodUtils/podvm#719,
+//! `userns/binfmt.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of
@@ -133,6 +134,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
+        qemu: None,
     }
 }
 
@@ -201,6 +203,11 @@ fn no_capabilities() -> bool {
 #[test]
 fn a_registration_of_qemu_goes_to_the_instance_of_the_user_namespace() {
     binfmt::run("a_registration_of_qemu_goes_to_the_instance_of_the_user_namespace");
+}
+
+#[test]
+fn the_namespace_rung_registers_the_qemu_of_a_foreign_image() {
+    binfmt::rung("the_namespace_rung_registers_the_qemu_of_a_foreign_image");
 }
 
 #[test]

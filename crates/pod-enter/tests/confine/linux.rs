@@ -133,6 +133,7 @@ fn plan(argv: Vec<String>, confine: Option<Spec>) -> Plan {
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
+        qemu: None,
         confine,
     }
 }

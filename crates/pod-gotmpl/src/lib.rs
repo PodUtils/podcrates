@@ -1,22 +1,26 @@
 //! docker's `--format` templates: a bounded part of Go's `text/template`.
 //!
-//! The language: fields (`.`, `.A.B`), string and integer literals, `( )`,
-//! pipelines with `|`, `range` ... `end`, the trim markers `{{-` and `-}}`,
-//! comments, and the functions `json`, `index`, `join`, `upper`, `lower`,
-//! `len` and `println` ([`FUNCS`]); the `table` prefix of a list with
-//! docker's header and the alignment of docker's tabwriter; `json` alone as
-//! `{{json .}}`. Each other word of Go's language (`if`, `with`, a variable,
-//! `printf`) is refused by name with one line: a template that the crate
-//! cannot read never prints a wrong answer.
+//! The language: fields (`.`, `.A.B`), string and integer literals, `true`
+//! and `false`, `( )`, pipelines with `|`, the blocks `range`, `if` and
+//! `with` with `else` (`else if`, `else with`) and `end`, the trim markers
+//! `{{-` and `-}}`, comments, and the functions `json`, `index`, `join`,
+//! `upper`, `lower`, `len` and `println` ([`FUNCS`]); the `table` prefix of
+//! a list with docker's header and the alignment of docker's tabwriter;
+//! `json` alone as `{{json .}}`. A value is empty where Go's is: `false`,
+//! `0`, `""`, an empty list or map, and a null. Each other word of Go's
+//! language (a variable, `printf`, `eq`) is refused by name with one line:
+//! a template that the crate cannot read never prints a wrong answer.
 //!
 //! **Selected by name, never by position.** An unknown field is refused and
 //! the known ones are listed. A blank column is a wrong answer that looks
 //! like a right one.
 //!
 //! **Bounded.** The template ([`MAX_TEMPLATE`]), its nesting
-//! ([`MAX_DEPTH`]), its output and each value ([`MAX_OUTPUT`]) and its
-//! steps ([`MAX_STEPS`]) have limits, and each limit ends with one true
-//! line. No input panics or runs with no end.
+//! ([`MAX_DEPTH`]), its output and each value ([`MAX_OUTPUT`]), its
+//! steps ([`MAX_STEPS`]) and the text that its functions make
+//! ([`MAX_MADE`]) have limits, and each limit ends with one true line. No
+//! input panics or runs with no end. A read borrows its value: the time of
+//! a read does not grow with the size of the data.
 //!
 //! ```
 //! use pod_gotmpl::{Data, Template};
@@ -29,6 +33,7 @@
 //! assert_eq!(e.to_string(), "in {{index .Names 9}}: the index 9 is out of range: the list has 2");
 //! ```
 
+mod blocks;
 mod data;
 mod eval;
 mod parse;
@@ -40,7 +45,7 @@ mod tests;
 mod tests_bounds;
 
 pub use data::{Data, Typed};
-pub use eval::{MAX_OUTPUT, MAX_STEPS};
+pub use eval::{MAX_MADE, MAX_OUTPUT, MAX_STEPS};
 pub use parse::{FUNCS, Func, MAX_DEPTH, MAX_TEMPLATE};
 pub use table::{MIN_WIDTH, PADDING, align, header};
 pub use template::Template;
@@ -63,7 +68,7 @@ pub enum Bad {
     Exec { action: String, why: String },
     /// A limit of the size, of the output or of the steps.
     TooLarge(String),
-    /// The nesting of `range` and `( )` is deeper than this limit.
+    /// The nesting of the blocks and `( )` is deeper than this limit.
     TooDeep(usize),
     /// `table` for a verb that prints one document for each name.
     Table,
@@ -75,8 +80,9 @@ impl std::fmt::Display for Bad {
             Bad::Unterminated => "the template has a `{{` that is never closed".to_string(),
             Bad::Unsupported(what) => format!(
                 "`{what}` is not a part of Go's templates that this --format reads. It \
-                 reads fields (`.`, `.A.B`), strings, integers, `( )`, `|`, `range` ... \
-                 `end`, and the functions json, index, join, upper, lower, len and println"
+                 reads fields (`.`, `.A.B`), strings, integers, `true` and `false`, `( )`, `|`, \
+                 `range`, `if` and `with` with `else` and `end`, and the functions json, index, \
+                 join, upper, lower, len and println"
             ),
             Bad::UnknownField { got, known } => {
                 format!("there is no field {got:?}. This verb has: {}", known.join(", "))
@@ -85,7 +91,9 @@ impl std::fmt::Display for Bad {
                 format!("in {action}: {why}")
             }
             Bad::TooLarge(why) => why.clone(),
-            Bad::TooDeep(n) => format!("the template nests `range` and `( )` deeper than {n} levels, the limit"),
+            Bad::TooDeep(n) => {
+                format!("the template nests `range`, `if`, `with` and `( )` deeper than {n} levels, the limit")
+            }
             Bad::Table => "the `table` prefix lays out the rows of a list verb (`ps`, `images`); \
                            this verb prints one document for each name, so use the fields and \
                            `\\t` without it"

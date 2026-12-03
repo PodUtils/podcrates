@@ -71,6 +71,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
+        qemu: None,
     }
 }
 
@@ -171,6 +172,7 @@ fn the_payload_of_uid_0_of_the_rung_takes_the_lock() {
         overlay: None,
         devices: None,
         caller_userns: false,
+        binfmt: None,
     };
     let own = NsEntry::Own(&mount);
     let lock = nested_for(&plan(None), Some(&own), false).unwrap().expect("the lock of uid 0");

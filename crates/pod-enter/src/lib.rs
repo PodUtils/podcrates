@@ -63,6 +63,7 @@ mod ctty;
 mod entry;
 mod launch;
 mod names;
+mod ns_binfmt;
 mod ns_dev_bind;
 mod ns_devfs;
 mod ns_join;
@@ -94,6 +95,7 @@ pub use confine::{check_exec, check_exec_argv, check_exec_guest};
 pub use entry::*;
 pub use limits::{Limit, Resource};
 pub use names::Names;
+pub use ns_binfmt::{NS_BINFMT_STEP, Qemu};
 pub use ns_dev_bind::{
     Choice, DEVICES, Kind, NS_DEV_BIND_STEP, NS_DEV_POINT_STEP, NS_DEV_REMOUNT_STEP, choose, kind_of, no_dev_line,
     refused_start as ns_dev_refused_start, skipped_line as ns_dev_skipped_line,

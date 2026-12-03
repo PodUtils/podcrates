@@ -34,11 +34,12 @@ if let Some(t) = list_template(Some("table {{.ID}}\\t{{.Names}}"), &known)? {
 | Part | What |
 | --- | --- |
 | Fields | `.` (the whole object), `.A.B`; a registered name can hold dots (`Exec.Shares`); the longest registered name that starts the chain wins, then the keys of its value |
-| Literals | strings in `"..."` (the escapes `\n`, `\t`, `\\`, `\"`) and in backquotes; integers (`i64`) |
+| Literals | strings in `"..."` (the escapes `\n`, `\t`, `\\`, `\"`) and in backquotes; integers (`i64`); `true` and `false` |
 | Pipelines | `( )`, `|` (the value goes last to the next function) |
 | Actions | `{{ }}`, the trim markers `{{-` and `-}}`, comments `{{/* */}}`, `range PIPELINE` ... `end` (a list, or a map in the order of its keys; a null is an empty list) |
+| Blocks with `else` | `range` ... `else` ... `end` (the `else` part for an empty list or map); `if PIPELINE` ... `else if PIPELINE` ... `else` ... `end`; `with PIPELINE` ... `else with PIPELINE` ... `else` ... `end` (the body takes the value as its dot). A value is empty as in Go: `false`, a zero, `""`, an empty list or map, and a null |
 | Functions | `json`, `index` (a list by a number, a map by a string; a key that a map has not gives an empty string), `join`, `upper`, `lower`, `len`, `println` ([`FUNCS`]) |
-| Refused by name | `if`, `else`, `with`, `define`, `template`, `block`, `break`, `continue`, `nil`, `true`, `false`, a variable (`$`), and each other function |
+| Refused by name | `define`, `template`, `block`, `break`, `continue`, `nil`, a variable (`$`), and each other function (`printf`, `eq`, `and`, `not`) |
 | docker's reading | `json` alone is `{{json .}}`; a `table` prefix lays out the rows; `\t` and `\n` in the text are a tab and a new line |
 
 The text of a value (`go_text`): `[a b]` for a list, `map[k:v]` for a map
@@ -74,19 +75,24 @@ refused (`Bad::Table`).
 | `render`, `render_with_documents`, `render_typed` | parse and render one document in one call |
 | `go_text(&Value)`, `header(chain, overrides)`, `align(text)` | the text of a value, the name of a column, the alignment |
 | `Bad` | `Unterminated`, `Unsupported`, `UnknownField` (with the known names), `Parse` and `Exec` (the action and why), `TooLarge`, `TooDeep`, `Table`; `Display` is one line; `short()` leaves out the known names |
-| `MAX_TEMPLATE`, `MAX_DEPTH`, `MAX_OUTPUT`, `MAX_STEPS` | 64 KiB of template, 16 levels of `range` and `( )`, 16 MiB of output and of each value, 1,000,000 steps |
+| `MAX_TEMPLATE`, `MAX_DEPTH`, `MAX_OUTPUT`, `MAX_STEPS`, `MAX_MADE` | 64 KiB of template, 16 levels of the blocks and `( )`, 16 MiB of output and of each value, 1,000,000 steps, 256 MiB of text that the functions of one render make |
 
 ## The bounds
 
 No input panics or runs with no end; each bound ends with one line.
 
-* The template has at most 64 KiB, and `range` and `( )` nest at most 16
-  levels.
+* The template has at most 64 KiB, and the blocks (`range`, `if`,
+  `with`, each `else if` and `else with`) and `( )` nest at most 16 levels.
 * A run has at most 1,000,000 steps (an action, a command, a pass of
   `range`) and 16 MiB of output.
 * The text that one function gives has at most 16 MiB: a pipeline of `json`
   that doubles a text at each step stops, also when `len` consumes it.
-  `println` stops before the join.
+  `println` stops before the join. The functions of one render make at
+  most 256 MiB of text together (`MAX_MADE`): `json` of a large field at
+  each step stops.
+* A read copies nothing: a field, `.`, an element of `range`, the dot of
+  `with`, a step of `index` and a string literal borrow their value. The
+  time of a read does not grow with the size of the value.
 * The aligned table has at most 16 MiB: one wide cell over many short lines
   pads each line. The alignment works on the cells, not on a square of the
   lines and the columns.

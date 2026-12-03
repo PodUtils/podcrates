@@ -2,12 +2,13 @@
 //! its own ([`crate::entry::NsEntry::Own`]), from the user namespace of the
 //! rung to the change of root (`ns_root`). The order: the user namespace
 //! where the rung needs one (`ns_user`), the mount namespace with `/`
-//! private, the root mount (the overlay, or a bind of the root onto
+//! private, the registration of the qemu of a foreign image
+//! (`ns_binfmt`), the root mount (the overlay, or a bind of the root onto
 //! itself, and the tmpfs of `/dev` of a read-only root), the tmpfs on
 //! `/tmp`, the optional mounts, the masks of `/proc` for a payload of kuid
 //! 0, the tmpfs mounts and the volumes of the plan, the host name, the
-//! read-only remount of the root, and the pivot. The nested user namespace of the payload comes
-//! after it (`ns_lock`).
+//! read-only remount of the root, and the pivot. The nested user namespace
+//! of the payload comes after it (`ns_lock`).
 
 use pod_hostprobe::sys::{self, CBuf, Errno};
 
@@ -68,6 +69,11 @@ impl<'a> OwnSteps<'a> {
         sys::unshare(sys::CLONE_NEWNS).map_err(|e| (7, e, 0))?;
         // `/` private and recursive, so that no mount reaches the host.
         sys::mount(&self.empty, &self.slash, &self.empty, sys::MS_REC | sys::MS_PRIVATE).map_err(|e| (8, e, 0))?;
+        // The qemu of a foreign image (`ns_binfmt`): in the user namespace,
+        // before the pivot, so that the kernel opens it in the host's root.
+        if let Some(p) = &m.binfmt {
+            crate::ns_binfmt::apply(p)?;
+        }
         // The root mount, before each mount under it.
         if let Some(o) = &m.overlay {
             crate::ns_overlay::mount(o, self.rootpath, m.user.is_some()).map_err(one)?;

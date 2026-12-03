@@ -130,6 +130,10 @@ fn generated_templates_never_panic() {
         "range",
         "end",
         "if",
+        "with",
+        "else",
+        "true",
+        "false",
         "$x",
         "/*",
         "*/",
@@ -176,4 +180,26 @@ fn generated_templates_never_panic() {
             lines(t.render_list(std::slice::from_ref(&data), &[("A", "AY")]));
         }
     }
+}
+
+/// Many reads of a large field borrow it: a field, `.`, a step of `index`
+/// and the dot of `with` copy nothing, so the time of a render does not
+/// grow with the size of the data. A copy of the list takes about 13 ms in
+/// a debug build, so the template below took about a minute with a copy
+/// for each read; with the borrow it takes milliseconds. The text that the
+/// functions make has its own bound.
+#[test]
+fn many_reads_of_a_large_field_copy_nothing() {
+    let list: Vec<String> = (0..200_000).map(|i| format!("item{i}")).collect();
+    let data = Data::typed(&[("L", json!(list)), ("M", json!({"k": list}))], &[]);
+    let one = "{{len .L}} {{len .}} {{index .L 7}} {{with .L}}{{len .}}{{end}} {{len (index .M \"k\")}};";
+    let t = Template::parse(&one.repeat(700)).unwrap();
+    let start = std::time::Instant::now();
+    let out = t.render(&data).unwrap();
+    let took = start.elapsed();
+    assert!(out.starts_with("200000 2 item7 200000 200000;200000 "), "{}", &out[..60]);
+    assert!(took < std::time::Duration::from_secs(5), "700 reads of a list of 200000 took {took:?}");
+    let big = Data::typed(&[("S", json!("s".repeat(MAX_OUTPUT - 1)))], &[]);
+    let e = Template::parse(&"{{len (println .S)}}".repeat(17)).unwrap().render(&big).unwrap_err();
+    assert!(e.to_string().contains(&format!("made more than {MAX_MADE} bytes of text")), "{e}");
 }

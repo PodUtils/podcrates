@@ -1,0 +1,13 @@
+diff --git a/crates/pod-gotmpl/src/data.rs b/crates/pod-gotmpl/src/data.rs
+index 1442433..48f5519 100644
+--- a/crates/pod-gotmpl/src/data.rs
++++ b/crates/pod-gotmpl/src/data.rs
+@@ -100,7 +100,7 @@ impl Data {
+         }
+         if let Some((k, t, len)) = found {
+             if k == chain.len() {
+-                return Ok(Val { json: Cow::Borrowed(&t.json), plain: t.plain.as_deref() });
++                return Ok(Val { json: Cow::Owned(t.json.clone()), plain: t.plain.as_deref() });
+             }
+             return eval::navigate(&t.json, &chain[k..], &name[..len]).map_err(|why| exec(&shown, why));
+         }

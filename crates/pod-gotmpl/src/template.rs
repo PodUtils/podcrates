@@ -4,7 +4,7 @@
 
 use crate::data::{Data, unknown};
 use crate::eval::{self, Run};
-use crate::parse::{self, Arg, Cmd, Node, Pipe};
+use crate::parse::{self, Arg, Cmd, Kind, Node, Pipe};
 use crate::{Bad, table};
 
 /// A parsed template.
@@ -43,8 +43,8 @@ impl Template {
     }
 
     /// Check each field at the root against the verb's names, with no
-    /// record in hand. A field in the body of `range` reads an element and
-    /// is checked when it runs.
+    /// record in hand. A field in the body of `range` or `with` reads
+    /// another dot and is checked when it runs.
     ///
     /// Call it before the loop over the records: with no record (an empty
     /// list), the render reads no field, and a wrong field gives no line.
@@ -99,8 +99,15 @@ fn check_nodes(nodes: &[Node], known: &[&str]) -> Result<(), Bad> {
         match n {
             Node::Text(_) => {}
             Node::Action(p) => check_pipe(p, known)?,
-            // The body reads the elements: only the pipeline is at the root.
-            Node::Range(p, _) => check_pipe(p, known)?,
+            // The body of `range` and `with` reads another dot: only the
+            // pipeline and the `else` part are at the root.
+            Node::Block(b) => {
+                check_pipe(&b.pipe, known)?;
+                if b.kind == Kind::If {
+                    check_nodes(&b.body, known)?;
+                }
+                check_nodes(&b.other, known)?;
+            }
         }
     }
     Ok(())

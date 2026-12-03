@@ -18381,7 +18381,7 @@ the plants and this record.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18410,8 +18410,43 @@ the chroot, gives it to each path.
 ## Prove
 
 ```sh
-cargo test -p pod-enter --all-features --test confine
+cargo test -p pod-enter --all-features --lib ns_binfmt
+sh scripts/ci/userns-tests.sh
 ```
+
+## Done
+
+2026-12-03. Commits `2c11feb` (the code and the tests) and `fbacf24` (the
+plant).
+
+- `Plan::qemu: Option<Qemu>` (`Qemu { arch, interpreter }`, `NS_BINFMT_STEP`
+  73): `ns_binfmt::prepare` builds `binfmt::register::Prepared` before the
+  fork as `PRODUCT-qemu-NAME` and refuses the architecture of this process,
+  a relative path and a path that is not a regular file. `OwnSteps::run`
+  calls `Prepared::apply` after the private remount of `/` and before the
+  root mount and the pivot, so the kernel opens the interpreter in the
+  host's root. A refused step stops the payload with the words of
+  `Prepared::refusal` and is not a setup step of the rung: no fallback to
+  chroot.
+- A caller in the initial user namespace (a host root) gets the user
+  namespace of the rung at once where the plan has a qemu (call C1071).
+  The cost: the one-line map shows each other owner as 65534; T-1925
+  gives a host root the identity map.
+- A join of a run registers nothing (the instance of the run serves it);
+  the chroot rung and the entry with no chroot refuse the plan, also as
+  the fallback of the rung.
+- The Prove of the entry named `--test confine`; the test is in
+  `tests/userns.rs`, because `scripts/ci/userns-tests.sh` runs that binary
+  as root and as uid 65534 and fails on a skip.
+- Tests: `cargo test -p pod-enter --all-features --lib ns_binfmt`: 4 passed.
+  `tests/userns.rs` `the_namespace_rung_registers_the_qemu_of_a_foreign_image`:
+  passed here as the host root and again as uid 65534 (the static busybox
+  of the image is the "qemu", `/x/echo` holds the ELF header of s390x
+  alone; strace showed the mount and the registration in the child before
+  the bind of the root, and no registration on the host). The same program
+  with no qemu does not run; `run` (the chroot rung) refuses the plan.
+  `cargo test -p pod-enter --all-features`: each target passed. Plant
+  `enter-t1732-the-chroot-rung-takes-a-qemu` (caught here).
 
 # T-1710: `pod-enter`: the raise of a hard limit and the final limits report the same step, so a refusal does not tell which call failed
 
@@ -18884,7 +18919,7 @@ cargo test -p pod-release --all-features tool
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18915,6 +18950,30 @@ cargo check --manifest-path fuzz/Cargo.toml --bins
 cargo test --manifest-path fuzz/Cargo.toml --lib
 ```
 
+## Done
+
+2026-12-03. Commit `b4ca362`.
+
+- `fuzz/src/targets/gotmpl.rs` `gotmpl_template`: the input as text;
+  `check` and `list_template` against six names; `Template::parse`, the
+  render of one row two times (the same answer) and `render_list` of three
+  rows with the header of `table`. Each refusal is one line
+  (`is_one_line`). The rows hold each kind of value: a text, an empty
+  text, a list, an empty list, a map, a null and a field with a text of
+  its own.
+- The dependency line of `pod-gotmpl`, the binary, the row of `TARGETS`,
+  `fuzz/Cargo.lock`, the two rows of `fuzz/README.md`, and 12 seeds from
+  the tables of the tests of the crate (with `if`, `with` and `else` of
+  T-1912, and a seed of refusals). `scripts/fuzz.sh` takes the target from
+  `cargo fuzz list`: no change.
+- Tests: `cargo check --manifest-path fuzz/Cargo.toml --bins` and
+  `cargo clippy --manifest-path fuzz/Cargo.toml --all-targets -- -D
+  warnings`: clean. `cargo test --manifest-path fuzz/Cargo.toml --lib`: 17
+  passed (`each_target_has_a_binary_and_seeds`,
+  `each_target_survives_mutations`: the seeds and 2000 mutations). Not
+  run here: libFuzzer on a nightly Rust (`fuzz.yml`).
+
+
 # T-1911: `pod-gotmpl`: the evaluator copies the value of each field it reads
 
 **Source:** finding of T-1675 (PodUtils/podvm#703)
@@ -18922,7 +18981,7 @@ cargo test --manifest-path fuzz/Cargo.toml --lib
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18951,6 +19010,39 @@ reads of a large field ends in a bounded time, and a plant.
 cargo test -p pod-gotmpl --all-features
 ```
 
+## Done
+
+2026-12-03. Commits `014df08` (the code and the test) and `864d2a8` (the
+plants and the README).
+
+- `eval::Val<'v>` holds `Cow<'v, Value>` and a borrowed plain text. A
+  field at the root and `.` borrow from the data (`Data::resolve`,
+  `navigate`); the dot of `range` and `with` is a borrowed value, and a
+  read of `.` borrows from it (`Val::by_ref`); `range` walks the list or
+  the keys of the map in place, with no copy of the items; a step of
+  `index` borrows its part (`index_one`); a string literal is a `Value` of
+  the template that the run borrows (`Arg::Str`). Only a function makes a
+  value of its own. `Val::shown` borrows a text.
+- Measured with a list of 200,000 strings (about 13 ms for one copy in a
+  debug build), 200 reads each: `{{len .L}}` 2.73 s before and 0.19 ms
+  after (debug; 2.04 s and 0.07 ms in release); `{{len .}}` 5.45 s and
+  0.12 ms; `{{index .L 7}}` 2.75 s and 0.15 ms; `{{with .L}}{{len .}}{{end}}`
+  6.12 s and 0.24 ms.
+- Found in the work and fixed here: `json`, `upper`, `join` and
+  `println` of a large field at each step are work of the size of the
+  field with no bound but the steps. `MAX_MADE` (256 MiB, new public
+  const, call C1072) bounds the text that the functions of one render make together;
+  a refusal is "the functions of the template made more than N bytes of
+  text".
+- Tests: `cargo test -p pod-gotmpl --all-features`: 12 passed and the doc
+  test. `many_reads_of_a_large_field_copy_nothing`: 700 times five reads
+  of the list end under 5 s (milliseconds here; about 50 s with the
+  plant), and `MAX_MADE` refuses 17 `println` of a field of 16 MiB. Plant
+  `gotmpl-a-read-copies-the-field` (caught here, 49.6 s); the plant
+  `gotmpl-value-unbounded` of T-1675 is made again on the new evaluator
+  (caught here).
+
+
 # T-1912: `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part)
 
 **Source:** PodUtils/podvm#703 (COORD-272 of podvm, rule 2a; author of the team), "What podvm does next".
@@ -18958,7 +19050,7 @@ cargo test -p pod-gotmpl --all-features
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18985,4 +19077,75 @@ templates of each form and of each refusal to the table of the tests, and
 
 ```sh
 cargo test -p pod-gotmpl --all-features
+```
+
+## Done
+
+2026-12-03. Commit `37a1d3e` (the code and the tests) and the commit of the
+plant.
+
+- The parser keeps its open blocks in `blocks::Stack`: `Node::Block`
+  (`Block { kind, pipe, body, other }`, `Kind::{Range, If, With}`) in the
+  place of `Node::Range`. `{{else}}` starts the `else` part of the
+  innermost `range`, `if` or `with`; `{{else if P}}` (in an `if`) and
+  `{{else with P}}` (in a `with`) open a chained block that the one
+  `{{end}}` closes, as Go's parser does. Each block and each link of a
+  chain counts toward `MAX_DEPTH`. A second `else`, an `else` or an `end`
+  with no block, `else` with other words, and a block with no `end` are
+  refused with one line.
+- `eval::truth`: `false`, a zero, `""`, an empty list or map and a null
+  are empty. `if` walks its body or its `else` part with the same dot;
+  `with` gives its value to the body as the dot ("the value of with" in a
+  refusal); `range` walks its `else` part for an empty list or map.
+  `true` and `false` are literals (`Arg::Bool`). `check` reads the body of
+  `if` and each `else` part at the root.
+- `REFUSED` keeps `define`, `template`, `block`, `break`, `continue` and
+  `nil`; `range`, `if`, `with`, `else` and `end` in a pipeline are "the
+  first word of an action, not a function". The words of
+  `Bad::Unsupported` and `Bad::TooDeep` name the new parts.
+- Tests: `cargo test -p pod-gotmpl --all-features`: 11 passed and the doc
+  test (`the_blocks_follow_the_rules_of_go`: 35 templates, the check and
+  a table header; the generator takes `with`, `else`, `true` and
+  `false`). Plant `gotmpl-zero-is-not-empty` (caught here).
+- Not done here: the row of `pod-gotmpl` in `docs/design.md` still lists
+  the language before this entry (the file is not in the scope of this
+  work; the lead updates it).
+
+# T-1925: `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534
+
+**Source:** finding of T-1732 (PodUtils/podvm#719).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A host root whose plan has a qemu gets a user namespace of the rung for
+the registration (`ns_user::spawn_own`). Its maps are the one-line maps
+of the caller (`Maps::of_caller_inside`): `0 0 1`. Each file of the image
+of another owner (for example uid 33) shows as 65534, and the payload of
+uid 0 has no capability over it.
+
+## Premise
+
+- Read: `crates/pod-hostprobe/src/userns.rs` (`Maps` makes one line
+  alone), `crates/pod-enter/src/ns_user.rs`.
+- Not measured: whether podvm's images of a host root hold files of other
+  owners.
+
+## Approach
+
+1. `pod_hostprobe::userns::Maps::identity()`: the lines `0 0 4294967295`
+   for the uid and the gid (a holder of `CAP_SETUID` and `CAP_SETGID` in
+   the parent namespace writes them).
+2. `spawn_own` gives it to a host root with a qemu, with no ids of the
+   plan; with ids, the one-line maps stay.
+3. A test as root: a file of uid 33 in the image shows as 33.
+
+## Prove
+
+```sh
+sh scripts/ci/userns-tests.sh
 ```

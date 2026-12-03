@@ -66,11 +66,11 @@ fn each_template_gives_its_text_or_one_true_refusal() {
         ("{{json .Nope}}", Err("there is no field \".Nope\"")),
         ("{{.Exec.Nope}}", Err("in {{.Exec.Nope}}: .Exec has no key \"Nope\"; it has: Shares")),
         ("{{.Tag", Err("the template has a `{{` that is never closed")),
-        ("{{if .Tag}}x{{end}}", Err("`if` is not a part of Go's templates")),
+        ("{{define \"x\"}}{{end}}", Err("`define` is not a part of Go's templates")),
         ("{{printf \"%s\" .Tag}}", Err("`printf (a function)` is not a part")),
         ("{{range $i, $e := .Mounts}}{{end}}", Err("`$ (a variable)` is not a part")),
         ("{{range .Config.Cmd}}x", Err("in {{range .Config.Cmd}}: the `range` has no `{{end}}`")),
-        ("x{{end}}", Err("in {{end}}: an `end` with no `range` before it")),
+        ("x{{end}}", Err("in {{end}}: an `end` with no `range`, `if` or `with` before it")),
         ("{{index .Config.Cmd 5}}", Err("in {{index .Config.Cmd 5}}: the index 5 is out of range: the list has 3")),
         ("{{index .Tag 0}}", Err("in {{index .Tag 0}}: index of a string")),
         ("{{index .Config.Env 0}}", Err("index of a null")),
@@ -161,4 +161,83 @@ fn a_table_has_a_header_and_aligned_columns() {
     }
     assert!(Template::parse("table").unwrap().is_default_table());
     assert!(!Template::parse("tablet {{.ID}}").unwrap().is_default_table());
+}
+
+/// `if`, `with` and `else` with Go's rules of truth: `false`, a zero, an
+/// empty text, list or map and a null are empty; `with` sets the dot; the
+/// `else` part of `range` runs for an empty list.
+#[test]
+fn the_blocks_follow_the_rules_of_go() {
+    let deep_if = format!("{}x{}", "{{if 1}}".repeat(MAX_DEPTH + 1), "{{end}}".repeat(MAX_DEPTH + 1));
+    let chain = format!("{{{{if 0}}}}{}{{{{end}}}}", "{{else if 0}}".repeat(MAX_DEPTH));
+    let cases: Vec<(&str, Result<&str, &str>)> = vec![
+        ("{{if .Tag}}x{{end}}", Ok("x")),
+        ("{{if .Config.Env}}x{{else}}y{{end}}", Ok("y")),
+        (r#"{{if ""}}a{{else if 0}}b{{else if .Mounts}}c{{else}}d{{end}}"#, Ok("c")),
+        ("{{if false}}a{{else if 0}}b{{else}}d{{end}}", Ok("d")),
+        ("{{if true}}t{{end}}{{if (index .Config.Labels \"nope\")}}n{{end}}", Ok("t")),
+        ("{{true}} {{false}} {{if .State}}s{{end}}", Ok("true false s")),
+        ("{{with .State}}{{.Status}}{{end}}", Ok("running")),
+        ("{{with .Config.Env}}x{{else}}{{.Tag}}{{end}}", Ok("latest")),
+        ("{{with .Config.Env}}a{{else with .Tag}}{{.}}{{end}}", Ok("latest")),
+        ("{{with .Config.Env}}a{{else with 0}}b{{else}}c{{end}}", Ok("c")),
+        ("{{range .Config.Env}}x{{else}}none{{end}}", Ok("none")),
+        ("{{range .Config.Cmd}}{{.}}{{else}}none{{end}}", Ok("sh-ctrue")),
+        ("{{if index .Config.Cmd 0}}{{len .Mounts}}{{end}}", Ok("2")),
+        ("{{range .Mounts}}{{if .Source}}{{.Source}}{{end}}{{end}}", Ok("/a/c")),
+        ("{{if .Tag}}{{with .State}}{{.Running}}{{end}}{{end}}", Ok("true")),
+        ("{{- if .Tag -}} x {{- end -}}", Ok("x")),
+        ("{{if .Tag | upper}}{{.Tag | upper}}{{end}}", Ok("LATEST")),
+        ("{{if .Tag}}x", Err("in {{if .Tag}}: the `if` has no `{{end}}`")),
+        ("{{with .Tag}}x", Err("the `with` has no `{{end}}`")),
+        ("{{if .Tag}}a{{else}}b{{else}}c{{end}}", Err("in {{else}}: the `if` has a second `else`")),
+        ("{{else}}", Err("in {{else}}: an `else` with no `range`, `if` or `with` before it")),
+        ("{{else if .Tag}}x{{end}}", Err("an `else` with no `range`, `if` or `with` before it")),
+        ("{{range .Mounts}}a{{else if .Tag}}b{{end}}", Err("`else` takes nothing after it")),
+        ("{{with .Tag}}a{{else if .Tag}}b{{end}}", Err("`else` takes nothing after it")),
+        ("{{if .Tag}}a{{else .Tag}}b{{end}}", Err("`else` takes nothing after it")),
+        ("{{if}}x{{end}}", Err("in {{if}}: the action is empty")),
+        ("{{.Tag | if}}", Err("`if` is the first word of an action, not a function")),
+        ("{{len else}}", Err("`else` is the first word of an action, not a function")),
+        ("{{if .Nope}}x{{end}}", Err("there is no field \".Nope\"")),
+        ("{{with .State}}{{.Nope}}{{end}}", Err("in {{.Nope}}: the value of with has no key \"Nope\"")),
+        ("{{if eq .Tag \"x\"}}{{end}}", Err("`eq (a function)` is not a part")),
+        ("{{nil}}", Err("`nil` is not a part")),
+        ("{{if .Tag}}{{end x}}", Err("`end` takes nothing after it")),
+        (deep_if.as_str(), Err("deeper than 16 levels")),
+        (chain.as_str(), Err("deeper than 16 levels")),
+    ];
+    let d = data();
+    let mut bad = Vec::new();
+    for (template, want) in &cases {
+        let got = Template::parse(template).and_then(|t| t.render(&d));
+        let ok = match (&got, want) {
+            (Ok(text), Ok(w)) => text == w,
+            (Err(e), Err(w)) => e.to_string().contains(w),
+            _ => false,
+        };
+        if !ok {
+            bad.push(format!("{template:?}: {:?}", got.map_err(|e| e.to_string())));
+        }
+    }
+    // The check reads the body of `if` and each `else` part at the root.
+    let known = ["Tag", "Config"];
+    for (template, ok) in [
+        ("{{if .Tag}}{{.Tag}}{{end}}", true),
+        ("{{with .Config}}{{.Anything}}{{end}}", true),
+        ("{{if .Tag}}{{.Nope}}{{end}}", false),
+        ("{{range .Config.Cmd}}{{else}}{{.Nope}}{{end}}", false),
+        ("{{with .Tag}}{{else}}{{.Nope}}{{end}}", false),
+        ("{{if .Tag}}{{else if .Nope}}{{end}}", false),
+    ] {
+        if check(template, &known).is_ok() != ok {
+            bad.push(format!("check {template:?} is not {ok}"));
+        }
+    }
+    // The header of a table: a field gives its column name, which is not
+    // empty.
+    let rows = [Data::text(&[("Names", "web".into())])];
+    let t = Template::parse("table {{if .Names}}{{.Names}}{{end}}").unwrap();
+    assert_eq!(t.render_list(&rows, &[]).unwrap(), "NAMES\nweb\n");
+    assert!(bad.is_empty(), "{bad:#?}");
 }

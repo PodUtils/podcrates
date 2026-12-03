@@ -173,6 +173,16 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
         Ok(ids) => ids,
         Err(e) => return Own { result: Err(e), first: None },
     };
+    // A qemu of the plan registers in a user namespace that is not the
+    // initial one: a caller in the initial one gets the rung's at once.
+    mount.binfmt = match crate::ns_binfmt::prepare(plan) {
+        Ok(p) => p,
+        Err(e) => return Own { result: Err(e), first: None },
+    };
+    if mount.binfmt.is_some() && !crate::ns_overlay::caller_in_user_namespace() {
+        mount.user = Some(Maps::of_caller_inside(ids));
+        mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
+    }
     let word = Rung::Namespace.word();
     // A caller in a user namespace makes the mount namespace in it: that
     // namespace owns it, so the image holds no device node either

@@ -2,16 +2,20 @@
 //! `text/template`.
 //!
 //! It reads text, actions `{{ }}` with the trim markers `{{-` and `-}}`,
-//! comments `{{/* */}}`, `range PIPELINE` ... `end`, and pipelines of
-//! fields (`.`, `.A.B`), string and integer literals, `( )` and the
-//! functions of [`FUNCS`]. Each other word of Go's language is refused by
-//! name: a template that the crate cannot read never prints a wrong answer.
+//! comments `{{/* */}}`, the blocks `range`, `if` and `with` with `else`
+//! (`else if` in an `if`, `else with` in a `with`) and `end`, and
+//! pipelines of fields (`.`, `.A.B`), string and integer literals, `true`
+//! and `false`, `( )` and the functions of [`FUNCS`]. Each other word of
+//! Go's language is refused by name: a template that the crate cannot read
+//! never prints a wrong answer.
 
 use crate::Bad;
+use crate::blocks::Stack;
 
 /// The largest template, in bytes.
 pub const MAX_TEMPLATE: usize = 64 * 1024;
-/// The deepest nesting of `range` and `( )` together.
+/// The deepest nesting of the blocks (`range`, `if`, `with`, each `else
+/// if` and `else with`) and `( )` together.
 pub const MAX_DEPTH: usize = 16;
 
 /// One part of a template.
@@ -19,8 +23,49 @@ pub const MAX_DEPTH: usize = 16;
 pub enum Node {
     Text(String),
     Action(Pipe),
-    /// `{{range PIPE}}` BODY `{{end}}`.
-    Range(Pipe, Vec<Node>),
+    Block(Box<Block>),
+}
+
+/// `{{KIND PIPE}}` BODY `{{else}}` OTHER `{{end}}`; OTHER is empty with no
+/// `else`.
+#[derive(Debug, Clone)]
+pub struct Block {
+    pub kind: Kind,
+    pub pipe: Pipe,
+    pub body: Vec<Node>,
+    pub other: Vec<Node>,
+}
+
+/// The kind of a block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// The body for each element of a list or a map; the `else` part where
+    /// it has none.
+    Range,
+    /// The body where the value is not empty, else the `else` part.
+    If,
+    /// As `if`, and the body takes the value as its dot.
+    With,
+}
+
+impl Kind {
+    fn of(word: &str) -> Option<Kind> {
+        match word {
+            "range" => Some(Kind::Range),
+            "if" => Some(Kind::If),
+            "with" => Some(Kind::With),
+            _ => None,
+        }
+    }
+
+    /// The word of the block in a template.
+    pub fn word(self) -> &'static str {
+        match self {
+            Kind::Range => "range",
+            Kind::If => "if",
+            Kind::With => "with",
+        }
+    }
 }
 
 /// A pipeline: commands that `|` joins, and the text of its action for a
@@ -43,8 +88,10 @@ pub enum Cmd {
 pub enum Arg {
     /// `.` (no part) or `.A.B`.
     Field(Vec<String>),
-    Str(String),
+    /// A string literal, as the value that the evaluator borrows.
+    Str(serde_json::Value),
     Int(i64),
+    Bool(bool),
     Sub(Pipe),
 }
 
@@ -87,9 +134,7 @@ pub fn parse(text: &str) -> Result<Vec<Node>, Bad> {
     if text.len() > MAX_TEMPLATE {
         return Err(Bad::TooLarge(format!("the template has {} bytes; the limit is {MAX_TEMPLATE}", text.len())));
     }
-    // Each open `range`: its pipeline and the nodes of its body so far.
-    let mut stack: Vec<(Pipe, Vec<Node>)> = Vec::new();
-    let mut top: Vec<Node> = Vec::new();
+    let mut stack = Stack::default();
     let mut rest = text;
     let mut trim_next = false;
     loop {
@@ -100,7 +145,7 @@ pub fn parse(text: &str) -> Result<Vec<Node>, Bad> {
         let mut lit = if trim_next { lit.trim_start() } else { lit };
         let after = match action {
             None => {
-                push(&mut stack, &mut top, Node::Text(lit.to_string()));
+                stack.push(Node::Text(lit.to_string()));
                 break;
             }
             Some(a) => a,
@@ -109,7 +154,7 @@ pub fn parse(text: &str) -> Result<Vec<Node>, Bad> {
         if trim_left {
             lit = lit.trim_end();
         }
-        push(&mut stack, &mut top, Node::Text(lit.to_string()));
+        stack.push(Node::Text(lit.to_string()));
         let body_at = if trim_left { 1 } else { 0 };
         let end = close_of(&after[body_at..]).ok_or(Bad::Unterminated)? + body_at;
         let mut inner = &after[body_at..end];
@@ -128,46 +173,48 @@ pub fn parse(text: &str) -> Result<Vec<Node>, Bad> {
             continue;
         }
         let toks = lex(inner, &src)?;
+        let open = |stack: &mut Stack, kind: Kind, toks: &[Tok], chained: bool| {
+            if stack.depth() + 1 > MAX_DEPTH {
+                return Err(Bad::TooDeep(MAX_DEPTH));
+            }
+            let pipe = pipeline(toks, &src, stack.depth() + 1)?;
+            stack.open(kind, pipe, chained);
+            Ok(())
+        };
         match toks.first() {
-            Some(Tok::Word(w)) if w == "range" => {
-                if stack.len() + 1 > MAX_DEPTH {
-                    return Err(Bad::TooDeep(MAX_DEPTH));
+            Some(Tok::Word(w)) if let Some(kind) = Kind::of(w) => open(&mut stack, kind, &toks[1..], false)?,
+            Some(Tok::Word(w)) if w == "else" => {
+                stack.other(&src)?;
+                match (toks.get(1), stack.kind()) {
+                    (None, _) => {}
+                    (Some(Tok::Word(w)), Some(kind)) if Kind::of(w) == Some(kind) && kind != Kind::Range => {
+                        open(&mut stack, kind, &toks[2..], true)?;
+                    }
+                    _ => {
+                        return Err(parse_bad(
+                            &src,
+                            "`else` takes nothing after it, or `if` and a pipeline in an `if`, or `with` and a \
+                             pipeline in a `with`",
+                        ));
+                    }
                 }
-                let pipe = pipeline(&toks[1..], &src, stack.len() + 1)?;
-                stack.push((pipe, Vec::new()));
             }
             Some(Tok::Word(w)) if w == "end" => {
                 if toks.len() > 1 {
                     return Err(parse_bad(&src, "`end` takes nothing after it"));
                 }
-                let Some((pipe, body)) = stack.pop() else {
-                    return Err(parse_bad(&src, "an `end` with no `range` before it"));
-                };
-                push(&mut stack, &mut top, Node::Range(pipe, body));
+                stack.end(&src)?;
             }
             _ => {
-                let pipe = pipeline(&toks, &src, stack.len())?;
-                push(&mut stack, &mut top, Node::Action(pipe));
+                let pipe = pipeline(&toks, &src, stack.depth())?;
+                stack.push(Node::Action(pipe));
             }
         }
     }
-    if let Some((pipe, _)) = stack.last() {
-        return Err(parse_bad(&pipe.src, "the `range` has no `{{end}}`"));
-    }
-    Ok(top)
+    stack.finish()
 }
 
-fn push(stack: &mut [(Pipe, Vec<Node>)], top: &mut Vec<Node>, n: Node) {
-    if matches!(&n, Node::Text(t) if t.is_empty()) {
-        return;
-    }
-    match stack.last_mut() {
-        Some((_, body)) => body.push(n),
-        None => top.push(n),
-    }
-}
-
-fn parse_bad(src: &str, why: &str) -> Bad {
+pub(crate) fn parse_bad(src: &str, why: &str) -> Bad {
     Bad::Parse { action: src.to_string(), why: why.to_string() }
 }
 
@@ -304,8 +351,19 @@ fn lex(s: &str, src: &str) -> Result<Vec<Tok>, Bad> {
 }
 
 /// The words of Go's language that the crate does not take.
-const REFUSED: &[&str] =
-    &["if", "else", "with", "define", "template", "block", "break", "continue", "nil", "true", "false"];
+const REFUSED: &[&str] = &["define", "template", "block", "break", "continue", "nil"];
+
+/// The words that start an action of their own.
+const KEYWORDS: &[&str] = &["range", "if", "with", "else", "end"];
+
+/// `true` or `false`.
+fn boolean(w: &str) -> Option<bool> {
+    match w {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
+}
 
 fn pipeline(toks: &[Tok], src: &str, depth: usize) -> Result<Pipe, Bad> {
     if toks.is_empty() {
@@ -343,9 +401,9 @@ fn command(toks: &[Tok], src: &str, depth: usize) -> Result<Cmd, Bad> {
     let mut i = 0;
     let func = match toks.first() {
         None => return Err(parse_bad(src, "a `|` has no command on one side")),
-        Some(Tok::Word(w)) => {
+        Some(Tok::Word(w)) if boolean(w).is_none() => {
             i = 1;
-            Some(func_of(w)?)
+            Some(func_of(w, src)?)
         }
         Some(_) => None,
     };
@@ -361,11 +419,14 @@ fn command(toks: &[Tok], src: &str, depth: usize) -> Result<Cmd, Bad> {
     }
 }
 
-fn func_of(w: &str) -> Result<Func, Bad> {
+fn func_of(w: &str, src: &str) -> Result<Func, Bad> {
     if let Some((_, f)) = FUNCS.iter().find(|(n, _)| *n == w) {
         return Ok(*f);
     }
-    if REFUSED.contains(&w) || w == "range" || w == "end" {
+    if KEYWORDS.contains(&w) {
+        return Err(parse_bad(src, &format!("`{w}` is the first word of an action, not a function")));
+    }
+    if REFUSED.contains(&w) {
         return Err(Bad::Unsupported(w.to_string()));
     }
     Err(Bad::Unsupported(format!("{w} (a function)")))
@@ -374,7 +435,7 @@ fn func_of(w: &str) -> Result<Func, Bad> {
 fn operand(toks: &[Tok], i: usize, src: &str, depth: usize) -> Result<(Arg, usize), Bad> {
     match &toks[i] {
         Tok::Field(p) => Ok((Arg::Field(p.clone()), i + 1)),
-        Tok::Str(s) => Ok((Arg::Str(s.clone()), i + 1)),
+        Tok::Str(s) => Ok((Arg::Str(serde_json::Value::String(s.clone())), i + 1)),
         Tok::Int(n) => Ok((Arg::Int(*n), i + 1)),
         Tok::Open => {
             if depth + 1 > MAX_DEPTH {
@@ -401,7 +462,8 @@ fn operand(toks: &[Tok], i: usize, src: &str, depth: usize) -> Result<(Arg, usiz
         }
         Tok::Close => Err(parse_bad(src, "a `)` has no `(`")),
         Tok::Bar => Err(parse_bad(src, "a `|` has no command on one side")),
-        Tok::Word(w) => Err(match func_of(w) {
+        Tok::Word(w) if let Some(b) = boolean(w) => Ok((Arg::Bool(b), i + 1)),
+        Tok::Word(w) => Err(match func_of(w, src) {
             Ok(_) => parse_bad(src, &format!("the function {w} is an argument here: put it in `( )`")),
             Err(e) => e,
         }),

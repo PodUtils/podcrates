@@ -1,0 +1,1 @@
+{{range .Config.Cmd}}[{{.}}]{{end}} {{join .Names ","}} {{len .Config.Labels}}

@@ -65,3 +65,76 @@ fn in_the_namespace() {
     let e = register(row, Path::new("/bin/sh"), PREFIX, true).unwrap_err();
     assert!(e.contains("is not enabled with the flag F and the interpreter /bin/sh"), "{e}");
 }
+
+/// Set in the test of the rung again as uid 65534.
+const RUNG: &str = "POD_ENTER_USERNS_BINFMT_RUNG";
+
+/// The namespace rung registers the qemu of the plan in its own user
+/// namespace before the pivot (T-1732, PodUtils/podvm#719 ask 3). The
+/// "qemu" is the static busybox of the image, and the foreign program is
+/// `/x/echo`: the ELF header of a foreign row and nothing else. With the
+/// flags `POF` the kernel gives busybox `/x/echo` as its first argument,
+/// and busybox runs its applet `echo`. With no registration the exec of
+/// `/x/echo` fails with `ENOEXEC`. As root, the test runs as the host root
+/// (the rung makes a user namespace for the registration), then again as
+/// uid 65534; as another user, as this user. The host's instance gets no
+/// registration.
+pub fn rung(test: &str) {
+    if let Some(root) = std::env::var_os(RUNG) {
+        return through_the_rung(Path::new(&root));
+    }
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let bb = match busybox() {
+        Ok(bb) => bb,
+        Err(why) => return skip_line(&format!("no static busybox: {why}")),
+    };
+    let root = image(&bb, "binfmt-rung");
+    fs::create_dir_all(root.join("x")).unwrap();
+    fs::set_permissions(root.join("x"), fs::Permissions::from_mode(0o755)).unwrap();
+    let mut head = foreign().magic.to_vec();
+    head.resize(64, 0);
+    fs::write(root.join("x/echo"), &head).unwrap();
+    fs::set_permissions(root.join("x/echo"), fs::Permissions::from_mode(0o755)).unwrap();
+    through_the_rung(&root);
+    if nobody::is_root() {
+        let args = [test, "--exact", "--nocapture", "--test-threads=1"];
+        let code = nobody::again(&args, &[(RUNG, root.to_str().unwrap())]);
+        let _ = fs::remove_dir_all(&root);
+        match code {
+            Ok(code) => assert_eq!(code, 0, "the registration of the rung as uid 65534 failed"),
+            Err(why) => return skip_line(&why),
+        }
+    }
+    let _ = fs::remove_dir_all(&root);
+    let name = format!("{}-qemu-{}", Names::DEFAULT.product, foreign().qemu);
+    assert!(!Path::new(BINFMT_DIR).join(&name).exists(), "the registration {name} is in the host's instance");
+}
+
+fn through_the_rung(root: &Path) {
+    if !nobody::is_root() && pod_testkit::host::userns().is_err() {
+        return skip_line("the kernel gives this caller no user namespace for the rung");
+    }
+    let dir = RootDir::open(root.to_str().unwrap()).unwrap();
+    let qemu = pod_enter::Qemu { arch: *foreign(), interpreter: root.join("bin/busybox") };
+    let script = "out=$(/x/echo hello) || exit 3; test \"$out\" = '/x/echo hello' || exit 4";
+    let mut p = plan(script, None);
+    p.qemu = Some(qemu.clone());
+    let mut err = Vec::new();
+    let code = run_namespace(&dir, &p, &mut err);
+    let err = String::from_utf8_lossy(&err);
+    if let Err(e) = &code
+        && e.to_string().contains("mount -t binfmt_misc")
+    {
+        return skip_line(&format!("the kernel gives this user namespace no binfmt_misc instance: {e}"));
+    }
+    assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "the foreign program through the qemu of the plan: {err}");
+    assert!(!err.contains("entered chroot instead"), "{err}");
+    // With no qemu the same program does not run.
+    let mut err = Vec::new();
+    let code = run_namespace(&dir, &plan(script, None), &mut err);
+    assert_ne!(code.ok(), Some(0), "the foreign program ran with no qemu");
+    // The chroot rung refuses the plan before the fork.
+    let mut err = Vec::new();
+    let e = pod_enter::run(&dir, &p, &mut err).unwrap_err().to_string();
+    assert!(e.contains("needs the namespace rung"), "{e}");
+}

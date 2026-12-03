@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1215 entries: 174 open, 32 partial, 8 blocked, 1001 done.**
+**1216 entries: 171 open, 32 partial, 8 blocked, 1005 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 532 | 622 |
-| P3 | 95 | 12 | 3 | 188 | 298 |
-| **All** | 174 | 32 | 8 | 1001 | 1215 |
+| P3 | 92 | 12 | 3 | 192 | 299 |
+| **All** | 171 | 32 | 8 | 1005 | 1216 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1219,7 +1219,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1720](upkeep.md) | P2 | M | M5 | chore | open | Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5 |
 | [T-1730](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `binfmt::find_for_header` in a named directory, and `machine_for` tells ppc64 from ppc64le (PodUtils/podvm#719, ask 1) |
 | [T-1731](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: `binfmt::arch` (one table of the foreign architectures) and `binfmt::register` in a user namespace of the caller (PodUtils/podvm#719, ask 2) |
-| [T-1732](podvm.md) | P3 | M | M6 | feature | open | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
+| [T-1732](podvm.md) | P3 | M | M6 | feature | done | `pod-enter`: the namespace rung registers the qemu of a foreign image after its user namespace and before the chroot (PodUtils/podvm#719, ask 3) |
 | [T-1733](fleet.md) | P1 | S | M8 | feature | done | `pod-actions-workflow`: an error of evaluation of one job ends that job with a reason, not the run (PodUtils/podrunner#383) |
 | [T-1734](foundation.md) | P1 | M | M5 | chore | done | a second blind trial of the test machines: large transfers, cut lanes, expiry and the other failures of unattended work |
 | [T-1735](foundation.md) | P2 | S | M5 | feature | done | `scripts/test-machine.sh`: the fields of spec 2 and the reply block of #279 |
@@ -1254,11 +1254,12 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1900](transport.md) | P3 | S | M1 | defect | done | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |
 | [T-1905](podvm.md) | P3 | S | M6 | feature | done | A release of podcrates carries gVisor's `runsc` and `gvisor-bin/` as a mirror of the pinned fetch |
 | [T-1906](podvm.md) | P3 | M | M6 | feature | done | `pod-release`: the pinned fetch of a tool does not resume a broken download |
-| [T-1910](podvm.md) | P3 | S | M6 | chore | open | `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/` |
-| [T-1911](podvm.md) | P3 | M | M6 | defect | open | `pod-gotmpl`: the evaluator copies the value of each field it reads |
-| [T-1912](podvm.md) | P3 | M | M6 | feature | open | `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part) |
+| [T-1910](podvm.md) | P3 | S | M6 | chore | done | `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/` |
+| [T-1911](podvm.md) | P3 | M | M6 | defect | done | `pod-gotmpl`: the evaluator copies the value of each field it reads |
+| [T-1912](podvm.md) | P3 | M | M6 | feature | done | `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part) |
 | [T-1915](services.md) | P3 | S | M5 | chore | done | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
 | [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
+| [T-1925](podvm.md) | P3 | S | M6 | feature | open | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |
 | [T-1930](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
 | [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |

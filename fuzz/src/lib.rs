@@ -109,6 +109,7 @@ pub const TARGETS: &[(&str, Target)] = &[
     ("tpm_response", targets::tpm_response),
     ("tpm_keyfile", targets::tpm_keyfile),
     ("relay_bearer", targets::relay_bearer),
+    ("gotmpl_template", targets::gotmpl_template),
 ];
 
 /// Whether `text` is safe on one line of a terminal, as

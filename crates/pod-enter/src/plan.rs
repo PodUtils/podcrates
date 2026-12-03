@@ -109,6 +109,15 @@ pub struct Plan {
     /// does not fall back to chroot with it: the payload never runs on a
     /// writable root.
     pub read_only_root: bool,
+    /// The qemu-user of a foreign image on the namespace rung
+    /// ([`crate::Qemu`]): the child registers it in the `binfmt_misc`
+    /// instance of its user namespace as `PRODUCT-qemu-NAME`, with the
+    /// flags `POF`, after the user namespace and before the pivot. A caller
+    /// in the initial user namespace gets a user namespace of the rung for
+    /// it. A join of a run registers nothing: the instance of the run holds
+    /// the registration. Each other entry refuses the plan, and the
+    /// namespace rung does not fall back to chroot with it.
+    pub qemu: Option<crate::Qemu>,
 }
 
 /// One volume of the namespace rung: a recursive bind of the host path

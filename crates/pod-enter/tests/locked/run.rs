@@ -94,6 +94,7 @@ pub fn bare(ops: &[String], pid: bool, read_only_root: bool) -> Plan {
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root,
+        qemu: None,
     }
 }
 

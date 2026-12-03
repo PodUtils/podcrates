@@ -65,6 +65,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
+        qemu: None,
     }
 }
 

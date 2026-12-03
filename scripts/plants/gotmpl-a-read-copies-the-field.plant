@@ -1,0 +1,7 @@
+# A read of a field at the root copies its value, so the time of a render
+# is the steps times the size of the data (T-1911).
+ENTRY=T-1911
+GROUP=gotmpl
+EXPECT='700 reads of a list of 200000 took'
+RUN='cargo test -p pod-gotmpl --lib many_reads_of_a_large_field_copy_nothing'
+LIMIT=900

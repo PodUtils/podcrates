@@ -108,6 +108,7 @@ pub(crate) fn spawn_with(
     };
     if let Some(entry) = entry {
         crate::uts::refuse_without_namespace(plan, entry)?;
+        crate::ns_binfmt::refuse_without_namespace(plan, ns.as_ref(), entry)?;
     }
     let pid_ns = crate::ns_pid::Pid::of(plan, ns.as_ref(), entry)?;
     let shown = crate::title::Shown::of(plan, &pid_ns)?;
@@ -470,6 +471,7 @@ pub(crate) fn spawn_with(
     // refused read-only root.
     if let Some(e) = crate::ns_volume::failure(plan, buf[0], errno, buf[3])
         .or_else(|| crate::ns_root::failure(buf[0], errno, buf[3]))
+        .or_else(|| crate::ns_binfmt::failure(ns, buf[0], errno, buf[3]))
     {
         return Err(e);
     }

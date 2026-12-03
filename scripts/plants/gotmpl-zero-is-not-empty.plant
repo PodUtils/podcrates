@@ -1,0 +1,7 @@
+# `if` and `with` take a zero as a value that is not empty, against the
+# rules of truth of Go (T-1912).
+ENTRY=T-1912
+GROUP=gotmpl
+EXPECT='the_blocks_follow_the_rules_of_go'
+RUN='cargo test -p pod-gotmpl --lib the_blocks_follow_the_rules_of_go'
+LIMIT=900
