@@ -46,7 +46,7 @@ channel defends against.
 | `person` | `Gate` (`new`, `with_times`, `times`, `standing`, `cross`), `Times` (`DEFAULT`), `Question`, `Answer`, `Asker`, `Pass`, `By` |
 | `net` | `Docs` (`held`, `shares_with`, `take`), `Held` (`newer_than`), `OFFER` |
 | `legs` | `token`, `digest`, `hex`, `unhex`, `offered`, `frame`, `Frames`, `WINDOW`, `LIFE_MS`, `OFFER`; `Leases` (`attach`, `issue`, `restore`, `spent`, `held`), `Lease` (`seed`, `hand_over`); `during`, `current`, `Taker` (`give`, `holds`, `pick`, `upgraded`, `refused`, `token_at`), `Pick` |
-| `hold` | `Holds` (`holding`, `move_out`, `len`, `is_empty`), `Hold` (`is_asked`), `held`, `current`, `resume`, `HOLD_LIMIT`; `ChannelState` (`encode`, `decode`), `state::{split, transport_of, VERSION}` |
+| `hold` | `Holds` (`holding`, `move_out`, `take_with`, `len`, `is_empty`), `Hold` (`is_asked`), `held`, `current`, `resume`, `HOLD_LIMIT`; `Socket`, `Taker`, `tcp`, `unprefixed` (the socket of a target at a move); `ChannelState` (`encode`, `decode`), `state::{split, transport_of, VERSION}` |
 | `fuzzing` | feature `fuzzing`: `take_frames`, `verdict`, `verdict_body`, `net_part`, `net_bytes`, `proof`, `Proof`, `Answer`, `records` (the records of one end of an exporter of fixed keys) |
 
 Each `Error` converts to a `pod_core::Failure` of the stage `Session`,
@@ -265,7 +265,7 @@ task, the mark of a granted target, the taker of an operator's tokens).
 | Where the lines of the carry's waits go | `Node::events`; the operator: `told` of `operator_told`; a channel of the caller's own: `Channel::with_events` |
 | The node's person: who answers, and the times | `Node::gate`: `Gate::new(asker)` or `Gate::with_times(asker, Times)` |
 | The net's documents | `Node::docs`; the operator: the argument `docs` of `operator_told` and of `initiate_with` (`respond_with` for a node of the caller's own) |
-| The holds of a node's channels for a handover | `Node::holds` (one `Holds` for each node, which its roads share); `Holds::holding(task)` where the channel's task starts; `Holds::move_out` to `Keeper::hand_over_with` of `pod-session` |
+| The holds of a node's channels for a handover | `Node::holds` (one `Holds` for each node, which its roads share); `Holds::holding(task)` where the channel's task starts; `Holds::move_out` to `Keeper::hand_over_with` of `pod-session`; `Holds::take_with(taker)` for a target of another crate (`pod_relay::reverse::tcp::socket` for a `Prefixed<pod_proxy::Stream>`); a tokio `TcpStream`, plain or `Prefixed`, moves with no taker |
 | The tokens of one leg | `Node::leases`: `Leases::attach(frames)` with the node's socket to its role |
 | The operator's taker of the tokens | `legs::during(session)` around the session |
 | The records: padding, the rekey, the resume | `record::Settings` (`Settings::DEFAULT`), to `Exporter::records` |

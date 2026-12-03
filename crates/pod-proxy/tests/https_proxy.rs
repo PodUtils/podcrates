@@ -15,6 +15,7 @@ use pod_egress::standin::via::{Mode, Plan, Stand};
 use pod_egress::standin::{BANNER, Echo};
 use pod_proxy::resolve::System;
 use pod_proxy::{DialError, Dialer, Environment, ProxyChoice, ProxyKind, Settings, Stream};
+use pod_testkit::echo;
 use pod_tls::{Context, TlsRoots, Trust, Words};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -81,19 +82,6 @@ fn via(name: &str, port: u16) -> ProxyChoice {
     ProxyChoice::Via(pod_proxy::Proxy::parse(&url(name, port)).expect("an https proxy URL"))
 }
 
-/// The version line, then `sent` back, through `io`.
-async fn carries(io: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin), sent: &[u8]) {
-    let mut banner = vec![0u8; BANNER.len()];
-    let mut back = vec![0u8; sent.len()];
-    let both = async {
-        io.read_exact(&mut banner).await.unwrap();
-        io.write_all(sent).await.unwrap();
-        io.read_exact(&mut back).await.unwrap();
-    };
-    tokio::time::timeout(LIMIT, both).await.expect("the bytes within the limit");
-    assert_eq!((banner.as_slice(), back.as_slice()), (BANNER, sent));
-}
-
 /// A dial through the proxy is a tunnel to the target inside TLS, with the
 /// Basic of the URL; `stream` gives the TLS stream, and `tcp`, which takes
 /// plain TCP only, says why it refuses.
@@ -106,14 +94,14 @@ async fn a_dial_through_an_https_proxy_carries_the_target() {
     assert!(dialer.names_inside());
     let target = Target::new("127.0.0.1", echo.port);
     let mut io = dialer.dial(&target, tokio::time::Instant::now() + LIMIT).await.unwrap_or_else(|e| panic!("{e}")).io;
-    carries(&mut io, b"through the https proxy").await;
+    echo::carries(&mut io, BANNER, b"through the https proxy", LIMIT).await;
     let connects = stand.seen.connects();
     assert_eq!(connects.len(), 1, "{connects:?}");
     assert_eq!((connects[0].version, connects[0].target.clone()), ("HTTP/1.1", format!("127.0.0.1:{}", echo.port)));
     assert_eq!(connects[0].authorization.as_deref(), Some(basic().as_str()));
     let (mut stream, _) = dialer.stream("127.0.0.1", echo.port, LIMIT).await.expect("a stream");
     assert!(matches!(stream, Stream::Tls(_)) && stream.tcp().is_none() && stream.peer_addr().is_some());
-    carries(&mut stream, b"a stream of TLS").await;
+    echo::carries(&mut stream, BANNER, b"a stream of TLS", LIMIT).await;
     let refused = dialer.tcp("127.0.0.1", echo.port, LIMIT).await.expect_err("plain TCP only");
     assert!(refused.to_string().contains("is reached over TLS (https://), and this caller takes a plain TCP"));
 }
@@ -194,7 +182,7 @@ async fn the_basic_of_an_https_proxy_goes_inside_the_tls_only() {
         assert!(!text.contains(&secret), "the Basic went in cleartext: {secret:?} is in the bytes to the proxy");
     }
     assert_eq!(clear.first(), Some(&0x16), "the first byte to the proxy starts no TLS handshake");
-    carries(&mut dialed.unwrap_or_else(|e| panic!("{e}")).io, b"inside").await;
+    echo::carries(&mut dialed.unwrap_or_else(|e| panic!("{e}")).io, BANNER, b"inside", LIMIT).await;
     assert_eq!(stand.seen.connects()[0].authorization.as_deref(), Some(basic().as_str()));
 }
 
@@ -214,7 +202,7 @@ async fn https_proxy_of_the_environment_is_an_https_proxy() {
     assert_eq!(dialer.label(), format!("https://{NAME}:{} of HTTPS_PROXY", stand.port));
     let target = Target::new("127.0.0.1", echo.port);
     let mut io = dialer.dial(&target, tokio::time::Instant::now() + LIMIT).await.unwrap_or_else(|e| panic!("{e}")).io;
-    carries(&mut io, b"from the environment").await;
+    echo::carries(&mut io, BANNER, b"from the environment", LIMIT).await;
 }
 
 /// The blocking face gives the TLS stream on the standard socket, with each

@@ -22,6 +22,8 @@
 //!   the check of a dynamic one (Linux only).
 //! * `os` (Unix and Windows): the codes and the words of the errors of
 //!   the system that a test makes, for each system.
+//! * [`echo`] (feature `echo`): the check of a stream to a target that
+//!   writes a banner, then echoes.
 //! * [`tamper`]: one changed bit of a file, for the test of a check that
 //!   must refuse it.
 //! * [`schema`] (feature `schema`): the file of a JSON Schema of `schemas/`
@@ -49,6 +51,8 @@
 //! wire. `pod-job` has no pod dependency and does not dev-depend on the kit.
 
 pub mod alloc;
+#[cfg(feature = "echo")]
+pub mod echo;
 #[cfg(target_os = "linux")]
 pub mod elf;
 #[cfg(any(feature = "github", feature = "githome"))]

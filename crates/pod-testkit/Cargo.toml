@@ -18,6 +18,9 @@ masque = ["dep:tokio", "dep:h2", "dep:http", "dep:bytes"]
 # An address where each TCP connect is refused, held by a bound socket that
 # does not listen (src/refused.rs), on tokio's TcpSocket.
 refused = ["dep:tokio", "tokio/net"]
+# The check of a stream to a target that writes a banner, then echoes
+# (src/echo.rs), on tokio.
+echo = ["dep:tokio", "tokio/io-util", "tokio/time"]
 # The fake GitHub of a consumer's CI (src/github.rs) and its binary
 # pod-fake-github: the App, the JIT configuration, the `workflow_job`
 # webhooks and the runner broker, on the HTTP stand-in.

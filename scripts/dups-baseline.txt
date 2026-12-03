@@ -24,7 +24,6 @@ clone:e19da24559ee654c  T-917: crates/pod-relay/src/h2_road.rs parse and its cop
 test-clone:01aa52b06359aeea  T-918: crates/pod-core/tests/files.rs scratch and its copies
 test-clone:0b992bf3d297ec13  T-918: crates/pod-relay/tests/mailbox_harness/mod.rs way and its copies
 test-clone:557474c908957248  T-918: crates/pod-gsr/tests/blocking.rs dial and its copies
-test-clone:3fb322115f48009b  T-918: crates/pod-proxy/tests/https_proxy.rs carries and its copies
 test-clone:0ebb92df39a6a012  T-918: crates/pod-e2e/tests/session_handover.rs client_session and its copies
 test-clone:16f54722f58f7f6b  T-918: crates/pod-link/tests/h2.rs a_silent_listener_ends_the_dial_at_its_time_limit and its copies
 test-clone:190dd0eef5b53639  T-918: crates/pod-tls/tests/no_permissive_verifier.rs rust_files and its copies

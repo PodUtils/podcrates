@@ -10,8 +10,14 @@
 //!
 //! The holds of a node are a value of the caller ([`Holds`], in
 //! [`crate::ends::Node::holds`]), not a process registry.
+//!
+//! The channel keeps its target whole while it runs. Only a move takes the
+//! socket out of it: a tokio `TcpStream` or a `Prefixed` one here, and each
+//! other kind by a [`Taker`] of the crate that knows it
+//! ([`Holds::take_with`]).
 
 mod resume;
+mod socket;
 pub mod state;
 
 use std::any::Any;
@@ -22,7 +28,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, DuplexStream};
-use tokio::net::TcpStream;
 use tokio::sync::{Notify, oneshot};
 
 use crate::Error;
@@ -32,6 +37,7 @@ use pod_identity::PublicKey;
 use pod_session::SessionId;
 use pod_session::handover::{Moved, Moving};
 pub use resume::resume;
+pub use socket::{Socket, Taker, tcp, unprefixed};
 pub use state::ChannelState;
 
 /// How long a channel has to stop between two messages: its write to the
@@ -96,6 +102,8 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 #[derive(Default)]
 pub struct Holds {
     by_id: Mutex<HashMap<SessionId, Arc<Hold>>>,
+    /// The takers of the targets of other crates, in their order.
+    takers: Mutex<Vec<Taker>>,
 }
 
 impl Holds {
@@ -104,6 +112,31 @@ impl Holds {
         let hold = Arc::new(Hold::default());
         lock(&self.by_id).insert(id, hold.clone());
         hold
+    }
+
+    /// `taker` takes the socket out of each target of its kind at a move
+    /// ([`Holds::move_out`]), after the takers before it. A taker given
+    /// again stays one.
+    pub fn take_with(&self, taker: Taker) {
+        let mut takers = lock(&self.takers);
+        if !takers.iter().any(|had| std::ptr::fn_addr_eq(*had, taker)) {
+            takers.push(taker);
+        }
+    }
+
+    /// The socket of `target`, for the next binary: this crate's taker
+    /// first, then each one given.
+    fn socket_of(&self, target: Box<dyn Any + Send>) -> Result<std::net::TcpStream, String> {
+        let takers = lock(&self.takers).clone();
+        let mut target = target;
+        for taker in std::iter::once(socket::own as Taker).chain(takers) {
+            match taker(target) {
+                Socket::Moved(socket) => return Ok(socket),
+                Socket::Refused(why) => return Err(why),
+                Socket::Other(other) => target = other,
+            }
+        }
+        Err(socket::NO_TAKER.to_string())
     }
 
     /// How many channels hold now.
@@ -135,9 +168,10 @@ impl Holds {
     }
 
     /// The move of the layer's side of a session's pipe to its channel: the
-    /// channel stops between two messages, and moves with its TCP target.
-    /// One that runs no channel of these holds (a pipe that copies a target
-    /// as it is) does not. The orphan rule keeps pod-session's `Movable`
+    /// channel stops between two messages, and moves with the socket of its
+    /// target, which a taker gives ([`Holds::take_with`]). One that runs no
+    /// channel of these holds (a pipe that copies a target as it is), and
+    /// one whose target has no socket that can move, do not. The orphan rule keeps pod-session's `Movable`
     /// from tokio's `DuplexStream`: the caller gives this function to
     /// `Keeper::hand_over_with`, or to a `Movable` of its own.
     pub fn move_out(self: &Arc<Self>, pipe: DuplexStream, id: SessionId) -> Moving {
@@ -168,8 +202,7 @@ impl Holds {
             // What the channel wrote before its answer came.
             drain(&mut pipe, &mut to_layer).await;
             state.to_layer = to_layer;
-            let tcp = target.downcast::<TcpStream>().map_err(|_| "its target is no TCP connection".to_string())?;
-            let socket = tcp.into_std().map_err(|e| format!("its connection to the target: {e}"))?;
+            let socket = holds.socket_of(target)?;
             Ok(Moved { socket, channel: Some(state.encode()) })
         })
     }
