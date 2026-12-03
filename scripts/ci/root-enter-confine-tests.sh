@@ -15,7 +15,9 @@
 # pass by a skip. The path of host root of tests/locked.rs starts uid 65534
 # in a user namespace: Ubuntu keeps it out with
 # kernel.apparmor_restrict_unprivileged_userns=1, as scripts/ci/userns-tests.sh
-# says, so the script turns that off first (T-1736).
+# says, so the script turns that off first (T-1736). The tests of the qemu
+# of tests/userns.rs run as root too: the path of host root of the rung of
+# a qemu (T-1732) and its identity map (T-1925) do not run as another user.
 #
 #   sh scripts/ci/root-enter-confine-tests.sh
 set -eu
@@ -30,13 +32,18 @@ fi
 bins=$(mktemp -d)
 trap 'rm -rf "$bins"' EXIT
 chmod 755 "$bins"
-for t in confine overlay_root hostname exec_refused locked; do
+for t in confine overlay_root hostname exec_refused locked userns; do
     bin=$(cargo test --locked -p pod-enter --all-features --test "$t" --no-run 2>&1 |
         sed -n "s/.*Executable tests\/$t\.rs (\(.*\))\$/\1/p" | tail -1)
     [ -n "$bin" ] && [ -x "$bin" ] || { echo "root-enter-confine-tests: no test binary of tests/$t.rs" >&2; exit 1; }
     cp "$bin" "$bins/$t"
     chmod 755 "$bins/$t"
-    out=$(as_root "$bins/$t" --nocapture 2>&1) || { printf '%s\n' "$out"; exit 1; }
+    # sudo clears the environment: the busybox of the image goes through env.
+    set -- env
+    [ -z "${PODVM_T486_BUSYBOX:-}" ] || set -- env "PODVM_T486_BUSYBOX=$PODVM_T486_BUSYBOX"
+    [ "$t" != userns ] || set -- "$@" "$bins/$t" qemu --test-threads=1
+    [ "$t" = userns ] || set -- "$@" "$bins/$t"
+    out=$(as_root "$@" --nocapture 2>&1) || { printf '%s\n' "$out"; exit 1; }
     printf '%s\n' "$out"
     if printf '%s\n' "$out" | grep -q '^skipping\|^SKIP:'; then
         echo "root-enter-confine-tests: a test of tests/$t.rs skipped as root" >&2

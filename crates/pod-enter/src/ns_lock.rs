@@ -171,7 +171,8 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     // initial one; host root keeps its ids (T-791).
     if let Some(ids) = nested_ids(ids, euid, || read("uid_map"))? {
         let maps = Maps::of_caller_inside(ids);
-        let nested = Nested { child: Some(maps), fork: false, parent_lines: None, mount: own, host_root: false, ids: true };
+        let nested =
+            Nested { child: Some(maps), fork: false, parent_lines: None, mount: own, host_root: false, ids: true };
         return Ok(Some(nested));
     }
     if !own {
