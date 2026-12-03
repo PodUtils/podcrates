@@ -105,22 +105,20 @@ pub struct Exact {
 }
 
 impl Exact {
-    /// A head of at most `max` bytes.
+    /// A head of at most `max` bytes, its empty line with them.
     pub fn new(max: usize) -> Exact {
         Exact { head: Vec::with_capacity(128.min(max)), max }
     }
 
     /// Add `byte`: true at the end of the head; an error past `max` bytes.
     pub fn push(&mut self, byte: u8) -> io::Result<bool> {
-        self.head.push(byte);
-        if self.head.ends_with(b"\r\n\r\n") {
-            return Ok(true);
-        }
-        if self.head.len() > self.max {
+        // The length first: a byte past `max` is refused also when it ends the head.
+        if self.head.len() >= self.max {
             let why = format!("no end of headers within {} bytes", self.max);
             return Err(io::Error::new(io::ErrorKind::InvalidData, why));
         }
-        Ok(false)
+        self.head.push(byte);
+        Ok(self.head.ends_with(b"\r\n\r\n"))
     }
 
     /// The error of a stream that ended before the head did.
