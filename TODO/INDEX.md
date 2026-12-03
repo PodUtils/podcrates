@@ -1347,3 +1347,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
 | [T-2180](relay.md) | P2 | S | M2 | defect | open | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
+| [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |

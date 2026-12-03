@@ -5369,6 +5369,36 @@ cargo test -p pod-core --all-features deny
 cargo test -p pod-broker --all-features
 ```
 
+# T-2220: `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it
+
+**Source:** T-2041 (a finding of its move: `codegraph.py similar` gives the two nets as twins).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_warp::rules::matcher::Net` reads `ADDR/PREFIX` and tells whether a net holds an address, as `pod_core::deny::Net` does. The two copies differ: the copy of `pod-warp` takes an address in brackets, keeps the bits after the prefix, holds an IPv4-mapped address as its IPv4 address, and has public fields and `Display`. A fix of one copy does not go to the other. `pod-warp` could not take the net of `pod-broker`; T-2041 moves it to `pod-core`.
+
+## Premise
+
+- Read: `crates/pod-warp/src/rules/matcher.rs:133` says "pub struct Net {" (with `in_cidr` and `load_nets` in the same file); `crates/pod-core/src/deny/net.rs:10` says "pub struct Net {".
+- Not measured: the users of `pod_warp::rules::Net` in podnet (`warp proxy --rules`).
+
+## Approach
+
+1. Give `pod_core::deny::Net` the reads `addr()` and `prefix()` and `Display` (`ADDR/PREFIX`).
+2. `pod-warp` reads a `cidr` rule with it: the brackets are taken away before, and the error becomes a `Failure` of the stage `Warp`. `RuleMatch::matches` keeps its read of an IPv4-mapped address (`to_canonical`). `pod_warp::rules::Net` becomes a re-export; `in_cidr` uses the net or goes.
+3. The tests of the rules of `pod-warp` pass with no change.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features rules
+```
+
 # T-2160: the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open
 
 **Source:** T-2058 (a finding of its sweep).
@@ -5385,12 +5415,13 @@ T-2058 makes each reader of `pod_core::files` open with no wait and check the op
 ## Premise
 
 - Read: `crates/pod-relay/src/grant/mod.rs:88` says "let meta = std::fs::metadata(path)" (a check of the path, then a second open); `crates/pod-cloudflare/src/config.rs:80` says "std::fs::read_to_string(path)"; `crates/pod-oci/src/credentials.rs:164` says "std::fs::read_to_string(path)".
+- Read: `crates/pod-core/src/deny/mod.rs:151` (`DenyList::read`, the deny file of a host, moved from `pod-broker` by T-2041) says "let size = std::fs::metadata(path)" and then opens the path again with `read_to_string`: the same check of the path and second open as `grant::read_file`.
 - Not measured: the hang of each (a test with `mkfifo` gives it).
 
 ## Approach
 
 1. A secret file (the credentials of `pod-cloudflare` and of `pod-oci`) takes `pod_core::files::read_secret`, or `read_own_bytes` when others may read it.
-2. A public file that a user names (a grant, a config) takes one public reader of `pod-core` that opens with no wait, checks the open file and reads up to a bound; search for it first (`codegraph.py similar`).
+2. A public file that a user names (a grant, a config, the deny file of `DenyList::read`) takes one public reader of `pod-core` that opens with no wait, checks the open file and reads up to a bound; search for it first (`codegraph.py similar`).
 3. Tests: a FIFO with no writer at each path is refused under a time limit.
 
 ## Prove

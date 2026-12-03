@@ -1,0 +1,8 @@
+# pod-core: the mode of the nets that carry IPv4 has no net 64:ff9b::/96, so
+# a NAT64 address of the well-known prefix is let through; the table test of
+# the mode must fail.
+ENTRY=T-2041
+GROUP=core
+EXPECT='test the_nets_that_carry_an_ipv4_address_are_denied_whole \.\.\. FAILED'
+RUN='cargo test -p pod-core --all-features --test deny'
+LIMIT=900
