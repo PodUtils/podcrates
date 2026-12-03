@@ -8354,7 +8354,7 @@ frame, then an id on a link frame, then the length; `on_data` in
 stream that never existed, then `DATA` after `CLOSE`, then the window of
 the stream. (2) The rule of the timers: the keepalive fires at the first
 moment where `now >= last_heard + dead_after`
-(`crates/pod-link/src/link.rs:254` says "if now >= dead {"). No text says
+(`crates/pod-link/src/link.rs:260` says "if now >= dead {"). No text says
 which rules are normative, and no test holds the README to the
 constants. The study found that a reader of the README takes the wrong
 model: it looked for a varint and a "bad reset code", and `pod-link` has
@@ -8748,7 +8748,7 @@ gate.
 
 The data path of a link allocates a `Vec` for each `DATA` frame at each
 end, and copies each byte six times inside the crate.
-`crates/pod-link/src/stream.rs:135` says
+`crates/pod-link/src/stream.rs:136` says
 "self.push_out(Frame::Data(id, bytes[..n].to_vec()));"; the writer then
 encodes the frame into its batch. At the reader, the bytes of the
 carrier go into the decoder's buffer (`Decoder::push`), the decoder
@@ -14178,7 +14178,7 @@ The plant `relay-t1969-queue-in-large-frames` is caught.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14200,6 +14200,30 @@ The writer of a link (`write_loop`, `State::take_batch`) writes each waiting fra
 ```sh
 cargo test -p pod-link --all-features linger
 ```
+
+## Done
+
+2026-12-03, commit 22733057 (call C1101). `pod_link::Settings::linger`
+(0, the default, to `MAX_LINGER`, 1 s; over it is `SettingsError::Linger`).
+The writer holds the `DATA` frames that wait at most `linger` after the
+first of them (`Batch::Hold`, `src/linger.rs`). A full batch (64 KiB), a
+frame other than `DATA` (`OPEN`, `CLOSE`, `RESET`, `GOAWAY`) and a writer
+that waits for credit or room send at once; `WINDOW`, `PING` and `PONG` go
+at once and alone. A `flush` of a stream does not end the wait (C1101). With
+0 the writer reads no clock and takes the path of before. The wire does not
+change; `crates/pod-link/WIRE.md`, "Settings", has the row, and
+`tests/wire_doc.rs` checks it. Tests: `tests/linger.rs`
+(`a_linger_puts_small_writes_into_one_write_of_the_carrier`, on a paused
+clock, 1000 writes of 16 bytes: (0, 1 ms) 1001 writes to the carrier,
+(20 ms, 1 ms) 49, (20 ms, no pause) 2;
+`a_linger_ends_at_the_bound_at_the_end_of_a_stream_and_when_a_writer_waits`;
+`a_linger_over_one_second_is_a_settings_error`) and
+`linger::tests::the_queue_waits_for_data_alone_inside_the_linger`. The table
+test fails on the code before the change (1001 writes for the row of
+20 ms). The plant `link-t1966-linger-ignored` is caught.
+`cargo test -p pod-link --all-features linger`: 4 passed. The consumer:
+podnet gives `--link-linger` and sets the row of
+`the_records_of_a_thousand_small_writes` to at most 100.
 
 # T-1967: `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828)
 
@@ -14299,7 +14323,7 @@ write. Tests: `crates/pod-relay/tests/cache.rs`
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14320,6 +14344,29 @@ Before a TCP listen, `loopback::tcp_available` probes 127.0.0.1 and ::1 and repo
 ```sh
 cargo test -p pod-link --all-features listen
 ```
+
+## Done
+
+2026-12-03, commit 0604dd1c (call C1100). The probe of `available` of the
+TCP carriers (`loopback::tcp_available`) makes a TCP socket of each family
+and binds no address: a dial needs no bind, and a host that refuses a bind
+refuses only the listen. Each listen of `tcp`, `ws`, `h2`, `poll`, `quic`,
+`udp`, `dns` and `ntp` that cannot bind gives `CarrierError::bind`: the text
+`bind ADDRESS` and the error of the system. A refused bind (`PermissionDenied`)
+is `Unavailable` (69), not `Refused` (77). Tests: `tests/tcp.rs`
+(`a_listen_on_a_host_that_refuses_each_bind_names_its_address`: a seccomp
+filter on the thread of the test refuses `bind`, as the lab `bind-denied`
+does; `a_listen_on_an_address_in_use_names_that_address`),
+`carrier::tests::a_refused_listen_names_its_address_and_the_cause` and
+`loopback::tests::the_probe_of_a_listen_family_names_no_address`. The
+filter of `tests/unix_hosts.rs` moved to `tests/common/hosts.rs`
+(`refuse_on_this_thread`). The plant `link-t1973-probe-binds-the-loopback`
+(the probe binds the loopback and a refused bind is `Refused`) is caught;
+the patch of the plant `link-t1416-second-bind-error-alone` follows the new
+text of `both`. `cargo test -p pod-link --all-features listen`: each test
+passes. The
+consumer: podnet `link::listen` gets the address of the command in the
+error; the stopgap of podnet T-723 can go.
 
 # T-1974: `pod-cover`: the cover script skips an unknown key, and its faults do not name their key (PodUtils/podnet#867)
 
@@ -14523,7 +14570,7 @@ The user selects the profile; it is never measured (PROF-3). podssh can use the 
 
 ## Premise
 
-- Read: the ask; `crates/pod-session/src/pump.rs:72` says "pub const PING_EVERY: Duration = Duration::from_secs(10);" and `crates/pod-session/src/pump.rs:75` says "pub const DEAD_AFTER: Duration = Duration::from_secs(30);"; `crates/pod-link/src/settings.rs:75` says "dead_after: Duration::from_secs(30),"; `crates/pod-offline/src/hf.rs:68` says "pub const DEGRADED: DeferArq = DeferArq::new(5);".
+- Read: the ask; `crates/pod-session/src/pump.rs:72` says "pub const PING_EVERY: Duration = Duration::from_secs(10);" and `crates/pod-session/src/pump.rs:75` says "pub const DEAD_AFTER: Duration = Duration::from_secs(30);"; `crates/pod-link/src/settings.rs:86` says "dead_after: Duration::from_secs(30),"; `crates/pod-offline/src/hf.rs:68` says "pub const DEGRADED: DeferArq = DeferArq::new(5);".
 - `pod-link` does not depend on `pod-session`, and `pod-session` does not depend on `pod-link` (their `Cargo.toml`). A function in `pod-link` that returns `pod_session::Settings` adds a dependency.
 
 ## Approach

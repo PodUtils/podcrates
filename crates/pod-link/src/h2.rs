@@ -204,8 +204,8 @@ impl Carrier for H2 {
         Facts::STREAM
     }
 
-    /// The provider makes TLS 1.3 and verifies Ed25519, and a TCP socket
-    /// binds on the loopback: the host allows the family.
+    /// The provider makes TLS 1.3 and verifies Ed25519, and the host gives
+    /// a TCP socket. A listen that cannot bind names its own address.
     fn available(&self) -> Result<(), CarrierError> {
         pin::available(NAME, &self.provider)
     }

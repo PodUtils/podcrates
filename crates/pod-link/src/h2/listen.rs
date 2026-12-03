@@ -54,8 +54,7 @@ pub(super) async fn bind(h2: &H2, addr: SocketAddr) -> Result<H2Listener, Carrie
     }
     let config = peer::server_config(h2.provider.clone(), h2.identity.clone(), h2.clients.clone(), &[ALPN])
         .map_err(|e| err(CarrierErrorKind::Unavailable, e.to_string()))?;
-    let listener =
-        tokio::net::TcpListener::bind(addr).await.map_err(|e| CarrierError::io(NAME, format!("bind {addr}"), e))?;
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| CarrierError::bind(NAME, addr, e))?;
     let local = listener.local_addr().map_err(|e| CarrierError::io(NAME, format!("the address of {addr}"), e))?;
     let (out, results) = mpsc::channel(QUEUE);
     let limit = Arc::new(Semaphore::new(h2.max_handshakes));

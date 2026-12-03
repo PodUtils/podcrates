@@ -52,8 +52,7 @@ pub(super) async fn bind(tcp: &Tcp, addr: SocketAddr) -> Result<TlsListener, Car
     }
     let config = peer::server_config(tcp.provider.clone(), tcp.identity.clone(), tcp.clients.clone(), &[tcp.alpn])
         .map_err(|e| err(CarrierErrorKind::Unavailable, e.to_string()))?;
-    let listener =
-        tokio::net::TcpListener::bind(addr).await.map_err(|e| CarrierError::io(NAME, format!("bind {addr}"), e))?;
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| CarrierError::bind(NAME, addr, e))?;
     let local = listener.local_addr().map_err(|e| CarrierError::io(NAME, format!("the address of {addr}"), e))?;
     let (out, results) = mpsc::channel(QUEUE);
     let limit = Arc::new(Semaphore::new(tcp.max_handshakes));

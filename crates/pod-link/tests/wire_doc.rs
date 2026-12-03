@@ -230,6 +230,24 @@ fn settings() {
                 }
                 continue;
             }
+            "linger" => {
+                if secs(default) != Some(base.linger) {
+                    faults.push(format!("row linger: the default {default}, the crate has {:?}", base.linger));
+                }
+                let (Some(lo), Some(hi)) = (secs(low), secs(high)) else {
+                    faults.push(format!("row linger: the limits {low:?} and {high:?} are not durations"));
+                    continue;
+                };
+                for (v, ok) in [(lo, true), (hi, true), (hi + Duration::from_millis(1), false)] {
+                    if (Settings { linger: v, ..base }).check().is_ok() != ok {
+                        faults.push(format!(
+                            "row linger: check of {v:?} gives {}",
+                            if ok { "an error" } else { "no error" }
+                        ));
+                    }
+                }
+                continue;
+            }
             other => {
                 faults.push(format!("row {other}: no setting of this name"));
                 continue;
@@ -254,7 +272,7 @@ fn settings() {
         }
     }
     let want: BTreeSet<String> =
-        ["stream_window", "link_window", "max_streams", "frame_size", "keepalive", "dead_after"]
+        ["stream_window", "link_window", "max_streams", "frame_size", "keepalive", "dead_after", "linger"]
             .map(String::from)
             .into();
     if seen != want {

@@ -221,3 +221,53 @@ async fn both_ends_take_the_alpn_of_the_carrier() {
     assert_eq!(far.expect("the accept").1, client.public());
     assert_eq!(Tcp::new(ring(), id(1), Arc::new(Direct::default())).alpn, tcp::ALPN);
 }
+
+/// A listen that cannot bind names its own address and the error of the
+/// system, not a probe of the loopback (PodUtils/podnet#866).
+#[tokio::test]
+async fn a_listen_on_an_address_in_use_names_that_address() {
+    pod_testkit::need_loopback!();
+    let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = held.local_addr().unwrap().to_string();
+    let tcp: &dyn Carrier = &carrier(1, Arc::new(Direct::default()), &[]);
+    tcp.available().expect("the probe makes a socket of each family and binds none");
+    let e = tcp.listen(&address).await.err().expect("a listen on an address in use");
+    assert_eq!(e.kind, CarrierErrorKind::InUse, "{e}");
+    assert_eq!(e.class(), Class::Unavailable, "{e}");
+    let line = e.to_string();
+    assert!(line.starts_with(&format!("the tcp carrier: bind {address}: ")), "{line}");
+    assert!(!line.contains("loopback") && !line.contains("::1"), "{line}");
+}
+
+/// On a host that refuses each bind (the lab `bind-denied`), the carrier is
+/// available: a dial needs no bind. The listen names its own address and
+/// the error of the system, and its class is 69 (PodUtils/podnet#866).
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[test]
+fn a_listen_on_a_host_that_refuses_each_bind_names_its_address() {
+    let ran = std::thread::spawn(|| {
+        if !common::hosts::refuse_on_this_thread(libc::SYS_bind) {
+            return false;
+        }
+        assert!(std::net::TcpListener::bind("127.0.0.1:0").is_err(), "the filter refuses a bind");
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let tcp: &dyn Carrier = &carrier(1, Arc::new(Direct::default()), &[]);
+            tcp.available().unwrap_or_else(|e| panic!("a host that refuses a bind can still dial: {e}"));
+            let e = tcp.listen("0.0.0.0:19051").await.err().expect("the bind is refused");
+            assert_eq!(e.kind, CarrierErrorKind::Unavailable, "{e}");
+            assert_eq!(e.class().exit_code(), 69, "{e}");
+            let line = e.to_string();
+            assert!(line.starts_with("the tcp carrier: bind 0.0.0.0:19051: "), "{line}");
+            assert!(!line.contains("127.0.0.1") && !line.contains("::1"), "{line}");
+        });
+        true
+    })
+    .join()
+    .expect("the thread of the filter");
+    if !ran {
+        println!(
+            "SKIP: a_listen_on_a_host_that_refuses_each_bind_names_its_address: the host refuses a seccomp filter"
+        );
+    }
+}

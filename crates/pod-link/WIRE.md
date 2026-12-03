@@ -286,6 +286,7 @@ Each end has its own settings; the peer does not know them.
 | `frame_size` | 16 KiB | 1 KiB | 1 MiB | the largest `DATA` body that the end sends |
 | `keepalive` | 10 s | - | - | the silence before the end sends a `PING` (W-28); more than 0 |
 | `dead_after` | 30 s | - | - | the silence after which the link ends (W-29); more than `keepalive` |
+| `linger` | 0 s | 0 s | 1 s | the most time that `DATA` frames wait for more, so that small writes share one write of the carrier; a full batch (64 KiB), a frame other than `DATA` and a writer that waits for credit send at once; the wire does not change |
 
 A stream that stops reading holds at most its own window of the window of
 the link, and the other streams use the rest. With the defaults, seven

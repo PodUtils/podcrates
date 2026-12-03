@@ -259,7 +259,7 @@ impl Carrier for Ntp {
             let addr: SocketAddr = address
                 .parse()
                 .map_err(|_| err(CarrierErrorKind::Usage, format!("{address:?} is no IP:PORT (127.0.0.1:123)")))?;
-            let socket = UdpSocket::bind(addr).await.map_err(|e| CarrierError::io(NAME, format!("bind {addr}"), e))?;
+            let socket = UdpSocket::bind(addr).await.map_err(|e| CarrierError::bind(NAME, addr, e))?;
             let local_addr = socket.local_addr().map_err(|e| CarrierError::io(NAME, "the local address", e))?;
             let socket = Arc::new(socket);
             let (accept, accepted) = tokio::sync::mpsc::channel(64);

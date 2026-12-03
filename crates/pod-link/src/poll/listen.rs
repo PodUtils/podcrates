@@ -132,8 +132,7 @@ pub(super) async fn bind(p: &Poll, addr: SocketAddr) -> Result<PollListener, Car
     let name = p.form.name();
     let config = peer::server_config(p.provider.clone(), p.identity.clone(), p.clients.clone(), &[ALPN])
         .map_err(|e| CarrierError::new(name, CarrierErrorKind::Unavailable, e.to_string()))?;
-    let listener =
-        tokio::net::TcpListener::bind(addr).await.map_err(|e| CarrierError::io(name, format!("bind {addr}"), e))?;
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| CarrierError::bind(name, addr, e))?;
     let local = listener.local_addr().map_err(|e| CarrierError::io(name, format!("the address of {addr}"), e))?;
     let (out, results) = mpsc::channel(QUEUE);
     let serving = Arc::new(Serving {

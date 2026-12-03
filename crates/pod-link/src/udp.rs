@@ -266,9 +266,7 @@ impl Udp {
     /// A listener on a UDP socket of the system at `addr` (port 0 takes a
     /// free port).
     pub async fn bind(&self, addr: SocketAddr) -> Result<UdpListener, CarrierError> {
-        let socket = pod_core::SystemDatagrams::bind(addr)
-            .await
-            .map_err(|e| CarrierError::io(NAME, format!("bind {addr}"), e))?;
+        let socket = pod_core::SystemDatagrams::bind(addr).await.map_err(|e| CarrierError::bind(NAME, addr, e))?;
         self.bind_over(Arc::new(socket)).await
     }
 

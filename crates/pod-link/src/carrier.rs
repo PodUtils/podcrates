@@ -5,6 +5,7 @@
 use std::fmt;
 use std::future::Future;
 use std::io;
+use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -280,6 +281,17 @@ impl CarrierError {
         CarrierError { carrier, kind, text: text.into(), source: Some(e) }
     }
 
+    /// A listen that cannot bind `addr`: the text names the address, the
+    /// source is the error of the system. A refused bind (a rule of the
+    /// host, a port under 1024) is `Unavailable`: no peer refused this end.
+    pub fn bind(carrier: &'static str, addr: SocketAddr, e: io::Error) -> CarrierError {
+        let mut out = CarrierError::io(carrier, format!("bind {addr}"), e);
+        if out.kind == CarrierErrorKind::Refused {
+            out.kind = CarrierErrorKind::Unavailable;
+        }
+        out
+    }
+
     pub fn text(&self) -> &str {
         &self.text
     }
@@ -348,5 +360,27 @@ mod tests {
         limits.set(Limit::refused(Some(512)));
         assert_eq!(limits.get(), Some(Limit { kind: LimitKind::Refused, bytes: Some(512) }));
         assert_eq!(Limit::truncated(300).bytes, Some(300));
+    }
+
+    /// A listen that cannot bind names its own address and the words of
+    /// the system. A host that refuses the bind cannot use the carrier
+    /// (69): no peer refused this end.
+    #[test]
+    fn a_refused_listen_names_its_address_and_the_cause() {
+        let rows = [
+            ("0.0.0.0:19051", io::ErrorKind::PermissionDenied, CarrierErrorKind::Unavailable),
+            ("127.0.0.1:19051", io::ErrorKind::AddrInUse, CarrierErrorKind::InUse),
+            ("[::1]:19051", io::ErrorKind::AddrNotAvailable, CarrierErrorKind::Io(io::ErrorKind::AddrNotAvailable)),
+        ];
+        for (addr, cause, kind) in rows {
+            let e = CarrierError::bind("tcp", addr.parse().unwrap(), io::Error::from(cause));
+            assert_eq!(e.kind, kind, "{addr}");
+            let line = e.to_string();
+            assert!(line.starts_with(&format!("the tcp carrier: bind {addr}: ")), "{line}");
+            assert!(line.ends_with(&io::Error::from(cause).to_string()), "{line}");
+        }
+        let e =
+            CarrierError::bind("tcp", "0.0.0.0:1".parse().unwrap(), io::Error::from(io::ErrorKind::PermissionDenied));
+        assert_eq!(e.class().exit_code(), 69);
     }
 }

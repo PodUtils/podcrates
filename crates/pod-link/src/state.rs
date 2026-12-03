@@ -13,6 +13,7 @@ use tokio::time::Instant;
 
 use crate::error::{Error, GoAwayCode};
 use crate::frame::{Frame, PREFACE};
+use crate::linger::Linger;
 use crate::settings::{CONTROL_LIMIT, INITIAL_WINDOW, Settings};
 
 /// The most bytes that one write to the carrier takes from the queue, so
@@ -96,6 +97,9 @@ pub(crate) enum Batch {
     Write,
     /// Nothing to write: wait.
     Idle,
+    /// `DATA` frames wait for more ([`Settings::linger`]): wait until this
+    /// time at most.
+    Hold(Instant),
     /// Write the bytes, shut the carrier down, and stop.
     Stop,
 }
@@ -115,6 +119,8 @@ pub(crate) struct State {
     out: VecDeque<Frame>,
     /// The `DATA` bytes in `out`.
     pub queued: usize,
+    /// When the `DATA` frames of `out` go ([`Settings::linger`]).
+    linger: Linger,
     /// The frames other than `DATA` in both queues.
     control: usize,
     /// The bodies of the `DATA` frames that the writer sent, for the next
@@ -163,6 +169,7 @@ impl State {
             urgent: VecDeque::new(),
             out: VecDeque::new(),
             queued: 0,
+            linger: Linger::default(),
             control: 0,
             spare: Vec::new(),
             preface_sent: false,
@@ -216,8 +223,14 @@ impl State {
             Frame::Data(_, body) => self.queued += body.len(),
             _ => self.count_control(),
         }
+        self.linger.push(matches!(frame, Frame::Data(..)), self.settings.linger);
         self.out.push_back(frame);
         self.kick = true;
+    }
+
+    /// A writer waits for credit or room: the `DATA` frames that wait go now.
+    pub fn writer_waits(&mut self) {
+        self.kick |= self.linger.stalled(self.settings.linger, self.queued);
     }
 
     fn count_control(&mut self) {
@@ -366,8 +379,10 @@ impl State {
             self.control -= 1;
             encode(&f, out);
         }
+        let hold = self.linger.hold(self.settings.linger, self.out.is_empty(), self.queued >= BATCH);
         let mut stop = false;
-        while out.len() < BATCH
+        while hold.is_none()
+            && out.len() < BATCH
             && let Some(f) = self.out.pop_front()
         {
             encode(&f, out);
@@ -386,12 +401,15 @@ impl State {
                 _ => self.control -= 1,
             }
         }
+        if hold.is_none() {
+            self.linger.sent(!self.out.is_empty());
+        }
         if full && self.queued < self.queue_limit() {
             self.unblock();
         }
         match (stop, out.is_empty()) {
             (true, _) => Batch::Stop,
-            (false, true) => Batch::Idle,
+            (false, true) => hold.map_or(Batch::Idle, Batch::Hold),
             (false, false) => Batch::Write,
         }
     }

@@ -212,8 +212,8 @@ pub(crate) fn proved(
     })
 }
 
-/// The provider makes TLS 1.3 and verifies Ed25519, and a TCP socket binds
-/// on the loopback: the host allows the family.
+/// The provider makes TLS 1.3 and verifies Ed25519, and the host gives a
+/// TCP socket ([`crate::loopback::tcp_available`]).
 pub(crate) fn available(carrier: &'static str, provider: &rustls::crypto::CryptoProvider) -> Result<(), CarrierError> {
     peer::supports(provider).map_err(|why| CarrierError::new(carrier, CarrierErrorKind::Unavailable, why))?;
     crate::loopback::tcp_available(carrier)

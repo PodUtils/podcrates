@@ -199,6 +199,12 @@ async fn write_loop<C: AsyncWrite>(shared: &Shared, mut writer: WriteHalf<C>) {
         wake.as_mut().enable();
         match shared.with(|s| s.take_batch(&mut out)) {
             Batch::Idle => wake.await,
+            Batch::Hold(until) => {
+                tokio::select! {
+                    () = wake => {}
+                    () = sleep_until(until) => {}
+                }
+            }
             Batch::Write => {
                 let mut end = pin!(shared.ended.notified());
                 end.as_mut().enable();

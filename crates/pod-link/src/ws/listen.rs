@@ -47,8 +47,7 @@ pub(super) async fn bind(ws: &Ws, addr: SocketAddr) -> Result<WsListener, Carrie
     cfg.check().map_err(|why| err(CarrierErrorKind::Usage, why))?;
     let config = peer::server_config(ws.provider.clone(), ws.identity.clone(), ws.clients.clone(), &[ALPN])
         .map_err(|e| err(CarrierErrorKind::Unavailable, e.to_string()))?;
-    let listener =
-        tokio::net::TcpListener::bind(addr).await.map_err(|e| CarrierError::io(NAME, format!("bind {addr}"), e))?;
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| CarrierError::bind(NAME, addr, e))?;
     let local = listener.local_addr().map_err(|e| CarrierError::io(NAME, format!("the address of {addr}"), e))?;
     let (out, sessions) = mpsc::unbounded_channel();
     let task = tokio::spawn(async move {

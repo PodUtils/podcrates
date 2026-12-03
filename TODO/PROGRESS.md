@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1294 entries: 221 open, 34 partial, 9 blocked, 1030 done.
+`TODO/INDEX.md` holds 1294 entries: 219 open, 34 partial, 9 blocked, 1032 done.
 
 ## State
 
@@ -72,9 +72,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the new asks of the consumers: T-1976 (P1, `pod-enter`,
-PodUtils/podvm#737); then podnet's T-1966 and T-1973
-(PodUtils/podnet#827, #866); then T-1975 (`pod-iroh`,
-PodUtils/podssh#387). Then the P1 asks of the triage of 2026-12-03: T-2040
+PodUtils/podvm#737). Then the P1 asks of the triage of 2026-12-03: T-2040
 (`pod-hold`: a deadlock of `spawn::start`, PodUtils/podnet#817) and T-2042
 (`pod-proxy`: the dialer checks each resolved address, PodUtils/podnet#816).
 Then the release `v0.89.0`. Then the other asks of that triage, in this

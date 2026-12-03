@@ -14,6 +14,8 @@ pub mod dns;
 pub mod doh;
 #[cfg(feature = "h2")]
 pub mod h2;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub mod hosts;
 #[cfg(feature = "icmp")]
 pub mod icmp;
 #[cfg(all(feature = "imap", feature = "smtp"))]

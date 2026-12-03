@@ -254,7 +254,7 @@ let io = mail_pair(smtp.dial("submission.example:587").await?, imap.dial("retrie
 | `Link` | `new(carrier, role, settings)` starts the task of the link on the current tokio runtime; `open`, `accept`, `close` (a `GOAWAY` after the queued frames), `closed` (wait for the end and its reason), `ended`, `streams`, `rtt` (of the last `PING`), `role`. A drop ends the link at once |
 | `Stream` | `AsyncRead` and `AsyncWrite`; `id`, `reset(code)`, `buffered`. A shutdown sends `CLOSE`; a drop sends `CLOSE` and, when the peer did not close its side, `RESET` with `CANCEL` |
 | `Role` | `Dialer` (odd ids) or `Listener` (even ids) |
-| `Settings` | the windows, the stream limit, the frame size, the keepalive (`WIRE.md`, "Settings"); `check`, `queue_limit` |
+| `Settings` | the windows, the stream limit, the frame size, the keepalive, the linger of the writer (`WIRE.md`, "Settings"); `check`, `queue_limit` |
 | `Error` | each failure by name; `class` (for the exit code), `io_kind`; into `std::io::Error` (a stream's error) and into `pod_core::Failure` (the stage `Session`) |
 | `ResetCode`, `GoAwayCode` | `CANCEL`, `REFUSED`, `PROTOCOL`; `NORMAL`, `PROTOCOL`. A caller's own reset codes start at 16 |
 | `Carrier`, `Listener`, `Facts`, `Accepted` | the trait of a carrier: `name`, `facts` (ordered, reliable, duplex, unit, cost, and the rate: the bytes for each second, the poll interval and the cost class), `available`, `dial`, `listen`; the accept side: `accept`, and `accept_peer` (the stream and the Ed25519 key that the peer proved, `None` for a carrier that proves no key); `BoxIo` is the byte stream that they give |

@@ -245,7 +245,7 @@ impl Carrier for Smtp {
         Facts { ordered: true, reliable: true, duplex: false, mtu: None, cost: Cost::Medium, rate: self.rate() }
     }
 
-    /// A TCP socket binds on the loopback: the host allows the family.
+    /// The host gives a TCP socket of one family at least.
     fn available(&self) -> Result<(), CarrierError> {
         crate::loopback::tcp_available(NAME)
     }
