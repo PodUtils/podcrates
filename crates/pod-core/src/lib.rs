@@ -17,11 +17,13 @@
 //!   system;
 //! * [`process`]: one run of a program within a time limit, with its output;
 //! * [`proc_stat`]: the fields of a text of `/proc/PID/stat`;
+//! * [`prefixed`]: a stream that gives back the bytes that a reader took
+//!   to decide, before its own;
 //! * [`abort`], [`metered`], [`quota`], [`pick`], [`backoff`], [`clock`], [`text`],
 //!   [`names`], [`sockopt`]: the small helpers.
 //!
 //! The feature `async` (on by default) gives [`dial`], [`datagrams`],
-//! [`metered`] and [`abort`], which are on tokio. With no default feature, the other
+//! [`metered`], [`prefixed`] and [`abort`], which are on tokio. With no default feature, the other
 //! parts build with no tokio, for a synchronous consumer.
 
 #[cfg(feature = "async")]
@@ -43,6 +45,8 @@ pub mod metered;
 pub mod names;
 pub mod number;
 pub mod pick;
+#[cfg(feature = "async")]
+pub mod prefixed;
 pub mod proc_stat;
 pub mod process;
 pub mod quota;
@@ -65,3 +69,5 @@ pub const LOG_SCHEMA: u32 = 1;
 pub const LOG_LEVELS: [&str; 5] = ["error", "warn", "info", "debug", "trace"];
 #[cfg(feature = "async")]
 pub use metered::Metered;
+#[cfg(feature = "async")]
+pub use prefixed::Prefixed;

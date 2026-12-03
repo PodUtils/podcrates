@@ -194,22 +194,39 @@ jobs:
       - name: The gate of E2-1 (pod-link, udp)
         run: cargo test --locked --release -p pod-link --all-features --test udp_loss -- --include-ignored --nocapture --test-threads=1
 
+  # A slow target runs its test binaries in shards, each a job that builds
+  # all and runs its share (scripts/ci/test-shard.py). One job of riscv64
+  # needed 127 to more than 150 minutes, and the jobs of arm, armv7 and
+  # powerpc64le 75 to 85 of their 90 (T-938): a shard of riscv64 needs
+  # about 52 minutes, a shard of the others about 58.
   cross:
+    name: >-
+      cross (${{ matrix.target }}${{ matrix.shards && format(', {0} of {1}', matrix.shard, matrix.shards) || '' }}${{
+      matrix.package && format(', {0} with the dependencies at opt-level {1}', matrix.package, matrix.opt) || '' }})
     runs-on: ubuntu-24.04
-    # riscv64 under QEMU took 88 minutes, then more than 90 (T-938): its row
-    # takes 150, a margin of a quarter over the time that it needs.
-    timeout-minutes: ${{ matrix.minutes || 90 }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
           - { target: aarch64-unknown-linux-musl, qemu: arm64 }
-          - { target: armv7-unknown-linux-musleabihf, qemu: arm }
-          - { target: arm-unknown-linux-musleabihf, qemu: arm }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, minutes: 150 }
+          - { target: armv7-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 1 }
+          - { target: armv7-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 2 }
+          - { target: arm-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 1 }
+          - { target: arm-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 2 }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 1 }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 2 }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 3 }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 4 }
           - { target: i686-unknown-linux-musl, qemu: "" }
           - { target: loongarch64-unknown-linux-musl, qemu: loong64 }
-          - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le }
+          - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le, shards: 2, shard: 1 }
+          - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le, shards: 2, shard: 2 }
+          # The measure of the ruling "Emulated nightly jobs" (T-916, step 2
+          # of T-978): the tests of pod-iroh with the dependencies at
+          # opt-level 2, beside the same tests at opt-level 0 in a shard
+          # above. Their seconds and results are in the two logs.
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, package: pod-iroh, opt: 2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -244,25 +261,36 @@ jobs:
         if: matrix.qemu != ''
         run: sh scripts/binfmt.sh ${{ matrix.qemu }}
       - name: Build the tests
+        env:
+          PACKAGE: ${{ matrix.package }}
+          OPT: ${{ matrix.opt }}
         run: |
           set -eu
-          cargo zigbuild --locked --workspace --all-features --tests --target ${{ matrix.target }} \
+          set -- --workspace
+          if [ -n "$PACKAGE" ]; then set -- -p "$PACKAGE"; fi
+          if [ -n "$OPT" ]; then set -- "$@" --config "profile.dev.package.\"*\".opt-level=$OPT"; fi
+          cargo zigbuild --locked "$@" --all-features --tests --target ${{ matrix.target }} \
             --message-format=json > "$RUNNER_TEMP/build.json"
           python3 -c 'import json,sys
           for line in open(sys.argv[1]):
               m = json.loads(line) if line.startswith("{") else {}
               if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
-                  print(m["manifest_path"].rsplit("/", 1)[0], m["executable"])' "$RUNNER_TEMP/build.json" > "$RUNNER_TEMP/tests.txt"
-          wc -l < "$RUNNER_TEMP/tests.txt"
+                  print(m["manifest_path"].rsplit("/", 1)[0], m["executable"])' "$RUNNER_TEMP/build.json" > "$RUNNER_TEMP/all.txt"
+          wc -l < "$RUNNER_TEMP/all.txt"
+          python3 -I scripts/ci/test-shard.py --self-test
+          python3 -I scripts/ci/test-shard.py "${{ matrix.shards || 1 }}" "${{ matrix.shard || 1 }}" \
+            "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/tests.txt"
       # One binary that does not end is a failed binary, not the end of the
-      # job: the longest binary needs 1886 s under riscv64 (T-938).
+      # job: the longest binary needs 1500 to 2700 s under riscv64 (T-938).
+      # Each line names the package, so that scripts/ci/emulated-seconds.txt
+      # can come from the log.
       - name: Run the tests
         run: |
           set -u
           failed=0
           root=$PWD
           while read -r dir exe; do
-            echo "== $exe"
+            echo "== ${dir##*/} $exe"
             (cd "$dir" && sh "$root/scripts/ci/limit.sh" 2700 "$exe") || failed=$((failed + 1))
           done < "$RUNNER_TEMP/tests.txt"
           echo "test binaries that failed: $failed"

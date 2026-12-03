@@ -22,6 +22,7 @@ use tokio::io::DuplexStream;
 use super::framing::SessionId;
 use super::node::{Admit, Handler, NO_ROOM, Opening};
 use super::tcp::dial_target;
+use pod_core::Prefixed;
 use pod_e2e::ends::{NO_EXIT, Node, serve_asked};
 use pod_e2e::{Ask, Refusal};
 use pod_identity::PublicKey;
@@ -72,14 +73,19 @@ impl Routes {
     /// has no such route or the key may not use it, with the same words for
     /// both, so that an operator learns no route that it may not use; an
     /// exit's target goes to the node's egress, when it lends one.
-    pub async fn open(&self, key: &PublicKey, ask: &Ask) -> Result<Stream, Refusal> {
+    pub async fn open(&self, key: &PublicKey, ask: &Ask) -> Result<Prefixed<Stream>, Refusal> {
         self.open_with(key, ask, || true).await
     }
 
     /// [`Routes::open`], with `admit` asked once the route and the key's
     /// grant passed, before the dial: `false` refuses with the budget's
     /// words. An exit's target asks it before the exit's own check.
-    pub async fn open_with(&self, key: &PublicKey, ask: &Ask, admit: impl FnOnce() -> bool) -> Result<Stream, Refusal> {
+    pub async fn open_with(
+        &self,
+        key: &PublicKey,
+        ask: &Ask,
+        admit: impl FnOnce() -> bool,
+    ) -> Result<Prefixed<Stream>, Refusal> {
         let no_room = || Refusal::Other(NO_ROOM.to_string());
         let route = match ask {
             Ask::Exit { host, port } => {
@@ -87,7 +93,7 @@ impl Routes {
                 if !admit() {
                     return Err(no_room());
                 }
-                return exit(*key, host.clone(), *port).await;
+                return exit(*key, host.clone(), *port).await.map(|stream| Prefixed::new(Vec::new(), stream));
             }
             Ask::Route(name) => Some(name.as_str()),
             Ask::Target => None,

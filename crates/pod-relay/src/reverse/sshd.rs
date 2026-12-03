@@ -4,8 +4,12 @@
 //! starts with `SSH-`: the verdict comes from the first line that does,
 //! within [`READ_MAX`] bytes. [`judge`] is that rule for each reader that
 //! asks it: the roost here, the direct road and the probes of `doctor` in
-//! podssh-cli. The roost's check peeks at the bytes and takes none of them:
-//! the session's SSH client still reads the line itself.
+//! podssh-cli. The roost's check reads the bytes and gives them back in
+//! front of the stream ([`check_reading`], `pod_core::Prefixed`), so the
+//! session's SSH client still reads the line itself. A stream of each kind
+//! that the dialer opens is checked: plain TCP, the TLS of an `https://`
+//! proxy, a proxy on a Unix socket or at a command (T-1930). [`check`]
+//! peeks at a `TcpStream` and takes no byte of it.
 //!
 //! The four-byte sniff of the relay role's shared port
 //! (`crate::serve::sshd::judge`) is no judge of a server: it reads a
@@ -14,7 +18,8 @@
 use std::fmt;
 use std::time::Duration;
 
-use tokio::io::Interest;
+use pod_core::Prefixed;
+use tokio::io::{AsyncRead, AsyncReadExt as _, Interest};
 use tokio::net::TcpStream;
 
 /// How long sshd may take to send its version line.
@@ -98,10 +103,42 @@ pub async fn check(stream: &TcpStream, limit: Duration) -> Result<String, NotSsh
     }
 }
 
-/// The roost peeks, where the direct road reads: its stream is the
-/// `TcpStream` that each handler hands on to the session, and a peek leaves
-/// sshd's line in it. A proxy's stream offers no peek, so the readers of
-/// podssh-cli read and give the bytes back (podssh T-363).
+/// The version line of the sshd at the other end of `stream`, within
+/// `limit`, and the stream with each byte that the check read given back
+/// in front of it, for the session. A stream that offers no peek (a
+/// proxy's) is checked so; the readers of podssh-cli do the same (podssh
+/// T-363).
+pub async fn check_reading<S: AsyncRead + Unpin>(
+    mut stream: S,
+    limit: Duration,
+) -> Result<(String, Prefixed<S>), NotSshd> {
+    let mut seen = Vec::new();
+    match tokio::time::timeout(limit, read_version_line(&mut stream, &mut seen)).await {
+        Ok(Ok(line)) => Ok((line, Prefixed::new(seen, stream))),
+        Ok(Err(why)) => Err(why),
+        Err(_) => Err(unjudged(&seen, End::Limit(limit))),
+    }
+}
+
+/// Reads into `seen` until [`judge`] gives a verdict or the peer closes.
+/// A verdict comes at [`READ_MAX`] bytes, so a read never asks for more.
+async fn read_version_line<S: AsyncRead + Unpin>(stream: &mut S, seen: &mut Vec<u8>) -> Result<String, NotSshd> {
+    let mut buf = vec![0u8; READ_MAX];
+    loop {
+        let room = READ_MAX - seen.len();
+        let n = stream.read(&mut buf[..room]).await.map_err(|e| NotSshd::Failed(e.to_string()))?;
+        if n == 0 {
+            return judge(seen).unwrap_or_else(|| Err(unjudged(seen, End::Closed)));
+        }
+        seen.extend_from_slice(&buf[..n]);
+        if let Some(verdict) = judge(seen) {
+            return verdict;
+        }
+    }
+}
+
+/// [`check`] peeks: its stream is a `TcpStream` that the caller hands on,
+/// and a peek leaves sshd's line in it.
 async fn version_line(stream: &TcpStream, seen: &mut Vec<u8>) -> Result<String, NotSshd> {
     let mut buf = vec![0u8; READ_MAX];
     loop {

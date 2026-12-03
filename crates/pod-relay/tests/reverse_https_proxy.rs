@@ -3,7 +3,8 @@
 //! operator take the TLS stream of the dialer, where a plain TCP connection
 //! was the only kind. The proxy is a stand-in on the loopback: TLS with a
 //! certificate of the test CA of `pod-tls`, then CONNECT inside the TLS. A
-//! roost's check of the SSH version line needs plain TCP, and it says so.
+//! roost's check of the SSH version line reads through the TLS and gives
+//! the line back for the session (T-1930).
 #![cfg(feature = "pair")]
 
 use std::net::IpAddr;
@@ -117,7 +118,7 @@ async fn a_target_through_an_https_proxy_is_reached() {
     let dialer = dialer(port, context, trust);
 
     let mut stream = dial_target(&dialer, "127.0.0.1", to, LIMIT, false).await.unwrap_or_else(|e| panic!("{e}"));
-    assert!(matches!(stream, Stream::Tls(_)), "{stream:?}");
+    assert!(matches!(stream.get_ref(), Stream::Tls(_)), "{:?}", stream.get_ref());
     carries(&mut stream, b"the node's dial").await;
 
     let mut io = connect(&Target::Tcp { host: "127.0.0.1".into(), port: to }, &dialer, LIMIT)
@@ -129,17 +130,16 @@ async fn a_target_through_an_https_proxy_is_reached() {
     assert_eq!(connects, vec![format!("CONNECT 127.0.0.1:{to} HTTP/1.1"); 2]);
 }
 
-/// A roost's check peeks at the TCP of the target, and a proxy over TLS
-/// gives none: the dial says so, with the proxy.
+/// A roost's check reads the version line through the TLS of the proxy,
+/// and the session's client reads the same line after it: each byte that
+/// the check read comes back first.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_roost_s_check_through_an_https_proxy_says_why_it_refuses() {
+async fn a_roost_s_check_through_an_https_proxy_leaves_the_line_for_the_session() {
     pod_testkit::need_loopback!();
-    let (to, (port, _, context, trust)) = (target().await, proxy().await);
+    let (to, (port, seen, context, trust)) = (target().await, proxy().await);
     let dialer = dialer(port, context, trust);
-    let why = dial_target(&dialer, "127.0.0.1", to, LIMIT, true).await.expect_err("no peek through TLS");
-    let said = format!(
-        "127.0.0.1:{to} is reached through a proxy that gives no plain TCP connection (https://{NAME}:{port}), and \
-         the check of an SSH server needs one"
-    );
-    assert_eq!(why, said);
+    let mut stream = dial_target(&dialer, "127.0.0.1", to, LIMIT, true).await.unwrap_or_else(|e| panic!("{e}"));
+    assert!(matches!(stream.get_ref(), Stream::Tls(_)), "{:?}", stream.get_ref());
+    carries(&mut stream, b"the roost's session").await;
+    assert_eq!(seen.lock().unwrap().clone(), vec![format!("CONNECT 127.0.0.1:{to} HTTP/1.1")]);
 }

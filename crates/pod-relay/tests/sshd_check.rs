@@ -9,7 +9,7 @@ use std::time::Duration;
 
 mod support;
 
-use pod_relay::reverse::sshd::{NotSshd, check};
+use pod_relay::reverse::sshd::{NotSshd, check, check_reading};
 use pod_relay::reverse::tcp::dial_target;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -148,4 +148,46 @@ async fn a_roost_s_dial_refuses_what_a_node_s_dial_takes() {
     let mut line = vec![0u8; 20];
     stream.read_exact(&mut line).await.unwrap();
     assert_eq!(line, b"SSH-2.0-roost-test\r\n", "the session's client reads sshd's line itself");
+}
+
+/// A stream with no peek (a proxy's, T-1930): the check reads, in as many
+/// pieces as come, and gives each byte that it read back in front of the
+/// stream, also the bytes after the version line.
+#[tokio::test]
+async fn a_check_that_reads_gives_each_byte_back() {
+    let (near, mut far) = tokio::io::duplex(64);
+    let writer = tokio::spawn(async move {
+        far.write_all(b"Welcome\r\nSS").await.unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        far.write_all(b"H-2.0-roost-test\r\nafter").await.unwrap();
+        far
+    });
+    let (line, mut stream) = check_reading(near, Duration::from_secs(5)).await.unwrap();
+    assert_eq!(line, "SSH-2.0-roost-test");
+    drop(writer.await.unwrap());
+    let mut got = Vec::new();
+    stream.read_to_end(&mut got).await.unwrap();
+    assert_eq!(got, b"Welcome\r\nSSH-2.0-roost-test\r\nafter");
+}
+
+/// The verdicts of the check that reads are those of the check that peeks:
+/// another service at its close, a silence at the limit with what came,
+/// and a close before any byte.
+#[tokio::test]
+async fn a_check_that_reads_refuses_as_the_check_that_peeks() {
+    let (near, mut far) = tokio::io::duplex(256);
+    far.write_all(HTTP).await.unwrap();
+    drop(far);
+    let refused = check_reading(near, Duration::from_secs(5)).await.expect_err("not sshd");
+    assert_eq!(refused, NotSshd::Other("HTTP/1.1 400 Bad Request".into()));
+
+    let limit = Duration::from_millis(300);
+    let (near, mut far) = tokio::io::duplex(64);
+    far.write_all(b"SSH-2.").await.unwrap();
+    let refused = check_reading(near, limit).await.expect_err("silent");
+    assert_eq!(refused, NotSshd::Silent { after: limit, seen: "SSH-2.".into() });
+
+    let (near, far) = tokio::io::duplex(64);
+    drop(far);
+    assert_eq!(check_reading(near, limit).await.err(), Some(NotSshd::Closed));
 }

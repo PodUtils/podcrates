@@ -3,7 +3,7 @@
 //! socket both ways; a socket that is not there is refused with its path;
 //! a roost's check of the SSH version line holds on it; and the stream goes
 //! on as a `pod_proxy::Stream` of TCP, a `TcpStream` of the same
-//! descriptor, which a move takes.
+//! descriptor, which a move takes, under no byte given back.
 
 #![cfg(all(feature = "pair", unix))]
 
@@ -48,7 +48,7 @@ fn routes(fixed: Vec<Route>, sshd: bool) -> Routes {
     Routes { routes: Arc::new(fixed), grant, timeout: LIMIT, sshd, exit: None, shared: None, dialer }
 }
 
-async fn open(routes: &Routes) -> Result<pod_proxy::Stream, String> {
+async fn open(routes: &Routes) -> Result<pod_core::Prefixed<pod_proxy::Stream>, String> {
     let key = Identity::from_seed(&[1; 32]).public();
     routes.open(&key, &Ask::Route("sock".into())).await.map_err(|r| r.to_string())
 }
@@ -126,6 +126,8 @@ async fn the_stream_moves_as_a_std_tcp_stream_of_the_same_descriptor() {
     serve(UnixListener::bind(&path).unwrap(), b"mv:");
     let route = Route::unix(Some("sock".into()), path.to_str().unwrap());
     let stream = open(&routes(vec![route], false)).await.expect("the socket");
+    let (unread, stream) = stream.into_parts();
+    assert!(unread.is_empty(), "a node that is no roost reads no byte of the target");
     let moved = stream.into_tcp().expect("plain TCP").into_std().expect("a std stream");
     let back = tokio::net::TcpStream::from_std(moved).expect("taken again");
     assert_eq!(exchange(back, 3).await, b"mv:ping");

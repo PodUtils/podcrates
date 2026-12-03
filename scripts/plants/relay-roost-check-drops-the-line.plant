@@ -1,0 +1,8 @@
+# A roost's check through a proxy with no plain TCP reads the version
+# line and does not give it back: the session's client waits for a line
+# that the check took, as no check through a proxy could do before T-1930.
+ENTRY=T-1930
+GROUP=relay
+EXPECT='the bytes within the limit'
+RUN='cargo test -p pod-relay --features pair --test reverse_https_proxy'
+LIMIT=1800
