@@ -5127,3 +5127,47 @@ and the commit of this record.
   `cargo test -p pod-netlab --all-features` passes (a sign added to the
   test of the lines). Plant `warp-t1896-burst-takes-a-sign`: caught.
 
+
+# T-1940: the test machines follow https://eph.ajam.dev/llms.txt
+
+**Source:** the owner, 2026-12-03 (the documents, the scripts and the COORD issue of podcrates on the test machines are likely out of date; https://eph.ajam.dev/llms.txt is the latest source of the fleet's side).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/test-machine.sh`, its self-test, item 7 of
+`docs/session-protocol.md`, the section "Test machines" of
+`docs/HANDOFF.md` and COORD-161 (#287) state facts of the fleet from
+#279 and from the trials of T-1699 and T-1734. The fleet publishes its
+own facts at https://eph.ajam.dev/llms.txt and in the pages that it
+links. A fact of podcrates that differs from the fleet gives a request
+that the fleet refuses, or a reply that the script does not read.
+
+## Premise
+
+- Read: https://eph.ajam.dev/llms.txt, `llms-full.txt`, `status`,
+  `setup.sh`, `known_hosts` and `SHA256SUMS`.
+- Not measured: a request with the new fields; this entry asks for no
+  machine.
+
+## Approach
+
+1. Compare each field, default, size, limit, reply line, block key,
+   command, the lane, the gateway key and the setup levels of the source
+   with the script and the documents.
+2. Make the script and its self-test match, with a self-test for each
+   change; keep each behaviour that the source does not change.
+3. Make item 7, the section "Test machines" and the other lines that
+   state facts of the fleet match, and name the source.
+4. Write the new body of COORD-161 for the lead.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
+shellcheck -x scripts/test-machine.sh scripts/test-machine-test.sh
+```

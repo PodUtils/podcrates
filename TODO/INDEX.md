@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1213 entries: 178 open, 32 partial, 7 blocked, 996 done.**
+**1214 entries: 179 open, 32 partial, 7 blocked, 996 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 5 | 9 | 0 | 279 | 293 |
+| P1 | 6 | 9 | 0 | 279 | 294 |
 | P2 | 74 | 11 | 5 | 532 | 622 |
 | P3 | 99 | 12 | 2 | 183 | 296 |
-| **All** | 178 | 32 | 7 | 996 | 1213 |
+| **All** | 179 | 32 | 7 | 996 | 1214 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1260,3 +1260,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1915](services.md) | P3 | S | M5 | chore | open | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
 | [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
+| [T-1940](foundation.md) | P1 | S | M5 | chore | open | the test machines follow https://eph.ajam.dev/llms.txt |
