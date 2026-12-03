@@ -17,7 +17,7 @@
   (T-1657; the ignore of RUSTSEC-2026-0620 for 4.1.3 waits for T-1720);
   `upstream.yml` (T-1658, T-1659; the block of `pod-manual`: T-1750);
   `services.yml` (T-1660, T-1661; a TLS failure of the two Least Authority
-  services: T-1741; podssh gets the hostc protocol 6 by T-1740).
+  services: T-1741).
   `services.yml`: T-1415 opens again on a second 5xx of
   `magic-wormhole-mailbox`, T-1096 when `freedos-image` times out again.
 - Open defects: T-963 (`live.yml`: the second Nostr relay is `nos.lol`; a
@@ -72,9 +72,8 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the new asks of the consumers: T-1976 (P1, `pod-enter`,
-PodUtils/podvm#737); then podnet's T-1966 to T-1968, T-1970,
-T-1971, T-1973 and T-1974 (PodUtils/podnet#827 to #830, #864, #866,
-#867); then T-1975 (`pod-iroh`,
+PodUtils/podvm#737); then podnet's T-1966, T-1970, T-1971,
+T-1973 and T-1974 (PodUtils/podnet#827, #830, #864, #866, #867); then T-1975 (`pod-iroh`,
 PodUtils/podssh#387). Then the P1 asks of the triage of 2026-12-03: T-2040
 (`pod-hold`: a deadlock of `spawn::start`, PodUtils/podnet#817) and T-2042
 (`pod-proxy`: the dialer checks each resolved address, PodUtils/podnet#816).

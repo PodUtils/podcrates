@@ -285,7 +285,7 @@
 278 issue deleted
 279 issue closed
 280 issue closed
-281 issue open
+281 issue closed
 282 issue closed
 283 issue closed
 284 issue closed
