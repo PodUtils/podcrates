@@ -96,6 +96,10 @@ pub fn manual(cmd: clap::Command) -> Manual {
             "Verify one file and the index, as an installer does.",
         ),
         example(
+            "pod-release verify --repo PodUtils/podos --branch main dist",
+            "Verify a release of podos. Its release workflow signs on the branch main, not on a tag.",
+        ),
+        example(
             "pod-release verify --identity https://github.com/OWNER/REPO/.github/workflows/release.yml@refs/tags/v1.0.0 dist",
             "Verify a release by the full identity of its signer.",
         ),

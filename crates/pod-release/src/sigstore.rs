@@ -44,8 +44,23 @@ impl Identity {
     /// GitHub repository `repo` (`OWNER/REPO`) at the tag `tag`, with the
     /// issuer of GitHub Actions.
     pub fn github(repo: &str, workflow: &str, tag: &str) -> Identity {
+        Identity::github_ref(repo, workflow, &format!("refs/tags/{tag}"))
+    }
+
+    /// The workflow `workflow` of `repo` at the branch `branch`: the signer
+    /// of a product whose release workflow runs on a branch, as podos's
+    /// `release.yml` on `main`. This identity names no tag: each release
+    /// of the branch has it. The caller binds the release by another fact,
+    /// for example a pinned digest of a file of `SHA256SUMS`.
+    pub fn github_branch(repo: &str, workflow: &str, branch: &str) -> Identity {
+        Identity::github_ref(repo, workflow, &format!("refs/heads/{branch}"))
+    }
+
+    /// The workflow `workflow` of `repo` at the full git ref `git_ref`
+    /// (`refs/tags/TAG` or `refs/heads/BRANCH`).
+    pub fn github_ref(repo: &str, workflow: &str, git_ref: &str) -> Identity {
         Identity {
-            uri: format!("https://github.com/{repo}/.github/workflows/{workflow}@refs/tags/{tag}"),
+            uri: format!("https://github.com/{repo}/.github/workflows/{workflow}@{git_ref}"),
             issuer: GITHUB_ISSUER.to_string(),
         }
     }

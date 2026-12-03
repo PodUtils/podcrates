@@ -1,0 +1,41 @@
+{
+ "arch": "lkl",
+ "description": "x86_64 musl: a static Linux Kernel Library (liblkl.a), HZ=100",
+ "files": [
+  {
+   "asset": "lkl-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "67bf9f766935e80b483593d46c1d019cf365198c7031a405266c5e48b9e4bf1f",
+   "size": 832
+  },
+  {
+   "asset": "lkl-config",
+   "role": "kconfig",
+   "sha256": "ebaae591118f867641ef1eb59863c1c5e2306277c4393b8624d56ae334f21220",
+   "size": 44149
+  },
+  {
+   "asset": "lkl-headers.tar.gz",
+   "role": "headers",
+   "sha256": "67ad1f6ce905e824d74521e324839339dd1e600a1720e48f0d17cac844a05937",
+   "size": 285207
+  },
+  {
+   "asset": "lkl-liblkl.a",
+   "role": "library",
+   "sha256": "bdf9d298f286a4c5c944b948e6b8f1ae9c8ba090e8fe183bb149cdc884db9907",
+   "size": 20573252
+  }
+ ],
+ "linking": "static",
+ "release": "6.18.0",
+ "schema": "podos-artifact-1",
+ "target": "lkl",
+ "tuning": {
+  "hz": 100,
+  "tcp_cc": "cubic",
+  "zswap_compressor": "",
+  "zswap_default_on": false
+ },
+ "vcpus_max": 1
+}

@@ -106,7 +106,8 @@ fn the_help_of_each_command_comes_from_the_model() {
 }
 
 /// The rules of the signer and of the files are in the manual: one signer
-/// is required, `--tag` and `--repo` need each other, the workflow is of
+/// is required, `--repo` needs one of `--tag` and `--branch`, each of them
+/// needs `--repo`, the workflow is of
 /// `--repo` and the issuer of `--identity`, and `--all` excludes the names
 /// of files.
 #[test]
@@ -118,14 +119,16 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
         |flag: &str, need: &str| Rule::Needs { flag: flag.into(), value: None, needs: vec![need.into()], one: false };
     for rule in [
         Rule::OneOf { flags: vec!["--repo".into(), "--identity".into()], required: true },
-        needs("--repo", "--tag"),
+        Rule::OneOf { flags: vec!["--tag".into(), "--branch".into()], required: false },
+        Rule::Needs { flag: "--repo".into(), value: None, needs: vec!["--tag".into(), "--branch".into()], one: true },
         needs("--tag", "--repo"),
+        needs("--branch", "--repo"),
         Rule::Excludes { flags: vec!["--identity".into(), "--workflow".into()] },
         Rule::Excludes { flags: vec!["--issuer".into(), "--repo".into()] },
         Rule::Excludes { flags: vec!["--all".into(), "FILE".into()] },
     ] {
         assert!(verify.contains(&rule), "no {rule:?} in {verify:?}");
     }
-    assert_eq!(verify.len(), 6, "{verify:?}");
+    assert_eq!(verify.len(), 8, "{verify:?}");
     assert!(rules("sums").contains(&Rule::Excludes { flags: vec!["--all".into(), "FILE".into()] }));
 }

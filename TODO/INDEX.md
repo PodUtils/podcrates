@@ -1349,3 +1349,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
 | [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |
 | [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |
+| [T-2260](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos) |

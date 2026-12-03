@@ -11518,6 +11518,38 @@ cargo test -p pod-release --all-features manifest
 
 T-2062 is done (podos chose the form of its manifest: PodUtils/podos#8).
 
+# T-2260: `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos)
+
+**Source:** T-2062 (a finding of its check of the podos release `podos-20261203-ac8389b`).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The release workflow of podos signs `SHA256SUMS` on the branch `main`, not on a tag (PodUtils/podos#8). `Identity::github_branch` names no tag, so each release of podos has the same signer: a mirror or a cache that gives the files of an older release of podos, with their own `SHA256SUMS` and bundle, passes `verify_dir`. With a tag signer the tag of the identity refuses them. Today the caller must pin a digest of a file of the release (the manifest of T-2063) to refuse an older release.
+
+## Premise
+
+- Read: the leaf of the bundle of `podos-20261203-ac8389b` (`crates/pod-release/tests/fixtures/podos-20261203-ac8389b/SHA256SUMS.sigstore.json`) names the commit of the run in the extensions of Fulcio: `1.3.6.1.4.1.57264.1.3` (raw text) and `1.3.6.1.4.1.57264.1.13` and `.1.19` (DER UTF8String), each `ac8389b98756fbee56f1da8c0f32b593bcd40108`. The tag of the release, `podos-20261203-ac8389b`, ends with the first 7 digits of that commit.
+- Read: `crates/pod-release/src/sigstore/chain.rs` `identity` reads the URI and the issuer of the leaf only.
+- Not read: whether each release of podos names its commit in its tag (the workflow of podos).
+
+## Approach
+
+1. `Identity` gets an optional commit (a prefix of 7 to 40 lowercase hex digits); `chain::identity` refuses a leaf whose source commit (`.1.13`, else `.1.3`) does not start with it. `Identity::at_commit(prefix)`.
+2. `pod-release verify --commit HEX`; for podos, the caller takes the prefix from the tag (`podos-DATE-SHORT`).
+3. Tests with the fixture of podos: the commit `ac8389b` verifies; another prefix, and a prefix of fewer than 7 digits, are refused. A plant that skips the check.
+4. Hand-off: podvm and podinit pass the commit of the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features podos
+```
+
 # T-2112: `pod-release`: the check of a post-quantum co-signature of `SHA256SUMS` beside the Sigstore bundle (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), with T-1977.

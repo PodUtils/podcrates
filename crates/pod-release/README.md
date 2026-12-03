@@ -19,6 +19,13 @@ signature and of its files, and the self-update of a running binary.
 * T-977 (PodUtils/podvm#604, the ruling "Shared code"): the pinned fetch
   of a static tool that a project runs (`tool`; gVisor's `runsc` for
   podvm).
+* T-2062 (PodUtils/podvm#729, PodUtils/podos#8): the check of a release of
+  podos, whose release workflow signs on the branch `main`
+  (`Identity::github_branch`, `pod-release verify --branch`), for podvm
+  and podinit.
+* T-2063 (PodUtils/podvm#729, PodUtils/podos#5): one reader of the
+  manifest `TARGET-artifact.json` of a target of podos (`manifest`), for
+  podvm, podinit and podrunner.
 
 ## Use
 
@@ -32,6 +39,25 @@ let checked = verify_dir(dir, &who, &Roots::sigstore())?;
 // checked.missing: each one that is not there; checked.index: the index.
 ```
 
+A release of podos (podvm, podinit): the release workflow of podos signs
+`SHA256SUMS` on the branch `main`, not on a tag, and the release has no
+`release-index.json`. Use the branch identity:
+
+```rust
+let who = Identity::github_branch("PodUtils/podos", "release.yml", "main");
+let checked = verify_dir(dir, &who, &Roots::sigstore())?;
+```
+
+```sh
+pod-release verify --repo PodUtils/podos --branch main DIR [FILE...]
+```
+
+The branch identity names no tag. Each release of podos has the same
+signer, so an older release also verifies. To refuse an older release, pin
+the release: compare the SHA-256 of one of its files (for example a
+manifest `TARGET-artifact.json`, from the notes of the release) with
+`checked.verified.sums.get(NAME)`.
+
 ## The command line
 
 `pod-release` is a static musl binary of each release of podcrates:
@@ -44,6 +70,8 @@ downloads them with its own tool. Its help and its manual come from
 ```sh
 # The release: the bundle by the signer, each file that DIR holds, the index.
 pod-release verify --repo OWNER/REPO --tag TAG [--workflow release.yml] DIR
+# A release workflow that signs on a branch (podos: --branch main).
+pod-release verify --repo OWNER/REPO --branch BRANCH [--workflow release.yml] DIR
 pod-release verify --identity URI [--issuer URL] DIR
 # Each file of SHA256SUMS must be in DIR.
 pod-release verify --repo OWNER/REPO --tag TAG --all DIR
@@ -121,7 +149,9 @@ if update::plan(&newest, &current, false, false, false) == Plan::Install {
   chain to Fulcio's root: newer roots can be the cause),
   `Unverified::Identity` (another signer) or `Unverified::Bundle` (any
   other part).
-- `Identity { uri, issuer }`, `Identity::github(repo, workflow, tag)`.
+- `Identity { uri, issuer }`, `Identity::github(repo, workflow, tag)`,
+  `Identity::github_branch(repo, workflow, branch)` (the workflow at
+  `refs/heads/BRANCH`), `Identity::github_ref(repo, workflow, git_ref)`.
 - `Roots { fulcio, logs, tsa }`, `Roots::sigstore()`: the Fulcio chain,
   the logs (`Log { name, key }`: `rekor.sigstore.dev` and the shard
   `log2025-1.rekor.sigstore.dev` of Rekor v2) and the chain of the
@@ -233,6 +263,54 @@ that is missing or not a regular file), `CantWrite` (the store, a full
 disk), `Config` (a pin, no asset for the architecture, a URL that is not
 `https://`). With more than one URL, the line names the failure of each,
 in order.
+
+## The manifest of a podos target
+
+`manifest` reads `TARGET-artifact.json` of a release of podos (schema
+`podos-artifact-1`; `kernels/README.md` of podos, "The manifest of each
+Linux target") and checks each of its files:
+
+```rust
+use pod_release::manifest::{self, Role};
+
+let checked = verify_dir(dir, &Identity::github_branch("PodUtils/podos", "release.yml", "main"), &Roots::sigstore())?;
+// The pin: the line of the signed SHA256SUMS, or the SHA-256 of the notes of the release.
+let pin = checked.verified.sums.get("tcg-arm64-artifact.json").map_err(Error::Refused)?;
+let m = manifest::load(&dir.join("tcg-arm64-artifact.json"), &pin)?;
+let kernel = m.of_role(Role::Kernel).next().ok_or(..)?;
+// The checked file, at its start: the launcher does not open the path again.
+let opened = m.open(dir, &kernel.asset)?;
+// Or a checked copy in a private directory of the launcher.
+let staged = m.stage(dir, &kernel.asset, &state.join("kernels"))?;
+```
+
+- `manifest::read(bytes, &pin)`: the SHA-256 of the bytes must be the pin
+  of the caller, before a byte is parsed; `manifest::load(path, &pin)`
+  reads at most `MOST` (1 MiB), with no link.
+- `Manifest { schema, target, description, release, arch, files, linking,
+  vcpus_max, tuning, uml }`, `Entry { role, asset, size, sha256 }`,
+  `Role` (`kernel`, `kernel_elf`, `kconfig`, `package`, `buildinfo`,
+  `library`, `headers`), `Linking` (`static`, `none`), `Tuning`, `Uml`. A
+  field, a role or a linking that the reader does not know is refused
+  (call C1195). `Manifest::check`: the schema id, each asset a plain file
+  name that does not start with `.` (no `/`, no `..`), no asset twice, each
+  SHA-256 of 64 lowercase hex digits, at least one CPU.
+- `Manifest::file(asset)`, `Manifest::of_role(role)`.
+- `Manifest::open(dir, asset) -> Opened { entry, file }`: the file opened
+  with no link (`O_NOFOLLOW`) and with no wait for a FIFO, a regular file
+  of the size of the manifest, and a SHA-256 that streams over at most the
+  size and one byte more; the descriptor is at the start of the file. A
+  process that can write the file can still change it after the check.
+- `Manifest::stage(dir, asset, into) -> Staged { entry, path, file }`: the
+  same check while the file is copied into `into`, which becomes a private
+  directory of this user (mode 0700); the copy is `.ASSET.part` (mode
+  0600) until its check holds, then `ASSET`, with mode 0500 for a static
+  program (role `kernel`, linking `static`: UML) and 0400 for another
+  file. A failure leaves no copy.
+
+Failures: `Refused` (the pin, a rule, a link, a file that is not regular,
+a size, a SHA-256, an asset that the manifest does not name), `NotFound`
+(no such file), `Unavailable` (a read), `CantWrite` (the copy).
 
 ## The release index
 
@@ -356,11 +434,18 @@ python3 -I scripts/release-index.py --self-test
   other identity, fail. The index of v0.77.0
   (`tests/fixtures/v0.77.0/`) verifies with its signer; another tag,
   repository, issuer, version or bundle name fails `signed_as`.
+  `verify::tests::podos`: the release `podos-20261203-ac8389b` of podos
+  (`SHA256SUMS`, its bundle, `lkl-artifact.json` and `lkl-BUILDINFO.txt`
+  in `tests/fixtures/podos-20261203-ac8389b/`) verifies with the identity
+  of its workflow on the branch `main`; one changed byte of each asset, and
+  another workflow, branch, repository, tag or issuer, fail.
 - `tests/cli.rs`: the binary as a process over the files of v0.76.0 and
   v0.77.0: each release verifies; one changed byte of `podlab-install.sh`,
   `SHA256SUMS`, the bundle and the index, and another tag, repository,
   workflow or issuer, each give 77 and one line; a missing file with
-  `--all` or by name gives 66; an index that `SHA256SUMS` does not name,
+  `--all` or by name gives 66; the podos release with `--branch main`
+  verifies, and a changed asset, another workflow or branch, or `--tag`
+  gives 77; an index that `SHA256SUMS` does not name,
   and an index with a field that the schema does not know (`sums`), give
   77; `index`, the usage errors (64), the help, the version and the manual.
 - `pod-release` (the binary's own tests): the checks of `pod-manual`: the
@@ -372,13 +457,28 @@ python3 -I scripts/release-index.py --self-test
   API, else the feed.
 - `replace::tests`, `keep::tests`: the replace, the kept binary, the
   trial, a file swapped after its trial, a rollback and a second rollback.
+- `manifest::tests`: the manifest `lkl-artifact.json` of the podos
+  release, pinned by its line of the signed `SHA256SUMS`, and its file
+  `lkl-BUILDINFO.txt`; a manifest of three files made by the test (each
+  opened and staged, with the modes of the copies); a changed byte, a
+  longer and a shorter file, a file that grows past its size, a link, a
+  FIFO, a changed manifest, a manifest of more than 1 MiB, and a pinned
+  manifest with a path with `..` or `/`, an asset twice, another schema,
+  an unknown field, an uppercase SHA-256 or no CPU: each refused, and
+  `stage` leaves no copy.
 - `index::tests`: the schema file against the types, the index of the
   script against the schema and `read`, and back to the same bytes.
 - The plant `release-no-signature` removes the check of the signature;
   `the_published_bundle_signs_the_published_sums` passes, and the tests of a
   changed signature fail. The plant `release-index-unread` takes the index
   by its line alone, and `release-named-file-missing` takes a named file
-  that is not there as missing: `tests/cli.rs` catches each.
+  that is not there as missing: `tests/cli.rs` catches each. The plant
+  `release-t2062-branch-ignored` makes `Identity::github_branch` ignore its
+  branch: `another_signer_of_podos_fails` catches it. The plants
+  `release-t2063-manifest-pin-unchecked`, `release-t2063-manifest-sha-unchecked`,
+  `release-t2063-manifest-no-limit` and `release-t2063-manifest-path-unchecked`
+  remove the check of the pin, of the SHA-256 of a file, of the size, and
+  of the name of an asset: `manifest::tests` catches each.
 
 ## Sources
 
