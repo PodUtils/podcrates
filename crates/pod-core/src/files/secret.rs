@@ -70,7 +70,7 @@ fn secret_checks(path: &Path, file: &File, _meta: &Metadata) -> Result<(), Strin
 pub(super) fn too_large(path: &Path, most: u64) -> String {
     match most {
         MAX_FILE => format!("{} is larger than a file of the cache can be", path.display()),
-        _ if most % 1024 == 0 => format!("{} holds more than {} KiB", path.display(), most >> 10),
+        _ if most.is_multiple_of(1024) => format!("{} holds more than {} KiB", path.display(), most >> 10),
         _ => format!("{} holds more than {most} bytes", path.display()),
     }
 }

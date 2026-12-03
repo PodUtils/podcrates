@@ -5382,6 +5382,11 @@ cargo test -p pod-broker --all-features
 
 T-2058 makes each reader of `pod_core::files` open with no wait and check the open file. Other crates read a file that a user names with a plain open: `pod-relay` `grant::read_file` checks `std::fs::metadata(path)` and then opens the path again with `read_to_string`, so a FIFO that comes in between the two hangs the read; `pod-cloudflare` reads its credentials file and its config file (`config.rs`, `config/file.rs`) and `pod-oci` reads its credentials files (`credentials.rs`) with `std::fs::read_to_string`, and a FIFO at such a path hangs the run.
 
+## Premise
+
+- Read: `crates/pod-relay/src/grant/mod.rs:88` says "let meta = std::fs::metadata(path)" (a check of the path, then a second open); `crates/pod-cloudflare/src/config.rs:80` says "std::fs::read_to_string(path)"; `crates/pod-oci/src/credentials.rs:164` says "std::fs::read_to_string(path)".
+- Not measured: the hang of each (a test with `mkfifo` gives it).
+
 ## Approach
 
 1. A secret file (the credentials of `pod-cloudflare` and of `pod-oci`) takes `pod_core::files::read_secret`, or `read_own_bytes` when others may read it.
@@ -5403,7 +5408,7 @@ cargo test -p pod-oci --all-features credentials
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5427,3 +5432,7 @@ The defect: `pod_core::files::read_own`, `read_private_up_to` and the key read o
 cargo test -p pod-core --all-features files
 cargo test -p pod-identity --all-features
 ```
+
+## Done
+
+2026-12-03, commit `f8d54729` and the next one. Each reader of a private file of `pod_core::files` (`read_own`, `read_own_bytes`, `read_private`, `read_private_up_to`) opens with `O_NONBLOCK` and `O_NOCTTY` (and `O_NOFOLLOW` where it follows no link), refuses a file that is not regular on the open file, and then clears `O_NONBLOCK` for the read: a FIFO with no writer is refused at once. The key read of `pod-identity` reads through `read_own`, so it takes the fix with no change. The new `files::read_secret(path, most) -> Result<Vec<u8>, String>` refuses a symbolic link, a file that is not regular, another owner, a mode open to others, a second name (`st_nlink > 1`) and a file over `most`, each with its own words and no part of the contents; a missing file is an error. On Windows it opens with `FILE_FLAG_OPEN_REPARSE_POINT` and checks with `files::closed`. The open and the checks are in `crates/pod-core/src/files/secret.rs`. The call is C1150. Tests: `files::secret::tests::a_fifo_is_refused_at_once_by_each_reader` (each of the five readers under a limit of 5 s; it failed on the old readers with "the read of a FIFO with no writer waited"), and the tests of the mode, the hard link, the link, the size and the owner in `files::secret::tests`. Plant: `core-secret-open-waits-on-a-fifo` drops `O_NONBLOCK`, and the FIFO test catches it. Not verified: the Windows path (no Windows target on this host; CI builds it). A finding of the sweep is T-2160.

@@ -5,8 +5,8 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use super::temp::{new_named, random_part};
 use super::secret::{open_no_follow, regular, too_large};
+use super::temp::{new_named, random_part};
 use super::{MAX_FILE, closed, create_new_private, make_private_dir};
 
 /// What users other than the owner may do with a file that [`read_own`]
