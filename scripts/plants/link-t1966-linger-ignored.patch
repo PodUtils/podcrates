@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/linger.rs b/crates/pod-link/src/linger.rs
+index 1cc2d0c7..bbe63d2d 100644
+--- a/crates/pod-link/src/linger.rs
++++ b/crates/pod-link/src/linger.rs
+@@ -40,7 +40,7 @@ impl Linger {
+     /// The time until which the writer holds the queue, or `None` when the
+     /// queue goes now. `full`: the `DATA` that waits fills a batch.
+     pub fn hold(&self, linger: Duration, empty: bool, full: bool) -> Option<Instant> {
+-        if linger.is_zero() || empty || self.now || full {
++        if true || linger.is_zero() || empty || self.now || full {
+             return None;
+         }
+         let until = self.since? + linger;

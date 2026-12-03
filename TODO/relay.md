@@ -8354,7 +8354,7 @@ frame, then an id on a link frame, then the length; `on_data` in
 stream that never existed, then `DATA` after `CLOSE`, then the window of
 the stream. (2) The rule of the timers: the keepalive fires at the first
 moment where `now >= last_heard + dead_after`
-(`crates/pod-link/src/link.rs:254` says "if now >= dead {"). No text says
+(`crates/pod-link/src/link.rs:260` says "if now >= dead {"). No text says
 which rules are normative, and no test holds the README to the
 constants. The study found that a reader of the README takes the wrong
 model: it looked for a varint and a "bad reset code", and `pod-link` has
@@ -14179,7 +14179,7 @@ The plant `relay-t1969-queue-in-large-frames` is caught.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14201,6 +14201,30 @@ The writer of a link (`write_loop`, `State::take_batch`) writes each waiting fra
 ```sh
 cargo test -p pod-link --all-features linger
 ```
+
+## Done
+
+2026-12-03, commit 22733057 (call C1101). `pod_link::Settings::linger`
+(0, the default, to `MAX_LINGER`, 1 s; over it is `SettingsError::Linger`).
+The writer holds the `DATA` frames that wait at most `linger` after the
+first of them (`Batch::Hold`, `src/linger.rs`). A full batch (64 KiB), a
+frame other than `DATA` (`OPEN`, `CLOSE`, `RESET`, `GOAWAY`) and a writer
+that waits for credit or room send at once; `WINDOW`, `PING` and `PONG` go
+at once and alone. A `flush` of a stream does not end the wait (C1101). With
+0 the writer reads no clock and takes the path of before. The wire does not
+change; `crates/pod-link/WIRE.md`, "Settings", has the row, and
+`tests/wire_doc.rs` checks it. Tests: `tests/linger.rs`
+(`a_linger_puts_small_writes_into_one_write_of_the_carrier`, on a paused
+clock, 1000 writes of 16 bytes: (0, 1 ms) 1001 writes to the carrier,
+(20 ms, 1 ms) 49, (20 ms, no pause) 2;
+`a_linger_ends_at_the_bound_at_the_end_of_a_stream_and_when_a_writer_waits`;
+`a_linger_over_one_second_is_a_settings_error`) and
+`linger::tests::the_queue_waits_for_data_alone_inside_the_linger`. The table
+test fails on the code before the change (1001 writes for the row of
+20 ms). The plant `link-t1966-linger-ignored` is caught.
+`cargo test -p pod-link --all-features linger`: 4 passed. The consumer:
+podnet gives `--link-linger` and sets the row of
+`the_records_of_a_thousand_small_writes` to at most 100.
 
 # T-1967: `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828)
 

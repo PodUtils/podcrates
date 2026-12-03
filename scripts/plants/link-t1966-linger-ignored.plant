@@ -1,0 +1,6 @@
+# pod-link: the writer ignores `Settings::linger` and writes each frame that waits at once (T-1966); the table test of a thousand small writes must fail.
+ENTRY=T-1966
+GROUP=link
+EXPECT='test a_linger_puts_small_writes_into_one_write_of_the_carrier \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --test linger a_linger_puts_small_writes_into_one_write_of_the_carrier'
+LIMIT=1800
