@@ -137,6 +137,9 @@ pub fn url_host(host: &str) -> String {
     if host.contains(':') && !host.starts_with('[') { format!("[{host}]") } else { host.to_string() }
 }
 
+mod live_list;
+pub use live_list::LiveList;
+
 /// The hosts to try, in order. The first is also the key of the cached pool
 /// of hosts; a token is cached for each deployment (`token::token_key`).
 #[derive(Debug, Clone, PartialEq, Eq)]

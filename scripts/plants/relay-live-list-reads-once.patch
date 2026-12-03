@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/relay/live_list.rs b/crates/pod-relay/src/relay/live_list.rs
+index f647f584..83b63dfe 100644
+--- a/crates/pod-relay/src/relay/live_list.rs
++++ b/crates/pod-relay/src/relay/live_list.rs
+@@ -76,7 +76,7 @@ impl LiveList {
+             Hosts::Pool { first, live } => (first, live),
+         };
+         let mut last = live.lock().unwrap_or_else(PoisonError::into_inner);
+-        let now = stamp(cache);
++        let now = last.stamp.clone();
+         if now != last.stamp {
+             match read(cache) {
+                 Some(list) if list.primary() == first => {

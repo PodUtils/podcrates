@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/cache.rs b/crates/pod-relay/src/cache.rs
+index d45a3457..cdfe61a8 100644
+--- a/crates/pod-relay/src/cache.rs
++++ b/crates/pod-relay/src/cache.rs
+@@ -268,7 +268,7 @@ pub fn key_of(name: &str) -> Option<String> {
+     let key = String::from_utf8(bytes).ok().filter(|k| !k.is_empty())?;
+     // One name for each key: a byte escaped that needs no escape, a sign or
+     // a letter in upper case is no name of `file_name`.
+-    (pod_core::files::exact_name(&key) == exact).then_some(key)
++    Some(key)
+ }
+ 
+ /// Whether `path` is a file that the cache would read.

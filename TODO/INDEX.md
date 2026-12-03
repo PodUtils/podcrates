@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1294 entries: 226 open, 34 partial, 9 blocked, 1025 done.**
+**1294 entries: 224 open, 34 partial, 9 blocked, 1027 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 16 | 12 | 0 | 286 | 314 |
-| P2 | 105 | 10 | 6 | 539 | 660 |
+| P2 | 103 | 10 | 6 | 541 | 660 |
 | P3 | 105 | 12 | 3 | 198 | 318 |
-| **All** | 226 | 34 | 9 | 1025 | 1294 |
+| **All** | 224 | 34 | 9 | 1027 | 1294 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1279,8 +1279,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1964](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: two plants of T-1641 are missed since their tests are gone, and `plant-each.sh` calls a run of 0 tests MISSED |
 | [T-1965](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: `http1::Exact` takes a head of its limit and 1 byte (PodUtils/podnet#826) |
 | [T-1966](relay.md) | P2 | M | M2 | feature | open | `pod-link`: a bounded delay (`linger`) in the writer of a link, so that small writes share a record (PodUtils/podnet#827) |
-| [T-1967](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828) |
-| [T-1968](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829) |
+| [T-1967](relay.md) | P2 | M | M2 | feature | done | `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828) |
+| [T-1968](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829) |
 | [T-1969](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the input that came before `ready` goes in frames of 64 KiB, not of the chunk of the operator |
 | [T-1970](adapters.md) | P2 | S | M3 | feature | open | `pod-warp`: retry an HTTP 5xx of an idempotent WARP API call one time on the same host (PodUtils/podnet#830) |
 | [T-1971](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: the root check names Windows on each platform, and the probe runs `launchctl` on Linux (PodUtils/podnet#864) |

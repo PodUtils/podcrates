@@ -28,7 +28,7 @@ Each call that reaches a relay takes a `Context`:
 | `way` | the `pod_ws::Way`: the TLS context of the binary, its dialer, its user agent |
 | `proxy_of` | the proxy that the dialer takes for a host (a health check names it; QUIC goes only where there is none) |
 | `resolver` | the `pod_dns::Resolver` under the dialer, where the caller has one: the addresses that carried a session go to its memory |
-| `cache` | the places of the private files (`Cache`: `pod_core::files::Places` and what the variable of the cache says) |
+| `cache` | the places of the private files (`Cache`: `pod_core::files::Places` and what the variable of the cache says); `Cache::peek_all`, each cached token by its key with no token (`key_of`: the key of a file name) |
 | `settings` | the `Settings` that the consumer read from its environment and its settings file |
 | `events` | where the lines for the user go |
 | (shared) | the gates of each origin, the limits of the relay in use, the races of the rank, the pool of HTTP/2 connections, what the QUIC road learned of each host, the tokens that the run minted or read: one run's, shared by each clone |
@@ -43,7 +43,7 @@ and prints nothing.
 | (root) | `Context`, `Settings`, `Names`, `open`, `Request`, `Opened`, `OpenError`, `Failure`, `Relay`, `default_relay_host`, `RelayBudget` |
 | `budget` | `RelayBudget`: `meter` (bytes and an age), `meter_for` (the budgets of the run's relay), `spent` |
 | `stream` | `of`: a forward session as a byte stream (`pod_core::BoxedIo`) |
-| `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment |
+| `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `LiveList` (a list for a long run: it reads the pool again when the pool file changed), `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment |
 | `pool` | `alternates`, `refresh`, `parse_pool`, `parse_limits`, `Limits` (`http_forms`: `limits.http.forms`), `same_deployment`; `signed` (the signed lists, `Keys`), `kept` (the lists kept), `members` (the relay members of a net; `members::meet`, `Meet`: the meeting points of a member, iroh and DERP, on its own host) |
 | `token`, `cache` | `obtain`, `kept` (the token of the settings, the run or the cache, with no mint), `MintContext`, `Token`, `TokenError`, `token_key`, `remember`, `forget` (the tokens of a run); `Cache`, `Cached`, `valid_token` |
 | `open`, `failover`, `failures`, `gate` | the opener (`open`; `open_on_loopback` with the feature `plain-ws`), the modes of a failover, the record of each host's faults, the gate of each origin |
