@@ -21,7 +21,7 @@ which a binary does once at start.
 | `Site::respond(request)` | answer one HTTP/1.1 request head. GET and HEAD only. A traversal, an unknown path or a bad path gets the site's own 404 page. A HEAD has the same head and no body |
 | `Site::set_server(value)` | set the `Server` header. The default is `nginx`. A value that names this project is refused |
 | `Sites { names, default }` | the sites of one listener by name, and the site of an unknown name. `Sites::respond(name, request)` sends an unknown name to the default site's own 404 page |
-| `Script::load(path)`, `Script::parse(text)` | the cover script as TOML. A missing file, date, cover version or split policy is a named error at load |
+| `Script::load(path)`, `Script::parse(text)` | the cover script as TOML. A missing file, date, cover version or split policy is a named error at load. An unknown key at each level is refused. Each fault names its key, its allowed values and its units |
 | `Script::replay(len)` | a determined `Vec<Record>` of sizes and delays for a payload of `len` bytes. The sizes add up to `len`. The same script and length give the same sequence |
 | `Script::split_payload(bytes)` | split a payload by the split policy. The parts add up to the payload |
 | `Switch::new(key)` | the HMAC-SHA-256 key that both ends hold |

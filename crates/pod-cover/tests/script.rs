@@ -146,3 +146,52 @@ fn the_loader_reads_the_file_and_its_values() {
     assert_eq!(script.split.min, 512);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn script_an_unknown_key_at_each_level_is_refused_by_its_name() {
+    for (from, to, key) in [
+        ("seed = 42\n", "seed = 42\nsplit_policy = \"none\"\n", "split_policy"),
+        ("min = 512\nmax = 640\ncount = 50", "min = 512\nmax = 640\ncount = 50\nweight = 1", "weight"),
+        ("micros = 1200\n", "micros = 1200\nmillis = 1\n", "millis"),
+        ("[split]\nmin = 512\n", "[split]\nmin = 512\nsize = 1\n", "size"),
+    ] {
+        let text = SCRIPT.replacen(from, to, 1);
+        assert_ne!(text, SCRIPT, "{key}: the change did not apply");
+        let error = Script::parse(&text).expect_err(key);
+        assert!(matches!(error, ScriptError::Parse(_)), "{key}: {error}");
+        assert!(error.to_string().contains(&format!("`{key}`")), "{key}: {error}");
+    }
+}
+
+#[test]
+fn script_each_fault_names_its_key_and_its_allowed_values() {
+    let drop_split = SCRIPT.replace("[split]\nmin = 512\nmax = 1600\n", "");
+    let drop_sizes = SCRIPT
+        .replace("[[record_size]]\nmin = 512\nmax = 640\ncount = 50\n", "")
+        .replace("[[record_size]]\nmin = 641\nmax = 768\ncount = 30\n", "")
+        .replace("[[record_size]]\nmin = 769\nmax = 1024\ncount = 20\n", "");
+    let drop_timing = SCRIPT
+        .replace("[[timing]]\nmicros = 1200\njitter_micros = 80\ncount = 70\n", "")
+        .replace("[[timing]]\nmicros = 2400\njitter_micros = 120\ncount = 30\n", "");
+    let cases: Vec<(String, &[&str])> = vec![
+        (SCRIPT.replace("date = \"2026-10-30\"\n", ""), &["`date`", "YYYY-MM-DD"]),
+        (SCRIPT.replace("date = \"2026-10-30\"", "date = \"30-10-2026\""), &["`date`", "YYYY-MM-DD"]),
+        (SCRIPT.replace("date = \"2026-10-30\"", "date = \"2026-13-30\""), &["`date`", "YYYY-MM-DD"]),
+        (SCRIPT.replace("cover_version = \"1.7.2\"\n", ""), &["`cover_version`"]),
+        (drop_split, &["`split`", "`min`", "`max`", "16..=16384", "bytes"]),
+        (SCRIPT.replace("max = 1600", "max = 20000"), &["`split`", "16..=16384", "bytes"]),
+        (drop_sizes, &["`[[record_size]]`", "`min`", "`max`", "`count`", "bytes"]),
+        (SCRIPT.replace("count = 50", "count = 0"), &["`[[record_size]]`", "1..=16384", "bytes", "`count`"]),
+        (drop_timing, &["`[[timing]]`", "`micros`", "`count`", "microseconds"]),
+        (
+            SCRIPT.replace("jitter_micros = 80", "jitter_micros = 2000000"),
+            &["`[[timing]]`", "`jitter_micros`", "microseconds"],
+        ),
+    ];
+    for (text, words) in cases {
+        let error = Script::parse(&text).expect_err("a refusal").to_string();
+        for word in words {
+            assert!(error.contains(word), "{word:?} is not in: {error}");
+        }
+    }
+}
