@@ -38,7 +38,8 @@ fn transport() -> String {
 /// The TBS of Windows; on another target, the map of its codes.
 #[cfg(windows)]
 fn tbs() -> String {
-    pod_tpm::transport::tbs::Tbs::open().map_or_else(|e| format!("tbs {}", e.class), |_| "a TBS context".into())
+    pod_tpm::transport::tbs::Tbs::open(pod_tpm::transport::Limits::default())
+        .map_or_else(|e| format!("tbs {}", e.class), |_| "a TBS context".into())
 }
 
 #[cfg(not(windows))]

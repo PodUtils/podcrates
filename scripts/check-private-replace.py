@@ -48,6 +48,8 @@ EXCEPTIONS: dict[str, str] = {
     "crates/pod-guest/src/warm/line.rs": "the stream of a saved state of a machine line, written by the emulator, and its record: each synced, then moved, then the directory synced",
     "crates/pod-guest/src/fetch.rs": "a download streamed to its part file, synced, then moved: too large for a body in memory",
     "crates/pod-release/src/keep.rs": "the kept binary and a rollback: a hard link or a copy of a binary, not a private file; the directory is synced",
+    "crates/pod-release/src/tool.rs": "the directory of a fetched tool, each member checked by SHA-256, moves into the store in one rename; a tool is public executables, not a private file",
+    "crates/pod-release/src/tool/unpack.rs": "an asset that is its one member, checked by SHA-256, moves into the new directory of the tool before that directory moves",
     "crates/pod-release/src/replace.rs": "a new binary over the running one: written, synced and tried before the rename; Windows moves the running file aside",
     "crates/pod-supervise/src/table.rs": "its temporary file is in the staging directory that its sweep cleans; it syncs the file and the directory",
 }

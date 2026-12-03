@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1211 entries: 178 open, 32 partial, 7 blocked, 994 done.**
+**1212 entries: 178 open, 32 partial, 7 blocked, 995 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 5 | 9 | 0 | 278 | 292 |
+| P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 531 | 621 |
 | P3 | 99 | 12 | 2 | 183 | 296 |
-| **All** | 178 | 32 | 7 | 994 | 1211 |
+| **All** | 178 | 32 | 7 | 995 | 1212 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1247,6 +1247,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1866](upkeep.md) | P2 | S | M5 | defect | done | `vmess-interop.yml` builds the test `vmess` with no feature `standin`, which the test requires |
 | [T-1867](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml`: `pin-project-lite` 0.2.17 is yanked |
 | [T-1868](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: the test of the chunk of the operator's input asks a large frame of the default, which a socket does not promise |
+| [T-1869](upkeep.md) | P1 | S | M5 | defect | done | the gates of `eea6387`: the static probe on Windows and the plant of the byte budget of the layer |
 | [T-1895](podvm.md) | P3 | M | M6 | feature | done | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
 | [T-1896](foundation.md) | P3 | S | M5 | chore | done | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | done | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |

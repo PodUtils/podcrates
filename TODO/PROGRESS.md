@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1211 entries: 178 open, 32 partial, 7 blocked, 994 done.
+`TODO/INDEX.md` holds 1212 entries: 178 open, 32 partial, 7 blocked, 995 done.
 
 ## State
 
@@ -78,7 +78,7 @@ and "Discipline".
 First, the release `v0.88.0`: the asks that block a sibling are on `main`
 (PodUtils/podssh#376, PodUtils/static-pkgs#3, PodUtils/podvm#720 and
 #723), and the asks of PodUtils/podssh#357 and #368. Then the red runs of
-the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes).
+the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1915 (the pool of `syncthing-relay`, `services.yml` 47003624803), T-1740, T-1736 (when `ci` passes).
 `v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
 the test machines is COORD-161 (#287).
 Then, in podcrates:

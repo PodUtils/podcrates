@@ -2818,7 +2818,7 @@ dial. Test `a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_tar
 target gives the stream in less than 5 s, and a wrong ID fails the dial);
 `cargo test -p pod-egress --all-features`: each target passed; clippy
 clean. Plant `egress-vless-open-wait-none` caught. A breaking change of
-`Dial` (`docs/releases/v0.89.0.md`).
+`Dial` (`docs/releases/v0.88.0.md`).
 
 
 # T-1531: `pod-egress`: a parser of a Trojan request on the accept side (PodUtils/podnet#785, ask 1)

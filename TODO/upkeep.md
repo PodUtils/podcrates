@@ -7981,3 +7981,51 @@ cargo deny --locked check advisories
 
 2026-12-02. `Cargo.lock` takes `pin-project-lite` 0.2.19. Test: `cargo deny --locked check advisories` in `.github/workflows/deny.yml`, the next
 run.
+
+# T-1869: the gates of `eea6387`: the static probe on Windows and the plant of the byte budget of the layer
+
+**Source:** `ci` 46968835985 (jobs `static` of `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`, step "Build the probe") and `plants` 46968836215 (shard 1 of 8) at `eea6387`, the candidate of `v0.88.0`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+- `examples/static-probe/src/tpm.rs` called `Tbs::open()`; T-1380 made it
+  `Tbs::open(limits)`. The call builds on Windows alone, so no check of
+  this host saw it.
+- `MISSED relay-layer-budget-ignores-the-cap (T-909)`: since T-1451 the
+  test fails first at the check of the move of the offer ("a window of an
+  eighth of the cap"), not at "no link met its cap". The plant is caught
+  with other words.
+- The merge of the work of `v0.89.0` also needed: `answer_wait` in the
+  probe's `vless::Dial` (T-1528), and two renames of `pod_release::tool`
+  in the exceptions of `scripts/check-private-replace.py` (T-977).
+
+## Premise
+
+- Read: the logs of the jobs; the plant run here with the patch applied.
+
+## Approach
+
+Fix the call, the field and the exceptions; the plant takes both words.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh relay-layer-budget-ignores-the-cap
+python3 -I scripts/check-private-replace.py
+```
+
+## Done
+
+2026-12-03. `Tbs::open(pod_tpm::transport::Limits::default())` in the
+probe (the build for Windows is the next `ci`; a check here stops at the C
+of `ring`); `EXPECT` of `scripts/plants/relay-layer-budget-ignores-the-cap.plant`
+takes "a window of an eighth of the cap" too (caught here);
+`vless::AnswerWait::default()` in the probe; the two exceptions. The work
+of `v0.89.0` ships in `v0.88.0`: `docs/releases/v0.88.0.md` holds its
+lines. Test: `.github/workflows/ci.yml` (job `static` on Windows) and
+`scripts/plant-each.sh`.
