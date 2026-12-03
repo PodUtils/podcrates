@@ -90,13 +90,13 @@ fn need_admin(host: &dyn Host, what: &str) -> Result<(), Failure> {
     if host.admin() {
         return Ok(());
     }
+    // Name the privilege of this platform alone: the words of another
+    // platform send the operator to a remedy that is not there.
+    let remedy = if cfg!(windows) { "run it as an administrator" } else { "run it as root (such as with sudo)" };
     Err(Failure::new(
         Stage::Host,
         Class::Refused,
-        format!(
-            "{what} of a unit of the system changes the services of the host: run it as root (such as with sudo), \
-             or as an administrator on Windows"
-        ),
+        format!("{what} of a unit of the system changes the services of the host: {remedy}"),
     ))
 }
 
