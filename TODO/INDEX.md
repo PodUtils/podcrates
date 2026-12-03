@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1243 entries: 180 open, 32 partial, 8 blocked, 1023 done.**
+**1243 entries: 179 open, 32 partial, 8 blocked, 1024 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 10 | 0 | 286 | 303 |
-| P2 | 83 | 10 | 5 | 537 | 635 |
+| P2 | 82 | 10 | 5 | 538 | 635 |
 | P3 | 90 | 12 | 3 | 198 | 303 |
-| **All** | 180 | 32 | 8 | 1023 | 1243 |
+| **All** | 179 | 32 | 8 | 1024 | 1243 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1282,7 +1282,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1967](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828) |
 | [T-1968](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829) |
 | [T-1969](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the input that came before `ready` goes in frames of 64 KiB, not of the chunk of the operator |
-| [T-1970](adapters.md) | P2 | S | M3 | feature | open | `pod-warp`: retry an HTTP 5xx of an idempotent WARP API call one time on the same host (PodUtils/podnet#830) |
+| [T-1970](adapters.md) | P2 | S | M3 | feature | done | `pod-warp`: retry an HTTP 5xx of an idempotent WARP API call one time on the same host (PodUtils/podnet#830) |
 | [T-1971](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: the root check names Windows on each platform, and the probe runs `launchctl` on Linux (PodUtils/podnet#864) |
 | [T-1972](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: one refusal of a proxy is named two times in `Failure::chain` (PodUtils/podnet#865) |
 | [T-1973](relay.md) | P2 | S | M2 | defect | open | `pod-link`: a refused TCP listen names the loopback probe, not the address of the listen (PodUtils/podnet#866) |

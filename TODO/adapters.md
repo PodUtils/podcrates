@@ -3452,7 +3452,7 @@ own two tests onto `Standin::start_quic`.
 **Milestone:** M3
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3474,3 +3474,19 @@ own two tests onto `Standin::start_quic`.
 ```sh
 cargo test -p pod-warp --all-features api
 ```
+
+## Done
+
+2026-12-03, commit 897b434. `Api::send` tries the last base one time more
+for an idempotent call (`GET`, `HEAD`, `PUT`, `PATCH`, `DELETE`) that gets
+a 5xx or no answer, after `RETRY_WAIT` (2 s) or the `Retry-After` of the
+answer, at most `RETRY_WAIT_MAX` (10 s). A base with a next base passes to
+the next base, as before. A `POST` is sent once (call C1110). Tests in
+`crates/pod-warp/tests/register.rs`:
+`the_last_api_host_is_tried_again_after_a_5xx_of_an_idempotent_call`
+(failed on the code before the change) and
+`a_5xx_of_the_api_post_is_not_tried_again`; in `crates/pod-warp/src/api.rs`:
+`the_api_retry_wait_reads_retry_after_within_its_bound`. Plant: a second
+try of each method fails the `POST` test. `cargo test -p pod-warp
+--all-features api`: 9 passed. `cargo test -p pod-warp --all-features`: 254
+passed, 1 ignored. Clippy with `-D warnings`: clean.
