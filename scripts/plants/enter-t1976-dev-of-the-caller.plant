@@ -1,0 +1,6 @@
+# pod-enter: the device binds make their mount points in a /dev that the caller bound on the tree, as v0.87.0 did; the live test as uid 0 of a user namespace must fail (T-1976, PodUtils/podvm#737).
+ENTRY=T-1976
+GROUP=enter
+EXPECT='the entry made a file in a /dev of the caller'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800
