@@ -39,6 +39,7 @@ the pure-Rust provider of `pod-tls`.
 | `tuning` | `Tuning` (`IROH`, `TUNED`, `from_value`, `config`, `words`; `Default` is the arm of `DEFAULT`), `Congestion`, `WORDS`, `QUIC_ENV` |
 | `version` | `ask`, `ask_with`, `notice(relay, words, remedy)`, `refusal(relays, trust, way, remedy)`, `online(endpoint, limit, trust, way, remedy)`, `is_online`, `Answer`, `Offline`, `IROH` |
 | `test_relay`, `test_pkarr` | feature `test-relay`: iroh's relay server and a server of pkarr on the loopback; `tls()`, `resolver()`, `way(choice)`, `direct()`, `options()`: the way out of a test |
+| `lossy` | feature `test-relay`: a UDP forwarder on the loopback that drops a seeded share of datagrams and holds the others (`Forwarder`, `Link`), two endpoints with direct UDP through it (`road`, `Road::far_addr`, `Road::paths_around`), and the time from each key to its echo (`echoes`, `Summary`); Linux alone (the far end is on `127.0.0.2`) |
 
 `ALPN` (`podssh/1`), `ALPN_LANES` (`podssh/2`) and `FEATURES` are at the
 root.
@@ -47,7 +48,7 @@ root.
 
 | Feature | What |
 | --- | --- |
-| `test-relay` | iroh's relay server (`iroh/test-utils`, `iroh-relay/server`), a server of pkarr and the way out of a test, for the tests of this crate and of a consumer. A consumer turns it on in `[dev-dependencies]` only; no binary carries it |
+| `test-relay` | iroh's relay server (`iroh/test-utils`, `iroh-relay/server`), a server of pkarr, the way out of a test and the lossy link on the loopback, for the tests of this crate and of a consumer. A consumer turns it on in `[dev-dependencies]` only; no binary carries it |
 
 ## Settings
 

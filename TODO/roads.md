@@ -3085,7 +3085,7 @@ cargo test -p pod-egress --all-features
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3101,11 +3101,83 @@ podssh wants keys and screen frames as QUIC datagrams (RFC 9221) on the iroh roa
 1. A stand-in UDP forwarder on the loopback that drops a seeded share of datagrams (2 %, 10 %, 29 %) between two `pod-iroh` endpoints with direct UDP, in `pod-iroh` or `pod-testkit`, that podssh can run with its own client.
 2. After podssh's numbers: if they ask, an API of `pod-iroh` for QUIC datagrams beside the stream, named in the layer's features so both ends agree first.
 
+## Decision
+
+- The harness is in `pod-iroh` (`crates/pod-iroh/src/lossy.rs`, feature
+  `test-relay`). iroh's hole punching opens a path to each address that the
+  far end announces, and on the loopback that path goes around the
+  forwarder (a first trial: 21 datagrams passed it, then each one went
+  around). So the far end binds `127.0.0.2`, and the near end binds
+  `127.0.0.1` with the subnet `127.0.0.1/32` and no default route: iroh
+  sends a datagram of a new path only on a socket whose subnet holds its
+  address. Each datagram then passes the forwarder (call C1115).
+- The round trip of the rule is the p50 from a key to its echo at no loss
+  on the same link. The rule is applied at three links: 5, 20 and 50 ms
+  each way.
+- The rule asks for datagrams only at the 10 ms round trip, where the p95
+  at 2 % loss is 48.2 ms (3.56 round trips): QUIC's probe timeout has a
+  floor of the peer's largest ACK delay (25 ms) that does not change with
+  the round trip. At 40 ms and 100 ms it does not ask (2.02 and 2.15 round
+  trips). The datagrams of item 2 of the ask are T-2030; it starts on
+  podssh's numbers with its own client.
+
 ## Prove
 
 ```sh
 cargo test -p pod-iroh --all-features lossy
+cargo test -p pod-iroh --all-features --test lossy -- --ignored --nocapture
 ```
+
+## Done
+
+2026-12-03, commits 66afcb94 and ca023712 (branch `w-iroh`).
+
+- `pod_iroh::lossy` (feature `test-relay`): `Forwarder` (a UDP forwarder on
+  the loopback; a seeded share of datagrams dropped in each direction by a
+  hash of the seed and the number of the datagram, a delay in each
+  direction, the counts), `endpoint` and `road` (two endpoints with direct
+  UDP and no relay, QUIC's default arm, the forwarder between them),
+  `Road::far_addr`, `Road::paths_around`, `echoes` (keys of one byte at a
+  set interval, the time from each key to its echo) and `Summary` (the
+  nearest-rank p50, p95, p99 and largest). podssh runs its own session and
+  keys over `Road::near` and `Road::far_addr`.
+- `cargo test -p pod-iroh --all-features lossy`: 3 passed (the unit tests
+  of the drops and of the percentiles, and
+  `lossy_link_drops_its_share_and_each_echo_comes`: 0, 2, 10 and 29 % at
+  20 ms each way, 100 keys each, about 20 s), 1 ignored (the measure).
+- The measure (`lossy_measure_of_keys_and_echoes`, 498 s): 400 keys, one
+  each 50 ms, on one stream of the resumable layer to an echo; two seeds
+  (387, 164), the larger percentile of the two. Each datagram passed the
+  forwarder.
+
+| One way | Loss | p50 | p95 | p95 in round trips | p99 |
+| --- | --- | --- | --- | --- | --- |
+| 5 ms | 0 % | 13.5 ms | 16.3 ms | 1.21 | 17.9 ms |
+| 5 ms | 2 % | 14.2 ms | 48.2 ms | 3.56 | 76.7 ms |
+| 5 ms | 10 % | 14.3 ms | 97.9 ms | 7.24 | 147.4 ms |
+| 5 ms | 29 % | 77.5 ms | 326.7 ms | 24.14 | 476.7 ms |
+| 20 ms | 0 % | 43.6 ms | 46.1 ms | 1.06 | 47.7 ms |
+| 20 ms | 2 % | 44.1 ms | 88.2 ms | 2.02 | 138.2 ms |
+| 20 ms | 10 % | 47.5 ms | 189.0 ms | 4.34 | 288.6 ms |
+| 20 ms | 29 % | 186.3 ms | 536.0 ms | 12.30 | 735.7 ms |
+| 50 ms | 0 % | 103.8 ms | 107.0 ms | 1.03 | 108.8 ms |
+| 50 ms | 2 % | 104.7 ms | 223.0 ms | 2.15 | 307.1 ms |
+| 50 ms | 10 % | 160.2 ms | 456.6 ms | 4.40 | 609.9 ms |
+| 50 ms | 29 % | 409.1 ms | 1457.6 ms | 14.04 | 2257.9 ms |
+
+- The rule of podssh@T-304 (p95 at 2 % longer than three round trips):
+  necessary at 5 ms each way (48.2 ms against 40.6 ms), not necessary at
+  20 ms (88.2 against 130.7 ms) and at 50 ms (223.0 against 311.4 ms).
+  Item 2 of the ask is T-2030.
+- iroh 1.6 (the Premise): `Connection::send_datagram`,
+  `send_datagram_wait`, `read_datagram`, `max_datagram_size` (`None` when
+  the peer takes none; a little over 1 KB at least when the peer's limit
+  is large) and `datagram_send_buffer_space`. noq-proto's default
+  transport takes datagrams (a receive buffer of `STREAM_RWND`, a send
+  buffer of 1 MiB), and `pod_iroh::tuning` does not change them.
+- Not measured: podssh's client, `-tt` and its screen frames (podssh's
+  side of the ask); a lossy link on a system other than Linux (the far end
+  needs `127.0.0.2` on the loopback).
 
 # T-2046: `pod-egress`: a stand-in proxy that refuses IP literals, maps names, and has plain TCP, SOCKS5 and MITM TLS faces (PodUtils/podnet#820)
 
@@ -3286,3 +3358,39 @@ cargo test -p pod-wormhole --all-features
 ```sh
 cargo test -p pod-relay --all-features e2e_on_each_road
 ```
+
+# T-2030: `pod-iroh`: QUIC datagrams beside the session's stream, named in the layer's features, when podssh's measure asks (PodUtils/podssh#387)
+
+**Source:** PodUtils/podssh#387 (COORD-164 of podssh, podssh@T-304, item 2; T-1975).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podssh wants keys and screen frames as QUIC datagrams (RFC 9221) on the iroh road, so that a lost packet costs only itself. Item 2 of its ask: "an API of `pod-iroh` for them beside the stream, named in the layer's features so that both ends agree before either sends one. The datagrams stay inside the iroh connection, whose keys both ends proved." The measure of T-1975 asks for it at a 10 ms round trip alone (p95 at 2 % loss 48.2 ms, 3.56 round trips), not at 40 ms or 100 ms (2.02 and 2.15 round trips).
+
+## Premise
+
+- Read: iroh 1.6 `Connection::send_datagram`, `send_datagram_wait`, `read_datagram`, `max_datagram_size` and `datagram_send_buffer_space`; noq-proto's default transport takes datagrams.
+- Measured (T-1975): the p95 at 2 % loss on one stream; the excess at a 10 ms round trip is the floor of QUIC's probe timeout (the peer's largest ACK delay, 25 ms).
+- Not measured: podssh's client with its screen frames; a lower largest ACK delay (`QuicTransportConfig::ack_frequency_config`) as an arm of `pod_iroh::tuning`, which can cut the same floor with no new wire.
+
+## Approach
+
+1. First, an arm of `pod_iroh::tuning` with a lower largest ACK delay, measured with `lossy_measure_of_keys_and_echoes`: if it brings the p95 at 2 % under three round trips at each link, record it and ask podssh by its COORD issue.
+2. Else, `pod_iroh::Datagrams` on a `Connection`: send and read with the size of `max_datagram_size`, a feature of the resumable layer (`datagram.v1` in `pod_iroh::FEATURES`) that both ends offer before either sends one, and a refusal of a datagram that is too large with its size.
+3. A test over `pod_iroh::lossy::road`: datagrams at 2 % loss, each lost one costs only itself; the time of each key in datagrams against the stream.
+
+## Prove
+
+```sh
+cargo test -p pod-iroh --all-features lossy
+cargo test -p pod-iroh --all-features datagram
+```
+
+## Start condition
+
+podssh's numbers with its own client and screen frames over `pod_iroh::lossy` give a p95 at 2 % loss longer than three round trips at a round trip of the field, or the owner asks for the datagrams.

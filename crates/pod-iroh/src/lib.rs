@@ -38,6 +38,9 @@ pub mod endpoint;
 pub mod far;
 pub mod home_relay;
 pub mod keys;
+// A lossy UDP link on the loopback, and the keys and echoes over it.
+#[cfg(feature = "test-relay")]
+pub mod lossy;
 pub mod pinggy;
 pub mod pkarr;
 pub mod probe;
