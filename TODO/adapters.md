@@ -3305,3 +3305,41 @@ cargo test -p pod-warp --all-features
 `organization: String`, each `#[serde(default)]`, and `Debug` shows them.
 Test: `device::tests::a_team_account_keeps_managed_and_organization` (a
 team account, the round trip, and an account with no such fields).
+
+# T-1870: `pod-warp`: the test of an idle session that a proxy cut reads the count of the reconnects before `Live` writes it
+
+**Source:** the full check of `main` at `1e6ea7a` (2026-12-03): `live_session::an_idle_session_that_a_proxy_cut_comes_back_with_no_packet_of_a_client` failed once (`(reconnects, tunnels)` was not `(1, 2)`), then once in six runs ("no new session").
+**Category:** defect
+**Milestone:** M3
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The test (T-1684) read `live.reconnects()` once, right after the report of
+the change. `Live` reports the new session before it counts the
+reconnect, so the count was 0 now and then. A busy host can also miss one
+PING more and open one session more, so `(1, 2)` was too strict.
+
+## Premise
+
+- Measured: 1 failure in 6 runs before the fix; 10 runs after it passed.
+
+## Approach
+
+Wait for the count within the limit of the test; assert at least one
+reconnect and one tunnel of the edge for each session.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features --test live_session
+```
+
+## Done
+
+2026-12-03. `crates/pod-warp/tests/live_session.rs`: the test waits for
+`reconnects() >= 1` and asserts `edge.tunnels() == reconnects + 1`; 10
+runs passed. The plant of `egress-vless-refusal-unsaid` is rebuilt for the
+code of T-1528 (caught).

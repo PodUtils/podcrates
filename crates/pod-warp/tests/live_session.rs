@@ -261,7 +261,18 @@ async fn an_idle_session_that_a_proxy_cut_comes_back_with_no_packet_of_a_client(
     tokio::time::timeout(LIMIT, changes.changed()).await.expect("a new session with no client").unwrap();
     assert!(first.is_closed());
     assert!(proxy.written_after.load(std::sync::atomic::Ordering::SeqCst) > 0, "the session wrote after the cut");
-    assert_eq!((live.reconnects(), edge.tunnels()), (1, 2));
+    // A busy host can miss one PING more and open one session more (T-1870):
+    // each session is one tunnel of the edge, and no client sent a packet.
+    // The report of the change can come before the count of the reconnect.
+    let counted = tokio::time::timeout(LIMIT, async {
+        while live.reconnects() == 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(counted.is_ok(), "no new session");
+    let reconnects = live.reconnects();
+    assert_eq!(edge.tunnels(), reconnects as usize + 1, "one tunnel for each session");
     let next = live.get().await.unwrap();
     echo_through(next.as_ref()).await;
 }
