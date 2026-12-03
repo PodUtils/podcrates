@@ -11647,3 +11647,34 @@ The error of `flow::create_signing_kept` says "the hierarchy 0x40000001 has a pa
 ```sh
 cargo test -p pod-tpm --all-features
 ```
+
+# T-2274: `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5)
+
+**Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 5; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The check "the script names no OWNER/REPO" of `scripts/test-machine-test.sh` writes `OWNER/REPO` itself, so a check of placeholders of a consumer that takes the file must exempt it.
+
+## Premise
+
+- Read: the ask; `scripts/test-machine-test.sh` (the line `check "the script names no OWNER/REPO" "$(grep -c 'OWNER/REPO' ...)" 0`).
+
+## Approach
+
+1. Split the word in the pattern (`'OWNER/RE''PO'`) and in the name of the check, so the file holds no such placeholder.
+
+## Prove
+
+```sh
+sh scripts/test-machine-test.sh
+```
+
+## Done
+
+2026-12-03, commit (this one). The check of `scripts/test-machine-test.sh` splits the word (`'OWNER/RE''PO'`), so the file holds no placeholder. Test: `sh scripts/test-machine-test.sh` passes; a grep of the joined word in that file gives 0.

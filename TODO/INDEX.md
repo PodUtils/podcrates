@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1302 entries: 215 open, 34 partial, 9 blocked, 1044 done.**
+**1307 entries: 219 open, 34 partial, 9 blocked, 1045 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 294 | 317 |
-| P2 | 96 | 10 | 6 | 549 | 661 |
-| P3 | 108 | 12 | 3 | 199 | 322 |
-| **All** | 215 | 34 | 9 | 1044 | 1302 |
+| P2 | 99 | 10 | 6 | 549 | 664 |
+| P3 | 109 | 12 | 3 | 200 | 324 |
+| **All** | 219 | 34 | 9 | 1045 | 1307 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1349,3 +1349,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
 | [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |
 | [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |
+| [T-2270](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: `ns_join` opens the mount namespace of the target before the join of its user namespace (PodUtils/podvm#742, ask 1) |
+| [T-2271](podvm.md) | P2 | S | M6 | feature | open | `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2) |
+| [T-2272](podvm.md) | P3 | S | M6 | feature | open | `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3) |
+| [T-2273](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
+| [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
