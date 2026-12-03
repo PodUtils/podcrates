@@ -13,11 +13,13 @@
 //!    again: another caller can have fetched it in the meantime.
 //! 3. The asset streams through the caller's `pod_proxy::Client` into a
 //!    partial file, bounded by its pinned length. Its SHA-256 is checked
-//!    before a byte of it is unpacked.
+//!    before a byte of it is unpacked. A break of the transfer keeps the
+//!    partial file: the next URL, or the next call, resumes it with
+//!    `Range: bytes=N-`; a `200` starts it again.
 //! 4. Each member goes into a new directory with mode 0600; its SHA-256 is
 //!    checked before it gets mode 0755. The new directory then takes its
-//!    name with one rename. A failure removes the partial file and the new
-//!    directory: no executable file stays of a failed fetch.
+//!    name with one rename. Another failure removes the partial file and
+//!    the new directory: no executable file stays of a failed fetch.
 //!
 //! [`Installed::verify`] checks each member again: the check before each
 //! first exec of a run, for a caller that does not call [`fetch`] in the
@@ -308,9 +310,15 @@ pub async fn fetch_arch(
     let part = home.join(format!(".{stem}.part"));
     let new = home.join(format!(".{stem}.new"));
     let got = install(fetcher, asset, &part, &new, &dir, limits).await;
-    // The partial file and a new directory that did not take its name go
-    // in each case; a failure here hides no failure of the fetch.
-    let _ = std::fs::remove_file(&part);
+    // A new directory that did not take its name goes in each case. The
+    // partial file goes after a success, a refusal of the bytes or a full
+    // disk; else it stays when a break left bytes for a resume. A failure
+    // here hides no failure of the fetch.
+    let resumable = !matches!(got, Ok(()) | Err(Error::Refused(_) | Error::CantWrite(_)))
+        && std::fs::symlink_metadata(&part).is_ok_and(|m| m.is_file() && m.len() > 0);
+    if !resumable {
+        let _ = std::fs::remove_file(&part);
+    }
     let _ = std::fs::remove_dir_all(&new);
     got.map_err(|e| prefix(&name, e))?;
     Ok(installed(how))
@@ -325,8 +333,8 @@ async fn install(
     dir: &Path,
     limits: &Limits,
 ) -> Result<(), Error> {
-    // A rest of a fetch that stopped (a kill) before its cleanup.
-    let _ = std::fs::remove_file(part);
+    // A rest of a fetch that stopped (a kill) before its cleanup. A partial
+    // file stays: the download resumes it, and the pin checks its bytes.
     let _ = std::fs::remove_dir_all(new);
     download::any(fetcher, asset, part, limits).await?;
     unpack::members(asset, part, new, limits.unpacked)?;
