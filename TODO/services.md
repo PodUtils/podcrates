@@ -676,3 +676,33 @@ there.
 ```sh
 cargo run -q -p pod-services-watch -- --service shiftr-mqtt --network test
 ```
+
+# T-2057: `pod-services`: the limits of a free hostc tunnel as facts of the service `hostc` (PodUtils/podssh#380)
+
+**Source:** PodUtils/podssh#380 (COORD-161 of podssh, the answer to PodUtils/podcrates#281 and T-1740, item 3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podssh's hostc road speaks protocol 6 since `fdd91a4` (PodUtils/podssh@T-1093). It reads the version from the fact `protocol-version` of `hostc`. Two more changes of the wire of hostc came since `c19ff67`: ids of 16 characters (`725ceea`), and 10 tunnels a minute from one address (`CREATE_RATE_LIMIT`). podssh's note: the limits of a free tunnel in `apps/server/src/limits.ts` of hostc (6 hours, 100 MiB and 100 connections of the WebSockets of the visitors, and others) may be worth facts of `hostc` beside `protocol-version`. podssh does not read them today.
+
+## Premise
+
+- Read: the answer; `crates/pod-services/services/hostc.toml` (the facts `tunnel-zone` and `protocol-version`, and two watches).
+- Not read: `apps/server/src/limits.ts` of akazwz/hostc at `7ea9401`.
+
+## Approach
+
+1. Read `limits.ts` at the pinned commit. Add one fact for each limit that a client meets (the life of a tunnel, its bytes, its connections, the rate of creation), each with its source line.
+2. A watch of the file (`http-text` with the statement of each limit), so that a change of a limit is a `MOVED` line of `services.yml`.
+3. Tell podssh the names of the facts in the hand-off of the release.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```

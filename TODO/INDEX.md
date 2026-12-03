@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1243 entries: 181 open, 32 partial, 8 blocked, 1022 done.**
+**1265 entries: 203 open, 32 partial, 8 blocked, 1022 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 7 | 10 | 0 | 286 | 303 |
-| P2 | 84 | 10 | 5 | 536 | 635 |
-| P3 | 90 | 12 | 3 | 198 | 303 |
-| **All** | 181 | 32 | 8 | 1022 | 1243 |
+| P1 | 9 | 10 | 0 | 286 | 305 |
+| P2 | 95 | 10 | 5 | 536 | 646 |
+| P3 | 99 | 12 | 3 | 198 | 312 |
+| **All** | 203 | 32 | 8 | 1022 | 1265 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1290,3 +1290,25 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1975](roads.md) | P2 | M | M4 | feature | open | `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387) |
 | [T-1976](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
 | [T-1977](upkeep.md) | P1 | L | M5 | feature | open | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
+| [T-2040](relay.md) | P1 | S | M2 | defect | open | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
+| [T-2041](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: the deny list of addresses and names with no broker, with a mode that denies each IPv4-mapped and NAT64 net (PodUtils/podnet#816, ask 1) |
+| [T-2042](transport.md) | P1 | S | M1 | feature | open | `pod-proxy`: a check of each resolved address before the connect of a `Dialer` (PodUtils/podnet#816, ask 2) |
+| [T-2043](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4) |
+| [T-2044](relay.md) | P3 | M | M2 | feature | open | The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1) |
+| [T-2045](relay.md) | P3 | M | M2 | feature | open | The Syncthing Relay Protocol v1 codec of podnet's third-party road, with its stand-in (PodUtils/podnet#819, ask 2) |
+| [T-2046](roads.md) | P2 | M | M4 | feature | open | `pod-egress`: a stand-in proxy that refuses IP literals, maps names, and has plain TCP, SOCKS5 and MITM TLS faces (PodUtils/podnet#820) |
+| [T-2047](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: a session budget in `Settings` that `byte_budget`, `meter_for` and the edge leg of `pod-cloudflare` read (PodUtils/podnet#821) |
+| [T-2048](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve`: a state file that a second host of the deployment reads, so that it serves the pairs of the first (PodUtils/podnet#822, asks 1, 2 and 5) |
+| [T-2049](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4) |
+| [T-2050](relay.md) | P2 | M | M2 | feature | open | `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823) |
+| [T-2051](relay.md) | P2 | M | M2 | feature | open | `pod-offline`: a queue of jobs over the spool, run one time with no shell and collected by id (PodUtils/podnet#824) |
+| [T-2052](relay.md) | P2 | S | M2 | defect | open | `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1) |
+| [T-2053](relay.md) | P2 | S | M2 | defect | open | `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2) |
+| [T-2054](relay.md) | P2 | S | M2 | defect | open | `pod-link`: the udp and quic dials wait 10 s after an ICMP refusal, since they send from a socket that is not connected (PodUtils/podnet#868, ask 3) |
+| [T-2055](relay.md) | P2 | S | M2 | feature | open | `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869) |
+| [T-2056](relay.md) | P2 | S | M2 | defect | open | `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870) |
+| [T-2057](services.md) | P3 | S | M5 | feature | open | `pod-services`: the limits of a free hostc tunnel as facts of the service `hostc` (PodUtils/podssh#380) |
+| [T-2058](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
+| [T-2059](relay.md) | P3 | S | M2 | feature | open | `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2) |
+| [T-2060](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5) |
+| [T-2061](upkeep.md) | P3 | S | M5 | chore | open | The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6) |

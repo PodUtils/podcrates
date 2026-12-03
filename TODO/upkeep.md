@@ -8507,3 +8507,34 @@ and the release job with the new cosign-installer (a run on a tag).
 ```sh
 cargo todo check
 ```
+
+# T-2061: The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6)
+
+**Source:** PodUtils/podssh#381 (COORD-162 of podssh, ask 6); PodUtils/podssh#379 (COORD-160 of podssh, section 1); author COLLABORATOR.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The take of `v0.87.0` by podssh met a struct of a public API that gained a field (`pod_egress::wisp::Connect::login`) with no note in the release: podssh's `podssh-ws/src/wisp.rs` builds the struct field by field, and the build broke. The ask: a `#[non_exhaustive]` with a constructor, or a line in the notes for each such change, so that the next take saves a build.
+
+## Premise
+
+- Read: both issues; `docs/maintenance.md`, "A release", step 1 (the notes name "each breaking change" by hand).
+- The ruling "Compatibility" allows each change of a public API; the ask is about the notes, not about the change.
+- Not measured: how many public structs changed their fields between two tags.
+
+## Approach
+
+1. A new script `check-api-fields.py` in the scripts directory that lists each public struct with public fields whose fields changed between the last tag and the tree (rustdoc JSON of each crate, or a parse of the source), and prints one line for each.
+2. The release procedure runs it and puts the lines in the notes of the release (`docs/releases/`), in the section of the breaking changes.
+3. A self-test of the script with a planted field.
+
+## Prove
+
+```sh
+python3 -I scripts/check-api-fields.py --self-test
+```

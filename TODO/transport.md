@@ -9482,3 +9482,34 @@ cargo test -p pod-dns --all-features
 
 2026-12-02, commit fbc8fa3. `pod-proxy`: `DialError::Resolve` has the field `cause: Option<TypedCause>`; `DialError::resolve(host, failure)` keeps the chain of the failure as the line and its innermost typed cause (`Failure::into_root`); `DialError::cause()` gives it. The dial (`race.rs`) and the two resolutions of `socks5://` call it. `TypedCause` is an `Arc` of the error (`get`, `downcast_ref`), equal by its words, so `DialError` stays `Clone`, `PartialEq` and `Eq`. The cause is not the `source` of the error (C1069): the line holds its words, and a join of the chain says them once. `pod-dns`: `Unresolved::of_error(error)` finds the kinds in a chain, also through the cause of a `DialError`. `pod-ws`: `dial_error` and `plain::loopback_tcp` keep the typed cause. The `Display` does not change.
 Tests: `error::tests::a_resolve_error_keeps_the_typed_cause_of_the_resolver` (`pod-proxy`, the error of I/O of the system resolver); `resolver::tests::a_dial_keeps_the_kinds_of_a_name_that_did_not_resolve` (`pod-dns`: a dial of `pod_proxy::Dialer` with the resolver of `pod-dns` and no DNS over HTTPS downcasts the kind `NotAsked`; `Unresolved::of_error` of `Failure::from(err)` finds it; the join says the line once). Plant `proxy-resolve-drops-its-cause`: caught (run by hand). `cargo test -p pod-proxy -p pod-dns -p pod-ws --all-features`: 0 failed. `cargo clippy -p pod-proxy -p pod-dns -p pod-ws --all-targets --all-features -- -D warnings`: clean. podssh and podnet construct no `DialError::Resolve` and match none (their clones at the newest commit); podssh can read `Unresolved::of_error` in place of the text "DNS over HTTPS: " of `podssh-ws/src/text.rs`.
+
+# T-2042: `pod-proxy`: a check of each resolved address before the connect of a `Dialer` (PodUtils/podnet#816, ask 2)
+
+**Source:** PodUtils/podnet#816 (COORD-148 of podnet, ask 2, podnet@T-654; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+With `dns: fake`, a flow of a podnet guest goes out by its name. A network that resolves on this host can resolve the name to `127.0.0.1` or to another blocked address, and the dial goes there: a guest reaches a service of the host. `pod-broker` checks each resolved address before its connect. The ask: the same check as a dial option of `pod_proxy::Dialer` (or a wrapper of `pod_core::Resolve`), with a deny list (T-2041), so that each consumer takes it. podnet@T-654 is open on this ask.
+
+## Premise
+
+- Read: the ask; `crates/pod-proxy/src/dial.rs` (`Settings`, `Dialer::new`, `with_proxy_resolver`, `with_observer`: no check of an address); `crates/pod-broker/src/serve.rs:310` says "if let Some(rule) = self.denies(lease).find_map(|d| d.check_ip(addr.ip())) {" (the check of the broker after its one resolve).
+- A direct dial resolves and races the addresses in `pod-proxy` (`race.rs`); a dial through a proxy gives the name to the proxy, and this host sees no address.
+- Not measured: podnet's guest wire.
+
+## Approach
+
+1. A trait `pod_core::dial::Screen` (`fn check(&self, ip: IpAddr) -> Option<String>`, the rule that denies), and `Dialer::with_screen(Arc<dyn Screen>)`. `pod_core::deny::DenyList` of T-2041 implements it; a caller can give its own.
+2. The direct dial checks each address of each answer of the resolver before the race; a denied address does not go to the race. When each address is denied, the dial fails with `Class::Policy`, the stage `Dns`, the name and the rule. A dial through a proxy is not checked (the proxy resolves), and the documentation says so.
+3. A test with a stand-in resolver that answers `127.0.0.1` and a public address: the dial connects only to the allowed one; with `127.0.0.1` alone it fails with the rule. A plant that skips the check.
+
+## Prove
+
+```sh
+cargo test -p pod-proxy --all-features screen
+```

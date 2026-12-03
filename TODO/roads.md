@@ -2388,7 +2388,7 @@ cargo clippy -p pod-egress --all-targets --all-features -- -D warnings
 
 # T-1433: `pod-iroh`: an `https` proxy goes to iroh's relay dial by its address, so TLS checks the proxy's certificate for the address and not the name
 
-**Source:** T-1431 (a finding of the work on PodUtils/podnet#779)
+**Source:** T-1431 (a finding of the work on PodUtils/podnet#779); PodUtils/podssh#381 (COORD-162 of podssh, ask 3, PodUtils/podssh@T-1097) asks the same after `v0.87.0`; `v0.88.0` has the fix.
 **Category:** defect
 **Milestone:** M4
 **Priority:** P2
@@ -3109,3 +3109,121 @@ podssh wants keys and screen frames as QUIC datagrams (RFC 9221) on the iroh roa
 ```sh
 cargo test -p pod-iroh --all-features lossy
 ```
+
+# T-2046: `pod-egress`: a stand-in proxy that refuses IP literals, maps names, and has plain TCP, SOCKS5 and MITM TLS faces (PodUtils/podnet#820)
+
+**Source:** PodUtils/podnet#820 (COORD-152 of podnet, podnet@T-673, for podnet@T-636 and PodUtils/podnet#812; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The test of `podnet route` behind a proxy (`PodUtils/podnet:src/router/guest/proxy_tests.rs`) needs a proxy stand-in that `pod_egress::standin::via` (v0.87.0) does not have; podnet keeps its own until podcrates has one. The asks, for the feature `standin`:
+
+1. A mode that refuses a CONNECT to an IP-literal target (HTTP 403, and the SOCKS5 reply 0x02), as a corporate proxy that allows names only does.
+2. A map of names to addresses in `Plan`, so that only the stand-in resolves a test name (for example `origin.test`).
+3. A plain-TCP face and a SOCKS5 face (with a domain address, `socks5h://`) beside the TLS face.
+4. A MITM face: the stand-in ends the TLS of the client with a leaf of a given test root CA, and opens its own TLS to the origin.
+
+podnet takes the tag that has these and removes its stand-in.
+
+## Premise
+
+- Read: the ask; `crates/pod-egress/src/standin/via.rs`: `Plan` has `alpn`, `mode` (`Carry`, `Forbid`, `ResetHttp2`) and `credentials`; `start` serves TLS alone and dials the target as the CONNECT names it.
+- Code to reuse: the server face of `pod-proxy` (`crates/pod-proxy/src/serve.rs`: the SOCKS5 greeting and request, `REPLY_NOT_ALLOWED`, the HTTP CONNECT); the lab proxy of `pod-lab` (`crates/pod-lab/src/net/proxy.rs`: a leaf of a name signed by a CA of the lab); the CA of a job of `pod-broker` (`crates/pod-broker/src/ca.rs`).
+
+## Approach
+
+1. `Mode::NamesOnly`: a CONNECT (HTTP or SOCKS5) to an IP literal gets 403 or the reply 0x02, and `Seen` records it.
+2. `Plan::names: Vec<(String, SocketAddr)>`: the stand-in dials a mapped name at its address, and refuses another name with 502 (or reply 0x04).
+3. `Face::{Tls, Plain, Socks5}`: one listener for each face; the SOCKS5 face uses the server face of `pod-proxy`.
+4. `Plan::mitm: Option<Ca>`: after the CONNECT, the stand-in ends the TLS of the client with a leaf of the target's name, and makes its own TLS to the origin with the trust of the plan. `Seen` records the SNI and the first bytes of the request.
+5. A table test of each face and mode with `pod_proxy::Dialer` as the client; a plant for each refusal.
+
+## Prove
+
+```sh
+cargo test -p pod-egress --features standin via
+```
+
+# T-2048: `pod-relay-serve`: a state file that a second host of the deployment reads, so that it serves the pairs of the first (PodUtils/podnet#822, asks 1, 2 and 5)
+
+**Source:** PodUtils/podnet#822 (COORD-154 of podnet, asks 1, 2 and 5, podnet@T-684, PodUtils/podnet#497, rules MOVE-2 to MOVE-4; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podnet@T-161 (the renewal of a pair) and podnet@T-200 (the alternate hosts of the reverse road) are blocked: the relay contract has no renew path, and it makes a pair on the control host only (the answer to PodUtils/podnet#482, T-124). A client reaches a relay by its name, and a pair file keeps the relay that made it, so a moved name needs no change of the client when the pair and its tokens stay valid. The asks for the relay role:
+
+1. State: `pod-relay-serve` keeps its pairs, the names, the expiry of each pair and the keys of its tokens in one state file. A new host that reads the file serves each pair of the old host (MOVE-3).
+2. A second host: a node socket for a pair of host A is accepted on host B of the same deployment (MOVE-2). Then `pod-relay` can give its reverse road a host loop (podnet@T-200).
+5. A test with two relays that share one state file: a node and an operator of a pair of relay A reconnect through relay B with no new pair (MOVE-4).
+
+The operator of the public deployment decides whether to deploy it.
+
+## Premise
+
+- Read: the ask; T-036 (the import of the role from podssh, open); T-124.
+- Not read: podssh's `serve/` of the role on its `main`.
+
+## Approach
+
+1. After T-036: the state of the role (pairs, names, expiry, the keys of the tokens) in one file, written whole (`pod_core::files` replace) at each change, read at the start.
+2. A node socket of a pair that this host did not make is accepted when the state file names the pair. Two hosts that share a file see each new pair at the next read (a watch of the file, or a read at each miss).
+3. The test of ask 5 with two roles on the loopback and one file; a plant that skips the read at a miss.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features state
+```
+
+## Start condition
+
+T-036 is done.
+
+# T-2049: `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4)
+
+**Source:** PodUtils/podnet#822 (COORD-154 of podnet, asks 3 and 4, podnet@T-161 and podnet@T-684, rules MOVE-1, TOKEN-2 and TOKEN-3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`pod_relay::pair::renew::renew` sends `POST /v1/renew/NAME` with the stop token; a relay of the contract answers 404 or 405. The asks:
+
+3. A renewal: `POST /v1/pair/NAME/renew` with the node token (not the connect token) gives a new `expires` with no new pair and no new name (MOVE-1, podnet@T-161). The node of `pod-relay` renews at half of the life of the pair.
+4. Expiry: each mint answer and each pair answer gives `expires`. A token past its expiry gets 401 (TOKEN-3). A long-lived token is issued only on an explicit request, and the answer says so (TOKEN-2).
+
+## Premise
+
+- Read: the ask; `crates/pod-relay/src/pair/renew.rs` (its `PATH` is `/v1/renew/`, and `renew` sends the stop token, as the role of podssh does since PodUtils/podssh@T-592).
+- Not read: the role on podssh's `main`. The path and the token of a renewal change the words of the relay contract, which the ruling "Compatibility" allows.
+
+## Approach
+
+1. After T-036: the role serves `POST /v1/pair/NAME/renew` with the node token; the old path stays until podssh moves.
+2. The role writes `expires` in each mint and pair answer, refuses an expired token with 401, and issues a long-lived token only on a request that asks for it, with a field that says so.
+3. `pod-relay`: `renew` takes the new path and the node token; the node renews at half of the life; a pair file keeps `expires`.
+4. Tests on the loopback: a renewal keeps the name and moves `expires`; an expired token gets 401; plants.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features renew
+cargo test -p pod-relay --all-features renew
+```
+
+## Start condition
+
+T-036 is done.

@@ -11402,3 +11402,38 @@ builds the Go and tpm2-openssl parts, which this change does not touch).
 ```sh
 cargo test -p pod-unit --all-features
 ```
+
+# T-2043: `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4)
+
+**Source:** PodUtils/podnet#816 (COORD-148 of podnet, ask 3, podnet@T-635; author COLLABORATOR); PodUtils/podssh#381 (COORD-162 of podssh, ask 4, PodUtils/podssh@T-1095; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podnet: `podnet doctor --offline` prints the nameservers of `/etc/resolv.conf` in its row `local`. `pod-hostprobe` gives a count of the nameservers and of the default routes, but no list of addresses, so podnet reads the file itself. The ask: a function that gives the list (the addresses, in order, with the `search` and `options` lines if easy).
+
+podssh: pure parsers of the connected networks of `/proc/net/route` and `/proc/net/ipv6_route`, of the `nameserver` lines of `resolv.conf`, and of the name of a cloud from the DMI files. podssh's copies are `PodUtils/podssh:crates/podssh-cli/src/routes_auto.rs` and `routes_auto_cloud.rs` (`dabbd0b`); `podssh-relay`'s `serve/ipv6.rs` parses `ipv6_route` too.
+
+## Premise
+
+- Read: both asks. `crates/pod-hostprobe/src/probes/network.rs:74` says "pub fn nameservers(text: &str) -> usize {": a count only. `default_v4` of the same file reads `/proc/net/route` for a default route alone.
+- A second reader of the route table: `crates/pod-dns/src/route.rs:29` says "pub fn default_route_in(text: &str, ipv6: bool) -> bool {". No crate reads the DMI files.
+- Not read: the copies of podssh and podnet.
+
+## Approach
+
+1. `pod_hostprobe::net::resolv(text) -> Resolv` (the `nameserver` addresses in order, the `search` names, the `options`); `p_resolver` counts from it.
+2. `pod_hostprobe::net::routes_v4(text)` and `routes_v6(text)`: each connected net (destination, prefix, device, gateway, flags). `default_v4` and `pod_dns::route::default_route_in` use them, so one parser stays.
+3. `pod_hostprobe::net::cloud(dmi_dir)`: the name of the cloud from `sys_vendor`, `product_name`, `bios_vendor` and `chassis_asset_tag`, by a table with the source of each row.
+4. Table tests with texts of real hosts; no host file is read in a test.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features net
+cargo test -p pod-dns --all-features route
+```
