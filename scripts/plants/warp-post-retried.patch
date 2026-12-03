@@ -1,11 +1,11 @@
 diff --git a/crates/pod-warp/src/api.rs b/crates/pod-warp/src/api.rs
-index b5132b9..1dfe3e8 100644
+index 3a878919..dac65374 100644
 --- a/crates/pod-warp/src/api.rs
 +++ b/crates/pod-warp/src/api.rs
-@@ -166,7 +166,7 @@ impl Api {
-             attempt.url = format!("{base}{path}");
-             let last = i + 1 == count;
-             match self.client.send(attempt).await {
+@@ -188,7 +188,7 @@ impl Api {
+                 result = self.client.send(attempt).await;
+             }
+             match result {
 -                Ok(response) if response.status < 500 || last || request.method == "POST" => {
 +                Ok(response) if response.status < 500 || last => {
                      if response.status < 500 {
