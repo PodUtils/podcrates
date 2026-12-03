@@ -281,4 +281,4 @@ kinds and the rules.
 | #288 | coord | COORD-163: a static erofs-utils release (mkfs.erofs --tar=f), for podvm's rootless disk image (to static-pkgs) | open | T-1391 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
-#79 to #81, #232 to #235, #256 and #264 to #271 are pull requests: Dependabot's (T-243, T-955, T-1414), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
+#79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

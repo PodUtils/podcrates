@@ -498,6 +498,13 @@ fourth argument of the script names the list when it is elsewhere.
 * Gate a commit and a push on the exit code of each check (`cmd && git
   commit`), never on a pipe into `tail`. After a change of code, run
   clippy of the crate too, not only its tests.
+* Apply a Dependabot change of `Cargo.lock` from the diff of its pull
+  request (`pulls/N/files` into `git apply`), then run `cargo metadata
+  --locked`. Do not use `cargo update -p NAME` for it: that command
+  resolves again each crate that it unlocks, and a crate with a wide range
+  of a dependency (`windows-sys`, `syn`, `indexmap`) can go back to an
+  older major version. Compare the lock diff with the diff of the pull
+  request.
 * Make the patch of a plant from the changed source file alone (`git diff
   -- FILE > SCRATCH; cp SCRATCH scripts/plants/ID.patch`): a redirect into
   a tracked patch file puts that file into its own diff. A change of a
