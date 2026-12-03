@@ -5,6 +5,8 @@
 
 mod common;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use pod_core::{Class, Report};
@@ -99,6 +101,64 @@ async fn a_503_on_the_post_is_not_sent_to_the_second_host() {
     assert_eq!(answer.status, 503, "an answer of the service is final");
     let answer = api(vec![dead, good]).send(post()).await.unwrap();
     assert_eq!(answer.status, 200, "no answer: the second host");
+}
+
+/// An API on the loopback that answers the first `fails` requests with
+/// `status` and `Retry-After: 0`, and then 200; and the count of requests.
+fn failing_then_good(status: u16, fails: usize) -> (String, Arc<AtomicUsize>) {
+    let seen = Arc::new(AtomicUsize::new(0));
+    let count = seen.clone();
+    let stand = stand::http(move |_| {
+        if count.fetch_add(1, Ordering::SeqCst) < fails {
+            Answer::new(status, "{}").header("Retry-After", "0")
+        } else {
+            Answer::new(200, "{}")
+        }
+    })
+    .unwrap();
+    (format!("http://{}", stand.addr()), seen)
+}
+
+/// A request of the API with `method` at `/reg/x`.
+fn call(method: &'static str) -> Request {
+    let url = format!("{}/{}/reg/x", pod_warp::service::api_base(), pod_warp::service::api_version());
+    Request::new(method, url).timeout(Duration::from_secs(5))
+}
+
+// PodUtils/podnet#830: a 5xx of an idempotent call on the one (or the last)
+// host gets one second try on that host; a POST and a 4xx do not.
+#[tokio::test]
+async fn the_last_api_host_is_tried_again_after_a_5xx_of_an_idempotent_call() {
+    pod_testkit::need_loopback!();
+    for method in ["GET", "PATCH", "DELETE"] {
+        let (base, seen) = failing_then_good(500, 1);
+        let api = common::api("").with_bases(vec![base.clone()]);
+        let answer = api.send(call(method)).await.unwrap();
+        assert_eq!(answer.status, 200, "{method}: the second try answers");
+        assert_eq!(seen.load(Ordering::SeqCst), 2, "{method}: two requests");
+        assert_eq!(api.answered().as_ref(), Some(&base), "{method}");
+    }
+    let (base, seen) = failing_then_good(503, 5);
+    let answer = common::api("").with_bases(vec![base]).send(call("PATCH")).await.unwrap();
+    assert_eq!(answer.status, 503, "the answer of the second try");
+    assert_eq!(seen.load(Ordering::SeqCst), 2, "one second try only");
+    let (busy, first) = failing_then_good(500, 5);
+    let (last, second) = failing_then_good(500, 1);
+    let answer = common::api("").with_bases(vec![busy, last]).send(call("GET")).await.unwrap();
+    assert_eq!(answer.status, 200, "the last host is tried again");
+    assert_eq!((first.load(Ordering::SeqCst), second.load(Ordering::SeqCst)), (1, 2));
+    let (refused, seen) = failing_then_good(403, 1);
+    let answer = common::api("").with_bases(vec![refused]).send(call("GET")).await.unwrap();
+    assert_eq!((answer.status, seen.load(Ordering::SeqCst)), (403, 1), "a 4xx is an answer");
+}
+
+#[tokio::test]
+async fn a_5xx_of_the_api_post_is_not_tried_again() {
+    pod_testkit::need_loopback!();
+    let (base, seen) = failing_then_good(500, 1);
+    let answer = common::api("").with_bases(vec![base]).send(call("POST")).await.unwrap();
+    assert_eq!(answer.status, 500, "a second POST can make a second device");
+    assert_eq!(seen.load(Ordering::SeqCst), 1);
 }
 
 /// A device registers with the two calls, as the Android client sends
