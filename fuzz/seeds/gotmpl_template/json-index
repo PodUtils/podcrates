@@ -1,0 +1,1 @@
+{{json .State}} {{index .Config.Cmd 0}} {{index .Config.Labels "team"}}

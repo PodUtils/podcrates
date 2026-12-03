@@ -1,0 +1,1 @@
+{{.ID | upper}} {{lower (upper .ID)}}{{println .ID .Names}}

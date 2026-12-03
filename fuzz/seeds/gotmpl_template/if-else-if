@@ -1,0 +1,1 @@
+{{if .Mounts}}m{{else if .Config.Labels.empty}}e{{else}}{{.State.Status}}{{end}}

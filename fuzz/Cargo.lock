@@ -2082,6 +2082,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pod-gotmpl"
+version = "0.88.0"
+dependencies = [
+ "pod-core",
+ "serde_json",
+]
+
+[[package]]
 name = "pod-gsr"
 version = "0.88.0"
 dependencies = [
@@ -2500,6 +2508,7 @@ dependencies = [
  "pod-egress",
  "pod-enter",
  "pod-extract",
+ "pod-gotmpl",
  "pod-gsr",
  "pod-guest",
  "pod-hold",

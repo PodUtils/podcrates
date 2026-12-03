@@ -90,6 +90,8 @@ pod-extract = { path = "../crates/pod-extract" }
 sha2 = { version = "0.11", default-features = false }
 tar = { version = "0.4", default-features = false }
 pod-enter = { path = "../crates/pod-enter" }
+# docker's `--format` templates of podvm (T-1910).
+pod-gotmpl = { path = "../crates/pod-gotmpl" }
 # The squashfs modloop of a guest kernel (T-206).
 pod-guest = { path = "../crates/pod-guest" }
 # The UDF reader of an ISO (T-591).
@@ -682,6 +684,13 @@ bench = false
 [[bin]]
 name = "relay_bearer"
 path = "fuzz_targets/relay_bearer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gotmpl_template"
+path = "fuzz_targets/gotmpl_template.rs"
 test = false
 doc = false
 bench = false

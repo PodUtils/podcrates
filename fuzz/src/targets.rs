@@ -16,6 +16,7 @@ mod devtunnel;
 mod e2e;
 mod egress;
 mod flatten;
+mod gotmpl;
 mod http1;
 mod job;
 mod link;
@@ -46,6 +47,7 @@ pub use devtunnel::devtunnel_connect_info;
 pub use e2e::{e2e_frame, e2e_handover, e2e_proof, e2e_record};
 pub use egress::{iap_message, trojan_request_accept, wisp_packet};
 pub use flatten::flatten_layers;
+pub use gotmpl::gotmpl_template;
 pub use http1::http_request;
 #[cfg(test)]
 pub(crate) use link::run_kcp;
