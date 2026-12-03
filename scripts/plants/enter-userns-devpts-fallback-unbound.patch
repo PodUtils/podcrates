@@ -1,13 +1,15 @@
+diff --git a/crates/pod-enter/src/ns_optional.rs b/crates/pod-enter/src/ns_optional.rs
+index 6dcf1046..c65ee7d0 100644
 --- a/crates/pod-enter/src/ns_optional.rs
 +++ b/crates/pod-enter/src/ns_optional.rs
-@@ -99,9 +99,8 @@
- pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
+@@ -118,9 +118,8 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
      let user = ns.userns();
+     let instance = devpts_instance(ns.pts, ns.user.is_some(), ns.caller_userns);
      for m in &ns.optional {
--        if let Some(n) = m.devpts.as_ref().filter(|_| user)
+-        if let Some(n) = m.devpts.as_ref().filter(|_| instance)
 -            && n.mount(&m.target).is_ok()
 -        {
-+        if let Some(n) = m.devpts.as_ref().filter(|_| user) {
++        if let Some(n) = m.devpts.as_ref().filter(|_| instance) {
 +            let _ = n.mount(&m.target);
              continue;
          }

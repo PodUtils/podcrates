@@ -19260,7 +19260,7 @@ sh scripts/ci/root-enter-confine-tests.sh
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19314,3 +19314,41 @@ cargo test -p pod-enter --all-features --lib -- ns_optional:: ns_dev_bind::
 cargo test -p pod-enter --test userns -- the_payload_keeps_the_pty_of_a_caller_in_a_user_namespace --exact
 sh scripts/plant-each.sh enter-t1959-a-new-devpts-for-the-caller
 ```
+
+## Done
+
+2026-12-03. Commit `0f4d3c5c` (the code, the tests and the documents) and
+the next commit (the plant).
+
+- `Plan::pts: PtsSource { New, Caller }` (`crates/pod-enter/src/plan.rs`),
+  `New` by default; `NsMount::pts`. `ns_optional::devpts_instance` makes
+  the choice of `mount_each`: a new devpts instance only for `New` where a
+  user namespace owns the mounts. `Caller` binds the caller's `/dev/pts`,
+  and the binds of the devices put its `ptmx` on `/dev/ptmx` where a user
+  namespace owns the mounts.
+- A link at `/dev/ptmx` of the image to `pts/ptmx`, `./pts/ptmx` or
+  `/dev/pts/ptmx` takes no bind and no line
+  (`ns_dev_bind::ptmx_link_reaches_pts`); each other link keeps its line.
+- Tests: `ns_optional::tests::the_devpts_of_the_payload_follows_the_plan_and_the_user_namespace`
+  (the table: the rung's user namespace, the caller's, both, none, for
+  `New` and `Caller`), `ns_dev_bind::tests::a_link_to_the_ptmx_of_pts_needs_no_bind`,
+  `ns_dev_bind::tests::the_binds_of_ptmx`; `crates/pod-enter/tests/userns/pts.rs`
+  (`the_payload_keeps_the_pty_of_a_caller_in_a_user_namespace` of
+  `tests/userns.rs`): as uid 0 of a user namespace with a devpts instance
+  and a pty of its own, `Caller` gives `tty` = `/dev/pts/N`, the caller's
+  `/dev/pts` and a `/dev/ptmx` that opens, also through a link `pts/ptmx`,
+  with no line; `New` gives no name. Passed here as root (the test starts
+  again as uid 0 of a user namespace over uid 65534). With the choice of
+  `v0.87.0` the table fails and the userns test fails with exit 51 (`tty`
+  finds no name). Plant `enter-t1959-a-new-devpts-for-the-caller`: caught
+  here.
+- `docs/releases/v0.88.0.md`: the breaking change of `Plan` and the row of
+  `pod-enter`; podvm sets `Caller` for `run -t` and removes its two volumes
+  of `/dev/pts` and `/dev/ptmx`.
+- The plants `enter-userns-no-own-devpts`, `enter-userns-devpts-fallback-unbound`
+  and `enter-overlay-falls-back` take the new lines of `mount_each` and of
+  `NsMount` (the same defects, `plant-each.sh --apply`: 0 stale).
+- A finding of this work, fixed in place: `scripts/agent/check.sh` wrote
+  its logs into one directory for each host, so the checks of two
+  worktrees at one time wrote into the same logs. Now each checkout has
+  its own log directory.

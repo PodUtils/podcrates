@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_optional.rs b/crates/pod-enter/src/ns_optional.rs
+index 6dcf1046..c05a3e33 100644
+--- a/crates/pod-enter/src/ns_optional.rs
++++ b/crates/pod-enter/src/ns_optional.rs
+@@ -103,7 +103,7 @@ pub(crate) fn optional_mounts(root: &str, names: &Names) -> Vec<Optional> {
+ pub fn devpts_instance(pts: PtsSource, rung_userns: bool, caller_userns: bool) -> bool {
+     match pts {
+         PtsSource::New => rung_userns || caller_userns,
+-        PtsSource::Caller => false,
++        PtsSource::Caller => rung_userns || caller_userns,
+     }
+ }
+ 

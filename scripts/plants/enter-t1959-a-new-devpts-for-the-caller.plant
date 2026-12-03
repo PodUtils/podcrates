@@ -1,0 +1,6 @@
+# pod-enter: PtsSource::Caller still gets a new devpts instance where a user namespace owns the mounts, as v0.87.0 did; the table of the choice must fail (T-1959, PodUtils/podvm#736).
+ENTRY=T-1959
+GROUP=enter
+EXPECT='test ns_optional::tests::the_devpts_of_the_payload_follows_the_plan_and_the_user_namespace \.\.\. FAILED'
+RUN='cargo test -p pod-enter --lib -- ns_optional::tests::the_devpts_of_the_payload_follows_the_plan_and_the_user_namespace --exact'
+LIMIT=1800
