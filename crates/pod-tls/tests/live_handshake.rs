@@ -187,15 +187,13 @@ async fn the_negotiated_parameters_are_ones_this_provider_implements() {
     );
     // `negotiated_key_exchange_group` returns the `SupportedKxGroup` **this
     // provider handed over**, not a name from the wire. That is the stronger
-    // assertion: the relay chose one of the two objects in `crypto/kx.rs`, so
-    // a group that the provider cannot complete cannot appear here.
+    // assertion: the relay chose one of the objects of `crypto/kx.rs` and
+    // `crypto/hybrid.rs`, so a group that the provider cannot complete cannot
+    // appear here. The relay is behind Cloudflare, which takes the hybrid
+    // group of the first hello.
     let group = session.negotiated_key_exchange_group().expect("a TLS 1.3 handshake always names a group");
     eprintln!("negotiated key exchange group: {:?}", group.name());
-    assert!(
-        matches!(group.name(), rustls::NamedGroup::X25519 | rustls::NamedGroup::secp256r1),
-        "the relay negotiated a group this provider does not implement: {:?}",
-        group.name()
-    );
+    assert_eq!(group.name(), rustls::NamedGroup::X25519MLKEM768, "the relay (Cloudflare) took no hybrid group");
     assert!(session.peer_certificates().is_some(), "no peer certificate: the chain was not verified");
 }
 
@@ -211,7 +209,8 @@ async fn each_group_alone_completes_a_handshake_with_the_relay() {
         return;
     }
     let addr: SocketAddr = format!("{RELAY_HOST}:{RELAY_PORT}").to_socket_addrs_first().expect("resolve");
-    for group in [pod_tls::crypto::kx::X25519, pod_tls::crypto::kx::SECP256R1] {
+    for group in [pod_tls::crypto::hybrid::X25519MLKEM768, pod_tls::crypto::kx::X25519, pod_tls::crypto::kx::SECP256R1]
+    {
         let mut provider = pod_tls::crypto::provider();
         provider.kx_groups = vec![group];
         let roots = pod_tls::roots_from_compiled_set();

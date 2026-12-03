@@ -1,9 +1,9 @@
 //! The hybrid group X25519MLKEM768 of the pure provider (feature `pure`) in
 //! a handshake: with itself, with a server and a client of ring that do not
-//! know it, through a HelloRetryRequest, and with OpenSSL 3.5 through
-//! Python's `ssl` where this host has it. The size of the first hello is
-//! measured. Each server is rustls's, on loopback; the configuration of
-//! each client is the crate's own.
+//! know it, through a HelloRetryRequest, and with Go's crypto/tls (Go 1.24
+//! or later) where this host has it. The size of the first hello is
+//! measured. Each server is rustls's or Go's, on loopback; the
+//! configuration of each client is the crate's own.
 #![cfg(feature = "pure")]
 
 use std::net::SocketAddr;
@@ -24,14 +24,14 @@ mod cert {
     include!("common/cert_for_test.rs");
 }
 
-#[path = "common/python_tls.rs"]
-mod python_tls;
+#[path = "common/go_tls.rs"]
+mod go_tls;
 
 const NAME: &str = "hybrid.pod-tls.test";
 const LIMIT: Duration = Duration::from_secs(10);
 
 /// What a side saw at the end of its handshake.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Seen {
     group: Option<NamedGroup>,
     kind: Option<HandshakeKind>,
@@ -129,14 +129,15 @@ async fn a_hybrid_server_asks_for_the_hybrid_group_by_a_retry() {
     let mut server_side = pure();
     server_side.kx_groups = vec![X25519MLKEM768];
     let (client, server) = connect(client, server_side).await;
-    let retried = Seen { group: Some(NamedGroup::X25519MLKEM768), kind: Some(HandshakeKind::FullWithHelloRetryRequest) };
+    let retried =
+        Seen { group: Some(NamedGroup::X25519MLKEM768), kind: Some(HandshakeKind::FullWithHelloRetryRequest) };
     assert_eq!(client, retried);
     assert_eq!(server, Some(retried));
 }
 
 /// The first hello of the pure provider holds the hybrid share (1216
-/// bytes) and the X25519 share (32 bytes), and fits in two packets of 1500
-/// bytes.
+/// bytes) and the X25519 share (32 bytes): about 1.5 KB in all (1458 bytes
+/// with no ALPN), one TCP segment of an MTU of 1500 bytes.
 #[test]
 fn the_first_hello_holds_the_hybrid_share_and_the_x25519_share() {
     let roots = pod_tls::roots_from_compiled_set();
@@ -158,13 +159,14 @@ fn the_first_hello_holds_the_hybrid_share_and_the_x25519_share() {
     assert!((1300..3000).contains(&hello.len()), "{} bytes", hello.len());
 }
 
-/// OpenSSL 3.5 (Python's `ssl`) as the server: it takes the hybrid share.
+/// Go's crypto/tls as the server, with the hybrid group alone: it takes
+/// the hybrid share of the first hello.
 #[tokio::test]
-async fn openssl_takes_the_hybrid_group_of_the_pure_client() {
+async fn go_takes_the_hybrid_group_of_the_pure_client() {
     pod_testkit::need_loopback!();
-    let Some(python) = python_tls::with_ml_kem() else { return };
+    let Some(go) = go_tls::peer() else { return };
     let files = cert::server::pem_files(NAME).expect("the files");
-    let server = python.server(&files.leaf, &files.key).expect("a Python server");
+    let server = go.server(&files.leaf, &files.key).expect("a Go server");
     let roots = TlsRoots { count: files.roots.len(), roots: files.roots, source: "the test's root".into() };
     let config = pod_tls::client_config(&roots, Arc::new(pure()), Arc::new(Kept::new())).expect("a configuration");
     let tcp = TcpStream::connect(server.addr).await.expect("connect");
@@ -172,7 +174,7 @@ async fn openssl_takes_the_hybrid_group_of_the_pure_client() {
     let mut tls = tokio::time::timeout(LIMIT, tokio_rustls::TlsConnector::from(config).connect(name, tcp))
         .await
         .expect("in time")
-        .expect("TLS with OpenSSL");
+        .expect("TLS with Go");
     tls.write_all(b"ping\n").await.expect("a line");
     let mut answer = [0u8; 5];
     tls.read_exact(&mut answer).await.expect("the answer");
@@ -180,17 +182,17 @@ async fn openssl_takes_the_hybrid_group_of_the_pure_client() {
     assert_eq!(seen(tls.get_ref().1), full(NamedGroup::X25519MLKEM768));
 }
 
-/// OpenSSL 3.5 (Python's `ssl`) as the client: the pure server takes its
-/// hybrid share.
+/// Go's crypto/tls as the client, with the hybrid group alone: the pure
+/// server takes its share.
 #[tokio::test]
-async fn the_pure_server_takes_the_hybrid_group_of_openssl() {
+async fn the_pure_server_takes_the_hybrid_group_of_go() {
     pod_testkit::need_loopback!();
-    let Some(python) = python_tls::with_ml_kem() else { return };
+    let Some(go) = go_tls::peer() else { return };
     let (addr, _, served) = server(pure()).await;
     // The same anchor as the one of the server: each is made from the name.
     let ca = cert::server::pem_files(NAME).expect("the files").anchor;
-    let said = tokio::task::spawn_blocking(move || python.client(addr, NAME, &ca)).await.expect("join");
-    said.expect("TLS with OpenSSL");
+    let said = tokio::task::spawn_blocking(move || go.client(addr, NAME, &ca)).await.expect("join");
+    said.expect("TLS with Go");
     let server = tokio::time::timeout(LIMIT, served).await.expect("in time").expect("join");
     assert_eq!(server, Some(full(NamedGroup::X25519MLKEM768)));
 }

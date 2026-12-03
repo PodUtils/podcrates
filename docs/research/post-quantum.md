@@ -25,7 +25,7 @@ this list the reference: a new key exchange that is not in table 1 fails.
 
 | Crate | File | Mechanism | State | Entry |
 | --- | --- | --- | --- | --- |
-| `pod-tls` | `crates/pod-tls/src/crypto/kx.rs`, `crates/pod-tls/src/crypto/suites.rs` | The pure provider: X25519, secp256r1, secp384r1, in this order (`ALL_KX_GROUPS`). No hybrid group. | classical | T-2100, T-2121 |
+| `pod-tls` | `crates/pod-tls/src/crypto/hybrid.rs`, `crates/pod-tls/src/crypto/kx.rs`, `crates/pod-tls/src/crypto/suites.rs` | The pure provider: X25519MLKEM768 (ml-kem 0.3.4 and x25519-dalek), X25519, secp256r1, secp384r1, in this order (`ALL_KX_GROUPS`). The first hello holds the hybrid share and the X25519 share; a server that does not know the hybrid group takes X25519. | hybrid when the server has it | T-2100 (done), T-2121 |
 | `pod-tls` | `crates/pod-tls/src/store.rs`, `crates/pod-tls/src/groups.rs` | The group that a server took is kept for 30 days and offered first on the next run. A kept X25519 is offered before a hybrid group. | classical | T-2101 |
 | `pod-tls` | the configurations of the crate on the caller's provider | The groups of the caller's provider. rustls 0.23.46 has `X25519MLKEM768` only in its aws-lc-rs provider; its ring provider has X25519, secp256r1 and secp384r1. | classical with ring | T-2101 |
 | `pod-tls` | `crates/pod-tls/src/crypto/hpke.rs` | The HPKE of Encrypted Client Hello: DHKEM(X25519, HKDF-SHA256). The server's ECH configuration selects the KEM. | classical, external | T-2122 |

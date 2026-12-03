@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1294 entries: 221 open, 34 partial, 9 blocked, 1030 done.**
+**1294 entries: 220 open, 34 partial, 9 blocked, 1031 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 16 | 12 | 0 | 286 | 314 |
+| P1 | 15 | 12 | 0 | 287 | 314 |
 | P2 | 101 | 10 | 6 | 543 | 660 |
 | P3 | 104 | 12 | 3 | 199 | 318 |
-| **All** | 221 | 34 | 9 | 1030 | 1294 |
+| **All** | 220 | 34 | 9 | 1031 | 1294 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1317,7 +1317,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2064](upkeep.md) | P2 | M | M5 | feature | open | One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730) |
 | [T-2065](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731) |
 | [T-2066](services.md) | P2 | S | M5 | feature | open | `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2) |
-| [T-2100](transport.md) | P1 | M | M1 | feature | open | `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294) |
+| [T-2100](transport.md) | P1 | M | M1 | feature | done | `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294) |
 | [T-2101](transport.md) | P1 | S | M1 | feature | open | `pod-tls`: a function that puts X25519MLKEM768 first in any provider, a kept hint that does not put a classical group first, and the name of the group taken (GitHub #294) |
 | [T-2102](relay.md) | P1 | M | M2 | feature | open | `pod-quic` and `pod-cloudflare`: QUIC handshakes with X25519MLKEM768 (GitHub #294) |
 | [T-2103](upkeep.md) | P1 | M | M5 | chore | partial | The post-quantum inventory and a check that fails on a new classical-only key exchange (GitHub #294) |

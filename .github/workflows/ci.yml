@@ -288,6 +288,12 @@ jobs:
         with:
           go-version: "1.26.11"
           cache: false
+      # The hybrid group X25519MLKEM768 of the pure provider of pod-tls
+      # against Go's crypto/tls with that group alone, as a server and as a
+      # client, on 127.0.0.1 (T-2100), with the Go of the step above. A skip
+      # fails the step.
+      - name: pod-tls against Go's crypto/tls with X25519MLKEM768
+        run: POD_TLS_TEST_GO=1 cargo test --locked -p pod-tls --all-features --test tls_hybrid -- go
       # The clients of a job through the TLS end of pod-broker (T-973, T-980):
       # curl, git, Python with urllib, requests and pip, Node.js 26.13.1, npm,
       # cargo, Go, Java, Deno 2.9.8, the Google Cloud CLI of the runner and

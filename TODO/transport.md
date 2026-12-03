@@ -9518,7 +9518,7 @@ cargo test -p pod-proxy --all-features screen
 **Milestone:** M1
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9543,6 +9543,42 @@ cargo test -p pod-proxy --all-features screen
 cargo test -p pod-tls --all-features hybrid
 cargo test -p pod-tls --all-features --test tls_group
 ```
+
+## Done
+
+2026-12-03, the commit of this entry. `crates/pod-tls/src/crypto/hybrid.rs`
+has X25519MLKEM768 (ml-kem 0.3.4 with `zeroize`, x25519-dalek; feature
+`hybrid`, which `pure` turns on), with `hybrid_component` so that the first
+hello holds the hybrid share and the X25519 share (1458 bytes with no
+ALPN). `ALL_KX_GROUPS` is X25519MLKEM768, X25519, secp256r1, secp384r1. The
+draft and the aws-lc-rs provider of rustls 0.23.46 agree on the order: the
+ML-KEM part first in each share and in the secret. The vectors come from
+Go 1.24 `crypto/mlkem` and `crypto/ecdh` (`tests/go/vectors/main.go`), not
+from the draft, which has none; the foreign stack is Go, not aws-lc-rs
+(call C1155). `cargo test -p pod-tls --all-features --lib --test tls_hybrid
+--test tls_group --test crypto_vectors --test random_source --test tls12`:
+81, 7, 4, 18, 7 and 12 passed. The tests:
+`crypto::hybrid::tests::the_hybrid_shares_and_secret_are_the_vectors_of_go`,
+`a_hybrid_share_of_another_length_is_refused`,
+`a_hybrid_encapsulation_key_out_of_range_is_refused`,
+`a_hybrid_share_with_a_low_order_x25519_point_is_refused`,
+`the_hybrid_component_is_the_x25519_part`,
+`the_hybrid_group_is_for_tls13_alone`,
+`two_hybrid_exchanges_draw_different_keys`; `tests/tls_hybrid.rs`:
+`a_pure_client_and_a_pure_server_take_the_hybrid_group`,
+`a_server_that_does_not_know_the_hybrid_group_takes_x25519_with_no_retry`,
+`a_client_that_does_not_know_the_hybrid_group_gets_x25519_from_a_hybrid_server`,
+`a_hybrid_server_asks_for_the_hybrid_group_by_a_retry`,
+`the_first_hello_holds_the_hybrid_share_and_the_x25519_share`,
+`go_takes_the_hybrid_group_of_the_pure_client` and
+`the_pure_server_takes_the_hybrid_group_of_go` (Go 1.24.7 here; the CI step
+"pod-tls against Go's crypto/tls with X25519MLKEM768" runs them with
+`POD_TLS_TEST_GO=1` on Go 1.26.11); `tests/tls12.rs`:
+`an_openssl_server_that_takes_the_hybrid_group_alone_gets_it` (it did not
+run here: OpenSSL 3.0.13). The plant `scripts/plants/tls-hybrid-secret-order.plant`
+puts the X25519 secret first. Not run here: the live tests of
+`tests/live_handshake.rs` (`live.yml`), which now require that the relay
+behind Cloudflare takes X25519MLKEM768.
 
 # T-2101: `pod-tls`: a function that puts X25519MLKEM768 first in any provider, a kept hint that does not put a classical group first, and the name of the group taken (GitHub #294)
 

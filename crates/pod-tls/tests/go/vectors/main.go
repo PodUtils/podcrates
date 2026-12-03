@@ -1,6 +1,6 @@
 // The vectors of X25519MLKEM768 in src/crypto/hybrid_tests.rs, made by Go's
 // crypto/mlkem and crypto/ecdh (Go 1.24 or later), a stack that pod-tls did
-// not write. Run: go run x25519mlkem768.go [SERVER_SHARE_HEX]
+// not write. Run: go run main.go [SERVER_SHARE_HEX]
 //
 // With no argument, it gives the client share of the seed 00..3f and the
 // X25519 key 40..5f. With the server share of pod-tls, it gives the secret

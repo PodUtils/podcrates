@@ -31,7 +31,7 @@ fn sha256(bytes: &[u8]) -> String {
 /// Go 1.24 made the client share from the same seed and key
 /// (`mlkem.NewDecapsulationKey768`, `ecdh.X25519().NewPrivateKey`), and
 /// from this server share it made the same secret (`Decapsulate`, `ECDH`):
-/// `tests/vectors/x25519mlkem768.go`.
+/// `tests/go/vectors/main.go`.
 const CLIENT_SHARE_SHA256: &str = "d99e4496af749b54ee4a2d270c8057450624ecc5dc0866295ffc504a26134ad4";
 const SERVER_SHARE_SHA256: &str = "a23bced9c75a315ea7042ecc48dc65aa84250f876fa70cf8f0e3566abace0008";
 const SECRET: &str = concat!(
@@ -97,7 +97,7 @@ fn a_hybrid_share_with_a_low_order_x25519_point_is_refused() {
     let mut share = client().pub_key().to_vec();
     share[ENCAPSULATION_KEY_LEN..].fill(0);
     assert_eq!(server(&share).err(), invalid);
-    let mut served = server(&client().pub_key().to_vec()).expect("the server side").pub_key;
+    let mut served = server(client().pub_key()).expect("the server side").pub_key;
     served[CIPHERTEXT_LEN..].fill(0);
     assert_eq!(client().complete(&served).err(), invalid);
     assert_eq!(client().complete_hybrid_component(&[0; 32]).err(), invalid);
