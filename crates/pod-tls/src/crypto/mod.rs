@@ -16,25 +16,41 @@
 //!
 //! RSA (feature `rsa`) verifies only, with public keys: RUSTSEC-2023-0071
 //! concerns the operations of `rsa` 0.9 with a private key.
+//!
+//! The hybrid group X25519MLKEM768 ([`hybrid`]) also builds alone (feature
+//! `hybrid`), for a binary that keeps the suites of its own provider.
 
+#[cfg(feature = "pure")]
 pub mod aead;
+#[cfg(feature = "pure")]
 pub mod hash;
+#[cfg(feature = "pure")]
 pub mod hkdf;
+#[cfg(feature = "pure")]
 pub mod hmac;
 // HPKE for Encrypted Client Hello, which rustls offers only from aws-lc.
+#[cfg(feature = "pure")]
 pub mod hpke;
+pub mod hybrid;
+#[cfg(feature = "pure")]
 pub mod kx;
+#[cfg(feature = "pure")]
 pub mod quic;
 pub mod random;
 #[cfg(feature = "rsa")]
 pub mod rsa_sig;
+#[cfg(feature = "pure")]
 pub mod sign;
+#[cfg(feature = "pure")]
 pub mod suites;
+#[cfg(feature = "pure")]
 pub mod tls12;
+mod x25519;
 
+#[cfg(feature = "pure")]
 pub use suites::provider;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "pure"))]
 mod tests {
     use zeroize::ZeroizeOnDrop;
 

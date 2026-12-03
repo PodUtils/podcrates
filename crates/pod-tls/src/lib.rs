@@ -29,7 +29,7 @@
 //! of the ClientHello is a value that the caller gives to
 //! [`fragment::wrap`].
 
-#[cfg(feature = "pure")]
+#[cfg(feature = "hybrid")]
 pub mod crypto;
 #[cfg(feature = "ech")]
 pub mod ech;
