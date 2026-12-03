@@ -181,9 +181,9 @@ async fn screen_holds_for_the_dial_of_a_name_and_of_addresses() {
     let rules = Arc::new(Rules::default());
     let d = dialer(Sources(vec![(FIRST, vec![loopback])]), &rules);
     let deadline = Instant::now() + LIMIT;
-    let name = d.dial(&Target::new("evil.test", 9), deadline).await.err().expect("a denial");
+    let Err(name) = d.dial(&Target::new("evil.test", 9), deadline).await else { panic!("a denial") };
     assert_eq!((name.stage, name.class), (Stage::Dns, Class::Policy));
-    let given = d.dial_addrs("evil.test", &[loopback], deadline).await.err().expect("a denial");
+    let Err(given) = d.dial_addrs("evil.test", &[loopback], deadline).await else { panic!("a denial") };
     assert_eq!((given.stage, given.class), (Stage::Dns, Class::Policy));
     assert!(DialError::of_failure(&given).is_some_and(|e| matches!(e, DialError::Denied { .. })), "{given}");
 }
