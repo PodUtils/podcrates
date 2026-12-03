@@ -14299,7 +14299,7 @@ cargo test -p pod-link --all-features listen
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14321,3 +14321,17 @@ cargo test -p pod-link --all-features listen
 ```sh
 cargo test -p pod-cover --all-features script
 ```
+
+## Done
+
+2026-12-03, commit c12260a. `Raw`, `SizeBucket`, `TimingBucket` and
+`SplitPolicy` have `#[serde(deny_unknown_fields)]`: the parse refuses an
+unknown key with "unknown field `KEY`" and the list of the keys. Each text
+of `ScriptError` names its key (`date`, `cover_version`, `split`,
+`[[record_size]]`, `[[timing]]`), the allowed values and the units (bytes,
+microseconds). Tests: `script_an_unknown_key_at_each_level_is_refused_by_its_name`
+and `script_each_fault_names_its_key_and_its_allowed_values` in
+`crates/pod-cover/tests/script.rs`; both failed on the code before the fix.
+Plant: no `deny_unknown_fields` on `SplitPolicy` fails the first test.
+`cargo test -p pod-cover --all-features script`: 5 passed. `cargo test -p
+pod-cover --all-features`: 34 passed. Clippy with `-D warnings`: clean.
