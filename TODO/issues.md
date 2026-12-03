@@ -281,6 +281,7 @@ kinds and the rules.
 | #288 | coord | COORD-163: a static erofs-utils release (mkfs.erofs --tar=f), for podvm's rootless disk image (to static-pkgs) | open | T-1391 |
 | #294 | report | Meta: Post-Quantum & Post-AI Cryptography Audit, Migration Plan, and E2E Defense-in-Depth across PodUtils/* (author MEMBER) | open | T-1977, T-2100, T-2101, T-2102, T-2103, T-2104, T-2105, T-2106, T-2107, T-2108, T-2109, T-2110, T-2111, T-2112, T-2113, T-2114, T-2115, T-2116, T-2117, T-2118, T-2119, T-2120, T-2121, T-2122, T-2123 |
 | #295 | coord | COORD-164: v0.88.0: secp384r1 in pod-tls, the tags of static-pkgs, the asks of podvm, podnet, podssh and podrunner (to all) | open (the hand-off of `v0.88.0`; it closes when each consumer names the tag, call C780) | |
+| #296 | coord | COORD-165: the answer to PodUtils/podos#5: podcrates builds no kernel; the UML kernel and podos-kernels come from podos releases (to podos) | open | T-975, T-2062, T-2063, T-2066 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

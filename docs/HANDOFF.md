@@ -85,21 +85,18 @@ is done. Git and the record keep finished work.
 - The asks of `v0.87.0` and `v0.88.0` are answered in COORD-162 (#286) and
   COORD-164 (#295).
 - New asks, each with its entry in the work order: PodUtils/podvm#737
-  (T-1976, P1); PodUtils/podnet#826 to #830 and #864 to #867 (T-1965 to
-  T-1968, T-1970 to T-1974); PodUtils/podssh#387 (T-1975).
+  (T-1976, P1); PodUtils/podnet#827, #830, #864, #866, #867 (T-1966,
+  T-1970, T-1971, T-1973, T-1974); PodUtils/podssh#387 (T-1975). The
+  triage of 2026-12-03 (T-2040 to T-2066) maps PodUtils/podnet#814 to
+  #824 and #868 to #870, PodUtils/podssh#379 to #381, PodUtils/podvm#729
+  to #731 and PodUtils/podos#5. COORD-165 (#296) answers PodUtils/podos#5.
+  The answers to the asks that give only information (PodUtils/podnet#814,
+  PodUtils/podssh#379, #380) go in the hand-off of `v0.89.0`.
 - Open: PodUtils/podvm#668 (T-1391); PodUtils/podssh#378 (T-1863);
   PodUtils/podvm#719 ask 3 (T-1732).
-- #294 (the post-quantum plan of a member) is the epic T-1977. Do its
-  triage again: the work of the first triage is not on `main`. The
-  Premise of T-1977 holds the verified facts. Q27 asks the owner about
-  the release root key.
-
-## Work that is not on `main`
-
-- A restart of the container lost these branches before a push: the
-  first triage of #294, the answers of podnet's COORD-158 to COORD-161,
-  and the hand-off notes of a worker. Do this work again from the
-  issues; no `wip/` branch holds it.
+- #294 (the post-quantum plan of a member) is the epic T-1977 (partial):
+  its triage is T-2100 to T-2123, and `docs/research/post-quantum.md` is
+  the inventory. Q27 asks the owner about the release root key.
 
 ## Rules for workers on one host
 
