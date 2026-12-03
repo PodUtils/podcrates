@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/reverse/routes.rs b/crates/pod-relay/src/reverse/routes.rs
+index 9f989d7..6d4d9a6 100644
+--- a/crates/pod-relay/src/reverse/routes.rs
++++ b/crates/pod-relay/src/reverse/routes.rs
+@@ -138,7 +138,6 @@ impl Routed {
+     /// The handler; a handover moves the socket of each target of `routes`
+     /// ([`super::tcp::socket`]).
+     pub fn new(routes: Routes, node: Node) -> Routed {
+-        node.holds.take_with(super::tcp::socket);
+         Routed { routes, node }
+     }
+ }

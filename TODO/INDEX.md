@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1223 entries: 170 open, 31 partial, 8 blocked, 1014 done.**
+**1223 entries: 168 open, 31 partial, 8 blocked, 1016 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 7 | 9 | 0 | 280 | 296 |
+| P1 | 5 | 9 | 0 | 282 | 296 |
 | P2 | 74 | 10 | 5 | 534 | 623 |
 | P3 | 89 | 12 | 3 | 198 | 302 |
-| **All** | 170 | 31 | 8 | 1014 | 1223 |
+| **All** | 168 | 31 | 8 | 1016 | 1223 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1266,7 +1266,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1940](foundation.md) | P1 | S | M5 | chore | done | the test machines follow https://eph.ajam.dev/llms.txt |
 | [T-1941](foundation.md) | P3 | S | M5 | chore | done | no check runs shellcheck on `scripts/test-machine.sh` and its self-test |
 | [T-1945](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: a host root with a qemu and a PID namespace cannot raise a hard limit of its plan |
-| [T-1955](relay.md) | P1 | S | M2 | defect | open | `pod-relay`: the handover of a session of `Routed` fails since its target is a `pod_proxy::Stream` |
+| [T-1955](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the handover of a session of `Routed` fails since its target is a `pod_proxy::Stream` |
 | [T-1956](upkeep.md) | P3 | S | M5 | chore | open | Three twins of `pod_core::Prefixed`: a stream that gives back the bytes that a reader took |
 | [T-1957](upkeep.md) | P2 | S | M5 | defect | open | Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline` |
-| [T-1958](upkeep.md) | P1 | S | M5 | chore | open | `codegraph.py dups` fails on `main`: `carries` of the tests through a proxy over TLS is in two files |
+| [T-1958](upkeep.md) | P1 | S | M5 | chore | done | `codegraph.py dups` fails on `main`: `carries` of the tests through a proxy over TLS is in two files |
