@@ -58,6 +58,7 @@ ALLOWED = {
     ("pod-testkit", "stand"): "a crate of tests; it is not in a released binary",
     ("pod-testkit", "refused"): "a crate of tests; it is not in a released binary",
     ("pod-testkit", "masque"): "a crate of tests; it is not in a released binary",
+    ("pod-testkit", "echo"): "a crate of tests; it is not in a released binary",
     ("pod-testkit", "headscale"): "a crate of tests; it is not in a released binary",
     ("pod-testkit", "github"): "the fake GitHub of a consumer's CI; the static job of ci.yml checks its own "
                                "binary pod-fake-github, and no binary of a consumer carries it",
