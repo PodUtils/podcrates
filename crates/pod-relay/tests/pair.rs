@@ -258,7 +258,7 @@ fn a_pair_file_that_cannot_be_used_holds_its_path_apart() {
         assert_eq!(why_apart(&error, &missing), "No such file or directory");
     }
     let why = why_apart(&pair::read_file(&dir).unwrap_err(), &dir);
-    assert_eq!(why, "it is not a regular file");
+    assert_eq!(why, "it is not a regular file: name one (a process substitution, <(...), gives a pipe)");
     let operator = dir.join("operator.op");
     pair::write_operator_file(&operator, &good()).unwrap();
     let why = why_apart(&pair::read_file(&operator).unwrap_err(), &operator);
