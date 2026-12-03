@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1300 entries: 216 open, 34 partial, 9 blocked, 1041 done.**
+**1301 entries: 216 open, 34 partial, 9 blocked, 1042 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 11 | 12 | 0 | 293 | 316 |
+| P1 | 11 | 12 | 0 | 294 | 317 |
 | P2 | 98 | 10 | 6 | 547 | 661 |
 | P3 | 107 | 12 | 3 | 199 | 321 |
-| **All** | 216 | 34 | 9 | 1041 | 1300 |
+| **All** | 216 | 34 | 9 | 1042 | 1301 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1347,3 +1347,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
 | [T-2180](relay.md) | P2 | S | M2 | defect | open | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
+| [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |
