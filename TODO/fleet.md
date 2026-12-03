@@ -11320,7 +11320,7 @@ sh scripts/ci/tpm-tests.sh
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11355,3 +11355,20 @@ count of failures.
 ```sh
 sh scripts/ci/tpm-tests.sh
 ```
+
+## Done
+
+2026-12-03, 0dee41f. `sim::mssim` (`crates/pod-tpm/tests/sim/mod.rs`)
+waits in the closure of `pod_testkit::listener::start` until the child
+itself holds the platform port (`own_listener` at `port + 1`). A child
+that does not is killed, so `start` tries a new port pair; a command port
+of 65535 has no platform port and takes a new pair too. The eprint line
+and the final failure name the platform port and why. Test: the
+simulator of the reference built from `ee21db0` with the bind to
+127.0.0.1 of `scripts/ci/tpm-tests.sh`, `POD_TPM_TEST_MSSIM=required
+cargo test -p pod-tpm --all-features --test mssim`: 8 passed; 20 runs
+with six busy loops of the shell on four CPUs: 20 passed, 0 failed, no
+new port pair needed. `cargo clippy -p pod-tpm --all-targets
+--all-features -- -D warnings` passes. Not run here: the whole of
+`sh scripts/ci/tpm-tests.sh` (it installs packages of Ubuntu as root and
+builds the Go and tpm2-openssl parts, which this change does not touch).
