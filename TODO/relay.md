@@ -14209,7 +14209,7 @@ cargo test -p pod-link --all-features linger
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14231,6 +14231,21 @@ cargo test -p pod-link --all-features linger
 ```sh
 cargo test -p pod-relay --all-features live_list
 ```
+
+The plant `relay-live-list-reads-once` is caught.
+
+## Done
+
+2026-12-03, commit 2c20ef7b. `pod_relay::relay::LiveList`: `select(flag,
+env, &cache)` (the hosts of `select_relays`), `fixed(list)`, `first()` and
+`current(&cache)`; the clones share the last read. A list of the pool reads
+the pool again only when the time of change, the size or the inode of
+`relay-pool-HOST.json` changed in a directory of `Cache::read_dirs` (no
+inode off Unix). Tests: `crates/pod-relay/tests/live_list.rs`
+(`a_live_list_reads_the_pool_that_changed_during_the_run`, podnet's table;
+`a_live_list_of_the_user_stays_as_it_is`;
+`a_live_list_reads_the_pool_only_when_the_file_changed`): 3 passed. The
+plant `relay-live-list-reads-once` is caught.
 
 # T-1968: `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829)
 
