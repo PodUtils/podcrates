@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1216 entries: 170 open, 32 partial, 8 blocked, 1006 done.**
+**1216 entries: 169 open, 32 partial, 8 blocked, 1007 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 532 | 622 |
-| P3 | 91 | 12 | 3 | 193 | 299 |
-| **All** | 170 | 32 | 8 | 1006 | 1216 |
+| P3 | 90 | 12 | 3 | 194 | 299 |
+| **All** | 169 | 32 | 8 | 1007 | 1216 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1132,7 +1132,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1519](upkeep.md) | P2 | S | M5 | chore | done | `pod-gzip`: podvm took `Members` at `04c8b7f`, and the block of `SOURCES` has no `taken` line |
 | [T-1520](foundation.md) | P2 | S | M0 | chore | done | `pod-testkit`: the contract of the source and the driver after podrunner `7e79860` (the seventh port of `source-driver.md`) |
 | [T-1521](fleet.md) | P2 | S | M0 | chore | done | `pod-unit`: podssh's words of an I/O error with no "(os error N)" in podssh's node install after `9f788985` (port) |
-| [T-1522](podvm.md) | P3 | M | M6 | feature | open | `pod-guest`: podvm's writer of a read-only ext4 disk of the tree of an image stays in podvm (podvm `a00e3a4`) |
+| [T-1522](podvm.md) | P3 | M | M6 | feature | done | `pod-guest`: podvm's writer of a read-only ext4 disk of the tree of an image stays in podvm (podvm `a00e3a4`) |
 | [T-1525](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a Wisp road that opens a new connection on the next dial after its connection ended, with a bound on the tries and a backoff (PodUtils/podnet#782, ask 1) |
 | [T-1526](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a Shadowsocks node that a key file builds whole (an Outline key with a `wss://` URL), and the salt prefix of Outline's keys (PodUtils/podnet#782, ask 3) |
 | [T-1527](roads.md) | P2 | S | M4 | feature | done | `pod-egress`: the password extension of Wisp v2, from a secret of the caller (PodUtils/podnet#782, ask 4) |

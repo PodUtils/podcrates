@@ -16076,7 +16076,7 @@ that is not a whole number of blocks is then refused.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16117,6 +16117,31 @@ guests boot from an initramfs) would copy it.
 cargo test -p pod-guest --all-features --lib -- ext4::
 python3 -I scripts/check-sources.py --clone PodUtils/podvm=PODVM pod-guest
 ```
+
+## Done
+
+2026-12-03. Commit `0aca0a1` (the note of `crates/pod-guest/SOURCES`).
+
+- The writer is in `pod-guest` already: T-1676 took `image.rs`,
+  `inode.rs`, `tree.rs` and the tests of the disk of `image_tests.rs` from
+  podvm `f609146` (a later commit than `a00e3a4`) as `ext4::image`,
+  `ext4::inode`, `ext4::tree` and `ext4::tests_image`, on the ask of
+  PodUtils/podvm#705 (podvm, with podrunner's hosted snapshot as the
+  second consumer). That ask is the answer of step 1; step 3 has no place.
+  `root.rs` (the cache of the disk and the store of podvm) stays in podvm,
+  as the Approach says.
+- The fixture of `the_disk_keeps_each_kind_of_file_and_each_attribute`
+  holds each part of the Problem: owners and modes, a hard link, links, a
+  FIFO, `security.capability`, `user.*` attributes (one of 2000 bytes) and
+  a POSIX ACL, read back with `debugfs` and `e2fsck -fn`.
+- The block of T-1518 in `SOURCES` said that the writer stays in podvm: it
+  names T-1676 now.
+- Tests: `cargo test -p pod-guest --all-features --lib -- ext4::`: 19
+  passed (with `debugfs` and `e2fsck` of the host).
+  `python3 -I scripts/check-sources.py --clone PodUtils/podvm=PODVM
+  pod-guest` against podvm `main` (`ed1cc9b`): each block 0 changes (the
+  four files of `f609146` too).
+
 
 # T-1580: `pod-oci`: no `GET /v2/` ping, so `podvm login` checks no password (PodUtils/podvm#692, ask 1)
 
