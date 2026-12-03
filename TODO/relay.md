@@ -13664,7 +13664,7 @@ sh scripts/plant-each.sh --apply
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -13692,6 +13692,21 @@ target through an `https` proxy stand-in.
 ```sh
 cargo test -p pod-relay --all-features
 ```
+
+## Done
+
+2026-12-03, commit ad0c6a1. `dial_target`, `TcpHandler`, `Routes::open`,
+`Routes::open_with`, `ExitDial` and `reverse::local::connect` take
+`pod_proxy::Dialer::stream` and give a `pod_proxy::Stream`: a target through
+a proxy over TLS (with `Dialer::with_proxy_tls`), on a Unix socket or at a
+command is reached. A roost's check of the version line peeks at TCP, so
+through such a proxy it refuses with the words "HOST:PORT is reached
+through a proxy that gives no plain TCP connection (PROXY), and the check of
+an SSH server needs one"; the check that reads and gives the bytes back is
+T-1930. `crates/pod-relay/tests/reverse_https_proxy.rs`: a stand-in proxy
+over TLS with the test CA of `pod-tls` carries the node's dial and the
+operator's local side, and the roost's refusal says why. The plant
+`relay-reverse-target-takes-tcp-only` is caught.
 
 # T-1601: `pod-session`: `a_cap_of_1_mib_takes_a_smaller_window` fails on a target of 32 bits: `after_mark(usize::MAX)` does not saturate there
 
@@ -13953,3 +13968,44 @@ cargo test -p pod-relay --all-features --test reverse_operator
 `the_input_goes_in_frames_of_the_chunk_at_most` asserts the bound of
 `SLOW_CHUNK` alone; 12 runs passed. The plant `relay-t1694-chunk-unread`
 (through `tests/reverse_chunk.rs`) is caught.
+
+# T-1930: `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection
+
+**Source:** T-1434 (a finding of the work on the dial through a proxy over TLS)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`reverse::sshd::check` peeks at a `TcpStream`, so that sshd's version line
+stays in the stream for the session. A target of a roost (`sshd: true`)
+that the dialer reaches through a proxy over TLS, on a Unix socket or at a
+command gives a `pod_proxy::Stream` with no TCP to peek at, and
+`dial_target` refuses it: "HOST:PORT is reached through a proxy that gives
+no plain TCP connection (PROXY), and the check of an SSH server needs one".
+
+## Premise
+
+- Read: `crates/pod-relay/src/reverse/tcp.rs` (`dial_target`),
+  `crates/pod-relay/src/reverse/sshd.rs` (`check`, `version_line`, `judge`);
+  `crates/pod-broker/src/prefixed.rs` (`Prefixed`: the bytes read first,
+  then the stream), which `pod-relay` cannot take as a dependency.
+- A target on the loopback goes direct: the dialer keeps it off each proxy.
+
+## Approach
+
+Move `Prefixed` of `pod-broker` to a crate that both take (`pod-core` or
+`pod-proxy`). For a stream that is not plain TCP, `check` reads with
+`judge` until a verdict, and `dial_target` gives the bytes back in a
+`Prefixed` stream; the `TcpHandler` stream becomes that type. A test
+through the stand-in proxy over TLS of `tests/reverse_https_proxy.rs`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test reverse_https_proxy --test sshd_check
+cargo test -p pod-broker --all-features
+```

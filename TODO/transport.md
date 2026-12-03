@@ -6746,7 +6746,7 @@ is ignored and runs in `scripts/ci/turn-tests.sh` against coturn.
 **Milestone:** M1
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6768,6 +6768,30 @@ in `pod-testkit`, feature `headscale`: start a pinned headscale binary (fetched 
 ```sh
 cargo test --workspace --all-features
 ```
+
+## Done
+
+2026-12-03, commit eb51def. The harness is the feature `headscale` of
+`pod-testkit` (call C1073), not of `pod-ts`, which does not exist yet:
+`headscale::Tailnet::start` starts headscale with its embedded DERP server
+and a CA of the run (rcgen), a target node of `tailscaled` with Tailscale
+SSH and a peer node, each a child process on 127.0.0.1 in userspace
+networking with a SOCKS5 server; `Headscale::key` writes each pre-auth key
+to a file of the mode 0600; `need_headscale!` skips, and fails with
+`POD_TESTKIT_HEADSCALE=required`. The configuration and the policy come
+from the file `ts-headscale-lib.sh` of podssh at `df6c729` (`SOURCES`).
+`scripts/ci/headscale-tests.sh` fetches headscale 0.29.7 from its release
+(SHA-256 checked) and `tailscaled` and `tailscale` of the image
+`tailscale/tailscale:v1.104.7` (index digest), the versions of podssh's
+images, and runs `tests/headscale.rs`, where a skip fails; with
+`--fetch DIR` it is the contract for a consumer, in place of a reusable
+workflow. The step "pod-testkit against headscale and tailscaled" of
+`ci.yml`. The plant `testkit-headscale-unknown-key` joins the nodes with an
+unknown key. Proved here: the unit tests of the configuration, the key, the
+user id and the certificates; the two tests of `tests/headscale.rs` and the
+plant against stand-in programs of the same command lines. The cloud
+session may not run the downloaded programs: the first run of the step on
+GitHub proves the harness against headscale and `tailscaled`.
 
 # T-528: `pod-services`: three of the four file hosts fail live from GitHub: the download URL of tmpfiles.org, the upload form of litterbox, the busy answer of 0x0.st (PodUtils/podssh#230)
 
