@@ -19360,7 +19360,7 @@ the next commit (the plant).
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19406,3 +19406,26 @@ cargo test -p pod-enter --lib -- ns_lock::tests::
 sh scripts/plant-each.sh enter-t1641-answer-raises-sigpipe enter-t1641-no-retry-at-eintr plants-zero-tests plants-test-gone
 sh scripts/plant-each.sh --apply
 ```
+
+## Done
+
+2026-12-03. Commit `b52aa03e` (the tests, the script, the self-tests and
+the documents) and the next commit (this record).
+
+- `crates/pod-enter/src/ns_lock/tests.rs`: the tests
+  `ns_lock::tests::a_call_runs_again_after_eintr` and
+  `ns_lock::tests::an_answer_to_a_child_that_ended_raises_no_sigpipe`
+  again, with no change. `cargo test -p pod-enter --lib -- ns_lock::tests::`:
+  9 passed.
+- `scripts/plant-each.sh`: a RUN that ran 0 tests is STALE ("RUN ran 0
+  tests: the test of the plant is gone"). `--apply` finds the `fn` of the
+  test that EXPECT names, for each plant with a SWITCH or a patch: 0 stale
+  over the 1295 plants.
+- Plants, run here: `enter-t1641-answer-raises-sigpipe` and
+  `enter-t1641-no-retry-at-eintr` caught (exit 101);
+  `scripts/plants/plants-zero-tests.plant` and
+  `scripts/plants/plants-test-gone.plant` caught (exit 1). With the
+  `plant-each.sh` of `d5d29802` in the worktree of the plant, both
+  self-tests are MISSED: the plant of 0 tests is MISSED with exit 0, and
+  `--apply` gives 0 stale.
+- `docs/maintenance.md`: a removed or renamed test makes its plant stale.
