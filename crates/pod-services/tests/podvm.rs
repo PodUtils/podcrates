@@ -395,14 +395,23 @@ fn the_kernels_of_podos_are_of_one_release() {
     }
     assert_eq!(k.endpoints().len(), files.len());
     // podvm's local table of the unkernel bundle (PodUtils/podvm#742).
-    assert_eq!(k.text("unkernel-wasm-sha256"), Some("fd5d8756e24d4cefb052221e18088bb0837e98b0b85929e56ada6c9e2647ce75"));
+    assert_eq!(
+        k.text("unkernel-wasm-sha256"),
+        Some("fd5d8756e24d4cefb052221e18088bb0837e98b0b85929e56ada6c9e2647ce75")
+    );
     assert_eq!(k.int("unkernel-wasm-bytes"), Some(12_731_661));
     assert_eq!(k.text("distros-json-sha256"), Some("db8afda8b82848f88a0f09478d88d7eda35cbc38bc6814a454fa3bf176af92e8"));
     assert_eq!((k.int("abi"), k.text("distros-base")), (Some(5), Some("base-9fb98952f887fdb2")));
     assert_eq!(k.text("debian-erofs-sha256"), Some("3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450"));
-    assert_eq!(k.text("uml-smp-linux-sha256"), Some("76af2c710f02412da693a8eff577ccd6d4c37929d72e6600c7a47f3fb4baaa5c"));
+    assert_eq!(
+        k.text("uml-smp-linux-sha256"),
+        Some("76af2c710f02412da693a8eff577ccd6d4c37929d72e6600c7a47f3fb4baaa5c")
+    );
     assert_eq!(k.int("uml-linux-bytes"), Some(12_247_792));
-    assert_eq!((k.text("uml-linux-release"), k.text("artifact-schema")), (Some("7.3.7-podos"), Some("podos-artifact-1")));
+    assert_eq!(
+        (k.text("uml-linux-release"), k.text("artifact-schema")),
+        (Some("7.3.7-podos"), Some("podos-artifact-1"))
+    );
     // Each release of podos is a prerelease: the watch reads the tags podos-*.
     let watch = k.watches().iter().find(|w| w.kind() == "github-release").expect("a github-release watch");
     let arg = |name| watch.arg(name).and_then(|v| v.as_text());

@@ -24,7 +24,8 @@ async fn newest(net: &Net, repo: &str) -> Result<(String, String), Finding> {
 /// and a repository with prereleases alone (podos) has no latest release.
 async fn newest_of(net: &Net, repo: &str, prefix: &str) -> Result<(String, String), Finding> {
     let list = net.json(&format!("{}/repos/{repo}/releases?per_page=30", net.bases.github_api)).await?;
-    let tagged = |r: &&serde_json::Value| r.get("tag_name").and_then(|t| t.as_str()).is_some_and(|t| t.starts_with(prefix));
+    let tagged =
+        |r: &&serde_json::Value| r.get("tag_name").and_then(|t| t.as_str()).is_some_and(|t| t.starts_with(prefix));
     let draft = |r: &&serde_json::Value| r.get("draft").and_then(|d| d.as_bool()) == Some(true);
     let release = list.as_array().into_iter().flatten().filter(|r| !draft(r)).find(tagged);
     let release = release.ok_or_else(|| Finding::failed(format!("{repo} has no release with a tag {prefix}*")))?;
