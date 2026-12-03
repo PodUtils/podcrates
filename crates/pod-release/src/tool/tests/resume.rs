@@ -32,20 +32,24 @@ fn part(store: &Path, tool: &Tool) -> PathBuf {
     store.join("demo").join(format!(".{}.part", tool.assets[0].dir_name("1.0")))
 }
 
-fn read_head(io: &mut dyn Io) -> String {
-    let mut head = Vec::new();
-    let mut byte = [0u8; 1];
-    while !head.ends_with(b"\r\n\r\n") && matches!(io.read(&mut byte), Ok(1)) {
-        head.push(byte[0]);
+/// Reads the head of one request, and drops it: the stand-in answers each
+/// request the same.
+fn skip_head(io: &mut dyn Io) {
+    let mut seen = Vec::new();
+    let mut chunk = [0u8; 1024];
+    while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+        match io.read(&mut chunk) {
+            Ok(n) if n > 0 => seen.extend_from_slice(&chunk[..n]),
+            _ => return,
+        }
     }
-    String::from_utf8_lossy(&head).into_owned()
 }
 
 /// A stand-in that declares the whole asset and cuts its body after
 /// [`CUT`] bytes, on each connection.
 fn cutting() -> Stand {
     stand::raw(|io| {
-        read_head(io);
+        skip_head(io);
         let bytes = asset_bytes();
         let mut out = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", bytes.len()).into_bytes();
         out.extend_from_slice(&bytes[..CUT]);
