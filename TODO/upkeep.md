@@ -8714,3 +8714,36 @@ cargo test -p pod-offline --all-features
 ## Start condition
 
 T-2109 is done.
+
+# T-1979: `pod-enter`: two unit tests share one scratch directory, and `ci` fails at random
+
+**Source:** `ci` run 47142280301 (push of `0515a6a`), job `test`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`tests::a_file_as_the_workdir_has_no_docker_clause_in_each_form` failed with `NotFound` at the write of its file `f`, after its `create_dir_all`. `tests::a_file_and_an_escape_are_no_workdir` uses the same directory, `pod-enter-workdir-file-PID`, and removes it first. libtest runs the two tests in parallel in one process, so one test can remove the directory of the other.
+
+## Premise
+
+- Read: the log of the job; `crates/pod-enter/src/tests.rs`. A scan of the scratch names of each test binary of the workspace (`temp_dir().join(format!("NAME-{`) found no other name that two tests of one binary share. The two helpers `scratch` of `pod-guest` (`ext4/tests.rs`, `ext4/tests_image.rs`) share a prefix but take disjoint names today.
+
+## Approach
+
+1. Give `a_file_and_an_escape_are_no_workdir` its own directory, `pod-enter-workdir-escape-PID`.
+2. Give the helper of `pod-guest` `ext4/tests_image.rs` its own prefix, `pod-guest-ext4-image-`, so that a new name cannot collide.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib workdir
+cargo test -p pod-guest --all-features ext4
+```
+
+## Done
+
+2026-12-03, commit `4df36690`. `a_file_and_an_escape_are_no_workdir` uses `pod-enter-workdir-escape-PID`; the helper `scratch` of `pod-guest` `ext4/tests_image.rs` uses the prefix `pod-guest-ext4-image-`. Test: `tests::a_file_as_the_workdir_has_no_docker_clause_in_each_form` and `tests::a_file_and_an_escape_are_no_workdir` (`pod-enter`, `--lib workdir`) pass 30 runs of 30 with 8 test threads; `cargo test -p pod-guest --all-features ext4` passes.
