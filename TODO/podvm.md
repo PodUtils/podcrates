@@ -19209,3 +19209,46 @@ fork of the nested maps, the plant and the root tests).
   runs the tests of the qemu of `tests/userns.rs` as root (passed here,
   no skip). `sh scripts/ci/userns-tests.sh`: passed here as root. Plant
   `enter-t1925-a-host-root-maps-one-id` (caught here).
+
+# T-1945: `pod-enter`: a host root with a qemu and a PID namespace cannot raise a hard limit of its plan
+
+**Source:** the work of T-1925 (2026-12-03).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A host root whose plan has a qemu gets the user namespace of the rung at
+once (T-1732). With a PID namespace, `clone(CLONE_NEWUSER | CLONE_NEWPID)`
+makes that user namespace, so the child is in it before
+`limits::raise_hard`. The raise of a hard limit needs `CAP_SYS_RESOURCE`
+in the initial user namespace, and the payload does not run: "the payload
+could not be started: setrlimit(RLIMIT_NOFILE): EPERM (1)". The same plan
+with no qemu runs.
+
+## Premise
+
+- Measured: `tests/userns/binfmt.rs` `owners` as the host root, with
+  `pid_namespace: true` and the limit `nofile` 1024:40000 over a hard
+  limit of 20000 (a change of the test that was not kept).
+- Read: `crates/pod-enter/src/launch.rs` (the clone, then `raise_hard`),
+  `crates/pod-enter/src/ns_pid.rs` (`Pid::of`).
+
+## Approach
+
+1. Where the clone makes the user namespace of the rung of a host root,
+   the parent raises the hard limits of the child with `prlimit(PID, ...)`
+   after the clone and before its answer of the maps (the child waits on
+   the pipes of `ns_lock::Served`); the child does not raise them.
+2. A test as root in `tests/userns/binfmt.rs`: a qemu, a PID namespace
+   and a hard limit over the one of the caller; the payload reads the
+   limit.
+
+## Prove
+
+```sh
+sh scripts/ci/root-enter-confine-tests.sh
+```

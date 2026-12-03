@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1216 entries: 169 open, 32 partial, 8 blocked, 1007 done.**
+**1217 entries: 170 open, 32 partial, 8 blocked, 1007 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 532 | 622 |
-| P3 | 90 | 12 | 3 | 194 | 299 |
-| **All** | 169 | 32 | 8 | 1007 | 1216 |
+| P3 | 91 | 12 | 3 | 194 | 300 |
+| **All** | 170 | 32 | 8 | 1007 | 1217 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1263,3 +1263,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1925](podvm.md) | P3 | S | M6 | feature | done | `pod-enter`: the user namespace of the rung of a host root maps one id, so each other owner of the image shows as 65534 |
 | [T-1930](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection |
 | [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |
+| [T-1945](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: a host root with a qemu and a PID namespace cannot raise a hard limit of its plan |
