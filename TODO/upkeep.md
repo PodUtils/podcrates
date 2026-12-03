@@ -8170,3 +8170,39 @@ cargo test -p pod-offline --all-features --test pairing
 ```
 
 The next riscv64 shards of `nightly.yml`: `modes` under 600 s.
+
+# T-1958: `codegraph.py dups` fails on `main`: `carries` of the tests through a proxy over TLS is in two files
+
+**Source:** T-1930 (the check of `codegraph.py dups` before a commit)
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`python3 -I scripts/codegraph.py dups` on `main` at `cddea08` prints "new
+test-clone:3fb322115f48009b: one body of 11 lines in 2 files:
+crates/pod-proxy/tests/https_proxy.rs carries,
+crates/pod-relay/tests/reverse_https_proxy.rs carries", and exits 1. T-1434
+(ad0c6a1) copied the helper. The step of `ci.yml` and `scripts/agent/check.sh`
+fail on it, so the push of `main` is refused.
+
+## Premise
+
+- Read: both functions (the banner, then `sent` back, within `LIMIT`).
+
+## Approach
+
+One helper in `pod-testkit` (the bytes of a banner, then an echo of `sent`,
+within a limit), which both test files call with their `BANNER` and
+`LIMIT`. No line in `scripts/dups-baseline.txt`, which only shrinks.
+
+## Prove
+
+```sh
+python3 -I scripts/codegraph.py dups
+cargo test -p pod-proxy --all-features --test https_proxy
+cargo test -p pod-relay --all-features --test reverse_https_proxy
+```

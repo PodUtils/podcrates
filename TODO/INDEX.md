@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1219 entries: 173 open, 31 partial, 8 blocked, 1007 done.**
+**1220 entries: 174 open, 31 partial, 8 blocked, 1007 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 6 | 9 | 0 | 279 | 294 |
+| P1 | 7 | 9 | 0 | 279 | 295 |
 | P2 | 75 | 10 | 5 | 533 | 623 |
 | P3 | 92 | 12 | 3 | 193 | 300 |
-| **All** | 173 | 31 | 8 | 1007 | 1219 |
+| **All** | 174 | 31 | 8 | 1007 | 1220 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1266,3 +1266,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1955](relay.md) | P1 | S | M2 | defect | open | `pod-relay`: the handover of a session of `Routed` fails since its target is a `pod_proxy::Stream` |
 | [T-1956](upkeep.md) | P3 | S | M5 | chore | open | Three twins of `pod_core::Prefixed`: a stream that gives back the bytes that a reader took |
 | [T-1957](upkeep.md) | P2 | S | M5 | defect | open | Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline` |
+| [T-1958](upkeep.md) | P1 | S | M5 | chore | open | `codegraph.py dups` fails on `main`: `carries` of the tests through a proxy over TLS is in two files |
