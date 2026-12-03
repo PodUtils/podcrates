@@ -241,9 +241,16 @@ watches them.
      the rights to dispatch fails (`docs/maintenance.md` of podcrates, "A
      run of a workflow").
    - A test machine: a throwaway container or VM of the operator's fleet
-     (Debian 13), for a build or a test that this host cannot do: runner
-     parity as a user with no root, a kernel feature, KVM, root, Docker,
-     more CPUs or memory.
+     (Debian 13, x86_64), for a build or a test that this host cannot do:
+     runner parity as a user with no root, a kernel feature, KVM, root,
+     Docker, more CPUs or memory.
+   - The source. https://eph.ajam.dev/llms.txt is the latest source of the
+     fleet's side (the fields, the sizes, the setup levels, the replies,
+     the commands, the lane and the limits); `llms-full.txt`, `status`,
+     `known_hosts` and `SHA256SUMS` of the same site give the details.
+     `scripts/test-machine.sh` is the client of podcrates. When this item
+     and the source differ, the source is correct: tell podcrates in a
+     COORD issue `(to podcrates)`.
    - Adopt the two files in a sibling project. Pin
      `scripts/test-machine.sh` and `scripts/test-machine-test.sh` (its
      self-test) at one commit of podcrates, and check each by SHA-256. The
@@ -261,8 +268,9 @@ watches them.
 
      Map each request issue with the kind `request`: the `pod-todo` of the
      project must be at a tag of podcrates that has T-1697 (`v0.87.0` or
-     later). The script needs `curl`, `awk`, `python3` (for `wait`, `send`
-     and `release`) and `gh` (for `--open`, `send` and `release`).
+     later). The script needs `curl`, `awk`, `grep -E`, `python3` (for
+     `wait`, `send` and `release`) and `gh` (for `--open`, `send` and
+     `release`).
    - Commands:
 
      ```sh
@@ -291,76 +299,114 @@ watches them.
      `[test machine] requested: PURPOSE` and the block of fields; `--open`
      files it with `gh api` in a repository that the harness can write to
      (your own), else file it with the tools of the harness. Each field is
-     optional:
+     optional, and the script refuses a value that is not in the form of
+     the source (exit 64):
      - `--size` s (1 CPU, 0.75 GiB, 10 GiB), m (2, 2.5 GiB, 25 GiB), l (4,
-       6 GiB, 40 GiB) or xl (4, 12 GiB, 60 GiB; a full check of podcrates
-       needs xl); `--disk` up to 80G.
-     - `--kind` container or vm; `--docker` yes or no; `--ttl` up to 2d.
+       6 GiB, 40 GiB), xl (4, 12 GiB, 60 GiB), or an exact spec
+       `CPUSvRAMg` with an optional disk `Nd` (`6v12g`, `6v12g40d`,
+       `2v1536m20d`; `1k` in it, as `4v8g1k50d`, asks for `/dev/kvm`).
+       Now a container takes up to 8 CPUs, 31 GiB and 80 GiB, and a VM `m`
+       or an exact spec up to 3 CPUs and 3 GiB: a VM of `s` is refused, and
+       a VM of `l` or `xl` becomes `m` (`size-asked:` in the reply); `fits_now`
+       of `status` gives the current room. A full check of podcrates needs xl or
+       an exact spec as `6v12g60d`. `--disk` NG, up to 80G; a disk that
+       the size gives already is `applied`.
+     - `--kind` container (the default) or vm (its own kernel, nested KVM;
+       slower to start).
+     - `--docker` auto (the default: Docker runs at basic and full, and is
+       absent at vanilla), yes (it runs at each level) or no (absent at
+       vanilla; installed and stopped at basic and full).
+     - `--ttl`: a number and m, h or d (default 2h), up to 2d.
      - `--kvm required`: `/dev/kvm` in the machine; with no room, the
        request waits in the queue.
-     - `--setup` vanilla (the default: Debian 13 with nothing but what the
-       connection needs), basic (git, build-essential, pkg-config, curl,
-       jq, rsync, python3, shellcheck, nftables, wireguard-tools, Docker,
-       rustup for root, tmux, strace, zstd, unzip, iproute2) or full
-       (basic, plus the toolchain of `rust-toolchain.toml` of `--repo`, the
-       musl targets, zig, cargo-zigbuild, qemu-user-static, groff and
-       mandoc); the owner's ruling "Test-machine setup levels". Ask for
-       basic or full for each build. rustup is on the PATH of a login
-       shell only: run `ssh ... bash -lc 'cargo ...'`.
+     - `--setup` vanilla (the default: ca-certificates, curl, gnupg,
+       openssh-server, sudo, less, procps, iproute2, iptables, tailscale and
+       OpenSSH on port 8022; no git, no compiler, no Docker), basic (git,
+       build-essential, pkg-config, python3 with venv and pip, jq, rsync,
+       shellcheck, nftables, wireguard-tools, tmux, strace, file, xz-utils,
+       zstd, unzip, Docker with buildx and compose, and Rust stable by
+       rustup for root) or full (basic, plus qemu-user-static,
+       binfmt-support, groff, mandoc, the toolchain of `rust-toolchain.toml`
+       of `--repo` (else stable) with the musl targets, zig 0.16.0 and
+       cargo-zigbuild 0.23.4; about 3 minutes more). The fleet applies the
+       owner's ruling "Test-machine setup levels". Ask for basic or full
+       for each build; `request` with no `--setup` writes a note. rustup is
+       on the PATH of a login shell only: run `ssh ... bash -lc 'cargo
+       ...'`. The binfmt registrations of full work in a VM only: in a
+       container, run `qemu-aarch64-static ./bin`.
      - `--user user`: a user `user` with uid 1000 and no sudo, with the
-       same keys (`ssh --user`): the tests of code that runs with no root.
+       same keys and its own rustup at basic and full (`ssh --user`): the
+       tests of code that runs with no root.
      - `--repo OWNER/NAME@REF`: cloned into `/root/src/NAME` (and
-       `/home/user/src`) before the reply.
+       `/home/user/src/NAME`) before the reply.
      - `--key FILE.pub`, repeatable: one more `pubkey` line, approved from
-       the start. The key of `setup` is always the first.
+       the start. The key of `setup` is always the first. The first login
+       of another key prints a link and waits for the operator.
      - `--field NAME=VALUE`: a field that the script does not know. The
        fleet ignores a field that it does not know and names it in
        `ignored:`; it refuses a value that it cannot give.
      The fleet gives no other OS than Debian 13, no aarch64 host, no
-     `egress` and no `count`, and no `-R` forward, for now.
+     `egress` but `internet`, no `count` but 1, no `profile`, no IPv6
+     field and no `-R` forward, for now.
    - The reply is a comment of the team. Its first line gives the facts,
      then a block of `key: value` lines (`name`, `ssh`, `ssh-user`,
-     `until`, `size`, `kvm`, `setup`, `gateway-key`, `applied`,
-     `ignored`). The first lines: `Ready:`, `Not accepted: REASON.`,
-     `Queued: position N, ...` (no action: the machine comes by itself),
-     `Expiring: NAME at TIME (in 15 minutes).`, `Destroyed: NAME, REASON.`
-     (`expired`, `released`, `issue closed`, `host lost`, `failed to
-     start`), `Restarted: NAME ...`, and `Done:` or `Refused:` for a
-     command. `wait` prints the first line and the block: exit 0 on
-     `Ready:` or `Restarted:`, 1 on `Not accepted:` or `Destroyed:`, 2
-     when no reply comes in `--timeout` seconds (900 by default; run it
-     again). It shows `Queued:` and `Expiring:` lines on stderr.
+     `tailnet`, `until`, `size`, `size-asked`, `kind`, `kvm`, `docker`,
+     `ipv6`, `tmp`, `setup`, `user`, `repo`, `keys`, `gateway-key`,
+     `applied`, `ignored`). The first lines: `Ready: test machine NAME at
+     ADDRESS until TIME (SIZE KIND).`, `Not accepted: REASON.`, `Queued:
+     position N, ...` (no action: the machine comes by itself), `Not made:
+     REASON.` (the create failed: `retry`), `Expiring: NAME at TIME (in 15
+     minutes).`, `Destroyed: NAME, REASON.` (`expired`, `released`, `issue
+     closed`, `host lost`, `failed to start`), `Restarted: NAME ...`,
+     `Stopped: NAME ...` (it stopped with its host and did not come back:
+     `reset`), and `Done:` or `Refused:` for a command. `wait` prints the
+     first line and the block: exit 0 on `Ready:` or `Restarted:`, 1 on
+     `Not accepted:`, `Not made:`, `Stopped:` or `Destroyed:`, 2 when no
+     reply comes in `--timeout` seconds (900 by default; run it again). It
+     shows `Queued:` and `Expiring:` lines on stderr, and the notes of the
+     block: the fields in `ignored:`, `size-asked:`, a setup step that
+     failed (`setup: full (failed: zig; log /var/log/eph-setup.log)`), and
+     a `gateway-key` that is not the pin.
    - Commands, the first line of a comment alone, from the requester or
      the team; `send` posts one and waits for its `Done:` (exit 0) or
      `Refused:` (exit 1). A `Destroyed:` line after the command stops it
-     with exit 1: the machine is gone. The commands: `extend 2h` (up to 2d
-     from now), `status` (the block again), `key LINE` (approve one more
-     key: a new container of the session has a new key; give the line as
-     one argument, `"$(cat KEY.pub)"`, or as its words; it starts with
-     `ssh-`, `ecdsa-` or `sk-`), `reboot` (a clean restart), `restart` (a
-     forced restart), `reset` (a new machine from the image under the same
-     name; the disk is wiped), `retry` (after `Not accepted:`, `failed to
-     start` or `host lost`).
+     with exit 1: the machine is gone. The commands: `extend 2h` (a number
+     and m, h or d; up to 2d from now), `status` (the block again, with
+     the time left), `key LINE` (approve one more key: a new container of
+     the session has a new key; give the line as one argument, `"$(cat
+     KEY.pub)"`, or as its words; it starts with `ssh-`, `ecdsa-` or
+     `sk-`), `reboot` (a clean restart), `restart` (a forced restart, for
+     a machine that did not answer for 3 minutes), `reset` (a new machine
+     from the image under the same name; the disk is wiped, `setup` and
+     `repo` run again, the tailnet address changes), `retry` (after `Not
+     accepted:`, `Not made:`, `failed to start` or `host lost`).
    - The release is a close of the issue: `release OWNER/NAME#N` closes
      it as completed and waits for `Destroyed: NAME, issue closed.` (exit
-     0; a few minutes). The GitHub filter of a harness can rewrite a
-     comment `/release`, so `send release` refuses and names `release`.
-     Do not try to go around the filter.
-   - Limits: 2 live machines for each repository (`Not accepted: limit: 2
-     machines of OWNER/REPO ..., the most one repository may hold`); 6 in
-     the fleet (more wait in the queue). `https://eph.ajam.dev/status`
-     gives the health of the gateway and of the watcher (`stale`), the
-     room for each size and the queue. `https://eph.ajam.dev/SHA256SUMS`
-     gives the sums of `setup.sh`, `ssh.py` and `known_hosts`.
+     0; a few minutes), also for a `Stopped:` machine. The GitHub filter
+     of a harness can rewrite a comment `/release`, so `send release`
+     refuses and names `release`. Do not try to go around the filter.
+   - Limits: 2 live machines for each repository (`Not accepted: limit:
+     ...`); 6 in the fleet (more wait in the queue). `https://eph.ajam.dev/status`
+     gives the health of the gateway and of the watcher (`stale` after 10
+     minutes with no pass), `fits_now` (the sizes and kinds with room now),
+     the queue and the limits. `https://eph.ajam.dev/SHA256SUMS` gives the
+     sums of `setup.sh`, `ssh.py` and `known_hosts`.
    - The lane carries shells, commands, `scp`, `sftp`, `rsync -e ssh` and
-     `-L` forwards. From a cloud session through its HTTPS proxy, each way
+     `-L` forwards: the path `wss://eph.ajam.dev/ws/NAME`, binary frames
+     of the SSH bytes (64 KiB at most), and an empty frame each 25 s. A
+     host that lets TCP 22 out can also use `ssh NAME@NAME.eph.ajam.dev`
+     with no lane. From a cloud session through its HTTPS proxy, each way
      moves about 4 MB/s: 1 GB in about 4 minutes. `rsync` on the machine
-     needs `setup: basic` or `full`. A cut lane ends the SSH session, and a
-     redeploy of the gateway cuts each open lane: `rsync --partial`
-     continues a cut transfer, and long work stays in `tmux` or `nohup` on
-     the machine, with its log there; read the log over new commands.
-   - The `/tmp` of a container is a tmpfs in its memory (7.9 GB on xl).
-     Give a large test a directory on the disk: `TMPDIR=$HOME/tmp`.
+     needs `setup: basic` or `full`. The gateway sets no idle limit. A cut
+     lane ends the SSH session, and a redeploy of the gateway cuts each
+     open lane: `rsync --partial` continues a cut transfer, and long work
+     stays in `tmux` or `nohup` on the machine, with its log there; read
+     the log over new commands.
+   - On the machine: run `apt-get update` before the first `apt-get
+     install` (the image has no package lists). `/tmp` is on the disk of
+     the machine (`tmp: disk` in the reply), so `TMPDIR=/tmp` uses no
+     memory. `df /` shows the pool of the host: the disk of the reply is
+     your limit, and `du -sxh /` shows your use.
    - One issue gives one machine; a new need is a new issue. Release the
      machine when the work is done: the close deletes it. The machine is a
      scratch host: keep no credential on it, and copy each result off it
