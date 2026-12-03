@@ -14270,7 +14270,7 @@ cargo test -p pod-relay --all-features peek_all
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14291,6 +14291,22 @@ Before a TCP listen, `loopback::tcp_available` probes 127.0.0.1 and ::1 and repo
 ```sh
 cargo test -p pod-link --all-features listen
 ```
+
+## Done
+
+2026-12-03, commit 0604dd1c (call C1100). The probe of `available` of the
+TCP carriers (`loopback::tcp_available`) makes a TCP socket of each family
+and binds no address: a dial needs no bind, and a host that refuses a bind
+refuses only the listen. Each listen of `tcp`, `ws`, `h2`, `poll`, `quic`,
+`udp`, `dns` and `ntp` that cannot bind gives `CarrierError::bind`: the text
+`bind ADDRESS` and the error of the system. A refused bind (`PermissionDenied`)
+is `Unavailable` (69), not `Refused` (77). Tests:
+`tests/tcp.rs` (`a_listen_on_an_address_in_use_names_that_address`),
+`carrier::tests::a_refused_listen_names_its_address_and_the_cause` and
+`loopback::tests::the_probe_of_a_listen_family_names_no_address`.
+`cargo test -p pod-link --all-features listen`: each test passes. The
+consumer: podnet `link::listen` gets the address of the command in the
+error; the stopgap of podnet T-723 can go.
 
 # T-1974: `pod-cover`: the cover script skips an unknown key, and its faults do not name their key (PodUtils/podnet#867)
 
