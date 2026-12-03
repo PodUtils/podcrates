@@ -169,6 +169,11 @@ pub struct Settings {
     /// `PING` of the layer on an idle link keeps a relay that sleeps between
     /// frames awake. One side that leaves it out ends the heartbeat of both.
     pub heartbeat: bool,
+    /// Whether a client needs the layer: with it, a far end that offers no
+    /// layer is [`client::ClientError::NoLayer`], not a plain client, so a
+    /// caller that needs the resume does not run without it. A far end
+    /// reads this never.
+    pub require_layer: bool,
 }
 
 impl Default for Settings {
@@ -188,6 +193,7 @@ impl Default for Settings {
             resumes: true,
             half_close: false,
             heartbeat: true,
+            require_layer: false,
         }
     }
 }

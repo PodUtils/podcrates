@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/client.rs b/crates/pod-session/src/client.rs
+--- a/crates/pod-session/src/client.rs
++++ b/crates/pod-session/src/client.rs
+@@ -266,9 +266,6 @@
+         let Greeted { mut link, first, .. } = self;
+         if !first.first().is_some_and(|b| *b == kind::GREETING) {
+             let found = Found::Plain { first: first.first().copied() };
+-            if settings.require_layer {
+-                return Err(ClientError::NoLayer(found));
+-            }
+             return Ok(Client { link, found, early: first, layer: None, settings, hearing: Arc::default() });
+         }
+         // The `OPEN` names the features, the ask of a session that ends with
