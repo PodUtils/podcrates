@@ -11616,3 +11616,34 @@ cargo test -p pod-broker --all-features
 ## Start condition
 
 A public ACME CA issues ML-DSA certificates.
+
+# T-2181: `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2)
+
+**Source:** PodUtils/podssh#388 (COORD-165 of podssh, ask 2; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The error of `flow::create_signing_kept` says "the hierarchy 0x40000001 has a password, and the crate gives the empty one; and no storage key kept at 0x81000001 takes the key". A user does not know which crate. The ask of podssh: "word it from the user's side (for example "no storage key is kept at 0x81000001, and the owner's hierarchy refused the empty password")."
+
+## Premise
+
+- Read: the ask; `crates/pod-tpm/src/flow.rs` (the word is in `primary`, which `create_signing` calls; `create_signing_kept` joins it with its own text); the README of `pod-tpm` (the row of `create_signing_kept` quotes the line); `tests/common/proof.rs` and `tests/soft.rs` (they match "has a password" and "no storage key kept at 0x81000001").
+- The fact of the ask is true. The same word is in other lines that a user reads: `flow.rs` (the policy of a new key, the digest of the policy, the RSA primary), `flow/sign.rs` (the authorization value, the key with no policy, a second policy key, the policy of a key, the name of the policy key), `flow/pcr.rs` (the PCRs changed three times), `keyfile/refusal.rs` (no `TPM2_Unseal`, no `TPM2_Import`), `public.rs` (the type and the curve of the key), `policy.rs` (SHA-1, the layout of `PolicyPCR`, a policy that the crate does not compute).
+- Not read: how podssh shows each of these lines.
+
+## Approach
+
+1. Word each of these lines from the side of the user: what the TPM or the file has, and what the tool does not do, with no "crate" (for example "the owner's hierarchy refused the empty password"; "this tool signs with keys under a policy"). The text keeps the number of the handle and the name of the command.
+2. A test that reads each `Error` text that a test reaches and finds no word "crate" in it; the tests that match "has a password" and "no storage key kept at 0x81000001" keep their keys.
+3. Change the README line of `create_signing_kept` to the new text, and tell podssh the new line in the hand-off.
+
+## Prove
+
+```sh
+cargo test -p pod-tpm --all-features
+```
