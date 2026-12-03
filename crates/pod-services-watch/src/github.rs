@@ -16,6 +16,22 @@ use crate::{Checked, Finding, Net, Outcome};
 /// The tag and the day of the newest release of `repo`.
 async fn newest(net: &Net, repo: &str) -> Result<(String, String), Finding> {
     let release = net.json(&format!("{}/repos/{repo}/releases/latest", net.bases.github_api)).await?;
+    tag_and_day(&release, repo)
+}
+
+/// The tag and the day of the newest release of `repo` whose tag starts
+/// with `prefix`, prereleases too. `releases/latest` skips a prerelease,
+/// and a repository with prereleases alone (podos) has no latest release.
+async fn newest_of(net: &Net, repo: &str, prefix: &str) -> Result<(String, String), Finding> {
+    let list = net.json(&format!("{}/repos/{repo}/releases?per_page=30", net.bases.github_api)).await?;
+    let tagged = |r: &&serde_json::Value| r.get("tag_name").and_then(|t| t.as_str()).is_some_and(|t| t.starts_with(prefix));
+    let draft = |r: &&serde_json::Value| r.get("draft").and_then(|d| d.as_bool()) == Some(true);
+    let release = list.as_array().into_iter().flatten().filter(|r| !draft(r)).find(tagged);
+    let release = release.ok_or_else(|| Finding::failed(format!("{repo} has no release with a tag {prefix}*")))?;
+    tag_and_day(release, repo)
+}
+
+fn tag_and_day(release: &serde_json::Value, repo: &str) -> Result<(String, String), Finding> {
     let tag = release.get("tag_name").and_then(|t| t.as_str());
     let tag = tag.ok_or_else(|| Finding::failed(format!("the newest release of {repo} has no tag")))?;
     let day = release.get("published_at").and_then(|t| t.as_str()).unwrap_or_default();
@@ -44,12 +60,16 @@ fn text_of<'a>(args: &Args<'a>, name: &str) -> Result<&'a str, Finding> {
 /// `github-release`: the release of the pinned tag of `fact` is younger
 /// than `max-age-days`, or it is the newest release; the newest release is
 /// reported. No newer release exists then, so the rule of the age of a pin
-/// cannot apply to it.
+/// cannot apply to it. With `prefix`, the newest release is the newest of
+/// the tags with the prefix, prereleases too.
 pub async fn release(service: &Service, watch: &Watch, net: &Net) -> Checked {
     let args = Args::new(service, watch);
     let (repo, max) = (args.text("repo")?, args.int("max-age-days")?);
     let pinned = text_of(&args, "fact")?;
-    let (tag, _) = newest(net, repo).await?;
+    let (tag, _) = match args.opt_text("prefix") {
+        Some(prefix) => newest_of(net, repo, prefix).await?,
+        None => newest(net, repo).await?,
+    };
     let at = net.json(&format!("{}/repos/{repo}/releases/tags/{pinned}", net.bases.github_api)).await?;
     let day = at.get("published_at").and_then(|t| t.as_str()).unwrap_or_default();
     let age = days_since(day, net.today).ok_or_else(|| Finding::failed(format!("the release {pinned} has no day")))?;

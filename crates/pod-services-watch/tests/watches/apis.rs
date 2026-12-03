@@ -34,6 +34,13 @@ fn answer(request: &Request, origin: &str) -> Answer {
     match request.path() {
         "/api/repos/o/r/releases/latest" => json(200, r#"{"tag_name":"v2","published_at":"2026-11-01T00:00:00Z"}"#),
         "/api/repos/o/r/releases/tags/v2" => json(200, r#"{"tag_name":"v2","published_at":"2026-11-01T00:00:00Z"}"#),
+        // Prereleases alone, of two kinds of tag, the newest first.
+        "/api/repos/o/p/releases" if request.target.ends_with("?per_page=30") => json(
+            200,
+            r#"[{"tag_name":"os-3","draft":true},{"tag_name":"os-2","prerelease":true},{"tag_name":"kernels-1","prerelease":true},{"tag_name":"os-1","prerelease":true}]"#,
+        ),
+        "/api/repos/o/p/releases/tags/os-1" => json(200, r#"{"tag_name":"os-1","published_at":"2026-11-01T00:00:00Z"}"#),
+        "/api/repos/o/p/releases/tags/os-2" => json(200, r#"{"tag_name":"os-2","published_at":"2026-11-09T00:00:00Z"}"#),
         "/api/repos/o/r/releases/tags/v1" => json(200, r#"{"tag_name":"v1","published_at":"2026-01-01T00:00:00Z"}"#),
         "/raw/o/r/v1/a.txt" | "/raw/o/r/v2/a.txt" => Answer::new(200, "one"),
         "/raw/o/r/v2/b.txt" => Answer::new(200, "two"),
@@ -102,6 +109,22 @@ async fn github_release_wants_a_young_pin() {
     // The pin is the newest release: no newer release exists, so it holds at any age.
     let report = one_in(&mut net, &file("r2b", &(fact("tag", "\"v2\"") + &w(1)))).await;
     assert!(report.holds(), "{}", text(&report));
+}
+
+#[tokio::test]
+async fn github_release_with_a_prefix_counts_the_prereleases_of_the_prefix() {
+    pod_testkit::need_loopback!();
+    let (_stand, mut net) = stand();
+    let w = "[[watch]]\nkind = \"github-release\"\nrepo = \"o/p\"\nfact = \"tag\"\nmax-age-days = 0\nprefix = \"os-\"\n";
+    // A draft and a tag of another prefix are not the newest release.
+    let report = one_in(&mut net, &file("p1", &(fact("tag", "\"os-2\"") + w))).await;
+    assert!(report.holds() && text(&report).contains("the newest release of o/p is os-2"), "{}", text(&report));
+    let report = one_in(&mut net, &file("p2", &(fact("tag", "\"os-1\"") + w))).await;
+    assert_eq!(report.outcome.findings.len(), 1, "{}", text(&report));
+    assert!(text(&report).contains("the newest is os-2"), "{}", text(&report));
+    let none = w.replace("os-", "hv-");
+    let report = one_in(&mut net, &file("p3", &(fact("tag", "\"os-1\"") + &none))).await;
+    assert!(text(&report).contains("o/p has no release with a tag hv-*"), "{}", text(&report));
 }
 
 #[tokio::test]

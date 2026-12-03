@@ -367,17 +367,25 @@ fn the_static_node_is_26_14_0_for_each_host() {
     }
 }
 
-/// PodUtils/podvm#720: the kernels of podos for the unkernel, TCG and PVM
-/// guests, each file by its SHA-256 and its length.
+/// PodUtils/podvm#720 and PodUtils/podos#5: the kernels of podos for the
+/// unkernel, TCG, PVM and UML guests, each file by its SHA-256 and its
+/// length, and a watch that follows the newest release of podos.
 #[test]
 fn the_kernels_of_podos_are_of_one_release() {
     let k = service("podos-kernels");
-    let release = "kernels-20261202-656c3b3";
+    let release = "podos-20261203-ac8389b";
     assert_eq!(k.text("release"), Some(release));
-    assert_eq!(k.text("commit"), Some("656c3b331462925690215ca929b07d8af811a496"));
-    let files = ["unkernel.wasm", "alpine.erofs", "debian.erofs", "distros.json", "tcg-arm64-Image"];
-    let files = [&files[..], &["tcg-riscv64-Image", "tcg-loongarch64-vmlinux", "tcg-ppc64le-vmlinux"]].concat();
-    let files = [&files[..], &["tcg-s390x-bzImage", "pvm-guest-vmlinux", "pvm-guest-bzImage"]].concat();
+    assert_eq!(k.text("commit"), Some("ac8389b98756fbee56f1da8c0f32b593bcd40108"));
+    let kernels = ["tcg-arm64-Image", "tcg-riscv64-Image", "tcg-loongarch64-vmlinux", "tcg-ppc64le-vmlinux"];
+    let kernels = [&kernels[..], &["tcg-s390x-bzImage", "pvm-guest-bzImage", "uml-linux", "uml-smp-linux"]].concat();
+    let kernels = [&kernels[..], &["uml-smp-bbr3-linux"]].concat();
+    // Each kernel target has its manifest TARGET-artifact.json (PodUtils/podos#8).
+    let target = |kernel: &&str| kernel.rsplit_once('-').map(|(t, _)| format!("{t}-artifact.json")).unwrap();
+    let mut files: Vec<String> = ["unkernel.wasm", "alpine.erofs", "debian.erofs", "distros.json", "pvm-guest-vmlinux"]
+        .iter()
+        .map(|f| f.to_string())
+        .collect();
+    files.extend(kernels.iter().flat_map(|k| [k.to_string(), target(k)]));
     for file in &files {
         let name = file.replace('.', "-").to_lowercase();
         let path = format!("/PodUtils/podos/releases/download/{release}/{file}");
@@ -386,8 +394,20 @@ fn the_kernels_of_podos_are_of_one_release() {
         assert!(k.int(&format!("{name}-bytes")).is_some_and(|b| b > 0), "{name}");
     }
     assert_eq!(k.endpoints().len(), files.len());
+    // podvm's local table of the unkernel bundle (PodUtils/podvm#742).
+    assert_eq!(k.text("unkernel-wasm-sha256"), Some("fd5d8756e24d4cefb052221e18088bb0837e98b0b85929e56ada6c9e2647ce75"));
+    assert_eq!(k.int("unkernel-wasm-bytes"), Some(12_731_661));
+    assert_eq!(k.text("distros-json-sha256"), Some("db8afda8b82848f88a0f09478d88d7eda35cbc38bc6814a454fa3bf176af92e8"));
+    assert_eq!((k.int("abi"), k.text("distros-base")), (Some(5), Some("base-9fb98952f887fdb2")));
     assert_eq!(k.text("debian-erofs-sha256"), Some("3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450"));
-    assert_eq!(k.int("pvm-guest-bzimage-bytes"), Some(16_238_080));
+    assert_eq!(k.text("uml-smp-linux-sha256"), Some("76af2c710f02412da693a8eff577ccd6d4c37929d72e6600c7a47f3fb4baaa5c"));
+    assert_eq!(k.int("uml-linux-bytes"), Some(12_247_792));
+    assert_eq!((k.text("uml-linux-release"), k.text("artifact-schema")), (Some("7.3.7-podos"), Some("podos-artifact-1")));
+    // Each release of podos is a prerelease: the watch reads the tags podos-*.
+    let watch = k.watches().iter().find(|w| w.kind() == "github-release").expect("a github-release watch");
+    let arg = |name| watch.arg(name).and_then(|v| v.as_text());
+    assert_eq!((arg("repo"), arg("fact"), arg("prefix")), (Some("PodUtils/podos"), Some("release"), Some("podos-")));
+    assert_eq!(watch.arg("max-age-days").and_then(|v| v.as_int()), Some(0));
 }
 
 /// The aarch64 netboot of Alpine for podvm's arm64 guest
