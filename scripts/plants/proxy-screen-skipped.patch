@@ -1,0 +1,13 @@
+diff --git a/crates/pod-proxy/src/race.rs b/crates/pod-proxy/src/race.rs
+index 7c409dce..8fd151f1 100644
+--- a/crates/pod-proxy/src/race.rs
++++ b/crates/pod-proxy/src/race.rs
+@@ -82,7 +82,7 @@ pub(crate) async fn connect_race(
+         let addrs: Vec<SocketAddr> = found.addrs.iter().copied().filter(|a| !tried.contains(a)).collect();
+         tried.extend(addrs.iter().copied());
+         // A denied address does not go to the race: each one is checked.
+-        let addrs = crate::screen::keep(leg.screen, addrs, &mut denied);
++        let addrs = crate::screen::keep(None, addrs, &mut denied);
+         let until = if found.more { leg.deadline.min(Instant::now() + SOURCE_WAIT) } else { leg.deadline };
+         let raced = if addrs.is_empty() && !denied.is_empty() {
+             Err(crate::screen::denied(host, &denied))

@@ -1,0 +1,8 @@
+# The direct dial does not check the resolved addresses: a name that
+# resolves to a denied address connects to it; the test of each address
+# denied must fail.
+ENTRY=T-2042
+GROUP=proxy
+EXPECT='test screen_each_address_denied_fails_with_the_rule \.\.\. FAILED'
+RUN='cargo test -p pod-proxy --all-features --test screen'
+LIMIT=1800
