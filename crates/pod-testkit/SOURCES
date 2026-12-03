@@ -110,3 +110,10 @@ repo PodUtils/podrunner 116c8aaa6b4882df8a9f4b9beb70c75522d08c36
 # keeps the fields of a report as the session sends them.
 file 3d8f939ffa29402d5dfd3216d6e78a8e2fec9d59 crates/podrunner-source/src/conformance.rs -> crates/pod-testkit/tests/githome.rs
 file 88538ec0327fc96ebf1f378b58e2f4fff35256f3 docs/contracts/source-driver.md -> crates/pod-testkit/src/githome/wire.rs
+
+# T-502 (PodUtils/podnet#760, COORD-130): the stand-in tailnet of podssh's
+# harness ts-headscale: headscale's configuration and policy, the pre-auth
+# keys in files, the unknown key of its plant, and the nodes of
+# tailscaled. Ported from containers to child processes of the test.
+repo PodUtils/podssh df6c72909af7227e9a8ef94560021cc108d1d041
+file d6d2beffa1269f2539d428cb7987833be51c128e scripts/ts-headscale-lib.sh -> crates/pod-testkit/src/headscale.rs crates/pod-testkit/src/headscale/config.rs crates/pod-testkit/src/headscale/node.rs

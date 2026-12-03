@@ -32,6 +32,14 @@ githome = ["github", "stand", "dep:serde_json", "dep:pod-job"]
 # (src/schema.rs): the file of schemas/ against the types, and a validator
 # of JSON Schema 2020-12.
 schema = ["dep:boon", "dep:serde_json"]
+# The stand-in tailnet of the tests of a Tailscale node (src/headscale.rs):
+# headscale with its DERP server and a CA of the run, and nodes of
+# tailscaled, each a child process (PodUtils/podnet#760). Unix only.
+headscale = ["dep:rcgen", "dep:serde_json"]
+
+[[test]]
+name = "headscale"
+required-features = ["headscale"]
 
 [[bin]]
 name = "pod-fake-github"
@@ -63,6 +71,8 @@ pod-time = { workspace = true, optional = true }
 # that the fake and podrunner read one form. pod-job has no pod dependency.
 pod-job = { workspace = true, optional = true }
 boon = { workspace = true, optional = true }
+# The CA of the run and the certificate of headscale (feature headscale).
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"], optional = true }
 
 # The probe of a user and a mount namespace (need_userns!): fork, unshare,
 # mount. The child that holds a listener until its exec (src/held.rs):
