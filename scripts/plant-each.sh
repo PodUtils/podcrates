@@ -23,10 +23,13 @@
 # never in the tree itself, so a planted defect cannot reach a commit. The
 # builds share the target directory target/plant-build. A plant is caught
 # when RUN exits nonzero and printed EXPECT; it is MISSED when RUN passed, or
-# failed without EXPECT, and STALE when its patch does not apply: each is a
+# failed without EXPECT, and STALE when its patch does not apply or when RUN
+# ran 0 tests (a cargo filter that matches no test exits 0): each is a
 # failure of this script. Commit before a run: a worktree holds HEAD only.
-# --apply only checks that each patch applies to the tree, in seconds, so
-# that a change of a planted file finds its stale plant before a push.
+# --apply only checks that each patch applies to the tree, and that the
+# test that EXPECT names (`test PATH \.\.\. FAILED`) has its `fn` in a
+# Rust file, in seconds, so that a change of a planted file or of its tests
+# finds its stale plant before a push.
 
 set -u
 cd "$(dirname "$0")/.." || exit 71
@@ -80,13 +83,28 @@ if [ "$list" -eq 1 ]; then
     exit 0
 fi
 
+# The name of the test function that EXPECT names, or nothing where EXPECT
+# is not of the form `test PATH \.\.\. FAILED`.
+expect_fn() {
+    printf '%s\n' "$1" | sed -nE 's/^test ([A-Za-z0-9_:]+) \\\.\\\.\\\. FAILED$/\1/p' | sed 's/.*:://'
+}
+
 if [ "$apply" -eq 1 ]; then
     stale=0
+    mkdir -p target/plants
+    fns=target/plants/fns.txt
+    # A test that a change of its file removed leaves its plant to run 0
+    # tests, and a cargo filter that matches no test exits 0.
+    git grep -hoE '\bfn [A-Za-z0-9_]+' -- '*.rs' | sort -u > "$fns"
     for id in $ids; do
         read_plant "$id"
-        [ -z "$SWITCH" ] || continue
-        if ! git apply --check "$dir/$id.patch" 2> /dev/null; then
+        if [ -z "$SWITCH" ] && ! git apply --check "$dir/$id.patch" 2> /dev/null; then
             echo "STALE $id: the patch does not apply"
+            stale=$((stale + 1))
+        fi
+        name=$(expect_fn "$EXPECT")
+        if [ -n "$name" ] && ! grep -qxF "fn $name" "$fns"; then
+            echo "STALE $id: the test of the plant is gone: no fn $name"
             stale=$((stale + 1))
         fi
     done
@@ -121,6 +139,9 @@ for id in $ids; do
     if [ "$rc" -ne 0 ] && grep -Eq "$EXPECT" "$log"; then
         echo "caught $id ($ENTRY): exit $rc"
         caught=$((caught + 1))
+    elif grep -q '^running 0 tests$' "$log" && ! grep -Eq '^running [1-9][0-9]* tests?$' "$log"; then
+        echo "STALE $id ($ENTRY): RUN ran 0 tests: the test of the plant is gone"
+        failed=$((failed + 1))
     else
         echo "MISSED $id ($ENTRY): exit $rc, and the output has no match of: $EXPECT"
         tail -15 "$log" | sed 's/^/    /'

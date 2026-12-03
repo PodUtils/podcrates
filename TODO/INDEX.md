@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1228 entries: 169 open, 32 partial, 8 blocked, 1019 done.**
+**1229 entries: 169 open, 32 partial, 8 blocked, 1020 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 5 | 10 | 0 | 284 | 299 |
+| P1 | 5 | 10 | 0 | 285 | 300 |
 | P2 | 75 | 10 | 5 | 535 | 625 |
 | P3 | 89 | 12 | 3 | 198 | 302 |
-| **All** | 169 | 32 | 8 | 1019 | 1228 |
+| **All** | 169 | 32 | 8 | 1020 | 1229 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1275,3 +1275,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1960](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` is red: the sources of `pod-core`, `pod-gsr` and `pod-unit` changed in podssh, gsocket and podnet |
 | [T-1961](adapters.md) | P2 | M | M3 | feature | done | `pod-cloudflare`: the QUIC leg of the stand-in edge (PodUtils/podnet#825) |
 | [T-1963](upkeep.md) | P2 | S | M5 | defect | open | Tests of `pod-core` and `pod-enter` fail when `TMPDIR` is a long path |
+| [T-1964](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: two plants of T-1641 are missed since their tests are gone, and `plant-each.sh` calls a run of 0 tests MISSED |
