@@ -221,3 +221,20 @@ async fn both_ends_take_the_alpn_of_the_carrier() {
     assert_eq!(far.expect("the accept").1, client.public());
     assert_eq!(Tcp::new(ring(), id(1), Arc::new(Direct::default())).alpn, tcp::ALPN);
 }
+
+/// A listen that cannot bind names its own address and the error of the
+/// system, not a probe of the loopback (PodUtils/podnet#866).
+#[tokio::test]
+async fn a_listen_on_an_address_in_use_names_that_address() {
+    pod_testkit::need_loopback!();
+    let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = held.local_addr().unwrap().to_string();
+    let tcp: &dyn Carrier = &carrier(1, Arc::new(Direct::default()), &[]);
+    tcp.available().expect("the probe makes a socket of each family and binds none");
+    let e = tcp.listen(&address).await.err().expect("a listen on an address in use");
+    assert_eq!(e.kind, CarrierErrorKind::InUse, "{e}");
+    assert_eq!(e.class(), Class::Unavailable, "{e}");
+    let line = e.to_string();
+    assert!(line.starts_with(&format!("the tcp carrier: bind {address}: ")), "{line}");
+    assert!(!line.contains("loopback") && !line.contains("::1"), "{line}");
+}

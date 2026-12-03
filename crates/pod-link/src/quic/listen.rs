@@ -79,7 +79,7 @@ pub(super) fn bind(quic: &Quic, socket: Socket) -> Result<QuicListener, CarrierE
     config.transport_config(Arc::new(quic.transport_config(v6, 0)));
     let endpoint = match socket {
         Socket::System(addr) => {
-            let udp = std::net::UdpSocket::bind(addr).map_err(|e| CarrierError::io(NAME, format!("bind {addr}"), e))?;
+            let udp = std::net::UdpSocket::bind(addr).map_err(|e| CarrierError::bind(NAME, addr, e))?;
             pod_quic::endpoint::on_socket(udp, Some(config))
         }
         Socket::Over(datagrams) => pod_quic::endpoint::over(datagrams, Some(config)),
