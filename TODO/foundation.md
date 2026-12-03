@@ -1499,14 +1499,14 @@ contract.
 
 ## Premise
 
-- Read (this tree): `crates/pod-core/src/files.rs:178-194`.
+- Read (this tree): `crates/pod-core/src/files.rs:174-190`.
   `write_private` syncs the file and renames it, and does not sync the
   directory; its temporary name is `.NAME.PID.tmp`. It is private to the
-  crate: `store_noting` (`:69-81`) and `store_file_in_first` call it, and
+  crate: `store_noting` (`:71-83`) and `store_file_in_first` call it, and
   through them `pod-tls` (`crates/pod-tls/src/groups/dirs.rs:25`) and
   `pod-identity` (`crates/pod-identity/src/pins.rs:134`). The review
   agrees.
-- Read: `crates/pod-core/src/files/own.rs:97-124`. `create_private` syncs
+- Read: `crates/pod-core/src/files/own.rs:87-114`. `create_private` syncs
   the file, links it into place with a hard link (never over a file), and
   does not sync the directory. The review agrees. It is a create, not a
   replace.
@@ -1630,8 +1630,8 @@ example `eyJ`).
   reads the whole file with `std::fs::read`. `follow_tail` (`:109-129`)
   calls it, then `tail_offset` (`:78`), then `follow_from` at the length
   of that read. The review agrees.
-- Read: `crates/pod-core/src/files.rs:171` (`read_trusted`) and
-  `crates/pod-core/src/files/own.rs:28` (`read_own`), the neighbours of
+- Read: `crates/pod-core/src/files.rs:167` (`read_trusted`) and
+  `crates/pod-core/src/files/own.rs:29` (`read_own`), the neighbours of
   the new function.
 - Found, not in the review: `logs` gives bytes (`Vec<u8>`), the raw output
   of a payload. A lossy `String` would change the bytes that `follow_tail`
@@ -1706,14 +1706,14 @@ The tests:
 ## Problem
 
 `write_private` names its temporary file `.NAME.PID.tmp`
-(`crates/pod-core/src/files.rs:181`) and first removes a file of that name
-(`:182`). Two threads of one process that store the same name at once
+(`crates/pod-core/src/files.rs:177`) and first removes a file of that name
+(`:178`). Two threads of one process that store the same name at once
 share that file. Thread B removes the file of thread A and makes its own.
 The rename of A then puts the file of B in place, possibly before B wrote
 all of it. The rename of B then fails, so `store_noting` tries the next
 directory. A reader can see half a file, and the file can be in two
 directories. `create_private` makes a unique name with a counter of the
-process (`crates/pod-core/src/files/own.rs:98-104`).
+process (`crates/pod-core/src/files/own.rs:88-94`).
 
 The callers: `pod-tls` keeps its file of TLS groups
 (`crates/pod-tls/src/groups/dirs.rs:25`), and `pod-identity` keeps the pins
@@ -1723,8 +1723,8 @@ it.
 
 ## Premise
 
-- Read: `crates/pod-core/src/files.rs:175-194`,
-  `crates/pod-core/src/files/own.rs:91-124`,
+- Read: `crates/pod-core/src/files.rs:171-190`,
+  `crates/pod-core/src/files/own.rs:81-114`,
   `crates/pod-tls/src/groups/dirs.rs`, `crates/pod-identity/src/pins.rs`.
 - Read: `pin` (`crates/pod-identity/src/pins.rs:114-138`) reads the pins,
   adds a line and stores the whole file, with no lock. Two pins at once
@@ -5369,6 +5369,38 @@ cargo test -p pod-core --all-features deny
 cargo test -p pod-broker --all-features
 ```
 
+# T-2160: the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open
+
+**Source:** T-2058 (a finding of its sweep).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-2058 makes each reader of `pod_core::files` open with no wait and check the open file. Other crates read a file that a user names with a plain open: `pod-relay` `grant::read_file` checks `std::fs::metadata(path)` and then opens the path again with `read_to_string`, so a FIFO that comes in between the two hangs the read; `pod-cloudflare` reads its credentials file and its config file (`config.rs`, `config/file.rs`) and `pod-oci` reads its credentials files (`credentials.rs`) with `std::fs::read_to_string`, and a FIFO at such a path hangs the run.
+
+## Premise
+
+- Read: `crates/pod-relay/src/grant/mod.rs:88` says "let meta = std::fs::metadata(path)" (a check of the path, then a second open); `crates/pod-cloudflare/src/config.rs:80` says "std::fs::read_to_string(path)"; `crates/pod-oci/src/credentials.rs:164` says "std::fs::read_to_string(path)".
+- Not measured: the hang of each (a test with `mkfifo` gives it).
+
+## Approach
+
+1. A secret file (the credentials of `pod-cloudflare` and of `pod-oci`) takes `pod_core::files::read_secret`, or `read_own_bytes` when others may read it.
+2. A public file that a user names (a grant, a config) takes one public reader of `pod-core` that opens with no wait, checks the open file and reads up to a bound; search for it first (`codegraph.py similar`).
+3. Tests: a FIFO with no writer at each path is refused under a time limit.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features grant
+cargo test -p pod-cloudflare --all-features config
+cargo test -p pod-oci --all-features credentials
+```
+
 # T-2058: `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1)
 
 **Source:** PodUtils/podssh#381 (COORD-162 of podssh, ask 1, PodUtils/podssh@T-1081 and PodUtils/podssh@T-1101; author COLLABORATOR).
@@ -5376,7 +5408,7 @@ cargo test -p pod-broker --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5384,7 +5416,7 @@ The defect: `pod_core::files::read_own`, `read_private_up_to` and the key read o
 
 ## Premise
 
-- Read: the ask; `crates/pod-core/src/files.rs:132` says "let file = std::fs::File::open(path).map_err(|e| format!(" (`read_private_up_to` opens with no flag); `crates/pod-core/src/files.rs:204` says "std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(path)" (`open_no_follow`, which `open_own` of `crates/pod-core/src/files/own.rs` uses, has no `O_NONBLOCK`). An `open` of a FIFO for reading with no writer blocks until a writer comes. No check of `st_nlink` is in the crate.
+- Read: the ask; `crates/pod-core/src/files.rs` line 132 at `eaa5c90d` is "let file = std::fs::File::open(path).map_err(|e| format!(" (`read_private_up_to` opens with no flag); line 204 at `eaa5c90d` is "std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(path)" (`open_no_follow`, which `open_own` of `crates/pod-core/src/files/own.rs` uses, has no `O_NONBLOCK`). An `open` of a FIFO for reading with no writer blocks until a writer comes. No check of `st_nlink` is in the crate.
 - `files::read_own_bytes` (the form that gives bytes) exists since `7089904d` (T-1960), in `v0.88.0`.
 - Not measured: the hang (a test with `mkfifo` gives it).
 
@@ -5400,3 +5432,7 @@ The defect: `pod_core::files::read_own`, `read_private_up_to` and the key read o
 cargo test -p pod-core --all-features files
 cargo test -p pod-identity --all-features
 ```
+
+## Done
+
+2026-12-03, commit `f8d54729` and the next one. Each reader of a private file of `pod_core::files` (`read_own`, `read_own_bytes`, `read_private`, `read_private_up_to`) opens with `O_NONBLOCK` and `O_NOCTTY` (and `O_NOFOLLOW` where it follows no link), refuses a file that is not regular on the open file, and then clears `O_NONBLOCK` for the read: a FIFO with no writer is refused at once. The key read of `pod-identity` reads through `read_own`, so it takes the fix with no change. The new `files::read_secret(path, most) -> Result<Vec<u8>, String>` refuses a symbolic link, a file that is not regular, another owner, a mode open to others, a second name (`st_nlink > 1`) and a file over `most`, each with its own words and no part of the contents; a missing file is an error. On Windows it opens with `FILE_FLAG_OPEN_REPARSE_POINT` and checks with `files::closed`. The open and the checks are in `crates/pod-core/src/files/secret.rs`. The call is C1150. Tests: `files::secret::tests::a_fifo_is_refused_at_once_by_each_reader` (each of the five readers under a limit of 5 s; it failed on the old readers with "the read of a FIFO with no writer waited"), and the tests of the mode, the hard link, the link, the size and the owner in `files::secret::tests`. Plant: `core-secret-open-waits-on-a-fifo` drops `O_NONBLOCK`, and the FIFO test catches it. Not verified: the Windows path (no Windows target on this host; CI builds it). A finding of the sweep is T-2160.

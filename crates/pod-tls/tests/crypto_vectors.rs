@@ -342,10 +342,19 @@ fn the_provider_offers_only_what_it_implements() {
             assert!(name.contains("_GCM_") || name.contains("CHACHA20_POLY1305"), "{name}: not an AEAD");
         }
     }
-    // **X25519, then P-256, then P-384**: X25519's share is the one in the
-    // first hello; a server that takes P-384 alone asks for it again.
+    // **X25519MLKEM768, X25519, then P-256, then P-384**: the hybrid share
+    // and the X25519 share are in the first hello; a server that takes P-384
+    // alone asks for it again.
     let groups: Vec<rustls::NamedGroup> = p.kx_groups.iter().map(|g| g.name()).collect();
-    assert_eq!(groups, [rustls::NamedGroup::X25519, rustls::NamedGroup::secp256r1, rustls::NamedGroup::secp384r1]);
+    assert_eq!(
+        groups,
+        [
+            rustls::NamedGroup::X25519MLKEM768,
+            rustls::NamedGroup::X25519,
+            rustls::NamedGroup::secp256r1,
+            rustls::NamedGroup::secp384r1
+        ]
+    );
     // **Eleven signature algorithms, each because a measurement demanded
     // it.** P-384/SHA-384: the live relay's second intermediate certificate
     // is signed with `ecdsa-with-SHA384` (1.2.840.10045.4.3.3), and with

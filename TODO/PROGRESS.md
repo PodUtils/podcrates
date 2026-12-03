@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1298 entries: 218 open, 34 partial, 9 blocked, 1037 done.
+`TODO/INDEX.md` holds 1301 entries: 216 open, 34 partial, 9 blocked, 1042 done.
 
 ## State
 
@@ -72,9 +72,9 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the release `v0.89.0`. Then the other asks of that triage, in this
-order: T-2041, T-2058, T-2052, T-2053, T-2054, T-2056, T-2055, T-2047,
+order: T-2041, T-2052, T-2053, T-2054, T-2056, T-2055, T-2047,
 T-2066, T-2062, T-2063, T-2065, T-2046, T-2050, T-2051, T-2064, T-2180
-(PodUtils/podssh#388); then the P3 asks T-2181,
+(PodUtils/podssh#388); then the P3 asks T-2181, T-2160,
 T-2043, T-2059, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
@@ -111,9 +111,9 @@ podnet's, then podssh's:
 - podssh: T-1863 (PodUtils/podssh#378); T-1957.
 
 Then the post-quantum plan of #294 (T-1977, partial; the inventory is
-`docs/research/post-quantum.md`): T-2100, T-2101, T-2103, T-2102, T-2104,
-T-2105, T-2106, T-2108 (the COORD issue to all, after a tag with T-2100
-and T-2101), T-2107; then the signatures T-2109, T-2110, T-2111, T-2115,
+`docs/research/post-quantum.md`): T-2103, T-2102, T-2104, T-2105,
+T-2106, T-2108 (the COORD issue to all, after the tag of the hybrid group
+of `pod-tls`), T-2107; then the signatures T-2109, T-2110, T-2111, T-2115,
 T-2116, T-2112, T-2113 (blocked on Q27); then T-2114, T-2117, T-2118; then
 T-2119 to T-2123.
 

@@ -185,3 +185,32 @@ async fn a_file_that_does_not_read_is_set_aside() {
         assert!(made.starts_with(&format!("{HEADER}\n")) && made.contains(NAME), "{each}: {made}");
     }
 }
+
+/// A kept X25519 hint, which a server that did not know the hybrid group
+/// gave, does not put X25519 before the hybrid group: a server that now
+/// takes the hybrid group alone takes the first hello with no retry. Each
+/// provider with the hybrid group first: the pure one, and ring through
+/// `hybrid_first`.
+#[cfg(feature = "hybrid")]
+#[tokio::test]
+async fn the_kept_groups_give_a_hybrid_first_share_after_an_x25519_hint() {
+    pod_testkit::need_loopback!();
+    let mut each = vec![(
+        "ring with hybrid_first",
+        Arc::new(pod_tls::crypto::hybrid_first(rustls::crypto::ring::default_provider())),
+    )];
+    #[cfg(feature = "pure")]
+    each.push(("pure", Arc::new(pod_tls::crypto::provider())));
+    for (each, provider) in each {
+        let (addr, roots, served) = server_of(1, pod_tls::crypto::hybrid::X25519MLKEM768).await;
+        let x25519 = u16::from(rustls::NamedGroup::X25519);
+        let file = Memory(Arc::new(Mutex::new(Some(format!("{HEADER}\n{NAME} {x25519} {}\n", now_ms())))));
+        connect(addr, run(&file, &roots, &provider).0).await;
+        assert_eq!(kinds(served).await, vec![Some(HandshakeKind::Full)], "{each}: the X25519 hint went first");
+    }
+}
+
+#[cfg(feature = "hybrid")]
+fn now_ms() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("after 1970").as_millis()
+}

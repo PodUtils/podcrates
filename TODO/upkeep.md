@@ -8747,3 +8747,38 @@ cargo test -p pod-guest --all-features ext4
 ## Done
 
 2026-12-03, commit `4df36690`. `a_file_and_an_escape_are_no_workdir` uses `pod-enter-workdir-escape-PID`; the helper `scratch` of `pod-guest` `ext4/tests_image.rs` uses the prefix `pod-guest-ext4-image-`. Test: `tests::a_file_as_the_workdir_has_no_docker_clause_in_each_form` and `tests::a_file_and_an_escape_are_no_workdir` (`pod-enter`, `--lib workdir`) pass 30 runs of 30 with 8 test threads; `cargo test -p pod-guest --all-features ext4` passes.
+
+# T-2240: `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own
+
+**Source:** `ci` run 47165443985 (push of `2f93a0a`), job `test`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The job `test` of `ci.yml` ended at its limit of 40 minutes, in the step "The stable test of the fuzz targets". The step "Test" took 1310 s (1015 s in run 47118431686), and the fuzz step builds `fuzz/`, a workspace of its own, after it (311 s in run 47118431686). The green runs of the job took 31 to 39 minutes.
+
+## Premise
+
+- Read: the jobs and the times of the steps of runs 47165443985 and 47118431686; `.github/workflows/ci.yml` (the job `test`, the job `all`).
+
+## Approach
+
+1. Move the step "The stable test of the fuzz targets" to a new job `fuzz-test`, with its own toolchain and cache of the registry, in parallel with `test`.
+2. The job `all` needs `fuzz-test`.
+3. Set the limit of the job `test` to 50 minutes: the step "Test" grows with the crates.
+
+## Prove
+
+```sh
+python3 -I scripts/check-workflows.py
+```
+
+The next `ci` run on `main`: the jobs `test` and `fuzz-test` pass in their limits.
+
+## Done
+
+2026-12-03, commit (this one). `ci.yml` has the job `fuzz-test` (limit 30 minutes) and the job `test` has a limit of 50 minutes; `all` needs `fuzz-test`. Test: `scripts/check-workflows.py` passes; the jobs `test` and `fuzz-test` of the `ci` run of this push.

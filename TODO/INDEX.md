@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1298 entries: 218 open, 34 partial, 9 blocked, 1037 done.**
+**1301 entries: 216 open, 34 partial, 9 blocked, 1042 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 13 | 12 | 0 | 290 | 315 |
-| P2 | 99 | 10 | 6 | 546 | 661 |
-| P3 | 106 | 12 | 3 | 199 | 320 |
-| **All** | 218 | 34 | 9 | 1037 | 1298 |
+| P1 | 11 | 12 | 0 | 294 | 317 |
+| P2 | 98 | 10 | 6 | 547 | 661 |
+| P3 | 107 | 12 | 3 | 199 | 321 |
+| **All** | 216 | 34 | 9 | 1042 | 1301 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1290,6 +1290,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1975](roads.md) | P2 | M | M4 | feature | done | `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387) |
 | [T-1976](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
 | [T-1977](upkeep.md) | P1 | L | M5 | feature | partial | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
+| [T-1978](roads.md) | P1 | S | M4 | defect | done | `pod-egress`: the Wisp stand-in registers a connection after its CONTINUE, so `Stand::end_all` can miss it and `wisp_more` fails on a busy runner |
 | [T-1979](upkeep.md) | P1 | S | M5 | defect | done | `pod-enter`: two unit tests share one scratch directory, and `ci` fails at random |
 | [T-2030](roads.md) | P3 | M | M4 | feature | open | `pod-iroh`: QUIC datagrams beside the session's stream, named in the layer's features, when podssh's measure asks (PodUtils/podssh#387) |
 | [T-2040](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
@@ -1310,7 +1311,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2055](relay.md) | P2 | S | M2 | feature | open | `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869) |
 | [T-2056](relay.md) | P2 | S | M2 | defect | open | `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870) |
 | [T-2057](services.md) | P3 | S | M5 | feature | open | `pod-services`: the limits of a free hostc tunnel as facts of the service `hostc` (PodUtils/podssh#380) |
-| [T-2058](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
+| [T-2058](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
 | [T-2059](relay.md) | P3 | S | M2 | feature | open | `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2) |
 | [T-2060](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5) |
 | [T-2061](upkeep.md) | P3 | S | M5 | chore | open | The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6) |
@@ -1319,8 +1320,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2064](upkeep.md) | P2 | M | M5 | feature | open | One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730) |
 | [T-2065](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731) |
 | [T-2066](services.md) | P2 | S | M5 | feature | open | `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2) |
-| [T-2100](transport.md) | P1 | M | M1 | feature | open | `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294) |
-| [T-2101](transport.md) | P1 | S | M1 | feature | open | `pod-tls`: a function that puts X25519MLKEM768 first in any provider, a kept hint that does not put a classical group first, and the name of the group taken (GitHub #294) |
+| [T-2100](transport.md) | P1 | M | M1 | feature | done | `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294) |
+| [T-2101](transport.md) | P1 | S | M1 | feature | done | `pod-tls`: a function that puts X25519MLKEM768 first in any provider, a kept hint that does not put a classical group first, and the name of the group taken (GitHub #294) |
 | [T-2102](relay.md) | P1 | M | M2 | feature | open | `pod-quic` and `pod-cloudflare`: QUIC handshakes with X25519MLKEM768 (GitHub #294) |
 | [T-2103](upkeep.md) | P1 | M | M5 | chore | partial | The post-quantum inventory and a check that fails on a new classical-only key exchange (GitHub #294) |
 | [T-2104](relay.md) | P1 | L | M2 | feature | open | `pod-e2e` wire 2: a hybrid ML-KEM-768 and X25519 handshake, with an optional 256-bit PSK (GitHub #294) |
@@ -1343,5 +1344,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2121](transport.md) | P3 | S | M1 | feature | open | `pod-tls`: the hybrid groups SecP256r1MLKEM768 and SecP384r1MLKEM1024 for servers that take NIST curves alone (GitHub #294) |
 | [T-2122](transport.md) | P3 | M | M1 | feature | open | `pod-tls` ECH: a post-quantum HPKE KEM (GitHub #294) |
 | [T-2123](fleet.md) | P3 | S | M8 | feature | open | `pod-acme` and `pod-broker`: keys of a type that can change, for ML-DSA certificates (GitHub #294) |
+| [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
 | [T-2180](relay.md) | P2 | S | M2 | defect | open | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
+| [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |

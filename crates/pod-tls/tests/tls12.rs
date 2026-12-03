@@ -370,8 +370,31 @@ fn a_server_that_speaks_tls13_gets_tls13() {
     let Some(agreed) = agreed(Key::Ecdsa, &[]) else { return };
     let agreed = agreed.unwrap_or_else(|why| panic!("{why}"));
     assert_eq!(agreed.version, ProtocolVersion::TLSv1_3);
-    assert_eq!(agreed.group, Some(NamedGroup::X25519), "the first share is X25519");
-    assert_eq!(agreed.kind, Some(HandshakeKind::Full), "no retry for the first share");
+    // OpenSSL 3.5 takes the hybrid share, an older one the X25519 share
+    // (the hybrid component) of the same hello.
+    assert!(
+        matches!(agreed.group, Some(NamedGroup::X25519MLKEM768 | NamedGroup::X25519)),
+        "one of the first shares: {:?}",
+        agreed.group
+    );
+    assert_eq!(agreed.kind, Some(HandshakeKind::Full), "no retry for the first shares");
+}
+
+/// OpenSSL 3.5 and later with X25519MLKEM768 alone: the hybrid share of the
+/// first hello completes with no retry. The check says that it did not run
+/// where this host's openssl has no ML-KEM.
+#[test]
+fn an_openssl_server_that_takes_the_hybrid_group_alone_gets_it() {
+    pod_testkit::need_loopback!();
+    let kems = Command::new("openssl").args(["list", "-kem-algorithms"]).stdin(Stdio::null()).output();
+    if !kems.is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains("ML-KEM-768")) {
+        eprintln!("did not run: this host's openssl has no ML-KEM-768");
+        return;
+    }
+    let Some(agreed) = agreed_with_groups(&["-tls1_3", "-groups", "X25519MLKEM768"]) else { return };
+    let agreed = agreed.unwrap_or_else(|why| panic!("{why}"));
+    assert_eq!(agreed.group, Some(NamedGroup::X25519MLKEM768));
+    assert_eq!(agreed.kind, Some(HandshakeKind::Full));
 }
 
 /// [`agreed`] with an ECDSA key and `extra`, which has `-groups`: `None`,

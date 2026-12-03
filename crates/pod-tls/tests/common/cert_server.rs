@@ -29,6 +29,43 @@ pub fn server_for_groups(
     dns_name: &str,
     groups: Option<Vec<&'static dyn rustls::crypto::SupportedKxGroup>>,
 ) -> Result<(tokio_rustls::TlsAcceptor, rustls::RootCertStore), String> {
+    let mut provider = rustls::crypto::ring::default_provider();
+    if let Some(groups) = groups {
+        provider.kx_groups = groups;
+    }
+    server_on(dns_name, provider)
+}
+
+/// **[`server_for`] on `provider`** (its suites and its groups), with the
+/// test's key loader in place of its own.
+pub fn server_on(
+    dns_name: &str,
+    mut provider: rustls::crypto::CryptoProvider,
+) -> Result<(tokio_rustls::TlsAcceptor, rustls::RootCertStore), String> {
+    let (_, leaf, roots) = anchor_and_leaf(dns_name)?;
+
+    // The server presents the leaf alone. The anchor reaches the client
+    // inside the trust store, which is exactly what a deployment's CA bundle
+    // does — the same arrangement `pod_tls::roots_from_bundle` builds.
+    let chain = vec![rustls_pki_types::CertificateDer::from(leaf.der.clone())];
+    let key = key_for(&leaf)?;
+
+    // The server's key goes through the test's own `KeyProvider`, which
+    // reads the SEC1 key that `key_for` writes.
+    provider.key_provider = &TestKeyProvider;
+    let server_config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|e| format!("TLS 1.3 is not offered: {e}"))?
+        .with_no_client_auth()
+        .with_single_cert(chain, key)
+        .map_err(|e| format!("the server cannot present its own certificate: {e}"))?;
+
+    Ok((tokio_rustls::TlsAcceptor::from(Arc::new(server_config)), roots))
+}
+
+/// The anchor and the leaf of `dns_name`, and a store that trusts the
+/// anchor. Each is the same for the same name.
+fn anchor_and_leaf(dns_name: &str) -> Result<(TestCert, TestCert, rustls::RootCertStore), String> {
     // **TWO certificates: an anchor and a leaf.** One self-signed certificate
     // as both the trust anchor and the server's certificate is refused by
     // webpki with `OtherError(CaUsedAsEndEntity)`: an anchor is a CA, and a
@@ -46,27 +83,35 @@ pub fn server_for_groups(
         .add(rustls_pki_types::CertificateDer::from(anchor.der.clone()))
         .map_err(|e| format!("the self-signed CA is not a usable anchor: {e}"))?;
 
-    // The server presents the leaf alone. The anchor reaches the client
-    // inside the trust store, which is exactly what a deployment's CA bundle
-    // does — the same arrangement `pod_tls::roots_from_bundle` builds.
-    let chain = vec![rustls_pki_types::CertificateDer::from(leaf.der.clone())];
+    Ok((anchor, leaf, roots))
+}
+
+/// The files of a server for `dns_name` as PEM text, for a TLS stack that
+/// reads files: the anchor, the leaf and the SEC1 key of the leaf, with a
+/// store that trusts the anchor. They are the ones of [`server_on`].
+pub struct PemFiles {
+    pub anchor: String,
+    pub leaf: String,
+    pub key: String,
+    pub roots: rustls::RootCertStore,
+}
+
+pub fn pem_files(dns_name: &str) -> Result<PemFiles, String> {
+    let (anchor, leaf, roots) = anchor_and_leaf(dns_name)?;
     let key = key_for(&leaf)?;
+    Ok(PemFiles {
+        anchor: pem("CERTIFICATE", &anchor.der),
+        leaf: pem("CERTIFICATE", &leaf.der),
+        key: pem("EC PRIVATE KEY", key.secret_der()),
+        roots,
+    })
+}
 
-    // The server's key goes through the test's own `KeyProvider`, which
-    // reads the SEC1 key that `key_for` writes.
-    let mut provider = rustls::crypto::ring::default_provider();
-    provider.key_provider = &TestKeyProvider;
-    if let Some(groups) = groups {
-        provider.kx_groups = groups;
-    }
-    let server_config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .map_err(|e| format!("TLS 1.3 is not offered: {e}"))?
-        .with_no_client_auth()
-        .with_single_cert(chain, key)
-        .map_err(|e| format!("the server cannot present its own certificate: {e}"))?;
-
-    Ok((tokio_rustls::TlsAcceptor::from(Arc::new(server_config)), roots))
+fn pem(label: &str, der: &[u8]) -> String {
+    use base64::Engine as _;
+    let text = base64::engine::general_purpose::STANDARD.encode(der);
+    let lines: Vec<&str> = text.as_bytes().chunks(64).map(|c| std::str::from_utf8(c).unwrap_or_default()).collect();
+    format!("-----BEGIN {label}-----\n{}\n-----END {label}-----\n", lines.join("\n"))
 }
 
 /// **The key is the LEAF's own key**, because the leaf is the certificate

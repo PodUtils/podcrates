@@ -82,7 +82,7 @@ fn a_source_that_gives_no_bytes_is_an_error() {
 
 #[test]
 fn each_key_exchange_reports_a_source_that_gives_no_bytes() {
-    for group in [NamedGroup::X25519, NamedGroup::secp256r1, NamedGroup::secp384r1] {
+    for group in [NamedGroup::X25519MLKEM768, NamedGroup::X25519, NamedGroup::secp256r1, NamedGroup::secp384r1] {
         let error = start_with(group, &Failing).err().expect("no bytes, no key exchange");
         assert_eq!(error, rustls::Error::FailedToGetRandomBytes, "{group:?}");
     }

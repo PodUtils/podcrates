@@ -1,5 +1,5 @@
 diff --git a/crates/pod-proxy/src/stream.rs b/crates/pod-proxy/src/stream.rs
-index 1cca75da..d2fe804f 100644
+index 1cca75da..292eb098 100644
 --- a/crates/pod-proxy/src/stream.rs
 +++ b/crates/pod-proxy/src/stream.rs
 @@ -182,7 +182,7 @@ async fn open_carrier(leg: Leg<'_>, proxy: &Proxy) -> Result<Stream, DialError>

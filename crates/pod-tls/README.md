@@ -31,7 +31,8 @@ shares it.
 | `CERTIFICATE_WORDS`, `certificate_name_words(name)`, `certificate_words(&CertificateError)`, `plain_certificate(text)` | one table of plain words for each `Debug` name of rustls's `CertificateError` and of rustls-webpki's `Error` (`CaUsedAsEndEntity` in `Other(OtherError(..))` too); rustls's own words of a variant with fields stay; only a name that the table does not know is said by its name (T-1409) |
 | `not_after_dates(pem)` | the notAfter (`YYYY-MM-DD`) of each certificate of a PEM text |
 | `Error` (`Bundle`, `Config`, `Roots`, `Server`, `Split`) | a trust, the roots, a configuration, the pair of a server or a split that cannot be used; `From<Error> for Failure` (`Class::Config`) |
-| `groups` | `GroupFile`, `Groups`, `Kept` (the group that each server took, kept across runs), `Dirs` (the file `tls-groups.txt` in the first of the consumer's directories), `HEADER` |
+| `groups` | `GroupFile`, `Groups`, `Kept` (the group that each server took, kept across runs; no hint of X25519 before a first hybrid group), `Dirs` (the file `tls-groups.txt` in the first of the consumer's directories), `HEADER`; `is_post_quantum`, `classical_part`, `Taken` (the key exchange of a connection: `X25519MLKEM768 (hybrid)` or `X25519 (classical)`), `Kept::taken`, `Context::group_taken` |
+| `crypto::hybrid_first(provider)` | feature `hybrid`: the provider with X25519MLKEM768 first (its own, or the pure one), the rest as it is |
 | `bundle` | `load_bundle`, `parse_bundle`, `pem_certificates`: the PEM reader of `CERTIFICATE` blocks |. `Error::Bundle` names the path once; the text of `load_bundle` and `parse_bundle` names it once. A read error has the words of the system with no code (T-1423)
 | `stores` | `read`, `summary`, `Store`: the roots of the stores of Windows (crypt32) and macOS (Security framework) |
 | `fragment` | `Split` (`mode`, `min`, `max`), `Split::parse(mode, size)`, `Mode` (`Record`, `Sni`), `Part` (`accepted`, `what`), `DEFAULT_SIZE`, `wrap(io, split)`, `fragment_with`, `Fragmenting`: the first ClientHello of a stream in records of a random size, or cut in the server name |
@@ -47,7 +48,8 @@ shares it.
 | --- | --- |
 | `async` (default) | the handshake over a tokio stream (`tls_over`, `Context::tls_over`, `Context::connect_over`), the split of a ClientHello on a stream (`fragment::wrap`; it changes nothing unless the caller gives a split), the acceptor of a server (`server::acceptor`) |
 | none | with `default-features = false`: no tokio. The configurations, the trust, the roots, the stores, the configuration of a server (`server::server_config`), the parse of a split, and the blocking handshake (`tls_over_blocking`, `Context::tls_over_blocking`: rustls's own `StreamOwned` over a `Read + Write` stream). The binary gives a provider (ring, aws-lc or the pure one) |
-| `pure` | the pure-Rust `CryptoProvider`: TLS 1.3 and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305), X25519, P-256 and P-384 (X25519 first; a server that takes another group answers with a HelloRetryRequest), ECDSA and Ed25519, the keys of QUIC; no C compiler |
+| `hybrid` | the hybrid group X25519MLKEM768 alone (`crypto::hybrid`, draft-ietf-tls-ecdhe-mlkem, 0x11EC): ML-KEM-768 of `ml-kem` and X25519 of `x25519-dalek`, pure Rust |
+| `pure` | the pure-Rust `CryptoProvider`: TLS 1.3 and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305), X25519MLKEM768, X25519, P-256 and P-384 (the first hello holds the hybrid share and the X25519 share; a server that takes another group answers with a HelloRetryRequest), ECDSA and Ed25519, the keys of QUIC; no C compiler. It turns on `hybrid` |
 | `rsa` | `pure` with the RSA verifier (PKCS #1 v1.5 and PSS, 2048 to 4096 bits) and the ECDHE_RSA suites. Verify only: RUSTSEC-2023-0071 concerns the operations of `rsa` 0.9 with a private key (`deny.toml` ignores it) |
 | `ech` | ECH, with the HPKE of `pure` (rustls has HPKE only from aws-lc); it turns on `async` |
 
@@ -130,7 +132,7 @@ shares it.
 | podssh | `tls::UNKNOWN_ISSUER_HINT` | `context.words().unknown_issuer_hint()`, with the words of the settings above |
 | podssh | `tls::{handshake_hint, handshake_failure}(e)` | `pod_tls::{handshake_hint, handshake_failure}(e, context.words())` |
 | podssh | `podssh_ws::tls_words::{WORDS, plain}` | `pod_tls::{CERTIFICATE_WORDS, plain_certificate}`; `handshake_failure` and `handshake_error` say the words already |
-| podssh | `tls::groups::{GroupFile, Groups, Kept, HEADER, MOST, MAX_AGE_MS}` | `pod_tls::groups::*`; the header is `pod-tls groups 1` (a file of podssh's header is set aside once, with the note) |
+| podssh | `tls::groups::{GroupFile, Groups, Kept, HEADER, MOST, MAX_AGE_MS}` | `pod_tls::groups::*`; the header is `pod-tls groups 2` (a file of podssh's header is set aside once, with the note; a file of `pod-tls groups 1` reads as empty) |
 | podssh | `tls::groups::{process, keep_in, take_note}` | `context.groups()`, `.keep_in(file)`, `.take_note()` |
 | podssh | `podssh_relay::tls_groups::{In, FILE}`, `install()` | `pod_tls::groups::{Dirs, FILE}`; `context.groups().keep_in(Box::new(Dirs(dirs)))` once, before the first dial |
 | podssh | `podssh_ws::stores::*` | `pod_tls::stores::*` |

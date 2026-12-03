@@ -5,8 +5,8 @@ name: ci
 #
 # * lint: format, clippy, docs, the build of the fuzz targets, the size of
 #   the Rust files, the rules of the workflows.
-# * test: the tests of the workspace on Linux x86_64, and the stable test
-#   of the fuzz targets.
+# * test: the tests of the workspace on Linux x86_64.
+# * fuzz-test: the stable test of the fuzz targets.
 # * record: the tests of pod-todo, and `cargo todo check`.
 # * static: the probe of each crate (examples/static-probe) on each target
 #   of the consumers, and podlab of pod-lab, pod-fake-github and
@@ -172,7 +172,7 @@ jobs:
 
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -288,6 +288,12 @@ jobs:
         with:
           go-version: "1.26.11"
           cache: false
+      # The hybrid group X25519MLKEM768 of the pure provider of pod-tls
+      # against Go's crypto/tls with that group alone, as a server and as a
+      # client, on 127.0.0.1 (T-2100), with the Go of the step above. A skip
+      # fails the step.
+      - name: pod-tls against Go's crypto/tls with X25519MLKEM768
+        run: POD_TLS_TEST_GO=1 cargo test --locked -p pod-tls --all-features --test tls_hybrid -- go
       # The clients of a job through the TLS end of pod-broker (T-973, T-980):
       # curl, git, Python with urllib, requests and pip, Node.js 26.13.1, npm,
       # cargo, Go, Java, Deno 2.9.8, the Google Cloud CLI of the runner and
@@ -343,8 +349,29 @@ jobs:
       # namespace): they run as root. A line SKIP: fails the step.
       - name: Netns tests as root
         run: sh scripts/root-netns-tests.sh
-      # Each fuzz target on its seeds and on their mutations, with no
-      # libFuzzer (fuzz/src/tests.rs).
+
+  # Each fuzz target on its seeds and on their mutations, with no libFuzzer
+  # (fuzz/src/tests.rs). A job of its own: fuzz/ is a workspace of its own,
+  # and its build after the tests of the workspace took the test job over
+  # its limit (T-2240).
+  fuzz-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: sh scripts/retry.sh rustup toolchain install
+      - name: The cache of the registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
       - name: The stable test of the fuzz targets
         run: cargo test --manifest-path fuzz/Cargo.toml --lib
 
@@ -575,11 +602,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     if: always()
-    needs: [lint, test, record, static, install]
+    needs: [lint, test, fuzz-test, record, static, install]
     steps:
       - name: Each job passed
         run: |
           set -eu
-          for r in "${{ needs.lint.result }}" "${{ needs.test.result }}" "${{ needs.record.result }}" "${{ needs.static.result }}" "${{ needs.install.result }}"; do
+          for r in "${{ needs.lint.result }}" "${{ needs.test.result }}" "${{ needs.fuzz-test.result }}" "${{ needs.record.result }}" "${{ needs.static.result }}" "${{ needs.install.result }}"; do
             [ "$r" = success ] || { echo "a job ended: $r"; exit 1; }
           done
