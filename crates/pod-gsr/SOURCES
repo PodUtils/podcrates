@@ -8,10 +8,15 @@
 # file hackerschoice-gsr come from these files of gsocket (default branch
 # master). A change of one of them can change the protocol.
 
-repo hackerschoice/gsocket dd62a5a7c2d4c9ae7dd4aeefdc9aee4c4b856caf
 # The facts came at 5950647. dd62a5a gives bin2hex of a NULL source no
-# bytes: a guard of C that a Rust slice does not need (T-608).
-file 726b55d24eb775dc780773695303268dcd29b602 include/gsocket/gsocket.h -> crates/pod-gsr/src/wire.rs crates/pod-services/services/hackerschoice-gsr.toml
+# bytes: a guard of C that a Rust slice does not need (T-608). The block
+# moved to 10d7ea8 (T-1960) with no port: b97ee8d and 1763d63 resolve the
+# name of the relay by DNS over HTTPS first, then by the system resolver
+# (GS_SECURE_DNS: DoH alone). The protocol, the derivations and the facts
+# do not change. This crate gives the name to the `pod_core::Dial` of its
+# caller, whose resolver can be one of DoH (pod-dns).
+repo hackerschoice/gsocket 10d7ea8133a8f3b81cbd1b1219c40925c9d113d5
+file 14ea3a52ada3fe4d85e722e9dbf729e50815ca2a include/gsocket/gsocket.h -> crates/pod-gsr/src/wire.rs crates/pod-services/services/hackerschoice-gsr.toml
 file faa9f5af3b3ba5a12442428f4752c0e89a00bd68 lib/gsocket-engine.c -> crates/pod-gsr/src/session.rs crates/pod-services/services/hackerschoice-gsr.toml
 file 902e90acdb38cb2f9db7a9e1926f33385c0fa72d lib/gsocket-ssl.c -> crates/pod-gsr/src/srp.rs crates/pod-gsr/src/stream.rs crates/pod-services/services/hackerschoice-gsr.toml
-file e42d0af15fb556688c895cafb0414688fc6df72c lib/gsocket-util.c -> crates/pod-gsr/src/identity.rs crates/pod-services/services/hackerschoice-gsr.toml
+file 850bcca70166515dac63aff8155fa2c71c0d7452 lib/gsocket-util.c -> crates/pod-gsr/src/identity.rs crates/pod-services/services/hackerschoice-gsr.toml

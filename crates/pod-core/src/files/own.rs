@@ -26,6 +26,29 @@ pub enum Others {
 /// file, so a link swapped in between the check and the read cannot be
 /// followed.
 pub fn read_own(path: &Path, others: Others) -> Result<Option<String>, String> {
+    let Some(file) = open_own(path, others, MAX_FILE)? else { return Ok(None) };
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut &file, &mut text)
+        .map_err(|e| format!("{}: {}", path.display(), crate::text::io_words(&e)))?;
+    Ok(Some(text))
+}
+
+/// [`read_own`] of a file of at most `most` bytes that need not be text,
+/// such as a binary key revocation list of `ssh-keygen -k`. A file that
+/// grows past `most` while it is read is refused too.
+pub fn read_own_bytes(path: &Path, others: Others, most: u64) -> Result<Option<Vec<u8>>, String> {
+    let Some(file) = open_own(path, others, most)? else { return Ok(None) };
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(&file, most.saturating_add(1)), &mut bytes)
+        .map_err(|e| format!("{}: {}", path.display(), crate::text::io_words(&e)))?;
+    if bytes.len() as u64 > most {
+        return Err(too_large(path, most));
+    }
+    Ok(Some(bytes))
+}
+
+/// The file of [`read_own`], opened and checked, of at most `most` bytes.
+fn open_own(path: &Path, others: Others, most: u64) -> Result<Option<std::fs::File>, String> {
     let shown = path.display();
     match std::fs::symlink_metadata(path) {
         // None, and none can be where a part of the path is not a directory
@@ -49,14 +72,20 @@ pub fn read_own(path: &Path, others: Others) -> Result<Option<String>, String> {
     if !meta.is_file() {
         return Err(format!("{shown} is not a regular file: name one (a process substitution, <(...), gives a pipe)"));
     }
-    if meta.len() > MAX_FILE {
-        return Err(format!("{shown} is larger than a file of the cache can be"));
+    if meta.len() > most {
+        return Err(too_large(path, most));
     }
     closed(path, &file, others)?;
-    let mut text = String::new();
-    std::io::Read::read_to_string(&mut &file, &mut text)
-        .map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
-    Ok(Some(text))
+    Ok(Some(file))
+}
+
+/// The line of a file past `most` bytes: a file of the cache's size, or
+/// one of a larger bound.
+fn too_large(path: &Path, most: u64) -> String {
+    match most {
+        MAX_FILE => format!("{} is larger than a file of the cache can be", path.display()),
+        _ => format!("{} holds more than {} KiB", path.display(), most >> 10),
+    }
 }
 
 /// Save `body` as the new private file `path`, whole or not at all, and never

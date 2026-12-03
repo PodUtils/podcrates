@@ -1506,7 +1506,7 @@ contract.
   through them `pod-tls` (`crates/pod-tls/src/groups/dirs.rs:25`) and
   `pod-identity` (`crates/pod-identity/src/pins.rs:134`). The review
   agrees.
-- Read: `crates/pod-core/src/files/own.rs:68-95`. `create_private` syncs
+- Read: `crates/pod-core/src/files/own.rs:97-124`. `create_private` syncs
   the file, links it into place with a hard link (never over a file), and
   does not sync the directory. The review agrees. It is a create, not a
   replace.
@@ -1713,7 +1713,7 @@ The rename of A then puts the file of B in place, possibly before B wrote
 all of it. The rename of B then fails, so `store_noting` tries the next
 directory. A reader can see half a file, and the file can be in two
 directories. `create_private` makes a unique name with a counter of the
-process (`crates/pod-core/src/files/own.rs:69-75`).
+process (`crates/pod-core/src/files/own.rs:98-104`).
 
 The callers: `pod-tls` keeps its file of TLS groups
 (`crates/pod-tls/src/groups/dirs.rs:25`), and `pod-identity` keeps the pins
@@ -1724,7 +1724,7 @@ it.
 ## Premise
 
 - Read: `crates/pod-core/src/files.rs:175-194`,
-  `crates/pod-core/src/files/own.rs:62-95`,
+  `crates/pod-core/src/files/own.rs:91-124`,
   `crates/pod-tls/src/groups/dirs.rs`, `crates/pod-identity/src/pins.rs`.
 - Read: `pin` (`crates/pod-identity/src/pins.rs:114-138`) reads the pins,
   adds a line and stores the whole file, with no lock. Two pins at once
@@ -2558,7 +2558,7 @@ python3 -I scripts/codegraph.py dups
 
 # T-935: `pod-core`: two renames onto one name at once give "Access is denied" on Windows
 
-**Source:** nightly run 44275593101, `threads_that_store_one_name_at_once_leave_one_whole_body` on both Windows jobs (`crates/pod-core/tests/files.rs:250`: "Access is denied. (os error 5)").
+**Source:** nightly run 44275593101, `threads_that_store_one_name_at_once_leave_one_whole_body` on both Windows jobs (`crates/pod-core/tests/files.rs:273`: "Access is denied. (os error 5)").
 **Category:** defect
 **Milestone:** M0
 **Priority:** P2

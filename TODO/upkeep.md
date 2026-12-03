@@ -7201,7 +7201,6 @@ simple-dns 0.13. The fork of iroh-relay is carried to 1.6.0, because iroh
 1.6.0 asks for iroh-relay ^1.6.0. `cargo test -p pod-iroh --all-features`:
 76 passed.
 
-
 # T-1517: `pod-core`: podssh's words of an I/O error with no "(os error N)" in the files of the cache and in `text.rs` (port of podssh's T-952)
 
 **Source:** `upstream.yml` 45838753274 (job `sources`), `scripts/check-sources.py`.
@@ -7615,7 +7614,6 @@ sh scripts/actionlint.sh .github/workflows/*.yml
 ```
 The job `workflows` of `ci.yml` passes with the step.
 
-
 # T-1657: `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0
 
 **Source:** the scheduled run `deny` 46498107047 at `04c5d29d` (2026-11-30). The run of 2026-11-29 (46280676232) passed.
@@ -7895,7 +7893,6 @@ a file of podssh from this host, so
 ran against a local clone of podssh: exit 0, podnet 9 files, podssh
 9 files and 1 file, 0 changes. `cargo test -p pod-manual --all-features`
 passed.
-
 
 # T-1700: `scripts/agent/watch.py`: a title `(to podvm, podcrates)` or `(to podvm and podcrates)` is not meant for podcrates
 
@@ -8311,3 +8308,80 @@ red.
 TMPDIR=$(mktemp -d /tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.XXXXXX) \
   cargo test -p pod-core -p pod-enter --all-features
 ```
+
+# T-1960: `upstream.yml` is red: the sources of `pod-core`, `pod-gsr` and `pod-unit` changed in podssh, gsocket and podnet
+
+**Source:** the scheduled run 47034009019 of `upstream.yml` at `5feaacd` (2026-12-03), job `sources`, step "Each source against its default branch".
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`scripts/check-sources.py` reports changes after the pin of three blocks:
+
+- `pod-core`: 1 change of Azathothas/podssh at `0184f95`:
+  `crates/podssh-relay/src/cache/own.rs -> crates/pod-core/src/files/own.rs`
+  (`1211750d serve --revoked-keys reads the binary KRL of ssh-keygen -k`,
+  PodUtils/podssh@T-1101).
+- `pod-gsr`: 2 changes of hackerschoice/gsocket at `dd62a5a`:
+  `include/gsocket/gsocket.h` and `lib/gsocket-util.c` (`b97ee8d add: DoH
+  support`, `1763d63 update: Try DoH first, max 15secs of DoH attempt`,
+  the merge `10d7ea8`).
+- `pod-unit`: 1 change of PodUtils/podnet at `83d4fdd`:
+  `PodUtils/podnet:crates/podnet-core/src/autostart.rs` (`a33ede7`,
+  `7ddde8a`, `e745878`, PodUtils/podnet@T-219: the take of `pod-unit`
+  v0.87.0).
+
+## Premise
+
+- Read: the log of the job `sources` of 47034009019 (the forge mirror);
+  each commit after each pin, in local clones of podssh, podnet, podvm and
+  gsocket; `crates/pod-gsr/src/session.rs` (the dial of the relay).
+- Local `main` (69 commits ahead of `5feaacd`) did not change the three
+  blocks.
+- Not measured: the other blocks with a clone of each of their
+  repositories; the next scheduled run gives them.
+
+## Approach
+
+As T-1658: a take of a tag of podcrates gets a `taken` line; a change that
+a consumer needs is ported with a test, and the pin moves; a change of
+the protocol source that does not change the protocol moves the pin with
+the reason.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py pod-core pod-gsr pod-unit
+cargo test -p pod-core --all-features --test files
+```
+
+## Done
+
+2026-12-03, commit: see `git log --grep T-1960`.
+
+- `pod-core`: the podssh block moves to `1211750d`, with the blob
+  `48c2eedf` of own.rs. Port: `files::read_own_bytes(path, others, most)`
+  reads a file of bytes of at most `most` bytes on the checks of
+  `read_own` (no link followed, a regular file, the owner, `others`); a
+  larger file, also one that grows during the read, is refused with "holds
+  more than N KiB". `read_own` uses the same `open_own`. podssh reads the
+  binary KRL of `serve --revoked-keys` with it, so its take of
+  `pod_core::files` needs it. Test:
+  `crates/pod-core/tests/files.rs`,
+  `a_file_of_bytes_is_read_whole_up_to_its_bound`.
+- `pod-gsr`: the block moves to `10d7ea8` with no port. gsocket's
+  `GS_hton` asks DNS over HTTPS first, then the system resolver
+  (`GS_SECURE_DNS`: DoH alone). The wire, the derivations and the facts of
+  `hackerschoice-gsr` do not change. This crate gives the name of the
+  shard to the `pod_core::Dial` of its caller, whose resolver can be DoH
+  (`pod-dns`).
+- `pod-unit`: `taken a33ede72` in the podnet block. autostart.rs did not
+  change between the pin and the take; `7ddde8a` and `e745878` after it
+  are podnet's own.
+
+`python3 -I scripts/check-sources.py --clone ... pod-gsr pod-unit pod-core`
+with local clones: each block gives 0 changes, exit 0.

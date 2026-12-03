@@ -11,7 +11,11 @@
 # v0.86.0 (72084ae6): text.rs uses pod_core::text::{io_words, plain} from
 # there. 23051277 (podssh's T-1054) adds `unresolved`, podssh's words of a
 # line of pod-dns: no port; T-1693 gives the cause of each source as a kind.
-repo Azathothas/podssh 0184f952da92e6f663bd9ccca0fa5d5ddeae2ee3
+# The block moved to 1211750d (T-1960). podssh's T-1101 reads the binary
+# KRL of `ssh-keygen -k`: own.rs gives `read_own_bytes`, a read of a file
+# of bytes up to a bound, on the checks of `read_own`. The port is
+# `files::read_own_bytes`.
+repo Azathothas/podssh 1211750d1fd34b0b9a20df05f32dbbc9941db3c8
 taken 8caf2d131ba42581a7ff450d0abfe2832b7f3129 crates/podssh-relay/src/cache.rs crates/podssh-relay/src/session/secret.rs
 # T-308: podssh's take of pod-relay (0872c2c6) took the code of open.rs
 # and tests/cache.rs that this block reads; both were unchanged before it.
@@ -27,7 +31,7 @@ file b9b5d6bc067adfab38fa0431035bf5ea5aaa7a3a crates/podssh-relay/src/cache.rs -
 file 745f73f5caad490526f749491a7571c3899d11cb crates/podssh-relay/src/cache/closed.rs -> crates/pod-core/src/files/closed.rs
 file 2fd7bc90985e7427692ca846d0d8e0f5f7e62bf7 crates/podssh-relay/src/cache/closed_win.rs -> crates/pod-core/src/files/closed_win.rs
 file 1afcf628db0cca8dd4dca55dfda85fff75bb7fad crates/podssh-relay/src/cache/dirs.rs -> crates/pod-core/src/files/dirs.rs
-file 1e5db84db6f5d9ea15b2cf227ead386004266ee6 crates/podssh-relay/src/cache/own.rs -> crates/pod-core/src/files/own.rs
+file 48c2eedfc6dd31292d201dc509e05bb589013c01 crates/podssh-relay/src/cache/own.rs -> crates/pod-core/src/files/own.rs
 file c23782a126187b7a2f6b7255d47732afe9a478cc crates/podssh-relay/src/cache/owner.rs -> crates/pod-core/src/files/owner.rs
 file 0baf4955041a21592a4f9cff5ec762fa6dfcf80f crates/podssh-relay/src/cache/owner_tests.rs -> crates/pod-core/src/files/owner_tests.rs
 file fdd54ef6a0a569fc48770895534858e106bc504c crates/podssh-relay/src/open.rs -> crates/pod-core/src/backoff.rs
