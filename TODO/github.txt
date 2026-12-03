@@ -293,3 +293,8 @@
 286 issue open
 287 issue open
 288 issue open
+289 pull closed
+290 pull closed
+291 pull closed
+292 pull closed
+293 pull closed

@@ -8270,3 +8270,58 @@ python3 -I scripts/check-workflows.py
 ```
 
 The next run of `plants.yml` passes each shard.
+
+# T-1962: Dependabot of 2026-12-03: TruffleHog 3.100.1, cosign-installer 4.1.4 and five crates; env_logger 0.11.12 in `pod-h2` declined (GitHub #289 to #293)
+
+**Source:** GitHub #289 to #293 (Dependabot); the daily run of `record-issues.yml` failed on the five numbers
+**Category:** chore
+**Milestone:** M0
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Five pull requests of Dependabot have no line in `TODO/github.txt`, so
+`scripts/check-github-numbers.py` fails and the daily run of
+`record-issues.yml` is red. Four of them wait for a judgement (the ruling
+"Dependabot": each judged update is a commit of its own on `main`, and the
+pull request closes with a link to it). #291 is closed: Dependabot
+replaced it with #293.
+
+## Premise
+
+- Read: the diff of each pull request (`pulls/N/files`); the index digest
+  of `trufflesecurity/trufflehog:3.100.1` at `registry-1.docker.io` (it
+  agrees with #289); `git ls-remote` of `sigstore/cosign-installer`
+  `v4.1.4` (`881c63b`, it agrees with #290).
+- #291 had `iroh-dns` 1.5.0 and the range `<1.6` in `pod-iroh`; `main` has
+  `iroh-dns` 1.6.0, so #293 has the other five updates only.
+- `quickcheck` and `env_logger` are dev-dependencies of `pod-h2` alone
+  (`vendor/h2`). `scripts/check-vendor.py` holds the fork to h2 0.4.20
+  plus `vendor/patches/h2/`. h2 0.4.20 and 0.4.21 require `env_logger`
+  `^0.10`.
+- `cargo update -p clap --precise 4.6.10` (cargo 1.99.1) also moves eight
+  edges of the lock to older major versions (`syn` 3 to 1 in
+  `data-encoding-macro-internal`, `indexmap` 2 to 1 in
+  `derive-deftly-macros`, `windows-sys` 0.61 to 0.52 or 0.59 in six
+  crates), with `incompatible-rust-versions = "allow"`. `cargo update
+  --workspace` moves none.
+
+## Approach
+
+Apply #289, #290 and #293 on the current `main` as commits of their own.
+Apply the lock of #293 from its diff (`git apply`), not by `cargo update
+-p`, and record the rule in `docs/maintenance.md`. Decline #292 with the
+reason. Map #289 to #293 in `TODO/github.txt` and `TODO/issues.md`.
+
+## Prove
+
+```sh
+python3 -I scripts/check-github-numbers.py
+python3 -I scripts/check-workflows.py
+cargo metadata --locked --format-version 1 > /dev/null
+cargo test -p pod-h2 --all-features
+sh scripts/agent/check.sh
+cargo deny check
+```

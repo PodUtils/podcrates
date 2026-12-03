@@ -1272,3 +1272,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1957](upkeep.md) | P2 | S | M5 | defect | open | Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline` |
 | [T-1958](upkeep.md) | P1 | S | M5 | chore | done | `codegraph.py dups` fails on `main`: `carries` of the tests through a proxy over TLS is in two files |
 | [T-1959](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a caller in its own user namespace gets a new devpts instance since `v0.87.0`, so the pty that it opened for the payload has no name there (PodUtils/podvm#736) |
+| [T-1962](upkeep.md) | P2 | S | M0 | chore | open | Dependabot of 2026-12-03: TruffleHog 3.100.1, cosign-installer 4.1.4 and five crates; env_logger 0.11.12 in `pod-h2` declined (GitHub #289 to #293) |
