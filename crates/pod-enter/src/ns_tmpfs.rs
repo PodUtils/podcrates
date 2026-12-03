@@ -39,6 +39,9 @@ pub const NS_TMPFS_POINT_STEP: u8 = 49;
 pub const NS_TMPFS_LINK_STEP: u8 = 50;
 /// The step byte of the mount of a tmpfs with its limit.
 pub const NS_TMPFS_MOUNT_STEP: u8 = 51;
+/// The step byte of a missing component of the guest path of a tmpfs in a
+/// mount of the caller (`ns_caller`): the child makes no file there.
+pub const NS_TMPFS_CALLER_STEP: u8 = 75;
 /// The step byte of the check of the limit after the mount: the errno of
 /// `fstatfs`, or 0 where the mount has no such limit.
 pub const NS_TMPFS_LIMIT_STEP: u8 = 52;
@@ -79,6 +82,9 @@ pub(crate) fn step_name(step: u8) -> Option<&'static str> {
         NS_TMPFS_LINK_STEP => Some("the guest path of a tmpfs crosses a symbolic link of the image"),
         NS_TMPFS_MOUNT_STEP => Some("mounting a tmpfs with a byte limit"),
         NS_TMPFS_LIMIT_STEP => Some("reading back the byte limit of a tmpfs"),
+        NS_TMPFS_CALLER_STEP => {
+            Some("the mount point of a tmpfs is missing in a mount of the caller, and the entry makes no file in it")
+        }
         _ => None,
     }
 }
@@ -98,6 +104,9 @@ struct Prepared {
     /// `size=N`, the options of the mount.
     data: CBuf,
     bytes: u64,
+    /// The depth of the guest path from which a mount of the entry holds
+    /// it (`ns_caller::free_from`).
+    free_from: usize,
 }
 
 /// The tmpfs mounts of a plan for the child, built before the fork.
@@ -130,6 +139,7 @@ pub(crate) fn prepare(plan: &Plan) -> Result<Tmpfs> {
     let volumes: Vec<(Vec<&str>, &crate::VolumeBind)> =
         plan.volumes.iter().filter_map(|v| guest_parts(&v.guest).ok().map(|p| (p, v))).collect();
     let mut seen: Vec<Vec<&str>> = Vec::new();
+    let rung = crate::ns_caller::rung_mounts(plan);
     for t in &plan.tmpfs {
         let usage = |why: &str| Error::runtime(Class::Usage, format!("the tmpfs {} {why}", tmpfs_label(t)));
         let parts = guest_parts(&t.guest).map_err(|why| usage(&format!("has a guest path that {why}")))?;
@@ -149,7 +159,9 @@ pub(crate) fn prepare(plan: &Plan) -> Result<Tmpfs> {
         let parts_c = parts.iter().map(|p| CBuf::new(p).ok_or_else(nul)).collect::<Result<Vec<_>>>()?;
         let bytes = t.bytes.get();
         let data = CBuf::new(&tmpfs_options(bytes, t.mode)).ok_or_else(nul)?;
-        out.list.push(Prepared { parts: parts_c, data, bytes });
+        // The mounts of the entry before it: the rung's and each tmpfs before it.
+        let free_from = crate::ns_caller::free_from(&parts, &rung).min(crate::ns_caller::free_from(&parts, &seen));
+        out.list.push(Prepared { parts: parts_c, data, bytes, free_from });
         seen.push(parts);
     }
     out.fstype = CBuf::new("tmpfs");
@@ -158,19 +170,23 @@ pub(crate) fn prepare(plan: &Plan) -> Result<Tmpfs> {
 
 /// The step of a refused walk: a link of the image, or the mount point.
 fn walk_step(step: u8) -> u8 {
-    if step == NS_VOLUME_LINK_STEP { NS_TMPFS_LINK_STEP } else { NS_TMPFS_POINT_STEP }
+    match step {
+        NS_VOLUME_LINK_STEP => NS_TMPFS_LINK_STEP,
+        crate::ns_volume::NS_VOLUME_CALLER_STEP => NS_TMPFS_CALLER_STEP,
+        _ => NS_TMPFS_POINT_STEP,
+    }
 }
 
 /// One tmpfs under `root`: the mount point, the mount, and the check of
 /// its limit.
 fn mount_one(root: i64, t: &Prepared, fstype: &CBuf) -> std::result::Result<(), (u8, Errno)> {
-    let fd = crate::ns_volume::walk(root, &t.parts, true).map_err(|(step, e)| (walk_step(step), e))?;
+    let fd = crate::ns_volume::walk(root, &t.parts, true, t.free_from).map_err(|(step, e)| (walk_step(step), e))?;
     let flags = sys::MS_NOSUID | sys::MS_NODEV;
     let mounted = crate::ns_dev_bind::mount_data_on_fd(fstype, fd, fstype, flags, t.data.ptr());
     let _ = sys::close(fd);
     mounted.map_err(|e| (NS_TMPFS_MOUNT_STEP, e))?;
     // A new walk crosses into the mount: `fstatfs` reads the tmpfs.
-    let top = crate::ns_volume::walk(root, &t.parts, true).map_err(|(_, e)| (NS_TMPFS_LIMIT_STEP, e))?;
+    let top = crate::ns_volume::walk(root, &t.parts, true, t.free_from).map_err(|(_, e)| (NS_TMPFS_LIMIT_STEP, e))?;
     let read = sys::fstatfs(top);
     let _ = sys::close(top);
     match read {
@@ -200,6 +216,7 @@ pub(crate) fn failure(plan: &Plan, step: u8, e: Errno, at: u8) -> Option<Error> 
         NS_TMPFS_LINK_STEP => {
             (Class::Policy, format!("the tmpfs {label} is refused: {words} ({} ({}))", e.name(), e.0))
         }
+        NS_TMPFS_CALLER_STEP if e == sys::EXDEV => (Class::Policy, format!("the tmpfs {label} is refused: {words}")),
         NS_TMPFS_LIMIT_STEP if e.0 == 0 => (
             Class::Unsupported,
             format!(

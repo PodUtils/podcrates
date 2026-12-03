@@ -178,3 +178,59 @@ fn text(c: &CBuf) -> String {
     // SAFETY: a `CBuf` holds its NUL, and lives while the text is read.
     unsafe { std::ffi::CStr::from_ptr(c.ptr() as *const std::ffi::c_char) }.to_string_lossy().into_owned()
 }
+
+/// A `/dev` of the tree that is a bind of a directory of the caller
+/// (PodUtils/podvm#737), as root in a private mount namespace: for each
+/// kind (missing, file, node, link) the directory holds no new entry after
+/// the binds. A file and a node take their bind, and each missing path
+/// (also `ptmx`, as the directory has a `pts`) takes the line of the
+/// caller and no bind.
+#[test]
+fn dev_bind_makes_no_file_in_a_dev_of_the_caller() {
+    use crate::ns_caller::tests::{bind, in_own_mounts, names_in, scratch};
+    let d = scratch("dev-bind");
+    let (tree, mine) = (d.join("tree"), d.join("mine"));
+    std::fs::create_dir_all(tree.join("dev")).unwrap();
+    std::fs::create_dir_all(mine.join("pts")).unwrap();
+    std::fs::write(mine.join("null"), b"").unwrap();
+    std::fs::write(mine.join("mine.txt"), b"mine").unwrap();
+    std::os::unix::fs::symlink("/etc/hostname", mine.join("zero")).unwrap();
+    // A node where this caller can make one: as root.
+    let node = CBuf::new(mine.join("random").to_str().unwrap()).unwrap();
+    let _ = sys::mknodat(sys::AT_FDCWD as i64, &node, sys::S_IFCHR | 0o666, sys::makedev(1, 8));
+    let before = names_in(&mine);
+    let (t, m) = (tree.clone(), mine.clone());
+    let ran = in_own_mounts(move || {
+        bind(&m, &t.join("dev"));
+        let dir = crate::RootDir::open(t.to_str().unwrap()).unwrap();
+        let d = devices(&dir, &Names::DEFAULT, false);
+        let missing: Vec<&str> = d.binds.iter().chain(d.ptmx.iter().flatten()).filter(|b| b.create).map(|b| b.label).collect();
+        for b in d.binds.iter().chain(d.ptmx.iter().flatten()) {
+            let want = caller_line(&Names::DEFAULT, b.label);
+            assert_eq!(b.caller_line, if b.create { want.into_bytes() } else { Vec::new() }, "{}", b.label);
+        }
+        assert!(missing.contains(&"ptmx") && missing.contains(&"urandom"), "{missing:?}");
+        bind_each(&d);
+        let dev = t.join("dev");
+        assert!(std::fs::symlink_metadata(dev.join("zero")).unwrap().file_type().is_symlink());
+        for name in ["null", "random"] {
+            let kind = std::os::unix::fs::FileTypeExt::is_char_device(&std::fs::metadata(dev.join(name)).unwrap().file_type());
+            assert!(kind || !host_node(&CBuf::new(&format!("/dev/{name}")).unwrap()).is_some(), "{name} took no bind");
+        }
+    });
+    let after = names_in(&mine);
+    let _ = std::fs::remove_dir_all(&d);
+    if ran {
+        assert_eq!(after, before, "the entry made a file in a /dev of the caller");
+    }
+}
+
+/// The line of a missing device in a `/dev` of the caller.
+#[test]
+fn the_line_of_a_dev_of_the_caller() {
+    let line = caller_line(&Names::DEFAULT, "tty");
+    assert_eq!(
+        line,
+        "pod-enter: the namespace rung keeps the image's /dev/tty: /dev is a mount of the caller, and the entry makes no file in it\n"
+    );
+}

@@ -13,7 +13,10 @@
 //! RESOLVE_NO_SYMLINKS)`. A missing directory is made; a missing last
 //! component is an empty file where the host side is not a directory. A
 //! symbolic link of the image gives `ELOOP` (or `EXDEV`): a bind through it
-//! would land on a path that the image chose. Then `mount(host,
+//! would land on a path that the image chose. A missing component in a
+//! mount of the caller under the tree is refused (`ns_caller`,
+//! PodUtils/podvm#737): the entry makes nothing in a mount that it did not
+//! make. Then `mount(host,
 //! /proc/self/fd/N, MS_BIND | MS_REC)`. A read-only volume opens again
 //! (the new walk crosses into the bind), `fstatfs` reads the flags of that
 //! mount, and `MS_REMOUNT | MS_BIND | MS_RDONLY` gives each flag that a
@@ -49,6 +52,10 @@ pub const NS_VOLUME_REMOUNT_STEP: u8 = 36;
 /// (`VolumeBind::host_base`).
 pub const NS_VOLUME_SOURCE_STEP: u8 = 48;
 
+/// The step byte of a missing component of a guest path in a mount of the
+/// caller (`ns_caller`): the child makes no file there.
+pub const NS_VOLUME_CALLER_STEP: u8 = 74;
+
 /// The buffer of the NUL-ended copy of a host path or its base.
 const PATH_BUF: usize = 4096;
 
@@ -72,6 +79,9 @@ pub(crate) struct Prepared {
     beneath: Option<(Vec<u8>, Vec<u8>)>,
     /// The overlayfs mount in place of the bind (`ns_layer`).
     overlay: Option<crate::ns_layer::Layer>,
+    /// The depth of the guest path from which a mount of the entry holds
+    /// it (`ns_caller::free_from`).
+    free_from: usize,
 }
 
 /// The volumes and the tmpfs mounts of a plan for the child, built before
@@ -145,6 +155,10 @@ pub(crate) fn prepare(plan: &Plan, root: &RootDir, without: Option<&str>) -> Res
     out.root = CBuf::new(&root.path)
         .ok_or_else(|| Error::runtime(Class::Usage, format!("{first} has a root path with a NUL byte")))?;
     out.tmpfs = crate::ns_tmpfs::prepare(plan)?;
+    // The mounts of the entry before each volume: the tmpfs of the rung and
+    // of the plan, and each volume before it.
+    let mut entry: Vec<Vec<&str>> = crate::ns_caller::rung_mounts(plan);
+    entry.extend(plan.tmpfs.iter().filter_map(|t| guest_parts(&t.guest).ok()));
     let mut seen: Vec<Vec<&str>> = Vec::new();
     for v in &plan.volumes {
         let parts = guest_parts(&v.guest).map_err(|why| usage(v, &format!("has a guest path that {why}")))?;
@@ -195,7 +209,9 @@ pub(crate) fn prepare(plan: &Plan, root: &RootDir, without: Option<&str>) -> Res
             })?;
             let _ = sys::close(fd);
         }
-        out.list.push(Prepared { host, parts: parts_c, dir, read_only: v.read_only, beneath, overlay });
+        let free_from = crate::ns_caller::free_from(&parts, &entry);
+        out.list.push(Prepared { host, parts: parts_c, dir, read_only: v.read_only, beneath, overlay, free_from });
+        entry.push(parts.clone());
         seen.push(parts);
     }
     Ok(out)
@@ -250,13 +266,20 @@ fn open_in(dir: i64, name: &CBuf, flags: u64, mode: u64) -> sys::Sysres {
 }
 
 /// One component of a guest path under `dir`: an `O_PATH` descriptor, made
-/// first where it is missing. No allocation.
-fn component(dir: i64, name: &CBuf, as_dir: bool) -> std::result::Result<i64, (u8, Errno)> {
+/// first where it is missing and `may_make` lets the child make it. No
+/// allocation.
+fn component(
+    dir: i64,
+    name: &CBuf,
+    as_dir: bool,
+    may_make: impl FnOnce() -> std::result::Result<(), Errno>,
+) -> std::result::Result<i64, (u8, Errno)> {
     let flags = sys::O_PATH | sys::O_CLOEXEC | if as_dir { sys::O_DIRECTORY } else { 0 };
     match open_in(dir, name, flags, 0) {
         Err(e) if e == sys::ENOENT => {}
         r => return r.map_err(|e| (open_step(e), e)),
     }
+    may_make().map_err(|e| (NS_VOLUME_CALLER_STEP, e))?;
     let made = if as_dir {
         sys::mkdirat(dir, name, 0o755).map(drop)
     } else {
@@ -276,18 +299,26 @@ fn component(dir: i64, name: &CBuf, as_dir: bool) -> std::result::Result<i64, (u
 
 /// The mount point of `v` under `root`, one component at a time.
 fn point(root: i64, v: &Prepared) -> std::result::Result<i64, (u8, Errno)> {
-    walk(root, &v.parts, v.dir)
+    walk(root, &v.parts, v.dir, v.free_from)
 }
 
 /// The mount point of the guest path `parts` (at least one) under `root`:
 /// each missing directory is made, and a missing last component is a
-/// directory where `dir_last`, else an empty file. The step of a refusal is a
-/// step of a volume. No allocation.
-pub(crate) fn walk(root: i64, parts: &[CBuf], dir_last: bool) -> std::result::Result<i64, (u8, Errno)> {
+/// directory where `dir_last`, else an empty file. Above the depth
+/// `free_from`, a component is made only on the mount of the root
+/// (`ns_caller::may_make`). The step of a refusal is a step of a volume.
+/// No allocation.
+pub(crate) fn walk(
+    root: i64,
+    parts: &[CBuf],
+    dir_last: bool,
+    free_from: usize,
+) -> std::result::Result<i64, (u8, Errno)> {
     let last = parts.len() - 1;
     let mut dir = root;
     for (at, name) in parts.iter().enumerate() {
-        let next = component(dir, name, at < last || dir_last);
+        let may_make = move || crate::ns_caller::may_make(root, dir, at, free_from);
+        let next = component(dir, name, at < last || dir_last, may_make);
         if dir != root {
             let _ = sys::close(dir);
         }
@@ -380,12 +411,15 @@ pub(crate) fn failure(plan: &Plan, step: u8, e: Errno, at: u8) -> Option<Error> 
     if let Some((class, text)) = crate::ns_layer::failure(&label(), step, e) {
         return Some(Error::runtime(class, format!("{text}; the payload did not run")));
     }
-    if !(NS_VOLUME_POINT_STEP..=NS_VOLUME_REMOUNT_STEP).contains(&step) && step != NS_VOLUME_SOURCE_STEP {
+    let own = [NS_VOLUME_SOURCE_STEP, NS_VOLUME_CALLER_STEP];
+    if !(NS_VOLUME_POINT_STEP..=NS_VOLUME_REMOUNT_STEP).contains(&step) && !own.contains(&step) {
         return crate::ns_tmpfs::failure(plan, step, e, at);
     }
     let words = ns_setup_step(step)?;
     let label = label();
-    let (class, text) = if step == NS_VOLUME_LINK_STEP
+    let (class, text) = if step == NS_VOLUME_CALLER_STEP && e == sys::EXDEV {
+        (Class::Policy, format!("the volume {label} is refused: {words}"))
+    } else if step == NS_VOLUME_LINK_STEP
         || (step == NS_VOLUME_SOURCE_STEP && (e == sys::ELOOP || e == sys::EXDEV))
     {
         (Class::Policy, format!("the volume {label} is refused: {words} ({} ({}))", e.name(), e.0))
@@ -454,4 +488,4 @@ pub(crate) fn check_workdir(root: &RootDir, plan: &Plan, upper: Option<crate::ns
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

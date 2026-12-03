@@ -24,6 +24,13 @@
 //! looks for the devpts at `pts` beside it in the same mount. A link at
 //! `/dev/ptmx` to `pts/ptmx` (or `/dev/pts/ptmx`) takes no bind and no
 //! line: it reaches that `ptmx` in the payload ([`ptmx_link_reaches_pts`]).
+//!
+//! Where `/dev` of the tree is a mount of the caller (podvm's
+//! `-v DIR:/dev`, PodUtils/podvm#737), the child makes no mount point in
+//! it: a node or a file there takes its bind, and each missing one (also
+//! `ptmx`) gets one line ([`caller_line`]) and no bind. The child compares
+//! the mounts of `/dev` and of the root (`ns_caller`); the tmpfs of `/dev`
+//! of a read-only root (`ns_devfs`) is a mount of the entry.
 
 use pod_hostprobe::sys::{self, CBuf, Errno};
 
@@ -111,6 +118,8 @@ pub(crate) struct Device {
     name: CBuf,
     create: bool,
     remount: u64,
+    /// The line of a missing path where `/dev` is a mount of the caller.
+    caller_line: Vec<u8>,
     point_refused: Vec<u8>,
     bind_refused: Vec<u8>,
     remount_refused: Vec<u8>,
@@ -122,6 +131,10 @@ pub(crate) struct Devices {
     /// The `/dev` of the image by path: the child opens it with
     /// `O_NOFOLLOW` after the overlay root, where there is one.
     dir: CBuf,
+    /// The root by path, for the check of the mount of `/dev`.
+    root: CBuf,
+    /// `/dev` is a tmpfs of the entry (`ns_devfs`): no check of its mount.
+    fresh: bool,
     /// The empty path of `AT_EMPTY_PATH` and of a remount.
     empty: CBuf,
     binds: Vec<Device>,
@@ -142,6 +155,12 @@ pub fn refused_start(names: &Names, name: &str, step: u8) -> String {
 /// The line of a path that the child does not bind.
 pub fn skipped_line(names: &Names, name: &str, why: &str) -> String {
     format!("{}: the namespace rung keeps the image's /dev/{name}: {why}\n", names.product)
+}
+
+/// The line of a missing path where `/dev` of the tree is a mount of the
+/// caller: the entry makes no file in it.
+pub fn caller_line(names: &Names, name: &str) -> String {
+    skipped_line(names, name, "/dev is a mount of the caller, and the entry makes no file in it")
 }
 
 /// The line where the image has no `/dev` directory (missing or a link).
@@ -167,7 +186,9 @@ fn host_node(path: &CBuf) -> Option<bool> {
 pub(crate) fn devices(root: &crate::RootDir, names: &Names, fresh: bool) -> Devices {
     let lit = |s: &str| CBuf::new(s).expect("a literal");
     let dir = CBuf::new(&format!("{}/dev", root.path.trim_end_matches('/'))).unwrap_or_else(sys::cempty);
-    let mut out = Devices { dir, empty: sys::cempty(), binds: Vec::new(), skipped: Vec::new(), ptmx: None };
+    let root_path = CBuf::new(&root.path).unwrap_or_else(sys::cempty);
+    let mut out =
+        Devices { dir, root: root_path, fresh, empty: sys::cempty(), binds: Vec::new(), skipped: Vec::new(), ptmx: None };
     let flags = sys::O_PATH | sys::O_DIRECTORY | sys::O_NOFOLLOW | sys::O_CLOEXEC;
     let dev = match sys::openat(root.fd(), &lit("dev"), flags, 0) {
         Ok(dev) if !fresh => dev,
@@ -240,6 +261,7 @@ fn plan_one(
             name: CBuf::new(name).expect("a literal"),
             create,
             remount: remount_flags(host == Some(true)),
+            caller_line: if create { caller_line(names, name).into_bytes() } else { Vec::new() },
             point_refused: refused_start(names, name, NS_DEV_POINT_STEP).into_bytes(),
             bind_refused: refused_start(names, name, bind_step).into_bytes(),
             remount_refused: refused_start(names, name, NS_DEV_REMOUNT_STEP).into_bytes(),
@@ -364,11 +386,26 @@ pub(crate) fn bind_each(devices: &Devices) {
             return;
         }
     };
+    let caller = !devices.fresh && of_the_caller(&devices.root, dev);
     // `/dev/ptmx` comes after the mount on `/dev/pts`: its source is there.
     for d in devices.binds.iter().chain(ptmx) {
+        if d.create && caller {
+            let _ = sys::write(2, &d.caller_line);
+            continue;
+        }
         bind_one(dev, d, empty);
     }
     let _ = sys::close(dev);
+}
+
+/// Is the directory `dev` a mount of the caller: on another mount than the
+/// root at `root`? Where the check fails, it is: the child then makes no
+/// file. No allocation.
+fn of_the_caller(root: &CBuf, dev: i64) -> bool {
+    let Ok(fd) = crate::ns_caller::open_root(root) else { return true };
+    let same = crate::ns_caller::same_mount(fd, dev);
+    let _ = sys::close(fd);
+    same != Ok(true)
 }
 
 #[cfg(test)]
