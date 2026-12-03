@@ -18929,7 +18929,7 @@ cargo test --manifest-path fuzz/Cargo.toml --lib
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18957,6 +18957,39 @@ reads of a large field ends in a bounded time, and a plant.
 ```sh
 cargo test -p pod-gotmpl --all-features
 ```
+
+## Done
+
+2026-12-03. Commits `014df08` (the code and the test) and `864d2a8` (the
+plants and the README).
+
+- `eval::Val<'v>` holds `Cow<'v, Value>` and a borrowed plain text. A
+  field at the root and `.` borrow from the data (`Data::resolve`,
+  `navigate`); the dot of `range` and `with` is a borrowed value, and a
+  read of `.` borrows from it (`Val::by_ref`); `range` walks the list or
+  the keys of the map in place, with no copy of the items; a step of
+  `index` borrows its part (`index_one`); a string literal is a `Value` of
+  the template that the run borrows (`Arg::Str`). Only a function makes a
+  value of its own. `Val::shown` borrows a text.
+- Measured with a list of 200,000 strings (about 13 ms for one copy in a
+  debug build), 200 reads each: `{{len .L}}` 2.73 s before and 0.19 ms
+  after (debug; 2.04 s and 0.07 ms in release); `{{len .}}` 5.45 s and
+  0.12 ms; `{{index .L 7}}` 2.75 s and 0.15 ms; `{{with .L}}{{len .}}{{end}}`
+  6.12 s and 0.24 ms.
+- Found in the work and fixed here: `json`, `upper`, `join` and
+  `println` of a large field at each step are work of the size of the
+  field with no bound but the steps. `MAX_MADE` (256 MiB, new public
+  const, call C1072) bounds the text that the functions of one render make together;
+  a refusal is "the functions of the template made more than N bytes of
+  text".
+- Tests: `cargo test -p pod-gotmpl --all-features`: 12 passed and the doc
+  test. `many_reads_of_a_large_field_copy_nothing`: 700 times five reads
+  of the list end under 5 s (milliseconds here; about 50 s with the
+  plant), and `MAX_MADE` refuses 17 `println` of a field of 16 MiB. Plant
+  `gotmpl-a-read-copies-the-field` (caught here, 49.6 s); the plant
+  `gotmpl-value-unbounded` of T-1675 is made again on the new evaluator
+  (caught here).
+
 
 # T-1912: `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part)
 
