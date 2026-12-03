@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1243 entries: 181 open, 32 partial, 8 blocked, 1022 done.**
+**1243 entries: 180 open, 32 partial, 8 blocked, 1023 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 7 | 10 | 0 | 286 | 303 |
-| P2 | 84 | 10 | 5 | 536 | 635 |
+| P2 | 83 | 10 | 5 | 537 | 635 |
 | P3 | 90 | 12 | 3 | 198 | 303 |
-| **All** | 181 | 32 | 8 | 1022 | 1243 |
+| **All** | 180 | 32 | 8 | 1023 | 1243 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1280,7 +1280,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1965](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: `http1::Exact` takes a head of its limit and 1 byte (PodUtils/podnet#826) |
 | [T-1966](relay.md) | P2 | M | M2 | feature | open | `pod-link`: a bounded delay (`linger`) in the writer of a link, so that small writes share a record (PodUtils/podnet#827) |
 | [T-1967](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828) |
-| [T-1968](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829) |
+| [T-1968](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829) |
 | [T-1969](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the input that came before `ready` goes in frames of 64 KiB, not of the chunk of the operator |
 | [T-1970](adapters.md) | P2 | S | M3 | feature | open | `pod-warp`: retry an HTTP 5xx of an idempotent WARP API call one time on the same host (PodUtils/podnet#830) |
 | [T-1971](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: the root check names Windows on each platform, and the probe runs `launchctl` on Linux (PodUtils/podnet#864) |

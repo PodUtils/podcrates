@@ -14239,7 +14239,7 @@ cargo test -p pod-relay --all-features live_list
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14262,6 +14262,21 @@ cargo test -p pod-relay --all-features live_list
 ```sh
 cargo test -p pod-relay --all-features peek_all
 ```
+
+The plant `relay-peek-all-key-not-exact` is caught.
+
+## Done
+
+2026-12-03, commit ad16c821. `Cache::peek_all` and `cache::peek_all_from`
+give the key and the `Peek` of each `relay-token-*.json`: the keys of the
+first directory first, each key once, no token. `cache::key_of` is the
+inverse of `cache::file_name`; it refuses a name that `file_name` does not
+write. Tests: `crates/pod-relay/tests/cache.rs`
+(`peek_all_keys_round_trip_through_their_file_names`,
+`peek_all_lists_each_key_with_no_token`,
+`peek_all_passes_over_a_refused_file`,
+`peek_all_takes_the_first_directory_first`): 4 passed. The plant
+`relay-peek-all-key-not-exact` is caught.
 
 # T-1973: `pod-link`: a refused TCP listen names the loopback probe, not the address of the listen (PodUtils/podnet#866)
 
