@@ -14358,7 +14358,7 @@ cargo test -p pod-cover --all-features script
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14372,7 +14372,7 @@ The ask: while `spawn::start` waits for the exec, poll the exec pipe and the lis
 
 ## Premise
 
-- Read: the ask; `crates/pod-hold/src/spawn.rs` and `crates/pod-hold/src/filter.rs`. `crates/pod-hold/src/spawn.rs:166` says "if let Some(errno) = exec_errno(&read_end) {": the read of the pipe comes before `Ok(Started { listener, .. })`, and no thread reads the listener in that time. `crates/pod-hold/src/filter.rs:48` says "libc::SYS_close,": `close` is a stopped call of `Calls::sockets`. The exec pipe came with T-1125.
+- Read: the ask; `crates/pod-hold/src/spawn.rs` and `crates/pod-hold/src/filter.rs`. In `crates/pod-hold/src/spawn.rs`, line 166 at `35c60fc2` said "if let Some(errno) = exec_errno(&read_end) {": the read of the pipe comes before `Ok(Started { listener, .. })`, and no thread reads the listener in that time. `crates/pod-hold/src/filter.rs:48` says "libc::SYS_close,": `close` is a stopped call of `Calls::sockets`. The exec pipe came with T-1125.
 - Not measured: the deadlock on this host (it needs podvm's dispatch, or a child that calls `close` before its `execve`).
 
 ## Approach

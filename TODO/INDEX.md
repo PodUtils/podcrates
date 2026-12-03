@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1294 entries: 224 open, 34 partial, 9 blocked, 1027 done.**
+**1294 entries: 223 open, 34 partial, 9 blocked, 1028 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 16 | 12 | 0 | 286 | 314 |
+| P1 | 15 | 12 | 0 | 287 | 314 |
 | P2 | 103 | 10 | 6 | 541 | 660 |
 | P3 | 105 | 12 | 3 | 198 | 318 |
-| **All** | 224 | 34 | 9 | 1027 | 1294 |
+| **All** | 223 | 34 | 9 | 1028 | 1294 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1290,7 +1290,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1975](roads.md) | P2 | M | M4 | feature | open | `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387) |
 | [T-1976](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
 | [T-1977](upkeep.md) | P1 | L | M5 | feature | partial | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
-| [T-2040](relay.md) | P1 | S | M2 | defect | open | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
+| [T-2040](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
 | [T-2041](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: the deny list of addresses and names with no broker, with a mode that denies each IPv4-mapped and NAT64 net (PodUtils/podnet#816, ask 1) |
 | [T-2042](transport.md) | P1 | S | M1 | feature | open | `pod-proxy`: a check of each resolved address before the connect of a `Dialer` (PodUtils/podnet#816, ask 2) |
 | [T-2043](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4) |
