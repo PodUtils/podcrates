@@ -1,6 +1,6 @@
 [package]
 name = "pod-gotmpl"
-description = "docker's --format templates: a bounded part of Go's text/template (fields, literals, pipes, range, json, index, join, upper, lower, len, println) and the table prefix with docker's alignment, over JSON values."
+description = "docker's --format templates: a bounded part of Go's text/template (fields, literals, pipes, range, if, with and else, json, index, join, upper, lower, len, println) and the table prefix with docker's alignment, over JSON values."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -6,7 +6,7 @@
 //! doubles a text at each step, ends with a true line and never fills the
 //! memory.
 
-use crate::parse::{Arg, Cmd, Func, Node, Pipe};
+use crate::parse::{Arg, Block, Cmd, Func, Kind, Node, Pipe};
 use crate::{Bad, Data, go_text};
 use serde_json::Value;
 
@@ -37,11 +37,12 @@ impl Val {
     }
 }
 
-/// The dot: the root of the data, or a value that `range` gave.
+/// The dot: the root of the data, or a value that `range` or `with` gave,
+/// with its words for a message.
 #[derive(Clone)]
 enum Dot {
     Root,
-    At(Val),
+    At(Val, &'static str),
 }
 
 /// The column name of a field at the root, for the header of `table`.
@@ -85,7 +86,16 @@ impl<'a> Run<'a> {
                     let v = self.pipe(p, dot)?;
                     self.out.push_str(&v.shown());
                 }
-                Node::Range(p, body) => {
+                Node::Block(b) if b.kind != Kind::Range => {
+                    let v = self.pipe(&b.pipe, dot)?;
+                    match (truth(&v.json), b.kind) {
+                        (true, Kind::With) => self.walk(&b.body, &Dot::At(v, "the value of with"))?,
+                        (true, _) => self.walk(&b.body, dot)?,
+                        (false, _) => self.walk(&b.other, dot)?,
+                    }
+                }
+                Node::Block(b) => {
+                    let Block { pipe: p, body, other, .. } = &**b;
                     let v = self.pipe(p, dot)?;
                     let items: Vec<Value> = match v.json {
                         Value::Array(a) => a,
@@ -104,9 +114,12 @@ impl<'a> Run<'a> {
                             ));
                         }
                     };
+                    if items.is_empty() {
+                        self.walk(other, dot)?;
+                    }
                     for item in items {
                         self.step()?;
-                        self.walk(body, &Dot::At(Val::of(item)))?;
+                        self.walk(body, &Dot::At(Val::of(item), "the element of range"))?;
                     }
                 }
             }
@@ -151,6 +164,7 @@ impl<'a> Run<'a> {
         Ok(match a {
             Arg::Str(s) => Val::text(s.clone()),
             Arg::Int(n) => Val::of(Value::from(*n)),
+            Arg::Bool(b) => Val::of(Value::Bool(*b)),
             Arg::Sub(inner) => self.pipe(inner, dot)?,
             Arg::Field(chain) => match dot {
                 Dot::Root => match self.header {
@@ -160,10 +174,23 @@ impl<'a> Run<'a> {
                         other => other,
                     })?,
                 },
-                Dot::At(v) if chain.is_empty() => v.clone(),
-                Dot::At(v) => navigate(&v.json, chain, "the element of range").map_err(|why| exec_bad(p, &why))?,
+                Dot::At(v, _) if chain.is_empty() => v.clone(),
+                Dot::At(v, from) => navigate(&v.json, chain, from).map_err(|why| exec_bad(p, &why))?,
             },
         })
+    }
+}
+
+/// Go's truth of a value: `false`, a zero, an empty text, list or map and
+/// a null are empty.
+pub fn truth(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
     }
 }
 

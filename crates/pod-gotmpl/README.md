@@ -34,11 +34,12 @@ if let Some(t) = list_template(Some("table {{.ID}}\\t{{.Names}}"), &known)? {
 | Part | What |
 | --- | --- |
 | Fields | `.` (the whole object), `.A.B`; a registered name can hold dots (`Exec.Shares`); the longest registered name that starts the chain wins, then the keys of its value |
-| Literals | strings in `"..."` (the escapes `\n`, `\t`, `\\`, `\"`) and in backquotes; integers (`i64`) |
+| Literals | strings in `"..."` (the escapes `\n`, `\t`, `\\`, `\"`) and in backquotes; integers (`i64`); `true` and `false` |
 | Pipelines | `( )`, `|` (the value goes last to the next function) |
 | Actions | `{{ }}`, the trim markers `{{-` and `-}}`, comments `{{/* */}}`, `range PIPELINE` ... `end` (a list, or a map in the order of its keys; a null is an empty list) |
+| Blocks with `else` | `range` ... `else` ... `end` (the `else` part for an empty list or map); `if PIPELINE` ... `else if PIPELINE` ... `else` ... `end`; `with PIPELINE` ... `else with PIPELINE` ... `else` ... `end` (the body takes the value as its dot). A value is empty as in Go: `false`, a zero, `""`, an empty list or map, and a null |
 | Functions | `json`, `index` (a list by a number, a map by a string; a key that a map has not gives an empty string), `join`, `upper`, `lower`, `len`, `println` ([`FUNCS`]) |
-| Refused by name | `if`, `else`, `with`, `define`, `template`, `block`, `break`, `continue`, `nil`, `true`, `false`, a variable (`$`), and each other function |
+| Refused by name | `define`, `template`, `block`, `break`, `continue`, `nil`, a variable (`$`), and each other function (`printf`, `eq`, `and`, `not`) |
 | docker's reading | `json` alone is `{{json .}}`; a `table` prefix lays out the rows; `\t` and `\n` in the text are a tab and a new line |
 
 The text of a value (`go_text`): `[a b]` for a list, `map[k:v]` for a map
