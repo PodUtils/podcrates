@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1298 entries: 221 open, 34 partial, 9 blocked, 1034 done.**
+**1298 entries: 220 open, 34 partial, 9 blocked, 1035 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 16 | 12 | 0 | 287 | 315 |
+| P1 | 15 | 12 | 0 | 288 | 315 |
 | P2 | 99 | 10 | 6 | 546 | 661 |
 | P3 | 106 | 12 | 3 | 199 | 320 |
-| **All** | 221 | 34 | 9 | 1034 | 1298 |
+| **All** | 220 | 34 | 9 | 1035 | 1298 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1288,7 +1288,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1973](relay.md) | P2 | S | M2 | defect | done | `pod-link`: a refused TCP listen names the loopback probe, not the address of the listen (PodUtils/podnet#866) |
 | [T-1974](relay.md) | P2 | S | M2 | defect | done | `pod-cover`: the cover script skips an unknown key, and its faults do not name their key (PodUtils/podnet#867) |
 | [T-1975](roads.md) | P2 | M | M4 | feature | done | `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387) |
-| [T-1976](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
+| [T-1976](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
 | [T-1977](upkeep.md) | P1 | L | M5 | feature | partial | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
 | [T-1979](upkeep.md) | P1 | S | M5 | defect | done | `pod-enter`: two unit tests share one scratch directory, and `ci` fails at random |
 | [T-2030](roads.md) | P3 | M | M4 | feature | open | `pod-iroh`: QUIC datagrams beside the session's stream, named in the layer's features, when podssh's measure asks (PodUtils/podssh#387) |

@@ -16145,7 +16145,6 @@ python3 -I scripts/check-sources.py --clone PodUtils/podvm=PODVM pod-guest
   pod-guest` against podvm `main` (`ed1cc9b`): each block 0 changes (the
   four files of `f609146` too).
 
-
 # T-1580: `pod-oci`: no `GET /v2/` ping, so `podvm login` checks no password (PodUtils/podvm#692, ask 1)
 
 **Source:** PodUtils/podvm#692 (COORD-266 of podvm, for PodUtils/podvm@T-2070, PodUtils/podvm@T-2079 and PodUtils/podvm@T-2087; author COLLABORATOR), ask 1
@@ -19001,7 +19000,6 @@ cargo test --manifest-path fuzz/Cargo.toml --lib
   `each_target_survives_mutations`: the seeds and 2000 mutations). Not
   run here: libFuzzer on a nightly Rust (`fuzz.yml`).
 
-
 # T-1911: `pod-gotmpl`: the evaluator copies the value of each field it reads
 
 **Source:** finding of T-1675 (PodUtils/podvm#703)
@@ -19069,7 +19067,6 @@ plants and the README).
   `gotmpl-a-read-copies-the-field` (caught here, 49.6 s); the plant
   `gotmpl-value-unbounded` of T-1675 is made again on the new evaluator
   (caught here).
-
 
 # T-1912: `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part)
 
@@ -19440,7 +19437,7 @@ the documents) and the next commit (this record).
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19462,6 +19459,38 @@ Since `v0.87.0`, where the caller is in a user namespace, the namespace rung bin
 ```sh
 cargo test -p pod-enter --all-features dev_bind
 ```
+
+## Done
+
+2026-12-03. Commits `c4f3a6d4`, `05ef819d` (the code and the tests),
+`fd5b9c63` (the plant and the call C1090), `3886c004` (the format) and the
+next commit (this record).
+
+- `crates/pod-enter/src/ns_caller.rs`: `mount_of` (`statx` with
+  `STATX_MNT_ID`, the device number before Linux 5.8), `same_mount`,
+  `may_make` and `free_from`. The check runs in the child, after the
+  overlay root and the bind of the root, where the child makes a file (call
+  C1090): an overlay root and a read-only root show no mount of the caller.
+- `ns_dev_bind::bind_each`: where `/dev` of the tree is on another mount
+  than the root, and is not the tmpfs of the entry (`ns_devfs`), a missing
+  device and a missing `ptmx` get one line
+  (`ns_dev_bind::caller_line`, exported as `ns_dev_caller_line`) and no
+  bind. A file or a node there takes its bind.
+- `ns_volume::walk`: a missing component in a mount of the caller stops
+  the payload at `NS_VOLUME_CALLER_STEP` (74), or `NS_TMPFS_CALLER_STEP`
+  (75) for a tmpfs, with a refusal of class Policy that names the volume or
+  the tmpfs. A mount of the entry (the tmpfs on `/tmp`, the tmpfs of `/dev`
+  of a read-only root, a tmpfs of the plan, a volume of the plan before it)
+  takes a mount point with no check.
+- Tests: `ns_caller::tests` (the depth table, the mount of a file, a bind
+  of the caller); `ns_dev_bind::tests::dev_bind_makes_no_file_in_a_dev_of_the_caller`
+  and `ns_volume::tests::a_volume_makes_no_mount_point_in_a_mount_of_the_caller`
+  (as root in a private mount namespace; each kind: missing, file, node,
+  link); the live test `the_entry_makes_no_file_in_a_dev_of_the_caller`
+  (`tests/userns/dev_caller.rs`, as uid 0 of a user namespace, as podvm's
+  foreground run). The plant `enter-t1976-dev-of-the-caller` reverts the
+  check, and the live test fails with "the entry made a file in a /dev of
+  the caller".
 
 # T-2065: `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731)
 

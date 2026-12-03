@@ -64,6 +64,7 @@ mod entry;
 mod launch;
 mod names;
 mod ns_binfmt;
+mod ns_caller;
 mod ns_dev_bind;
 mod ns_devfs;
 mod ns_join;
@@ -97,8 +98,9 @@ pub use limits::{Limit, Resource};
 pub use names::Names;
 pub use ns_binfmt::{NS_BINFMT_STEP, Qemu};
 pub use ns_dev_bind::{
-    Choice, DEVICES, Kind, NS_DEV_BIND_STEP, NS_DEV_POINT_STEP, NS_DEV_REMOUNT_STEP, choose, kind_of, no_dev_line,
-    ptmx_link_reaches_pts, refused_start as ns_dev_refused_start, skipped_line as ns_dev_skipped_line,
+    Choice, DEVICES, Kind, NS_DEV_BIND_STEP, NS_DEV_POINT_STEP, NS_DEV_REMOUNT_STEP, caller_line as ns_dev_caller_line,
+    choose, kind_of, no_dev_line, ptmx_link_reaches_pts, refused_start as ns_dev_refused_start,
+    skipped_line as ns_dev_skipped_line,
 };
 pub use ns_join::{
     Member, NS_JOIN_OWNER_STEP, NS_JOIN_PID_STEP, NS_JOIN_USER_PID_STEP, NS_JOIN_USER_STEP, fdinfo_pid, ids_of,
@@ -123,16 +125,16 @@ pub use ns_root::{
     NS_DEV_KEEP_STEP, NS_OLD_ROOT_STEP, NS_PIVOT_STEP, NS_READ_ONLY_STEP, NS_ROOT_BIND_STEP, NS_TMP_POINT_STEP,
 };
 pub use ns_tmpfs::{
-    MODE_MOST as TMPFS_MODE_MOST, MOST as TMPFS_MOST, NS_TMPFS_LIMIT_STEP, NS_TMPFS_LINK_STEP, NS_TMPFS_MOUNT_STEP,
-    NS_TMPFS_POINT_STEP, tmpfs_enforced, tmpfs_label, tmpfs_options,
+    MODE_MOST as TMPFS_MODE_MOST, MOST as TMPFS_MOST, NS_TMPFS_CALLER_STEP, NS_TMPFS_LIMIT_STEP, NS_TMPFS_LINK_STEP,
+    NS_TMPFS_MOUNT_STEP, NS_TMPFS_POINT_STEP, tmpfs_enforced, tmpfs_label, tmpfs_options,
 };
 pub use ns_user::{
     NS_GID_MAP_STEP, NS_NESTED_GID_MAP_STEP, NS_NESTED_SETGROUPS_STEP, NS_NESTED_UID_MAP_STEP, NS_NESTED_USER_STEP,
     NS_SETGROUPS_STEP, NS_UID_MAP_STEP, NS_USER_STEP, both_refused, calls_for_user_namespace,
 };
 pub use ns_volume::{
-    MOST as VOLUMES_MOST, NS_VOLUME_BIND_STEP, NS_VOLUME_LINK_STEP, NS_VOLUME_POINT_STEP, NS_VOLUME_REMOUNT_STEP,
-    guest_parts as volume_guest_parts, remount_flags as volume_remount_flags, volume_label,
+    MOST as VOLUMES_MOST, NS_VOLUME_BIND_STEP, NS_VOLUME_CALLER_STEP, NS_VOLUME_LINK_STEP, NS_VOLUME_POINT_STEP,
+    NS_VOLUME_REMOUNT_STEP, guest_parts as volume_guest_parts, remount_flags as volume_remount_flags, volume_label,
 };
 pub use plan::{OverlayLayers, Plan, Program, PtsSource, TmpfsMount, VolumeBind};
 /// Block [`WAIT_FORWARDED`] in the calling thread, and report the earlier

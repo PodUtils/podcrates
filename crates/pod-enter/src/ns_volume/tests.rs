@@ -7,7 +7,7 @@ use pod_hostprobe::sys::{self, CBuf};
 use super::*;
 use crate::{Fds, Names};
 
-fn plan(volumes: Vec<VolumeBind>) -> Plan {
+pub(crate) fn plan(volumes: Vec<VolumeBind>) -> Plan {
     Plan {
         argv: vec!["/bin/true".into()],
         env: Vec::new(),
@@ -32,7 +32,7 @@ fn plan(volumes: Vec<VolumeBind>) -> Plan {
     }
 }
 
-fn vol(host: &str, guest: &str, read_only: bool) -> VolumeBind {
+pub(crate) fn vol(host: &str, guest: &str, read_only: bool) -> VolumeBind {
     VolumeBind { host: host.to_string(), guest: guest.to_string(), read_only, host_base: None, overlay: None }
 }
 
@@ -173,6 +173,7 @@ fn the_walk_makes_the_mount_point_and_refuses_a_link() {
         read_only: false,
         beneath: None,
         overlay: None,
+        free_from: usize::MAX,
     };
     let walk = |guest: &str, dir: bool| {
         point(root, &prepared(guest, dir)).map(|fd| {
@@ -253,4 +254,56 @@ fn a_host_path_under_its_base_holds_no_link() {
     assert_eq!(class_of(&above), Some(Class::Policy), "{above}");
     assert!(above.to_string().contains("goes above its base by `..`"), "{above}");
     let _ = fs::remove_dir_all(&d);
+}
+
+/// A volume whose mount point is missing in a mount of the caller under
+/// the tree (PodUtils/podvm#737), as root in a private mount namespace:
+/// the child refuses it at its step and makes nothing there. A volume on a
+/// path that the mount holds takes its bind, and a volume under a volume
+/// of the plan makes its mount point in that volume.
+#[test]
+fn a_volume_makes_no_mount_point_in_a_mount_of_the_caller() {
+    use crate::ns_caller::tests::{bind, in_own_mounts, names_in};
+    let d = scratch("caller");
+    let (tree, mine, host) = (d.join("tree"), d.join("mine"), d.join("host"));
+    for p in [tree.join("dev"), mine.clone(), host.join("in")] {
+        fs::create_dir_all(p).unwrap();
+    }
+    fs::write(mine.join("mine.txt"), b"mine").unwrap();
+    fs::write(host.join("file"), b"host").unwrap();
+    let before = names_in(&mine);
+    let (t, m, h) = (tree.clone(), mine.clone(), host.to_str().unwrap().to_string());
+    let ran = in_own_mounts(move || {
+        bind(&m, &t.join("dev"));
+        let root = RootDir::open(t.to_str().unwrap()).unwrap();
+        let run = |volumes: Vec<VolumeBind>| bind_each(&prepare(&plan(volumes), &root, None).unwrap(), false);
+        for guest in ["/dev/shm", "/dev/a/b"] {
+            assert_eq!(run(vec![vol(&h, guest, false)]), Err((NS_VOLUME_CALLER_STEP, sys::EXDEV, 0)), "{guest}");
+        }
+        assert_eq!(run(vec![vol(&format!("{h}/file"), "/dev/mine.txt", true)]), Ok(()), "a file of the mount");
+        assert_eq!(run(vec![vol(&h, "/srv", false), vol(&format!("{h}/in"), "/srv/new/in", true)]), Ok(()));
+        let nested = std::path::Path::new(&h).join("new/in");
+        assert!(nested.is_dir(), "a mount point in a volume of the plan");
+    });
+    let after = names_in(&mine);
+    if ran {
+        assert_eq!(after, before, "the entry made a file in a mount of the caller");
+    }
+    let _ = fs::remove_dir_all(&d);
+}
+
+/// The refusal of a mount point in a mount of the caller names the volume.
+#[test]
+fn a_mount_point_in_a_mount_of_the_caller_names_the_volume() {
+    let p = plan(vec![vol("/srv/a", "/dev/shm", false)]);
+    let e = failure(&p, NS_VOLUME_CALLER_STEP, sys::EXDEV, 0).unwrap();
+    assert_eq!(class_of(&e), Some(Class::Policy));
+    let text = e.to_string();
+    assert!(
+        text.contains(
+            "the volume /srv/a:/dev/shm is refused: the mount point of a volume is missing in a mount of the caller"
+        ),
+        "{text}"
+    );
+    assert!(text.contains("the payload did not run"), "{text}");
 }

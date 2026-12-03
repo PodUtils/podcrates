@@ -22,7 +22,9 @@
 //! of a user namespace of the caller and not in the host's, and the
 //! namespace rung registers the qemu of its plan (PodUtils/podvm#719,
 //! `userns/binfmt.rs`); for a host root its user namespace is the
-//! identity of each id (T-1925).
+//! identity of each id (T-1925). The entry makes no file in a `/dev` that
+//! a caller in a user namespace bound on the tree (PodUtils/podvm#737,
+//! `userns/dev_caller.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of
@@ -55,6 +57,8 @@ use pod_testkit::nobody;
 mod binfmt;
 #[path = "userns/ctty.rs"]
 mod ctty;
+#[path = "userns/dev_caller.rs"]
+mod dev_caller;
 #[path = "userns/ids.rs"]
 mod ids;
 #[path = "userns/nested.rs"]
@@ -158,6 +162,9 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
     if tag == "pts" || tag == "pts-caller" {
         pts::of_the_image(&root);
     }
+    if tag == "dev-caller" {
+        dev_caller::of_the_image(&root);
+    }
     if tag == "ids" || tag == "nested" {
         ids::of_the_image(&root);
     }
@@ -168,7 +175,7 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
     // none, so that a host whose proc has them already does not hide a
     // missing remount (T-689). The nested test starts again as uid 0 of a
     // user namespace also as another user.
-    let bare = tag == "run" || tag == "nested" || tag == "pts-caller";
+    let bare = matches!(tag, "run" | "nested" | "pts-caller" | "dev-caller");
     if !nobody::is_root() && !bare {
         body(&root);
         let _ = fs::remove_dir_all(&root);
@@ -180,7 +187,7 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
     // a host whose /dev has them does not hide a missing remount (T-736).
     let code = match tag {
         "run" => nobody::again_over_a_bare_proc(&args, &env[..1]),
-        "nested" | "pts-caller" => nobody::again_as_root_of_a_user_namespace(&args, &env[..1]),
+        "nested" | "pts-caller" | "dev-caller" => nobody::again_as_root_of_a_user_namespace(&args, &env[..1]),
         "dev" => nobody::again_over_a_bare_dev(&args, &env),
         _ => nobody::again(&args, &env[..1]),
     };
@@ -240,6 +247,11 @@ fn a_refused_devpts_instance_falls_back_to_the_host_s_pts() {
 #[test]
 fn the_payload_keeps_the_pty_of_a_caller_in_a_user_namespace() {
     as_nobody("the_payload_keeps_the_pty_of_a_caller_in_a_user_namespace", "pts-caller", pts::of_the_caller);
+}
+
+#[test]
+fn the_entry_makes_no_file_in_a_dev_of_the_caller() {
+    as_nobody("the_entry_makes_no_file_in_a_dev_of_the_caller", "dev-caller", dev_caller::a_dev_of_the_caller);
 }
 
 #[test]

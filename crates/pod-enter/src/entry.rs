@@ -303,6 +303,9 @@ pub fn ns_setup_step(step: u8) -> Option<&'static str> {
         crate::ns_volume::NS_VOLUME_SOURCE_STEP => {
             Some("opening the host path of a volume under its base with no symbolic link")
         }
+        crate::ns_volume::NS_VOLUME_CALLER_STEP => {
+            Some("the mount point of a volume is missing in a mount of the caller, and the entry makes no file in it")
+        }
         // The steps of a tmpfs come back as a refusal that names the tmpfs
         // (`ns_tmpfs::failure`).
         _ => crate::ns_user::step_name(step)

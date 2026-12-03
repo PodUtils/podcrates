@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_dev_bind.rs b/crates/pod-enter/src/ns_dev_bind.rs
+index 1520d0e3..28a1f7a6 100644
+--- a/crates/pod-enter/src/ns_dev_bind.rs
++++ b/crates/pod-enter/src/ns_dev_bind.rs
+@@ -386,7 +386,7 @@ pub(crate) fn bind_each(devices: &Devices) {
+             return;
+         }
+     };
+-    let caller = !devices.fresh && of_the_caller(&devices.root, dev);
++    let caller = !devices.fresh && !of_the_caller(&devices.root, dev);
+     // `/dev/ptmx` comes after the mount on `/dev/pts`: its source is there.
+     for d in devices.binds.iter().chain(ptmx) {
+         if d.create && caller {
