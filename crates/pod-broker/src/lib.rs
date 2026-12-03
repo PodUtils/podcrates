@@ -47,7 +47,6 @@ pub mod jobs;
 mod json_schema;
 pub mod names;
 pub mod policy;
-mod prefixed;
 pub mod replace;
 #[cfg(test)]
 mod schemas;

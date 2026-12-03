@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use pod_core::{BoxFuture, BoxedIo, Class, Failure, Stage};
+use pod_core::{BoxFuture, BoxedIo, Class, Failure, Prefixed, Stage};
 use pod_proxy::http::request::refusal;
 use pod_proxy::http::{Body, Request};
 use rustls::crypto::CryptoProvider;
@@ -21,7 +21,6 @@ use zeroize::Zeroizing;
 
 use crate::inner::{Out, Outgoing, Pairs, Refused, check, encoded, out_of, request_head};
 use crate::policy::PATH_NEEDS_TLS_END;
-use crate::prefixed::Prefixed;
 use crate::replace::Replace;
 use crate::target::Host;
 use crate::tunnel::{Splice, Tunnel, TunnelEnd};

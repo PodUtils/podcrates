@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/reverse/sshd.rs b/crates/pod-relay/src/reverse/sshd.rs
+--- a/crates/pod-relay/src/reverse/sshd.rs
++++ b/crates/pod-relay/src/reverse/sshd.rs
+@@ -114,7 +114,7 @@
+ ) -> Result<(String, Prefixed<S>), NotSshd> {
+     let mut seen = Vec::new();
+     match tokio::time::timeout(limit, read_version_line(&mut stream, &mut seen)).await {
+-        Ok(Ok(line)) => Ok((line, Prefixed::new(seen, stream))),
++        Ok(Ok(line)) => Ok((line, Prefixed::new(Vec::new(), stream))),
+         Ok(Err(why)) => Err(why),
+         Err(_) => Err(unjudged(&seen, End::Limit(limit))),
+     }

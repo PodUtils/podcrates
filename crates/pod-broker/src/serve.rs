@@ -14,7 +14,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use base64::Engine as _;
-use pod_core::{BoxedIo, Class, Failure, Stage, Target};
+use pod_core::{BoxedIo, Class, Failure, Prefixed, Stage, Target};
 use pod_proxy::http::request::{Request, established, read_request, refusal as refusal_bytes};
 use tokio::io::AsyncWriteExt;
 use tokio::time::Instant;
@@ -26,7 +26,6 @@ use crate::deny::{DenyList, check_port};
 use crate::forward::{exchange, head, request_framing};
 use crate::jobs::Lease;
 use crate::policy::{PATH_NEEDS_TLS_END, Verdict};
-use crate::prefixed::Prefixed;
 use crate::target::{Authority, Host, HttpTarget, parse_absolute, parse_authority};
 use crate::tunnel::{Counts, Report, Tunnel};
 
