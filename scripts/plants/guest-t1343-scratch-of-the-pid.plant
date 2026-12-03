@@ -1,0 +1,9 @@
+# pod-guest: the per-run directory takes a name of the pid and takes a
+# directory that is there, so two processes of one pid in two PID
+# namespaces share a QMP socket (T-1343). The test of the per-run
+# directory must fail.
+ENTRY=T-1343
+GROUP=guest
+EXPECT='test tests::a_scratch_directory_is_new_for_each_run_and_closed_to_others \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- tests::a_scratch_directory_is_new_for_each_run_and_closed_to_others'
+LIMIT=1800
