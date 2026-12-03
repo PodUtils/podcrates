@@ -11380,7 +11380,7 @@ builds the Go and tpm2-openssl parts, which this change does not touch).
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11402,3 +11402,18 @@ builds the Go and tpm2-openssl parts, which this change does not touch).
 ```sh
 cargo test -p pod-unit --all-features
 ```
+
+## Done
+
+2026-12-03, commit ac09680. `install_system::need_admin` says "run it as
+root (such as with sudo)" on each platform but Windows, and "run it as an
+administrator" on Windows. `install::probe` and `install::probe_system`
+run `launchctl` on `target_os = "macos"` alone, so its fault is not in the
+reasons of a probe on Linux (`probe_system` had the same defect: fixed in
+place). Test: `the_root_check_and_the_probes_name_only_this_platform` in
+`crates/pod-unit/tests/install_system.rs`; it and the adapted
+`a_missing_program_is_said_in_the_words_of_the_system_alone` and
+`a_form_of_the_user_alone_is_refused_for_the_system_and_a_probe_finds_the_manager`
+failed on the code before the fix. `cargo test -p pod-unit --all-features`:
+64 passed. Clippy with `-D warnings`: clean on Linux. Not run here: the
+builds of Windows and macOS (CI runs them).
