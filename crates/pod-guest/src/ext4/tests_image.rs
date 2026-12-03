@@ -16,7 +16,7 @@ const DEBUGFS: &str = "/usr/sbin/debugfs";
 const E2FSCK: &str = "/usr/sbin/e2fsck";
 
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("pod-guest-ext4-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("pod-guest-ext4-image-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir(&d).unwrap();
     d

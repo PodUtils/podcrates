@@ -269,7 +269,7 @@ fn root_empty_and_tmp_workdirs_pass() {
 /// rather than resolving onto the host.
 #[test]
 fn a_file_and_an_escape_are_no_workdir() {
-    let dir = std::env::temp_dir().join(format!("pod-enter-workdir-file-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("pod-enter-workdir-escape-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("tmp")).unwrap();
     std::fs::write(dir.join("file"), b"x").unwrap();
