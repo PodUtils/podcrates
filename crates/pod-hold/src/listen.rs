@@ -97,16 +97,12 @@ impl Listener {
             }
             return Taken::Idle;
         }
-        let mut req = SeccompNotif::default();
-        // SAFETY: `req` is a valid `struct seccomp_notif`.
-        let r = unsafe { libc::ioctl(lfd, SECCOMP_IOCTL_NOTIF_RECV as _, &mut req) };
-        if r < 0 {
-            return match std::io::Error::last_os_error().raw_os_error() {
-                // ENOENT: the task left the call before it was read.
-                Some(libc::EAGAIN) | Some(libc::EINTR) | Some(libc::ENOENT) => Taken::Again,
-                _ => Taken::Ended,
-            };
-        }
+        let req = match receive(lfd) {
+            Ok(req) => req,
+            // ENOENT: the task left the call before it was read.
+            Err(libc::EAGAIN | libc::EINTR | libc::ENOENT) => return Taken::Again,
+            Err(_) => return Taken::Ended,
+        };
         // Open the memory of the task that made this call, for each call. A
         // forked grandchild has a different pid.
         let memory = Memory::open(req.pid, self.access);
@@ -125,6 +121,19 @@ enum Taken {
     Again,
     Idle,
     Ended,
+}
+
+/// Take one pending notification of `lfd` (`SECCOMP_IOCTL_NOTIF_RECV`), or
+/// the errno of the ioctl. The ioctl waits when no call is pending, also on
+/// an `O_NONBLOCK` descriptor: call it after poll(2) gives `POLLIN`.
+pub(crate) fn receive(lfd: RawFd) -> Result<SeccompNotif, i32> {
+    let mut req = SeccompNotif::default();
+    // SAFETY: `req` is a valid `struct seccomp_notif`.
+    let r = unsafe { libc::ioctl(lfd, SECCOMP_IOCTL_NOTIF_RECV as _, &mut req) };
+    if r < 0 {
+        return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(libc::EIO));
+    }
+    Ok(req)
 }
 
 /// True when no task uses the filter of the notification descriptor `lfd`

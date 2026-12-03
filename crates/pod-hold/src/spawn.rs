@@ -8,17 +8,19 @@
 //! allocates nothing between the `fork` and the `execve`.
 
 use std::ffi::{CString, OsStr};
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use pod_core::{Class, Failure};
-use pod_hostprobe::sys::Errno;
+use pod_hostprobe::sys::{self, Errno};
 
 use crate::failure;
 use crate::filter::{Calls, install};
 use crate::level::Hold;
+use crate::listen::receive;
+use crate::reply::{id_valid, proceed, respond};
 
 /// The search path when the caller gives none (the default of `execvp`).
 pub const DEFAULT_PATH: &str = "/usr/local/bin:/usr/bin:/bin";
@@ -121,8 +123,17 @@ pub struct Started {
 }
 
 /// Start `program` under the filter of `calls`. A failed `execve` is a
-/// failure with its errno and the class of the errno.
+/// failure with its errno and the class of the errno. Until the `execve`,
+/// `start` answers each stopped call of the child itself: the kernel runs
+/// `close`, and each other call fails with `EPERM`.
 pub fn start(program: Program, calls: &Calls) -> Result<Started, Failure> {
+    launch(program, calls, None)
+}
+
+/// [`start`] with a function that the child calls before its `execve`: a
+/// test stands in for an emulator of `execve` with it. The function makes
+/// only async-signal-safe calls.
+fn launch(program: Program, calls: &Calls, before_exec: Option<fn()>) -> Result<Started, Failure> {
     let calls = calls.clone();
     let count = calls.numbers().len();
     // A good execve closes the end of the child (FD_CLOEXEC): the parent
@@ -141,8 +152,10 @@ pub fn start(program: Program, calls: &Calls) -> Result<Started, Failure> {
             let envp: Vec<*const libc::c_char> =
                 program.env.iter().map(|c| c.as_ptr()).chain(std::iter::once(std::ptr::null())).collect();
             let listener = install(&calls)?;
-            // SAFETY: the child calls only execve, write and _exit, which
-            // are async-signal-safe; the filter stops none of them.
+            let lfd = listener.as_raw_fd() as u64;
+            // SAFETY: the child calls only close_range, execve, write and
+            // _exit, which are async-signal-safe; the filter stops none of
+            // them.
             let pid = unsafe { libc::fork() };
             if pid < 0 {
                 return Ok((listener, Err(failure::last_os("fork"))));
@@ -151,6 +164,14 @@ pub fn start(program: Program, calls: &Calls) -> Result<Started, Failure> {
                 // SAFETY: the pointers live until execve; the arrays end
                 // with a null pointer.
                 unsafe {
+                    // The copy of the listener in the child keeps the filter
+                    // alive: a child whose parent dies would wait for ever
+                    // in a stopped call. `close` is stopped; `close_range`
+                    // is not. Before Linux 5.9 the execve closes it.
+                    let _ = sys::sys(sys::SYS_CLOSE_RANGE, [lfd, lfd, 0, 0, 0, 0]);
+                    if let Some(before_exec) = before_exec {
+                        before_exec();
+                    }
                     libc::execve(program.path.as_ptr(), argv.as_ptr(), envp.as_ptr());
                     let errno = (*libc::__errno_location()).to_ne_bytes();
                     libc::write(child_end, errno.as_ptr().cast(), errno.len());
@@ -163,7 +184,7 @@ pub fn start(program: Program, calls: &Calls) -> Result<Started, Failure> {
     let (listener, pid) = helper.join().map_err(|_| failure::host(Class::Unavailable, "the filter thread died"))??;
     drop(write_end);
     let pid = pid?;
-    if let Some(errno) = exec_errno(&read_end) {
+    if let Some(errno) = exec_errno_answered(&read_end, listener.as_raw_fd()) {
         // SAFETY: waitpid of the child of this fork, which ends now.
         unsafe { libc::waitpid(pid, std::ptr::null_mut(), 0) };
         let what = format!("the program {path:?} could not be started: execve: {}", Errno(errno).name());
@@ -181,6 +202,65 @@ fn cloexec_pipe() -> Result<(OwnedFd, OwnedFd), Failure> {
     }
     // SAFETY: two new descriptors that nothing else owns.
     Ok(unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) })
+}
+
+/// The errno that the child wrote, or `None` at the end of the pipe (a good
+/// `execve`). The filter stops calls of the child also before its `execve`
+/// (an emulator of `execve`, as podvm's handler of Syscall User Dispatch,
+/// closes a descriptor first), and the caller reads the listener only after
+/// [`start`]: this wait answers each of them ([`answer_before_exec`]).
+fn exec_errno_answered(read_end: &OwnedFd, lfd: RawFd) -> Option<i32> {
+    let mut fds = [
+        libc::pollfd { fd: read_end.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+        libc::pollfd { fd: lfd, events: libc::POLLIN, revents: 0 },
+    ];
+    loop {
+        // SAFETY: two pollfd of this frame; no time limit.
+        let r = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, -1) };
+        if r < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            return exec_errno(read_end);
+        }
+        // The pipe first: it ends at the execve, and each call after it is
+        // a call of the program, for the caller. A stopped child cannot
+        // reach its execve, so a pending call with an open pipe comes
+        // before the execve.
+        if fds[0].revents != 0 {
+            return exec_errno(read_end);
+        }
+        if fds[1].revents & libc::POLLIN != 0 {
+            if !answer_before_exec(lfd) {
+                fds[1].fd = -1;
+            }
+        } else if fds[1].revents != 0 {
+            // POLLHUP, POLLERR or POLLNVAL: no more calls to answer.
+            fds[1].fd = -1;
+        }
+    }
+}
+
+/// Answer one stopped call of the child before its `execve`: the kernel
+/// runs `close`; each other call fails with `EPERM`, so no socket gets past
+/// the hold before the program runs. False when the listener fails.
+fn answer_before_exec(lfd: RawFd) -> bool {
+    let req = match receive(lfd) {
+        Ok(req) => req,
+        // ENOENT: the task left the call before it was read.
+        Err(libc::EAGAIN | libc::EINTR | libc::ENOENT) => return true,
+        Err(_) => return false,
+    };
+    if !id_valid(lfd, req.id) {
+        return true;
+    }
+    // A failed answer leaves no other step: the child stays in its call.
+    let _ = if libc::c_long::from(req.data.nr) == libc::SYS_close {
+        proceed(lfd, req.id)
+    } else {
+        respond(lfd, req.id, -1, libc::EPERM)
+    };
+    true
 }
 
 /// The errno that the child wrote, or `None` at the end of the pipe (a good
@@ -202,34 +282,4 @@ fn exec_errno(read_end: &OwnedFd) -> Option<i32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_name_is_found_in_the_path_of_the_caller() {
-        let dir = std::env::temp_dir().join(format!("pod-hold-resolve-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let tool = dir.join("tool");
-        std::fs::write(&tool, "#!/bin/sh\n").unwrap();
-        let plain = dir.join("plain");
-        std::fs::write(&plain, "").unwrap();
-        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let path = std::env::join_paths(["/nonexistent".into(), dir.clone()]).unwrap();
-        assert_eq!(resolve("tool", Some(&path)).unwrap(), tool);
-        assert_eq!(resolve("plain", Some(&path)).unwrap_err().class, Class::NotFound, "not executable");
-        // A path with a `/` is checked as a bare name is.
-        let shown = |p: &Path| p.to_str().unwrap().to_owned();
-        assert_eq!(resolve(&shown(&tool), None).unwrap(), tool);
-        assert_eq!(resolve(&shown(&plain), None).unwrap_err().class, Class::Permission, "no execute bit");
-        assert_eq!(resolve(&shown(&dir), None).unwrap_err().class, Class::Permission, "a directory");
-        assert_eq!(resolve("./x/y", Some(&path)).unwrap_err().class, Class::NotFound);
-        assert_eq!(resolve("absent", None).unwrap_err().class, Class::NotFound);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn a_nul_byte_is_a_usage_failure() {
-        let e = Program::new(Path::new("/bin/true"), &["true", "a\0b"], &[] as &[&str]).unwrap_err();
-        assert_eq!(e.class, Class::Usage);
-    }
-}
+mod tests;

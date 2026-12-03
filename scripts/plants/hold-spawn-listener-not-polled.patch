@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hold/src/spawn.rs b/crates/pod-hold/src/spawn.rs
+index e1068009..bdd839c3 100644
+--- a/crates/pod-hold/src/spawn.rs
++++ b/crates/pod-hold/src/spawn.rs
+@@ -212,7 +212,7 @@ fn cloexec_pipe() -> Result<(OwnedFd, OwnedFd), Failure> {
+ fn exec_errno_answered(read_end: &OwnedFd, lfd: RawFd) -> Option<i32> {
+     let mut fds = [
+         libc::pollfd { fd: read_end.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+-        libc::pollfd { fd: lfd, events: libc::POLLIN, revents: 0 },
++        libc::pollfd { fd: lfd, events: 0, revents: 0 },
+     ];
+     loop {
+         // SAFETY: two pollfd of this frame; no time limit.

@@ -14419,7 +14419,7 @@ pod-cover --all-features`: 34 passed. Clippy with `-D warnings`: clean.
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14433,7 +14433,7 @@ The ask: while `spawn::start` waits for the exec, poll the exec pipe and the lis
 
 ## Premise
 
-- Read: the ask; `crates/pod-hold/src/spawn.rs` and `crates/pod-hold/src/filter.rs`. `crates/pod-hold/src/spawn.rs:166` says "if let Some(errno) = exec_errno(&read_end) {": the read of the pipe comes before `Ok(Started { listener, .. })`, and no thread reads the listener in that time. `crates/pod-hold/src/filter.rs:48` says "libc::SYS_close,": `close` is a stopped call of `Calls::sockets`. The exec pipe came with T-1125.
+- Read: the ask; `crates/pod-hold/src/spawn.rs` and `crates/pod-hold/src/filter.rs`. In `crates/pod-hold/src/spawn.rs`, line 166 at `35c60fc2` said "if let Some(errno) = exec_errno(&read_end) {": the read of the pipe comes before `Ok(Started { listener, .. })`, and no thread reads the listener in that time. `crates/pod-hold/src/filter.rs:48` says "libc::SYS_close,": `close` is a stopped call of `Calls::sockets`. The exec pipe came with T-1125.
 - Not measured: the deadlock on this host (it needs podvm's dispatch, or a child that calls `close` before its `execve`).
 
 ## Approach
@@ -14447,6 +14447,29 @@ The ask: while `spawn::start` waits for the exec, poll the exec pipe and the lis
 ```sh
 cargo test -p pod-hold --all-features spawn
 ```
+
+The plant `hold-spawn-listener-not-polled` is caught.
+
+## Done
+
+2026-12-03, commit a7db7a37. `spawn::start` polls the exec pipe and the
+listener together until the `execve` ends (`exec_errno_answered`). It
+answers each stopped call of the child before the `execve`: the kernel
+runs `close` (`SECCOMP_USER_NOTIF_FLAG_CONTINUE`), each other call fails
+with `EPERM`, after a check of the id (`SECCOMP_IOCTL_NOTIF_ID_VALID`).
+The pipe comes first: a call after its end is a call of the program, for
+the caller. The child closes its copy of the listener with `close_range`
+(not a stopped call): a child whose parent dies in the wait gets `ENOSYS`
+and does not wait for ever. `listen::receive` is the one
+`SECCOMP_IOCTL_NOTIF_RECV` of the crate. Test:
+`spawn::tests::spawn_answers_each_stopped_call_of_the_child_before_its_execve`
+(a stand-in for an emulator of `execve` closes a descriptor and opens a
+socket, then runs `/bin/true`; a time limit of 20 s). Before the fix it
+failed by its time limit; after it, `cargo test -p pod-hold --all-features
+spawn`: 3 passed in the unit tests, and each test of `tests/hold.rs` and
+`tests/veth.rs` passed (as root on Linux 6.18, with a seccomp listener).
+The plant `hold-spawn-listener-not-polled` is caught (FAILED by the time
+limit).
 
 # T-2044: The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1)
 

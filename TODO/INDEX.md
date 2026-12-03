@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1298 entries: 219 open, 34 partial, 9 blocked, 1036 done.**
+**1298 entries: 218 open, 34 partial, 9 blocked, 1037 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 14 | 12 | 0 | 289 | 315 |
+| P1 | 13 | 12 | 0 | 290 | 315 |
 | P2 | 99 | 10 | 6 | 546 | 661 |
 | P3 | 106 | 12 | 3 | 199 | 320 |
-| **All** | 219 | 34 | 9 | 1036 | 1298 |
+| **All** | 218 | 34 | 9 | 1037 | 1298 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1292,7 +1292,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1977](upkeep.md) | P1 | L | M5 | feature | partial | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
 | [T-1979](upkeep.md) | P1 | S | M5 | defect | done | `pod-enter`: two unit tests share one scratch directory, and `ci` fails at random |
 | [T-2030](roads.md) | P3 | M | M4 | feature | open | `pod-iroh`: QUIC datagrams beside the session's stream, named in the layer's features, when podssh's measure asks (PodUtils/podssh#387) |
-| [T-2040](relay.md) | P1 | S | M2 | defect | open | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
+| [T-2040](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
 | [T-2041](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: the deny list of addresses and names with no broker, with a mode that denies each IPv4-mapped and NAT64 net (PodUtils/podnet#816, ask 1) |
 | [T-2042](transport.md) | P1 | S | M1 | feature | done | `pod-proxy`: a check of each resolved address before the connect of a `Dialer` (PodUtils/podnet#816, ask 2) |
 | [T-2043](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4) |
