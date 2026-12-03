@@ -51,7 +51,9 @@ fi
 # The file creation mask of CI: a test of the mode of a file it makes
 # gives the same result here.
 umask 022
-log=${TMPDIR:-/tmp}/podcrates-check
+# One log directory for each checkout: the checks of two worktrees at one
+# time do not write into the logs of each other.
+log=${TMPDIR:-/tmp}/podcrates-check-$(pwd | cksum | cut -d ' ' -f 1)
 mkdir -p "$log"
 rc=0
 # The tree of the working copy (tracked and new files), with no change to
