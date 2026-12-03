@@ -2119,8 +2119,10 @@ of a relay that iroh marks with `is_protocol_incompatible`. Tests:
 `pod-cloudflare`, `pod-relay`, `pod-link` and `static-probe` with `-D
 warnings` passes; `python3 -I scripts/check-vendor.py` passes; `cargo tree
 -p pod-iroh -i iroh-relay -e normal` shows the fork 1.6.0. New plant
-`iroh-t1103-question-at-the-root`. Not run here: the tests of `pod-link`
-and `pod-relay` (they build noq 1.6 and pass clippy), and cargo deny (CI).
+`iroh-t1103-question-at-the-root`. `cargo test -p pod-link --all-features
+--test quic`: 11 passed. Not run here: the other tests of `pod-link` and
+the tests of `pod-relay` (they build noq 1.6 and pass clippy), and cargo
+deny (CI).
 
 
 # T-1129: `pod-ws`: a refusal of the proxy from a dialer of the caller loses the stage Proxy, and its line names the target two times (PodUtils/podnet#707, ask 5)
