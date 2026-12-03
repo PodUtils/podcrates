@@ -9,10 +9,12 @@
 //! address, and this host needs no DNS: the proxy resolves the name. A
 //! `socks5://` proxy and the direct path ask the caller's resolver
 //! ([`pod_core::Resolve`]) for the addresses. Each choice of a proxy is one
-//! decision `egress` of the caller's [`Observer`].
+//! decision `egress` of the caller's [`Observer`]. The caller's
+//! [`Screen`] ([`Dialer::with_screen`]) checks each address before the
+//! connect ([`crate::screen`]).
 
 use std::fmt;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -27,6 +29,7 @@ use crate::host::{authority, check_name};
 use crate::mptcp::Multipath;
 use crate::proxy::{Proxy, ProxyKind};
 use crate::race::{Leg, connect_race, race};
+use crate::screen::Screen;
 use crate::stream::Stream;
 use crate::tls_hop::ProxyTls;
 use crate::write_limit::WriteLimit;
@@ -108,6 +111,8 @@ pub struct Dialer {
     /// The TLS of an `https://` proxy; `None`: such a proxy is refused.
     proxy_tls: Option<ProxyTls>,
     observer: Arc<dyn Observer>,
+    /// The check of each address of a target; `None`: each is allowed.
+    screen: Option<Arc<dyn Screen>>,
 }
 
 impl fmt::Debug for Dialer {
@@ -117,6 +122,7 @@ impl fmt::Debug for Dialer {
             .field("resolve", &self.resolve.label())
             .field("proxy_resolve", &self.proxy_resolve.as_ref().map(|r| r.label()))
             .field("proxy_tls", &self.proxy_tls)
+            .field("screen", &self.screen.is_some())
             .finish()
     }
 }
@@ -125,7 +131,8 @@ impl Dialer {
     /// A dialer with `settings`, which asks `resolve` for the addresses of
     /// a direct connection and for the pins of a name.
     pub fn new(settings: Settings, resolve: Arc<dyn Resolve>) -> Dialer {
-        Dialer { settings, resolve, proxy_resolve: None, proxy_tls: None, observer: Arc::new(NoObserver) }
+        let observer = Arc::new(NoObserver);
+        Dialer { settings, resolve, proxy_resolve: None, proxy_tls: None, observer, screen: None }
     }
 
     /// The TLS of an `https://` proxy: the caller's context (its provider,
@@ -154,6 +161,19 @@ impl Dialer {
     /// the word of the proxy (`http`, `https`, `socks5`, `unix`, `exec`).
     pub fn with_observer(mut self, observer: Arc<dyn Observer>) -> Dialer {
         self.observer = observer;
+        self
+    }
+
+    /// The check of each address before the connect: an address that
+    /// `screen` denies is not dialed, and when it denies each address of a
+    /// target, the dial fails with [`DialError::Denied`] (the class
+    /// `policy`, the stage `dns`). The direct path and `socks5://` check each
+    /// address that the resolver gives, of each source; an address that the
+    /// caller gives as the target is checked on each path. A name that a
+    /// proxy resolves (HTTP, HTTPS, `socks5h://`) is not checked: the proxy's
+    /// rules hold for it. The proxy's own host is not checked.
+    pub fn with_screen(mut self, screen: Arc<dyn Screen>) -> Dialer {
+        self.screen = Some(screen);
         self
     }
 
@@ -245,6 +265,7 @@ impl Dialer {
             deadline,
             budget,
             proxy_tls: self.proxy_tls.as_ref(),
+            screen: self.screen.as_deref(),
         }
     }
 
@@ -261,6 +282,11 @@ impl Dialer {
         budget: Duration,
     ) -> Result<(Stream, Multipath), DialError> {
         check_name(host)?;
+        // An address target reaches the proxy as it is: it is checked here,
+        // on each path.
+        if let Ok(ip) = host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>() {
+            crate::screen::allowed(self.screen.as_deref(), host, vec![SocketAddr::new(ip, port)])?;
+        }
         let (proxy, outcome) = self.decide(scheme, host, Some(port));
         self.observer.decision("egress", outcome);
         let proxy = proxy.map_err(DialError::BadProxy)?;
@@ -379,8 +405,8 @@ impl Dial for Dialer {
             self.observer.decision("egress", outcome);
             let budget = deadline.saturating_duration_since(Instant::now());
             let target = authority(host, addrs[0].port());
-            let (stream, how, _) =
-                race(self.leg(deadline, budget), &target, addrs.to_vec(), deadline, &self.ask()).await?;
+            let addrs = crate::screen::allowed(self.screen.as_deref(), host, addrs.to_vec())?;
+            let (stream, how, _) = race(self.leg(deadline, budget), &target, addrs, deadline, &self.ask()).await?;
             tracing::debug!(%target, %how, "connected");
             Ok(self.connected(self.tuned(Stream::Tcp(stream))))
         })
