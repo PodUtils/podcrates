@@ -5276,7 +5276,7 @@ there. Test: `scripts/agent/check.sh` (step `shellcheck`).
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5300,6 +5300,10 @@ cargo test -p pod-core --all-features http1
 cargo test -p pod-proxy --all-features http
 ```
 
+## Done
+
+2026-12-03, commit `7d664fe7`. `Exact::push` checks the length first: a byte that makes the head longer than `max` is refused, also when it ends the head. A head of `max` bytes, its empty line with them, is taken. `read_head_exact` (sync) and `pod_proxy::http::read_head_exact` (async) use `Exact::push`, so they have the same bound. The README of `pod-core` gives the bound. Test: `http1::tests::a_head_of_its_limit_is_taken_and_one_byte_more_is_not` (heads of `max - 1`, `max` and `max + 1` bytes for `Exact` and `read_head_exact`). Plant: the test fails on the old order (end first), as the ask says: `Exact`, 65 bytes, taken. podnet changes the row of its test: 16384 bytes are taken, 16385 bytes are refused.
+
 # T-1972: `pod-core`: one refusal of a proxy is named two times in `Failure::chain` (PodUtils/podnet#865)
 
 **Source:** PodUtils/podnet#865 (COORD-164 of podnet, podnet@T-702; author COLLABORATOR).
@@ -5307,7 +5311,7 @@ cargo test -p pod-proxy --all-features http
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5329,3 +5333,7 @@ A dialer that gives a `Failure` in its own words, with `DialError::ProxyRefused`
 cargo test -p pod-core --all-features failure
 cargo test -p pod-ws --all-features
 ```
+
+## Done
+
+2026-12-03, commit `65156019`. `Failure::said(stage, class, text, cause)` is a failure whose text says its cause in its own words. `chain_of` (and `Failure::chain`) does not name the direct cause of such a failure; the causes of that cause are named as usual. The typed cause stays as the direct source, so `pod-ws` `way::dial_error` and `pod-cloudflare` `fail::find` find the `DialError`. The call is C1095. A dialer of podnet gives its refusal with `Failure::said`, and podnet can drop the stopgap of `exit::tidy`. `joined` (the line of anyhow's `{:#}`) has no check, as before. Test: `failure::tests::a_cause_said_in_other_words_is_named_once`. Plant: with the mark not read in `chain_of`, the test fails with the doubled text of the ask.

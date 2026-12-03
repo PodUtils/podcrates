@@ -239,3 +239,27 @@ fn a_head_is_read_to_its_empty_line_and_no_further() {
         (io::ErrorKind::InvalidData, "no end of headers within 64 bytes".into())
     );
 }
+
+/// A head of `max` bytes is taken, its empty line with it; a head of
+/// `max + 1` bytes is refused, also when its last byte ends the head.
+#[test]
+fn a_head_of_its_limit_is_taken_and_one_byte_more_is_not() {
+    let max = 64;
+    let head = |len: usize| {
+        let mut h = b"HTTP/1.1 200 OK\r\nX: ".to_vec();
+        h.resize(len - 4, b'y');
+        h.extend_from_slice(b"\r\n\r\n");
+        h
+    };
+    for (len, taken) in [(max - 1, true), (max, true), (max + 1, false)] {
+        let bytes = head(len);
+        let mut exact = Exact::new(max);
+        let pushed: io::Result<Vec<bool>> = bytes.iter().map(|b| exact.push(*b)).collect();
+        assert_eq!(pushed.is_ok_and(|p| p.last() == Some(&true)), taken, "Exact, {len} bytes");
+        let read = read_head_exact(&mut &bytes[..], max);
+        match read {
+            Ok(got) => assert!(taken && got == bytes, "read_head_exact, {len} bytes"),
+            Err(e) => assert!(!taken && e.kind() == io::ErrorKind::InvalidData, "read_head_exact, {len} bytes: {e}"),
+        }
+    }
+}
