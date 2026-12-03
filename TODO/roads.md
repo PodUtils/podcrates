@@ -3109,3 +3109,65 @@ podssh wants keys and screen frames as QUIC datagrams (RFC 9221) on the iroh roa
 ```sh
 cargo test -p pod-iroh --all-features lossy
 ```
+
+# T-2106: `pod-wormhole` and the code pairing of `pod-relay`: an ML-KEM-768 exchange under the SPAKE2 key, so a recorded mailbox gives no secret (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Classical SPAKE2 transcript can be harvested and cracked via quantum/AI discrete-log + offline dictionary attack"; "for PodUtils-to-PodUtils pairing (`pod-relay` code), add a v2 pairing mode". The phases of the code pairing carry the operator's part of a pair across a public mailbox.
+
+## Premise
+
+- Read: `crates/pod-wormhole/src/wormhole.rs` (SPAKE2 over the Ed25519 group, XSalsa20-Poly1305 phases); `crates/pod-relay/src/code/mod.rs` and `crates/pod-relay/src/code/exchange.rs` (the phases move the operator's part, the node's key and the operator's key; a version phase names podssh's pairing). The SPAKE2 of magic-wormhole is fixed by its protocol; the exchange of `pod-relay` is ours.
+- Not measured: the time of the extra phase over a mailbox.
+
+## Approach
+
+1. After SPAKE2, the giver sends an ML-KEM-768 encapsulation key in a sealed phase, and the taker the ciphertext; the key of the next phases is HKDF over the SPAKE2 key and the ML-KEM secret. The key confirmation of SPAKE2 covers both phases, so an active attacker needs the code at the time.
+2. A passive recorder who later breaks SPAKE2 and guesses the code gets the SPAKE2 key and not the ML-KEM secret: the operator's part stays secret.
+3. The version phase names the new exchange; the plain magic-wormhole of other applications keeps SPAKE2 alone.
+4. Tests: a transcript with the SPAKE2 key given to the test does not open the operator's part.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features code
+cargo test -p pod-wormhole --all-features
+```
+
+# T-2117: Each road with a classical protocol carries `pod-e2e`: a test for each road, and the list in the inventory (GitHub #294)
+
+**Source:** GitHub #294 (author COLLABORATOR), with T-1977.
+**Category:** chore
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+#294: "Enforce `pod-e2e` v2 inside all 5 carriers so classical carrier compromise/harvest never exposes PodUtils payloads"; "For non-PQ egress protocols (Shadowsocks/VMess/raw relays), always layer `pod-e2e` v2 inside." The protocols of DERP, Tor, gsocket, iroh, magic-wormhole, the dev tunnels and the egress roads stay classical.
+
+## Premise
+
+- Read: `crates/pod-derp/src/key.rs` (NaCl box), `crates/pod-tor/src/onion.rs` (Arti), `crates/pod-gsr/src/lib.rs` (TLS-SRP through OpenSSL), `crates/pod-egress/src/lib.rs` (the roads of other products), `crates/pod-devtunnel/src/ssh.rs` (russh). `docs/research/post-quantum.md`, table 1, marks each one `classical, external`.
+- Not read: which roads of podssh and podnet carry `pod-e2e` and which carry plain data (a forward of a port to a third party carries the data of the user, not of PodUtils).
+
+## Approach
+
+1. For each road of `pod-relay` and `pod-link`: a test that the bytes on the carrier are records of `pod-e2e` (no plaintext of a known payload on the carrier).
+2. Each road that cannot carry `pod-e2e` (a forward to a server of another party) is a row of the inventory with the reason.
+3. A COORD part of T-2108 asks podssh and podnet to say the same of their roads.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features e2e_on_each_road
+```

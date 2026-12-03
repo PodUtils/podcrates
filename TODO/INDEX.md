@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1243 entries: 181 open, 32 partial, 8 blocked, 1022 done.**
+**1267 entries: 202 open, 34 partial, 9 blocked, 1022 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 7 | 10 | 0 | 286 | 303 |
-| P2 | 84 | 10 | 5 | 536 | 635 |
-| P3 | 90 | 12 | 3 | 198 | 303 |
-| **All** | 181 | 32 | 8 | 1022 | 1243 |
+| P1 | 14 | 12 | 0 | 286 | 312 |
+| P2 | 93 | 10 | 6 | 536 | 645 |
+| P3 | 95 | 12 | 3 | 198 | 308 |
+| **All** | 202 | 34 | 9 | 1022 | 1267 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1289,4 +1289,28 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1974](relay.md) | P2 | S | M2 | defect | open | `pod-cover`: the cover script skips an unknown key, and its faults do not name their key (PodUtils/podnet#867) |
 | [T-1975](roads.md) | P2 | M | M4 | feature | open | `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387) |
 | [T-1976](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
-| [T-1977](upkeep.md) | P1 | L | M5 | feature | open | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
+| [T-1977](upkeep.md) | P1 | L | M5 | feature | partial | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
+| [T-2100](transport.md) | P1 | M | M1 | feature | open | `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294) |
+| [T-2101](transport.md) | P1 | S | M1 | feature | open | `pod-tls`: a function that puts X25519MLKEM768 first in any provider, a kept hint that does not put a classical group first, and the name of the group taken (GitHub #294) |
+| [T-2102](relay.md) | P1 | M | M2 | feature | open | `pod-quic` and `pod-cloudflare`: QUIC handshakes with X25519MLKEM768 (GitHub #294) |
+| [T-2103](upkeep.md) | P1 | M | M5 | chore | partial | The post-quantum inventory and a check that fails on a new classical-only key exchange (GitHub #294) |
+| [T-2104](relay.md) | P1 | L | M2 | feature | open | `pod-e2e` wire 2: a hybrid ML-KEM-768 and X25519 handshake, with an optional 256-bit PSK (GitHub #294) |
+| [T-2105](relay.md) | P1 | M | M2 | feature | open | `pod-session`: the resume secret from a hybrid ML-KEM-768 and X25519 exchange (GitHub #294) |
+| [T-2106](roads.md) | P1 | M | M4 | feature | open | `pod-wormhole` and the code pairing of `pod-relay`: an ML-KEM-768 exchange under the SPAKE2 key, so a recorded mailbox gives no secret (GitHub #294) |
+| [T-2107](relay.md) | P1 | M | M2 | feature | open | `pod-wg`: a preshared key from an ML-KEM-768 exchange, rotated at each rekey, between two ends of PodUtils (GitHub #294) |
+| [T-2108](upkeep.md) | P1 | S | M5 | chore | open | A COORD issue to all: the post-quantum work of the other repositories of PodUtils (GitHub #294) |
+| [T-2109](transport.md) | P2 | M | M1 | feature | open | `pod-identity` v2: a hybrid Ed25519 and ML-DSA-65 identity from the same seed (GitHub #294) |
+| [T-2110](relay.md) | P2 | M | M2 | feature | open | `pod-e2e` wire 2: the hybrid proof of each end (Ed25519 and ML-DSA-65) (GitHub #294) |
+| [T-2111](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: grants and bearers with a hybrid signature (GitHub #294) |
+| [T-2112](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the check of a post-quantum co-signature of `SHA256SUMS` beside the Sigstore bundle (GitHub #294) |
+| [T-2113](upkeep.md) | P2 | S | M5 | release | blocked | The release job signs `SHA256SUMS` with the post-quantum root key (GitHub #294) |
+| [T-2114](transport.md) | P2 | S | M1 | feature | open | `pod-tls`: the TLS 1.3 suite ChaCha20-Poly1305 in the pure provider and its QUIC header protection (GitHub #294) |
+| [T-2115](transport.md) | P2 | M | M1 | feature | open | `pod-tls::peer` and `pod-cover`: a hybrid proof of the key of each end (GitHub #294) |
+| [T-2116](upkeep.md) | P2 | S | M5 | feature | open | `pod-offline`: hybrid signatures of the discovery, the bundles and the log (GitHub #294) |
+| [T-2117](roads.md) | P2 | M | M4 | chore | open | Each road with a classical protocol carries `pod-e2e`: a test for each road, and the list in the inventory (GitHub #294) |
+| [T-2118](fleet.md) | P2 | M | M8 | feature | open | `pod-tpm`: seal a 32-byte seed under a PCR policy (GitHub #294) |
+| [T-2119](relay.md) | P3 | S | M2 | defect | open | russh 0.65.4 does not wipe the hybrid secret of `mlkem768x25519-sha256` (`pod-devtunnel`, `pod-services-watch`) (GitHub #294) |
+| [T-2120](relay.md) | P3 | S | M2 | measurement | open | `pod-wg`: ChaCha20-Poly1305 of RustCrypto in place of ring (call C8) (GitHub #294) |
+| [T-2121](transport.md) | P3 | S | M1 | feature | open | `pod-tls`: the hybrid groups SecP256r1MLKEM768 and SecP384r1MLKEM1024 for servers that take NIST curves alone (GitHub #294) |
+| [T-2122](transport.md) | P3 | M | M1 | feature | open | `pod-tls` ECH: a post-quantum HPKE KEM (GitHub #294) |
+| [T-2123](fleet.md) | P3 | S | M8 | feature | open | `pod-acme` and `pod-broker`: keys of a type that can change, for ML-DSA certificates (GitHub #294) |
