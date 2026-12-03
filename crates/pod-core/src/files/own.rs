@@ -6,7 +6,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use super::temp::{new_named, random_part};
-use super::{MAX_FILE, closed, create_new_private, make_private_dir, open_no_follow};
+use super::secret::{open_no_follow, regular, too_large};
+use super::{MAX_FILE, closed, create_new_private, make_private_dir};
 
 /// What users other than the owner may do with a file that [`read_own`]
 /// reads.
@@ -67,25 +68,14 @@ fn open_own(path: &Path, others: Others, most: u64) -> Result<Option<std::fs::Fi
         }
         Ok(_) => {}
     }
+    // The open does not wait: a FIFO with no writer is refused at once.
     let file = open_no_follow(path).map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
-    let meta = file.metadata().map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
-    if !meta.is_file() {
-        return Err(format!("{shown} is not a regular file: name one (a process substitution, <(...), gives a pipe)"));
-    }
+    let meta = regular(path, &file)?;
     if meta.len() > most {
         return Err(too_large(path, most));
     }
     closed(path, &file, others)?;
     Ok(Some(file))
-}
-
-/// The line of a file past `most` bytes: a file of the cache's size, or
-/// one of a larger bound.
-fn too_large(path: &Path, most: u64) -> String {
-    match most {
-        MAX_FILE => format!("{} is larger than a file of the cache can be", path.display()),
-        _ => format!("{} holds more than {} KiB", path.display(), most >> 10),
-    }
 }
 
 /// Save `body` as the new private file `path`, whole or not at all, and never
