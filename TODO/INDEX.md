@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1298 entries: 220 open, 34 partial, 9 blocked, 1035 done.**
+**1298 entries: 219 open, 34 partial, 9 blocked, 1036 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 15 | 12 | 0 | 288 | 315 |
+| P1 | 14 | 12 | 0 | 289 | 315 |
 | P2 | 99 | 10 | 6 | 546 | 661 |
 | P3 | 106 | 12 | 3 | 199 | 320 |
-| **All** | 220 | 34 | 9 | 1035 | 1298 |
+| **All** | 219 | 34 | 9 | 1036 | 1298 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1294,7 +1294,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2030](roads.md) | P3 | M | M4 | feature | open | `pod-iroh`: QUIC datagrams beside the session's stream, named in the layer's features, when podssh's measure asks (PodUtils/podssh#387) |
 | [T-2040](relay.md) | P1 | S | M2 | defect | open | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
 | [T-2041](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: the deny list of addresses and names with no broker, with a mode that denies each IPv4-mapped and NAT64 net (PodUtils/podnet#816, ask 1) |
-| [T-2042](transport.md) | P1 | S | M1 | feature | open | `pod-proxy`: a check of each resolved address before the connect of a `Dialer` (PodUtils/podnet#816, ask 2) |
+| [T-2042](transport.md) | P1 | S | M1 | feature | done | `pod-proxy`: a check of each resolved address before the connect of a `Dialer` (PodUtils/podnet#816, ask 2) |
 | [T-2043](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4) |
 | [T-2044](relay.md) | P3 | M | M2 | feature | open | The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1) |
 | [T-2045](relay.md) | P3 | M | M2 | feature | open | The Syncthing Relay Protocol v1 codec of podnet's third-party road, with its stand-in (PodUtils/podnet#819, ask 2) |

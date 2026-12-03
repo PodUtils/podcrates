@@ -82,6 +82,7 @@ pub(crate) async fn connect(
         Err(Some(Step::Reply(ADDRESS_TYPE_NOT_SUPPORTED))) if matches!(target, Target::Name(_)) => {
             // The proxy takes no names: once more, with an address of ours.
             let addrs = leg.resolve.resolve(host, port, leg.deadline).await.map_err(|e| DialError::resolve(host, e))?;
+            let addrs = crate::screen::allowed(leg.screen, host, addrs)?;
             let addr = interleave(addrs).first().map(|a| a.ip()).ok_or_else(|| DialError::Resolve {
                 host: host.to_string(),
                 detail: "no address".into(),
@@ -164,8 +165,8 @@ async fn attempt(
     }
 }
 
-/// The first address of `name` by the caller's resolver, in the order of
-/// [`interleave`], for `socks5://`.
+/// The first address of `name` by the caller's resolver that the screen
+/// allows, in the order of [`interleave`], for `socks5://`.
 async fn resolve_here(leg: Leg<'_>, name: &str, port: u16) -> Result<IpAddr, DialError> {
     let resolved = |detail: String, cause: Option<TypedCause>| DialError::Resolve {
         host: name.to_string(),
@@ -176,6 +177,7 @@ async fn resolve_here(leg: Leg<'_>, name: &str, port: u16) -> Result<IpAddr, Dia
         let detail = e.chain();
         resolved(detail, e.into_root().1.map(TypedCause::from))
     })?;
+    let addrs = crate::screen::allowed(leg.screen, name, addrs)?;
     interleave(addrs).first().map(|a| a.ip()).ok_or_else(|| resolved("no address".into(), None))
 }
 

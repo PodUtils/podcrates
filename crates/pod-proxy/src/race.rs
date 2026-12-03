@@ -34,6 +34,9 @@ pub(crate) struct Leg<'a> {
     pub budget: Duration,
     /// The TLS of an `https://` proxy, when the caller gave one.
     pub proxy_tls: Option<&'a crate::tls_hop::ProxyTls>,
+    /// The caller's check of each address of the target; `None`: each is
+    /// allowed.
+    pub screen: Option<&'a dyn crate::Screen>,
 }
 
 /// Resolve and connect, with plain TCP: [`connect_race`].
@@ -70,14 +73,23 @@ pub(crate) async fn connect_race(
     let first = tokio::time::timeout_at(leg.deadline, leg.resolve.resolve_from(host, port, leg.deadline, None));
     let mut found: Found = first.await.map_err(|_| timed_out())?.map_err(resolve_error)?;
     let mut tried: Vec<SocketAddr> = Vec::new();
+    // Each address that the screen denied, of each source, for the words.
+    let mut denied = Vec::new();
     loop {
         if Instant::now() >= leg.deadline {
             return Err(timed_out());
         }
         let addrs: Vec<SocketAddr> = found.addrs.iter().copied().filter(|a| !tried.contains(a)).collect();
         tried.extend(addrs.iter().copied());
+        // A denied address does not go to the race: each one is checked.
+        let addrs = crate::screen::keep(leg.screen, addrs, &mut denied);
         let until = if found.more { leg.deadline.min(Instant::now() + SOURCE_WAIT) } else { leg.deadline };
-        match race(leg, &target, addrs, until, &ask).await {
+        let raced = if addrs.is_empty() && !denied.is_empty() {
+            Err(crate::screen::denied(host, &denied))
+        } else {
+            race(leg, &target, addrs, until, &ask).await
+        };
+        match raced {
             Ok((stream, how, _)) => {
                 if let Ok(peer) = stream.peer_addr() {
                     leg.resolve.note_dialed(host, peer, found.source);
@@ -250,6 +262,7 @@ pub async fn dial_addrs(addrs: &[SocketAddr], timeout: Duration) -> Result<(usiz
         deadline,
         budget: timeout,
         proxy_tls: None,
+        screen: None,
     };
     let target = match addrs {
         [one] => one.to_string(),

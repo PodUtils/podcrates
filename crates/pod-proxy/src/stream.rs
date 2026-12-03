@@ -181,7 +181,8 @@ async fn open_carrier(leg: Leg<'_>, proxy: &Proxy) -> Result<Stream, DialError> 
     match proxy.carrier() {
         Carrier::Tcp => {
             check_name(&proxy.host)?;
-            let own = Leg { resolve: leg.proxy_resolve, ..leg };
+            // The proxy's own host is the caller's choice, not a target.
+            let own = Leg { resolve: leg.proxy_resolve, screen: None, ..leg };
             connect_direct(own, &proxy.host, proxy.port).await.map(Stream::Tcp).map_err(|e| match e {
                 DialError::Timeout { .. } => DialError::Timeout {
                     step: format!("connecting to the proxy {proxy}"),

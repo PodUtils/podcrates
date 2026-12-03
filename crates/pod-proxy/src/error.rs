@@ -28,6 +28,9 @@ pub enum DialError {
     /// [`source`](std::error::Error::source) of the error: read it with
     /// [`DialError::cause`].
     Resolve { host: String, detail: String, cause: Option<TypedCause> },
+    /// The screen of the dialer ([`crate::Screen`]) denied each address of
+    /// the host: each address with its rule. No address was dialed.
+    Denied { host: String, detail: String },
     /// Every address failed; the cut of the last one, and the kind of its
     /// error of I/O whole, for a caller that tells more kinds apart than
     /// the cuts (an unreachable network or host, a refusal of this host's
@@ -63,6 +66,7 @@ impl std::fmt::Display for DialError {
             DialError::BadProxy(why) => write!(f, "the proxy setting is not usable: {why}"),
             // A detail of a dialer of the caller can say the same words.
             DialError::Resolve { host, detail, .. } => f.write_str(&lead(&format!("could not resolve {host}"), detail)),
+            DialError::Denied { host, detail } => write!(f, "each address of {host} is denied: {detail}"),
             DialError::Connect { target, detail, .. } => {
                 f.write_str(&lead(&format!("could not connect to {target}"), detail))
             }
@@ -115,6 +119,8 @@ impl DialError {
             DialError::InvalidTarget(_) => (Stage::Connect, Class::Usage),
             DialError::BadProxy(_) => (Stage::Proxy, Class::Config),
             DialError::Resolve { .. } => (Stage::Dns, Class::Unavailable),
+            // The caller's rules: another try of the same host is refused too.
+            DialError::Denied { .. } => (Stage::Dns, Class::Policy),
             DialError::Connect { cut: Some(Cut::TimedOut), .. } => (Stage::Connect, Class::Timeout),
             DialError::Connect { .. } => (Stage::Connect, Class::Unavailable),
             DialError::Timeout { stage, .. } => (*stage, Class::Timeout),
