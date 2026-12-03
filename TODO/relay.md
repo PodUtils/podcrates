@@ -15102,3 +15102,36 @@ cargo test -p pod-devtunnel --all-features
 ```sh
 cargo test -p pod-wg --all-features
 ```
+
+# T-2180: `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1)
+
+**Source:** PodUtils/podssh#388 (COORD-165 of podssh, ask 1, for PodUtils/podssh@T-1119 after COORD-156 ask 1; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-1694 gave `Channel::chunked(n)`, which sets the bytes of the application that one Noise message seals (default `MAX_DATA`, 65,518). A consumer holds no `Channel`: `ends::serve_asked` (the node), `ends::operator_bound` (the operator) and `hold::resume` (after a handover, through `again` and `Channel::restored`) each build one inside the crate. So the chunk of a consumer does not reach the e2e layer, and on a slow link the e2e messages of a `node://` road stay at 64 KiB under frames of 8 KiB. The ask of podssh: "give `ends::Node` a `chunk` that `serve_asked` and `hold::resume` apply, so that a handover keeps it, and a chunk for the operator's end (on `operator_bound`, or a builder beside it)."
+
+## Premise
+
+- Read: the ask; `crates/pod-e2e/src/ends.rs` (`Node` has no chunk; `Node::open_to_all` is the one constructor in the crate; `serve_asked` ends in `channel.with_events(..).at_node()` and `carry_held`; `operator_bound` ends in `channel.with_events(events).carry(app)`); `crates/pod-e2e/src/hold/resume.rs` and `hold/mod.rs` (`again` calls `Channel::restored`, which sets `chunk: MAX_DATA`); `crates/pod-e2e/src/channel.rs` (`chunked` clamps to 1..=`MAX_DATA`); T-1694 ("a channel that a handover gives takes the default again"). `pod_relay::blocking` calls `operator_told` and has no chunk either.
+- The fact of the ask is true: no public path sets a chunk on a channel that the crate builds.
+- Not read: how podssh sets `SLOW_CHUNK` on its other layers; not measured: the echo of a node road with a chunk of 8 KiB in the e2e layer.
+
+## Approach
+
+1. `Node::chunk: usize` (default `MAX_DATA` in `open_to_all`); `serve_asked` applies it with `Channel::chunked` before `carry_held`, and `hold::resume` applies `node.chunk` to the channel that `again` gives, so a handover to the next binary keeps the chunk of the node. The chunk is a setting of the node, not of the state of the channel: the bytes of `ChannelState` do not change.
+2. The operator's end: a `chunk` that `operator_bound` takes without a change of its signature in the callers that exist: a builder `ends::Operator` (or a function `operator_chunked` beside `operator_bound`) that gives the chunk, and `operator_bound` calls it with the default. `operator_told` and `operator_granted` stay.
+3. `pod_relay::blocking` takes the chunk from `OperatorLimits::chunk`, so that the blocking facade has the same setting.
+4. A test in `tests/chunk.rs` for each end: a node with a chunk of 8 KiB and an operator with the default send no Noise message above 8 KiB from the node, and the other way; a handover (`hold::resume`) keeps the chunk of the node. A plant that makes `resume` take the default again.
+5. Tell podssh in the hand-off: the field `Node::chunk`, and the call of the operator's end.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e -p pod-relay --all-features
+```
