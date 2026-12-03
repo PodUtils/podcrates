@@ -1,0 +1,9 @@
+# The wait of spawn::start for the execve does not poll the listener: a
+# stopped call of the child before its execve (an emulator of execve calls
+# close first) gets no answer, and start does not return (PodUtils/podnet
+# issue 817). The test has a time limit of 20 s and must fail.
+ENTRY=T-2040
+GROUP=hold
+EXPECT='test spawn::tests::spawn_answers_each_stopped_call_of_the_child_before_its_execve \.\.\. FAILED'
+RUN='cargo test -p pod-hold --all-features --lib spawn::tests'
+LIMIT=1800
