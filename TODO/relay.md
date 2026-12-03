@@ -14171,3 +14171,153 @@ The plant `relay-t1969-queue-in-large-frames` is caught.
 2026-12-03. `send_bytes` cuts at the chunk of the operator. Test:
 `crates/pod-relay/tests/reverse_operator.rs`
 (`the_input_before_ready_goes_in_frames_of_the_chunk_at_most`).
+
+# T-1966: `pod-link`: a bounded delay (`linger`) in the writer of a link, so that small writes share a record (PodUtils/podnet#827)
+
+**Source:** PodUtils/podnet#827 (COORD-159 of podnet, podnet@T-692; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The writer of a link (`write_loop`, `State::take_batch`) writes each waiting frame at once. 1,000 writes of 16 bytes with a pause of 1 ms make 1,000 ARQ records (podnet's `the_records_of_a_thousand_small_writes`). On a carrier of 1 kbit/s the headers cost more than the bytes.
+
+## Premise
+
+- Read: the ask and its measurement (podcrates `v0.87.0`).
+- Not read: `write_loop` and `Settings` on `main`.
+
+## Approach
+
+1. `pod_link::Settings::linger: Duration` (default 0: no change). Above 0, the writer waits at most `linger` after the first waiting frame, or until the batch is full (`BATCH`); control frames (`urgent`) go at once.
+2. `linger` above 1 s is a settings error.
+3. A table test on a paused clock: (linger, pause, the most writes to the carrier) = (0, 1 ms, 1000), (20 ms, 1 ms, 100). A plant that ignores `linger`.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features linger
+```
+
+# T-1967: `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828)
+
+**Source:** PodUtils/podnet#828 (COORD-160 of podnet, podnet@T-680, PodUtils/podnet#497; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`pod_relay::open` writes the pool file again after a mint (`spawn_pool_refresh`), but `relay::select_relays` reads the pool one time. A consumer that keeps one `RelayList` for the process uses the new pool on the next run only.
+
+## Premise
+
+- Read: the ask. podnet's reference is `src/ws_relay/hosts.rs` and the table test `the_next_connect_reads_the_pool_that_changed_during_the_run` of `src/ws_relay/relay_tests.rs`.
+- Not read: podnet's code.
+
+## Approach
+
+1. `pod_relay::relay::LiveList` with `current(&self, cache: &Cache) -> RelayList`, `first(&self) -> &Relay`, and `Clone` (the clones share the last read).
+2. Keep the first (default) host. At each open, read the time of change, the size and the inode of `relay-pool-HOST.json` in each directory of `Cache::read_dirs`; when one changed, call `pool::alternates` and `select_relays` again. A list with another first host keeps the last list; a list that the user named stays as it is; `open` keeps the order of `failures::order`.
+3. Move podnet's table test into `pod-relay`; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features live_list
+```
+
+# T-1968: `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829)
+
+**Source:** PodUtils/podnet#829 (COORD-161 of podnet, podnet@T-683, PodUtils/podnet#497; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podnet status` shows the time left of each cached relay token, but `Cache::peek(key)` needs the key, and `exact_name(key)` is not reversible by a second call (`_` becomes `_5f`). A token that a run with another `--relay` minted is not shown.
+
+## Premise
+
+- Read: the ask.
+- Not read: `cache.rs` on `main`.
+
+## Approach
+
+1. `Cache::peek_all(&self) -> Vec<(String, Peek)>`: the key and the `Peek` of each `relay-token-*.json` in the read directories, first directory first, each key once.
+2. The inverse of `exact_name` in `pod-relay`.
+3. Read no token (the `Meta` form of `peek_from`); pass over a file that `read_trusted` refuses.
+4. Tests: escaped keys round-trip; a refused file is skipped; the first directory wins; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features peek_all
+```
+
+# T-1973: `pod-link`: a refused TCP listen names the loopback probe, not the address of the listen (PodUtils/podnet#866)
+
+**Source:** PodUtils/podnet#866 (COORD-165 of podnet, podnet@T-723; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Before a TCP listen, `loopback::tcp_available` probes 127.0.0.1 and ::1 and reports those addresses. On a host that refuses a TCP bind, the error names the probe, not the address of the listen, also for a listen on 0.0.0.0.
+
+## Premise
+
+- Read: the ask.
+- Not read: `loopback.rs` on `main`.
+
+## Approach
+
+1. `listen` reports the failed bind of its own address, with the error of the system.
+2. A test with a bind that fails (an address in use).
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features listen
+```
+
+# T-1974: `pod-cover`: the cover script skips an unknown key, and its faults do not name their key (PodUtils/podnet#867)
+
+**Source:** PodUtils/podnet#867 (COORD-166 of podnet, podnet@T-728, PodUtils/podnet#863; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_cover::Script::parse` reads the script into `Raw`, which has no `#[serde(deny_unknown_fields)]`: an unknown key such as `split_policy = "none"` is skipped, and the load then says "the cover script has no split policy". The texts of `ScriptError` name an item, not the key or its allowed values.
+
+## Premise
+
+- Read: the ask.
+- Not read: `crates/pod-cover/src/script.rs`.
+
+## Approach
+
+1. `#[serde(deny_unknown_fields)]` on `Raw`, `SizeBucket`, `TimingBucket` and `SplitPolicy`.
+2. Each `ScriptError` names its key (`date`, `cover_version`, `split`, `record_size`, `timing`), the allowed values and the units.
+3. A table test of an unknown key at each level and of each fault text; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-cover --all-features script
+```

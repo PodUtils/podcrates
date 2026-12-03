@@ -5268,3 +5268,64 @@ sh scripts/agent/check.sh notest
 installer (`-x --shell=sh`; both pass). The install test of the labs
 (`scripts/install/test.sh`) holds no test-machine file, so no line goes
 there. Test: `scripts/agent/check.sh` (step `shellcheck`).
+
+# T-1965: `pod-core`: `http1::Exact` takes a head of its limit and 1 byte (PodUtils/podnet#826)
+
+**Source:** PodUtils/podnet#826 (COORD-158 of podnet, podnet@T-691; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Exact::new(max)` says "a head of at most `max` bytes", but `Exact::push` checks the end of the head (CRLF CRLF) before the length. A head whose empty line ends at byte `max + 1` is taken; the first refused length is `max + 2`. `read_head_exact` (sync) and `pod_proxy::http::read_head_exact` (async) have the same bound.
+
+## Premise
+
+- Read: the ask (podnet's test reads heads with `Exact` and `MAX_HEAD`: 16385 bytes taken, 16386 refused).
+- Not read: the code of `Exact::push` on `main`.
+
+## Approach
+
+1. Check the length first: refuse a byte that makes the head longer than `max`, also when it ends the head.
+2. A table test of heads of `max - 1`, `max` and `max + 1` bytes for `Exact` and both `read_head_exact`.
+3. A plant that checks the end first.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features http1
+cargo test -p pod-proxy --all-features http
+```
+
+# T-1972: `pod-core`: one refusal of a proxy is named two times in `Failure::chain` (PodUtils/podnet#865)
+
+**Source:** PodUtils/podnet#865 (COORD-164 of podnet, podnet@T-702; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A dialer that gives a `Failure` in its own words, with `DialError::ProxyRefused` of `pod-proxy` as the cause, gives the refusal two times in `Failure::chain`: `chain_of` leaves out a cause only when the text holds it already, and the two forms differ. `pod-ws` `way::dial_error` reads only the direct source; `pod-cloudflare` `tunnel/verify.rs` builds its event with `err.chain()` and has the same doubled text.
+
+## Premise
+
+- Read: the ask.
+- Not read: `failure::chain_of`, `way::dial_error`, `tunnel/verify.rs`.
+
+## Approach
+
+1. Let a `Failure` mark its cause as said, so that `chain_of` leaves it out; or let `dial_error` find a `DialError` deeper in the chain. Choose by the code.
+2. A test of the chain of a proxy refusal through a dialer's own words; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features failure
+cargo test -p pod-ws --all-features
+```

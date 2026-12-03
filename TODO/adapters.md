@@ -3444,3 +3444,33 @@ pass; 30 runs passed). The plant `cloudflare-standin-quic-control-dropped`
 changes: `adoption/podnet/` has no `pod-cloudflare.patch` (podnet took the
 crate), and podnet main has no `tests/standin/quic.rs`; podnet moves its
 own two tests onto `Standin::start_quic`.
+
+# T-1970: `pod-warp`: retry an HTTP 5xx of an idempotent WARP API call one time on the same host (PodUtils/podnet#830)
+
+**Source:** PodUtils/podnet#830 (COORD-162 of podnet, podnet@T-694; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M3
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Api::send` sends a WARP API call that answers HTTP 5xx to the next host. With one host (`PODNET_WARP_API`), or on the last host, it gives the 5xx back with no second try. podnet's `live` run 47042325786 failed on `PATCH /reg/{id}`: HTTP 500 through `api.devices.cloudflare.com` only.
+
+## Premise
+
+- Read: the ask.
+- Not read: `api.rs` on `main`.
+
+## Approach
+
+1. Retry a 5xx, and a failed connection, of `PATCH`, `GET` and `DELETE` one time on the same host, after 2 s or the `Retry-After` of the answer (bounded).
+2. Never retry `POST /reg`: a second `POST` can make a second device.
+3. A test against a stand-in API that answers 500 then 200; a test that `POST /reg` is sent once; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features api
+```

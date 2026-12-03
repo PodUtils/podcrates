@@ -1,19 +1,16 @@
 # Progress
 
-`TODO/INDEX.md` holds 1231 entries: 169 open, 32 partial, 8 blocked, 1022 done.
+`TODO/INDEX.md` holds 1243 entries: 181 open, 32 partial, 8 blocked, 1022 done.
 
 ## State
 
-- Last release: `v0.86.0` (`docs/releases/v0.86.0.md`): the GitHub release,
-  the signed `SHA256SUMS`, 14 assets and the images of
-  `ghcr.io/podutils`. The `main` of each consumer names `v0.86.0`; its
-  hand-off COORD-158 (#272) and COORD-157 (#263, T-1387) are closed.
-- `v0.87.0` is prepared on `main` (`docs/releases/v0.87.0.md`) and has no
-  tag. The block of #274 stopped at `ci` 46000837884 (T-1652, T-1653) and
-  `plants` (T-1656); the three are fixed on `main`, proved as a user with
-  no root and on a test machine of the fleet (#280). Run the gates, then
-  the release: the probe of the session passes, so dispatch directly
-  (`docs/maintenance.md`, "A run of a workflow").
+- Last release: `v0.88.0` at `ccfca29` (`docs/releases/v0.88.0.md`): the
+  GitHub release, the signed `SHA256SUMS`, 17 assets and the images of
+  `ghcr.io/podutils`. Its hand-off is COORD-164 (#295); the hand-off of
+  `v0.87.0` is COORD-162 (#286), of the test machines COORD-161 (#287).
+- `main` after the tag holds T-1969 (`pod-relay`: the input before `ready`
+  in frames of the chunk; `ci` 47080157984 at `fcb4c5f` was red on it).
+  The next release is `v0.89.0`.
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
   T-1654, T-1655; riscv64 meets its time limit: T-916,
   T-938). Fixed on `main`, each waiting for its next run: `deny.yml`
@@ -74,12 +71,11 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the release `v0.88.0`: the asks that block a sibling are on `main`
-(PodUtils/podssh#376, PodUtils/static-pkgs#3, PodUtils/podvm#720 and
-#723), and the asks of PodUtils/podssh#357 and #368. Then the red runs of
+First, the new asks of the consumers: T-1976 (P1, `pod-enter`,
+PodUtils/podvm#737); then podnet's T-1965 to T-1968 and T-1970 to T-1974
+(PodUtils/podnet#826 to #830, #864 to #867); then T-1975 (`pod-iroh`,
+PodUtils/podssh#387). Then the release `v0.89.0`. Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (when `ci` passes).
-`v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
-the test machines is COORD-161 (#287).
 Then, in podcrates:
 the red nightly (T-916, T-938), T-1053 (a lossy run of E2-1 that takes 20 s),
 the next scheduled `services.yml` run and the red live runs (T-963,
@@ -111,6 +107,9 @@ podnet's, then podssh's:
   T-879 (`pod-detach`); T-897; T-1956;
   T-1687 (partial, #803) with T-1916.
 - podssh: T-1863 (PodUtils/podssh#378); T-1957.
+
+Then the post-quantum plan of #294 (T-1977): its triage into entries
+first, then the hybrid key exchange of `pod-tls` and QUIC.
 
 Then T-899, T-900, T-852, T-851, and T-920.
 Then the ruling "Discipline": T-692 (`pod-lab`, part 2), T-700
@@ -232,4 +231,8 @@ ghcr.io are public, no action; Q24: the ruling "Dispatch probe"; Q25: the
 ruling "Record archive"; Q26: the ruling "Q26: the proposals #275 to
 #278").
 
-No question is open.
+- **Q27.** Who makes and holds the post-quantum root key that signs the
+  releases (T-1977, the signing part of #294)? Recommendation: the owner
+  makes an offline key; an organization secret holds it, and only the job
+  `release` reads it, on a tag `v*`; `pod-release` compiles in its public
+  key. The other parts of T-1977 do not wait for this answer.

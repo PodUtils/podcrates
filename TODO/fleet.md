@@ -11372,3 +11372,33 @@ new port pair needed. `cargo clippy -p pod-tpm --all-targets
 --all-features -- -D warnings` passes. Not run here: the whole of
 `sh scripts/ci/tpm-tests.sh` (it installs packages of Ubuntu as root and
 builds the Go and tpm2-openssl parts, which this change does not touch).
+
+# T-1971: `pod-unit`: the root check names Windows on each platform, and the probe runs `launchctl` on Linux (PodUtils/podnet#864)
+
+**Source:** PodUtils/podnet#864 (COORD-163 of podnet, podnet@T-706 and podnet@T-708; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`install_system::need_admin` says "run it as root (such as with sudo), or as an administrator on Windows" on each platform. `install::probe` runs `launchctl print gui/UID` on Linux and joins its failure into the error of the probe.
+
+## Premise
+
+- Read: the ask.
+- Not read: the code on `main`.
+
+## Approach
+
+1. Name only the current platform: the Windows words under `cfg(windows)`.
+2. Probe `launchctl` only on `target_os = "macos"`.
+3. A test of the words on Linux.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features
+```

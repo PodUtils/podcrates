@@ -3080,3 +3080,32 @@ cargo test -p pod-egress --all-features
 - podssh can drop the `plain` of `failed_line`
   (`PodUtils/podssh:crates/podssh-cli/src/forwarder/fallback.rs`) after it
   takes the tag.
+
+# T-1975: `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387)
+
+**Source:** PodUtils/podssh#387 (COORD-164 of podssh, podssh@T-304; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podssh wants keys and screen frames as QUIC datagrams (RFC 9221) on the iroh road, so that a lost packet costs only itself. Its entry podssh@T-304 builds only if a measure asks for it: the p95 from a key to its echo at 2 % loss is longer than three round trips.
+
+## Premise
+
+- Read: the ask.
+- Not read: whether iroh 1.6 exposes `send_datagram` and its largest size.
+
+## Approach
+
+1. A stand-in UDP forwarder on the loopback that drops a seeded share of datagrams (2 %, 10 %, 29 %) between two `pod-iroh` endpoints with direct UDP, in `pod-iroh` or `pod-testkit`, that podssh can run with its own client.
+2. After podssh's numbers: if they ask, an API of `pod-iroh` for QUIC datagrams beside the stream, named in the layer's features so both ends agree first.
+
+## Prove
+
+```sh
+cargo test -p pod-iroh --all-features lossy
+```

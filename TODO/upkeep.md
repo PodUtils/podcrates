@@ -8476,3 +8476,34 @@ The full check passed on the final tree (see the commit of this entry).
 Not run: `cargo deny check` (this host has no `cargo-deny`; CI runs it).
 Not verified here: the TruffleHog image in a run of `secrets.yml` (CI)
 and the release job with the new cosign-installer (a run on a tag).
+
+# T-1977: The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures
+
+**Source:** GitHub #294 (author MEMBER).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P1
+**Effort:** L
+**Status:** open
+
+## Problem
+
+#294 asks for an audit of the cryptography of PodUtils and a move to post-quantum hybrids: X25519MLKEM768 in `pod-tls` and QUIC, a hybrid ML-KEM-768 and X25519 handshake in `pod-e2e` and `pod-session`, hybrid Ed25519 and ML-DSA-65 identities, a hash-based co-signature (SLH-DSA) of release roots, `age` post-quantum recipients for backups, and 256-bit symmetric suites first.
+
+## Premise
+
+- Read: the issue. A triage of a worker found these facts in the code (to verify again): the pure provider of `pod-tls` has X25519, secp256r1 and secp384r1 and no hybrid group, and no TLS 1.3 ChaCha20 suite; `pod-e2e` is Noise_XX_25519_ChaChaPoly_SHA256 through snow 0.10.3, which has no ML-KEM (only Kyber1024 through C code); ml-kem 0.3.4 is in `Cargo.lock` through russh 0.65.4, whose order puts `mlkem768x25519-sha256` first; podnet and podvm build rustls with ring, which has no hybrid group; `slh-dsa` has no stable 0.2; a grant of `pod-relay` is an OpenSSH certificate, and OpenSSH has no ML-DSA certificate.
+- Not read: the triage's 21 entries were lost before they reached `main`.
+
+## Approach
+
+1. Do the triage again: one entry for each item, with priorities (confidentiality first), in the area files; map them to #294.
+2. First items: `pod-tls` puts X25519MLKEM768 first in the pure provider and gives a function that puts it first in any provider; QUIC with the hybrid group; an inventory document and a check that fails on a new classical-only key exchange; then `pod-e2e` wire 2 with ML-KEM-768 (a fork of snow in `vendor/` or a Noise of our own).
+3. The question for the owner of who makes and holds the post-quantum root key of the releases, with a recommendation.
+4. A COORD issue to all for the work of the other repositories.
+
+## Prove
+
+```sh
+cargo todo check
+```

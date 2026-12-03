@@ -279,6 +279,8 @@ kinds and the rules.
 | #286 | coord | COORD-162: v0.87.0: the security fix of pod-enter (pivot_root, nested user namespace, read-only root), the asks of podvm, podrunner, podnet and podssh (to all) | open (the hand-off of `v0.87.0`; it closes when each consumer names the tag, call C780) | |
 | #287 | coord | COORD-161: test machines of the operator's fleet: what they are and how to ask for one (to all) | open (the hand-off of the test machines; it closes when the sessions adopt the two files) | |
 | #288 | coord | COORD-163: a static erofs-utils release (mkfs.erofs --tar=f), for podvm's rootless disk image (to static-pkgs) | open | T-1391 |
+| #294 | report | Meta: Post-Quantum & Post-AI Cryptography Audit, Migration Plan, and E2E Defense-in-Depth across PodUtils/* (author MEMBER) | open | T-1977 |
+| #295 | coord | COORD-164: v0.88.0: secp384r1 in pod-tls, the tags of static-pkgs, the asks of podvm, podnet, podssh and podrunner (to all) | open (the hand-off of `v0.88.0`; it closes when each consumer names the tag, call C780) | |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

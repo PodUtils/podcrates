@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1231 entries: 169 open, 32 partial, 8 blocked, 1022 done.**
+**1243 entries: 181 open, 32 partial, 8 blocked, 1022 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 5 | 10 | 0 | 286 | 301 |
-| P2 | 75 | 10 | 5 | 536 | 626 |
-| P3 | 89 | 12 | 3 | 198 | 302 |
-| **All** | 169 | 32 | 8 | 1022 | 1231 |
+| P1 | 7 | 10 | 0 | 286 | 303 |
+| P2 | 84 | 10 | 5 | 536 | 635 |
+| P3 | 90 | 12 | 3 | 198 | 303 |
+| **All** | 181 | 32 | 8 | 1022 | 1243 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1277,4 +1277,16 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1962](upkeep.md) | P2 | S | M0 | chore | done | Dependabot of 2026-12-03: TruffleHog 3.100.1, cosign-installer 4.1.4 and five crates; env_logger 0.11.12 in `pod-h2` declined (GitHub #289 to #293) |
 | [T-1963](upkeep.md) | P2 | S | M5 | defect | open | Tests of `pod-core` and `pod-enter` fail when `TMPDIR` is a long path |
 | [T-1964](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: two plants of T-1641 are missed since their tests are gone, and `plant-each.sh` calls a run of 0 tests MISSED |
+| [T-1965](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: `http1::Exact` takes a head of its limit and 1 byte (PodUtils/podnet#826) |
+| [T-1966](relay.md) | P2 | M | M2 | feature | open | `pod-link`: a bounded delay (`linger`) in the writer of a link, so that small writes share a record (PodUtils/podnet#827) |
+| [T-1967](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828) |
+| [T-1968](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829) |
 | [T-1969](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the input that came before `ready` goes in frames of 64 KiB, not of the chunk of the operator |
+| [T-1970](adapters.md) | P2 | S | M3 | feature | open | `pod-warp`: retry an HTTP 5xx of an idempotent WARP API call one time on the same host (PodUtils/podnet#830) |
+| [T-1971](fleet.md) | P3 | S | M8 | defect | open | `pod-unit`: the root check names Windows on each platform, and the probe runs `launchctl` on Linux (PodUtils/podnet#864) |
+| [T-1972](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: one refusal of a proxy is named two times in `Failure::chain` (PodUtils/podnet#865) |
+| [T-1973](relay.md) | P2 | S | M2 | defect | open | `pod-link`: a refused TCP listen names the loopback probe, not the address of the listen (PodUtils/podnet#866) |
+| [T-1974](relay.md) | P2 | S | M2 | defect | open | `pod-cover`: the cover script skips an unknown key, and its faults do not name their key (PodUtils/podnet#867) |
+| [T-1975](roads.md) | P2 | M | M4 | feature | open | `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387) |
+| [T-1976](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
+| [T-1977](upkeep.md) | P1 | L | M5 | feature | open | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |

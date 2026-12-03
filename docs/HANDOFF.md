@@ -25,8 +25,8 @@ is done. Git and the record keep finished work.
    task of the harness, not with `&` in a tool call (the shell ends it), and
    change no file of the tree while it runs (it records no tree that changed).
 3. Map each new issue `(to podcrates)` to entries in the same commit
-   (`TODO/RULES.md`, section 4). Each open ask of 2026-11-27 and
-   2026-11-28 has its entry in the work order.
+   (`TODO/RULES.md`, section 4). Each open ask has its entry in the work
+   order.
 4. Coordinate the five sessions by COORD issues alone (the rulings
    "Coordinator" and "COORD only"). COORD-136 (#227) gives the channel and
    the rules; it gives no order between the sessions: each repository
@@ -49,19 +49,20 @@ is done. Git and the record keep finished work.
 
 ## Releases
 
-- `v0.87.0` is out (tag at `59a87c9`, signed `SHA256SUMS`, the images of
-  `ghcr.io/podutils`). Its hand-off is COORD-162 (#286): amend its section
+- `v0.88.0` is out (tag at `ccfca29`, signed `SHA256SUMS`, the images of
+  `ghcr.io/podutils`). Its hand-off is COORD-164 (#295): amend its section
   "Takes" at each take of a consumer; it closes when each consumer names
-  the tag (call C780).
-- `v0.88.0` is the next tag. `docs/releases/v0.88.0.md` holds the changes
-  on `main`. It unblocks siblings: `pod-tls` secp384r1 (podssh's gate,
-  PodUtils/podssh#376, T-1862), the tags of static-pkgs
-  (PodUtils/static-pkgs#3, T-1861), the services of podvm's cross rungs
-  (PodUtils/podvm#720, T-1860). Cut it as soon as these are on `main` and
-  the gates pass: bump `version` of `[workspace.package]`, set the `next`
-  rows of `schemas/CHANGES.md`, run `plant-each.sh --apply`, then "A
-  release" of `docs/maintenance.md`. Its hand-off is a new COORD issue
-  `(to all)` that answers each ask of the notes.
+  the tag (call C780). Two release runs of `ccfca29` passed (47106641583
+  and 47107313397); the tag and the assets are those of the first.
+- `v0.87.0`: its hand-off COORD-162 (#286) stays open until each consumer
+  names the tag.
+- `v0.89.0` is the next tag. `main` holds T-1969 for it (a fix of
+  `pod-relay`: the input that came before ready goes in frames of the
+  chunk). Cut it when the first asks of the work order are on `main`
+  (`TODO/PROGRESS.md`, "Work order"): bump `version` of
+  `[workspace.package]`, set the `next` rows of `schemas/CHANGES.md`, run
+  `plant-each.sh --apply`, then "A release" of `docs/maintenance.md`. Its
+  hand-off is a new COORD issue `(to all)`.
 
 ## Test machines
 
@@ -71,9 +72,8 @@ is done. Git and the record keep finished work.
   (setup, request, wait, ssh, send, release), and item 7 of
   `docs/session-protocol.md` gives the use. When they differ from the
   source, the source is correct: change the script and item 7 (T-1940).
-- COORD-161 (#287) is the hand-off to the siblings, pinned at `b1abac7` by
-  SHA-256. Amend its "Takes" at each take. Its new body (T-1940, after
-  T-1864) names the new commit and sums.
+- COORD-161 (#287) is the hand-off to the siblings, pinned at `5def3ef` by
+  SHA-256. Amend its "Takes" at each take.
 - Release a machine by a close of its issue: the GitHub filter of the
   harness rewrites a comment `/release`.
 - The fleet applies the owner's ruling "Test-machine setup levels":
@@ -82,16 +82,31 @@ is done. Git and the record keep finished work.
 
 ## Open asks of the consumers
 
-- Answered in COORD-162, waiting for the take of `v0.87.0`: each ask of
-  `docs/releases/v0.87.0.md`.
-- On `main` for `v0.88.0`: PodUtils/podvm#697, #701 (T-1674), #705, #708,
-  #709, #719 (asks 1, 2), #584; PodUtils/podrunner#383; PodUtils/podnet#800,
-  #802, #804; PodUtils/podssh#349, #357, #363 ask 3, #368, #369, #376. The
-  answer texts are in the report of each worker: write them into the
-  hand-off of `v0.88.0`.
+- The asks of `v0.87.0` and `v0.88.0` are answered in COORD-162 (#286) and
+  COORD-164 (#295).
+- New asks, each with its entry in the work order: PodUtils/podvm#737
+  (T-1976, P1); PodUtils/podnet#826 to #830 and #864 to #867 (T-1965 to
+  T-1968, T-1970 to T-1974); PodUtils/podssh#387 (T-1975).
 - Open: PodUtils/podvm#668 (T-1391); PodUtils/podssh#378 (T-1863);
-  PodUtils/podvm#719 ask 3 (T-1732). Each other ask is in the work order of
-  `TODO/PROGRESS.md`.
+  PodUtils/podvm#719 ask 3 (T-1732).
+- #294 (the post-quantum plan of a member) is the epic T-1977. Do its
+  triage again: the work of the first triage is not on `main`. The
+  Premise of T-1977 holds the verified facts. Q27 asks the owner about
+  the release root key.
+
+## Work that is not on `main`
+
+- A restart of the container lost these branches before a push: the
+  first triage of #294, the answers of podnet's COORD-158 to COORD-161,
+  and the hand-off notes of a worker. Do this work again from the
+  issues; no `wip/` branch holds it.
+
+## Rules for workers on one host
+
+- Run each cargo command under one `flock` on a file of the session: the
+  workers share `target/`, and parallel builds break each other.
+- Keep the default `TMPDIR`: a long path breaks the tests of Unix
+  sockets (T-1963).
 
 ## What waits
 

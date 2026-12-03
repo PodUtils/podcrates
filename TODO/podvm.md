@@ -19429,3 +19429,33 @@ the documents) and the next commit (this record).
   self-tests are MISSED: the plant of 0 tests is MISSED with exit 0, and
   `--apply` gives 0 stale.
 - `docs/maintenance.md`: a removed or renamed test makes its plant stale.
+
+# T-1976: `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737)
+
+**Source:** PodUtils/podvm#737 (COORD-290 of podvm, podvm@T-2196; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Since `v0.87.0`, where the caller is in a user namespace, the namespace rung binds the host's devices on the `/dev` of the tree. `ns_dev_bind::mount_point` makes an empty file (`O_CREAT | O_EXCL`) for each device that the tree does not hold. With `podvm run -v DIR:/dev`, the `/dev` of the tree is the caller's directory, so `null`, `zero`, `full`, `random`, `urandom` and `tty` stay in DIR on the host after the run. `v0.86.0` left DIR as it was.
+
+## Premise
+
+- Read: the ask and its repro (podvm `2e511b79`, podcrates `v0.87.0`). podvm now gives each volume at or under `/dev` as `Plan::volumes` (merged in podvm `0186f071`).
+- Not read: `ns_dev_bind.rs` and `ns_volume.rs` on `main`.
+
+## Approach
+
+1. Before the fork, compare the mount id of the tree's `/dev` (`statx` with `STATX_MNT_ID`, or `STATX_ATTR_MOUNT_ROOT`) with that of the root. Where `/dev` is the root of another mount, plan `Choice::Bind { create: false }` only, and write one line for each missing device.
+2. The same rule for the `ptmx` bind and for each mount point that `ns_volume` makes under a mount of the caller.
+3. A table test: a tree whose `/dev` is a bind of a temporary directory, for each kind (missing, file, node, link), holds no new entry after the entry; a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features dev_bind
+```
