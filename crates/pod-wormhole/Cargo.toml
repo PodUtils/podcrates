@@ -52,8 +52,6 @@ rustls = { workspace = true, features = ["ring"] }
 # The certificates of the stand-in ntfy server behind TLS
 # (pod-tls tests/common/cert_for_test.rs), minted in pure Rust.
 p256 = { workspace = true }
-# The PEM files of pod-tls tests/common/cert_server.rs.
-base64 = { workspace = true }
 tokio-rustls = { workspace = true }
 rustls-pki-types = { workspace = true }
 # The public mailboxes of the live test.

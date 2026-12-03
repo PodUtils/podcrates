@@ -65,7 +65,7 @@ pub fn server_on(
 
 /// The anchor and the leaf of `dns_name`, and a store that trusts the
 /// anchor. Each is the same for the same name.
-fn anchor_and_leaf(dns_name: &str) -> Result<(TestCert, TestCert, rustls::RootCertStore), String> {
+pub fn anchor_and_leaf(dns_name: &str) -> Result<(TestCert, TestCert, rustls::RootCertStore), String> {
     // **TWO certificates: an anchor and a leaf.** One self-signed certificate
     // as both the trust anchor and the server's certificate is refused by
     // webpki with `OtherError(CaUsedAsEndEntity)`: an anchor is a CA, and a
@@ -86,34 +86,6 @@ fn anchor_and_leaf(dns_name: &str) -> Result<(TestCert, TestCert, rustls::RootCe
     Ok((anchor, leaf, roots))
 }
 
-/// The files of a server for `dns_name` as PEM text, for a TLS stack that
-/// reads files: the anchor, the leaf and the SEC1 key of the leaf, with a
-/// store that trusts the anchor. They are the ones of [`server_on`].
-pub struct PemFiles {
-    pub anchor: String,
-    pub leaf: String,
-    pub key: String,
-    pub roots: rustls::RootCertStore,
-}
-
-pub fn pem_files(dns_name: &str) -> Result<PemFiles, String> {
-    let (anchor, leaf, roots) = anchor_and_leaf(dns_name)?;
-    let key = key_for(&leaf)?;
-    Ok(PemFiles {
-        anchor: pem("CERTIFICATE", &anchor.der),
-        leaf: pem("CERTIFICATE", &leaf.der),
-        key: pem("EC PRIVATE KEY", key.secret_der()),
-        roots,
-    })
-}
-
-fn pem(label: &str, der: &[u8]) -> String {
-    use base64::Engine as _;
-    let text = base64::engine::general_purpose::STANDARD.encode(der);
-    let lines: Vec<&str> = text.as_bytes().chunks(64).map(|c| std::str::from_utf8(c).unwrap_or_default()).collect();
-    format!("-----BEGIN {label}-----\n{}\n-----END {label}-----\n", lines.join("\n"))
-}
-
 /// **The key is the LEAF's own key**, because the leaf is the certificate
 /// being presented. The anchor's key never leaves `server_for`.
 ///
@@ -124,7 +96,7 @@ fn pem(label: &str, der: &[u8]) -> String {
 /// `CertificateVerify` (a `DigitallySignedStruct` over the transcript, not a
 /// certificate signature), with the same error name as a chain that does not
 /// verify.
-fn key_for(leaf: &TestCert) -> Result<rustls_pki_types::PrivateKeyDer<'static>, String> {
+pub fn key_for(leaf: &TestCert) -> Result<rustls_pki_types::PrivateKeyDer<'static>, String> {
     use super::encoding::{oid, seq, tlv};
 
     let signing =
