@@ -1,0 +1,8 @@
+# The budget takes a cap above the default deployment's cap at each relay,
+# not only at the user's own relay, so a relay that publishes a large cap
+# raises the budget of each client; the table test of the session budget
+# must fail.
+ENTRY=T-2059
+GROUP=relay
+EXPECT='test relay::own::tests::the_session_budget_of_each_field_and_cap \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- relay::own::tests::the_session_budget_of_each_field_and_cap'

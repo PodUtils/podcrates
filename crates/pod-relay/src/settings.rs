@@ -44,6 +44,12 @@ pub struct Settings {
     pub quic: Option<String>,
     /// Whether the cleartext road comes last (podssh: `PODSSH_CLEARTEXT`).
     pub cleartext: Option<String>,
+    /// The user's byte budget of one session, both ways (podnet:
+    /// `PODNET_RELAY_SESSION_BUDGET`, `--relay-budget`): it lowers the budget
+    /// of each session of the run, and never raises it
+    /// (`relay::byte_budget`). Parse the text with
+    /// [`Settings::session_budget_from`].
+    pub session_budget: Option<u64>,
     /// The names that the words of the crate cite.
     pub names: Names,
 }
@@ -63,6 +69,7 @@ impl Default for Settings {
             h2: None,
             quic: None,
             cleartext: None,
+            session_budget: None,
             names: Names::default(),
         }
     }
@@ -73,7 +80,18 @@ impl Settings {
     pub fn token_given(&self) -> bool {
         self.token.as_deref().is_some_and(|v| !v.trim().is_empty())
     }
+
+    /// The session budget of `text`: a whole number of bytes, at least
+    /// [`MIN_SESSION_BUDGET`]. Any other text gives `None`, and the budget
+    /// of the relay stays.
+    pub fn session_budget_from(text: &str) -> Option<u64> {
+        text.trim().parse::<u64>().ok().filter(|n| *n >= MIN_SESSION_BUDGET)
+    }
 }
+
+/// The smallest session budget that a user can set: 1 MiB. A smaller one
+/// leaves no room for the bytes in flight.
+pub const MIN_SESSION_BUDGET: u64 = 1 << 20;
 
 /// The names of the consumer that the crate's words cite: its name, and the
 /// variable or the flag of each setting. The default names are neutral.

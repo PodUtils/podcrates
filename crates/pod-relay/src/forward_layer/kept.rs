@@ -36,6 +36,10 @@ struct KeptOffer {
     /// (PodUtils/podssh#314); none in a file of before it.
     #[serde(default)]
     max_session_bytes: Option<u64>,
+    /// Whether the document is of podssh's relay role; `false` in a file of
+    /// before it.
+    #[serde(default)]
+    role: bool,
 }
 
 /// The cache file of `relay`'s offer.
@@ -47,8 +51,8 @@ pub fn file_name(relay: &Relay) -> String {
 /// file is no failure of the run, which reads the offer again next time.
 pub fn keep(cache: &Cache, relay: &Relay, offered: &Offer, now_ms: i64) {
     let at = offered.at.as_ref().map(|at| pod_proxy::host::authority(&at.host, at.port));
-    let (layer, quic, max_session_bytes) = (offered.layer, offered.quic, offered.max_session_bytes);
-    let kept = KeptOffer { read_ms: now_ms, layer, at, quic, max_session_bytes };
+    let (layer, quic, max_session_bytes, role) = (offered.layer, offered.quic, offered.max_session_bytes, offered.role);
+    let kept = KeptOffer { read_ms: now_ms, layer, at, quic, max_session_bytes, role };
     if let Ok(body) = serde_json::to_vec(&kept) {
         let _ = cache.store_file(&file_name(relay), &body);
     }
@@ -68,8 +72,8 @@ fn of_text(text: &str, relay: &Relay, now_ms: i64) -> Option<Offer> {
     if !(0..=FRESH_MS).contains(&age) {
         return None;
     }
-    let (layer, quic, max_session_bytes) = (kept.layer, kept.quic, kept.max_session_bytes);
-    let mut offered = Offer { layer, quic, max_session_bytes, ..Offer::default() };
+    let (layer, quic, max_session_bytes, role) = (kept.layer, kept.quic, kept.max_session_bytes, kept.role);
+    let mut offered = Offer { layer, quic, max_session_bytes, role, ..Offer::default() };
     if let Some(at) = &kept.at {
         match offer::named(relay, at) {
             Ok(holder) => offered.at = Some(holder),
@@ -104,7 +108,8 @@ mod tests {
 
     fn text(read_ms: i64, layer: bool, at: Option<&str>) -> String {
         let at = at.map(String::from);
-        serde_json::to_string(&KeptOffer { read_ms, layer, at, quic: None, max_session_bytes: None }).unwrap()
+        serde_json::to_string(&KeptOffer { read_ms, layer, at, quic: None, max_session_bytes: None, role: false })
+            .unwrap()
     }
 
     #[test]
@@ -147,7 +152,8 @@ mod tests {
     fn the_port_of_quic_is_kept_with_the_offer() {
         let asked = relay("relay.example.org", 443);
         let now = 1_793_577_600_000;
-        let kept = KeptOffer { read_ms: now, layer: false, at: None, quic: Some(443), max_session_bytes: None };
+        let kept =
+            KeptOffer { read_ms: now, layer: false, at: None, quic: Some(443), max_session_bytes: None, role: false };
         let text = serde_json::to_string(&kept).unwrap();
         assert_eq!(of_text(&text, &asked, now).unwrap().quic, Some(443));
         let before = format!(r#"{{"read_ms":{now},"layer":true}}"#);
@@ -170,6 +176,7 @@ mod tests {
         let from_the_cache = kept(&cache, &asked, now).expect("the kept offer");
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(from_the_cache, read, "the same offer, the cap too");
+        assert!(from_the_cache.role, "the member forward: a role");
         assert_eq!(from_the_cache.move_bytes(), 3 << 19, "three quarters of 2 MiB");
         let before = format!(r#"{{"read_ms":{now},"layer":true}}"#);
         let old = of_text(&before, &asked, now).unwrap();

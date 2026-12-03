@@ -22,6 +22,7 @@ pub struct RelayBudget {
     spent: Arc<AtomicBool>,
     opened: Instant,
     age: Duration,
+    bytes: u64,
 }
 
 impl RelayBudget {
@@ -29,14 +30,20 @@ impl RelayBudget {
     pub fn meter<S>(io: S, bytes: u64, age: Duration) -> (Metered<S>, RelayBudget) {
         let spent = Arc::new(AtomicBool::new(false));
         let io = Metered::with_flag(io, bytes, spent.clone());
-        (io, RelayBudget { spent, opened: Instant::now(), age })
+        (io, RelayBudget { spent, opened: Instant::now(), age, bytes })
     }
 
     /// [`RelayBudget::meter`] with the budgets of the run of `ctx`: under the
-    /// limits of the relay that it uses, as a forward session's
-    /// (`relay::byte_budget`, `relay::time_budget`).
+    /// limits of the relay that it uses, lowered by the session budget of
+    /// its settings, as a forward session's (`relay::byte_budget`,
+    /// `relay::time_budget`).
     pub fn meter_for<S>(ctx: &Context, io: S) -> (Metered<S>, RelayBudget) {
         RelayBudget::meter(io, byte_budget(ctx, None), time_budget(&ctx.in_use()))
+    }
+
+    /// The bytes of the budget, both ways.
+    pub fn bytes(&self) -> u64 {
+        self.bytes
     }
 
     /// Whether the bytes or the time of the stream are spent.
