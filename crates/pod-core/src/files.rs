@@ -24,6 +24,7 @@ mod own;
 mod owner;
 mod replace;
 mod replace_mode;
+mod secret;
 #[cfg(unix)]
 mod socket;
 mod temp;
@@ -36,6 +37,7 @@ pub use own::{Others, create_file_in_first, create_private, read_own, read_own_b
 #[cfg(unix)]
 pub use owner::{Host, make_dirs as make_dirs_with, passwd_home};
 pub use replace::{Commit, Failed, Mode, Replace, Step, replace, replace_private};
+pub use secret::read_secret;
 #[cfg(unix)]
 pub use socket::{PeerIds, bind_staged, peer_ids, socket_answers};
 pub use temp::{new_temp_dir, new_temp_file, new_temp_with};
@@ -129,16 +131,10 @@ pub fn read_private(path: &Path) -> Result<String, String> {
 /// cache.
 pub fn read_private_up_to(path: &Path, most: u64) -> Result<String, String> {
     let shown = path.display();
-    let file = std::fs::File::open(path).map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
-    let meta = file.metadata().map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
-    if !meta.is_file() {
-        return Err(format!("{shown} is not a regular file"));
-    }
-    if meta.len() > most {
-        return Err(match most {
-            MAX_FILE => format!("{shown} is larger than a file of the cache can be"),
-            _ => format!("{shown} holds more than {} KiB", most >> 10),
-        });
+    // The open does not wait: a FIFO with no writer is refused at once.
+    let file = secret::open_follow(path).map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
+    if secret::regular(path, &file)?.len() > most {
+        return Err(secret::too_large(path, most));
     }
     closed(path, &file, Others::NoAccess)?;
     let mut text = String::new();
@@ -196,20 +192,6 @@ fn write_private(dir: &Path, name: &str, body: &[u8]) -> std::io::Result<PathBuf
     // The file is in place also when the sync of its directory failed: a
     // cache file that may not survive a power cut is no failure.
     replace_private(&final_path, body, 0o600, false).map(|_| final_path)
-}
-
-#[cfg(unix)]
-fn open_no_follow(path: &Path) -> std::io::Result<std::fs::File> {
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(path)
-}
-
-#[cfg(not(unix))]
-fn open_no_follow(path: &Path) -> std::io::Result<std::fs::File> {
-    if std::fs::symlink_metadata(path)?.file_type().is_symlink() {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "a symlink"));
-    }
-    std::fs::File::open(path)
 }
 
 #[cfg(unix)]

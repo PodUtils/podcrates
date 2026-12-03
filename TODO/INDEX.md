@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1298 entries: 218 open, 34 partial, 9 blocked, 1037 done.**
+**1299 entries: 218 open, 34 partial, 9 blocked, 1038 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 13 | 12 | 0 | 290 | 315 |
-| P2 | 99 | 10 | 6 | 546 | 661 |
-| P3 | 106 | 12 | 3 | 199 | 320 |
-| **All** | 218 | 34 | 9 | 1037 | 1298 |
+| P2 | 98 | 10 | 6 | 547 | 661 |
+| P3 | 107 | 12 | 3 | 199 | 321 |
+| **All** | 218 | 34 | 9 | 1038 | 1299 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1310,7 +1310,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2055](relay.md) | P2 | S | M2 | feature | open | `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869) |
 | [T-2056](relay.md) | P2 | S | M2 | defect | open | `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870) |
 | [T-2057](services.md) | P3 | S | M5 | feature | open | `pod-services`: the limits of a free hostc tunnel as facts of the service `hostc` (PodUtils/podssh#380) |
-| [T-2058](foundation.md) | P2 | S | M5 | defect | open | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
+| [T-2058](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
 | [T-2059](relay.md) | P3 | S | M2 | feature | open | `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2) |
 | [T-2060](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5) |
 | [T-2061](upkeep.md) | P3 | S | M5 | chore | open | The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6) |
@@ -1343,5 +1343,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2121](transport.md) | P3 | S | M1 | feature | open | `pod-tls`: the hybrid groups SecP256r1MLKEM768 and SecP384r1MLKEM1024 for servers that take NIST curves alone (GitHub #294) |
 | [T-2122](transport.md) | P3 | M | M1 | feature | open | `pod-tls` ECH: a post-quantum HPKE KEM (GitHub #294) |
 | [T-2123](fleet.md) | P3 | S | M8 | feature | open | `pod-acme` and `pod-broker`: keys of a type that can change, for ML-DSA certificates (GitHub #294) |
+| [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
 | [T-2180](relay.md) | P2 | S | M2 | defect | open | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
