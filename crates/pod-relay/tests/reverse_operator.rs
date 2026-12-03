@@ -366,3 +366,26 @@ async fn the_input_goes_in_frames_of_the_chunk_at_most() {
         }
     }
 }
+
+/// The input that comes before `ready` waits in a queue, and the queue goes
+/// in frames of the chunk too (T-1969): two reads of 8 KiB in the queue
+/// made one frame of 16 KiB with a chunk of `SLOW_CHUNK`.
+#[tokio::test]
+async fn the_input_before_ready_goes_in_frames_of_the_chunk_at_most() {
+    let chunk = pod_session::SLOW_CHUNK;
+    let (mut relay, mut local, _task) = start(OperatorLimits { chunk, ..limits() });
+    let written: Vec<u8> = (0..4 * chunk).map(|n| (n % 251) as u8).collect();
+    local.write_all(&written).await.unwrap();
+    // The operator reads the input into its queue before the node is ready.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    relay.send(frame::OPCODE_TEXT, ready().as_bytes()).await;
+    let (mut got, mut largest) = (Vec::new(), 0);
+    while got.len() < written.len() {
+        let f = relay.next(LIMIT).await.expect("the input");
+        assert_eq!(f.opcode, frame::OPCODE_BINARY);
+        largest = largest.max(f.payload.len());
+        got.extend_from_slice(&f.payload);
+    }
+    assert_eq!(got, written, "in order");
+    assert!(largest <= chunk, "a largest frame of {largest} bytes with a chunk of {chunk}");
+}

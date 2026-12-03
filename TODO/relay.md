@@ -14126,3 +14126,48 @@ test -p pod-proxy --all-features`: each passes with `--test-threads=4`;
 `Routed` fails with "its target is no TCP connection"),
 `e2e-t1955-unread-bytes-dropped` (the unit test of the refusal fails); each
 is caught.
+
+# T-1969: `pod-relay`: the input that came before `ready` goes in frames of 64 KiB, not of the chunk of the operator
+
+**Source:** `ci` 47080157984 at `fcb4c5f` (2026-12-03): `reverse_operator::the_input_goes_in_frames_of_the_chunk_at_most` saw a frame of 16384 bytes with a chunk of 8192.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The operator keeps the local input that comes before the node is ready in
+a queue, and `send_bytes` sends the queue in frames of `FRAME_PAYLOAD`
+(64 KiB). `OperatorLimits::chunk` (podssh's `SLOW_CHUNK`, T-1694) bounds
+only the frames after `ready`. A slow link of podssh then gets one large
+frame at the start of a session, and the test of the chunk fails when two
+reads come before `ready`.
+
+## Premise
+
+- Read: `crates/pod-relay/src/reverse/operator.rs` (`input_of` reads at
+  most `chunk`; `send_bytes` cut at `FRAME_PAYLOAD`); the log of the job
+  `test` of 47080157984.
+
+## Approach
+
+1. `send_bytes` takes the chunk of the limits, for the queue and for each
+   read.
+2. A test writes four chunks before `ready` and asserts that no frame is
+   larger than the chunk.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test reverse_operator
+```
+
+The plant `relay-t1969-queue-in-large-frames` is caught.
+
+## Done
+
+2026-12-03. `send_bytes` cuts at the chunk of the operator. Test:
+`crates/pod-relay/tests/reverse_operator.rs`
+(`the_input_before_ready_goes_in_frames_of_the_chunk_at_most`).

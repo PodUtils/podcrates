@@ -1,0 +1,6 @@
+# pod-relay: the input that came before `ready` goes in frames of 64 KiB, not of the chunk of the operator (T-1969); the test that writes four chunks before `ready` must fail.
+ENTRY=T-1969
+GROUP=relay
+EXPECT='test the_input_before_ready_goes_in_frames_of_the_chunk_at_most \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --test reverse_operator the_input_before_ready_goes_in_frames_of_the_chunk_at_most'
+LIMIT=1800

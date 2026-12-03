@@ -1277,3 +1277,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1962](upkeep.md) | P2 | S | M0 | chore | done | Dependabot of 2026-12-03: TruffleHog 3.100.1, cosign-installer 4.1.4 and five crates; env_logger 0.11.12 in `pod-h2` declined (GitHub #289 to #293) |
 | [T-1963](upkeep.md) | P2 | S | M5 | defect | open | Tests of `pod-core` and `pod-enter` fail when `TMPDIR` is a long path |
 | [T-1964](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: two plants of T-1641 are missed since their tests are gone, and `plant-each.sh` calls a run of 0 tests MISSED |
+| [T-1969](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the input that came before `ready` goes in frames of 64 KiB, not of the chunk of the operator |

@@ -264,7 +264,9 @@ where
     }
 
     // `ready`: the queue first, in order, then both ways.
-    if send_bytes(session, &queue).await.is_err() {
+    // The queue goes in frames of the chunk too: a frame carries no more
+    // than the operator asked, also for the input that came before `ready`.
+    if send_bytes(session, &queue, limits.chunk).await.is_err() {
         return broken(&mut frames, None).await;
     }
     drop(queue);
@@ -316,7 +318,7 @@ where
             },
             bytes = input.recv(), if closing.is_none() && quiet_since.is_none() => match bytes {
                 Some(bytes) => {
-                    if send_bytes(session, &bytes).await.is_err() {
+                    if send_bytes(session, &bytes, limits.chunk).await.is_err() {
                         return broken(&mut frames, text_reason).await;
                     }
                 }
@@ -407,15 +409,15 @@ where
     Instant::now() + limits.close_limit
 }
 
-/// Send `bytes` in frames of at most 64 KiB, bare: the operator adds no id.
-async fn send_bytes<S>(session: &RelaySession<S>, bytes: &[u8]) -> Result<(), SessionError>
+/// Send `bytes` in frames of at most `chunk` (and 64 KiB), bare: the operator adds no id.
+async fn send_bytes<S>(session: &RelaySession<S>, bytes: &[u8], chunk: usize) -> Result<(), SessionError>
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     if bytes.is_empty() {
         return Ok(());
     }
-    let Ok(chunks) = chunk_for_bare(bytes, FRAME_PAYLOAD) else { return Ok(()) };
+    let Ok(chunks) = chunk_for_bare(bytes, chunk.clamp(1, FRAME_PAYLOAD)) else { return Ok(()) };
     for chunk in chunks {
         session.send_binary(&chunk).await?;
     }

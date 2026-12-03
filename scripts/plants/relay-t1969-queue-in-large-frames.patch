@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/operator.rs b/crates/pod-relay/src/reverse/operator.rs
+index 4ca6dec0..aeafc369 100644
+--- a/crates/pod-relay/src/reverse/operator.rs
++++ b/crates/pod-relay/src/reverse/operator.rs
+@@ -266,7 +266,7 @@ where
+     // `ready`: the queue first, in order, then both ways.
+     // The queue goes in frames of the chunk too: a frame carries no more
+     // than the operator asked, also for the input that came before `ready`.
+-    if send_bytes(session, &queue, limits.chunk).await.is_err() {
++    if send_bytes(session, &queue, FRAME_PAYLOAD).await.is_err() {
+         return broken(&mut frames, None).await;
+     }
+     drop(queue);
