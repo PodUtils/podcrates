@@ -1,0 +1,6 @@
+# pod-link: the probe of `available` of the TCP carriers binds the loopback again, and a refused bind is `Refused` (T-1973); on a thread that refuses each bind the carrier is not available, and the test must fail.
+ENTRY=T-1973
+GROUP=link
+EXPECT='test a_listen_on_a_host_that_refuses_each_bind_names_its_address \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --test tcp a_listen_on_a_host_that_refuses_each_bind_names_its_address'
+LIMIT=1800
