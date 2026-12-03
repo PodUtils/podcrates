@@ -71,11 +71,8 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the new asks of the consumers: T-1976 (P1, `pod-enter`,
-PodUtils/podvm#737). Then the P1 asks of the triage of 2026-12-03: T-2040
-(`pod-hold`: a deadlock of `spawn::start`, PodUtils/podnet#817) and T-2042
-(`pod-proxy`: the dialer checks each resolved address, PodUtils/podnet#816).
-Then the release `v0.89.0`. Then the other asks of that triage, in this
+First, the P1 ask of the triage of 2026-12-03: T-2040
+(`pod-hold`: a deadlock of `spawn::start`, PodUtils/podnet#817). Then the release `v0.89.0`. Then the other asks of that triage, in this
 order: T-2041, T-2058, T-2052, T-2053, T-2054, T-2056, T-2055, T-2047,
 T-2066, T-2062, T-2063, T-2065, T-2046, T-2050, T-2051, T-2064, T-2180
 (PodUtils/podssh#388); then the P3 asks T-2181,
