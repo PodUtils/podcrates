@@ -43,7 +43,7 @@ mod tests;
 mod tests_bounds;
 
 pub use data::{Data, Typed};
-pub use eval::{MAX_OUTPUT, MAX_STEPS};
+pub use eval::{MAX_MADE, MAX_OUTPUT, MAX_STEPS};
 pub use parse::{FUNCS, Func, MAX_DEPTH, MAX_TEMPLATE};
 pub use table::{MIN_WIDTH, PADDING, align, header};
 pub use template::Template;

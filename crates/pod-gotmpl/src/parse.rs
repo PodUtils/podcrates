@@ -88,7 +88,8 @@ pub enum Cmd {
 pub enum Arg {
     /// `.` (no part) or `.A.B`.
     Field(Vec<String>),
-    Str(String),
+    /// A string literal, as the value that the evaluator borrows.
+    Str(serde_json::Value),
     Int(i64),
     Bool(bool),
     Sub(Pipe),
@@ -434,7 +435,7 @@ fn func_of(w: &str, src: &str) -> Result<Func, Bad> {
 fn operand(toks: &[Tok], i: usize, src: &str, depth: usize) -> Result<(Arg, usize), Bad> {
     match &toks[i] {
         Tok::Field(p) => Ok((Arg::Field(p.clone()), i + 1)),
-        Tok::Str(s) => Ok((Arg::Str(s.clone()), i + 1)),
+        Tok::Str(s) => Ok((Arg::Str(serde_json::Value::String(s.clone())), i + 1)),
         Tok::Int(n) => Ok((Arg::Int(*n), i + 1)),
         Tok::Open => {
             if depth + 1 > MAX_DEPTH {

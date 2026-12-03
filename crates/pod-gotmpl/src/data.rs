@@ -1,5 +1,7 @@
 //! The fields of one row or one document, and the object of `.`.
 
+use std::borrow::Cow;
+
 use crate::Bad;
 use crate::eval::{self, Val};
 use serde_json::Value;
@@ -80,10 +82,10 @@ impl Data {
 
     /// The value of `.A.B` at the root: a registered name first (the longest
     /// that starts the chain), then a key of the object of `.`.
-    pub(crate) fn resolve(&self, chain: &[String]) -> Result<Val, Bad> {
+    pub(crate) fn resolve(&self, chain: &[String]) -> Result<Val<'_>, Bad> {
         let shown = format!(".{}", chain.join("."));
         if chain.is_empty() {
-            return Ok(Val { json: self.root.clone(), plain: None });
+            return Ok(Val::at(&self.root));
         }
         // The longest registered name that starts the chain. Each prefix is
         // built once: a chain can hold thousands of parts.
@@ -98,7 +100,7 @@ impl Data {
         }
         if let Some((k, t, len)) = found {
             if k == chain.len() {
-                return Ok(Val { json: t.json.clone(), plain: t.plain.clone() });
+                return Ok(Val { json: Cow::Borrowed(&t.json), plain: t.plain.as_deref() });
             }
             return eval::navigate(&t.json, &chain[k..], &name[..len]).map_err(|why| exec(&shown, why));
         }
