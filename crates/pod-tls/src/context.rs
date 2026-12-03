@@ -113,6 +113,16 @@ impl Context {
         &self.groups
     }
 
+    /// The key exchange of the last TLS 1.3 handshake with `server_name` in
+    /// this run, through each configuration of this context (TCP and
+    /// QUIC): "hybrid" or "classical" for a doctor. `None` when there was
+    /// none; a TLS 1.2 connection is classical, and [`Taken::of`] names it.
+    ///
+    /// [`Taken::of`]: crate::groups::Taken::of
+    pub fn group_taken(&self, server_name: &str) -> Option<crate::groups::Taken> {
+        self.groups.taken(server_name)
+    }
+
     /// The state of ECH: its mode, its cache of lists, the outcome of each
     /// name.
     #[cfg(feature = "ech")]
@@ -207,7 +217,11 @@ impl Context {
         let name = crate::wrap::server_name(server_name)?;
         let connector = tokio_rustls::TlsConnector::from(config);
         match tokio::time::timeout(limit, connector.connect(name, stream)).await {
-            Ok(Ok(tls)) => Ok(tls),
+            Ok(Ok(tls)) => {
+                let taken = crate::groups::Taken::of(tls.get_ref().1);
+                tracing::debug!(server = server_name, exchange = %taken, "the TLS key exchange");
+                Ok(tls)
+            }
             // rustls's text tells an unknown issuer from a name mismatch.
             Ok(Err(e)) => {
                 let text =
@@ -261,7 +275,8 @@ pub(crate) fn config_over(
     // The tickets stay in this configuration's memory, as rustls's default
     // keeps them; the group that each server took outlives the run. No early
     // data: `enable_early_data` stays off.
-    config.resumption = rustls::client::Resumption::store(Arc::new(crate::store::Store::new(groups)));
+    let first = config.crypto_provider().kx_groups.first().map(|g| g.name());
+    config.resumption = rustls::client::Resumption::store(Arc::new(crate::store::Store::new(groups, first)));
 
     Ok(config)
 }

@@ -6,8 +6,9 @@
 //! ([`server`]), TLS between peers that pin each other's Ed25519 key of
 //! `pod-identity` ([`peer`]), the split of a ClientHello into records ([`fragment`]),
 //! and, behind features, the pure-Rust crypto provider
-//! ([`crypto`], feature `pure`) and Encrypted Client Hello ([`ech`],
-//! feature `ech`).
+//! ([`crypto`], feature `pure`) with the hybrid group X25519MLKEM768 first
+//! (`crypto::hybrid`, also alone with feature `hybrid`) and Encrypted Client
+//! Hello ([`ech`], feature `ech`).
 //!
 //! **The provider is the caller's.** Each function that makes a client or
 //! a server configuration takes an `Arc<rustls::crypto::CryptoProvider>`,
@@ -29,7 +30,7 @@
 //! of the ClientHello is a value that the caller gives to
 //! [`fragment::wrap`].
 
-#[cfg(feature = "pure")]
+#[cfg(feature = "hybrid")]
 pub mod crypto;
 #[cfg(feature = "ech")]
 pub mod ech;

@@ -1,0 +1,7 @@
+# The store gives rustls a kept X25519 hint also when the hybrid group is
+# first, so the first hello holds the X25519 share alone; the test of the
+# hint must fail.
+ENTRY=T-2101
+GROUP=tls
+EXPECT='test store::tests::the_kept_groups_give_no_x25519_hint_before_the_hybrid_group \.\.\. FAILED'
+RUN='cargo test -p pod-tls --all-features --lib -- store::tests::the_kept_groups_give_no_x25519_hint_before_the_hybrid_group --exact'

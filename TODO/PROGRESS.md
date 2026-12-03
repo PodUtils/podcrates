@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1300 entries: 218 open, 34 partial, 9 blocked, 1039 done.
+`TODO/INDEX.md` holds 1300 entries: 216 open, 34 partial, 9 blocked, 1041 done.
 
 ## State
 
@@ -111,9 +111,9 @@ podnet's, then podssh's:
 - podssh: T-1863 (PodUtils/podssh#378); T-1957.
 
 Then the post-quantum plan of #294 (T-1977, partial; the inventory is
-`docs/research/post-quantum.md`): T-2100, T-2101, T-2103, T-2102, T-2104,
-T-2105, T-2106, T-2108 (the COORD issue to all, after a tag with T-2100
-and T-2101), T-2107; then the signatures T-2109, T-2110, T-2111, T-2115,
+`docs/research/post-quantum.md`): T-2103, T-2102, T-2104, T-2105,
+T-2106, T-2108 (the COORD issue to all, after the tag of the hybrid group
+of `pod-tls`), T-2107; then the signatures T-2109, T-2110, T-2111, T-2115,
 T-2116, T-2112, T-2113 (blocked on Q27); then T-2114, T-2117, T-2118; then
 T-2119 to T-2123.
 

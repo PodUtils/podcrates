@@ -13,12 +13,8 @@ use p256::elliptic_curve::sec1::{FromSec1Point, ModulusSize, ToSec1Point};
 use p256::elliptic_curve::{AffinePoint, CurveArithmetic, FieldBytes, FieldBytesSize, PublicKey, SecretKey};
 use rustls::crypto::{ActiveKeyExchange, GetRandomFailed, SecureRandom, SharedSecret, SupportedKxGroup};
 use rustls::{Error, NamedGroup, PeerMisbehaved};
-use x25519_dalek::{PublicKey as XPublicKey, StaticSecret};
-use zeroize::Zeroize as _;
 
-/// `x25519-dalek`'s `StaticSecret` keeps the 32 OS bytes as they are and
-/// clamps the scalar at each use (`mul_clamped`), which is what RFC 7748
-/// requires.
+/// The exchange is `x25519.rs`, which the hybrid group shares.
 pub static X25519: &dyn SupportedKxGroup = &KxGroup { name: NamedGroup::X25519 };
 
 pub static SECP256R1: &dyn SupportedKxGroup = &KxGroup { name: NamedGroup::secp256r1 };
@@ -34,17 +30,6 @@ impl fmt::Debug for KxGroup {
         self.name.fmt(f)
     }
 }
-
-/// A private scalar left in memory after a dropped key exchange is a key that
-/// outlives the session it belonged to. `StaticSecret` wipes itself on drop
-/// with x25519-dalek's `zeroize` feature, which the workspace turns on, and
-/// says so with `ZeroizeOnDrop` (3.0); this does not compile without it. (A
-/// wiped copy of the bytes, the earliest guard, left the scalar inside
-/// `StaticSecret` as it was.)
-const _: fn() = || {
-    fn wipes_on_drop<T: zeroize::ZeroizeOnDrop>() {}
-    wipes_on_drop::<StaticSecret>();
-};
 
 impl SupportedKxGroup for KxGroup {
     fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, Error> {
@@ -63,21 +48,15 @@ impl SupportedKxGroup for KxGroup {
     }
 }
 
-/// Start a key exchange of `group`, its secret drawn from `random`. A source
+/// Start a key exchange of `group` (one of the statics above, or
+/// X25519MLKEM768 of `hybrid.rs`), its secret drawn from `random`. A source
 /// that gives no bytes is `Error::FailedToGetRandomBytes`, never a panic: no
 /// generator here can panic. The source is a parameter so that a test can
 /// plant one that fails.
 pub fn start_with(group: NamedGroup, random: &dyn SecureRandom) -> Result<Box<dyn ActiveKeyExchange>, Error> {
     match group {
-        NamedGroup::X25519 => {
-            let mut bytes = [0u8; 32];
-            random.fill(&mut bytes)?;
-            let secret = StaticSecret::from(bytes);
-            let public = x25519_dalek::PublicKey::from(&secret);
-            let exchange = X25519Exchange { secret, public: public.to_bytes().to_vec() };
-            bytes.zeroize();
-            Ok(Box::new(exchange))
-        }
+        NamedGroup::X25519 => Ok(Box::new(super::x25519::start(random)?)),
+        NamedGroup::X25519MLKEM768 => super::hybrid::start_with(random),
         NamedGroup::secp256r1 => Ok(Box::new(EcExchange::<p256::NistP256>::start(group, random)?)),
         NamedGroup::secp384r1 => Ok(Box::new(EcExchange::<p384::NistP384>::start(group, random)?)),
         // Unreachable: the only values of this type are the statics
@@ -106,49 +85,6 @@ fn ec_secret<C: CurveArithmetic>(random: &dyn SecureRandom) -> Result<SecretKey<
         }
     }
     Err(GetRandomFailed.into())
-}
-
-struct X25519Exchange {
-    /// Wiped when the exchange is dropped (see `_static_secret_wipes`).
-    secret: StaticSecret,
-    public: Vec<u8>,
-}
-
-impl ActiveKeyExchange for X25519Exchange {
-    fn complete(self: Box<Self>, peer: &[u8]) -> Result<SharedSecret, Error> {
-        // RFC 8446 §4.2.8.2: a key share in curve25519 is exactly 32 bytes,
-        // and a length that is not is a malformed share rather than one to be
-        // padded or truncated.
-        if peer.len() != 32 {
-            return Err(PeerMisbehaved::InvalidKeyShare.into());
-        }
-        let peer_key = XPublicKey::from(<[u8; 32]>::try_from(peer).map_err(|_| {
-            // Unreachable after the length check above, and kept rather than
-            // unwrapped so a future edit to that check cannot turn a peer
-            // error into a panic.
-            PeerMisbehaved::InvalidKeyShare
-        })?);
-        let shared = self.secret.diffie_hellman(&peer_key);
-        // An all-zero shared secret is the small-subgroup / low-order-point
-        // case. RFC 8446 requires it be treated as an invalid key share, and
-        // x25519-dalek deliberately leaves the check to the caller.
-        if !shared.was_contributory() {
-            return Err(PeerMisbehaved::InvalidKeyShare.into());
-        }
-        Ok(SharedSecret::from(shared.as_bytes().to_vec()))
-    }
-
-    fn ffdhe_group(&self) -> Option<rustls::ffdhe_groups::FfdheGroup<'static>> {
-        None
-    }
-
-    fn group(&self) -> NamedGroup {
-        NamedGroup::X25519
-    }
-
-    fn pub_key(&self) -> &[u8] {
-        &self.public
-    }
 }
 
 /// An exchange over a NIST curve: secp256r1 (`p256`) or secp384r1 (`p384`).
