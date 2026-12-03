@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use pod_tls::TlsRoots;
 use pod_tls::crypto::hybrid::{CLIENT_SHARE_LEN, X25519MLKEM768};
+use pod_tls::crypto::hybrid_first;
 use pod_tls::groups::Kept;
 use rustls::crypto::CryptoProvider;
 use rustls::{HandshakeKind, NamedGroup, RootCertStore};
@@ -63,9 +64,14 @@ async fn server(provider: CryptoProvider) -> (SocketAddr, RootCertStore, JoinHan
 /// One connection of the crate's configuration on `provider`: what the
 /// client saw, and then what the server saw.
 async fn connect(provider: CryptoProvider, server_side: CryptoProvider) -> (Seen, Option<Seen>) {
+    connect_with(provider, server_side, Arc::new(Kept::new())).await
+}
+
+/// [`connect`] with the groups `kept`.
+async fn connect_with(provider: CryptoProvider, server_side: CryptoProvider, kept: Arc<Kept>) -> (Seen, Option<Seen>) {
     let (addr, roots, served) = server(server_side).await;
     let roots = TlsRoots { count: roots.len(), roots, source: "the test's root".into() };
-    let config = pod_tls::client_config(&roots, Arc::new(provider), Arc::new(Kept::new())).expect("a configuration");
+    let config = pod_tls::client_config(&roots, Arc::new(provider), kept).expect("a configuration");
     let tcp = TcpStream::connect(addr).await.expect("connect");
     let name = rustls_pki_types::ServerName::try_from(NAME.to_string()).expect("a name");
     let connector = tokio_rustls::TlsConnector::from(config);
@@ -133,6 +139,23 @@ async fn a_hybrid_server_asks_for_the_hybrid_group_by_a_retry() {
         Seen { group: Some(NamedGroup::X25519MLKEM768), kind: Some(HandshakeKind::FullWithHelloRetryRequest) };
     assert_eq!(client, retried);
     assert_eq!(server, Some(retried));
+}
+
+/// A provider of ring through `hybrid_first` takes the hybrid group with
+/// the pure provider, as a client and as a server; the groups of the
+/// context name the connection "hybrid".
+#[tokio::test]
+async fn hybrid_first_gives_a_ring_provider_the_hybrid_group() {
+    pod_testkit::need_loopback!();
+    let kept = Arc::new(Kept::new());
+    let (client, server) = connect_with(hybrid_first(ring()), pure(), kept.clone()).await;
+    assert_eq!(client, full(NamedGroup::X25519MLKEM768));
+    assert_eq!(server, Some(full(NamedGroup::X25519MLKEM768)));
+    let taken = kept.taken(NAME).expect("the group of this run");
+    assert_eq!(taken.to_string(), "X25519MLKEM768 (hybrid)");
+    let (client, server) = connect(pure(), hybrid_first(ring())).await;
+    assert_eq!(client, full(NamedGroup::X25519MLKEM768));
+    assert_eq!(server, Some(full(NamedGroup::X25519MLKEM768)));
 }
 
 /// The first hello of the pure provider holds the hybrid share (1216

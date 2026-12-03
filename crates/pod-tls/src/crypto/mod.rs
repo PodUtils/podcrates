@@ -47,6 +47,7 @@ pub mod suites;
 pub mod tls12;
 mod x25519;
 
+pub use hybrid::hybrid_first;
 #[cfg(feature = "pure")]
 pub use suites::provider;
 

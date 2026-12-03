@@ -23,7 +23,9 @@ use std::fmt;
 
 use ml_kem::ml_kem_768::{Ciphertext, DecapsulationKey, EncapsulationKey};
 use ml_kem::{B32, Decapsulate as _, Key, KeyExport as _, Seed};
-use rustls::crypto::{ActiveKeyExchange, CompletedKeyExchange, SecureRandom, SharedSecret, SupportedKxGroup};
+use rustls::crypto::{
+    ActiveKeyExchange, CompletedKeyExchange, CryptoProvider, SecureRandom, SharedSecret, SupportedKxGroup,
+};
 use rustls::{Error, NamedGroup, PeerMisbehaved, ProtocolVersion};
 use zeroize::Zeroizing;
 
@@ -83,6 +85,20 @@ impl SupportedKxGroup for Hybrid {
     fn usable_for_version(&self, version: ProtocolVersion) -> bool {
         version == ProtocolVersion::TLSv1_3
     }
+}
+
+/// `provider` with X25519MLKEM768 first: its own group of that name where
+/// it has one (aws-lc-rs), else the one of this module. The other groups
+/// keep their order, and the suites, the signatures and the random source
+/// stay as they are. A binary that keeps ring for its suites gets the hybrid
+/// group with one call:
+/// `Arc::new(pod_tls::crypto::hybrid_first(rustls::crypto::ring::default_provider()))`.
+/// The first hello also holds an X25519 share where the provider has X25519.
+pub fn hybrid_first(mut provider: CryptoProvider) -> CryptoProvider {
+    let own = provider.kx_groups.iter().position(|g| g.name() == NamedGroup::X25519MLKEM768);
+    let group = own.map_or(X25519MLKEM768, |at| provider.kx_groups.remove(at));
+    provider.kx_groups.insert(0, group);
+    provider
 }
 
 /// The client's side: an ML-KEM-768 key from a 64-byte seed (`d || z` of

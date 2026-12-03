@@ -9587,7 +9587,7 @@ behind Cloudflare takes X25519MLKEM768.
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9611,6 +9611,33 @@ behind Cloudflare takes X25519MLKEM768.
 cargo test -p pod-tls --all-features hybrid_first
 cargo test -p pod-tls --all-features groups
 ```
+
+## Done
+
+2026-12-03, the commit of this entry. `pod_tls::crypto::hybrid_first`
+(feature `hybrid`: ml-kem, x25519-dalek, rand and zeroize, no suite) puts
+X25519MLKEM768 first in any provider, its own group where it has one. The
+store gives rustls no hint that is the classical part of a first hybrid
+group (X25519), and keeps a P-256 or P-384 hint (call C1156); the header is
+`pod-tls groups 2`, and a file of version 1 reads as empty with no note.
+`pod_tls::groups::{is_post_quantum, classical_part, group_name, Taken}`,
+`Kept::taken` and `Context::group_taken` name the exchange of a connection
+(`X25519MLKEM768 (hybrid)`, `X25519 (classical)`; TLS 1.2 is classical);
+`Context::connect_over_alpn` writes it at the debug level. `POD_TLS_TEST_GO=1
+cargo test -p pod-tls --all-features`: 87 unit and each integration target
+passed (`tls_hybrid` 8, `tls_group` 5), clippy clean with all features and
+with `hybrid` alone. The tests:
+`crypto::hybrid::tests::hybrid_first_puts_the_hybrid_group_first_and_keeps_the_rest`,
+`hybrid_first_gives_a_ring_provider_the_hybrid_group` (`tests/tls_hybrid.rs`),
+`store::tests::the_kept_groups_give_no_x25519_hint_before_the_hybrid_group`,
+`the_kept_groups_give_a_hybrid_first_share_after_an_x25519_hint`
+(`tests/tls_group.rs`), `groups::tests::a_groups_file_of_version_1_reads_as_empty`,
+`groups::tests::the_post_quantum_groups_and_their_classical_part`,
+`groups::tests::the_group_taken_is_named_hybrid_or_classical`,
+`groups::tests::the_groups_of_this_run_name_the_group_taken`. The plant
+`scripts/plants/tls-hybrid-hint-x25519-first.plant` gives the X25519 hint
+again. Not measured: the answer of Cloudflare, Google and OpenSSL 3.5
+servers to a hello with a P-256 hint and the hybrid group in the list.
 
 # T-2109: `pod-identity` v2: a hybrid Ed25519 and ML-DSA-65 identity from the same seed (GitHub #294)
 

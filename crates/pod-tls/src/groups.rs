@@ -15,14 +15,35 @@
 //! The file is text: the line [`HEADER`], then one line for each server,
 //! `NAME GROUP AT_MS`. A file that does not read is set aside whole, with a
 //! note that the consumer says once ([`Kept::take_note`]), and made again by
-//! the next group taken.
+//! the next group taken. A file of version 1 reads as empty: its hints come
+//! from binaries with no hybrid group, and a kept X25519 would put the
+//! X25519 share before the hybrid one.
+//!
+//! **A hint never puts a classical group before the hybrid group.** The
+//! store gives rustls no hint that is the classical part of the first group
+//! of the provider when that group is hybrid (`store.rs`): the first hello
+//! holds that share anyway, beside the hybrid share. A hint of another
+//! group (P-256 of a proxy under FIPS rules) is given: that server refused
+//! both shares, and it can still ask for the hybrid group, which the hello
+//! names.
+//!
+//! [`is_post_quantum`] and [`Taken`] name the key exchange of a connection
+//! for a doctor: "hybrid" or "classical".
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use rustls::{NamedGroup, ProtocolVersion};
+
 /// The first line of the file: its format.
-pub const HEADER: &str = "pod-tls groups 1";
+pub const HEADER: &str = "pod-tls groups 2";
+/// The first line of a file of version 1, which reads as empty.
+const HEADER_1: &str = "pod-tls groups 1";
+/// SecP384r1MLKEM1024 of draft-ietf-tls-ecdhe-mlkem, which rustls 0.23 does
+/// not name.
+const SECP384R1_MLKEM1024: u16 = 0x11ed;
 /// The servers kept; past it, the one that took its group longest ago goes.
 pub const MOST: usize = 64;
 /// A group taken longer ago than this is forgotten: a server's choice can
@@ -57,7 +78,11 @@ impl Groups {
     /// half understood would keep what the rest says otherwise.
     pub fn read(text: &str, now_ms: i64) -> Result<Groups, String> {
         let mut lines = text.lines();
-        if lines.next() != Some(HEADER) {
+        let first = lines.next();
+        if first == Some(HEADER_1) {
+            return Ok(Groups::default());
+        }
+        if first != Some(HEADER) {
             return Err(format!("its first line is not {HEADER:?}"));
         }
         let mut groups = Groups::default();
@@ -144,6 +169,8 @@ pub struct Kept {
 #[derive(Default)]
 struct State {
     groups: Groups,
+    /// The group that each server took in this run, by its key.
+    run: BTreeMap<String, u16>,
     read: bool,
     /// Why the file was set aside, until a run says it.
     note: Option<String>,
@@ -183,11 +210,20 @@ impl Kept {
     /// `name` took `group`: kept, and the file written when it changed.
     pub fn took(&self, name: &str, group: u16) {
         let mut state = self.read();
+        state.run.insert(key(name), group);
         if state.groups.took(name, group, now_ms())
             && let Some(file) = self.file.get()
         {
             file.store(state.groups.text().as_bytes());
         }
+    }
+
+    /// The group that `name` took in a TLS 1.3 handshake of this run (rustls
+    /// keeps the group of TLS 1.3 alone); `None` for a server of an earlier
+    /// run only.
+    pub fn taken(&self, name: &str) -> Option<Taken> {
+        let group = *self.lock().run.get(&key(name))?;
+        Some(Taken { group: Some(NamedGroup::from(group)), version: Some(ProtocolVersion::TLSv1_3) })
     }
 
     /// Why the file was set aside, once: a consumer says it at its verbose
@@ -223,6 +259,77 @@ impl Kept {
 
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Whether `group` has a post-quantum part: the hybrid groups of
+/// draft-ietf-tls-ecdhe-mlkem and ML-KEM alone.
+pub fn is_post_quantum(group: NamedGroup) -> bool {
+    matches!(
+        group,
+        NamedGroup::X25519MLKEM768
+            | NamedGroup::secp256r1MLKEM768
+            | NamedGroup::MLKEM512
+            | NamedGroup::MLKEM768
+            | NamedGroup::MLKEM1024
+    ) || u16::from(group) == SECP384R1_MLKEM1024
+}
+
+/// The classical group inside a hybrid `group`, which a server that does
+/// not know the hybrid group can take alone.
+pub fn classical_part(group: NamedGroup) -> Option<NamedGroup> {
+    match group {
+        NamedGroup::X25519MLKEM768 => Some(NamedGroup::X25519),
+        NamedGroup::secp256r1MLKEM768 => Some(NamedGroup::secp256r1),
+        other if u16::from(other) == SECP384R1_MLKEM1024 => Some(NamedGroup::secp384r1),
+        _ => None,
+    }
+}
+
+/// The name of `group` in the words of a doctor: the name of the registry
+/// of TLS, also where rustls has none.
+pub fn group_name(group: NamedGroup) -> String {
+    match u16::from(group) {
+        SECP384R1_MLKEM1024 => "SecP384r1MLKEM1024".into(),
+        _ => format!("{group:?}"),
+    }
+}
+
+/// The key exchange of a connection, for `podssh doctor`, `podnet doctor`
+/// and the probes: its group and its version. It shows as
+/// `X25519MLKEM768 (hybrid)` or `X25519 (classical)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Taken {
+    /// `None` when no exchange took place (a resumed TLS 1.2 session) or
+    /// the handshake did not end.
+    pub group: Option<NamedGroup>,
+    pub version: Option<ProtocolVersion>,
+}
+
+impl Taken {
+    /// The exchange of a connection whose handshake ended: a client's or a
+    /// server's (`tls.get_ref().1`).
+    pub fn of(state: &rustls::CommonState) -> Taken {
+        Taken { group: state.negotiated_key_exchange_group().map(|g| g.name()), version: state.protocol_version() }
+    }
+
+    /// A post-quantum group in TLS 1.3. TLS 1.2 has no hybrid group.
+    pub fn hybrid(&self) -> bool {
+        self.version == Some(ProtocolVersion::TLSv1_3) && self.group.is_some_and(is_post_quantum)
+    }
+
+    /// "hybrid" or "classical".
+    pub fn kind(&self) -> &'static str {
+        if self.hybrid() { "hybrid" } else { "classical" }
+    }
+}
+
+impl fmt::Display for Taken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.group {
+            Some(group) => write!(f, "{} ({})", group_name(group), self.kind()),
+            None => write!(f, "no key exchange ({})", self.kind()),
+        }
     }
 }
 
