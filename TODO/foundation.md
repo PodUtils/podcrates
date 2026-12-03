@@ -5345,7 +5345,7 @@ cargo test -p pod-ws --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5353,7 +5353,7 @@ cargo test -p pod-ws --all-features
 
 ## Premise
 
-- Read: the ask; `crates/pod-broker/src/deny.rs` (303 lines). `crates/pod-broker/src/deny.rs:146` says "pub fn fixed() -> DenyList {". The module uses `pod_core` and `crate::target::{Host, parse_host}` alone. `check_ip` checks the IPv4 address inside a mapped, compatible, NAT64 or 6to4 address against the IPv4 nets, but no mode denies these IPv6 nets whole.
+- Read: the ask; crates/pod-broker/src/deny.rs at `ffb4243d` (303 lines; line 146 says "pub fn fixed() -> DenyList {"; the module is `crates/pod-core/src/deny/` now). The module uses `pod_core` and `crate::target::{Host, parse_host}` alone. `check_ip` checks the IPv4 address inside a mapped, compatible, NAT64 or 6to4 address against the IPv4 nets, but no mode denies these IPv6 nets whole.
 - `pod-proxy` cannot take a type of `pod-broker`: `pod-broker` depends on `pod-proxy` (`crates/pod-broker/Cargo.toml`). T-2042 needs the list in a lower crate.
 
 ## Approach
@@ -5368,6 +5368,10 @@ cargo test -p pod-ws --all-features
 cargo test -p pod-core --all-features deny
 cargo test -p pod-broker --all-features
 ```
+
+## Done
+
+2026-12-03, commits `55bde451`, `5b75a278` and `8ec580cb`. `pod_core::deny` (`crates/pod-core/src/deny/`) holds `DenyList`, `Net`, `NameRule`, `check_port`, `plain`, the fixed tables and the strict read of a host (`Host`, `parse_host`, `Bad`); it adds no dependency to `pod-core` and builds with no default feature. `pod-broker` re-exports the module as `pod_broker::deny` and the host as `pod_broker::target::{Host, parse_host, Bad}`: its callers do not change. The mode: `DenyList::embedded_v4()` denies `::ffff:0:0/96` (`fixed:mapped`), `64:ff9b::/96` and `64:ff9b:1::/48` (`fixed:nat64`) whole; after `fixed()` (`extend`), a fixed net inside one of them keeps its own rule. `check_ip` checks an address as it is too, so that a net of IPv4-mapped addresses holds one. T-2042: `pod-proxy` has no copy of the list; it implements `Screen` for `DenyList`, so `Dialer::with_screen(Arc::new(list))` takes the list (call C1180). The copy of `Net` in `pod-warp` is T-2220; the deny file reader joins T-2160. Tests: `crates/pod-core/tests/deny.rs` (the tests moved from `pod-broker`, and the table test `the_nets_that_carry_an_ipv4_address_are_denied_whole`), `deny::tests` (3), `screen::tests::screen_the_deny_list_of_pod_core_is_a_check`. `cargo test -p pod-core -p pod-broker -p pod-proxy --all-features`: 557 passed, 0 failed. The plant `core-deny-nat64-dropped` (the mode with no `64:ff9b::/96`) fails the table test at `64:ff9b::808:808`.
 
 # T-2220: `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it
 
