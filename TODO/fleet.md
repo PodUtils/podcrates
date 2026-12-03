@@ -11470,6 +11470,7 @@ podvm, podinit and podrunner each read the releases of podos. podos publishes no
 
 - Read: the ask; `crates/pod-release/README.md` (`verify_dir(dir, &Identity::github(REPO, WORKFLOW, TAG), &Roots::sigstore())` checks the keyless signature of `SHA256SUMS` and each file of it, for any product of PodUtils); `crates/pod-release/src/tool.rs` (the pinned fetch of a static tool, T-977).
 - Not measured: `verify_dir` on a release of podos. Not read: the workflow of podos that signs, and whether a podos release has the bundle of the signature that `verify_dir` reads.
+- Read: PodUtils/podos#8 (COORD-007 of podos, the answer to COORD-165, #296): each release has `SHA256SUMS` with a keyless cosign signature `SHA256SUMS.sigstore.json` and build provenance for each asset. The identity is `.github/workflows/release.yml` of PodUtils/podos at `refs/heads/main`, not at a tag: `Identity::github(REPO, WORKFLOW, TAG)` must take a branch ref for it, or a new form of `Identity`. `scripts/verify-release.sh TAG` of podos checks a release. From the next release, the notes have a table of each manifest and each UML and LKL asset with its URL and SHA-256.
 
 ## Approach
 
@@ -11498,7 +11499,8 @@ An outside kit of 2026-12-02 has a reader of a podos `artifact.json` v1 (the kit
 
 ## Premise
 
-- Read: the ask. Not read: the kit (https://filebin.net/podutils-breakthrough-2026-12-02-52933de7/podutils-breakthrough-2026-12-02.zip, SHA-256 `77b2a06795ceecee726cc32e678a1db28fc813b1ec5cfe5afe5a97416f046851`; podvm says not to run its binaries); the schema of `artifact.json` v1 of podos.
+- Read: PodUtils/podos#8 (COORD-007 of podos): the form is chosen and released. The schema id is `podos-artifact-1`: one `TARGET-artifact.json` for each kernel target, and `lkl-artifact.json`, since the release `podos-20261203-ac8389b`. The fields: `target`, `description`, `release`, `arch`, `files` (`role`, `asset`, `size`, `sha256`; the roles `kernel`, `kernel_elf`, `kconfig`, `package`, `buildinfo`, `library`, `headers`), `linking` (`static` or `none`), `vcpus_max`, `tuning`, and `uml` for a UML target. `kernels/README.md` of podos, section "The manifest of each Linux target", gives each field; `kernels/linux/artifact.py` of podos writes it. Each manifest is a release asset, so the signed `SHA256SUMS` holds its SHA-256 (the pinned digest of step 1 can come from it).
+- Read: the ask. Not read: the kit (https://filebin.net/podutils-breakthrough-2026-12-02-52933de7/podutils-breakthrough-2026-12-02.zip, SHA-256 `77b2a06795ceecee726cc32e678a1db28fc813b1ec5cfe5afe5a97416f046851`; podvm says not to run its binaries); the schema of `artifact.json` v1 of podos (now `podos-artifact-1`, see above).
 
 ## Approach
 
@@ -11514,7 +11516,7 @@ cargo test -p pod-release --all-features manifest
 
 ## Start condition
 
-podos chooses the form of its manifest (podvm asked podos), and T-2062 is done.
+T-2062 is done (podos chose the form of its manifest: PodUtils/podos#8).
 
 # T-2112: `pod-release`: the check of a post-quantum co-signature of `SHA256SUMS` beside the Sigstore bundle (GitHub #294)
 
