@@ -9487,7 +9487,7 @@ Tests: `error::tests::a_resolve_error_keeps_the_typed_cause_of_the_resolver` (`p
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9510,6 +9510,35 @@ With `dns: fake`, a flow of a podnet guest goes out by its name. A network that 
 ```sh
 cargo test -p pod-proxy --all-features screen
 ```
+
+## Done
+
+2026-12-03, `1440dd90` and `04678f92` (the plant). `pod_proxy::Screen`
+(`fn check(&self, ip: IpAddr) -> Option<String>`, the rule that denies; a
+closure of that shape is one) and `Dialer::with_screen(Arc<dyn Screen>)`
+(`crates/pod-proxy/src/screen.rs`). The direct dial checks each address
+of each source before the race; a source whose addresses are each denied
+hands the dial to the next source when it says that more follow.
+`socks5://` checks the addresses that it resolves here; an address target
+is checked on each path, also through a proxy; `Dial::dial_addrs` checks
+the addresses of the caller. An IPv4-mapped address is checked in its
+IPv4 form too. Each address denied gives `DialError::Denied` (the stage
+`dns`, the class `policy`) with each address and its rule. A name that a
+proxy resolves and the proxy's own host are not checked. The trait stays
+in `pod-proxy` (call C1145): T-2041 gives its `DenyList` as a closure, or
+moves the trait to `pod_core::dial` with a re-export. Tests:
+`tests/screen.rs` (`screen_a_denied_address_does_not_go_to_the_race`,
+`screen_each_address_denied_fails_with_the_rule`,
+`screen_an_ipv4_mapped_address_is_checked_as_its_ipv4_address`,
+`screen_a_source_of_denied_addresses_hands_the_dial_to_the_next`,
+`screen_holds_for_the_dial_of_a_name_and_of_addresses`,
+`screen_an_address_through_a_proxy_is_checked_and_a_name_is_not`,
+`screen_holds_for_the_names_that_socks5_resolves_here`,
+`screen_a_closure_is_a_check_and_no_screen_allows_each_address`) and
+`screen::tests::screen_keeps_the_order_and_names_each_denied_address`.
+`cargo test -p pod-proxy --all-features screen`: 9 passed. The plant
+`proxy-screen-skipped` (the race takes no screen) fails 6 of the 8
+tests of `tests/screen.rs`.
 
 # T-2100: `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294)
 
