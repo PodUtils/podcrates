@@ -13,44 +13,42 @@ pub(super) fn c(s: &str) -> CBuf {
     CBuf::new(s).expect("probe path literals carry no interior NUL")
 }
 
-/// A scratch path of this probe: `base`, the pid and a random nonce. A
-/// fixed path is taken by a file that a killed probe or another tool left,
-/// and a pid repeats in each PID namespace (PodUtils/podvm#569): the probe
-/// then skips its row. Here, and not `pod_core::files::new_temp_file`: a
-/// probe makes its own exclusive create with the raw call, as that call
-/// is the instrument, and that function also sets the mode after the
-/// create, which a filesystem can refuse.
-pub(crate) fn unique(base: &str) -> String {
-    let mut bytes = [0u8; 8];
-    let got = unsafe { sys::sys(sys::SYS_GETRANDOM, [bytes.as_mut_ptr() as u64, 8, 0, 0, 0, 0]) };
-    let nonce = match got {
-        Ok(8) => u64::from_ne_bytes(bytes),
-        // No random bytes: the clock. The exclusive create still holds.
-        _ => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64),
+/// A new scratch path `BASE-RANDOM` that `create` makes with the raw call
+/// of the probe: the names and the bound of
+/// `pod_core::files::new_temp_with` (T-1343), 16 hex digits from the random
+/// source of the system. A fixed path is taken by a file that a killed probe
+/// or another tool left, and a pid repeats in each PID namespace
+/// (PodUtils/podvm#569): a name that is there gives a new name, and the
+/// probe never takes it. The raw call stays the instrument of the probe:
+/// its errno is the answer. After 8 names that are there, the error is
+/// `EEXIST`.
+pub(crate) fn make_new<T>(base: &str, mut create: impl FnMut(&str) -> Result<T, Errno>) -> Result<(String, T), Errno> {
+    let (parent, name) = match base.rsplit_once('/') {
+        Some(("", name)) => ("/", name),
+        Some(split) => split,
+        None => ("", base),
     };
-    format!("{base}.{}.{nonce:016x}", sys::getpid())
+    pod_core::files::new_temp_with(std::path::Path::new(parent), name, "", |path| {
+        let path = path.to_str().ok_or_else(|| std::io::Error::from_raw_os_error(sys::EINVAL.0))?;
+        create(path).map_err(|e| std::io::Error::from_raw_os_error(e.0))
+    })
+    .map(|(path, made)| (path.to_string_lossy().into_owned(), made))
+    .map_err(|e| match (e.raw_os_error(), e.kind()) {
+        (Some(code), _) => Errno(code),
+        // The error after the bound of names has no code of the system.
+        (None, std::io::ErrorKind::AlreadyExists) => sys::EEXIST,
+        (None, _) => sys::EINVAL,
+    })
 }
 
 pub(super) fn exists(path: &str) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-/// Create a scratch file the probe owns.
-///
-/// `O_EXCL`. A probe that deletes whatever is in its way has destroyed data
-/// to measure a permission, and the errno it then reports is about a file it
-/// created rather than the one that was there.
-pub(super) fn make_scratch(path: &str) -> Result<(), Outcome> {
-    match create_exclusive(path, 0o600) {
-        Ok(fd) => {
-            let _ = sys::close(fd);
-            Ok(())
-        }
-        Err(sys::EEXIST) => Err(already_there(path)),
-        Err(e) => Err(Outcome::skip(Some(e), format!("could not create the scratch file {path}"))),
-    }
-}
-
+/// Create a scratch file the probe owns: `O_EXCL`. A probe that deletes
+/// whatever is in its way has destroyed data to measure a permission, and
+/// the errno it then reports is about a file it created rather than the one
+/// that was there.
 pub(super) fn create_exclusive(path: &str, mode: u64) -> Result<i64, Errno> {
     sys::open(&c(path), sys::O_WRONLY | sys::O_CREAT | sys::O_EXCL, mode)
 }

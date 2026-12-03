@@ -187,7 +187,10 @@ let runsc = Tool::new("gvisor", "20261102.0").asset(
     Asset::archive("x86_64", URL_X86_64, ARCHIVE_SHA256, 75332313, Pack::TarBz2)
         .member("runsc", RUNSC_SHA256)
         .member("gvisor-bin/gvisor_sentry", SENTRY_SHA256)
-        .mirror(PODCRATES_ASSET_URL), // optional: tried after the first URL
+        // Optional: tried after the first URL. Each release of podcrates from
+        // v0.89.0 carries the archive (the endpoints mirror-ARCH of the
+        // service gvisor-release of pod-services).
+        .mirror("https://github.com/PodUtils/podcrates/releases/download/v0.89.0/gvisor-20261102.0-x86_64.tar.bz2"),
 );
 let fetcher = pod_release::fetch::Fetcher::new(client); // the consumer's pod_proxy::Client
 let installed = tool::fetch(&fetcher, &runsc, &store.join("tools"), &Limits::default()).await?;
@@ -215,8 +218,12 @@ the lock: the asset streams into `NAME/.VERSION-SHA16.part`, bounded by its
 pinned length; its SHA-256 is checked before a byte is unpacked; each
 pinned member (a regular file of the archive, nothing else) goes into
 `NAME/.VERSION-SHA16.new` with mode 0600, and gets mode 0755 after the
-check of its SHA-256; one rename gives the directory its name. A failure
-removes the partial file and the new directory. The file work is blocking.
+check of its SHA-256; one rename gives the directory its name. A break of
+the transfer keeps the partial file: the next URL, or the next call,
+resumes it with `Range: bytes=N-` and hashes its old bytes first. A `206`
+must give the bytes from N to the pinned length, else it is refused; a
+`200` or a `416` starts again. Another failure removes the partial file and
+the new directory. The file work is blocking.
 
 Each failure is one line, `NAME VERSION: WHY`, with no query of a URL:
 `Unavailable` (no network, the proxy, an HTTP status, a transfer that

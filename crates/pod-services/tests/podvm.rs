@@ -426,12 +426,20 @@ fn the_gvisor_release_pins_runsc_and_gvisor_bin_for_each_host() {
         assert_eq!((archive.host(), archive.path()), ("storage.googleapis.com", Some(path.as_str())));
         assert!(g.text(&format!("{name}-sha256")).is_some_and(is_sha256), "{name}");
         assert_eq!(g.text(&format!("{name}-sha512")).map(str::len), Some(128), "{name}");
+        // The mirror of a release of podcrates (T-1905, C1076): the same
+        // bytes, under the name of the release.
+        let mirror = g.endpoint(&format!("mirror-{host}")).unwrap();
+        let path = format!("/PodUtils/podcrates/releases/download/v0.89.0/gvisor-20261102.0-{arch}.tar.bz2");
+        assert_eq!((mirror.host(), mirror.path()), ("github.com", Some(path.as_str())));
         for member in members.iter() {
             let fact = format!("{host}-{}", member.replace(['/', '_'], "-"));
             assert!(g.text(&format!("{fact}-sha256")).is_some_and(is_sha256), "{fact}");
             assert!(g.int(&format!("{fact}-bytes")).is_some_and(|b| b > 0), "{fact}");
         }
     }
+    let licence = g.endpoint("licence-file").unwrap();
+    assert_eq!(licence.path(), Some("/gvisor/gvisor/release-20261102.0/LICENSE"));
+    assert!(g.text("licence-file-sha256").is_some_and(is_sha256));
     // podvm's pin (PodUtils/podvm@T-2009).
     assert_eq!(
         g.text("archive-amd64-sha256"),

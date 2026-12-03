@@ -125,21 +125,32 @@ fn a_dropped_guard_removes_the_run_directory() {
     assert!(!scratch.exists(), "dropping the guard removes the run");
 }
 
-/// The per-run directory has the prefix, the pid and the tag in its name,
-/// and the mode 0700: a process that connects to the QMP socket can type
-/// into the guest.
+/// The per-run directory has the prefix, the tag and a random part in its
+/// name, and the mode 0700: a process that connects to the QMP socket can
+/// type into the guest. Each call gives a new directory, and a directory
+/// that is there is never taken (T-1343): another process of the same pid
+/// in another PID namespace can own it.
 #[test]
-fn a_scratch_directory_is_named_for_the_run_and_closed_to_others() {
+fn a_scratch_directory_is_new_for_each_run_and_closed_to_others() {
     use std::os::unix::fs::PermissionsExt;
     let mut s = settings();
     s.scratch_prefix = "pod-guest-mode-".into();
     let dir = scratch_dir(&s, "mode").unwrap();
     let name = dir.file_name().unwrap().to_string_lossy().to_string();
-    assert_eq!(name, format!("pod-guest-mode-{}-mode", std::process::id()));
+    let random = name.strip_prefix("pod-guest-mode-mode-").unwrap_or_else(|| panic!("{name}"));
+    assert!(random.len() == 16 && random.bytes().all(|b| b.is_ascii_hexdigit()), "{name}");
     assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
-    // A second call gives the same directory.
-    assert_eq!(scratch_dir(&s, "mode").unwrap(), dir);
+    // The directory of another run stays as it is: a second call gives a
+    // new one.
+    std::fs::write(dir.join("qmp.sock"), b"theirs").unwrap();
+    let second = scratch_dir(&s, "mode").unwrap();
+    assert_ne!(second, dir);
+    assert_eq!(std::fs::read(dir.join("qmp.sock")).unwrap(), b"theirs");
+    assert_eq!(std::fs::read_dir(&second).unwrap().count(), 0);
+    // A tag is a part of one name.
+    assert!(scratch_dir(&s, "../up").is_err());
     let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&second);
 }
 
 /// The streams of the emulator were pipes that nobody read, so an emulator

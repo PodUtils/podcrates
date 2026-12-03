@@ -1,0 +1,8 @@
+# pod-release: the resume of a tool takes each 206, also a Content-Range
+# that does not start at the byte after the partial file. The test of a
+# wrong range must fail.
+ENTRY=T-1906
+GROUP=release
+EXPECT='a_wrong_range_or_wrong_old_bytes_end_the_partial_file \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib tool'
+LIMIT=900

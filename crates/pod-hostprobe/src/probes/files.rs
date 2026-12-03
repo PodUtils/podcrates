@@ -123,17 +123,15 @@ pub(super) fn p_home_creat() -> Outcome {
         Ok(s) => flag(&s, sys::ST_NOEXEC),
         Err(e) => return Outcome { reason: "statfs(2) of HOME refused".to_string(), ..Outcome::denied(e) },
     };
-    let path = unique(&format!("{}/.pod-hostprobe", home.trim_end_matches('/')));
-    let Some(file) = CBuf::new(&path) else {
-        return Outcome::skip(None, "HOME holds a NUL");
-    };
+    let base = format!("{}/.pod-hostprobe", home.trim_end_matches('/'));
     let reason = items(&[("noexec", noexec)]);
-    match sys::open(&file, sys::O_WRONLY | sys::O_CREAT | sys::O_EXCL | sys::O_CLOEXEC, 0o600) {
-        Err(sys::EEXIST) => Outcome::skip(Some(sys::EEXIST), "a file at the new scratch name of the probe is in HOME"),
+    let flags = sys::O_WRONLY | sys::O_CREAT | sys::O_EXCL | sys::O_CLOEXEC;
+    match make_new(&base, |path| sys::open(&c(path), flags, 0o600)) {
+        Err(sys::EEXIST) => Outcome::skip(Some(sys::EEXIST), "a file at each new scratch name of the probe is in HOME"),
         Err(e) => Outcome { reason, ..Outcome::denied(e) },
-        Ok(fd) => {
+        Ok((path, fd)) => {
             let _ = sys::close(fd);
-            match sys::unlink(&file) {
+            match sys::unlink(&c(&path)) {
                 Ok(_) => Outcome::ok_with(reason),
                 Err(e) => Outcome::skip(Some(e), "made a scratch file in HOME and could not unlink it"),
             }

@@ -1,7 +1,6 @@
 //! The per-run directory: the mailbox, the QMP socket, the overlay, the
 //! serial log and the log of the emulator.
 
-use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
 use crate::{Plan, Result, Settings, io_at};
@@ -70,19 +69,17 @@ impl Drop for RunGuard<'_> {
     }
 }
 
-/// Make a per-run directory, mode 0700, in [`Settings::scratch_root`]: the
-/// QMP socket, the mailbox, the overlay and the serial log go in it.
+/// Make a new per-run directory `PREFIX` + `TAG-RANDOM`, mode 0700, in
+/// [`Settings::scratch_root`]: the QMP socket, the mailbox, the overlay and
+/// the serial log go in it. `RANDOM` is 16 hex digits
+/// ([`pod_core::files::new_temp_dir`]); a directory that is there is never
+/// taken. A tag with a `/`, a NUL byte or `..` is refused.
 ///
 /// The mode is necessary: a process that connects to the QMP socket can
 /// type into the console of the guest, so no other local user can read or
-/// enter the directory.
+/// enter the directory. The name is new for each call: two processes of one
+/// pid in two PID namespaces must not share a QMP socket (T-1343).
 pub fn scratch_dir(s: &Settings, tag: &str) -> Result<PathBuf> {
-    let dir = s.scratch_root.join(format!("{}{}-{tag}", s.scratch_prefix, std::process::id()));
-    let mut b = std::fs::DirBuilder::new();
-    b.mode(0o700);
-    match b.create(&dir) {
-        Ok(()) => Ok(dir),
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(dir),
-        Err(e) => Err(io_at(&dir, e)),
-    }
+    let prefix = format!("{}{tag}", s.scratch_prefix);
+    pod_core::files::new_temp_dir(&s.scratch_root, &prefix).map_err(|e| io_at(&s.scratch_root.join(&prefix), e))
 }

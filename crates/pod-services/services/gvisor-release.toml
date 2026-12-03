@@ -9,6 +9,11 @@
 # image in the sandbox; the pinned fetch of pod-release (`tool`, T-977)
 # fetches the archive and keeps the members of the fact members, each by
 # its SHA-256 (PodUtils/podvm#604). The shim of containerd is not a member.
+# Each release of podcrates from v0.89.0 carries each archive unchanged as
+# gvisor-20261102.0-ARCH.tar.bz2 and gVisor's LICENSE as
+# gvisor-20261102.0.LICENSE (T-1905, call C1076): the endpoints mirror-ARCH
+# name the assets of the tag v0.89.0, a second URL for Asset::mirror on a
+# host whose way out allows github.com and not storage.googleapis.com.
 id = "gvisor-release"
 kind = "tool"
 party = "Google"
@@ -30,6 +35,30 @@ port = 443
 path = "/gvisor/releases/release/20261102/aarch64/gvisor.tar.bz2"
 source = { url = "https://storage.googleapis.com/gvisor/releases/release/20261102/aarch64/gvisor.tar.bz2.sha512", read = 2026-12-02, note = "the archive of the release for an aarch64 host, beside its SHA-512 (PodUtils/podvm#604 pins the x86_64 one)" }
 
+[[endpoint]]
+name = "mirror-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podcrates/releases/download/v0.89.0/gvisor-20261102.0-x86_64.tar.bz2"
+source = { ruling = "PodUtils/podcrates docs/decisions.md, call C1076: the release workflow publishes the archive of archive-amd64 unchanged, after a check of its SHA-256 and its length", read = 2026-12-03, note = "the same bytes as archive-amd64: the facts archive-amd64-sha256 and archive-amd64-bytes pin it" }
+
+[[endpoint]]
+name = "mirror-arm64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podcrates/releases/download/v0.89.0/gvisor-20261102.0-aarch64.tar.bz2"
+source = { ruling = "PodUtils/podcrates docs/decisions.md, call C1076: the release workflow publishes the archive of archive-arm64 unchanged, after a check of its SHA-256 and its length", read = 2026-12-03, note = "the same bytes as archive-arm64: the facts archive-arm64-sha256 and archive-arm64-bytes pin it" }
+
+[[endpoint]]
+name = "licence-file"
+scheme = "https"
+host = "raw.githubusercontent.com"
+port = 443
+path = "/gvisor/gvisor/release-20261102.0/LICENSE"
+source = { url = "https://github.com/gvisor/gvisor/blob/release-20261102.0/LICENSE", read = 2026-12-03, note = "the licence of gVisor at the tag of the release; a release of podcrates carries it beside the archives" }
+
 [[fact]]
 name = "version"
 value = "20261102.0"
@@ -39,6 +68,17 @@ source = { measured = "the text release-20261102.0 in runsc of each archive", re
 name = "licence"
 value = "Apache-2.0"
 source = { url = "https://github.com/gvisor/gvisor/blob/master/LICENSE", read = 2026-12-02 }
+
+[[fact]]
+name = "licence-file-sha256"
+value = "0fbab5c58efbdf6d31e8085214f2dd821659c03d73cff3ed2b08e98826ea1cd9"
+source = { measured = "the SHA-256 of the file at the endpoint licence-file", read = 2026-12-03 }
+
+[[fact]]
+name = "licence-file-bytes"
+value = 14110
+unit = "bytes"
+source = { measured = "the length of the file at the endpoint licence-file", read = 2026-12-03 }
 
 [[fact]]
 name = "members"
@@ -242,3 +282,9 @@ kind = "http-sha256"
 endpoint = "archive-arm64"
 fact = "archive-arm64-sha256"
 length = "archive-arm64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "licence-file"
+fact = "licence-file-sha256"
+length = "licence-file-bytes"

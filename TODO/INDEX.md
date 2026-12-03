@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1213 entries: 178 open, 32 partial, 7 blocked, 996 done.**
+**1214 entries: 175 open, 32 partial, 8 blocked, 999 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 5 | 9 | 0 | 279 | 293 |
 | P2 | 74 | 11 | 5 | 532 | 622 |
-| P3 | 99 | 12 | 2 | 183 | 296 |
-| **All** | 178 | 32 | 7 | 996 | 1213 |
+| P3 | 96 | 12 | 3 | 186 | 297 |
+| **All** | 175 | 32 | 8 | 999 | 1214 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1252,11 +1252,12 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1895](podvm.md) | P3 | M | M6 | feature | done | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
 | [T-1896](foundation.md) | P3 | S | M5 | chore | done | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | done | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |
-| [T-1905](podvm.md) | P3 | S | M6 | feature | open | A release of podcrates carries gVisor's `runsc` and `gvisor-bin/` as a mirror of the pinned fetch |
-| [T-1906](podvm.md) | P3 | M | M6 | feature | open | `pod-release`: the pinned fetch of a tool does not resume a broken download |
+| [T-1905](podvm.md) | P3 | S | M6 | feature | done | A release of podcrates carries gVisor's `runsc` and `gvisor-bin/` as a mirror of the pinned fetch |
+| [T-1906](podvm.md) | P3 | M | M6 | feature | done | `pod-release`: the pinned fetch of a tool does not resume a broken download |
 | [T-1910](podvm.md) | P3 | S | M6 | chore | open | `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/` |
 | [T-1911](podvm.md) | P3 | M | M6 | defect | open | `pod-gotmpl`: the evaluator copies the value of each field it reads |
 | [T-1912](podvm.md) | P3 | M | M6 | feature | open | `pod-gotmpl`: `if`, `with` and `else` (PodUtils/podvm#703, the next part) |
-| [T-1915](services.md) | P3 | S | M5 | chore | open | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
+| [T-1915](services.md) | P3 | S | M5 | chore | done | `pod-services`: a new read of the Syncthing pool by call C104, for a new date of `syncthing-relay` |
 | [T-1916](services.md) | P3 | M | M5 | feature | open | `services.yml`: a run of the third-party roads from a second network, each result with its network |
 | [T-1920](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the harness of the simulator of the reference checks its command port and not its platform port, and one run of the lane waited 20 s for the platform port |
+| [T-1935](podvm.md) | P3 | S | M6 | chore | blocked | `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0 |

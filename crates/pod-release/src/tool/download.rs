@@ -1,12 +1,14 @@
 //! One asset into the partial file of the store: each URL in its order,
 //! the body streamed to the disk, bounded by the pinned length, and hashed
 //! as it comes. The SHA-256 is checked at the end, before a byte is
-//! unpacked.
+//! unpacked. A break of the transfer keeps the partial file; the next try
+//! resumes it with a `Range` request.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 
-use pod_proxy::client::Request;
+use pod_core::http1::{Span, parse_content_range};
+use pod_proxy::client::{Request, Streamed};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 
@@ -20,11 +22,17 @@ use crate::{Error, hex};
 pub(super) async fn any(fetcher: &Fetcher, asset: &Asset, part: &Path, limits: &super::Limits) -> Result<(), Error> {
     let mut failures = Vec::new();
     for url in &asset.urls {
-        let _ = std::fs::remove_file(part);
         match one(fetcher, asset, url, part, limits).await {
             Ok(()) => return Ok(()),
             Err(Error::CantWrite(why)) => return Err(Error::CantWrite(why)),
-            Err(e) => failures.push(e),
+            Err(e) => {
+                // A refusal of the bytes ends the partial file; the next URL
+                // resumes a break, as the pin holds each byte.
+                if matches!(e, Error::Refused(_)) {
+                    let _ = std::fs::remove_file(part);
+                }
+                failures.push(e);
+            }
         }
     }
     let text = failures.iter().map(Error::why).collect::<Vec<_>>().join("; ");
@@ -37,38 +45,59 @@ pub(super) async fn any(fetcher: &Fetcher, asset: &Asset, part: &Path, limits: &
     })
 }
 
-/// The asset from `url` into `part`.
+/// The asset from `url` into `part`. A partial file of an earlier break,
+/// shorter than the pinned length, is resumed with `Range: bytes=N-`: a
+/// `206` from byte N continues it, a `200` starts it again. Each byte, old
+/// and new, goes into the SHA-256 of the pin.
 async fn one(fetcher: &Fetcher, asset: &Asset, url: &str, part: &Path, limits: &super::Limits) -> Result<(), Error> {
     let at = shown(url);
     if fetcher.https_only && !url.starts_with("https://") {
         return Err(Error::Config(format!("{at}: not an https:// URL")));
     }
-    let request = Request::new("GET", url)
-        .header("Accept", "application/octet-stream")
-        .redirects(REDIRECTS)
-        .timeout(limits.head)
-        .body_idle(limits.idle);
-    let mut answer = fetcher.client.send_streamed(request).await.map_err(|e| Error::Unavailable(e.chain()))?;
+    let pinned = asset.bytes;
+    let cant_write = |e: std::io::Error| Error::CantWrite(format!("{}: {e}", part.display()));
+    let mut from = kept(part, pinned).map_err(cant_write)?;
+    let mut answer = get(fetcher, url, from, limits).await?;
+    if answer.status == 416 && from > 0 {
+        // The server has no byte past the partial file: start again.
+        std::fs::remove_file(part).map_err(cant_write)?;
+        from = 0;
+        answer = get(fetcher, url, 0, limits).await?;
+    }
     let last = shown(&answer.url).to_string();
     let last = if last.is_empty() { at.to_string() } else { last };
-    match answer.status {
-        200 => {}
+    let from = match answer.status {
+        200 => 0,
+        206 if from > 0 => {
+            range_holds(&answer, from, pinned).map_err(|why| Error::Refused(format!("{last}: {why}")))?;
+            from
+        }
         404 => return Err(Error::NotFound(format!("{last}: not found (HTTP 404)"))),
         status => {
             let reason = pod_core::text::one_line(&answer.reason);
             return Err(Error::Unavailable(format!("{last}: HTTP {status} {reason}")));
         }
-    }
-    let pinned = asset.bytes;
+    };
     if let Some(length) = answer.header("content-length").and_then(|v| v.trim().parse::<u64>().ok())
-        && length != pinned
+        && length != pinned - from
     {
-        return Err(Error::Refused(format!("{last}: the server gives {length} bytes, not the pinned {pinned}")));
+        let why = match from {
+            0 => format!("the server gives {length} bytes, not the pinned {pinned}"),
+            _ => format!(
+                "the server gives {length} bytes from byte {from}, not {} of the pinned {pinned}",
+                pinned - from
+            ),
+        };
+        return Err(Error::Refused(format!("{last}: {why}")));
     }
-    let cant_write = |e: std::io::Error| Error::CantWrite(format!("{}: {e}", part.display()));
-    let mut file = create(part).map_err(cant_write)?;
-    let mut hash = Sha256::new();
-    let mut got = 0u64;
+    let (mut file, mut hash) = match from {
+        0 => {
+            let _ = std::fs::remove_file(part);
+            (create(part).map_err(cant_write)?, Sha256::new())
+        }
+        _ => resume(part, from).map_err(cant_write)?,
+    };
+    let mut got = from;
     let mut buf = vec![0u8; 256 << 10];
     loop {
         let n = answer.read(&mut buf).await.map_err(|e| {
@@ -94,6 +123,76 @@ async fn one(fetcher: &Fetcher, asset: &Asset, url: &str, part: &Path, limits: &
         return Err(Error::Refused(format!("{last}: the asset has SHA-256 {sum}, not the pin {}", asset.sha256)));
     }
     Ok(())
+}
+
+/// The GET of `url`, from byte `from` when it is not 0.
+async fn get(fetcher: &Fetcher, url: &str, from: u64, limits: &super::Limits) -> Result<Streamed, Error> {
+    let mut request = Request::new("GET", url)
+        .header("Accept", "application/octet-stream")
+        .redirects(REDIRECTS)
+        .timeout(limits.head)
+        .body_idle(limits.idle);
+    if from > 0 {
+        request = request.header("Range", format!("bytes={from}-"));
+    }
+    fetcher.client.send_streamed(request).await.map_err(|e| Error::Unavailable(e.chain()))
+}
+
+/// The length of the partial file when a resume can continue it: a regular
+/// file with at least one byte and fewer than `pinned`. Another file at the
+/// name is removed, and the fetch starts at byte 0.
+fn kept(part: &Path, pinned: u64) -> std::io::Result<u64> {
+    match std::fs::symlink_metadata(part) {
+        Ok(m) if m.is_file() && m.len() > 0 && m.len() < pinned => Ok(m.len()),
+        Ok(_) => std::fs::remove_file(part).map(|()| 0),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+        Err(e) => Err(e),
+    }
+}
+
+/// The `Content-Range` of a `206` gives the bytes from `from` to the end
+/// of the pinned length, and no other size.
+fn range_holds(answer: &Streamed, from: u64, pinned: u64) -> Result<(), String> {
+    let value = answer.header("content-range").unwrap_or_default();
+    match parse_content_range(value) {
+        Some(Span { start, end: Some(end), total })
+            if start == from && end.checked_add(1) == Some(pinned) && total.is_none_or(|t| t == pinned) =>
+        {
+            Ok(())
+        }
+        _ => Err(format!(
+            "the server answers the range from byte {from} with Content-Range \"{}\", not bytes {from}-{}/{pinned}",
+            pod_core::text::one_line(value),
+            pinned - 1
+        )),
+    }
+}
+
+/// The partial file of an earlier break, open at its end, and the SHA-256
+/// of its `from` bytes.
+fn resume(part: &Path, from: u64) -> std::io::Result<(std::fs::File, Sha256)> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).write(true);
+    // The name holds a regular file: a link put there since the check is
+    // not followed.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NOFOLLOW);
+    let mut file = options.open(part)?;
+    let mut hash = Sha256::new();
+    let mut have = 0u64;
+    let mut buf = vec![0u8; 256 << 10];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        have += n as u64;
+        hash.update(&buf[..n]);
+    }
+    if have != from {
+        return Err(std::io::Error::other(format!("the partial file has {have} bytes, not {from}")));
+    }
+    Ok((file, hash))
 }
 
 /// A new file that only the user can read and write.

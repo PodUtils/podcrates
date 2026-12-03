@@ -18754,7 +18754,7 @@ plants) and the commit of this record.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18787,6 +18787,54 @@ README of `pod-release` shows `Asset::mirror` with it.
 cargo test -p pod-services --all-features
 ```
 
+## Done
+
+2026-12-03, commit `5bfe962`. `release.yml` has the step "The archives of gVisor" before the assets of podlab, in each run (the dry run too): an inline Python of the standard library reads `gvisor-release.toml` (`tomllib`) and gives the URL, the SHA-256, the length and the name of three files; `curl` (through `scripts/retry.sh`) fetches each into `dist/`, and a SHA-256 or a length that is not the fact's fails the run. The files are `gvisor-20261102.0-x86_64.tar.bz2`, `gvisor-20261102.0-aarch64.tar.bz2` and `gvisor-20261102.0.LICENSE`; the release index and `SHA256SUMS` take `gvisor-*`, so `pod-release sums --all`, the signature and `pod-release verify --all` on the tag cover them, and Publish sends `dist/*`. `gvisor-release` has the endpoints `mirror-amd64` and `mirror-arm64` (`github.com/PodUtils/podcrates/releases/download/v0.89.0/...`, call C1076) and `licence-file` (gVisor's `LICENSE` at `release-20261102.0`, 14110 bytes, SHA-256 `0fbab5c5...`, with an `http-sha256` watch). The README of `pod-release` shows `Asset::mirror` with the URL of the asset. Proved: the step, taken out of the workflow by PyYAML, ran here with `shellcheck` clean, fetched the three files and matched each pin; `scripts/release-index.py` takes the three names; `check-workflows.py` passes; `cargo test -p pod-services --all-features` passes (the test of `gvisor-release` checks the mirror and licence endpoints); `pod-services-watch --service gvisor-release` holds 3 of 3. Not verified: a run of `release.yml` on GitHub (the lead dispatches the dry run). The watch of the mirror endpoints waits for the tag (T-1935).
+
+# T-1935: `pod-services`: a watch of the mirror endpoints of `gvisor-release` after the tag v0.89.0
+
+**Source:** T-1905 (call C1076), a finding.
+**Category:** chore
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** blocked
+
+## Problem
+
+The endpoints `mirror-amd64` and `mirror-arm64` of `gvisor-release` name
+the assets of the release `v0.89.0` of podcrates. The tag does not exist
+yet, so the endpoints have no watch: a watch now fails each run of
+`services.yml`. With no watch, a release that does not carry the archives
+or carries other bytes is not seen.
+
+## Premise
+
+- Read: `crates/pod-services/services/gvisor-release.toml`, the step "The
+  archives of gVisor" of `.github/workflows/release.yml`.
+- Not read: how the watch `http-sha256` follows the redirect of a GitHub
+  release asset to `release-assets.githubusercontent.com` or
+  `objects.githubusercontent.com`.
+
+## Approach
+
+When the release `v0.89.0` exists, add a watch `http-sha256` for each
+mirror endpoint, with the facts `archive-ARCH-sha256` and
+`archive-ARCH-bytes`. Run it once by hand; if the watch does not follow the
+redirect, fix the watch in `pod-services-watch`. Blocked until the tag
+`v0.89.0` exists.
+
+## Prove
+
+```sh
+cargo run -q -p pod-services-watch -- --service gvisor-release
+```
+
+## Blocker
+
+The release `v0.89.0` of podcrates (the lead makes it): the endpoints name
+its assets. The tag unblocks the entry.
+
 # T-1906: `pod-release`: the pinned fetch of a tool does not resume a broken download
 
 **Source:** T-977 (2026-12-02); PodUtils/podvm@T-2009 asks for "a partial file, a resume"
@@ -18794,7 +18842,7 @@ cargo test -p pod-services --all-features
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18824,6 +18872,10 @@ the body once.
 ```sh
 cargo test -p pod-release --all-features tool
 ```
+
+## Done
+
+2026-12-03, commits `31c798f` and `8d04f5f`. `pod_release::tool` keeps the partial file after a break (an error of the read, a body that ends before the pinned length, an HTTP failure or a 404 of a later URL); a refusal of the bytes, a full disk and a success remove it. The next URL, or the next call under the lock, takes a partial file of 1 to `bytes - 1` bytes (a regular file; another file at the name is removed), hashes its bytes into the SHA-256, and sends `Range: bytes=N-`. A `206` must have a `Content-Range` (the parse of `pod_core::http1::parse_content_range`) from N to the end of the pinned length, with no other total, and a `Content-Length` of the rest; else `Refused`. A `200` starts the file again; a `416` removes it and sends the request again with no range. The open of the partial file has `O_NOFOLLOW`. `src/tool/tests/resume.rs` (4 tests): a stand-in that cuts the body after 100 bytes, then a call that resumes with `bytes=100-`; a mirror that resumes the break of the first URL in the same call; a `200`, a `416` and a partial file of the pinned length start again; old bytes that the pin refuses, a `206` from byte 99 and a `206` of another total end the partial file. `cargo test -p pod-release --all-features` passes (87; five runs); clippy is clean. The plant `release-t1906-range-unchecked` (a `range_holds` that takes each `206`) fails `a_wrong_range_or_wrong_old_bytes_end_the_partial_file`. The policy is the policy of `pod_guest::fetch::store`; the two stay apart, as that one is synchronous over its own `Origin`.
 
 # T-1910: `pod-gotmpl`: a fuzz target of the parser and the evaluator in `fuzz/`
 

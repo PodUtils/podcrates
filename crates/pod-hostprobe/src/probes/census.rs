@@ -146,36 +146,40 @@ pub(super) fn p_ptrace() -> Outcome {
 }
 
 pub(super) fn p_mknod_real() -> Outcome {
-    mknod_at(&unique("/tmp/nodprobe"), sys::DEV_1_3)
+    mknod_at("/tmp/nodprobe", sys::DEV_1_3)
 }
 
 pub(super) fn p_mknod_whiteout() -> Outcome {
     // makedev(0,0) is WHITEOUT_DEV and `vfs_mknod` exempts it from the
     // capability check, which is why it tests nothing on its own and why
     // the census needs the pair.
-    mknod_at(&unique("/tmp/wprobe"), 0)
+    mknod_at("/tmp/wprobe", 0)
 }
 
-fn mknod_at(path: &str, dev: u64) -> Outcome {
-    if exists(path) {
-        return already_there(path);
-    }
-    let p = c(path);
+/// `mknod(2)` at a new name `BASE-RANDOM` ([`make_new`]).
+fn mknod_at(base: &str, dev: u64) -> Outcome {
     // `sys::MKNOD` and not a bare number: on an architecture whose kernel has
     // no `mknod(2)` this is `mknodat(2)`, with the directory descriptor first,
     // and the row says which was issued. A probe measures a NAMED syscall, so calling one and printing another would be the exact
     // dishonesty this probe set exists to avoid.
     let e = sys::MKNOD;
-    let args = if e.via_at {
-        [sys::AT_FDCWD, p.ptr(), sys::S_IFCHR | 0o600, dev, 0, 0]
-    } else {
-        [p.ptr(), sys::S_IFCHR | 0o600, dev, 0, 0, 0]
-    };
-    let r = unsafe { sys::sys(e.nr, args) };
-    if r.is_ok() {
-        unscratch(path);
+    let made = make_new(base, |path| {
+        let p = c(path);
+        let args = if e.via_at {
+            [sys::AT_FDCWD, p.ptr(), sys::S_IFCHR | 0o600, dev, 0, 0]
+        } else {
+            [p.ptr(), sys::S_IFCHR | 0o600, dev, 0, 0, 0]
+        };
+        unsafe { sys::sys(e.nr, args) }
+    });
+    match made {
+        Ok((path, r)) => {
+            unscratch(&path);
+            Outcome::from(Ok(r))
+        }
+        Err(sys::EEXIST) => already_there(base),
+        Err(e) => Outcome::from(Err(e)),
     }
-    Outcome::from(r)
 }
 
 pub(super) fn p_setuid_1000() -> Outcome {
@@ -203,10 +207,14 @@ const CHOWN_TARGET: &str = "/tmp/chown-probe-target";
 /// process give a file an id it does not map?), and the entry point is the
 /// evidence under it.
 fn chown_probe(e: sys::Entry, uid: u64, gid: u64) -> Outcome {
-    let target = unique(CHOWN_TARGET);
-    if let Err(o) = make_scratch(&target) {
-        return o;
-    }
+    let target = match make_new(CHOWN_TARGET, |path| create_exclusive(path, 0o600)) {
+        Ok((target, fd)) => {
+            let _ = sys::close(fd);
+            target
+        }
+        Err(sys::EEXIST) => return already_there(CHOWN_TARGET),
+        Err(e) => return Outcome::skip(Some(e), format!("could not create the scratch file {CHOWN_TARGET}")),
+    };
     let p = c(&target);
     let at_flags = if e.name.contains("AT_SYMLINK_NOFOLLOW") { sys::AT_SYMLINK_NOFOLLOW } else { 0 };
     let args = if e.via_at { [sys::AT_FDCWD, p.ptr(), uid, gid, at_flags, 0] } else { [p.ptr(), uid, gid, 0, 0, 0] };
@@ -287,11 +295,10 @@ pub(super) fn p_exec_file() -> Outcome {
     if let Err(o) = need_sh() {
         return o;
     }
-    let target = unique(EXEC_TARGET);
-    let fd = match create_exclusive(&target, 0o755) {
-        Ok(fd) => fd,
-        Err(sys::EEXIST) => return already_there(&target),
-        Err(e) => return precondition(&format!("creating {target}"), e),
+    let (target, fd) = match make_new(EXEC_TARGET, |path| create_exclusive(path, 0o755)) {
+        Ok(made) => made,
+        Err(sys::EEXIST) => return already_there(EXEC_TARGET),
+        Err(e) => return precondition(&format!("creating {EXEC_TARGET}"), e),
     };
     let r = sys::write(fd, b"#!/bin/sh\nexit 0\n");
     let _ = sys::close(fd);
@@ -310,7 +317,7 @@ pub(super) fn p_getrandom() -> Outcome {
 }
 
 /// The one probe whose failure to create a file IS the measurement, which
-/// is why it does not go through `make_scratch`. An `EEXIST` is still a skip:
+/// is why it does not take a new name of `make_new`. An `EEXIST` is still a skip:
 /// the file that was in the way was somebody else's, and nothing about the
 /// write policy was learned.
 pub(super) fn p_write_etc() -> Outcome {

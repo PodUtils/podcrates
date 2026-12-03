@@ -88,20 +88,14 @@ pub(super) fn p_open_by_name() -> Outcome {
 }
 
 pub(super) fn p_creat_toplevel() -> Outcome {
-    let path = unique("/pod-hostprobe-creat");
-    let cpath = match sys::CBuf::new(&path) {
-        Some(b) => b,
-        None => {
-            return Outcome::skip(None, "the creat path is unrepresentable".to_string());
-        }
-    };
     // O_EXCL: refusing to clobber is part of the question, and the probe
     // leaves nothing behind either way.
-    match sys::open(&cpath, sys::O_WRONLY | sys::O_CREAT | sys::O_EXCL | sys::O_CLOEXEC, 0o600) {
+    let flags = sys::O_WRONLY | sys::O_CREAT | sys::O_EXCL | sys::O_CLOEXEC;
+    match make_new("/pod-hostprobe-creat", |path| sys::open(&c(path), flags, 0o600)) {
         Err(e) => Outcome::denied(e),
-        Ok(fd) => {
+        Ok((path, fd)) => {
             let _ = sys::close(fd);
-            match sys::unlink(&cpath) {
+            match sys::unlink(&c(&path)) {
                 Ok(_) => Outcome::ok(),
                 Err(e) => Outcome::skip(Some(e), format!("created {path} but could not unlink it: left in place")),
             }

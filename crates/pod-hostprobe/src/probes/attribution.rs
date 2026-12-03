@@ -182,16 +182,18 @@ pub(super) fn a_move_mount_bogus() -> Outcome {
 }
 
 pub(super) fn a_move_mount_real() -> Outcome {
-    let dest_path = unique("/tmp/mm-probe");
     let mfd = match detached_tmpfs() {
         Ok(fd) => fd,
         Err((e, step)) => return precondition(step.label(), e),
     };
+    let dest_path = match make_new("/tmp/mm-probe", |path| sys::mkdir(&c(path), 0o755)) {
+        Ok((path, _)) => path,
+        Err(e) => {
+            let _ = sys::close(mfd);
+            return precondition("mkdir /tmp/mm-probe-RANDOM", e);
+        }
+    };
     let dest = c(&dest_path);
-    if let Err(e) = sys::mkdir(&dest, 0o755) {
-        let _ = sys::close(mfd);
-        return precondition(&format!("mkdir {dest_path}"), e);
-    }
     let empty = sys::cempty();
     let r = unsafe {
         sys::sys(
