@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/reverse/tcp.rs b/crates/pod-relay/src/reverse/tcp.rs
+--- a/crates/pod-relay/src/reverse/tcp.rs
++++ b/crates/pod-relay/src/reverse/tcp.rs
+@@ -52,7 +52,7 @@
+     let unix = super::unix_target::unix_path(host);
+     let stream = match unix {
+         Some(path) => Stream::Tcp(super::unix_target::connect(path, timeout).await?),
+-        None => dialer.stream(host, port, timeout).await.map_err(|e| e.to_string())?.0,
++        None => Stream::Tcp(dialer.tcp(host, port, timeout).await.map_err(|e| e.to_string())?),
+     };
+     if sshd {
+         let at = match unix {

@@ -18,7 +18,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::DuplexStream;
-use tokio::net::TcpStream;
 
 use super::framing::SessionId;
 use super::node::{Admit, Handler, NO_ROOM, Opening};
@@ -26,6 +25,7 @@ use super::tcp::dial_target;
 use pod_e2e::ends::{NO_EXIT, Node, serve_asked};
 use pod_e2e::{Ask, Refusal};
 use pod_identity::PublicKey;
+use pod_proxy::Stream;
 
 /// Each direction of the pipe between a session and its channel.
 const PIPE: usize = 256 * 1024;
@@ -49,7 +49,7 @@ pub type Shared = dyn Fn() -> Vec<Route> + Send + Sync;
 /// An exit's dial of the target that the operator `key` named (podssh T-431): the
 /// connection, or the refusal, whose words the operator gets.
 pub type ExitDial =
-    dyn Fn(PublicKey, String, u16) -> Pin<Box<dyn Future<Output = Result<TcpStream, Refusal>> + Send>> + Send + Sync;
+    dyn Fn(PublicKey, String, u16) -> Pin<Box<dyn Future<Output = Result<Stream, Refusal>> + Send>> + Send + Sync;
 
 /// The routes of a node, who may use each, and the bound on each dial.
 #[derive(Clone)]
@@ -72,19 +72,14 @@ impl Routes {
     /// has no such route or the key may not use it, with the same words for
     /// both, so that an operator learns no route that it may not use; an
     /// exit's target goes to the node's egress, when it lends one.
-    pub async fn open(&self, key: &PublicKey, ask: &Ask) -> Result<TcpStream, Refusal> {
+    pub async fn open(&self, key: &PublicKey, ask: &Ask) -> Result<Stream, Refusal> {
         self.open_with(key, ask, || true).await
     }
 
     /// [`Routes::open`], with `admit` asked once the route and the key's
     /// grant passed, before the dial: `false` refuses with the budget's
     /// words. An exit's target asks it before the exit's own check.
-    pub async fn open_with(
-        &self,
-        key: &PublicKey,
-        ask: &Ask,
-        admit: impl FnOnce() -> bool,
-    ) -> Result<TcpStream, Refusal> {
+    pub async fn open_with(&self, key: &PublicKey, ask: &Ask, admit: impl FnOnce() -> bool) -> Result<Stream, Refusal> {
         let no_room = || Refusal::Other(NO_ROOM.to_string());
         let route = match ask {
             Ask::Exit { host, port } => {

@@ -2,7 +2,8 @@
 //! route whose host is `unix:PATH`, or `unix:@NAME` on Linux, reaches the
 //! socket both ways; a socket that is not there is refused with its path;
 //! a roost's check of the SSH version line holds on it; and the stream goes
-//! on as a `TcpStream` of the same descriptor, which a move takes.
+//! on as a `pod_proxy::Stream` of TCP, a `TcpStream` of the same
+//! descriptor, which a move takes.
 
 #![cfg(all(feature = "pair", unix))]
 
@@ -47,13 +48,13 @@ fn routes(fixed: Vec<Route>, sshd: bool) -> Routes {
     Routes { routes: Arc::new(fixed), grant, timeout: LIMIT, sshd, exit: None, shared: None, dialer }
 }
 
-async fn open(routes: &Routes) -> Result<tokio::net::TcpStream, String> {
+async fn open(routes: &Routes) -> Result<pod_proxy::Stream, String> {
     let key = Identity::from_seed(&[1; 32]).public();
     routes.open(&key, &Ask::Route("sock".into())).await.map_err(|r| r.to_string())
 }
 
 /// The first bytes, then an echo of `ping`.
-async fn exchange(mut stream: tokio::net::TcpStream, first: usize) -> Vec<u8> {
+async fn exchange(mut stream: impl AsyncReadExt + AsyncWriteExt + Unpin, first: usize) -> Vec<u8> {
     let mut got = vec![0u8; first + 4];
     stream.write_all(b"ping").await.unwrap();
     tokio::time::timeout(LIMIT, stream.read_exact(&mut got)).await.expect("in time").expect("the bytes");
@@ -125,7 +126,7 @@ async fn the_stream_moves_as_a_std_tcp_stream_of_the_same_descriptor() {
     serve(UnixListener::bind(&path).unwrap(), b"mv:");
     let route = Route::unix(Some("sock".into()), path.to_str().unwrap());
     let stream = open(&routes(vec![route], false)).await.expect("the socket");
-    let moved = stream.into_std().expect("a std stream");
+    let moved = stream.into_tcp().expect("plain TCP").into_std().expect("a std stream");
     let back = tokio::net::TcpStream::from_std(moved).expect("taken again");
     assert_eq!(exchange(back, 3).await, b"mv:ping");
     let _ = std::fs::remove_dir_all(&dir);

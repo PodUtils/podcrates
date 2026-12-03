@@ -1,0 +1,7 @@
+# The node's dial of a reverse TCP target takes a plain TCP connection
+# only, as before T-1434: a target through an https:// proxy is refused.
+ENTRY=T-1434
+GROUP=relay
+EXPECT='this caller takes a plain TCP connection only'
+RUN='cargo test -p pod-relay --features pair --test reverse_https_proxy'
+LIMIT=1800
