@@ -69,7 +69,7 @@ impl From<ClientError> for Failure {
     fn from(e: ClientError) -> Failure {
         let class = match &e {
             ClientError::Io(io) => Class::of_io(io.kind()),
-            ClientError::Decode(_) => Class::Protocol,
+            ClientError::Decode(_) | ClientError::NoLayer(_) => Class::Protocol,
             ClientError::Handshake(h) => of_handshake(h),
             ClientError::Timeout => Class::Timeout,
         };

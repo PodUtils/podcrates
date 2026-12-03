@@ -75,6 +75,8 @@ pub enum ClientError {
     Handshake(HandshakeError),
     /// The handshake took longer than [`HANDSHAKE_LIMIT`].
     Timeout,
+    /// The far end offers no layer, and [`Settings::require_layer`] is on.
+    NoLayer(Found),
 }
 
 impl fmt::Display for ClientError {
@@ -84,6 +86,7 @@ impl fmt::Display for ClientError {
             ClientError::Decode(e) => write!(f, "the far end sent {e} in the layer's handshake"),
             ClientError::Handshake(e) => write!(f, "the layer's handshake failed: {e}"),
             ClientError::Timeout => write!(f, "the layer's handshake took more than {} s", HANDSHAKE_LIMIT.as_secs()),
+            ClientError::NoLayer(found) => write!(f, "{found}"),
         }
     }
 }
@@ -252,7 +255,8 @@ where
     L: AsyncRead + AsyncWrite + Unpin,
 {
     /// The handshake for `ask`, after a `GREETING`; with anything else, no
-    /// layer, and the bytes read pass on as they are.
+    /// layer, and the bytes read pass on as they are, or
+    /// [`ClientError::NoLayer`] when [`Settings::require_layer`] is on.
     pub async fn start(
         self,
         ask: Ask,
@@ -262,6 +266,9 @@ where
         let Greeted { mut link, first, .. } = self;
         if !first.first().is_some_and(|b| *b == kind::GREETING) {
             let found = Found::Plain { first: first.first().copied() };
+            if settings.require_layer {
+                return Err(ClientError::NoLayer(found));
+            }
             return Ok(Client { link, found, early: first, layer: None, settings, hearing: Arc::default() });
         }
         // The `OPEN` names the features, the ask of a session that ends with

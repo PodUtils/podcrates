@@ -259,3 +259,28 @@ async fn a_gap_ends_the_link_and_nothing_after_it_is_delivered() {
     assert!(matches!(&ended.end, End::Broken(e) if *e == gap), "{ended:?}");
     assert_eq!(ended.received, 3);
 }
+
+/// A client that requires the layer refuses a far end that sends an SSH
+/// version line; with the default settings, the same far end gets a plain
+/// client.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_that_requires_the_layer_refuses_a_far_end_with_none() {
+    for require_layer in [false, true] {
+        let (client_link, mut server) = tokio::io::duplex(PIPE);
+        let settings = Settings { require_layer, ..Settings::default() };
+        let started = tokio::spawn(async move { client::start(client_link, Ask::New, settings, &mut OsEntropy).await });
+        server.write_all(b"SSH-2.0-OpenSSH_9.6\r\n").await.unwrap();
+        let started = tokio::time::timeout(LIMIT, started).await.unwrap().unwrap();
+        match (require_layer, started) {
+            (false, Ok(client)) => assert_eq!(client.found(), &Found::Plain { first: Some(b'S') }),
+            (true, Err(ClientError::NoLayer(found))) => {
+                assert_eq!(found, Found::Plain { first: Some(b'S') });
+                let failure = pod_core::Failure::from(ClientError::NoLayer(found));
+                assert_eq!(failure.class, pod_core::Class::Protocol);
+                assert!(failure.to_string().contains("offers no resumable layer"), "{failure}");
+            }
+            (_, Ok(client)) => panic!("a plain client with the layer required: {:?}", client.found()),
+            (_, Err(e)) => panic!("the setting {require_layer} gave {e}"),
+        }
+    }
+}

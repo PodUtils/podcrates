@@ -1,0 +1,6 @@
+# pod-session: a client that requires the layer gets a plain client from a far end with no layer (T-2055); the link test must fail.
+ENTRY=T-2055
+GROUP=session
+EXPECT='test a_client_that_requires_the_layer_refuses_a_far_end_with_none \.\.\. FAILED'
+RUN='cargo test -p pod-session --all-features --test session_link -- a_client_that_requires_the_layer_refuses_a_far_end_with_none --exact'
+LIMIT=900

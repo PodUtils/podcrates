@@ -14750,7 +14750,7 @@ cargo test -p pod-link --all-features quic
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14758,7 +14758,7 @@ cargo test -p pod-link --all-features quic
 
 ## Premise
 
-- Read: the ask; `crates/pod-session/src/client.rs:264` says "let found = Found::Plain { first: first.first().copied() };" and the next line gives back `Ok(Client { .. })`.
+- Read: the ask; `crates/pod-session/src/client.rs:268` says "let found = Found::Plain { first: first.first().copied() };" and the next line gives back `Ok(Client { .. })`.
 
 ## Approach
 
@@ -14771,6 +14771,25 @@ cargo test -p pod-link --all-features quic
 ```sh
 cargo test -p pod-session --all-features client
 ```
+
+## Done
+
+2026-12-03, commits 6a256983 and e198eeae. `Settings::require_layer`
+(default `false`). With it, `Greeted::start` (so `client::start`) gives
+`ClientError::NoLayer(Found)` when the first byte of the far end is not
+`GREETING` or when the far end sent nothing in the wait. Its text is the
+Display of `Found` ("the far end offers no resumable layer"); its class is
+`Protocol`. A far end does not read the setting. No change of the wire.
+Test: `session_link`
+`a_client_that_requires_the_layer_refuses_a_far_end_with_none` (a far end
+that sends an SSH version line: a plain client by default, the error with
+the setting, the class `Protocol`). New plant
+`session-t2055-layer-not-required` is caught. The README of `pod-session`
+names the settings `chunk`, `heartbeat` and `require_layer`, and
+`ClientError::NoLayer`. `cargo test -p pod-session --all-features client`:
+16 passed. For podnet: set `require_layer: true` for `link --resume`, and
+map `ClientError::NoLayer` to the exit 69 in place of the check of
+`Client::found()`.
 
 # T-2056: `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870)
 

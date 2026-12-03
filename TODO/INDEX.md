@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1301 entries: 216 open, 34 partial, 9 blocked, 1042 done.**
+**1301 entries: 215 open, 34 partial, 9 blocked, 1043 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 294 | 317 |
-| P2 | 98 | 10 | 6 | 547 | 661 |
+| P2 | 97 | 10 | 6 | 548 | 661 |
 | P3 | 107 | 12 | 3 | 199 | 321 |
-| **All** | 216 | 34 | 9 | 1042 | 1301 |
+| **All** | 215 | 34 | 9 | 1043 | 1301 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1308,7 +1308,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2052](relay.md) | P2 | S | M2 | defect | open | `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1) |
 | [T-2053](relay.md) | P2 | S | M2 | defect | open | `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2) |
 | [T-2054](relay.md) | P2 | S | M2 | defect | open | `pod-link`: the udp and quic dials wait 10 s after an ICMP refusal, since they send from a socket that is not connected (PodUtils/podnet#868, ask 3) |
-| [T-2055](relay.md) | P2 | S | M2 | feature | open | `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869) |
+| [T-2055](relay.md) | P2 | S | M2 | feature | done | `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869) |
 | [T-2056](relay.md) | P2 | S | M2 | defect | open | `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870) |
 | [T-2057](services.md) | P3 | S | M5 | feature | open | `pod-services`: the limits of a free hostc tunnel as facts of the service `hostc` (PodUtils/podssh#380) |
 | [T-2058](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
