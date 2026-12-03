@@ -25,12 +25,11 @@
   `magic-wormhole-mailbox`, T-1096 when `freedos-image` times out again.
 - Open defects: T-963 (`live.yml`: the second Nostr relay is `nos.lol`; a
   giver still waits its whole limit after a refusal of the relay); T-131
-  (`pod-gsr` on Windows ARM64); T-204 (a random failure of `pod-session`);
-  T-1325 (`ci.yml`: the macOS rows of `static` run near their limit of 60
-  minutes). `release.yml` has steps that run on a tag only, which the dry
+  (`pod-gsr` on Windows ARM64); T-204 (a random failure of `pod-session`).
+  `release.yml` has steps that run on a tag only, which the dry
   run does not test (`docs/maintenance.md`, "A release").
-- T-975 (podvm's ask) is open: its code is not on `main`.
-  T-1103 (iroh 1.5) follows the fork `vendor/iroh-relay` at 1.4.2.
+- T-975 (podvm's ask) is open: its code is not on `main`. `pod-iroh` is on
+  iroh 1.6.0, with the fork `vendor/iroh-relay` at 1.6.0 (T-1103).
 - podvm's lab guest (PodUtils/podvm@T-1662 to PodUtils/podvm@T-1664) takes
   T-345 to T-347 of `pod-netlab` (T-207, partial) when they are done.
   podvm took the reader of the modloop (T-206) and the offline part of
@@ -82,7 +81,7 @@ the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1740, T-1736 (w
 `v0.87.0` is out; its hand-off is COORD-162 (#286), and the hand-off of
 the test machines is COORD-161 (#287).
 Then, in podcrates:
-the red nightly (T-916, T-938), the macOS job of `ci` (T-1325), T-1053 (a lossy run of E2-1 that takes 20 s),
+the red nightly (T-916, T-938), T-1053 (a lossy run of E2-1 that takes 20 s),
 the next scheduled `services.yml` run and the red live runs (T-963,
 T-1504). Then the
 asks of podrunner (COORD-134, #225): each new ask of podrunner; then the
@@ -103,16 +102,16 @@ podnet's, then podssh's:
 - podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
   for the parity of PodUtils/podrunner#316); T-1391 (blocked: a static
   `mkfs.erofs` of static-pkgs, COORD-163, #288); T-1321 (a C backend of
-  `pod-gzip`, measured); T-1522 (podvm's writer of a read-only ext4 disk);
-  T-1925 (the identity map of a host root on the rung); T-1935 (blocked:
+  `pod-gzip`, measured); T-1945 (a hard limit of a host root with a qemu
+  and a PID namespace); T-1935 (blocked:
   the watches of the mirror of gVisor wait for the tag).
 - podnet: T-1343 (partial: `new_temp_dir` and
   `new_temp_file` are on `main`; the moves of the other crates remain;
   PodUtils/podnet#711, COORD-119);
-  T-879 (`pod-detach`); T-897; T-1930 (a peek of `sshd`
-  through a proxy with no plain TCP); T-1687 (partial, #803) with T-1916.
-- podssh: T-1863 (PodUtils/podssh#378); T-1103 (iroh 1.5 and its fork of
-  iroh-relay); T-1920.
+  T-879 (`pod-detach`); T-897; T-1955 and T-1958 (the
+  handover of a `Routed` session; before the push of `v0.89.0`); T-1956;
+  T-1687 (partial, #803) with T-1916.
+- podssh: T-1863 (PodUtils/podssh#378); T-1957.
 
 Then T-899, T-900, T-852, T-851, and T-920.
 Then the ruling "Discipline": T-692 (`pod-lab`, part 2), T-700
@@ -176,7 +175,7 @@ for podnet: T-526. Then the items below, in order.
     the tests copy), T-1044 (the doc tests that the checks for Windows and
     macOS do not compile), T-1146 (the comments of `pod-natprobe` in
     ASD-STE100), T-1463 (a check that stops a `to_string()` of a failure),
-    T-1460, T-1453, T-1484 (iroh 1.5); T-789, T-766, T-780 (a test that
+    T-1460, T-1453; T-789, T-766, T-780 (a test that
     reads the pipes of its child after the child ends), T-781 (the findings
     of the study of zmux for the consumers), T-779; T-312 (a code fence
     that is not closed in the record). A "port" entry for each change that
