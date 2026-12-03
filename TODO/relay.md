@@ -8354,7 +8354,7 @@ frame, then an id on a link frame, then the length; `on_data` in
 stream that never existed, then `DATA` after `CLOSE`, then the window of
 the stream. (2) The rule of the timers: the keepalive fires at the first
 moment where `now >= last_heard + dead_after`
-(`crates/pod-link/src/link.rs:260` says "if now >= dead {"). No text says
+(`crates/pod-link/src/link.rs:304` says "if now >= dead {"). No text says
 which rules are normative, and no test holds the README to the
 constants. The study found that a reader of the README takes the wrong
 model: it looked for a varint and a "bad reset code", and `pod-link` has
@@ -8752,7 +8752,7 @@ end, and copies each byte six times inside the crate.
 "self.push_out(Frame::Data(id, bytes[..n].to_vec()));"; the writer then
 encodes the frame into its batch. At the reader, the bytes of the
 carrier go into the decoder's buffer (`Decoder::push`), the decoder
-copies the body into a new `Vec` (`crates/pod-link/src/frame.rs:265`
+copies the body into a new `Vec` (`crates/pod-link/src/frame.rs:270`
 says "kind::DATA => Frame::Data(id, body.to_vec()),"), `on_data` copies
 it into the buffer of the stream (`crates/pod-link/src/inbound.rs:121`),
 and a read copies it into the caller's buffer. The Rust core of zmux
@@ -14720,7 +14720,7 @@ takes the stage of a `Failure` in the source (`dns`, `proxy`), else
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14745,6 +14745,23 @@ The quic and udp dials send from a socket that is not connected, and the QUIC en
 cargo test -p pod-link --all-features --test udp_loss
 cargo test -p pod-link --all-features quic
 ```
+
+## Done
+
+2026-12-03, commit 08877d2a (call C1172). A udp or quic dial with no way out
+sends from a UDP socket connected to its peer (`crates/pod-link/src/reach.rs`).
+An error of the peer (`ECONNREFUSED`, `ENETUNREACH`, `EHOSTUNREACH`) of a
+send, a receive or the socket itself ends the dial at once: `CarrierError::io`
+with the text `the dial of TARGET` and the error of the system. A refused
+port is `NotFound` (66), as on the tcp carrier. The QUIC dial runs its
+endpoint over the same socket (`pod_quic::endpoint::over`). A dial through
+a way out is as before. Tests:
+`a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`
+(`crates/pod-link/tests/udp_loss.rs`) and
+`a_quic_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`
+(`crates/pod-link/tests/quic.rs`): each dial ends in less than 1 s. Plants:
+`scripts/plants/link-t2054-udp-dial-unconnected.plant`,
+`scripts/plants/link-t2054-quic-dial-unconnected.plant`.
 
 # T-2055: `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869)
 
@@ -14790,7 +14807,7 @@ The far end can send bytes that are not the preface of `pod-link` (for example a
 
 ## Premise
 
-- Read: the ask; `crates/pod-link/src/link.rs` (`drive`): `crates/pod-link/src/link.rs:154` says "() = write_loop(&shared, writer) => {}", and the `select!` ends the task at the first of the writer, the reader and the keepalive, so a failed write can end the link before the reader decodes the bytes of the peer; `heard_before` of `crates/pod-session/src/client.rs` drains the link for a bounded time after a failed write.
+- Read: the ask; `crates/pod-link/src/link.rs` (`drive`): `drive` of `crates/pod-link/src/link.rs` ran `write_loop`, the reader and the keepalive in one `select!`, and the `select!` ends the task at the first of the writer, the reader and the keepalive, so a failed write can end the link before the reader decodes the bytes of the peer; `heard_before` of `crates/pod-session/src/client.rs` drains the link for a bounded time after a failed write.
 - Not measured: the race (podnet sees it "sometimes").
 
 ## Approach
