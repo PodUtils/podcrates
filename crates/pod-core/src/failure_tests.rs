@@ -143,3 +143,38 @@ fn the_root_of_a_chain_comes_out_with_the_steps_as_text() {
     let (text, root) = plain.into_root();
     assert_eq!((text.as_str(), root.is_none()), ("a: b", true));
 }
+
+/// A refusal of a proxy in the words of the proxy crate, with an optional
+/// cause of its own.
+#[derive(Debug)]
+struct Refusal(Option<io::Error>);
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the proxy refused CONNECT t:443: 403 Forbidden")
+    }
+}
+
+impl Error for Refusal {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.0.as_ref().map(|e| e as &(dyn Error + 'static))
+    }
+}
+
+/// A dialer that says the refusal of its proxy in its own words names it
+/// once in the chain, also below a layer that adds its own text; the typed
+/// cause stays, and a cause of the cause is named.
+#[test]
+fn a_cause_said_in_other_words_is_named_once() {
+    let words = "refused CONNECT to t:443 with HTTP 403: Forbidden";
+    let dialer = Failure::said(Stage::Proxy, Class::Refused, words, Refusal(None));
+    assert_eq!(dialer.chain(), words);
+    assert!(dialer.source().is_some_and(|e| e.downcast_ref::<Refusal>().is_some()));
+    let verify = Failure::caused(Stage::Origin, Class::Unavailable, "the public URL does not answer yet", dialer);
+    assert_eq!(verify.chain(), format!("the public URL does not answer yet: {words}"));
+    let deeper = Refusal(Some(io::Error::other("reset by peer")));
+    let dialer = Failure::said(Stage::Proxy, Class::Refused, words, deeper);
+    assert_eq!(dialer.chain(), format!("{words}: reset by peer"));
+    let caused = Failure::caused(Stage::Proxy, Class::Refused, words, Refusal(None));
+    assert_eq!(caused.chain(), format!("{words}: {}", Refusal(None)), "a plain cause stays named");
+}

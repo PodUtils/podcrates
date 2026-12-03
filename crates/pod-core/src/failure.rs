@@ -231,6 +231,9 @@ pub struct Failure {
     pub class: Class,
     text: String,
     source: Option<Box<dyn Error + Send + Sync + 'static>>,
+    /// The text says the cause in its own words: [`chain_of`] does not name
+    /// the cause again.
+    said: bool,
 }
 
 impl Failure {
@@ -248,7 +251,7 @@ impl Failure {
     }
 
     pub fn new(stage: Stage, class: Class, text: impl Into<String>) -> Failure {
-        Failure { stage, class, text: text.into(), source: None }
+        Failure { stage, class, text: text.into(), source: None, said: false }
     }
 
     /// A failure whose cause is `source`. The text comes before the text of
@@ -259,7 +262,20 @@ impl Failure {
         text: impl Into<String>,
         source: impl Into<Box<dyn Error + Send + Sync + 'static>>,
     ) -> Failure {
-        Failure { stage, class, text: text.into(), source: Some(source.into()) }
+        Failure { stage, class, text: text.into(), source: Some(source.into()), said: false }
+    }
+
+    /// A failure whose text says its cause `source` in its own words (a
+    /// dialer that names a refusal of its proxy in its own way). The cause
+    /// stays for a reader that looks for its type; [`Failure::chain`] does
+    /// not name it again. The causes of the cause are named as usual.
+    pub fn said(
+        stage: Stage,
+        class: Class,
+        text: impl Into<String>,
+        source: impl Into<Box<dyn Error + Send + Sync + 'static>>,
+    ) -> Failure {
+        Failure { said: true, ..Failure::caused(stage, class, text, source) }
     }
 
     /// The step `step` at `stage` that the I/O error `e` ended, with the
@@ -267,7 +283,7 @@ impl Failure {
     /// a reader that joins the chain says the words of `e` once.
     pub fn io(stage: Stage, step: impl Into<String>, e: io::Error) -> Failure {
         let class = Class::of_io(e.kind());
-        Failure { stage, class, text: step.into(), source: Some(Box::new(e)) }
+        Failure { stage, class, text: step.into(), source: Some(Box::new(e)), said: false }
     }
 
     pub fn text(&self) -> &str {
@@ -277,7 +293,7 @@ impl Failure {
     /// The text and the text of each cause, joined with `: `. A cause whose
     /// text is in the chain already is not named again: a text that quotes
     /// its cause and adds what to do (the hint of a TLS failure) stays as it
-    /// is.
+    /// is. The cause of a [`Failure::said`] is not named.
     pub fn chain(&self) -> String {
         chain_of(self)
     }
@@ -296,7 +312,9 @@ impl Failure {
     /// The new text with the cause as its source says each cause once on a
     /// join, unless a text of the chain quotes the words of the cause.
     /// [`Failure::chain`] of it leaves out the cause when the new text holds
-    /// the same words already (another failure with the same cause).
+    /// the same words already (another failure with the same cause). The
+    /// mark of a [`Failure::said`] does not stay: give the cause again with
+    /// [`Failure::said`] when the new text says it.
     pub fn into_root(self) -> (String, Option<Box<dyn Error + Send + Sync + 'static>>) {
         let mut text = self.text;
         let mut next = self.source;
@@ -325,11 +343,15 @@ impl Failure {
 
 /// The text of `error` and of each cause, as [`Failure::chain`] says them.
 pub fn chain_of(error: &(dyn Error + 'static)) -> String {
+    let said = |e: &(dyn Error + 'static)| e.downcast_ref::<Failure>().is_some_and(|f| f.said);
     let mut out = error.to_string();
+    let mut skip = said(error);
     let mut next = error.source();
     while let Some(e) = next {
         let more = e.to_string();
-        if !out.contains(&more) {
+        // The words of a cause that the failure above said in its own way.
+        let quiet = std::mem::replace(&mut skip, said(e));
+        if !quiet && !out.contains(&more) {
             out.push_str(": ");
             out.push_str(&more);
         }

@@ -9,7 +9,7 @@ this crate depends on no other pod crate.
 | --- | --- |
 | `dial` | `Target` (a name and a port, or an address), `Dial` (a way out: `label`, `proxy_label` (the proxy that a dial of a target goes through, for a line that blames a proxy; the default is none), `dial`, `dial_http` (a request of `http://`; the default is `dial`), `dial_addrs`, `names_inside`, `datagrams`), `Resolve` (`resolve_from` with the order of its sources, `pinned`, `note_dialed`), `Found` (the addresses, their source, and `more` when a source after it may give more), `SOURCE_WAIT` (the time of a source with more after it in the race of addresses), `Connected`, `BoxedIo`, `BoxFuture` |
 | `datagrams` | `Datagrams` in the shape of the UDP socket of quinn and noq, `SystemDatagrams`, `send_to`, `recv_from` |
-| `failure` | `Failure` with its `Stage` (where the path broke) and its `Class` (what a caller can do) |
+| `failure` | `Failure` with its `Stage` (where the path broke) and its `Class` (what a caller can do); `Failure::said`: a text that says its typed cause in its own words, so that `chain` does not name the cause again |
 | `event` | `Event` (a line for the user), `Events`, `Observer` (the count of decisions), `Report` |
 | `abort` | `AbortOnDrop`: a guard that aborts its tokio task when it drops (`new`, `into_inner`) |
 | `metered` | `Metered`: a stream that counts its bytes and signals at a limit |
@@ -37,6 +37,7 @@ A crate of podcrates prints nothing and reads no variable: it takes a
 * A header name is in lower case. A value loses only the spaces and tabs around it: `Authorization` keeps its credential as the client sent it.
 * A response head: lines end with CRLF; a line with no colon is passed over; the reason phrase is made one line of safe text.
 * A written head refuses a part with CR, LF or NUL.
+* `Exact` and `read_head_exact` take a head of at most `max` bytes, its empty line with them, and no byte after it.
 
 ## The replace of a file
 
