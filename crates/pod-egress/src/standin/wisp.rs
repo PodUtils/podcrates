@@ -242,11 +242,13 @@ async fn serve(
             return;
         }
     }
+    // Held before the CONTINUE: a client that has its connection is then
+    // always in `conns`, so that `Stand::end_all` closes it.
+    let conn = Arc::new(Conn { session: session.clone(), left: Mutex::default() });
+    locked(&conns).push(conn.clone());
     if session.send_binary(&continue_packet(0, buffer)).await.is_err() {
         return;
     }
-    let conn = Arc::new(Conn { session: session.clone(), left: Mutex::default() });
-    locked(&conns).push(conn.clone());
     let mut targets: HashMap<u32, OwnedWriteHalf> = HashMap::new();
     let mut held: HashSet<u32> = HashSet::new();
     while let Ok(f) = session.read_frame().await {

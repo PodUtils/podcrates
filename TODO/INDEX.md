@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1299 entries: 218 open, 34 partial, 9 blocked, 1038 done.**
+**1300 entries: 218 open, 34 partial, 9 blocked, 1039 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 13 | 12 | 0 | 290 | 315 |
+| P1 | 13 | 12 | 0 | 291 | 316 |
 | P2 | 98 | 10 | 6 | 547 | 661 |
 | P3 | 107 | 12 | 3 | 199 | 321 |
-| **All** | 218 | 34 | 9 | 1038 | 1299 |
+| **All** | 218 | 34 | 9 | 1039 | 1300 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1290,6 +1290,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1975](roads.md) | P2 | M | M4 | feature | done | `pod-iroh`: a lossy loopback harness to measure keys and echoes on the iroh road; QUIC datagrams only if the measure asks (PodUtils/podssh#387) |
 | [T-1976](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the entry makes the mount points of its device binds in a volume of the caller at `/dev` (PodUtils/podvm#737) |
 | [T-1977](upkeep.md) | P1 | L | M5 | feature | partial | The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures |
+| [T-1978](roads.md) | P1 | S | M4 | defect | done | `pod-egress`: the Wisp stand-in registers a connection after its CONTINUE, so `Stand::end_all` can miss it and `wisp_more` fails on a busy runner |
 | [T-1979](upkeep.md) | P1 | S | M5 | defect | done | `pod-enter`: two unit tests share one scratch directory, and `ci` fails at random |
 | [T-2030](roads.md) | P3 | M | M4 | feature | open | `pod-iroh`: QUIC datagrams beside the session's stream, named in the layer's features, when podssh's measure asks (PodUtils/podssh#387) |
 | [T-2040](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
