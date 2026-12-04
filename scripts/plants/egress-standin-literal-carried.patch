@@ -1,0 +1,12 @@
+diff --git a/crates/pod-egress/src/standin/via.rs b/crates/pod-egress/src/standin/via.rs
+index a2cef577..f21480ad 100644
+--- a/crates/pod-egress/src/standin/via.rs
++++ b/crates/pod-egress/src/standin/via.rs
+@@ -271,7 +271,6 @@ fn refusal(connect: &Connect, plan: &Plan) -> Option<Refusal> {
+     }
+     match plan.mode {
+         Mode::Forbid => Some(Refusal::Forbidden),
+-        Mode::NamesOnly if matches!(target_of(&connect.target), Some(Target::Addr(_))) => Some(Refusal::Literal),
+         _ => None,
+     }
+ }
