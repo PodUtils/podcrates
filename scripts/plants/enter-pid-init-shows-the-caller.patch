@@ -1,7 +1,8 @@
 diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
+index 1444e6b8..3d35594d 100644
 --- a/crates/pod-enter/src/launch.rs
 +++ b/crates/pod-enter/src/launch.rs
-@@ -350,9 +350,7 @@
+@@ -343,9 +343,7 @@ pub(crate) fn spawn_with(
              }
              // The title of the init or the relay, before the limits and the
              // rules: the payload reads no argument or variable of the caller.
@@ -9,6 +10,6 @@ diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
 -                s.apply();
 -            }
 +            if let Some(_s) = &shown {}
+             // The mask of the plan, after each file of the setup.
+             let _ = plan.umask.map(sys::umask);
  
-             // The paths of the rules open here, in the view of the payload:
-             // after the passed descriptors, the mounts and the root change,

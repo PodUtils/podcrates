@@ -71,8 +71,8 @@ where
     let owned: Vec<(String, String)> = metadata.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
     let mut out = preamble();
     out.extend_from_slice(&super::schema::encode_connect_response(error, &owned));
-    writer.write_all(&out).await.io_fail(Stage::EdgeStream, "writing the ConnectRequest")?;
-    writer.flush().await.io_fail(Stage::EdgeStream, "writing the ConnectRequest")?;
+    writer.write_all(&out).await.io_fail(Stage::EdgeStream, "writing the ConnectResponse")?;
+    writer.flush().await.io_fail(Stage::EdgeStream, "writing the ConnectResponse")?;
     Ok(())
 }
 
@@ -112,6 +112,41 @@ mod tests {
         let (error, meta) = read_connect_response(&mut Cursor::new(response)).await.unwrap();
         assert_eq!(error, "");
         assert_eq!(meta, vec![("HttpStatus".to_string(), "204".to_string())]);
+    }
+
+    /// A reader that gives one byte at each read, as a QUIC stream can
+    /// when each byte comes in a frame of its own.
+    struct ByteAtATime(Cursor<Vec<u8>>);
+
+    impl AsyncRead for ByteAtATime {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &mut [u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            let one = buf.len().min(1);
+            std::pin::Pin::new(&mut self.0).poll_read(cx, &mut buf[..one])
+        }
+    }
+
+    /// cloudflared 2026.11.2 (TUN-11362) reads the two bytes of the version
+    /// in full; a short read put the decoder in the middle of them. Each
+    /// read of the preamble here must wait for all of its bytes.
+    #[tokio::test]
+    async fn the_preamble_is_read_from_a_stream_that_gives_one_byte_at_a_time() {
+        let request = ConnectRequest {
+            dest: "tunnel.com".into(),
+            conn_type: ConnectionType::Http,
+            metadata: vec![("key".into(), "1234".into())],
+        };
+        let mut buf = Vec::new();
+        write_connect_request(&mut Cursor::new(&mut buf), &request).await.unwrap();
+        assert_eq!(read_connect_request(&mut ByteAtATime(Cursor::new(buf))).await.unwrap(), request);
+        let mut response = Vec::new();
+        write_connect_response(&mut Cursor::new(&mut response), "", &[("key", "1234")]).await.unwrap();
+        let (error, meta) = read_connect_response(&mut ByteAtATime(Cursor::new(response))).await.unwrap();
+        assert_eq!(error, "");
+        assert_eq!(meta, vec![("key".to_string(), "1234".to_string())]);
     }
 
     #[tokio::test]

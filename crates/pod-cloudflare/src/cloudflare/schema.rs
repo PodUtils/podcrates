@@ -25,17 +25,20 @@ pub struct TunnelAuth {
     pub tunnel_secret: Vec<u8>,
 }
 
-/// The features that the client sends at registration: the default features of
-/// cloudflared 2026.11.1 (`features/features.go`, the same as at 2026.10.7). cloudflared removes the
+/// The features that the client sends at registration (`features/features.go`
+/// and `features/selector.go` of cloudflared 2026.12.0). cloudflared removes the
 /// legacy features `serialized_headers`, `quick_reconnects`,
 /// `allow_remote_config`, `support_quic_eof` and `management_logs` before it
 /// sends the list (TUN-10904: the edge supports them with no flag). The client
 /// does not send `postquantum` (it uses classical key exchange) and does
 /// not send `support_datagram_v3_2` (it carries no UDP or ICMP datagram for
-/// a visitor).
+/// a visitor). It does not send `support_regionalization`: cloudflared sends
+/// it only when the user asks for it, and only then restarts each connection
+/// when the edge closes one with the QUIC code 10002 (a new region of the
+/// account).
 pub const FEATURES: [&str; 1] = ["support_datagram_v2"];
 
-/// The features that cloudflared 2026.11.1 removes as deprecated.
+/// The features that cloudflared 2026.12.0 removes as deprecated.
 pub const DEPRECATED_FEATURES: [&str; 7] = [
     "serialized_headers",
     "quick_reconnects",

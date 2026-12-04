@@ -14,7 +14,6 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use pod_tls::Trust;
@@ -55,26 +54,9 @@ fn openssl(args: &[&str]) -> Result<(), String> {
     }
 }
 
-/// A directory of the temporary directory, removed when it is dropped: the
-/// gate fails a run of the tests that leaves one.
-struct Scratch(PathBuf);
-
-impl Scratch {
-    fn new(what: &str) -> Result<Scratch, String> {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("pod-tls-tls12-{}-{what}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        Ok(Scratch(dir))
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+#[path = "common/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
 
 /// The files that a test's server and client read.
 const FILES: [&str; 5] = ["ca.pem", "ecdsa.pem", "ecdsa.key", "rsa.pem", "rsa.key"];
@@ -88,7 +70,7 @@ type Files = Vec<(&'static str, Vec<u8>)>;
 fn certificates() -> Option<&'static [(&'static str, Vec<u8>)]> {
     static MADE: OnceLock<Option<Files>> = OnceLock::new();
     MADE.get_or_init(|| {
-        let made = Scratch::new("make").and_then(|dir| {
+        let made = Scratch::new("pod-tls-tls12-make").and_then(|dir| {
             make(&dir.0)?;
             FILES
                 .iter()
@@ -283,7 +265,7 @@ fn agreed(key: Key, extra: &[&str]) -> Option<Result<Agreed, String>> {
     let files = certificates()?;
     // Declared before the server, so dropped after it: the server ends
     // before its files go.
-    let dir = Scratch::new("run").expect("a scratch directory");
+    let dir = Scratch::new("pod-tls-tls12-run").expect("a scratch directory");
     for (name, bytes) in files {
         std::fs::write(dir.0.join(name), bytes).expect("the certificates written");
     }

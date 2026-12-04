@@ -60,6 +60,7 @@ pub fn node(
         gate: None,
         docs: None,
         holds: Default::default(),
+        chunk: pod_e2e::MAX_DATA,
     };
     (node, lines)
 }

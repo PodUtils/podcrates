@@ -124,3 +124,21 @@ fn the_edge_gets_an_exception_for_its_calls() {
     assert_eq!(e.get_text(0).unwrap(), "no");
     assert_eq!(e.get_u16(2), EXCEPTION_UNIMPLEMENTED);
 }
+
+/// cloudflared 2026.12.0 stops at the cause `RateLimitExceeded`, also when
+/// the edge asks for a retry. The leg stops, and its reason tells what to do.
+#[test]
+fn a_tunnel_at_its_limit_of_connections_is_not_retried() {
+    let edge = |cause: &str| ConnectionError { cause: cause.into(), retry_after: 5_000_000_000, should_retry: true };
+    let limit = refusal("podnet", &edge(RATE_LIMIT_EXCEEDED));
+    assert!(!limit.should_retry);
+    assert!(limit.cause.starts_with("RateLimitExceeded: "), "{}", limit.cause);
+    let policy = crate::config::ReconnectPolicy::default();
+    match policy.next(1, &Failure::from(limit)) {
+        crate::config::Next::Stop(reason) => assert!(reason.contains("fewer connections"), "{reason}"),
+        other => panic!("{other:?}"),
+    }
+    let other = refusal("podnet", &edge("Unauthorized"));
+    assert!(other.should_retry);
+    assert_eq!((other.cause.as_str(), other.retry_after), ("Unauthorized", Duration::from_secs(5)));
+}

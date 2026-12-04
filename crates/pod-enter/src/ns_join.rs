@@ -28,13 +28,24 @@
 //! kernel gives its namespaces only to a holder of `CAP_SYS_PTRACE` over
 //! the user namespace of the caller of the run. A caller with no such
 //! capability joins the payload of the run in its place ([`joinable`]).
+//!
+//! A caller that joined the user namespace of the run itself (podvm's
+//! start again in it) has no `CAP_SYS_PTRACE` over the memory of such an
+//! init any more, and the kernel refuses `setns(pidfd, CLONE_NEWNS)` with
+//! `EPERM`. Such a caller opens the mount namespace before its own join
+//! ([`mount_ns`]) and gives the descriptor to [`spawn_joined_mount_ns`]: the
+//! kernel checks the right to trace at the open, and `setns` of the
+//! descriptor checks only the capabilities over the owner of the mounts.
 
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::io::Write;
+use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::MetadataExt;
 
+use pod_hostprobe::select::Rung;
 use pod_hostprobe::sys::{self, Errno};
 
-use crate::entry::NS_JOIN_STEP;
+use crate::entry::{NS_JOIN_STEP, NsEntry};
+use crate::{Child, Error, Plan, Result, Root};
 
 /// The step byte of `setns(pidfd, CLONE_NEWUSER | CLONE_NEWNS)`.
 pub const NS_JOIN_USER_STEP: u8 = 27;
@@ -45,6 +56,12 @@ pub const NS_JOIN_USER_PID_STEP: u8 = 44;
 
 /// The step byte of the join of the owner of the mount namespace of the run.
 pub const NS_JOIN_OWNER_STEP: u8 = 60;
+
+/// The step bytes of the join by a descriptor of the mount namespace of the
+/// run ([`spawn_joined_mount_ns`]), and of the join of its PID namespace
+/// after it.
+pub const NS_JOIN_MNT_STEP: u8 = 64;
+pub const NS_JOIN_PID_ONLY_STEP: u8 = 65;
 
 /// `NS_GET_USERNS` of `<linux/nsfs.h>`: `_IO(0xb7, 0x1)`, the owner of a
 /// namespace.
@@ -65,6 +82,10 @@ pub(crate) struct Join {
     /// A descriptor of the owner of the mount namespace of the run, which
     /// the child joins first ([`mount_owner`]); the caller holds it open.
     pub(crate) owner: Option<i64>,
+    /// A descriptor of the mount namespace of the run that the caller
+    /// opened before its own join of the user namespace of the run
+    /// ([`mount_ns`]); the caller holds it open.
+    pub(crate) mnt: Option<i64>,
 }
 
 impl Join {
@@ -72,7 +93,7 @@ impl Join {
     /// namespaces here, before the fork.
     pub(crate) fn of(pidfd: i64, overlay: bool) -> Join {
         let (user, pid) = (other_user_namespace(pidfd), other_namespace(pidfd, "pid"));
-        Join { pidfd, overlay, user, pid, owner: None }
+        Join { pidfd, overlay, user, pid, owner: None, mnt: None }
     }
 
     /// The namespaces of the call.
@@ -94,7 +115,9 @@ impl Join {
 
     /// In the child, first after the death signal: not dumpable, then the
     /// owner of the mount namespace where it is another one, then one call:
-    /// a pidfd with several flags joins all of them, or none.
+    /// a pidfd with several flags joins all of them, or none. With a
+    /// descriptor of the mount namespace and no user namespace to join, the
+    /// descriptor joins the mounts, and the pidfd the PID namespace only.
     /// Async-signal-safe.
     ///
     /// The child holds the descriptors of the caller (the root of the
@@ -108,7 +131,47 @@ impl Join {
         if let Some(owner) = self.owner {
             sys::setns(owner, sys::CLONE_NEWUSER).map_err(|e| (NS_JOIN_OWNER_STEP, e))?;
         }
-        sys::setns(self.pidfd, self.flags()).map(drop).map_err(|e| (self.step(), e))
+        // With a user namespace to join, one call: the kernel checks the
+        // owner of the mounts with the credentials from before it.
+        let Some(mnt) = self.mnt.filter(|_| !self.user) else {
+            return sys::setns(self.pidfd, self.flags()).map(drop).map_err(|e| (self.step(), e));
+        };
+        sys::setns(mnt, sys::CLONE_NEWNS).map_err(|e| (NS_JOIN_MNT_STEP, e))?;
+        if self.pid {
+            sys::setns(self.pidfd, sys::CLONE_NEWPID).map_err(|e| (NS_JOIN_PID_ONLY_STEP, e))?;
+        }
+        Ok(())
+    }
+}
+
+/// [`crate::spawn_joined_root`] with a descriptor of the mount namespace of
+/// the run that the caller opened before its own join of the user
+/// namespace of the run ([`mount_ns`]). Where the child has no user
+/// namespace to join, it joins the mounts by that descriptor and not by
+/// the pidfd. `None` is [`crate::spawn_joined_root`].
+pub fn spawn_joined_mount_ns(
+    root: Root<'_>,
+    plan: &Plan,
+    pidfd: i64,
+    mount_ns: Option<BorrowedFd<'_>>,
+    err: &mut dyn Write,
+) -> Result<Child> {
+    // The pidfd of the payload stays open until the child joined.
+    let member = joinable(pidfd);
+    let target = member.as_ref().map_or(pidfd, |m| i64::from(m.pidfd.as_raw_fd()));
+    // The owner of the mounts of the run stays open until the child joined.
+    let owner = mount_owner(target);
+    let mut j = Join::of(target, matches!(root, Root::Overlay { .. }));
+    j.owner = owner.as_ref().map(|o| i64::from(o.as_raw_fd()));
+    j.mnt = mount_ns.map(|m| i64::from(m.as_raw_fd()));
+    let join = NsEntry::Join(j, root.upper_dir());
+    match crate::launch::spawn_with(root.dir(), plan, Rung::Namespace.word(), None, None, None, Some(join), true, err) {
+        Err(Error::NsSetup { step, errno }) => {
+            let cause = format!("{step} ({} ({}))", errno.name(), errno.0);
+            let _ = writeln!(err, "{}", crate::ns_join_fallback_line(&plan.names, &cause));
+            crate::ns_overlay::namespace_root_entry(root, plan, false, err)
+        }
+        other => other,
     }
 }
 
@@ -200,6 +263,25 @@ pub fn joinable(pidfd: i64) -> Option<Member> {
     })
 }
 
+/// The pid of the process of `pidfd` in the PID namespace of `/proc`, from
+/// its fdinfo: `None` for a process that ended.
+fn pid_of(pidfd: i64) -> Option<i64> {
+    std::fs::read_to_string(format!("/proc/self/fdinfo/{pidfd}")).ok().as_deref().and_then(fdinfo_pid)
+}
+
+/// A descriptor of the mount namespace of the process of `pidfd`
+/// (`/proc/PID/ns/mnt`), or `None` where this process cannot open it. The
+/// pid of the pidfd is read again after the open, so the descriptor does
+/// not name a process that took the number of an ended one. The kernel
+/// checks the right to trace the process at the open: a caller opens it
+/// before its join of the user namespace of a run, while it holds that
+/// right, and gives it to [`spawn_joined_mount_ns`].
+pub fn mount_ns(pidfd: i64) -> Option<OwnedFd> {
+    let p = pid_of(pidfd)?;
+    let mnt = std::fs::File::open(format!("/proc/{p}/ns/mnt")).ok()?;
+    (pid_of(pidfd) == Some(p)).then(|| mnt.into())
+}
+
 /// The device and inode of a namespace link.
 fn ns_id(path: &str) -> Option<(u64, u64)> {
     std::fs::metadata(path).ok().map(|m| (m.dev(), m.ino()))
@@ -219,6 +301,8 @@ pub(crate) fn pid_step_name(byte: u8) -> Option<&'static str> {
         NS_JOIN_PID_STEP => Some("setns(pidfd, CLONE_NEWNS | CLONE_NEWPID)"),
         NS_JOIN_USER_PID_STEP => Some("setns(pidfd, CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWPID)"),
         NS_JOIN_OWNER_STEP => Some("setns(the owner of the mount namespace of the run, CLONE_NEWUSER)"),
+        NS_JOIN_MNT_STEP => Some("setns(the mount namespace of the run, CLONE_NEWNS)"),
+        NS_JOIN_PID_ONLY_STEP => Some("setns(pidfd, CLONE_NEWPID)"),
         _ => None,
     }
 }
@@ -229,10 +313,8 @@ pub(crate) fn pid_step_name(byte: u8) -> Option<&'static str> {
 /// kernel (`NS_GET_USERNS`, Linux 4.9) does not tell: the join then goes
 /// as before, and a refusal falls back.
 pub fn mount_owner(pidfd: i64) -> Option<OwnedFd> {
-    let fdinfo = format!("/proc/self/fdinfo/{pidfd}");
-    let pid = || std::fs::read_to_string(&fdinfo).ok().as_deref().and_then(fdinfo_pid);
-    let p = pid()?;
-    let mnt = std::fs::File::open(format!("/proc/{p}/ns/mnt")).ok()?;
+    let p = pid_of(pidfd)?;
+    let mnt = mount_ns(pidfd)?;
     let theirs = ns_id(&format!("/proc/{p}/ns/user"));
     // SAFETY: an open descriptor of a namespace and a request with no
     // argument; the kernel gives a new descriptor or an errno.
@@ -243,20 +325,18 @@ pub fn mount_owner(pidfd: i64) -> Option<OwnedFd> {
     // The pid again: a process that ended between the reads gave its
     // number free.
     let other = of_owner.is_some() && of_owner != theirs && of_owner != ns_id("/proc/self/ns/user");
-    (other && pid() == Some(p)).then_some(owner)
+    (other && pid_of(pidfd) == Some(p)).then_some(owner)
 }
 
 /// Is the process of `pidfd` in a namespace of the kind `kind` (a name
 /// under `/proc/PID/ns`) that is not the one of this process? False where
 /// `/proc` does not tell.
 pub fn other_namespace(pidfd: i64, kind: &str) -> bool {
-    let fdinfo = format!("/proc/self/fdinfo/{pidfd}");
-    let pid = || std::fs::read_to_string(&fdinfo).ok().as_deref().and_then(fdinfo_pid);
-    let Some(p) = pid() else { return false };
+    let Some(p) = pid_of(pidfd) else { return false };
     let (own, theirs) = (ns_id(&format!("/proc/self/ns/{kind}")), ns_id(&format!("/proc/{p}/ns/{kind}")));
     // The pid again: a process that ended between the two reads gave its
     // number free, and the link above can be the one of another process.
-    let same = pid() == Some(p);
+    let same = pid_of(pidfd) == Some(p);
     matches!((own, theirs), (Some(a), Some(b)) if same && a != b)
 }
 

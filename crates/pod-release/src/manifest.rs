@@ -261,6 +261,7 @@ impl Manifest {
         }
         drop(to);
         std::fs::rename(&part, &path).map_err(cant)?;
+        crate::keep::sync_dir(&path);
         let file = File::open(&path).map_err(cant)?;
         Ok(Staged { entry: entry.clone(), path, file })
     }

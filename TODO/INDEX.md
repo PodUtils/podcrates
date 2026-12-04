@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1314 entries: 215 open, 35 partial, 9 blocked, 1055 done.**
+**1323 entries: 216 open, 35 partial, 9 blocked, 1063 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 12 | 12 | 0 | 296 | 320 |
-| P2 | 96 | 11 | 6 | 555 | 668 |
-| P3 | 107 | 12 | 3 | 202 | 324 |
-| **All** | 215 | 35 | 9 | 1055 | 1314 |
+| P2 | 94 | 11 | 6 | 562 | 673 |
+| P3 | 110 | 12 | 3 | 203 | 328 |
+| **All** | 216 | 35 | 9 | 1063 | 1323 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1345,19 +1345,28 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2122](transport.md) | P3 | M | M1 | feature | open | `pod-tls` ECH: a post-quantum HPKE KEM (GitHub #294) |
 | [T-2123](fleet.md) | P3 | S | M8 | feature | open | `pod-acme` and `pod-broker`: keys of a type that can change, for ML-DSA certificates (GitHub #294) |
 | [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
-| [T-2180](relay.md) | P2 | S | M2 | defect | open | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
+| [T-2180](relay.md) | P2 | S | M2 | defect | done | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
 | [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |
 | [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |
 | [T-2260](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos) |
-| [T-2270](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: `ns_join` opens the mount namespace of the target before the join of its user namespace (PodUtils/podvm#742, ask 1) |
-| [T-2271](podvm.md) | P2 | S | M6 | feature | open | `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2) |
-| [T-2272](podvm.md) | P3 | S | M6 | feature | open | `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3) |
-| [T-2273](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
+| [T-2270](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: `ns_join` opens the mount namespace of the target before the join of its user namespace (PodUtils/podvm#742, ask 1) |
+| [T-2271](podvm.md) | P2 | S | M6 | feature | done | `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2) |
+| [T-2272](podvm.md) | P3 | S | M6 | feature | done | `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3) |
+| [T-2273](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
-| [T-2275](adapters.md) | P2 | S | M5 | defect | open | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |
+| [T-2275](adapters.md) | P2 | S | M5 | defect | done | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |
 | [T-2320](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1) |
 | [T-2321](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2) |
-| [T-2322](podvm.md) | P2 | S | M6 | defect | open | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
-| [T-2323](podvm.md) | P2 | S | M6 | defect | open | `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2) |
+| [T-2322](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
+| [T-2323](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2) |
 | [T-2324](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3) |
+| [T-2325](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `tool::fetch` takes the bytes of an asset from a source of the caller before the URLs (PodUtils/podvm#752, ask 1) |
+| [T-2326](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2) |
+| [T-2327](roads.md) | P2 | S | M4 | defect | open | `pod-proxy`, `pod-egress`: a failure of `Dial::dial` from a `DialError` has the text "opening the connection" alone, so a consumer that shows the text loses the words of the dial (PodUtils/podnet#883, ask 1) |
+| [T-2328](roads.md) | P3 | S | M4 | defect | open | `pod-derp`: `far::home` records a miss with `why.to_string()`, so the cause of a miss is lost (PodUtils/podnet#883, ask 2) |
+| [T-2329](services.md) | P3 | S | M5 | feature | open | `pod-services`: a DoT endpoint (`tls`, port 853) of `cloudflare-dns` (PodUtils/podnet#883, ask 3) |
+| [T-2340](relay.md) | P2 | S | M2 | defect | open | `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884) |
+| [T-2341](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
+| [T-2342](roads.md) | P3 | S | M4 | chore | open | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
+| [T-2343](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887) |

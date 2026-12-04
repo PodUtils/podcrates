@@ -254,6 +254,38 @@ fn the_reconcile_reads_the_end_that_a_launcher_left_beside_the_record() {
     let _ = std::fs::remove_dir_all(&s.root);
 }
 
+/// A record of `--rm` whose launcher is gone (killed with SIGKILL) goes with
+/// its tree, also one whose end the launcher left beside it; a record with
+/// no `--rm` stays `Dead`, and one whose launcher lives stays
+/// (PodUtils/podvm#742).
+#[test]
+fn the_reconcile_removes_a_record_of_rm_whose_launcher_is_gone_with_its_tree() {
+    let s = scratch("rm-gone");
+    std::fs::create_dir_all(&s.root).unwrap();
+    let rm = |id: &str, name: &str| Container { rm: true, ..c(id, name, State::Running) };
+    update(&s, |x: &mut Table<Fields>| {
+        x.containers =
+            vec![rm("aaa1", "gone"), rm("bbb2", "held"), rm("ddd4", "noted"), c("ccc3", "kept", State::Running)];
+        Ok::<_, Failure>(())
+    })
+    .unwrap();
+    for id in ["aaa1", "bbb2", "ccc3", "ddd4"] {
+        std::fs::create_dir_all(dir(&s, id)).unwrap();
+        std::fs::write(dir(&s, id).join("log"), b"x").unwrap();
+    }
+    let held = Lock::try_exclusive(&lock_path(&s, "bbb2")).unwrap().expect("a free lock");
+    crate::end_note::write(&s, "ddd4", &crate::end_note::Note { code: 7, end: None }).unwrap();
+    let r: Table<Fields> = reconcile(&s).unwrap();
+    let names = |t: &Table<Fields>| t.containers.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&r), ["held", "kept"], "the answer of the reconcile");
+    assert_eq!(names(&read::<Fields>(&s).unwrap()), ["held", "kept"], "the table on disk");
+    assert!(!dir(&s, "aaa1").exists() && !dir(&s, "ddd4").exists(), "the tree of a record of --rm stays");
+    assert!(dir(&s, "bbb2").exists() && dir(&s, "ccc3").exists(), "the reconcile removed a tree that it must keep");
+    assert_eq!(r.containers[1].state, State::Dead);
+    drop(held);
+    let _ = std::fs::remove_dir_all(&s.root);
+}
+
 /// Make the table lock of `s` one that the caller cannot open for a write:
 /// the store in mode 0555 with no lock file (a caller that is not root),
 /// else a lock on sysfs, which refuses each create (root). `None` when

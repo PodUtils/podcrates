@@ -346,6 +346,8 @@ pub(crate) fn spawn_with(
             if let Some(s) = &shown {
                 s.apply();
             }
+            // The mask of the plan, after each file of the setup.
+            let _ = plan.umask.map(sys::umask);
 
             // The paths of the rules open here, in the view of the payload:
             // after the passed descriptors, the mounts and the root change,

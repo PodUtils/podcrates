@@ -41,6 +41,29 @@ pub const DEFAULT_RPC_TIMEOUT: Duration = Duration::from_secs(15);
 /// The text of the edge for a second registration of the same connection
 /// index.
 pub const DUPLICATE_CONNECTION_ERROR: &str = "connection with this index already registered";
+/// The cause of the edge for a tunnel at its limit of connections
+/// (`connection/errors.go` of cloudflared). cloudflared stops at this
+/// cause, also when the edge asks for a retry.
+pub const RATE_LIMIT_EXCEEDED: &str = "RateLimitExceeded";
+
+/// The refusal for the `ConnectionError` of the edge. The cause
+/// [`RATE_LIMIT_EXCEEDED`] is final and gets words that tell the operator
+/// what to do, as in cloudflared.
+pub(crate) fn refusal(client: &str, err: &ConnectionError) -> Refused {
+    let limit = err.cause == RATE_LIMIT_EXCEEDED;
+    Refused {
+        client: client.to_string(),
+        cause: if limit {
+            format!(
+                "{RATE_LIMIT_EXCEEDED}: the tunnel is at its limit of connections; stop another connector or use fewer connections, then start again"
+            )
+        } else {
+            err.cause.clone()
+        },
+        should_retry: err.should_retry && !limit,
+        retry_after: Duration::from_nanos(err.retry_after.max(0) as u64),
+    }
+}
 
 // rpc.capnp: `Message` union tags (u16 at index 0, struct in pointer 0).
 const MSG_UNIMPLEMENTED: u16 = 0;
@@ -377,12 +400,7 @@ impl<W: AsyncWrite + Unpin> Session<W> {
                 let results = results_struct(&message)?;
                 match read_register_results(&results)? {
                     Ok(details) => Ok(details),
-                    Err(err) => Err(Failure::from(Refused {
-                        client: client_name(&args.options.version).to_string(),
-                        cause: err.cause.clone(),
-                        should_retry: err.should_retry,
-                        retry_after: Duration::from_nanos(err.retry_after.max(0) as u64),
-                    })),
+                    Err(err) => Err(Failure::from(refusal(client_name(&args.options.version), &err))),
                 }
             }
             Answer::Exception(reason) => {

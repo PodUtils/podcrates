@@ -27,6 +27,7 @@ fn plan(qemu: Option<Qemu>) -> Plan {
         read_only_root: false,
         qemu,
         pts: crate::PtsSource::New,
+        umask: None,
     }
 }
 

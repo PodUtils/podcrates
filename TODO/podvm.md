@@ -3074,13 +3074,13 @@ the whole blob closes that gap.
 
 ## Premise
 
-- Read (this tree): `crates/pod-oci/src/registry.rs:304-351`.
+- Read (this tree): `crates/pod-oci/src/registry.rs:312-359`.
   `Client::blob<W: Write + Restart>` streams into a sink with a
   `Verifier`. `Restart` sets the sink back for a new try (`:40-42`). The
   retry is around the whole transfer (`ATTEMPTS`, `:75`). The doc comment
-  names the proxy that cuts at a round size (`:309-311`) and refuses a
-  resume: `crates/pod-oci/src/registry.rs:313` says "a resume trusts". The
-  review cites the method from `:308`; its doc comment starts at `:304`.
+  names the proxy that cuts at a round size (`:317-319`) and refuses a
+  resume: `crates/pod-oci/src/registry.rs:321` says "a resume trusts". The
+  review cites the method from `:316`; its doc comment starts at `:312`.
 - Read: `crates/pod-oci/src/registry/http.rs:12`: `get` takes an `Accept`
   value only, so a `Range` header needs a new parameter.
   `crates/pod-oci/src/registry/http.rs:128-130` and
@@ -19533,7 +19533,7 @@ cargo test -p pod-hostprobe --all-features dispatch
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19556,6 +19556,54 @@ A `setns(pidfd, CLONE_NEWNS)` after the join of the user namespace of a run fail
 cargo test -p pod-enter --all-features ns_join
 ```
 
+## Correction
+
+2026-12-03. The order of the joins in `pod-enter` (`Join::enter`): not
+dumpable, the owner of the mounts where it is another user namespace
+(`mount_owner`), then one call `setns(pidfd, CLONE_NEWUSER | CLONE_NEWNS
+[| CLONE_NEWPID])`. That one call checks the right to trace with the
+credentials from before it, so `pod-enter` alone does not meet `EPERM`: a
+caller that can trace the init joins it, and one that cannot joins the
+payload (`joinable`). The `EPERM` comes where the caller joined the user
+namespace of the run itself first (podvm's `join_if`, then
+`spawn_joined`: `setns(pidfd, CLONE_NEWNS)` alone). podvm's
+`PodUtils/podvm:crates/podvm/src/userns/join.rs` (`mount_ns(pid, pidfd)`,
+`JOIN_MNT`) was read through a shallow clone: it opens the descriptor
+before its own join, and uses it only in `cp`
+(`PodUtils/podvm:crates/podvm/src/lifecycle/cp_join.rs`), not for `exec`.
+
+## Done
+
+2026-12-03. Commit `f6aa12d5` (the code, the tests, the plant, the documents
+and this record).
+
+- `crates/pod-enter/src/ns_join.rs`: `mount_ns(pidfd)` (public) opens
+  `/proc/PID/ns/mnt` of the process of the pidfd and reads the pid of the
+  pidfd again after the open; `mount_owner` uses it.
+  `spawn_joined_mount_ns(root, plan, pidfd, mount_ns, err)` (public; the
+  body of `spawn_joined_root`, which calls it with `None`) gives the
+  descriptor to `Join::mnt`. Where the child has no user namespace to join,
+  `Join::enter` joins the mounts by the descriptor (`NS_JOIN_MNT_STEP` 64)
+  and the PID namespace by the pidfd (`NS_JOIN_PID_ONLY_STEP` 65); with
+  one, the one call stays (call C1205).
+- Tests: `ns_join::tests::a_descriptor_of_the_mounts_joins_where_no_user_namespace_is_to_join`
+  (the steps, and the choice of the call); the userns rung
+  `tests/userns/mount_ns.rs`
+  (`a_join_by_a_descriptor_of_the_mount_namespace_after_the_user_namespace`,
+  as root; `scripts/ci/root-enter-confine-tests.sh` runs it): a process
+  that is not dumpable in a user namespace and a mount namespace of its
+  own, and the test again in its user namespace. There the join by the
+  pidfd alone falls back with `EPERM`, and the join by the descriptor sees
+  the bind of the process. Passed here as root with a static busybox
+  (`cargo test -p pod-enter --all-features`: 405 passed, 0 failed). The
+  old code has no `mount_ns` and no `spawn_joined_mount_ns`: the test does
+  not build there.
+- The plant `enter-join-mnt-by-the-pidfd` (the child joins by the pidfd
+  with a descriptor): the test fails with "the join by the descriptor"
+  (run here by hand on the test binary).
+- `crates/pod-enter/README.md`: the bullet of the join by a descriptor, the
+  row of the API, and the test.
+
 # T-2271: `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2)
 
 **Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 2; author COLLABORATOR).
@@ -19563,7 +19611,7 @@ cargo test -p pod-enter --all-features ns_join
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19585,6 +19633,20 @@ A record of a run with `--rm` whose owner was killed with SIGKILL stays in the t
 cargo test -p pod-supervise --all-features reconcile
 ```
 
+## Done
+
+2026-12-03, commits ba8c44e9 and f64b0011 (call C1211). `reconcile` removes
+each record of `--rm` whose launcher is gone: the one that it marks `Dead`,
+and the one whose end the launcher left in a side file. The table is written
+without the record, then the directory of the record goes, as at the end of
+a run of `--rm`. A store that refuses the write keeps the record and its
+directory. The test
+`table::tests::the_reconcile_removes_a_record_of_rm_whose_launcher_is_gone_with_its_tree`
+fails with the removal planted out (the answer keeps "gone" and "noted").
+`cargo test -p pod-supervise --all-features`: 52 passed. `cargo clippy -p
+pod-supervise --all-targets --all-features -- -D warnings`: clean. The
+README line of `table::reconcile` names the removal.
+
 # T-2272: `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3)
 
 **Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 3; author COLLABORATOR).
@@ -19592,7 +19654,7 @@ cargo test -p pod-supervise --all-features reconcile
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19613,6 +19675,19 @@ podvm keeps a bounded read of `/etc/passwd` beside `pod_core::files::passwd_home
 cargo test -p pod-core --all-features owner
 ```
 
+## Done
+
+2026-12-03, commits 4c36207c and f64b0011. `pod_core::files::entry_home(uid)`
+is public, with a doc line that names the bound of the read (the first 16
+MiB of `/etc/passwd`) and the order on macOS (the directory of the system,
+then the file). The test
+`the_home_of_an_owner_comes_from_the_user_database_of_the_host`
+(`crates/pod-core/tests/files.rs`) gives none for a uid with no entry, and
+root's home of the file; it does not compile on the code before.
+`cargo test -p pod-core --all-features`: 183 passed. `cargo clippy -p
+pod-core --all-targets --all-features -- -D warnings`: clean. The README
+line of `files` names `entry_home` and `passwd_home`.
+
 # T-2273: `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4)
 
 **Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 4; author COLLABORATOR).
@@ -19620,7 +19695,7 @@ cargo test -p pod-core --all-features owner
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19641,6 +19716,30 @@ docker gives a payload the umask 0022. podvm sets 0022 in its own process before
 ```sh
 cargo test -p pod-enter --all-features umask
 ```
+
+## Done
+
+2026-12-03. Commit `f6aa12d5` (the code, the tests, the plant, the documents
+and this record).
+
+- The child of each entry sets the mask in `launch::spawn_with` after the
+  title of the init (after the mounts, the root change and the working
+  directory) and before the rules, the limits and the `execve`. The
+  `Plan` field is `umask: Option<u32>` (`crates/pod-enter/src/plan.rs`);
+  `None` keeps the mask of the caller.
+- Test: `tests/userns/umask.rs` (`the_payload_gets_the_umask_of_the_plan`,
+  as root and as uid 65534): the payload reads 0022 and 0077 of the plan
+  and the mask of the caller with none, and the working directory that
+  the child makes under `/tmp` has the mode of the mask of the caller; as
+  root the chroot rung gives the mask too. Passed here as root with a
+  static busybox (`cargo test -p pod-enter --all-features`: 405 passed,
+  0 failed). The old code has no field `umask`: the test does not
+  build there.
+- The plant `enter-umask-before-the-setup` (the mask before the setup):
+  the test fails with "the mask Some(63)" (run here by hand on the test
+  binary).
+- `crates/pod-enter/README.md`: the field in the row of `Plan`, and the
+  test.
 
 # T-2320: `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1)
 
@@ -19763,7 +19862,7 @@ more than 500 lines) and the next commit (this record).
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19784,6 +19883,29 @@ more than 500 lines) and the next commit (this record).
 cargo test -p pod-oci --all-features reference
 ```
 
+## Done
+
+2026-12-03. Commit `e8e4b5f5` (the code, the test, the README and the
+plant) and the next commit (this record).
+
+- `crates/pod-oci/src/reference.rs`: `Reference::parse` gives the part
+  after `http://` or `https://` to `after_scheme`. The first component is
+  the registry host in each case (checked with `is_domain`); the rule of a
+  bare name applies only with no scheme. `http://x` gives "names no
+  repository after the registry host"; `http:///y` and `http://` give
+  "has no registry host after". The common checks of the path, the tag
+  and the length are `finish`.
+- The test `reference::tests::the_component_after_a_scheme_is_the_registry_host`:
+  the table of the ask (`http://x/y`, `https://x/y:t`,
+  `http://localhost:5000/a/b`, `https://registry.example.com/x`; refused:
+  `http://x`, `https://x:5000`, `http:///y`, `http://`, `http://u@x/y`).
+  `cargo test -p pod-oci --all-features --lib reference`: 18 passed.
+- The plant `oci-scheme-host-by-bare-rule` (the bare rule after the
+  scheme): the test fails on it.
+- `crates/pod-oci/README.md`: the row of `reference`.
+- The consumers: podvm alone calls `Reference::parse`. podrunner and
+  podswarm do not depend on `pod-oci`; podrunner pulls with `podvm pull`.
+
 # T-2323: `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2)
 
 **Source:** PodUtils/podvm#751 (COORD-304 of podvm, ask 2; author COLLABORATOR).
@@ -19791,7 +19913,7 @@ cargo test -p pod-oci --all-features reference
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19811,6 +19933,33 @@ Docker Hub answers some old tags (`library/busybox:ubuntu-14.04`, `library/debia
 ```sh
 cargo test -p pod-oci --all-features schema
 ```
+
+## Done
+
+2026-12-03. Commit `6c4fbbfc` (the code, the test, the stand-in registry,
+the README and the plant) and the next commit (this record).
+
+- `crates/pod-oci/src/schema1.rs` (new, private): `MEDIA_SIGNED`,
+  `MEDIA`, `REFUSAL` and `is(bytes, media_type)`: the `Content-Type` of the
+  answer is a schema 1 type, or the body has `"schemaVersion": 1`.
+- `crates/pod-oci/src/registry.rs`: `Client::manifest` gives
+  `Class::Unsupported` ("manifest SELECTOR from ENDPOINT/REPOSITORY: this
+  is a schema 1 manifest ...") before the check of
+  `Docker-Content-Digest`. A digest that does not match on each other
+  type stays `Refusal::Digest`. `Fetched::parse` uses the same words.
+- `crates/pod-oci/tests/common/registry.rs`: `Served` and
+  `Fixture::start_with` give the manifest endpoint another body, type and
+  declared digest.
+- The test `a_signed_schema_1_manifest_is_refused_as_schema_1_not_as_a_digest_mismatch`
+  (`crates/pod-oci/tests/client.rs`): a signed schema 1 body with the
+  digest of its payload, served as `v1+prettyjws` and as `v2+json`, is
+  `Unsupported` with no `Refusal`; a v2 body with a wrong digest stays
+  `Refusal::Digest`. The test
+  `schema1::tests::schema_1_is_found_by_its_media_type_or_by_its_version`.
+  `cargo test -p pod-oci --all-features schema`: 3 passed.
+- The plant `oci-schema-1-digest-first` (the digest check first): the
+  test fails on it.
+- `crates/pod-oci/README.md`: the class of schema 1.
 
 # T-2324: `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3)
 

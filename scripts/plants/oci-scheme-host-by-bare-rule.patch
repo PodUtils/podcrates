@@ -1,0 +1,13 @@
+diff --git a/crates/pod-oci/src/reference.rs b/crates/pod-oci/src/reference.rs
+index 72faf88..9f08e04 100644
+--- a/crates/pod-oci/src/reference.rs
++++ b/crates/pod-oci/src/reference.rs
+@@ -61,7 +61,7 @@ impl Reference {
+                 // `https://` asks for what the client does in each case. The
+                 // parse keeps `http://` so that the caller can name the
+                 // registry to permit.
+-                let mut r = after_scheme(input, scheme, rest)?;
++                let mut r = { let _ = after_scheme; Reference::parse(rest)? };
+                 r.plain_http = scheme == "http://";
+                 return Ok(r);
+             }

@@ -29,6 +29,7 @@ pub(crate) fn plan(volumes: Vec<VolumeBind>) -> Plan {
         read_only_root: false,
         qemu: None,
         pts: crate::PtsSource::New,
+        umask: None,
     }
 }
 

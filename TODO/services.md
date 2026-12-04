@@ -750,3 +750,32 @@ cargo test -p pod-services-watch --all-features
 ## Done
 
 Done so far (2026-12-03, steps 1, 2 and 4; commit `c37b216d` and the next one): `podos-kernels` pins `podos-20261203-ac8389b` (commit `ac8389b9`): 23 endpoints (the 11 files of before at the new tag; `uml-linux`, `uml-smp-linux`, `uml-smp-bbr3-linux`; the `TARGET-artifact.json` of the 9 kernel targets `tcg-*`, `pvm-guest`, `uml`, `uml-smp`, `uml-smp-bbr3`), each with its SHA-256 and length and a watch `http-sha256`; the facts `abi` (5), `distros-base`, `uml-linux-release` (`7.3.7-podos`) and `artifact-schema` (`podos-artifact-1`). The watch `github-release` takes the optional argument `prefix` (`newest_of` in `crates/pod-services-watch/src/github.rs`): the newest release whose tag has the prefix, prereleases too, no draft. `podos-kernels` watches `PodUtils/podos` with `prefix = "podos-"` and `max-age-days = 0`. Tests: `the_kernels_of_podos_are_of_one_release` (`crates/pod-services/tests/podvm.rs`) and `github_release_with_a_prefix_counts_the_prereleases_of_the_prefix` (`crates/pod-services-watch/tests/watches/apis.rs`). `cargo test -p pod-services -p pod-services-watch --all-features`: 198 passed, 1 ignored; `cargo clippy -p pod-services -p pod-services-watch --all-targets --all-features -- -D warnings`: clean. Not run: the live watches of the service (`pod-services-watch` against GitHub). Step 3 stays open: the release has no QEMU and no Cloud Hypervisor.
+
+# T-2329: `pod-services`: a DoT endpoint (`tls`, port 853) of `cloudflare-dns` (PodUtils/podnet#883, ask 3)
+
+**Source:** PodUtils/podnet#883 (COORD-170 of podnet, ask 3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podnet builds `tls://IP` of Cloudflare's DNS from the `udp` endpoints of `cloudflare-dns`. The service has no DNS over TLS endpoint.
+
+## Premise
+
+- Read: the ask.
+- Not read: `crates/pod-services/services/cloudflare-dns.toml`, and the watch kinds that can check a TLS endpoint of DNS.
+
+## Approach
+
+1. Add the DoT endpoints (`1.1.1.1:853`, `1.0.0.1:853`, the IPv6 ones, the name `one.one.one.one` or `cloudflare-dns.com`) with their source (Cloudflare's documentation) and a watch that does a TLS handshake and one query.
+2. The test of the service file.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```

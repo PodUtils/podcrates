@@ -104,6 +104,7 @@ fn plan(confine: Option<Spec>, env: Vec<String>) -> Plan {
         read_only_root: false,
         qemu: None,
         pts: crate::PtsSource::New,
+        umask: None,
         confine,
     }
 }

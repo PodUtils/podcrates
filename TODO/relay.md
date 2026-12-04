@@ -15258,7 +15258,7 @@ cargo test -p pod-wg --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15282,4 +15282,55 @@ T-1694 gave `Channel::chunked(n)`, which sets the bytes of the application that 
 
 ```sh
 cargo test -p pod-e2e -p pod-relay --all-features
+```
+
+## Done
+
+2026-12-03, commit ad02424e (call C1210). `ends::Node::chunk` (default
+`MAX_DATA` in `open_to_all`) sets the bytes of the application in one
+message that the node seals: `serve_asked` and `hold::resume` apply it, so
+the node of the next binary keeps its chunk after a handover, and the bytes
+of `ChannelState` do not change. The operator's end is the builder
+`ends::Operator` (`identity`, `route`, `docs`, `chunk`; `new`, `chunked`,
+`bound(app, check, mint, told)`); `operator_bound` and the functions before
+it keep their signatures and the default. The operator's functions moved to
+`crates/pod-e2e/src/ends/operator.rs`. `pod_relay::blocking` gives the
+channel `OperatorLimits::chunk`. Tests in `crates/pod-e2e/tests/chunk.rs`:
+`the_node_and_the_operator_each_seal_messages_of_their_own_chunk` (a node
+of 8 KiB and an operator of the default, and the other way) and
+`a_handover_keeps_the_chunk_of_the_node`. Plants: `resume` with no chunk
+and the operator's carry with no chunk fail both tests; `serve_asked` with
+no chunk fails the first ("the node sealed a message of 64529 bytes").
+`cargo test -p pod-e2e -p pod-relay --all-features`: 108 and 566 passed
+(22 ignored). `cargo clippy -p pod-e2e -p pod-relay --all-targets
+--all-features -- -D warnings`: clean. Not measured: the echo of a node road
+of podssh with the chunk.
+
+# T-2340: `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884)
+
+**Source:** PodUtils/podnet#884 (COORD-171 of podnet, podnet@T-737, PodUtils/podnet#877; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Spool::open` calls `fs::create_dir_all`, so a reader (`entries`, `receive`, `check`) on a directory that does not exist makes it and sees an empty spool. podnet#877: `spool check ./typo` printed `ok: no fault`, exit 0. podnet has the stopgap `existing_spool` (`src/cli/cmd/offline/mod.rs`, podnet@T-737).
+
+## Premise
+
+- Read: the ask.
+- Not read: `Spool::open` in `crates/pod-offline/src/`.
+
+## Approach
+
+1. `Spool::existing(dir)`: a reader that makes nothing, with a typed error for a missing directory, a path that is not a directory, and a directory that cannot be read.
+2. Tests of the three errors and of a reader on a missing spool. A plant that makes the directory.
+
+## Prove
+
+```sh
+cargo test -p pod-offline --all-features spool
 ```

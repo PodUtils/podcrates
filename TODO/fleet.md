@@ -11718,3 +11718,62 @@ sh scripts/test-machine-test.sh
 ## Done
 
 2026-12-03, commit (this one). The check of `scripts/test-machine-test.sh` splits the word (`'OWNER/RE''PO'`), so the file holds no placeholder. Test: `sh scripts/test-machine-test.sh` passes; a grep of the joined word in that file gives 0.
+
+# T-2325: `pod-release`: `tool::fetch` takes the bytes of an asset from a source of the caller before the URLs (PodUtils/podvm#752, ask 1)
+
+**Source:** PodUtils/podvm#752 (COORD-305 of podvm, ask 1, podvm@T-2210; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podvm fetches wasmtime with `gh release download` first (podvm@T-1667): an authenticated route where the public URL is rate-limited. `pod_release::tool::fetch` reads only URLs, so podvm checks the SHA-256 of the archive and of the member itself, and places the member in the directory of the crate under the lock of the crate: a second copy of the check and of the place.
+
+## Premise
+
+- Read: the ask.
+- Not read: `crates/pod-release/src/tool.rs` and `tool/` (the partial file, the lock, the order of the URLs).
+
+## Approach
+
+1. A source of the caller before the URLs (a hook that writes into the partial file of the crate, or a local file path). The crate checks the length and the SHA-256 and places the member as for a URL. A source that gives nothing hands over to the URLs.
+2. A source that gives other bytes is refused by the digest; the rule after that (refuse, or take the URLs) is a call, written in the README.
+3. Tests: a source with the pinned bytes lands with no fetch of a URL; a source with other bytes is refused by the digest; a source with nothing takes the URLs. A plant that skips the digest of the source.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features tool
+```
+
+# T-2326: `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2)
+
+**Source:** PodUtils/podvm#752 (COORD-305 of podvm, ask 2, podvm@T-2210; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a root archive). Today each is a `Pack::File` asset of its own tool, each in its own directory.
+
+## Premise
+
+- Read: the ask.
+- Not read: `Pack` and the place of a tool in `crates/pod-release/src/tool.rs`.
+
+## Approach
+
+1. A tool whose asset is a list of plain files, each with its length and SHA-256, placed in one directory under one lock; the directory moves into the store only when each file is checked.
+2. Tests: a tool of two files lands both in one directory; a bad digest of the second file leaves no partial directory. A plant that places the first file before the second is checked.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features tool
+```

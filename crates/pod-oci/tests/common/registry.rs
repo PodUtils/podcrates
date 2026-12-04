@@ -2,7 +2,8 @@
 //! for and no more. Not a full OCI registry.
 //!
 //! It serves, over plain HTTP on a loopback port: one manifest GET (with
-//! `Docker-Content-Digest` and `ETag`), one configuration and one layer blob
+//! `Docker-Content-Digest` and `ETag`; a test can give another body, type
+//! and declared digest), one configuration and one layer blob
 //! GET, and blob HEAD. Each other path is 404. Plain HTTP only: a test names
 //! the endpoint insecure with `Policy::with_insecure`, as a caller does with
 //! `--insecure-registry`.
@@ -41,7 +42,18 @@ struct Data {
     tag: String,
     manifest: Vec<u8>,
     manifest_digest: String,
+    /// The `Content-Type` and the `Docker-Content-Digest` of the manifest.
+    manifest_type: String,
+    declared_digest: String,
     blobs: HashMap<String, Vec<u8>>,
+}
+
+/// A manifest that the fixture serves in place of its own: the body, its
+/// `Content-Type` and its `Docker-Content-Digest`.
+pub struct Served {
+    pub body: Vec<u8>,
+    pub media_type: String,
+    pub declared_digest: String,
 }
 
 /// The digest of fixed bytes, through the crate of the test: a second
@@ -55,6 +67,12 @@ fn fixture_digest(data: &[u8]) -> String {
 impl Fixture {
     /// Build the blobs and start serving them on loopback.
     pub fn start() -> Fixture {
+        Fixture::start_with(None)
+    }
+
+    /// [`Fixture::start`], with `served` as the answer of the manifest
+    /// endpoint. The blobs stay.
+    pub fn start_with(served: Option<Served>) -> Fixture {
         let layer: Vec<u8> = (0u32..2048).map(|i| (i % 251) as u8).collect();
         let layer_digest = fixture_digest(&layer);
         let config =
@@ -75,6 +93,13 @@ impl Fixture {
             }],
         });
         let manifest = serde_json::to_vec(&manifest).unwrap();
+        let served = served.unwrap_or_else(|| Served {
+            declared_digest: fixture_digest(&manifest),
+            body: manifest,
+            media_type: "application/vnd.oci.image.manifest.v1+json".to_string(),
+        });
+        // The digest of the bytes as served: the selector of a pull by digest.
+        let manifest = served.body;
         let manifest_digest = fixture_digest(&manifest);
         let repository = "library/fixture".to_string();
         let tag = "test".to_string();
@@ -86,6 +111,8 @@ impl Fixture {
             tag: tag.clone(),
             manifest: manifest.clone(),
             manifest_digest: manifest_digest.clone(),
+            manifest_type: served.media_type,
+            declared_digest: served.declared_digest,
             blobs,
         });
         let listener = TcpListener::bind("127.0.0.1:0").expect("the fixture binds loopback");
@@ -192,8 +219,8 @@ fn route(method: &str, path: &str, data: &Data) -> (u16, &'static str, Vec<(&'st
                 200,
                 "OK",
                 vec![
-                    ("Content-Type", "application/vnd.oci.image.manifest.v1+json".to_string()),
-                    ("Docker-Content-Digest", data.manifest_digest.clone()),
+                    ("Content-Type", data.manifest_type.clone()),
+                    ("Docker-Content-Digest", data.declared_digest.clone()),
                     ("ETag", format!("\"{}\"", data.manifest_digest)),
                 ],
                 data.manifest.clone(),
