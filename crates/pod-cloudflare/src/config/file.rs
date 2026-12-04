@@ -284,10 +284,15 @@ pub fn load_file(path: &std::path::Path) -> Result<Config> {
     load_file_with(path, &pod_core::Report::default())
 }
 
+/// The largest config file read: a config of many ingress rules fits.
+const MAX_CONFIG: u64 = 4 << 20;
+
 /// [`load_file`], with the lines for the user (a file that starts a quick
 /// tunnel) as events for `report`.
 pub fn load_file_with(path: &std::path::Path, report: &pod_core::Report) -> Result<Config> {
-    let text = std::fs::read_to_string(path).io_fail(Stage::Host, format!("reading config {}", path.display()))?;
+    // One open with no wait: a FIFO at the path is refused, not waited on.
+    let text = pod_core::files::read_public_text(path, MAX_CONFIG)
+        .io_fail(Stage::Host, format!("reading config {}", path.display()))?;
     let mut value = crate::yaml::parse(&text).with_context(|| format!("parsing {}", path.display()))?;
     check_top_values(path, &value)?;
     if let Some(map) = value.as_object() {

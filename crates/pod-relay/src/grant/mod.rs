@@ -85,15 +85,12 @@ pub fn read_file(path: &Path) -> Result<Cert, String> {
     if looks_like_url(&path.to_string_lossy()) {
         return Err(format!("{shown}: a grant is a file, never a URL: it goes in the end-to-end channel alone"));
     }
-    let meta = std::fs::metadata(path).map_err(|e| format!("{shown}: {}", pod_core::text::io_words(&e)))?;
-    if !meta.is_file() {
-        return Err(format!("{shown} is not a regular file"));
-    }
     // A line of base64 for each certificate: a file much larger is no grant.
-    if meta.len() > (4 * MAX_GRANT) as u64 {
-        return Err(format!("{shown} is larger than a grant can be"));
-    }
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{shown}: {}", pod_core::text::io_words(&e)))?;
+    // One open with no wait: a FIFO at the path is refused, not waited on.
+    let text = pod_core::files::read_public_text(path, (4 * MAX_GRANT) as u64).map_err(|e| match e.kind() {
+        std::io::ErrorKind::FileTooLarge => format!("{shown} is larger than a grant can be"),
+        _ => format!("{shown}: {}", pod_core::text::file_words(path, &e)),
+    })?;
     Cert::from_text(&text).map_err(|why| format!("{shown}: {why}"))
 }
 
@@ -107,6 +104,21 @@ mod tests {
         let fp = node.fingerprint();
         assert_eq!(principal(&node, None), format!("node:{fp}"));
         assert_eq!(principal(&node, Some("web")), format!("node:{fp}/web"));
+    }
+
+    /// A FIFO with no writer at the path of a grant is refused at once.
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_at_the_grant_s_path_is_refused_at_once() {
+        let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-relay-grant").unwrap();
+        let fifo = dir.join("grant-cert.pub");
+        pod_testkit::fifo::make(&fifo);
+        let at = fifo.clone();
+        let e = pod_testkit::fifo::within(&fifo, move || read_file(&at).map(drop)).unwrap_err();
+        assert!(e.contains("not a regular file"), "{e}");
+        let e = read_file(&dir.join("none")).unwrap_err();
+        assert!(e.ends_with("no such file"), "{e}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

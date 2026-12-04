@@ -70,8 +70,16 @@ fn secret_checks(path: &Path, file: &File, _meta: &Metadata) -> Result<(), Strin
 pub(super) fn too_large(path: &Path, most: u64) -> String {
     match most {
         MAX_FILE => format!("{} is larger than a file of the cache can be", path.display()),
-        _ if most.is_multiple_of(1024) => format!("{} holds more than {} KiB", path.display(), most >> 10),
-        _ => format!("{} holds more than {most} bytes", path.display()),
+        _ => format!("{} {}", path.display(), holds_more(most)),
+    }
+}
+
+/// The words of a file past `most` bytes, with no path.
+pub(super) fn holds_more(most: u64) -> String {
+    if most.is_multiple_of(1024) {
+        format!("holds more than {} KiB", most >> 10)
+    } else {
+        format!("holds more than {most} bytes")
     }
 }
 
@@ -111,7 +119,7 @@ fn open_no_wait(path: &Path, flags: libc::c_int) -> std::io::Result<File> {
 
 /// Clear `O_NONBLOCK` of a regular file that [`open_no_wait`] opened.
 #[cfg(unix)]
-fn blocking(file: &File) -> std::io::Result<()> {
+pub(super) fn blocking(file: &File) -> std::io::Result<()> {
     use std::os::fd::AsRawFd;
     let fd = file.as_raw_fd();
     // SAFETY: fcntl on a descriptor that `file` owns, with plain flags.
@@ -152,7 +160,7 @@ pub(super) fn open_follow(path: &Path) -> std::io::Result<File> {
 }
 
 #[cfg(not(unix))]
-fn blocking(_file: &File) -> std::io::Result<()> {
+pub(super) fn blocking(_file: &File) -> std::io::Result<()> {
     Ok(())
 }
 

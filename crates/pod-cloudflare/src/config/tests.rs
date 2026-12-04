@@ -438,3 +438,20 @@ fn protocols_parse_the_way_cloudflared_spells_them() {
         assert_eq!(Protocol::parse(p.as_str()).unwrap(), p);
     }
 }
+
+/// A FIFO with no writer at the path of the config or of the credentials
+/// file is refused at once, not waited on.
+#[cfg(unix)]
+#[test]
+fn a_fifo_at_the_config_or_the_credentials_is_refused_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let fifo = dir.path().join("config.yml");
+    pod_testkit::fifo::make(&fifo);
+    let at = fifo.clone();
+    let e = pod_testkit::fifo::within(&fifo, move || load_file(&at).map(drop).map_err(|e| e.chain())).unwrap_err();
+    assert!(e.contains("not a regular file"), "{e}");
+    let at = fifo.clone();
+    let e = pod_testkit::fifo::within(&fifo, move || parse_credentials_file(&at).map(drop).map_err(|e| e.chain()))
+        .unwrap_err();
+    assert!(e.contains("reading credentials file") && e.contains("not a regular file"), "{e}");
+}

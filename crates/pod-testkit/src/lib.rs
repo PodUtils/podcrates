@@ -24,6 +24,8 @@
 //!   the system that a test makes, for each system.
 //! * [`echo`] (feature `echo`): the check of a stream to a target that
 //!   writes a banner, then echoes.
+//! * `fifo` (Unix only): a FIFO with no writer, and a time limit on its
+//!   read, for the test of a reader that must not wait on it.
 //! * [`tamper`]: one changed bit of a file, for the test of a check that
 //!   must refuse it.
 //! * [`schema`] (feature `schema`): the file of a JSON Schema of `schemas/`
@@ -57,6 +59,8 @@ pub mod echo;
 pub mod elf;
 #[cfg(any(feature = "github", feature = "githome"))]
 mod fake;
+#[cfg(unix)]
+pub mod fifo;
 pub mod freed;
 #[cfg(feature = "githome")]
 pub mod githome;

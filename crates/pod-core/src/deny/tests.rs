@@ -29,3 +29,21 @@ fn a_host_is_made_lower_case_with_no_last_dot() {
         assert!(parse_host(bad).is_err(), "{bad}");
     }
 }
+
+/// The deny file is read with one open that does not wait: a FIFO with no
+/// writer at its path is refused at once, and a file is read.
+#[cfg(unix)]
+#[test]
+fn a_fifo_at_the_deny_file_is_refused_at_once() {
+    let dir = crate::files::new_temp_dir(&std::env::temp_dir(), "pod-core-deny").unwrap();
+    let fifo = dir.join("deny");
+    pod_testkit::fifo::make(&fifo);
+    let at = fifo.clone();
+    let e = pod_testkit::fifo::within(&fifo, move || DenyList::read(&at).map(drop)).unwrap_err();
+    assert_eq!(e.class, Class::Usage, "{}", e.chain());
+    assert!(e.chain().contains("not a regular file"), "{}", e.chain());
+    let file = dir.join("list");
+    std::fs::write(&file, "10.0.0.0/8 # a net\n").unwrap();
+    assert_eq!(DenyList::read(&file).unwrap().len(), 1);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -158,10 +158,20 @@ fn parse_entry(entry: &serde_json::Value) -> Option<Credential> {
     Some(Credential { username: username.into(), password: password.into() })
 }
 
+/// The largest `auths` file read: a file of many hosts fits.
+const MAX_AUTH_FILE: u64 = 1 << 20;
+
+/// The text of an `auths` file. The open does not wait, so a FIFO at the
+/// path is refused, not waited on (C1500: no check of the owner or the
+/// mode, as docker and podman make none).
+fn auth_text(path: &Path) -> std::io::Result<String> {
+    pod_core::files::read_public_text(path, MAX_AUTH_FILE)
+}
+
 /// The host logins of one `auths` file. An absent or unreadable file is
 /// empty.
 fn read_auth_file(path: &Path) -> HashMap<String, Credential> {
-    let Ok(text) = std::fs::read_to_string(path) else {
+    let Ok(text) = auth_text(path) else {
         return HashMap::new();
     };
     parse_auth_json(&text)
@@ -171,7 +181,7 @@ fn read_auth_file(path: &Path) -> HashMap<String, Credential> {
 /// first, then the global `credsStore`. Both of docker's names are read.
 fn helper_for(docker_config: &Path, containers_auth: &Path, host: &str) -> Option<String> {
     for path in [docker_config, containers_auth] {
-        let Ok(text) = std::fs::read_to_string(path) else {
+        let Ok(text) = auth_text(path) else {
             continue;
         };
         let Ok(doc) = serde_json::from_str::<serde_json::Value>(&text) else {
@@ -213,7 +223,13 @@ pub fn store_login_in(
     {
         std::fs::create_dir_all(parent).map_err(|e| local(format!("would not create {}", parent.display()), e))?;
     }
-    let before = std::fs::read_to_string(target).unwrap_or_default();
+    // A file that is there and cannot be read is not written over: the
+    // write would lose the logins of the other hosts.
+    let before = match auth_text(target) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(local(format!("would not read {}", target.display()), e)),
+    };
     let after = upsert_auth_json(&before, host, username, password);
     write_owner_only(target, &after)
 }
@@ -233,7 +249,7 @@ pub fn remove_login_in(docker_config: &Path, containers_auth: &Path, server: &st
     // One home, in the order of the read: the containers file wins where
     // both name the host, and only the file that holds it is written.
     for path in [containers_auth, docker_config] {
-        let Ok(text) = std::fs::read_to_string(path) else {
+        let Ok(text) = auth_text(path) else {
             continue;
         };
         let (after, removed) = delete_auth_json(&text, host);
