@@ -1,0 +1,7 @@
+# The walk copies a v3 `security.capability` of the tree onto the disk,
+# with the root id of the user namespace of the extraction (T-2276).
+ENTRY=T-2276
+GROUP=guest
+EXPECT='test ext4::tests_image::a_capability_of_the_tree_becomes_v2 \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib a_capability_of_the_tree_becomes_v2'
+LIMIT=1800
