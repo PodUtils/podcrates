@@ -19649,7 +19649,7 @@ cargo test -p pod-enter --all-features umask
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19658,7 +19658,7 @@ cargo test -p pod-enter --all-features umask
 ## Premise
 
 - Read: the ask; `crates/pod-enter/src/ns_binfmt.rs` (`pub(crate) fn apply(p: &Prepared)`).
-- Not read: the order of `ns_binfmt::apply`, the proc mount and the pivot in the child; the test named above.
+- Read: the order in the child (`ns_own::OwnSteps::run`): the registration after the private remount of `/`, then the root mount, `/tmp`, the optional mounts (the proc), the masks, the volumes and the pivot. The test named above runs a plan with no PID namespace: the kernel refuses a fresh proc there (the PID namespace of the host), the child binds the host's `/proc` recursively (`ns_proc_bind`), and that bind carries the mount of the instance on the host's path into the tree. With a PID namespace (`podvm run -d`) the tree gets a fresh proc, and no mount holds the instance after the pivot.
 
 ## Approach
 
@@ -19671,6 +19671,38 @@ cargo test -p pod-enter --all-features umask
 cargo test -p pod-enter --all-features binfmt
 ```
 
+## Done
+
+2026-12-03. Commit `23dd9d78` (the fix, the test, the plant and the README)
+and the next commit (this record).
+
+- `crates/pod-enter/src/ns_binfmt.rs`: `NsQemu` (the registration and the
+  paths in the tree, built before the fork) and `hold`. After the optional
+  mounts and before the masks, the child mounts the instance of its user
+  namespace read-only (`nosuid`, `nodev`, `noexec`) on
+  `/proc/sys/fs/binfmt_misc` of the tree, and opens the registration file
+  through it. Where the bind of the host's `/proc` carried the instance
+  (`EBUSY`), the child remounts that mount read-only. A refused mount is
+  `NS_BINFMT_STEP` with `at` 5; a `/proc` of the tree that is not a proc is
+  `at` 6 (errno 0). The payload does not run in both cases.
+- `crates/pod-enter/src/ns_own.rs`: the call of `hold` after
+  `ns_optional::mount_each`.
+- `crates/pod-enter/tests/userns/binfmt.rs`: `through_the_rung` runs the
+  plan with no PID namespace and with one; the payload also finds the
+  registration file in its tree and cannot write `status` (read-only). Run
+  here as root and again as uid 65534 (Linux 6.18, a static busybox):
+  `cargo test -p pod-enter --all-features --test userns -- binfmt qemu`,
+  3 passed. With the plant, the leg with a PID namespace fails ("the
+  foreign program through the qemu of the plan, PID namespace true").
+- `crates/pod-enter/src/ns_binfmt/tests.rs`: the words of `at` 5 and 6.
+- Plant `enter-t2320-no-mount-of-the-instance-in-the-tree` (no call of
+  `hold`): caught with the test above, run here; its RUN is
+  `scripts/ci/userns-tests.sh`.
+- `crates/pod-enter/README.md`: the field `qemu` of `Plan` gives the mount
+  in the tree.
+- podvm removes the read-only bind of `/proc/sys/fs/binfmt_misc` of `fit`
+  (podvm@T-2219) when it takes the tag.
+
 # T-2321: `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2)
 
 **Source:** PodUtils/podvm#749 (COORD-302 of podvm, ask 2, podvm@T-2219; author COLLABORATOR).
@@ -19678,7 +19710,7 @@ cargo test -p pod-enter --all-features binfmt
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19687,7 +19719,7 @@ For a host root with a qemu and no `userns_ids`, the user namespace of the rung 
 ## Premise
 
 - Read: the ask; `crates/pod-hostprobe/src/sys/raw.rs` (`pub(super) fn shed_registered_fds()`); `crates/pod-enter/src/ns_lock/by_fork.rs` (`pub(super) fn enter(proc_self, maps, unshare)`).
-- Not read: the table of the registered descriptors and who clears it.
+- Read: the table `FORK_CLOSE` of `crates/pod-hostprobe/src/sys/raw.rs`. `close_in_children` fills a slot, `stop_closing_in_children` clears it in the caller, and the shed of a child cleared no slot. No caller of `clone_fork` gives `CLONE_VM`, so the slots of a child are its own copy.
 
 ## Approach
 
@@ -19700,6 +19732,29 @@ For a host root with a qemu and no `userns_ids`, the user namespace of the rung 
 cargo test -p pod-hostprobe --all-features clone_fork
 cargo test -p pod-enter --all-features ns_lock
 ```
+
+## Done
+
+2026-12-03. Commits `aa34c6d9` (the fix, the test, the plant and the
+README), `81ac5354` (the test in a file of its own: `sys/tests.rs` had
+more than 500 lines) and the next commit (this record).
+
+- `crates/pod-hostprobe/src/sys/raw.rs`: `shed_registered_fds` swaps each
+  slot to -1 and closes the number that it held. A second `clone_fork` of a
+  child closes no number that the child used again.
+- `crates/pod-hostprobe/src/sys/tests/shed.rs`:
+  `sys::tests::shed::a_second_clone_fork_keeps_a_descriptor_that_the_child_reused`
+  registers a pipe end, forks, gives the number a new file in the child
+  (`dup3`), forks again and reads the number in the grandchild. On the old
+  code it fails ("the second fork closed the fd that the child reused at
+  the registered number (exit 1)"). `cargo test -p pod-hostprobe
+  --all-features --lib -- sys::tests::`: 22 passed.
+- Plant `hostprobe-t2321-shed-keeps-the-slots` (the load of the old code):
+  caught, run here.
+- `crates/pod-hostprobe/README.md`: the row `sys` gives the clear of the
+  slots.
+- podvm removes the step of `fit` (podvm@T-2219) for the writer of
+  `ns_lock::by_fork` when it takes the tag.
 
 # T-2322: `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1)
 
