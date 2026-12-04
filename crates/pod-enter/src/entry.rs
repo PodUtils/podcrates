@@ -149,7 +149,7 @@ pub struct NsMount {
     /// none of its own (`ns_user::spawn_own`).
     pub(crate) caller_userns: bool,
     /// The registration of the qemu of the plan (`ns_binfmt`).
-    pub(crate) binfmt: Option<crate::binfmt::register::Prepared>,
+    pub(crate) binfmt: Option<crate::ns_binfmt::NsQemu>,
     /// The devpts of the payload ([`crate::Plan::pts`], `ns_optional`).
     pub(crate) pts: crate::PtsSource,
 }
