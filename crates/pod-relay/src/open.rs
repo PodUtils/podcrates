@@ -93,7 +93,8 @@ pub use pod_ws::client::is_policy_refusal;
 /// answer of the relay's own (a rate, a relay that issues no token): then
 /// the server at that address may be another's.
 fn after_connection(e: &OpenError) -> bool {
-    let opened = |c: &ConnectError| !matches!(c, ConnectError::Dial(_) | ConnectError::Config(_) | ConnectError::Roots(_));
+    let opened =
+        |c: &ConnectError| !matches!(c, ConnectError::Dial(_) | ConnectError::Config(_) | ConnectError::Roots(_));
     match e {
         OpenError::Connect { error, .. } | OpenError::Token(TokenError::Connect(error)) => opened(error),
         OpenError::Token(TokenError::Failed { .. }) => true,

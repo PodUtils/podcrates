@@ -358,6 +358,10 @@ async fn a_407_through_the_dial_trait_is_said_once_in_the_line_of_a_consumer() {
     assert_eq!(failure.text(), "opening the connection");
     for line in [failure.chain(), pod_core::failure::joined(&failure)] {
         assert!(line.starts_with("opening the connection: the proxy "), "{line}");
-        assert_eq!(line.matches("refused CONNECT example.com:22: 407 Proxy Authentication Required").count(), 1, "{line}");
+        assert_eq!(
+            line.matches("refused CONNECT example.com:22: 407 Proxy Authentication Required").count(),
+            1,
+            "{line}"
+        );
     }
 }
