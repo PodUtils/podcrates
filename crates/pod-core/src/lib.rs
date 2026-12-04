@@ -15,6 +15,8 @@
 //! * [`entropy`]: the random source, which a test can plant;
 //! * [`http1`]: the head of an HTTP/1.1 message: its bounds, its parse and
 //!   its write, with no I/O, for each reader of a crate;
+//! * [`listen`]: the [`Listen`] address of a local server (TCP or Unix)
+//!   and its one parser;
 //! * [`lock`]: an advisory lock of a file for the life of a value, on each
 //!   system;
 //! * [`process`]: one run of a program within a time limit, with its output;
@@ -44,6 +46,7 @@ pub mod event;
 pub mod failure;
 pub mod files;
 pub mod http1;
+pub mod listen;
 pub mod lock;
 #[cfg(feature = "async")]
 pub mod metered;
@@ -65,6 +68,7 @@ pub use datagrams::{Datagrams, RecvMeta, SystemDatagrams, Transmit};
 pub use dial::{BoxFuture, BoxedIo, Connected, Dial, Found, Io, Resolve, SOURCE_WAIT, Source, Target};
 pub use event::{Event, Events, Level, NoEvents, NoObserver, Observer, Report};
 pub use failure::{Class, Failure, Stage};
+pub use listen::Listen;
 pub use profile::Profile;
 
 /// The version of `schemas/log.v1.schema.json`: the constant of the field

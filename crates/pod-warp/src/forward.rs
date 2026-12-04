@@ -5,7 +5,6 @@
 //! listener, or each accepted stream.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,44 +19,9 @@ fn usage(text: String) -> Failure {
     Failure::new(Stage::Warp, Class::Usage, text)
 }
 
-/// Where a forward or a proxy listens: a TCP address, or a Unix socket.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Listen {
-    Tcp(SocketAddr),
-    Unix(PathBuf),
-}
-
-impl Listen {
-    /// `unix:PATH` (`unix:///tmp/x` is `/tmp/x`), `tcp://ADDR:PORT`,
-    /// `tcp:ADDR:PORT` or `ADDR:PORT`. A bad form is `Usage`.
-    pub fn parse(value: &str) -> Result<Listen, Failure> {
-        if let Some(path) = value.strip_prefix("unix://").or_else(|| value.strip_prefix("unix:")) {
-            if path.is_empty() {
-                return Err(usage("unix: listen address has no path".into()));
-            }
-            let path = match path.starts_with('/') {
-                true => format!("/{}", path.trim_start_matches('/')),
-                false => path.to_string(),
-            };
-            return Ok(Listen::Unix(PathBuf::from(path)));
-        }
-        let rest = value.strip_prefix("tcp://").or_else(|| value.strip_prefix("tcp:")).unwrap_or(value);
-        rest.parse()
-            .map(Listen::Tcp)
-            .map_err(|_| usage(format!("listen address {value:?} is not unix:/path or tcp://host:port")))
-    }
-}
-
-impl std::fmt::Display for Listen {
-    /// `unix:PATH` or `tcp://ADDR:PORT`, the form that [`Listen::parse`]
-    /// reads.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Listen::Unix(path) => write!(f, "unix:{}", path.display()),
-            Listen::Tcp(addr) => write!(f, "tcp://{addr}"),
-        }
-    }
-}
+/// The listen address and its parser are `pod-core`'s: they have nothing
+/// of WARP.
+pub use pod_core::Listen;
 
 /// One rule of `-L`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -222,7 +186,5 @@ mod tests {
         ] {
             assert_eq!(Rule::parse(bad).unwrap_err().class, Class::Usage, "{bad}");
         }
-        assert_eq!(Listen::parse("unix:///tmp/x").unwrap(), Listen::Unix("/tmp/x".into()));
-        assert_eq!(Listen::parse("tcp:127.0.0.1:1080").unwrap().to_string(), "tcp://127.0.0.1:1080");
     }
 }
