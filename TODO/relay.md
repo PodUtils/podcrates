@@ -15431,3 +15431,61 @@ the test or of the code (`docs/development.md`).
 ```sh
 for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_session_moves_before_each_cap || break; done
 ```
+
+# T-2346: `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3)
+
+**Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 3; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-relay/src/reverse/node.rs` words "the node could not connect to the relay ({})" with `one_line` alone, so the line keeps the "(os error 111)" of Rust. podssh plains it in `node_health::pair_say`, but its other nodes (piping, temp, opentunnel, chat) still show the suffix.
+
+## Premise
+
+- Read: the ask; the code that it names at `ccfca29`.
+- Not read: each caller of the changed function in the other crates.
+
+## Approach
+
+1. The line uses `plain(&one_line(..))`, as the other lines of the crate. Search for each other `one_line` of an `io::Error` in the crate and do the same.
+2. Tests: the line of a refused connect has no "os error"; a plant that removes `plain`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features os_error
+```
+
+# T-2347: `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4)
+
+**Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 4; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-relay/src/open.rs` notes each host as it fails, then names each host again in `Failure::lines`. podssh drops a repeated line by a match of its words (`podssh_relay::open::Heard`).
+
+## Premise
+
+- Read: the ask; the code that it names at `ccfca29`.
+- Not read: each caller of the changed function in the other crates.
+
+## Approach
+
+1. Each attempt of `Failure` has a flag `noted` (set when a note said it), and `Failure::lines_unsaid()` gives the lines of the attempts that no note said. The note of an unresolved host names its kinds, as the line does.
+2. Tests: two hosts that fail with notes: `lines_unsaid` is empty and `lines` keeps both; a host with no note stays in `lines_unsaid`. A plant that does not set the flag.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features noted
+```

@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1328 entries: 218 open, 35 partial, 9 blocked, 1066 done.
+`TODO/INDEX.md` holds 1332 entries: 222 open, 35 partial, 9 blocked, 1066 done.
 
 ## State
 
@@ -73,7 +73,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 The asks of the triage of 2026-12-03 and later, in this order: T-2279 (PodUtils/podos#16), T-2066 (partial: the hypervisors of podos), T-2260, T-2065, T-2046, T-2050, T-2051, T-2064,
-T-2324 (PodUtils/podvm#751), T-2276 (PodUtils/podvm#753), T-2277, T-2278 (PodUtils/podvm#754), T-2327, T-2340, T-2341 (PodUtils/podnet#883 to #885); then the P3 asks T-2328, T-2329, T-2342, T-2343 (PodUtils/podnet#883, #886, #887), T-2181, T-2160,
+T-2324 (PodUtils/podvm#751), T-2276 (PodUtils/podvm#753), T-2277, T-2278 (PodUtils/podvm#754), T-2327, T-2340, T-2341 (PodUtils/podnet#883 to #885), T-2344 to T-2347 (PodUtils/podssh#389); then the P3 asks T-2328, T-2329, T-2342, T-2343 (PodUtils/podnet#883, #886, #887), T-2181, T-2160,
 T-2043, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
