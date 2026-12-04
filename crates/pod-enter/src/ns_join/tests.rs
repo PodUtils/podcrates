@@ -170,10 +170,10 @@ fn a_descriptor_of_the_mounts_joins_where_no_user_namespace_is_to_join() {
 #[test]
 fn the_ids_of_a_run_are_the_effective_ids_of_its_status() {
     let text = "Name:\tsleep\nUid:\t1001\t1001\t1001\t1001\nGid:\t1002\t1003\t1002\t1002\n";
-    assert_eq!(status_ids(text), Some((1001, 1003)));
-    assert_eq!(status_ids("Uid:\t1001\t1001\t1001\t1001\n"), None);
-    assert_eq!(status_ids("Uid:\t1\tx\t1\t1\nGid:\t1\t1\t1\t1\n"), None);
-    assert_eq!(status_ids("Uid:\t1\nGid:\t1\t1\t1\t1\n"), None);
+    assert_eq!(effective_ids(text), Some((1001, 1003)));
+    assert_eq!(effective_ids("Uid:\t1001\t1001\t1001\t1001\n"), None);
+    assert_eq!(effective_ids("Uid:\t1\tx\t1\t1\nGid:\t1\t1\t1\t1\n"), None);
+    assert_eq!(effective_ids("Uid:\t1\nGid:\t1\t1\t1\t1\n"), None);
 }
 
 /// A join of uid 0 in a namespace that maps a range changes to the ids of

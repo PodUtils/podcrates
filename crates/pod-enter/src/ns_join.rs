@@ -299,12 +299,12 @@ pub(crate) fn joined_change(
 /// number of an ended one.
 fn run_ids(pidfd: i64) -> Option<(u32, u32)> {
     let pid = pid_of(pidfd)?;
-    let ids = status_ids(&std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?)?;
+    let ids = effective_ids(&std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?)?;
     (pid_of(pidfd) == Some(pid)).then_some(ids)
 }
 
 /// The effective uid and gid in a `/proc/PID/status` text.
-pub(crate) fn status_ids(text: &str) -> Option<(u32, u32)> {
+fn effective_ids(text: &str) -> Option<(u32, u32)> {
     let id = |key: &str| text.lines().find_map(|l| l.strip_prefix(key))?.split_whitespace().nth(1)?.parse().ok();
     Some((id("Uid:")?, id("Gid:")?))
 }

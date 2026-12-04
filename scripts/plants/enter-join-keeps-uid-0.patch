@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
+index 8e7ee742..090464dc 100644
+--- a/crates/pod-enter/src/ns_join.rs
++++ b/crates/pod-enter/src/ns_join.rs
+@@ -291,7 +291,7 @@ pub(crate) fn joined_change(
+     read: &dyn Fn(&str) -> std::io::Result<String>,
+ ) -> Result<Option<(u32, u32)>> {
+     let Some(ids) = crate::ns_user::nested_ids(ids, euid, || read("uid_map"))? else { return Ok(None) };
+-    Ok(crate::ns_user::maps_ids(ids, read).then_some(ids))
++    Ok(crate::ns_user::maps_ids(ids, read).then_some(ids).filter(|_| false))
+ }
+ 
+ /// The effective uid and gid of the process of `pidfd`. The pid is read
