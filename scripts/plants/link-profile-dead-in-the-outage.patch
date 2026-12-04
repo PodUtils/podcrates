@@ -1,0 +1,13 @@
+diff --git a/crates/pod-core/src/profile.rs b/crates/pod-core/src/profile.rs
+index 351db762..e6b26c5b 100644
+--- a/crates/pod-core/src/profile.rs
++++ b/crates/pod-core/src/profile.rs
+@@ -123,7 +123,7 @@ impl Profile {
+     pub fn beat(&self, every: Duration, dead: Duration, bytes: usize) -> (Duration, Duration) {
+         let every = self.timeout(every, bytes);
+         let record = self.record_time(bytes);
+-        let past_outage = self.outage.saturating_add(record.saturating_mul(2));
++        let past_outage = record.saturating_mul(2);
+         (every, dead.max(past_outage).max(every.saturating_mul(3)))
+     }
+ 

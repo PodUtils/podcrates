@@ -90,7 +90,11 @@ mod tests {
 
     #[test]
     fn a_profile_never_shortens_a_setting_of_the_caller() {
-        let long = Settings { keepalive: Duration::from_secs(100), dead_after: Duration::from_secs(400), ..Settings::default() };
+        let long = Settings {
+            keepalive: Duration::from_secs(100),
+            dead_after: Duration::from_secs(400),
+            ..Settings::default()
+        };
         let under = long.for_profile(&Profile::DEGRADED);
         assert_eq!((under.keepalive, under.dead_after), (long.keepalive, long.dead_after));
         // Twice is once.

@@ -193,5 +193,9 @@ fn the_wait_doubles_after_each_spare_that_moved_nothing_up_to_dead_after_and_a_m
     wait.took((10, 30));
     assert_eq!(wait.wait(base, (10, 30), DEAD_AFTER), base * 2);
     wait.took((10, 30));
-    assert_eq!(wait.wait(SPARE_SOONEST, (10, 30), DEAD_AFTER), SPARE_SOONEST * 4, "the wait of a fast link doubles too");
+    assert_eq!(
+        wait.wait(SPARE_SOONEST, (10, 30), DEAD_AFTER),
+        SPARE_SOONEST * 4,
+        "the wait of a fast link doubles too"
+    );
 }

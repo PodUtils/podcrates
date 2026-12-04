@@ -1355,3 +1355,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2273](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
 | [T-2280](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load |
+| [T-2410](relay.md) | P2 | M | M2 | feature | open | `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile |

@@ -296,7 +296,11 @@ where
         );
         let writer = outbox::write(&mut link_w, &mut data_rx, &outbox, state, watch, hearing);
         let beat = async {
-            if heartbeat { beat(&outbox, &heard, hearing, state, watch.beat).await } else { std::future::pending().await }
+            if heartbeat {
+                beat(&outbox, &heard, hearing, state, watch.beat).await
+            } else {
+                std::future::pending().await
+            }
         };
         let stalls = stall::look(&waits, state, watch);
         tokio::pin!(up, down, writer, beat, stalls);

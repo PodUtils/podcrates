@@ -15380,3 +15380,38 @@ the test or of the code (`docs/development.md`).
 ```sh
 for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_session_moves_before_each_cap || break; done
 ```
+
+# T-2410: `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile
+
+**Source:** T-2050 (PodUtils/podnet#823, ask 3: "no timeout is less than the time of one record under the profile").
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+T-2050 derives the heartbeat of the pump, the chunk, the resume deadline, the link settings, the ARQ settings and a handshake timeout from a `pod_core::Profile`. Other timeouts of a session are constants, and some are less than one record under `Profile::DEGRADED` (9.1 s for a record of 1 KiB at 1 kbit/s with 5 % loss):
+
+- `pod-session`: `pump::FINISH` (2 s), `pump::DRAIN` (5 s), `pump::LINGER` (10 s), `client::HANDSHAKE_LIMIT` and `far::HANDSHAKE_LIMIT` (30 s, a handshake of some records), `beside::SPARE_AFTER` (3 s) and `SPARE_SOONEST` (1 s): a spare link opens on each question that waits 3 s, and a 1 kbit/s link never answers in that time.
+- `pod-link`: each carrier has its handshake timeout as a field with its own constant (`dns::HANDSHAKE_TIMEOUT` 20 s, `udp::HANDSHAKE_TIMEOUT` and `poll::HANDSHAKE_TIMEOUT` 10 s, and more). `pod_link::handshake_timeout(&profile, base)` gives the value, but no carrier takes a profile.
+
+## Premise
+
+- Read: `crates/pod-session/src/pump.rs`, `crates/pod-session/src/beside.rs`, `crates/pod-session/src/client.rs` and `crates/pod-session/src/far.rs` at the commit of T-2050; the constants above are not in `Settings` or `Watch`.
+- Not measured: a session over a link of 1 kbit/s.
+
+## Approach
+
+1. Move the waits of the pump and of the spare link that a slow record passes into `pump::Beat` (or a new `Waits` of the `Watch`), with the present constants as the defaults, and derive them in `pod_session::Settings::for_profile` by `Profile::timeout`.
+2. The handshake limits of `client` and `far` from `Settings`, derived the same way.
+3. A `with_profile(&Profile)` on each carrier of `pod-link` that sets its `handshake_timeout` by `handshake_timeout(&profile, CONSTANT)`.
+4. Extend the table test of `crates/pod-link/tests/link_profile.rs` with each new value.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features profile
+cargo test -p pod-link --all-features profile
+```
