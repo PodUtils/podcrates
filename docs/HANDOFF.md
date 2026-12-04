@@ -96,6 +96,14 @@ check, then push `main`. Merge one or two branches for each full check.
   `os_error`, `noted`) and the four new plants; then write the Done
   sections and set each entry `done`.
 
+- `wip/w-link` (T-2050 with its Done section on the branch; the link
+  profiles `default` and `degraded`): the merge conflicts in
+  `docs/decisions.md` only (keep the rows in number order). Run `cargo
+  todo check`, and the plants `session-quiet-still-names-the-heartbeat`,
+  `session-t154-ping-200s` and `session-t155-never-moves`. The branch has
+  a new open entry: the other fixed waits of a session under `degraded`,
+  and a `with_profile` of each carrier.
+
 ## Draft lines for the hand-off of `v0.90.0`
 
 Copy them into the COORD issue `(to all)` of the tag, by consumer.
@@ -128,6 +136,7 @@ Copy them into the COORD issue `(to all)` of the tag, by consumer.
 - w-lines (T-2344 to T-2347): podssh: `NameError` and `check_named` replace `node_name_cause`, `node_name_refusal` and `shown`; no "(os error N)" in the lines of the node: remove the `plain` of `node_health::pair_say`; `Failure::attempts` is `Vec<Tried>` and `Failure::lines_unsaid(target)` replaces `podssh_relay::open::Heard`.
 - w-cap (T-2276): podvm (PodUtils/podvm#753): `pod-guest` `ext4::tree::Tree::walk` writes each `security.capability` of the tree as v2 (a v3 value loses its root id and keeps its flags and sets); a value that `Meant` gives stays byte for byte; a malformed value of the tree is `Data`, with its path. Remove `capabilities_of_the_tree_as_v2` from `crates/podvm/src/machine/guest/disk.rs`.
 - w-podnet3 (T-2340, T-2341, T-2327): podnet: PodUtils/podnet#884: `pod-offline` `Spool::existing(dir)` makes no directory; `Error::SpoolMissing`, `SpoolNotDirectory`, `SpoolUnreadable` (map to exit 66; add the arms in `store_error`; remove `existing_spool`). PodUtils/podnet#885: `pod-ws` `ConnectError::Roots(pod_tls::Error)` (stage Tls, class Config, exit 78; remove `trust::roots_fault`). PodUtils/podnet#883 ask 1 (C1235): show `Failure::chain`; remove `podnet_core::network::with_dial_words`.
+- w-link (T-2050): podnet (PodUtils/podnet#823): `pod_core::Profile` (also `pod_link::Profile`) has the profiles `default` and `degraded`; `Profile::named(name)` gives the one for `--link-profile`. Set `link::Settings::default().for_profile(&p)`, `ArqSettings::default().for_profile(&p)` and `pod_session::Settings::default().for_profile(&p)`, and the handshake time of each carrier with `pod_link::handshake_timeout(&p, CARRIER::HANDSHAKE_TIMEOUT)`. Select the same profile at both ends; `default` keeps each present value. podssh: `pod_session::Settings` has `ping_every` (10 s) and `dead_after` (30 s); `SpareWait::wait` takes the dead time as its third argument.
 
 ## Test machines
 
