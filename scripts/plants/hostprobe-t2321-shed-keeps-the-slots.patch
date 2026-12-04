@@ -1,0 +1,11 @@
+--- a/crates/pod-hostprobe/src/sys/raw.rs
++++ b/crates/pod-hostprobe/src/sys/raw.rs
+@@ -275,7 +275,7 @@
+ pub(super) fn shed_registered_fds() {
+     use core::sync::atomic::Ordering;
+     for slot in &FORK_CLOSE {
+-        let fd = slot.swap(-1, Ordering::AcqRel);
++        let fd = slot.load(Ordering::Acquire);
+         if fd >= 0 {
+             let _ = close(fd);
+         }

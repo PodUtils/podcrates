@@ -5,7 +5,8 @@
 //! private, the registration of the qemu of a foreign image
 //! (`ns_binfmt`), the root mount (the overlay, or a bind of the root onto
 //! itself, and the tmpfs of `/dev` of a read-only root), the tmpfs on
-//! `/tmp`, the optional mounts, the masks of `/proc` for a payload of kuid
+//! `/tmp`, the optional mounts, the mount of the instance of the qemu on
+//! the proc of the tree (`ns_binfmt`), the masks of `/proc` for a payload of kuid
 //! 0, the tmpfs mounts and the volumes of the plan, the host name, the
 //! read-only remount of the root, and the pivot. The nested user namespace
 //! of the payload comes after it (`ns_lock`).
@@ -90,6 +91,11 @@ impl<'a> OwnSteps<'a> {
         // `/proc`, `/dev/pts` and the host's devices: a refused one writes
         // one line and the rung goes on.
         crate::ns_optional::mount_each(m);
+        // The instance of the qemu in the tree, so that the detach of the
+        // old root does not end it (`ns_binfmt`).
+        if let Some(q) = &m.binfmt {
+            crate::ns_binfmt::hold(q)?;
+        }
         self.root.after_optional(m.userns())?;
         // The volumes of the plan, after each mount of the rung: a refused
         // one stops the payload (`ns_volume`).

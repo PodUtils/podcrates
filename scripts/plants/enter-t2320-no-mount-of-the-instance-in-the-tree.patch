@@ -1,0 +1,11 @@
+--- a/crates/pod-enter/src/ns_own.rs
++++ b/crates/pod-enter/src/ns_own.rs
+@@ -94,7 +94,7 @@
+         // The instance of the qemu in the tree, so that the detach of the
+         // old root does not end it (`ns_binfmt`).
+         if let Some(q) = &m.binfmt {
+-            crate::ns_binfmt::hold(q)?;
++            let _ = q;
+         }
+         self.root.after_optional(m.userns())?;
+         // The volumes of the plan, after each mount of the rung: a refused
