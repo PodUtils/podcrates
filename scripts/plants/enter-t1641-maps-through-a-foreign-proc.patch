@@ -1,8 +1,8 @@
-diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
-index 190b0457..a97fc6bb 100644
---- a/crates/pod-enter/src/ns_lock.rs
-+++ b/crates/pod-enter/src/ns_lock.rs
-@@ -322,7 +322,7 @@ fn serve(lines: &(Vec<u8>, Vec<u8>), pid: i64, ask: i64, answer: i64) {
+diff --git a/crates/pod-enter/src/ns_lock/serve.rs b/crates/pod-enter/src/ns_lock/serve.rs
+index 30d5a270..bd19fa2a 100644
+--- a/crates/pod-enter/src/ns_lock/serve.rs
++++ b/crates/pod-enter/src/ns_lock/serve.rs
+@@ -35,7 +35,7 @@ pub(super) fn serve(served: &Served<'_>, pid: i64, ask: i64, answer: i64) {
      }
      // The child is a pid of the PID namespace of this process: only a proc
      // of that namespace names it (`ns_proc_bind::host_proc`).
