@@ -6,7 +6,8 @@
 //!
 //! HTTPS only. A reference with an explicit `http://` scheme is carried as
 //! [`Reference::plain_http`], and the caller decides with its policy
-//! ([`crate::transport::Policy::permits_explicit_http`]).
+//! ([`crate::transport::Policy::permits_explicit_http`]). After `http://` or
+//! `https://`, the first component is the registry host, as in a URL.
 //!
 //! The names of Docker Hub are docker's rules of the reference, so they are
 //! constants here. The service file `docker-hub-registry` of `pod-services`
@@ -57,91 +58,123 @@ impl Reference {
         }
         for scheme in ["http://", "https://"] {
             if let Some(rest) = s.strip_prefix(scheme) {
-                if scheme == "http://" {
-                    // The scheme goes and the host stays, so that the caller
-                    // can name the registry to permit.
-                    let mut r = Reference::parse(rest)?;
-                    r.plain_http = true;
-                    return Ok(r);
-                }
-                // `https://` is accepted and removed: it asks for what the
-                // client does in each case.
-                return Reference::parse(rest);
+                // `https://` asks for what the client does in each case. The
+                // parse keeps `http://` so that the caller can name the
+                // registry to permit.
+                let mut r = after_scheme(input, scheme, rest)?;
+                r.plain_http = scheme == "http://";
+                return Ok(r);
             }
         }
 
         // The digest first: `@` is not in a domain or a tag, so it has one
         // meaning wherever it is.
-        let (rest, digest) = match s.split_once('@') {
-            Some((rest, d)) => (rest, Some(Digest::parse(d)?)),
-            None => (s, None),
-        };
+        let (rest, digest) = split_digest(s)?;
 
         // docker's rule: the first component is a domain when it has a `.` or
         // a `:`, or is `localhost`. Each other name is a path on the hub.
         // With no rule, `myhost:5000/x` and `user/x:5000` are the same.
-        let mut explicit_domain = true;
-        let (domain, remainder) = match rest.split_once('/') {
+        match rest.split_once('/') {
             Some((head, tail)) if head == "localhost" || head.contains('.') || head.contains(':') => {
                 // Checked, not only found. `..` has a dot, so the rule above
                 // reads `../etc/passwd` as a registry `..` with a repository
                 // `etc/passwd`, and the check of the repository passes it.
-                if !is_domain(head) {
-                    return Err(usage(format!(
-                        "invalid reference: {input:?}: {head:?} is where a registry host goes and is \
-                         not one"
-                    )));
-                }
-                (head.to_string(), tail)
+                check_domain(input, head)?;
+                finish(input, Some(head), tail, digest)
             }
-            _ => {
-                explicit_domain = false;
-                (DEFAULT_DOMAIN.to_string(), rest)
-            }
-        };
-
-        // The tag is after the last colon, and only when no `/` comes after
-        // it, so that a port of a domain is not read as a tag.
-        let (path, tag) = match remainder.rsplit_once(':') {
-            Some((p, t)) if !t.contains('/') => (p, Some(t.to_string())),
-            _ => (remainder, None),
-        };
-
-        if path.is_empty() {
-            return Err(usage(format!("invalid reference: {input:?} names no repository")));
+            _ => finish(input, None, rest, digest),
         }
-        for component in path.split('/') {
-            if component.is_empty() || component == "." || component == ".." {
-                return Err(usage(format!(
-                    "invalid reference: {input:?} has an empty or relative path component, which cannot \
-                     name a repository and cannot be a store directory"
-                )));
-            }
-            rules::check_component(input, component)?;
-        }
-        if let Some(t) = &tag {
-            rules::check_tag(input, t)?;
-        }
-        // The name as written: the domain only where the caller wrote one.
-        let written = if explicit_domain { domain.len() + 1 + path.len() } else { path.len() };
-        rules::check_name_length(input, written)?;
-
-        let repository = if domain == DEFAULT_DOMAIN && !path.contains('/') {
-            format!("{OFFICIAL_PREFIX}/{path}")
-        } else {
-            path.to_string()
-        };
-
-        // A reference with no tag and no digest means `:latest`. The default
-        // is set here, once, so that no caller sets its own.
-        let tag = match (&tag, &digest) {
-            (None, None) => Some(DEFAULT_TAG.to_string()),
-            _ => tag,
-        };
-
-        Ok(Reference { domain, repository, tag, digest, plain_http: false })
     }
+}
 
+/// The part of a reference after `scheme`. It is a URL: the first component
+/// is the registry host in each case, also with no `.` or `:` in it. The
+/// rule of a bare name does not apply, as it would name Docker Hub for a
+/// host that the caller wrote.
+fn after_scheme(input: &str, scheme: &str, rest: &str) -> Result<Reference> {
+    let (head, tail) = match rest.split_once('/') {
+        Some(parts) => parts,
+        None => (rest, ""),
+    };
+    if head.is_empty() {
+        return Err(usage(format!(
+            "invalid reference: {input:?} has no registry host after {scheme:?}: write {scheme}HOST/REPOSITORY"
+        )));
+    }
+    if tail.is_empty() {
+        return Err(usage(format!(
+            "invalid reference: {input:?} names no repository after the registry host {head:?}: write \
+             {scheme}{head}/REPOSITORY"
+        )));
+    }
+    check_domain(input, head)?;
+    let (tail, digest) = split_digest(tail)?;
+    finish(input, Some(head), tail, digest)
+}
+
+/// The name before `@` and the digest after it.
+fn split_digest(s: &str) -> Result<(&str, Option<Digest>)> {
+    Ok(match s.split_once('@') {
+        Some((rest, d)) => (rest, Some(Digest::parse(d)?)),
+        None => (s, None),
+    })
+}
+
+fn check_domain(input: &str, head: &str) -> Result<()> {
+    if is_domain(head) {
+        return Ok(());
+    }
+    Err(usage(format!("invalid reference: {input:?}: {head:?} is where a registry host goes and is not one")))
+}
+
+/// The checks of the repository path and the tag, and the defaults. `domain`
+/// is the domain that the caller wrote, or `None` for Docker Hub.
+fn finish(input: &str, domain: Option<&str>, remainder: &str, digest: Option<Digest>) -> Result<Reference> {
+    let explicit_domain = domain.is_some();
+    let domain = domain.unwrap_or(DEFAULT_DOMAIN).to_string();
+    // The tag is after the last colon, and only when no `/` comes after
+    // it, so that a port of a domain is not read as a tag.
+    let (path, tag) = match remainder.rsplit_once(':') {
+        Some((p, t)) if !t.contains('/') => (p, Some(t.to_string())),
+        _ => (remainder, None),
+    };
+
+    if path.is_empty() {
+        return Err(usage(format!("invalid reference: {input:?} names no repository")));
+    }
+    for component in path.split('/') {
+        if component.is_empty() || component == "." || component == ".." {
+            return Err(usage(format!(
+                "invalid reference: {input:?} has an empty or relative path component, which cannot \
+                 name a repository and cannot be a store directory"
+            )));
+        }
+        rules::check_component(input, component)?;
+    }
+    if let Some(t) = &tag {
+        rules::check_tag(input, t)?;
+    }
+    // The name as written: the domain only where the caller wrote one.
+    let written = if explicit_domain { domain.len() + 1 + path.len() } else { path.len() };
+    rules::check_name_length(input, written)?;
+
+    let repository = if domain == DEFAULT_DOMAIN && !path.contains('/') {
+        format!("{OFFICIAL_PREFIX}/{path}")
+    } else {
+        path.to_string()
+    };
+
+    // A reference with no tag and no digest means `:latest`. The default
+    // is set here, once, so that no caller sets its own.
+    let tag = match (&tag, &digest) {
+        (None, None) => Some(DEFAULT_TAG.to_string()),
+        _ => tag,
+    };
+
+    Ok(Reference { domain, repository, tag, digest, plain_http: false })
+}
+
+impl Reference {
     /// The host of the `/v2/` requests. It is not [`Reference::domain`] for
     /// the hub alone.
     pub fn endpoint(&self) -> &str {
@@ -282,6 +315,43 @@ mod tests {
         let r = Reference::parse("https://ghcr.io/o/r:t").unwrap();
         assert_eq!(r.domain, "ghcr.io");
         assert_eq!(r.repository, "o/r");
+    }
+
+    /// After a scheme the first component is the host, as in a URL: the
+    /// rule of a bare name would read `x` as a path on Docker Hub, and the
+    /// refusal of the policy would name a host that the caller did not
+    /// write.
+    #[test]
+    fn the_component_after_a_scheme_is_the_registry_host() {
+        // (input, domain, repository, tag, plain_http)
+        let table = [
+            ("http://x/y", "x", "y", "latest", true),
+            ("https://x/y:t", "x", "y", "t", false),
+            ("http://localhost:5000/a/b", "localhost:5000", "a/b", "latest", true),
+            ("https://registry.example.com/x", "registry.example.com", "x", "latest", false),
+        ];
+        for (input, domain, repository, tag, plain_http) in table {
+            let r = Reference::parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
+            assert_eq!(
+                (r.domain.as_str(), r.repository.as_str(), r.tag.as_deref(), r.plain_http),
+                (domain, repository, Some(tag), plain_http),
+                "{input}"
+            );
+            assert_eq!(r.endpoint(), domain, "{input}");
+        }
+        // (input, the words of the refusal)
+        let refused = [
+            ("http://x", "names no repository after the registry host \"x\""),
+            ("https://x:5000", "names no repository after the registry host \"x:5000\""),
+            ("http:///y", "has no registry host after \"http://\""),
+            ("http://", "has no registry host after \"http://\""),
+            ("http://u@x/y", "is where a registry host goes"),
+        ];
+        for (input, words) in refused {
+            let e = Reference::parse(input).expect_err(input);
+            assert_eq!(e.class, pod_core::Class::Usage, "{input}: {e}");
+            assert!(e.to_string().contains(words), "{input}: {e}");
+        }
     }
 
     #[test]
