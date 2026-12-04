@@ -132,6 +132,8 @@ holds:
 
 * the traits `Dial`, `Resolve`, `Datagrams` (section 6), the `Target`,
   the stream type (`BoxedIo`);
+* `Listen`: the address where a local server listens (TCP or Unix) and
+  its one parser (T-2342, call C1490);
 * the `Failure` with its `Stage` and its `Class`, the `Event`s and the
   `Observer` of a `Report`;
 * `Metered` (a stream that counts bytes), `backoff` and
