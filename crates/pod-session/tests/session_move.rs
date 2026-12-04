@@ -196,7 +196,7 @@ async fn a_session_moves_before_each_cap() {
     let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
     let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
     assert!(moves > 8, "{moves} moves for 16 MiB under a cap of 1 MiB");
-    assert!(losses.is_empty(), "no loss, no failed move: {losses:?}");
+    assert!(losses.is_empty(), "no loss, no failed move: {losses:?}; {capped} links met the cap");
     assert_eq!(capped, 0, "no link met its cap");
 }
 
@@ -208,7 +208,7 @@ async fn a_session_moves_while_both_ends_send_at_full_speed() {
     let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
     let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
     assert!(moves > 16, "{moves} moves for 16 MiB, with a mark at 256 KiB of each link");
-    assert!(losses.is_empty(), "no loss, no failed move: {losses:?}");
+    assert!(losses.is_empty(), "no loss, no failed move: {losses:?}; {capped} links met the cap");
     assert_eq!(capped, 0);
 }
 
@@ -220,7 +220,7 @@ async fn both_ends_close_at_once_while_the_session_moves() {
     for round in 0..50 {
         let (notes, capped) = moved(moving_at(16 * KIB), 64 * MIB, false, 64 * KIB, false).await;
         let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
-        assert!(losses.is_empty(), "session {round}: no loss, no failed move: {losses:?}");
+        assert!(losses.is_empty(), "session {round}: no loss, no failed move: {losses:?}; {capped} links met the cap");
         assert_eq!(capped, 0);
     }
 }
@@ -252,7 +252,7 @@ async fn sessions_at_the_move_under_a_cap_never_meet_it() {
         let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
         let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
         assert!(moves > 4 * MIB / CAP, "{moves} moves for 4 MiB, with a mark at {move_at} bytes of each link");
-        assert!(losses.is_empty(), "no loss, no failed move: {losses:?}");
+        assert!(losses.is_empty(), "no loss, no failed move: {losses:?}; {capped} links met the cap");
         assert_eq!(capped, 0, "no link met the cap of 1 MiB");
     }
 }
