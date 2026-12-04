@@ -79,6 +79,16 @@ pub enum Error {
     Radio { why: String },
     /// The replication log is not in its form.
     Log { why: String },
+    /// A job cannot run: it has no argument, its program is not an
+    /// absolute path, or a name is bad.
+    JobBad { why: String },
+    /// The queue holds no job of this id: it was never submitted, or its
+    /// collector forgot it.
+    NoSuchJob { id: String },
+    /// The job has no result yet: it is `queued` or `running`.
+    JobPending { id: String, state: &'static str },
+    /// Another runner holds the lock of the queue.
+    RunnerBusy { path: PathBuf },
 }
 
 impl Error {
@@ -117,6 +127,10 @@ impl Error {
             Error::Proof => "proof",
             Error::Radio { .. } => "radio",
             Error::Log { .. } => "log",
+            Error::JobBad { .. } => "job-bad",
+            Error::NoSuchJob { .. } => "no-such-job",
+            Error::JobPending { .. } => "job-pending",
+            Error::RunnerBusy { .. } => "runner-busy",
         }
     }
 }
@@ -168,6 +182,10 @@ impl fmt::Display for Error {
             Error::Proof => f.write_str("the signature does not verify"),
             Error::Radio { why } => write!(f, "the radio: {why}"),
             Error::Log { why } => write!(f, "the replication log: {why}"),
+            Error::JobBad { why } => write!(f, "the job: {why}"),
+            Error::NoSuchJob { id } => write!(f, "no such job: {id}"),
+            Error::JobPending { id, state } => write!(f, "the job {id} has no result: it is {state}"),
+            Error::RunnerBusy { path } => write!(f, "another runner holds the lock {}", path.display()),
         }
     }
 }

@@ -3,11 +3,33 @@
 //! wait, and a program that does not end is killed at the limit. The
 //! caller gives the program, its arguments and its stdin; no shell reads
 //! them.
+//!
+//! [`capped`] (Unix): a run with no `PATH` search and no inherited
+//! environment, whose output goes to the sinks of the caller up to a byte
+//! limit, with the count of the bytes that it cut.
+
+#[cfg(unix)]
+pub mod capped;
 
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
+
+/// What a run did with one output stream: the bytes that went to the sink
+/// and the bytes that it read and cut past the limit.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Stream {
+    pub kept: u64,
+    pub cut: u64,
+}
+
+impl Stream {
+    /// True when the stream went past the limit.
+    pub fn truncated(&self) -> bool {
+        self.cut > 0
+    }
+}
 
 /// The most bytes of stdout and of stderr that a run keeps: a program that
 /// writes more cannot fill the memory of the caller.
@@ -69,8 +91,8 @@ pub fn run_bounded(program: &str, args: &[&str], input: Option<&[u8]>, limit: Du
         .stderr(Stdio::piped())
         .spawn()
         .map_err(RunFault::Start)?;
-    let stdout = drain(child.stdout.take());
-    let stderr = drain(child.stderr.take());
+    let stdout = copy_capped(child.stdout.take(), Vec::new(), KEPT);
+    let stderr = copy_capped(child.stderr.take(), Vec::new(), KEPT);
     let writer = match (input, child.stdin.take()) {
         (Some(bytes), Some(mut stdin)) => {
             let bytes = bytes.to_vec();
@@ -100,21 +122,43 @@ pub fn run_bounded(program: &str, args: &[&str], input: Option<&[u8]>, limit: Du
     if let Some(writer) = writer {
         let _ = writer.join();
     }
-    let text = |pipe: JoinHandle<Vec<u8>>| String::from_utf8_lossy(&pipe.join().unwrap_or_default()).into_owned();
+    let text = |pipe: JoinHandle<(Vec<u8>, Stream)>| {
+        String::from_utf8_lossy(&pipe.join().map(|(kept, _)| kept).unwrap_or_default()).into_owned()
+    };
     Ok(Ran { code: status.code(), stdout: text(stdout), stderr: text(stderr) })
 }
 
-/// Read `pipe` to its end in a thread, and keep [`KEPT`] bytes of it.
-fn drain(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
+/// Read `pipe` to its end in a thread. The first `keep` bytes go to
+/// `sink`; the rest is read and counted, so that the program does not block
+/// on a full pipe. A sink that fails takes no more bytes: they count as cut.
+pub(crate) fn copy_capped<W: Write + Send + 'static>(
+    pipe: Option<impl Read + Send + 'static>,
+    mut sink: W,
+    keep: u64,
+) -> JoinHandle<(W, Stream)> {
     std::thread::spawn(move || {
-        let mut kept = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = (&mut pipe).take(KEPT).read_to_end(&mut kept);
-            // The rest is read and dropped, so that the program does not
-            // block on a full pipe.
-            let _ = std::io::copy(&mut pipe, &mut std::io::sink());
+        let mut stream = Stream::default();
+        let Some(mut pipe) = pipe else { return (sink, stream) };
+        let mut buf = [0u8; 64 * 1024];
+        let mut open = true;
+        loop {
+            let n = match pipe.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break,
+            };
+            let room = keep.saturating_sub(stream.kept).min(n as u64) as usize;
+            if open && room > 0 && sink.write_all(&buf[..room]).is_ok() {
+                stream.kept += room as u64;
+                stream.cut += (n - room) as u64;
+            } else {
+                open = open && room == 0;
+                stream.cut += n as u64;
+            }
         }
-        kept
+        let _ = sink.flush();
+        (sink, stream)
     })
 }
 
