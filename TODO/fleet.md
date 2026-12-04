@@ -11777,3 +11777,34 @@ The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a 
 ```sh
 cargo test -p pod-release --all-features tool
 ```
+
+# T-2279: `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16)
+
+**Source:** PodUtils/podos#16 (COORD-010 of podos; author COLLABORATOR), the answer to COORD-166 (#297); the announce of call C1195.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The release `podos-20261204-30d303b` of podos has a manifest for each hypervisor build: `NAME-ARCH-artifact.json` of the schema `podos-artifact-1`, with NAME one of `qemu`, `qemu-pcache`, `qemu-pcid`, `cloud-hypervisor`, `firecracker`, `r64m`, `arm64emu-user` and ARCH `amd64` or `arm64`; `SHA256SUMS` holds the sum of each. `pod_release::manifest` reads `podos-artifact-1` strictly (call C1195), so it refuses the new items: the fields `version`, `release` (the podos tag; in a kernel manifest `release` is `uname -r`), `arch`, `members` (of a file of the role `binary`), `upstream`, `commit` and `build_flags` (`r64m` and `arm64emu-user` only), and the roles `binary` (a `.tar.gz` of static executables), `data` (the firmware archive of QEMU), `components`, `linked` and `source`. Until it reads them, podvm and `pod-services` (T-2066) cannot take the hypervisors of podos.
+
+## Premise
+
+- Read: the ask; `crates/pod-release/src/manifest.rs` reads `podos-artifact-1` strictly (T-2063, call C1195).
+- Not read: `hypervisors/README.md` (section "Manifests") and `hypervisors/artifact.py` of podos; the 12 manifests of `podos-20261204-30d303b`.
+
+## Approach
+
+1. Read the format from `PodUtils/podos:hypervisors/README.md` and `PodUtils/podos:hypervisors/artifact.py`, and take the 12 manifests and `SHA256SUMS` of `podos-20261204-30d303b` as fixtures (each small).
+2. `manifest` takes the new fields and roles, still strictly: an unknown field, role or linking value stays refused. `members` is sorted and each name is a relative path with no `..`. `linking` stays `static`.
+3. Tests: each manifest of the fixture loads with its pin from `SHA256SUMS`; a kernel manifest of the earlier fixture still loads; an unknown role, an unsorted `members`, a member with `..` and a `linking` that is not `static` are refused. A plant that takes an unknown role.
+4. Answer PodUtils/podos#16 in the hand-off of the next tag: the items are read; no change of the format.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
+```

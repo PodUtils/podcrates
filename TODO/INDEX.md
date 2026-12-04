@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1327 entries: 219 open, 35 partial, 9 blocked, 1064 done.**
+**1328 entries: 220 open, 35 partial, 9 blocked, 1064 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 297 | 320 |
-| P2 | 98 | 11 | 6 | 562 | 677 |
+| P2 | 99 | 11 | 6 | 562 | 678 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 219 | 35 | 9 | 1064 | 1327 |
+| **All** | 220 | 35 | 9 | 1064 | 1328 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1359,6 +1359,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2276](podvm.md) | P2 | S | M6 | defect | open | `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753) |
 | [T-2277](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1) |
 | [T-2278](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2) |
+| [T-2279](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16) |
 | [T-2280](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load |
 | [T-2320](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1) |
 | [T-2321](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2) |
