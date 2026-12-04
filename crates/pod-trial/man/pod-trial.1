@@ -1,0 +1,239 @@
+.TH POD\-TRIAL 1 "" "pod\-trial" "pod\-trial manual"
+.nh
+.ad l
+.SH NAME
+pod\-trial \- Run a measurement from a manifest, and check its evidence
+.SH SYNOPSIS
+\fBpod\-trial COMMAND [OPTIONS]\fR
+.PP
+\fBStart here:\fR
+.TP
+\fBpod\-trial run MANIFEST DIR\fR
+Run a measurement.
+.TP
+\fBpod\-trial check MANIFEST DIR\fR
+Check the evidence of a measurement.
+.TP
+\fBpod\-trial man\fR
+Read the manual.
+.PP
+\fBMeasure:\fR
+.TP
+\fBrun\fR
+Run each case and run of the manifest, and write the evidence into a new or
+empty directory
+.PP
+\fBCheck the evidence:\fR
+.TP
+\fBcheck\fR
+Check the evidence in a directory against the manifest, and write one line for
+each case
+.PP
+\fBRead the manual:\fR
+.TP
+\fBman\fR
+The manual: each command, exit code and variable. A pager shows it on a
+terminal
+.PP
+\fBOptions:\fR
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help.
+.SH DESCRIPTION
+pod\-trial runs a measurement from a manifest, and checks the evidence of a
+measurement again.
+.PP
+The manifest is JSON. It gives the cases, the argv of each case and the runs.
+It also gives the time limit, the byte limit of the output and the metric of
+work. Failure markers and oracle groups are optional.
+.PP
+A trial command writes its metrics on stdout, one line for each: metric NAME
+VALUE. A case of an oracle group also writes one line: checksum VALUE.
+.PP
+pod\-trial run writes the command of each trial before the trial starts. Each
+process runs in its own process group. At the time limit, pod\-trial kills the
+group. It keeps the output up to the byte limit.
+.PP
+These faults fail a trial: a failed setup command, an exit that is not 0, a
+signal, the time limit and the byte limit.
+.PP
+These faults also fail a trial: a failed cleanup command, a process that
+stays, a failure marker and a metric that is not finite.
+.PP
+A trial with no work also fails, and a trial of an oracle group with no
+checksum.
+.PP
+pod\-trial check reads the manifest and the directory. It parses each metric
+again from the stored output, judges each trial again, and computes each cell
+from all the trials.
+.PP
+It refuses a summary that the raw files do not give. The summary holds the
+SHA\-256 of the manifest and of each other file. A check against another
+manifest fails.
+.SH COMMANDS
+.SS "pod\-trial run"
+Run each case and run of the manifest, and write the evidence into a new or
+empty directory.
+.PP
+Usage: \fBpod\-trial run [OPTIONS] MANIFEST DIR\fR
+.PP
+\fBArguments:\fR
+.TP
+\fIMANIFEST\fR
+The manifest of the measurement, a JSON file.
+.TP
+\fIDIR\fR
+The directory of the evidence. It must be new or empty.
+.PP
+\fBOptions:\fR
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Run the measurement of rung.json into the new directory evidence.
+.RS 4
+.nf
+$ pod\-trial run rung.json evidence
+.fi
+.RE
+.SS "pod\-trial check"
+Check the evidence in a directory against the manifest, and write one line for
+each case.
+.PP
+Usage: \fBpod\-trial check [OPTIONS] MANIFEST DIR\fR
+.PP
+\fBArguments:\fR
+.TP
+\fIMANIFEST\fR
+The manifest of the measurement, a JSON file.
+.TP
+\fIDIR\fR
+The directory of the evidence.
+.PP
+\fBOptions:\fR
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Check the evidence in the directory evidence against rung.json.
+.RS 4
+.nf
+$ pod\-trial check rung.json evidence
+.fi
+.RE
+.SS "pod\-trial man"
+The manual: each command, exit code and variable. A pager shows it on a
+terminal.
+.PP
+Usage: \fBpod\-trial man [OPTIONS] [SECTION]...\fR
+.PP
+\fBArguments:\fR
+.TP
+\fI[SECTION]...\fR
+One section: a command, a topic, a table of facts.
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-no\-pager\fR
+Write the text with no pager, also on a terminal.
+.TP
+\fB\-\-roff\fR
+Write the manual as a man(7) page.
+.TP
+\fB\-\-json\fR
+Write the manual as one JSON object.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBRules:\fR
+.PP
+Give only one of \-\-json, \-\-roff.
+.PP
+\fBExamples:\fR
+.PP
+Write the section of pod\-trial check, with no pager.
+.RS 4
+.nf
+$ pod\-trial man \-\-no\-pager check
+.fi
+.RE
+.SH "ENVIRONMENT"
+\fBThe trial:\fR
+.TP
+\fBPOD_TRIAL_MARK\fR
+A random mark of one trial, on each process of the trial. pod\-trial finds a
+process that stays by its mark. pod\-trial sets it and does not read it.
+.PP
+\fBThe pager:\fR
+.TP
+\fBPAGER\fR
+The pager of the manual on a terminal. An empty value or cat writes the text
+with no pager. Used by: man.
+.TP
+\fBTERM\fR
+With no PAGER, less is used only when TERM names a terminal that is not dumb.
+Used by: man.
+.TP
+\fBPATH\fR
+The directories where the probe looks for less. Used by: man.
+.TP
+\fBLINES\fR
+The lines of a screen of the built\-in pager, when the terminal size is not
+known. Used by: man.
+.TP
+\fBLESS\fR
+The options of less. When it is not set, the pager sets FRX. Used by: man.
+pod\-trial reads it and sets it.
+.SH "EXIT STATUS"
+.TP
+\fB0\fR (ok)
+The run wrote the evidence, or the check holds.
+.TP
+\fB64\fR (usage)
+A usage error of the command line.
+.TP
+\fB66\fR (notfound)
+The manifest or the directory of the evidence is not there.
+.TP
+\fB69\fR (unavailable)
+A file cannot be read, or the host cannot run a trial.
+.TP
+\fB73\fR (cantcreate)
+A file of the evidence cannot be written.
+.TP
+\fB77\fR (refused)
+The evidence does not hold. Each refusal has one line.
+.TP
+\fB78\fR (config)
+The manifest cannot be used, or the directory of a run is not empty.
+.SH "EXAMPLES"
+Run the measurement of rung.json into the new directory evidence.
+.RS 4
+.nf
+$ pod\-trial run rung.json evidence
+.fi
+.RE
+.PP
+Check the evidence in the directory evidence against rung.json.
+.RS 4
+.nf
+$ pod\-trial check rung.json evidence
+.fi
+.RE
+.PP
+Write the section of pod\-trial check, with no pager.
+.RS 4
+.nf
+$ pod\-trial man \-\-no\-pager check
+.fi
+.RE
+.SH "SEE ALSO"
+https://github.com/PodUtils/podcrates

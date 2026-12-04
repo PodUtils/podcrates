@@ -52,7 +52,7 @@ fn a_run_and_its_check_pass_and_a_changed_output_is_refused() {
     let other = manifest(dir.path(), "other", 2);
     let no = check(&other);
     assert_eq!(no.status.code(), Some(77));
-    assert!(text(&no.stderr).starts_with("pod-trial: refused: summary.json: the summary is of the manifest"));
+    assert!(text(&no.stderr).starts_with("pod-trial: refused: the summary is of the manifest"));
 
     std::fs::write(ev.join("out/a.1.stdout"), "metric ops 30\n").unwrap();
     let no = check(&m);

@@ -78,12 +78,14 @@ pub fn facts() -> pod_manual::Facts {
 /// The paragraphs of DESCRIPTION.
 const DESCRIPTION: &[&str] = &[
     "pod-trial runs a measurement from a manifest, and checks the evidence of a measurement again.",
-    "The manifest is JSON. It gives the cases, the argv of each case, the runs, the time limit, the byte limit of the output, the metric of work, the failure markers and the oracle groups.",
+    "The manifest is JSON. It gives the cases, the argv of each case and the runs. It also gives the time limit, the byte limit of the output and the metric of work. Failure markers and oracle groups are optional.",
     "A trial command writes its metrics on stdout, one line for each: metric NAME VALUE. A case of an oracle group also writes one line: checksum VALUE.",
-    "pod-trial run writes the command of each trial before the trial starts. It runs each process in its own process group, kills the group at the time limit, and keeps the output up to the byte limit.",
-    "A trial fails on a failed setup command, an exit that is not 0, a signal, the time limit, the byte limit, a failed cleanup command, a process that stays, a failure marker, a metric that is not finite, no work, or no checksum in an oracle group.",
-    "pod-trial check reads the manifest and the directory. It parses each metric again from the stored output, judges each trial again, and computes each cell from all the trials. It refuses a summary that the raw files do not give.",
-    "The summary holds the SHA-256 of the manifest and of each other file. A check against another manifest fails.",
+    "pod-trial run writes the command of each trial before the trial starts. Each process runs in its own process group. At the time limit, pod-trial kills the group. It keeps the output up to the byte limit.",
+    "These faults fail a trial: a failed setup command, an exit that is not 0, a signal, the time limit and the byte limit.",
+    "These faults also fail a trial: a failed cleanup command, a process that stays, a failure marker and a metric that is not finite.",
+    "A trial with no work also fails, and a trial of an oracle group with no checksum.",
+    "pod-trial check reads the manifest and the directory. It parses each metric again from the stored output, judges each trial again, and computes each cell from all the trials.",
+    "It refuses a summary that the raw files do not give. The summary holds the SHA-256 of the manifest and of each other file. A check against another manifest fails.",
 ];
 
 fn s(t: &str) -> String {
