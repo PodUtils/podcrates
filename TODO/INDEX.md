@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1324 entries: 217 open, 35 partial, 9 blocked, 1063 done.**
+**1326 entries: 219 open, 35 partial, 9 blocked, 1063 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 12 | 12 | 0 | 296 | 320 |
-| P2 | 95 | 11 | 6 | 562 | 674 |
+| P2 | 97 | 11 | 6 | 562 | 676 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 217 | 35 | 9 | 1063 | 1324 |
+| **All** | 219 | 35 | 9 | 1063 | 1326 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1357,6 +1357,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
 | [T-2275](adapters.md) | P2 | S | M5 | defect | done | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |
 | [T-2276](podvm.md) | P2 | S | M6 | defect | open | `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753) |
+| [T-2277](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1) |
+| [T-2278](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2) |
 | [T-2320](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1) |
 | [T-2321](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2) |
 | [T-2322](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
