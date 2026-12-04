@@ -20298,7 +20298,7 @@ plant), and the next commit (the README and this record).
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20320,6 +20320,41 @@ Each project that starts a Windows guest must know when RDP is ready. podvm has 
 cargo test -p pod-guest --all-features rdp
 ```
 
+## Done
+
+2026-12-04. Commits `63259c01` (the code and the tests), `38109cf1` (the
+format), `a01511e9` (the README and the plant) and the next commit (this
+record and call C1470).
+
+- `crates/pod-guest/src/rdp.rs`: `rdp::ready(addr, deadline)` connects,
+  sends `REQUEST` (TPKT, the X.224 Connection Request and an RDP
+  Negotiation Request for TLS and CredSSP: the bytes of podvm's
+  `rdp.rs`), and reads one TPKT of 11 to `MAX_REPLY` (64) bytes. Each
+  step takes the time that is left to the deadline, also each read of a
+  reply in pieces. The result is `Answer::Ready(Protocol)` (`Standard`,
+  `Tls`, `CredSsp`, `RdsTls`, `Other(u32)`), `Answer::Refused(code)` (a
+  Negotiation Failure), or `Error { step, detail }` with
+  `Step::{Connect, Write, Read, Parse, Time}`. A socket timeout is
+  `Time`. `rdp::parse(&reply)` reads one whole TPKT; a negotiation type
+  that is not 2 or 3 is `Parse` (C1470).
+- Tests `rdp::tests` (7) against a stand-in on the loopback that checks
+  the request: a confirm (also in three pieces), a negotiation failure
+  (`Refused(2)`), a peer that closes (at once, and after 2 bytes), a
+  silent peer past a deadline of 300 ms (`Time`, under 5 s), a reply that
+  is not TPKT (a TLS alert, a TPKT length of 1000), no listener
+  (`Connect`) and a deadline that came (`Time`), and the table of
+  `parse`.
+- Plant `guest-rdp-any-reply-is-ready` (any reply is ready): caught by
+  `rdp_a_reply_that_is_not_tpkt_is_a_parse_failure`.
+- The README of `pod-guest` lists `rdp`.
+
+The hand-off to podvm (draft line for the release): "`pod_guest::rdp::ready(addr,
+deadline)` replaces `podvm_windows::rdp::confirm`, `parse_confirm`,
+`REQUEST` and `MAX_REPLY`: podvm can remove `PodUtils/podvm:crates/podvm-windows/src/rdp.rs`
+and call `pod_guest::rdp::ready(addr, Instant::now() + timeout)`.
+`Answer::Ready(p)` and `Answer::Refused(code)` are the two confirms that
+podvm printed, and `Error` gives the step."
+
 # T-2349: `pod-guest`: `plan` gives the TCG lines (`tb-size`, the RAM floor) to a Windows guest, and passes `-vnc` only where the emulator lists it (PodUtils/podvm#755, ask 2)
 
 **Source:** PodUtils/podvm#755 (COORD-308 of podvm, ask 2 and its note; author COLLABORATOR).
@@ -20327,7 +20362,7 @@ cargo test -p pod-guest --all-features rdp
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20349,3 +20384,44 @@ cargo test -p pod-guest --all-features rdp
 ```sh
 cargo test -p pod-guest --all-features windows
 ```
+
+## Done
+
+2026-12-04. Commits `63259c01` (the code and the tests), `a01511e9` (the
+README and the plants) and the next commit (this record and call C1471).
+
+- `crates/pod-guest/src/plan.rs`: the machine line of the UEFI flavour
+  (each Windows guest of the crate) takes `-accel
+  tcg,thread=multi,tb-size=512` under TCG (`Accel::line`,
+  `TB_SIZE_MIB`) and `-accel kvm` under KVM. The "RAM floor" of the ask
+  is the RAM line of podvm's Linux guests (C1471): `-object
+  memory-backend-ram,id=pod-guest.ram,size=NM,share=off -machine
+  memory-backend=pod-guest.ram` after `-m N`, under both accelerators, as
+  podvm (`ram_argv`, `RAM_ID`). A saved state of the old line goes cold:
+  the fingerprint holds the machine line.
+- `crates/pod-guest/src/plan/vnc.rs`: `has_vnc(emulator)` and
+  `help_has_vnc(text)` (a line of `-help` that starts with `-vnc `, as
+  podvm's `windows::plan::has_vnc`); `Plan::fit_vnc()` (and
+  `fit_vnc_to(listed)`) removes the VNC socket where the emulator lists
+  no `-vnc` and gives the one line of the cause. The start of the
+  emulator (`spawn_uefi`) and a warm restore refuse a plan with a socket
+  and such an emulator (`Unavailable`, with the cause).
+- Tests `plan::windows_tests` (5): the TCG line and the RAM line under
+  TCG; no `tb-size` and the same RAM line under KVM, with the size of the
+  plan; the help texts; `fit_vnc_to`; the check before a spawn with an
+  emulator that does not start and a stand-in whose `-help` lists
+  `-vnc`. The two tests of `plan::tests` that read `tcg`, and the whole
+  line of `plan::options::tests`, read the new
+  line.
+- Plants `guest-windows-tcg-has-no-tb-size` (the TCG lines for Linux
+  only) and `guest-windows-vnc-without-the-help` (no read of `-help`),
+  each caught by its test.
+- The README of `pod-guest` gives the TCG, RAM and VNC lines.
+
+The hand-off to podvm (draft line for the release): "`pod_guest::argv`
+gives a Windows guest the TCG line (`tb-size=512`) and the RAM line of
+podvm's Linux guests. `pod_guest::plan::has_vnc` and `Plan::fit_vnc`
+replace `windows::plan::has_vnc` and `help_has_vnc`: podvm can remove
+those two and its own TCG and RAM lines of the `windows` lane, and call
+`plan.fit_vnc()` (and print the line that it gives) after it builds the
+plan."

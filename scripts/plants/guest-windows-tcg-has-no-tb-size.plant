@@ -1,0 +1,8 @@
+# The plan keeps the translation cache of TCG for the Linux guests of
+# podvm only: a Windows guest under TCG gets a plain `-accel tcg` (T-2349,
+# PodUtils/podvm#755). The test of the TCG line must fail.
+ENTRY=T-2349
+GROUP=guest
+EXPECT='test plan::windows_tests::windows_tcg_takes_the_translation_cache_and_the_ram_line \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- plan::windows_tests::windows_tcg_takes_the_translation_cache_and_the_ram_line'
+LIMIT=1800

@@ -191,6 +191,7 @@ pub fn restore(
     warm: &Warm,
 ) -> Result<(Child, Swap)> {
     plan.options.check()?;
+    crate::plan::vnc::check(plan)?;
     usb_mailbox(plan)?;
     let dir = &warm.dir;
     let saved = match std::fs::read_to_string(dir.join(FINGERPRINT)) {

@@ -21,11 +21,20 @@ use std::path::{Path, PathBuf};
 use pod_hostprobe::machine::Profile;
 
 pub mod options;
+pub(crate) mod vnc;
 
 pub use options::{
     Channel, Forward, MAILBOX_DRIVE, MAILBOX_ID, MAILBOX_USB, MailboxBus, Medium, MediumKind, Nic, NicModel, Options,
     Proto, UserNet, Virtio,
 };
+pub use vnc::{has_vnc, help_has_vnc};
+
+/// The translation cache of TCG in MiB: the value of podvm's Linux guests,
+/// which lowers the peak memory of a run and keeps its time.
+pub const TB_SIZE_MIB: u32 = 512;
+
+/// The id of the memory backend of the guest RAM ([`ram_argv`]).
+pub const RAM_ID: &str = "pod-guest.ram";
 
 /// Which accelerator to ask the emulator for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +50,15 @@ impl Accel {
         match self {
             Accel::Kvm => "kvm",
             Accel::Tcg => "tcg",
+        }
+    }
+
+    /// The value of `-accel`. Under TCG: one thread for each vCPU, and a
+    /// translation cache of [`TB_SIZE_MIB`], where QEMU takes 1 GiB.
+    pub fn line(self) -> String {
+        match self {
+            Accel::Kvm => "kvm".to_string(),
+            Accel::Tcg => format!("tcg,thread=multi,tb-size={TB_SIZE_MIB}"),
         }
     }
 
@@ -127,13 +145,15 @@ pub fn argv(p: &Plan) -> Vec<String> {
     push("-M");
     push("q35");
     push("-accel");
-    push(p.accel.word());
+    push(&p.accel.line());
     push("-cpu");
     push(&p.options.cpu(p.accel));
     push("-smp");
     push(&p.cpus.to_string());
     push("-m");
     push(&p.memory_mib.to_string());
+    a.extend(ram_argv(p.memory_mib));
+    let mut push = |s: &str| a.push(s.to_string());
     push("-L");
     push(&p.share.to_string_lossy());
     push("-drive");
@@ -172,6 +192,20 @@ pub fn argv(p: &Plan) -> Vec<String> {
     // crate.
     a.extend(p.emu_args.iter().cloned());
     a
+}
+
+/// The RAM line of the guest: anonymous private memory
+/// (`memory-backend-ram`, `share=off`), which takes transparent huge
+/// pages. QEMU's default for `-m` is the same memory today; the line names
+/// it, so that a change of that default does not change the guest. The
+/// Linux guests of podvm take the same line.
+pub fn ram_argv(memory_mib: u64) -> [String; 4] {
+    [
+        "-object".to_string(),
+        format!("memory-backend-ram,id={RAM_ID},size={memory_mib}M,share=off"),
+        "-machine".to_string(),
+        format!("memory-backend={RAM_ID}"),
+    ]
 }
 
 /// The `qemu-img` format name of a base image. Not the extension: `.img`,
@@ -235,6 +269,9 @@ pub fn convert_argv(qemu_img: &Path, overlay: &Path, out: &Path) -> Vec<String> 
 }
 
 #[cfg(test)]
+mod windows_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -278,7 +315,7 @@ mod tests {
     #[test]
     fn the_argv_names_the_overlay_and_the_mailbox_as_separate_disks() {
         let a = argv(&plan(Accel::Tcg));
-        assert!(has(&a, "-accel") && has(&a, "tcg"));
+        assert!(has(&a, "-accel") && has(&a, "tcg,thread=multi,tb-size=512"));
         assert!(has(&a, "max"));
         assert!(a.iter().any(|x| x.contains("id=root") && x.contains("run.qcow2")));
         assert!(a.iter().any(|x| x.contains("id=mbox") && x.contains("cache=writethrough")));
@@ -302,7 +339,7 @@ mod tests {
         let k = argv(&plan(Accel::Kvm));
         assert!(has(&k, "kvm") && has(&k, "host"));
         let t = argv(&plan(Accel::Tcg));
-        assert!(has(&t, "tcg") && !has(&t, "host"));
+        assert!(has(&t, "tcg,thread=multi,tb-size=512") && !has(&t, "host"));
     }
 
     #[test]

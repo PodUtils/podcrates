@@ -61,6 +61,7 @@ pub fn spawn_emulator(plan: &Plan, args: &[String], stderr: Stdio) -> Result<Chi
 /// [`crate::plan::argv`].
 pub(crate) fn spawn_uefi(plan: &Plan, stderr: Stdio) -> Result<Child> {
     plan.options.check()?;
+    crate::plan::vnc::check(plan)?;
     spawn_emulator(plan, &crate::argv(plan), stderr)
 }
 
