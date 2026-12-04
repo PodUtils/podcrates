@@ -32,7 +32,7 @@ where
 }
 
 /// [`operator`] to `route` of the node, when one is named: the word of a
-/// route, or of an exit's target ([`Ask::word`]).
+/// route, or of an exit's target ([`crate::Ask::word`]).
 pub fn operator_to<A, C>(
     app: A,
     identity: Arc<Identity>,
@@ -73,7 +73,7 @@ pub const NO_NET: &str = "the node answered with no document of the net (it hold
 /// `told`, which hears each fact of the channel that ends nothing: once the
 /// node let this end in, [`NO_NET`], as an event of the kind
 /// [`EVENT_NO_NET`]; then each wait of the carry that holds, as an event of
-/// the kind [`EVENT_WAIT`].
+/// the kind [`EVENT_WAIT`](super::EVENT_WAIT).
 pub fn operator_told<A, C, T>(
     app: A,
     identity: Arc<Identity>,
