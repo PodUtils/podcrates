@@ -15730,8 +15730,8 @@ build flags and the needs of scratch files or of the file system.
 ## Premise
 
 - Read: the body of PodUtils/podvm#668; the service file
-  `crates/pod-services/services/static-pkgs-qemu.toml` and its entry in
-  `TODO/podvm.md`.
+  `crates/pod-services/services/podos-qemu.toml` (named `static-pkgs-qemu`
+  when it was read) and its entry in `TODO/podvm.md`.
 - Not read: whether erofs-utils publishes static release assets; the
   options of erofs-utils for a static build (liblz4, libzstd, libdeflate,
   xxhash, libuuid, libselinux); the build recipes of PodUtils/static-pkgs.
