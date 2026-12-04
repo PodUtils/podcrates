@@ -3478,7 +3478,7 @@ podssh's numbers with its own client and screen frames over `pod_iroh::lossy` gi
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3540,7 +3540,7 @@ cargo test -p pod-derp --all-features far
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
