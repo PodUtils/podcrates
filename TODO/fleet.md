@@ -11726,7 +11726,7 @@ sh scripts/test-machine-test.sh
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11734,8 +11734,8 @@ podvm fetches wasmtime with `gh release download` first (podvm@T-1667): an authe
 
 ## Premise
 
-- Read: the ask.
-- Not read: `crates/pod-release/src/tool.rs` and `tool/` (the partial file, the lock, the order of the URLs).
+- Read: the ask (PodUtils/podvm#752, author COLLABORATOR); `crates/pod-release/src/tool.rs`, `crates/pod-release/src/tool/download.rs` and `crates/pod-release/src/tool/unpack.rs`. The fetch takes the lock of the tool, then `download::any` streams each URL into `.STEM.part` and checks the length and the SHA-256; `unpack::members` takes the checked partial file. A refusal of the bytes of one URL hands over to the next URL.
+- Not measured: the route of podvm (`gh release download`) itself; the tests use a closure that writes the bytes.
 
 ## Approach
 
@@ -11749,6 +11749,10 @@ podvm fetches wasmtime with `gh release download` first (podvm@T-1667): an authe
 cargo test -p pod-release --all-features tool
 ```
 
+## Done
+
+2026-12-04, commit (this one). `pod_release::tool::fetch_from(.., &source)` asks a `Source` of the caller (a closure `Fn(&Asset, &Path) -> Result<bool, String> + Sync`) before the URLs. The source writes into `.STEM.given`; the fetch checks a regular file (no link, mode 0600), the pinned length and the pinned SHA-256, then renames it over the partial file and unpacks it as for a URL. Other bytes end the fetch with `Refused` and no URL (call C1230). `Ok(false)` or `Err(why)` hands over to the URLs; the line of a failure of the URLs names `why` first. A cached directory asks nothing. `fetch` and `fetch_arch` stay. README: "A pinned tool". Tests (`src/tool/tests/source.rs`): `a_source_with_the_pinned_bytes_lands_with_no_request`, `a_source_with_other_bytes_is_refused_and_no_url_is_tried` (another SHA-256, another length, a link), `a_source_with_no_bytes_hands_over_to_the_urls`. `cargo test -p pod-release --all-features` passes (101 in the library, 15 of `tool`); clippy is clean. The plant `release-t2325-source-digest-skipped` (no check of the SHA-256 of the source) fails `a_source_with_other_bytes_is_refused_and_no_url_is_tried`.
+
 # T-2326: `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2)
 
 **Source:** PodUtils/podvm#752 (COORD-305 of podvm, ask 2, podvm@T-2210; author COLLABORATOR).
@@ -11756,7 +11760,7 @@ cargo test -p pod-release --all-features tool
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11764,8 +11768,8 @@ The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a 
 
 ## Premise
 
-- Read: the ask.
-- Not read: `Pack` and the place of a tool in `crates/pod-release/src/tool.rs`.
+- Read: the ask (PodUtils/podvm#752, author COLLABORATOR); `crates/pod-release/src/tool.rs` (`Tool::check` refuses two assets of one architecture; the directory is `VERSION-SHA16` of the one asset; `install` makes `.STEM.new` and renames it to the directory) and `crates/pod-release/src/tool/unpack.rs` (`members` makes the new directory; a `Pack::File` asset is renamed into it).
+- Not measured: the three files of podvm itself; the tests use two small files of a stand-in on the loopback.
 
 ## Approach
 
@@ -11777,6 +11781,10 @@ The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a 
 ```sh
 cargo test -p pod-release --all-features tool
 ```
+
+## Done
+
+2026-12-04, commit (this one). A tool of several files is one `Asset` for each file, all of one architecture (`Tool::of_arch(arch)`, which replaces `Tool::for_arch`). Under the one lock of the tool, each asset in its order streams into its own partial file (`.VERSION-SHA16.part` of that asset, so a break resumes it) and unpacks into the one new directory; an archive that gave its members goes at once. The new directory takes its name after the last member is checked; any failure removes it, so no file of the bundle stays. The directory of several assets is `VERSION-SHA16` of the SHA-256 of their pins (each SHA-256 and a line feed, in their order); one asset keeps its name (call C1231). `Tool::check` refuses the same SHA-256 twice and a member name twice in the directory of one architecture. README: "A pinned tool". Tests (`src/tool/tests/files.rs`): `a_tool_of_two_files_lands_both_in_one_directory` (also the cached call and the repair of a changed second file), `a_bad_digest_of_the_second_file_leaves_no_partial_directory`, `the_files_of_one_architecture_have_no_repeat`. `cargo test -p pod-release --all-features` passes (104 in the library, 18 of `tool`); clippy and `cargo doc` are clean. The plant `release-t2326-files-placed-before-check` (each file goes into the directory of the store at once) fails `a_bad_digest_of_the_second_file_leaves_no_partial_directory`. The patch of the plant `release-tool-no-check-under-lock` (T-977) is made again for `fetch_any`.
 
 # T-2279: `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16)
 
