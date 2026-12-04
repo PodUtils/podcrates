@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1308 entries: 211 open, 35 partial, 9 blocked, 1053 done.**
+**1309 entries: 212 open, 35 partial, 9 blocked, 1053 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 12 | 12 | 0 | 294 | 318 |
-| P2 | 92 | 11 | 6 | 555 | 664 |
+| P2 | 93 | 11 | 6 | 555 | 665 |
 | P3 | 107 | 12 | 3 | 202 | 324 |
-| **All** | 211 | 35 | 9 | 1053 | 1308 |
+| **All** | 212 | 35 | 9 | 1053 | 1309 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1355,3 +1355,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2272](podvm.md) | P3 | S | M6 | feature | open | `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3) |
 | [T-2273](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
+| [T-2275](adapters.md) | P2 | S | M5 | defect | open | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |

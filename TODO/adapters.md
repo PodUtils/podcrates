@@ -3491,3 +3491,34 @@ the next base, as before. A `POST` is sent once (call C1110). Tests in
 try of each method fails the `POST` test. `cargo test -p pod-warp
 --all-features api`: 9 passed. `cargo test -p pod-warp --all-features`: 254
 passed, 1 ignored. Clippy with `-D warnings`: clean.
+
+# T-2275: `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945)
+
+**Source:** the scheduled run 47257270945 of `services.yml` at `2f93a0a`: one `MOVED` line.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`MOVED cloudflare-tunnel-edge github-files`: `features/features.go` of the fact `cloudflared-files` is `098fb887...` at the pin `2026.11.1`; the service gives `1083060f...` at `2026.12.0`. The other 260 watches hold.
+
+## Premise
+
+- Read: the log of the job `watch`; `crates/pod-services/services/cloudflare-tunnel-edge.toml` (the facts `cloudflared-tag` = `2026.11.1` and `cloudflared-files`); `crates/pod-cloudflare/src/cloudflare/cloudflared-pin.txt` is the pin of the crate.
+- Not read: `features/features.go` at both tags; the other cited files at `2026.12.0`.
+
+## Approach
+
+1. Read `features/features.go` at `2026.11.1` and at `2026.12.0` through the mirror of the forge. When a feature that `pod-cloudflare` sends or reads changed, change the crate, with a test.
+2. Move the pin of `pod-cloudflare` and the fact `cloudflared-tag` to `2026.12.0`, and set the sum of each cited file that changed, with the read date (the way of T-930).
+3. The hand-off names the new pin for podnet and podssh.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+cargo test -p pod-cloudflare --all-features
+```
