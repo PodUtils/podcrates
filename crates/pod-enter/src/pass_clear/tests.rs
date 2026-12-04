@@ -26,6 +26,7 @@ fn plan(pass: Vec<(i64, i64)>) -> Plan {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

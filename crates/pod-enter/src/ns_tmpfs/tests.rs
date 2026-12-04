@@ -34,6 +34,7 @@ fn plan(tmpfs: Vec<TmpfsMount>, volumes: Vec<VolumeBind>) -> Plan {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

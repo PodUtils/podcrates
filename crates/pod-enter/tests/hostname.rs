@@ -68,6 +68,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         qemu: None,
         pts: pod_enter::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

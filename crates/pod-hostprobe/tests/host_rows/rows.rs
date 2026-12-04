@@ -45,6 +45,7 @@ pub fn check(settings: &Settings, again: bool) {
     sockets(settings, &id);
     files(settings, &id);
     variables(settings);
+    dispatch(settings);
     println!("host_rows: as {who}: ok");
 }
 
@@ -172,5 +173,21 @@ fn variables(settings: &Settings) {
     for name in ["read(/proc/net/route)", "read(/proc/net/ipv6_route)"] {
         let o = row(&s, name);
         assert!(matches!(o.value("default"), Some("0" | "1")), "{name}: {o:?}");
+    }
+}
+
+/// The row of Syscall User Dispatch in its child: the errno of the arm, or
+/// `skip` with `EINVAL` on a kernel with no dispatch, and the value of the
+/// sysctl as this process reads it. Never a crash of the child.
+fn dispatch(settings: &Settings) {
+    let s = Spawner::new(settings);
+    let o = row(&s, probes::DISPATCH);
+    let read = std::fs::read_to_string(probes::dispatch::SYSCTL);
+    let word = probes::dispatch::sysctl_word(read.as_deref().map_err(std::io::Error::kind));
+    assert_eq!(o.value("sysctl"), Some(word.as_str()), "{o:?}");
+    match o.verdict {
+        Verdict::Ok => assert_ne!(word, "0", "an arm passed with the sysctl 0: {o:?}"),
+        Verdict::Denied => assert!(o.errno.is_some(), "{o:?}"),
+        Verdict::Skip => assert_eq!(o.errno, Some(sys::EINVAL), "{o:?}"),
     }
 }

@@ -150,6 +150,7 @@ fn a_name_with_a_slash_is_a_path_and_never_searched_on_path() {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     };
     assert_eq!(p.program_candidates(), o(&["/bin/echo"]));
 

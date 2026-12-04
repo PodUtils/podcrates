@@ -126,4 +126,4 @@ pub(crate) fn apply(limits: &[(u64, u64, u64)]) -> Result<(), (Errno, u8)> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

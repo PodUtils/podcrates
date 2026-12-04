@@ -19,7 +19,8 @@
 //! 5. `fchdir`, `chroot(".")`, `chdir("/")`. Only then does the child
 //!    resolve the program, in the process that changed the root.
 //!
-//! After the root change come the limits, `no_new_privs` and, where the
+//! After the root change come the limits, `no_new_privs`, the capability
+//! sets of the plan ([`Plan::caps`]) and, where the
 //! plan has one, the confinement ([`Plan::confine`], `pod-confine`): its
 //! paths open before the fork (guest paths on each rung with a chroot),
 //! and the child applies it as the last step before the exec.
@@ -45,6 +46,7 @@
 
 pub mod abi;
 pub mod binfmt;
+pub mod caps;
 pub mod device;
 pub mod fuse;
 pub mod ladder;
@@ -91,6 +93,7 @@ use pod_core::{Class, Failure, Stage};
 use pod_hostprobe::select::Rung;
 use pod_hostprobe::sys::{self, CBuf};
 
+pub use caps::CapSet;
 pub use child::Bounded;
 pub use confine::{check_exec, check_exec_argv, check_exec_guest};
 pub use entry::*;

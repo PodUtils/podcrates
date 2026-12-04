@@ -28,6 +28,7 @@ fn plan(qemu: Option<Qemu>) -> Plan {
         qemu,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

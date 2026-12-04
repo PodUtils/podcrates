@@ -143,7 +143,7 @@ impl fmt::Display for Refusal {
 pub fn apply(c: &Compiled) -> Result<(), Refusal> {
     let refuse = |call: Call, index: usize, errno: Errno| Refusal { call, index: index as u16, errno };
     k::set_no_new_privs().map_err(|e| refuse(Call::NoNewPrivs, 0, e))?;
-    drop_caps(c.keep_caps)?;
+    keep_caps(c.keep_caps, false)?;
     let attr =
         k::LandlockRulesetAttr { handled_access_fs: c.handled_fs, handled_access_net: c.handled_net, scoped: c.scoped };
     let ruleset = k::landlock_create_ruleset(&attr).map_err(|e| refuse(Call::CreateRuleset, 0, e))?;
@@ -173,20 +173,33 @@ fn add_rules(c: &Compiled, ruleset: i64) -> Result<(), Refusal> {
 
 const EINVAL: i32 = 22;
 
-/// Drop each capability that `keep` does not name. The bounding set first,
-/// as its drop needs `CAP_SETPCAP` in the effective set; a thread with no
-/// `CAP_SETPCAP` keeps its bounding set, and with `no_new_privs` and an
-/// empty permitted set an `execve` gives it nothing. Then the three sets,
-/// then the ambient set (`EINVAL`: a kernel with no ambient set).
-fn drop_caps(keep: u64) -> Result<(), Refusal> {
+/// Keep the capabilities `keep` (bit `n` is capability `n`) of this thread
+/// and drop each other one. The bounding set first, as its drop needs
+/// `CAP_SETPCAP` in the effective set. Then the three sets: the permitted
+/// and the effective set become `keep` and the permitted set of now, and
+/// the inheritable set becomes empty, as docker gives it. Then the ambient
+/// set (`EINVAL`: a kernel with no ambient set).
+///
+/// A thread with no `CAP_SETPCAP` cannot drop from its bounding set. With
+/// `strict` false it keeps that set: with `no_new_privs` and an empty
+/// permitted set an `execve` gives it nothing. With `strict` true, a
+/// capability out of `keep` in that set is a refusal of the drop with
+/// `EPERM`, the errno of the kernel: with no `no_new_privs`, the exec of a
+/// set-user-ID root program would get it. A capability that the bounding
+/// set does not hold needs no drop (`PR_CAPBSET_READ`).
+///
+/// Async-signal-safe: a child calls it between its fork and its exec.
+pub fn keep_caps(keep: u64, strict: bool) -> Result<(), Refusal> {
     let refuse = |call: Call, index: u32, errno: Errno| Refusal { call, index: index as u16, errno };
     let have = k::capget().map_err(|e| refuse(Call::CapGet, 0, e))?;
-    if have.effective & (1 << k::CAP_SETPCAP) != 0 {
-        for cap in 0..64u32 {
-            if keep & (1 << cap) != 0 {
-                continue;
-            }
-            match k::capbset_drop(cap) {
+    let setpcap = have.effective & (1 << k::CAP_SETPCAP) != 0;
+    if setpcap || strict {
+        for cap in (0..64u32).filter(|c| keep & (1 << c) == 0) {
+            let dropped = match setpcap {
+                true => k::capbset_drop(cap),
+                false => k::capbset_read(cap).and_then(|held| if held == 0 { Ok(0) } else { Err(k::EPERM) }),
+            };
+            match dropped {
                 Ok(_) => {}
                 // Past the last capability of this kernel.
                 Err(e) if e.0 == EINVAL => break,

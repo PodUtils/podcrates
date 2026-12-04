@@ -131,6 +131,18 @@ pub struct Plan {
     /// files of the setup keep their modes. The kernel keeps the bits
     /// 0o777 of it.
     pub umask: Option<u32>,
+    /// The capability sets of the payload ([`crate::CapSet`]); `None` keeps
+    /// the sets of the caller. The child of each entry applies them after
+    /// the root change and `no_new_privs`, before the confinement and the
+    /// exec ([`crate::caps`]): each capability out of the set leaves the
+    /// bounding set, the permitted and the effective sets become the set,
+    /// and the inheritable and the ambient sets become empty. A payload of
+    /// uid 0 then holds the set, and a payload of another uid holds none
+    /// (docker's `--cap-drop` and `--cap-add`). A refused call stops the
+    /// entry with the call and its errno. A caller with no `CAP_SETPCAP`
+    /// cannot drop from its bounding set: with no `no_new_privs` and no
+    /// [`Plan::confine`], that is a refusal too.
+    pub caps: Option<crate::CapSet>,
 }
 
 /// The devpts on the `/dev/pts` of the image on the namespace rung

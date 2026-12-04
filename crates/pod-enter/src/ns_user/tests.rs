@@ -74,6 +74,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

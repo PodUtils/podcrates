@@ -24,6 +24,7 @@ fn plan(hostname: Option<&str>) -> Plan {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

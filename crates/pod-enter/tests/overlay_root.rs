@@ -63,6 +63,7 @@ fn run_in_overlay(lower: &Path, upper: &Path, argv: &[&str]) -> Result<i32, Stri
         qemu: None,
         pts: pod_enter::PtsSource::New,
         umask: None,
+        caps: None,
         confine: None,
     };
     let root = Root::Overlay { lower: &lower, upper: Upper::Dir { upper: &upper, work: &work } };
