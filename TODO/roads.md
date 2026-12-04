@@ -3529,6 +3529,10 @@ cargo test -p pod-egress --all-features via
 cargo test -p pod-derp --all-features far
 ```
 
+## Correction
+
+2026-12-04: the work is in the code and not proven. `crates/pod-derp/src/far.rs` records the miss with `why.chain()`. The test `a_miss_names_the_cause_of_its_failed_handshake` of `crates/pod-derp/tests/derp_home.rs` and the plant `scripts/plants/derp-home-miss-without-cause.plant` are written. Left: run the Prove and the plant, then write Done.
+
 # T-2341: `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885)
 
 **Source:** PodUtils/podnet#885 (COORD-172 of podnet, podnet@T-734, PodUtils/podnet#874; author COLLABORATOR).

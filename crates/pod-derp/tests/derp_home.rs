@@ -107,3 +107,20 @@ async fn a_cause_that_comes_again_is_said_once_with_its_servers() {
         ]
     );
 }
+
+/// A probe that answers, then a dial to a port that refuses: the miss names
+/// the refusal, not the step alone (PodUtils/podnet#883, ask 2).
+#[tokio::test]
+async fn a_miss_names_the_cause_of_its_failed_handshake() {
+    pod_testkit::need_loopback!();
+    let (_held, addr) = pod_testkit::refused::refused();
+    let (way, _) = common::direct();
+    let dial = dial::tls(way, Trust::Default);
+    let servers = vec![Server::new("127.0.0.1", addr.port()).unwrap()];
+    let answers = |_: &Server| async { Ok::<(), String>(()) };
+    let secret = Arc::new(Secret::random(&mut OsEntropy).unwrap());
+    let (home, missed) = far::home(&secret, &dial, &say(), &Names::default(), &servers, answers).await;
+    assert!(home.is_none());
+    assert_eq!(missed.len(), 1, "{missed:?}");
+    assert!(missed[0].to_ascii_lowercase().contains("refused"), "{missed:?}");
+}
