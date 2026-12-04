@@ -16,7 +16,7 @@
 //! * `serve` (feature `serve`): the accept loop of a server over TLS, with
 //!   a deadline for each stage and caps for each source;
 //! * [`wake`]: a check for a host that slept;
-//! * [`plain`] (feature `plain-ws`): a session over plain TCP to the
+//! * `plain` (feature `plain-ws`): a session over plain TCP to the
 //!   loopback, for tests.
 //!
 //! **The way out is the caller's.** Each connection goes through a [`Way`]:

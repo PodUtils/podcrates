@@ -3501,6 +3501,10 @@ cargo test -p pod-proxy --all-features dial
 cargo test -p pod-egress --all-features via
 ```
 
+## Done
+
+2026-12-04, commit 8e3d7bd: the rule is call C1235. The text of `Failure::from(DialError)` stays the step "opening the connection" (C1062), and the line for a person is `Failure::chain`. The text with the words and `Failure::said` was not chosen: `failure::joined` (anyhow's `{:#}`) then says the words two times, against T-1840. The README of `pod-core` ("The line of a failure") and the row of `Dial::dial` in the README of `pod-proxy` give the rule. Tests: `a_407_through_the_dial_trait_is_said_once_in_the_line_of_a_consumer` (`crates/pod-proxy/tests/dial.rs`) and the 407 part of `the_client_is_a_dialer_and_a_refusal_is_a_typed_failure` (`crates/pod-egress/tests/via.rs`): the text is the step, and `chain` and `joined` say the words of the 407 one time. They pass on the code before: the code keeps C1062, and the fault was a rule that no README gave. Plant `proxy-dial-words-dropped` (the failure is `Failure::said`, so `chain` drops the words) is caught (run by hand). `cargo test -p pod-proxy --all-features`: 258 passed, 1 ignored; `cargo test -p pod-egress --all-features`: 274 passed, 4 ignored; clippy of both passes. podnet shows `Failure::chain` and removes `podnet_core::network::with_dial_words`; its test `networks::via_tests::https_proxy_dialer_through_a_test_ca` reads `err.chain()`.
+
 # T-2328: `pod-derp`: `far::home` records a miss with `why.to_string()`, so the cause of a miss is lost (PodUtils/podnet#883, ask 2)
 
 **Source:** PodUtils/podnet#883 (COORD-170 of podnet, ask 2; author COLLABORATOR).
@@ -3556,6 +3560,10 @@ cargo test -p pod-derp --all-features far
 ```sh
 cargo test -p pod-ws --all-features
 ```
+
+## Done
+
+2026-12-04, commit cfba114: `ConnectError::Roots(pod_tls::Error)` in `crates/pod-ws/src/client.rs` holds a TLS configuration of the trust that does not load (a roots file that cannot be read or holds no certificate). Its stage and class are `(Stage::Tls, Class::Config)` (exit 78), its source is the `pod_tls::Error`, and its words stay as before ("CA bundle PATH: WHY", or "TLS configuration: WORDS"). `Way::open_tls`, the copy of the configuration with ALPN, and `Way::tls_over` (which now checks the roots before the handshake) give it. `Config(String)` holds the faults of the configuration and of the request alone. `pod-relay` takes `Roots` as final, as `Config` (`open.rs`, `failures.rs`, `quic_road/mod.rs`, `reverse/node.rs`). Tests: `client::roots_tests::a_roots_file_that_does_not_load_is_a_typed_roots_error` and `client::roots_tests::a_handshake_with_a_roots_file_that_does_not_load_is_a_typed_roots_error`; they do not build on the code before the fix (no variant). Plant `ws-roots-error-untyped` (the error becomes `Config(String)` again) is caught (run by hand). `cargo test -p pod-ws --all-features`: 173 passed, 1 ignored; `pod-relay`: 566 passed, 22 ignored; clippy of both passes. Not verified: a roots file with no read right (the tests run as root, so they use a missing file, which gives the same `pod_tls::Error::Bundle`). The README of `pod-ws` names the variant. podnet matches `ConnectError::Roots(e)` and removes `trust::roots_fault`.
 
 # T-2342: `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886)
 

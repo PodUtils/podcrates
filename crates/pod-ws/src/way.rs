@@ -53,7 +53,7 @@ impl std::fmt::Debug for Way {
 impl Way {
     /// A way through `dial`, with the TLS of `tls`, that names itself
     /// `user_agent`. With the feature `ech`, a name's record is not read
-    /// until [`Way::with_records`] gives a reader.
+    /// until `Way::with_records` gives a reader.
     pub fn new(tls: Arc<Context>, dial: Arc<dyn Dial>, user_agent: impl Into<String>) -> Way {
         Way {
             tls,
