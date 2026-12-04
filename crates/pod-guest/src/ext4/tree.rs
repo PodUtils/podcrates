@@ -11,6 +11,12 @@
 //! `security.capability`, `user.*` and the POSIX ACLs that it holds. A name
 //! that the host gives a file (`security.selinux`) is the host's.
 //!
+//! A `security.capability` of the tree goes onto the disk as v2
+//! ([`capability_as_v2`]). An extraction in a user namespace leaves v3,
+//! with the host uid of the root of that namespace as its root id, and
+//! the kernel of a guest ignores a v3 value whose root id is not 0 there
+//! (PodUtils/podvm#753). A value of [`Meant`] stays as the image has it.
+//!
 //! A socket of the tree is left out: no image file system holds one that
 //! a process can use.
 
@@ -99,9 +105,38 @@ pub struct Tree {
     pub nodes: Vec<Node>,
 }
 
+/// The name of the file capabilities.
+const CAPABILITY: &str = "security.capability";
+const REVISION_MASK: u32 = 0xff00_0000;
+/// The revisions of `security.capability` and the bytes of each:
+/// `vfs_cap_data` of one and of two words of sets, and
+/// `vfs_ns_cap_data` with its root id.
+const REVISIONS: [(u32, usize); 3] = [(0x0100_0000, 12), (0x0200_0000, 20), (0x0300_0000, 24)];
+
+/// A `security.capability` value of the tree as the disk keeps it: v3
+/// becomes v2 with the same flags and sets and no root id; v1 and v2
+/// stay. A value that is not v1, v2 or v3 of its size is the reason in
+/// the `Err`.
+pub(crate) fn capability_as_v2(value: &[u8]) -> std::result::Result<Vec<u8>, String> {
+    let Some(head) = value.first_chunk::<4>() else {
+        return Err(format!("{} bytes: not v1, v2 or v3", value.len()));
+    };
+    let magic = u32::from_le_bytes(*head);
+    let revision = magic & REVISION_MASK;
+    match REVISIONS.iter().position(|&r| r == (revision, value.len())) {
+        Some(2) => {
+            let mut v2 = ((magic & !REVISION_MASK) | REVISIONS[1].0).to_le_bytes().to_vec();
+            v2.extend_from_slice(&value[4..REVISIONS[1].1]);
+            Ok(v2)
+        }
+        Some(_) => Ok(value.to_vec()),
+        None => Err(format!("{} bytes of the revision {:#010x}: not v1, v2 or v3", value.len(), revision)),
+    }
+}
+
 /// Whether an attribute on the tree is of the image (see the module note).
 pub fn of_image(name: &str) -> bool {
-    name == "security.capability"
+    name == CAPABILITY
         || name.starts_with("user.")
         || name == "system.posix_acl_access"
         || name == "system.posix_acl_default"
@@ -344,8 +379,21 @@ fn node(path: &Path, rel: &str, md: &std::fs::Metadata, side: &Meant, kind: Kind
         r => r,
     }
     .map_err(|e| Failure::io(Stage::Host, "read the extended attributes", e))?;
-    let mut xattrs: Vec<Attr> = mine.into_iter().filter(|(n, _)| of_image(n)).collect();
-    for (name, value) in side.unset.get(rel).into_iter().flatten() {
+    let given = side.unset.get(rel);
+    let mut xattrs = Vec::new();
+    for (name, value) in mine.into_iter().filter(|(n, _)| of_image(n)) {
+        // A value of the caller replaces this one below, as it is.
+        let replaced = given.is_some_and(|g| g.iter().any(|(n, _)| *n == name));
+        let value = if name == CAPABILITY && !replaced {
+            capability_as_v2(&value).map_err(|why| {
+                failure(Class::Data, format!("{}: the {CAPABILITY} of the tree has {why}", path.display()))
+            })?
+        } else {
+            value
+        };
+        xattrs.push((name, value));
+    }
+    for (name, value) in given.into_iter().flatten() {
         xattrs.retain(|(n, _)| n != name);
         xattrs.push((name.clone(), value.clone()));
     }

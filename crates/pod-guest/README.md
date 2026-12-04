@@ -453,6 +453,13 @@ image::write(&plan, &tree, &file, &names)?;
   the extraction could not set (its value wins). A path with no row is
   root's, with the mode of the tree. A file or a directory that its owner
   cannot read is read with the owner's bits, and its mode goes back.
+* A `security.capability` of the tree goes onto the disk as v2: a v3
+  value (an extraction in a user namespace sets the host uid of the root
+  of that namespace as its root id, and the kernel of a guest ignores
+  it) loses its root id and keeps its flags and sets; v1 and v2 stay. A
+  value that is not v1, v2 or v3 of its size is `Data`, with the path. A
+  value of `Meant` stays byte for byte, and a hard link has the value of
+  its first name.
 * `Tree::put` puts a file of the caller at a path: each missing directory
   above it comes with mode 0755, root's; a file of one name is replaced in
   place, and a hard link keeps its other names. A part above it that is
@@ -697,6 +704,18 @@ it finds `e2fsck` in `PATH`, `/usr/sbin` or `/sbin`, and skips with a
 line `skipping, REASON` where the host has none. The plant
 `guest-ext4-free-blocks-count-wrong` (one free block too many in each
 group descriptor) fails it and the test of the free counts.
+
+The tests of a `security.capability` (filter `capability`):
+`a_capability_of_the_tree_becomes_v2` gives each revision and each
+malformed value to the conversion, and
+`a_capability_of_the_caller_stays_byte_for_byte` walks a v3 value of
+`Meant` on a hard link. `tests/capability_tree.rs` (no libtest) puts v3
+with a root id that is not 0 on a tree: as root directly, as another user
+by a child of the binary in a user namespace of one id. The walk and the
+disk (read with `debugfs` where the host has it) hold v2, and the value
+of the caller stays. Where the kernel sets no v3 value, the test says
+`skipping`. The plant `guest-t2276-capability-v3-copied` (the walk copies
+v3) fails the conversion test.
 
 ## Sources
 

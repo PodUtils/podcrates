@@ -34,3 +34,9 @@ rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 [dev-dependencies]
 # The HTTP stand-in of the tests of the store.
 pod-testkit = { workspace = true, features = ["stand"] }
+
+# A `security.capability` of the tree as v2 on the disk: a test binary with
+# no libtest, so that its child calls `unshare(2)` with one thread.
+[[test]]
+name = "capability_tree"
+harness = false
