@@ -1,0 +1,6 @@
+# pod-tls: a bundle of certificates is opened in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=tls
+EXPECT='a_fifo_at_the_path_of_a_bundle_is_refused_at_once'
+RUN='cargo test -p pod-tls --all-features --test bundle'
+LIMIT=900

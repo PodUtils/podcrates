@@ -1,0 +1,6 @@
+# pod-relay: grant::read_file opens the grant in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=relay
+EXPECT='a_fifo_at_the_grant_s_path_is_refused_at_once'
+RUN='cargo test -p pod-relay --all-features --lib grant::'
+LIMIT=900

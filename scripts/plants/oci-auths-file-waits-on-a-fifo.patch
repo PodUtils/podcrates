@@ -1,0 +1,13 @@
+diff --git a/crates/pod-oci/src/credentials.rs b/crates/pod-oci/src/credentials.rs
+index 7dcad32c..95d3c3fe 100644
+--- a/crates/pod-oci/src/credentials.rs
++++ b/crates/pod-oci/src/credentials.rs
+@@ -165,7 +165,7 @@ const MAX_AUTH_FILE: u64 = 1 << 20;
+ /// path is refused, not waited on (C1500: no check of the owner or the
+ /// mode, as docker and podman make none).
+ fn auth_text(path: &Path) -> std::io::Result<String> {
+-    pod_core::files::read_public_text(path, MAX_AUTH_FILE)
++    std::fs::read_to_string(path)
+ }
+ 
+ /// The host logins of one `auths` file. An absent or unreadable file is

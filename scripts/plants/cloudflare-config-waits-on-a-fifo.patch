@@ -1,0 +1,13 @@
+diff --git a/crates/pod-cloudflare/src/config/file.rs b/crates/pod-cloudflare/src/config/file.rs
+index 4e75a516..19e095d1 100644
+--- a/crates/pod-cloudflare/src/config/file.rs
++++ b/crates/pod-cloudflare/src/config/file.rs
+@@ -291,7 +291,7 @@ const MAX_CONFIG: u64 = 4 << 20;
+ /// tunnel) as events for `report`.
+ pub fn load_file_with(path: &std::path::Path, report: &pod_core::Report) -> Result<Config> {
+     // One open with no wait: a FIFO at the path is refused, not waited on.
+-    let text = pod_core::files::read_public_text(path, MAX_CONFIG)
++    let text = std::fs::read_to_string(path)
+         .io_fail(Stage::Host, format!("reading config {}", path.display()))?;
+     let mut value = crate::yaml::parse(&text).with_context(|| format!("parsing {}", path.display()))?;
+     check_top_values(path, &value)?;

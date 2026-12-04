@@ -1,0 +1,13 @@
+diff --git a/crates/pod-tls/src/bundle.rs b/crates/pod-tls/src/bundle.rs
+index 3d1adad6..453c7ed9 100644
+--- a/crates/pod-tls/src/bundle.rs
++++ b/crates/pod-tls/src/bundle.rs
+@@ -25,7 +25,7 @@ const MAX_PEM: u64 = 16 << 20;
+ /// The bytes of a file of certificates that a user names. The open does not
+ /// wait, so a FIFO at the path is refused, not waited on.
+ pub(crate) fn read_pem(path: &Path) -> std::io::Result<Vec<u8>> {
+-    pod_core::files::read_public(path, MAX_PEM)
++    std::fs::read(path)
+ }
+ 
+ /// **A missing file and an unparseable file are different failures** and a
