@@ -3534,7 +3534,7 @@ cargo test -p pod-cloudflare --all-features
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3555,3 +3555,35 @@ cargo test -p pod-cloudflare --all-features
 ```sh
 cargo test -p pod-cloudflare --all-features events
 ```
+
+## Done
+
+2026-12-04, commits 8ae6e23c, 89b9349c and 50d09d3d (branch `w-p3b`).
+
+- `TunnelBuilder::start` sends an Info event of the kind `tunnel.wait` at
+  the start of each step, with its target:
+  `the start waits for a quick tunnel from SERVICE_URL` (before the
+  provision), `the start waits for the discovery of the edge addresses
+  (SRV NAME)` (once for each start, in the shared `Discovery`), `the edge
+  leg quic+warp waits for a WARP session to ADDR` (before the open of the
+  session), and `the edge leg KIND waits for the registration at ADDR`
+  for each leg, with ` (and N more addresses)` when the list has more,
+  ` through the relay LABEL` for `http2+relay` and ` through WARP` for
+  `quic+warp`. The helpers are `tunnel::plan::wait` and `leg_waits`. The
+  README names the events.
+- Tests: `a_start_names_each_step_in_its_events`
+  (`tests/quick_tunnel_standin.rs`: the two events of a start against the
+  stand-in, in order, Info, the leg event before `tunnel.registered`) and
+  `tunnel::tests::the_discovery_of_a_start_says_its_wait_in_the_events`
+  (one event for two legs of one discovery, first, with the SRV name).
+  `cargo test -p pod-cloudflare --all-features events`: passes (2 tests).
+  `cargo test -p pod-cloudflare --all-features` and `cargo clippy -p
+  pod-cloudflare --all-targets --all-features -- -D warnings`: pass.
+- Plants `cloudflare-start-leg-no-wait` and
+  `cloudflare-start-discovery-no-wait`: 2 caught, 0 missed or stale. `sh
+  scripts/plant-each.sh --apply`: 0 stale.
+- For podnet: read the events of the kind `tunnel.wait` (Info) during a
+  start to say what a slow start waits for (the provision, the
+  discovery, the WARP session, each leg and its edge address); podnet can
+  drop its own text that shows the start plan and the last event for
+  these steps. No call changes.
