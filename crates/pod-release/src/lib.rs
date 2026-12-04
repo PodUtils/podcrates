@@ -121,6 +121,18 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// `true` when `text` has a length in `lens` and only lowercase hex
+/// digits.
+pub(crate) fn lower_hex(text: &str, lens: std::ops::RangeInclusive<usize>) -> bool {
+    lens.contains(&text.len()) && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// `true` for a relative path of plain parts: no `..`, no `.`, no empty
+/// part, no NUL.
+pub(crate) fn plain_path(path: &str) -> bool {
+    !path.is_empty() && !path.contains('\0') && path.split('/').all(|p| !p.is_empty() && p != "." && p != "..")
+}
+
 /// The SHA-256 of `bytes`.
 pub fn sha256(bytes: &[u8]) -> [u8; 32] {
     use sha2::Digest;

@@ -1,0 +1,33 @@
+{
+ "arch": "arm64",
+ "description": "Firecracker: firecracker and jailer",
+ "files": [
+  {
+   "asset": "firecracker-1.18.0-linux-arm64.tar.gz",
+   "members": [
+    "./bin/firecracker",
+    "./bin/jailer"
+   ],
+   "role": "binary",
+   "sha256": "88268f7a4f8a9d0eaa4c555df0f28a7ad2e8c2348d9055cd283b091e64be262a",
+   "size": 1767013
+  },
+  {
+   "asset": "firecracker-arm64-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "e262ca7aed77c6b0bb8407abdc31f1e82ca5abbae1ca0ce3a7d9d2742d69b861",
+   "size": 542
+  },
+  {
+   "asset": "firecracker-1.18.0.tar.xz",
+   "role": "source",
+   "sha256": "6af1be17e220d0db7ab3557fbfe6a8c95d46a24a44892b4c1e42243a51ae66cb",
+   "size": 9837852
+  }
+ ],
+ "linking": "static",
+ "release": "podos-20261204-30d303b",
+ "schema": "podos-artifact-1",
+ "target": "firecracker",
+ "version": "1.18.0"
+}

@@ -2,7 +2,10 @@
 //! podos, schema `podos-artifact-1` (`kernels/README.md` of podos, "The
 //! manifest of each Linux target"). It names each file of the target (a
 //! kernel, a library, its config) with its role, its release asset, its
-//! size and its SHA-256.
+//! size and its SHA-256. The manifest of a hypervisor or an emulator of
+//! podos, `NAME-ARCH-artifact.json` (`hypervisors/README.md` of podos,
+//! "Manifests"), has the same schema with the fields of a build
+//! ([`Kind::Build`]).
 //!
 //! The caller pins the manifest: [`read`] takes the SHA-256 of the manifest
 //! from the caller (from `SHA256SUMS` after its bundle verified, or from the
@@ -37,21 +40,49 @@ pub const MOST: u64 = 1 << 20;
 pub struct Manifest {
     /// [`SCHEMA`].
     pub schema: String,
-    /// The target, as `tcg-arm64` or `lkl`.
+    /// The target, as `tcg-arm64`, `lkl` or `qemu-pcid`.
     pub target: String,
     pub description: String,
-    /// The kernel release (`uname -r`).
+    /// The kernel release (`uname -r`) of a kernel; the tag of the podos
+    /// release of a build.
     pub release: String,
-    /// The kernel `ARCH`.
+    /// The kernel `ARCH` of a kernel; the host architecture of a build
+    /// (`amd64`, `arm64`).
     pub arch: String,
+    /// The upstream version of a build. A kernel has none.
+    #[serde(default)]
+    pub version: Option<String>,
     pub files: Vec<Entry>,
     pub linking: Linking,
-    /// The most CPUs: a launcher refuses more.
-    pub vcpus_max: u32,
-    pub tuning: Tuning,
+    /// The most CPUs of a kernel: a launcher refuses more. A build has none.
+    #[serde(default)]
+    pub vcpus_max: Option<u32>,
+    /// The tuning of a kernel. A build has none.
+    #[serde(default)]
+    pub tuning: Option<Tuning>,
     /// The modes of a User-Mode Linux target.
     #[serde(default)]
     pub uml: Option<Uml>,
+    /// The upstream repository of a build from a pinned commit (`r64m`,
+    /// `arm64emu-user`).
+    #[serde(default)]
+    pub upstream: Option<String>,
+    /// The upstream commit of that build: 40 lowercase hex digits.
+    #[serde(default)]
+    pub commit: Option<String>,
+    /// The `build-flags:` line of the BUILDINFO of that build.
+    #[serde(default)]
+    pub build_flags: Option<String>,
+}
+
+/// The kind of a manifest, by its fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A kernel target: `vcpus_max` and `tuning`, no `version`.
+    Kernel,
+    /// A hypervisor or an emulator: `version`, linking `static`, the roles
+    /// of a build.
+    Build,
 }
 
 /// One file of the target.
@@ -64,6 +95,10 @@ pub struct Entry {
     pub size: u64,
     /// 64 lowercase hex digits.
     pub sha256: String,
+    /// The regular files of an archive of the role `binary`, sorted, each
+    /// a relative path (`./bin/qemu-img`). Another role has none.
+    #[serde(default)]
+    pub members: Option<Vec<String>>,
 }
 
 /// The role of a file of the target.
@@ -82,6 +117,28 @@ pub enum Role {
     Library,
     /// An archive of headers.
     Headers,
+    /// A `.tar.gz` of static executables of a build ([`Entry::members`]).
+    Binary,
+    /// The firmware archive of QEMU.
+    Data,
+    /// A text file of the inputs of the link of a build.
+    Components,
+    /// A text file of the objects that the link of a build took.
+    Linked,
+    /// A source archive, its signature, or a patch of a variant.
+    Source,
+}
+
+impl Role {
+    /// `true` for a role of the manifest of a build.
+    pub fn of_build(self) -> bool {
+        matches!(self, Role::Binary | Role::Data | Role::Components | Role::Linked | Role::Source | Role::Buildinfo)
+    }
+
+    /// `true` for a role of the manifest of a kernel.
+    pub fn of_kernel(self) -> bool {
+        !matches!(self, Role::Binary | Role::Data | Role::Components | Role::Linked | Role::Source)
+    }
 }
 
 /// How the files of the target link.
@@ -169,8 +226,8 @@ pub struct Staged {
 impl Manifest {
     /// The rules of the schema: its id, a target, at least one file, each
     /// asset a plain file name that does not start with `.` and that no
-    /// other file has, each SHA-256 of 64 lowercase hex digits, and at
-    /// least one CPU.
+    /// other file has, each SHA-256 of 64 lowercase hex digits, and the
+    /// rules of its kind ([`Manifest::kind`]).
     pub fn check(&self) -> Result<(), String> {
         if self.schema != SCHEMA {
             return Err(format!("the manifest has the schema {:?}, not {SCHEMA}", self.schema));
@@ -178,11 +235,16 @@ impl Manifest {
         if !crate::index::plain_name(&self.target) {
             return Err(format!("the target {:?} is not a name", self.target));
         }
+        if !crate::index::plain_name(&self.arch) {
+            return Err(format!("the arch {:?} is not a name", self.arch));
+        }
         if self.files.is_empty() {
             return Err("the manifest names no file".into());
         }
-        if self.vcpus_max == 0 {
-            return Err("the manifest gives no CPU".into());
+        let kind = self.kind();
+        match kind {
+            Kind::Kernel => self.check_kernel()?,
+            Kind::Build => self.check_build()?,
         }
         for (at, entry) in self.files.iter().enumerate() {
             let name = &entry.asset;
@@ -192,13 +254,66 @@ impl Manifest {
             if self.files[..at].iter().any(|e| &e.asset == name) {
                 return Err(format!("the manifest names {name} twice"));
             }
-            if entry.sha256.len() != 64
-                || !entry.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-            {
+            if !crate::lower_hex(&entry.sha256, 64..=64) {
                 return Err(format!("the SHA-256 of {name} is not 64 lowercase hex digits"));
             }
+            let fits = match kind {
+                Kind::Kernel => entry.role.of_kernel(),
+                Kind::Build => entry.role.of_build(),
+            };
+            if !fits {
+                return Err(format!("the role {:?} of {name} is not a role of a {kind:?} manifest", entry.role));
+            }
+            check_members(entry)?;
         }
         Ok(())
+    }
+
+    /// [`Kind::Build`] when the manifest has a `version`, else
+    /// [`Kind::Kernel`].
+    pub fn kind(&self) -> Kind {
+        if self.version.is_some() { Kind::Build } else { Kind::Kernel }
+    }
+
+    /// A kernel: at least one CPU, a tuning, and no field of a build.
+    fn check_kernel(&self) -> Result<(), String> {
+        if self.vcpus_max.unwrap_or(0) == 0 {
+            return Err("the manifest gives no CPU".into());
+        }
+        if self.tuning.is_none() {
+            return Err("the manifest of a kernel gives no tuning".into());
+        }
+        if self.upstream.is_some() || self.commit.is_some() || self.build_flags.is_some() {
+            return Err("the manifest of a kernel has a field of a build".into());
+        }
+        Ok(())
+    }
+
+    /// A build: a version, linking `static`, no field of a kernel, and
+    /// `upstream`, `commit` and `build_flags` all three or none.
+    fn check_build(&self) -> Result<(), String> {
+        if self.version.as_deref().is_none_or(|v| !crate::index::plain_name(v)) {
+            return Err(format!("the version {:?} is not a name", self.version));
+        }
+        if self.linking != Linking::Static {
+            return Err(format!("the linking of a build is {:?}, not static", self.linking));
+        }
+        if self.vcpus_max.is_some() || self.tuning.is_some() || self.uml.is_some() {
+            return Err("the manifest of a build has a field of a kernel".into());
+        }
+        match (&self.upstream, &self.commit, &self.build_flags) {
+            (None, None, None) => Ok(()),
+            (Some(upstream), Some(commit), Some(_)) => {
+                if !upstream.starts_with("https://") || upstream.chars().any(|c| c.is_control() || c == ' ') {
+                    return Err(format!("the upstream {upstream:?} is not an https:// URL"));
+                }
+                if !crate::lower_hex(commit, 40..=40) {
+                    return Err(format!("the commit {commit:?} is not 40 lowercase hex digits"));
+                }
+                Ok(())
+            }
+            _ => Err("the manifest of a build has not all of upstream, commit and build_flags".into()),
+        }
     }
 
     /// The file whose release asset is `asset`.
@@ -265,6 +380,32 @@ impl Manifest {
         let file = File::open(&path).map_err(cant)?;
         Ok(Staged { entry: entry.clone(), path, file })
     }
+}
+
+/// The members of `entry`: a list for the role `binary` alone, not empty,
+/// sorted with no name twice, each a relative path (after one `./`) of
+/// plain parts.
+fn check_members(entry: &Entry) -> Result<(), String> {
+    let name = &entry.asset;
+    let Some(members) = &entry.members else {
+        if entry.role == Role::Binary {
+            return Err(format!("the binary {name} has no members"));
+        }
+        return Ok(());
+    };
+    if entry.role != Role::Binary {
+        return Err(format!("{name} has members, but its role is not binary"));
+    }
+    if members.is_empty() {
+        return Err(format!("the binary {name} has no members"));
+    }
+    if let Some(bad) = members.iter().find(|m| !crate::plain_path(m.strip_prefix("./").unwrap_or(m))) {
+        return Err(format!("the member {bad:?} of {name} is not a relative path"));
+    }
+    if members.windows(2).any(|w| w[0] >= w[1]) {
+        return Err(format!("the members of {name} are not sorted, or name a file twice"));
+    }
+    Ok(())
 }
 
 /// The file of `entry` in `dir`: no link, a regular file of its size.

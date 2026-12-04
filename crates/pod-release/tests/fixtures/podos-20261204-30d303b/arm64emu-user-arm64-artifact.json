@@ -1,0 +1,37 @@
+{
+ "arch": "arm64",
+ "build_flags": "make arm64chroot CC='LLVM/bin/clang --target=aarch64-linux-musl --sysroot=SYSROOT -resource-dir RESOURCE' CFLAGS='-O2 -ffile-prefix-map=SRC=/build/arm64emu-user' LDFLAGS='-static -s -fuse-ld=lld -rtlib=compiler-rt -unwindlib=none' (the Makefile appends its own CFLAGS and -lm -lpthread); SOURCE_DATE_EPOCH=1791999879",
+ "commit": "90fe88ca71794d29eecddc4b8925d68b79a2c342",
+ "description": "arm64emu-user: arm64chroot, a user-mode emulator of arm64 programs",
+ "files": [
+  {
+   "asset": "arm64emu-user-1.6.0-178-g90fe88c-linux-arm64.tar.gz",
+   "members": [
+    "./bin/arm64chroot",
+    "./share/licenses/arm64emu-user/LICENSE",
+    "./share/licenses/arm64emu-user/NOTICE"
+   ],
+   "role": "binary",
+   "sha256": "96eff0ba3c2f4fa4f461ac1776924d97404aec52964f8506db04f7c4854712a7",
+   "size": 431312
+  },
+  {
+   "asset": "arm64emu-user-arm64-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "42eb1be528c5cc5dc112169b7b2f7f4506d4c34876ad908afcb5d79f5d21b23f",
+   "size": 1449
+  },
+  {
+   "asset": "arm64emu-user-1.6.0-178-g90fe88c.tar.xz",
+   "role": "source",
+   "sha256": "6ceb7465166cad4340bb3003a76d2cb6b6dabbbf39e9c8fdc68ffcc40b95cbcc",
+   "size": 1312256
+  }
+ ],
+ "linking": "static",
+ "release": "podos-20261204-30d303b",
+ "schema": "podos-artifact-1",
+ "target": "arm64emu-user",
+ "upstream": "https://github.com/sylirre/arm64emu-user",
+ "version": "1.6.0-178-g90fe88c"
+}

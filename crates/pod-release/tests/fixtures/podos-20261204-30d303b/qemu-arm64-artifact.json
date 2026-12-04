@@ -1,0 +1,209 @@
+{
+ "arch": "arm64",
+ "description": "QEMU: system and user-mode emulators, qemu-img, firmware",
+ "files": [
+  {
+   "asset": "qemu-aarch64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-aarch64"
+   ],
+   "role": "binary",
+   "sha256": "ca4ebed84b463f552103631801e777987347d070a3b4698e0a6a2f944adb5486",
+   "size": 2128328
+  },
+  {
+   "asset": "qemu-arm-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-arm"
+   ],
+   "role": "binary",
+   "sha256": "b9e6fb73526d2c9e6e77805e8cb11cf70283e72b288c3312a10c1083ccb9e456",
+   "size": 1609075
+  },
+  {
+   "asset": "qemu-data-11.1.3-linux-arm64.tar.gz",
+   "role": "data",
+   "sha256": "53208302ba2b5de795e4a8537456f1a5ad1477b8a68d801cc19316d584b6a52e",
+   "size": 18171657
+  },
+  {
+   "asset": "qemu-i386-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-i386"
+   ],
+   "role": "binary",
+   "sha256": "79fca3295eead31ff466f0e4dec489db08de22ab999162295d865bda68593383",
+   "size": 1429793
+  },
+  {
+   "asset": "qemu-img-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-img"
+   ],
+   "role": "binary",
+   "sha256": "88c6ea18d9c2dca5dcd898c7339fd8968c1b470ef57663b846d26ee56983950e",
+   "size": 1420327
+  },
+  {
+   "asset": "qemu-loongarch64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-loongarch64"
+   ],
+   "role": "binary",
+   "sha256": "6bc4fcb5fea88b18c1aab20a31f93e182a68c19250d558d322826a5ba7fbb251",
+   "size": 1357183
+  },
+  {
+   "asset": "qemu-ppc64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-ppc64"
+   ],
+   "role": "binary",
+   "sha256": "c92a9d65c8d0c8e677d5be629a9fc215ae2d70d398e58615d4a4ceaa221e8310",
+   "size": 1529467
+  },
+  {
+   "asset": "qemu-ppc64le-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-ppc64le"
+   ],
+   "role": "binary",
+   "sha256": "30c4126fd71f48d8e8ce625253529912eb6c172d505916f44480ce4c5e197998",
+   "size": 1526048
+  },
+  {
+   "asset": "qemu-riscv64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-riscv64"
+   ],
+   "role": "binary",
+   "sha256": "3b742385ac0da5e37df570b63a6c755b14910d843150fc3398e6eb3f1c2b73ed",
+   "size": 1515437
+  },
+  {
+   "asset": "qemu-s390x-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-s390x"
+   ],
+   "role": "binary",
+   "sha256": "ea65e73edb8dfd8beb3b5fdc39297c578133a9c0c4bf8f9b4f7b5fa278584ded",
+   "size": 1360073
+  },
+  {
+   "asset": "qemu-system-aarch64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-system-aarch64"
+   ],
+   "role": "binary",
+   "sha256": "a22f14b50f1974fb448a07700c5c87164cef8698de8e57e7e41d43acb1c5b627",
+   "size": 8101028
+  },
+  {
+   "asset": "qemu-system-loongarch64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-system-loongarch64"
+   ],
+   "role": "binary",
+   "sha256": "24163de4824b1bec744f03edc5c7b5d646f9a19828a48ea1bb02582a68ddf191",
+   "size": 5891264
+  },
+  {
+   "asset": "qemu-system-ppc64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-system-ppc64"
+   ],
+   "role": "binary",
+   "sha256": "0f74e8d66f4e03894b9fb9171943b2cfa95530e1cea22c7ba2624e479aa45f8f",
+   "size": 6709674
+  },
+  {
+   "asset": "qemu-system-riscv64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-system-riscv64"
+   ],
+   "role": "binary",
+   "sha256": "f07355aebae71c00deec8f98815731aabd11e863b7a5a3ae3d1de0ed06dc296a",
+   "size": 6245185
+  },
+  {
+   "asset": "qemu-system-s390x-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-system-s390x"
+   ],
+   "role": "binary",
+   "sha256": "057b4a7d8dda8f13b42351ca09d5a9c14a3870a6a2d4f3e0979a2db078b911b8",
+   "size": 5401959
+  },
+  {
+   "asset": "qemu-system-x86_64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-system-x86_64"
+   ],
+   "role": "binary",
+   "sha256": "d8df8b50c4c0d009c486f668cda94b42a39a577bc5b16d08efadaf6610e64d6c",
+   "size": 6360807
+  },
+  {
+   "asset": "qemu-x86_64-11.1.3-linux-arm64.tar.gz",
+   "members": [
+    "./bin/qemu-x86_64"
+   ],
+   "role": "binary",
+   "sha256": "050e87055ce5d50655d0860ca14ff347641ffcfe7294b5898181aa14cf3b5028",
+   "size": 1422511
+  },
+  {
+   "asset": "qemu-11.1.3-linux-arm64.components.txt",
+   "role": "components",
+   "sha256": "f5d889de53aca6fd7ca308d8f94db69ac81fafd51908a2eaf71d0b8eee31e29a",
+   "size": 8719
+  },
+  {
+   "asset": "qemu-11.1.3-linux-arm64.linked.txt",
+   "role": "linked",
+   "sha256": "2b49087f28fc99665135856e0f4db5c4aede197a7c44b4c9d8a8a267db664a4b",
+   "size": 202947
+  },
+  {
+   "asset": "qemu-11.1.3.tar.xz",
+   "role": "source",
+   "sha256": "5a8289c7940dc77d3873c81a6c29ba3afe1446fc9d36e77fa1658cdbecb84b22",
+   "size": 141819712
+  },
+  {
+   "asset": "qemu-11.1.3.tar.xz.sig",
+   "role": "source",
+   "sha256": "362dc9aacb38575aea217380b55065416843dc84cbaf0dd58aab5a5e44d41c8f",
+   "size": 310
+  },
+  {
+   "asset": "qemu-11.1.3-subprojects.tar.xz",
+   "role": "source",
+   "sha256": "66a9481cb8330b35b886d2dc55ecacc27106574e104434210a8e07390dd1273b",
+   "size": 161948
+  },
+  {
+   "asset": "libslirp-4.9.7.tar.xz",
+   "role": "source",
+   "sha256": "b99eeff325f9ca7d23e1d2261aea1d3184dc374d0fc5ce46da3ebc408592d32b",
+   "size": 137208
+  },
+  {
+   "asset": "glib-2.88.4.tar.xz",
+   "role": "source",
+   "sha256": "25fd169f3b2f91fe2391ad297883ce0fcf30c69fc789ffd1c9672d1332b1c5a8",
+   "size": 5797568
+  },
+  {
+   "asset": "libaio-0.3.113.tar.xz",
+   "role": "source",
+   "sha256": "5b81e1c75481a7aef175c55c4a1bf5ec5ad39bca6ccfb0c889c8e9577a3b1a03",
+   "size": 40752
+  }
+ ],
+ "linking": "static",
+ "release": "podos-20261204-30d303b",
+ "schema": "podos-artifact-1",
+ "target": "qemu",
+ "version": "11.1.3"
+}

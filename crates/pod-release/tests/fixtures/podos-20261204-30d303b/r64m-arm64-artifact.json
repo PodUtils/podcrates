@@ -1,0 +1,36 @@
+{
+ "arch": "arm64",
+ "build_flags": "cargo +1.97.1 build --locked --offline --release --target aarch64-unknown-linux-musl --bin r64m; CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=LLVM/bin/ld.lld; RUSTFLAGS=-C linker-flavor=ld.lld -C link-self-contained=yes -C strip=symbols --remap-path-prefix=SRC=/build/r64m --remap-path-prefix=CARGO_HOME=/cargo; SOURCE_DATE_EPOCH=1796031981",
+ "commit": "d728705374d66982b7e1f4c9bef56fb233db9f17",
+ "description": "r64m: a user-mode emulator of x86-64 programs for arm64 hosts",
+ "files": [
+  {
+   "asset": "r64m-0.2.0-alpha.1-linux-arm64.tar.gz",
+   "members": [
+    "./bin/r64m",
+    "./share/licenses/r64m/LICENSE"
+   ],
+   "role": "binary",
+   "sha256": "056128bfe1670c877f6431ff625865c9622bd86abbed60cc5c660cab84c23326",
+   "size": 588229
+  },
+  {
+   "asset": "r64m-arm64-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "cc064895a05a05e15ac886576ce3403652c4524c6c7389fe7876bc8347b9570f",
+   "size": 837
+  },
+  {
+   "asset": "r64m-0.2.0-alpha.1.tar.xz",
+   "role": "source",
+   "sha256": "16ea5338de1a5ff47096512e7761f4134ea9d36e8dabecf64d4ebfbf22b45408",
+   "size": 2409276
+  }
+ ],
+ "linking": "static",
+ "release": "podos-20261204-30d303b",
+ "schema": "podos-artifact-1",
+ "target": "r64m",
+ "upstream": "https://github.com/y6ui3i/r64m",
+ "version": "0.2.0-alpha.1"
+}

@@ -1,0 +1,33 @@
+{
+ "arch": "amd64",
+ "description": "Cloud Hypervisor: cloud-hypervisor and ch-remote",
+ "files": [
+  {
+   "asset": "cloud-hypervisor-55.0-linux-amd64.tar.gz",
+   "members": [
+    "./bin/ch-remote",
+    "./bin/cloud-hypervisor"
+   ],
+   "role": "binary",
+   "sha256": "4dacf9b883f5016512ace840fbde4327b2b65cfe3f2fdd47a7f70a4108ec78b4",
+   "size": 3792284
+  },
+  {
+   "asset": "cloud-hypervisor-amd64-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "d8576559ff56435f3fd8c43a71ad655c887dc4b37810023e81a3eb172196b1fc",
+   "size": 559
+  },
+  {
+   "asset": "cloud-hypervisor-55.0.tar.xz",
+   "role": "source",
+   "sha256": "7fba3eb3b597b1321d90579c24115207757261db29c8857079e1508d1cbbaed4",
+   "size": 1251428
+  }
+ ],
+ "linking": "static",
+ "release": "podos-20261204-30d303b",
+ "schema": "podos-artifact-1",
+ "target": "cloud-hypervisor",
+ "version": "55.0"
+}
