@@ -202,7 +202,9 @@ fn a_start_names_each_step_in_its_events() {
     let provision = format!("the start waits for a quick tunnel from {}", standin.api_url);
     let leg = format!("the edge leg http2 waits for the registration at {}", standin.edge_addr);
     assert_eq!(waits, [&provision, &leg], "{seen:?}");
-    assert!(seen.iter().filter(|(_, kind, _)| *kind == "tunnel.wait").all(|(level, _, _)| *level == pod_core::Level::Info));
+    assert!(
+        seen.iter().filter(|(_, kind, _)| *kind == "tunnel.wait").all(|(level, _, _)| *level == pod_core::Level::Info)
+    );
     let at = |kind: &str| seen.iter().position(|(_, k, _)| *k == kind).unwrap_or(usize::MAX);
     let leg_at = seen.iter().position(|(_, _, t)| *t == leg).unwrap();
     assert!(leg_at < at("tunnel.registered"), "{seen:?}");
