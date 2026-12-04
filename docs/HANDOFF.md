@@ -63,54 +63,11 @@ is done. Git and the record keep finished work.
 
 ## Unfinished work on wip branches
 
-Each branch below is pushed as `wip/NAME` and is not on `main`. Its
-worktree was local to the last host. Take each one: `git fetch origin
-wip/NAME`, `git merge --no-edit origin/wip/NAME` on `main` (not `FETCH_HEAD`: each worktree shares it) (the merge driver
-of the record resolves most conflicts of `TODO/`), do its steps, remove
-its done entries from the work order of `TODO/PROGRESS.md`, run the full
-check, then push `main`. Merge one or two branches for each full check.
-
-- `wip/w-trial` (T-2064 with its Done section on the branch; the new crate `pod-trial`): run
-  `sh scripts/agent/check.sh` (the lists of a new crate), `cargo doc -p
-  pod-trial --no-deps` with `-Dwarnings`, and the plant
-  `trial-metrics-not-parsed-again`.
-- `wip/w-podos` (T-2279 and T-2260 with their Done sections on the branch; the answer to
-  PodUtils/podos#16): run the plants `release-t2279-manifest-role-any`,
-  `release-t2279-manifest-members-unchecked` and
-  `release-t2260-commit-ignored`. If `role-any` does not compile, make
-  its patch return true from `Role::of_build`.
-- `wip/w-enter3` (T-2324, T-2065, T-2277, T-2278; Done sections written,
-  status open): run `cargo clippy -p pod-enter -p pod-hostprobe -p
-  pod-confine --all-targets --all-features -- -D warnings` and fix each
-  fault, then `cargo todo set` each entry `done`. The branch has a new open
-  entry: a join of a run with no nested user namespace starts as uid 0.
-- `wip/w-cap` (T-2276; Done section written, status open): `cargo todo
-  set T-2276 done`; run the plant `guest-t1676-unset-attributes-dropped`.
-- `wip/w-podnet3` (T-2340 done; T-2341 and T-2327 with Done sections,
-  status open): `cargo todo set` both `done`; run the plants
-  `offline-spool-reader-makes-the-directory`, `ws-roots-error-untyped`
-  and `proxy-dial-words-dropped` by `plant-each.sh`.
-- `wip/w-lines` (T-2344 to T-2347, open; code, tests and plants
-  committed): run clippy and the tests of `pod-core`, `pod-dns` and
-  `pod-relay`, the Prove of each entry (`names`, `without_address`,
-  `os_error`, `noted`) and the four new plants; then write the Done
-  sections and set each entry `done`.
-
-- `wip/w-link` (T-2050 with its Done section on the branch; the link
-  profiles `default` and `degraded`): the merge conflicts in
-  `docs/decisions.md` only (keep the rows in number order). Run `cargo
-  todo check`, and the plants `session-quiet-still-names-the-heartbeat`,
-  `session-t154-ping-200s` and `session-t155-never-moves`. The branch has
-  a new open entry: the other fixed waits of a session under `degraded`,
-  and a `with_profile` of each carrier.
-
-- `wip/w-p3` (T-2328, open; the fix, its test
-  `a_miss_names_the_cause_of_its_failed_handshake` and the plant
-  `derp-home-miss-without-cause` are committed, none of them run): run
-  `cargo test -p pod-derp --all-features --test derp_home` (if the chain
-  of a refused direct dial does not hold "refused", change the assertion
-  to the printed text), the plant and the checks of the brief, then the
-  Done section. T-2329 and T-2343 are not started.
+None. The wip branches of the last session (w-trial, w-podos, w-enter3,
+w-cap, w-podnet3, w-lines, w-link, w-p3) are on `main`. `wip/w-link2` holds
+no work that `main` lacks. The owner deletes the remote `wip/` branches.
+Take a `wip/` branch by `origin/wip/NAME`, never by `FETCH_HEAD`: each
+worktree shares it.
 
 ## Draft lines for the hand-off of `v0.90.0`
 
@@ -136,7 +93,7 @@ Copy them into the COORD issue `(to all)` of the tag, by consumer.
 - (T-2370) `pod-core`: `names::NODE_NAME_RULE` gives the words of the rule of `check_node_name`. podssh: replace your own `NODE_NAME_RULE` in `podssh-ws/src/names.rs` with a `pub use`.
 - (T-2371) `pod-wormhole`: an ntfy refusal with an empty `error` and a code is "HTTP N: code C". No action.
 
-### On the wip branches above
+### Merged from the wip branches
 
 - w-trial (T-2064, calls C1250, C1251): PodUtils/podvm#730: the new crate `pod-trial` gives one trial record, a runner and a validator. Write a manifest for each rung, run `pod-trial run MANIFEST DIR`, and call `pod_trial::check(manifest, &evidence::load(dir)?)` before the probe shows a cost. Show only the cells with the status `measured`. podinit (PodUtils/podinit#5): `bench` can use the same manifest and records, and `pod-trial check`.
 - w-podos (T-2279, T-2260): podos: `pod_release::manifest` reads the 12 hypervisor manifests of `podos-20261204-30d303b` with no change of the format; podos can close PodUtils/podos#16. podvm, podinit: take the hypervisors with `manifest::load` and the pin from `SHA256SUMS`; find the archives with `of_role(Role::Binary)`; `vcpus_max` and `tuning` are `Option` (read them from `Kind::Kernel` only). Bind each podos release to its tag: `Identity::github_branch("PodUtils/podos", "release.yml", "main").at_commit(SHORT)` or `pod-release verify --branch main --commit SHORT`; a literal `Identity { .. }` names `commit: None`.
