@@ -1,0 +1,8 @@
+# The validator takes the metrics of a trial record and does not parse the
+# stored stdout again: a metric changed in the record and in the summary
+# together passes (H2 of PodUtils/podvm#730, T-2064).
+ENTRY=T-2064
+GROUP=trial
+EXPECT='H2 a metric changed in the record and the summary: not refused'
+RUN='cargo test -p pod-trial --test forged each_forged_result_is_refused_with_its_own_reason'
+LIMIT=900
