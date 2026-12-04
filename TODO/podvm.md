@@ -19997,7 +19997,7 @@ cargo test -p pod-enter --all-features caps
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20018,6 +20018,42 @@ cargo test -p pod-enter --all-features caps
 ```sh
 cargo test -p pod-guest --all-features capability
 ```
+
+## Done
+
+2026-12-04. Commits `ce163f4e` (the code, the tests and the README),
+`83f8bbab` (the plant), `218cf74f` (the plant of T-1676 again),
+`545e4540` (the test as a user that is not root) and the next commit
+(this record, and the module note of `tree.rs` with no link to a private
+item, for `cargo doc`).
+
+- `crates/pod-guest/src/ext4/tree.rs`: `capability_as_v2(value)` gives a
+  v3 value (magic `0x03000000`, 24 bytes) as v2 (magic `0x02000000`, 20
+  bytes) with the same flags and sets and no root id; v1 (12 bytes) and
+  v2 stay; each other revision or size is the reason in the `Err`. `node`
+  applies it to a `security.capability` of the tree that `Meant` does not
+  replace; a malformed value is `Class::Data` with the path ("PATH: the
+  security.capability of the tree has N bytes of the revision R: not v1,
+  v2 or v3"). A value of `Meant` stays byte for byte. A hard link is one
+  node, so it has the value of its first name.
+- The tests `ext4::tests_image::a_capability_of_the_tree_becomes_v2` (each
+  revision, the root ids 1000 and 0, no effective flag, five malformed
+  values) and `ext4::tests_image::a_capability_of_the_caller_stays_byte_for_byte`
+  (a v3 value of `Meant` on a hard link). `tests/capability_tree.rs` (no
+  libtest): v3 with a root id that is not 0 on the tree (as root by
+  `setxattr`, as another user by a child of the binary in a user
+  namespace of one id), a hard link, a value of `Meant`, and v2 as root;
+  the walk and the disk (`debugfs ea_get`) hold v2, and the value of the
+  caller stays. `cargo test -p pod-guest --all-features capability`: 2
+  passed (lib) and 1 passed (`capability_tree`), as root; the binary of
+  `capability_tree` as uid 65534: 1 passed, no `skipping`.
+- The plant `guest-t2276-capability-v3-copied` (v3 stays v3): the
+  conversion test fails on it (`plant-each.sh`: 1 caught). The plant
+  `guest-t1676-unset-attributes-dropped` patches the new `node`.
+- `cargo test -p pod-guest --all-features`: 231 passed and 1 ignored
+  (lib), 1 passed (`capability_tree`); clippy and `cargo doc` with
+  `-Dwarnings` pass.
+- `crates/pod-guest/README.md`: the rule of the walk and the tests.
 
 # T-2277: `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1)
 

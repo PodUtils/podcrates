@@ -9,7 +9,7 @@ use pod_hostprobe::sys::{self, CBuf};
 
 use super::image;
 use super::inode;
-use super::tree::{Kind, Meant, Tree};
+use super::tree::{Kind, Meant, Tree, capability_as_v2};
 use super::{BLOCK, Names};
 
 const DEBUGFS: &str = "/usr/sbin/debugfs";
@@ -376,4 +376,52 @@ fn the_meant_of_a_sidecar() {
     let e = Meant::from_sidecar("{\"path\":\"etc\"}\n").unwrap_err();
     assert!(e.text().starts_with("line 1 of the sidecar does not parse"), "{e}");
     assert_eq!(e.class, Class::Protocol, "{e}");
+}
+
+/// A `security.capability` of the tree goes onto the disk as v2
+/// (PodUtils/podvm#753): v3 loses its root id and keeps its flags and
+/// sets; v1 and v2 stay; each other value is refused with its size.
+#[test]
+fn a_capability_of_the_tree_becomes_v2() {
+    let v3 = |root: &str| unhex(&format!("0100000300200000010000000000000002000000{root}"));
+    let v2 = unhex("0100000200200000010000000000000002000000");
+    assert_eq!(capability_as_v2(&v3("e8030000")), Ok(v2.clone()), "v3 of the root id 1000");
+    assert_eq!(capability_as_v2(&v3("00000000")), Ok(v2.clone()), "v3 of the root id 0");
+    let no_flag = unhex("000000030020000000000000000000000000000001000000");
+    assert_eq!(capability_as_v2(&no_flag), Ok(unhex(&CAP.replacen("01", "00", 1))), "no effective flag");
+    for keep in [v2, unhex("010000010020000000000000")] {
+        assert_eq!(capability_as_v2(&keep), Ok(keep.clone()), "{keep:02x?}");
+    }
+    for bad in [
+        "",
+        "010000",
+        "0100000300200000000000000000000000000000",
+        "010000020020000000000000000000000000000000000000",
+        "0100000400200000000000000000000000000000",
+    ] {
+        let e = capability_as_v2(&unhex(bad)).unwrap_err();
+        assert!(e.contains("not v1, v2 or v3"), "{bad}: {e}");
+    }
+}
+
+/// A `security.capability` that the caller gives stays byte for byte, v3
+/// too, and a hard link has the value of its first name.
+#[test]
+fn a_capability_of_the_caller_stays_byte_for_byte() {
+    let d = scratch("capability");
+    let r = d.join("rootfs");
+    std::fs::create_dir_all(&r).unwrap();
+    std::fs::write(r.join("ping"), b"ping").unwrap();
+    std::fs::hard_link(r.join("ping"), r.join("ping6")).unwrap();
+    let v3 = unhex("0100000300200000000000000000000000000000e8030000");
+    let m = Meant {
+        owners: HashMap::new(),
+        unset: HashMap::from([("ping".to_string(), vec![("security.capability".to_string(), v3.clone())])]),
+    };
+    let t = Tree::walk(&r, &m).unwrap();
+    let Kind::Dir(list) = &t.nodes[0].kind else { panic!("the root is not a directory") };
+    assert_eq!(list.len(), 2, "{list:?}");
+    assert_eq!(list[0].1, list[1].1, "a hard link is one node");
+    assert_eq!(t.nodes[list[1].1].xattrs, [("security.capability".to_string(), v3)], "the hard link");
+    let _ = std::fs::remove_dir_all(&d);
 }

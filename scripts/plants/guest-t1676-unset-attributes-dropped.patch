@@ -1,10 +1,12 @@
+diff --git a/crates/pod-guest/src/ext4/tree.rs b/crates/pod-guest/src/ext4/tree.rs
+index 0e786a62..ba8baf53 100644
 --- a/crates/pod-guest/src/ext4/tree.rs
 +++ b/crates/pod-guest/src/ext4/tree.rs
-@@ -325,10 +325,6 @@
+@@ -393,10 +393,6 @@ fn node(path: &Path, rel: &str, md: &std::fs::Metadata, side: &Meant, kind: Kind
+         };
+         xattrs.push((name, value));
      }
-     .map_err(|e| Failure::io(Stage::Host, "read the extended attributes", e))?;
-     let mut xattrs: Vec<Attr> = mine.into_iter().filter(|(n, _)| of_image(n)).collect();
--    for (name, value) in side.unset.get(rel).into_iter().flatten() {
+-    for (name, value) in given.into_iter().flatten() {
 -        xattrs.retain(|(n, _)| n != name);
 -        xattrs.push((name.clone(), value.clone()));
 -    }

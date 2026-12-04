@@ -1,0 +1,13 @@
+diff --git a/crates/pod-guest/src/ext4/tree.rs b/crates/pod-guest/src/ext4/tree.rs
+index 0e786a62..778a7281 100644
+--- a/crates/pod-guest/src/ext4/tree.rs
++++ b/crates/pod-guest/src/ext4/tree.rs
+@@ -124,7 +124,7 @@ pub(crate) fn capability_as_v2(value: &[u8]) -> std::result::Result<Vec<u8>, Str
+     let magic = u32::from_le_bytes(*head);
+     let revision = magic & REVISION_MASK;
+     match REVISIONS.iter().position(|&r| r == (revision, value.len())) {
+-        Some(2) => {
++        Some(9) => {
+             let mut v2 = ((magic & !REVISION_MASK) | REVISIONS[1].0).to_le_bytes().to_vec();
+             v2.extend_from_slice(&value[4..REVISIONS[1].1]);
+             Ok(v2)
