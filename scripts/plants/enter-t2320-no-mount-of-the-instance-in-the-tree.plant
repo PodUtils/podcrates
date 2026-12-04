@@ -1,0 +1,6 @@
+# pod-enter: the namespace rung mounts no binfmt_misc instance on the proc of the tree, so the pivot ends the registration of the qemu, and a foreign program of a payload with a PID namespace gets ENOEXEC (T-2320, PodUtils/podvm#749 ask 1).
+ENTRY=T-2320
+GROUP=enter
+EXPECT='PID namespace true'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800

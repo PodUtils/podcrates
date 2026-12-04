@@ -5471,3 +5471,33 @@ cargo test -p pod-identity --all-features
 ## Done
 
 2026-12-03, commit `f8d54729` and the next one. Each reader of a private file of `pod_core::files` (`read_own`, `read_own_bytes`, `read_private`, `read_private_up_to`) opens with `O_NONBLOCK` and `O_NOCTTY` (and `O_NOFOLLOW` where it follows no link), refuses a file that is not regular on the open file, and then clears `O_NONBLOCK` for the read: a FIFO with no writer is refused at once. The key read of `pod-identity` reads through `read_own`, so it takes the fix with no change. The new `files::read_secret(path, most) -> Result<Vec<u8>, String>` refuses a symbolic link, a file that is not regular, another owner, a mode open to others, a second name (`st_nlink > 1`) and a file over `most`, each with its own words and no part of the contents; a missing file is an error. On Windows it opens with `FILE_FLAG_OPEN_REPARSE_POINT` and checks with `files::closed`. The open and the checks are in `crates/pod-core/src/files/secret.rs`. The call is C1150. Tests: `files::secret::tests::a_fifo_is_refused_at_once_by_each_reader` (each of the five readers under a limit of 5 s; it failed on the old readers with "the read of a FIFO with no writer waited"), and the tests of the mode, the hard link, the link, the size and the owner in `files::secret::tests`. Plant: `core-secret-open-waits-on-a-fifo` drops `O_NONBLOCK`, and the FIFO test catches it. Not verified: the Windows path (no Windows target on this host; CI builds it). A finding of the sweep is T-2160.
+
+# T-2344: `pod-core`: `names::check_node_name` gives a typed cause, says the cause of the first character, and does not say "the relay takes" for a local label (PodUtils/podssh#389, ask 1)
+
+**Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`PodUtils/podcrates:crates/pod-core/src/names.rs` `check_node_name` refuses a name with one sentence for each cause. The sentence says "the relay takes" also for a label that names only a local pair (the relay names its pairs `p-HEX` itself). podssh works out the cause again in `node_name_cause` (`PodUtils/podssh:crates/podssh-ws/src/names.rs`).
+
+## Premise
+
+- Read: the ask; the code that it names at `ccfca29`.
+- Not read: each caller of the changed function in the other crates.
+
+## Approach
+
+1. A typed cause: `NameError::{Empty, Long(n), First(c), Upper(c), Char(c)}` with `Display`, and `check_node_name` gives it. The first character has its own cause (`First`).
+2. The words name a node name, not a rule of the relay.
+3. Tests: one row for each cause, with its words; a plant that gives `Char` for a bad first character.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features names
+```

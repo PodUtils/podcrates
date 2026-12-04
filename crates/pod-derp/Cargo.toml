@@ -53,7 +53,7 @@ sha2 = { workspace = true }
 rustls = { workspace = true, features = ["ring"] }
 pod-tls = { workspace = true }
 # The check of the loopback of a test that dials a closed port.
-pod-testkit = { workspace = true }
+pod-testkit = { workspace = true, features = ["refused"] }
 
 [[test]]
 name = "derp_link"
