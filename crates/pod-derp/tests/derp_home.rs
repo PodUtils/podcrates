@@ -23,12 +23,12 @@ fn list(hosts: &[&str]) -> Vec<Server> {
     hosts.iter().map(|host| Server::new(host, 443).unwrap()).collect()
 }
 
-/// A socket that holds a port where nothing listens, and a proxy there.
-fn closed_proxy() -> (tokio::net::TcpSocket, ProxyChoice) {
-    let socket = tokio::net::TcpSocket::new_v4().unwrap();
-    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let addr = socket.local_addr().unwrap();
-    (socket, ProxyChoice::Via(Proxy::parse(&format!("http://{addr}")).unwrap()))
+/// A port where each connect is refused, and a proxy there. A bound socket
+/// that does not listen is refused on Linux alone: macOS drops the SYN, so
+/// the dial waits for its timeout (T-936).
+fn closed_proxy() -> (pod_testkit::refused::Refused, ProxyChoice) {
+    let (held, addr) = pod_testkit::refused::refused();
+    (held, ProxyChoice::Via(Proxy::parse(&format!("http://{addr}")).unwrap()))
 }
 
 /// The probe through a proxy that refuses: one probe, its cause, and a note

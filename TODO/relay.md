@@ -15431,3 +15431,109 @@ the test or of the code (`docs/development.md`).
 ```sh
 for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_session_moves_before_each_cap || break; done
 ```
+
+# T-2346: `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3)
+
+**Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 3; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-relay/src/reverse/node.rs` words "the node could not connect to the relay ({})" with `one_line` alone, so the line keeps the "(os error 111)" of Rust. podssh plains it in `node_health::pair_say`, but its other nodes (piping, temp, opentunnel, chat) still show the suffix.
+
+## Premise
+
+- Read: the ask; the code that it names at `ccfca29`.
+- Not read: each caller of the changed function in the other crates.
+
+## Approach
+
+1. The line uses `plain(&one_line(..))`, as the other lines of the crate. Search for each other `one_line` of an `io::Error` in the crate and do the same.
+2. Tests: the line of a refused connect has no "os error"; a plant that removes `plain`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features os_error
+```
+
+# T-2347: `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4)
+
+**Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 4; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-relay/src/open.rs` notes each host as it fails, then names each host again in `Failure::lines`. podssh drops a repeated line by a match of its words (`podssh_relay::open::Heard`).
+
+## Premise
+
+- Read: the ask; the code that it names at `ccfca29`.
+- Not read: each caller of the changed function in the other crates.
+
+## Approach
+
+1. Each attempt of `Failure` has a flag `noted` (set when a note said it), and `Failure::lines_unsaid()` gives the lines of the attempts that no note said. The note of an unresolved host names its kinds, as the line does.
+2. Tests: two hosts that fail with notes: `lines_unsaid` is empty and `lines` keeps both; a host with no note stays in `lines_unsaid`. A plant that does not set the flag.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features noted
+```
+
+# T-2371: `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`)
+
+**Source:** the scheduled run 47267836059 of `fuzz.yml` at `2f93a0ac` (2026-12-04), job `fuzz (1)`, step "Each target": the target `ntfy_message` crashed (`crash-b10502a2a4963e138cbcf7411e6fdf37dcfb870d`).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The input is an answer of ntfy with an empty `error` and a code:
+`{"code":42901,"http":429,"error":"","link":"..."}`.
+`ntfy::wire::refusal` gives "HTTP N:  (code 42901)": the words of `error`
+are empty, so the line has two blanks after the colon. The target checks
+that a refusal is one line (`is_one_line`: no two blanks, no blank at an
+end), and the check fails.
+
+## Premise
+
+- Read: the log of the job; `fuzz/src/targets/wormhole.rs`
+  (`ntfy_message`); `crates/pod-wormhole/src/ntfy/wire.rs` (`refusal`).
+- Not measured: whether ntfy.sh sends an empty `error`.
+
+## Approach
+
+An empty `error` with a code gives "code N" alone. A unit test of
+`refusal` with the crash input fails on the code before the fix. The crash
+input becomes the seed `refusal-empty-error` of `ntfy_message`.
+
+## Prove
+
+```sh
+cargo test -p pod-wormhole --all-features --lib ntfy::wire
+cargo test --manifest-path fuzz/Cargo.toml --lib
+```
+
+## Done
+
+2026-12-04, commit: see `git log --grep T-2371` (branch `w-red`).
+`ntfy::wire::refusal` gives "HTTP N: code C" for an empty `error` with a
+code. Test: `a_refusal_says_the_words_of_the_server_on_one_line` (the
+crash input; it gave "HTTP 429:  (code 42901)" before the fix). The
+input is the seed `fuzz/seeds/ntfy_message/refusal-empty-error`.
+`cargo test -p pod-wormhole --all-features --lib ntfy::wire`: 4 passed.
+`cargo test --manifest-path fuzz/Cargo.toml --lib`: 17 passed, 7 ignored.
+Not run here: the target under libFuzzer (the next run of `fuzz.yml`).
