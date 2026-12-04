@@ -29,6 +29,9 @@ mod cert {
     }
 }
 
+#[path = "common/scratch.rs"]
+mod scratch;
+
 #[path = "common/go_tls.rs"]
 mod go_tls;
 
