@@ -168,8 +168,7 @@ where
         // link, said as they come.
         let (said, mut steps) = mpsc::unbounded_channel();
         let watch = Watch::moving_at(if moves { settings.move_bytes } else { 0 })
-            .within(settings.window)
-            .chunked(settings.chunk)
+            .settled(&settings)
             .noting(said.clone());
         let started = Instant::now();
         let state = carry.state.clone();

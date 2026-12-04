@@ -424,7 +424,7 @@ where
     /// the keeper's sink.
     fn watch(&self, id: &SessionId, settings: &Settings) -> Watch {
         let stall = Stall { tell: self.tell.clone(), session: id.short() };
-        Watch::far_end().within(settings.window).chunked(settings.chunk).stalling(stall)
+        Watch::far_end().settled(settings).stalling(stall)
     }
 
     /// No client can resume the session from now on.

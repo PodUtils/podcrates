@@ -29,6 +29,8 @@
 //!   [`beside`]: a new link beside the one that carries it, before the
 //!   relay's limits or when it went silent, and [`keep`]: the sessions that
 //!   a far end keeps across links, charged against its [`budget`];
+//! - [`profile`]: the settings under the [`pod_core::Profile`] of a road,
+//!   from which each timeout comes;
 //! - [`deadline`]: how long each end waits for a new link, and
 //!   [`hearing`]: what the client heard from the far end, for a notice of
 //!   its silence, with the round trip of the link that [`round_trip`]
@@ -62,6 +64,7 @@ pub mod keep;
 pub mod link;
 pub mod offset;
 pub mod once;
+pub mod profile;
 pub mod pump;
 pub mod race;
 pub mod record;
@@ -164,6 +167,14 @@ pub struct Settings {
     /// reads on, as a pipe's input ends before its reply. A far end names it
     /// in each `GREETING`, and reads its client's ask, never this.
     pub half_close: bool,
+    /// A `PING` goes out on a link of the heartbeat when this side sent
+    /// nothing for this long: [`pump::PING_EVERY`] by default.
+    pub ping_every: std::time::Duration,
+    /// A link of the heartbeat that carried nothing from the far end for
+    /// this long is dead, and a resume replaces it: [`pump::DEAD_AFTER`] by
+    /// default. Longer than `ping_every`, and than the longest outage of the
+    /// road ([`Settings::for_profile`]).
+    pub dead_after: std::time::Duration,
     /// Whether this end names `heartbeat.v1`. `false` while a relay's
     /// liveness offer holds: the relay's own pings find a dead link, and a
     /// `PING` of the layer on an idle link keeps a relay that sleeps between
@@ -192,6 +203,8 @@ impl Default for Settings {
             spare_links: false,
             resumes: true,
             half_close: false,
+            ping_every: pump::PING_EVERY,
+            dead_after: pump::DEAD_AFTER,
             heartbeat: true,
             require_layer: false,
         }
@@ -217,6 +230,12 @@ impl Settings {
     /// no `heartbeat.v1` when [`Settings::heartbeat`] is off.
     pub fn names(&self) -> Vec<&'static str> {
         self.features.iter().copied().filter(|name| self.heartbeat || *name != HEARTBEAT).collect()
+    }
+
+    /// The heartbeat of each link: [`Settings::ping_every`] and
+    /// [`Settings::dead_after`].
+    pub fn beat(&self) -> pump::Beat {
+        pump::Beat { ping_every: self.ping_every, dead_after: self.dead_after }
     }
 
     /// These settings with no heartbeat: for a link of a relay whose

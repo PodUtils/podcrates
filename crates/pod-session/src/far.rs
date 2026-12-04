@@ -376,7 +376,7 @@ where
         let Accepted { link, decoder, established, settings, .. } = self;
         let mut carry = Carry::new(settings.link(&established));
         let mut app = app;
-        let watch = pump::Watch::far_end().within(settings.window).chunked(settings.chunk);
+        let watch = pump::Watch::far_end().settled(&settings);
         let ended = pump::run(&mut app, link, decoder, &mut carry, &watch).await;
         // The target learns that no more bytes come.
         let _ = app.shutdown().await;

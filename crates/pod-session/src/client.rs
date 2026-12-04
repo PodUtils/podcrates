@@ -424,7 +424,7 @@ where
         match layer {
             Some((decoder, established)) => {
                 let mut carry = Carry::new(settings.link(&established)).with_hearing(hearing);
-                let watch = pump::Watch::default().within(settings.window).chunked(settings.chunk);
+                let watch = pump::Watch::default().settled(&settings);
                 let ended = pump::run(&mut app, link, decoder, &mut carry, &watch).await;
                 // The application learns that no more bytes come.
                 let _ = app.shutdown().await;

@@ -1,6 +1,7 @@
 //! What the caller of one link watches and steers.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
 use tokio::sync::Notify;
 use tokio::sync::mpsc::UnboundedSender;
@@ -8,6 +9,33 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::Stall;
 use super::hold::Hold;
 use crate::resume::Note;
+
+/// The heartbeat of one link, from the settings of its road
+/// ([`crate::Settings::ping_every`], [`crate::Settings::dead_after`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Beat {
+    /// A `PING` goes out when this side sent nothing for this long.
+    pub ping_every: Duration,
+    /// A link that carried nothing from the far end for this long is dead,
+    /// and so is one whose far end answers no `PING` for as long while the
+    /// session does not move.
+    pub dead_after: Duration,
+}
+
+impl Default for Beat {
+    /// [`super::PING_EVERY`] and [`super::DEAD_AFTER`].
+    fn default() -> Beat {
+        Beat { ping_every: super::PING_EVERY, dead_after: super::DEAD_AFTER }
+    }
+}
+
+impl Beat {
+    /// How long nothing at all may come before a spare link opens: two
+    /// heartbeats ([`crate::beside::SPARE_QUIET`] by default).
+    pub fn spare_quiet(&self) -> Duration {
+        self.ping_every.saturating_mul(2)
+    }
+}
 
 /// What the caller of one link watches and steers.
 #[derive(Debug, Default)]
@@ -46,6 +74,8 @@ pub struct Watch {
     /// settings of its road ([`crate::Settings::chunk`]); 0 is
     /// [`super::CHUNK`].
     pub chunk: usize,
+    /// The heartbeat of the link, from the settings of its road.
+    pub beat: Beat,
     /// Where a far end says a wait of the link that holds ([`super::STALL`]).
     pub stall: Option<Stall>,
     /// Where the client says a wait of the link that holds
@@ -71,6 +101,18 @@ impl Watch {
     pub fn chunked(mut self, chunk: usize) -> Watch {
         self.chunk = chunk;
         self
+    }
+
+    /// This watch, for a link whose heartbeat is `beat`.
+    pub fn beating(mut self, beat: Beat) -> Watch {
+        self.beat = beat;
+        self
+    }
+
+    /// This watch, with what `settings` give each link of its road: the
+    /// window, the chunk and the heartbeat.
+    pub fn settled(self, settings: &crate::Settings) -> Watch {
+        self.within(settings.window).chunked(settings.chunk).beating(settings.beat())
     }
 
     /// The bytes of the application that one record carries at most: the

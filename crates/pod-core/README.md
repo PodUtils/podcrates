@@ -24,6 +24,7 @@ this crate depends on no other pod crate.
 | `text` | `one_line`, `multi_line`: text of a peer, safe to print; `plain`, `io_words(&io::Error)`: the words of the system with no ` (os error N)`, for a line that a user reads (T-1421); `file_words(&path, &io::Error)`: "no such file", "the directory DIR does not exist", or `io_words`, for a file that a flag or a setting names (T-1517) |
 | `names` | the checks of a host, a target and a node name |
 | `number` | `Rule` (`new`, `needs`), `Kind` (`Whole`, `Bytes`, `Milli`), `Edge` (`Bad`, `Low`, `High`), `parse`, `line`, `check`, `value`, `show`: one bounded parser of a number that a flag or a variable takes, with no sign, space or exponent, no wrap and no clamp, and one refusal line that names the flag, the range and the value (T-1673) |
+| `profile` | `Profile` (`name`, `bandwidth`, `latency`, `loss` per mille, `jitter`, `outage`, `reconnect`; `DEFAULT`, `DEGRADED`, `ALL`, `named`, `check`, `send_time`, `record_time`, `round_trip`, `timeout`, `beat`, `fit`), `ProfileError`, `RECORD_HOLD`, `HANDSHAKE_BYTES`: the road of a link that the user selects, from which each timeout of a link and of a session comes. No timeout is less than the time of one record, and a dead time is more than the longest outage. `DEFAULT` gives the values of each crate with no profile |
 | `sockopt` | `shut_needs_no_limit`: the `EINVAL` of a socket option on a socket that the peer shut (macOS) is no failure, as a read of it cannot wait |
 
 A crate of podcrates prints nothing and reads no variable: it takes a

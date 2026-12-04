@@ -52,7 +52,7 @@ use outbox::{Finish, Outbox, Written};
 use progress::Stood;
 use stall::Waits;
 pub use stall::{STALL, STALL_AFTER, Stall};
-pub use watch::Watch;
+pub use watch::{Beat, Watch};
 
 /// How much of the application's bytes one read takes by default
 /// ([`crate::Settings::chunk`]): a `DATA` record that fits a frame of the
@@ -68,14 +68,16 @@ const DRAIN: Duration = Duration::from_secs(5);
 const FINISH: Duration = Duration::from_secs(2);
 /// How long bytes wait for their acknowledgement when fewer than 64 KiB came.
 pub const ACK_DELAY: Duration = Duration::from_millis(200);
-/// A `PING` goes out when this side sent nothing for this long.
+/// A `PING` goes out when this side sent nothing for this long: the default
+/// of [`crate::Settings::ping_every`].
 pub const PING_EVERY: Duration = Duration::from_secs(10);
 /// A link that carried nothing from the far end for three intervals is
-/// dead, and a resume replaces it.
+/// dead, and a resume replaces it: the default of
+/// [`crate::Settings::dead_after`].
 pub const DEAD_AFTER: Duration = Duration::from_secs(30);
 /// A link whose far end answers no `PING` for as long, while the session
 /// does not move, is dead too: its far end answers a `PING` at once, so this
-/// side's bytes no longer reach it.
+/// side's bytes no longer reach it. A link waits its [`Beat::dead_after`].
 pub const PING_ANSWER: Duration = DEAD_AFTER;
 /// How long a retired link is held for its far end to end it: more than the
 /// far end's 30 s for a handshake, after which it drops each link.
@@ -294,7 +296,7 @@ where
         );
         let writer = outbox::write(&mut link_w, &mut data_rx, &outbox, state, watch, hearing);
         let beat = async {
-            if heartbeat { beat(&outbox, &heard, hearing, state).await } else { std::future::pending().await }
+            if heartbeat { beat(&outbox, &heard, hearing, state, watch.beat).await } else { std::future::pending().await }
         };
         let stalls = stall::look(&waits, state, watch);
         tokio::pin!(up, down, writer, beat, stalls);
@@ -417,12 +419,12 @@ async fn finish<F: Future<Output = Written> + Unpin>(outbox: &Outbox, last: Fini
     let _ = tokio::time::timeout(FINISH, writer).await;
 }
 
-/// A `PING` after [`PING_EVERY`] with nothing sent, and the end of the link
-/// after [`DEAD_AFTER`] with nothing heard from the far end. Each
+/// A `PING` after [`Beat::ping_every`] with nothing sent, and the end of the
+/// link after [`Beat::dead_after`] with nothing heard from the far end. Each
 /// record is payload to the relay, so the pings also keep its idle cut away;
 /// the far end's `PONG` carries its received offset, an acknowledgement.
 ///
-/// The link ends too when a `PING` waits [`DEAD_AFTER`] for its `PONG` and
+/// The link ends too when a `PING` waits the dead time for its `PONG` and
 /// the session does not move in that time (PodUtils/podssh#283, ask 4): the
 /// far end reads each record as it comes and answers a `PING` at once, so a
 /// link that still carries the far end's own records, while this side's
@@ -433,31 +435,32 @@ async fn finish<F: Future<Output = Written> + Unpin>(outbox: &Outbox, last: Fini
 /// after a sleep of the host, which the monotonic clock of the bounds above
 /// does not count: the far end's answer, or its silence, then tells within
 /// the bound of a spare link whether the link outlived the sleep.
-async fn beat(outbox: &Outbox, heard: &Mutex<Instant>, hearing: &Hearing, state: &Mutex<Link>) -> End {
+async fn beat(outbox: &Outbox, heard: &Mutex<Instant>, hearing: &Hearing, state: &Mutex<Link>, times: Beat) -> End {
     use pod_ws::wake::{Reading, Wake};
     let mut wake = Wake::new(Reading::now());
     let mut stood = Stood::new(state);
+    let Beat { ping_every, dead_after } = times;
     loop {
         let now = Instant::now();
         let last_heard = *lock(heard);
-        if now.duration_since(last_heard) >= DEAD_AFTER {
-            let why = format!("nothing came from the far end for {} s", DEAD_AFTER.as_secs());
+        if now.duration_since(last_heard) >= dead_after {
+            let why = format!("nothing came from the far end for {} s", dead_after.as_secs());
             return End::Lost(Some(std::io::Error::new(std::io::ErrorKind::TimedOut, why)));
         }
         let unanswered = stood.unanswered(state, outbox.unanswered_since(), now);
-        if unanswered.is_some_and(|since| now.duration_since(since) >= PING_ANSWER) {
-            let why = format!("the far end answered no PING and acknowledged nothing for {} s", PING_ANSWER.as_secs());
+        if unanswered.is_some_and(|since| now.duration_since(since) >= dead_after) {
+            let why = format!("the far end answered no PING and acknowledged nothing for {} s", dead_after.as_secs());
             return End::Lost(Some(std::io::Error::new(std::io::ErrorKind::TimedOut, why)));
         }
-        if now.duration_since(outbox.quiet_since()) >= PING_EVERY {
+        if now.duration_since(outbox.quiet_since()) >= ping_every {
             outbox.ping();
         }
         if now >= wake.due() && wake.tick(Reading::now()).is_some() {
             outbox.ping();
         }
-        let mut next = (outbox.quiet_since() + PING_EVERY).min(last_heard + DEAD_AFTER).min(wake.due());
+        let mut next = (outbox.quiet_since() + ping_every).min(last_heard + dead_after).min(wake.due());
         if let Some(since) = unanswered {
-            next = next.min(since + PING_ANSWER);
+            next = next.min(since + dead_after);
         }
         // Never a wait of nothing: a clock that stands still would spin.
         let next = next.max(Instant::now() + Duration::from_millis(10));

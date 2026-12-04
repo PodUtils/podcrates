@@ -21,6 +21,8 @@
 //! * [`proc_stat`]: the fields of a text of `/proc/PID/stat`;
 //! * [`prefixed`]: a stream that gives back the bytes that a reader took
 //!   to decide, before its own;
+//! * [`profile`]: the [`Profile`] of a link that the user selects, from
+//!   which each timeout of a link and of a session comes;
 //! * [`abort`], [`metered`], [`quota`], [`pick`], [`backoff`], [`clock`], [`text`],
 //!   [`names`], [`sockopt`]: the small helpers.
 //!
@@ -52,6 +54,7 @@ pub mod pick;
 pub mod prefixed;
 pub mod proc_stat;
 pub mod process;
+pub mod profile;
 pub mod quota;
 pub mod sockopt;
 pub mod text;
@@ -62,6 +65,7 @@ pub use datagrams::{Datagrams, RecvMeta, SystemDatagrams, Transmit};
 pub use dial::{BoxFuture, BoxedIo, Connected, Dial, Found, Io, Resolve, SOURCE_WAIT, Source, Target};
 pub use event::{Event, Events, Level, NoEvents, NoObserver, Observer, Report};
 pub use failure::{Class, Failure, Stage};
+pub use profile::Profile;
 
 /// The version of `schemas/log.v1.schema.json`: the constant of the field
 /// `schema`, the first key of each JSON log line.
