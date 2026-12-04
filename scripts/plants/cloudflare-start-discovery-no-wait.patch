@@ -1,0 +1,12 @@
+diff --git a/crates/pod-cloudflare/src/tunnel/plan.rs b/crates/pod-cloudflare/src/tunnel/plan.rs
+index e3276176..1ea5a1d8 100644
+--- a/crates/pod-cloudflare/src/tunnel/plan.rs
++++ b/crates/pod-cloudflare/src/tunnel/plan.rs
+@@ -400,7 +400,6 @@ impl Discovery {
+             .0
+             .get_or_init(|| async {
+                 let srv = crate::edge_discovery::edge_srv();
+-                wait(host, format!("the start waits for the discovery of the edge addresses (SRV {srv})"));
+                 let found = crate::edge_discovery::discover(host, IpVersionFilter::Auto).await;
+                 found.map_err(|e| (e.stage, e.class, e.chain()))
+             })

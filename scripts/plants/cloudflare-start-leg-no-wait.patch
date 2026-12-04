@@ -1,0 +1,12 @@
+diff --git a/crates/pod-cloudflare/src/tunnel.rs b/crates/pod-cloudflare/src/tunnel.rs
+index 75b4359a..a6002ae1 100644
+--- a/crates/pod-cloudflare/src/tunnel.rs
++++ b/crates/pod-cloudflare/src/tunnel.rs
+@@ -258,7 +258,6 @@ impl Tunnel {
+                     let relay = relay_for(*kind, &host)?;
+                     let edges = direct_targets(&host, &discovery).await?;
+                     let through = relay.as_ref().map(|r| format!(" through the relay {}", r.dial.label()));
+-                    leg_waits(&host, *kind, &edges, through.as_deref().unwrap_or(""));
+                     let options = rpc::ConnectionOptions::default_for_quick_tunnel(&host.settings.client_version);
+                     let leg = register_retrying_with(&host.report, || {
+                         let (runtime, ingress) = (runtime.clone(), ingress.clone());
