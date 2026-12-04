@@ -49,17 +49,14 @@ is done. Git and the record keep finished work.
 
 ## Releases
 
-- `v0.88.0` is out (tag at `ccfca29`, signed `SHA256SUMS`, the images of
-  `ghcr.io/podutils`). Its hand-off is COORD-164 (#295): amend its section
+- `v0.89.0` is out (tag at `8d47a4c`, signed `SHA256SUMS`, the images of
+  `ghcr.io/podutils`). Its hand-off is COORD-166 (#297): amend its section
   "Takes" at each take of a consumer; it closes when each consumer names
-  the tag (call C780). Two release runs of `ccfca29` passed (47106641583
-  and 47107313397); the tag and the assets are those of the first.
-- `v0.87.0`: its hand-off COORD-162 (#286) stays open until each consumer
-  names the tag.
-- `v0.89.0` is the next tag. `main` holds T-1969 for it (a fix of
-  `pod-relay`: the input that came before ready goes in frames of the
-  chunk). Cut it when the first asks of the work order are on `main`
-  (`TODO/PROGRESS.md`, "Work order"): bump `version` of
+  the tag (call C780). It replaces COORD-164 (#295) and COORD-162 (#286),
+  which are closed.
+- `v0.90.0` is the next tag. `main` holds T-2180, T-2271 and T-2272 for
+  it. Cut it when the asks of the work order that are in work are on
+  `main` (`TODO/PROGRESS.md`, "Work order"): bump `version` of
   `[workspace.package]`, set the `next` rows of `schemas/CHANGES.md`, run
   `plant-each.sh --apply`, then "A release" of `docs/maintenance.md`. Its
   hand-off is a new COORD issue `(to all)`.
@@ -82,8 +79,7 @@ is done. Git and the record keep finished work.
 
 ## Open asks of the consumers
 
-- The asks of `v0.87.0` and `v0.88.0` are answered in COORD-162 (#286) and
-  COORD-164 (#295).
+- The asks of `v0.87.0` to `v0.89.0` are answered in COORD-166 (#297).
 - New asks, each with its entry in the work order: PodUtils/podvm#737
   (T-1976, P1); PodUtils/podnet#827, #830, #864, #866, #867 (T-1966,
   T-1970, T-1971, T-1973, T-1974); PodUtils/podssh#387 (T-1975). The
@@ -91,7 +87,7 @@ is done. Git and the record keep finished work.
   #824 and #868 to #870, PodUtils/podssh#379 to #381, PodUtils/podvm#729
   to #731 and PodUtils/podos#5. COORD-165 (#296) answers PodUtils/podos#5.
   The answers to the asks that give only information (PodUtils/podnet#814,
-  PodUtils/podssh#379, #380) go in the hand-off of `v0.89.0`.
+  PodUtils/podssh#379, #380) are in COORD-166 (#297).
 - Open: PodUtils/podvm#668 (T-1391); PodUtils/podssh#378 (T-1863);
   PodUtils/podvm#719 ask 3 (T-1732).
 - #294 (the post-quantum plan of a member) is the epic T-1977 (partial):

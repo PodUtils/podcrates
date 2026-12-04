@@ -4,13 +4,13 @@
 
 ## State
 
-- Last release: `v0.88.0` at `ccfca29` (`docs/releases/v0.88.0.md`): the
+- Last release: `v0.89.0` at `8d47a4c` (`docs/releases/v0.89.0.md`): the
   GitHub release, the signed `SHA256SUMS`, 17 assets and the images of
-  `ghcr.io/podutils`. Its hand-off is COORD-164 (#295); the hand-off of
-  `v0.87.0` is COORD-162 (#286), of the test machines COORD-161 (#287).
-- `main` after the tag holds T-1969 (`pod-relay`: the input before `ready`
-  in frames of the chunk; `ci` 47080157984 at `fcb4c5f` was red on it).
-  The next release is `v0.89.0`.
+  `ghcr.io/podutils` (release run 47297254795, `publish` 47297847744).
+  Its hand-off is COORD-166 (#297); it replaces COORD-164 (#295) and
+  COORD-162 (#286). The hand-off of the test machines is COORD-161 (#287).
+- `main` after the tag holds T-2180, T-2271 and T-2272. The next release
+  is `v0.90.0`.
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
   T-1654, T-1655; riscv64 meets its time limit: T-916,
   T-938). Fixed on `main`, each waiting for its next run: `deny.yml`
@@ -71,8 +71,7 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the release `v0.89.0`. Then the other asks of that triage, in this
-order: T-2320, T-2321 (PodUtils/podvm#749), T-2066 (partial: the hypervisors of podos), T-2260, T-2065, T-2046, T-2050, T-2051, T-2064,
+The asks of the triage of 2026-12-03 and later, in this order: T-2320, T-2321 (PodUtils/podvm#749), T-2066 (partial: the hypervisors of podos), T-2260, T-2065, T-2046, T-2050, T-2051, T-2064,
 T-2324 (PodUtils/podvm#751), T-2325, T-2326 (PodUtils/podvm#752), T-2327, T-2340, T-2341 (PodUtils/podnet#883 to #885); then the P3 asks T-2328, T-2329, T-2342, T-2343 (PodUtils/podnet#883, #886, #887), T-2181, T-2160,
 T-2043, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of
