@@ -43,7 +43,8 @@ async fn open_noted(ctx: &Context, relays: &RelayList, target: SocketAddr) -> (R
     let request =
         Request { ctx, relays, path: &path, trust: &trust, target: &shown, rounds: 1, failover: Mode::default() };
     let mut notes = Vec::new();
-    let opened = open_on_loopback(&request, &mut |note| notes.push(note.to_string()));
+    let mut note = |line: &str| notes.push(line.to_string());
+    let opened = open_on_loopback(&request, &mut note);
     let opened = tokio::time::timeout(LIMIT, opened).await.expect("an answer in time");
     (opened, notes)
 }
