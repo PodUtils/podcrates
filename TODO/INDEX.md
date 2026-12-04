@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1339 entries: 225 open, 35 partial, 9 blocked, 1070 done.**
+**1339 entries: 224 open, 35 partial, 9 blocked, 1071 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 12 | 12 | 0 | 300 | 324 |
-| P2 | 103 | 11 | 6 | 565 | 685 |
+| P2 | 102 | 11 | 6 | 566 | 685 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 225 | 35 | 9 | 1070 | 1339 |
+| **All** | 224 | 35 | 9 | 1071 | 1339 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1356,7 +1356,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2273](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
 | [T-2275](adapters.md) | P2 | S | M5 | defect | done | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |
-| [T-2276](podvm.md) | P2 | S | M6 | defect | open | `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753) |
+| [T-2276](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753) |
 | [T-2277](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1) |
 | [T-2278](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2) |
 | [T-2279](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16) |
