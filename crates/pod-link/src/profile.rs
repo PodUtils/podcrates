@@ -57,7 +57,7 @@ impl ArqSettings {
 }
 
 /// The handshake timeout of a carrier under `profile`, from its present
-/// `base` (as [`crate::dns::HANDSHAKE_TIMEOUT`]): `base`, or the time of
+/// `base` (as `dns::HANDSHAKE_TIMEOUT`): `base`, or the time of
 /// the bytes of a TLS handshake and of two more ways when that is longer.
 pub fn handshake_timeout(profile: &Profile, base: Duration) -> Duration {
     let ways = profile.latency.saturating_add(profile.jitter).saturating_mul(2);
