@@ -1,5 +1,5 @@
 //! The static probes of `pod-cover`, `pod-shape`, `pod-harness`,
-//! `pod-sidecar`, `pod-offline`, `pod-gzip` and `pod-gotmpl`.
+//! `pod-sidecar`, `pod-offline`, `pod-gzip`, `pod-gotmpl` and `pod-trial`.
 
 /// pod-cover: the switch, the proof length and the mux link in.
 pub fn cover() -> String {
@@ -82,4 +82,12 @@ pub fn gotmpl() -> String {
         text.unwrap_or_else(|e| e.to_string()),
         list.unwrap_or_else(|e| e.to_string()).trim_end()
     )
+}
+
+/// pod-trial: the validator refuses an empty directory of evidence.
+pub fn trial() -> String {
+    let manifest = br#"{"schema":"pod-trial.manifest.v1","name":"probe","runs":1,"timeout_ms":1,"work":"ops",
+        "cases":[{"id":"a","argv":["true"]}]}"#;
+    let got = pod_trial::check(manifest, &Default::default());
+    format!("pod-trial: {}", got.map_or_else(|e| e.to_string(), |c| format!("{} cells", c.len())))
 }

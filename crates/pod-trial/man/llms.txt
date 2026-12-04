@@ -1,0 +1,31 @@
+# pod-trial
+
+> Run a measurement from a manifest, and check its evidence.
+
+pod-trial runs a measurement from a manifest, and checks the evidence of a measurement again.
+The manifest is JSON. It gives the cases, the argv of each case and the runs. It also gives the time limit, the byte limit of the output and the metric of work. Failure markers and oracle groups are optional.
+A trial command writes its metrics on stdout, one line for each: metric NAME VALUE. A case of an oracle group also writes one line: checksum VALUE.
+pod-trial run writes the command of each trial before the trial starts. Each process runs in its own process group. At the time limit, pod-trial kills the group. It keeps the output up to the byte limit.
+These faults fail a trial: a failed setup command, an exit that is not 0, a signal, the time limit and the byte limit.
+These faults also fail a trial: a failed cleanup command, a process that stays, a failure marker and a metric that is not finite.
+A trial with no work also fails, and a trial of an oracle group with no checksum.
+pod-trial check reads the manifest and the directory. It parses each metric again from the stored output, judges each trial again, and computes each cell from all the trials.
+It refuses a summary that the raw files do not give. The summary holds the SHA-256 of the manifest and of each other file. A check against another manifest fails.
+
+Run `pod-trial man` for the manual, `pod-trial man --json` for the manual as JSON,
+and `pod-trial COMMAND --help --json` for one command as JSON.
+llms-full.txt has the manual and the documents in one file.
+
+## Commands
+
+- `pod-trial run`: Run each case and run of the manifest, and write the evidence into a new or empty directory
+- `pod-trial check`: Check the evidence in a directory against the manifest, and write one line for each case
+- `pod-trial man`: The manual: each command, exit code and variable. A pager shows it on a terminal
+
+## Documents
+
+- [README.md](https://github.com/PodUtils/podcrates/blob/main/crates/pod-trial/README.md): The manifest, the records, the runner, the validator and the command line of pod-trial.
+
+## Manual
+
+- [llms-full.txt](llms-full.txt): the manual and the documents.

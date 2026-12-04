@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1336 entries: 222 open, 35 partial, 9 blocked, 1070 done.**
+**1339 entries: 224 open, 35 partial, 9 blocked, 1071 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 11 | 12 | 0 | 300 | 323 |
-| P2 | 101 | 11 | 6 | 565 | 683 |
+| P1 | 12 | 12 | 0 | 300 | 324 |
+| P2 | 102 | 11 | 6 | 566 | 685 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 222 | 35 | 9 | 1070 | 1336 |
+| **All** | 224 | 35 | 9 | 1071 | 1339 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1317,7 +1317,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2061](upkeep.md) | P3 | S | M5 | chore | open | The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6) |
 | [T-2062](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: verify a release of podos (its signed `SHA256SUMS`, each asset by SHA-256) for podvm and podinit (PodUtils/podvm#729, ask 2) |
 | [T-2063](fleet.md) | P3 | M | M8 | feature | done | `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2) |
-| [T-2064](upkeep.md) | P2 | M | M5 | feature | open | One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730) |
+| [T-2064](upkeep.md) | P2 | M | M5 | feature | done | One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730) |
 | [T-2065](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731) |
 | [T-2066](services.md) | P2 | S | M5 | feature | partial | `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2) |
 | [T-2100](transport.md) | P1 | M | M1 | feature | done | `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294) |
@@ -1379,7 +1379,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2345](transport.md) | P2 | S | M1 | defect | open | `pod-dns`: `without_address` puts its placeholder inside a quoted name of the TLS library (PodUtils/podssh#389, ask 2) |
 | [T-2346](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3) |
 | [T-2347](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4) |
+| [T-2348](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: an RDP readiness check (an X.224 Connection Request and its Confirm, with a deadline) (PodUtils/podvm#755, ask 1) |
+| [T-2349](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: `plan` gives the TCG lines (`tb-size`, the RAM floor) to a Windows guest, and passes `-vnc` only where the emulator lists it (PodUtils/podvm#755, ask 2) |
 | [T-2370](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` is red: the sources of `pod-core`, `pod-gotmpl`, `pod-guest` and `pod-services` changed in podssh and podvm |
 | [T-2371](relay.md) | P2 | S | M2 | defect | done | `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`) |
 | [T-2372](upkeep.md) | P1 | S | M5 | defect | done | The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux |
 | [T-2373](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml` misses four plants that `plant-each.sh` catches here |
+| [T-2374](upkeep.md) | P1 | S | M5 | defect | open | `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899) |

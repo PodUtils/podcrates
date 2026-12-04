@@ -10715,6 +10715,7 @@ static musl build for x86_64 and aarch64 with no external program.
 ## Premise
 
 - Read: the body of GitHub #275.
+- Read: PodUtils/podstat#4 (COORD-001 of podstat): podstat has `PodUtils/podstat:crates/podstat-sysinfo` (Netlink `RTM_GETLINK`, `RTM_GETADDR`, `RTM_GETROUTE`; `/proc/stat`, `/proc/schedstat` v15 to v17, PSI, `/proc/diskstats`, `statvfs`, the unmounted block devices, zswap, a `/dev/kmsg` watchdog). It is a candidate source of this crate: read it before the design. Not read: its code.
 - Not read: what `pod-hostprobe` already reads of the host (a part of the
   census can go there, the ruling "Shared code").
 
