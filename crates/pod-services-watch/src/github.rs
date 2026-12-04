@@ -29,10 +29,16 @@ async fn newest_of(net: &Net, repo: &str, prefix: &str) -> Result<(String, Strin
     let tagged =
         |r: &&serde_json::Value| r.get("tag_name").and_then(|t| t.as_str()).is_some_and(|t| t.starts_with(prefix));
     let draft = |r: &&serde_json::Value| r.get("draft").and_then(|d| d.as_bool()) == Some(true);
-    let published = |r: &&serde_json::Value| r.get("published_at").and_then(|t| t.as_str()).unwrap_or_default();
-    let release = list.as_array().into_iter().flatten().filter(|r| !draft(r)).filter(tagged).max_by_key(published);
+    let release =
+        list.as_array().into_iter().flatten().filter(|r| !draft(r)).filter(tagged).max_by_key(|r| published(r));
     let release = release.ok_or_else(|| Finding::failed(format!("{repo} has no release with a tag {prefix}*")))?;
     tag_and_day(release, repo)
+}
+
+/// The time of publication of a release (ISO 8601, so the text sorts); a
+/// draft has none.
+fn published(release: &serde_json::Value) -> &str {
+    release.get("published_at").and_then(|t| t.as_str()).unwrap_or_default()
 }
 
 fn tag_and_day(release: &serde_json::Value, repo: &str) -> Result<(String, String), Finding> {
