@@ -21,18 +21,21 @@
 //! carry that holds gives [`EVENT_WAIT`].
 
 use std::future::Future;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
 use pod_core::{Event, Events};
-use tokio::io::{AsyncRead, AsyncWrite, DuplexStream};
+use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::hold::Holds;
 use crate::legs::{self, Leases};
 use crate::net::Docs;
 use crate::person::{self, Pass};
 pub use crate::redeem::{BEARER_REFUSED, Credential, GRANT_REFUSED, Redeem, Redemption};
-use crate::{Ask, Binding, Error, Refusal, initiate_with, respond_with};
+use crate::{Ask, Binding, MAX_DATA, Refusal, respond_with};
+
+mod operator;
+pub use operator::{NO_NET, Operator, operator, operator_bound, operator_granted, operator_to, operator_told};
 use pod_identity::{Identity, PublicKey};
 
 tokio::task_local! {
@@ -59,7 +62,7 @@ pub fn binding() -> Option<Binding> {
 }
 
 /// Each direction of the pipe between the channel and the stream under it.
-const PIPE: usize = 256 * 1024;
+pub(crate) const PIPE: usize = 256 * 1024;
 /// The limit of a node's dial of its target, within the operator's wait for
 /// the verdict.
 pub const TARGET_WAIT: Duration = Duration::from_secs(20);
@@ -132,6 +135,11 @@ pub struct Node {
     /// The holds of the node's channels, which a handover asks; each clone,
     /// and each road of the node, shares them.
     pub holds: Arc<Holds>,
+    /// The most bytes of the application in one message that the node
+    /// seals ([`crate::Channel::chunked`]): [`MAX_DATA`] by default, and
+    /// `pod_session::SLOW_CHUNK` on a slow link. A handover keeps it: the
+    /// next binary's node applies its own ([`crate::hold::resume`]).
+    pub chunk: usize,
 }
 
 impl Node {
@@ -148,6 +156,7 @@ impl Node {
             gate: None,
             docs: None,
             holds: Arc::default(),
+            chunk: MAX_DATA,
         }
     }
 
@@ -311,7 +320,7 @@ where
     // A handover holds the carry between two messages, and takes the
     // channel and its target to the next binary.
     let hold = crate::hold::current();
-    let channel = channel.with_events(of_session(&node.events, peer)).at_node();
+    let channel = channel.with_events(of_session(&node.events, peer)).at_node().chunked(node.chunk);
     let carried = channel.carry_held(target, hold.as_deref(), crate::Start::default()).await;
     crate::hold::after(carried, hold.as_deref(), peer, lease, &*node.events).await;
 }
@@ -332,130 +341,4 @@ async fn person_of(
         Ok((pass, by)) => Ok((Some(pass), format!("{door} and {by}"))),
         Err(why) => Err(format!("refused the operator key {peer}{ask}, which {door} let through: {why}")),
     }
-}
-
-/// The operator's end of one session: `app` carries the session's bytes in
-/// plain, and the stream returned goes to the layer, or to the relay's leg.
-/// `check` judges the node's key before this end proves its own; its `Err`
-/// refuses the node. The future ends with the session, with the node's key.
-/// This end gives no document of the net.
-pub fn operator<A, C>(
-    app: A,
-    identity: Arc<Identity>,
-    check: C,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
-where
-    A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-    C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
-{
-    operator_to(app, identity, check, None)
-}
-
-/// [`operator`] to `route` of the node, when one is named: the word of a
-/// route, or of an exit's target ([`Ask::word`]).
-pub fn operator_to<A, C>(
-    app: A,
-    identity: Arc<Identity>,
-    check: C,
-    route: Option<String>,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
-where
-    A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-    C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
-{
-    operator_granted(app, identity, check, route, None)
-}
-
-/// [`operator_to`] with `grant`, a grant used once, in this end's proof: it
-/// goes only to a node whose key `check` let through.
-pub fn operator_granted<A, C>(
-    app: A,
-    identity: Arc<Identity>,
-    check: C,
-    route: Option<String>,
-    grant: Option<Vec<u8>>,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
-where
-    A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-    C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
-{
-    operator_told(app, identity, check, route, grant, None, |_| {})
-}
-
-/// What an operator hears, once, of a node that answered its offer of the
-/// net's document with a plain proof: such a node lets the operator in by
-/// its own door, so the session goes on, and this says so where else
-/// nothing would.
-pub const NO_NET: &str = "the node answered with no document of the net (it holds none, or it is of an older \
-                          release); the session goes on without it";
-
-/// [`operator_granted`], with `docs`, this end's documents of the net, and
-/// `told`, which hears each fact of the channel that ends nothing: once the
-/// node let this end in, [`NO_NET`], as an event of the kind
-/// [`EVENT_NO_NET`]; then each wait of the carry that holds, as an event of
-/// the kind [`EVENT_WAIT`].
-pub fn operator_told<A, C, T>(
-    app: A,
-    identity: Arc<Identity>,
-    check: C,
-    route: Option<String>,
-    grant: Option<Vec<u8>>,
-    docs: Option<Arc<dyn Docs>>,
-    told: T,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
-where
-    A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-    C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
-    T: FnMut(Event) + Send + 'static,
-{
-    operator_bound(app, identity, check, route, move |_, _| std::future::ready(grant), docs, told)
-}
-
-/// [`operator_told`], whose grant `mint` makes once `check` let the node's
-/// key through: it gets that key and the binding of the channel, and gives
-/// the grant, or none. It runs within the node's wait for this end's proof
-/// ([`crate::HANDSHAKE_LIMIT`]).
-pub fn operator_bound<A, C, M, G, T>(
-    app: A,
-    identity: Arc<Identity>,
-    check: C,
-    route: Option<String>,
-    mint: M,
-    docs: Option<Arc<dyn Docs>>,
-    told: T,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
-where
-    A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-    C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
-    M: FnOnce(PublicKey, Binding) -> G + Send + 'static,
-    G: Future<Output = Option<Vec<u8>>> + Send,
-    T: FnMut(Event) + Send + 'static,
-{
-    let (ours, theirs) = tokio::io::duplex(PIPE);
-    // Both ways of the carry share `told`, which can change its own state.
-    let told = Mutex::new(told);
-    let events: Arc<dyn Events> =
-        Arc::new(move |event: Event| (told.lock().unwrap_or_else(PoisonError::into_inner))(event));
-    let session = async move {
-        let offered = initiate_with(theirs, &identity, docs).await?;
-        let node = offered.peer();
-        if let Err(why) = check(&node) {
-            offered.reject().await;
-            return Err(Error::NodeKey(why));
-        }
-        let unanswered = offered.net_unanswered();
-        let grant = mint(node, offered.binding().clone()).await;
-        let channel = offered.accept_granted(route.as_deref(), grant.as_deref()).await?;
-        if unanswered {
-            events.event(Event::info(EVENT_NO_NET, NO_NET));
-        }
-        // The node's seed of the session's tokens of one leg, for the legs
-        // that resume it.
-        if let (Some(seed), Some(taker)) = (channel.leg_seed(), legs::current()) {
-            taker.give(seed);
-        }
-        channel.with_events(events).carry(app).await?;
-        Ok(node)
-    };
-    (ours, session)
 }

@@ -372,15 +372,13 @@ impl Client {
         };
         let outcome = match to.channel.end(&self.config.ctx.cache.places, to.name).map_err(Error::Key)? {
             Some((identity, check)) => {
-                let (cipher, session) = pod_e2e::ends::operator_told(
-                    bridged.stream,
-                    identity,
-                    check,
-                    None,
-                    None,
-                    self.config.docs.clone(),
-                    |_| {},
-                );
+                // The messages of the channel take the chunk of the frames.
+                let end = pod_e2e::ends::Operator {
+                    docs: self.config.docs.clone(),
+                    ..pod_e2e::ends::Operator::new(identity)
+                };
+                let (cipher, session) =
+                    end.chunked(to.limits.chunk).bound(bridged.stream, check, |_, _| std::future::ready(None), |_| {});
                 let (outcome, ended) =
                     runtime.block_on(async { tokio::join!(reverse::operator::run(&config, cipher), session) });
                 // A cut, or a failed stream, is the leg's to tell.

@@ -19,7 +19,7 @@ const PIPE: usize = 256 * 1024;
 
 /// The channel of the layer's session `id`, from `bytes` (its
 /// [`ChannelState`]), carried on above `target` with `node`'s events, its
-/// documents of the net, its holds and its tokens of one leg: the layer's
+/// documents of the net, its holds, its tokens of one leg and its chunk: the layer's
 /// end of its pipe, which the session's slot holds as its target. Bytes
 /// that this binary does not read are refused with why, and nothing starts.
 pub fn resume<T>(id: SessionId, bytes: &[u8], target: T, node: &Node) -> Result<DuplexStream, String>
@@ -36,7 +36,9 @@ where
             channel.set_net(docs, peer);
         }
     }
-    let channel = channel.with_events(crate::ends::of_session(&node.events, peer)).at_node();
+    // The chunk is the node's setting, not the channel's state: the next
+    // binary applies its own.
+    let channel = channel.with_events(crate::ends::of_session(&node.events, peer)).at_node().chunked(node.chunk);
     let lease = state.lease.map(|(seed, low)| node.leases.restore(seed, low));
     let ChannelState { out_ended, in_ended, unread, to_layer, .. } = state;
     let start = Start { out_ended, in_ended, unread, to_layer };
