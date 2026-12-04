@@ -7,6 +7,10 @@ fn service(id: &str) -> &'static Service {
     pod_services::get(id).unwrap_or_else(|| panic!("no service {id}"))
 }
 
+fn is_sha256(hex: &str) -> bool {
+    hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 /// The release of podos that holds the hypervisors and the kernels.
 const PODOS: &str = "podos-20261204-30d303b";
 
