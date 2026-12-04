@@ -312,3 +312,21 @@ async fn the_legs_of_one_start_share_one_discovery() {
     let events = seen.lock().unwrap();
     assert_eq!(events.iter().filter(|e| e.kind == "edge.discovery").count(), 2, "{events:?}");
 }
+
+/// The one discovery of a start begins with one Info event `tunnel.wait`
+/// that names the SRV record (PodUtils/podnet#887), before the events of
+/// its sources.
+#[tokio::test(start_paused = true)]
+async fn the_discovery_of_a_start_says_its_wait_in_the_events() {
+    let (host, seen, _) = crate::testing::silent_doh_host(1).await;
+    let discovery = Discovery::default();
+    discovery.edges(&host, IpVersionFilter::Auto).await.unwrap();
+    discovery.edges(&host, IpVersionFilter::V4Only).await.unwrap();
+    let events = seen.lock().unwrap();
+    let waits: Vec<&pod_core::Event> = events.iter().filter(|e| e.kind == "tunnel.wait").collect();
+    assert_eq!(waits.len(), 1, "{events:?}");
+    assert_eq!(waits[0].level, pod_core::Level::Info);
+    let srv = crate::edge_discovery::edge_srv();
+    assert_eq!(waits[0].text, format!("the start waits for the discovery of the edge addresses (SRV {srv})"));
+    assert_eq!(events[0].kind, "tunnel.wait", "{events:?}");
+}

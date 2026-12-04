@@ -187,6 +187,28 @@ fn quick_tunnel_standin_front_answers_530_for_an_unknown_host() {
     assert!(body.contains("1033"), "{body}");
 }
 
+/// Each step of a start begins with an Info event `tunnel.wait` that names
+/// its target (PodUtils/podnet#887): the quick tunnel from the service,
+/// then the leg and its edge address, before the registration.
+#[test]
+fn a_start_names_each_step_in_its_events() {
+    pod_testkit::need_loopback!();
+    let standin = Standin::start();
+    let (host, events) = standin.host(true, None);
+    let handle = standin.run(host, standin.config(Service::HelloWorld)).expect("the tunnel starts");
+    let seen: Vec<(pod_core::Level, &str, String)> =
+        events.lock().unwrap().iter().map(|e| (e.level, e.kind, e.text.clone())).collect();
+    let waits: Vec<&String> = seen.iter().filter(|(_, kind, _)| *kind == "tunnel.wait").map(|(_, _, t)| t).collect();
+    let provision = format!("the start waits for a quick tunnel from {}", standin.api_url);
+    let leg = format!("the edge leg http2 waits for the registration at {}", standin.edge_addr);
+    assert_eq!(waits, [&provision, &leg], "{seen:?}");
+    assert!(seen.iter().filter(|(_, kind, _)| *kind == "tunnel.wait").all(|(level, _, _)| *level == pod_core::Level::Info));
+    let at = |kind: &str| seen.iter().position(|(_, k, _)| *k == kind).unwrap_or(usize::MAX);
+    let leg_at = seen.iter().position(|(_, _, t)| *t == leg).unwrap();
+    assert!(leg_at < at("tunnel.registered"), "{seen:?}");
+    standin.block_on(handle.shutdown());
+}
+
 /// With UDP on and the protocol auto, the QUIC leg gets no answer (the
 /// stand-in listens on TCP only) and the HTTP/2 leg wins the race.
 #[test]

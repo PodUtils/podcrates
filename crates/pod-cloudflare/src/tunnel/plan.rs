@@ -13,6 +13,7 @@ pub(super) async fn resolve_credentials(
 ) -> Result<(rpc::TunnelAuth, Uuid, Option<String>)> {
     match credentials {
         Credentials::Quick => {
+            wait(host, format!("the start waits for a quick tunnel from {service_url}"));
             let tunnel = crate::quicktunnel::provision(
                 host,
                 service_url,
@@ -342,6 +343,23 @@ pub(super) fn probe_target(settings: &crate::Settings) -> std::net::SocketAddr {
 /// The relay of the leg `kind`: the relay of the host for the leg
 /// `http2+relay` alone, as podnet's `--transport relay`. Each other leg
 /// dials the edge with no relay.
+/// An Info event `tunnel.wait` at the start of a step of a start: a
+/// consumer can say what a slow start waits for (PodUtils/podnet#887).
+pub(super) fn wait(host: &Host, text: String) {
+    host.event(Event::info("tunnel.wait", text));
+}
+
+/// The event `tunnel.wait` of a leg that starts to register: the leg, the
+/// first edge address that it tries, and the way to the edge (`through`).
+pub(super) fn leg_waits(host: &Host, kind: LegKind, edges: &[edge::EdgeAddr], through: &str) {
+    let first = edges.first().map(|e| e.socket().to_string()).unwrap_or_default();
+    let more = match edges.len() {
+        0 | 1 => String::new(),
+        n => format!(" (and {} more addresses)", n - 1),
+    };
+    wait(host, format!("the edge leg {kind} waits for the registration at {first}{more}{through}"));
+}
+
 pub(super) fn relay_for(kind: LegKind, host: &Host) -> Result<Option<crate::host::EdgeRelay>> {
     match kind {
         LegKind::H2Relay => host.relay.clone().map(Some).or_fail(
@@ -381,6 +399,8 @@ impl Discovery {
         let found = self
             .0
             .get_or_init(|| async {
+                let srv = crate::edge_discovery::edge_srv();
+                wait(host, format!("the start waits for the discovery of the edge addresses (SRV {srv})"));
                 let found = crate::edge_discovery::discover(host, IpVersionFilter::Auto).await;
                 found.map_err(|e| (e.stage, e.class, e.chain()))
             })
