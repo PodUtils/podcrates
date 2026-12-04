@@ -216,7 +216,11 @@ Each brief carries these items:
    Work only there. Commit early and often on the local branch: a usage
    limit can stop the worker in the middle of a build. Do not use `git
    stash`. Do not commit on `main`, and do not push: the lead merges and
-   pushes.
+   pushes. A worker that continues a pushed branch starts from its remote
+   ref, not from `FETCH_HEAD`: `git fetch origin wip/NAME`, then `git
+   worktree add -b NAME .claude/worktrees/NAME origin/wip/NAME`. Each
+   worktree shares the one `FETCH_HEAD` of the repository, and the fetch of
+   another worker can replace it before the `worktree add`.
 4. Cargo: run each cargo command under the lock of the session
    (`flock -o SCRATCH/cargo.lock cargo ...`; `-o`: a process that a
    failed test leaves does not hold the lock), with `CARGO_BUILD_JOBS=4` and
