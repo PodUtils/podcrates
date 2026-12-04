@@ -141,24 +141,16 @@ pub fn class(f: &Failure) -> Class {
     f.class
 }
 
-/// A port of the loopback where nothing listens. A socket bound with no
-/// listen holds the port until the test binary ends: a connection to it is
-/// refused, and no listener of another test takes the port. A port freed
-/// at once can go to the edge of another test, whose other key sends the
-/// session into the read of the record again.
-///
-/// macOS gives no refusal for a port that a socket holds with no listen:
-/// the connection waits for its time limit. There the port is 1: a bind to
-/// port 0 never gives it, so no listener of a test can take it.
+/// A port of the loopback where nothing listens, held until the test binary
+/// ends: a connection to it is refused, and no listener of another test
+/// takes the port. A port freed at once can go to the edge of another test,
+/// whose other key sends the session into the read of the record again.
+/// `pod_testkit::refused` gives a port that refuses on each platform, macOS
+/// too (T-936).
 pub fn dead() -> SocketAddr {
-    if cfg!(target_os = "macos") {
-        return SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 1);
-    }
-    static HELD: Mutex<Vec<tokio::net::TcpSocket>> = Mutex::new(Vec::new());
-    let socket = tokio::net::TcpSocket::new_v4().unwrap();
-    socket.bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)).unwrap();
-    let addr = socket.local_addr().unwrap();
-    HELD.lock().unwrap_or_else(PoisonError::into_inner).push(socket);
+    static HELD: Mutex<Vec<pod_testkit::refused::Refused>> = Mutex::new(Vec::new());
+    let (held, addr) = pod_testkit::refused::refused();
+    HELD.lock().unwrap_or_else(PoisonError::into_inner).push(held);
     addr
 }
 
