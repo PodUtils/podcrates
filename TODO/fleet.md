@@ -11768,8 +11768,8 @@ The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a 
 
 ## Premise
 
-- Read: the ask.
-- Not read: `Pack` and the place of a tool in `crates/pod-release/src/tool.rs`.
+- Read: the ask (PodUtils/podvm#752, author COLLABORATOR); `crates/pod-release/src/tool.rs` (`Tool::check` refuses two assets of one architecture; the directory is `VERSION-SHA16` of the one asset; `install` makes `.STEM.new` and renames it to the directory) and `crates/pod-release/src/tool/unpack.rs` (`members` makes the new directory; a `Pack::File` asset is renamed into it).
+- Not measured: the three files of podvm itself; the tests use two small files of a stand-in on the loopback.
 
 ## Approach
 
@@ -11781,3 +11781,7 @@ The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a 
 ```sh
 cargo test -p pod-release --all-features tool
 ```
+
+## Done
+
+2026-12-04, commit (this one). A tool of several files is one `Asset` for each file, all of one architecture (`Tool::of_arch(arch)`, which replaces `Tool::for_arch`). Under the one lock of the tool, each asset in its order streams into its own partial file (`.VERSION-SHA16.part` of that asset, so a break resumes it) and unpacks into the one new directory; an archive that gave its members goes at once. The new directory takes its name after the last member is checked; any failure removes it, so no file of the bundle stays. The directory of several assets is `VERSION-SHA16` of the SHA-256 of their pins (each SHA-256 and a line feed, in their order); one asset keeps its name (call C1231). `Tool::check` refuses the same SHA-256 twice and a member name twice in the directory of one architecture. README: "A pinned tool". Tests (`src/tool/tests/files.rs`): `a_tool_of_two_files_lands_both_in_one_directory` (also the cached call and the repair of a changed second file), `a_bad_digest_of_the_second_file_leaves_no_partial_directory`, `the_files_of_one_architecture_have_no_repeat`. `cargo test -p pod-release --all-features` passes (104 in the library, 18 of `tool`); clippy and `cargo doc` are clean. The plant `release-t2326-files-placed-before-check` (each file goes into the directory of the store at once) fails `a_bad_digest_of_the_second_file_leaves_no_partial_directory`. The patch of the plant `release-tool-no-check-under-lock` (T-977) is made again for `fetch_any`.

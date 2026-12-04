@@ -1,8 +1,8 @@
 //! The pinned fetch of a static tool that a project runs (feature `fetch`):
 //! gVisor's `runsc` for podvm, a static `mkfs.erofs`, a static QEMU.
 //!
-//! The caller pins each part ([`Tool`]): for each architecture an
-//! [`Asset`] with its URLs (the publisher's release first, then a mirror
+//! The caller pins each part ([`Tool`]): for each architecture one
+//! [`Asset`] or more (the files of one bundle) with its URLs (the publisher's release first, then a mirror
 //! such as an asset of a release of PodUtils), its SHA-256 and its length,
 //! its form ([`Pack`]), and each [`Member`] that the store keeps, with its
 //! SHA-256. [`fetch`] gives the directory of the members:
@@ -20,8 +20,9 @@
 //!    partial file: the next URL, or the next call, resumes it with
 //!    `Range: bytes=N-`; a `200` starts it again.
 //! 4. Each member goes into a new directory with mode 0600; its SHA-256 is
-//!    checked before it gets mode 0755. The new directory then takes its
-//!    name with one rename. Another failure removes the partial file and
+//!    checked before it gets mode 0755. Each asset of the architecture
+//!    goes into the same new directory, in its order. The new directory
+//!    then takes its name with one rename, after the last member. Another failure removes the partial file and
 //!    the new directory: no executable file stays of a failed fetch.
 //!
 //! [`Installed::verify`] checks each member again: the check before each
@@ -123,6 +124,19 @@ impl Asset {
     /// the version and the first 16 digits of the SHA-256 of the asset.
     fn dir_name(&self, version: &str) -> String {
         format!("{version}-{}", &self.sha256[..16])
+    }
+}
+
+/// The name of the directory of `assets` in the store of their tool: the
+/// name of the one asset, else the version and the first 16 digits of the
+/// SHA-256 of their pins, one line each, in their order.
+fn dir_of(assets: &[&Asset], version: &str) -> String {
+    match assets {
+        [one] => one.dir_name(version),
+        _ => {
+            let pins: String = assets.iter().map(|a| format!("{}\n", a.sha256)).collect();
+            format!("{version}-{}", &crate::hex(&crate::sha256(pins.as_bytes()))[..16])
+        }
     }
 }
 
@@ -235,15 +249,17 @@ impl Tool {
         self
     }
 
-    /// The asset of `arch`.
-    pub fn for_arch(&self, arch: &str) -> Option<&Asset> {
-        self.assets.iter().find(|a| a.arch == arch)
+    /// The assets of `arch`, in their order: one directory holds the
+    /// members of each.
+    pub fn of_arch(&self, arch: &str) -> Vec<&Asset> {
+        self.assets.iter().filter(|a| a.arch == arch).collect()
     }
 
-    /// Each pin has its form: a plain name and version, one asset for each
-    /// architecture, URLs, a SHA-256 of 64 lowercase hex digits, plain
-    /// member paths with no repeat, and for [`Pack::File`] one member with
-    /// the SHA-256 of the asset.
+    /// Each pin has its form: a plain name and version, URLs, a SHA-256 of
+    /// 64 lowercase hex digits and no SHA-256 twice for one architecture,
+    /// plain member paths with no repeat in the directory of the
+    /// architecture, and for [`Pack::File`] one member with the SHA-256 of
+    /// the asset.
     pub fn check(&self) -> Result<(), Error> {
         let bad = |why: String| Err(Error::Config(format!("the pins of {}: {why}", self.name)));
         if !is_plain_path(&self.name) || self.name.contains('/') || self.name.starts_with('.') {
@@ -254,8 +270,9 @@ impl Tool {
         }
         for (i, asset) in self.assets.iter().enumerate() {
             let arch = &asset.arch;
-            if self.assets[..i].iter().any(|a| &a.arch == arch) {
-                return bad(format!("two assets for {arch}"));
+            let before: Vec<&Asset> = self.assets[..i].iter().filter(|a| &a.arch == arch).collect();
+            if before.iter().any(|a| a.sha256 == asset.sha256) {
+                return bad(format!("two assets for {arch} have the same SHA-256"));
             }
             if asset.urls.is_empty() {
                 return bad(format!("no URL for {arch}"));
@@ -276,7 +293,7 @@ impl Tool {
                 let under = |a: &str, b: &str| a.strip_prefix(b).is_some_and(|rest| rest.starts_with('/'));
                 let clash =
                     |o: &Member| o.path == member.path || under(&o.path, &member.path) || under(&member.path, &o.path);
-                if asset.members[..j].iter().any(clash) {
+                if asset.members[..j].iter().chain(before.iter().flat_map(|a| &a.members)).any(clash) {
                     return bad(format!("the member {} for {arch} is named twice or holds another", member.path));
                 }
             }
@@ -332,19 +349,22 @@ async fn fetch_any(
 ) -> Result<Installed, Error> {
     tool.check()?;
     let name = format!("{} {}", tool.name, tool.version);
-    let asset = tool
-        .for_arch(arch)
-        .ok_or_else(|| Error::Config(format!("{name}: no pinned asset for the architecture {arch}")))?;
+    let assets = tool.of_arch(arch);
+    if assets.is_empty() {
+        return Err(Error::Config(format!("{name}: no pinned asset for the architecture {arch}")));
+    }
+    let members: Vec<Member> = assets.iter().flat_map(|a| a.members.iter().cloned()).collect();
     let home = store.join(&tool.name);
-    let dir = home.join(asset.dir_name(&tool.version));
-    let installed = |how| Installed { dir: dir.clone(), how, name: name.clone(), members: asset.members.clone() };
-    if check_dir(&dir, &asset.members).is_ok() {
+    let stem = dir_of(&assets, &tool.version);
+    let dir = home.join(&stem);
+    let installed = |how| Installed { dir: dir.clone(), how, name: name.clone(), members: members.clone() };
+    if check_dir(&dir, &members).is_ok() {
         return Ok(installed(How::Cached));
     }
     std::fs::create_dir_all(&home).map_err(|e| Error::CantWrite(format!("{name}: {}: {e}", home.display())))?;
     let _lock =
         lock(&home.join(".lock"), limits.lock).await.map_err(|why| Error::CantWrite(format!("{name}: {why}")))?;
-    let how = match check_dir(&dir, &asset.members) {
+    let how = match check_dir(&dir, &members) {
         Ok(()) => return Ok(installed(How::Cached)),
         Err(_) if !dir.exists() => How::Fetched,
         Err(why) => {
@@ -352,30 +372,32 @@ async fn fetch_any(
             How::Repaired(why)
         }
     };
-    let stem = asset.dir_name(&tool.version);
-    let part = home.join(format!(".{stem}.part"));
+    let parts: Vec<PathBuf> =
+        assets.iter().map(|a| home.join(format!(".{}.part", a.dir_name(&tool.version)))).collect();
     let new = home.join(format!(".{stem}.new"));
-    let got = install(fetcher, asset, source, &part, &new, &dir, limits).await;
-    // A new directory that did not take its name goes in each case. The
+    let got = install(fetcher, &assets, source, &parts, &new, &dir, limits).await;
+    // A new directory that did not take its name goes in each case. A
     // partial file goes after a success, a refusal of the bytes or a full
     // disk; else it stays when a break left bytes for a resume. A failure
     // here hides no failure of the fetch.
-    let resumable = !matches!(got, Ok(()) | Err(Error::Refused(_) | Error::CantWrite(_)))
-        && std::fs::symlink_metadata(&part).is_ok_and(|m| m.is_file() && m.len() > 0);
-    if !resumable {
-        let _ = std::fs::remove_file(&part);
+    let keep = !matches!(got, Ok(()) | Err(Error::Refused(_) | Error::CantWrite(_)));
+    for part in &parts {
+        if !(keep && std::fs::symlink_metadata(part).is_ok_and(|m| m.is_file() && m.len() > 0)) {
+            let _ = std::fs::remove_file(part);
+        }
     }
     let _ = std::fs::remove_dir_all(&new);
     got.map_err(|e| prefix(&name, e))?;
     Ok(installed(how))
 }
 
-/// The steps 3 and 4 under the lock.
+/// The steps 3 and 4 under the lock: each asset, in its order, into the
+/// one new directory, which takes its name after the last member.
 async fn install(
     fetcher: &Fetcher,
-    asset: &Asset,
+    assets: &[&Asset],
     source: Option<&dyn Source>,
-    part: &Path,
+    parts: &[PathBuf],
     new: &Path,
     dir: &Path,
     limits: &Limits,
@@ -383,8 +405,13 @@ async fn install(
     // A rest of a fetch that stopped (a kill) before its cleanup. A partial
     // file stays: the download resumes it, and the pin checks its bytes.
     let _ = std::fs::remove_dir_all(new);
-    download::any(fetcher, asset, source, part, limits).await?;
-    unpack::members(asset, part, new, limits.unpacked)?;
+    std::fs::create_dir(new).map_err(|e| Error::CantWrite(format!("{}: {e}", new.display())))?;
+    for (asset, part) in assets.iter().zip(parts) {
+        download::any(fetcher, asset, source, part, limits).await?;
+        unpack::members(asset, part, new, limits.unpacked)?;
+        // An archive that gave its members is of no more use.
+        let _ = std::fs::remove_file(part);
+    }
     std::fs::rename(new, dir).map_err(|e| Error::CantWrite(format!("{}: {e}", dir.display())))
 }
 

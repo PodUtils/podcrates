@@ -228,7 +228,8 @@ let program = installed.path("runsc");
 // In a later run, with no fetch: installed.verify()? before the exec.
 ```
 
-- `Tool { name, version, assets }`, `Tool::check()` (the form of each
+- `Tool { name, version, assets }`, `Tool::of_arch(arch)` (the assets
+  of an architecture, in their order), `Tool::check()` (the form of each
   pin, before a request); `Asset { arch, urls, sha256, bytes, pack,
   members }`, `Asset::file(arch, url, sha256, bytes)` (the asset is its
   one member, named by the last part of the URL), `Asset::archive(..,
@@ -245,6 +246,16 @@ let program = installed.path("runsc");
   (call C1230). `Ok(false)` (no bytes) or `Err(why)` (the source failed)
   hands over to the URLs; when they fail too, the line names `why` first.
   A cached directory asks the source for nothing. The call is blocking.
+- A tool of several files (a kernel, an initramfs and a root archive):
+  one `Asset` for each file, all of one architecture. Each asset goes,
+  in its order, into the one new directory under the one lock; the
+  directory takes its name only after the last member is checked, so a
+  bad digest of a later file leaves no directory and no earlier file.
+  `Tool::check()` refuses the same SHA-256 twice and a member name twice
+  in the directory of one architecture. The directory of one asset is
+  `VERSION-SHA16` of the asset; of several, `VERSION-SHA16` of the
+  SHA-256 of their pins (each SHA-256 and a line feed, in their order;
+  call C1231).
 - `Limits { head, idle, lock, unpacked }`: the request and its head (60
   s), the wait for the next bytes (120 s), the wait for the lock of another
   caller (900 s), the bytes out of a decoder (4 GiB).
@@ -255,11 +266,13 @@ let program = installed.path("runsc");
 The store holds `NAME/VERSION-SHA16/` (the first 16 digits of the SHA-256
 of the asset) with the members at their paths, and `NAME/.lock`. A cached
 directory whose members hold their SHA-256 sends no request. Else, under
-the lock: the asset streams into `NAME/.VERSION-SHA16.part`, bounded by its
+the lock, for each asset in its order: the asset streams into
+`NAME/.VERSION-SHA16.part` (the SHA16 of that asset), bounded by its
 pinned length; its SHA-256 is checked before a byte is unpacked; each
 pinned member (a regular file of the archive, nothing else) goes into
 `NAME/.VERSION-SHA16.new` with mode 0600, and gets mode 0755 after the
-check of its SHA-256; one rename gives the directory its name. A break of
+check of its SHA-256. After the last asset, one rename gives the directory
+its name. A break of
 the transfer keeps the partial file: the next URL, or the next call,
 resumes it with `Range: bytes=N-` and hashes its old bytes first. A `206`
 must give the bytes from N to the pinned length, else it is refused; a

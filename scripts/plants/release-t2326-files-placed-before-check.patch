@@ -1,0 +1,11 @@
+diff --git a/crates/pod-release/src/tool.rs b/crates/pod-release/src/tool.rs
+--- a/crates/pod-release/src/tool.rs
++++ b/crates/pod-release/src/tool.rs
+@@ -405,6 +405,7 @@
+     // A rest of a fetch that stopped (a kill) before its cleanup. A partial
+     // file stays: the download resumes it, and the pin checks its bytes.
+     let _ = std::fs::remove_dir_all(new);
++    let new = dir;
+     std::fs::create_dir(new).map_err(|e| Error::CantWrite(format!("{}: {e}", new.display())))?;
+     for (asset, part) in assets.iter().zip(parts) {
+         download::any(fetcher, asset, source, part, limits).await?;
