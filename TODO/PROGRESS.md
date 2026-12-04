@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1332 entries: 222 open, 35 partial, 9 blocked, 1066 done.
+`TODO/INDEX.md` holds 1336 entries: 222 open, 35 partial, 9 blocked, 1070 done.
 
 ## State
 
@@ -12,8 +12,10 @@
 - `main` after the tag holds T-2180, T-2271 and T-2272. The next release
   is `v0.90.0`.
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
-  T-1654, T-1655; riscv64 meets its time limit: T-916,
-  T-938). Fixed on `main`, each waiting for its next run: `deny.yml`
+  T-1654, T-1655; the cross tests of riscv64, loongarch64 and ppc64le:
+  T-916, T-938). Fixed on `main`, each waiting for its next run:
+  `nightly.yml` on Windows and macOS (T-2372); `fuzz.yml` (T-2371);
+  `upstream.yml` (T-2370); `plants.yml` (T-2373); `deny.yml`
   (T-1657; the ignore of RUSTSEC-2026-0620 for 4.1.3 waits for T-1720);
   `upstream.yml` (T-1658, T-1659; the block of `pod-manual`: T-1750);
   `services.yml` (T-1660, T-1661; a TLS failure of the two Least Authority

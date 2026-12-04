@@ -64,6 +64,11 @@ pub fn check_direct_target(host: &str) -> Result<(), String> {
     }
 }
 
+/// The rule of [`check_node_name`] in the words of a refusal, after "is not
+/// a route" and its likes: one text, so that the words of each consumer
+/// and the rule agree.
+pub const NODE_NAME_RULE: &str = "lower-case letters, digits, '.', '-' and '_', not first '-' or '.'";
+
 /// The longest name that [`check_node_name`] takes, in bytes.
 pub const NODE_NAME_MOST: usize = 128;
 
@@ -234,5 +239,31 @@ mod tests {
         let cut = check_named(&long, "a label").unwrap_err();
         assert!(cut.starts_with(&format!("{:?}... is not a label: it has 129", "a".repeat(32))), "{cut}");
         assert_eq!(check_named("ok", "a label"), Ok(()));
+    }
+
+    /// The words of the rule agree with the check: each character that the
+    /// words name is taken, and a name that starts with a character that
+    /// the words refuse first is refused.
+    #[test]
+    fn the_words_of_the_rule_agree_with_the_check() {
+        assert!(NODE_NAME_RULE.starts_with("lower-case letters, digits"));
+        for c in ['.', '-', '_'] {
+            assert!(NODE_NAME_RULE.contains(&format!("'{c}'")), "{c}");
+            assert_eq!(check_node_name(&format!("a{c}b")), Ok(()), "{c}");
+        }
+        assert!(NODE_NAME_RULE.ends_with("not first '-' or '.'"));
+        for first in ['-', '.'] {
+            assert!(check_node_name(&format!("{first}a")).is_err(), "{first}");
+        }
+        assert_eq!(check_node_name("a9"), Ok(()));
+        assert!(check_node_name("A9").is_err());
+        // The words of each typed cause name the same characters.
+        let characters = NODE_NAME_RULE.split(", not first").next().unwrap_or_default();
+        assert!(CHARACTERS.contains(characters), "{CHARACTERS}");
+        assert!(matches!(check_node_name("A9"), Err(NameError::Upper('A'))));
+        for first in ['-', '.'] {
+            assert_eq!(check_node_name(&format!("{first}a")), Err(NameError::First(first)), "{first}");
+            assert!(NODE_NAME_RULE.contains(&format!("'{first}'")) && !FIRST.contains(&format!("'{first}'")));
+        }
     }
 }

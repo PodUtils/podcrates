@@ -22,7 +22,7 @@ this crate depends on no other pod crate.
 | `backoff` | `backoff(retry)`, `CONNECT_TIMEOUT` |
 | `clock` | `Clock` (the monotonic time and the wall clock, which a test can plant), `SystemClock`, `ManualClock`; the hint of a refused certificate, HTTP dates, the wait of a `Retry-After` (`retry_after_secs`, `retry_after`), `utc_minutes`, `rfc3339` |
 | `text` | `one_line`, `multi_line`: text of a peer, safe to print; `plain`, `io_words(&io::Error)`: the words of the system with no ` (os error N)`, for a line that a user reads (T-1421); `file_words(&path, &io::Error)`: "no such file", "the directory DIR does not exist", or `io_words`, for a file that a flag or a setting names (T-1517) |
-| `names` | the checks of a host, a target and a node name: `check_node_name` gives `NameError` (`Empty`, `Long(n)`, `First(c)`, `Upper(c)`, `Char(c)`; its `Display` is the cause as a clause), `check_named(name, what)` the refusal as a sentence, `NODE_NAME_MOST` |
+| `names` | the checks of a host, a target and a node name: `check_node_name` gives `NameError` (`Empty`, `Long(n)`, `First(c)`, `Upper(c)`, `Char(c)`; its `Display` is the cause as a clause), `check_named(name, what)` the refusal as a sentence, `NODE_NAME_MOST`, `NODE_NAME_RULE` (the rule in words) |
 | `number` | `Rule` (`new`, `needs`), `Kind` (`Whole`, `Bytes`, `Milli`), `Edge` (`Bad`, `Low`, `High`), `parse`, `line`, `check`, `value`, `show`: one bounded parser of a number that a flag or a variable takes, with no sign, space or exponent, no wrap and no clamp, and one refusal line that names the flag, the range and the value (T-1673) |
 | `sockopt` | `shut_needs_no_limit`: the `EINVAL` of a socket option on a socket that the peer shut (macOS) is no failure, as a read of it cannot wait |
 
