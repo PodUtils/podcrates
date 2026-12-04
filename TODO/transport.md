@@ -9838,7 +9838,7 @@ A public server (Cloudflare) publishes an ECH configuration with a post-quantum 
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9854,10 +9854,18 @@ A public server (Cloudflare) publishes an ECH configuration with a post-quantum 
 1. A quoted address (`name "ADDRESS"`) is replaced as a whole, with no quotes: `for the address of the resolver`; an address that is not quoted is replaced as today.
 2. Tests: the TLS line of a DoT resolver and a plain line; a plant that keeps the old replace.
 
-State of the work: The replace of a quoted address is in the code (commit fab73f66) with the test `without_address_takes_a_quoted_name_as_a_whole`; plant `dns-quoted-address-in-the-name`. Left: run the Prove and the plant, then write Done.
-
 ## Prove
 
 ```sh
 cargo test -p pod-dns --all-features without_address
 ```
+
+## Done
+
+2026-12-04, commits fab73f66 and 6d116e4b (branch `w-lines`).
+`without_address` replaces a quoted address (`name "A"`) as a whole, so
+the TLS line says "not valid for the address of the resolver" with no
+quotes. Test `lookup::tests::without_address_takes_a_quoted_name_as_a_whole`;
+plant `dns-quoted-address-in-the-name` caught.
+`cargo test -p pod-dns --all-features without_address`: 1 passed.
+

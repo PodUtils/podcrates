@@ -15439,7 +15439,7 @@ for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_se
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15455,13 +15455,22 @@ for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_se
 1. The line uses `plain(&one_line(..))`, as the other lines of the crate. Search for each other `one_line` of an `io::Error` in the crate and do the same.
 2. Tests: the line of a refused connect has no "os error"; a plant that removes `plain`.
 
-State of the work: `plain` is in the line of a failed connect (`node::unreached`), the line of a link that ended, and the cause of a member's ask (commit fab73f66); test `the_lines_of_the_node_say_no_os_error`, plant `relay-node-line-keeps-os-error`. Left: run the Prove and the plant, then write Done.
-
 ## Prove
 
 ```sh
 cargo test -p pod-relay --all-features os_error
 ```
+
+## Done
+
+2026-12-04, commits fab73f66 and 6d116e4b (branch `w-lines`).
+The node's lines of a failed connect (`node::unreached`) and of a link that
+ended use `pod_core::text::plain`, so no line says "(os error N)". Test
+`reverse::node::tests::the_lines_of_the_node_say_no_os_error`; plant
+`relay-node-line-keeps-os-error` caught. The plants
+`relay-layer-way-refusal-ignored` and `relay-node-ended-connects-again`
+(their patches changed) are caught too.
+`cargo test -p pod-relay --all-features os_error`: 1 passed.
 
 # T-2347: `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4)
 
@@ -15470,7 +15479,7 @@ cargo test -p pod-relay --all-features os_error
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15486,13 +15495,22 @@ cargo test -p pod-relay --all-features os_error
 1. Each attempt of `Failure` has a flag `noted` (set when a note said it), and `Failure::lines_unsaid()` gives the lines of the attempts that no note said. The note of an unresolved host names its kinds, as the line does.
 2. Tests: two hosts that fail with notes: `lines_unsaid` is empty and `lines` keeps both; a host with no note stays in `lines_unsaid`. A plant that does not set the flag.
 
-State of the work: `Failure::attempts` is `Vec<Tried>` with `noted`, and `Failure::lines_unsaid` (commit fab73f66, call C1301); tests `an_attempt_that_a_note_said_is_noted` (tests/forward_plain.rs) and `a_noted_attempt_keeps_its_hints`, plant `relay-open-noted-not-set`. Left: run the Prove (feature plain-ws) and the plant, then write Done.
-
 ## Prove
 
 ```sh
 cargo test -p pod-relay --all-features noted
 ```
+
+## Done
+
+2026-12-04, commits fab73f66, 6d116e4b, b132e77c and 42ac7d68 (branch `w-lines`).
+`Failure::attempts` is `Vec<Tried>` with the flag `noted`, and
+`Failure::lines_unsaid` gives the lines of the attempts that no note said.
+Tests `an_attempt_that_a_note_said_is_noted` (`tests/forward_plain.rs`) and
+`open::tests::a_noted_attempt_keeps_its_hints`; plant
+`relay-open-noted-not-set` caught. The merge with `main` needed `Tried` in
+the test of `tls_cause` and in the tests of the forward layer.
+`cargo test -p pod-relay --all-features noted`: 2 passed.
 
 # T-2371: `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`)
 

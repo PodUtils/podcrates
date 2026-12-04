@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1338 entries: 224 open, 35 partial, 9 blocked, 1070 done.**
+**1338 entries: 220 open, 35 partial, 9 blocked, 1074 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 300 | 323 |
-| P2 | 103 | 11 | 6 | 565 | 685 |
+| P2 | 99 | 11 | 6 | 569 | 685 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 224 | 35 | 9 | 1070 | 1338 |
+| **All** | 220 | 35 | 9 | 1074 | 1338 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1375,10 +1375,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2341](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
 | [T-2342](roads.md) | P3 | S | M4 | chore | open | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
 | [T-2343](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887) |
-| [T-2344](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: `names::check_node_name` gives a typed cause, says the cause of the first character, and does not say "the relay takes" for a local label (PodUtils/podssh#389, ask 1) |
-| [T-2345](transport.md) | P2 | S | M1 | defect | open | `pod-dns`: `without_address` puts its placeholder inside a quoted name of the TLS library (PodUtils/podssh#389, ask 2) |
-| [T-2346](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3) |
-| [T-2347](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4) |
+| [T-2344](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: `names::check_node_name` gives a typed cause, says the cause of the first character, and does not say "the relay takes" for a local label (PodUtils/podssh#389, ask 1) |
+| [T-2345](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: `without_address` puts its placeholder inside a quoted name of the TLS library (PodUtils/podssh#389, ask 2) |
+| [T-2346](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3) |
+| [T-2347](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4) |
 | [T-2348](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: an RDP readiness check (an X.224 Connection Request and its Confirm, with a deadline) (PodUtils/podvm#755, ask 1) |
 | [T-2349](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: `plan` gives the TCG lines (`tb-size`, the RAM floor) to a Windows guest, and passes `-vnc` only where the emulator lists it (PodUtils/podvm#755, ask 2) |
 | [T-2370](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` is red: the sources of `pod-core`, `pod-gotmpl`, `pod-guest` and `pod-services` changed in podssh and podvm |
