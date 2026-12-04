@@ -37,7 +37,7 @@ use crate::context::Context;
 use crate::failover::Mode;
 use crate::http_road::client::{self as road, Road, Target};
 use crate::http_road::{Form, Tuning};
-use crate::open::{self, Failure, OpenError, Request, Tried};
+use crate::open::{self, Failure, OpenError, Request};
 use crate::relay::{Relay, RelayList};
 use crate::token::{self, MintContext, Origin};
 
@@ -394,6 +394,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::open::Tried;
     use crate::token::Origin;
 
     fn failed(error: ConnectError) -> Missed {

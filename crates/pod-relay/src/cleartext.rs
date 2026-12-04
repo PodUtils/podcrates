@@ -326,8 +326,8 @@ mod tests {
         // says it (PodUtils/podssh#315).
         assert_eq!(tls_cause(default, &attempts), "a certificate that no trusted CA signed");
         assert!(tls_cause("b.example", &attempts).contains("reset"), "{}", tls_cause("b.example", &attempts));
-        let named = vec![(
-            "other.test".to_string(),
+        let named = vec![Tried::unnoted(
+            "other.test",
             connect(ConnectError::Tls(
                 "invalid peer certificate: certificate not valid for name \"other.test\"; certificate is only \
                  valid for DnsName(\"listed.test\")"

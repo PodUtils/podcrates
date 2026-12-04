@@ -16,7 +16,7 @@ use zeroize::Zeroizing;
 
 use crate::cache::{self, Cache, MIN_REMAINING_MS, valid_token};
 use crate::context::Context;
-use crate::relay::{Relay, check_node_name, parse_relay};
+use crate::relay::{Relay, check_named, check_node_name, parse_relay};
 use crate::token::relay_name;
 
 /// Why a pairing call failed.
