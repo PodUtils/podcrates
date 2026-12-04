@@ -1,10 +1,10 @@
 diff --git a/crates/pod-derp/src/far.rs b/crates/pod-derp/src/far.rs
-index 865ac73..ff8ab42 100644
+index 280f85fe..2f80c0d3 100644
 --- a/crates/pod-derp/src/far.rs
 +++ b/crates/pod-derp/src/far.rs
-@@ -150,9 +150,8 @@ where
-                 let at_proxy = super::servers::at_proxy(&why);
-                 let why = without_server(server, &why.to_string());
+@@ -152,9 +152,8 @@ where
+                 // says why it failed (PodUtils/podnet#883).
+                 let why = without_server(server, &why.chain());
                  let why = format!("{server} answered its probe, then its handshake failed: {why}");
 -                if misses.add(server, Unanswered { why, at_proxy }, left) {
 -                    break;
