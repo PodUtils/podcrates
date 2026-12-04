@@ -33,6 +33,7 @@ fn plan(tmpfs: Vec<TmpfsMount>, volumes: Vec<VolumeBind>) -> Plan {
         read_only_root: false,
         qemu: None,
         pts: crate::PtsSource::New,
+        umask: None,
     }
 }
 

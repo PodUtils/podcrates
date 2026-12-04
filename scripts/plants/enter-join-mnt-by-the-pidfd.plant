@@ -1,0 +1,6 @@
+# pod-enter: a join with a descriptor of the mount namespace of the run joins the mounts by the pidfd after the caller joined the user namespace of the run, so the kernel refuses it with EPERM where the init is not dumpable; the test of the join by the descriptor must fail (T-2270).
+ENTRY=T-2270
+GROUP=confine
+EXPECT='test a_join_by_a_descriptor_of_the_mount_namespace_after_the_user_namespace \.\.\. FAILED'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800

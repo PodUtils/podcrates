@@ -103,8 +103,9 @@ pub use ns_dev_bind::{
     skipped_line as ns_dev_skipped_line,
 };
 pub use ns_join::{
-    Member, NS_JOIN_OWNER_STEP, NS_JOIN_PID_STEP, NS_JOIN_USER_PID_STEP, NS_JOIN_USER_STEP, fdinfo_pid, ids_of,
-    joinable, mount_owner, other_namespace, other_user_namespace,
+    Member, NS_JOIN_MNT_STEP, NS_JOIN_OWNER_STEP, NS_JOIN_PID_ONLY_STEP, NS_JOIN_PID_STEP, NS_JOIN_USER_PID_STEP,
+    NS_JOIN_USER_STEP, fdinfo_pid, ids_of, joinable, mount_ns, mount_owner, other_namespace, other_user_namespace,
+    spawn_joined_mount_ns,
 };
 pub use ns_layer::{NS_LAYER_LOWER_STEP, NS_LAYER_MOUNT_STEP, NS_LAYER_OVERLAP_STEP, mount_step as layer_mount_step};
 pub use ns_lock::{NS_LOCK_PROC_STEP, NS_LOCK_USER_STEP, NS_NESTED_NS_STEP};

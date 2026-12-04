@@ -19533,7 +19533,7 @@ cargo test -p pod-hostprobe --all-features dispatch
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19555,6 +19555,54 @@ A `setns(pidfd, CLONE_NEWNS)` after the join of the user namespace of a run fail
 ```sh
 cargo test -p pod-enter --all-features ns_join
 ```
+
+## Correction
+
+2026-12-03. The order of the joins in `pod-enter` (`Join::enter`): not
+dumpable, the owner of the mounts where it is another user namespace
+(`mount_owner`), then one call `setns(pidfd, CLONE_NEWUSER | CLONE_NEWNS
+[| CLONE_NEWPID])`. That one call checks the right to trace with the
+credentials from before it, so `pod-enter` alone does not meet `EPERM`: a
+caller that can trace the init joins it, and one that cannot joins the
+payload (`joinable`). The `EPERM` comes where the caller joined the user
+namespace of the run itself first (podvm's `join_if`, then
+`spawn_joined`: `setns(pidfd, CLONE_NEWNS)` alone). podvm's
+`PodUtils/podvm:crates/podvm/src/userns/join.rs` (`mount_ns(pid, pidfd)`,
+`JOIN_MNT`) was read through a shallow clone: it opens the descriptor
+before its own join, and uses it only in `cp`
+(`PodUtils/podvm:crates/podvm/src/lifecycle/cp_join.rs`), not for `exec`.
+
+## Done
+
+2026-12-03. Commit `f6aa12d5` (the code, the tests, the plant, the documents
+and this record).
+
+- `crates/pod-enter/src/ns_join.rs`: `mount_ns(pidfd)` (public) opens
+  `/proc/PID/ns/mnt` of the process of the pidfd and reads the pid of the
+  pidfd again after the open; `mount_owner` uses it.
+  `spawn_joined_mount_ns(root, plan, pidfd, mount_ns, err)` (public; the
+  body of `spawn_joined_root`, which calls it with `None`) gives the
+  descriptor to `Join::mnt`. Where the child has no user namespace to join,
+  `Join::enter` joins the mounts by the descriptor (`NS_JOIN_MNT_STEP` 64)
+  and the PID namespace by the pidfd (`NS_JOIN_PID_ONLY_STEP` 65); with
+  one, the one call stays (call C1205).
+- Tests: `ns_join::tests::a_descriptor_of_the_mounts_joins_where_no_user_namespace_is_to_join`
+  (the steps, and the choice of the call); the userns rung
+  `tests/userns/mount_ns.rs`
+  (`a_join_by_a_descriptor_of_the_mount_namespace_after_the_user_namespace`,
+  as root; `scripts/ci/root-enter-confine-tests.sh` runs it): a process
+  that is not dumpable in a user namespace and a mount namespace of its
+  own, and the test again in its user namespace. There the join by the
+  pidfd alone falls back with `EPERM`, and the join by the descriptor sees
+  the bind of the process. Passed here as root with a static busybox
+  (`cargo test -p pod-enter --all-features`: 405 passed, 0 failed). The
+  old code has no `mount_ns` and no `spawn_joined_mount_ns`: the test does
+  not build there.
+- The plant `enter-join-mnt-by-the-pidfd` (the child joins by the pidfd
+  with a descriptor): the test fails with "the join by the descriptor"
+  (run here by hand on the test binary).
+- `crates/pod-enter/README.md`: the bullet of the join by a descriptor, the
+  row of the API, and the test.
 
 # T-2271: `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2)
 
@@ -19620,7 +19668,7 @@ cargo test -p pod-core --all-features owner
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19641,6 +19689,30 @@ docker gives a payload the umask 0022. podvm sets 0022 in its own process before
 ```sh
 cargo test -p pod-enter --all-features umask
 ```
+
+## Done
+
+2026-12-03. Commit `f6aa12d5` (the code, the tests, the plant, the documents
+and this record).
+
+- The child of each entry sets the mask in `launch::spawn_with` after the
+  title of the init (after the mounts, the root change and the working
+  directory) and before the rules, the limits and the `execve`. The
+  `Plan` field is `umask: Option<u32>` (`crates/pod-enter/src/plan.rs`);
+  `None` keeps the mask of the caller.
+- Test: `tests/userns/umask.rs` (`the_payload_gets_the_umask_of_the_plan`,
+  as root and as uid 65534): the payload reads 0022 and 0077 of the plan
+  and the mask of the caller with none, and the working directory that
+  the child makes under `/tmp` has the mode of the mask of the caller; as
+  root the chroot rung gives the mask too. Passed here as root with a
+  static busybox (`cargo test -p pod-enter --all-features`: 405 passed,
+  0 failed). The old code has no field `umask`: the test does not
+  build there.
+- The plant `enter-umask-before-the-setup` (the mask before the setup):
+  the test fails with "the mask Some(63)" (run here by hand on the test
+  binary).
+- `crates/pod-enter/README.md`: the field in the row of `Plan`, and the
+  test.
 
 # T-2320: `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1)
 
