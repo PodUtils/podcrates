@@ -293,3 +293,16 @@ fn exact_name_is_one_to_one() {
     assert_ne!(exact_name("[::1]:8443"), exact_name("___1__8443"));
     assert_eq!(exact_name("../x"), ".._2fx", "no path separator");
 }
+
+/// The home of a uid's entry in this host's user database: a uid with no
+/// entry gives none, and root's entry, where the file has one, is the one of
+/// the file (PodUtils/podvm#742).
+#[cfg(all(unix, not(target_os = "macos")))]
+#[test]
+fn the_home_of_a_uid_comes_from_the_user_database_of_the_host() {
+    use pod_core::files::{entry_home, passwd_home};
+    // Far above each range of uids that a system gives, and not -1 or -2.
+    assert_eq!(entry_home(4_000_000_123), None, "a uid with no entry");
+    let text = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
+    assert_eq!(entry_home(0), passwd_home(&text, 0), "root's entry");
+}
