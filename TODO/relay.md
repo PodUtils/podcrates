@@ -2120,7 +2120,7 @@ cargo test -p pod-netstack --lib link
 **Source:** T-024 (a run of `sh scripts/agent/check.sh`).
 **Category:** defect
 **Milestone:** M2
-**Priority:** P2
+**Priority:** P1
 **Effort:** S
 **Status:** open
 
@@ -2151,6 +2151,7 @@ defect of the test or of the code (`docs/development.md`).
 - Read: the far end stops the old link when a resume of the session
   comes (`Keeper::take`), with no `RETIRE` and no linger; the client
   sends the offsets of a move only after its old link stopped.
+- Measured on 2026-12-04: the check of `052e9ff6` (`scripts/agent/check.sh`) failed one time on it (`[Lost { why: "the link ended with no word from the far end" }, Resumed { resent: 294912, after: 439.059µs }]`); then 0 failures in 30 runs of the binary alone and 40 runs beside six busy loops. It stops a check of `main` at random, so its priority is P1.
 - Not measured: the order of the end of the old link and the far end's
   word at a move under load.
 
