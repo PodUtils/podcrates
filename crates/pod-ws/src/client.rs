@@ -31,6 +31,8 @@ pub use upgrade::{upgrade, upgrade_answering, upgrade_carrying, upgrade_with};
 mod cut_tests;
 #[cfg(test)]
 mod ended_tests;
+#[cfg(test)]
+mod roots_tests;
 
 /// Default bound on connecting: proxy exchange, TCP, TLS and the upgrade.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -130,8 +132,11 @@ pub fn relay_knobs_only(query: &str) -> bool {
 /// Why [`connect`] failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectError {
-    /// The configuration or the trust store is unusable.
+    /// The configuration or the request is unusable.
     Config(String),
+    /// The TLS configuration of the trust does not load: a roots file that
+    /// cannot be read or holds no certificate, as `pod-tls` names it.
+    Roots(pod_tls::Error),
     /// The TCP connection (direct or through the proxy) could not be opened.
     Dial(DialError),
     /// The TLS handshake failed: certificate, hostname or protocol, or the
@@ -158,6 +163,8 @@ impl std::fmt::Display for ConnectError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ConnectError::Config(why) => write!(f, "{why}"),
+            ConnectError::Roots(e @ (pod_tls::Error::Bundle { .. } | pod_tls::Error::Config(_))) => write!(f, "{e}"),
+            ConnectError::Roots(e) => write!(f, "TLS configuration: {e}"),
             ConnectError::Dial(e) => write!(f, "{e}"),
             ConnectError::Tls(why) => write!(f, "TLS with the relay failed: {why}"),
             ConnectError::Timeout { step, after } => {
@@ -181,6 +188,7 @@ impl std::error::Error for ConnectError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             ConnectError::Dial(e) => Some(e),
+            ConnectError::Roots(e) => Some(e),
             _ => None,
         }
     }
@@ -202,6 +210,7 @@ impl ConnectError {
     pub fn stage_and_class(&self) -> (Stage, Class) {
         match self {
             ConnectError::Config(_) => (Stage::WebSocket, Class::Config),
+            ConnectError::Roots(_) => (Stage::Tls, Class::Config),
             ConnectError::Dial(e) => e.stage_and_class(),
             ConnectError::Tls(failure) if failure.cut.is_some() => (Stage::Network, Class::Unavailable),
             ConnectError::Tls(_) => (Stage::Tls, Class::Refused),

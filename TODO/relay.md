@@ -15362,7 +15362,7 @@ of podssh with the chunk.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15383,6 +15383,10 @@ of podssh with the chunk.
 ```sh
 cargo test -p pod-offline --all-features spool
 ```
+
+## Done
+
+2026-12-04, commit 651a337: `Spool::existing(dir)` in `crates/pod-offline/src/spool.rs` takes a spool for a reader and makes nothing. A missing directory (also a path under a file) is `Error::SpoolMissing` (`spool-missing`), a path that is not a directory is `Error::SpoolNotDirectory` (`spool-not-directory`), and a directory that cannot be read is `Error::SpoolUnreadable` (`spool-unreadable`, with the error of I/O as its source). `Spool::open` stays the constructor of a writer. Tests: `tests/spool.rs` (`a_reader_of_a_missing_spool_makes_nothing_and_names_it_missing`, `a_reader_of_a_file_names_the_spool_not_a_directory`, `a_reader_of_a_spool_with_no_read_right_names_it_unreadable`, `a_reader_takes_a_spool_that_exists`) and the unit test `spool::tests::a_reader_that_cannot_list_the_directory_is_spool_unreadable`. They do not build on the code before the fix (no `Spool::existing`). The test of no read right skips as root; the unit test covers the class. `cargo test -p pod-offline --all-features`: 76 passed, 0 failed; clippy and `cargo doc` with `-Dwarnings` pass. Plant `offline-spool-reader-makes-the-directory` (the reader makes the directory) is caught (run by hand). The README of the crate names the reader and its three errors. podnet removes `existing_spool` and maps the three errors (exit 66 for each, as its stopgap).
 
 # T-2280: `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load
 

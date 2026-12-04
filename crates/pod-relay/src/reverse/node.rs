@@ -349,6 +349,7 @@ where
                 ConnectError::Config(why)
                 | ConnectError::Dial(DialError::BadProxy(why) | DialError::InvalidTarget(why)),
             ) => return Exit::Unusable(why),
+            Err(e @ ConnectError::Roots(_)) => return Exit::Unusable(e.to_string()),
             Err(ConnectError::Refused { status: 409, .. }) => {
                 let (left, why) = match lost {
                     Some(at) => {

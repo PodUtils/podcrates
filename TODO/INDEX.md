@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1341 entries: 210 open, 35 partial, 9 blocked, 1087 done.**
+**1341 entries: 207 open, 35 partial, 9 blocked, 1090 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 301 | 324 |
-| P2 | 89 | 11 | 6 | 581 | 687 |
+| P2 | 86 | 11 | 6 | 584 | 687 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 210 | 35 | 9 | 1087 | 1341 |
+| **All** | 207 | 35 | 9 | 1090 | 1341 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1368,11 +1368,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2324](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3) |
 | [T-2325](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `tool::fetch` takes the bytes of an asset from a source of the caller before the URLs (PodUtils/podvm#752, ask 1) |
 | [T-2326](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2) |
-| [T-2327](roads.md) | P2 | S | M4 | defect | open | `pod-proxy`, `pod-egress`: a failure of `Dial::dial` from a `DialError` has the text "opening the connection" alone, so a consumer that shows the text loses the words of the dial (PodUtils/podnet#883, ask 1) |
+| [T-2327](roads.md) | P2 | S | M4 | defect | done | `pod-proxy`, `pod-egress`: a failure of `Dial::dial` from a `DialError` has the text "opening the connection" alone, so a consumer that shows the text loses the words of the dial (PodUtils/podnet#883, ask 1) |
 | [T-2328](roads.md) | P3 | S | M4 | defect | open | `pod-derp`: `far::home` records a miss with `why.to_string()`, so the cause of a miss is lost (PodUtils/podnet#883, ask 2) |
 | [T-2329](services.md) | P3 | S | M5 | feature | open | `pod-services`: a DoT endpoint (`tls`, port 853) of `cloudflare-dns` (PodUtils/podnet#883, ask 3) |
-| [T-2340](relay.md) | P2 | S | M2 | defect | open | `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884) |
-| [T-2341](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
+| [T-2340](relay.md) | P2 | S | M2 | defect | done | `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884) |
+| [T-2341](roads.md) | P2 | S | M4 | defect | done | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
 | [T-2342](roads.md) | P3 | S | M4 | chore | open | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
 | [T-2343](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887) |
 | [T-2344](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: `names::check_node_name` gives a typed cause, says the cause of the first character, and does not say "the relay takes" for a local label (PodUtils/podssh#389, ask 1) |

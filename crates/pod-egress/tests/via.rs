@@ -259,7 +259,7 @@ async fn a_refusal_an_unreachable_target_and_another_name_fail_with_their_words(
 
 /// The client is a dialer: a dial of a target is a tunnel to it, which the
 /// far end names; a refusal is a failure of the proxy's stage, of the class
-/// refused, in the proxy's words.
+/// refused, in the proxy's words, which the chain of the failure says.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_client_is_a_dialer_and_a_refusal_is_a_typed_failure() {
     pod_testkit::need_loopback!();
@@ -288,5 +288,16 @@ async fn the_client_is_a_dialer_and_a_refusal_is_a_typed_failure() {
     let failure = (&refusing as &dyn pod_core::Dial).dial(&target, deadline).await.expect_err("a refusal");
     assert_eq!((failure.stage, failure.class), (pod_core::Stage::Proxy, pod_core::Class::Refused), "{failure}");
     assert!(failure.chain().contains(&format!("refused CONNECT 127.0.0.1:{aim}: 403")), "{failure}");
+    // A 407 through the dialer: the line of a consumer, `chain`, says the
+    // words of the dial once; the text is the step (PodUtils/podnet#883).
+    let without = client(port, &root, Offer::Both, false, ProxyChoice::Direct);
+    let deadline = tokio::time::Instant::now() + LIMIT;
+    let failure = (&without as &dyn pod_core::Dial).dial(&target, deadline).await.expect_err("a 407");
+    assert_eq!(failure.text(), "opening the connection");
+    let line = failure.chain();
+    let words = format!("the proxy https://{NAME}:{port} refused CONNECT 127.0.0.1:{aim}: 407 Proxy");
+    assert!(line.starts_with(&format!("opening the connection: {words}")), "{line}");
+    assert_eq!(line.matches(&words).count(), 1, "{line}");
+    assert_eq!(pod_core::failure::joined(&failure), line);
     let _ = std::fs::remove_dir_all(root.parent().unwrap());
 }

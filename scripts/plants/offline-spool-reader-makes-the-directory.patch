@@ -1,0 +1,11 @@
+diff --git a/crates/pod-offline/src/spool.rs b/crates/pod-offline/src/spool.rs
+--- a/crates/pod-offline/src/spool.rs
++++ b/crates/pod-offline/src/spool.rs
+@@ -80,6 +80,7 @@ impl Spool {
+     /// directory that cannot be read is [`crate::Error::SpoolUnreadable`].
+     pub fn existing(dir: impl Into<PathBuf>) -> Result<Spool, crate::Error> {
+         let dir = dir.into();
++        fs::create_dir_all(&dir).map_err(|e| crate::Error::file(&dir, e))?;
+         match fs::metadata(&dir) {
+             Ok(meta) if meta.is_dir() => {}
+             Ok(_) => return Err(crate::Error::SpoolNotDirectory { path: dir }),

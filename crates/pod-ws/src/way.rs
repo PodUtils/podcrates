@@ -53,7 +53,7 @@ impl std::fmt::Debug for Way {
 impl Way {
     /// A way through `dial`, with the TLS of `tls`, that names itself
     /// `user_agent`. With the feature `ech`, a name's record is not read
-    /// until [`Way::with_records`] gives a reader.
+    /// until `Way::with_records` gives a reader.
     pub fn new(tls: Arc<Context>, dial: Arc<dyn Dial>, user_agent: impl Into<String>) -> Way {
         Way {
             tls,
@@ -116,7 +116,7 @@ impl Way {
         alpn: &[&[u8]],
     ) -> Result<(RelayStream, Option<SocketAddr>), ConnectError> {
         // The configuration and the name are checked before anything connects.
-        self.tls.config_for(trust).map_err(|e| ConnectError::Config(WsErrorText::of(e)))?;
+        self.tls.config_for(trust).map_err(ConnectError::Roots)?;
         rustls_pki_types::ServerName::try_from(server_name.to_string())
             .map_err(|e| ConnectError::Config(format!("{server_name:?} is not a valid server name: {e}")))?;
         self.open_checked(host, port, server_name, trust, limit, alpn).await
@@ -159,7 +159,7 @@ impl Way {
         }
         // A copy of the kept configuration with this road's protocols: the
         // same verifier and the same cache of sessions.
-        let kept = self.tls.config_for(trust).map_err(|e| ConnectError::Config(WsErrorText::of(e)))?;
+        let kept = self.tls.config_for(trust).map_err(ConnectError::Roots)?;
         let mut config: rustls::ClientConfig = (*kept).clone();
         config.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
         let words = self.tls.words();
@@ -181,17 +181,11 @@ impl Way {
     where
         S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
     {
+        // The roots are checked first, so that a roots file that does not load
+        // stays a typed `pod-tls` error.
+        self.tls.config_for(trust).map_err(ConnectError::Roots)?;
         let target = Target::new(server_name, 0);
         self.tls.tls_over(stream, server_name, trust, limit).await.map_err(|e| connect_error(e, limit, &target))
-    }
-}
-
-/// The text of an error of `pod-tls` as a configuration error says it.
-struct WsErrorText;
-
-impl WsErrorText {
-    fn of(e: pod_tls::Error) -> String {
-        crate::error::WsError::from(e).to_string()
     }
 }
 

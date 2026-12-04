@@ -47,6 +47,12 @@ pub enum Error {
     File { path: PathBuf, source: io::Error },
     /// The spool or its entry is not in its form.
     Spool { path: PathBuf, why: String },
+    /// A reader names a spool directory that does not exist.
+    SpoolMissing { path: PathBuf },
+    /// A reader names a spool that is not a directory.
+    SpoolNotDirectory { path: PathBuf },
+    /// A reader names a spool directory that it cannot read.
+    SpoolUnreadable { path: PathBuf, source: io::Error },
     /// An entry of the same sequence and sender is in the spool already.
     SequenceTaken { sequence: u64, sender: String },
     /// An entry of the spool does not match its checksum or its header.
@@ -95,6 +101,9 @@ impl Error {
             Error::Modem { .. } => "modem",
             Error::File { .. } => "file",
             Error::Spool { .. } => "spool",
+            Error::SpoolMissing { .. } => "spool-missing",
+            Error::SpoolNotDirectory { .. } => "spool-not-directory",
+            Error::SpoolUnreadable { .. } => "spool-unreadable",
             Error::SequenceTaken { .. } => "sequence-taken",
             Error::EntryCorrupt { .. } => "entry-corrupt",
             Error::Txt { .. } => "txt",
@@ -133,6 +142,11 @@ impl fmt::Display for Error {
             Error::Modem { why } => write!(f, "the modem: {why}"),
             Error::File { path, source } => write!(f, "{}: {source}", path.display()),
             Error::Spool { path, why } => write!(f, "the spool {}: {why}", path.display()),
+            Error::SpoolMissing { path } => write!(f, "the spool {}: the directory does not exist", path.display()),
+            Error::SpoolNotDirectory { path } => write!(f, "the spool {}: not a directory", path.display()),
+            Error::SpoolUnreadable { path, source } => {
+                write!(f, "the spool {}: the directory cannot be read: {source}", path.display())
+            }
             Error::SequenceTaken { sequence, sender } => {
                 write!(f, "the spool has sequence {sequence} of the sender {sender} already")
             }
@@ -161,7 +175,10 @@ impl fmt::Display for Error {
 impl StdError for Error {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
-            Error::Open { source, .. } | Error::Settings { source, .. } | Error::File { source, .. } => Some(source),
+            Error::Open { source, .. }
+            | Error::Settings { source, .. }
+            | Error::File { source, .. }
+            | Error::SpoolUnreadable { source, .. } => Some(source),
             _ => None,
         }
     }

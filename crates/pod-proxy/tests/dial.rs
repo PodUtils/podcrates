@@ -341,3 +341,27 @@ fn the_proxy_of_a_dial_is_named_by_its_label_and_a_direct_dial_has_none() {
     let via = Dialer::new(Settings::new("podssh", ProxyChoice::Via(proxy)), Arc::new(System::new()));
     assert_eq!(via.proxy_label(&target).as_deref(), Some("http://10.0.0.1:3128"));
 }
+
+/// A refusal of the proxy through `Dial::dial`: the text of the failure is
+/// the step, and the line that a consumer shows (`Failure::chain`, or a walk
+/// of the sources) says the words of the dial once (PodUtils/podnet#883).
+#[tokio::test]
+async fn a_407_through_the_dial_trait_is_said_once_in_the_line_of_a_consumer() {
+    use pod_core::{Class, Dial, Stage, Target};
+    pod_testkit::need_loopback!();
+    let (proxy, _seen) = stand_in_proxy("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n").await;
+    let dialer = Dialer::new(Settings::new("podssh", ProxyChoice::Via(proxy)), Arc::new(System::new()));
+    let target = Target::new("example.com", 22);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let Err(failure) = dialer.dial(&target, deadline).await else { panic!("a dial through a 407 opened") };
+    assert_eq!((failure.stage, failure.class), (Stage::Proxy, Class::Refused), "{failure}");
+    assert_eq!(failure.text(), "opening the connection");
+    for line in [failure.chain(), pod_core::failure::joined(&failure)] {
+        assert!(line.starts_with("opening the connection: the proxy "), "{line}");
+        assert_eq!(
+            line.matches("refused CONNECT example.com:22: 407 Proxy Authentication Required").count(),
+            1,
+            "{line}"
+        );
+    }
+}

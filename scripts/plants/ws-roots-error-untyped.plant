@@ -1,0 +1,7 @@
+# A roots file that does not load becomes ConnectError::Config with its
+# words alone, and the typed pod-tls error is lost; the test of the roots
+# error must fail.
+ENTRY=T-2341
+GROUP=ws
+EXPECT='test client::roots_tests::a_roots_file_that_does_not_load_is_a_typed_roots_error \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-ws --all-features --lib -- client::roots_tests'

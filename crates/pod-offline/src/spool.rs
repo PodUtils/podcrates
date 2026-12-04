@@ -18,6 +18,9 @@
 //! calls [`Spool::consume`]. A process that dies between the two loses
 //! nothing: the entry is on the disk until the receiver takes it.
 //!
+//! [`Spool::existing`] takes a spool for a reader and makes nothing: a
+//! name that is not a directory is an error, never an empty spool.
+//!
 //! [`Spool::check`] reports each entry that does not verify, with its file
 //! and its offset, and the receiver never takes one of them.
 
@@ -68,6 +71,23 @@ impl Spool {
     pub fn open(dir: impl Into<PathBuf>) -> Result<Spool, crate::Error> {
         let dir = dir.into();
         fs::create_dir_all(&dir).map_err(|e| crate::Error::file(&dir, e))?;
+        Ok(Spool { dir })
+    }
+
+    /// Take `dir` as a spool for a reader, and make nothing. A directory
+    /// that does not exist is [`crate::Error::SpoolMissing`], a path that is
+    /// not a directory is [`crate::Error::SpoolNotDirectory`], and a
+    /// directory that cannot be read is [`crate::Error::SpoolUnreadable`].
+    pub fn existing(dir: impl Into<PathBuf>) -> Result<Spool, crate::Error> {
+        let dir = dir.into();
+        match fs::metadata(&dir) {
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => return Err(crate::Error::SpoolNotDirectory { path: dir }),
+            Err(e) => return Err(absent(dir, e)),
+        }
+        if let Err(e) = fs::read_dir(&dir) {
+            return Err(absent(dir, e));
+        }
         Ok(Spool { dir })
     }
 
@@ -170,6 +190,16 @@ impl Spool {
     }
 }
 
+/// The error of a reader whose spool directory failed to stat or to list.
+/// A name with a part that is not a directory names no directory, so it is
+/// missing, as a name that is not there.
+fn absent(path: PathBuf, e: std::io::Error) -> crate::Error {
+    match e.kind() {
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory => crate::Error::SpoolMissing { path },
+        _ => crate::Error::SpoolUnreadable { path, source: e },
+    }
+}
+
 fn corrupt(file: &Path, offset: usize, why: impl Into<String>) -> crate::Error {
     crate::Error::EntryCorrupt { path: file.to_path_buf(), offset: offset as u64, why: why.into() }
 }
@@ -254,6 +284,16 @@ mod tests {
         spool.consume(&read).unwrap();
         assert!(spool.receive().unwrap().is_none());
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_reader_that_cannot_list_the_directory_is_spool_unreadable() {
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let error = absent(PathBuf::from("/s"), denied);
+        assert_eq!(error.name(), "spool-unreadable");
+        assert!(std::error::Error::source(&error).is_some(), "the cause was lost");
+        let gone = absent(PathBuf::from("/s"), std::io::Error::from(std::io::ErrorKind::NotFound));
+        assert_eq!(gone.name(), "spool-missing");
     }
 
     #[test]

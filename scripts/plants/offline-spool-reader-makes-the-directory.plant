@@ -1,0 +1,6 @@
+# The reader of a spool makes the directory, so a name with a typo is an
+# empty spool with no fault; the test of a missing spool must fail.
+ENTRY=T-2340
+GROUP=offline
+EXPECT='test a_reader_of_a_missing_spool_makes_nothing_and_names_it_missing \.\.\. FAILED'
+RUN='cargo test -p pod-offline --all-features --test spool -- a_reader_of_a_missing_spool_makes_nothing_and_names_it_missing --exact'

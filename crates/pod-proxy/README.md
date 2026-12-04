@@ -24,7 +24,7 @@ to each crate that opens a connection.
 | Item | What |
 | --- | --- |
 | `Dialer::new(settings, resolve)` | the dial of a consumer: its `Settings` and its `Arc<dyn pod_core::Resolve>`; it implements `pod_core::Dial` |
-| `Dial::dial(&target, deadline)` | a `Connected` (the stream, its peer and local addresses); the stream has the write limit of the settings; a failure is a `pod_core::Failure` whose cause is the `DialError` |
+| `Dial::dial(&target, deadline)` | a `Connected` (the stream, its peer and local addresses); the stream has the write limit of the settings; a failure is a `pod_core::Failure` with the text "opening the connection" and the `DialError` as its cause: show `Failure::chain`, which says the words of the dial (the `pod-core` README, "The line of a failure") |
 | `Dial::dial_addrs(host, &addrs, deadline)` | a direct dial races the given addresses as a name's; through a proxy, each address in turn |
 | `Dial::dial_http(&target, deadline)` | the dial of a request of plain `http://`: through the proxy of `Scheme::Http` (`http_proxy`); `Client::send` and `send_streamed` use it for an `http://` URL |
 | `Dial::label()`, `Dial::names_inside()` | `direct`, `socks5h://proxy.example:1080`, `http://proxy.example:3128 of HTTPS_PROXY`; true when the far end resolves the names (HTTP, `socks5h://`), false for `socks5://` |

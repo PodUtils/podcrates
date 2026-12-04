@@ -1,0 +1,6 @@
+# The failure of a dial is said by its step alone, and its chain drops the
+# words of the dial; the test of a 407 through the Dial trait must fail.
+ENTRY=T-2327
+GROUP=proxy
+EXPECT='test a_407_through_the_dial_trait_is_said_once_in_the_line_of_a_consumer \.\.\. FAILED'
+RUN='cargo test -p pod-proxy --all-features --test dial -- a_407_through_the_dial_trait_is_said_once_in_the_line_of_a_consumer --exact'
