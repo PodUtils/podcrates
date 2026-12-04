@@ -14,7 +14,7 @@ use zeroize::Zeroizing;
 
 use crate::pair::OperatorPart;
 use crate::pair::part::{PartRef, PartStored};
-use crate::relay::check_node_name;
+use crate::relay::check_named;
 use pod_identity::PublicKey;
 
 /// podssh's pairing, in `app_versions`.
@@ -140,7 +140,7 @@ impl Offer {
         let offer: OfferIn =
             serde_json::from_slice(bytes).map_err(|_| "the node's offer is not podssh's".to_string())?;
         let OfferIn { label, node, part } = offer;
-        check_node_name(&label).map_err(|why| format!("the node's label {why}"))?;
+        check_named(&label, "a label").map_err(|why| format!("the node's offer: {why}"))?;
         let node = PublicKey::parse(&node).ok_or("the node's key is not an Ed25519 key in hex")?;
         let part = match part {
             Some(part) => Some(OperatorPart::from_wire(part, now_ms).map_err(|e| format!("the node's pair: {e}"))?),
@@ -218,7 +218,7 @@ mod tests {
         assert!(Offer::from_bytes(&bare.to_bytes(), NOW).unwrap().part.is_none());
         let bad = br#"{"label": "../lab", "node": "00"}"#;
         let Err(why) = Offer::from_bytes(bad, NOW) else { panic!("a bad label taken") };
-        assert!(why.starts_with("the node's label"), "{why}");
+        assert!(why.starts_with("the node's offer: \"../lab\" is not a label: it begins with '.'"), "{why}");
     }
 
     #[test]

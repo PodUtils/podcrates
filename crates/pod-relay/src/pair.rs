@@ -221,7 +221,7 @@ async fn with_token(
 }
 
 fn checked(name: &str) -> Result<&str, PairError> {
-    check_node_name(name).map(|()| name).map_err(PairError::BadLabel)
+    check_named(name, "a pair name").map(|()| name).map_err(PairError::BadLabel)
 }
 
 fn now_ms() -> i64 {

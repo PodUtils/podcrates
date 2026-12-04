@@ -83,8 +83,8 @@ fn backoff_grows_is_capped_and_jittered() {
 fn a_failure_over_several_hosts_names_each_and_keeps_the_hints() {
     let f = Failure {
         attempts: vec![
-            ("a.example".into(), OpenError::Deadline),
-            ("b.example".into(), refused(403, "forward: x:25 not in the ALLOW list")),
+            Tried::unnoted("a.example", OpenError::Deadline),
+            Tried::unnoted("b.example", refused(403, "forward: x:25 not in the ALLOW list")),
         ],
     };
     let lines = f.lines("x:25");
@@ -93,12 +93,33 @@ fn a_failure_over_several_hosts_names_each_and_keeps_the_hints() {
     assert!(lines.iter().any(|l| l.contains("policy does not allow x:25")), "{lines:?}");
 }
 
+/// The one attempt of a run that a note said keeps the hints of its error
+/// in `lines_unsaid`, and loses its first line, which the note said
+/// (PodUtils/podssh#389).
+#[test]
+fn a_noted_attempt_keeps_its_hints() {
+    let proxy = ConnectError::Dial(DialError::ProxyRefused {
+        proxy: "proxy:3128".into(),
+        target: "relay.example:443".into(),
+        status: 502,
+        reason: "Bad Gateway".into(),
+    });
+    let error = OpenError::Connect { error: proxy, origin: Origin::Minted };
+    let f = Failure { attempts: vec![Tried { host: "relay.example".into(), error, noted: true }] };
+    let lines = f.lines("x:22");
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(f.lines_unsaid("x:22"), lines[1..], "the hint stays");
+}
+
 /// The lines of a failure name an IPv6 relay host in brackets, as its URL
 /// does (T-234), so that its last group is not read as a port.
 #[test]
 fn a_failure_names_an_ipv6_host_in_brackets() {
     let f = Failure {
-        attempts: vec![("2001:db8::1".into(), OpenError::Deadline), ("b.example".into(), OpenError::Deadline)],
+        attempts: vec![
+            Tried::unnoted("2001:db8::1", OpenError::Deadline),
+            Tried::unnoted("b.example", OpenError::Deadline),
+        ],
     };
     let lines = f.lines("x:22");
     assert!(lines[0].starts_with("[2001:db8::1]: "), "{lines:?}");

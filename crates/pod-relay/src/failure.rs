@@ -130,7 +130,9 @@ mod tests {
         let e = OpenError::Connect { error: refused, origin: crate::token::Origin::Cache };
         let failure = Failure::from(&e);
         assert_eq!((failure.stage, failure.class), want);
-        let failed = open::Failure { attempts: vec![("a".into(), OpenError::Deadline), ("b".into(), e)] };
+        let failed = open::Failure {
+            attempts: vec![open::Tried::unnoted("a", OpenError::Deadline), open::Tried::unnoted("b", e)],
+        };
         let failure = Failure::from(&failed);
         assert_eq!((failure.stage, failure.class), want, "the last attempt classes the run");
     }

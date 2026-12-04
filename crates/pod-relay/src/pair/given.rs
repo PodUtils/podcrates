@@ -7,7 +7,7 @@ use zeroize::Zeroizing;
 
 use super::{Pair, PairError};
 use crate::cache::valid_token;
-use crate::relay::{Relay, check_node_name};
+use crate::relay::{Relay, check_named};
 
 /// The expiry of a pair whose expiry the node does not know: never. A `403`
 /// is then a refused token, not an expiry, and the relay's Close
@@ -20,7 +20,7 @@ impl Pair {
     /// error names the part and never shows the token. The connect token and
     /// the stop token are empty: such a pair runs a node, and nothing else.
     pub fn for_node(relay: Relay, name: &str, node_token: &str) -> Result<Pair, PairError> {
-        check_node_name(name).map_err(PairError::BadLabel)?;
+        check_named(name, "a pair name").map_err(PairError::BadLabel)?;
         if !valid_token(node_token) {
             return Err(PairError::BadLabel(
                 "the node token does not have the shape of a token (8 to 4096 visible ASCII characters)".into(),

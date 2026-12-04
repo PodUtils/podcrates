@@ -40,7 +40,7 @@ and prints nothing.
 
 | Module | What |
 | --- | --- |
-| (root) | `Context`, `Settings`, `Names`, `open`, `Request`, `Opened`, `OpenError`, `Failure`, `Relay`, `default_relay_host`, `RelayBudget` |
+| (root) | `Context`, `Settings`, `Names`, `open`, `Request`, `Opened`, `OpenError`, `Failure` (`lines`; `lines_unsaid`: less the line of each attempt that a note said), `Tried` (`host`, `error`, `noted`), `Relay`, `default_relay_host`, `RelayBudget` |
 | `budget` | `RelayBudget`: `meter` (bytes and an age), `meter_for` (the budgets of the run's relay and of `Settings::session_budget`), `bytes`, `spent` |
 | `stream` | `of`: a forward session as a byte stream (`pod_core::BoxedIo`) |
 | `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `LiveList` (a list for a long run: it reads the pool again when the pool file changed), `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment; the user's own relay: `UNLIMITED`, `default_deployment(host)`, `own_cap(explicit, host, published)`, `adopt(ctx, explicit, relay)` (sets `pool::Limits::own`) |

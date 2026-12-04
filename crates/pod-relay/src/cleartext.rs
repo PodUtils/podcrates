@@ -22,7 +22,7 @@ use serde::Deserialize;
 use zeroize::Zeroizing;
 
 use crate::context::Context;
-use crate::open::{CONNECT_TIMEOUT, HOST_DEADLINE, OpenError};
+use crate::open::{CONNECT_TIMEOUT, HOST_DEADLINE, OpenError, Tried};
 use crate::relay::Relay;
 use crate::token::{self, TokenError};
 
@@ -66,11 +66,11 @@ pub fn may_help(e: &OpenError) -> bool {
 /// The hosts of `hosts` that the road tries, in order: those whose TLS
 /// failed in `attempts`, the first of each deployment alone, as the hosts
 /// of one deployment share their front, and so its answer.
-pub fn hosts_for(hosts: &[Relay], attempts: &[(String, OpenError)]) -> Vec<Relay> {
+pub fn hosts_for(hosts: &[Relay], attempts: &[Tried]) -> Vec<Relay> {
     let mut deployments: Vec<String> = Vec::new();
     let mut out = Vec::new();
     for relay in hosts {
-        let failed = attempts.iter().any(|(host, e)| *host == relay.host && may_help(e));
+        let failed = attempts.iter().any(|t| t.host == relay.host && may_help(&t.error));
         let deployment = token::token_key(relay);
         if failed && !deployments.contains(&deployment) {
             deployments.push(deployment);
@@ -83,8 +83,8 @@ pub fn hosts_for(hosts: &[Relay], attempts: &[(String, OpenError)]) -> Vec<Relay
 /// Why the TLS of `host` failed in `attempts`, in plain words where the
 /// words of TLS say it ([`pod_tls::handshake_cause`]: a certificate for another
 /// name, one that no trusted CA signed), else the text of the error.
-pub fn tls_cause(host: &str, attempts: &[(String, OpenError)]) -> String {
-    let failed = attempts.iter().filter(|(h, e)| h == host && may_help(e)).find_map(|(_, e)| match e {
+pub fn tls_cause(host: &str, attempts: &[Tried]) -> String {
+    let failed = attempts.iter().filter(|t| t.host == host && may_help(&t.error)).find_map(|t| match &t.error {
         OpenError::Connect { error, .. } | OpenError::Token(TokenError::Connect(error)) => Some(error),
         _ => None,
     });
@@ -104,7 +104,7 @@ pub fn tls_cause(host: &str, attempts: &[(String, OpenError)]) -> String {
 pub async fn last(
     ctx: &Context,
     hosts: &[Relay],
-    attempts: &[(String, OpenError)],
+    attempts: &[Tried],
     path: &str,
     notes: &mut (dyn FnMut(&str) + Send),
 ) -> Option<(Relay, RelaySession)> {
@@ -310,10 +310,10 @@ mod tests {
         let mint_tls = || OpenError::Token(TokenError::Connect(ConnectError::Tls("reset".into())));
         let refused = connect(ConnectError::Refused { status: 403, body: "not in the ALLOW list".into() });
         let attempts = vec![
-            (default.to_string(), tls()),
-            (pool.to_string(), mint_tls()),
-            ("a.example".to_string(), refused),
-            ("b.example".to_string(), mint_tls()),
+            Tried::unnoted(default, tls()),
+            Tried::unnoted(pool, mint_tls()),
+            Tried::unnoted("a.example", refused),
+            Tried::unnoted("b.example", mint_tls()),
         ];
         let tried: Vec<String> = hosts_for(&hosts, &attempts).into_iter().map(|r| r.host).collect();
         assert_eq!(tried, [default, "b.example"], "a host of each deployment, in order");

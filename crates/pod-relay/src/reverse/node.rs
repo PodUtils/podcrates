@@ -201,8 +201,19 @@ pub fn ended_words(end: &End) -> Option<String> {
         End::Closed(close) => {
             format!("the relay closed the node's socket (relay close {}: {})", close.code, reason(&close.reason))
         }
-        End::Failed(e) => format!("the link to the relay ended with no Close ({})", reason(&e.to_string())),
+        End::Failed(e) => {
+            format!("the link to the relay ended with no Close ({})", pod_core::text::plain(&reason(&e.to_string())))
+        }
     })
+}
+
+/// The line of a connect of the node that failed and is tried again: on
+/// one line, with no "(os error N)" of the system (PodUtils/podssh#389).
+fn unreached(e: &ConnectError) -> String {
+    format!(
+        "the node could not connect to the relay ({})",
+        pod_core::text::plain(&pod_core::text::one_line(&e.to_string()))
+    )
 }
 
 /// What a `426` with no words says for the relay.
@@ -378,10 +389,7 @@ where
             // A stream that ended for good: a new socket meets the same end.
             Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
             Err(e) => {
-                failed = Some(format!(
-                    "the node could not connect to the relay ({})",
-                    pod_core::text::one_line(&e.to_string())
-                ));
+                failed = Some(unreached(&e));
                 Next::Reconnect
             }
         };
@@ -460,6 +468,26 @@ mod tests {
         assert!(words.starts_with("the link to the relay ended with no Close ("), "{words}");
         assert_eq!(ended_words(&End::Stopped), None, "a stop of the caller's is said by the caller");
         assert_eq!(ended_words(&End::Unread("why".into())), None, "the node ends with its own words");
+    }
+
+    /// A refused connect and a link that ended say no "(os error N)" of the
+    /// system, as each other line of the crate (PodUtils/podssh#389).
+    #[test]
+    fn the_lines_of_the_node_say_no_os_error() {
+        let refused = std::io::Error::from_raw_os_error(111);
+        let dial = DialError::Connect {
+            target: "relay.example:443".into(),
+            detail: refused.to_string(),
+            cut: None,
+            kind: Some(refused.kind()),
+        };
+        let line = unreached(&ConnectError::Dial(dial));
+        assert!(line.starts_with("the node could not connect to the relay ("), "{line}");
+        assert!(!line.contains("os error"), "{line}");
+        let ended = ended_words(&End::Failed(SessionError::ClosedWithoutClose(refused.to_string())));
+        let ended = ended.unwrap_or_default();
+        assert!(ended.starts_with("the link to the relay ended with no Close ("), "{ended}");
+        assert!(!ended.contains("os error"), "{ended}");
     }
 
     /// podssh T-643: a `426` keeps the relay's sentence on one line, and one with

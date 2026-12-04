@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use pod_ws::ConnectError;
 
-use crate::relay::check_node_name;
+use crate::relay::check_named;
 
 /// The most characters of a refusal's body in a detail: the relay's words
 /// on one line, never a whole page.
@@ -149,13 +149,10 @@ pub(crate) fn not_made(status: u16, response: &pod_proxy::http::Response) -> Pai
 }
 
 /// A label that the store takes: a name that podssh T-076 accepts, so it
-/// cannot leave the cache directory. The refusal says "the label" once, in
-/// the place of the words of a pair name.
+/// cannot leave the cache directory. The refusal says "label" once, and the
+/// cause of the name.
 pub(crate) fn check_label(label: &str) -> Result<(), PairError> {
-    check_node_name(label).map_err(|why| {
-        let why = why.strip_prefix("the pair name ").unwrap_or(&why);
-        PairError::BadLabel(format!("the label {why}"))
-    })
+    check_named(label, "a label").map_err(PairError::BadLabel)
 }
 
 #[cfg(test)]
@@ -167,10 +164,16 @@ mod tests {
     fn a_bad_label_is_said_once() {
         let long = "a".repeat(129);
         for (label, said) in [
-            ("", "the label is empty"),
-            (long.as_str(), "the label is longer than 128 characters"),
-            ("-x", "the label \"-x\" is not a pair name"),
-            ("a/b", "the label \"a/b\" is not a pair name ('/' is not allowed)"),
+            ("", "\"\" is not a label: it is empty"),
+            (
+                long.as_str(),
+                "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"... is not a label: it has 129 characters, 128 at most",
+            ),
+            ("-x", "\"-x\" is not a label: it begins with '-': a name begins with a lower-case letter, a digit or '_'"),
+            (
+                "a/b",
+                "\"a/b\" is not a label: '/' is not allowed: a name takes lower-case letters, digits, '.', '-' and '_' alone",
+            ),
         ] {
             assert_eq!(check_label(label).unwrap_err().to_string(), said, "{label:?}");
         }

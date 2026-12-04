@@ -337,19 +337,19 @@ pub fn forward_path(host: &str, port: u16) -> Result<String, String> {
 /// The path of a node's socket, `/v1/node/<name>`, for a name that cannot
 /// change the path ([`check_node_name`]).
 pub fn node_path(name: &str) -> Result<String, String> {
-    check_node_name(name)?;
+    check_named(name, "a pair name")?;
     Ok(format!("/v1/node/{name}"))
 }
 
 /// The path of an operator's socket, `/v1/connect/<name>`.
 pub fn operator_path(name: &str) -> Result<String, String> {
-    check_node_name(name)?;
+    check_named(name, "a pair name")?;
     Ok(format!("/v1/connect/{name}"))
 }
 
 /// The checks of a host, a target and a pair name, defined once in
 /// `podssh-ws` for each crate that builds a relay path.
-pub use pod_core::names::{check_host, check_node_name, check_target};
+pub use pod_core::names::{NameError, check_host, check_named, check_node_name, check_target};
 
 /// Whether `host` is an IPv6 literal (with no brackets).
 pub fn is_ipv6_literal(host: &str) -> bool {

@@ -37,7 +37,7 @@ use crate::context::Context;
 use crate::failover::Mode;
 use crate::http_road::client::{self as road, Road, Target};
 use crate::http_road::{Form, Tuning};
-use crate::open::{self, Failure, OpenError, Request};
+use crate::open::{self, Failure, OpenError, Request, Tried};
 use crate::relay::{Relay, RelayList};
 use crate::token::{self, MintContext, Origin};
 
@@ -164,7 +164,7 @@ fn way_refused(failure: &Failure) -> bool {
     failure
         .attempts
         .iter()
-        .any(|(_, e)| matches!(e, OpenError::Connect { error, .. } if crate::way_refusal::upgrade_refused(error)))
+        .any(|t| matches!(&t.error, OpenError::Connect { error, .. } if crate::way_refusal::upgrade_refused(error)))
 }
 
 impl Dialer {
@@ -397,7 +397,7 @@ mod tests {
     use crate::token::Origin;
 
     fn failed(error: ConnectError) -> Missed {
-        let attempt = ("relay.example".to_string(), OpenError::Connect { error, origin: Origin::Minted });
+        let attempt = Tried::unnoted("relay.example", OpenError::Connect { error, origin: Origin::Minted });
         Missed::Open(Failure { attempts: vec![attempt] })
     }
 
@@ -411,7 +411,7 @@ mod tests {
         assert!(refused(403, "forward: 10.0.0.1:22 not in the ALLOW list").is_final());
         assert!(refused(404, "/v1/layer/h/22: not found").is_final(), "a host that no longer serves the path");
         assert!(refused(401, "a key's signature").is_final());
-        let offline = Missed::Open(Failure { attempts: vec![("r".into(), OpenError::Offline)] });
+        let offline = Missed::Open(Failure { attempts: vec![Tried::unnoted("r", OpenError::Offline)] });
         assert!(offline.is_final());
         let ended = || ConnectError::Ended("the carrier ended".into());
         assert!(failed(ended()).is_final() && Missed::Road(ended()).is_final(), "a stream that ended for good");
@@ -422,12 +422,14 @@ mod tests {
     #[test]
     fn only_the_way_s_refusal_of_the_upgrade_takes_the_road() {
         let proxy = ConnectError::Refused { status: 403, body: "Forbidden: WebSocket upgrades are not allowed".into() };
-        let at = |error| Failure { attempts: vec![("r".into(), OpenError::Connect { error, origin: Origin::Minted })] };
+        let at = |error| Failure {
+            attempts: vec![Tried::unnoted("r", OpenError::Connect { error, origin: Origin::Minted })],
+        };
         assert!(way_refused(&at(proxy)));
         assert!(way_refused(&at(ConnectError::Refused { status: 426, body: String::new() })));
         assert!(!way_refused(&at(ConnectError::Refused { status: 403, body: "layer: missing or wrong token".into() })));
         assert!(!way_refused(&at(ConnectError::Refused { status: 502, body: "bad gateway".into() })));
-        assert!(!way_refused(&Failure { attempts: vec![("r".into(), OpenError::Offline)] }));
+        assert!(!way_refused(&Failure { attempts: vec![Tried::unnoted("r", OpenError::Offline)] }));
     }
 
     #[test]
@@ -438,7 +440,7 @@ mod tests {
         let timeout =
             ConnectError::Timeout { step: "the WebSocket upgrade", after: std::time::Duration::from_secs(20) };
         assert!(!failed(timeout).is_final());
-        let deadline = Missed::Open(Failure { attempts: vec![("r".into(), OpenError::Deadline)] });
+        let deadline = Missed::Open(Failure { attempts: vec![Tried::unnoted("r", OpenError::Deadline)] });
         assert!(!deadline.is_final());
     }
 

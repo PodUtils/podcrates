@@ -147,13 +147,14 @@ async fn each_member_is_asked_once_a_day_whatever_it_answered() {
         calls.fetch_add(1, Ordering::SeqCst);
         let up = host.host == "relay-a.example.org";
         let k = key(0x51);
-        async move { if up { Ok(body(&k, 7)) } else { Err("connection refused".to_string()) } }
+        async move { if up { Ok(body(&k, 7)) } else { Err("connection refused (os error 111)".to_string()) } }
     };
     assert_eq!(ask_due_with(at(&dirs), &members, &keys, NOW_MS, answer).await, 1, "one list newly kept");
     assert_eq!(calls.load(Ordering::SeqCst), 2, "each member asked");
     let asks = load(at(&dirs));
     let of = |m: &Member| asks.of(m).cloned().unwrap();
     assert_eq!((of(&members[0]).serial, of(&members[0]).why), (Some(7), None));
+    // The kept cause has no "(os error N)" of the system (PodUtils/podssh#389).
     assert_eq!((of(&members[1]).serial, of(&members[1]).why.as_deref()), (None, Some("connection refused")));
     // Within the day: neither is asked again, the one that failed neither.
     let later = NOW_MS + 23 * HOUR_MS;
