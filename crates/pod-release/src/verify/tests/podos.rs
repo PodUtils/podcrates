@@ -3,7 +3,9 @@
 //! `lkl-BUILDINFO.txt`. The release workflow of podos signs on the branch
 //! `main`, not on a tag, and the release has no `release-index.json`. The
 //! verifier takes the release with the branch identity; one changed byte of
-//! an asset, and another workflow, branch or repository, each fail.
+//! an asset, and another workflow, branch or repository, each fail. The
+//! commit of the tag binds the files to the release: the files of the
+//! release `podos-20261204-30d303b` fail with the commit of the other tag.
 
 use std::path::{Path, PathBuf};
 
@@ -79,6 +81,42 @@ fn another_signer_of_podos_fails() {
         match verify_dir(dir.path(), &other, &Roots::sigstore()) {
             Err(Error::Refused(why)) => assert!(why.contains("the signature of SHA256SUMS"), "{other:?}: {why}"),
             got => panic!("{other:?}: {got:?}"),
+        }
+    }
+}
+
+/// The directory of the release `podos-20261204-30d303b`: `SHA256SUMS`,
+/// its bundle and the manifests of its builds.
+fn newer() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/podos-20261204-30d303b")
+}
+
+/// The leaf names the commit of the run: the commit of the tag binds the
+/// files of the branch signer to the tag. The files of another release of
+/// the branch fail.
+#[test]
+fn the_commit_of_the_tag_binds_a_podos_release() {
+    let dir = copy(|_| {});
+    for prefix in ["ac8389b", "ac8389b98756fbee56f1da8c0f32b593bcd40108"] {
+        verify_dir(dir.path(), &who().at_commit(prefix), &Roots::sigstore()).expect(prefix);
+    }
+    verify_dir(&newer(), &who().at_commit("30d303b"), &Roots::sigstore()).expect("the newer release verifies");
+    // The files of each release, with the commit of the other tag.
+    for (dir, prefix) in [(dir.path(), "30d303b"), (newer().as_path(), "ac8389b")] {
+        match verify_dir(dir, &who().at_commit(prefix), &Roots::sigstore()) {
+            Err(Error::Refused(why)) => assert!(why.contains(&format!("starts with {prefix}")), "{why}"),
+            got => panic!("{prefix}: {got:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_commit_prefix_of_another_form_is_refused() {
+    let dir = copy(|_| {});
+    for prefix in ["ac8389", "", "AC8389B", "ac8389g", "ac8389b98756fbee56f1da8c0f32b593bcd401080"] {
+        match verify_dir(dir.path(), &who().at_commit(prefix), &Roots::sigstore()) {
+            Err(Error::Refused(why)) => assert!(why.contains("not 7 to 40 lowercase hex"), "{prefix:?}: {why}"),
+            got => panic!("{prefix:?}: {got:?}"),
         }
     }
 }

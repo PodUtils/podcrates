@@ -46,10 +46,15 @@ enum Cmd {
         tag: Option<String>,
         /// The branch of the release workflow, as main, when the workflow
         /// signs on a branch and not on a tag. Each release of the branch
-        /// has the same signer: make sure that the files are of the release
-        /// that you want.
+        /// has the same signer: give --commit, or make sure that the files
+        /// are of the release that you want.
         #[arg(long, value_name = "BRANCH", requires = "repo")]
         branch: Option<String>,
+        /// The start of the commit of the release, 7 to 40 lowercase hex
+        /// digits. The certificate of the signer must name a commit that
+        /// starts with it. A tag of podos ends with it.
+        #[arg(long, value_name = "HEX")]
+        commit: Option<String>,
         /// The file name of the release workflow in .github/workflows.
         #[arg(long, value_name = "FILE", conflicts_with = "identity", default_value = "release.yml")]
         workflow: String,
@@ -145,6 +150,28 @@ fn signer(
     workflow: &str,
     uri: Option<String>,
     issuer: String,
+    commit: Option<String>,
+) -> Result<Identity, String> {
+    use pod_manual::error::fault;
+    let who = signer_at(repo, at, workflow, uri, issuer)?;
+    match commit {
+        None => Ok(who),
+        Some(c) if pod_release::sigstore::commit_prefix(&c) => Ok(who.at_commit(&c)),
+        Some(c) => Err(fault(
+            "--commit",
+            &format!("{c:?} is not 7 to 40 lowercase hex digits"),
+            "give the start of the commit of the release, as 30d303b",
+        )),
+    }
+}
+
+/// The signer of the repository and its tag or branch, or of the URI.
+fn signer_at(
+    repo: Option<String>,
+    at: (Option<String>, Option<String>),
+    workflow: &str,
+    uri: Option<String>,
+    issuer: String,
 ) -> Result<Identity, String> {
     use pod_manual::error::fault;
     let https = |flag: &str, text: &str| {
@@ -183,7 +210,7 @@ fn signer(
                 )),
             }
         }
-        (None, None, None, Some(uri)) => https("--identity", &uri).map(|()| Identity { uri, issuer }),
+        (None, None, None, Some(uri)) => https("--identity", &uri).map(|()| Identity { uri, issuer, commit: None }),
         _ => Err(fault("verify", "the signer is not given", "give --repo and --tag or --branch, or --identity")),
     }
 }
@@ -203,11 +230,12 @@ fn print_found(files: &[String], missing: &[String], index: Option<&Index>) {
 
 fn run(cmd: Cmd) -> Result<(), Error> {
     match cmd {
-        Cmd::Verify { repo, tag, branch, workflow, identity, issuer, files } => {
-            let who = signer(repo, (tag, branch), &workflow, identity, issuer).map_err(Error::Config)?;
+        Cmd::Verify { repo, tag, branch, commit, workflow, identity, issuer, files } => {
+            let who = signer(repo, (tag, branch), &workflow, identity, issuer, commit).map_err(Error::Config)?;
             let checked = verify::verify_files(&files.dir, &who, &Roots::sigstore(), files.which())?;
             print_found(&checked.files, &checked.missing, checked.index.as_ref());
-            out!("verified: {checked}; signed by {} of {}", who.uri, who.issuer);
+            let at = who.commit.as_ref().map(|c| format!(" at the commit {c}")).unwrap_or_default();
+            out!("verified: {checked}; signed by {} of {}{at}", who.uri, who.issuer);
         }
         Cmd::Sums { files } => {
             let bytes = verify::read_file(&files.dir.join(SUMS))?;

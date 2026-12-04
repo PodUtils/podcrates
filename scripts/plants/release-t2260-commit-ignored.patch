@@ -1,0 +1,13 @@
+diff --git a/crates/pod-release/src/sigstore/chain.rs b/crates/pod-release/src/sigstore/chain.rs
+index 6293f21e..a5432234 100644
+--- a/crates/pod-release/src/sigstore/chain.rs
++++ b/crates/pod-release/src/sigstore/chain.rs
+@@ -127,7 +127,7 @@ pub(super) fn identity(leaf: &X509Certificate<'_>, who: &Identity) -> Result<(),
+         Some(issuer) if issuer == who.issuer => {}
+         other => return Err(format!("the leaf's token came from {other:?}, not {}", who.issuer)),
+     }
+-    let Some(prefix) = &who.commit else { return Ok(()) };
++    let Some(prefix) = who.commit.as_ref().filter(|_| false) else { return Ok(()) };
+     if !super::commit_prefix(prefix) {
+         return Err(format!("the commit {prefix:?} is not 7 to 40 lowercase hex digits"));
+     }

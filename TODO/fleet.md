@@ -11534,7 +11534,7 @@ T-2062 is done (podos chose the form of its manifest: PodUtils/podos#8).
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11558,6 +11558,10 @@ The release workflow of podos signs `SHA256SUMS` on the branch `main`, not on a 
 ```sh
 cargo test -p pod-release --all-features podos
 ```
+
+## Done
+
+2026-12-04, commit 7b282e69 and the next two. `Identity` has the field `commit: Option<String>` and `Identity::at_commit(prefix)`; `chain::identity` reads the commit of the leaf (`1.3.6.1.4.1.57264.1.13` as a DER UTF8String, or `.1.3` as raw text) and refuses a leaf whose commit does not start with the prefix; a prefix that is not 7 to 40 lowercase hex digits (`sigstore::commit_prefix`) refuses each leaf. `pod-release verify --commit HEX` with each signer form; a bad prefix is a usage error (64), and the line of a pass names the commit (call C1291). Read: the leaf of `podos-20261204-30d303b` names `30d303b7eaf84dac8164c7b1f0c62965ae2fccd8` in `.1.3` and `.1.13`, and the tag ends with `30d303b`, as `podos-20261203-ac8389b` with `ac8389b`. Tests: `verify::tests::podos` (each release verifies with the commit of its tag; the files of each release with the commit of the other tag, and a prefix of 6 digits, empty, uppercase, not hex or of 41 digits, are refused) and `tests/cli.rs` (`--commit ac8389b` passes, `--commit 30d303b` gives 77, a bad form gives 64). The plant `release-t2260-commit-ignored`. Hand-off: podvm and podinit pass the commit of the tag (`Identity::github_branch(..).at_commit(SHORT)`, or `--commit SHORT`); a literal `Identity { uri, issuer }` names `commit: None`.
 
 # T-2112: `pod-release`: the check of a post-quantum co-signature of `SHA256SUMS` beside the Sigstore bundle (GitHub #294)
 
@@ -11794,7 +11798,7 @@ cargo test -p pod-release --all-features tool
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11817,3 +11821,8 @@ The release `podos-20261204-30d303b` of podos has a manifest for each hypervisor
 ```sh
 cargo test -p pod-release --all-features manifest
 ```
+
+## Done
+
+2026-12-04, commit 7b282e69 and the next two. `pod_release::manifest` reads the 12 manifests of the builds of the podos release `podos-20261204-30d303b` (call C1290); no change of the format of podos. `Manifest::kind()` is `Kind::Build` when the manifest has `version`, else `Kind::Kernel`. New: the fields `version`, `upstream`, `commit`, `build_flags` and `Entry::members`; the roles `binary`, `data`, `components`, `linked`, `source`; `vcpus_max` and `tuning` become `Option` (a build has none). Still strict: an unknown field, role or linking is refused; a build takes only the roles of a build and `buildinfo`, linking `static` only, no field of a kernel, and the three upstream fields together (`https://`, 40 hex digits); a kernel takes no role or field of a build and needs a tuning. `members`: on each `binary` and only there, not empty, sorted with no name twice, each a relative path of plain parts after one `./`. `crate::lower_hex` and `crate::plain_path` are shared by `manifest`, `index`, `tool` and the check of the commit. Fixtures: the 12 manifests, `SHA256SUMS` and its bundle in `crates/pod-release/tests/fixtures/podos-20261204-30d303b/` (each under 21 KB). `manifest::tests::build`: the release verifies with the branch identity and each manifest loads with its pin; 16 changes of a build manifest and 3 of a kernel manifest are refused; `lkl-artifact.json` of `podos-20261203-ac8389b` still loads as a kernel. The plants `release-t2279-manifest-role-any` and `release-t2279-manifest-members-unchecked`. Read: `hypervisors/README.md` ("Manifests") and `hypervisors/artifact.py` of podos at the default branch. Hand-off: answer PodUtils/podos#16: the items are read, no change of the format.
+

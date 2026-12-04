@@ -20,6 +20,7 @@ fn who() -> Identity {
               extremely-dangerous-oidc-beacon.yml@refs/heads/main"
             .into(),
         issuer: GITHUB_ISSUER.into(),
+        commit: None,
     }
 }
 

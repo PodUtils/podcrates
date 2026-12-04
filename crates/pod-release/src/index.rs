@@ -134,7 +134,7 @@ impl Index {
             return Err(format!("the date {:?} is not YYYY-MM-DDTHH:MM:SSZ", self.date));
         }
         if let Some(commit) = &self.commit
-            && (commit.len() != 40 || !commit.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+            && !crate::lower_hex(commit, 40..=40)
         {
             return Err(format!("the commit {commit:?} is not 40 lowercase hex digits"));
         }

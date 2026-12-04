@@ -205,6 +205,25 @@ fn a_podos_release_verifies_with_the_branch_of_its_workflow() {
     }
 }
 
+/// `--commit` binds the release to the commit of its tag: the commit of
+/// the tag verifies; another commit gives 77, and a commit of another form
+/// is a usage error.
+#[test]
+fn the_commit_of_a_podos_tag_binds_its_files() {
+    let podos = |commit: &str, dir: &Path| {
+        run(&["verify", "--repo", "PodUtils/podos", "--branch", "main", "--commit", commit], dir)
+    };
+    let dir = release(PODOS, |_| {});
+    let out = podos("ac8389b", dir.path());
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out.stderr));
+    assert!(text(&out.stdout).contains("at the commit ac8389b"), "{}", text(&out.stdout));
+    fails(&podos("30d303b", dir.path()), REFUSED, "refused", "starts with 30d303b");
+    for commit in ["ac8389", "AC8389B", "ac8389g", ""] {
+        let out = podos(commit, dir.path());
+        assert_eq!(out.status.code(), Some(USAGE), "{commit:?}: {}", text(&out.stderr));
+    }
+}
+
 /// With `--all`, each file of `SHA256SUMS` must be there; a file that the
 /// caller names must be there and in `SHA256SUMS`.
 #[test]

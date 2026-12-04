@@ -23,20 +23,26 @@ mod stamp;
 use base64::Engine as _;
 use x509_parser::prelude::*;
 
-pub use chain::{ISSUER_V1, ISSUER_V2};
+pub use chain::{COMMIT_V1, COMMIT_V2, ISSUER_V1, ISSUER_V2};
 
 /// The issuer of the OIDC tokens of GitHub Actions, which Fulcio writes in
 /// the leaf.
 pub const GITHUB_ISSUER: &str = "https://token.actions.githubusercontent.com";
 
 /// Who must have signed: the URI of the leaf's subject alternative name
-/// (for a workflow of GitHub Actions, the workflow file at its ref) and the
-/// issuer of the OIDC token. The ruling "Services: what stays" keeps the
-/// identity of each product with the product: the caller gives it.
+/// (for a workflow of GitHub Actions, the workflow file at its ref), the
+/// issuer of the OIDC token, and optionally the commit of the run. The
+/// ruling "Services: what stays" keeps the identity of each product with
+/// the product: the caller gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Identity {
     pub uri: String,
     pub issuer: String,
+    /// The start of the commit that the leaf names (the source commit of
+    /// the run): 7 to 40 lowercase hex digits. A leaf whose commit does
+    /// not start with it is refused; a prefix of another form refuses each
+    /// leaf.
+    pub commit: Option<String>,
 }
 
 impl Identity {
@@ -51,7 +57,8 @@ impl Identity {
     /// of a product whose release workflow runs on a branch, as podos's
     /// `release.yml` on `main`. This identity names no tag: each release
     /// of the branch has it. The caller binds the release by another fact,
-    /// for example a pinned digest of a file of `SHA256SUMS`.
+    /// for example the commit of its tag ([`Identity::at_commit`]) or a
+    /// pinned digest of a file of `SHA256SUMS`.
     pub fn github_branch(repo: &str, workflow: &str, branch: &str) -> Identity {
         Identity::github_ref(repo, workflow, &format!("refs/heads/{branch}"))
     }
@@ -62,8 +69,24 @@ impl Identity {
         Identity {
             uri: format!("https://github.com/{repo}/.github/workflows/{workflow}@{git_ref}"),
             issuer: GITHUB_ISSUER.to_string(),
+            commit: None,
         }
     }
+
+    /// This identity, bound to the commit of the run that signed: the leaf
+    /// must name a commit that starts with `prefix` (7 to 40 lowercase hex
+    /// digits). A release of podos names the start of its commit in its
+    /// tag (`podos-DATE-SHORT`): the prefix binds the files of a branch
+    /// signer to the tag.
+    pub fn at_commit(self, prefix: &str) -> Identity {
+        Identity { commit: Some(prefix.to_string()), ..self }
+    }
+}
+
+/// `true` for the start of a commit that [`Identity::at_commit`] takes: 7
+/// to 40 lowercase hex digits.
+pub fn commit_prefix(text: &str) -> bool {
+    crate::lower_hex(text, 7..=40)
 }
 
 // Sigstore's public trusted root (sigstore/root-signing,

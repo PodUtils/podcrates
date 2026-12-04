@@ -1,10 +1,10 @@
 diff --git a/crates/pod-release/src/sigstore.rs b/crates/pod-release/src/sigstore.rs
-index 53301a39..16537ec9 100644
+index 0553b931..decde9fc 100644
 --- a/crates/pod-release/src/sigstore.rs
 +++ b/crates/pod-release/src/sigstore.rs
-@@ -53,7 +53,8 @@ impl Identity {
-     /// of the branch has it. The caller binds the release by another fact,
-     /// for example a pinned digest of a file of `SHA256SUMS`.
+@@ -60,7 +60,8 @@ impl Identity {
+     /// for example the commit of its tag ([`Identity::at_commit`]) or a
+     /// pinned digest of a file of `SHA256SUMS`.
      pub fn github_branch(repo: &str, workflow: &str, branch: &str) -> Identity {
 -        Identity::github_ref(repo, workflow, &format!("refs/heads/{branch}"))
 +        let _ = branch;

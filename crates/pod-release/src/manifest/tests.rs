@@ -34,7 +34,11 @@ fn the_manifest_of_a_podos_release_reads_with_the_pin_of_its_sums() {
     let checked = verify_dir(&podos(), &who, &Roots::sigstore()).unwrap();
     let pin = checked.verified.sums.get(LKL).unwrap();
     let lkl = load(&podos().join(LKL), &pin).unwrap();
-    assert_eq!((lkl.target.as_str(), lkl.linking, lkl.vcpus_max, lkl.tuning.hz), ("lkl", Linking::Static, 1, 100));
+    let hz = lkl.tuning.as_ref().map(|t| t.hz);
+    assert_eq!(
+        (lkl.kind(), lkl.target.as_str(), lkl.linking, lkl.vcpus_max, hz),
+        (Kind::Kernel, "lkl", Linking::Static, Some(1), Some(100))
+    );
     assert_eq!(lkl.files.len(), 4);
     assert_eq!(lkl.of_role(Role::Library).map(|e| e.asset.as_str()).collect::<Vec<_>>(), ["lkl-liblkl.a"]);
     assert_eq!(lkl.file("lkl-liblkl.a").map(|e| e.size), Some(20573252));
@@ -211,3 +215,5 @@ fn a_pinned_manifest_that_breaks_a_rule_is_refused() {
         }
     }
 }
+
+mod build;

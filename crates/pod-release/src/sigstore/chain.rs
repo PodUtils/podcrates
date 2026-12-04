@@ -11,6 +11,11 @@ use super::Identity;
 /// form, a DER UTF8String, and the first, the raw text.
 pub const ISSUER_V2: &str = "1.3.6.1.4.1.57264.1.8";
 pub const ISSUER_V1: &str = "1.3.6.1.4.1.57264.1.1";
+/// The extension that names the source commit of the run: the second form
+/// (Source Repository Digest), a DER UTF8String, and the first (GitHub
+/// Workflow SHA), the raw text.
+pub const COMMIT_V2: &str = "1.3.6.1.4.1.57264.1.13";
+pub const COMMIT_V1: &str = "1.3.6.1.4.1.57264.1.3";
 
 pub(super) const P256: &str = "1.2.840.10045.3.1.7";
 pub(super) const P384: &str = "1.3.132.0.34";
@@ -99,8 +104,8 @@ pub(super) fn signed_by(cert: &X509Certificate<'_>, issuer: &X509Certificate<'_>
     Ok(())
 }
 
-/// The leaf's identity: code signing, the URI of `who`, and the issuer of
-/// `who`.
+/// The leaf's identity: code signing, the URI of `who`, the issuer of
+/// `who`, and the commit of `who` when it names one.
 pub(super) fn identity(leaf: &X509Certificate<'_>, who: &Identity) -> Result<(), String> {
     let signs = leaf.extended_key_usage().ok().flatten().is_some_and(|e| e.value.code_signing);
     if !signs {
@@ -118,16 +123,29 @@ pub(super) fn identity(leaf: &X509Certificate<'_>, who: &Identity) -> Result<(),
     if !uris.contains(&who.uri.as_str()) {
         return Err(format!("the leaf names {uris:?}, not {}", who.uri));
     }
-    let issuer = leaf.extensions().iter().find_map(|e| match e.oid.to_id_string().as_str() {
+    match text(leaf, ISSUER_V2, ISSUER_V1) {
+        Some(issuer) if issuer == who.issuer => {}
+        other => return Err(format!("the leaf's token came from {other:?}, not {}", who.issuer)),
+    }
+    let Some(prefix) = &who.commit else { return Ok(()) };
+    if !super::commit_prefix(prefix) {
+        return Err(format!("the commit {prefix:?} is not 7 to 40 lowercase hex digits"));
+    }
+    match text(leaf, COMMIT_V2, COMMIT_V1) {
+        Some(commit) if crate::lower_hex(&commit, 40..=40) && commit.starts_with(prefix.as_str()) => Ok(()),
+        other => Err(format!("the leaf names the commit {other:?}, not one that starts with {prefix}")),
+    }
+}
+
+/// The text of the first extension of the leaf that is `v2` in the form of
+/// a DER UTF8String of fewer than 128 bytes, or `v1` (the raw text).
+fn text(leaf: &X509Certificate<'_>, v2: &str, v1: &str) -> Option<String> {
+    leaf.extensions().iter().find_map(|e| match e.oid.to_id_string().as_str() {
         // A UTF8String: its tag, a length of one byte, the text.
-        ISSUER_V2 if e.value.len() > 2 && e.value[0] == 0x0c && usize::from(e.value[1]) == e.value.len() - 2 => {
+        oid if oid == v2 && e.value.len() > 2 && e.value[0] == 0x0c && usize::from(e.value[1]) == e.value.len() - 2 => {
             Some(String::from_utf8_lossy(&e.value[2..]).into_owned())
         }
-        ISSUER_V1 => Some(String::from_utf8_lossy(e.value).into_owned()),
+        oid if oid == v1 => Some(String::from_utf8_lossy(e.value).into_owned()),
         _ => None,
-    });
-    match issuer {
-        Some(issuer) if issuer == who.issuer => Ok(()),
-        other => Err(format!("the leaf's token came from {other:?}, not {}", who.issuer)),
-    }
+    })
 }

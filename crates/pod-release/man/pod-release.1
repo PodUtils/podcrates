@@ -95,8 +95,13 @@ The tag of the release, as v0.77.0.
 .TP
 \fB\-\-branch\fR \fIBRANCH\fR
 The branch of the release workflow, as main, when the workflow signs on a
-branch and not on a tag. Each release of the branch has the same signer: make
-sure that the files are of the release that you want.
+branch and not on a tag. Each release of the branch has the same signer: give
+\-\-commit, or make sure that the files are of the release that you want.
+.TP
+\fB\-\-commit\fR \fIHEX\fR
+The start of the commit of the release, 7 to 40 lowercase hex digits. The
+certificate of the signer must name a commit that starts with it. A tag of
+podos ends with it.
 .TP
 \fB\-\-workflow\fR \fIFILE\fR
 The file name of the release workflow in .github/workflows. Default:
@@ -157,11 +162,11 @@ $ pod\-release verify \-\-repo PodUtils/podcrates \-\-tag v0.77.0 dist podlab\-x
 .fi
 .RE
 .PP
-Verify a release of podos. Its release workflow signs on the branch main, not
-on a tag.
+Verify the release podos\-20261204\-30d303b of podos. Its release workflow
+signs on the branch main, not on a tag. The commit binds the files to the tag.
 .RS 4
 .nf
-$ pod\-release verify \-\-repo PodUtils/podos \-\-branch main dist
+$ pod\-release verify \-\-repo PodUtils/podos \-\-branch main \-\-commit 30d303b dist
 .fi
 .RE
 .PP
@@ -332,11 +337,11 @@ $ pod\-release verify \-\-repo PodUtils/podcrates \-\-tag v0.77.0 dist podlab\-x
 .fi
 .RE
 .PP
-Verify a release of podos. Its release workflow signs on the branch main, not
-on a tag.
+Verify the release podos\-20261204\-30d303b of podos. Its release workflow
+signs on the branch main, not on a tag. The commit binds the files to the tag.
 .RS 4
 .nf
-$ pod\-release verify \-\-repo PodUtils/podos \-\-branch main dist
+$ pod\-release verify \-\-repo PodUtils/podos \-\-branch main \-\-commit 30d303b dist
 .fi
 .RE
 .PP

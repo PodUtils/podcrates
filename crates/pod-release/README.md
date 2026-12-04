@@ -26,6 +26,11 @@ signature and of its files, and the self-update of a running binary.
 * T-2063 (PodUtils/podvm#729, PodUtils/podos#5): one reader of the
   manifest `TARGET-artifact.json` of a target of podos (`manifest`), for
   podvm, podinit and podrunner.
+* T-2279 (PodUtils/podos#16): the manifests of the hypervisors and
+  emulators of podos, `NAME-ARCH-artifact.json` (`manifest::Kind::Build`).
+* T-2260: the bind of a release of a branch signer to its tag by the
+  commit of the leaf (`Identity::at_commit`, `pod-release verify
+  --commit`).
 
 ## Use
 
@@ -44,19 +49,23 @@ A release of podos (podvm, podinit): the release workflow of podos signs
 `release-index.json`. Use the branch identity:
 
 ```rust
-let who = Identity::github_branch("PodUtils/podos", "release.yml", "main");
+// The tag podos-20261204-30d303b ends with the start of its commit.
+let who = Identity::github_branch("PodUtils/podos", "release.yml", "main").at_commit("30d303b");
 let checked = verify_dir(dir, &who, &Roots::sigstore())?;
 ```
 
 ```sh
-pod-release verify --repo PodUtils/podos --branch main DIR [FILE...]
+pod-release verify --repo PodUtils/podos --branch main --commit 30d303b DIR [FILE...]
 ```
 
 The branch identity names no tag. Each release of podos has the same
-signer, so an older release also verifies. To refuse an older release, pin
-the release: compare the SHA-256 of one of its files (for example a
-manifest `TARGET-artifact.json`, from the notes of the release) with
-`checked.verified.sums.get(NAME)`.
+signer, so with no commit an older release also verifies. The commit binds
+the files to the tag: the leaf names the commit of the run
+(`1.3.6.1.4.1.57264.1.13`, else `.1.3`), and it must start with the
+prefix (7 to 40 lowercase hex digits). Give the last part of the tag
+(`podos-DATE-SHORT`). A pin of the SHA-256 of one of its files (for example
+a manifest `TARGET-artifact.json`) against
+`checked.verified.sums.get(NAME)` also binds the release.
 
 ## The command line
 
@@ -72,6 +81,8 @@ downloads them with its own tool. Its help and its manual come from
 pod-release verify --repo OWNER/REPO --tag TAG [--workflow release.yml] DIR
 # A release workflow that signs on a branch (podos: --branch main).
 pod-release verify --repo OWNER/REPO --branch BRANCH [--workflow release.yml] DIR
+# The leaf must name a commit that starts with HEX (podos: the end of its tag).
+pod-release verify --repo OWNER/REPO --branch BRANCH --commit HEX DIR
 pod-release verify --identity URI [--issuer URL] DIR
 # Each file of SHA256SUMS must be in DIR.
 pod-release verify --repo OWNER/REPO --tag TAG --all DIR
@@ -149,9 +160,12 @@ if update::plan(&newest, &current, false, false, false) == Plan::Install {
   chain to Fulcio's root: newer roots can be the cause),
   `Unverified::Identity` (another signer) or `Unverified::Bundle` (any
   other part).
-- `Identity { uri, issuer }`, `Identity::github(repo, workflow, tag)`,
-  `Identity::github_branch(repo, workflow, branch)` (the workflow at
-  `refs/heads/BRANCH`), `Identity::github_ref(repo, workflow, git_ref)`.
+- `Identity { uri, issuer, commit }`, `Identity::github(repo, workflow,
+  tag)`, `Identity::github_branch(repo, workflow, branch)` (the workflow
+  at `refs/heads/BRANCH`), `Identity::github_ref(repo, workflow,
+  git_ref)`, `Identity::at_commit(prefix)` (the leaf must name a commit
+  that starts with the prefix; `sigstore::commit_prefix(text)`: 7 to 40
+  lowercase hex digits; call C1291).
 - `Roots { fulcio, logs, tsa }`, `Roots::sigstore()`: the Fulcio chain,
   the logs (`Log { name, key }`: `rekor.sigstore.dev` and the shard
   `log2025-1.rekor.sigstore.dev` of Rekor v2) and the chain of the
@@ -292,7 +306,9 @@ in order.
 
 `manifest` reads `TARGET-artifact.json` of a release of podos (schema
 `podos-artifact-1`; `kernels/README.md` of podos, "The manifest of each
-Linux target") and checks each of its files:
+Linux target"), and `NAME-ARCH-artifact.json` of a hypervisor or an
+emulator of podos (the same schema; `hypervisors/README.md` of podos,
+"Manifests"), and checks each of its files:
 
 ```rust
 use pod_release::manifest::{self, Role};
@@ -311,14 +327,25 @@ let staged = m.stage(dir, &kernel.asset, &state.join("kernels"))?;
 - `manifest::read(bytes, &pin)`: the SHA-256 of the bytes must be the pin
   of the caller, before a byte is parsed; `manifest::load(path, &pin)`
   reads at most `MOST` (1 MiB), with no link.
-- `Manifest { schema, target, description, release, arch, files, linking,
-  vcpus_max, tuning, uml }`, `Entry { role, asset, size, sha256 }`,
-  `Role` (`kernel`, `kernel_elf`, `kconfig`, `package`, `buildinfo`,
-  `library`, `headers`), `Linking` (`static`, `none`), `Tuning`, `Uml`. A
-  field, a role or a linking that the reader does not know is refused
-  (call C1195). `Manifest::check`: the schema id, each asset a plain file
-  name that does not start with `.` (no `/`, no `..`), no asset twice, each
-  SHA-256 of 64 lowercase hex digits, at least one CPU.
+- `Manifest { schema, target, description, release, arch, version,
+  files, linking, vcpus_max, tuning, uml, upstream, commit, build_flags }`,
+  `Entry { role, asset, size, sha256, members }`, `Role` (of a kernel:
+  `kernel`, `kernel_elf`, `kconfig`, `package`, `library`, `headers`; of a
+  build: `binary`, `data`, `components`, `linked`, `source`; of both:
+  `buildinfo`), `Linking` (`static`, `none`), `Tuning`, `Uml`. A field, a
+  role or a linking that the reader does not know is refused (call C1195).
+- `Manifest::kind()`: `Kind::Build` when the manifest has a `version`
+  (a hypervisor or an emulator: `release` is the podos tag, `arch` the
+  host architecture), else `Kind::Kernel` (`release` is `uname -r`, `arch`
+  the kernel `ARCH`). `Manifest::check`: the schema id, a target and an
+  arch that are names, each asset a plain file name that does not start
+  with `.` (no `/`, no `..`), no asset twice, each SHA-256 of 64 lowercase
+  hex digits, and a role of the kind. A kernel: at least one CPU, a
+  tuning, no field of a build. A build: linking `static`, no `vcpus_max`,
+  `tuning` or `uml`, and `upstream` (`https://`), `commit` (40 lowercase
+  hex digits) and `build_flags` all three or none. `members`: on each file
+  of the role `binary` and on no other, not empty, sorted with no name
+  twice, each a relative path of plain parts after one `./` (call C1290).
 - `Manifest::file(asset)`, `Manifest::of_role(role)`.
 - `Manifest::open(dir, asset) -> Opened { entry, file }`: the file opened
   with no link (`O_NOFOLLOW`) and with no wait for a FIFO, a regular file
@@ -462,14 +489,20 @@ python3 -I scripts/release-index.py --self-test
   (`SHA256SUMS`, its bundle, `lkl-artifact.json` and `lkl-BUILDINFO.txt`
   in `tests/fixtures/podos-20261203-ac8389b/`) verifies with the identity
   of its workflow on the branch `main`; one changed byte of each asset, and
-  another workflow, branch, repository, tag or issuer, fail.
+  another workflow, branch, repository, tag or issuer, fail. With the
+  commit of its tag (`ac8389b`, or all 40 digits) it verifies; the release
+  `podos-20261204-30d303b` (`tests/fixtures/podos-20261204-30d303b/`)
+  verifies with `30d303b`; the files of each release with the commit of
+  the other fail, and a prefix of another form (6 digits, uppercase, not
+  hex, 41 digits) is refused.
 - `tests/cli.rs`: the binary as a process over the files of v0.76.0 and
   v0.77.0: each release verifies; one changed byte of `podlab-install.sh`,
   `SHA256SUMS`, the bundle and the index, and another tag, repository,
   workflow or issuer, each give 77 and one line; a missing file with
   `--all` or by name gives 66; the podos release with `--branch main`
   verifies, and a changed asset, another workflow or branch, or `--tag`
-  gives 77; an index that `SHA256SUMS` does not name,
+  gives 77; with `--commit ac8389b` it verifies, `--commit 30d303b` gives
+  77, and a commit of another form gives 64; an index that `SHA256SUMS` does not name,
   and an index with a field that the schema does not know (`sums`), give
   77; `index`, the usage errors (64), the help, the version and the manual.
 - `pod-release` (the binary's own tests): the checks of `pod-manual`: the
@@ -489,7 +522,16 @@ python3 -I scripts/release-index.py --self-test
   FIFO, a changed manifest, a manifest of more than 1 MiB, and a pinned
   manifest with a path with `..` or `/`, an asset twice, another schema,
   an unknown field, an uppercase SHA-256 or no CPU: each refused, and
-  `stage` leaves no copy.
+  `stage` leaves no copy. `manifest::tests::build`: the 12 manifests of
+  the builds of the podos release `podos-20261204-30d303b`
+  (`tests/fixtures/podos-20261204-30d303b/`, with its `SHA256SUMS` and
+  bundle), each pinned by its line of the signed `SHA256SUMS`; an unknown
+  role, a role of a kernel, unsorted or repeated members, a member with
+  `..`, `/` at its start or an empty part, no members, members on another
+  role, a linking that is not `static`, a field of a kernel, a part of the
+  upstream fields, a short commit, an `http://` upstream and an unknown
+  field are refused; a kernel manifest with a role or a field of a build,
+  or with no tuning, is refused.
 - `index::tests`: the schema file against the types, the index of the
   script against the schema and `read`, and back to the same bytes.
 - The plant `release-no-signature` removes the check of the signature;
@@ -502,7 +544,12 @@ python3 -I scripts/release-index.py --self-test
   `release-t2063-manifest-pin-unchecked`, `release-t2063-manifest-sha-unchecked`,
   `release-t2063-manifest-no-limit` and `release-t2063-manifest-path-unchecked`
   remove the check of the pin, of the SHA-256 of a file, of the size, and
-  of the name of an asset: `manifest::tests` catches each.
+  of the name of an asset: `manifest::tests` catches each. The plants
+  `release-t2279-manifest-role-any` (a role that the reader does not
+  know) and `release-t2279-manifest-members-unchecked` (no check of the
+  order and the paths of `members`): `manifest::tests::build` catches
+  each. The plant `release-t2260-commit-ignored` (the identity ignores
+  its commit): `the_commit_of_the_tag_binds_a_podos_release` catches it.
 
 ## Sources
 

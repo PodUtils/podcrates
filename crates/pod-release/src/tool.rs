@@ -227,17 +227,6 @@ impl Installed {
     }
 }
 
-/// `true` for 64 lowercase hex digits.
-fn is_sha256(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
-/// `true` for a relative path of plain parts: no `..`, no `.`, no empty
-/// part, no NUL.
-fn is_plain_path(path: &str) -> bool {
-    !path.is_empty() && !path.contains('\0') && path.split('/').all(|p| !p.is_empty() && p != "." && p != "..")
-}
-
 impl Tool {
     pub fn new(name: &str, version: &str) -> Tool {
         Tool { name: name.to_string(), version: version.to_string(), assets: Vec::new() }
@@ -262,10 +251,10 @@ impl Tool {
     /// the asset.
     pub fn check(&self) -> Result<(), Error> {
         let bad = |why: String| Err(Error::Config(format!("the pins of {}: {why}", self.name)));
-        if !is_plain_path(&self.name) || self.name.contains('/') || self.name.starts_with('.') {
+        if !crate::plain_path(&self.name) || self.name.contains('/') || self.name.starts_with('.') {
             return bad("the name is not a plain file name".to_string());
         }
-        if !is_plain_path(&self.version) || self.version.contains('/') {
+        if !crate::plain_path(&self.version) || self.version.contains('/') {
             return bad(format!("the version {:?} is not a plain file name", self.version));
         }
         for (i, asset) in self.assets.iter().enumerate() {
@@ -277,17 +266,17 @@ impl Tool {
             if asset.urls.is_empty() {
                 return bad(format!("no URL for {arch}"));
             }
-            if !is_sha256(&asset.sha256) {
+            if !crate::lower_hex(&asset.sha256, 64..=64) {
                 return bad(format!("the SHA-256 of the asset for {arch} is not 64 lowercase hex digits"));
             }
             if asset.members.is_empty() {
                 return bad(format!("no member for {arch}"));
             }
             for (j, member) in asset.members.iter().enumerate() {
-                if !is_plain_path(&member.path) {
+                if !crate::plain_path(&member.path) {
                     return bad(format!("the member {:?} for {arch} is not a plain relative path", member.path));
                 }
-                if !is_sha256(&member.sha256) {
+                if !crate::lower_hex(&member.sha256, 64..=64) {
                     return bad(format!("the SHA-256 of {} for {arch} is not 64 lowercase hex digits", member.path));
                 }
                 let under = |a: &str, b: &str| a.strip_prefix(b).is_some_and(|rest| rest.starts_with('/'));
