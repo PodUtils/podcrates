@@ -1,0 +1,7 @@
+# The reader of a podos manifest takes bytes that are not the pin of the
+# caller (T-2063, PodUtils/podvm#729).
+ENTRY=T-2063
+GROUP=release
+EXPECT='a_changed_manifest_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib manifest::tests'
+LIMIT=900

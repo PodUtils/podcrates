@@ -1,0 +1,7 @@
+# The hash of a file of a podos manifest reads the whole file, past the
+# size of the manifest (T-2063, PodUtils/podvm#729).
+ENTRY=T-2063
+GROUP=release
+EXPECT='a_longer_or_shorter_file_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib manifest::tests'
+LIMIT=900

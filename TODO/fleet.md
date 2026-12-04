@@ -11460,7 +11460,7 @@ cargo test -p pod-dns --all-features route
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11484,6 +11484,10 @@ podvm, podinit and podrunner each read the releases of podos. podos publishes no
 cargo test -p pod-release --all-features verify
 ```
 
+## Done
+
+2026-12-03, commit 8485f2d6. The podos release `podos-20261203-ac8389b` verified with no change of the check: its bundle is `SHA256SUMS.sigstore.json` (Rekor v1 with its inclusion proof, and an RFC 3161 timestamp), and a release with no `release-index.json` passes. The identity is new: `Identity::github_branch(repo, workflow, branch)` and `Identity::github_ref(repo, workflow, git_ref)` (call C1196), and `pod-release verify --repo OWNER/REPO --branch BRANCH`. Its `SHA256SUMS`, its bundle, `lkl-artifact.json` and `lkl-BUILDINFO.txt` are in `crates/pod-release/tests/fixtures/podos-20261203-ac8389b/` (each under 11 KB). `verify::tests::podos` and `tests/cli.rs`: the release verifies with the workflow `release.yml` at `refs/heads/main`; one changed byte of each asset is refused (`Refused`, exit 77); another workflow, branch, repository, tag or issuer is refused (exit 77); a bad branch name is a usage error (64). The README gives the use for podvm and podinit. The plant `release-t2062-branch-ignored` is caught. The branch signer names no tag, so an older release of podos also verifies: T-2260.
+
 # T-2063: `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2)
 
 **Source:** PodUtils/podvm#729 (COORD-284 of podvm, ask 2; author COLLABORATOR); PodUtils/podos#5 (COORD-004 of podos, ask 2: `TARGET-artifact.json` of a kernel of podos).
@@ -11491,7 +11495,7 @@ cargo test -p pod-release --all-features verify
 **Milestone:** M8
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11517,6 +11521,10 @@ cargo test -p pod-release --all-features manifest
 ## Start condition
 
 T-2062 is done (podos chose the form of its manifest: PodUtils/podos#8).
+
+## Done
+
+2026-12-03, commit 8485f2d6. `pod_release::manifest` reads `TARGET-artifact.json` of schema `podos-artifact-1`: `read(bytes, &pin)` and `load(path, &pin)` (at most 1 MiB, no link) refuse bytes that are not the pin of the caller before they parse them; `Manifest::check` refuses an asset that is not a plain file name (`/`, `..`, a first `.`), an asset twice, another schema, a SHA-256 that is not 64 lowercase hex digits, and no CPU; an unknown field, role or linking is refused (call C1195). `Manifest::open(dir, asset)` opens the file with `O_NOFOLLOW` and `O_NONBLOCK`, refuses a file that is not regular or not of its size, hashes at most its size and one byte more, and gives the descriptor at the start of the file. `Manifest::stage(dir, asset, into)` makes the same check while it copies the file into a private directory (0700), as `.ASSET.part` (0600) and then `ASSET` (0500 for a static UML program, else 0400); a failure leaves no copy. `manifest::tests`: the real `lkl-artifact.json` pinned by the signed `SHA256SUMS`, with its `lkl-BUILDINFO.txt`; a manifest of three files; a changed byte, a longer and a shorter file, a file that grows, a link, a FIFO, a changed manifest, a manifest over 1 MiB and each broken rule: each refused. The plants `release-t2063-manifest-pin-unchecked`, `release-t2063-manifest-sha-unchecked`, `release-t2063-manifest-no-limit` and `release-t2063-manifest-path-unchecked` are caught.
 
 # T-2260: `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos)
 

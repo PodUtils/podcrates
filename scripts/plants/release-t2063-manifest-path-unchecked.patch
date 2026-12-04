@@ -1,0 +1,13 @@
+diff --git a/crates/pod-release/src/manifest.rs b/crates/pod-release/src/manifest.rs
+index 5c5a17c4..19387b84 100644
+--- a/crates/pod-release/src/manifest.rs
++++ b/crates/pod-release/src/manifest.rs
+@@ -186,7 +186,7 @@ impl Manifest {
+         }
+         for (at, entry) in self.files.iter().enumerate() {
+             let name = &entry.asset;
+-            if !crate::index::plain_name(name) || name.starts_with('.') {
++            if (!crate::index::plain_name(name) || name.starts_with('.')) && false {
+                 return Err(format!("the asset {name:?} is not a plain file name"));
+             }
+             if self.files[..at].iter().any(|e| &e.asset == name) {
