@@ -39,7 +39,9 @@ fn user(forwards: Vec<Forward>) -> Options {
 #[test]
 fn the_default_options_give_the_mailbox_run_with_no_network() {
     let a = argv(&plan(Accel::Kvm, Options::default()));
-    let want = "-M q35 -accel kvm -cpu host -smp 2 -m 4096 -L /usr/share/qemu \
+    let want = "-M q35 -accel kvm -cpu host -smp 2 -m 4096 \
+        -object memory-backend-ram,id=pod-guest.ram,size=4096M,share=off -machine memory-backend=pod-guest.ram \
+        -L /usr/share/qemu \
         -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/OVMF_CODE.4m.fd \
         -drive if=pflash,format=raw,file=/run/guest/vars.fd \
         -drive if=none,id=root,file=/run/guest/run.qcow2,format=qcow2 -device nvme,drive=root,serial=wqroot \

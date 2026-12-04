@@ -20234,7 +20234,8 @@ README and the plants) and the next commit (this record and call C1471).
   TCG; no `tb-size` and the same RAM line under KVM, with the size of the
   plan; the help texts; `fit_vnc_to`; the check before a spawn with an
   emulator that does not start and a stand-in whose `-help` lists
-  `-vnc`. The two tests of `plan::tests` that read `tcg` read the new
+  `-vnc`. The two tests of `plan::tests` that read `tcg`, and the whole
+  line of `plan::options::tests`, read the new
   line.
 - Plants `guest-windows-tcg-has-no-tb-size` (the TCG lines for Linux
   only) and `guest-windows-vnc-without-the-help` (no read of `-help`),
