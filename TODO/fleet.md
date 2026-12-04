@@ -10715,6 +10715,7 @@ static musl build for x86_64 and aarch64 with no external program.
 ## Premise
 
 - Read: the body of GitHub #275.
+- Read: PodUtils/podstat#4 (COORD-001 of podstat): podstat has `PodUtils/podstat:crates/podstat-sysinfo` (Netlink `RTM_GETLINK`, `RTM_GETADDR`, `RTM_GETROUTE`; `/proc/stat`, `/proc/schedstat` v15 to v17, PSI, `/proc/diskstats`, `statvfs`, the unmounted block devices, zswap, a `/dev/kmsg` watchdog). It is a candidate source of this crate: read it before the design. Not read: its code.
 - Not read: what `pod-hostprobe` already reads of the host (a part of the
   census can go there, the ruling "Shared code").
 
@@ -11726,7 +11727,7 @@ sh scripts/test-machine-test.sh
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11734,8 +11735,8 @@ podvm fetches wasmtime with `gh release download` first (podvm@T-1667): an authe
 
 ## Premise
 
-- Read: the ask.
-- Not read: `crates/pod-release/src/tool.rs` and `tool/` (the partial file, the lock, the order of the URLs).
+- Read: the ask (PodUtils/podvm#752, author COLLABORATOR); `crates/pod-release/src/tool.rs`, `crates/pod-release/src/tool/download.rs` and `crates/pod-release/src/tool/unpack.rs`. The fetch takes the lock of the tool, then `download::any` streams each URL into `.STEM.part` and checks the length and the SHA-256; `unpack::members` takes the checked partial file. A refusal of the bytes of one URL hands over to the next URL.
+- Not measured: the route of podvm (`gh release download`) itself; the tests use a closure that writes the bytes.
 
 ## Approach
 
@@ -11749,6 +11750,10 @@ podvm fetches wasmtime with `gh release download` first (podvm@T-1667): an authe
 cargo test -p pod-release --all-features tool
 ```
 
+## Done
+
+2026-12-04, commit (this one). `pod_release::tool::fetch_from(.., &source)` asks a `Source` of the caller (a closure `Fn(&Asset, &Path) -> Result<bool, String> + Sync`) before the URLs. The source writes into `.STEM.given`; the fetch checks a regular file (no link, mode 0600), the pinned length and the pinned SHA-256, then renames it over the partial file and unpacks it as for a URL. Other bytes end the fetch with `Refused` and no URL (call C1230). `Ok(false)` or `Err(why)` hands over to the URLs; the line of a failure of the URLs names `why` first. A cached directory asks nothing. `fetch` and `fetch_arch` stay. README: "A pinned tool". Tests (`src/tool/tests/source.rs`): `a_source_with_the_pinned_bytes_lands_with_no_request`, `a_source_with_other_bytes_is_refused_and_no_url_is_tried` (another SHA-256, another length, a link), `a_source_with_no_bytes_hands_over_to_the_urls`. `cargo test -p pod-release --all-features` passes (101 in the library, 15 of `tool`); clippy is clean. The plant `release-t2325-source-digest-skipped` (no check of the SHA-256 of the source) fails `a_source_with_other_bytes_is_refused_and_no_url_is_tried`.
+
 # T-2326: `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2)
 
 **Source:** PodUtils/podvm#752 (COORD-305 of podvm, ask 2, podvm@T-2210; author COLLABORATOR).
@@ -11756,7 +11761,7 @@ cargo test -p pod-release --all-features tool
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11764,8 +11769,8 @@ The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a 
 
 ## Premise
 
-- Read: the ask.
-- Not read: `Pack` and the place of a tool in `crates/pod-release/src/tool.rs`.
+- Read: the ask (PodUtils/podvm#752, author COLLABORATOR); `crates/pod-release/src/tool.rs` (`Tool::check` refuses two assets of one architecture; the directory is `VERSION-SHA16` of the one asset; `install` makes `.STEM.new` and renames it to the directory) and `crates/pod-release/src/tool/unpack.rs` (`members` makes the new directory; a `Pack::File` asset is renamed into it).
+- Not measured: the three files of podvm itself; the tests use two small files of a stand-in on the loopback.
 
 ## Approach
 
@@ -11776,4 +11781,39 @@ The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a 
 
 ```sh
 cargo test -p pod-release --all-features tool
+```
+
+## Done
+
+2026-12-04, commit (this one). A tool of several files is one `Asset` for each file, all of one architecture (`Tool::of_arch(arch)`, which replaces `Tool::for_arch`). Under the one lock of the tool, each asset in its order streams into its own partial file (`.VERSION-SHA16.part` of that asset, so a break resumes it) and unpacks into the one new directory; an archive that gave its members goes at once. The new directory takes its name after the last member is checked; any failure removes it, so no file of the bundle stays. The directory of several assets is `VERSION-SHA16` of the SHA-256 of their pins (each SHA-256 and a line feed, in their order); one asset keeps its name (call C1231). `Tool::check` refuses the same SHA-256 twice and a member name twice in the directory of one architecture. README: "A pinned tool". Tests (`src/tool/tests/files.rs`): `a_tool_of_two_files_lands_both_in_one_directory` (also the cached call and the repair of a changed second file), `a_bad_digest_of_the_second_file_leaves_no_partial_directory`, `the_files_of_one_architecture_have_no_repeat`. `cargo test -p pod-release --all-features` passes (104 in the library, 18 of `tool`); clippy and `cargo doc` are clean. The plant `release-t2326-files-placed-before-check` (each file goes into the directory of the store at once) fails `a_bad_digest_of_the_second_file_leaves_no_partial_directory`. The patch of the plant `release-tool-no-check-under-lock` (T-977) is made again for `fetch_any`.
+
+# T-2279: `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16)
+
+**Source:** PodUtils/podos#16 (COORD-010 of podos; author COLLABORATOR), the answer to COORD-166 (#297); the announce of call C1195.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The release `podos-20261204-30d303b` of podos has a manifest for each hypervisor build: `NAME-ARCH-artifact.json` of the schema `podos-artifact-1`, with NAME one of `qemu`, `qemu-pcache`, `qemu-pcid`, `cloud-hypervisor`, `firecracker`, `r64m`, `arm64emu-user` and ARCH `amd64` or `arm64`; `SHA256SUMS` holds the sum of each. `pod_release::manifest` reads `podos-artifact-1` strictly (call C1195), so it refuses the new items: the fields `version`, `release` (the podos tag; in a kernel manifest `release` is `uname -r`), `arch`, `members` (of a file of the role `binary`), `upstream`, `commit` and `build_flags` (`r64m` and `arm64emu-user` only), and the roles `binary` (a `.tar.gz` of static executables), `data` (the firmware archive of QEMU), `components`, `linked` and `source`. Until it reads them, podvm and `pod-services` (T-2066) cannot take the hypervisors of podos.
+
+## Premise
+
+- Read: the ask; `crates/pod-release/src/manifest.rs` reads `podos-artifact-1` strictly (T-2063, call C1195).
+- Not read: `hypervisors/README.md` (section "Manifests") and `hypervisors/artifact.py` of podos; the 12 manifests of `podos-20261204-30d303b`.
+
+## Approach
+
+1. Read the format from `PodUtils/podos:hypervisors/README.md` and `PodUtils/podos:hypervisors/artifact.py`, and take the 12 manifests and `SHA256SUMS` of `podos-20261204-30d303b` as fixtures (each small).
+2. `manifest` takes the new fields and roles, still strictly: an unknown field, role or linking value stays refused. `members` is sorted and each name is a relative path with no `..`. `linking` stays `static`.
+3. Tests: each manifest of the fixture loads with its pin from `SHA256SUMS`; a kernel manifest of the earlier fixture still loads; an unknown role, an unsorted `members`, a member with `..` and a `linking` that is not `static` are refused. A plant that takes an unknown role.
+4. Answer PodUtils/podos#16 in the hand-off of the next tag: the items are read; no change of the format.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
 ```

@@ -86,7 +86,7 @@ restored at each later run in place of a boot ("The warm start", below).
 | `swap` | `Swap::new(&plan, token)` (`Usage` for a mailbox that is not `MailboxBus::Usb`), `Swap::restored(&plan)` (the idle mailbox of a warm restore: an empty token), `current()`, `token()`, `poll()` (the settled outcome of the current command; `None` with no command), `next(&mut monitor, &s, agent, &request)` (a new mailbox with the next volume id in the other file, then QMP `blockdev-change-medium` with `force`; `Usage` before a settled result or, after a restore, with no idle agent; `Protocol` for a refusal, and the medium stays); `settled(&fat16, token)` (the code of the token and no `WQGO.TXT`), `change_request(file)` (the device by `id`, not by the deprecated `device`; with `force`: the guest locks its medium), `mailbox_locked(query_block)` (the lock in the entry whose `qdev` is `wqmbox`), `mailbox_file(query_block)` (the file of its medium), `other_file(&plan)` (`MAILBOX.swap`) ("The next command") |
 | `modloop` | `modules(reader, kernel_release, names) -> ModuleSet` (`release`, `modules`: each `Module { path, name, bytes }` in load order, `builtin`, `dep`, `size()`), `Fault`, `fault(&failure)`, `MAX_SET`, `RELEASE_DIRS`; the module tree: `closure(dep, builtin, config, &wants) -> Closure` (`load`: each `Load { name, path }` in load order, `builtin`, `missing`: each `Missing { name, by, symbol, config }`), `Tree::parse(dep, builtin, config)` with `closure`, `have(name) -> Have`, `config(symbol)`, `Want::need(name, by)`, `Want::optional(name, by)`, `Want::with_symbol`, `symbol(name)`, `read_module(path)`, `read_module_within(path, max)`, `decompress(name, raw, max)`, `MAX_MODULE`, `name_of(path)`, `SUFFIXES` ("The module tree") |
 | `ext4` | `write_empty(&file, bytes, &names)` (an empty file gets the length `bytes` and the metadata of an empty ext4 file system; the rest stays holes), `Names { uuid, hash_seed, label }` (`Names::random(label)`, `Names::from_entropy(&mut entropy, label)`: a version 4 UUID and a hash seed), `Layout::of(bytes)` (`blocks`, `groups`, `inodes_per_group`, `gdt_blocks`, `itable_blocks`, `free_blocks()`, `inodes()`, `group_start(g)`, `group_blocks(g)`, `overhead(g)`, `block_bitmap(g)`, `inode_table(g)`), `Layout::fit(data, inodes)`, `write_heads(&file, &layout, &names, &counts, now)` with `Counts { free_blocks, free_inodes, dirs }`, `bitmap(used, valid)`, `has_super(group)`, `BLOCK`, `BLOCKS_PER_GROUP`, `INODE_SIZE`, `FIRST_INO`, `ROOT_INO`, `MIN_BYTES`, `MAX_BYTES`, `LABEL_LEN` ("The ext4 disk") |
-| `qcow2` | `write(&raw, &out) -> u64` (the bytes of the qcow2 file), `Layout::of(size, data)` (`header()`, `tables()`, `data_offset(n)`, `total()`), `used_clusters(&raw, size)`, `CLUSTER`, `CLUSTER_BITS`, `L2_ENTRIES`, `REFS_PER_BLOCK`, `COPIED` ("The qcow2 file") |
+| `qcow2` | `write(&raw, &out) -> u64` (the bytes of the qcow2 file), `Disk::new(size, parts)` of `Part::Bytes(at, bytes)` and `Part::File(at, &file, len)`, `write_disk(&disk, &out) -> u64`, `Layout::of(size, data)` (`header()`, `tables()`, `data_offset(n)`, `total()`), `used_clusters(&raw, size)`, `CLUSTER`, `CLUSTER_BITS`, `L2_ENTRIES`, `REFS_PER_BLOCK`, `COPIED` ("The qcow2 file") |
 | `ext4::tree`, `ext4::image` | `Tree::walk(rootfs, &meant)` with `Meant { owners, unset }` (`Meant::from_sidecar(text)`: from the sidecar of `pod-extract`), `Tree::put(path, kind, perm)`, `Tree { nodes }`, `Node { kind, perm, uid, gid, mtime, xattrs, links }`, `Kind::{Dir, Reg { src, size }, Link, Fifo, Chr, Blk}`, `Attr`, `of_image(name)`; `image::plan(&tree)`, `image::plan_with(&tree, spare_blocks, spare_inodes) -> Plan` (`layout`), `image::write(&plan, &tree, &file, &names)` ("The disk of a tree") |
 | `squashfs` | `Image::open(reader)` (`superblock`, `root`, `inode(reference)`, `entries(&dir)`, `lookup(path)`, `file_at(path)`, `read(&file)`, `ids`, `export(number)`), `Superblock::parse`, `Compressor`, `Inode`, `Kind`, `Dir`, `File`, `Entry`, `listing(bytes)`, `Fault`, `fault(&failure)`, the ceilings `MAX_FILE`, `MAX_LISTING`, `MAX_LINK` |
 
@@ -491,6 +491,12 @@ incusd takes the disk of a VM image as qcow2 only.
   `SEEK_DATA` and `SEEK_HOLE` where the file system has them.
 * A raw disk of no byte, or of a size that is not a whole count of
   sectors of 512 bytes, is `Usage`.
+* `qcow2::write_disk(&disk, &out)` writes a `Disk` of parts: bytes, or the
+  first bytes of a file, each at an offset of the disk, and zeros
+  elsewhere. A partition table is bytes before and after the file of its
+  file system (the GPT of the root disk of an incus VM). Each part starts
+  on a cluster and shares no cluster with the part before it; a part that
+  does not, or that ends past the disk, is `Usage`.
 
 ## Parity
 
@@ -568,6 +574,7 @@ The disk of a tree (T-1676, PodUtils/podvm#705 ask 1):
 | `disk/{image,inode,tree}.rs`; the tests `the_root_disk_keeps_each_kind_of_file_and_each_attribute`, `the_plan_refuses_what_the_disk_cannot_hold`, `the_extents_of_each_count_of_runs` | leave podvm |
 | `podvm_extract::tree::with_owner_bits` in `root.rs` and the copies of a tree | stays in `podvm-extract` |
 | `incus::vm::qcow2::{write, Layout, used_clusters, CLUSTER, L2_ENTRIES, REFS_PER_BLOCK, COPIED}` (T-1677) | `pod_guest::qcow2::*`; `write` gives a `Failure` |
+| `incus::vm::qcow2::{Part, Disk, write_disk}` (podvm `a99eacb`, T-2370) | `pod_guest::qcow2::{Part, Disk, write_disk}`; `Disk::new` gives a `Failure`; `disk.size` is `disk.size()` |
 | `crates/podvm/src/incus/vm/qcow2.rs`; the qcow2 half of `the_disk_of_a_vm_holds_the_image_the_agent_and_room` | leave podvm |
 
 ## Tests

@@ -302,7 +302,8 @@ async fn a_pipe_takes_the_stream_of_a_target_that_waits_for_its_client() {
 /// A pipe that waits the time of its open: with a bound of 10 s, a target
 /// that waits for its client gives the stream after about one more open,
 /// and a server that refuses the ID fails the dial, over a WebSocket and
-/// over XHTTP. Planted, a pipe that waits no time takes the refused session.
+/// over XHTTP. Planted, a pipe that waits no time takes the silent session
+/// before the floor of the wait, and can take the refused one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_target_soon() {
     let (root, aim) = (root_file("open-wait"), target(false).await);
@@ -316,6 +317,10 @@ async fn a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_target
         let mut opened = open_with(&server(port, query, ID), aim, &dial).await.unwrap();
         let took = started.elapsed();
         assert!(!opened.answered && took < vless::ANSWER_WAIT / 2, "{query}: {took:?}");
+        // A server that refuses the ID can close at once, before the first
+        // read of the answer, so the refusal below can come with no wait at
+        // all: the floor of the wait is checked apart.
+        assert!(took >= vless::OPEN_WAIT_FLOOR, "{query}: the pipe took a silent session after {took:?}");
         opened.stream.write_all(b"ping").await.unwrap();
         let mut back = [0u8; 4];
         let echo = tokio::time::timeout(pod_testkit::host::scaled(LIMIT), opened.stream.read_exact(&mut back));

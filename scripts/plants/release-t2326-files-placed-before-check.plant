@@ -1,0 +1,8 @@
+# pod-release: each file of a tool of several files goes into the directory
+# of the store at once, not into the new directory that moves after the
+# last check. The test of a bad digest of the second file must fail.
+ENTRY=T-2326
+GROUP=release
+EXPECT='a_bad_digest_of_the_second_file_leaves_no_partial_directory \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib tool::tests::files'
+LIMIT=900

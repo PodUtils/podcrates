@@ -196,7 +196,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
     };
     // A qemu of the plan registers in a user namespace that is not the
     // initial one: a caller in the initial one gets the rung's at once.
-    mount.binfmt = match crate::ns_binfmt::prepare(plan) {
+    mount.binfmt = match crate::ns_binfmt::prepare(plan, &root.path) {
         Ok(p) => p,
         Err(e) => return Own { result: Err(e), first: None },
     };

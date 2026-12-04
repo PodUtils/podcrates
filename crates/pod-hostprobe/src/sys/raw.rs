@@ -264,15 +264,18 @@ pub fn stop_closing_in_children(fd: i64) {
     }
 }
 
-/// Close every registered fd. Called in the child, by [`clone_fork`] and by
-/// [`shed_after_fork`], and nowhere else.
+/// Close every registered fd, and clear its slot. Called in the child, by
+/// [`clone_fork`] and by [`shed_after_fork`], and nowhere else.
 ///
-/// Async-signal-safe: an atomic load and a `close(2)` per slot, no allocation
-/// and no lock.
+/// The slots of a child are its own copy. The child can use a closed number
+/// again, and a second [`clone_fork`] of the child must not close that file.
+///
+/// Async-signal-safe: an atomic swap and a `close(2)` per slot, no
+/// allocation and no lock.
 pub(super) fn shed_registered_fds() {
     use core::sync::atomic::Ordering;
     for slot in &FORK_CLOSE {
-        let fd = slot.load(Ordering::Acquire);
+        let fd = slot.swap(-1, Ordering::AcqRel);
         if fd >= 0 {
             let _ = close(fd);
         }

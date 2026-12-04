@@ -89,6 +89,16 @@ expect_fn() {
     printf '%s\n' "$1" | sed -nE 's/^test ([A-Za-z0-9_:]+) \\\.\\\.\\\. FAILED$/\1/p' | sed 's/.*:://'
 }
 
+# Whether the log of a run shows EXPECT. A test that prints with
+# --nocapture beside other tests can split `test PATH ... FAILED` over two
+# lines, so for such an EXPECT the list of libtest's summary (`failures:`,
+# then `    PATH`) is a match too.
+shows_expect() {
+    grep -Eq "$EXPECT" "$1" && return 0
+    path=$(printf '%s\n' "$EXPECT" | sed -nE 's/^test ([A-Za-z0-9_:]+) \\\.\\\.\\\. FAILED$/\1/p')
+    [ -n "$path" ] && grep -qxF "    $path" "$1"
+}
+
 if [ "$apply" -eq 1 ]; then
     stale=0
     mkdir -p target/plants
@@ -136,7 +146,7 @@ for id in $ids; do
     log=$root/target/plants/$id.log
     (cd "$wt" && timeout "$LIMIT" sh -c "$RUN") > "$log" 2>&1
     rc=$?
-    if [ "$rc" -ne 0 ] && grep -Eq "$EXPECT" "$log"; then
+    if [ "$rc" -ne 0 ] && shows_expect "$log"; then
         echo "caught $id ($ENTRY): exit $rc"
         caught=$((caught + 1))
     elif grep -q '^running 0 tests$' "$log" && ! grep -Eq '^running [1-9][0-9]* tests?$' "$log"; then
@@ -144,6 +154,10 @@ for id in $ids; do
         failed=$((failed + 1))
     else
         echo "MISSED $id ($ENTRY): exit $rc, and the output has no match of: $EXPECT"
+        # The cause of a failed run is often far from its end: each panic,
+        # failed test and error first, then the end of the output.
+        grep -E -A3 'panicked at|^test .* FAILED$|^error|^FAIL|SKIP' "$log" | head -40 | sed 's/^/    /'
+        echo "    ..."
         tail -15 "$log" | sed 's/^/    /'
         failed=$((failed + 1))
     fi

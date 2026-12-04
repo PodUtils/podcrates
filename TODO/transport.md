@@ -9830,3 +9830,32 @@ cargo test -p pod-tls --all-features hpke
 ## Start condition
 
 A public server (Cloudflare) publishes an ECH configuration with a post-quantum KEM.
+
+# T-2345: `pod-dns`: `without_address` puts its placeholder inside a quoted name of the TLS library (PodUtils/podssh#389, ask 2)
+
+**Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 2; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-dns/src/lookup.rs` `without_address` replaces each address of a resolver with "the address of the resolver", also inside the quoted name of the TLS library. `podssh ssh --direct nohost.invalid` said `certificate not valid for name "the address of the resolver"`.
+
+## Premise
+
+- Read: the ask; the code that it names at `ccfca29`.
+- Not read: each caller of the changed function in the other crates.
+
+## Approach
+
+1. A quoted address (`name "ADDRESS"`) is replaced as a whole, with no quotes: `for the address of the resolver`; an address that is not quoted is replaced as today.
+2. Tests: the TLS line of a DoT resolver and a plain line; a plant that keeps the old replace.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features without_address
+```
