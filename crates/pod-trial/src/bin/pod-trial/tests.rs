@@ -93,3 +93,19 @@ fn the_help_of_each_command_comes_from_the_model() {
     let root = m.root().expect("the root");
     assert!(root.groups.len() >= 3 && root.lead.len() >= 3, "{root:?}");
 }
+
+/// The rules of the manual are the rules of the parser: the parser of
+/// pod-trial has one conflict (`--json` and `--roff` of `man`), and a
+/// `requires` added to the parser is in the manual.
+#[test]
+fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
+    use pod_manual::Rule;
+    let rules = |m: &Manual| -> Vec<(String, Rule)> {
+        m.commands.iter().flat_map(|c| c.rules.iter().map(|r| (c.name(), r.clone()))).collect()
+    };
+    let conflict = ("man".to_string(), Rule::Excludes { flags: vec!["--json".into(), "--roff".into()] });
+    assert_eq!(rules(&manual()), std::slice::from_ref(&conflict));
+    let cmd = super::Cli::command().mut_subcommand("man", |c| c.mut_arg("section", |a| a.requires("no_pager")));
+    let needs = Rule::Needs { flag: "SECTION".into(), value: None, needs: vec!["--no-pager".into()], one: false };
+    assert_eq!(rules(&pod_trial::cli::manual(cmd)), [conflict, ("man".to_string(), needs)]);
+}
