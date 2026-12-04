@@ -11,11 +11,11 @@
 //! `security.capability`, `user.*` and the POSIX ACLs that it holds. A name
 //! that the host gives a file (`security.selinux`) is the host's.
 //!
-//! A `security.capability` of the tree goes onto the disk as v2
-//! ([`capability_as_v2`]). An extraction in a user namespace leaves v3,
-//! with the host uid of the root of that namespace as its root id, and
-//! the kernel of a guest ignores a v3 value whose root id is not 0 there
-//! (PodUtils/podvm#753). A value of [`Meant`] stays as the image has it.
+//! A `security.capability` of the tree goes onto the disk as v2. An
+//! extraction in a user namespace leaves v3, with the host uid of the root
+//! of that namespace as its root id, and the kernel of a guest ignores a
+//! v3 value whose root id is not 0 there (PodUtils/podvm#753). A value of
+//! [`Meant`] stays as the image has it.
 //!
 //! A socket of the tree is left out: no image file system holds one that
 //! a process can use.
