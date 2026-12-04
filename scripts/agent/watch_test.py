@@ -3,6 +3,51 @@
 from watch import KEEP_RUNS, Checks, comments_step, issues_step, options, runs_step, search
 
 
+def gh_fallback(check, watch):
+    """The read by `gh api` after a refusal of the mirror; the runner of
+    `gh` is a parameter, so no test starts a process."""
+    import io
+    import json
+    import urllib.error
+
+    path = "repos/O/me/issues"
+    ran = []
+
+    def refuse(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 403, "refused", {}, None)
+
+    def ok(req, timeout):
+        return io.BytesIO(b'[{"n": 1}]')
+
+    def gh_ok(args):
+        ran.append(args)
+        return 0, '[{"n": 2}]', ""
+
+    def gh_bad(args):
+        ran.append(args)
+        return 1, "", "gh: HTTP 403\nmore"
+
+    have = lambda name: "/bin/gh"  # noqa: E731
+    cases = [
+        ("the mirror answers", ok, gh_ok, have, [{"n": 1}], [], 0),
+        ("the mirror refuses and gh answers", refuse, gh_ok, have, [{"n": 2}],
+         [f"watch.py: GET {path}: mirror HTTP 403; answered via gh api"], 1),
+        ("each path refuses", refuse, gh_bad, have, None,
+         [f"watch.py: GET {path}: HTTP 403; gh api: exit 1: gh: HTTP 403"], 1),
+        ("no gh on the host", refuse, gh_ok, lambda name: None, None,
+         [f"watch.py: GET {path}: HTTP 403; gh api: gh is not on PATH"], 0),
+    ]
+    sleep, watch.time.sleep = watch.time.sleep, lambda s: None
+    try:
+        for name, opener, runner, finder, want, want_lines, want_ran in cases:
+            ran.clear()
+            lines = []
+            got = watch.get(path, opener, runner, lines.append, finder)
+            check(f"gh fallback: {name}", (got, lines, len(ran)), (want, want_lines, want_ran))
+    finally:
+        watch.time.sleep = sleep
+
+
 def self_test():
     check = Checks()
 
@@ -177,7 +222,9 @@ def self_test():
 
     sleep, watch.time.sleep = watch.time.sleep, lambda s: None
     try:
-        check("a cut answer gives no document", watch.get("repos/O/me/issues", opener=cut), None)
+        check("a cut answer gives no document",
+              watch.get("repos/O/me/issues", opener=cut, say=lambda line: None, which=lambda name: None), None)
+        gh_fallback(check, watch)
     finally:
         watch.time.sleep = sleep
     print("watch self-test:", "passed" if check.ok else "FAILED")

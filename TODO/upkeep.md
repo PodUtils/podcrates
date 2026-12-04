@@ -9056,7 +9056,7 @@ the runner, which the next `plants.yml` run shows.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9094,3 +9094,19 @@ new ask, and its log shows only one line of failure for each poll.
 python3 -I scripts/agent/watch.py --self-test
 python3 -I scripts/agent/runs.py --self-test
 ```
+
+## Done
+
+2026-12-04, commit: see `git log --grep T-2374` (branch `w-watch`).
+New module `scripts/agent/ghread.py` (`read`, `fallback`, `run_gh`). After
+the mirror refuses a read (403, 429, 5xx or no answer) after its tries,
+`watch.get` and `runs.get` read the same path once with `gh api` (no
+shell, 30 s limit, only when `gh` is on PATH) and print one line that
+names the path that answered, or one line with both causes. A 404 of the
+mirror does not use `gh`. Each `--self-test` has a table of four cases
+(mirror answers; mirror refuses and gh answers; each refuses; no gh) with
+the runner of `gh` and the finder of `gh` as parameters, so no test starts
+a process. `docs/hosted-sessions.md`, "The watchers", and the docstrings
+say it. `watch.py` has 486 lines. Live: `runs.py --repo PodUtils/podcrates
+--once` shows the runs. The answer to PodUtils/podnet#899 goes in the
+hand-off of the next release (step 4).

@@ -49,7 +49,11 @@ changed since the last poll, with a margin for the lag of the index. The
 quota is shared, so the watcher polls each SECONDS (default 120) with
 jitter. A read that fails gets one more short try, then the poll goes on:
 a long back-off misses the end of a run. A silence of SILENCE seconds is
-said once, and its end too. Python's standard library only.
+said once, and its end too. When the mirror refuses a read after its
+tries (HTTP 403, 429 or 5xx, or no answer), the watcher reads the same
+path once with `gh api` (`ghread.py` beside it), when `gh` is on PATH, and
+prints one line that names the path that answered. When each path fails,
+one line gives both causes. Python's standard library only.
 """
 
 import hashlib
@@ -63,6 +67,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ghread  # noqa: E402
 
 MIRROR = "https://forge.web.pkgforge.dev/github"
 TEAM = ("OWNER", "MEMBER", "COLLABORATOR")
@@ -99,16 +106,18 @@ def read(path, opener=None):
         return None, 0, None, type(e).__name__
 
 
-def get(path, opener=None):
-    """The JSON of `path` from the mirror, or None after TRIES failures."""
+def get(path, opener=None, gh=None, say=None, which=None):
+    """The JSON of `path` from the mirror. After TRIES refusals, one read
+    by `gh api` (`ghread`); None when each path fails."""
+    why = ""
     for attempt in range(TRIES):
         time.sleep(attempt * (5 + random.uniform(0, 5)))
-        doc, code, _, _ = read(path, opener)
+        doc, code, _, why = read(path, opener)
         if doc is not None:
             return doc
         if code and code not in TRANSIENT:
             return None
-    return None
+    return ghread.fallback("watch.py", path, why, say or (lambda line: print(line, flush=True)), gh, which)
 
 
 # Issues and pull requests.
