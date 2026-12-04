@@ -141,3 +141,60 @@ fn the_layout_counts_each_cluster_of_the_file() {
     assert!((l.rb_clusters - 1) * REFS_PER_BLOCK < l.total(), "one block too many");
     assert!(l.rt_clusters * CLUSTER / 8 >= l.rb_clusters);
 }
+
+/// A disk of parts (bytes before and after the first bytes of a file, as
+/// a GPT around its file system) gives a qcow2 file of these bytes and
+/// zeros elsewhere; a part that is not on a cluster, that shares a cluster
+/// with the part before it, or that ends past the disk is refused.
+#[test]
+fn a_disk_of_parts_gives_back_each_part_and_zeros_elsewhere() {
+    let d = scratch("parts");
+    let fs_path = d.join("fs");
+    let fs = File::options().read(true).write(true).create_new(true).open(&fs_path).unwrap();
+    // The file is longer than its part: the bytes past the part stay out.
+    let fs_bytes = 3 * CLUSTER + 1536;
+    fs.set_len(fs_bytes + CLUSTER).unwrap();
+    for (at, b) in [(0u64, 0x11u8), (fs_bytes / 2, 0x22), (fs_bytes - 1, 0x33), (fs_bytes + 7, 0x44)] {
+        fs.write_all_at(&[b], at).unwrap();
+    }
+    let size = 8 * CLUSTER;
+    let head = vec![0xaa; 1024];
+    let tail = vec![0xbb; CLUSTER as usize];
+    let disk = Disk::new(
+        size,
+        vec![
+            Part::Bytes(0, head.clone()),
+            Part::File(CLUSTER, &fs, fs_bytes),
+            Part::Bytes(size - CLUSTER, tail.clone()),
+        ],
+    )
+    .unwrap();
+    assert_eq!(disk.size(), size);
+    assert_eq!(disk.used_clusters().unwrap(), [0, 1, 2, 4, 7]);
+    let q_path = d.join("q");
+    let len = write_disk(&disk, &File::create_new(&q_path).unwrap()).unwrap();
+    let q = std::fs::read(&q_path).unwrap();
+    assert_eq!(q.len() as u64, len);
+    let mut want = vec![0u8; size as usize];
+    want[..head.len()].copy_from_slice(&head);
+    let fs_all = std::fs::read(&fs_path).unwrap();
+    want[CLUSTER as usize..(CLUSTER + fs_bytes) as usize].copy_from_slice(&fs_all[..fs_bytes as usize]);
+    want[(size - CLUSTER) as usize..].copy_from_slice(&tail);
+    assert_eq!(read_qcow2(&q), want);
+    let refused = |parts: Vec<Part>, size: u64| {
+        let e = Disk::new(size, parts).unwrap_err();
+        assert_eq!(e.class, Class::Usage, "{e}");
+        e.to_string()
+    };
+    let e = refused(vec![Part::Bytes(0, vec![1; 10]), Part::File(CLUSTER / 2, &fs, fs_bytes)], size);
+    assert!(e.contains("does not fit its clusters"), "{e}");
+    let e = refused(vec![Part::Bytes(0, vec![1; CLUSTER as usize + 1]), Part::Bytes(CLUSTER, vec![1])], size);
+    assert!(e.contains(&format!("at {CLUSTER} ")), "the part that shares a cluster: {e}");
+    let e = refused(vec![Part::Bytes(size - CLUSTER, vec![1; CLUSTER as usize + 1])], size);
+    assert!(e.contains("does not fit"), "{e}");
+    assert!(refused(vec![Part::Bytes(u64::MAX - 1, vec![1; 2])], size).contains("does not fit"));
+    for bad in [0u64, 513] {
+        assert!(refused(Vec::new(), bad).contains(&format!("{bad} bytes")));
+    }
+    std::fs::remove_dir_all(&d).unwrap();
+}

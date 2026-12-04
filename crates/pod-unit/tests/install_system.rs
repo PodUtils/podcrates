@@ -113,7 +113,9 @@ fn a_caller_with_no_privilege_is_refused_before_any_write() {
             install::remove_system(&unit, form, &places, &user).expect_err("no privilege"),
         ] {
             assert_eq!(fault.class, Class::Refused, "{}: {}", form.name(), fault.text());
-            assert!(fault.text().contains("run it as root"), "{}", fault.text());
+            // The remedy of this platform (T-1971): Windows has no root.
+            let remedy = if cfg!(windows) { "run it as an administrator" } else { "run it as root" };
+            assert!(fault.text().contains(remedy), "{}", fault.text());
         }
     }
     assert!(user.runs.take().is_empty());
@@ -339,7 +341,7 @@ fn the_root_check_and_the_probes_name_only_this_platform() {
         .expect_err("no root")
         .text()
         .to_string();
-    assert_eq!(text.contains("Windows"), cfg!(windows), "{text}");
+    assert_eq!(text.contains("as an administrator"), cfg!(windows), "{text}");
     assert_eq!(text.contains("as root (such as with sudo)"), !cfg!(windows), "{text}");
     if cfg!(windows) {
         return;

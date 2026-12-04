@@ -42,10 +42,10 @@ impl<R: Read> Read for Bounded<R> {
     }
 }
 
-/// Each member of `asset` from the checked file `part` into `new`.
+/// Each member of `asset` from the checked file `part` into the
+/// directory `new`.
 pub(super) fn members(asset: &Asset, part: &Path, new: &Path, max: u64) -> Result<(), Error> {
     let cant_write = |path: &Path, e: io::Error| Error::CantWrite(format!("{}: {e}", path.display()));
-    std::fs::create_dir(new).map_err(|e| cant_write(new, e))?;
     if asset.pack == Pack::File {
         // The SHA-256 of the asset is the pin of its one member.
         let dest = new.join(&asset.members[0].path);

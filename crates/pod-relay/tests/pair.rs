@@ -255,7 +255,8 @@ fn a_pair_file_that_cannot_be_used_holds_its_path_apart() {
     let dir = scratch("apart");
     let missing = dir.join("missing.op");
     for error in [pair::read_file(&missing).unwrap_err(), pair::read_operator_file(&missing).unwrap_err()] {
-        assert_eq!(why_apart(&error, &missing), "No such file or directory");
+        // The words of the system: Windows has its own (T-1600).
+        assert_eq!(why_apart(&error, &missing), pod_testkit::os::MISSING.1);
     }
     let why = why_apart(&pair::read_file(&dir).unwrap_err(), &dir);
     assert_eq!(why, "it is not a regular file: name one (a process substitution, <(...), gives a pipe)");

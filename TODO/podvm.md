@@ -20230,3 +20230,62 @@ Before T-2278, the payload of a plan with `Plan::userns_ids` of a caller that is
 ```sh
 cargo test -p pod-enter --all-features --test userns range
 ```
+
+# T-2348: `pod-guest`: an RDP readiness check (an X.224 Connection Request and its Confirm, with a deadline) (PodUtils/podvm#755, ask 1)
+
+**Source:** PodUtils/podvm#755 (COORD-308 of podvm, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Each project that starts a Windows guest must know when RDP is ready. podvm has its own check (`PodUtils/podvm:crates/podvm-windows/src/rdp.rs`, `podvm windows rdp NAME`): it sends an X.224 Connection Request to a TCP port and waits for the Connection Confirm, with a deadline. No crate of podcrates has one.
+
+## Premise
+
+- Read: the ask.
+- Not read: podvm's `rdp.rs`; the readiness checks that `pod-guest` already has (search with `codegraph.py similar ready probe guest port`).
+
+## Approach
+
+1. `pod_guest::rdp::ready(addr, deadline)`: a TCP connect, one TPKT with an X.224 Connection Request (an RDP Negotiation Request for the standard protocols), then the read of one TPKT with a Connection Confirm or a Negotiation Failure, before the deadline. The result is `Ready`, `Refused(code)` (a Negotiation Failure), or an error with its stage (connect, write, read, parse, time).
+2. Tests against a stand-in on the loopback: a confirm, a negotiation failure, a peer that closes, a peer that is silent past the deadline, a reply that is not TPKT. A plant that takes any reply as ready.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features rdp
+```
+
+# T-2349: `pod-guest`: `plan` gives the TCG lines (`tb-size`, the RAM floor) to a Windows guest, and passes `-vnc` only where the emulator lists it (PodUtils/podvm#755, ask 2)
+
+**Source:** PodUtils/podvm#755 (COORD-308 of podvm, ask 2 and its note; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_guest::plan` applies the TCG translation-block size and the RAM floor of each architecture to Linux guests only. podvm's Windows lane (podvm T-2121) wants the same lines for a Windows guest. The static QEMU 11.1.3 of static-pkgs has no VNC; podvm passes `-vnc` only where `-help` of the emulator lists it (`windows::plan::has_vnc`).
+
+## Premise
+
+- Read: the ask.
+- Not read: where `plan` chooses the TCG lines by the kind of guest; whether `plan` passes `-vnc`.
+
+## Approach
+
+1. The plan of a Windows guest under TCG takes the same `tb-size` and RAM floor as a Linux guest of the same architecture.
+2. Where `plan` adds `-vnc`, it adds it only when the `-help` of the emulator lists `-vnc`; else it gives one line of the cause.
+3. Tests: the argv of a Windows guest under TCG holds `tb-size` and the RAM floor; under KVM it does not; with a help text with no `-vnc`, no `-vnc`. A plant that keeps the TCG lines for Linux only.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features windows
+```

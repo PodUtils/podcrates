@@ -45,7 +45,7 @@ libc = "0.2"
 [dev-dependencies]
 # The stand-in API (feature `stand`) and the HTTP/2 part of the stand-in
 # edge (feature `masque`).
-pod-testkit = { workspace = true, features = ["stand", "masque"] }
+pod-testkit = { workspace = true, features = ["stand", "masque", "refused"] }
 pod-tls = { workspace = true }
 # The stand-in WireGuard front door of the tests.
 pod-wg = { workspace = true, features = ["standin"] }

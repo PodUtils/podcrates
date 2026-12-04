@@ -818,7 +818,7 @@ with machines.
 
 ## H-09. A stalled resume of `pod-session` (podssh#283)
 
-Entries: T-767 (done, P1), T-768 (open), T-204 (open), T-939 (done),
+Entries: T-767 (done, P1), T-768 (open), T-204 (done), T-939 (done),
 T-945 (done), T-959 (done). Files: `TODO/relay.md`.
 Issue: `https://github.com/PodUtils/podssh/issues/283` (COORD-091).
 
@@ -878,13 +878,15 @@ writer waits in a write of a `DATA` batch (`pump/outbox.rs`, `write`):
 the question is marked only after the write ends. Seen in 4 of 100 runs
 (`Spare { quiet: 20.03 s }`).
 
-T-204: `a_session_moves_while_both_ends_send_at_full_speed`
-(`tests/session_move.rs`) lost its link once in a run of the workspace
-tests, and once in 200 runs under load: `[Lost { why: "the link ended with
-no word from the far end" }, Resumed { resent: 65536, after: 382µs }]`.
-"Not measured: the order of the end of the old link and the far end's word
-at a move under load." With a line printed at each end, 0 failures in 1,120
-runs (the observation changes the timing).
+T-204 (done): `a_session_moves_while_both_ends_send_at_full_speed`
+(`tests/session_move.rs`) said `[Lost { why: "the link ended with no word
+from the far end" }, Resumed { .. }]` about once in 300 runs under load.
+The cause is in `Keeper::take`: it read the newest resume, then locked the
+slots. An older resume that stopped between the two stopped the link of a
+newer resume that took the slot meanwhile. The newest is now read under
+the lock of the slots. The far end's events (`keep::RESUME`) show it:
+"resume 14 did not take it ... (resume 16)" right after the link of resume
+16 ended `Stopped`.
 
 ### What is not known
 
@@ -901,12 +903,8 @@ runs (the observation changes the timing).
 3. T-768: how often does a stalled relay fill the link before the first
    question is marked? (Not measured.) Does the fix (mark the question when
    the write starts) keep a slow reader from a false spare?
-4. T-204: which comes first at a move under load, the end of the old link
-   or the far end's word? Run the test under `rr` or with a deterministic
-   scheduler (`loom`, `shuttle`, or tokio `test-util` with a paused clock
-   and a seeded runtime) to find the race. Is it a defect of the test (the
-   test's link drops the word) or of the code (`Keeper::take` with no
-   `RETIRE` and no linger)?
+4. T-204 (answered): a defect of the code. An older resume stopped the
+   link of a newer one in `Keeper::take` (above).
 5. Is a model check of the protocol of `pod-session` (the state machine of
    resume, the offsets, the window) possible with TLA+ or `stateright`? The
    record names no such work; a model would answer "can a resume be called
@@ -1406,8 +1404,8 @@ The ones that decide a design:
    measurement: how fast do the iroh tests run in a release or optimized
    build under `qemu-riscv64`?
 2. **H-09 the stalled resume** (T-767, done). The consumer saw it sixteen
-   times; podssh found the hold in its own pump and repaired it. T-768 and
-   T-204 stay open.
+   times; podssh found the hold in its own pump and repaired it. T-768
+   stays open.
 3. **H-02 Windows**, starting with the skipped pod-gsr step: one line of
    the workflow gives the first measurement of T-131; T-935 and T-934 are
    small and well described.
