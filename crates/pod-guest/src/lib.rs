@@ -62,6 +62,7 @@ pub mod modloop;
 pub mod plan;
 pub mod qcow2;
 pub mod qmp;
+pub mod rdp;
 pub mod ready;
 pub mod squashfs;
 pub mod swap;
