@@ -19525,3 +19525,119 @@ The native-static rung and the syscall tier of podvm depend on `prctl(PR_SET_SYS
 ```sh
 cargo test -p pod-hostprobe --all-features dispatch
 ```
+
+# T-2270: `pod-enter`: `ns_join` opens the mount namespace of the target before the join of its user namespace (PodUtils/podvm#742, ask 1)
+
+**Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A `setns(pidfd, CLONE_NEWNS)` after the join of the user namespace of a run fails with `EPERM` where the init of the run is not dumpable (T-1113): the check of `ptrace_may_access` then needs `CAP_SYS_PTRACE` in the user namespace of the host. podvm opens `/proc/PID/ns/mnt` of the target first and joins it after the user namespace (`PodUtils/podvm:crates/podvm/src/userns/join.rs`, about 15 lines, podvm@T-2170). The joins of `pod-enter` meet the same `EPERM`.
+
+## Premise
+
+- Read: the ask; `crates/pod-enter/src/ns_join.rs` (264 lines; `joinable(pidfd)` finds the payload of an init that this process cannot open).
+- Not read: the order of the joins in `pod-enter`, and podvm's `PodUtils/podvm:crates/podvm/src/userns/join.rs`.
+
+## Approach
+
+1. A `mount_ns(pidfd)` (or a step of the join) that opens `/proc/PID/ns/mnt` of the target before the join of its user namespace, checked against the pidfd (the pid did not change between the open and the check).
+2. The join takes the mount namespace by that descriptor after the join of the user namespace.
+3. A userns test (the rung of `tests/userns/`) that joins a run whose init is not dumpable, and a plant that joins by the pidfd after the user namespace.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features ns_join
+```
+
+# T-2271: `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2)
+
+**Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 2; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A record of a run with `--rm` whose owner was killed with SIGKILL stays in the table: `reconcile` marks it `Dead` and keeps it and its tree. podvm removes it in `podvm-supervise` (podvm@T-2180, QA-B42-19).
+
+## Premise
+
+- Read: the ask; `crates/pod-supervise/src/table/reconcile.rs` (102 lines, `pub fn reconcile<X>(s: &Settings)`).
+- Not read: how the record holds `--rm`, and the removal of a tree in `pod-supervise`.
+
+## Approach
+
+1. `reconcile` removes each record of `--rm` that it marks `Dead`, and its tree, with the removal that the normal end of a run of `--rm` uses.
+2. A test: a record of `--rm` whose owner is gone is not in the table after `reconcile`, and its tree is removed; a record with no `--rm` stays `Dead`. A plant that keeps the record.
+
+## Prove
+
+```sh
+cargo test -p pod-supervise --all-features reconcile
+```
+
+# T-2272: `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3)
+
+**Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podvm keeps a bounded read of `/etc/passwd` beside `pod_core::files::passwd_home` (`podvm-image/src/store/root.rs`, podvm@T-2180, QA-B42-18), because `entry_home(uid)` is private.
+
+## Premise
+
+- Read: the ask; `crates/pod-core/src/files/owner.rs`: `passwd_home` is public; `entry_home` (the file on Linux and the BSDs, the directory of the system and then the file on macOS) and `file_home` (a bounded read of `/etc/passwd`) are private.
+
+## Approach
+
+1. Make `entry_home` public, with a doc line that names the bound of the read and the macOS order.
+2. A test of a uid with no entry, and the README line.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features owner
+```
+
+# T-2273: `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4)
+
+**Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 4; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+docker gives a payload the umask 0022. podvm sets 0022 in its own process before the dispatch (podvm@T-2180, QA-B42-09), so each process of podvm has it. `Plan` has no field for the umask of the payload.
+
+## Premise
+
+- Read: the ask; `crates/pod-enter/src/ns_overlay.rs` (a `mkdir` that the umask changes).
+- Not read: where the child of `pod-enter` sets the last state before its `execve`.
+
+## Approach
+
+1. `Plan::umask: Option<u32>`; the child sets it after the setup of the tree and before the `execve`, so the files of the setup keep their modes.
+2. A test that reads the umask of the payload (`/proc/self/status`, `Umask:`) with 0022 and with none; a plant that sets it before the setup.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features umask
+```

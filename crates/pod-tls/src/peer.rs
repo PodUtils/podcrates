@@ -81,7 +81,7 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Refusal::Unpinned(key) => {
-                write!(f, "the peer's key {} ({}) is not pinned", key.fingerprint(), key.display_fingerprint())
+                write!(f, "the peer's key {} is not pinned", key.fingerprint())
             }
             Refusal::NotEd25519 => f.write_str("the peer's certificate holds no Ed25519 key"),
         }

@@ -48,7 +48,7 @@ pub use stream::KcpStream;
 
 use crate::carrier::{BoxIo, Carrier, CarrierError, CarrierErrorKind, Facts, Listener, Pending};
 use crate::datagram::Datagrams;
-use crate::pin;
+use crate::{pin, reach};
 
 /// The name of the carrier.
 pub const NAME: &str = "udp";
@@ -168,16 +168,20 @@ impl Udp {
         self.kcp.check().map_err(|e| err(CarrierErrorKind::Usage, format!("KCP: {e}")))
     }
 
-    /// The socket of one dial toward `addr`.
-    async fn socket(&self, target: &Target, addr: SocketAddr) -> Result<Arc<dyn AddressedDatagrams>, CarrierError> {
+    /// The socket of one dial toward `addr`; with no way out, also the
+    /// connected socket of the system that ends the dial at an error of
+    /// the peer ([`reach`]).
+    async fn socket(
+        &self,
+        target: &Target,
+        addr: SocketAddr,
+    ) -> Result<(Arc<dyn AddressedDatagrams>, Option<Arc<reach::Reach>>), CarrierError> {
         match &self.way {
             None => {
-                let any: SocketAddr =
-                    if addr.is_ipv6() { (Ipv6Addr::UNSPECIFIED, 0).into() } else { (Ipv4Addr::UNSPECIFIED, 0).into() };
-                let socket = pod_core::SystemDatagrams::bind(any)
+                let socket = reach::connect(addr)
                     .await
                     .map_err(|e| CarrierError::io(NAME, format!("a UDP socket toward {target}"), e))?;
-                Ok(Arc::new(socket))
+                Ok((socket.clone(), Some(socket)))
             }
             Some(way) => {
                 let label = way.label();
@@ -190,6 +194,7 @@ impl Udp {
                         )
                     })?
                     .map_err(|f| pin::of_failure(NAME, target, &label, f))
+                    .map(|socket| (socket, None))
             }
         }
     }
@@ -199,9 +204,9 @@ impl Udp {
     pub async fn connect(&self, target: &Target, peer: &KeyName) -> Result<(BoxIo, PublicKey), CarrierError> {
         self.check()?;
         let addr = pin::resolve(NAME, self.resolver.as_deref(), target, self.connect_timeout).await?;
-        let socket = self.socket(target, addr).await?;
+        let (socket, reach) = self.socket(target, addr).await?;
         let toward = ends::Toward { socket, peer: addr, mtu: self.kcp.mtu };
-        self.connect_over(toward, target, peer).await
+        reach::race(NAME, target, reach.as_deref(), self.connect_over(toward, target, peer)).await
     }
 
     /// The dial's handshake over the datagrams of one peer: KCP with a new

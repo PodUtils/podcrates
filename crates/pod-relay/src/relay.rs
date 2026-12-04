@@ -59,26 +59,54 @@ pub const SESSION_BYTE_BUDGET: u64 = 60 << 20;
 /// podssh's time budget for one session, half an hour under the cap.
 pub const SESSION_TIME_BUDGET: std::time::Duration = std::time::Duration::from_secs(11 * 3600 + 30 * 60);
 
-/// The byte budget, with `env` (the consumer's word that lowers it, for a
-/// relay with smaller caps or a test) lowering it: a whole number of bytes,
-/// at least 1 MiB. Any other value is ignored. Under the limits of the relay
-/// that the run of `ctx` uses ([`byte_budget_under`]).
+/// The byte budget of a session of the run of `ctx`, under the limits of the
+/// relay that it uses ([`byte_budget_under`]), lowered by the user's session
+/// budget: `env` (the text of the consumer's variable) when the parse of
+/// [`Settings::session_budget_from`] takes it, else
+/// [`Settings::session_budget`] of the context. Each one is a whole number
+/// of bytes, at least 1 MiB; it lowers the budget, and never raises it.
+///
+/// [`Settings::session_budget_from`]: crate::settings::Settings::session_budget_from
+/// [`Settings::session_budget`]: crate::settings::Settings::session_budget
 pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {
-    byte_budget_under(env, &ctx.in_use())
+    let given = env.and_then(crate::settings::Settings::session_budget_from).or(ctx.settings.session_budget);
+    lowered(budget_of(&ctx.in_use()), given)
 }
 
 /// The byte budget under a relay's `limits` (podssh T-342): the compiled-in one, or
 /// less when the relay's `max_session_bytes` is smaller; a larger one never
-/// raises it. Under a cap, the budget is the larger of the cap less the
+/// raises it, except at the user's own relay ([`Limits::own`], [`own`]).
+/// Under a cap, the budget is the larger of the cap less the
 /// margin and three quarters of the cap: each cap gets a budget under it,
 /// and a larger cap never gets a smaller budget (PodUtils/podssh#314). The
 /// floor of 1 MiB is the variable's alone: under a cap of less than 4/3 MiB,
 /// a floor would leave no room for the bytes in flight. Then `env` lowers it.
+///
+/// [`Limits::own`]: crate::pool::Limits::own
 pub fn byte_budget_under(env: Option<&str>, limits: &crate::pool::Limits) -> u64 {
+    lowered(budget_of(limits), env.and_then(crate::settings::Settings::session_budget_from))
+}
+
+/// The byte budget under `limits`, before the user's session budget.
+fn budget_of(limits: &crate::pool::Limits) -> u64 {
+    if let Some(budget) = own::budget(limits) {
+        return budget;
+    }
+    let under = limits.max_session_bytes.map(under_cap);
+    under.map_or(SESSION_BYTE_BUDGET, |n| n.min(SESSION_BYTE_BUDGET))
+}
+
+/// The budget under a cap of `cap` bytes: the cap less the margin of the
+/// default deployment, or three quarters of the cap where that is more.
+fn under_cap(cap: u64) -> u64 {
     let margin = session_byte_cap() - SESSION_BYTE_BUDGET;
-    let under = limits.max_session_bytes.map(|cap| cap.saturating_sub(margin).max(three_quarters(cap)));
-    let budget = under.map_or(SESSION_BYTE_BUDGET, |n| n.min(SESSION_BYTE_BUDGET));
-    env.and_then(|v| v.trim().parse::<u64>().ok()).filter(|n| *n >= 1 << 20).map_or(budget, |n| n.min(budget))
+    cap.saturating_sub(margin).max(three_quarters(cap))
+}
+
+/// `budget`, lowered by the user's session budget `given`, at least 1 MiB
+/// ([`crate::settings::MIN_SESSION_BUDGET`]); a smaller value is ignored.
+fn lowered(budget: u64, given: Option<u64>) -> u64 {
+    given.filter(|n| *n >= crate::settings::MIN_SESSION_BUDGET).map_or(budget, |n| n.min(budget))
 }
 
 /// Three quarters of `cap`, rounded down: a budget under a cap that leaves a
@@ -139,6 +167,8 @@ pub fn url_host(host: &str) -> String {
 
 mod live_list;
 pub use live_list::LiveList;
+mod own;
+pub use own::{UNLIMITED, adopt, default_deployment, own_cap};
 
 /// The hosts to try, in order. The first is also the key of the cached pool
 /// of hosts; a token is cached for each deployment (`token::token_key`).

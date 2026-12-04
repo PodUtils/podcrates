@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1303 entries: 214 open, 34 partial, 9 blocked, 1046 done.
+`TODO/INDEX.md` holds 1308 entries: 211 open, 35 partial, 9 blocked, 1053 done.
 
 ## State
 
@@ -72,10 +72,9 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the release `v0.89.0`. Then the other asks of that triage, in this
-order: T-2052, T-2053, T-2054, T-2056, T-2047,
-T-2066, T-2062, T-2063, T-2065, T-2046, T-2050, T-2051, T-2064, T-2180
-(PodUtils/podssh#388); then the P3 asks T-2181, T-2160,
-T-2043, T-2059, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,
+order: T-2066 (partial: the hypervisors of podos), T-2062, T-2063, T-2065, T-2046, T-2050, T-2051, T-2064, T-2180
+(PodUtils/podssh#388), T-2270, T-2271, T-2273 (PodUtils/podvm#742); then the P3 asks T-2272, T-2181, T-2160,
+T-2043, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
 Then, in podcrates:

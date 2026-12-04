@@ -62,6 +62,12 @@ pub struct Limits {
     /// the body names no list.
     #[serde(default)]
     pub http_forms: Option<crate::http_road::Forms>,
+    /// Whether the relay is the user's own (`relay::own_cap`, set by the
+    /// caller or by `relay::adopt`): its cap above the default deployment's
+    /// cap raises the budget (`relay::byte_budget_under`). Not of the
+    /// document, and not kept: each open of a session sets it to `false`.
+    #[serde(skip)]
+    pub own: bool,
 }
 
 /// The `limits` of a `/relays.json` body: a value that is missing, not a
@@ -78,6 +84,7 @@ pub fn parse_limits(body: &[u8]) -> Limits {
             .pointer("/limits/http/forms")
             .and_then(|v| v.as_array())
             .map(|names| crate::http_road::Forms::of(names.iter().filter_map(|name| name.as_str()))),
+        own: false,
     }
 }
 
@@ -370,6 +377,7 @@ mod tests {
                 max_session_bytes: Some(64 << 20),
                 max_frame_bytes: Some(262_144),
                 http_forms: None,
+                own: false,
             }
         );
         let http = br#"{"limits":{"http":{"forms":["split","serial","one"]}}}"#;

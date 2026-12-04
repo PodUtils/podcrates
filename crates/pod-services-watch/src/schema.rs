@@ -63,7 +63,7 @@ pub fn arguments(kind: &str) -> Option<Arguments> {
         "forward-url" => args(&["endpoint"], &[], &["port", "seconds", "prove"]),
         "proxy-banner" => args(&["fact", "target"], &[], &[]),
         "ssh-host-key" => args(&["endpoint", "fact"], &[], &[]),
-        "github-release" => args(&["repo", "fact", "max-age-days"], &[], &[]),
+        "github-release" => args(&["repo", "fact", "max-age-days"], &[], &["prefix"]),
         "github-files" => args(&["repo", "tag", "fact"], &[], &[]),
         "github-file" => args(&["repo", "path"], &[&["endpoint", "facts"]], &[]),
         "tls-roots" => args(&["repo", "path", "tag", "fact"], &[], &[]),

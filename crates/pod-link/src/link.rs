@@ -3,7 +3,8 @@
 
 use std::future::pending;
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
@@ -26,6 +27,22 @@ const LINGER: Duration = Duration::from_secs(2);
 
 /// The bytes of one read from the carrier.
 const READ: usize = 64 << 10;
+/// How long a write that failed before the preface of the peer waits for
+/// the reader: the bytes that the peer sent before its close wait in the
+/// buffers of the carrier, so the reader takes them in little time.
+const DRAIN: Duration = Duration::from_secs(2);
+
+/// What the reader tells the writer before the preface of the peer, and
+/// the writer the reader. A peer of another protocol sends its own bytes
+/// and closes: a write then fails, but the bytes of the peer tell why.
+#[derive(Default)]
+struct Start {
+    /// The reader took the whole preface of the peer.
+    heard: AtomicBool,
+    /// The error of a write that failed before the preface of the peer:
+    /// the reason of the end when the reader finds no fault of the preface.
+    write_failed: Mutex<Option<Error>>,
+}
 
 /// Many streams over one carrier byte stream. [`Link::new`] starts a task
 /// on the current tokio runtime that reads and writes the carrier; the
@@ -142,8 +159,9 @@ where
     C: AsyncRead + AsyncWrite + Send + 'static,
 {
     let (reader, writer) = tokio::io::split(carrier);
+    let start = Start::default();
     let read = async {
-        read_loop(&shared, reader).await;
+        read_loop(&shared, reader, &start).await;
         pending::<()>().await
     };
     let keep = async {
@@ -151,20 +169,20 @@ where
         pending::<()>().await
     };
     tokio::select! {
-        () = write_loop(&shared, writer) => {}
+        () = write_loop(&shared, writer, &start) => {}
         () = read => {}
         () = keep => {}
     }
 }
 
-async fn read_loop<C: AsyncRead>(shared: &Shared, mut reader: ReadHalf<C>) {
+async fn read_loop<C: AsyncRead>(shared: &Shared, mut reader: ReadHalf<C>, start: &Start) {
     let mut decoder = Decoder::with_preface();
     let mut buf = vec![0; READ];
     loop {
         let n = match reader.read(&mut buf).await {
-            Ok(0) => return shared.with(|s| s.fail(s.after_goaway().unwrap_or(Error::CarrierEnded))),
+            Ok(0) => return carrier_ended(shared, start, Error::CarrierEnded),
             Ok(n) => n,
-            Err(e) => return shared.with(|s| s.fail(s.after_goaway().unwrap_or_else(|| Error::io(&e)))),
+            Err(e) => return carrier_ended(shared, start, Error::io(&e)),
         };
         decoder.push(&buf[..n]);
         let done = shared.with(|s| {
@@ -185,13 +203,23 @@ async fn read_loop<C: AsyncRead>(shared: &Shared, mut reader: ReadHalf<C>) {
             }
             s.ended.is_some()
         });
+        if !decoder.wants_preface() {
+            start.heard.store(true, Ordering::Relaxed);
+        }
         if done {
             return;
         }
     }
 }
 
-async fn write_loop<C: AsyncWrite>(shared: &Shared, mut writer: WriteHalf<C>) {
+/// The end of the carrier: after this end's `GOAWAY`, a close; after a
+/// write that failed before the preface of the peer, that error; else `e`.
+fn carrier_ended(shared: &Shared, start: &Start, e: Error) {
+    let write_failed = start.write_failed.lock().unwrap_or_else(PoisonError::into_inner).take();
+    shared.with(|s| s.fail(s.after_goaway().or(write_failed).unwrap_or(e)));
+}
+
+async fn write_loop<C: AsyncWrite>(shared: &Shared, mut writer: WriteHalf<C>, start: &Start) {
     let mut out = Vec::with_capacity(READ);
     loop {
         out.clear();
@@ -219,7 +247,11 @@ async fn write_loop<C: AsyncWrite>(shared: &Shared, mut writer: WriteHalf<C>) {
                     () = end => continue,
                 };
                 if let Err(e) = written {
-                    shared.fail(Error::io(&e));
+                    let e = Error::io(&e);
+                    if !start.heard.load(Ordering::Relaxed) {
+                        drain(shared, start, e.clone()).await;
+                    }
+                    shared.fail(e);
                 }
             }
             Batch::Stop => {
@@ -242,6 +274,18 @@ async fn write_loop<C: AsyncWrite>(shared: &Shared, mut writer: WriteHalf<C>) {
                 return;
             }
         }
+    }
+}
+
+/// A write failed before the preface of the peer: let the reader take
+/// what the peer sent, for [`DRAIN`] at most. A fault of the preface there
+/// is the reason of the end; else `e` is.
+async fn drain(shared: &Shared, start: &Start, e: Error) {
+    *start.write_failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(e);
+    let mut ended = pin!(shared.ended.notified());
+    ended.as_mut().enable();
+    if shared.ended().is_none() {
+        let _ = timeout(DRAIN, ended).await;
     }
 }
 

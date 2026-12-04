@@ -41,9 +41,9 @@ and prints nothing.
 | Module | What |
 | --- | --- |
 | (root) | `Context`, `Settings`, `Names`, `open`, `Request`, `Opened`, `OpenError`, `Failure`, `Relay`, `default_relay_host`, `RelayBudget` |
-| `budget` | `RelayBudget`: `meter` (bytes and an age), `meter_for` (the budgets of the run's relay), `spent` |
+| `budget` | `RelayBudget`: `meter` (bytes and an age), `meter_for` (the budgets of the run's relay and of `Settings::session_budget`), `bytes`, `spent` |
 | `stream` | `of`: a forward session as a byte stream (`pod_core::BoxedIo`) |
-| `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `LiveList` (a list for a long run: it reads the pool again when the pool file changed), `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment |
+| `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `LiveList` (a list for a long run: it reads the pool again when the pool file changed), `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment; the user's own relay: `UNLIMITED`, `default_deployment(host)`, `own_cap(explicit, host, published)`, `adopt(ctx, explicit, relay)` (sets `pool::Limits::own`) |
 | `pool` | `alternates`, `refresh`, `parse_pool`, `parse_limits`, `Limits` (`http_forms`: `limits.http.forms`), `same_deployment`; `signed` (the signed lists, `Keys`), `kept` (the lists kept), `members` (the relay members of a net; `members::meet`, `Meet`: the meeting points of a member, iroh and DERP, on its own host) |
 | `token`, `cache` | `obtain`, `kept` (the token of the settings, the run or the cache, with no mint), `MintContext`, `Token`, `TokenError`, `token_key`, `remember`, `forget` (the tokens of a run); `Cache`, `Cached`, `valid_token` |
 | `open`, `failover`, `failures`, `gate` | the opener (`open`; `open_on_loopback` with the feature `plain-ws`), the modes of a failover, the record of each host's faults, the gate of each origin |
@@ -310,6 +310,24 @@ eighths of the cap and the records in flight at most (T-958).
 `tests/layer_cap.rs` moves a session at the rate of a loopback, with a
 handshake of 30 ms for each new link, and no link meets the cap.
 
+## The user's own relay
+
+A relay is the user's own when the user named its host (`--relay-host`,
+`PODSSH_RELAY`) and the host is not of the default deployment
+(`relay::own_cap(explicit, host, published)`, `relay::default_deployment`).
+`relay::adopt(ctx, explicit, relay)` reads the cap of the kept offer of
+that host and sets `pool::Limits::own`; each open of a session sets it to
+`false` again. At the user's own relay, a cap above the cap of the default
+deployment raises the byte budget: the cap less the margin of the default
+deployment (4 MiB), or three quarters of the cap where that is more.
+`relay::UNLIMITED` (`u64::MAX`) gives no budget. Each other relay keeps
+the rule of the default deployment: a larger cap never raises the budget.
+`Offer::fit_at(settings, own)` moves a link of the layer at three quarters
+of such a cap (192 MiB under 256 MiB), within `move_under`, and moves no
+link under `UNLIMITED`; `Offer::fit` is `fit_at(settings, false)`.
+`Offer::role` tells a document of podssh's relay role (the member
+`forward`) from one of a relay of the contract.
+
 ## The links of the resumable layer over HTTP/2
 
 Each `forward_layer::Dialer` holds its own `Context` for one session
@@ -356,7 +374,8 @@ default names are neutral).
 | `PODSSH_RELAY_RANK_PACE` | `rank_pace` |
 | `PODSSH_H2`, `PODSSH_QUIC`, `PODSSH_CLEARTEXT` | `h2`, `quic`, `cleartext` |
 | `PODSSH_CACHE_DIR` | `Context::cache` (`Cache::new(places, chosen)`) |
-| `PODSSH_RELAY`, `PODSSH_SESSION_BUDGET`, `PODSSH_RELAY_FAILOVER` | the caller's own: `select_relays(flag, env, pool)`, `byte_budget(ctx, env)` and `failover::Mode::from_setting(value, &names.failover)` take their text |
+| `PODSSH_SESSION_BUDGET` (podnet: `PODNET_RELAY_SESSION_BUDGET`, `--relay-budget`) | `session_budget`, parsed by `Settings::session_budget_from(text)`: a whole number of bytes, 1 MiB at least. `relay::byte_budget(ctx, None)`, `RelayBudget::meter_for` and the edge leg of `pod-cloudflare` read it; it lowers the budget and never raises it. A text that `byte_budget(ctx, env)` takes as `env` comes before the field |
+| `PODSSH_RELAY`, `PODSSH_RELAY_FAILOVER` | the caller's own: `select_relays(flag, env, pool)` and `failover::Mode::from_setting(value, &names.failover)` take their text |
 | `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` | the caller's dialer in `Context::way`, and `Context::proxy_of` |
 | `PODSSH_RELAY_ADDR` | the pins of the caller's resolver |
 

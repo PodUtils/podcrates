@@ -5671,7 +5671,6 @@ dependencies = [
 name = "pod-wormhole"
 version = "0.89.0"
 dependencies = [
- "base64 0.23.1",
  "bytes",
  "crypto_secretbox",
  "hkdf 0.13.0",

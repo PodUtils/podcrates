@@ -2120,7 +2120,7 @@ cargo test -p pod-netstack --lib link
 **Source:** T-024 (a run of `sh scripts/agent/check.sh`).
 **Category:** defect
 **Milestone:** M2
-**Priority:** P2
+**Priority:** P1
 **Effort:** S
 **Status:** open
 
@@ -2151,6 +2151,7 @@ defect of the test or of the code (`docs/development.md`).
 - Read: the far end stops the old link when a resume of the session
   comes (`Keeper::take`), with no `RETIRE` and no linger; the client
   sends the offsets of a move only after its old link stopped.
+- Measured on 2026-12-04: the check of `052e9ff6` (`scripts/agent/check.sh`) failed one time on it (`[Lost { why: "the link ended with no word from the far end" }, Resumed { resent: 294912, after: 439.059µs }]`); then 0 failures in 30 runs of the binary alone and 40 runs beside six busy loops. It stops a check of `main` at random, so its priority is P1.
 - Not measured: the order of the end of the old link and the far end's
   word at a move under load.
 
@@ -8354,7 +8355,7 @@ frame, then an id on a link frame, then the length; `on_data` in
 stream that never existed, then `DATA` after `CLOSE`, then the window of
 the stream. (2) The rule of the timers: the keepalive fires at the first
 moment where `now >= last_heard + dead_after`
-(`crates/pod-link/src/link.rs:260` says "if now >= dead {"). No text says
+(`crates/pod-link/src/link.rs:304` says "if now >= dead {"). No text says
 which rules are normative, and no test holds the README to the
 constants. The study found that a reader of the README takes the wrong
 model: it looked for a varint and a "bad reset code", and `pod-link` has
@@ -8752,7 +8753,7 @@ end, and copies each byte six times inside the crate.
 "self.push_out(Frame::Data(id, bytes[..n].to_vec()));"; the writer then
 encodes the frame into its batch. At the reader, the bytes of the
 carrier go into the decoder's buffer (`Decoder::push`), the decoder
-copies the body into a new `Vec` (`crates/pod-link/src/frame.rs:265`
+copies the body into a new `Vec` (`crates/pod-link/src/frame.rs:270`
 says "kind::DATA => Frame::Data(id, body.to_vec()),"), `on_data` copies
 it into the buffer of the stream (`crates/pod-link/src/inbound.rs:121`),
 and a read copies it into the caller's buffer. The Rust core of zmux
@@ -14541,7 +14542,7 @@ cargo test -p pod-link --all-features syncthing
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14554,7 +14555,7 @@ A user on a metered host must set a lower session budget for a relay deployment.
 
 ## Premise
 
-- Read: the ask; `crates/pod-relay/src/relay.rs:66` says "pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {"; `crates/pod-relay/src/budget.rs:39` says "RelayBudget::meter(io, byte_budget(ctx, None), time_budget(&ctx.in_use()))"; `crates/pod-cloudflare/src/edge_h2.rs:259` says "(budget, spent, pod_relay::relay::byte_budget(context, None))"; `crates/pod-relay/src/settings.rs` (no budget field).
+- Read: the ask; `crates/pod-relay/src/relay.rs:71` says "pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {"; `crates/pod-relay/src/budget.rs:41` says "RelayBudget::meter(io, byte_budget(ctx, None), time_budget(&ctx.in_use()))"; `crates/pod-cloudflare/src/edge_h2.rs:259` says "(budget, spent, pod_relay::relay::byte_budget(context, None))"; `crates/pod-relay/src/settings.rs` (no budget field).
 - T-2059 (podssh's own-role budget) changes the same function: do both in one change, or this one first.
 
 ## Approach
@@ -14569,6 +14570,26 @@ A user on a metered host must set a lower session budget for a relay deployment.
 cargo test -p pod-relay --all-features budget
 cargo test -p pod-cloudflare --all-features edge_h2
 ```
+
+## Done
+
+2026-12-03, commit b3896dd5 (with T-2059). `pod_relay::Settings::session_budget:
+Option<u64>`, parsed by `Settings::session_budget_from(text)` (a whole
+number of bytes, at least `settings::MIN_SESSION_BUDGET`, 1 MiB).
+`relay::byte_budget(ctx, env)` takes `env` when the parse takes it, else
+the field, and lowers the budget of `byte_budget_under` to it: never under
+the floor, never over the constant, never over the cap of the relay
+(call C1185). `RelayBudget::meter_for` and `Budget::relay` of the edge leg
+of `pod-cloudflare` read it with no change; `RelayBudget::bytes` gives the
+budget of a meter. Tests: `relay::own::tests::the_session_budget_of_each_field_and_cap`
+(22 rows of field, published cap, own, budget; each row for
+`byte_budget`, `meter_for` and `byte_budget_under`),
+`relay::own::tests::the_variable_comes_before_the_field`, and in
+`pod-cloudflare` `edge_h2::budget_tests::the_edge_leg_takes_the_session_budget_of_the_relay`
+(6 rows; the edge leg, `byte_budget` and `meter_for` on one context). The
+plant `relay-session-budget-field-ignored` (the field not read) fails the
+table test. `cargo test -p pod-relay -p pod-cloudflare --all-features`: 800 passed, 1 failed (`tests/pair.rs`, `a_pair_file_that_cannot_be_used_holds_its_path_apart`: the words of T-2058 in the base of the branch; commit 81ed0637 of `main` repairs the test); `cargo clippy -p pod-relay -p pod-cloudflare --all-targets --all-features -- -D warnings`: clean. The READMEs of `pod-relay` (the table of the
+settings) and `pod-cloudflare` (`EdgeRelay`) name the field.
 
 # T-2050: `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823)
 
@@ -14656,7 +14677,7 @@ cargo test -p pod-offline --all-features jobs
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14680,6 +14701,20 @@ cargo test -p pod-link --all-features pin
 cargo test -p pod-tls --all-features peer
 ```
 
+## Done
+
+2026-12-03, commit 2b7384ff (call C1170). The Display of
+`pod_tls::peer::Refusal` names the key one time, as its `SHA256:`
+fingerprint. `pin::tls_error` gives the `Refusal` itself as the source of a
+`Refused` error, not the error of rustls around it, and its text does not
+repeat the refusal: the line is `the CARRIER carrier: TEXT: the peer's key
+SHA256:... is not pinned`, and no error of the chain writes a Debug dump.
+`CarrierError` keeps a source of type `Box<dyn Error + Send + Sync>`, and
+`CarrierError::with_source` takes any error. `tcp::refusal` finds the
+refusal as before. Test: `pin::tests::a_key_that_the_pin_refused_is_named_once_with_no_debug_text`
+(`crates/pod-link/src/pin.rs`); `crates/pod-tls/tests/peer.rs` checks one
+form. Plant: `scripts/plants/link-t2052-refusal-debug-dump.plant`.
+
 # T-2053: `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2)
 
 **Source:** PodUtils/podnet#868 (COORD-167 of podnet, ask 2, podnet@T-718, PodUtils/podnet#854; author COLLABORATOR).
@@ -14687,7 +14722,7 @@ cargo test -p pod-tls --all-features peer
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14695,7 +14730,7 @@ cargo test -p pod-tls --all-features peer
 
 ## Premise
 
-- Read: the ask; `crates/pod-link/src/pin.rs:127` says "CarrierError::with_source(carrier, kind, text, io::Error::other(failure))"; the text of the line before it is "connect to {target} through {label}" for each stage.
+- Read: the ask; `of_failure` of `crates/pod-link/src/pin.rs` gave the `Failure` inside `io::Error::other` as the source of the `CarrierError`, and its text was "connect to {target} through {label}" for each stage.
 - `io::Error::other(failure)` keeps the `Failure` as the inner error; `Error::source` of an `io::Error` gives the inner error's source, not the inner error, so a walk of the chain skips the `Failure`.
 
 ## Approach
@@ -14710,6 +14745,18 @@ cargo test -p pod-tls --all-features peer
 cargo test -p pod-link --all-features pin
 ```
 
+## Done
+
+2026-12-03, commit 0b6f463e (call C1171). `pin::of_failure` gives the
+`pod_core::Failure` of the way out as the direct source of the
+`CarrierError`, so a walk of the chain finds it with its stage. The text of
+a failure of the stage `dns` is `resolve TARGET through LABEL`; each other
+stage keeps `connect to TARGET through LABEL`. `Failure::from(CarrierError)`
+takes the stage of a `Failure` in the source (`dns`, `proxy`), else
+`connect`. Test: `pin::tests::a_failed_resolution_of_the_way_out_keeps_its_stage_in_the_pin_chain`
+(`crates/pod-link/src/pin.rs`). Plant:
+`scripts/plants/link-t2053-way-failure-hidden.plant`.
+
 # T-2054: `pod-link`: the udp and quic dials wait 10 s after an ICMP refusal, since they send from a socket that is not connected (PodUtils/podnet#868, ask 3)
 
 **Source:** PodUtils/podnet#868 (COORD-167 of podnet, ask 3, podnet@T-719, PodUtils/podnet#855; author COLLABORATOR).
@@ -14717,7 +14764,7 @@ cargo test -p pod-link --all-features pin
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14742,6 +14789,23 @@ The quic and udp dials send from a socket that is not connected, and the QUIC en
 cargo test -p pod-link --all-features --test udp_loss
 cargo test -p pod-link --all-features quic
 ```
+
+## Done
+
+2026-12-03, commit 08877d2a (call C1172). A udp or quic dial with no way out
+sends from a UDP socket connected to its peer (`crates/pod-link/src/reach.rs`).
+An error of the peer (`ECONNREFUSED`, `ENETUNREACH`, `EHOSTUNREACH`) of a
+send, a receive or the socket itself ends the dial at once: `CarrierError::io`
+with the text `the dial of TARGET` and the error of the system. A refused
+port is `NotFound` (66), as on the tcp carrier. The QUIC dial runs its
+endpoint over the same socket (`pod_quic::endpoint::over`). A dial through
+a way out is as before. Tests:
+`a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`
+(`crates/pod-link/tests/udp_loss.rs`) and
+`a_quic_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`
+(`crates/pod-link/tests/quic.rs`): each dial ends in less than 1 s. Plants:
+`scripts/plants/link-t2054-udp-dial-unconnected.plant`,
+`scripts/plants/link-t2054-quic-dial-unconnected.plant`.
 
 # T-2055: `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869)
 
@@ -14798,7 +14862,7 @@ map `ClientError::NoLayer` to the exit 69 in place of the check of
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14806,7 +14870,7 @@ The far end can send bytes that are not the preface of `pod-link` (for example a
 
 ## Premise
 
-- Read: the ask; `crates/pod-link/src/link.rs` (`drive`): `crates/pod-link/src/link.rs:154` says "() = write_loop(&shared, writer) => {}", and the `select!` ends the task at the first of the writer, the reader and the keepalive, so a failed write can end the link before the reader decodes the bytes of the peer; `heard_before` of `crates/pod-session/src/client.rs` drains the link for a bounded time after a failed write.
+- Read: the ask; `crates/pod-link/src/link.rs` (`drive`): `drive` of `crates/pod-link/src/link.rs` ran `write_loop`, the reader and the keepalive in one `select!`, and the `select!` ends the task at the first of the writer, the reader and the keepalive, so a failed write can end the link before the reader decodes the bytes of the peer; `heard_before` of `crates/pod-session/src/client.rs` drains the link for a bounded time after a failed write.
 - Not measured: the race (podnet sees it "sometimes").
 
 ## Approach
@@ -14820,6 +14884,21 @@ The far end can send bytes that are not the preface of `pod-link` (for example a
 cargo test -p pod-link --all-features preface
 ```
 
+## Done
+
+2026-12-03, commit 6148567b (call C1173). A write of the link that fails
+before the reader took the whole preface of the peer waits at most 2 s
+(`DRAIN`) for the reader. A fault of the preface in the bytes of the peer
+is the reason of the end (`Error::Frame(FrameError::Preface)`). When the
+carrier ends with no such fault, the error of the write stays the reason.
+`Decoder::wants_preface` tells whether the decoder waits for the preface.
+Tests: `crates/pod-link/tests/preface.rs`
+(`a_failed_write_of_the_preface_reports_the_bytes_of_the_peer`: a carrier
+whose write fails before its read, 100 runs;
+`a_failed_write_of_the_preface_with_no_bytes_of_the_peer_keeps_its_error`;
+`a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface`: 100
+runs on the loopback). Plant: `scripts/plants/link-t2056-write-error-first.plant`.
+
 # T-2059: `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2)
 
 **Source:** PodUtils/podssh#381 (COORD-162 of podssh, ask 2, PodUtils/podssh@T-1084; author COLLABORATOR).
@@ -14827,7 +14906,7 @@ cargo test -p pod-link --all-features preface
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14835,7 +14914,7 @@ podssh's glue (`podssh_relay::relay`, `6937bc8`) takes the `max_session_bytes` t
 
 ## Premise
 
-- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:91` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
+- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:94` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
 - T-2047 changes `byte_budget` too: do both in one change, or T-2047 first.
 - Not read: podssh's glue at `6937bc8`.
 
@@ -14852,6 +14931,33 @@ podssh's glue (`podssh_relay::relay`, `6937bc8`) takes the `max_session_bytes` t
 cargo test -p pod-relay --all-features budget
 cargo test -p pod-relay --all-features offer
 ```
+
+## Done
+
+2026-12-03, commit b3896dd5 (with T-2047). `pool::Limits::own` (not of the
+document, not kept; each open sets it to `false`) and `relay::UNLIMITED`
+(`u64::MAX`). `byte_budget_under` at the user's own relay takes the rule of
+podssh's glue (`PodUtils/podssh@6937bc8`), not the words of the Approach:
+a cap above the cap of the default deployment gives the cap less 4 MiB,
+or three quarters of it where that is more (252 MiB under 256 MiB);
+`UNLIMITED` gives no budget; no cap published keeps the default budget
+(call C1185). `relay::default_deployment(host)` (each endpoint of
+`ajam-relay` or a host of its pool's domain), `own_cap(explicit, host,
+published)`, and `adopt(ctx, explicit, relay)`, the glue's `adopt` over
+the kept offer. `Offer::role` (the member `forward`; kept with the offer)
+and `Offer::fit_at(settings, own)`: a link moves at three quarters of such
+a cap within `move_under` (192 MiB under 256 MiB), and moves none under
+`UNLIMITED`; `fit` is `fit_at(settings, false)`. Tests:
+`relay::own::tests::the_session_budget_of_each_field_and_cap`,
+`relay::own::tests::each_budget_is_under_its_cap_and_grows_with_it`,
+`relay::own::tests::the_own_relay_is_named_and_not_the_default_deployment`,
+`relay::own::tests::adopt_takes_the_cap_of_the_own_relay_alone`,
+`forward_layer::offer::tests::the_move_of_a_link_at_the_own_relay` (10 rows
+of own, cap, move; each fit passes `under_cap`),
+`forward_layer::offer::tests::the_member_forward_tells_the_role`. The plant
+`relay-own-cap-taken-at-each-relay` (a large cap raises the budget at
+each relay) fails the table test. `cargo test -p pod-relay -p pod-cloudflare --all-features`: 800 passed, 1 failed (`tests/pair.rs`, `a_pair_file_that_cannot_be_used_holds_its_path_apart`: the words of T-2058 in the base of the branch; commit 81ed0637 of `main` repairs the test); `cargo clippy -p pod-relay -p pod-cloudflare --all-targets --all-features -- -D warnings`: clean. The README of `pod-relay` has
+the section "The user's own relay".
 
 # T-2060: `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5)
 

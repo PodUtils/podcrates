@@ -23,6 +23,10 @@ use tokio::task::JoinHandle;
 #[allow(dead_code)]
 mod cert {
     include!("common/cert_for_test.rs");
+
+    pub mod pem {
+        include!("common/cert_pem.rs");
+    }
 }
 
 #[path = "common/go_tls.rs"]
@@ -188,7 +192,7 @@ fn the_first_hello_holds_the_hybrid_share_and_the_x25519_share() {
 async fn go_takes_the_hybrid_group_of_the_pure_client() {
     pod_testkit::need_loopback!();
     let Some(go) = go_tls::peer() else { return };
-    let files = cert::server::pem_files(NAME).expect("the files");
+    let files = cert::pem::pem_files(NAME).expect("the files");
     let server = go.server(&files.leaf, &files.key).expect("a Go server");
     let roots = TlsRoots { count: files.roots.len(), roots: files.roots, source: "the test's root".into() };
     let config = pod_tls::client_config(&roots, Arc::new(pure()), Arc::new(Kept::new())).expect("a configuration");
@@ -213,7 +217,7 @@ async fn the_pure_server_takes_the_hybrid_group_of_go() {
     let Some(go) = go_tls::peer() else { return };
     let (addr, _, served) = server(pure()).await;
     // The same anchor as the one of the server: each is made from the name.
-    let ca = cert::server::pem_files(NAME).expect("the files").anchor;
+    let ca = cert::pem::pem_files(NAME).expect("the files").anchor;
     let said = tokio::task::spawn_blocking(move || go.client(addr, NAME, &ca)).await.expect("join");
     said.expect("TLS with Go");
     let server = tokio::time::timeout(LIMIT, served).await.expect("in time").expect("join");

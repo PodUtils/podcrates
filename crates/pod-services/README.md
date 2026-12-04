@@ -115,7 +115,7 @@ T-324). The kinds that the files name now:
 | `forward-url` | `endpoint`; `port` (80 if none), `seconds` (45 if none), `prove` (true if none) | a session with the forward relay (a key made for the run, the fact `user` or the word `pod-services-watch`, a remote forward of the port and a session channel, the session first with the fact `session-first`, a shell or the command of the fact `command`) gives a banner with a URL that the rule of the relay accepts ("SSH forward relays"); with `prove`, a GET of the URL reaches the forward of the session: the client answers it with a word of the run |
 | `ssh-host-key` | `endpoint`, `fact` | the SSH host key of the endpoint has the SHA-256 fingerprint of the fact |
 | `github-ssh-keys` | `url`, `pointer`, `fact` | GitHub's published fingerprints equal the fact |
-| `github-release` | `repo`, `fact`, `max-age-days` | the newest release; the age of the pinned tag |
+| `github-release` | `repo`, `fact`, `max-age-days`; `prefix`, if any | the newest release; the age of the pinned tag; with `prefix`, the newest release is the newest of the tags with the prefix, prereleases too (a repository of prereleases alone has no latest release) |
 | `github-files` | `repo`, `tag`, `fact` | the SHA-256 of each file of the fact at the tag and at the newest release |
 | `github-file` | `repo`, `path`; `endpoint` or `facts` | the file on the default branch holds the values: each value of each fact, or the addresses of the endpoint (its host when it has none) |
 | `crate-file` | `crate`, `path`; `endpoint` or `role` | the file of the newest release of the crate holds the hosts |

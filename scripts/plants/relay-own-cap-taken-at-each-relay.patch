@@ -1,0 +1,11 @@
+--- a/crates/pod-relay/src/relay/own.rs
++++ b/crates/pod-relay/src/relay/own.rs
+@@ -37,7 +37,7 @@
+ /// [`UNLIMITED`]. `None` for each other relay and cap: the rule of the
+ /// default deployment applies.
+ pub(super) fn budget(limits: &Limits) -> Option<u64> {
+-    let cap = limits.max_session_bytes.filter(|cap| limits.own && *cap > super::session_byte_cap())?;
++    let cap = limits.max_session_bytes.filter(|cap| *cap > super::session_byte_cap())?;
+     Some(if cap == UNLIMITED { UNLIMITED } else { super::under_cap(cap) })
+ }
+ 
