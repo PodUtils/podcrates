@@ -105,6 +105,7 @@ fn plan(confine: Option<Spec>, env: Vec<String>) -> Plan {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
         confine,
     }
 }

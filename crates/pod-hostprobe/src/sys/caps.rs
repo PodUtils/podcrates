@@ -10,6 +10,8 @@ pub const SYS_CAPSET: i64 = nr!(capset, __NR_capset);
 
 /// `_LINUX_CAPABILITY_VERSION_3`: two 32-bit words for each set.
 pub const CAPABILITY_VERSION_3: u32 = 0x2008_0522;
+/// `prctl(PR_CAPBSET_READ, cap)`.
+pub const PR_CAPBSET_READ: u64 = 23;
 /// `prctl(PR_CAPBSET_DROP, cap)`.
 pub const PR_CAPBSET_DROP: u64 = 24;
 /// `prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL)`.
@@ -89,6 +91,13 @@ pub fn capset(sets: CapSets) -> Sysres {
 /// capability of the kernel, `EPERM` with no `CAP_SETPCAP`.
 pub fn capbset_drop(cap: u32) -> Sysres {
     unsafe { sys(SYS_PRCTL, [PR_CAPBSET_DROP, u64::from(cap), 0, 0, 0, 0]) }
+}
+
+/// `prctl(PR_CAPBSET_READ, cap)`: 1 where the bounding set of this thread
+/// holds `cap`, 0 where it does not, `EINVAL` for a number past the last
+/// capability of the kernel. It needs no capability.
+pub fn capbset_read(cap: u32) -> Sysres {
+    unsafe { sys(SYS_PRCTL, [PR_CAPBSET_READ, u64::from(cap), 0, 0, 0, 0]) }
 }
 
 /// `prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL)`: `EINVAL` on a kernel

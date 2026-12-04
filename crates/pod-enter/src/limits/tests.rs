@@ -4,7 +4,7 @@ use super::*;
 use crate::userland::Maps;
 use crate::{Fds, Names, Plan, RootDir, spawn_userland};
 
-fn dir(tag: &str) -> PathBuf {
+pub(crate) fn dir(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("pod-enter-limits-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -15,7 +15,7 @@ fn plan(limits: Vec<Limit>, no_new_privs: bool) -> Plan {
     plan_with(limits, no_new_privs, false)
 }
 
-fn plan_with(limits: Vec<Limit>, no_new_privs: bool, die_with_parent: bool) -> Plan {
+pub(crate) fn plan_with(limits: Vec<Limit>, no_new_privs: bool, die_with_parent: bool) -> Plan {
     Plan {
         argv: vec!["sh".into()],
         env: vec!["PATH=/bin:/usr/bin".into()],
@@ -38,12 +38,13 @@ fn plan_with(limits: Vec<Limit>, no_new_privs: bool, die_with_parent: bool) -> P
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 
 /// Run `script` with `/bin/sh` through the entry with no chroot, under
 /// `plan`: its exit code, or the refusal of the entry.
-fn run(d: &Path, plan: &Plan, script: &str) -> Result<i32, String> {
+pub(crate) fn run(d: &Path, plan: &Plan, script: &str) -> Result<i32, String> {
     let m = Maps::of_root(d.to_str().unwrap());
     let root = RootDir::open(m.rootfs()).unwrap();
     let argv = vec!["/bin/sh".to_string(), "-c".to_string(), script.to_string()];
@@ -61,7 +62,7 @@ fn run(d: &Path, plan: &Plan, script: &str) -> Result<i32, String> {
 }
 
 /// The line of `text` that starts with `head`, with single spaces.
-fn line_of(text: &str, head: &str) -> String {
+pub(crate) fn line_of(text: &str, head: &str) -> String {
     text.lines().find(|l| l.starts_with(head)).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ")
 }
 

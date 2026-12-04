@@ -62,6 +62,7 @@ fn plan(confine: Option<Spec>, working_dir: &str, path_dirs: &[&str]) -> Plan {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

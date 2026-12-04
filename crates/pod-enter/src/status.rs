@@ -75,6 +75,9 @@ pub(crate) fn step_failure(plan: &Plan, step_byte: u8, errno: sys::Errno, at: u8
     if let Some(e) = crate::ns_lock::failure(plan, step_byte, errno, at) {
         return e;
     }
+    if let Some(e) = crate::caps::failure(plan, step_byte, errno, at) {
+        return e;
+    }
     // A refused limit, `no_new_privs` or the death signal: the call, by
     // name, and the payload did not run.
     let call = match step_byte {

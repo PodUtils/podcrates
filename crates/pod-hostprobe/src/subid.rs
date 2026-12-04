@@ -1,0 +1,116 @@
+//! The subordinate ids of a user (`/etc/subuid`, `/etc/subgid`) and the
+//! tools that map them (`newuidmap`, `newgidmap`), PodUtils/podvm#754.
+//!
+//! Each line of the two files is `NAME:START:COUNT`, where `NAME` is a
+//! user name or a decimal uid (gid). The reader keeps the first line of
+//! the user, by name or by id. It refuses the whole file on a byte that
+//! is not UTF-8, a line that does not parse, and a range past the last
+//! id: a caller then maps one id, as with no file.
+
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
+/// The subordinate uids.
+pub const SUBUID: &str = "/etc/subuid";
+/// The subordinate gids.
+pub const SUBGID: &str = "/etc/subgid";
+/// The tool that writes a `uid_map` of a range.
+pub const NEWUIDMAP: &str = "newuidmap";
+/// The tool that writes a `gid_map` of a range.
+pub const NEWGIDMAP: &str = "newgidmap";
+/// The directories of the tools where `PATH` is empty or not set.
+pub const TOOL_DIRS: [&str; 4] = ["/usr/bin", "/usr/sbin", "/bin", "/sbin"];
+/// The most bytes of a file that the reader reads.
+const MOST: u64 = 1 << 20;
+
+/// One range: the outer ids `start` to `start + count - 1`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Range {
+    pub start: u32,
+    pub count: u32,
+}
+
+/// The first range of the user `name` or of the id `id` in the bytes of a
+/// file of subordinate ids. `Ok(None)`: no line of the user. `Err`: the
+/// words of the first defect, and no range of the file is used. A line
+/// that is empty or that starts with `#` is a comment. A line of count 0
+/// gives no id, and the search goes on.
+pub fn find(bytes: &[u8], name: Option<&str>, id: u32) -> Result<Option<Range>, String> {
+    let text =
+        std::str::from_utf8(bytes).map_err(|e| format!("a byte that is not UTF-8 at byte {}", e.valid_up_to()))?;
+    let id_word = id.to_string();
+    let mut found = None;
+    for (at, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let bad = |why: &str| format!("line {}: {why}", at + 1);
+        let fields: Vec<&str> = line.split(':').collect();
+        let [who, start, count] = fields[..] else { return Err(bad("not NAME:START:COUNT")) };
+        let number = |w: &str| w.parse::<u32>().ok().filter(|_| w.bytes().all(|b| b.is_ascii_digit()));
+        let (Some(start), Some(count)) = (number(start), number(count)) else {
+            return Err(bad("a start or a count that is not a decimal number of 32 bits"));
+        };
+        // The last id of the range is start + count - 1; u32::MAX is no id.
+        if start.checked_add(count).is_none() {
+            return Err(bad("the range goes past the last id"));
+        }
+        if who.is_empty() {
+            return Err(bad("no name"));
+        }
+        let ours = who == id_word || name.is_some_and(|n| n == who);
+        if found.is_none() && ours && count > 0 {
+            found = Some(Range { start, count });
+        }
+    }
+    Ok(found)
+}
+
+/// The range of the user `name` or of `id` in the file `path`, or the
+/// words of why there is none: the file is missing or cannot be read, it
+/// has a defect ([`find`]), or it has no line of the user.
+pub fn read(path: &str, name: Option<&str>, id: u32) -> Result<Range, String> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    let opened = std::fs::File::open(path).and_then(|f| f.take(MOST).read_to_end(&mut bytes));
+    match opened {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(format!("{path} is missing")),
+        Err(e) => return Err(format!("{path} cannot be read: {e}")),
+        Ok(_) => {}
+    }
+    match find(&bytes, name, id) {
+        Ok(Some(r)) => Ok(r),
+        Ok(None) => Err(format!("{path} has no line of {}", name.map_or(format!("{id}"), |n| format!("{n} or {id}")))),
+        Err(why) => Err(format!("{path} is not used: {why}")),
+    }
+}
+
+/// The name of the first entry of `uid` in the text of a passwd file
+/// (`name:password:uid:...`). A comment, a line of NIS (`+` or `-`) and a
+/// line with fewer than three fields are passed over.
+pub fn user_name(passwd: &str, uid: u32) -> Option<String> {
+    passwd.lines().filter(|l| !l.starts_with(['#', '+', '-'])).find_map(|line| {
+        let mut f = line.split(':');
+        let (name, _, id) = (f.next()?, f.next()?, f.next()?);
+        let usable = !name.is_empty() && !name.chars().any(|c| c.is_whitespace() || c.is_control());
+        (usable && id.parse::<u32>().is_ok_and(|u| u == uid)).then(|| name.to_string())
+    })
+}
+
+/// The path of the tool `name`: the first executable file of that name in
+/// the directories of `path` (the value of `PATH`), or in [`TOOL_DIRS`]
+/// where `path` is empty or not set. A directory of `PATH` that is not
+/// absolute is passed over.
+pub fn tool(name: &str, path: Option<&OsStr>) -> Option<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    let dirs: Vec<PathBuf> = match path.filter(|p| !p.is_empty()) {
+        Some(p) => std::env::split_paths(p).filter(|d| d.is_absolute()).collect(),
+        None => TOOL_DIRS.iter().map(PathBuf::from).collect(),
+    };
+    let runs = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
+    dirs.into_iter().map(|d| d.join(name)).find(|p| runs(p))
+}
+
+#[cfg(test)]
+mod tests;

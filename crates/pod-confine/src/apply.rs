@@ -143,7 +143,7 @@ impl fmt::Display for Refusal {
 pub fn apply(c: &Compiled) -> Result<(), Refusal> {
     let refuse = |call: Call, index: usize, errno: Errno| Refusal { call, index: index as u16, errno };
     k::set_no_new_privs().map_err(|e| refuse(Call::NoNewPrivs, 0, e))?;
-    drop_caps(c.keep_caps)?;
+    keep_caps(c.keep_caps, false)?;
     let attr =
         k::LandlockRulesetAttr { handled_access_fs: c.handled_fs, handled_access_net: c.handled_net, scoped: c.scoped };
     let ruleset = k::landlock_create_ruleset(&attr).map_err(|e| refuse(Call::CreateRuleset, 0, e))?;
@@ -173,20 +173,53 @@ fn add_rules(c: &Compiled, ruleset: i64) -> Result<(), Refusal> {
 
 const EINVAL: i32 = 22;
 
-/// Drop each capability that `keep` does not name. The bounding set first,
-/// as its drop needs `CAP_SETPCAP` in the effective set; a thread with no
-/// `CAP_SETPCAP` keeps its bounding set, and with `no_new_privs` and an
-/// empty permitted set an `execve` gives it nothing. Then the three sets,
-/// then the ambient set (`EINVAL`: a kernel with no ambient set).
-fn drop_caps(keep: u64) -> Result<(), Refusal> {
+/// Keep the capabilities `keep` (bit `n` is capability `n`) of this thread
+/// and drop each other one. The bounding set first ([`drop_bounding`]).
+/// Then the three sets: the permitted and the effective set become `keep`
+/// and the permitted set of now, and the inheritable set becomes empty, as
+/// docker gives it. Then the ambient set (`EINVAL`: a kernel with no
+/// ambient set).
+///
+/// Async-signal-safe: a child calls it between its fork and its exec.
+pub fn keep_caps(keep: u64, strict: bool) -> Result<(), Refusal> {
+    let have = drop_bounding(keep, strict)?;
+    let kept = keep & have.permitted;
+    k::capset(k::CapSets { effective: kept, permitted: kept, inheritable: 0 }).map_err(|errno| Refusal {
+        call: Call::CapSet,
+        index: 0,
+        errno,
+    })?;
+    match k::ambient_clear() {
+        Err(e) if e.0 != EINVAL => Err(Refusal { call: Call::CapAmbientClear, index: 0, errno: e }),
+        _ => Ok(()),
+    }
+}
+
+/// Drop each capability out of `keep` from the bounding set of this
+/// thread, and give the sets of the thread before the drop. The drop needs
+/// `CAP_SETPCAP` in the effective set. A thread with no `CAP_SETPCAP`
+/// cannot drop: with `strict` false it keeps its bounding set (with
+/// `no_new_privs` and an empty permitted set an `execve` gives it
+/// nothing). With `strict` true, a capability out of `keep` in that set is
+/// a refusal of the drop with `EPERM`, the errno of the kernel: with no
+/// `no_new_privs`, the exec of a set-user-ID root program would get it. A
+/// capability that the bounding set does not hold needs no drop
+/// (`PR_CAPBSET_READ`). The effective and the permitted sets do not
+/// change, so a caller can change its ids after it and before
+/// [`keep_caps`].
+///
+/// Async-signal-safe.
+pub fn drop_bounding(keep: u64, strict: bool) -> Result<k::CapSets, Refusal> {
     let refuse = |call: Call, index: u32, errno: Errno| Refusal { call, index: index as u16, errno };
     let have = k::capget().map_err(|e| refuse(Call::CapGet, 0, e))?;
-    if have.effective & (1 << k::CAP_SETPCAP) != 0 {
-        for cap in 0..64u32 {
-            if keep & (1 << cap) != 0 {
-                continue;
-            }
-            match k::capbset_drop(cap) {
+    let setpcap = have.effective & (1 << k::CAP_SETPCAP) != 0;
+    if setpcap || strict {
+        for cap in (0..64u32).filter(|c| keep & (1 << c) == 0) {
+            let dropped = match setpcap {
+                true => k::capbset_drop(cap),
+                false => k::capbset_read(cap).and_then(|held| if held == 0 { Ok(0) } else { Err(k::EPERM) }),
+            };
+            match dropped {
                 Ok(_) => {}
                 // Past the last capability of this kernel.
                 Err(e) if e.0 == EINVAL => break,
@@ -194,11 +227,5 @@ fn drop_caps(keep: u64) -> Result<(), Refusal> {
             }
         }
     }
-    let kept = keep & have.permitted;
-    k::capset(k::CapSets { effective: kept, permitted: kept, inheritable: 0 })
-        .map_err(|e| refuse(Call::CapSet, 0, e))?;
-    match k::ambient_clear() {
-        Err(e) if e.0 != EINVAL => Err(refuse(Call::CapAmbientClear, 0, e)),
-        _ => Ok(()),
-    }
+    Ok(have)
 }

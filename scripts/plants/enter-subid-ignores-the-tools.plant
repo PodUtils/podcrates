@@ -1,0 +1,5 @@
+# pod-enter: the parent writes the maps of the subordinate range into the files of the child and not with newuidmap and newgidmap, which the kernel refuses; the test of the range of the rung must fail (T-2277).
+ENTRY=T-2277
+GROUP=enter
+EXPECT='test ns_lock::tests::the_subid_range_of_the_rung_takes_the_lock_or_the_ids \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- ns_lock::tests::the_subid_range_of_the_rung_takes_the_lock_or_the_ids --exact'

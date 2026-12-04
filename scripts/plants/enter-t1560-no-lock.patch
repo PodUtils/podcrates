@@ -1,17 +1,18 @@
 diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
+index 30e04a01..e759e3e4 100644
 --- a/crates/pod-enter/src/ns_lock.rs
 +++ b/crates/pod-enter/src/ns_lock.rs
-@@ -158,7 +158,7 @@
-             false => (Maps::with_inside(ids, ids.0, ids.1), false),
+@@ -170,7 +170,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
+             ids: false,
+             drop: None,
          };
-         let lock = Nested { child: Some(child), fork, parent_lines: None, mount: true, host_root: false, ids: false };
 -        return Ok((ids.0 == 0).then_some(lock));
 +        return Ok(false.then_some(lock));
      }
      // Ids that the kernel cannot map are refused for each caller, not only
      // for uid 0.
-@@ -175,7 +175,7 @@
-             Nested { child: Some(maps), fork: false, parent_lines: None, mount: own, host_root: false, ids: true };
+@@ -196,7 +196,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
+         };
          return Ok(Some(nested));
      }
 -    if !own {

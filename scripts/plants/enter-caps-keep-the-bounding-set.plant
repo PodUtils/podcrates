@@ -1,0 +1,5 @@
+# pod-confine: drop_bounding drops no capability from the bounding set, so the payload of a plan with an empty set keeps its bounding set; the test of the sets of the payload must fail (T-2324).
+ENTRY=T-2324
+GROUP=enter
+EXPECT='test caps::tests::an_empty_set_of_caps_leaves_no_capability_in_the_payload \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- caps::tests::an_empty_set_of_caps_leaves_no_capability_in_the_payload --exact'

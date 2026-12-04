@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1340 entries: 220 open, 35 partial, 9 blocked, 1076 done.**
+**1341 entries: 216 open, 35 partial, 9 blocked, 1081 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 301 | 324 |
-| P2 | 99 | 11 | 6 | 570 | 686 |
+| P2 | 95 | 11 | 6 | 575 | 687 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 220 | 35 | 9 | 1076 | 1340 |
+| **All** | 216 | 35 | 9 | 1081 | 1341 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1318,7 +1318,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2062](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: verify a release of podos (its signed `SHA256SUMS`, each asset by SHA-256) for podvm and podinit (PodUtils/podvm#729, ask 2) |
 | [T-2063](fleet.md) | P3 | M | M8 | feature | done | `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2) |
 | [T-2064](upkeep.md) | P2 | M | M5 | feature | done | One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730) |
-| [T-2065](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731) |
+| [T-2065](podvm.md) | P2 | S | M6 | feature | done | `pod-hostprobe`: a leg that arms Syscall User Dispatch in a child, with the value of `kernel.syscall_user_dispatch` (PodUtils/podvm#731) |
 | [T-2066](services.md) | P2 | S | M5 | feature | partial | `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2) |
 | [T-2100](transport.md) | P1 | M | M1 | feature | done | `pod-tls`: the hybrid group X25519MLKEM768 first in the pure provider (GitHub #294) |
 | [T-2101](transport.md) | P1 | S | M1 | feature | done | `pod-tls`: a function that puts X25519MLKEM768 first in any provider, a kept hint that does not put a classical group first, and the name of the group taken (GitHub #294) |
@@ -1357,15 +1357,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
 | [T-2275](adapters.md) | P2 | S | M5 | defect | done | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |
 | [T-2276](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753) |
-| [T-2277](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1) |
-| [T-2278](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2) |
+| [T-2277](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1) |
+| [T-2278](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2) |
 | [T-2279](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16) |
 | [T-2280](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load |
 | [T-2320](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1) |
 | [T-2321](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2) |
 | [T-2322](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
 | [T-2323](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2) |
-| [T-2324](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3) |
+| [T-2324](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3) |
 | [T-2325](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `tool::fetch` takes the bytes of an asset from a source of the caller before the URLs (PodUtils/podvm#752, ask 1) |
 | [T-2326](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2) |
 | [T-2327](roads.md) | P2 | S | M4 | defect | open | `pod-proxy`, `pod-egress`: a failure of `Dial::dial` from a `DialError` has the text "opening the connection" alone, so a consumer that shows the text loses the words of the dial (PodUtils/podnet#883, ask 1) |
@@ -1386,4 +1386,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2372](upkeep.md) | P1 | S | M5 | defect | done | The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux |
 | [T-2373](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml` misses four plants that `plant-each.sh` catches here |
 | [T-2374](upkeep.md) | P1 | S | M5 | defect | done | `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899) |
+| [T-2400](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a join of a run whose payload changed to the ids of its plan with no nested namespace runs as uid 0 of the namespace of the caller |
 | [T-2410](relay.md) | P2 | M | M2 | feature | open | `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile |

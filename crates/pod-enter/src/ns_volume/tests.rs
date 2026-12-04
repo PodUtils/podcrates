@@ -30,6 +30,7 @@ pub(crate) fn plan(volumes: Vec<VolumeBind>) -> Plan {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

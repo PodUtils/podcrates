@@ -187,6 +187,10 @@ pub static PROBES: &[Probe] = &[
             kind: Kind::Child { ns_flags: 0, body: p_setsid } },
     Probe { name: "prctl(PR_SET_PDEATHSIG)", group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_pdeathsig } },
+    // The native-static rung and the syscall tier of podvm: an arm of
+    // Syscall User Dispatch in the child, its errno, and the value of the
+    // sysctl that allows it (`dispatch`).
+    census(DISPATCH, p_syscall_user_dispatch),
     Probe { name: "exec(/tmp/execprobe)", group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_exec_file } },
     Probe { name: "getrandom", group: Group::Census,
@@ -398,6 +402,9 @@ use scratch::*;
 
 mod census;
 use census::*;
+pub mod dispatch;
+pub use dispatch::DISPATCH;
+use dispatch::p_syscall_user_dispatch;
 mod files;
 use files::*;
 mod network;

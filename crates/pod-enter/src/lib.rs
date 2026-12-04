@@ -19,7 +19,8 @@
 //! 5. `fchdir`, `chroot(".")`, `chdir("/")`. Only then does the child
 //!    resolve the program, in the process that changed the root.
 //!
-//! After the root change come the limits, `no_new_privs` and, where the
+//! After the root change come the limits, `no_new_privs`, the capability
+//! sets of the plan ([`Plan::caps`]) and, where the
 //! plan has one, the confinement ([`Plan::confine`], `pod-confine`): its
 //! paths open before the fork (guest paths on each rung with a chroot),
 //! and the child applies it as the last step before the exec.
@@ -45,6 +46,7 @@
 
 pub mod abi;
 pub mod binfmt;
+pub mod caps;
 pub mod device;
 pub mod fuse;
 pub mod ladder;
@@ -78,6 +80,7 @@ mod ns_pid;
 mod ns_proc_bind;
 mod ns_pts;
 mod ns_root;
+mod ns_subid;
 mod ns_tmpfs;
 mod ns_upper;
 mod ns_user;
@@ -91,6 +94,7 @@ use pod_core::{Class, Failure, Stage};
 use pod_hostprobe::select::Rung;
 use pod_hostprobe::sys::{self, CBuf};
 
+pub use caps::CapSet;
 pub use child::Bounded;
 pub use confine::{check_exec, check_exec_argv, check_exec_guest};
 pub use entry::*;
@@ -125,6 +129,7 @@ pub use ns_pts::{DEVPTS_FLAGS, DEVPTS_OPTIONS, NS_DEVPTS_STEP, NS_PTMX_BIND_STEP
 pub use ns_root::{
     NS_DEV_KEEP_STEP, NS_OLD_ROOT_STEP, NS_PIVOT_STEP, NS_READ_ONLY_STEP, NS_ROOT_BIND_STEP, NS_TMP_POINT_STEP,
 };
+pub use ns_subid::NS_SUBID_STEP;
 pub use ns_tmpfs::{
     MODE_MOST as TMPFS_MODE_MOST, MOST as TMPFS_MOST, NS_TMPFS_CALLER_STEP, NS_TMPFS_LIMIT_STEP, NS_TMPFS_LINK_STEP,
     NS_TMPFS_MOUNT_STEP, NS_TMPFS_POINT_STEP, tmpfs_enforced, tmpfs_label, tmpfs_options,

@@ -136,6 +136,7 @@ fn plan(argv: Vec<String>, confine: Option<Spec>) -> Plan {
         qemu: None,
         pts: pod_enter::PtsSource::New,
         umask: None,
+        caps: None,
         confine,
     }
 }

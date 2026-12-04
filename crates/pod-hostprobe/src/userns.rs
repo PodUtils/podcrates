@@ -49,6 +49,9 @@ pub struct Maps {
     /// `deny` goes into `setgroups` before the maps: the kernel needs it for
     /// a map that the process writes itself.
     deny: bool,
+    /// `newuidmap` and `newgidmap`, where they write the maps
+    /// ([`Maps::of_range`]).
+    tools: Option<[std::path::PathBuf; 2]>,
 }
 
 /// One line of a map: `<inside> <id> 1`, the id `id` of the parent
@@ -76,7 +79,30 @@ impl Maps {
             uid_line: map_line(inside.0, uid).into_bytes(),
             gid_line: map_line(inside.1, gid).into_bytes(),
             deny: true,
+            tools: None,
         }
+    }
+
+    /// Maps of the lines `uid_line` and `gid_line` (`inside outside count`,
+    /// one for each line) that a holder of `CAP_SETUID` and `CAP_SETGID` in
+    /// the parent namespace writes ([`Maps::needs_privilege`]). `setgroups`
+    /// stays `allow`.
+    pub fn of_lines(uid_line: Vec<u8>, gid_line: Vec<u8>) -> Maps {
+        Maps { uid_line, gid_line, deny: false, ..Maps::new(0, 0) }
+    }
+
+    /// The maps of the user `uid` and `gid` to 0 and of its subordinate
+    /// ranges from 1 (`0 UID 1` and `1 START COUNT`), which the setuid
+    /// tools `newuidmap` and `newgidmap` (`tools`) write
+    /// ([`crate::subid`]).
+    pub fn of_range(ids: (u32, u32), ranges: [crate::subid::Range; 2], tools: [std::path::PathBuf; 2]) -> Maps {
+        let lines = |id: u32, r: crate::subid::Range| format!("0 {id} 1\n1 {} {}\n", r.start, r.count).into_bytes();
+        Maps { tools: Some(tools), ..Maps::of_lines(lines(ids.0, ranges[0]), lines(ids.1, ranges[1])) }
+    }
+
+    /// The tools that write the maps ([`Maps::of_range`]), or `None`.
+    pub fn tools(&self) -> Option<&[std::path::PathBuf; 2]> {
+        self.tools.as_ref()
     }
 
     /// The identity of each id, `0 0 4294967295` for the uid and the gid.
@@ -86,7 +112,7 @@ impl Maps {
     /// groups.
     pub fn identity() -> Maps {
         let full = format!("0 0 {}\n", u32::MAX).into_bytes();
-        Maps { uid_line: full.clone(), gid_line: full, deny: false, ..Maps::new(0, 0) }
+        Maps::of_lines(full.clone(), full)
     }
 
     /// Does the kernel take these maps only from a holder of `CAP_SETUID`
@@ -226,6 +252,19 @@ mod tests {
         assert!(is_initial_map(std::str::from_utf8(m.uid_line()).unwrap()));
         assert!(m.needs_privilege());
         assert!(!Maps::new(1000, 100).needs_privilege() && !Maps::of_caller_inside((1, 1)).needs_privilege());
+    }
+
+    #[test]
+    fn the_subid_maps_are_the_caller_to_0_and_its_range_from_1() {
+        use crate::subid::Range;
+        let tools = [std::path::PathBuf::from("/u/newuidmap"), std::path::PathBuf::from("/u/newgidmap")];
+        let ranges = [Range { start: 100000, count: 65536 }, Range { start: 200000, count: 1000 }];
+        let m = Maps::of_range((1000, 1001), ranges, tools.clone());
+        assert_eq!(m.uid_line(), b"0 1000 1\n1 100000 65536\n");
+        assert_eq!(m.gid_line(), b"0 1001 1\n1 200000 1000\n");
+        assert!(m.needs_privilege(), "the tools write the maps, with setgroups allow");
+        assert_eq!(m.tools(), Some(&tools));
+        assert_eq!(Maps::identity().tools(), None);
     }
 
     /// The kernel writes each field in a width of 10; only one line of the

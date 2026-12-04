@@ -263,6 +263,52 @@ pub fn joinable(pidfd: i64) -> Option<Member> {
     })
 }
 
+/// The ids that a join changes to before its exec, or `None` (T-2400). A
+/// payload in the user namespace of a caller that is uid 0 of a namespace
+/// that maps its ids changed to them with no nested namespace
+/// (`ns_user::maps_ids`). A join of it enters no user namespace, so it
+/// changes to ids itself: the ids of its plan, else the ids of the process
+/// of the run. A run of uid 0, a caller that is not uid 0 and host root
+/// keep the ids of the caller.
+pub(crate) fn joined_ids(plan: &Plan, j: &Join) -> Result<Option<(u32, u32)>> {
+    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    if j.user || euid != 0 {
+        return Ok(None);
+    }
+    let ids = match plan.userns_ids {
+        Some(_) => Some(crate::ns_user::userns_ids(plan)?),
+        None => run_ids(j.pidfd),
+    };
+    joined_change(ids, euid, &|name| std::fs::read_to_string(format!("/proc/self/{name}")))
+}
+
+/// [`joined_ids`] for a join in the user namespace of the caller: `ids`
+/// where `read` (a file of `/proc/self`) gives a namespace that is not the
+/// initial one and that maps them for a uid that is not 0.
+pub(crate) fn joined_change(
+    ids: Option<(u32, u32)>,
+    euid: u32,
+    read: &dyn Fn(&str) -> std::io::Result<String>,
+) -> Result<Option<(u32, u32)>> {
+    let Some(ids) = crate::ns_user::nested_ids(ids, euid, || read("uid_map"))? else { return Ok(None) };
+    Ok(crate::ns_user::maps_ids(ids, read).then_some(ids))
+}
+
+/// The effective uid and gid of the process of `pidfd`. The pid is read
+/// again after the status, so the ids are not of a process that took the
+/// number of an ended one.
+fn run_ids(pidfd: i64) -> Option<(u32, u32)> {
+    let pid = pid_of(pidfd)?;
+    let ids = effective_ids(&std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?)?;
+    (pid_of(pidfd) == Some(pid)).then_some(ids)
+}
+
+/// The effective uid and gid in a `/proc/PID/status` text.
+fn effective_ids(text: &str) -> Option<(u32, u32)> {
+    let id = |key: &str| text.lines().find_map(|l| l.strip_prefix(key))?.split_whitespace().nth(1)?.parse().ok();
+    Some((id("Uid:")?, id("Gid:")?))
+}
+
 /// The pid of the process of `pidfd` in the PID namespace of `/proc`, from
 /// its fdinfo: `None` for a process that ended.
 fn pid_of(pidfd: i64) -> Option<i64> {

@@ -1,0 +1,5 @@
+# pod-enter: a join of a run in the user namespace of the caller never changes to the ids of the run, so it runs as uid 0 of a namespace that maps a range; the test of the change of a join must fail (T-2400).
+ENTRY=T-2400
+GROUP=enter
+EXPECT='test ns_join::tests::a_join_in_a_range_changes_to_the_ids_of_its_run \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- ns_join::tests::a_join_in_a_range_changes_to_the_ids_of_its_run --exact'

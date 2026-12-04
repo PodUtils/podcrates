@@ -74,6 +74,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         qemu: None,
         pts: crate::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 
@@ -204,4 +205,25 @@ fn a_host_root_with_no_ids_gets_the_identity_for_the_rung() {
     assert!(!m.needs_privilege());
     assert!(m.uid_line().starts_with(b"1001 "));
     assert!(!rung_maps(&plan(None), (0, 0), 1000).needs_privilege());
+}
+
+/// The ids of the plan with no nested namespace (PodUtils/podvm#754): each
+/// id in a line of its map, `setgroups` `allow`, and a uid that is not 0.
+#[test]
+fn the_userns_ids_need_no_nested_namespace_where_the_maps_hold_them() {
+    let range = "         0     100000      65536\n";
+    let split = "0 1000 1\n1 100000 65536\n";
+    assert!(holds_ids((1001, 1001), range, range, "allow\n"));
+    assert!(holds_ids((65536, 1), split, split, "allow"));
+    assert!(!holds_ids((65537, 1), split, split, "allow"), "past the last id");
+    assert!(!holds_ids((1001, 1001), range, range, "deny\n"), "the groups of the caller would stay");
+    assert!(!holds_ids((0, 0), range, range, "allow"), "uid 0 keeps the lock");
+    assert!(!holds_ids((1001, 1001), "0 1000 1\n", "0 1000 1\n", "allow"), "one id");
+    assert!(!holds_ids((1001, 70000), range, range, "allow"), "the gid is past the range");
+    assert!(!holds_ids((1001, 1001), "", range, "allow"), "a map that does not read");
+    let files = |name: &str| match name {
+        "uid_map" | "gid_map" => Ok(range.to_string()),
+        _ => Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+    };
+    assert!(!maps_ids((1001, 1001), &files), "a setgroups that cannot be read");
 }

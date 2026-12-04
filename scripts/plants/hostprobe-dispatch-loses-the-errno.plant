@@ -1,0 +1,5 @@
+# pod-hostprobe: the row of Syscall User Dispatch gives a refused arm as a skip with no errno; the test of the outcome of the row must fail (T-2065).
+ENTRY=T-2065
+GROUP=hostprobe
+EXPECT='test probes::dispatch::tests::the_dispatch_row_gives_the_errno_of_the_arm_and_the_sysctl \.\.\. FAILED'
+RUN='cargo test -p pod-hostprobe --all-features --lib -- probes::dispatch::tests::the_dispatch_row_gives_the_errno_of_the_arm_and_the_sysctl --exact'

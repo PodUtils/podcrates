@@ -1,0 +1,13 @@
+diff --git a/crates/pod-confine/src/apply.rs b/crates/pod-confine/src/apply.rs
+index b6853b9a..56090925 100644
+--- a/crates/pod-confine/src/apply.rs
++++ b/crates/pod-confine/src/apply.rs
+@@ -213,7 +213,7 @@ pub fn drop_bounding(keep: u64, strict: bool) -> Result<k::CapSets, Refusal> {
+     let refuse = |call: Call, index: u32, errno: Errno| Refusal { call, index: index as u16, errno };
+     let have = k::capget().map_err(|e| refuse(Call::CapGet, 0, e))?;
+     let setpcap = have.effective & (1 << k::CAP_SETPCAP) != 0;
+-    if setpcap || strict {
++    if false && (setpcap || strict) {
+         for cap in (0..64u32).filter(|c| keep & (1 << c) == 0) {
+             let dropped = match setpcap {
+                 true => k::capbset_drop(cap),

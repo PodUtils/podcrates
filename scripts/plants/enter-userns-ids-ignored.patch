@@ -1,11 +1,22 @@
+diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
+index 56ab9144..9e44d5b0 100644
 --- a/crates/pod-enter/src/ns_user.rs
 +++ b/crates/pod-enter/src/ns_user.rs
-@@ -183,7 +183,7 @@
-     }
-     match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), banner, err) {
-         Err(Error::NsSetup { step, errno }) if calls_for_user_namespace(step, errno) => {
--            mount.user = Some(Maps::of_caller_inside(ids));
-+            mount.user = Some(Maps::of_caller_inside((0, 0)));
-             if mount.devices.is_none() {
-                 mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
-             }
+@@ -246,7 +246,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
+             // The subordinate range of the caller where it has one
+             // (`ns_subid`), else, or where its tools fail, one id.
+             let id = |nr| unsafe { sys::syscall6(nr, 0, 0, 0, 0, 0, 0) } as u32;
+-            let ranged = crate::ns_subid::rung_maps(ids, (id(sys::SYS_GETEUID), id(sys::SYS_GETEGID)));
++            let ranged = crate::ns_subid::rung_maps((0, 0), (id(sys::SYS_GETEUID), id(sys::SYS_GETEGID)));
+             let subid = ns_setup_step(crate::ns_subid::NS_SUBID_STEP);
+             let tried = ranged.and_then(|maps| {
+                 mount.user = Some(maps);
+@@ -259,7 +259,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
+             });
+             let result = tried.unwrap_or_else(|why| {
+                 let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(plan.names.product, &why));
+-                mount.user = Some(Maps::of_caller_inside(ids));
++                mount.user = Some(Maps::of_caller_inside((0, 0)));
+                 spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err)
+             });
+             Own { result, first: Some((step, errno)) }

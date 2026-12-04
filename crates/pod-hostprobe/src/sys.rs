@@ -143,6 +143,8 @@ mod id_calls {
     pub const SYS_SETGID: i64 = nr!(setgid32, __NR_setgid32);
     pub const SYS_GETGROUPS: i64 = nr!(getgroups32, __NR_getgroups32);
     pub const SYS_SETGROUPS: i64 = nr!(setgroups32, __NR_setgroups32);
+    pub const SYS_SETRESUID: i64 = nr!(setresuid32, __NR_setresuid32);
+    pub const SYS_SETRESGID: i64 = nr!(setresgid32, __NR_setresgid32);
 }
 
 #[cfg(not(any(target_arch = "x86", target_arch = "arm")))]
@@ -155,10 +157,13 @@ mod id_calls {
     pub const SYS_SETGID: i64 = nr!(setgid, __NR_setgid);
     pub const SYS_GETGROUPS: i64 = nr!(getgroups, __NR_getgroups);
     pub const SYS_SETGROUPS: i64 = nr!(setgroups, __NR_setgroups);
+    pub const SYS_SETRESUID: i64 = nr!(setresuid, __NR_setresuid);
+    pub const SYS_SETRESGID: i64 = nr!(setresgid, __NR_setresgid);
 }
 
 pub use id_calls::{
-    SYS_GETEGID, SYS_GETEUID, SYS_GETGID, SYS_GETGROUPS, SYS_GETUID, SYS_SETGID, SYS_SETGROUPS, SYS_SETUID,
+    SYS_GETEGID, SYS_GETEUID, SYS_GETGID, SYS_GETGROUPS, SYS_GETUID, SYS_SETGID, SYS_SETGROUPS, SYS_SETRESGID,
+    SYS_SETRESUID, SYS_SETUID,
 };
 pub const SYS_STATFS: i64 = nr!(statfs, __NR_statfs);
 pub const SYS_FSTATFS: i64 = nr!(fstatfs, __NR_fstatfs);
@@ -418,6 +423,8 @@ pub use landlock::*;
 
 mod caps;
 pub use caps::*;
+mod ids;
+pub use ids::*;
 
 #[cfg(test)]
 mod tests;

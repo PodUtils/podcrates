@@ -24,7 +24,11 @@
 //! `userns/binfmt.rs`); for a host root its user namespace is the
 //! identity of each id (T-1925). The entry makes no file in a `/dev` that
 //! a caller in a user namespace bound on the tree (PodUtils/podvm#737,
-//! `userns/dev_caller.rs`).
+//! `userns/dev_caller.rs`). The payload holds the capability sets of its
+//! plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the plan
+//! with no nested namespace where the namespace of the caller maps them
+//! (PodUtils/podvm#754, `userns/range.rs`); the user namespace of the rung
+//! maps the subordinate range of the caller (`userns/subid.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of
@@ -48,13 +52,15 @@ use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use pod_enter::{Fds, Names, Plan, RootDir, run_namespace, spawn_joined, spawn_namespace};
+use pod_enter::{CapSet, Fds, Names, Plan, RootDir, run_namespace, spawn_joined, spawn_namespace};
 use pod_hostprobe::sys;
 use pod_testkit::host::skip_line;
 use pod_testkit::nobody;
 
 #[path = "userns/binfmt.rs"]
 mod binfmt;
+#[path = "userns/caps.rs"]
+mod caps;
 #[path = "userns/ctty.rs"]
 mod ctty;
 #[path = "userns/dev_caller.rs"]
@@ -69,6 +75,10 @@ mod nested;
 mod pid;
 #[path = "userns/pts.rs"]
 mod pts;
+#[path = "userns/range.rs"]
+mod range;
+#[path = "userns/subid.rs"]
+mod subid;
 #[path = "userns/tmpfs.rs"]
 mod tmpfs;
 #[path = "userns/umask.rs"]
@@ -146,6 +156,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         qemu: None,
         pts: pod_enter::PtsSource::New,
         umask: None,
+        caps: None,
     }
 }
 

@@ -258,7 +258,7 @@ pub(crate) fn spawn_with(
             // host, the mounts, then `pivot_root` into the root. A failure
             // reports its step, and the parent enters chroot. A descriptor of
             // `/proc/self` first, for the maps of the nested namespace.
-            let self_fd = match nested.as_ref().map(|_| sys::open(&proc_self, DIR, 0)) {
+            let self_fd = match nested.as_ref().filter(|n| n.drop.is_none()).map(|_| sys::open(&proc_self, DIR, 0)) {
                 Some(Err(e)) => report(crate::ns_user::NS_NESTED_USER_STEP, e),
                 Some(Ok(fd)) => fd,
                 None => -1,
@@ -361,16 +361,14 @@ pub(crate) fn spawn_with(
                 sys::exit_group(SETUP_FAILED)
             }
 
-            // The limits and `no_new_privs` of the payload, after the root
-            // change and the `chdir`, before the exec: they reach the
-            // payload and no other process.
+            // The limits, `no_new_privs` and the capability sets of the
+            // payload, after the root change and the `chdir`, before the
+            // exec: they reach the payload and no other process.
             if let Err((e, at)) = crate::limits::apply(&limits) {
                 report_at(12, e, at);
             }
-            if plan.no_new_privs
-                && let Err(e) = sys::set_no_new_privs()
-            {
-                report(13, e);
+            if let Err((step, e, at)) = crate::caps::apply(plan, nested.as_ref().and_then(|n| n.drop)) {
+                report_at(step, e, at);
             }
             // The confinement, the last step before the exec: Landlock and
             // the seccomp filter (its deny list holds the mount calls of

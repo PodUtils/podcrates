@@ -19,7 +19,9 @@
 # of tests/userns.rs run as root too: the path of host root of the rung of
 # a qemu (T-1732) and its identity map (T-1925) do not run as another user,
 # nor does the join by a descriptor of the mount namespace of a run whose
-# init is not dumpable (T-2270).
+# init is not dumpable (T-2270), the chown and the mknod of the capability
+# sets of a plan on the chroot rung (T-2324), and the ids of a plan in a
+# user namespace of a range of ids (T-2278).
 #
 #   sh scripts/ci/root-enter-confine-tests.sh
 set -eu
@@ -43,7 +45,7 @@ for t in confine overlay_root hostname exec_refused locked userns; do
     # sudo clears the environment: the busybox of the image goes through env.
     set -- env
     [ -z "${PODVM_T486_BUSYBOX:-}" ] || set -- env "PODVM_T486_BUSYBOX=$PODVM_T486_BUSYBOX"
-    [ "$t" != userns ] || set -- "$@" "$bins/$t" qemu mount_namespace --test-threads=1
+    [ "$t" != userns ] || set -- "$@" "$bins/$t" qemu mount_namespace caps userns_ids --test-threads=1
     [ "$t" = userns ] || set -- "$@" "$bins/$t"
     out=$(as_root "$@" --nocapture 2>&1) || { printf '%s\n' "$out"; exit 1; }
     printf '%s\n' "$out"

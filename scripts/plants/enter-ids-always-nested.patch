@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
+index b05a64be..19e763ba 100644
+--- a/crates/pod-enter/src/ns_user.rs
++++ b/crates/pod-enter/src/ns_user.rs
+@@ -208,7 +208,7 @@ pub(crate) fn holds_ids(ids: (u32, u32), uid_map: &str, gid_map: &str, setgroups
+             lines.iter().any(|&(inside, _, count)| id >= inside && u64::from(id) < u64::from(inside) + u64::from(count))
+         })
+     };
+-    ids.0 != 0 && setgroups.trim() == "allow" && holds(uid_map, ids.0) && holds(gid_map, ids.1)
++    false && ids.0 != 0 && setgroups.trim() == "allow" && holds(uid_map, ids.0) && holds(gid_map, ids.1)
+ }
+ 
+ /// Enter the namespace rung with the mounts of `mount`, and, at `EPERM` of
