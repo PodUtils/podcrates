@@ -1,176 +1,183 @@
-# The static qemu-user emulators of QEMU 11.1.3 in the release qemu-11.1.3.1
-# of PodUtils/static-pkgs (GPL-2.0-only; the release and its build are those
-# of the service static-pkgs-qemu): aarch64, arm, i386, loongarch64, ppc64,
-# ppc64le, riscv64, s390x and x86_64, each for an x86_64 (amd64) and an
-# arm64 Linux host (the suffix -amd64 or -arm64 of the endpoint). podvm
+# The static qemu-user emulators of QEMU 11.1.3 in the release
+# podos-20261204-30d303b of PodUtils/podos (GPL-2.0-only; the release and its
+# build are those of the service podos-qemu): aarch64, arm, i386,
+# loongarch64, ppc64, ppc64le, riscv64, s390x and x86_64, each for an x86_64
+# (amd64) and an arm64 Linux host (the suffix -amd64 or -arm64 of the
+# endpoint). Each archive has the same bytes as the archive of the release
+# qemu-11.1.3.1 of PodUtils/static-pkgs, which this service replaces. podvm
 # uses one where the host has none on PATH: the binfmt rung in its own user
 # namespace and the emulate tier (PodUtils/podvm#720). podvm's store checks
 # the size and the sha256 of each archive before it uses a byte. Each
-# archive holds ./bin/NAME. The release attests each asset (the asset
-# qemu-11.1.3.1.attestation.jsonl).
-id = "static-pkgs-qemu-user"
+# archive holds ./bin/NAME. The manifests of the build are endpoints of
+# podos-qemu.
+id = "podos-qemu-user"
 kind = "tool"
 party = "PodUtils"
-about = "The static qemu-user emulators of QEMU 11.1.3 for an x86_64 or an arm64 Linux host in the release qemu-11.1.3.1 of PodUtils/static-pkgs"
+about = "The static qemu-user emulators of QEMU 11.1.3 for an x86_64 or an arm64 Linux host in the release podos-20261204-30d303b of PodUtils/podos"
 
 [[endpoint]]
 name = "qemu-aarch64-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-aarch64-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of aarch64 programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-aarch64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of aarch64 programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-arm-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-arm-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of arm programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-arm-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of arm programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-i386-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-i386-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of i386 programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-i386-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of i386 programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-loongarch64-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-loongarch64-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of loongarch64 programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-loongarch64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of loongarch64 programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-ppc64-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-ppc64-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of ppc64 programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-ppc64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of ppc64 programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-ppc64le-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-ppc64le-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of ppc64le programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-ppc64le-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of ppc64le programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-riscv64-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-riscv64-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of riscv64 programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-riscv64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of riscv64 programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-s390x-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-s390x-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of s390x programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-s390x-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of s390x programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-x86-64-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-x86_64-11.1.3.1-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of x86_64 programs on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-x86_64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of x86_64 programs on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-aarch64-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-aarch64-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of aarch64 programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-aarch64-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of aarch64 programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-arm-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-arm-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of arm programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-arm-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of arm programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-i386-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-i386-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of i386 programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-i386-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of i386 programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-loongarch64-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-loongarch64-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of loongarch64 programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-loongarch64-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of loongarch64 programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-ppc64-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-ppc64-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of ppc64 programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-ppc64-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of ppc64 programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-ppc64le-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-ppc64le-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of ppc64le programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-ppc64le-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of ppc64le programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-riscv64-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-riscv64-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of riscv64 programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-riscv64-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of riscv64 programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-s390x-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-s390x-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of s390x programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-s390x-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of s390x programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-x86-64-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/static-pkgs/releases/download/qemu-11.1.3.1/qemu-x86_64-11.1.3.1-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "the qemu-user emulator of x86_64 programs on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-x86_64-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of x86_64 programs on an arm64 host (PodUtils/podvm#720)" }
 
 [[fact]]
 name = "version"
 value = "11.1.3"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "each binary holds the text version 11.1.3; the release builds the upstream tag v11.1.3, commit 005c61c0ef6f6ae615283440b4bb7be51b2c6ddd; the 4th number of the tag is the rebuild of static-pkgs" }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "each binary holds the text version 11.1.3; the manifest of each host names the source qemu-11.1.3.tar.xz of qemu.org and its signature qemu-11.1.3.tar.xz.sig" }
 
 [[fact]]
 name = "release"
-value = "qemu-11.1.3.1"
-source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/qemu-11.1.3.1", read = 2026-12-02, note = "published 2026-12-02 by the run 46859795287 of release.yml from main at a6726603 (the attestation qemu-11.1.3.1.attestation.jsonl)" }
+value = "podos-20261204-30d303b"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "a prerelease of GitHub, published 2026-12-04 from main of PodUtils/podos at 30d303b7; the release notes and PodUtils/podos#8 name the hypervisor builds" }
+
+[[fact]]
+name = "commit"
+value = "30d303b7eaf84dac8164c7b1f0c62965ae2fccd8"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the commit of the tag" }
 
 [[fact]]
 name = "qemu-aarch64-amd64-sha256"
 value = "61c01215d929df85dc56c881025373c7014ff40933202be645b43aaf2201d561"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-aarch64-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-aarch64-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-aarch64-amd64-bytes"
@@ -197,7 +204,7 @@ source = { measured = "the length of the member ./bin/qemu-aarch64", read = 2026
 [[fact]]
 name = "qemu-arm-amd64-sha256"
 value = "22dd16627cd363ea3fafcd762de2848b9784963fd63941865f6090c09a8b9eb0"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-arm-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-arm-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-arm-amd64-bytes"
@@ -224,7 +231,7 @@ source = { measured = "the length of the member ./bin/qemu-arm", read = 2026-12-
 [[fact]]
 name = "qemu-i386-amd64-sha256"
 value = "d452ce45b724f6191e40d059f7337da0b08d6295a06ca6c5c663cc39fa9f6d57"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-i386-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-i386-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-i386-amd64-bytes"
@@ -251,7 +258,7 @@ source = { measured = "the length of the member ./bin/qemu-i386", read = 2026-12
 [[fact]]
 name = "qemu-loongarch64-amd64-sha256"
 value = "4b71424941b6a36cda2e088705713383670ad5dfe22c9ec8bed01fc025b1c969"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-loongarch64-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-loongarch64-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-loongarch64-amd64-bytes"
@@ -278,7 +285,7 @@ source = { measured = "the length of the member ./bin/qemu-loongarch64", read = 
 [[fact]]
 name = "qemu-ppc64-amd64-sha256"
 value = "315cbfff00bd39e85c3d50b57e4ba9baf535341db465a8ebc954b36adeefbd06"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-ppc64-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-ppc64-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-ppc64-amd64-bytes"
@@ -305,7 +312,7 @@ source = { measured = "the length of the member ./bin/qemu-ppc64", read = 2026-1
 [[fact]]
 name = "qemu-ppc64le-amd64-sha256"
 value = "386ff3df21c29f945ae212141f150d018f70dfadafffff0ac70a100746de25ab"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-ppc64le-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-ppc64le-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-ppc64le-amd64-bytes"
@@ -332,7 +339,7 @@ source = { measured = "the length of the member ./bin/qemu-ppc64le", read = 2026
 [[fact]]
 name = "qemu-riscv64-amd64-sha256"
 value = "688b15b3511c0def11810cc253ac3fb6062ee0a762672cc9123df68fc767509d"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-riscv64-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-riscv64-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-riscv64-amd64-bytes"
@@ -359,7 +366,7 @@ source = { measured = "the length of the member ./bin/qemu-riscv64", read = 2026
 [[fact]]
 name = "qemu-s390x-amd64-sha256"
 value = "8676d8c0eeb245bcb5bc9d550c66b3183d5bb8951ca1c112bc94d1a400dde9f7"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-s390x-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-s390x-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-s390x-amd64-bytes"
@@ -386,7 +393,7 @@ source = { measured = "the length of the member ./bin/qemu-s390x", read = 2026-1
 [[fact]]
 name = "qemu-x86-64-amd64-sha256"
 value = "e4d274bffa55f3b43a327dda13e203884bef0dfa0ecbf72d10db0d1af86abf88"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-x86-64-amd64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-x86-64-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-x86-64-amd64-bytes"
@@ -413,7 +420,7 @@ source = { measured = "the length of the member ./bin/qemu-x86_64", read = 2026-
 [[fact]]
 name = "qemu-aarch64-arm64-sha256"
 value = "ca4ebed84b463f552103631801e777987347d070a3b4698e0a6a2f944adb5486"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-aarch64-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-aarch64-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-aarch64-arm64-bytes"
@@ -440,7 +447,7 @@ source = { measured = "the length of the member ./bin/qemu-aarch64", read = 2026
 [[fact]]
 name = "qemu-arm-arm64-sha256"
 value = "b9e6fb73526d2c9e6e77805e8cb11cf70283e72b288c3312a10c1083ccb9e456"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-arm-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-arm-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-arm-arm64-bytes"
@@ -467,7 +474,7 @@ source = { measured = "the length of the member ./bin/qemu-arm", read = 2026-12-
 [[fact]]
 name = "qemu-i386-arm64-sha256"
 value = "79fca3295eead31ff466f0e4dec489db08de22ab999162295d865bda68593383"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-i386-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-i386-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-i386-arm64-bytes"
@@ -494,7 +501,7 @@ source = { measured = "the length of the member ./bin/qemu-i386", read = 2026-12
 [[fact]]
 name = "qemu-loongarch64-arm64-sha256"
 value = "6bc4fcb5fea88b18c1aab20a31f93e182a68c19250d558d322826a5ba7fbb251"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-loongarch64-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-loongarch64-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-loongarch64-arm64-bytes"
@@ -521,7 +528,7 @@ source = { measured = "the length of the member ./bin/qemu-loongarch64", read = 
 [[fact]]
 name = "qemu-ppc64-arm64-sha256"
 value = "c92a9d65c8d0c8e677d5be629a9fc215ae2d70d398e58615d4a4ceaa221e8310"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-ppc64-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-ppc64-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-ppc64-arm64-bytes"
@@ -548,7 +555,7 @@ source = { measured = "the length of the member ./bin/qemu-ppc64", read = 2026-1
 [[fact]]
 name = "qemu-ppc64le-arm64-sha256"
 value = "30c4126fd71f48d8e8ce625253529912eb6c172d505916f44480ce4c5e197998"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-ppc64le-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-ppc64le-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-ppc64le-arm64-bytes"
@@ -575,7 +582,7 @@ source = { measured = "the length of the member ./bin/qemu-ppc64le", read = 2026
 [[fact]]
 name = "qemu-riscv64-arm64-sha256"
 value = "3b742385ac0da5e37df570b63a6c755b14910d843150fc3398e6eb3f1c2b73ed"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-riscv64-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-riscv64-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-riscv64-arm64-bytes"
@@ -602,7 +609,7 @@ source = { measured = "the length of the member ./bin/qemu-riscv64", read = 2026
 [[fact]]
 name = "qemu-s390x-arm64-sha256"
 value = "ea65e73edb8dfd8beb3b5fdc39297c578133a9c0c4bf8f9b4f7b5fa278584ded"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-s390x-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-s390x-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-s390x-arm64-bytes"
@@ -629,7 +636,7 @@ source = { measured = "the length of the member ./bin/qemu-s390x", read = 2026-1
 [[fact]]
 name = "qemu-x86-64-arm64-sha256"
 value = "050e87055ce5d50655d0860ca14ff347641ffcfe7294b5898181aa14cf3b5028"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-x86-64-arm64", read = 2026-12-02, note = "the digest of the asset in the release API, its line in SHA256SUMS and the subject of the attestation are the same" }
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-x86-64-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
 
 [[fact]]
 name = "qemu-x86-64-arm64-bytes"

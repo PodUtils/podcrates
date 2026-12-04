@@ -1,4 +1,4 @@
-# The kernels of podos (GPL-2.0-only) in the release podos-20261203-ac8389b
+# The kernels of podos (GPL-2.0-only) in the release podos-20261204-30d303b
 # of PodUtils/podos, which podvm downloads (PodUtils/podvm#720,
 # PodUtils/podvm#742): the bundle of the unkernel tier (the Linux kernel
 # compiled to WebAssembly, the Alpine and the Debian EROFS images and their
@@ -20,231 +20,231 @@
 id = "podos-kernels"
 kind = "guest-image"
 party = "PodUtils"
-about = "The kernels of podos for the unkernel, TCG, PVM and UML guests of podvm in the release podos-20261203-ac8389b of PodUtils/podos"
+about = "The kernels of podos for the unkernel, TCG, PVM and UML guests of podvm in the release podos-20261204-30d303b of PodUtils/podos"
 
 [[endpoint]]
 name = "unkernel-wasm"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/unkernel.wasm"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Linux kernel of the unkernel tier, compiled to WebAssembly (T-2119 of podvm)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/unkernel.wasm"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Linux kernel of the unkernel tier, compiled to WebAssembly (T-2119 of podvm)" }
 
 [[endpoint]]
 name = "alpine-erofs"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/alpine.erofs"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Alpine image of the unkernel tier: alpine-3.24.4-bdb141120bd29586" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/alpine.erofs"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Alpine image of the unkernel tier: alpine-3.24.4-bdb141120bd29586" }
 
 [[endpoint]]
 name = "debian-erofs"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/debian.erofs"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Debian image of the unkernel tier: debian-13.7-d52108f96c62d403" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/debian.erofs"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Debian image of the unkernel tier: debian-13.7-d52108f96c62d403" }
 
 [[endpoint]]
 name = "distros-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/distros.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the list of the images of the unkernel tier with the size and the SHA-256 of each (abi 5)" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/distros.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the list of the images of the unkernel tier with the size and the SHA-256 of each (abi 5)" }
 
 [[endpoint]]
 name = "tcg-arm64-image"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-arm64-Image"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Linux 7.3.7 kernel of an arm64 guest of QEMU virt under TCG" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-arm64-Image"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Linux 7.3.7 kernel of an arm64 guest of QEMU virt under TCG" }
 
 [[endpoint]]
 name = "tcg-arm64-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-arm64-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target tcg-arm64 (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-arm64-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target tcg-arm64 (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[endpoint]]
 name = "tcg-riscv64-image"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-riscv64-Image"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Linux 7.3.7 kernel of a riscv64 guest of QEMU virt under TCG" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-riscv64-Image"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Linux 7.3.7 kernel of a riscv64 guest of QEMU virt under TCG" }
 
 [[endpoint]]
 name = "tcg-riscv64-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-riscv64-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target tcg-riscv64 (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-riscv64-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target tcg-riscv64 (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[endpoint]]
 name = "tcg-loongarch64-vmlinux"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-loongarch64-vmlinux"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Linux 7.3.7 kernel of a loongarch64 guest of QEMU virt under TCG" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-loongarch64-vmlinux"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Linux 7.3.7 kernel of a loongarch64 guest of QEMU virt under TCG" }
 
 [[endpoint]]
 name = "tcg-loongarch64-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-loongarch64-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target tcg-loongarch64 (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-loongarch64-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target tcg-loongarch64 (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[endpoint]]
 name = "tcg-ppc64le-vmlinux"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-ppc64le-vmlinux"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Linux 7.3.7 kernel of a ppc64le guest of QEMU pseries under TCG" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-ppc64le-vmlinux"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Linux 7.3.7 kernel of a ppc64le guest of QEMU pseries under TCG" }
 
 [[endpoint]]
 name = "tcg-ppc64le-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-ppc64le-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target tcg-ppc64le (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-ppc64le-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target tcg-ppc64le (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[endpoint]]
 name = "tcg-s390x-bzimage"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-s390x-bzImage"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Linux 7.3.7 kernel of an s390x guest of QEMU s390-ccw-virtio under TCG" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-s390x-bzImage"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Linux 7.3.7 kernel of an s390x guest of QEMU s390-ccw-virtio under TCG" }
 
 [[endpoint]]
 name = "tcg-s390x-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/tcg-s390x-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target tcg-s390x (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/tcg-s390x-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target tcg-s390x (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[endpoint]]
 name = "pvm-guest-vmlinux"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/pvm-guest-vmlinux"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the Linux 7.3.6 kernel of an x86_64 guest on a host with kvm_pvm (also KVM and TCG), as an ELF" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/pvm-guest-vmlinux"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the Linux 7.3.6 kernel of an x86_64 guest on a host with kvm_pvm (also KVM and TCG), as an ELF" }
 
 [[endpoint]]
 name = "pvm-guest-bzimage"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/pvm-guest-bzImage"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the same kernel of a PVM guest as a bzImage, for QEMU with qboot" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/pvm-guest-bzImage"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the same kernel of a PVM guest as a bzImage, for QEMU with qboot" }
 
 [[endpoint]]
 name = "pvm-guest-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/pvm-guest-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target pvm-guest (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/pvm-guest-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target pvm-guest (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[endpoint]]
 name = "uml-linux"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/uml-linux"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the x86_64 User-Mode Linux 7.3.7-podos kernel, one CPU (ptrace), a static program; for untrusted images inside an outer sandbox" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/uml-linux"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the x86_64 User-Mode Linux 7.3.7-podos kernel, one CPU (ptrace), a static program; for untrusted images inside an outer sandbox" }
 
 [[endpoint]]
 name = "uml-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/uml-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target uml (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/uml-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target uml (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[endpoint]]
 name = "uml-smp-linux"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/uml-smp-linux"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the x86_64 User-Mode Linux 7.3.7-podos kernel, SMP to 8 CPUs in seccomp mode, a static program; for trusted images only" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/uml-smp-linux"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the x86_64 User-Mode Linux 7.3.7-podos kernel, SMP to 8 CPUs in seccomp mode, a static program; for trusted images only" }
 
 [[endpoint]]
 name = "uml-smp-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/uml-smp-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target uml-smp (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/uml-smp-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target uml-smp (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[endpoint]]
 name = "uml-smp-bbr3-linux"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/uml-smp-bbr3-linux"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the uml-smp kernel with BBRv3 (bbr3) beside the default bbr: an opt-in variant for measurement; for trusted images only" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/uml-smp-bbr3-linux"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the uml-smp kernel with BBRv3 (bbr3) beside the default bbr: an opt-in variant for measurement; for trusted images only" }
 
 [[endpoint]]
 name = "uml-smp-bbr3-artifact-json"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261203-ac8389b/uml-smp-bbr3-artifact.json"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the manifest of the target uml-smp-bbr3 (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/uml-smp-bbr3-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the target uml-smp-bbr3 (schema podos-artifact-1): its kernel, its config and its BUILDINFO with the size and the SHA-256 of each" }
 
 [[fact]]
 name = "release"
-value = "podos-20261203-ac8389b"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "published 2026-12-03 from the commit ac8389b9 of PodUtils/podos; GitHub marks the release as a prerelease; the newest release of podos on this day" }
+value = "podos-20261204-30d303b"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "published 2026-12-04 from the commit 30d303b7 of PodUtils/podos; GitHub marks the release as a prerelease; the newest release of podos on this day (the list of releases of GitHub puts podos-20261204-36fdae2 first, which has the same kernels)" }
 
 [[fact]]
 name = "commit"
-value = "ac8389b98756fbee56f1da8c0f32b593bcd40108"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the target commit of the release in the release API" }
+value = "30d303b7eaf84dac8164c7b1f0c62965ae2fccd8"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the target commit of the release in the release API" }
 
 [[fact]]
 name = "abi"
 value = 5
-source = { url = "https://github.com/PodUtils/podos/releases/download/podos-20261203-ac8389b/distros.json", read = 2026-12-03, note = "the member abi of distros.json: the ABI of kwemu in unkernel.wasm (5 takes kw.cache=; kernels-20261202-656c3b3 had 4)" }
+source = { url = "https://github.com/PodUtils/podos/releases/download/podos-20261204-30d303b/distros.json", read = 2026-12-03, note = "the member abi of distros.json: the ABI of kwemu in unkernel.wasm (5 takes kw.cache=; kernels-20261202-656c3b3 had 4)" }
 
 [[fact]]
 name = "distros-base"
 value = "base-9fb98952f887fdb2"
-source = { url = "https://github.com/PodUtils/podos/releases/download/podos-20261203-ac8389b/distros.json", read = 2026-12-03, note = "the member base of distros.json: the base layer of the images of the unkernel tier" }
+source = { url = "https://github.com/PodUtils/podos/releases/download/podos-20261204-30d303b/distros.json", read = 2026-12-03, note = "the member base of distros.json: the base layer of the images of the unkernel tier" }
 
 [[fact]]
 name = "tcg-linux"
 value = "7.3.7"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "RELEASE-NOTES.md: linux-7.3.7.tar.xz of cdn.kernel.org for each tcg kernel" }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "RELEASE-NOTES.md: linux-7.3.7.tar.xz of cdn.kernel.org for each tcg kernel" }
 
 [[fact]]
 name = "pvm-guest-linux"
 value = "7.3.6"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "RELEASE-NOTES.md: the PVM tree kholia/linux at the commit c72edba49d37" }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "RELEASE-NOTES.md: the PVM tree kholia/linux at the commit c72edba49d37" }
 
 [[fact]]
 name = "uml-linux-release"
 value = "7.3.7-podos"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the member release of uml-artifact.json, uml-smp-artifact.json and uml-smp-bbr3-artifact.json; linux-7.3.7.tar.xz of cdn.kernel.org" }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member release of uml-artifact.json, uml-smp-artifact.json and uml-smp-bbr3-artifact.json; linux-7.3.7.tar.xz of cdn.kernel.org" }
 
 [[fact]]
 name = "artifact-schema"
 value = "podos-artifact-1"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the member schema of each TARGET-artifact.json of the release (PodUtils/podos#8)" }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member schema of each TARGET-artifact.json of the release (PodUtils/podos#8)" }
 
 [[fact]]
 name = "unkernel-wasm-sha256"
@@ -260,24 +260,24 @@ source = { measured = "the length of the file at the endpoint unkernel-wasm", re
 [[fact]]
 name = "alpine-erofs-sha256"
 value = "fe5516e83204405bf87678927429c4dfc59160fc7433bbe3ad23c7addcccc5a1"
-source = { url = "https://github.com/PodUtils/podos/releases/download/podos-20261203-ac8389b/SHA256SUMS", read = 2026-12-03, note = "the line of alpine.erofs in SHA256SUMS; the digest of the asset in the release API and the member sha256 of distros.json are the same; the file did not change from kernels-20261202-656c3b3" }
+source = { url = "https://github.com/PodUtils/podos/releases/download/podos-20261204-30d303b/SHA256SUMS", read = 2026-12-03, note = "the line of alpine.erofs in SHA256SUMS; the digest of the asset in the release API and the member sha256 of distros.json are the same; the file did not change from kernels-20261202-656c3b3" }
 
 [[fact]]
 name = "alpine-erofs-bytes"
 value = 4046848
 unit = "bytes"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the size of the asset in the release API and the member size of distros.json" }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and the member size of distros.json" }
 
 [[fact]]
 name = "debian-erofs-sha256"
 value = "3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450"
-source = { url = "https://github.com/PodUtils/podos/releases/download/podos-20261203-ac8389b/SHA256SUMS", read = 2026-12-03, note = "the line of debian.erofs in SHA256SUMS; the digest of the asset in the release API and the member sha256 of distros.json are the same; the file did not change from kernels-20261202-656c3b3" }
+source = { url = "https://github.com/PodUtils/podos/releases/download/podos-20261204-30d303b/SHA256SUMS", read = 2026-12-03, note = "the line of debian.erofs in SHA256SUMS; the digest of the asset in the release API and the member sha256 of distros.json are the same; the file did not change from kernels-20261202-656c3b3" }
 
 [[fact]]
 name = "debian-erofs-bytes"
 value = 77791232
 unit = "bytes"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261203-ac8389b", read = 2026-12-03, note = "the size of the asset in the release API and the member size of distros.json" }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and the member size of distros.json" }
 
 [[fact]]
 name = "distros-json-sha256"
@@ -292,146 +292,146 @@ source = { measured = "the length of the file at the endpoint distros-json", rea
 
 [[fact]]
 name = "tcg-arm64-image-sha256"
-value = "1af1196126b2c5efa6aafb4bed711e5909f4fab1bcabee4467c0ee5d948156ff"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-arm64-image", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "68ffde2f8676c67af79c2267919eb59043e440a4c605dcac23e2660838b0fbcc"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-arm64-image-bytes"
 value = 10311688
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-arm64-image", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-arm64-artifact-json-sha256"
-value = "348f1122b32d7ff32a9f40f774c3349e65ea42a8627e9432fbad3901a7f834df"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-arm64-artifact-json", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "241aa0e7c9b83389e4ccdd1d0e14961073e3bca1b3d3253d42881d91723ee4a9"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-arm64-artifact-json-bytes"
 value = 803
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-arm64-artifact-json", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-riscv64-image-sha256"
-value = "243ff5a88bcf394f90bf799ed6e20326f239adfdb92ae9defcc475fca71eb67b"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-riscv64-image", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "2f280ea794983c9990900b3f6f8c1bc4e348992035f836f87b92bfd83bb9b502"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-riscv64-image-bytes"
-value = 7989248
+value = 8006144
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-riscv64-image", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-riscv64-artifact-json-sha256"
-value = "c6bf7d33916e351f677da1975732a501f97399dbfa45db95e1502cd2abe40f2a"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-riscv64-artifact-json", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "6394f036e25090b1dadb46c18bf11e05523e64788598e63b5ac6bfa3ddfcd709"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-riscv64-artifact-json-bytes"
 value = 812
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-riscv64-artifact-json", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-loongarch64-vmlinux-sha256"
-value = "a657b65f6094b022541bb00f91d63a6f6018347b567e7ecc16be0dd3586202bd"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-loongarch64-vmlinux", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "65f387a051134f42be6b479ec9f48a7ebc3fdab95a8d900ecc75e4c4904ad38b"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-loongarch64-vmlinux-bytes"
-value = 16797192
+value = 16802296
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-loongarch64-vmlinux", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-loongarch64-artifact-json-sha256"
-value = "92280588586ba362e2cd831efbdb00dc1bfcfd6f2e7bb3cb0485f4372599581f"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-loongarch64-artifact-json", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "ce78e73bdcf30be1d02e59640498e58eea27ae159b3bc30d3e42b127e7e69cc1"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-loongarch64-artifact-json-bytes"
 value = 840
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-loongarch64-artifact-json", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-ppc64le-vmlinux-sha256"
-value = "937b529c67504c4453834b3b1fb2792707a6deab6eef09c1b394610f65468724"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-ppc64le-vmlinux", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "d66abf80d8ed6f8bcaf371f8ea44371e000396eee48bc6eedaae6fb04eabb7d9"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-ppc64le-vmlinux-bytes"
-value = 15412376
+value = 15480248
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-ppc64le-vmlinux", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-ppc64le-artifact-json-sha256"
-value = "8500ada51011f6d69fcede1a572336550eb84873fc968f436de586bbba5c8c9c"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-ppc64le-artifact-json", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "2e610b184d78ad647cc3f8d376c27835b7371166e93847203d9a140609a6b628"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-ppc64le-artifact-json-bytes"
 value = 819
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-ppc64le-artifact-json", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-s390x-bzimage-sha256"
-value = "b8aeee8abb8ab48a1929f8a70e1950af712ba8d4f216742053e0026dcd51fa78"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-s390x-bzimage", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "6107b61657e5b684a8630d87593ea9969d9edf1ffcbdb41fcd2ac3c638bbadd3"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-s390x-bzimage-bytes"
-value = 5169152
+value = 5181440
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-s390x-bzimage", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "tcg-s390x-artifact-json-sha256"
-value = "ea8592d31a8c6a881b3ce07b00af3da950d897c74b1df9dff050c4fceefe08f6"
-source = { measured = "the SHA-256 of the file at the endpoint tcg-s390x-artifact-json", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "b1b8fe618d4d960e0fc3663cae5dc53557c9694a376f48a3eefba85a8eef6532"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "tcg-s390x-artifact-json-bytes"
 value = 813
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint tcg-s390x-artifact-json", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "pvm-guest-vmlinux-sha256"
-value = "1d317fcf523756ba65a0e5da98e2a3dadc9e55e11558289b416427b96aa9df7b"
-source = { measured = "the SHA-256 of the file at the endpoint pvm-guest-vmlinux", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "bc5d185e38b40ebf602e005a44419964d3d048aca0197ac12eaf7348afefc2a3"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "pvm-guest-vmlinux-bytes"
 value = 58568936
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint pvm-guest-vmlinux", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "pvm-guest-bzimage-sha256"
-value = "f145709858b0e5a46742259011dc18d2135cbcfe843d5dec01be0f5431a9d69f"
-source = { measured = "the SHA-256 of the file at the endpoint pvm-guest-bzimage", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "82539f86e777c74fc4de344cee426164613259f96e23b71641003d224b7a2659"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "pvm-guest-bzimage-bytes"
 value = 16324096
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint pvm-guest-bzimage", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "pvm-guest-artifact-json-sha256"
-value = "246a05c78dc56e730f4da6bdd108654ffce5e44dee45f3bac068f39367e08cda"
-source = { measured = "the SHA-256 of the file at the endpoint pvm-guest-artifact-json", read = 2026-12-03, note = "the digest of the asset in the release API and its line in SHA256SUMS are the same" }
+value = "cd5f6b0d284342c519d3d064ed9c4e4c875cb59d5f8a7f286d3e54ea3c38b255"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; not downloaded" }
 
 [[fact]]
 name = "pvm-guest-artifact-json-bytes"
 value = 1046
 unit = "bytes"
-source = { measured = "the length of the file at the endpoint pvm-guest-artifact-json", read = 2026-12-03 }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
 
 [[fact]]
 name = "uml-linux-sha256"

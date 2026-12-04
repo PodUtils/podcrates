@@ -1,0 +1,273 @@
+# The static QEMU 11.1.3 of PodUtils/podos (GPL-2.0-only) in the release
+# podos-20261204-30d303b: podos builds qemu-11.1.3.tar.xz of qemu.org (its
+# signature and the source of each static library are assets of the
+# release) with no patch of QEMU. Each archive has the same bytes as the
+# archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs, which this
+# service replaces: podos builds each hypervisor of PodUtils (the owner's
+# ruling "Ownership of the distribution"). It holds the migration of an
+# NVMe device (QEMU commit 9d378cab; 11.1.0), which the warm save of the
+# plan line of pod-guest with its NVMe root disk needs (T-1035), and the
+# fix "system/physmem: fix use-after-free with dispatch" (QEMU commit
+# 2865bf1c; 10.1.0): a SIGSEGV in address_space_translate_for_iotlb at the
+# boot of a guest with four vCPUs under TCG (PodUtils/podvm#618).
+#
+# podvm's store fetches the archives of qemu-system-x86_64,
+# qemu-system-aarch64 (an arm64 guest) and qemu-img for an x86_64 (amd64)
+# host, and the data archive (share/qemu: SeaBIOS, the option ROMs, edk2,
+# qboot.rom), and checks the size and the sha256 of each before it uses a
+# byte. Each archive keeps the installed layout (./bin/NAME,
+# ./share/qemu/...). The manifests qemu-amd64-artifact.json and
+# qemu-arm64-artifact.json (schema podos-artifact-1, read by
+# pod_release::manifest) give the role, the members, the size and the
+# SHA-256 of each file of the build of a host. The release has SHA256SUMS
+# with a keyless signature (SHA256SUMS.sigstore.json); each pin is its line
+# in SHA256SUMS and the digest of the release API.
+# scripts/ci/static-qemu.sh reads this file and fetches each archive into
+# one bin/. The same release gives the qemu-user emulators (podos-qemu-user)
+# and the emulators of the foreign guests (podos-qemu-system) of each host:
+# each has its own service, so that a binary of an arm64 host never takes
+# the name of one of an x86_64 host. The variants are podos-qemu-pcache and
+# podos-qemu-pcid.
+id = "podos-qemu"
+kind = "tool"
+party = "PodUtils"
+about = "The static builds of QEMU 11.1.3 for an x86_64 Linux host in the release podos-20261204-30d303b of PodUtils/podos"
+
+[[endpoint]]
+name = "qemu-system-x86-64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-x86_64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of an x86_64 guest on an x86_64 host (PodUtils/podvm#618)" }
+
+[[endpoint]]
+name = "qemu-system-aarch64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-aarch64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of an arm64 guest on an x86_64 host (PodUtils/podvm#394)" }
+
+[[endpoint]]
+name = "qemu-img"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-img-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the tool of the overlays on an x86_64 host (PodUtils/podvm#389)" }
+
+[[endpoint]]
+name = "data"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-data-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "share/qemu of the build: the firmware, the option ROMs and qboot.rom" }
+
+[[endpoint]]
+name = "qemu-amd64-artifact-json"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-amd64-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the QEMU build of an x86_64 host (schema podos-artifact-1): the role, the members, the size and the SHA-256 of each file" }
+
+[[endpoint]]
+name = "qemu-arm64-artifact-json"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-arm64-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the QEMU build of an arm64 host (schema podos-artifact-1): the role, the members, the size and the SHA-256 of each file" }
+
+[[fact]]
+name = "version"
+value = "11.1.3"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "each binary holds the text version 11.1.3; the manifest of each host names the source qemu-11.1.3.tar.xz of qemu.org and its signature qemu-11.1.3.tar.xz.sig" }
+
+[[fact]]
+name = "release"
+value = "podos-20261204-30d303b"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "a prerelease of GitHub, published 2026-12-04 from main of PodUtils/podos at 30d303b7; the release notes and PodUtils/podos#8 name the hypervisor builds" }
+
+[[fact]]
+name = "commit"
+value = "30d303b7eaf84dac8164c7b1f0c62965ae2fccd8"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the commit of the tag" }
+
+[[fact]]
+name = "nvme-commit"
+value = "9d378cab537d70d9e02edc11ff6ded7266c1078e"
+source = { url = "https://github.com/qemu/qemu/commit/9d378cab537d70d9e02edc11ff6ded7266c1078e", read = 2026-11-20, note = "hw/nvme: add basic live migration support; the compare of v11.1.3 with it: ahead 1038, behind 0" }
+
+[[fact]]
+name = "fix-commit"
+value = "2865bf1c5795371ef441e9029bc22566ccff8299"
+source = { url = "https://github.com/qemu/qemu/commit/2865bf1c5795371ef441e9029bc22566ccff8299", read = 2026-11-20, note = "system/physmem: fix use-after-free with dispatch; the compare of v11.1.3 with it: ahead 8968, behind 0" }
+
+[[fact]]
+name = "qemu-system-x86-64-sha256"
+value = "041d603c42f1b0de859393f017f9a15d6482060e3c0223af8e37172103b9293e"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-x86-64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+
+[[fact]]
+name = "qemu-system-x86-64-bytes"
+value = 6825228
+unit = "bytes"
+source = { measured = "the length of the archive at the endpoint qemu-system-x86-64", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-system-x86-64-member"
+value = "./bin/qemu-system-x86_64"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-system-x86-64-bin-sha256"
+value = "824a1fa841f2a5702d8720d93eb2d696f88f4d9c8f4379e0de677fa774a5919c"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-x86_64", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+
+[[fact]]
+name = "qemu-system-x86-64-bin-bytes"
+value = 33657776
+unit = "bytes"
+source = { measured = "the length of the member ./bin/qemu-system-x86_64", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-system-aarch64-sha256"
+value = "39dc93ab318bdbbd1dba775f50a8f9c8eef596968bbbf6fccaf6980513a3a9e1"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-aarch64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+
+[[fact]]
+name = "qemu-system-aarch64-bytes"
+value = 8223102
+unit = "bytes"
+source = { measured = "the length of the archive at the endpoint qemu-system-aarch64", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-system-aarch64-member"
+value = "./bin/qemu-system-aarch64"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-system-aarch64-bin-sha256"
+value = "79e259a90ca027dc897e21138066a568661e45aa8dbb7742f8b812bd6e52940d"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-aarch64", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+
+[[fact]]
+name = "qemu-system-aarch64-bin-bytes"
+value = 38991824
+unit = "bytes"
+source = { measured = "the length of the member ./bin/qemu-system-aarch64", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-img-sha256"
+value = "cffa14e62afc745f5487beb70b5caa6a4814853f5bba92a03e3eeddab53c43a5"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-img", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+
+[[fact]]
+name = "qemu-img-bytes"
+value = 1430921
+unit = "bytes"
+source = { measured = "the length of the archive at the endpoint qemu-img", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-img-member"
+value = "./bin/qemu-img"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-img-bin-sha256"
+value = "e88a84357dd7f86d2f6dd7159deff4a929c6d9f030b691f378d9a59c0b7cc0ea"
+source = { measured = "the SHA-256 of the member ./bin/qemu-img", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+
+[[fact]]
+name = "qemu-img-bin-bytes"
+value = 3209680
+unit = "bytes"
+source = { measured = "the length of the member ./bin/qemu-img", read = 2026-12-02 }
+
+[[fact]]
+name = "data-sha256"
+value = "53208302ba2b5de795e4a8537456f1a5ad1477b8a68d801cc19316d584b6a52e"
+source = { measured = "the SHA-256 of the file at the endpoint data", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes; the arm64 data archive has the same bytes" }
+
+[[fact]]
+name = "data-bytes"
+value = 18171657
+unit = "bytes"
+source = { measured = "the length of the file at the endpoint data", read = 2026-12-02 }
+
+[[fact]]
+name = "qboot-member"
+value = "./share/qemu/qboot.rom"
+source = { measured = "the member of the data archive that holds the firmware qboot", read = 2026-12-02, note = "the firmware of a PVM guest (PodUtils/podvm#720)" }
+
+[[fact]]
+name = "qboot-sha256"
+value = "9b9dfc6c25740d6225625570d71cab6805cc9216e68c8932e343266daaeb8c4b"
+source = { measured = "the SHA-256 of the member ./share/qemu/qboot.rom", read = 2026-12-02 }
+
+[[fact]]
+name = "qboot-bytes"
+value = 65536
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/qboot.rom", read = 2026-12-02 }
+
+[[fact]]
+name = "qemu-amd64-artifact-json-sha256"
+value = "136a77f2e2c8679f084f7f81575529795e9a9a08a978257e2d4b5d0a2d328262"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
+
+[[fact]]
+name = "qemu-amd64-artifact-json-bytes"
+value = 5542
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
+
+[[fact]]
+name = "qemu-arm64-artifact-json-sha256"
+value = "26bd3b46998892506b951c072f7af86a0e9e52083136098d950306876279118b"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
+
+[[fact]]
+name = "qemu-arm64-artifact-json-bytes"
+value = 5542
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-system-x86-64"
+fact = "qemu-system-x86-64-sha256"
+length = "qemu-system-x86-64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-system-aarch64"
+fact = "qemu-system-aarch64-sha256"
+length = "qemu-system-aarch64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-img"
+fact = "qemu-img-sha256"
+length = "qemu-img-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "data"
+fact = "data-sha256"
+length = "data-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-amd64-artifact-json"
+fact = "qemu-amd64-artifact-json-sha256"
+length = "qemu-amd64-artifact-json-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-arm64-artifact-json"
+fact = "qemu-arm64-artifact-json-sha256"
+length = "qemu-arm64-artifact-json-bytes"

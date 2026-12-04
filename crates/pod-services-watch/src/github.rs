@@ -22,12 +22,15 @@ async fn newest(net: &Net, repo: &str) -> Result<(String, String), Finding> {
 /// The tag and the day of the newest release of `repo` whose tag starts
 /// with `prefix`, prereleases too. `releases/latest` skips a prerelease,
 /// and a repository with prereleases alone (podos) has no latest release.
+/// The newest is the last published: GitHub does not sort the list in the
+/// order of publication.
 async fn newest_of(net: &Net, repo: &str, prefix: &str) -> Result<(String, String), Finding> {
     let list = net.json(&format!("{}/repos/{repo}/releases?per_page=30", net.bases.github_api)).await?;
     let tagged =
         |r: &&serde_json::Value| r.get("tag_name").and_then(|t| t.as_str()).is_some_and(|t| t.starts_with(prefix));
     let draft = |r: &&serde_json::Value| r.get("draft").and_then(|d| d.as_bool()) == Some(true);
-    let release = list.as_array().into_iter().flatten().filter(|r| !draft(r)).find(tagged);
+    let published = |r: &&serde_json::Value| r.get("published_at").and_then(|t| t.as_str()).unwrap_or_default();
+    let release = list.as_array().into_iter().flatten().filter(|r| !draft(r)).filter(tagged).max_by_key(published);
     let release = release.ok_or_else(|| Finding::failed(format!("{repo} has no release with a tag {prefix}*")))?;
     tag_and_day(release, repo)
 }

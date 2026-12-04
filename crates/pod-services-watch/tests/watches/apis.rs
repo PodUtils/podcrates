@@ -34,10 +34,11 @@ fn answer(request: &Request, origin: &str) -> Answer {
     match request.path() {
         "/api/repos/o/r/releases/latest" => json(200, r#"{"tag_name":"v2","published_at":"2026-11-01T00:00:00Z"}"#),
         "/api/repos/o/r/releases/tags/v2" => json(200, r#"{"tag_name":"v2","published_at":"2026-11-01T00:00:00Z"}"#),
-        // Prereleases alone, of two kinds of tag, the newest first.
+        // Prereleases alone, of two kinds of tag. GitHub does not sort the
+        // list by the day of publication: os-0 comes before os-2 (podos).
         "/api/repos/o/p/releases" if request.target.ends_with("?per_page=30") => json(
             200,
-            r#"[{"tag_name":"os-3","draft":true},{"tag_name":"os-2","prerelease":true},{"tag_name":"kernels-1","prerelease":true},{"tag_name":"os-1","prerelease":true}]"#,
+            r#"[{"tag_name":"os-3","draft":true,"published_at":null},{"tag_name":"os-0","prerelease":true,"published_at":"2026-10-01T00:00:00Z"},{"tag_name":"os-2","prerelease":true,"published_at":"2026-11-09T00:00:00Z"},{"tag_name":"kernels-1","prerelease":true,"published_at":"2026-12-01T00:00:00Z"},{"tag_name":"os-1","prerelease":true,"published_at":"2026-11-01T00:00:00Z"}]"#,
         ),
         "/api/repos/o/p/releases/tags/os-1" => {
             json(200, r#"{"tag_name":"os-1","published_at":"2026-11-01T00:00:00Z"}"#)
@@ -121,7 +122,8 @@ async fn github_release_with_a_prefix_counts_the_prereleases_of_the_prefix() {
     let (_stand, mut net) = stand();
     let w =
         "[[watch]]\nkind = \"github-release\"\nrepo = \"o/p\"\nfact = \"tag\"\nmax-age-days = 0\nprefix = \"os-\"\n";
-    // A draft and a tag of another prefix are not the newest release.
+    // A draft, a tag of another prefix and the first of the list are not the
+    // newest release: the newest is the last published.
     let report = one_in(&mut net, &file("p1", &(fact("tag", "\"os-2\"") + w))).await;
     assert!(report.holds() && text(&report).contains("the newest release of o/p is os-2"), "{}", text(&report));
     let report = one_in(&mut net, &file("p2", &(fact("tag", "\"os-1\"") + w))).await;
