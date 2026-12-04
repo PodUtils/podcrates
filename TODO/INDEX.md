@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1308 entries: 212 open, 35 partial, 9 blocked, 1052 done.**
+**1309 entries: 212 open, 35 partial, 9 blocked, 1053 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 295 | 318 |
-| P2 | 93 | 11 | 6 | 554 | 664 |
+| P2 | 93 | 11 | 6 | 555 | 665 |
 | P3 | 108 | 12 | 3 | 201 | 324 |
-| **All** | 212 | 35 | 9 | 1052 | 1308 |
+| **All** | 212 | 35 | 9 | 1053 | 1309 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1303,7 +1303,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2047](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: a session budget in `Settings` that `byte_budget`, `meter_for` and the edge leg of `pod-cloudflare` read (PodUtils/podnet#821) |
 | [T-2048](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve`: a state file that a second host of the deployment reads, so that it serves the pairs of the first (PodUtils/podnet#822, asks 1, 2 and 5) |
 | [T-2049](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4) |
-| [T-2050](relay.md) | P2 | M | M2 | feature | open | `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823) |
+| [T-2050](relay.md) | P2 | M | M2 | feature | done | `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823) |
 | [T-2051](relay.md) | P2 | M | M2 | feature | open | `pod-offline`: a queue of jobs over the spool, run one time with no shell and collected by id (PodUtils/podnet#824) |
 | [T-2052](relay.md) | P2 | S | M2 | defect | done | `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1) |
 | [T-2053](relay.md) | P2 | S | M2 | defect | done | `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2) |
