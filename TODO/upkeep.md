@@ -8796,7 +8796,7 @@ The next `ci` run on `main`: the jobs `test` and `fuzz-test` pass in their limit
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -8881,7 +8881,7 @@ cargo test -p pod-core --all-features --lib names
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -8953,8 +8953,8 @@ takes `pod_testkit::os::MISSING`;
 `crates/pod-proxy/tests/closed/mod.rs` and `crates/pod-warp/tests/common/mod.rs`
 use `pod_testkit::refused`. On Linux: `pod-release` `tool::` 12 passed,
 `pod-unit` `install_system` 10, `pod-relay` `pair` 13, `pod-derp`
-`derp_home` 3, `pod-warp` each test target passed, `pod-proxy` (see
-below). Clippy with `-D warnings` on the ten crates: clean. Not run here:
+`derp_home` 3, `pod-warp` each test target passed, `pod-proxy`
+`blocking_streamed`, `egress`, `dial`, `fetch`, `http_proxy` and `get` 52. Clippy with `-D warnings` on the ten crates: clean. Not run here:
 the Windows and macOS builds and tests (no target of Windows on this host;
 the next `nightly.yml` run is the proof).
 
@@ -8966,7 +8966,7 @@ the next `nightly.yml` run is the proof).
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 

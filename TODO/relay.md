@@ -15320,7 +15320,7 @@ cargo test -p pod-offline --all-features spool
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
