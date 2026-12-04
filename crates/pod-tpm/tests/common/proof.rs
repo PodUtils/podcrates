@@ -283,6 +283,7 @@ pub fn owner_password_and_no_kept_key(tpm: &mut dyn Transport, name: &str) {
     let why = flow::create_signing_kept(tpm, &mut Bytes(1), &policy).unwrap_err().to_string();
     assert!(why.contains("has a password") && why.contains("no storage key kept at 0x81000001"), "{name}: {why}");
     assert!(!why.contains('\n'), "{name}: {why}");
+    assert!(why.contains("refused the empty password") && !why.contains("crate"), "{name}: {why}");
     assert_eq!(live(tpm), Vec::<u32>::new(), "{name}: a handle stays");
     println!("{name}: with an owner's password and no kept storage key, one line said both reasons");
 }

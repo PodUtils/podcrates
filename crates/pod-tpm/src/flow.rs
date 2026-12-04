@@ -133,7 +133,7 @@ pub fn primary(transport: &mut dyn Transport, hierarchy: u32) -> Result<(Handle<
     let command = cmd::create_primary(hierarchy, &public::storage_primary()?)?;
     let reply = transact(transport, &command).map_err(|e| match code_of(&e) {
         Some(Code::BadAuth | Code::AuthFail) => {
-            step(format!("the hierarchy {hierarchy:#010x} has a password, and the crate gives the empty one"))(e)
+            step(format!("the hierarchy {hierarchy:#010x} has a password, and it refused the empty password"))(e)
         }
         _ => step("the TPM did not make its storage primary")(e),
     })?;
@@ -213,7 +213,7 @@ pub fn trial_digest(
             }
             other => {
                 return Err(Error::Unsupported(format!(
-                    "{} in the policy of a new key: the crate runs PolicyPCR and PolicyAuthorize",
+                    "{} in the policy of a new key: this tool runs only PolicyPCR and PolicyAuthorize",
                     cmd::name(other)
                 )));
             }
@@ -242,7 +242,10 @@ pub fn create_signing(
 ) -> Result<(KeyFile, EccPublic), Error> {
     let wanted = policy.digest(HashAlg::Sha256)?;
     if trial_digest(transport, entropy, policy)? != wanted {
-        return Err(fail(Class::Protocol, "the TPM's digest of the policy is not the crate's: no key is made"));
+        return Err(fail(
+            Class::Protocol,
+            "the TPM's digest of the policy is not the digest that this tool computes: no key is made",
+        ));
     }
     let template = public::signing_key(&wanted)?;
     let created = with_parent(transport, parent, |t, handle| {
@@ -290,7 +293,7 @@ pub fn create_signing_kept(
 pub fn load<'t>(transport: &'t mut dyn Transport, file: &KeyFile) -> Result<Handle<'t>, Error> {
     if file.rsa_parent {
         return Err(Error::Unsupported(
-            "the key file names an RSA primary (rsaParent): the crate makes the P-256 primary (H-2) only".into(),
+            "the key file names an RSA primary (rsaParent): this tool makes only the P-256 primary (H-2)".into(),
         ));
     }
     let key = with_parent(transport, file.parent, |t, parent| {

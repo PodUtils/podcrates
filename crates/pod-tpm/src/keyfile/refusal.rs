@@ -52,10 +52,10 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Refusal::Sealed => {
-                f.write_str("it holds sealed data (id-sealedkey), and the crate has no TPM2_Unseal: it signs only")
+                f.write_str("it holds sealed data (id-sealedkey), and this tool has no TPM2_Unseal: it signs only")
             }
             Refusal::Importable => {
-                f.write_str("it holds an importable key (id-importablekey), and the crate has no TPM2_Import")
+                f.write_str("it holds an importable key (id-importablekey), and this tool has no TPM2_Import")
             }
             Refusal::UnknownType(oid) => write!(f, "its type {oid} is not a key type of TPM 2.0"),
             Refusal::UnknownField(n) => {

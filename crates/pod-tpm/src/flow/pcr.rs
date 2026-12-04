@@ -71,7 +71,7 @@ pub fn pcr_read(transport: &mut dyn Transport, selection: &PcrSelection) -> Resu
         }
         return Ok(ordered);
     }
-    Err(fail(Class::TempFail, format!("the PCRs {selection} changed three times while the crate read them")))
+    Err(fail(Class::TempFail, format!("the PCRs {selection} changed three times during the read")))
 }
 
 /// The statement of a `TPM2_PolicyPCR` of `selection` with the values that
