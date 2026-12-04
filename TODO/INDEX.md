@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1328 entries: 218 open, 35 partial, 9 blocked, 1066 done.**
+**1328 entries: 216 open, 35 partial, 9 blocked, 1068 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 297 | 320 |
-| P2 | 97 | 11 | 6 | 564 | 678 |
+| P2 | 95 | 11 | 6 | 566 | 678 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 218 | 35 | 9 | 1066 | 1328 |
+| **All** | 216 | 35 | 9 | 1068 | 1328 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1349,7 +1349,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
 | [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |
 | [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |
-| [T-2260](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos) |
+| [T-2260](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos) |
 | [T-2270](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: `ns_join` opens the mount namespace of the target before the join of its user namespace (PodUtils/podvm#742, ask 1) |
 | [T-2271](podvm.md) | P2 | S | M6 | feature | done | `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2) |
 | [T-2272](podvm.md) | P3 | S | M6 | feature | done | `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3) |
@@ -1359,7 +1359,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2276](podvm.md) | P2 | S | M6 | defect | open | `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753) |
 | [T-2277](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1) |
 | [T-2278](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2) |
-| [T-2279](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16) |
+| [T-2279](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16) |
 | [T-2280](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load |
 | [T-2320](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1) |
 | [T-2321](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2) |
