@@ -1,0 +1,6 @@
+# pod-oci: Reference::parse reads the host after a scheme by the rule of a bare name (T-2322).
+ENTRY=T-2322
+GROUP=oci
+EXPECT='the_component_after_a_scheme_is_the_registry_host'
+RUN='cargo test -p pod-oci --all-features --lib reference::tests'
+LIMIT=900

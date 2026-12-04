@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1314 entries: 214 open, 35 partial, 9 blocked, 1056 done.**
+**1314 entries: 212 open, 35 partial, 9 blocked, 1058 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 14 | 12 | 0 | 294 | 320 |
-| P2 | 93 | 11 | 6 | 558 | 668 |
+| P2 | 91 | 11 | 6 | 560 | 668 |
 | P3 | 107 | 12 | 3 | 202 | 324 |
-| **All** | 214 | 35 | 9 | 1056 | 1314 |
+| **All** | 212 | 35 | 9 | 1058 | 1314 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1358,6 +1358,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2275](adapters.md) | P2 | S | M5 | defect | done | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |
 | [T-2320](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1) |
 | [T-2321](podvm.md) | P1 | S | M6 | defect | open | `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2) |
-| [T-2322](podvm.md) | P2 | S | M6 | defect | open | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
-| [T-2323](podvm.md) | P2 | S | M6 | defect | open | `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2) |
+| [T-2322](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
+| [T-2323](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2) |
 | [T-2324](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3) |

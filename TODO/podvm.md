@@ -3074,13 +3074,13 @@ the whole blob closes that gap.
 
 ## Premise
 
-- Read (this tree): `crates/pod-oci/src/registry.rs:304-351`.
+- Read (this tree): `crates/pod-oci/src/registry.rs:312-359`.
   `Client::blob<W: Write + Restart>` streams into a sink with a
   `Verifier`. `Restart` sets the sink back for a new try (`:40-42`). The
   retry is around the whole transfer (`ATTEMPTS`, `:75`). The doc comment
-  names the proxy that cuts at a round size (`:309-311`) and refuses a
-  resume: `crates/pod-oci/src/registry.rs:313` says "a resume trusts". The
-  review cites the method from `:308`; its doc comment starts at `:304`.
+  names the proxy that cuts at a round size (`:317-319`) and refuses a
+  resume: `crates/pod-oci/src/registry.rs:321` says "a resume trusts". The
+  review cites the method from `:316`; its doc comment starts at `:312`.
 - Read: `crates/pod-oci/src/registry/http.rs:12`: `get` takes an `Accept`
   value only, so a `Range` header needs a new parameter.
   `crates/pod-oci/src/registry/http.rs:128-130` and
@@ -19780,7 +19780,7 @@ cargo test -p pod-enter --all-features ns_lock
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19801,6 +19801,29 @@ cargo test -p pod-enter --all-features ns_lock
 cargo test -p pod-oci --all-features reference
 ```
 
+## Done
+
+2026-12-03. Commit `e8e4b5f5` (the code, the test, the README and the
+plant) and the next commit (this record).
+
+- `crates/pod-oci/src/reference.rs`: `Reference::parse` gives the part
+  after `http://` or `https://` to `after_scheme`. The first component is
+  the registry host in each case (checked with `is_domain`); the rule of a
+  bare name applies only with no scheme. `http://x` gives "names no
+  repository after the registry host"; `http:///y` and `http://` give
+  "has no registry host after". The common checks of the path, the tag
+  and the length are `finish`.
+- The test `reference::tests::the_component_after_a_scheme_is_the_registry_host`:
+  the table of the ask (`http://x/y`, `https://x/y:t`,
+  `http://localhost:5000/a/b`, `https://registry.example.com/x`; refused:
+  `http://x`, `https://x:5000`, `http:///y`, `http://`, `http://u@x/y`).
+  `cargo test -p pod-oci --all-features --lib reference`: 18 passed.
+- The plant `oci-scheme-host-by-bare-rule` (the bare rule after the
+  scheme): the test fails on it.
+- `crates/pod-oci/README.md`: the row of `reference`.
+- The consumers: podvm alone calls `Reference::parse`. podrunner and
+  podswarm do not depend on `pod-oci`; podrunner pulls with `podvm pull`.
+
 # T-2323: `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2)
 
 **Source:** PodUtils/podvm#751 (COORD-304 of podvm, ask 2; author COLLABORATOR).
@@ -19808,7 +19831,7 @@ cargo test -p pod-oci --all-features reference
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19828,6 +19851,33 @@ Docker Hub answers some old tags (`library/busybox:ubuntu-14.04`, `library/debia
 ```sh
 cargo test -p pod-oci --all-features schema
 ```
+
+## Done
+
+2026-12-03. Commit `6c4fbbfc` (the code, the test, the stand-in registry,
+the README and the plant) and the next commit (this record).
+
+- `crates/pod-oci/src/schema1.rs` (new, private): `MEDIA_SIGNED`,
+  `MEDIA`, `REFUSAL` and `is(bytes, media_type)`: the `Content-Type` of the
+  answer is a schema 1 type, or the body has `"schemaVersion": 1`.
+- `crates/pod-oci/src/registry.rs`: `Client::manifest` gives
+  `Class::Unsupported` ("manifest SELECTOR from ENDPOINT/REPOSITORY: this
+  is a schema 1 manifest ...") before the check of
+  `Docker-Content-Digest`. A digest that does not match on each other
+  type stays `Refusal::Digest`. `Fetched::parse` uses the same words.
+- `crates/pod-oci/tests/common/registry.rs`: `Served` and
+  `Fixture::start_with` give the manifest endpoint another body, type and
+  declared digest.
+- The test `a_signed_schema_1_manifest_is_refused_as_schema_1_not_as_a_digest_mismatch`
+  (`crates/pod-oci/tests/client.rs`): a signed schema 1 body with the
+  digest of its payload, served as `v1+prettyjws` and as `v2+json`, is
+  `Unsupported` with no `Refusal`; a v2 body with a wrong digest stays
+  `Refusal::Digest`. The test
+  `schema1::tests::schema_1_is_found_by_its_media_type_or_by_its_version`.
+  `cargo test -p pod-oci --all-features schema`: 3 passed.
+- The plant `oci-schema-1-digest-first` (the digest check first): the
+  test fails on it.
+- `crates/pod-oci/README.md`: the class of schema 1.
 
 # T-2324: `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3)
 

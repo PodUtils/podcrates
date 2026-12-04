@@ -77,3 +77,61 @@ fn a_body_shorter_than_its_descriptor_is_tried_again_and_refused() {
     assert!(String::from_utf8_lossy(&out).contains("attempt 2 of 3"), "{}", String::from_utf8_lossy(&out));
     fx.shutdown();
 }
+
+/// A signed schema 1 manifest, as Docker Hub serves it for old tags: the
+/// payload, the payload with its signatures, and the digest that the hub
+/// declares, which is of the payload.
+fn signed_schema_1() -> (Vec<u8>, Digest) {
+    let payload = "{\n   \"schemaVersion\": 1,\n   \"name\": \"library/fixture\",\n   \"tag\": \"test\",\n   \
+                   \"architecture\": \"amd64\",\n   \"fsLayers\": [],\n   \"history\": []\n}";
+    let open = payload.strip_suffix("\n}").unwrap();
+    let signed = format!(
+        "{open},\n   \"signatures\": [{{\"header\": {{\"alg\": \"ES256\"}}, \"signature\": \"made-up\", \
+         \"protected\": \"made-up\"}}]\n}}"
+    );
+    (signed.into_bytes(), Digest::of(payload.as_bytes()))
+}
+
+/// The digest of a signed schema 1 manifest is of its payload, so a digest
+/// check first reads a true answer as a tamper. The client says schema 1,
+/// whether the type of the answer or only the body says it. A wrong digest
+/// on each other type stays a digest refusal.
+#[test]
+fn a_signed_schema_1_manifest_is_refused_as_schema_1_not_as_a_digest_mismatch() {
+    pod_testkit::need_loopback!();
+    let (body, payload_digest) = signed_schema_1();
+    let v2 = "application/vnd.docker.distribution.manifest.v2+json";
+    for media_type in ["application/vnd.docker.distribution.manifest.v1+prettyjws", v2] {
+        let served = common::registry::Served {
+            body: body.clone(),
+            media_type: media_type.to_string(),
+            declared_digest: payload_digest.to_string(),
+        };
+        let fx = common::registry::Fixture::start_with(Some(served));
+        let mut client = common::client::client(common::client::environment(&[]), &[&fx.endpoint]);
+        let e = match client.manifest(&fx.endpoint, &fx.repository, &fx.tag) {
+            Ok(_) => panic!("{media_type}: a schema 1 manifest was accepted"),
+            Err(e) => e,
+        };
+        assert_eq!((e.stage, e.class), (Stage::Registry, Class::Unsupported), "{media_type}: {e}");
+        assert!(e.to_string().contains("schema 1"), "{media_type}: {e}");
+        assert!(pod_oci::refusal(&e).is_none(), "{media_type}: a digest refusal: {e}");
+        fx.shutdown();
+    }
+    let fx = common::registry::Fixture::start();
+    let manifest = fx.manifest.clone();
+    fx.shutdown();
+    let served = common::registry::Served {
+        body: manifest,
+        media_type: v2.to_string(),
+        declared_digest: payload_digest.to_string(),
+    };
+    let fx = common::registry::Fixture::start_with(Some(served));
+    let mut client = common::client::client(common::client::environment(&[]), &[&fx.endpoint]);
+    let e = match client.manifest(&fx.endpoint, &fx.repository, &fx.tag) {
+        Ok(_) => panic!("a manifest with a wrong digest was accepted"),
+        Err(e) => e,
+    };
+    assert!(matches!(pod_oci::refusal(&e), Some(pod_oci::Refusal::Digest { .. })), "{e}");
+    fx.shutdown();
+}
