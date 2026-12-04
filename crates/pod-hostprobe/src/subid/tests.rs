@@ -2,9 +2,13 @@ use super::*;
 
 const R: fn(u32, u32) -> Option<Range> = |start, count| Some(Range { start, count });
 
+/// The bytes of a file, the name and the uid of the caller, and the range
+/// or words of the refusal.
+type Case = (&'static [u8], Option<&'static str>, u32, Result<Option<Range>, &'static str>);
+
 #[test]
 fn the_subid_reader_finds_the_line_of_a_name_or_of_a_uid() {
-    let table: [(&[u8], Option<&str>, u32, Result<Option<Range>, &str>); 14] = [
+    let table: [Case; 14] = [
         (b"runner:100000:65536\n", Some("runner"), 1001, Ok(R(100000, 65536))),
         (b"1001:100000:65536\n", Some("runner"), 1001, Ok(R(100000, 65536))),
         (b"1001:100000:65536\n", None, 1001, Ok(R(100000, 65536))),

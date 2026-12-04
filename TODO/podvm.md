@@ -19526,6 +19526,31 @@ The native-static rung and the syscall tier of podvm depend on `prctl(PR_SET_SYS
 cargo test -p pod-hostprobe --all-features dispatch
 ```
 
+## Done
+
+2026-12-04. Commits `acf7f1be` (the row and the tests), `17835844` (the
+plant and the call C1271), `2bcb4d9f` (the schema of the report with the
+new row) and the next commit (this record).
+
+- `crates/pod-hostprobe/src/probes/dispatch.rs` (new): the census row
+  `probes::DISPATCH` (`prctl(PR_SET_SYSCALL_USER_DISPATCH)`) in the
+  disposable child of the probe. The child arms with `PR_SYS_DISPATCH_ON`,
+  an exempt range of one page that holds the code of the row, and a
+  selector byte set to allow, then disarms. `ok` when the arm passes;
+  `denied` with the errno of the arm (`EPERM`: the sysctl is 0 or a
+  policy); `skip` with `EINVAL` (no dispatch in the kernel). Each outcome
+  has the item `sysctl 0`, `sysctl 1`, `sysctl absent` or `sysctl
+  unreadable`, and `disarm ERRNO` when the disarm fails (C1271).
+- `crates/pod-hostprobe/src/probes.rs`: the row after the row of
+  `PR_SET_PDEATHSIG`; `schemas/hostprobe-report.v1.schema.json` names it.
+- Tests: `probes::dispatch::tests::the_word_of_the_dispatch_sysctl_is_its_value_or_its_absence`,
+  `probes::dispatch::tests::the_dispatch_row_gives_the_errno_of_the_arm_and_the_sysctl`,
+  `probes::dispatch::tests::the_dispatch_row_runs_on_this_host`, and the
+  check `dispatch` of `tests/host_rows/rows.rs` (the row of the census
+  gives `ok`, a denial with an errno or a skip, and the item of the
+  sysctl matches `/proc/sys/kernel/syscall_user_dispatch`).
+- Plant `hostprobe-dispatch-loses-the-errno`.
+
 # T-2270: `pod-enter`: `ns_join` opens the mount namespace of the target before the join of its user namespace (PodUtils/podvm#742, ask 1)
 
 **Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 1; author COLLABORATOR).
@@ -19990,6 +20015,33 @@ the README and the plant) and the next commit (this record).
 cargo test -p pod-enter --all-features caps
 ```
 
+## Done
+
+2026-12-04. Commits `acf7f1be` (the code and the tests), `17835844` (the
+plant and the call C1270), `8496288e` (the plants of `pod-confine` that the
+new `keep_caps` made stale) and the next commit (this record).
+
+- `crates/pod-enter/src/caps.rs` (new): `CapSet` (`EMPTY`, `DOCKER`,
+  `ALL`, `with`, `without`, `contains`, `bits`), `caps::number` (a name of
+  the kernel with or without `CAP_`), and `apply`, which the child calls
+  after the root change and before the `execve`: `no_new_privs`, the drop
+  from the bounding set, then the permitted, effective and inheritable
+  sets and the clear of the ambient set. A refused call is a refusal of
+  the entry with the call, the capability and the errno.
+- `crates/pod-enter/src/plan.rs`: `Plan::caps: Option<CapSet>`; `None`
+  keeps the sets of the caller.
+- `crates/pod-confine/src/apply.rs`: `keep_caps` and `drop_bounding` are
+  public; `apply` calls `keep_caps`. A caller with no `CAP_SETPCAP` keeps
+  the bounding set only with `no_new_privs` or a confinement (C1270).
+- `crates/pod-hostprobe/src/sys/caps.rs`: `capbset_read`.
+- Tests: `caps::tests::an_empty_set_of_caps_leaves_no_capability_in_the_payload`,
+  `caps::tests::chown_alone_of_the_caps_lets_chown_and_refuses_mknod`,
+  `caps::tests::a_refused_call_of_the_caps_names_the_call_and_the_capability`,
+  and `tests/userns/caps.rs` (`the_payload_gets_the_caps_of_the_plan`: as
+  root, and as nobody in the user namespace of the rung, `CapPrm`,
+  `CapEff`, `CapBnd`, `CapInh` and `CapAmb` are 0 with an empty set).
+- Plant `enter-caps-keep-the-bounding-set` (no drop from the bounding set).
+
 # T-2276: `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753)
 
 **Source:** PodUtils/podvm#753 (COORD-306 of podvm; author COLLABORATOR).
@@ -20050,6 +20102,50 @@ cargo test -p pod-hostprobe --all-features subid
 cargo test -p pod-enter --all-features subid
 ```
 
+## Done
+
+2026-12-04. Commits `c9581c1d` (the reader and the maps of the range),
+`d77be0a3` (the writer of the maps of the parent in `ns_lock/serve.rs`),
+`17835844` (the retry with one id, the plant and the call C1272),
+`8496288e` and `f1b09dda` (the plants that the change made stale),
+`2bcb4d9f` (a borrow that clippy refused) and the next commit (this
+record).
+
+- `crates/pod-hostprobe/src/subid.rs` (new): `subid::read` and
+  `subid::find` (the line of a name or of a uid in `/etc/subuid` and
+  `/etc/subgid`; comment lines are ignored; bytes that are not UTF-8, a
+  line that does not parse and a start plus count that overflows give no
+  range), `subid::user_name` (the name of a uid in `/etc/passwd`) and
+  `subid::tool` (`newuidmap` and `newgidmap` in a `PATH`, else in
+  `/usr/bin`, `/usr/sbin`, `/bin` and `/sbin`).
+- `crates/pod-hostprobe/src/userns.rs`: `Maps::of_range` (`0 UID 1` and
+  `1 START COUNT`), `Maps::of_lines`, `Maps::tools`.
+- `crates/pod-enter/src/ns_subid.rs` (new): `rung_maps` (the range of
+  the caller where it has one and the ids of the plan are 0 or in the
+  range), `write` (the parent runs the two tools with the pid of the
+  child) and the step `NS_SUBID_STEP`. `ns_user.rs`: at `EPERM` of
+  `unshare(CLONE_NEWNS)` the rung tries the range first; with no range,
+  or when a tool fails, it writes the line
+  `PRODUCT: the user namespace maps one id: CAUSE` and makes the
+  namespace again with one id. `ns_lock.rs`: with the range, a payload of
+  uid 0 takes the lock with the identity of the range; a payload of
+  another uid in the range changes its ids with no nested namespace.
+- Tests: `subid::tests::the_subid_reader_finds_the_line_of_a_name_or_of_a_uid`,
+  `subid::tests::the_subid_file_names_why_it_gives_no_range`,
+  `subid::tests::the_subid_tools_are_found_on_path_or_in_the_fixed_directories`,
+  `userns::tests::the_subid_maps_are_the_caller_to_0_and_its_range_from_1`
+  (`pod-hostprobe`); `ns_subid::tests::the_subid_tools_get_the_pid_and_each_word_of_the_lines`,
+  `ns_subid::tests::a_subid_tool_that_fails_or_is_missing_gives_an_errno`,
+  `ns_subid::tests::the_subid_maps_keep_one_id_for_ids_outside_the_range`,
+  `ns_lock::tests::the_subid_range_of_the_rung_takes_the_lock_or_the_ids`
+  and `tests/userns/subid.rs` (`the_rung_maps_the_subid_range_of_the_caller`:
+  as nobody, the map holds the range where the host has one and the
+  tools, else one line and the line of the cause).
+- Plant `enter-subid-ignores-the-tools`.
+- Not run here: the path with a real `newuidmap`. This host has no
+  `newuidmap` and no `/etc/subuid`; the test of the range runs on the
+  hosts of CI that have them.
+
 # T-2278: `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2)
 
 **Source:** PodUtils/podvm#754 (COORD-307 of podvm, ask 2; author COLLABORATOR).
@@ -20078,6 +20174,32 @@ Where the user namespace of the caller already maps the ids of `Plan::userns_ids
 ```sh
 cargo test -p pod-enter --all-features userns_ids
 ```
+
+## Done
+
+2026-12-04. Commits `c9581c1d` (the code and the tests), `c2b56888` (the
+test of the last id of the range), `17835844` (the plant and the call
+C1273), `8496288e` (the plants that the change made stale) and the next
+commit (this record).
+
+- `crates/pod-enter/src/ns_user.rs`: `maps_ids` and `holds_ids`: the
+  namespace of the caller maps the ids of `Plan::userns_ids` when the uid
+  is not 0, `setgroups` is `allow`, and each id is in a line of
+  `uid_map` and `gid_map`. The parent decides before the fork (C1273).
+- `crates/pod-enter/src/ns_lock.rs`: `Nested::drop`; with it the child
+  makes no nested user namespace. `caps.rs`: the child calls
+  `setgroups(0, NULL)`, `setresgid` and `setresuid` before the `execve`,
+  after the drop from the bounding set. A refused call is a refusal with
+  the call and its errno. `pod-hostprobe` `sys/ids.rs`: the three calls.
+- Tests: `ns_user::tests::the_userns_ids_need_no_nested_namespace_where_the_maps_hold_them`
+  (a map of 0 to 65535 holds uid 1001; a map of one id, `deny`, uid 0
+  and an id past the map keep the nested namespace) and
+  `tests/userns/range.rs` (`the_userns_ids_of_a_range_need_no_nested_namespace`:
+  as root of a namespace that maps a range, the payload with ids
+  1001:1002 has kernel uid 1001 and cannot write a file of root).
+- Plant `enter-ids-always-nested`.
+- Found: a join of a run that changed its ids with no nested namespace
+  runs as uid 0 of the namespace; T-2400 has it.
 
 # T-2400: `pod-enter`: a join of a run whose payload changed to the ids of its plan with no nested namespace runs as uid 0 of the namespace of the caller
 
