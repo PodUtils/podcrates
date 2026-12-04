@@ -94,7 +94,10 @@ fn rdp_parse_reads_each_reply() {
 
 #[test]
 fn rdp_a_confirm_is_ready_also_in_pieces() {
-    assert_eq!(check(Peer::Send(vec![cc(Some((2, 2)))]), Duration::from_secs(10)), Ok(Answer::Ready(Protocol::CredSsp)));
+    assert_eq!(
+        check(Peer::Send(vec![cc(Some((2, 2)))]), Duration::from_secs(10)),
+        Ok(Answer::Ready(Protocol::CredSsp))
+    );
     let whole = cc(Some((2, 1)));
     let pieces = vec![whole[..2].to_vec(), whole[2..7].to_vec(), whole[7..].to_vec()];
     assert_eq!(check(Peer::Send(pieces), Duration::from_secs(10)), Ok(Answer::Ready(Protocol::Tls)));
@@ -126,8 +129,8 @@ fn rdp_a_silent_peer_ends_at_the_deadline() {
 #[test]
 fn rdp_a_reply_that_is_not_tpkt_is_a_parse_failure() {
     // The first bytes of a TLS alert: a server that takes TLS at once.
-    let e = check(Peer::Send(vec![vec![0x15, 0x03, 0x01, 0x00, 0x02, 0x02, 0x28]]), Duration::from_secs(10))
-        .unwrap_err();
+    let e =
+        check(Peer::Send(vec![vec![0x15, 0x03, 0x01, 0x00, 0x02, 0x02, 0x28]]), Duration::from_secs(10)).unwrap_err();
     assert_eq!(e.step, Step::Parse, "{e}");
     assert!(e.detail.contains("no TPKT"), "{e}");
     let mut long = cc(None);

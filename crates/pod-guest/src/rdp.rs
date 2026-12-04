@@ -144,10 +144,7 @@ pub fn ready(addr: SocketAddr, deadline: Instant) -> Result<Answer, Error> {
     if head[0] != 3 || head[1] != 0 || !(11..=MAX_REPLY).contains(&len) {
         return Err(error(
             Step::Parse,
-            format!(
-                "the reply is no TPKT of 11 to {MAX_REPLY} bytes (version 0x{:02x}, length {len})",
-                head[0]
-            ),
+            format!("the reply is no TPKT of 11 to {MAX_REPLY} bytes (version 0x{:02x}, length {len})", head[0]),
         ));
     }
     let mut b = head.to_vec();
