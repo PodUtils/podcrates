@@ -4,9 +4,9 @@
 # runs it each day. A `copy` line names the file of the crate (from the
 # crate's directory) that holds the same bytes (or, for the roots, the same
 # certificates); a `source` line names a file whose behaviour the crate follows.
-tag 2026.11.1
-commit 518d7f7969b764df628bb4b1088f0f154901dc4e
-released 2026-11-17
+tag 2026.12.0
+commit 735442ba3f83806cb7e9c350d94b1b3904de1638
+released 2026-12-03
 copy tunnelrpc/proto/tunnelrpc.capnp 448aa30f4e251dc8810aba1a16c60ebeaaa5e000f88c46a8a28ba29f73e3bc3c src/cloudflare/schemas/tunnelrpc.capnp
 copy tunnelrpc/proto/quic_metadata_protocol.capnp 639d0b0ac9501bd4c3e2af8d52d3b7692805c825e3e14edd113a2f2263f8091f src/cloudflare/schemas/quic_metadata_protocol.capnp
 roots tlsconfig/cloudflare_ca.go 2cbafae6d85350392221a06d77cdab9223767b791dbca07d18a28de320b99321 src/cloudflare/cf-edge-roots.pem
@@ -16,4 +16,7 @@ source connection/control.go 280bbf5a7da15cc0e32131e10aac173fe8706ca460aade01277
 source connection/quic_connection.go 977a1b6504981931bcbb295776ec3b06605a3717a8b9579bf53fc82bbc6e65bb
 source tunnelrpc/registration_client.go d6799df9e3f598542671c1c86b25f06d5ac389aed543d3bf942078254b65c991
 source cmd/cloudflared/tunnel/quick_tunnel.go 9cdabc42eb74ce0a692e2a61212d3f7a46c641f5f1f3ed3280afcd719e0a7af1
-source features/features.go 098fb887e189ac0640046ee1a7e71c7e74a44d35eea2e02f8f49cfbb219fcfd0
+source features/features.go 1083060f0fa187e8b6f53f3298195b12433d13446a1f41b662b1f34feee096b6
+source features/selector.go f3625b23674cee164196619f26df338f818980dc082878e485d7948052599dcf
+source connection/errors.go c96ef838ea26f6ef95871e92d2197dda97450cbb95d8a046def8df15c568adb2
+source tunnelrpc/quic/protocol.go b8d4cd8701c553111d96fae463dd08fbb9ca9301feab4516c6142296200e20d7
