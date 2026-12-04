@@ -200,12 +200,7 @@ impl Fetched {
             .map_err(|e| registry(Class::Protocol, format!("the registry's manifest document does not parse: {e}")))?;
 
         if peek.schema_version == Some(1) {
-            return Err(registry(
-                Class::Unsupported,
-                "this is a schema 1 manifest. The client does not read schema 1: it \
-                 carries no config descriptor and its digest is not the digest \
-                 docker reports, so the digest cannot be the digest of docker",
-            ));
+            return Err(registry(Class::Unsupported, crate::schema1::REFUSAL));
         }
 
         // The document's own type first, the transport's second, the shape last.

@@ -62,7 +62,10 @@ manifest of the platform `NotFound`; 401 and 403 `Refused`; 429
 `TempFail`; 5xx `Unavailable`; a manifest, a tags listing, a page count
 or a blob past its limit, a token realm on `http://` and a 401 over
 plain HTTP, `Policy`; a
-digest or a document that breaks the protocol `Protocol`; schema 1, an
+digest or a document that breaks the protocol `Protocol`; schema 1 (by
+the `Content-Type` of the answer or by `"schemaVersion": 1`; `manifest`
+refuses it before the digest check, as the declared digest of a signed
+schema 1 manifest is of its payload), an
 index in an index or a scheme other than `Bearer` and `Basic`
 `Unsupported`; a registry named insecure with no trust for it `Config`.
 `Refusal::Digest`, `Refusal::NoPlatform` and `Refusal::Host` (`Usage`) are the typed causes; a
