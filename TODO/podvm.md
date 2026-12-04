@@ -20018,3 +20018,63 @@ cargo test -p pod-enter --all-features caps
 ```sh
 cargo test -p pod-guest --all-features capability
 ```
+
+# T-2277: `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1)
+
+**Source:** PodUtils/podvm#754 (COORD-307 of podvm, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The parent of `pod-enter` writes the map of the user namespace of the rung as one line (`0 UID 1`). podvm maps the subordinate range of the caller in its own user namespace (podvm T-1911), but three runs keep the map of one id, because `pod-enter` cannot give them the range (podvm T-2220). podvm has its own reader of `/etc/subuid` and `/etc/subgid` (`PodUtils/podvm:crates/podvm/src/userns/range.rs`).
+
+## Premise
+
+- Read: the ask.
+- Not read: where the parent of `pod-enter` writes `uid_map` and `gid_map`; a reader of `/etc/subuid` in a crate of podcrates (search with `codegraph.py similar subuid newuidmap`).
+
+## Approach
+
+1. `pod-hostprobe`: a reader of `/etc/subuid` and `/etc/subgid` that finds the line of the caller by name or by uid. It ignores comment lines, and it refuses safely input that is not UTF-8, a line that does not parse, and a start plus count that overflows. A lookup of `newuidmap` and `newgidmap` in `PATH`, then `/usr/bin`, `/usr/sbin`, `/bin` and `/sbin` when `PATH` is empty.
+2. `pod-enter`: the parent writes the map with `newuidmap` and `newgidmap`: `0 UID 1` and `1 START COUNT`. When a tool, the file or the line is missing, or a tool fails, the map stays one line, and the entry gives one line of the cause.
+3. Tests: the reader on a table of lines (a name, a uid, a comment, bytes that are not UTF-8, an overflow, no line); the map of the rung as uid 1000 with a range shows `1 START COUNT` in `/proc/self/uid_map` (where the host has the tools); with no tool the map is one line and the cause line names the tool. A plant that ignores the range.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features subid
+cargo test -p pod-enter --all-features subid
+```
+
+# T-2278: `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2)
+
+**Source:** PodUtils/podvm#754 (COORD-307 of podvm, ask 2; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Where the user namespace of the caller already maps the ids of `Plan::userns_ids`, the child still makes a nested user namespace of one id (`<uid> 0 1`). A static payload with the `USER` of its image then owns each file of root in the tree. podvm drops the ids itself in its interposer at load.
+
+## Premise
+
+- Read: the ask.
+- Not read: where the child makes the nested namespace of `Plan::userns_ids`.
+
+## Approach
+
+1. The child reads its own `uid_map` and `gid_map`. When each id of `Plan::userns_ids` (the uid, the gid and the extra groups) is mapped there, the child calls `setgroups`, `setresgid` and `setresuid` before `execve` and makes no nested namespace. Else it keeps the nested namespace of today.
+2. Tests: in a namespace that maps 0 to 65535, a payload with uid 1001 has kernel uid 1001 and cannot write a file of root; in a namespace of one id, the nested namespace is made as today. A plant that always makes the nested namespace.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features userns_ids
+```
