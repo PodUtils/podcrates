@@ -72,7 +72,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the release `v0.89.0`. Then the other asks of that triage, in this
-order: T-2066 (partial: the hypervisors of podos), T-2062, T-2063, T-2065, T-2046, T-2050, T-2051, T-2064, T-2180
+order: T-2066 (partial: the hypervisors of podos), T-2260, T-2065, T-2046, T-2050, T-2051, T-2064, T-2180
 (PodUtils/podssh#388), T-2270, T-2271, T-2273 (PodUtils/podvm#742); then the P3 asks T-2272, T-2181, T-2160,
 T-2043, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of
