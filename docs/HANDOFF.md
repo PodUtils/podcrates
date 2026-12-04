@@ -65,7 +65,7 @@ is done. Git and the record keep finished work.
 
 Each branch below is pushed as `wip/NAME` and is not on `main`. Its
 worktree was local to the last host. Take each one: `git fetch origin
-wip/NAME`, `git merge --no-edit FETCH_HEAD` on `main` (the merge driver
+wip/NAME`, `git merge --no-edit origin/wip/NAME` on `main` (not `FETCH_HEAD`: each worktree shares it) (the merge driver
 of the record resolves most conflicts of `TODO/`), do its steps, remove
 its done entries from the work order of `TODO/PROGRESS.md`, run the full
 check, then push `main`. Merge one or two branches for each full check.
