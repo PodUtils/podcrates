@@ -163,3 +163,40 @@ fn a_descriptor_of_the_mounts_joins_where_no_user_namespace_is_to_join() {
     let user = Join { user: true, ..plain };
     assert_eq!(enter_gives(user, Err((NS_JOIN_USER_STEP, sys::EBADF))), 0, "one call with the user namespace");
 }
+
+/// A join takes the effective ids of its run from the `Uid:` and `Gid:`
+/// lines of its status (T-2400); a line that is missing or does not parse
+/// gives none.
+#[test]
+fn the_ids_of_a_run_are_the_effective_ids_of_its_status() {
+    let text = "Name:\tsleep\nUid:\t1001\t1001\t1001\t1001\nGid:\t1002\t1003\t1002\t1002\n";
+    assert_eq!(status_ids(text), Some((1001, 1003)));
+    assert_eq!(status_ids("Uid:\t1001\t1001\t1001\t1001\n"), None);
+    assert_eq!(status_ids("Uid:\t1\tx\t1\t1\nGid:\t1\t1\t1\t1\n"), None);
+    assert_eq!(status_ids("Uid:\t1\nGid:\t1\t1\t1\t1\n"), None);
+}
+
+/// A join of uid 0 in a namespace that maps a range changes to the ids of
+/// the run (T-2400); uid 0 of the run, no ids, a namespace of one id, a
+/// `deny` of `setgroups` and host root keep the ids of the caller.
+#[test]
+fn a_join_in_a_range_changes_to_the_ids_of_its_run() {
+    let files = |uid_map: &'static str, setgroups: &'static str| {
+        move |name: &str| match name {
+            "uid_map" | "gid_map" => Ok(uid_map.to_string()),
+            "setgroups" => Ok(setgroups.to_string()),
+            _ => Err(std::io::Error::from(std::io::ErrorKind::NotFound)),
+        }
+    };
+    let range = files("         0     100000      65536\n", "allow\n");
+    assert_eq!(joined_change(Some((1001, 1002)), 0, &range).unwrap(), Some((1001, 1002)));
+    assert_eq!(joined_change(Some((0, 0)), 0, &range).unwrap(), None);
+    assert_eq!(joined_change(None, 0, &range).unwrap(), None);
+    assert_eq!(joined_change(Some((1001, 1002)), 1001, &range).unwrap(), None);
+    let one = files("         0       1000          1\n", "deny\n");
+    assert_eq!(joined_change(Some((1001, 1002)), 0, &one).unwrap(), None);
+    let deny = files("         0     100000      65536\n", "deny\n");
+    assert_eq!(joined_change(Some((1001, 1002)), 0, &deny).unwrap(), None);
+    let host = files("         0          0 4294967295\n", "allow\n");
+    assert_eq!(joined_change(Some((1001, 1002)), 0, &host).unwrap(), None);
+}

@@ -137,13 +137,27 @@ pub(crate) fn lock(ids: (u32, u32), uid_map: &str, gid_map: &str) -> Result<Nest
 }
 
 /// The nested namespace of `plan` on an entry, built before the fork, or
-/// `None`. A join takes none (the namespaces of the run hold), nor the
-/// entry with no chroot. The namespace rung takes the lock where its
+/// `None`. A join takes none (the namespaces of the run hold), only the
+/// change to the ids of a run with no nested namespace
+/// (`ns_join::joined_ids`), nor the entry with no chroot. The namespace rung takes the lock where its
 /// payload is uid 0; a chroot rung of uid 0 of a user namespace that is
 /// not the initial one takes the ids of the plan, with no mount namespace.
 pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) -> Result<Option<Nested>> {
-    if userland || matches!(ns, Some(NsEntry::Join(..))) {
+    if userland {
         return Ok(None);
+    }
+    if let Some(NsEntry::Join(j, _)) = ns {
+        let drop = crate::ns_join::joined_ids(plan, j)?;
+        let nested = |ids| Nested {
+            child: None,
+            fork: false,
+            parent_lines: None,
+            mount: false,
+            host_root: false,
+            ids: true,
+            drop: Some(ids),
+        };
+        return Ok(drop.map(nested));
     }
     let read = |name: &str| std::fs::read_to_string(format!("/proc/self/{name}"));
     let own = matches!(ns, Some(NsEntry::Own(_)));

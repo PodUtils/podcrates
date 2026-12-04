@@ -182,9 +182,12 @@ pub(crate) fn failure(plan: &Plan, step: u8, errno: Errno, at: u8) -> Option<Err
             format!("the capability sets of the plan: {call}")
         }
         IDS_STEP => {
-            let (uid, gid) = plan.userns_ids.unwrap_or_default();
             let call = ID_CALLS.get(usize::from(at)).copied().unwrap_or("the change of the ids");
-            format!("the ids {uid}:{gid} of the plan: {call}")
+            match plan.userns_ids {
+                Some((uid, gid)) => format!("the ids {uid}:{gid} of the plan: {call}"),
+                // A join with no ids takes the ids of its run (`ns_join::joined_ids`).
+                None => format!("the ids of the joined run: {call}"),
+            }
         }
         _ => return None,
     };
