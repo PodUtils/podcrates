@@ -20078,3 +20078,33 @@ Where the user namespace of the caller already maps the ids of `Plan::userns_ids
 ```sh
 cargo test -p pod-enter --all-features userns_ids
 ```
+
+# T-2400: `pod-enter`: a join of a run whose payload changed to the ids of its plan with no nested namespace runs as uid 0 of the namespace of the caller
+
+**Source:** T-2278 (a finding of its work).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Before T-2278, the payload of a plan with `Plan::userns_ids` of a caller that is uid 0 of a user namespace was in a nested user namespace `<uid> 0 1`, and a join of the run (`spawn_joined`) entered that namespace: the exec of the join was the uid of the run. With T-2278, where the namespace of the caller maps the ids, the payload changes to the ids in the namespace of the caller, with no nested one. A join of such a run enters no other user namespace, and `ns_lock::nested_for` gives a join no change of the ids: the exec of the join runs as uid 0 of the namespace of the caller, with its capabilities, unless the caller changes the ids itself.
+
+## Premise
+
+- Read: `crates/pod-enter/src/ns_lock.rs` (`nested_for` returns `None` for `NsEntry::Join`), `crates/pod-enter/src/ns_join.rs`, and the test `nested::joined` of `crates/pod-enter/tests/userns/nested.rs` (the exec of a join with no ids is the uid of the run, in a namespace of one id).
+- Not measured: a join of a run of a range (`tests/userns/range.rs` has no join).
+
+## Approach
+
+1. In `nested_for`, a join whose target is in the user namespace of the caller (the same `ns/user` link of `/proc/self` and of the pidfd's process) takes the change of the ids of its plan where `ns_user::maps_ids` holds them, as the entry of the run does.
+2. A join of such a run with no ids in its plan takes the ids of the process of the run (`/proc/PID/status`, `Uid` and `Gid`), so the exec never runs with more than the run.
+3. A userns test of `range.rs`: a join of the run of 1001:1002 with no ids and with the ids is 1001; a plant that gives a join no change of the ids.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns range
+```

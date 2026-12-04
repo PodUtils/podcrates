@@ -1,0 +1,5 @@
+# pod-enter: the ids of the plan always take a nested user namespace of one id, also where the namespace of the caller maps them; the test of the maps that hold the ids must fail (T-2278).
+ENTRY=T-2278
+GROUP=enter
+EXPECT='test ns_user::tests::the_userns_ids_need_no_nested_namespace_where_the_maps_hold_them \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- ns_user::tests::the_userns_ids_need_no_nested_namespace_where_the_maps_hold_them --exact'

@@ -1373,3 +1373,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2341](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
 | [T-2342](roads.md) | P3 | S | M4 | chore | open | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
 | [T-2343](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887) |
+| [T-2400](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: a join of a run whose payload changed to the ids of its plan with no nested namespace runs as uid 0 of the namespace of the caller |

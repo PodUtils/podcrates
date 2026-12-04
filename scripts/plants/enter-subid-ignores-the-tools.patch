@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
+index 30e04a01..f9e9bbe0 100644
+--- a/crates/pod-enter/src/ns_lock.rs
++++ b/crates/pod-enter/src/ns_lock.rs
+@@ -326,7 +326,7 @@ impl<'a> Served<'a> {
+         if let Some(NsEntry::Own(m)) = ns
+             && let Some(user) = m.user.as_ref().filter(|u| u.needs_privilege())
+         {
+-            return Some(Served { lines: (user.uid_line(), user.gid_line()), rung: true, tools: user.tools() });
++            return Some(Served { lines: (user.uid_line(), user.gid_line()), rung: true, tools: None });
+         }
+         let lines = nested?.parent_lines.as_ref()?;
+         Some(Served { lines: (&lines.0, &lines.1), rung: false, tools: None })

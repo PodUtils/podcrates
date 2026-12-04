@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hostprobe/src/probes/dispatch.rs b/crates/pod-hostprobe/src/probes/dispatch.rs
+index 6ff6f523..e573943f 100644
+--- a/crates/pod-hostprobe/src/probes/dispatch.rs
++++ b/crates/pod-hostprobe/src/probes/dispatch.rs
+@@ -83,7 +83,7 @@ pub fn outcome(armed: Result<(), Errno>, disarmed: Option<Result<(), Errno>>, sy
+             Some(e),
+             format!("{reason}; the kernel has no Syscall User Dispatch here (before Linux 5.11, or no generic entry)"),
+         ),
+-        Err(e) => Outcome { reason, ..Outcome::denied(e) },
++        Err(_) => Outcome::skip(None, reason),
+     }
+ }
+ 

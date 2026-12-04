@@ -247,24 +247,21 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
             // (`ns_subid`), else, or where its tools fail, one id.
             let id = |nr| unsafe { sys::syscall6(nr, 0, 0, 0, 0, 0, 0) } as u32;
             let ranged = crate::ns_subid::rung_maps(ids, (id(sys::SYS_GETEUID), id(sys::SYS_GETEGID)));
-            let (mut result, mut cause) = (Err(Error::NsSetup { step, errno }), None);
-            match ranged {
-                Ok(maps) => {
-                    mount.user = Some(maps);
-                    result = spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err);
-                    if let Err(Error::NsSetup { step: s, errno: e }) = &result
-                        && Some(*s) == ns_setup_step(crate::ns_subid::NS_SUBID_STEP)
-                    {
-                        cause = Some(format!("{s} failed ({} ({}))", e.name(), e.0));
+            let subid = ns_setup_step(crate::ns_subid::NS_SUBID_STEP);
+            let tried = ranged.and_then(|maps| {
+                mount.user = Some(maps);
+                match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err) {
+                    Err(Error::NsSetup { step: s, errno: e }) if Some(s) == subid => {
+                        Err(format!("{s} failed ({} ({}))", e.name(), e.0))
                     }
+                    result => Ok(result),
                 }
-                Err(why) => cause = Some(why),
-            }
-            if let Some(why) = cause {
+            });
+            let result = tried.unwrap_or_else(|why| {
                 let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(&plan.names.product, &why));
                 mount.user = Some(Maps::of_caller_inside(ids));
-                result = spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err);
-            }
+                spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err)
+            });
             Own { result, first: Some((step, errno)) }
         }
         result => Own { result, first: None },
