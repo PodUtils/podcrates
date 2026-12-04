@@ -2,5 +2,5 @@
 ENTRY=T-2321
 GROUP=hostprobe
 EXPECT='a_second_clone_fork_keeps_a_descriptor_that_the_child_reused'
-RUN='cargo test -p pod-hostprobe --lib -- sys::tests::a_second_clone_fork_keeps_a_descriptor_that_the_child_reused --exact'
+RUN='cargo test -p pod-hostprobe --lib -- sys::tests::shed::a_second_clone_fork_keeps_a_descriptor_that_the_child_reused --exact'
 LIMIT=1800
