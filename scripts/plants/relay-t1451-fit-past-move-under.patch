@@ -1,9 +1,9 @@
 diff --git a/crates/pod-relay/src/forward_layer/offer.rs b/crates/pod-relay/src/forward_layer/offer.rs
-index d4b4d6c..2a66a3c 100644
+index 7c81bf54..8788e40a 100644
 --- a/crates/pod-relay/src/forward_layer/offer.rs
 +++ b/crates/pod-relay/src/forward_layer/offer.rs
-@@ -96,7 +96,7 @@ impl Offer {
-         let fit = pod_session::Settings { move_bytes: self.move_bytes(), window, ..settings };
+@@ -115,7 +115,7 @@ impl Offer {
+         let fit = pod_session::Settings { move_bytes: moves, window, ..settings };
          match (self.max_session_bytes, window) {
              (Some(cap), Some(window)) => match move_under(cap, window) {
 -                Some(most) => pod_session::Settings { move_bytes: fit.move_bytes.min(most), ..fit },
