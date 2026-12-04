@@ -7,6 +7,8 @@ repo PodUtils/podvm 2497a2641f11421a69dc978ca7c69f955a5944db
 # podvm's wiring of the verbs (`ps`, `images`, `inspect`, `system info`)
 # stays in podvm.
 dir crates/podvm/src/format
+# T-2370: podvm took pod-gotmpl of v0.88.0 at ab99609 (COORD-272).
+taken ab99609f4ff2f9a233d6a8ccd895ec46928acc79
 file 4028259b53903693cee3d09befb902e38496a736 crates/podvm/src/format.rs -> crates/pod-gotmpl/src/lib.rs
 file 1e219208b35588a3101e18efc5888572a14380e3 crates/podvm/src/format/eval.rs -> crates/pod-gotmpl/src/eval.rs
 file a85cdd9da4748ef495e707937edf16fab37b427c crates/podvm/src/format/parse.rs -> crates/pod-gotmpl/src/parse.rs

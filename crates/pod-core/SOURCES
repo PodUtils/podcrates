@@ -23,6 +23,12 @@ taken 0872c2c61df2eb7f948bf4c8ba2755aae86f440b crates/podssh-relay/src/open.rs c
 # podssh took pod_core::clock in place of its clock (its T-820, COORD-131).
 taken 88aa8e667dfbb4870685450d0e03c107f7e88355 crates/podssh-ws/src/clock.rs
 taken 72084ae6eff51b00a6606ec8378c45ec10c4ba75 crates/podssh-ws/src/text.rs
+# T-2370: podssh took v0.88.0. 846f7f31 made check_node_name a use of
+# pod_core::names; bc5c8e5f added NODE_NAME_RULE, the words of the rule,
+# which is pod_core::names::NODE_NAME_RULE here. 92818532 (its T-820)
+# removed own.rs: the cache reads through pod_core::files.
+taken 846f7f31f979eb3aef4c7180071c8481d12f6ced crates/podssh-ws/src/names.rs
+taken 928185327ef30eccd14c99620a073e87a344fb69 crates/podssh-relay/src/cache/own.rs
 # podssh's own places for pod-core, after the adoption: no file of this crate.
 skip crates/podssh-relay/src/cache/pod.rs
 dir crates/podssh-relay/src/cache
@@ -51,4 +57,7 @@ file baf43d4568c9180e87f102942788125fd72423ab src/warp/register.rs -> crates/pod
 # table of the rules, `size`, `flag`, `env` and `from_env` stay in podvm;
 # the clause of a value under the range names the least value in its unit.
 repo PodUtils/podvm d643129c13bd2d2404f892f2678bf0618af3c97b
+# T-2370: podvm took pod_core::number at 8d647e2 (COORD-270); its 23d955a
+# after the take adds a rule of its own table (LINK_PORT).
+taken 8d647e2cec1a9f40930ed481e74d2a6fea544c01
 file b426abc33a1a4ca1bac2bc01eaeaa79b9d257cd4 crates/podvm/src/number.rs -> crates/pod-core/src/number.rs
