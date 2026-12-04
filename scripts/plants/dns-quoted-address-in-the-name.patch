@@ -1,0 +1,14 @@
+diff --git a/crates/pod-dns/src/lookup.rs b/crates/pod-dns/src/lookup.rs
+index 5380757e..44f363d9 100644
+--- a/crates/pod-dns/src/lookup.rs
++++ b/crates/pod-dns/src/lookup.rs
+@@ -98,9 +98,6 @@ fn groups(reasons: &[(String, String)]) -> Vec<(String, Vec<&str>)> {
+ fn without_address(cause: &str, at: &str) -> String {
+     const PLACE: &str = "the address of the resolver";
+     let mut out = cause.to_string();
+-    for quoted in [format!("name \"{at}\""), format!("\"{at}\"")] {
+-        out = out.replace(&quoted, PLACE);
+-    }
+     for name in [format!("[{at}]"), at.to_string()] {
+         while let Some(i) = out.find(&name) {
+             let end = i + name.len();

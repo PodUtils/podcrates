@@ -1,0 +1,7 @@
+# The lines of a node that could not connect or whose link ended, and the
+# cause of a member's ask, keep the "(os error N)" of the system with no
+# plain (PodUtils/podssh#389, T-2346). The test of the node's lines must fail.
+ENTRY=T-2346
+GROUP=relay
+EXPECT='test reverse::node::tests::the_lines_of_the_node_say_no_os_error \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- the_lines_of_the_node_say_no_os_error each_member_is_asked_once_a_day_whatever_it_answered'

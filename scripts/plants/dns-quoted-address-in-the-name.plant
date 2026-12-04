@@ -1,0 +1,7 @@
+# The TLS library quotes the address of a DoT resolver as a name: with no
+# replace of the quoted address as a whole, the line quotes the placeholder
+# as a name (PodUtils/podssh#389, T-2345). The test must fail.
+ENTRY=T-2345
+GROUP=dns
+EXPECT='test lookup::tests::without_address_takes_a_quoted_name_as_a_whole \.\.\. FAILED'
+RUN='cargo test -p pod-dns --lib -- without_address_takes_a_quoted_name_as_a_whole'

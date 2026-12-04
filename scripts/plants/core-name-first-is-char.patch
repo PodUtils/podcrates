@@ -1,0 +1,13 @@
+diff --git a/crates/pod-core/src/names.rs b/crates/pod-core/src/names.rs
+index 5b8b9eca..159938bd 100644
+--- a/crates/pod-core/src/names.rs
++++ b/crates/pod-core/src/names.rs
+@@ -122,7 +122,7 @@ pub fn check_node_name(name: &str) -> Result<(), NameError> {
+         return Err(NameError::Long(name.len()));
+     }
+     if let Some(first) = name.chars().next().filter(|c| matches!(c, '-' | '.')) {
+-        return Err(NameError::First(first));
++        return Err(NameError::Char(first));
+     }
+     let allowed = |c: &char| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_');
+     match name.chars().find(|c| !allowed(c)) {
