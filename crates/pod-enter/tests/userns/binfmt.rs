@@ -169,18 +169,37 @@ fn through_the_rung(root: &Path) {
     let dir = RootDir::open(root.to_str().unwrap()).unwrap();
     let qemu = pod_enter::Qemu { arch: *foreign(), interpreter: root.join("bin/busybox") };
     let script = "out=$(/x/echo hello) || exit 3; test \"$out\" = '/x/echo hello' || exit 4";
-    let mut p = plan(script, None);
+    // The payload sees the registration on the proc of the tree, read-only.
+    let name = format!("{}-qemu-{}", Names::DEFAULT.product, foreign().qemu);
+    let held = format!(
+        "{script}; test -f {BINFMT_DIR}/{name} || exit 5; if echo 1 > {BINFMT_DIR}/status 2>/dev/null; then exit 6; fi"
+    );
+    let mut p = plan(&held, None);
     p.qemu = Some(qemu.clone());
-    let mut err = Vec::new();
-    let code = run_namespace(&dir, &p, &mut err);
-    let err = String::from_utf8_lossy(&err);
-    if let Err(e) = &code
-        && e.to_string().contains("mount -t binfmt_misc")
-    {
-        return skip_line(&format!("the kernel gives this user namespace no binfmt_misc instance: {e}"));
+    // Without a PID namespace, the bind of the host's `/proc` carries the
+    // mount of the instance on the host's path into the tree. With one, the
+    // tree gets a fresh proc, and no other mount holds the instance after
+    // the pivot (PodUtils/podvm#749, ask 1).
+    for pid_namespace in [false, true] {
+        p.pid_namespace = pid_namespace;
+        let mut err = Vec::new();
+        let code = run_namespace(&dir, &p, &mut err);
+        let err = String::from_utf8_lossy(&err);
+        if let Err(e) = &code
+            && e.to_string().contains("mount -t binfmt_misc")
+        {
+            return skip_line(&format!("the kernel gives this user namespace no binfmt_misc instance: {e}"));
+        }
+        // 3: ENOEXEC of the foreign program; 5: no registration in the
+        // tree; 6: the payload wrote to the instance.
+        assert_eq!(
+            code.map_err(|e| e.to_string()),
+            Ok(0),
+            "the foreign program through the qemu of the plan, PID namespace {pid_namespace}: {err}"
+        );
+        assert!(!err.contains("entered chroot instead"), "{err}");
     }
-    assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "the foreign program through the qemu of the plan: {err}");
-    assert!(!err.contains("entered chroot instead"), "{err}");
+    p.pid_namespace = false;
     // With no qemu the same program does not run.
     let mut err = Vec::new();
     let code = run_namespace(&dir, &plan(script, None), &mut err);

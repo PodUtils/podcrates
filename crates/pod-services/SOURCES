@@ -109,11 +109,14 @@ taken b0a3e05a6914a934ab9619d87dac54fb28a96b05
 # ecr-public-registry and alpine-netboot.
 file 913df2cd7c72c143edd1cc06537b1702b790bc95 crates/podvm-measure/src/workload.rs -> crates/pod-services/services/ecr-public-registry.toml crates/pod-services/services/alpine-netboot.toml crates/pod-services/tests/podvm.rs
 
-repo PodUtils/podvm 7af63a0deaca51540ef4e242feef5e37814fd3b3
+repo PodUtils/podvm 7d44b27b5971a9e532e28d8a3a4663fa69f662bb
 # T-306: the block of 2be31b2 read these scripts; podvm's commits since
 # (82bf33d, 8caf47c, 8e73994: experiment 390 on a hosted runner;
 # c6bac36, b56e336, c781afb: the ValidationOS guest under KVM, which
 # checks the digest of the vendor image after the setup) changed no value
-# of this crate.
-file 019ae27d615b56e45393b4c29b73dc48436793a3 experiments/390-machine-ssh.sh -> crates/pod-services/services/alpine-netboot.toml crates/pod-services/services/ecr-public-registry.toml
-file 8ae1083e25f1d04e3dfa0bedaf796e2fa8804c9a experiments/lib/kvm-guest-base.sh -> crates/pod-services/services/microsoft-validationos.toml
+# of this crate. The block moved to 7d44b27 (T-2370): podvm's f4a9934 and
+# 560b920 (the accelerator line and the refusal of a bounded number that
+# experiment 390 reads) and ad28c6b (the name of the run directory of a
+# Windows guest) changed no value of this crate.
+file 624a247bdbd1d54514b003ee4546d95df42dd727 experiments/390-machine-ssh.sh -> crates/pod-services/services/alpine-netboot.toml crates/pod-services/services/ecr-public-registry.toml
+file 9b9e74286ca00f856600f1f9f3a548c2cfb60f60 experiments/lib/kvm-guest-base.sh -> crates/pod-services/services/microsoft-validationos.toml

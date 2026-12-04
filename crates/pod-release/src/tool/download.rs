@@ -1,8 +1,8 @@
-//! One asset into the partial file of the store: each URL in its order,
-//! the body streamed to the disk, bounded by the pinned length, and hashed
-//! as it comes. The SHA-256 is checked at the end, before a byte is
-//! unpacked. A break of the transfer keeps the partial file; the next try
-//! resumes it with a `Range` request.
+//! One asset into the partial file of the store: the source of the caller
+//! first, then each URL in its order, the body streamed to the disk,
+//! bounded by the pinned length, and hashed as it comes. The SHA-256 is
+//! checked at the end, before a byte is unpacked. A break of the transfer
+//! keeps the partial file; the next try resumes it with a `Range` request.
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -12,15 +12,30 @@ use pod_proxy::client::{Request, Streamed};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 
-use super::Asset;
+use super::{Asset, Source};
 use crate::fetch::{Fetcher, REDIRECTS, shown};
 use crate::{Error, hex};
 
-/// The asset from the first URL that gives it whole. A failure of the
-/// store ends the tries; else the line names the failure of each URL, and
-/// its class is `Refused` where a server gave other bytes.
-pub(super) async fn any(fetcher: &Fetcher, asset: &Asset, part: &Path, limits: &super::Limits) -> Result<(), Error> {
+/// The asset from the source of the caller, else from the first URL that
+/// gives it whole. Other bytes of the source or a failure of the store end
+/// the tries; else the line names the failure of the source and of each
+/// URL, and its class is `Refused` where a server gave other bytes.
+pub(super) async fn any(
+    fetcher: &Fetcher,
+    asset: &Asset,
+    source: Option<&dyn Source>,
+    part: &Path,
+    limits: &super::Limits,
+) -> Result<(), Error> {
     let mut failures = Vec::new();
+    if let Some(source) = source {
+        match given(source, asset, part) {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(e @ (Error::Refused(_) | Error::CantWrite(_))) => return Err(e),
+            Err(e) => failures.push(e),
+        }
+    }
     for url in &asset.urls {
         match one(fetcher, asset, url, part, limits).await {
             Ok(()) => return Ok(()),
@@ -121,6 +136,58 @@ async fn one(fetcher: &Fetcher, asset: &Asset, url: &str, part: &Path, limits: &
     let sum = hex(&hash.finalize());
     if sum != asset.sha256 {
         return Err(Error::Refused(format!("{last}: the asset has SHA-256 {sum}, not the pin {}", asset.sha256)));
+    }
+    Ok(())
+}
+
+/// The bytes of `source` into `part`, through the file `.STEM.given`: a
+/// regular file of the pinned length and SHA-256 replaces the partial
+/// file. `Ok(false)`: the source gives no bytes.
+fn given(source: &dyn Source, asset: &Asset, part: &Path) -> Result<bool, Error> {
+    let into = part.with_extension("given");
+    let cant_write = |e: std::io::Error| Error::CantWrite(format!("{}: {e}", into.display()));
+    // A rest of a call that stopped (a kill) before its cleanup.
+    match std::fs::remove_file(&into) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(cant_write(e)),
+        _ => {}
+    }
+    let got = match source.give(asset, &into) {
+        Ok(true) => check_given(asset, &into).and_then(|()| std::fs::rename(&into, part).map_err(cant_write)),
+        Ok(false) => {
+            let _ = std::fs::remove_file(&into);
+            return Ok(false);
+        }
+        Err(why) => Err(Error::Unavailable(format!("the source of the caller: {}", pod_core::text::one_line(&why)))),
+    };
+    let _ = std::fs::remove_file(&into);
+    got.map(|()| true)
+}
+
+/// The file of the source holds the pin: a regular file, not a link, of
+/// the pinned length and SHA-256. It gets mode 0600 before the check.
+fn check_given(asset: &Asset, into: &Path) -> Result<(), Error> {
+    let refused = |why: String| Error::Refused(format!("the source of the caller: {why}"));
+    let meta = std::fs::symlink_metadata(into).map_err(|e| refused(format!("it gives no file: {e}")))?;
+    if !meta.is_file() {
+        return Err(refused("it gives no regular file".to_string()));
+    }
+    if meta.len() != asset.bytes {
+        return Err(refused(format!("it gives {} bytes, not the pinned {}", meta.len(), asset.bytes)));
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NOFOLLOW);
+    let cant_read = |e: std::io::Error| Error::CantWrite(format!("{}: {e}", into.display()));
+    let file = options.open(into).map_err(cant_read)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600)).map_err(cant_read)?;
+    }
+    let sum = super::unpack::sha256_of(&file).map_err(cant_read)?;
+    if sum != asset.sha256 {
+        return Err(refused(format!("the asset has SHA-256 {sum}, not the pin {}", asset.sha256)));
     }
     Ok(())
 }

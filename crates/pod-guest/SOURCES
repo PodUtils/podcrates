@@ -43,6 +43,9 @@ file 81ea50fbe1b18c654cdbd464284cc1e5bdb18442 crates/podvm/src/machine/guest/sta
 # group past 65535, the fix of T-1500 that is here (write_heads in
 # src/ext4/blocks.rs; a_superblock_copy_past_group_65535_records_65535).
 repo PodUtils/podvm 846e733cafa5c9ec72a5887d499b3a8b2c898777
+# T-2370: podvm took pod_guest::ext4 of v0.88.0 at 58a21c2 (its T-1968,
+# T-1994).
+taken 58a21c2c979855936f838229d33ef93205f9d92a
 file af31ca6316dfbf92c4ce4d40228076f47a59c5f4 crates/podvm/src/machine/guest/disk/ext.rs -> crates/pod-guest/src/ext4.rs crates/pod-guest/src/ext4/blocks.rs
 file 1089e85ff27a37a027f52b828293cc8e9c0b591a crates/podvm/src/machine/guest/disk/tests.rs -> crates/pod-guest/src/ext4/tests.rs
 
@@ -59,6 +62,7 @@ file 1089e85ff27a37a027f52b828293cc8e9c0b591a crates/podvm/src/machine/guest/dis
 # came; the tests of the cache (root.rs) and of the choice of the root
 # stay in podvm, with disk.rs, guest.rs and root.rs.
 repo PodUtils/podvm f6091461395cab83bd0dad00745982418d7ac87b
+taken 58a21c2c979855936f838229d33ef93205f9d92a crates/podvm/src/machine/guest/disk
 file 19b952ed2cd3022869d1e85bca3b23f231040618 crates/podvm/src/machine/guest/disk/image.rs -> crates/pod-guest/src/ext4/image.rs
 file 4509d9b001756eaacb48f416b68664cc2662cb2a crates/podvm/src/machine/guest/disk/inode.rs -> crates/pod-guest/src/ext4/inode.rs
 file 7a8bb7bc16748967eab3298857bda29db1583bbe crates/podvm/src/machine/guest/disk/tree.rs -> crates/pod-guest/src/ext4/tree.rs
@@ -70,4 +74,9 @@ file 1a3d91e0bba5a693885a5097c53172ac6edb869c crates/podvm/src/machine/guest/dis
 # qcow2 half of `the_disk_of_a_vm_holds_the_image_the_agent_and_room`
 # came (`src/qcow2/tests.rs`); the decisions of `--podvm-vm` and the build
 # of its disk stay in podvm, with that file.
-file 65a8ac34ae237b476b3ba0b16d748f25b6881d7c crates/podvm/src/incus/vm/qcow2.rs -> crates/pod-guest/src/qcow2.rs crates/pod-guest/src/qcow2/tests.rs
+# T-2370: podvm's a99eacb (its T-1998) gave the writer a disk of parts
+# (`Part`, `Disk`, `write_disk`) for the GPT of the root disk of an incus
+# VM; it came. The GPT (`incus/vm/gpt.rs`) stays in podvm. podvm took
+# pod_guest::qcow2 of v0.88.0 at aeae913 and kept the parts.
+taken aeae91387426efcac6a0f38e5041fa7ab0d91f7a crates/podvm/src/incus/vm/qcow2.rs
+file 9149826af93f1fe08e9c6db029fb7300e617680e crates/podvm/src/incus/vm/qcow2.rs -> crates/pod-guest/src/qcow2.rs crates/pod-guest/src/qcow2/tests.rs

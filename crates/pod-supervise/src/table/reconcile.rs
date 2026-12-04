@@ -1,5 +1,7 @@
 //! The reconcile of the table: each record that the table calls running and
 //! whose launcher is gone becomes `Dead`, or the end that its launcher left.
+//! A record of `--rm` whose launcher is gone goes, with its tree: no
+//! launcher is left to remove it.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -13,6 +15,10 @@ use crate::lock::{Lock, is_read_only};
 /// is gone, with the time of the notice. The reconciled table comes back,
 /// with no output: whether it deserves a line is the question of the
 /// caller.
+///
+/// A record of `--rm` ([`crate::auto_remove`]) whose launcher is gone is
+/// not in the table that comes back: the reconcile removes it and its
+/// directory, as the launcher does at the end of a run (PodUtils/podvm#742).
 ///
 /// A store that the caller cannot write (`EROFS`, `EACCES`; a read-only
 /// mount or a mode) gives the reconciled table with no lock and no write
@@ -29,11 +35,15 @@ where
         Err(e) => return Err(e),
     };
     let mut table = read(s)?;
-    let noted = mark_gone(s, &mut table);
-    let (Some(_held), Some(noted)) = (guard.as_ref(), noted) else {
+    let marked = mark_gone(s, &mut table);
+    let (Some(_held), Some(Marked { noted, removed })) = (guard.as_ref(), marked) else {
         return Ok(table);
     };
-    match write(s, &table) {
+    // A store that refuses the write keeps each record: the answer is the
+    // table on disk, reconciled.
+    let mut written = table.clone();
+    written.containers.retain(|c| !removed.contains(&c.id));
+    match write(s, &written) {
         Ok(()) => {}
         Err(e) if is_read_only(&e) => return Ok(table),
         Err(e) => return Err(e),
@@ -42,25 +52,41 @@ where
     for id in noted {
         crate::end_note::remove(s, &id);
     }
-    Ok(table)
+    // The tree goes after the record, as at the end of a run of `--rm`.
+    for id in removed {
+        if let Some(dir) = super::contained(s, &id) {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+    Ok(written)
 }
 
-/// Mark each record whose launcher is gone. `None` when no record changed,
-/// else the ids whose end came from a side file (`end_note`).
-fn mark_gone<X>(s: &Settings, table: &mut Table<X>) -> Option<Vec<String>> {
+/// The records that a reconcile changed.
+struct Marked {
+    /// The ids whose end came from a side file (`end_note`).
+    noted: Vec<String>,
+    /// The ids of `--rm`: the record and its tree go.
+    removed: Vec<String>,
+}
+
+/// Mark each record whose launcher is gone. `None` when no record changed.
+fn mark_gone<X>(s: &Settings, table: &mut Table<X>) -> Option<Marked> {
     let now = now();
     let mut changed = false;
-    let mut noted = Vec::new();
+    let mut marked = Marked { noted: Vec::new(), removed: Vec::new() };
     for c in table.containers.iter_mut() {
         if c.state != State::Running || !launcher_gone(s, &c.id) {
             continue;
         }
         changed = true;
         if gone(s, c, &now) {
-            noted.push(c.id.clone());
+            marked.noted.push(c.id.clone());
+        }
+        if c.rm {
+            marked.removed.push(c.id.clone());
         }
     }
-    changed.then_some(noted)
+    changed.then_some(marked)
 }
 
 /// True when the launcher of `id` is gone. The whole test: a launcher holds

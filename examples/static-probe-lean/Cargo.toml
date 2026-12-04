@@ -37,3 +37,5 @@ pod-control = { workspace = true }
 pod-unit = { workspace = true }
 # The TPM 2.0 codec: std only, no tokio, no C.
 pod-tpm = { workspace = true }
+# The trial record and its validator: std, serde_json and sha2, no tokio.
+pod-trial = { workspace = true }

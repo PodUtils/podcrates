@@ -1,5 +1,7 @@
 use super::*;
 
+mod shed;
+
 /// The worst failure available to this module is a wrong number or a
 /// wrong ABI: it would report a verdict for a syscall nobody named, and it
 /// would look exactly like a measurement. Two cross-checks against facts

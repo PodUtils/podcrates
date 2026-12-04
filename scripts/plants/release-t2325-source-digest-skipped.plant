@@ -1,0 +1,8 @@
+# pod-release: the fetch takes the bytes of the source of the caller with
+# no check of their SHA-256. The test of a source with other bytes must
+# fail.
+ENTRY=T-2325
+GROUP=release
+EXPECT='a_source_with_other_bytes_is_refused_and_no_url_is_tried \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib tool::tests::source'
+LIMIT=900

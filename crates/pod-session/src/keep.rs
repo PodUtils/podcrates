@@ -329,13 +329,15 @@ where
         let deadline = Instant::now() + STOP_WAIT;
         let mut stopped = None;
         loop {
-            match lock(&self.newest).get(id) {
-                Some(newest) if *newest == number => {}
-                Some(newest) => return Err(NotTaken::Newer(*newest)),
-                None => return Err(NotTaken::Ended(String::new())),
-            }
             let stopping = {
                 let mut slots = lock(&self.slots);
+                // Read under the lock of the slots: a newer resume raised it
+                // before it took the slot, so an older one stops no newer link.
+                match lock(&self.newest).get(id) {
+                    Some(newest) if *newest == number => {}
+                    Some(newest) => return Err(NotTaken::Newer(*newest)),
+                    None => return Err(NotTaken::Ended(String::new())),
+                }
                 match slots.remove(id) {
                     Some(Slot::Idle { app, carry, admitted, .. }) => {
                         let (watch, done, state) = (watch.clone(), done.clone(), carry.state.clone());
@@ -370,7 +372,15 @@ where
             }
             match stopping {
                 Some(stopping) => {
-                    let _ = tokio::time::timeout(STOP_CHECK, stopping.notified()).await;
+                    // Asked for before the look, so an end between the two wakes it.
+                    let ended = stopping.notified();
+                    tokio::pin!(ended);
+                    ended.as_mut().enable();
+                    let holds =
+                        |slot: &Slot<A>| matches!(slot, Slot::Live { done, .. } if Arc::ptr_eq(done, &stopping));
+                    if lock(&self.slots).get(id).is_some_and(holds) {
+                        let _ = tokio::time::timeout(STOP_CHECK, ended).await;
+                    }
                 }
                 None => tokio::time::sleep(STOP_CHECK).await,
             }

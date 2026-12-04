@@ -74,10 +74,16 @@ pub fn content(side: &str, phase: &str, body: &[u8]) -> Result<String, usize> {
 pub fn refusal(status: u16, body: &[u8]) -> String {
     let value: Option<Value> = serde_json::from_slice(body).ok().filter(Value::is_object);
     let said = match value.as_ref().and_then(|v| v.get("error")) {
-        Some(error) => match value.as_ref().and_then(|v| v["code"].as_u64()) {
-            Some(code) => format!("{} (code {code})", words(error)),
-            None => words(error),
-        },
+        Some(error) => {
+            // An empty `error` with a code gives the code alone, not a
+            // line that starts with a blank.
+            let said = words(error);
+            match value.as_ref().and_then(|v| v["code"].as_u64()) {
+                Some(code) if said.is_empty() => format!("code {code}"),
+                Some(code) => format!("{said} (code {code})"),
+                None => said,
+            }
+        }
         None => words(&Value::from(String::from_utf8_lossy(body).into_owned())),
     };
     if said.is_empty() { format!("HTTP {status}") } else { format!("HTTP {status}: {said}") }
@@ -170,6 +176,11 @@ mod tests {
         assert_eq!(refusal(429, limited), "HTTP 429: limit reached: too many requests (code 42901)");
         assert_eq!(refusal(502, b"<html>bad\ngateway</html>"), "HTTP 502: <html>bad gateway</html>");
         assert_eq!(refusal(500, b""), "HTTP 500");
+        // The fuzz target ntfy_message found it: an empty `error` with a
+        // code gave "HTTP 429:  (code 42901)", with two blanks.
+        let empty = br#"{"code":42901,"http":429,"error":"","link":"https://ntfy.sh/docs/publish/#limitations"}"#;
+        assert_eq!(refusal(429, empty), "HTTP 429: code 42901");
+        assert_eq!(refusal(429, br#"{"error":" "}"#), "HTTP 429");
     }
 
     #[test]

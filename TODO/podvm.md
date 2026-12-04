@@ -19611,7 +19611,7 @@ and this record).
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19633,6 +19633,20 @@ A record of a run with `--rm` whose owner was killed with SIGKILL stays in the t
 cargo test -p pod-supervise --all-features reconcile
 ```
 
+## Done
+
+2026-12-03, commits ba8c44e9 and f64b0011 (call C1211). `reconcile` removes
+each record of `--rm` whose launcher is gone: the one that it marks `Dead`,
+and the one whose end the launcher left in a side file. The table is written
+without the record, then the directory of the record goes, as at the end of
+a run of `--rm`. A store that refuses the write keeps the record and its
+directory. The test
+`table::tests::the_reconcile_removes_a_record_of_rm_whose_launcher_is_gone_with_its_tree`
+fails with the removal planted out (the answer keeps "gone" and "noted").
+`cargo test -p pod-supervise --all-features`: 52 passed. `cargo clippy -p
+pod-supervise --all-targets --all-features -- -D warnings`: clean. The
+README line of `table::reconcile` names the removal.
+
 # T-2272: `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3)
 
 **Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 3; author COLLABORATOR).
@@ -19640,7 +19654,7 @@ cargo test -p pod-supervise --all-features reconcile
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19660,6 +19674,19 @@ podvm keeps a bounded read of `/etc/passwd` beside `pod_core::files::passwd_home
 ```sh
 cargo test -p pod-core --all-features owner
 ```
+
+## Done
+
+2026-12-03, commits 4c36207c and f64b0011. `pod_core::files::entry_home(uid)`
+is public, with a doc line that names the bound of the read (the first 16
+MiB of `/etc/passwd`) and the order on macOS (the directory of the system,
+then the file). The test
+`the_home_of_an_owner_comes_from_the_user_database_of_the_host`
+(`crates/pod-core/tests/files.rs`) gives none for a uid with no entry, and
+root's home of the file; it does not compile on the code before.
+`cargo test -p pod-core --all-features`: 183 passed. `cargo clippy -p
+pod-core --all-targets --all-features -- -D warnings`: clean. The README
+line of `files` names `entry_home` and `passwd_home`.
 
 # T-2273: `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4)
 
@@ -19721,7 +19748,7 @@ and this record).
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19730,7 +19757,7 @@ and this record).
 ## Premise
 
 - Read: the ask; `crates/pod-enter/src/ns_binfmt.rs` (`pub(crate) fn apply(p: &Prepared)`).
-- Not read: the order of `ns_binfmt::apply`, the proc mount and the pivot in the child; the test named above.
+- Read: the order in the child (`ns_own::OwnSteps::run`): the registration after the private remount of `/`, then the root mount, `/tmp`, the optional mounts (the proc), the masks, the volumes and the pivot. The test named above runs a plan with no PID namespace: the kernel refuses a fresh proc there (the PID namespace of the host), the child binds the host's `/proc` recursively (`ns_proc_bind`), and that bind carries the mount of the instance on the host's path into the tree. With a PID namespace (`podvm run -d`) the tree gets a fresh proc, and no mount holds the instance after the pivot.
 
 ## Approach
 
@@ -19743,6 +19770,38 @@ and this record).
 cargo test -p pod-enter --all-features binfmt
 ```
 
+## Done
+
+2026-12-03. Commit `23dd9d78` (the fix, the test, the plant and the README)
+and the next commit (this record).
+
+- `crates/pod-enter/src/ns_binfmt.rs`: `NsQemu` (the registration and the
+  paths in the tree, built before the fork) and `hold`. After the optional
+  mounts and before the masks, the child mounts the instance of its user
+  namespace read-only (`nosuid`, `nodev`, `noexec`) on
+  `/proc/sys/fs/binfmt_misc` of the tree, and opens the registration file
+  through it. Where the bind of the host's `/proc` carried the instance
+  (`EBUSY`), the child remounts that mount read-only. A refused mount is
+  `NS_BINFMT_STEP` with `at` 5; a `/proc` of the tree that is not a proc is
+  `at` 6 (errno 0). The payload does not run in both cases.
+- `crates/pod-enter/src/ns_own.rs`: the call of `hold` after
+  `ns_optional::mount_each`.
+- `crates/pod-enter/tests/userns/binfmt.rs`: `through_the_rung` runs the
+  plan with no PID namespace and with one; the payload also finds the
+  registration file in its tree and cannot write `status` (read-only). Run
+  here as root and again as uid 65534 (Linux 6.18, a static busybox):
+  `cargo test -p pod-enter --all-features --test userns -- binfmt qemu`,
+  3 passed. With the plant, the leg with a PID namespace fails ("the
+  foreign program through the qemu of the plan, PID namespace true").
+- `crates/pod-enter/src/ns_binfmt/tests.rs`: the words of `at` 5 and 6.
+- Plant `enter-t2320-no-mount-of-the-instance-in-the-tree` (no call of
+  `hold`): caught with the test above, run here; its RUN is
+  `scripts/ci/userns-tests.sh`.
+- `crates/pod-enter/README.md`: the field `qemu` of `Plan` gives the mount
+  in the tree.
+- podvm removes the read-only bind of `/proc/sys/fs/binfmt_misc` of `fit`
+  (podvm@T-2219) when it takes the tag.
+
 # T-2321: `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2)
 
 **Source:** PodUtils/podvm#749 (COORD-302 of podvm, ask 2, podvm@T-2219; author COLLABORATOR).
@@ -19750,7 +19809,7 @@ cargo test -p pod-enter --all-features binfmt
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19759,7 +19818,7 @@ For a host root with a qemu and no `userns_ids`, the user namespace of the rung 
 ## Premise
 
 - Read: the ask; `crates/pod-hostprobe/src/sys/raw.rs` (`pub(super) fn shed_registered_fds()`); `crates/pod-enter/src/ns_lock/by_fork.rs` (`pub(super) fn enter(proc_self, maps, unshare)`).
-- Not read: the table of the registered descriptors and who clears it.
+- Read: the table `FORK_CLOSE` of `crates/pod-hostprobe/src/sys/raw.rs`. `close_in_children` fills a slot, `stop_closing_in_children` clears it in the caller, and the shed of a child cleared no slot. No caller of `clone_fork` gives `CLONE_VM`, so the slots of a child are its own copy.
 
 ## Approach
 
@@ -19772,6 +19831,29 @@ For a host root with a qemu and no `userns_ids`, the user namespace of the rung 
 cargo test -p pod-hostprobe --all-features clone_fork
 cargo test -p pod-enter --all-features ns_lock
 ```
+
+## Done
+
+2026-12-03. Commits `aa34c6d9` (the fix, the test, the plant and the
+README), `81ac5354` (the test in a file of its own: `sys/tests.rs` had
+more than 500 lines) and the next commit (this record).
+
+- `crates/pod-hostprobe/src/sys/raw.rs`: `shed_registered_fds` swaps each
+  slot to -1 and closes the number that it held. A second `clone_fork` of a
+  child closes no number that the child used again.
+- `crates/pod-hostprobe/src/sys/tests/shed.rs`:
+  `sys::tests::shed::a_second_clone_fork_keeps_a_descriptor_that_the_child_reused`
+  registers a pipe end, forks, gives the number a new file in the child
+  (`dup3`), forks again and reads the number in the grandchild. On the old
+  code it fails ("the second fork closed the fd that the child reused at
+  the registered number (exit 1)"). `cargo test -p pod-hostprobe
+  --all-features --lib -- sys::tests::`: 22 passed.
+- Plant `hostprobe-t2321-shed-keeps-the-slots` (the load of the old code):
+  caught, run here.
+- `crates/pod-hostprobe/README.md`: the row `sys` gives the clear of the
+  slots.
+- podvm removes the step of `fit` (podvm@T-2219) for the writer of
+  `ns_lock::by_fork` when it takes the tag.
 
 # T-2322: `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1)
 
@@ -19906,4 +19988,152 @@ the README and the plant) and the next commit (this record).
 
 ```sh
 cargo test -p pod-enter --all-features caps
+```
+
+# T-2276: `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753)
+
+**Source:** PodUtils/podvm#753 (COORD-306 of podvm; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_guest::ext4::tree::Tree::walk` copies the `security.capability` of each file of the tree unchanged. A tree that a user namespace extracted (uid 1000) holds the v3 form, with a root id of the host uid of the namespace's root (1000). The guest kernel takes a v3 value only where its root id is 0 in the namespace of the guest, so it ignores the capability: `ping` as a user in the guest fails with "socket: Operation not permitted", and `debugfs` shows v3 with the root id `e8030000` (podvm experiment 507).
+
+## Premise
+
+- Read: the ask; `crates/pod-guest/src/ext4/tree.rs` (the walk reads `security.capability`, `user.*` and the POSIX ACLs of the tree).
+- Not read: the parse of a `vfs_ns_cap_data` value in other crates (search with `codegraph.py similar capability`).
+
+## Approach
+
+1. The walk reads a `security.capability` value of the tree: a v3 value (magic `0x03000000`, 24 bytes) becomes v2 (magic `0x02000000`, 20 bytes) with the same flags and sets and no root id; a v2 value stays; a value that is not v1, v2 or v3 is refused with its path. A value that the caller gives (the sidecar of the image) stays byte for byte.
+2. Tests: a tree with a v3 value of root id 1000 and a v2 value gives v2 for both on the disk; a value of the caller stays byte for byte; a hard link gets the value of its first name. A plant that copies the v3 value.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features capability
+```
+
+# T-2277: `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1)
+
+**Source:** PodUtils/podvm#754 (COORD-307 of podvm, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The parent of `pod-enter` writes the map of the user namespace of the rung as one line (`0 UID 1`). podvm maps the subordinate range of the caller in its own user namespace (podvm T-1911), but three runs keep the map of one id, because `pod-enter` cannot give them the range (podvm T-2220). podvm has its own reader of `/etc/subuid` and `/etc/subgid` (`PodUtils/podvm:crates/podvm/src/userns/range.rs`).
+
+## Premise
+
+- Read: the ask.
+- Not read: where the parent of `pod-enter` writes `uid_map` and `gid_map`; a reader of `/etc/subuid` in a crate of podcrates (search with `codegraph.py similar subuid newuidmap`).
+
+## Approach
+
+1. `pod-hostprobe`: a reader of `/etc/subuid` and `/etc/subgid` that finds the line of the caller by name or by uid. It ignores comment lines, and it refuses safely input that is not UTF-8, a line that does not parse, and a start plus count that overflows. A lookup of `newuidmap` and `newgidmap` in `PATH`, then `/usr/bin`, `/usr/sbin`, `/bin` and `/sbin` when `PATH` is empty.
+2. `pod-enter`: the parent writes the map with `newuidmap` and `newgidmap`: `0 UID 1` and `1 START COUNT`. When a tool, the file or the line is missing, or a tool fails, the map stays one line, and the entry gives one line of the cause.
+3. Tests: the reader on a table of lines (a name, a uid, a comment, bytes that are not UTF-8, an overflow, no line); the map of the rung as uid 1000 with a range shows `1 START COUNT` in `/proc/self/uid_map` (where the host has the tools); with no tool the map is one line and the cause line names the tool. A plant that ignores the range.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features subid
+cargo test -p pod-enter --all-features subid
+```
+
+# T-2278: `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2)
+
+**Source:** PodUtils/podvm#754 (COORD-307 of podvm, ask 2; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Where the user namespace of the caller already maps the ids of `Plan::userns_ids`, the child still makes a nested user namespace of one id (`<uid> 0 1`). A static payload with the `USER` of its image then owns each file of root in the tree. podvm drops the ids itself in its interposer at load.
+
+## Premise
+
+- Read: the ask.
+- Not read: where the child makes the nested namespace of `Plan::userns_ids`.
+
+## Approach
+
+1. The child reads its own `uid_map` and `gid_map`. When each id of `Plan::userns_ids` (the uid, the gid and the extra groups) is mapped there, the child calls `setgroups`, `setresgid` and `setresuid` before `execve` and makes no nested namespace. Else it keeps the nested namespace of today.
+2. Tests: in a namespace that maps 0 to 65535, a payload with uid 1001 has kernel uid 1001 and cannot write a file of root; in a namespace of one id, the nested namespace is made as today. A plant that always makes the nested namespace.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features userns_ids
+```
+
+# T-2348: `pod-guest`: an RDP readiness check (an X.224 Connection Request and its Confirm, with a deadline) (PodUtils/podvm#755, ask 1)
+
+**Source:** PodUtils/podvm#755 (COORD-308 of podvm, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Each project that starts a Windows guest must know when RDP is ready. podvm has its own check (`PodUtils/podvm:crates/podvm-windows/src/rdp.rs`, `podvm windows rdp NAME`): it sends an X.224 Connection Request to a TCP port and waits for the Connection Confirm, with a deadline. No crate of podcrates has one.
+
+## Premise
+
+- Read: the ask.
+- Not read: podvm's `rdp.rs`; the readiness checks that `pod-guest` already has (search with `codegraph.py similar ready probe guest port`).
+
+## Approach
+
+1. `pod_guest::rdp::ready(addr, deadline)`: a TCP connect, one TPKT with an X.224 Connection Request (an RDP Negotiation Request for the standard protocols), then the read of one TPKT with a Connection Confirm or a Negotiation Failure, before the deadline. The result is `Ready`, `Refused(code)` (a Negotiation Failure), or an error with its stage (connect, write, read, parse, time).
+2. Tests against a stand-in on the loopback: a confirm, a negotiation failure, a peer that closes, a peer that is silent past the deadline, a reply that is not TPKT. A plant that takes any reply as ready.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features rdp
+```
+
+# T-2349: `pod-guest`: `plan` gives the TCG lines (`tb-size`, the RAM floor) to a Windows guest, and passes `-vnc` only where the emulator lists it (PodUtils/podvm#755, ask 2)
+
+**Source:** PodUtils/podvm#755 (COORD-308 of podvm, ask 2 and its note; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_guest::plan` applies the TCG translation-block size and the RAM floor of each architecture to Linux guests only. podvm's Windows lane (podvm T-2121) wants the same lines for a Windows guest. The static QEMU 11.1.3 of static-pkgs has no VNC; podvm passes `-vnc` only where `-help` of the emulator lists it (`windows::plan::has_vnc`).
+
+## Premise
+
+- Read: the ask.
+- Not read: where `plan` chooses the TCG lines by the kind of guest; whether `plan` passes `-vnc`.
+
+## Approach
+
+1. The plan of a Windows guest under TCG takes the same `tb-size` and RAM floor as a Linux guest of the same architecture.
+2. Where `plan` adds `-vnc`, it adds it only when the `-help` of the emulator lists `-vnc`; else it gives one line of the cause.
+3. Tests: the argv of a Windows guest under TCG holds `tb-size` and the RAM floor; under KVM it does not; with a help text with no `-vnc`, no `-vnc`. A plant that keeps the TCG lines for Linux only.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features windows
 ```

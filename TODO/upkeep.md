@@ -3420,6 +3420,12 @@ cargo test -p pod-iroh --all-features --test road --test share --test tickets
 
 - 2026-12-03, commit 45c0dd1, partial: the measure of the ruling "Emulated nightly jobs" (step 2 of T-978) is a row of the job `cross` of `nightly.yml`: `cross (riscv64gc-unknown-linux-musl, pod-iroh with the dependencies at opt-level 2)` builds the tests of `pod-iroh` with `--config 'profile.dev.package."*".opt-level=2'` and runs them; a shard of riscv64 runs the same binaries at opt-level 0. The next nightly gives the seconds and the results of `road.rs` and `share.rs` in both builds; then step 2 of T-978 keeps or drops the change. The last runs: on riscv64 `road.rs` failed in 46135405563 (87 s), 46411305575 (222 s) and 46725371411 (245 s), and `share.rs` in 46135405563 and 46725371411 (308 s, `Elapsed` at `share.rs:155`); on powerpc64le `share.rs` failed in 47004040054 (306 s, "each session's bytes within the limit: Elapsed" at `share.rs:155`). No skip.
 
+2026-12-04, seen: `nightly.yml` run 47257594401 at `2f93a0ac` (triage of T-2372).
+- `cross (riscv64gc-unknown-linux-musl, 2 of 4)` (job 144788723965): `pod-iroh` `road.rs` ("early eof" at `road.rs:47`, a broken pipe of the writer at `road.rs:43`); `pod-link` `dns_doh.rs:70` in `a_link_over_dns_over_https_through_a_proxy_carries_streams` and `a_resolver_that_picks_http2_shares_the_connection` (4 and 13 connections over HTTP/2, where 1 is due; 13.2 s and 16.3 s for the dial, as in the run 45603454952); `pod-session` `a_session_moves_before_each_cap` (`session_move.rs:199`: "no loss, no failed move: [Lost { why: \"the link ended with no word from the far end\" }, ...]", a new form: a time of silence of the link under the emulator, not the cap).
+- `cross (riscv64gc-unknown-linux-musl, 3 of 4)` (job 144788724132): `pod-iroh` `share.rs` ("early eof" at `share.rs:52`, 106 s).
+- `cross (loongarch64-unknown-linux-musl)` (job 144788724001) and `cross (powerpc64le-unknown-linux-musl, 2 of 2)` (job 144788724249): `pod-iroh` `road.rs` (`Elapsed` at the bound, `road.rs:94`, 311 s and 312 s).
+- The other failed jobs of the run (Windows and macOS) are T-2372.
+
 # T-917: The copies of product code that `codegraph.py dups` finds: one place for each
 
 **Source:** the first run of `python3 -I scripts/codegraph.py dups` (the ruling "Shared code").
@@ -8548,7 +8554,7 @@ python3 -I scripts/check-api-fields.py --self-test
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8581,6 +8587,14 @@ Ideas of the kit (an outside kit of 2026-12-02, its `benchmarks/`) to take: the 
 cargo test -p pod-trial --all-features
 python3 -I scripts/check-results.py --self-test
 ```
+
+## Done
+
+2026-12-04, commits `0fa0fe1a` and `e061026c` (branch `w-trial`). The crate `pod-trial`: the manifest (`pod-trial.manifest.v1`), the records (`pod-trial.command.v1`, `pod-trial.trial.v1`, `pod-trial.summary.v1`, no host name), the runner on Unix (the command record synced before the start, a process group for each process, the kill of the group at the time limit, the byte limit, the mark `POD_TRIAL_MARK` that finds a process that left its group by `setsid`, a pipe held open), the validator (`check`, 15 kinds of refusal) and the static binary `pod-trial run|check|man` (feature `cli`, its manual from `pod-manual`, `man/pod-trial.1`). The negative table `tests/forged.rs` refuses K1 to K7 (call C1250), H1 to H4, a failed setup, a leftover process and four faults of the binding of the files, each with its own kind and words; the plant `trial-metrics-not-parsed-again` fails it with "H2 ...: not refused" (the plant applied by hand to this tree; `plant-each.sh --apply` finds 0 stale). `scripts/check-results.py` binds a row that names `trial: MANIFEST DIR` to its evidence; its self-test has 16 cases. `pod-manual` takes `clap::flags_agree` and `clap::examples_parse`, which the tests of `pod-release`, `podlab` and `pod-trial` share. The binary is in the static job of `ci.yml` and in `check-probe.py`; the library is in both static probes. Calls C1250, C1251.
+
+`cargo test -p pod-trial --all-features`: 23 tests pass (lib 4, bin 8 with 1 ignored, cli 2, forged 3, runner 6). `python3 -I scripts/check-results.py --self-test`: 16 cases agree.
+
+2026-12-04, commit `641a2ac7` (branch `w-trial`, after the merge of `main`). The test `the_rules_of_the_manual_are_the_rules_of_the_parser` of the binary, as `podlab` and `pod-release` have: the one conflict of `man` is in the manual, and a `requires` added to the parser shows in the manual. `cargo clippy -p pod-trial --all-targets --all-features -- -D warnings`, `RUSTDOCFLAGS=-Dwarnings cargo doc -p pod-trial --no-deps` and `cargo fmt --all --check` pass. `sh scripts/plant-each.sh trial-metrics-not-parsed-again`: caught (exit 101). `sh scripts/agent/check.sh notest`: fmt, lint, doc, size, paths and codegraph (0 clones or twins) pass. Each source file of the crate has at most 323 lines. Not verified here: the static build of `pod-trial` on each target of `ci.yml`, and the runner on macOS (no `/proc`: the probe of the group alone).
 
 # T-2103: The post-quantum inventory and a check that fails on a new classical-only key exchange (GitHub #294)
 
@@ -8782,3 +8796,301 @@ The next `ci` run on `main`: the jobs `test` and `fuzz-test` pass in their limit
 ## Done
 
 2026-12-03, commit (this one). `ci.yml` has the job `fuzz-test` (limit 30 minutes) and the job `test` has a limit of 50 minutes; `all` needs `fuzz-test`. Test: `scripts/check-workflows.py` passes; the jobs `test` and `fuzz-test` of the `ci` run of this push.
+
+# T-2370: `upstream.yml` is red: the sources of `pod-core`, `pod-gotmpl`, `pod-guest` and `pod-services` changed in podssh and podvm
+
+**Source:** the scheduled run 47274674266 of `upstream.yml` at `8d47a4ce` (2026-12-04), job `sources`, step "Each source against its default branch".
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`scripts/check-sources.py` reports changes after the pin of five blocks:
+
+- `pod-core`, Azathothas/podssh at `1211750`: `cache/own.rs` removed;
+  `podssh-ws/src/names.rs` changed (`846f7f31`, `bc5c8e5f`: the take of
+  v0.88.0).
+- `pod-core`, PodUtils/podvm at `d643129`: `number.rs` changed (`8d647e2`:
+  the take of `pod_core::number`, COORD-270; `23d955a`).
+- `pod-gotmpl`, PodUtils/podvm at `2497a26`: the files of
+  PodUtils/podvm:crates/podvm/src/format changed or removed (`ab99609`: the take of
+  v0.88.0, COORD-272).
+- `pod-guest`, PodUtils/podvm at `846e733` and `f609146`: the files of the
+  ext4 writer changed or removed (`58a21c2`: the take of
+  `pod_guest::ext4`; `38311d0`); `incus/vm/qcow2.rs` changed (`aeae913`:
+  the take of `pod_guest::qcow2`; `a99eacb`).
+- `pod-services`, PodUtils/podvm at `7af63a0`: two scripts that hold
+  values changed (`f4a9934`, `560b920`, `ad28c6b`).
+
+## Premise
+
+- Read: the log of the job `sources` of 47274674266; each commit after
+  each pin, in local blobless clones of podssh, podvm and podnet.
+- `a99eacb` (PodUtils/podvm@T-1998) is before the take `aeae913`: it gives the
+  qcow2 writer a disk of parts (`Part`, `Disk`, `write_disk`), as the root
+  disk of an incus VM is a GPT around the file of its file system. podvm
+  kept the parts after its take and names them an ask to podcrates.
+- `bc5c8e5f` adds `NODE_NAME_RULE` to podssh, the words of the rule of
+  `check_node_name`, after the take.
+- The other commits are takes, or changes of a consumer after its take,
+  or changes of a script that change no value of `pod-services`.
+- Not measured: the blocks of the other crates with a clone; the job of
+  the next run gives them.
+
+## Approach
+
+As T-1658 and T-1960: a take of a tag of podcrates gets a `taken` line; a
+change that a consumer needs is ported with a test; a change of a script
+that changes no value moves the pin with the reason.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py --clone PodUtils/podvm=DIR --clone Azathothas/podssh=DIR --clone PodUtils/podssh=DIR --clone PodUtils/podnet=DIR pod-core pod-gotmpl pod-guest pod-services
+cargo test -p pod-guest --all-features --lib qcow2
+cargo test -p pod-core --all-features --lib names
+```
+
+## Done
+
+2026-12-04, commit: see `git log --grep T-2370` (branch `w-red`).
+
+- `pod-core`: podssh block: `taken 846f7f31` for `names.rs` and
+  `taken 92818532` for `cache/own.rs` (its T-820: the cache reads through
+  `pod_core::files`). Port: `pod_core::names::NODE_NAME_RULE`, the words
+  of the rule of `check_node_name` that podssh's `bc5c8e5f` added. Test:
+  `the_words_of_the_rule_agree_with_the_check`. podvm block: `taken
+  8d647e2`; `23d955a` after it adds a rule of podvm's own table.
+- `pod-gotmpl`: `taken ab99609`.
+- `pod-guest`: `taken 58a21c2` (the ext4 writer, both blocks). Port of
+  `a99eacb`: `qcow2::{Part, Disk, write_disk}`, a disk of parts (bytes,
+  or the first bytes of a file, each at an offset, zeros elsewhere);
+  `Disk::new` refuses a part that is not on a cluster, that shares a
+  cluster with the part before it, or that ends past the disk (`Usage`).
+  `write` is `write_disk` of one part. The blob of `qcow2.rs` moves to
+  `9149826a` with `taken aeae913`. The GPT (`incus/vm/gpt.rs`) stays in
+  podvm. Test: `a_disk_of_parts_gives_back_each_part_and_zeros_elsewhere`.
+- `pod-services`: the block moves to `7d44b27` with no value changed.
+- `python3 -I scripts/check-sources.py` with local clones of podvm,
+  Azathothas/podssh, PodUtils/podssh and podnet on the four crates: 0
+  changes, exit 0. `cargo test -p pod-guest --all-features --lib qcow2`: 4
+  passed. `cargo test -p pod-core --all-features --lib names`: 10 passed.
+  Clippy with `-D warnings` and `cargo doc` with `-Dwarnings`: clean.
+- Not measured: the other blocks with a clone (the next scheduled run).
+
+
+# T-2372: The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux
+
+**Source:** `nightly.yml` run 47257594401 at `2f93a0ac` (schedule, 2026-12-04), the jobs `test (windows-2025)` (144788723640), `test (windows-11-arm)` (144788723725), `test (macos-15)` (144788723769) and `test (macos-15-intel)` (144788723694), step "Test".
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+On Windows:
+
+- `pod-release` `tool::tests::a_changed_member_in_the_store_is_fetched_again`
+  (`tool/tests.rs:198`) looks for "/tool has SHA-256 ", and
+  `tool::tests::each_failure_is_one_true_line` (`tool/tests.rs:263`) for
+  "/file/demo: ". Windows parts the names of a path with `\`.
+- `pod-unit` `a_caller_with_no_privilege_is_refused_before_any_write`
+  (`tests/install_system.rs:116`) looks for "run it as root", and
+  `the_root_check_and_the_probes_name_only_this_platform`
+  (`tests/install_system.rs:342`) for "Windows". Since T-1971 the words
+  on Windows are "run it as an administrator".
+- `pod-relay` `a_pair_file_that_cannot_be_used_holds_its_path_apart`
+  (`tests/pair.rs:258`) compares with "No such file or directory";
+  Windows says "The system cannot find the file specified." (the class of
+  T-1600).
+
+On macOS, `pod-derp` `a_proxy_that_refuses_ends_the_search_after_one_probe`
+(`tests/derp_home.rs:51`) holds a proxy port with a bound socket that does
+not listen. macOS drops the SYN with no reset (T-936), so the probe meets
+its time limit, the cause is not of the proxy, and the search tries a
+second server.
+
+The code under test is correct in each case.
+
+## Premise
+
+- Read: the logs of the four jobs.
+- `pod_testkit::os::MISSING` (T-1600) and `pod_testkit::refused`
+  (T-936) give the words and the refused port of each platform.
+- `pod-proxy`'s `tests/closed/mod.rs` and `pod-warp`'s
+  `tests/common/mod.rs` (`dead`) are copies of `pod_testkit::refused` that
+  give port 1 on macOS.
+- Not run here: the tests on Windows and macOS (CI runs them).
+
+## Approach
+
+Each test takes the path, the words or the port of this platform: the
+`display()` of the path, `pod_testkit::os::MISSING`, the remedy of
+`cfg!(windows)`, `pod_testkit::refused::refused()`. The two copies of the
+refused port use `pod_testkit::refused` too.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features --lib tool::
+cargo test -p pod-unit --all-features --test install_system
+cargo test -p pod-relay --all-features --test pair
+cargo test -p pod-derp --all-features --test derp_home
+cargo clippy -p pod-release -p pod-unit -p pod-relay -p pod-derp --tests --target x86_64-pc-windows-gnu -- -D warnings
+```
+The jobs `test (windows-2025)`, `test (windows-11-arm)`, `test (macos-15)`
+and `test (macos-15-intel)` of the next `nightly.yml` run pass these
+binaries.
+
+## Done
+
+2026-12-04, commit: see `git log --grep T-2372` (branch `w-red`).
+`tool::tests::a_changed_member_in_the_store_is_fetched_again` and
+`tool::tests::each_failure_is_one_true_line` take the `display()` of the
+path; `a_caller_with_no_privilege_is_refused_before_any_write` and
+`the_root_check_and_the_probes_name_only_this_platform` take the remedy of
+`cfg!(windows)`; `a_pair_file_that_cannot_be_used_holds_its_path_apart`
+takes `pod_testkit::os::MISSING`;
+`a_proxy_that_refuses_ends_the_search_after_one_probe` takes
+`pod_testkit::refused::refused()`. The copies of the refused port in
+`crates/pod-proxy/tests/closed/mod.rs` and `crates/pod-warp/tests/common/mod.rs`
+use `pod_testkit::refused`. On Linux: `pod-release` `tool::` 12 passed,
+`pod-unit` `install_system` 10, `pod-relay` `pair` 13, `pod-derp`
+`derp_home` 3, `pod-warp` each test target passed, `pod-proxy`
+`blocking_streamed`, `egress`, `dial`, `fetch`, `http_proxy` and `get` 52. Clippy with `-D warnings` on the ten crates: clean. Not run here:
+the Windows and macOS builds and tests (no target of Windows on this host;
+the next `nightly.yml` run is the proof).
+
+
+# T-2373: `plants.yml` misses four plants that `plant-each.sh` catches here
+
+**Source:** `plants.yml` run 47272552422 at `d1accb3e` (push, 2026-12-04), the jobs `plants (shard 2 of 8)` (144838402970), `plants (shard 3 of 8)` (144838403231) and `plants (shard 6 of 8)` (144838403052); and run 47106758244 at `421fc72b` (push, 2026-12-03), job `plants (shard 0 of 8)` (144254503157).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`plant-each.sh` reports MISSED for:
+
+- `enter-join-mnt-by-the-pidfd` (T-2270), exit 1: the test of the plant
+  failed (libtest's summary names
+  `a_join_by_a_descriptor_of_the_mount_namespace_after_the_user_namespace`
+  under `failures:`), but the line `test NAME ... FAILED` is not whole.
+  The tests run with `--nocapture`: the text of another test comes after
+  `test NAME ... `, and `FAILED` is on a later line.
+- `turn-coturn-redirect-not-followed` (T-381), exit 1: the output shows
+  only the end of coturn's log. `turn-tests.sh` runs the tests in parallel
+  with `--nocapture` too.
+- `enter-volume-through-a-link` (T-738), exit 1: EXPECT is one result,
+  `Ok(3)` (a bind through the link). The output shows only its last 15
+  lines, which hold no cause.
+- `egress-vless-open-wait-none` (T-1528), exit 0 in both runs: the test
+  passed with the plant. The stand-in that refuses the ID closes the
+  session at once; the close can come before the first read of the
+  answer, and a read with a wait of zero still sees it.
+
+## Premise
+
+- Read: the logs of the four jobs; `scripts/plant-each.sh`; the four
+  plants; `crates/pod-egress/src/vless/mod.rs` (`answer_wait`, `open`) and
+  `crates/pod-egress/src/standin/vless.rs` (`serve_ws`).
+- `tokio::time::timeout` polls its future before its deadline, so a wait
+  of zero reads a close that is already there.
+- Not measured: the output of the failed runs of
+  `enter-volume-through-a-link` and `turn-coturn-redirect-not-followed`
+  on the runner (`plant-each.sh` printed the last 15 lines only, and the
+  run has no artifact).
+
+## Approach
+
+1. `plant-each.sh`: for an EXPECT of the form `test PATH \.\.\. FAILED`,
+   the line `    PATH` of libtest's summary is a match too. A MISSED plant
+   shows each line with a panic, a failed test or an error first, then
+   the end of the output.
+2. `enter-volume-through-a-link`: EXPECT takes each result of the failed
+   assertion (`Ok` or `Err`).
+3. `egress-vless-open-wait-none`: the test checks that the open of the
+   silent target took the floor of the wait (`OPEN_WAIT_FLOOR`), which a
+   wait of zero does not take; EXPECT takes this line too.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh --apply
+sh scripts/plant-each.sh egress-vless-open-wait-none
+cargo test -p pod-egress --all-features --test vless -- a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_target_soon
+```
+The next run of `plants.yml` catches the four plants, or shows the cause
+of a miss.
+
+## Done
+
+2026-12-04, commit: see `git log --grep T-2373` (branch `w-red`).
+`scripts/plant-each.sh`: `shows_expect` takes the line `    PATH` of
+libtest's summary for an EXPECT `test PATH \.\.\. FAILED` (call C1240);
+a MISSED plant shows each panic, failed test and error before the last 15
+lines. On the tail of the CI log of `enter-join-mnt-by-the-pidfd` the new
+match is a catch, and a control EXPECT of another test is not.
+`enter-volume-through-a-link`: EXPECT `the run with a volume through a
+link: (Ok|Err)`. `egress-vless-open-wait-none`: the test
+`a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_target_soon`
+checks `took >= OPEN_WAIT_FLOOR`; `sh scripts/plant-each.sh
+egress-vless-open-wait-none`: caught (exit 101). `cargo test -p pod-egress
+--all-features --test vless`: 13 passed. `sh scripts/plant-each.sh
+--apply`: 0 stale. Not measured: the cause of the misses of
+`enter-volume-through-a-link` and `turn-coturn-redirect-not-followed` on
+the runner, which the next `plants.yml` run shows.
+
+# T-2374: `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899)
+
+**Source:** PodUtils/podnet#899 (COORD-176 of podnet; author COLLABORATOR). The same refusal here: `runs.py --once` gave `GET repos/PodUtils/podcrates/actions/runs: HTTP 403` at the start of the session of 2026-12-04, and `gh api` of the same path passed.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The two watchers read the GitHub API only through
+`forge.web.pkgforge.dev/github` (`watch.read`). When the mirror refuses
+each read (HTTP 403, 429 or 5xx after `TRIES`), `runs.py` reports no run
+and `watch.py` reports no issue. A session then sees no red run and no
+new ask, and its log shows only one line of failure for each poll.
+
+## Premise
+
+- Read: the ask; `scripts/agent/watch.py` (`read`, `MIRROR`, `TRIES`);
+  `scripts/agent/runs.py` (`get`).
+- `gh api PATH` reads the same path with the token of the session, when
+  `gh` is on `PATH` and has a token. The output of `gh api` is the JSON
+  of the answer; its exit code is not zero on an HTTP error.
+
+## Approach
+
+1. One fallback in `watch.read`: when the mirror refuses a read after its
+   tries, read the same path once with `gh api` (no shell; a time limit),
+   when `gh` is on `PATH`. Print one line that names the path that gave
+   the answer (`via gh api`). `runs.get` uses the same fallback before its
+   own failure line.
+2. When each path fails, print one line with the two causes, and go on at
+   the next poll.
+3. One table-driven self-test of each watcher: the mirror answers; the
+   mirror refuses and `gh` answers; each refuses; no `gh` on the host. The
+   runner of `gh` is a parameter, so the test runs no process.
+4. Answer PodUtils/podnet#899 in the hand-off of the next release.
+
+## Prove
+
+```sh
+python3 -I scripts/agent/watch.py --self-test
+python3 -I scripts/agent/runs.py --self-test
+```

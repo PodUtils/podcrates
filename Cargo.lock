@@ -5581,6 +5581,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "pod-trial"
+version = "0.89.0"
+dependencies = [
+ "clap",
+ "libc",
+ "pod-core",
+ "pod-manual",
+ "rand 0.10.4",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+]
+
+[[package]]
 name = "pod-turn"
 version = "0.89.0"
 dependencies = [
@@ -7444,6 +7459,7 @@ dependencies = [
  "pod-tor",
  "pod-tpm",
  "pod-transit",
+ "pod-trial",
  "pod-turn",
  "pod-udf",
  "pod-warp",
@@ -7469,6 +7485,7 @@ dependencies = [
  "pod-natprobe",
  "pod-tls",
  "pod-tpm",
+ "pod-trial",
  "pod-turn",
  "pod-udf",
  "pod-unit",
