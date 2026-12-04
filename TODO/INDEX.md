@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1340 entries: 220 open, 35 partial, 9 blocked, 1076 done.**
+**1340 entries: 218 open, 35 partial, 9 blocked, 1078 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 301 | 324 |
-| P2 | 99 | 11 | 6 | 570 | 686 |
+| P2 | 97 | 11 | 6 | 572 | 686 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 220 | 35 | 9 | 1076 | 1340 |
+| **All** | 218 | 35 | 9 | 1078 | 1340 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1379,8 +1379,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2345](transport.md) | P2 | S | M1 | defect | open | `pod-dns`: `without_address` puts its placeholder inside a quoted name of the TLS library (PodUtils/podssh#389, ask 2) |
 | [T-2346](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3) |
 | [T-2347](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4) |
-| [T-2348](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: an RDP readiness check (an X.224 Connection Request and its Confirm, with a deadline) (PodUtils/podvm#755, ask 1) |
-| [T-2349](podvm.md) | P2 | S | M6 | feature | open | `pod-guest`: `plan` gives the TCG lines (`tb-size`, the RAM floor) to a Windows guest, and passes `-vnc` only where the emulator lists it (PodUtils/podvm#755, ask 2) |
+| [T-2348](podvm.md) | P2 | S | M6 | feature | done | `pod-guest`: an RDP readiness check (an X.224 Connection Request and its Confirm, with a deadline) (PodUtils/podvm#755, ask 1) |
+| [T-2349](podvm.md) | P2 | S | M6 | feature | done | `pod-guest`: `plan` gives the TCG lines (`tb-size`, the RAM floor) to a Windows guest, and passes `-vnc` only where the emulator lists it (PodUtils/podvm#755, ask 2) |
 | [T-2370](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` is red: the sources of `pod-core`, `pod-gotmpl`, `pod-guest` and `pod-services` changed in podssh and podvm |
 | [T-2371](relay.md) | P2 | S | M2 | defect | done | `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`) |
 | [T-2372](upkeep.md) | P1 | S | M5 | defect | done | The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux |
