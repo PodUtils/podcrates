@@ -19563,7 +19563,7 @@ cargo test -p pod-enter --all-features ns_join
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19585,6 +19585,20 @@ A record of a run with `--rm` whose owner was killed with SIGKILL stays in the t
 cargo test -p pod-supervise --all-features reconcile
 ```
 
+## Done
+
+2026-12-03, commits ba8c44e9 and f64b0011 (call C1211). `reconcile` removes
+each record of `--rm` whose launcher is gone: the one that it marks `Dead`,
+and the one whose end the launcher left in a side file. The table is written
+without the record, then the directory of the record goes, as at the end of
+a run of `--rm`. A store that refuses the write keeps the record and its
+directory. The test
+`table::tests::the_reconcile_removes_a_record_of_rm_whose_launcher_is_gone_with_its_tree`
+fails with the removal planted out (the answer keeps "gone" and "noted").
+`cargo test -p pod-supervise --all-features`: 52 passed. `cargo clippy -p
+pod-supervise --all-targets --all-features -- -D warnings`: clean. The
+README line of `table::reconcile` names the removal.
+
 # T-2272: `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3)
 
 **Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 3; author COLLABORATOR).
@@ -19592,7 +19606,7 @@ cargo test -p pod-supervise --all-features reconcile
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19612,6 +19626,19 @@ podvm keeps a bounded read of `/etc/passwd` beside `pod_core::files::passwd_home
 ```sh
 cargo test -p pod-core --all-features owner
 ```
+
+## Done
+
+2026-12-03, commits 4c36207c and f64b0011. `pod_core::files::entry_home(uid)`
+is public, with a doc line that names the bound of the read (the first 16
+MiB of `/etc/passwd`) and the order on macOS (the directory of the system,
+then the file). The test
+`the_home_of_an_owner_comes_from_the_user_database_of_the_host`
+(`crates/pod-core/tests/files.rs`) gives none for a uid with no entry, and
+root's home of the file; it does not compile on the code before.
+`cargo test -p pod-core --all-features`: 183 passed. `cargo clippy -p
+pod-core --all-targets --all-features -- -D warnings`: clean. The README
+line of `files` names `entry_home` and `passwd_home`.
 
 # T-2273: `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4)
 
