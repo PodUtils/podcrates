@@ -3470,3 +3470,117 @@ cargo test -p pod-iroh --all-features datagram
 ## Start condition
 
 podssh's numbers with its own client and screen frames over `pod_iroh::lossy` give a p95 at 2 % loss longer than three round trips at a round trip of the field, or the owner asks for the datagrams.
+
+# T-2327: `pod-proxy`, `pod-egress`: a failure of `Dial::dial` from a `DialError` has the text "opening the connection" alone, so a consumer that shows the text loses the words of the dial (PodUtils/podnet#883, ask 1)
+
+**Source:** PodUtils/podnet#883 (COORD-170 of podnet, ask 1; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The text of `Failure::from(DialError)` is "opening the connection", and the `DialError` is its cause (call C1062). A consumer that shows the text of the failure, not `chain()`, loses the words of the dial: podnet lost the 407 of a proxy in its test `networks::via_tests::https_proxy_dialer_through_a_test_ca`, and adds `podnet_core::network::with_dial_words` as a stopgap.
+
+## Premise
+
+- Read: the ask; call C1062 in `docs/decisions.md`; the Done section of the entry of C1062 in `TODO/adapters.md` ("the dial half").
+- Not read: each place of `pod-egress` that makes a `Failure` from a `DialError`.
+
+## Approach
+
+1. Choose one rule and record it as a call: the text of the failure keeps the words of the dial ("opening the connection: WORDS"), with `Failure::said` (T-1972) so that `chain()` does not name the cause twice; or the README of `pod-core` says that a consumer shows `chain()`.
+2. A test of a 407 of a proxy through `Dial::dial` that reads the text that a consumer shows. A plant that drops the words.
+
+## Prove
+
+```sh
+cargo test -p pod-proxy --all-features dial
+cargo test -p pod-egress --all-features via
+```
+
+# T-2328: `pod-derp`: `far::home` records a miss with `why.to_string()`, so the cause of a miss is lost (PodUtils/podnet#883, ask 2)
+
+**Source:** PodUtils/podnet#883 (COORD-170 of podnet, ask 2; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_derp::far::home` records the miss of a server with `why.to_string()`. The text of a `Failure` names its stage, not its cause, so the record of a miss loses why it failed.
+
+## Premise
+
+- Read: the ask; `crates/pod-derp/src/far.rs` (`pub async fn home<P, F, E>(`).
+
+## Approach
+
+1. Record a miss with `why.chain()` (or the chain of its error type).
+2. A test: a miss whose cause is a refused connection names that cause in the record. A plant that records `to_string()`.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features far
+```
+
+# T-2341: `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885)
+
+**Source:** PodUtils/podnet#885 (COORD-172 of podnet, podnet@T-734, PodUtils/podnet#874; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`ConnectError::Config(String)` holds a TLS configuration that does not load (a roots file: `CA bundle PATH: Permission denied`) in the same variant as a fault of a request (a header with a line break, a bad server name), and the typed `pod_tls::Error` is lost. A consumer cannot name the file and give exit 78 with no match of the text. podnet has the stopgap `trust::roots_fault`.
+
+## Premise
+
+- Read: the ask; `crates/pod-ws/src/error.rs` and `crates/pod-ws/src/client.rs` (each has `Config(String)`).
+
+## Approach
+
+1. Keep the TLS cause typed: a variant `ConnectError::Roots(pod_tls::Error)` (or a source on `Config`), with its stage and class (`Config`, exit 78).
+2. A test with a roots file that cannot be read: the error is the new variant and names the file. A plant that makes it `Config(String)`.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+```
+
+# T-2342: `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886)
+
+**Source:** PodUtils/podnet#886 (COORD-173 of podnet, podnet@T-735, PodUtils/podnet#875; author COLLABORATOR).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_warp::forward::Listen::parse` is the general listen reader of `podnet-netns` (`ProxyListen`); it has nothing of WARP.
+
+## Premise
+
+- Read: the ask; `crates/pod-warp/src/forward.rs` (`impl Listen`, `pub fn parse(value: &str) -> Result<Listen, Failure>`).
+
+## Approach
+
+1. Move `Listen` and its parse to `pod-proxy` (or `pod-core`, when it needs no type of `pod-proxy`), with its tests; `pod-warp` re-exports it.
+2. The README of both crates.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features forward
+```

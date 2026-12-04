@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1314 entries: 212 open, 35 partial, 9 blocked, 1058 done.**
+**1323 entries: 221 open, 35 partial, 9 blocked, 1058 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 14 | 12 | 0 | 294 | 320 |
-| P2 | 91 | 11 | 6 | 560 | 668 |
-| P3 | 107 | 12 | 3 | 202 | 324 |
-| **All** | 212 | 35 | 9 | 1058 | 1314 |
+| P2 | 96 | 11 | 6 | 560 | 673 |
+| P3 | 111 | 12 | 3 | 202 | 328 |
+| **All** | 221 | 35 | 9 | 1058 | 1323 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1361,3 +1361,12 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2322](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
 | [T-2323](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2) |
 | [T-2324](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3) |
+| [T-2325](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `tool::fetch` takes the bytes of an asset from a source of the caller before the URLs (PodUtils/podvm#752, ask 1) |
+| [T-2326](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2) |
+| [T-2327](roads.md) | P2 | S | M4 | defect | open | `pod-proxy`, `pod-egress`: a failure of `Dial::dial` from a `DialError` has the text "opening the connection" alone, so a consumer that shows the text loses the words of the dial (PodUtils/podnet#883, ask 1) |
+| [T-2328](roads.md) | P3 | S | M4 | defect | open | `pod-derp`: `far::home` records a miss with `why.to_string()`, so the cause of a miss is lost (PodUtils/podnet#883, ask 2) |
+| [T-2329](services.md) | P3 | S | M5 | feature | open | `pod-services`: a DoT endpoint (`tls`, port 853) of `cloudflare-dns` (PodUtils/podnet#883, ask 3) |
+| [T-2340](relay.md) | P2 | S | M2 | defect | open | `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884) |
+| [T-2341](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
+| [T-2342](roads.md) | P3 | S | M4 | chore | open | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
+| [T-2343](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887) |

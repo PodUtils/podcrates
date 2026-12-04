@@ -15283,3 +15283,32 @@ T-1694 gave `Channel::chunked(n)`, which sets the bytes of the application that 
 ```sh
 cargo test -p pod-e2e -p pod-relay --all-features
 ```
+
+# T-2340: `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884)
+
+**Source:** PodUtils/podnet#884 (COORD-171 of podnet, podnet@T-737, PodUtils/podnet#877; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Spool::open` calls `fs::create_dir_all`, so a reader (`entries`, `receive`, `check`) on a directory that does not exist makes it and sees an empty spool. podnet#877: `spool check ./typo` printed `ok: no fault`, exit 0. podnet has the stopgap `existing_spool` (`src/cli/cmd/offline/mod.rs`, podnet@T-737).
+
+## Premise
+
+- Read: the ask.
+- Not read: `Spool::open` in `crates/pod-offline/src/`.
+
+## Approach
+
+1. `Spool::existing(dir)`: a reader that makes nothing, with a typed error for a missing directory, a path that is not a directory, and a directory that cannot be read.
+2. Tests of the three errors and of a reader on a missing spool. A plant that makes the directory.
+
+## Prove
+
+```sh
+cargo test -p pod-offline --all-features spool
+```
