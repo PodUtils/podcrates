@@ -162,7 +162,11 @@ fn a_disk_of_parts_gives_back_each_part_and_zeros_elsewhere() {
     let tail = vec![0xbb; CLUSTER as usize];
     let disk = Disk::new(
         size,
-        vec![Part::Bytes(0, head.clone()), Part::File(CLUSTER, &fs, fs_bytes), Part::Bytes(size - CLUSTER, tail.clone())],
+        vec![
+            Part::Bytes(0, head.clone()),
+            Part::File(CLUSTER, &fs, fs_bytes),
+            Part::Bytes(size - CLUSTER, tail.clone()),
+        ],
     )
     .unwrap();
     assert_eq!(disk.size(), size);

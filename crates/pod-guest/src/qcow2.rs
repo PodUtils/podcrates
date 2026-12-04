@@ -255,7 +255,11 @@ impl<'a> Disk<'a> {
             if !p.at().is_multiple_of(CLUSTER) || p.at() / CLUSTER < free || !fits {
                 return Err(failure(
                     Class::Usage,
-                    format!("a part of {} bytes at {} of a disk of {size} bytes does not fit its clusters", p.len(), p.at()),
+                    format!(
+                        "a part of {} bytes at {} of a disk of {size} bytes does not fit its clusters",
+                        p.len(),
+                        p.at()
+                    ),
                 ));
             }
             free = p.end_cluster();
