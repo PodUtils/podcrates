@@ -530,6 +530,11 @@ fourth argument of the script names the list when it is elsewhere.
   as `wip/NAME` and names it in `docs/HANDOFF.md`. Never remove a
   worktree with work that is not committed. The next session merges the
   work and deletes the `wip/` branch.
+* Take a `wip/` branch by its remote ref: `git fetch -q origin wip/NAME`,
+  then `git worktree add -b NAME .claude/worktrees/NAME origin/wip/NAME`
+  (or `git merge origin/wip/NAME`). Do not use `FETCH_HEAD`: the
+  worktrees share one `.git`, so the fetch of a parallel agent can
+  replace `FETCH_HEAD` before the next command reads it.
 * A test that uses a Unix item (a Unix socket, a mode of a file, the
   unix carrier) needs `#[cfg(unix)]`, or the Windows jobs of the nightly
   do not build. `sh scripts/agent/check-windows.sh` checks the tests of
