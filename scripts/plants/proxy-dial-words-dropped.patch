@@ -1,0 +1,12 @@
+diff --git a/crates/pod-proxy/src/error.rs b/crates/pod-proxy/src/error.rs
+--- a/crates/pod-proxy/src/error.rs
++++ b/crates/pod-proxy/src/error.rs
+@@ -237,7 +237,7 @@ impl Eq for TypedCause {}
+ impl From<DialError> for Failure {
+     fn from(e: DialError) -> Failure {
+         let (stage, class) = e.stage_and_class();
+-        Failure::caused(stage, class, "opening the connection", e)
++        Failure::said(stage, class, "opening the connection", e)
+     }
+ }
+ 

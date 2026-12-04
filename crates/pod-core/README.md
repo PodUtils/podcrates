@@ -30,6 +30,21 @@ A crate of podcrates prints nothing and reads no variable: it takes a
 `Dial`, a `Resolve` and a `Report` from its caller, and returns a
 `Failure`.
 
+## The line of a failure
+
+* `Failure::text` is the step of one layer alone: "opening the
+  connection", "reading /etc/pod.toml". The words of the cause are not in
+  it.
+* A line for a person is `Failure::chain`: the text and the words of each
+  cause, each one time. A walk of the sources (`failure::joined`,
+  anyhow's `{:#}`) gives the same line for a failure that keeps this rule.
+* Do not show `text` alone. For example, a dial of `pod-proxy` that a proxy
+  refused with 407 has the text "opening the connection", and its chain
+  is "opening the connection: the proxy P refused CONNECT T: 407 ...".
+* A layer that says the words of its cause in its own text makes the
+  failure with `Failure::said`, so that `chain` does not name the cause
+  again.
+
 ## The head of HTTP/1.1
 
 `http1` is the one parser and writer of a head of HTTP/1.1 in podcrates. A reader of a crate reads bytes into a buffer and gives them to it; `pod_proxy::http` holds the readers on tokio (`read_request`, `read_request_within`, `read_head`, `read_head_in`, `read_head_exact`).
