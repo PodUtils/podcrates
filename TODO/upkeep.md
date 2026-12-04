@@ -8548,7 +8548,7 @@ python3 -I scripts/check-api-fields.py --self-test
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8581,6 +8581,12 @@ Ideas of the kit (an outside kit of 2026-12-02, its `benchmarks/`) to take: the 
 cargo test -p pod-trial --all-features
 python3 -I scripts/check-results.py --self-test
 ```
+
+## Done
+
+2026-12-04, commits `0fa0fe1a` and `e061026c` (branch `w-trial`). The crate `pod-trial`: the manifest (`pod-trial.manifest.v1`), the records (`pod-trial.command.v1`, `pod-trial.trial.v1`, `pod-trial.summary.v1`, no host name), the runner on Unix (the command record synced before the start, a process group for each process, the kill of the group at the time limit, the byte limit, the mark `POD_TRIAL_MARK` that finds a process that left its group by `setsid`, a pipe held open), the validator (`check`, 15 kinds of refusal) and the static binary `pod-trial run|check|man` (feature `cli`, its manual from `pod-manual`, `man/pod-trial.1`). The negative table `tests/forged.rs` refuses K1 to K7 (call C1250), H1 to H4, a failed setup, a leftover process and four faults of the binding of the files, each with its own kind and words; the plant `trial-metrics-not-parsed-again` fails it with "H2 ...: not refused" (the plant applied by hand to this tree; `plant-each.sh --apply` finds 0 stale). `scripts/check-results.py` binds a row that names `trial: MANIFEST DIR` to its evidence; its self-test has 16 cases. `pod-manual` takes `clap::flags_agree` and `clap::examples_parse`, which the tests of `pod-release`, `podlab` and `pod-trial` share. The binary is in the static job of `ci.yml` and in `check-probe.py`; the library is in both static probes. Calls C1250, C1251.
+
+`cargo test -p pod-trial --all-features`: 22 tests pass (lib 4, bin 7 with 1 ignored, cli 2, forged 3, runner 6). `python3 -I scripts/check-results.py --self-test`: 16 cases agree. Not verified here: the static build of `pod-trial` on each target of `ci.yml`, and the runner on macOS (no `/proc`: the probe of the group alone).
 
 # T-2103: The post-quantum inventory and a check that fails on a new classical-only key exchange (GitHub #294)
 
