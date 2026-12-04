@@ -1,0 +1,42 @@
+[package]
+name = "pod-trial"
+description = "One versioned trial record of a measurement, a runner that writes it (the argv before the start, a process group, a time limit, a byte limit, the leftover processes), and a validator that checks the evidence again against its manifest."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# The command line `pod-trial`: `run` and `check`. It needs the feature
+# `cli`, so that a consumer of the library links no clap.
+[[bin]]
+name = "pod-trial"
+path = "src/bin/pod-trial.rs"
+required-features = ["cli"]
+
+[features]
+# The binary `pod-trial`: clap, and its help and manual from pod-manual.
+cli = ["dep:clap", "dep:pod-manual", "pod-manual/clap"]
+
+[dependencies]
+pod-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+# The mark of the processes of one step, to find a process that left its
+# process group.
+rand = { workspace = true }
+clap = { workspace = true, optional = true }
+pod-manual = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+# The signal to a process group, and its probe.
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+
+# The binary pod-trial as a process: a run, a check, a forged file.
+[[test]]
+name = "cli"
+required-features = ["cli"]

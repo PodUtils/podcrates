@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pod_manual::check::{ParserFlag, assert_none, exit_codes, flags, generated, help, model, texts, variables};
+use pod_manual::check::{assert_none, exit_codes, generated, help, model, texts, variables};
 use pod_manual::{Manual, llms, roff, scan};
 
 fn manual() -> Manual {
@@ -37,12 +37,7 @@ fn each_text_of_the_manual_keeps_the_rules() {
 /// `--help` of each command itself, from the model.
 #[test]
 fn the_manual_agrees_with_the_parser() {
-    let parser = pod_manual::clap::parser(super::cli::command());
-    assert_none(flags(&manual(), |path: &[String]| {
-        let mut c = parser(path)?;
-        c.flags.push(ParserFlag { spellings: vec!["-h".into(), "--help".into()], takes_value: false });
-        Some(c)
-    }));
+    assert_none(pod_manual::clap::flags_agree(&manual(), super::cli::command()));
 }
 
 #[test]

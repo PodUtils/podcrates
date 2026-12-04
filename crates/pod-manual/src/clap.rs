@@ -2,11 +2,12 @@
 //! model, for a program whose parser is clap. [`read`] gives the commands,
 //! their arguments, flags and rules; the program adds its facts, topics and
 //! examples. [`parser`] gives the rows of the same tree for
-//! `check::flags`, so that a test proves the model and the parser agree.
+//! `check::flags`, so that a test proves the model and the parser agree;
+//! [`flags_agree`] and [`examples_parse`] are those tests.
 
 mod needs;
 
-use crate::check::{ParserCommand, ParserFlag};
+use crate::check::{Finding, ParserCommand, ParserFlag};
 use crate::model::{Arg, Command, Flag, Manual, Rule};
 
 fn text(s: Option<&::clap::builder::StyledStr>) -> String {
@@ -152,6 +153,27 @@ pub fn read(mut cmd: ::clap::Command) -> Manual {
         commands,
         ..Manual::default()
     }
+}
+
+/// The findings of `check::flags` between `manual` and the parser `cmd`.
+/// The binary answers `-h` and `--help` of each command itself, from the
+/// model, so each command of the parser takes them.
+pub fn flags_agree(manual: &Manual, cmd: ::clap::Command) -> Vec<Finding> {
+    let parser = parser(cmd);
+    crate::check::flags(manual, |path: &[String]| {
+        let mut c = parser(path)?;
+        c.flags.push(ParserFlag { spellings: vec!["-h".into(), "--help".into()], takes_value: false });
+        Some(c)
+    })
+}
+
+/// The findings of `check::examples`: each example of `manual` that the
+/// parser `cmd` refuses.
+pub fn examples_parse(manual: &Manual, cmd: ::clap::Command) -> Vec<Finding> {
+    crate::check::examples(manual, |args: &[String]| {
+        let argv = std::iter::once(manual.name.clone()).chain(args.iter().cloned());
+        cmd.clone().try_get_matches_from(argv).map(drop).map_err(|e| e.to_string())
+    })
 }
 
 /// The rows of the parser of `cmd`, for `check::flags`.

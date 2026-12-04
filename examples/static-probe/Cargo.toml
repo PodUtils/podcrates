@@ -37,6 +37,8 @@ pod-guest = { workspace = true }
 pod-gotmpl = { workspace = true }
 pod-gzip = { workspace = true }
 pod-harness = { workspace = true }
+# `cli` is out: the binary pod-trial has its own static build.
+pod-trial = { workspace = true }
 # `report`: the probe writes the report of an empty set and reads it back.
 pod-hostprobe = { workspace = true, features = ["report"] }
 # `fuzzing` is out: it is for the fuzz targets of fuzz/, and no consumer turns it on.
