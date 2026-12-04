@@ -1,5 +1,5 @@
 diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
-index f50a8189..0398e01e 100644
+index 56ab9144..9e44d5b0 100644
 --- a/crates/pod-enter/src/ns_user.rs
 +++ b/crates/pod-enter/src/ns_user.rs
 @@ -246,7 +246,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
@@ -14,7 +14,7 @@ index f50a8189..0398e01e 100644
 @@ -259,7 +259,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
              });
              let result = tried.unwrap_or_else(|why| {
-                 let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(&plan.names.product, &why));
+                 let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(plan.names.product, &why));
 -                mount.user = Some(Maps::of_caller_inside(ids));
 +                mount.user = Some(Maps::of_caller_inside((0, 0)));
                  spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err)
