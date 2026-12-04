@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1307 entries: 212 open, 35 partial, 9 blocked, 1051 done.**
+**1308 entries: 212 open, 35 partial, 9 blocked, 1052 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 12 | 12 | 0 | 294 | 318 |
-| P2 | 92 | 11 | 6 | 554 | 663 |
+| P1 | 11 | 12 | 0 | 295 | 318 |
+| P2 | 93 | 11 | 6 | 554 | 664 |
 | P3 | 108 | 12 | 3 | 201 | 324 |
-| **All** | 212 | 35 | 9 | 1051 | 1307 |
+| **All** | 212 | 35 | 9 | 1052 | 1308 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -250,7 +250,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-201](podvm.md) | P3 | M | M1 | feature | done | `pod-hold`: the veth wire of the netns hold when the namespace has no `/dev/net/tun` (PodUtils/podnet#446) |
 | [T-202](podvm.md) | P3 | S | M1 | measurement | done | `pod-supervise`: a payload that kills its launcher leaves a `Dead` record with no count of 0 (podrunner's T-063) |
 | [T-203](transport.md) | P3 | S | M1 | feature | done | `pod-services`: the TCP relay of ZeroTier (PodUtils/podssh#190) |
-| [T-204](relay.md) | P1 | S | M2 | defect | open | `pod-session`: `a_session_moves_while_both_ends_send_at_full_speed` lost its link one time in a run of the workspace's tests |
+| [T-204](relay.md) | P1 | S | M2 | defect | done | `pod-session`: `a_session_moves_while_both_ends_send_at_full_speed` lost its link one time in a run of the workspace's tests |
 | [T-205](podvm.md) | P2 | S | M1 | defect | done | `pod-supervise`, `pod-enter`: a payload outlives its launcher; no code sets `PR_SET_PDEATHSIG` |
 | [T-206](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the module set of a guest kernel from its modloop (PodUtils/podvm#260) |
 | [T-207](podvm.md) | P3 | L | M6 | feature | partial | `pod-netlab`: the network lab of podvm's guest (PodUtils/podvm#260, issue 178) |
@@ -1354,3 +1354,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2272](podvm.md) | P3 | S | M6 | feature | open | `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3) |
 | [T-2273](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
+| [T-2280](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load |
