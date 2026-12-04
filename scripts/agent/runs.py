@@ -27,8 +27,11 @@ not end), then exits. Exit 2 when no list of runs came. Exit 64 for a bad
 argument.
 
 The reads go through forge.web.pkgforge.dev/github (`watch.read`). A 429
-or a 503 waits for its `Retry-After`; a 502 waits with backoff; another
-failure is one line on stderr, and the poll goes on. Python's standard
+or a 503 waits for its `Retry-After`; a 502 waits with backoff. After a
+refusal (403, 429, 5xx, or no answer) the same path is read once with
+`gh api` (`ghread.py`), when `gh` is on PATH; one line on stderr names the
+path that answered, or gives both causes. Another failure is one line on
+stderr, and the poll goes on. Python's standard
 library only. Run it as a background process with a log, beside
 `watch.py`, and read the log.
 """
@@ -40,6 +43,7 @@ import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ghread  # noqa: E402
 import watch  # noqa: E402
 
 TRIES = 5
@@ -64,10 +68,10 @@ def wait_of(retry_after, default, now=None):
     return max(1, min(600, secs))
 
 
-def get(path, opener=None, sleep=time.sleep, err=None):
+def get(path, opener=None, sleep=time.sleep, err=None, gh=None, which=None):
     """The JSON of `path`, or None. 429 and 503 wait for `Retry-After`,
-    502 waits with backoff, each up to TRIES reads; another failure is one
-    line on stderr."""
+    502 waits with backoff, each up to TRIES reads. After a refusal of the
+    mirror, one read by `gh api`; each other failure is one line on stderr."""
     err = err or (lambda line: print(line, file=sys.stderr, flush=True))
     delay = 5
     for _ in range(TRIES):
@@ -78,12 +82,13 @@ def get(path, opener=None, sleep=time.sleep, err=None):
             sleep(wait_of(retry, delay))
         elif code == 502:
             sleep(delay)
+        elif code == 0 or code in watch.TRANSIENT:
+            return ghread.fallback("runs.py", path, why, err, gh, which)
         else:
             err(f"runs.py: GET {path.split('?')[0]}: {why}")
             return None
         delay = min(delay * 2, 300)
-    err(f"runs.py: GET {path.split('?')[0]}: {why} after {TRIES} reads")
-    return None
+    return ghread.fallback("runs.py", path, f"{why} after {TRIES} reads", err, gh, which)
 
 
 def options(argv):
@@ -152,7 +157,8 @@ def poll(opts, runs, seen, first, fetch, say):
         del seen[key]
 
 
-def main(argv, opener=None, sleep=time.sleep, clock=time.monotonic, say=None, err=None):
+def main(argv, opener=None, sleep=time.sleep, clock=time.monotonic, say=None, err=None, gh=None,
+         which=None):
     if argv == ["--self-test"]:
         return self_test()
     opts = options(argv)
@@ -163,7 +169,7 @@ def main(argv, opener=None, sleep=time.sleep, clock=time.monotonic, say=None, er
     repo, until = opts["repo"], opts["until"]
 
     def fetch(path):
-        return get(path, opener, sleep, err)
+        return get(path, opener, sleep, err, gh, which)
 
     if until is not None and len(until) == 40:
         path = f"repos/{repo}/actions/runs?head_sha={until}&per_page=50"
@@ -230,7 +236,7 @@ def self_test():
             return io.BytesIO(json.dumps(body if isinstance(body, dict) else {"workflow_runs": body}).encode())
         return opener, asked
 
-    def go(argv, lists, jobs=None, polls=None):
+    def go(argv, lists, jobs=None, polls=None, gh=None, which=lambda name: None):
         opener, asked = forge(lists, jobs)
         lines, errs, slept, now = [], [], [], [0.0]
 
@@ -241,7 +247,7 @@ def self_test():
                 raise StopIteration
 
         try:
-            code = main(argv, opener, sleep, lambda: now[0], lines.append, errs.append)
+            code = main(argv, opener, sleep, lambda: now[0], lines.append, errs.append, gh, which)
         except StopIteration:
             code = None
         return code, lines, errs, slept, asked
@@ -283,17 +289,46 @@ def self_test():
     code, _, errs, _, _ = go(["--once"], [(404, None)])
     check("--once: no list is exit 2, and one line on stderr", (code, errs),
           (2, ["runs.py: GET repos/PodUtils/podcrates/actions/runs: HTTP 404"]))
+    # The gh runner is a parameter: no test starts a process.
+    path = "repos/PodUtils/podcrates/actions/runs"
+    ran = []
+
+    def gh_ok(args):
+        ran.append(args)
+        return 0, json.dumps({"workflow_runs": [old]}), ""
+
+    def gh_bad(args):
+        ran.append(args)
+        return 1, "", "gh: HTTP 403 (forbidden)\nmore"
+
+    have = lambda name: "/bin/gh"  # noqa: E731
+    cases = [
+        ("the mirror answers", [[old]], gh_ok, have, 0, [], 0),
+        ("the mirror refuses and gh answers", [(403, None)], gh_ok, have, 0,
+         [f"runs.py: GET {path}: mirror HTTP 403; answered via gh api"], 1),
+        ("each path refuses", [(403, None)], gh_bad, have, 2,
+         [f"runs.py: GET {path}: HTTP 403; gh api: exit 1: gh: HTTP 403 (forbidden)"], 1),
+        ("no gh on the host", [(403, None)], gh_ok, lambda name: None, 2,
+         [f"runs.py: GET {path}: HTTP 403; gh api: gh is not on PATH"], 0),
+    ]
+    for name, lists, runner, finder, want, want_errs, want_ran in cases:
+        ran.clear()
+        code, _, errs, _, _ = go(["--once"], lists, gh=runner, which=finder)
+        check(f"gh fallback: {name}", (code, errs, len(ran)), (want, want_errs, want_ran))
+    ran.clear()
+    go(["--once"], [(403, None)], gh=gh_ok, which=have)
+    check("gh reads the same path", ran[0], ["api", f"{path}?branch=main&per_page=30"])
     code, _, errs, slept, _ = go(["--once"], [(429, "17"), (503, "3"), [old]])
     check("429 and 503 wait for Retry-After", (code, slept, errs), (0, [17, 3], []))
     code, _, errs, slept, _ = go(["--once"], [(502, None), (502, None), (502, None), [old]])
     check("502 waits with backoff", (code, slept), (0, [5, 10, 20]))
     _, _, errs, slept, _ = go(["--once"], [(502, None)])
     check("502 gives up after five reads with one line", (slept, errs),
-          ([5, 10, 20, 40, 80], ["runs.py: GET repos/PodUtils/podcrates/actions/runs: HTTP 502 after 5 reads"]))
+          ([5, 10, 20, 40, 80], ["runs.py: GET repos/PodUtils/podcrates/actions/runs: HTTP 502 after 5 reads; gh api: gh is not on PATH"]))
     code, lines, errs, _, _ = go(["--every", "20"], [(403, None), [new, old], [run(2, sha="1234567aaa"), old]],
                                  polls=3)
     check("another error is one line on stderr and the poll goes on", (errs, len(lines)),
-          (["runs.py: GET repos/PodUtils/podcrates/actions/runs: HTTP 403"], 2))
+          (["runs.py: GET repos/PodUtils/podcrates/actions/runs: HTTP 403; gh api: gh is not on PATH"], 2))
     check("a date in Retry-After", wait_of("Thu, 01 Jan 1970 00:01:00 GMT", 5, now=0), 60)
     check("a bad Retry-After takes the default", wait_of("soon", 5), 5)
     check("--every is at least 20 s", options(["--every", "5"])["every"], 20)

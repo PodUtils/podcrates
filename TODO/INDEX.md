@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1339 entries: 224 open, 35 partial, 9 blocked, 1071 done.**
+**1339 entries: 223 open, 35 partial, 9 blocked, 1072 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 12 | 12 | 0 | 300 | 324 |
+| P1 | 11 | 12 | 0 | 301 | 324 |
 | P2 | 102 | 11 | 6 | 566 | 685 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 224 | 35 | 9 | 1071 | 1339 |
+| **All** | 223 | 35 | 9 | 1072 | 1339 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1385,4 +1385,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2371](relay.md) | P2 | S | M2 | defect | done | `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`) |
 | [T-2372](upkeep.md) | P1 | S | M5 | defect | done | The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux |
 | [T-2373](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml` misses four plants that `plant-each.sh` catches here |
-| [T-2374](upkeep.md) | P1 | S | M5 | defect | open | `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899) |
+| [T-2374](upkeep.md) | P1 | S | M5 | defect | done | `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899) |
