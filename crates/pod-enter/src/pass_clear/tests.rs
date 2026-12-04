@@ -25,6 +25,7 @@ fn plan(pass: Vec<(i64, i64)>) -> Plan {
         read_only_root: false,
         qemu: None,
         pts: crate::PtsSource::New,
+        umask: None,
     }
 }
 

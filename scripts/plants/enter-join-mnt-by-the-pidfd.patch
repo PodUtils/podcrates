@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
+index de60e740..a8624fe0 100644
+--- a/crates/pod-enter/src/ns_join.rs
++++ b/crates/pod-enter/src/ns_join.rs
+@@ -133,7 +133,7 @@ impl Join {
+         }
+         // With a user namespace to join, one call: the kernel checks the
+         // owner of the mounts with the credentials from before it.
+-        let Some(mnt) = self.mnt.filter(|_| !self.user) else {
++        let Some(mnt) = self.mnt.filter(|_| false) else {
+             return sys::setns(self.pidfd, self.flags()).map(drop).map_err(|e| (self.step(), e));
+         };
+         sys::setns(mnt, sys::CLONE_NEWNS).map_err(|e| (NS_JOIN_MNT_STEP, e))?;

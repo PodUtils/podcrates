@@ -73,6 +73,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         read_only_root: false,
         qemu: None,
         pts: crate::PtsSource::New,
+        umask: None,
     }
 }
 
@@ -137,8 +138,10 @@ fn only_uid_0_of_a_user_namespace_takes_a_nested_one() {
 /// the ids; a plan with no ids takes none on each entry.
 #[test]
 fn a_join_and_the_entry_with_no_chroot_take_no_nested_namespace() {
-    let join =
-        NsEntry::Join(crate::ns_join::Join { pidfd: -1, overlay: false, user: false, pid: false, owner: None }, None);
+    let join = NsEntry::Join(
+        crate::ns_join::Join { pidfd: -1, overlay: false, user: false, pid: false, owner: None, mnt: None },
+        None,
+    );
     let p = plan(Some((1001, 1001)));
     assert!(nested_for(&p, Some(&join), false).unwrap().is_none());
     assert!(nested_for(&p, None, true).unwrap().is_none());
