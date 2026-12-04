@@ -11,7 +11,7 @@
 //! The holes of a sparse raw disk are passed over with `SEEK_DATA` and
 //! `SEEK_HOLE`, where the file system has them.
 //!
-//! [`write`] takes a raw disk of one file. [`write_disk`] takes a [`Disk`]
+//! [`write()`] takes a raw disk of one file. [`write_disk`] takes a [`Disk`]
 //! of parts: a partition table is bytes before and after the file of its
 //! file system (the root disk of an incus VM is a GPT, as incusd moves the
 //! second header of the GPT after it grows the volume).

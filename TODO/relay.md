@@ -15349,3 +15349,14 @@ input becomes the seed `refusal-empty-error` of `ntfy_message`.
 cargo test -p pod-wormhole --all-features --lib ntfy::wire
 cargo test --manifest-path fuzz/Cargo.toml --lib
 ```
+
+## Done
+
+2026-12-04, commit: see `git log --grep T-2371` (branch `w-red`).
+`ntfy::wire::refusal` gives "HTTP N: code C" for an empty `error` with a
+code. Test: `a_refusal_says_the_words_of_the_server_on_one_line` (the
+crash input; it gave "HTTP 429:  (code 42901)" before the fix). The
+input is the seed `fuzz/seeds/ntfy_message/refusal-empty-error`.
+`cargo test -p pod-wormhole --all-features --lib ntfy::wire`: 4 passed.
+`cargo test --manifest-path fuzz/Cargo.toml --lib`: 17 passed, 7 ignored.
+Not run here: the target under libFuzzer (the next run of `fuzz.yml`).

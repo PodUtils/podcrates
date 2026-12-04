@@ -8808,7 +8808,7 @@ The next `ci` run on `main`: the jobs `test` and `fuzz-test` pass in their limit
 - `pod-core`, PodUtils/podvm at `d643129`: `number.rs` changed (`8d647e2`:
   the take of `pod_core::number`, COORD-270; `23d955a`).
 - `pod-gotmpl`, PodUtils/podvm at `2497a26`: the files of
-  `crates/podvm/src/format` changed or removed (`ab99609`: the take of
+  PodUtils/podvm:crates/podvm/src/format changed or removed (`ab99609`: the take of
   v0.88.0, COORD-272).
 - `pod-guest`, PodUtils/podvm at `846e733` and `f609146`: the files of the
   ext4 writer changed or removed (`58a21c2`: the take of
@@ -8821,7 +8821,7 @@ The next `ci` run on `main`: the jobs `test` and `fuzz-test` pass in their limit
 
 - Read: the log of the job `sources` of 47274674266; each commit after
   each pin, in local blobless clones of podssh, podvm and podnet.
-- `a99eacb` (podvm's T-1998) is before the take `aeae913`: it gives the
+- `a99eacb` (PodUtils/podvm@T-1998) is before the take `aeae913`: it gives the
   qcow2 writer a disk of parts (`Part`, `Disk`, `write_disk`), as the root
   disk of an incus VM is a GPT around the file of its file system. podvm
   kept the parts after its take and names them an ask to podcrates.
@@ -8845,6 +8845,34 @@ python3 -I scripts/check-sources.py --clone PodUtils/podvm=DIR --clone Azathotha
 cargo test -p pod-guest --all-features --lib qcow2
 cargo test -p pod-core --all-features --lib names
 ```
+
+## Done
+
+2026-12-04, commit: see `git log --grep T-2370` (branch `w-red`).
+
+- `pod-core`: podssh block: `taken 846f7f31` for `names.rs` and
+  `taken 92818532` for `cache/own.rs` (its T-820: the cache reads through
+  `pod_core::files`). Port: `pod_core::names::NODE_NAME_RULE`, the words
+  of the rule of `check_node_name` that podssh's `bc5c8e5f` added. Test:
+  `the_words_of_the_rule_agree_with_the_check`. podvm block: `taken
+  8d647e2`; `23d955a` after it adds a rule of podvm's own table.
+- `pod-gotmpl`: `taken ab99609`.
+- `pod-guest`: `taken 58a21c2` (the ext4 writer, both blocks). Port of
+  `a99eacb`: `qcow2::{Part, Disk, write_disk}`, a disk of parts (bytes,
+  or the first bytes of a file, each at an offset, zeros elsewhere);
+  `Disk::new` refuses a part that is not on a cluster, that shares a
+  cluster with the part before it, or that ends past the disk (`Usage`).
+  `write` is `write_disk` of one part. The blob of `qcow2.rs` moves to
+  `9149826a` with `taken aeae913`. The GPT (`incus/vm/gpt.rs`) stays in
+  podvm. Test: `a_disk_of_parts_gives_back_each_part_and_zeros_elsewhere`.
+- `pod-services`: the block moves to `7d44b27` with no value changed.
+- `python3 -I scripts/check-sources.py` with local clones of podvm,
+  Azathothas/podssh, PodUtils/podssh and podnet on the four crates: 0
+  changes, exit 0. `cargo test -p pod-guest --all-features --lib qcow2`: 4
+  passed. `cargo test -p pod-core --all-features --lib names`: 10 passed.
+  Clippy with `-D warnings` and `cargo doc` with `-Dwarnings`: clean.
+- Not measured: the other blocks with a clone (the next scheduled run).
+
 
 # T-2372: The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux
 
@@ -8911,6 +8939,26 @@ The jobs `test (windows-2025)`, `test (windows-11-arm)`, `test (macos-15)`
 and `test (macos-15-intel)` of the next `nightly.yml` run pass these
 binaries.
 
+## Done
+
+2026-12-04, commit: see `git log --grep T-2372` (branch `w-red`).
+`tool::tests::a_changed_member_in_the_store_is_fetched_again` and
+`tool::tests::each_failure_is_one_true_line` take the `display()` of the
+path; `a_caller_with_no_privilege_is_refused_before_any_write` and
+`the_root_check_and_the_probes_name_only_this_platform` take the remedy of
+`cfg!(windows)`; `a_pair_file_that_cannot_be_used_holds_its_path_apart`
+takes `pod_testkit::os::MISSING`;
+`a_proxy_that_refuses_ends_the_search_after_one_probe` takes
+`pod_testkit::refused::refused()`. The copies of the refused port in
+`crates/pod-proxy/tests/closed/mod.rs` and `crates/pod-warp/tests/common/mod.rs`
+use `pod_testkit::refused`. On Linux: `pod-release` `tool::` 12 passed,
+`pod-unit` `install_system` 10, `pod-relay` `pair` 13, `pod-derp`
+`derp_home` 3, `pod-warp` each test target passed, `pod-proxy` (see
+below). Clippy with `-D warnings` on the ten crates: clean. Not run here:
+the Windows and macOS builds and tests (no target of Windows on this host;
+the next `nightly.yml` run is the proof).
+
+
 # T-2373: `plants.yml` misses four plants that `plant-each.sh` catches here
 
 **Source:** `plants.yml` run 47272552422 at `d1accb3e` (push, 2026-12-04), the jobs `plants (shard 2 of 8)` (144838402970), `plants (shard 3 of 8)` (144838403231) and `plants (shard 6 of 8)` (144838403052); and run 47106758244 at `421fc72b` (push, 2026-12-03), job `plants (shard 0 of 8)` (144254503157).
@@ -8974,3 +9022,21 @@ cargo test -p pod-egress --all-features --test vless -- a_pipe_that_waits_one_op
 ```
 The next run of `plants.yml` catches the four plants, or shows the cause
 of a miss.
+
+## Done
+
+2026-12-04, commit: see `git log --grep T-2373` (branch `w-red`).
+`scripts/plant-each.sh`: `shows_expect` takes the line `    PATH` of
+libtest's summary for an EXPECT `test PATH \.\.\. FAILED` (call C1240);
+a MISSED plant shows each panic, failed test and error before the last 15
+lines. On the tail of the CI log of `enter-join-mnt-by-the-pidfd` the new
+match is a catch, and a control EXPECT of another test is not.
+`enter-volume-through-a-link`: EXPECT `the run with a volume through a
+link: (Ok|Err)`. `egress-vless-open-wait-none`: the test
+`a_pipe_that_waits_one_open_fails_a_refused_id_and_takes_a_silent_target_soon`
+checks `took >= OPEN_WAIT_FLOOR`; `sh scripts/plant-each.sh
+egress-vless-open-wait-none`: caught (exit 101). `cargo test -p pod-egress
+--all-features --test vless`: 13 passed. `sh scripts/plant-each.sh
+--apply`: 0 stale. Not measured: the cause of the misses of
+`enter-volume-through-a-link` and `turn-coturn-redirect-not-followed` on
+the runner, which the next `plants.yml` run shows.
