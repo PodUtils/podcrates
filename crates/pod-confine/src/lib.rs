@@ -42,7 +42,7 @@ pub mod loader;
 mod probe;
 pub mod spec;
 
-pub use apply::{Call, Refusal, apply, keep_caps};
+pub use apply::{Call, Refusal, apply, drop_bounding, keep_caps};
 pub use compile::{Compiled, MOST_RULES, Rule};
 pub use deny::{Arg, Deny};
 pub use exec::{ExecTable, PathTable};

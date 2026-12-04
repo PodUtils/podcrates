@@ -25,7 +25,10 @@
 //! identity of each id (T-1925). The entry makes no file in a `/dev` that
 //! a caller in a user namespace bound on the tree (PodUtils/podvm#737,
 //! `userns/dev_caller.rs`). The payload holds the capability sets of its
-//! plan (PodUtils/podvm#751, `userns/caps.rs`).
+//! plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the plan
+//! with no nested namespace where the namespace of the caller maps them
+//! (PodUtils/podvm#754, `userns/range.rs`); the user namespace of the rung
+//! maps the subordinate range of the caller (`userns/subid.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of
@@ -72,6 +75,10 @@ mod nested;
 mod pid;
 #[path = "userns/pts.rs"]
 mod pts;
+#[path = "userns/range.rs"]
+mod range;
+#[path = "userns/subid.rs"]
+mod subid;
 #[path = "userns/tmpfs.rs"]
 mod tmpfs;
 #[path = "userns/umask.rs"]
@@ -344,11 +351,6 @@ fn the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal() {
 #[test]
 fn the_payload_gets_the_umask_of_the_plan() {
     pid::as_root_then_nobody("the_payload_gets_the_umask_of_the_plan", "umask", umask::of_the_plan);
-}
-
-#[test]
-fn the_payload_gets_the_caps_of_the_plan() {
-    pid::as_root_then_nobody("the_payload_gets_the_caps_of_the_plan", "caps", caps::of_the_plan);
 }
 
 #[test]

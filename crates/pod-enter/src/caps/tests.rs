@@ -54,13 +54,17 @@ fn a_set_adds_and_removes_capabilities_by_number() {
 
 #[test]
 fn a_refused_call_of_the_caps_names_the_call_and_the_capability() {
-    let e = failure(CAPS_BOUNDING_STEP, sys::EPERM, 21).unwrap().to_string();
+    let e = failure(&plan(None, false), CAPS_BOUNDING_STEP, sys::EPERM, 21).unwrap().to_string();
     assert!(e.contains("prctl(PR_CAPBSET_DROP) of CAP_SYS_ADMIN: EPERM"), "{e}");
-    let e = failure(CAPS_STEP, sys::EPERM, Call::CapSet.code()).unwrap().to_string();
+    let e = failure(&plan(None, false), CAPS_STEP, sys::EPERM, Call::CapSet.code()).unwrap().to_string();
     assert!(e.contains("capability sets of the plan: capset: EPERM"), "{e}");
-    let e = failure(CAPS_STEP, sys::EINVAL, Call::CapAmbientClear.code()).unwrap().to_string();
+    let e = failure(&plan(None, false), CAPS_STEP, sys::EINVAL, Call::CapAmbientClear.code()).unwrap().to_string();
     assert!(e.contains("prctl(PR_CAP_AMBIENT_CLEAR_ALL): EINVAL"), "{e}");
-    assert!(failure(13, sys::EPERM, 0).is_none(), "another step");
+    assert!(failure(&plan(None, false), 13, sys::EPERM, 0).is_none(), "another step");
+    let mut p = plan(None, false);
+    p.userns_ids = Some((1001, 1002));
+    let e = failure(&p, IDS_STEP, sys::EINVAL, 2).unwrap().to_string();
+    assert!(e.contains("the ids 1001:1002 of the plan: setresuid: EINVAL"), "{e}");
     assert_eq!(step_of(Refusal { call: Call::CapBoundingDrop, index: 27, errno: sys::EPERM }).2, 27);
 }
 

@@ -313,7 +313,8 @@ pub fn ns_setup_step(step: u8) -> Option<&'static str> {
             .or_else(|| crate::ns_tmpfs::step_name(step))
             .or_else(|| crate::ns_root::step_name(step))
             .or_else(|| crate::ns_lock::step_name(step))
-            .or_else(|| crate::ns_layer::step_name(step)),
+            .or_else(|| crate::ns_layer::step_name(step))
+            .or_else(|| crate::ns_subid::step_name(step)),
     }
 }
 

@@ -186,6 +186,31 @@ pub(crate) fn nested_ids(
     }
 }
 
+/// Does the user namespace of this process map the ids `ids` of a plan,
+/// so that the child changes to them with `setgroups`, `setresgid` and
+/// `setresuid` before the exec, with no nested namespace
+/// (PodUtils/podvm#754)? `read` gives a file of `/proc/self`. Only a uid
+/// that is not 0 (uid 0 keeps the nested namespace, which locks the mounts
+/// of the rung), each id in a line of its map, and `setgroups` `allow`
+/// (with `deny` the payload would keep the groups of the caller). A file
+/// that cannot be read keeps the nested namespace.
+pub(crate) fn maps_ids(ids: (u32, u32), read: &dyn Fn(&str) -> std::io::Result<String>) -> bool {
+    let (Ok(uid_map), Ok(gid_map), Ok(setgroups)) = (read("uid_map"), read("gid_map"), read("setgroups")) else {
+        return false;
+    };
+    holds_ids(ids, &uid_map, &gid_map, &setgroups)
+}
+
+/// [`maps_ids`] on the texts of the three files.
+pub(crate) fn holds_ids(ids: (u32, u32), uid_map: &str, gid_map: &str, setgroups: &str) -> bool {
+    let holds = |map: &str, id: u32| {
+        crate::ns_lock::map_lines(map).is_some_and(|lines| {
+            lines.iter().any(|&(inside, _, count)| id >= inside && u64::from(id) < u64::from(inside) + u64::from(count))
+        })
+    };
+    ids.0 != 0 && setgroups.trim() == "allow" && holds(uid_map, ids.0) && holds(gid_map, ids.1)
+}
+
 /// Enter the namespace rung with the mounts of `mount`, and, at `EPERM` of
 /// `unshare(CLONE_NEWNS)`, again in a user namespace of its own. `banner`
 /// is the banner of the first try; the second try writes none.
@@ -215,11 +240,31 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
     }
     match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), banner, err) {
         Err(Error::NsSetup { step, errno }) if calls_for_user_namespace(step, errno) => {
-            mount.user = Some(Maps::of_caller_inside(ids));
             if mount.devices.is_none() {
                 mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
             }
-            let result = spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err);
+            // The subordinate range of the caller where it has one
+            // (`ns_subid`), else, or where its tools fail, one id.
+            let id = |nr| unsafe { sys::syscall6(nr, 0, 0, 0, 0, 0, 0) } as u32;
+            let ranged = crate::ns_subid::rung_maps(ids, (id(sys::SYS_GETEUID), id(sys::SYS_GETEGID)));
+            let (mut result, mut cause) = (Err(Error::NsSetup { step, errno }), None);
+            match ranged {
+                Ok(maps) => {
+                    mount.user = Some(maps);
+                    result = spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err);
+                    if let Err(Error::NsSetup { step: s, errno: e }) = &result
+                        && Some(*s) == ns_setup_step(crate::ns_subid::NS_SUBID_STEP)
+                    {
+                        cause = Some(format!("{s} failed ({} ({}))", e.name(), e.0));
+                    }
+                }
+                Err(why) => cause = Some(why),
+            }
+            if let Some(why) = cause {
+                let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(&plan.names.product, &why));
+                mount.user = Some(Maps::of_caller_inside(ids));
+                result = spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err);
+            }
             Own { result, first: Some((step, errno)) }
         }
         result => Own { result, first: None },

@@ -17,7 +17,12 @@ fn each_set_is(mask: &str) -> String {
     )
 }
 
-pub fn of_the_plan(root: &Path) {
+#[test]
+fn the_payload_gets_the_caps_of_the_plan() {
+    pid::as_root_then_nobody("caps::the_payload_gets_the_caps_of_the_plan", "caps", of_the_plan);
+}
+
+fn of_the_plan(root: &Path) {
     if !nobody::is_root() && !no_capabilities() {
         return;
     }

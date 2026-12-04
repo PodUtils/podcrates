@@ -105,6 +105,28 @@ fn the_parent_writes_the_identity_of_the_rung_and_a_fork_the_nested_one() {
     assert!(Served::of(Some(&own), Some(&lock)).is_none());
 }
 
+/// A user namespace of the rung of the subordinate range (`ns_subid`): the
+/// tools of the parent write its maps; a payload of uid 0 takes the lock
+/// with the identity of the lines of the range, which a fork writes; a
+/// payload of other ids takes no namespace and changes to the ids.
+#[test]
+fn the_subid_range_of_the_rung_takes_the_lock_or_the_ids() {
+    use pod_hostprobe::subid::Range;
+    let tools = [std::path::PathBuf::from("/x/newuidmap"), std::path::PathBuf::from("/x/newgidmap")];
+    let ranges = [Range { start: 100000, count: 65536 }, Range { start: 200000, count: 1000 }];
+    let ranged = crate::ns_user::tests::own_mount(Maps::of_range((1000, 1000), ranges, tools.clone()));
+    let own = NsEntry::Own(&ranged);
+    let lock = nested_for(&crate::ns_user::tests::plan(None), Some(&own), false).unwrap().expect("the lock of uid 0");
+    assert!(lock.fork && lock.mount && lock.drop.is_none());
+    let maps = lock.child.as_ref().expect("the maps of the fork");
+    assert_eq!((maps.uid_line(), maps.gid_line()), (&b"0 0 1\n1 1 65536\n"[..], &b"0 0 1\n1 1 1000\n"[..]));
+    let served = Served::of(Some(&own), Some(&lock)).expect("the tools write the maps of the rung");
+    assert_eq!(served.tools, Some(&tools));
+    assert_eq!(served.lines.0, b"0 1000 1\n1 100000 65536\n");
+    let ids = nested_for(&crate::ns_user::tests::plan(Some((1001, 1002))), Some(&own), false).unwrap().unwrap();
+    assert_eq!(ids.drop, Some((1001, 1002)));
+}
+
 /// The fork writes the maps of its parent after the unshare: here a map
 /// of one id with `deny`, as a process with no privilege can write it.
 /// The child of the test sends its `uid_map` back through a pipe.

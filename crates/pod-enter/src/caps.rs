@@ -1,6 +1,8 @@
 //! The capability sets of a payload ([`Plan::caps`], PodUtils/podvm#751):
 //! a set of capabilities by number, the names of the kernel, and the apply
-//! in the child after the root change, next to `no_new_privs`.
+//! in the child after the root change, next to `no_new_privs` and the
+//! change of the ids of the plan where no nested namespace maps them
+//! (PodUtils/podvm#754).
 //!
 //! The child drops each capability out of the set from the bounding set
 //! (`PR_CAPBSET_DROP`), sets the permitted and the effective sets to the
@@ -124,22 +126,39 @@ pub(crate) const CAPS_BOUNDING_STEP: u8 = 76;
 /// The step byte of a refused `capget`, `capset` or clear of the ambient
 /// set; the code of the call ([`Call::code`]) follows it.
 pub(crate) const CAPS_STEP: u8 = 77;
+/// The step byte of a refused change of the ids of the payload; the call
+/// follows it ([`ID_CALLS`]).
+pub(crate) const IDS_STEP: u8 = 78;
+/// The calls of the change of the ids, by the byte after [`IDS_STEP`].
+const ID_CALLS: [&str; 3] = ["setgroups(0, NULL)", "setresgid", "setresuid"];
 /// The step byte of a refused `no_new_privs`.
 const NO_NEW_PRIVS_STEP: u8 = 13;
 
 /// In the child, after the root change and the `chdir`, before the
-/// confinement and the exec: `no_new_privs`, then the sets of
-/// [`Plan::caps`]. A thread with no `CAP_SETPCAP` keeps a bounding set
-/// that it cannot drop only where `no_new_privs` comes before the exec (the
-/// plan's own, or the one of its confinement); else that is a refusal.
-/// `Err` gives the step, the errno and the byte after the step.
-/// Async-signal-safe.
-pub(crate) fn apply(plan: &Plan) -> Result<(), (u8, Errno, u8)> {
+/// confinement and the exec: `no_new_privs`, the drop from the bounding
+/// set of [`Plan::caps`], the ids `ids` (`setgroups`, `setresgid`,
+/// `setresuid`) where the user namespace of the child maps the ids of the
+/// plan (`ns_lock::Nested::drop`), then the other sets of [`Plan::caps`].
+/// The bounding set goes first, as its drop needs `CAP_SETPCAP`, which a
+/// change to a uid that is not 0 clears. A thread with no `CAP_SETPCAP`
+/// keeps a bounding set that it cannot drop only where `no_new_privs`
+/// comes before the exec (the plan's own, or the one of its confinement);
+/// else that is a refusal. `Err` gives the step, the errno and the byte
+/// after the step. Async-signal-safe.
+pub(crate) fn apply(plan: &Plan, ids: Option<(u32, u32)>) -> Result<(), (u8, Errno, u8)> {
     if plan.no_new_privs {
         sys::set_no_new_privs().map_err(|e| (NO_NEW_PRIVS_STEP, e, 0))?;
     }
-    let Some(set) = plan.caps else { return Ok(()) };
     let strict = !plan.no_new_privs && plan.confine.is_none();
+    if let Some(set) = plan.caps {
+        pod_confine::drop_bounding(set.bits(), strict).map_err(step_of)?;
+    }
+    if let Some((uid, gid)) = ids {
+        sys::drop_groups().map_err(|e| (IDS_STEP, e, 0))?;
+        sys::set_gid_all(gid).map_err(|e| (IDS_STEP, e, 1))?;
+        sys::set_uid_all(uid).map_err(|e| (IDS_STEP, e, 2))?;
+    }
+    let Some(set) = plan.caps else { return Ok(()) };
     pod_confine::keep_caps(set.bits(), strict).map_err(step_of)
 }
 
@@ -152,23 +171,25 @@ fn step_of(r: Refusal) -> (u8, Errno, u8) {
 
 /// The error of a step of [`apply`] that the child reported, or `None`
 /// for another step.
-pub(crate) fn failure(step: u8, errno: Errno, at: u8) -> Option<Error> {
-    let call = match step {
+pub(crate) fn failure(plan: &Plan, step: u8, errno: Errno, at: u8) -> Option<Error> {
+    let what = match step {
         CAPS_BOUNDING_STEP => {
             let name = NAMES.get(usize::from(at)).map_or_else(|| format!("{at}"), |n| format!("CAP_{n}"));
-            format!("prctl(PR_CAPBSET_DROP) of {name}")
+            format!("the capability sets of the plan: prctl(PR_CAPBSET_DROP) of {name}")
         }
-        CAPS_STEP => Call::from_code(at).map_or_else(|| format!("the call {at}"), |c| c.name().to_string()),
+        CAPS_STEP => {
+            let call = Call::from_code(at).map_or_else(|| format!("the call {at}"), |c| c.name().to_string());
+            format!("the capability sets of the plan: {call}")
+        }
+        IDS_STEP => {
+            let (uid, gid) = plan.userns_ids.unwrap_or_default();
+            let call = ID_CALLS.get(usize::from(at)).copied().unwrap_or("the change of the ids");
+            format!("the ids {uid}:{gid} of the plan: {call}")
+        }
         _ => return None,
     };
-    Some(Error::runtime(
-        crate::errno_class(errno),
-        format!(
-            "the payload could not be started: the capability sets of the plan: {call}: {} ({})",
-            errno.name(),
-            errno.0
-        ),
-    ))
+    let text = format!("the payload could not be started: {what}: {} ({})", errno.name(), errno.0);
+    Some(Error::runtime(crate::errno_class(errno), text))
 }
 
 #[cfg(test)]

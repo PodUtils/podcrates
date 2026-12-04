@@ -72,6 +72,9 @@ pub(crate) struct Nested {
     host_root: bool,
     /// The maps are the ids of the plan, not the identity of the lock.
     ids: bool,
+    /// No namespace: the namespace of the child maps the ids of the plan,
+    /// and the child changes to them before the exec (`caps::apply`).
+    pub(crate) drop: Option<(u32, u32)>,
 }
 
 /// The step of the nested user namespace that a byte names.
@@ -132,7 +135,7 @@ pub(crate) fn lock(ids: (u32, u32), uid_map: &str, gid_map: &str) -> Result<Nest
         _ => None,
     };
     let parent_lines = child.is_none().then(|| (identity(&uids), identity(&gids)));
-    Ok(Nested { child, fork: false, parent_lines, mount: true, host_root, ids: false })
+    Ok(Nested { child, fork: false, parent_lines, mount: true, host_root, ids: false, drop: None })
 }
 
 /// The nested namespace of `plan` on an entry, built before the fork, or
@@ -153,11 +156,22 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
         && let Some(user) = &m.user
     {
         let ids = userns_ids(plan)?;
+        if user.tools().is_some() {
+            return Ok(Some(of_range(user, ids)));
+        }
         let (child, fork) = match user.needs_privilege() {
             true => (Maps::identity(), true),
             false => (Maps::with_inside(ids, ids.0, ids.1), false),
         };
-        let lock = Nested { child: Some(child), fork, parent_lines: None, mount: true, host_root: false, ids: false };
+        let lock = Nested {
+            child: Some(child),
+            fork,
+            parent_lines: None,
+            mount: true,
+            host_root: false,
+            ids: false,
+            drop: None,
+        };
         return Ok((ids.0 == 0).then_some(lock));
     }
     // Ids that the kernel cannot map are refused for each caller, not only
@@ -170,9 +184,18 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     // The ids of the plan for uid 0 of a user namespace that is not the
     // initial one; host root keeps its ids (T-791).
     if let Some(ids) = nested_ids(ids, euid, || read("uid_map"))? {
+        // The namespace of the caller maps the ids: no nested namespace.
+        let drop = crate::ns_user::maps_ids(ids, &read).then_some(ids);
         let maps = Maps::of_caller_inside(ids);
-        let nested =
-            Nested { child: Some(maps), fork: false, parent_lines: None, mount: own, host_root: false, ids: true };
+        let nested = Nested {
+            child: Some(maps),
+            fork: false,
+            parent_lines: None,
+            mount: own,
+            host_root: false,
+            ids: true,
+            drop,
+        };
         return Ok(Some(nested));
     }
     if !own {
@@ -186,6 +209,18 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     let uid_map = read("uid_map").map_err(unread)?;
     let gid_map = read("gid_map").map_err(unread)?;
     lock((0, egid), &uid_map, &gid_map).map(Some)
+}
+
+/// The nested namespace where the user namespace of the rung maps the
+/// subordinate range of the caller (`ns_subid`): the lock with the
+/// identity of the lines of the range, which a fork of the child writes,
+/// for a payload of uid 0; else no namespace, and the child changes to the
+/// ids, which the range holds.
+fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
+    let ident = |line: &[u8]| map_lines(&String::from_utf8_lossy(line)).map(|l| identity(&l)).unwrap_or_default();
+    let child = Maps::of_lines(ident(user.uid_line()), ident(user.gid_line()));
+    let drop = (ids.0 != 0).then_some(ids);
+    Nested { child: Some(child), fork: true, parent_lines: None, mount: true, host_root: false, ids: false, drop }
 }
 
 /// Is the payload of the chroot rung for `plan` uid 0: the effective uid
@@ -215,6 +250,9 @@ impl Nested {
     /// of root; `pipes` go to the parent where it writes the maps.
     /// Async-signal-safe.
     pub(crate) fn enter(&self, proc_self: i64, pipes: &Pipes) -> std::result::Result<(), (u8, Errno)> {
+        if self.drop.is_some() {
+            return Ok(());
+        }
         let unshare = if self.host_root { NS_LOCK_USER_STEP } else { NS_NESTED_USER_STEP };
         match &self.child {
             // The fork makes its copy before the unshare, so it stays in
@@ -279,6 +317,8 @@ fn retry(mut call: impl FnMut() -> sys::Sysres) -> sys::Sysres {
 pub(crate) struct Served<'a> {
     pub(crate) lines: (&'a [u8], &'a [u8]),
     pub(crate) rung: bool,
+    /// `newuidmap` and `newgidmap` write the lines (`ns_subid`).
+    pub(crate) tools: Option<&'a [std::path::PathBuf; 2]>,
 }
 
 impl<'a> Served<'a> {
@@ -288,10 +328,10 @@ impl<'a> Served<'a> {
         if let Some(NsEntry::Own(m)) = ns
             && let Some(user) = m.user.as_ref().filter(|u| u.needs_privilege())
         {
-            return Some(Served { lines: (user.uid_line(), user.gid_line()), rung: true });
+            return Some(Served { lines: (user.uid_line(), user.gid_line()), rung: true, tools: user.tools() });
         }
         let lines = nested?.parent_lines.as_ref()?;
-        Some(Served { lines: (&lines.0, &lines.1), rung: false })
+        Some(Served { lines: (&lines.0, &lines.1), rung: false, tools: None })
     }
 }
 
@@ -401,13 +441,19 @@ fn serve(served: &Served<'_>, pid: i64, ask: i64, answer: i64) {
         }
     };
     let errno = |e: std::io::Error| Errno(e.raw_os_error().unwrap_or(sys::EIO.0));
-    let (step, e) = match write("uid_map", lines.0) {
+    let by_files = || match write("uid_map", lines.0) {
         Err(_) if !ours => (proc_step, sys::EXDEV),
         Err(e) => (uid_step, errno(e)),
         Ok(()) => match write("gid_map", lines.1) {
             Err(e) => (gid_step, errno(e)),
             Ok(()) => (0, Errno(0)),
         },
+    };
+    let (step, e) = match served.tools {
+        Some(_) if !ours => (proc_step, sys::EXDEV),
+        Some(tools) => crate::ns_subid::write(tools, pid, lines)
+            .map_or_else(|e| (crate::ns_subid::NS_SUBID_STEP, e), |()| (0, Errno(0))),
+        None => by_files(),
     };
     answer_with_no_sigpipe(answer, &[step, (e.0 & 0xff) as u8, ((e.0 >> 8) & 0xff) as u8]);
 }

@@ -30,6 +30,7 @@ pub mod probes;
 pub mod report;
 pub mod select;
 pub mod space;
+pub mod subid;
 pub mod supervise;
 pub mod sys;
 pub mod usage;

@@ -367,7 +367,7 @@ pub(crate) fn spawn_with(
             if let Err((e, at)) = crate::limits::apply(&limits) {
                 report_at(12, e, at);
             }
-            if let Err((step, e, at)) = crate::caps::apply(plan) {
+            if let Err((step, e, at)) = crate::caps::apply(plan, nested.as_ref().and_then(|n| n.drop)) {
                 report_at(step, e, at);
             }
             // The confinement, the last step before the exec: Landlock and

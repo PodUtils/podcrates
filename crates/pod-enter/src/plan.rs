@@ -83,7 +83,12 @@ pub struct Plan {
     /// 0 drops each capability of the payload. A caller that is uid 0 of a
     /// user namespace that is not the initial one gets them on each entry
     /// with a chroot through a nested user namespace (`<uid> 0 1`), after
-    /// the mounts. A host root (the initial namespace), a join of a run (the
+    /// the mounts; where the namespace of the caller maps each id and its
+    /// `setgroups` is `allow`, the child changes to the ids with
+    /// `setgroups`, `setresgid` and `setresuid` before the exec instead,
+    /// with no nested namespace. Where the rung maps the subordinate range
+    /// of the caller (`ns_subid`), the ids are in it and the child changes
+    /// to them the same way. A host root (the initial namespace), a join of a run (the
     /// map of the run holds) and the entry with no chroot keep the ids of
     /// the caller. With no ids, a payload of uid 0 of the namespace rung
     /// gets a nested user namespace too, which locks the mounts of the rung
