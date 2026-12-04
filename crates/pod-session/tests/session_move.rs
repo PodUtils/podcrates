@@ -238,8 +238,8 @@ async fn a_failed_move_does_not_stall_the_session() {
 /// Four sessions at once, each at full speed both ways, move at
 /// `resume::move_under` of a cap of 1 MiB and the window of the pair's
 /// road, which `Settings::under_cap` takes: no link meets the cap of the
-/// stand-in relay (PodUtils/podnet#756, T-1450). A loss that a resume
-/// carries over is not counted here (T-204).
+/// stand-in relay (PodUtils/podnet#756, T-1450), and no move fails or
+/// loses its link.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sessions_at_the_move_under_a_cap_never_meet_it() {
     let window = pod_session::replay::PAIR_WINDOW;
@@ -250,9 +250,9 @@ async fn sessions_at_the_move_under_a_cap_never_meet_it() {
     for run in runs {
         let (notes, capped) = run.await.unwrap();
         let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
-        let failed: Vec<&Note> = notes.iter().filter(|n| matches!(n, Note::MoveFailed { .. })).collect();
+        let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
         assert!(moves > 4 * MIB / CAP, "{moves} moves for 4 MiB, with a mark at {move_at} bytes of each link");
-        assert!(failed.is_empty(), "no failed move: {failed:?}");
+        assert!(losses.is_empty(), "no loss, no failed move: {losses:?}");
         assert_eq!(capped, 0, "no link met the cap of 1 MiB");
     }
 }
