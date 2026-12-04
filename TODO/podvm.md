@@ -19641,3 +19641,147 @@ docker gives a payload the umask 0022. podvm sets 0022 in its own process before
 ```sh
 cargo test -p pod-enter --all-features umask
 ```
+
+# T-2320: `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1)
+
+**Source:** PodUtils/podvm#749 (COORD-302 of podvm, ask 1, podvm@T-2219; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`ns_binfmt::apply` mounts `binfmt_misc` on `/proc/sys/fs/binfmt_misc` of the host in the child and registers the qemu there, before the root mount and the pivot. `ns_root` then detaches the old root. That takes the last mount of the instance, and the kernel removes each entry of an instance with its last mount (`bm_evict_inode` of `fs/binfmt_misc.c`). Each exec of a foreign program of the payload then gives `ENOEXEC`. podvm measured it on Linux 6.18 (`podvm run -d --platform linux/riscv64 alpine:3.20 sh -c 'uname -m'` as uid 1000, with `strace -f`); a read-only bind of `/proc/sys/fs/binfmt_misc` into the tree runs. The test `the_namespace_rung_registers_the_qemu_of_a_foreign_image` passes where the caller holds another mount of the instance.
+
+## Premise
+
+- Read: the ask; `crates/pod-enter/src/ns_binfmt.rs` (`pub(crate) fn apply(p: &Prepared)`).
+- Not read: the order of `ns_binfmt::apply`, the proc mount and the pivot in the child; the test named above.
+
+## Approach
+
+1. The rung holds the instance after the pivot: mount the instance (or bind it) at `/proc/sys/fs/binfmt_misc` of the new root after the proc mount, before the old root is detached; or keep a descriptor of the instance to the `execve`.
+2. A test: a foreign program executes after the pivot in a caller that holds no other mount of the instance (a new mount namespace in the test). A plant that leaves the instance on the old root.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features binfmt
+```
+
+# T-2321: `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2)
+
+**Source:** PodUtils/podvm#749 (COORD-302 of podvm, ask 2, podvm@T-2219; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+For a host root with a qemu and no `userns_ids`, the user namespace of the rung is the identity (T-1925), and a fork of the child writes the nested maps (`ns_lock::by_fork::enter`). That fork is `pod_hostprobe::sys::clone_fork`, which calls `shed_registered_fds` in the new process. The child already closed the registered numbers at its own `clone_fork` and reused them (the descriptor of `/proc/self`, 3, and the read end of the pipe of the writer, 5). The writer closes them again, reads `EBADF`, and ends with no answer; the payload does not run ("writing /proc/self/uid_map failed with EIO (5)" in the foreground, `EBADF (9)` with `run -d`). podvm measured it with `strace -f -e trace=pipe2,close,clone,read`.
+
+## Premise
+
+- Read: the ask; `crates/pod-hostprobe/src/sys/raw.rs` (`pub(super) fn shed_registered_fds()`); `crates/pod-enter/src/ns_lock/by_fork.rs` (`pub(super) fn enter(proc_self, maps, unshare)`).
+- Not read: the table of the registered descriptors and who clears it.
+
+## Approach
+
+1. `shed_registered_fds` clears each slot in the new process after it closes it (the copy of the slots is the process's own), so a second fork closes no reused number.
+2. A test: a process with a registered descriptor closes it at a fork, reuses its number, and forks again: the reused descriptor stays open in the second child. A plant that keeps the slots.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features clone_fork
+cargo test -p pod-enter --all-features ns_lock
+```
+
+# T-2322: `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1)
+
+**Source:** PodUtils/podvm#751 (COORD-304 of podvm, ask 1, OR-B38-18 of podvm@T-2070; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Reference::parse("http://x/y")` removes the scheme and reads `x/y` by docker's rule for a bare name: `x` has no `.` or `:`, so the reference is `registry-1.docker.io/x/y` with `plain_http` set. `podvm pull http://x/y` then names a host that the caller did not write.
+
+## Premise
+
+- Read: the ask; `crates/pod-oci/src/reference.rs` (`pub fn parse(input: &str) -> Result<Reference>`).
+
+## Approach
+
+1. After `http://` or `https://`, the first component is the registry host in each case, as in a URL (the check of `is_domain` stays). `http://x` (no repository) and `http:///y` (an empty host) are refused, each with its own words.
+2. The table test of the ask: `http://x/y`, `https://x/y:t`, `http://localhost:5000/a/b`, `http://x`, `http:///y`, `https://registry.example.com/x`. A plant that reads the host by the bare rule.
+
+## Prove
+
+```sh
+cargo test -p pod-oci --all-features reference
+```
+
+# T-2323: `pod-oci`: a schema 1 manifest gets a digest mismatch before its schema 1 refusal (PodUtils/podvm#751, ask 2)
+
+**Source:** PodUtils/podvm#751 (COORD-304 of podvm, ask 2; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Docker Hub answers some old tags (`library/busybox:ubuntu-14.04`, `library/debian:6.0.10`) with `Content-Type: application/vnd.docker.distribution.manifest.v1+prettyjws` whatever the `Accept` header says. The client checks the digest of the bytes against `Docker-Content-Digest` before `Fetched::parse`. The digest of a signed schema 1 manifest is the digest of its payload without the signatures, so the check fails and the caller reads a tamper ("digest mismatch ... The bytes were discarded"). `Fetched::parse` has the true words ("this is a schema 1 manifest ..."), but the client does not reach them.
+
+## Premise
+
+- Read: the ask; `crates/pod-oci/src/spec.rs` (the schema 1 refusal); `crates/pod-oci/src/registry.rs` (the check of `Docker-Content-Digest`).
+
+## Approach
+
+1. Where the media type of the answer is a schema 1 type (`application/vnd.docker.distribution.manifest.v1+prettyjws` or `...v1+json`), or the body has `"schemaVersion": 1`, the client gives the schema 1 refusal (`Class::Unsupported`) before the digest check. A digest that does not match on each other type stays `Refusal::Digest`.
+2. A test with a stand-in registry that serves a signed schema 1 body with the digest of its payload. A plant that checks the digest first.
+
+## Prove
+
+```sh
+cargo test -p pod-oci --all-features schema
+```
+
+# T-2324: `pod-enter`: a field of `Plan` that sets the capability sets of the payload (PodUtils/podvm#751, ask 3)
+
+**Source:** PodUtils/podvm#751 (COORD-304 of podvm, ask 3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`podvm run --cap-drop ALL IMAGE grep Cap /proc/self/status` as uid 1000 on the namespace rung gives `CapPrm`, `CapEff` and `CapBnd` `000001ffffffffff`: the payload is uid 0 of its user namespace with each capability of it. docker gives 0 in each set. `Plan` has no field for the sets, so podvm maps `--cap-drop ALL` to `Plan::no_new_privs` only.
+
+## Premise
+
+- Read: the ask.
+- Not read: where the child of `pod-enter` sets `no_new_privs`; the capability calls that `pod-hostprobe` or `pod-confine` already have (search with `codegraph.py similar capability capset`).
+
+## Approach
+
+1. `Plan::caps: Option<CapSet>` (`None` keeps the sets of today). The child applies it after the root change and before the `execve`, next to `no_new_privs`: drop each capability out of the set from the bounding set (`PR_CAPBSET_DROP`), clear the ambient set (`PR_CAP_AMBIENT_CLEAR_ALL`), and set the inheritable, permitted and effective sets with `capset`. A refused call is a refusal of the entry with the call and its errno.
+2. Tests: with an empty set, `CapEff`, `CapPrm` and `CapBnd` of `/proc/self/status` are 0, as root and as a user in a user namespace; with `CHOWN` alone, `chown` works and `mknod` fails with `EPERM`. A plant that skips the bounding set.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features caps
+```
