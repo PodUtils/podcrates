@@ -1,10 +1,51 @@
-//! The words of a failed host attempt: [`OpenError::lines`].
+//! The words of a failed host attempt ([`OpenError::lines`]) and of a failed
+//! run ([`Failure::lines`]).
 
 use pod_proxy::DialError;
 use pod_ws::ConnectError;
 
-use super::{HOST_DEADLINE, OpenError, is_policy_refusal};
+use super::{Failure, HOST_DEADLINE, OpenError, is_policy_refusal};
+use crate::relay::url_host;
 use crate::token::Origin;
+
+impl Failure {
+    /// The error the run is classified by: the last one, which stopped it.
+    pub fn last(&self) -> &OpenError {
+        &self.attempts.last().expect("a failure has at least one attempt").error
+    }
+
+    /// What to print. One host: its lines. Several: one line per host, then
+    /// the last error's hints.
+    pub fn lines(&self, target: &str) -> Vec<String> {
+        self.said(target, true)
+    }
+
+    /// [`Failure::lines`] less the line of each attempt that a note of the
+    /// run already said ([`super::Tried::noted`]), so that an embedder that
+    /// showed the notes says no host twice, with no match of words. The
+    /// hints of the last error stay.
+    pub fn lines_unsaid(&self, target: &str) -> Vec<String> {
+        self.said(target, false)
+    }
+
+    /// The lines, with the noted attempts only when `noted`.
+    fn said(&self, target: &str, noted: bool) -> Vec<String> {
+        let keep = |noted_one: bool| noted || !noted_one;
+        if let [one] = &self.attempts[..] {
+            let lines = one.error.lines(target);
+            return lines.into_iter().enumerate().filter(|(i, _)| *i > 0 || keep(one.noted)).map(|(_, l)| l).collect();
+        }
+        let first = |e: &OpenError| e.lines(target).first().cloned().unwrap_or_default();
+        let mut out: Vec<String> = self
+            .attempts
+            .iter()
+            .filter(|t| keep(t.noted))
+            .map(|t| format!("{}: {}", url_host(&t.host), first(&t.error)))
+            .collect();
+        out.extend(self.last().lines(target).into_iter().skip(1));
+        out
+    }
+}
 
 impl OpenError {
     /// What to print, one message per line, with no prefix of a program.

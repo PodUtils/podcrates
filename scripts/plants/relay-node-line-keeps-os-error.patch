@@ -1,0 +1,35 @@
+diff --git a/crates/pod-relay/src/pool/members.rs b/crates/pod-relay/src/pool/members.rs
+index fd337061..0f1bcae6 100644
+--- a/crates/pod-relay/src/pool/members.rs
++++ b/crates/pod-relay/src/pool/members.rs
+@@ -264,7 +264,7 @@ where
+         kept += usize::from(matches!(taken, Ok(Taken::Kept(_))));
+         let (serial, why) = match &taken {
+             Ok(t) => (Some(t.checked().doc.serial), None),
+-            Err(why) => (None, Some(pod_core::text::plain(&pod_core::text::one_line(why)))),
++            Err(why) => (None, Some(pod_core::text::one_line(why))),
+         };
+         let mut asks = load(dirs);
+         asks.put(Ask { host, key, asked_ms: now_ms, serial, why, meet });
+diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse/node.rs
+index 5ea21331..f2b22e6a 100644
+--- a/crates/pod-relay/src/reverse/node.rs
++++ b/crates/pod-relay/src/reverse/node.rs
+@@ -202,7 +202,7 @@ pub fn ended_words(end: &End) -> Option<String> {
+             format!("the relay closed the node's socket (relay close {}: {})", close.code, reason(&close.reason))
+         }
+         End::Failed(e) => {
+-            format!("the link to the relay ended with no Close ({})", pod_core::text::plain(&reason(&e.to_string())))
++            format!("the link to the relay ended with no Close ({})", reason(&e.to_string()))
+         }
+     })
+ }
+@@ -212,7 +212,7 @@ pub fn ended_words(end: &End) -> Option<String> {
+ fn unreached(e: &ConnectError) -> String {
+     format!(
+         "the node could not connect to the relay ({})",
+-        pod_core::text::plain(&pod_core::text::one_line(&e.to_string()))
++        pod_core::text::one_line(&e.to_string())
+     )
+ }
+ 

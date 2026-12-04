@@ -1,0 +1,7 @@
+# A name that begins with '-' or '.' is said by the cause of its first
+# character, not as a character that no name takes (PodUtils/podssh#389,
+# T-2344). The test of each cause must fail.
+ENTRY=T-2344
+GROUP=core
+EXPECT='test names::tests::each_cause_of_a_refused_name \.\.\. FAILED'
+RUN='cargo test -p pod-core --lib -- names::tests::each_cause_of_a_refused_name'

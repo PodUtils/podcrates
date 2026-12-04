@@ -5479,7 +5479,7 @@ cargo test -p pod-identity --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5501,3 +5501,18 @@ cargo test -p pod-identity --all-features
 ```sh
 cargo test -p pod-core --all-features names
 ```
+
+## Done
+
+2026-12-04, commits fab73f66, 6d116e4b, b132e77c and 27b69ff1 (branch `w-lines`).
+`pod_core::names::check_node_name` gives `NameError` (`Empty`, `Long`,
+`First`, `Upper`, `Char`); `check_named(name, what)` says `NAME is not
+WHAT: CAUSE`, with no rule of the relay. Test
+`names::tests::each_cause_of_a_refused_name`; plant
+`core-name-first-is-char` caught. The merge with `main` needed the import
+of `check_named` in `pod-relay` `pair.rs`, and the test
+`a_bad_label_is_said_once_in_both_stores` takes the new words.
+`cargo test -p pod-core --all-features names`: 16 passed.
+`cargo test -p pod-core -p pod-dns -p pod-relay --all-features`: 844 passed, 0 failed.
+`cargo check --workspace --all-targets --all-features`: passed.
+

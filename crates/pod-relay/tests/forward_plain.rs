@@ -32,12 +32,21 @@ fn with_token(token: Option<&str>) -> Context {
 
 /// A forward session to `target` through `relays` on the plain wire.
 async fn open(ctx: &Context, relays: &RelayList, target: SocketAddr) -> Result<Opened, Failure> {
+    open_noted(ctx, relays, target).await.0
+}
+
+/// [`open`], with the notes of the run.
+async fn open_noted(ctx: &Context, relays: &RelayList, target: SocketAddr) -> (Result<Opened, Failure>, Vec<String>) {
     let path = forward_path(&target.ip().to_string(), target.port()).unwrap();
     let shown = target.to_string();
     let trust = Trust::Default;
     let request =
         Request { ctx, relays, path: &path, trust: &trust, target: &shown, rounds: 1, failover: Mode::default() };
-    tokio::time::timeout(LIMIT, open_on_loopback(&request, &mut |_| {})).await.expect("an answer in time")
+    let mut notes = Vec::new();
+    let mut note = |line: &str| notes.push(line.to_string());
+    let opened = open_on_loopback(&request, &mut note);
+    let opened = tokio::time::timeout(LIMIT, opened).await.expect("an answer in time");
+    (opened, notes)
 }
 
 /// A server that echoes each byte, on the loopback.
@@ -200,4 +209,43 @@ async fn the_plain_wire_takes_a_given_token_and_mints_none() {
         panic!("{:?}", failure.last());
     };
     assert!(why.contains("token of the settings"), "{why}");
+}
+
+/// Each attempt that a note said is marked, so that an embedder that showed
+/// the notes drops its line with no match of words (PodUtils/podssh#389):
+/// two dead hosts are both noted, and their lines are the notes; a host
+/// that ends the run, or the one host of a list, has no note and stays.
+#[tokio::test]
+async fn an_attempt_that_a_note_said_is_noted() {
+    pod_testkit::need_loopback!();
+    let echo = echo_server().await;
+    let shown = echo.to_string();
+    let list = |ports: &[u16]| {
+        let urls: Vec<String> = ports.iter().map(|p| format!("http://127.0.0.1:{p}")).collect();
+        select_relays(Some(&urls.join(",")), None, &[]).unwrap()
+    };
+    let dead = [dead_port().await, dead_port().await];
+    let (opened, notes) = open_noted(&with_token(Some(GOOD)), &list(&dead), echo).await;
+    let failure = opened.expect_err("no host answers");
+    assert_eq!(failure.attempts.len(), 2, "{failure:?}");
+    assert!(failure.attempts.iter().all(|t| t.noted), "{failure:?}");
+    let lines = failure.lines(&shown);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines.iter().all(|line| notes.contains(line)), "each line is a note: {lines:?} {notes:?}");
+    assert!(failure.lines_unsaid(&shown).is_empty(), "{:?}", failure.lines_unsaid(&shown));
+
+    let stand_in = stand_in(echo).await;
+    let (opened, notes) = open_noted(&with_token(Some(BAD)), &list(&[dead[0], stand_in]), echo).await;
+    let failure = opened.expect_err("a wrong token is refused");
+    let noted: Vec<bool> = failure.attempts.iter().map(|t| t.noted).collect();
+    assert_eq!(noted, [true, false], "the refusal ends the run with no note: {notes:?}");
+    let unsaid = failure.lines_unsaid(&shown);
+    assert!(unsaid[0].starts_with("127.0.0.1: ") && unsaid[0].contains("403"), "{unsaid:?}");
+    assert!(!notes.contains(&unsaid[0]), "{notes:?}");
+    assert_eq!(failure.lines(&shown).len(), unsaid.len() + 1);
+
+    let (opened, notes) = open_noted(&with_token(Some(GOOD)), &list(&dead[..1]), echo).await;
+    let failure = opened.expect_err("the one host is dead");
+    assert!(!failure.attempts[0].noted && notes.is_empty(), "{notes:?}");
+    assert_eq!(failure.lines_unsaid(&shown), failure.lines(&shown));
 }

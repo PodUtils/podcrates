@@ -69,30 +69,88 @@ pub fn check_direct_target(host: &str) -> Result<(), String> {
 /// and the rule agree.
 pub const NODE_NAME_RULE: &str = "lower-case letters, digits, '.', '-' and '_', not first '-' or '.'";
 
-/// The name of a reverse pair, in `/v1/node/<name>` and `/v1/connect/<name>`:
-/// 1 to 128 bytes of lower-case letters, digits, `.`, `-` and `_`, not
-/// starting with `-` or `.` (so never `.` or `..`). The contract gives no
-/// form for a pair name; the live relay refuses an upper-case letter with
-/// HTTP 400, so the check refuses it before a request.
-pub fn check_node_name(name: &str) -> Result<(), String> {
+/// The longest name that [`check_node_name`] takes, in bytes.
+pub const NODE_NAME_MOST: usize = 128;
+
+/// The characters of a name, in the words of a refusal.
+const CHARACTERS: &str = "a name takes lower-case letters, digits, '.', '-' and '_' alone";
+
+/// The first character of a name, in the words of a refusal.
+const FIRST: &str = "a name begins with a lower-case letter, a digit or '_'";
+
+/// The cause of a name that [`check_node_name`] refuses. Its words name a
+/// name, not a rule of the relay: a label of a local pair is a name that
+/// no relay reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NameError {
+    /// The name has no character.
+    Empty,
+    /// The name has this many characters, more than [`NODE_NAME_MOST`].
+    Long(usize),
+    /// The name begins with this character (`-` or `.`), which only a
+    /// later character can be.
+    First(char),
+    /// The name has this upper-case letter.
+    Upper(char),
+    /// The name has this character, which no name takes.
+    Char(char),
+}
+
+impl std::fmt::Display for NameError {
+    /// The cause as a clause: "it is empty", "'A' is upper case: ...".
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NameError::Empty => write!(f, "it is empty"),
+            NameError::Long(n) => write!(f, "it has {n} characters, {NODE_NAME_MOST} at most"),
+            NameError::First(c) => write!(f, "it begins with {c:?}: {FIRST}"),
+            NameError::Upper(c) => write!(f, "{c:?} is upper case: {CHARACTERS}"),
+            NameError::Char(c) => write!(f, "{c:?} is not allowed: {CHARACTERS}"),
+        }
+    }
+}
+
+impl std::error::Error for NameError {}
+
+/// The name of a reverse pair, in `/v1/node/<name>` and `/v1/connect/<name>`,
+/// and of a label, a route or a share: 1 to 128 bytes of lower-case
+/// letters, digits, `.`, `-` and `_`, not starting with `-` or `.` (so never
+/// `.` or `..`). The contract gives no form for a pair name; the live relay
+/// refuses an upper-case letter with HTTP 400, so the check refuses it
+/// before a request. The error is the first cause.
+pub fn check_node_name(name: &str) -> Result<(), NameError> {
     if name.is_empty() {
-        return Err("the pair name is empty".into());
+        return Err(NameError::Empty);
     }
-    if name.len() > 128 {
-        return Err("the pair name is longer than 128 characters".into());
+    // A long name beyond ASCII is said by its first such character: its
+    // bytes are more than its characters.
+    if name.len() > NODE_NAME_MOST && name.is_ascii() {
+        return Err(NameError::Long(name.len()));
     }
-    if name.starts_with(['-', '.']) {
-        return Err(format!("{name:?} is not a pair name"));
+    if let Some(first) = name.chars().next().filter(|c| matches!(c, '-' | '.')) {
+        return Err(NameError::First(first));
     }
-    if let Some(bad) = name.chars().find(|c| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))) {
-        return Err(format!("{name:?} is not a pair name ({bad:?} is not allowed)"));
+    let allowed = |c: &char| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_');
+    match name.chars().find(|c| !allowed(c)) {
+        None => Ok(()),
+        Some(upper) if upper.is_ascii_uppercase() => Err(NameError::Upper(upper)),
+        Some(bad) => Err(NameError::Char(bad)),
     }
-    if let Some(upper) = name.chars().find(char::is_ascii_uppercase) {
-        return Err(format!(
-            "{name:?} is not a pair name ({upper:?} is not allowed: the relay takes only lower-case letters)"
-        ));
+}
+
+/// [`check_node_name`] with its refusal as a sentence, `NAME is not WHAT:
+/// CAUSE`, for example `"-x" is not a label: it begins with '-': ...`. A
+/// name longer than a name can be is cut after 32 characters.
+pub fn check_named(name: &str, what: &str) -> Result<(), String> {
+    check_node_name(name).map_err(|cause| format!("{} is not {what}: {cause}", shown(name)))
+}
+
+/// A name as a refusal shows it: quoted, and cut after 32 characters when
+/// it is longer than a name can be.
+fn shown(name: &str) -> String {
+    match name.len() > NODE_NAME_MOST {
+        true => format!("{:?}...", name.chars().take(32).collect::<String>()),
+        false => format!("{name:?}"),
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -129,18 +187,58 @@ mod tests {
     /// its case, as DNS ignores it.
     #[test]
     fn a_pair_name_takes_no_upper_case_letter() {
-        for good in ["podssh", "a.b_c-1", "p-0af9", "n9"] {
+        for good in ["podssh", "a.b_c-1", "p-0af9", "n9", "_x"] {
             assert_eq!(check_node_name(good), Ok(()), "{good}");
         }
-        assert_eq!(
-            check_node_name("A").unwrap_err(),
-            "\"A\" is not a pair name ('A' is not allowed: the relay takes only lower-case letters)"
-        );
         for bad in ["UPPER", "Upper", "upPer", "a9Z"] {
-            let why = check_node_name(bad).unwrap_err();
-            assert!(why.contains("lower-case"), "{bad}: {why}");
+            assert!(matches!(check_node_name(bad), Err(NameError::Upper(_))), "{bad}");
         }
         assert_eq!(check_host("Example.ORG"), Ok(()));
+    }
+
+    /// Each cause has its own type and words; no word names a rule of the
+    /// relay, as a local label is a name too (PodUtils/podssh#389).
+    #[test]
+    fn each_cause_of_a_refused_name() {
+        let long = "a".repeat(NODE_NAME_MOST + 1);
+        let wide = "\u{e9}".repeat(NODE_NAME_MOST);
+        for (name, cause, words) in [
+            ("", NameError::Empty, "it is empty"),
+            (long.as_str(), NameError::Long(129), "it has 129 characters, 128 at most"),
+            ("-x", NameError::First('-'), "it begins with '-': a name begins with a lower-case letter, a digit or '_'"),
+            (".x", NameError::First('.'), "it begins with '.': a name begins with a lower-case letter, a digit or '_'"),
+            (
+                "aB",
+                NameError::Upper('B'),
+                "'B' is upper case: a name takes lower-case letters, digits, '.', '-' and '_' alone",
+            ),
+            (
+                "a/b",
+                NameError::Char('/'),
+                "'/' is not allowed: a name takes lower-case letters, digits, '.', '-' and '_' alone",
+            ),
+            (
+                "/a",
+                NameError::Char('/'),
+                "'/' is not allowed: a name takes lower-case letters, digits, '.', '-' and '_' alone",
+            ),
+            (
+                wide.as_str(),
+                NameError::Char('\u{e9}'),
+                "'\u{e9}' is not allowed: a name takes lower-case letters, digits, '.', '-' and '_' alone",
+            ),
+        ] {
+            assert_eq!(check_node_name(name), Err(cause), "{name:?}");
+            assert_eq!(cause.to_string(), words, "{name:?}");
+            assert!(!words.contains("relay"), "{words}");
+        }
+        assert_eq!(
+            check_named("-x", "a label").unwrap_err(),
+            "\"-x\" is not a label: it begins with '-': a name begins with a lower-case letter, a digit or '_'"
+        );
+        let cut = check_named(&long, "a label").unwrap_err();
+        assert!(cut.starts_with(&format!("{:?}... is not a label: it has 129", "a".repeat(32))), "{cut}");
+        assert_eq!(check_named("ok", "a label"), Ok(()));
     }
 
     /// The words of the rule agree with the check: each character that the
@@ -159,5 +257,13 @@ mod tests {
         }
         assert_eq!(check_node_name("a9"), Ok(()));
         assert!(check_node_name("A9").is_err());
+        // The words of each typed cause name the same characters.
+        let characters = NODE_NAME_RULE.split(", not first").next().unwrap_or_default();
+        assert!(CHARACTERS.contains(characters), "{CHARACTERS}");
+        assert!(matches!(check_node_name("A9"), Err(NameError::Upper('A'))));
+        for first in ['-', '.'] {
+            assert_eq!(check_node_name(&format!("{first}a")), Err(NameError::First(first)), "{first}");
+            assert!(NODE_NAME_RULE.contains(&format!("'{first}'")) && !FIRST.contains(&format!("'{first}'")));
+        }
     }
 }

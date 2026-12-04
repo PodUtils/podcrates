@@ -136,32 +136,28 @@ pub struct Opened {
     pub cleartext: bool,
 }
 
-/// Every attempt that failed, in order, as (host, error).
+/// One attempt that failed: the host, the error, and whether a note of the
+/// run already said its line ([`Failure::lines_unsaid`]).
 #[derive(Debug)]
-pub struct Failure {
-    pub attempts: Vec<(String, OpenError)>,
+pub struct Tried {
+    pub host: String,
+    pub error: OpenError,
+    /// A note said `HOST: LINE` as the attempt failed: the line that
+    /// [`Failure::lines`] gives for it, in the same words.
+    pub noted: bool,
 }
 
-impl Failure {
-    /// The error the run is classified by: the last one, which stopped it.
-    pub fn last(&self) -> &OpenError {
-        &self.attempts.last().expect("a failure has at least one attempt").1
+impl Tried {
+    /// An attempt that no note said.
+    pub fn unnoted(host: impl Into<String>, error: OpenError) -> Tried {
+        Tried { host: host.into(), error, noted: false }
     }
+}
 
-    /// What to print. One host: its lines. Several: one line per host, then
-    /// the last error's hints.
-    pub fn lines(&self, target: &str) -> Vec<String> {
-        if self.attempts.len() == 1 {
-            return self.attempts[0].1.lines(target);
-        }
-        let mut out: Vec<String> = self
-            .attempts
-            .iter()
-            .map(|(host, e)| format!("{}: {}", url_host(host), e.lines(target).first().cloned().unwrap_or_default()))
-            .collect();
-        out.extend(self.last().lines(target).into_iter().skip(1));
-        out
-    }
+/// Every attempt that failed, in order.
+#[derive(Debug)]
+pub struct Failure {
+    pub attempts: Vec<Tried>,
 }
 
 /// Open a forward session, failing over across `req.relays` as
@@ -196,10 +192,10 @@ enum Wire {
 }
 
 async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + Send)) -> Result<Opened, Failure> {
-    let mut attempts: Vec<(String, OpenError)> = Vec::new();
+    let mut attempts: Vec<Tried> = Vec::new();
     let ctx = req.ctx;
     if ctx.settings.offline {
-        return Err(Failure { attempts: vec![(req.relays.primary().host.clone(), OpenError::Offline)] });
+        return Err(Failure { attempts: vec![Tried::unnoted(req.relays.primary().host.clone(), OpenError::Offline)] });
     }
     // No background probe runs beside a race (podssh T-608).
     let _racing = crate::rank_auto::racing(ctx.races());
@@ -269,7 +265,11 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
                 crate::addresses::failed(ctx, &hosts[*i].host);
             }
         }
-        attempts.extend(raced.failed.into_iter().map(|(i, e)| (hosts[i].host.clone(), e)));
+        attempts.extend(raced.failed.into_iter().map(|(i, error)| Tried {
+            host: hosts[i].host.clone(),
+            noted: noted(&error, shared.several),
+            error,
+        }));
         if let Some((i, session)) = raced.kept {
             // The address that carried it, for a run whose resolver fails.
             crate::addresses::carried(ctx, &hosts[i].host, session.peer());
@@ -334,13 +334,18 @@ async fn attempt(
     let tried = Box::pin(try_host(&relay, &shared, &gate, step, &mut notes));
     let result = crate::gate::guarded(shared.ctx.gates(), &relay, successor, HOST_DEADLINE, tried).await;
     if let Err(e) = &result
-        && e.another_host_may_help()
-        && shared.several
+        && noted(e, shared.several)
     {
         let first = e.lines(&shared.target).first().cloned().unwrap_or_default();
         notes.push(format!("{}: {first}", url_host(&relay.host)));
     }
     Attempt { result, notes }
+}
+
+/// Whether an attempt that failed with `e` notes its line as it fails: one
+/// that hands over to another host of `several`. [`Tried::noted`] holds it.
+fn noted(e: &OpenError, several: bool) -> bool {
+    several && e.another_host_may_help()
 }
 
 /// One host: a token, then the upgrade. A token is read or minted in the

@@ -15443,7 +15443,7 @@ for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_se
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15465,6 +15465,17 @@ for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_se
 cargo test -p pod-relay --all-features os_error
 ```
 
+## Done
+
+2026-12-04, commits fab73f66 and 6d116e4b (branch `w-lines`).
+The node's lines of a failed connect (`node::unreached`) and of a link that
+ended use `pod_core::text::plain`, so no line says "(os error N)". Test
+`reverse::node::tests::the_lines_of_the_node_say_no_os_error`; plant
+`relay-node-line-keeps-os-error` caught. The plants
+`relay-layer-way-refusal-ignored` and `relay-node-ended-connects-again`
+(their patches changed) are caught too.
+`cargo test -p pod-relay --all-features os_error`: 1 passed.
+
 # T-2347: `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4)
 
 **Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 4; author COLLABORATOR).
@@ -15472,7 +15483,7 @@ cargo test -p pod-relay --all-features os_error
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15493,6 +15504,17 @@ cargo test -p pod-relay --all-features os_error
 ```sh
 cargo test -p pod-relay --all-features noted
 ```
+
+## Done
+
+2026-12-04, commits fab73f66, 6d116e4b, b132e77c and 42ac7d68 (branch `w-lines`).
+`Failure::attempts` is `Vec<Tried>` with the flag `noted`, and
+`Failure::lines_unsaid` gives the lines of the attempts that no note said.
+Tests `an_attempt_that_a_note_said_is_noted` (`tests/forward_plain.rs`) and
+`open::tests::a_noted_attempt_keeps_its_hints`; plant
+`relay-open-noted-not-set` caught. The merge with `main` needed `Tried` in
+the test of `tls_cause` and in the tests of the forward layer.
+`cargo test -p pod-relay --all-features noted`: 2 passed.
 
 # T-2371: `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`)
 

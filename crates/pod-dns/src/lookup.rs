@@ -92,9 +92,15 @@ fn groups(reasons: &[(String, String)]) -> Vec<(String, Vec<&str>)> {
 
 /// `cause` with no address `at`: `could not connect to [A]:443: X` is
 /// `could not connect: X`, and another place of the address is "the
-/// address of the resolver".
+/// address of the resolver". A quoted address, as the TLS library says it
+/// (`for name "A"`), is replaced as a whole, so the placeholder is never
+/// quoted as a name.
 fn without_address(cause: &str, at: &str) -> String {
+    const PLACE: &str = "the address of the resolver";
     let mut out = cause.to_string();
+    for quoted in [format!("name \"{at}\""), format!("\"{at}\"")] {
+        out = out.replace(&quoted, PLACE);
+    }
     for name in [format!("[{at}]"), at.to_string()] {
         while let Some(i) = out.find(&name) {
             let end = i + name.len();
@@ -105,7 +111,7 @@ fn without_address(cause: &str, at: &str) -> String {
                 let start = if out[..i].ends_with(" to ") { i - 4 } else { i };
                 out.replace_range(start..end + 1 + digits, "");
             } else {
-                out.replace_range(i..end, "the address of the resolver");
+                out.replace_range(i..end, PLACE);
             }
         }
     }
@@ -205,6 +211,34 @@ mod tests {
         let line = fold(&mixed).to_string();
         assert!(line.starts_with("6 resolvers failed: 5 with TLS: invalid peer certificate"), "{line}");
         assert!(line.ends_with("; 1 with timed out; out of time"), "each group once, with its count: {line}");
+    }
+
+    /// The TLS library quotes the address of a DoT resolver as a name: the
+    /// line says the resolver with no quotes, and a plain address is
+    /// replaced as before (PodUtils/podssh#389).
+    #[test]
+    fn without_address_takes_a_quoted_name_as_a_whole() {
+        for (at, why, said) in [
+            (
+                "1.1.1.1",
+                "TLS: invalid peer certificate: certificate not valid for name \"1.1.1.1\"; certificate is only \
+                 valid for DnsName(\"default.domain\")",
+                "TLS: invalid peer certificate: certificate not valid for the address of the resolver; certificate \
+                 is only valid for DnsName(\"default.domain\")",
+            ),
+            (
+                "2606:4700::1111",
+                "the answer of \"2606:4700::1111\" is cut",
+                "the answer of the address of the resolver is cut",
+            ),
+            ("1.1.1.1", "could not connect to 1.1.1.1:853: refused", "could not connect: refused"),
+            ("::1", "could not connect to [::1]:853: refused", "could not connect: refused"),
+            ("1.1.1.1", "1.1.1.1 closed the stream", "the address of the resolver closed the stream"),
+        ] {
+            let line = without_address(why, at);
+            assert_eq!(line, said, "{at}");
+            assert!(!line.contains("\"the address"), "{line}");
+        }
     }
 
     /// The failures of PodUtils/podnet#698: the system resolver, then DNS

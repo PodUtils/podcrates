@@ -187,11 +187,12 @@ fn the_operator_s_part_keeps_the_mark_of_one_upgrade() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A label that is no name is said with "the label" once, in the store of
+/// A label that is no name is said with "label" once, in the store of
 /// pairs and in the store of operators' parts.
 #[test]
 fn a_bad_label_is_said_once_in_both_stores() {
     for said in [pair::file_name("").unwrap_err().to_string(), pair::part::file_name("").unwrap_err().to_string()] {
-        assert_eq!(said, "the label is empty");
+        assert_eq!(said, "\"\" is not a label: it is empty");
+        assert_eq!(said.matches("label").count(), 1, "{said}");
     }
 }

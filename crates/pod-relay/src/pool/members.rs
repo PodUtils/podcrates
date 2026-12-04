@@ -264,7 +264,7 @@ where
         kept += usize::from(matches!(taken, Ok(Taken::Kept(_))));
         let (serial, why) = match &taken {
             Ok(t) => (Some(t.checked().doc.serial), None),
-            Err(why) => (None, Some(pod_core::text::one_line(why))),
+            Err(why) => (None, Some(pod_core::text::plain(&pod_core::text::one_line(why)))),
         };
         let mut asks = load(dirs);
         asks.put(Ask { host, key, asked_ms: now_ms, serial, why, meet });

@@ -201,8 +201,19 @@ pub fn ended_words(end: &End) -> Option<String> {
         End::Closed(close) => {
             format!("the relay closed the node's socket (relay close {}: {})", close.code, reason(&close.reason))
         }
-        End::Failed(e) => format!("the link to the relay ended with no Close ({})", reason(&e.to_string())),
+        End::Failed(e) => {
+            format!("the link to the relay ended with no Close ({})", pod_core::text::plain(&reason(&e.to_string())))
+        }
     })
+}
+
+/// The line of a connect of the node that failed and is tried again: on
+/// one line, with no "(os error N)" of the system (PodUtils/podssh#389).
+fn unreached(e: &ConnectError) -> String {
+    format!(
+        "the node could not connect to the relay ({})",
+        pod_core::text::plain(&pod_core::text::one_line(&e.to_string()))
+    )
 }
 
 /// What a `426` with no words says for the relay.
@@ -378,10 +389,7 @@ where
             // A stream that ended for good: a new socket meets the same end.
             Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
             Err(e) => {
-                failed = Some(format!(
-                    "the node could not connect to the relay ({})",
-                    pod_core::text::one_line(&e.to_string())
-                ));
+                failed = Some(unreached(&e));
                 Next::Reconnect
             }
         };
@@ -424,54 +432,5 @@ fn expired(pair: &Pair) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use pod_ws::SessionError;
-
-    fn closed(code: u16, reason: &str) -> End {
-        End::Closed(RelayClose { code, reason: reason.into(), clean: true })
-    }
-
-    #[test]
-    fn a_socket_that_served_is_taken_again_at_once_once_each_10_s() {
-        let now = Instant::now();
-        assert!(again_at_once(true, None, now), "the first time after a socket that served");
-        assert!(!again_at_once(false, None, now), "a try that never had a socket backs off");
-        assert!(!again_at_once(true, Some(now), now + Duration::from_secs(3)), "twice within 10 s");
-        assert!(again_at_once(true, Some(now), now + AT_ONCE_EVERY), "10 s after the last time");
-    }
-
-    #[test]
-    fn the_words_of_an_end_name_a_restart_a_fault_a_close_and_a_drop() {
-        assert_eq!(
-            ended_words(&closed(1012, "relay restarting")).as_deref(),
-            Some("the relay is restarting (relay close 1012: relay restarting)")
-        );
-        assert_eq!(
-            ended_words(&closed(1003, "unknown session id")).as_deref(),
-            Some("the relay closed the node for a fault of this node: 1003 unknown session id")
-        );
-        assert_eq!(
-            ended_words(&closed(1011, "")).as_deref(),
-            Some("the relay closed the node's socket (relay close 1011: no reason)")
-        );
-        let dropped = ended_words(&End::Failed(SessionError::ClosedWithoutClose("the peer went".into())));
-        let words = dropped.as_deref().unwrap_or_default();
-        assert!(words.starts_with("the link to the relay ended with no Close ("), "{words}");
-        assert_eq!(ended_words(&End::Stopped), None, "a stop of the caller's is said by the caller");
-        assert_eq!(ended_words(&End::Unread("why".into())), None, "the node ends with its own words");
-    }
-
-    /// podssh T-643: a `426` keeps the relay's sentence on one line, and one with
-    /// no words still says what it may be.
-    #[test]
-    fn a_426_says_the_relay_s_sentence() {
-        let said = refused_upgrade("reverse: the node speaks dialect 2,\nand the relay reads 1: update the relay");
-        assert_eq!(
-            said,
-            "the relay refused this node's upgrade (426): reverse: the node speaks dialect 2, and the relay reads \
-             1: update the relay"
-        );
-        assert!(refused_upgrade("  ").contains("update this node or the relay"));
-    }
-}
+#[path = "node_tests.rs"]
+mod tests;

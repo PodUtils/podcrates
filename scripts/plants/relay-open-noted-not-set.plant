@@ -1,0 +1,7 @@
+# The opener notes a host as it fails but does not mark the attempt, so an
+# embedder says the host twice or matches words (PodUtils/podssh#389,
+# T-2347). The test of the noted attempts must fail.
+ENTRY=T-2347
+GROUP=relay
+EXPECT='test an_attempt_that_a_note_said_is_noted \.\.\. FAILED'
+RUN='cargo test -p pod-relay --features plain-ws --test forward_plain -- an_attempt_that_a_note_said_is_noted'

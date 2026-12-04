@@ -9838,7 +9838,7 @@ A public server (Cloudflare) publishes an ECH configuration with a post-quantum 
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9859,3 +9859,13 @@ A public server (Cloudflare) publishes an ECH configuration with a post-quantum 
 ```sh
 cargo test -p pod-dns --all-features without_address
 ```
+
+## Done
+
+2026-12-04, commits fab73f66 and 6d116e4b (branch `w-lines`).
+`without_address` replaces a quoted address (`name "A"`) as a whole, so
+the TLS line says "not valid for the address of the resolver" with no
+quotes. Test `lookup::tests::without_address_takes_a_quoted_name_as_a_whole`;
+plant `dns-quoted-address-in-the-name` caught.
+`cargo test -p pod-dns --all-features without_address`: 1 passed.
+

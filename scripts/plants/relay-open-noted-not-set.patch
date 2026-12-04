@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/open.rs b/crates/pod-relay/src/open.rs
+index ace3c1a4..99fefab1 100644
+--- a/crates/pod-relay/src/open.rs
++++ b/crates/pod-relay/src/open.rs
+@@ -267,7 +267,7 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
+         }
+         attempts.extend(raced.failed.into_iter().map(|(i, error)| Tried {
+             host: hosts[i].host.clone(),
+-            noted: noted(&error, shared.several),
++            noted: false,
+             error,
+         }));
+         if let Some((i, session)) = raced.kept {
