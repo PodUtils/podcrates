@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use pod_core::entropy::OsEntropy;
-use pod_core::{Event, Events};
+use pod_core::{Class, Event, Events, Failure, Stage};
 use pod_derp::servers::{self, Unanswered};
 use pod_derp::{Names, Secret, Server, dial, far};
 use pod_proxy::{Proxy, ProxyChoice};
@@ -106,4 +106,25 @@ async fn a_cause_that_comes_again_is_said_once_with_its_servers() {
             "c.test: the relay refused the session: HTTP 403",
         ]
     );
+}
+
+/// A probe that answers, then a dial whose failure has the step as its text
+/// and a refused connection as its cause: the miss names the cause, not the
+/// step alone (PodUtils/podnet#883, ask 2).
+#[tokio::test]
+async fn a_miss_names_the_cause_of_its_failed_handshake() {
+    let dial: dial::Dial = Arc::new(|_: &Server| -> dial::Dialing {
+        Box::pin(async {
+            let refused = std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
+            Err(Failure::caused(Stage::Connect, Class::Unavailable, "opening the connection", refused))
+        })
+    });
+    let servers = list(&["a.test"]);
+    let answers = |_: &Server| async { Ok::<(), String>(()) };
+    let secret = Arc::new(Secret::random(&mut OsEntropy).unwrap());
+    let (home, missed) = far::home(&secret, &dial, &say(), &Names::default(), &servers, answers).await;
+    assert!(home.is_none());
+    assert_eq!(missed.len(), 1, "{missed:?}");
+    assert!(missed[0].contains("opening the connection"), "{missed:?}");
+    assert!(missed[0].to_ascii_lowercase().contains("refused"), "{missed:?}");
 }

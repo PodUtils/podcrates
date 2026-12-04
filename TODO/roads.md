@@ -3512,7 +3512,7 @@ cargo test -p pod-egress --all-features via
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3532,6 +3532,14 @@ cargo test -p pod-egress --all-features via
 ```sh
 cargo test -p pod-derp --all-features far
 ```
+
+## Correction
+
+2026-12-04: the work is in the code and not proven. `crates/pod-derp/src/far.rs` records the miss with `why.chain()`. The test `a_miss_names_the_cause_of_its_failed_handshake` of `crates/pod-derp/tests/derp_home.rs` and the plant `scripts/plants/derp-home-miss-without-cause.plant` are written. Left: run the Prove and the plant, then write Done.
+
+## Done
+
+2026-12-04, commits a9ba5724 (the fix) and 96628aa8 (the test): `far::home` in `crates/pod-derp/src/far.rs` records the miss of a failed handshake with `why.chain()`, so the record names the cause (a refused connection) and not the step alone. Test: `a_miss_names_the_cause_of_its_failed_handshake` (`crates/pod-derp/tests/derp_home.rs`): a dial whose failure has the text "opening the connection" and a refused connection as its cause; the miss holds both. The dial of the test has the step alone, because the text of `dial::tls` holds the cause already and would pass on the plant. Plant `derp-home-miss-without-cause` (the record uses `to_string()`) is caught (`sh scripts/plant-each.sh derp-home-miss-without-cause`). `cargo test -p pod-derp --all-features --test derp_home`: 4 passed; clippy of `pod-derp` passes.
 
 # T-2341: `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885)
 

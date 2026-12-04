@@ -148,7 +148,9 @@ where
             Ok(conn) => return (Some((server.clone(), conn)), misses.grouped()),
             Err(why) => {
                 let at_proxy = super::servers::at_proxy(&why);
-                let why = without_server(server, &why.to_string());
+                // The chain: the text of a failure names its step, the cause
+                // says why it failed (PodUtils/podnet#883).
+                let why = without_server(server, &why.chain());
                 let why = format!("{server} answered its probe, then its handshake failed: {why}");
                 if misses.add(server, Unanswered { why, at_proxy }, left) {
                     break;

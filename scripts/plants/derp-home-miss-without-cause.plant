@@ -1,0 +1,7 @@
+# The search of a home records a failed handshake with the text of its
+# failure alone: the cause (a refused connection) is lost, and the test of
+# the cause of a miss must fail.
+ENTRY=T-2328
+GROUP=derp
+EXPECT='test a_miss_names_the_cause_of_its_failed_handshake \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-derp --all-features --test derp_home -- a_miss_names_the_cause_of_its_failed_handshake'
