@@ -1,0 +1,8 @@
+# The identity of a release workflow on a branch takes each branch as
+# `main`: a bundle that another branch signed passes (T-2062,
+# PodUtils/podvm#729).
+ENTRY=T-2062
+GROUP=release
+EXPECT='another_signer_of_podos_fails \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib verify::tests::podos'
+LIMIT=900

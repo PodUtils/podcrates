@@ -228,7 +228,8 @@ impl Client {
 
     /// `GET /v2/<repository>/manifests/<selector>`. A missing manifest is
     /// `Class::NotFound`; a manifest past [`MANIFEST_CEILING`] is
-    /// `Class::Policy`; a digest that is not the declared one is
+    /// `Class::Policy`; a schema 1 manifest is `Class::Unsupported`, before
+    /// the digest check; a digest that is not the declared one is
     /// [`crate::Refusal::Digest`].
     pub fn manifest(&mut self, endpoint: &str, repository: &str, selector: &str) -> Result<FetchedManifest> {
         // A path, not a URL: `get` chooses the scheme from the policy of the
@@ -241,6 +242,13 @@ impl Client {
         let what = format!("GET {}", redact(&path));
         let bytes = read_capped(resp, MANIFEST_CEILING, &what, "the manifest")?;
 
+        // Schema 1 first: the declared digest of a signed schema 1 manifest
+        // is of its payload, so the check below reads a true answer as a
+        // tamper. The refusal discards the bytes all the same.
+        if crate::schema1::is(&bytes, media_type.as_deref()) {
+            let text = format!("manifest {selector} from {endpoint}/{repository}: {}", crate::schema1::REFUSAL);
+            return Err(Failure::new(Stage::Registry, Class::Unsupported, text));
+        }
         // The digest of the client is computed over the bytes that arrived.
         // The header is checked against it and never used in its place.
         let digest = Digest::of(&bytes);

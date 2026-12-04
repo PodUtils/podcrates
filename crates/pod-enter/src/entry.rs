@@ -149,7 +149,7 @@ pub struct NsMount {
     /// none of its own (`ns_user::spawn_own`).
     pub(crate) caller_userns: bool,
     /// The registration of the qemu of the plan (`ns_binfmt`).
-    pub(crate) binfmt: Option<crate::binfmt::register::Prepared>,
+    pub(crate) binfmt: Option<crate::ns_binfmt::NsQemu>,
     /// The devpts of the payload ([`crate::Plan::pts`], `ns_optional`).
     pub(crate) pts: crate::PtsSource,
 }
@@ -434,22 +434,7 @@ pub fn spawn_joined(root: &RootDir, plan: &Plan, pidfd: i64, err: &mut dyn Write
 /// enters an overlay root of its own ([`crate::spawn_namespace_root`]), which
 /// never falls back to chroot.
 pub fn spawn_joined_root(root: Root<'_>, plan: &Plan, pidfd: i64, err: &mut dyn Write) -> Result<Child> {
-    // The pidfd of the payload stays open until the child joined.
-    let member = crate::ns_join::joinable(pidfd);
-    let target = member.as_ref().map_or(pidfd, |m| i64::from(std::os::fd::AsRawFd::as_raw_fd(&m.pidfd)));
-    // The owner of the mounts of the run stays open until the child joined.
-    let owner = crate::ns_join::mount_owner(target);
-    let mut j = crate::ns_join::Join::of(target, matches!(root, Root::Overlay { .. }));
-    j.owner = owner.as_ref().map(|o| i64::from(std::os::fd::AsRawFd::as_raw_fd(o)));
-    let join = NsEntry::Join(j, root.upper_dir());
-    match spawn_with(root.dir(), plan, Rung::Namespace.word(), None, None, None, Some(join), true, err) {
-        Err(Error::NsSetup { step, errno }) => {
-            let cause = format!("{step} ({} ({}))", errno.name(), errno.0);
-            let _ = writeln!(err, "{}", ns_join_fallback_line(&plan.names, &cause));
-            crate::ns_overlay::namespace_root_entry(root, plan, false, err)
-        }
-        other => other,
-    }
+    crate::ns_join::spawn_joined_mount_ns(root, plan, pidfd, None, err)
 }
 
 /// The line of a refused join: the cause, then what the entry did.

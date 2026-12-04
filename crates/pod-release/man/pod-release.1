@@ -88,10 +88,15 @@ holds it. Each must be in SHA256SUMS.
 .TP
 \fB\-\-repo\fR \fIOWNER/REPO\fR
 The repository of the release on GitHub, as OWNER/REPO. The signer is its
-release workflow at the tag.
+release workflow at the tag or at the branch.
 .TP
 \fB\-\-tag\fR \fITAG\fR
 The tag of the release, as v0.77.0.
+.TP
+\fB\-\-branch\fR \fIBRANCH\fR
+The branch of the release workflow, as main, when the workflow signs on a
+branch and not on a tag. Each release of the branch has the same signer: make
+sure that the files are of the release that you want.
 .TP
 \fB\-\-workflow\fR \fIFILE\fR
 The file name of the release workflow in .github/workflows. Default:
@@ -115,15 +120,19 @@ Print the help of this command.
 .PP
 Give one of \-\-repo, \-\-identity.
 .PP
+Give one of \-\-tag, \-\-branch, or none.
+.PP
 Give only one of \-\-identity, \-\-workflow.
 .PP
 Give only one of \-\-issuer, \-\-repo.
 .PP
 Give only one of \-\-all, FILE.
 .PP
-\-\-repo needs \-\-tag.
+\-\-repo needs one of \-\-tag, \-\-branch.
 .PP
 \-\-tag needs \-\-repo.
+.PP
+\-\-branch needs \-\-repo.
 .PP
 \fBExamples:\fR
 .PP
@@ -145,6 +154,14 @@ Verify one file and the index, as an installer does.
 .RS 4
 .nf
 $ pod\-release verify \-\-repo PodUtils/podcrates \-\-tag v0.77.0 dist podlab\-x86_64\-unknown\-linux\-musl
+.fi
+.RE
+.PP
+Verify a release of podos. Its release workflow signs on the branch main, not
+on a tag.
+.RS 4
+.nf
+$ pod\-release verify \-\-repo PodUtils/podos \-\-branch main dist
 .fi
 .RE
 .PP
@@ -312,6 +329,14 @@ Verify one file and the index, as an installer does.
 .RS 4
 .nf
 $ pod\-release verify \-\-repo PodUtils/podcrates \-\-tag v0.77.0 dist podlab\-x86_64\-unknown\-linux\-musl
+.fi
+.RE
+.PP
+Verify a release of podos. Its release workflow signs on the branch main, not
+on a tag.
+.RS 4
+.nf
+$ pod\-release verify \-\-repo PodUtils/podos \-\-branch main dist
 .fi
 .RE
 .PP

@@ -1,0 +1,9 @@
+lkl https://github.com/lkl/linux.git commit 6a9ae43d73bf2977a6b45fc3ab3b448631842fc6
+fee6740579164e23768c441be7a8a1f29e72b54aae0067419366f37c96a70c43  pin.env
+3b2a05d4773bc84bfd9443a4daa7a3f9322da23cb22866b06ed5a662d06c6aac  lkl.config
+e5142e5b0daf93f4cd92895e617a0ce97c65a52bd051356d42eeb166a184b32d  smoke.c
+4dfb300beaba2fd6557ccb251a0f0d7d40327ff8db3c41ff6be72f08e0672475  patches/0001-lkl-accept-x86_64-linux-musl-as-an-LLVM-target.patch
+1b4c494f8ae5cfb6588566354bac093926cda52364673641a3806d5eb16ffca5  patches/0002-lkl-include-sys-types.h-in-lkl.h-for-musl.patch
+clang version 22.1.8 (https://github.com/llvm/llvm-project ca7933e47d3a3451d81e72ac174dcb5aa28b59d1)
+musl-dev musl-dev_1.2.5-3.1~deb13u1_amd64.deb sha256 a3f7d47e452129bb65aae201d6c115abf4d5d3efb136b38b7c6b4fa03ec065e9
+smoke: getpid through LKL gives pid 1: pass

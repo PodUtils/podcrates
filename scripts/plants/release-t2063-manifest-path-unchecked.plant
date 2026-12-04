@@ -1,0 +1,7 @@
+# A podos manifest can name an asset with `..` or `/` (T-2063,
+# PodUtils/podvm#729).
+ENTRY=T-2063
+GROUP=release
+EXPECT='a_pinned_manifest_that_breaks_a_rule_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib manifest::tests'
+LIMIT=900

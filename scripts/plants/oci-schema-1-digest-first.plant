@@ -1,0 +1,6 @@
+# pod-oci: the client checks the digest of a manifest before it finds schema 1 (T-2323).
+ENTRY=T-2323
+GROUP=oci
+EXPECT='a_signed_schema_1_manifest_is_refused_as_schema_1_not_as_a_digest_mismatch'
+RUN='cargo test -p pod-oci --all-features --test client schema_1'
+LIMIT=900

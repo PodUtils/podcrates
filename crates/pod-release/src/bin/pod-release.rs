@@ -35,14 +35,21 @@ enum Cmd {
     /// Verify the signature of SHA256SUMS, then each file, then the release
     /// index.
     #[command(group(clap::ArgGroup::new("signer").required(true).args(["repo", "identity"])))]
+    #[command(group(clap::ArgGroup::new("at").args(["tag", "branch"])))]
     Verify {
         /// The repository of the release on GitHub, as OWNER/REPO. The
-        /// signer is its release workflow at the tag.
-        #[arg(long, value_name = "OWNER/REPO", requires = "tag")]
+        /// signer is its release workflow at the tag or at the branch.
+        #[arg(long, value_name = "OWNER/REPO", requires = "at")]
         repo: Option<String>,
         /// The tag of the release, as v0.77.0.
         #[arg(long, value_name = "TAG", requires = "repo")]
         tag: Option<String>,
+        /// The branch of the release workflow, as main, when the workflow
+        /// signs on a branch and not on a tag. Each release of the branch
+        /// has the same signer: make sure that the files are of the release
+        /// that you want.
+        #[arg(long, value_name = "BRANCH", requires = "repo")]
+        branch: Option<String>,
         /// The file name of the release workflow in .github/workflows.
         #[arg(long, value_name = "FILE", conflicts_with = "identity", default_value = "release.yml")]
         workflow: String,
@@ -116,11 +123,25 @@ impl Files {
     }
 }
 
+/// A branch name of git that a URI can hold: parts of `[A-Za-z0-9._-]`
+/// between single `/`, no part that starts with `.` or ends with `.lock`,
+/// and no `..`.
+fn valid_branch(branch: &str) -> bool {
+    (1..=255).contains(&branch.len())
+        && !branch.contains("..")
+        && branch.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('.')
+                && !part.ends_with(".lock")
+                && part.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        })
+}
+
 /// The signer that the flags of `verify` name, or the text of a usage
 /// error.
 fn signer(
     repo: Option<String>,
-    tag: Option<String>,
+    at: (Option<String>, Option<String>),
     workflow: &str,
     uri: Option<String>,
     issuer: String,
@@ -131,21 +152,15 @@ fn signer(
         if ok { Ok(()) } else { Err(fault(flag, &format!("{text:?} is not an https:// URI"), "give an https:// URI")) }
     };
     https("--issuer", &issuer)?;
-    match (repo, tag, uri) {
-        (Some(repo), Some(tag), None) => {
+    let (tag, branch) = at;
+    match (repo, tag, branch, uri) {
+        (Some(repo), tag, branch, None) if tag.is_some() != branch.is_some() => {
             let part = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
             if !matches!(repo.split_once('/'), Some((owner, name)) if part(owner) && part(name)) {
                 return Err(fault(
                     "--repo",
                     &format!("{repo:?} is not OWNER/REPO"),
                     "give the repository as OWNER/REPO",
-                ));
-            }
-            if !pod_release::version::valid_tag(&tag) {
-                return Err(fault(
-                    "--tag",
-                    &format!("{tag:?} is not a tag"),
-                    "give the tag of the release, as v0.77.0",
                 ));
             }
             if !index::plain_name(workflow) {
@@ -155,10 +170,21 @@ fn signer(
                     "give the file name alone",
                 ));
             }
-            Ok(Identity::github(&repo, workflow, &tag))
+            match (tag, branch) {
+                (Some(tag), _) if !pod_release::version::valid_tag(&tag) => {
+                    Err(fault("--tag", &format!("{tag:?} is not a tag"), "give the tag of the release, as v0.77.0"))
+                }
+                (Some(tag), _) => Ok(Identity::github(&repo, workflow, &tag)),
+                (_, Some(branch)) if valid_branch(&branch) => Ok(Identity::github_branch(&repo, workflow, &branch)),
+                (_, branch) => Err(fault(
+                    "--branch",
+                    &format!("{:?} is not a branch name", branch.unwrap_or_default()),
+                    "give the branch of the release workflow, as main",
+                )),
+            }
         }
-        (None, None, Some(uri)) => https("--identity", &uri).map(|()| Identity { uri, issuer }),
-        _ => Err(fault("verify", "the signer is not given", "give --repo and --tag, or --identity")),
+        (None, None, None, Some(uri)) => https("--identity", &uri).map(|()| Identity { uri, issuer }),
+        _ => Err(fault("verify", "the signer is not given", "give --repo and --tag or --branch, or --identity")),
     }
 }
 
@@ -177,8 +203,8 @@ fn print_found(files: &[String], missing: &[String], index: Option<&Index>) {
 
 fn run(cmd: Cmd) -> Result<(), Error> {
     match cmd {
-        Cmd::Verify { repo, tag, workflow, identity, issuer, files } => {
-            let who = signer(repo, tag, &workflow, identity, issuer).map_err(Error::Config)?;
+        Cmd::Verify { repo, tag, branch, workflow, identity, issuer, files } => {
+            let who = signer(repo, (tag, branch), &workflow, identity, issuer).map_err(Error::Config)?;
             let checked = verify::verify_files(&files.dir, &who, &Roots::sigstore(), files.which())?;
             print_found(&checked.files, &checked.missing, checked.index.as_ref());
             out!("verified: {checked}; signed by {} of {}", who.uri, who.issuer);

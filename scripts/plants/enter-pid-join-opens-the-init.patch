@@ -1,12 +1,13 @@
-diff --git a/crates/pod-enter/src/entry.rs b/crates/pod-enter/src/entry.rs
---- a/crates/pod-enter/src/entry.rs
-+++ b/crates/pod-enter/src/entry.rs
-@@ -382,7 +382,7 @@ pub fn spawn_joined(root: &RootDir, plan: &Plan, pidfd: i64, err: &mut dyn Write
- /// never falls back to chroot.
- pub fn spawn_joined_root(root: Root<'_>, plan: &Plan, pidfd: i64, err: &mut dyn Write) -> Result<Child> {
+diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
+index de60e740..0882aec3 100644
+--- a/crates/pod-enter/src/ns_join.rs
++++ b/crates/pod-enter/src/ns_join.rs
+@@ -157,7 +157,7 @@ pub fn spawn_joined_mount_ns(
+     err: &mut dyn Write,
+ ) -> Result<Child> {
      // The pidfd of the payload stays open until the child joined.
--    let member = crate::ns_join::joinable(pidfd);
-+    let member: Option<crate::ns_join::Member> = None;
-     let target = member.as_ref().map_or(pidfd, |m| i64::from(std::os::fd::AsRawFd::as_raw_fd(&m.pidfd)));
+-    let member = joinable(pidfd);
++    let member: Option<Member> = None;
+     let target = member.as_ref().map_or(pidfd, |m| i64::from(m.pidfd.as_raw_fd()));
      // The owner of the mounts of the run stays open until the child joined.
-     let owner = crate::ns_join::mount_owner(target);
+     let owner = mount_owner(target);

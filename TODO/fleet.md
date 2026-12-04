@@ -10715,6 +10715,7 @@ static musl build for x86_64 and aarch64 with no external program.
 ## Premise
 
 - Read: the body of GitHub #275.
+- Read: PodUtils/podstat#4 (COORD-001 of podstat): podstat has `PodUtils/podstat:crates/podstat-sysinfo` (Netlink `RTM_GETLINK`, `RTM_GETADDR`, `RTM_GETROUTE`; `/proc/stat`, `/proc/schedstat` v15 to v17, PSI, `/proc/diskstats`, `statvfs`, the unmounted block devices, zswap, a `/dev/kmsg` watchdog). It is a candidate source of this crate: read it before the design. Not read: its code.
 - Not read: what `pod-hostprobe` already reads of the host (a part of the
   census can go there, the ruling "Shared code").
 
@@ -11460,7 +11461,7 @@ cargo test -p pod-dns --all-features route
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11484,6 +11485,10 @@ podvm, podinit and podrunner each read the releases of podos. podos publishes no
 cargo test -p pod-release --all-features verify
 ```
 
+## Done
+
+2026-12-03, commit 8485f2d6. The podos release `podos-20261203-ac8389b` verified with no change of the check: its bundle is `SHA256SUMS.sigstore.json` (Rekor v1 with its inclusion proof, and an RFC 3161 timestamp), and a release with no `release-index.json` passes. The identity is new: `Identity::github_branch(repo, workflow, branch)` and `Identity::github_ref(repo, workflow, git_ref)` (call C1196), and `pod-release verify --repo OWNER/REPO --branch BRANCH`. Its `SHA256SUMS`, its bundle, `lkl-artifact.json` and `lkl-BUILDINFO.txt` are in `crates/pod-release/tests/fixtures/podos-20261203-ac8389b/` (each under 11 KB). `verify::tests::podos` and `tests/cli.rs`: the release verifies with the workflow `release.yml` at `refs/heads/main`; one changed byte of each asset is refused (`Refused`, exit 77); another workflow, branch, repository, tag or issuer is refused (exit 77); a bad branch name is a usage error (64). The README gives the use for podvm and podinit. The plant `release-t2062-branch-ignored` is caught. The branch signer names no tag, so an older release of podos also verifies: T-2260.
+
 # T-2063: `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2)
 
 **Source:** PodUtils/podvm#729 (COORD-284 of podvm, ask 2; author COLLABORATOR); PodUtils/podos#5 (COORD-004 of podos, ask 2: `TARGET-artifact.json` of a kernel of podos).
@@ -11491,7 +11496,7 @@ cargo test -p pod-release --all-features verify
 **Milestone:** M8
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11517,6 +11522,42 @@ cargo test -p pod-release --all-features manifest
 ## Start condition
 
 T-2062 is done (podos chose the form of its manifest: PodUtils/podos#8).
+
+## Done
+
+2026-12-03, commit 8485f2d6. `pod_release::manifest` reads `TARGET-artifact.json` of schema `podos-artifact-1`: `read(bytes, &pin)` and `load(path, &pin)` (at most 1 MiB, no link) refuse bytes that are not the pin of the caller before they parse them; `Manifest::check` refuses an asset that is not a plain file name (`/`, `..`, a first `.`), an asset twice, another schema, a SHA-256 that is not 64 lowercase hex digits, and no CPU; an unknown field, role or linking is refused (call C1195). `Manifest::open(dir, asset)` opens the file with `O_NOFOLLOW` and `O_NONBLOCK`, refuses a file that is not regular or not of its size, hashes at most its size and one byte more, and gives the descriptor at the start of the file. `Manifest::stage(dir, asset, into)` makes the same check while it copies the file into a private directory (0700), as `.ASSET.part` (0600) and then `ASSET` (0500 for a static UML program, else 0400); a failure leaves no copy. `manifest::tests`: the real `lkl-artifact.json` pinned by the signed `SHA256SUMS`, with its `lkl-BUILDINFO.txt`; a manifest of three files; a changed byte, a longer and a shorter file, a file that grows, a link, a FIFO, a changed manifest, a manifest over 1 MiB and each broken rule: each refused. The plants `release-t2063-manifest-pin-unchecked`, `release-t2063-manifest-sha-unchecked`, `release-t2063-manifest-no-limit` and `release-t2063-manifest-path-unchecked` are caught.
+
+# T-2260: `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos)
+
+**Source:** T-2062 (a finding of its check of the podos release `podos-20261203-ac8389b`).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The release workflow of podos signs `SHA256SUMS` on the branch `main`, not on a tag (PodUtils/podos#8). `Identity::github_branch` names no tag, so each release of podos has the same signer: a mirror or a cache that gives the files of an older release of podos, with their own `SHA256SUMS` and bundle, passes `verify_dir`. With a tag signer the tag of the identity refuses them. Today the caller must pin a digest of a file of the release (the manifest of T-2063) to refuse an older release.
+
+## Premise
+
+- Read: the leaf of the bundle of `podos-20261203-ac8389b` (`crates/pod-release/tests/fixtures/podos-20261203-ac8389b/SHA256SUMS.sigstore.json`) names the commit of the run in the extensions of Fulcio: `1.3.6.1.4.1.57264.1.3` (raw text) and `1.3.6.1.4.1.57264.1.13` and `.1.19` (DER UTF8String), each `ac8389b98756fbee56f1da8c0f32b593bcd40108`. The tag of the release, `podos-20261203-ac8389b`, ends with the first 7 digits of that commit.
+- Read: `crates/pod-release/src/sigstore/chain.rs` `identity` reads the URI and the issuer of the leaf only.
+- Not read: whether each release of podos names its commit in its tag (the workflow of podos).
+
+## Approach
+
+1. `Identity` gets an optional commit (a prefix of 7 to 40 lowercase hex digits); `chain::identity` refuses a leaf whose source commit (`.1.13`, else `.1.3`) does not start with it. `Identity::at_commit(prefix)`.
+2. `pod-release verify --commit HEX`; for podos, the caller takes the prefix from the tag (`podos-DATE-SHORT`).
+3. Tests with the fixture of podos: the commit `ac8389b` verifies; another prefix, and a prefix of fewer than 7 digits, are refused. A plant that skips the check.
+4. Hand-off: podvm and podinit pass the commit of the tag.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features podos
+```
 
 # T-2112: `pod-release`: the check of a post-quantum co-signature of `SHA256SUMS` beside the Sigstore bundle (GitHub #294)
 
@@ -11678,3 +11719,101 @@ sh scripts/test-machine-test.sh
 ## Done
 
 2026-12-03, commit (this one). The check of `scripts/test-machine-test.sh` splits the word (`'OWNER/RE''PO'`), so the file holds no placeholder. Test: `sh scripts/test-machine-test.sh` passes; a grep of the joined word in that file gives 0.
+
+# T-2325: `pod-release`: `tool::fetch` takes the bytes of an asset from a source of the caller before the URLs (PodUtils/podvm#752, ask 1)
+
+**Source:** PodUtils/podvm#752 (COORD-305 of podvm, ask 1, podvm@T-2210; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podvm fetches wasmtime with `gh release download` first (podvm@T-1667): an authenticated route where the public URL is rate-limited. `pod_release::tool::fetch` reads only URLs, so podvm checks the SHA-256 of the archive and of the member itself, and places the member in the directory of the crate under the lock of the crate: a second copy of the check and of the place.
+
+## Premise
+
+- Read: the ask (PodUtils/podvm#752, author COLLABORATOR); `crates/pod-release/src/tool.rs`, `crates/pod-release/src/tool/download.rs` and `crates/pod-release/src/tool/unpack.rs`. The fetch takes the lock of the tool, then `download::any` streams each URL into `.STEM.part` and checks the length and the SHA-256; `unpack::members` takes the checked partial file. A refusal of the bytes of one URL hands over to the next URL.
+- Not measured: the route of podvm (`gh release download`) itself; the tests use a closure that writes the bytes.
+
+## Approach
+
+1. A source of the caller before the URLs (a hook that writes into the partial file of the crate, or a local file path). The crate checks the length and the SHA-256 and places the member as for a URL. A source that gives nothing hands over to the URLs.
+2. A source that gives other bytes is refused by the digest; the rule after that (refuse, or take the URLs) is a call, written in the README.
+3. Tests: a source with the pinned bytes lands with no fetch of a URL; a source with other bytes is refused by the digest; a source with nothing takes the URLs. A plant that skips the digest of the source.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features tool
+```
+
+## Done
+
+2026-12-04, commit (this one). `pod_release::tool::fetch_from(.., &source)` asks a `Source` of the caller (a closure `Fn(&Asset, &Path) -> Result<bool, String> + Sync`) before the URLs. The source writes into `.STEM.given`; the fetch checks a regular file (no link, mode 0600), the pinned length and the pinned SHA-256, then renames it over the partial file and unpacks it as for a URL. Other bytes end the fetch with `Refused` and no URL (call C1230). `Ok(false)` or `Err(why)` hands over to the URLs; the line of a failure of the URLs names `why` first. A cached directory asks nothing. `fetch` and `fetch_arch` stay. README: "A pinned tool". Tests (`src/tool/tests/source.rs`): `a_source_with_the_pinned_bytes_lands_with_no_request`, `a_source_with_other_bytes_is_refused_and_no_url_is_tried` (another SHA-256, another length, a link), `a_source_with_no_bytes_hands_over_to_the_urls`. `cargo test -p pod-release --all-features` passes (101 in the library, 15 of `tool`); clippy is clean. The plant `release-t2325-source-digest-skipped` (no check of the SHA-256 of the source) fails `a_source_with_other_bytes_is_refused_and_no_url_is_tried`.
+
+# T-2326: `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2)
+
+**Source:** PodUtils/podvm#752 (COORD-305 of podvm, ask 2, podvm@T-2210; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The unkernel bundle of podvm is three plain files (a kernel, an initramfs and a root archive). Today each is a `Pack::File` asset of its own tool, each in its own directory.
+
+## Premise
+
+- Read: the ask (PodUtils/podvm#752, author COLLABORATOR); `crates/pod-release/src/tool.rs` (`Tool::check` refuses two assets of one architecture; the directory is `VERSION-SHA16` of the one asset; `install` makes `.STEM.new` and renames it to the directory) and `crates/pod-release/src/tool/unpack.rs` (`members` makes the new directory; a `Pack::File` asset is renamed into it).
+- Not measured: the three files of podvm itself; the tests use two small files of a stand-in on the loopback.
+
+## Approach
+
+1. A tool whose asset is a list of plain files, each with its length and SHA-256, placed in one directory under one lock; the directory moves into the store only when each file is checked.
+2. Tests: a tool of two files lands both in one directory; a bad digest of the second file leaves no partial directory. A plant that places the first file before the second is checked.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features tool
+```
+
+## Done
+
+2026-12-04, commit (this one). A tool of several files is one `Asset` for each file, all of one architecture (`Tool::of_arch(arch)`, which replaces `Tool::for_arch`). Under the one lock of the tool, each asset in its order streams into its own partial file (`.VERSION-SHA16.part` of that asset, so a break resumes it) and unpacks into the one new directory; an archive that gave its members goes at once. The new directory takes its name after the last member is checked; any failure removes it, so no file of the bundle stays. The directory of several assets is `VERSION-SHA16` of the SHA-256 of their pins (each SHA-256 and a line feed, in their order); one asset keeps its name (call C1231). `Tool::check` refuses the same SHA-256 twice and a member name twice in the directory of one architecture. README: "A pinned tool". Tests (`src/tool/tests/files.rs`): `a_tool_of_two_files_lands_both_in_one_directory` (also the cached call and the repair of a changed second file), `a_bad_digest_of_the_second_file_leaves_no_partial_directory`, `the_files_of_one_architecture_have_no_repeat`. `cargo test -p pod-release --all-features` passes (104 in the library, 18 of `tool`); clippy and `cargo doc` are clean. The plant `release-t2326-files-placed-before-check` (each file goes into the directory of the store at once) fails `a_bad_digest_of_the_second_file_leaves_no_partial_directory`. The patch of the plant `release-tool-no-check-under-lock` (T-977) is made again for `fetch_any`.
+
+# T-2279: `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16)
+
+**Source:** PodUtils/podos#16 (COORD-010 of podos; author COLLABORATOR), the answer to COORD-166 (#297); the announce of call C1195.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The release `podos-20261204-30d303b` of podos has a manifest for each hypervisor build: `NAME-ARCH-artifact.json` of the schema `podos-artifact-1`, with NAME one of `qemu`, `qemu-pcache`, `qemu-pcid`, `cloud-hypervisor`, `firecracker`, `r64m`, `arm64emu-user` and ARCH `amd64` or `arm64`; `SHA256SUMS` holds the sum of each. `pod_release::manifest` reads `podos-artifact-1` strictly (call C1195), so it refuses the new items: the fields `version`, `release` (the podos tag; in a kernel manifest `release` is `uname -r`), `arch`, `members` (of a file of the role `binary`), `upstream`, `commit` and `build_flags` (`r64m` and `arm64emu-user` only), and the roles `binary` (a `.tar.gz` of static executables), `data` (the firmware archive of QEMU), `components`, `linked` and `source`. Until it reads them, podvm and `pod-services` (T-2066) cannot take the hypervisors of podos.
+
+## Premise
+
+- Read: the ask; `crates/pod-release/src/manifest.rs` reads `podos-artifact-1` strictly (T-2063, call C1195).
+- Not read: `hypervisors/README.md` (section "Manifests") and `hypervisors/artifact.py` of podos; the 12 manifests of `podos-20261204-30d303b`.
+
+## Approach
+
+1. Read the format from `PodUtils/podos:hypervisors/README.md` and `PodUtils/podos:hypervisors/artifact.py`, and take the 12 manifests and `SHA256SUMS` of `podos-20261204-30d303b` as fixtures (each small).
+2. `manifest` takes the new fields and roles, still strictly: an unknown field, role or linking value stays refused. `members` is sorted and each name is a relative path with no `..`. `linking` stays `static`.
+3. Tests: each manifest of the fixture loads with its pin from `SHA256SUMS`; a kernel manifest of the earlier fixture still loads; an unknown role, an unsorted `members`, a member with `..` and a `linking` that is not `static` are refused. A plant that takes an unknown role.
+4. Answer PodUtils/podos#16 in the hand-off of the next tag: the items are read; no change of the format.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
+```

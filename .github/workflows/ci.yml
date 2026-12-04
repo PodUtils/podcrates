@@ -10,9 +10,10 @@ name: ci
 # * record: the tests of pod-todo, and `cargo todo check`.
 # * static: the probe of each crate (examples/static-probe) on each target
 #   of the consumers, and podlab of pod-lab, pod-fake-github and
-#   pod-fake-githome of pod-testkit and pod-release of pod-release on each
-#   Linux target, checked by scripts/check-static.sh; the strings of each by
-#   scripts/check-strings.py, and the man pages of podlab and pod-release by
+#   pod-fake-githome of pod-testkit, pod-release of pod-release and
+#   pod-trial of pod-trial on each Linux target, checked by
+#   scripts/check-static.sh; the strings of each by scripts/check-strings.py,
+#   and the man pages of podlab, pod-release and pod-trial by
 #   scripts/check-man.sh.
 # * install: the installer core (scripts/install/test.sh) with the
 #   installer of podlab as a release stamps it, against a mirror on the
@@ -486,6 +487,9 @@ jobs:
           # The verifier of a release that the CI of a product and an installer run.
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
             cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-release --features cli --bin pod-release
+          # The runner and the validator of a measurement (T-2064).
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
+            cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-trial --features cli --bin pod-trial
       # The OpenSSL of pod-gsr builds from source: its Configure needs a
       # perl of Windows, not the perl of Git Bash.
       - name: A perl for OpenSSL
@@ -547,19 +551,28 @@ jobs:
           sh scripts/check-static.sh "$exe"
           python3 -I scripts/check-strings.py "$exe"
           echo "| ${{ matrix.target }} pod-release | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
+      - name: pod-trial is static
+        if: matrix.zig
+        run: |
+          set -eu
+          exe=target/${{ matrix.target }}/release/pod-trial
+          sh scripts/check-static.sh "$exe"
+          python3 -I scripts/check-strings.py "$exe"
+          echo "| ${{ matrix.target }} pod-trial | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
       # The text rules over the strings of the release binary (pod-manual).
       - name: The strings of podlab
         if: matrix.zig
         run: python3 -I scripts/check-strings.py target/${{ matrix.target }}/release/podlab
-      # The manuals of podlab and pod-release: each prints with no pager, and
-      # groff and mandoc render its man page with no warning.
-      - name: The manuals of podlab and pod-release
+      # The manuals of podlab, pod-release and pod-trial: each prints with no
+      # pager, and groff and mandoc render its man page with no warning.
+      - name: The manuals of podlab, pod-release and pod-trial
         if: matrix.target == 'x86_64-unknown-linux-musl'
         run: |
           set -eu
           sh scripts/retry.sh sudo apt-get update
           sh scripts/retry.sh sudo apt-get install -y --no-install-recommends groff-base mandoc
-          for exe in target/${{ matrix.target }}/release/podlab target/${{ matrix.target }}/release/pod-release; do
+          for exe in podlab pod-release pod-trial; do
+            exe=target/${{ matrix.target }}/release/$exe
             "$exe" man --no-pager > /dev/null
             sh scripts/check-man.sh "$exe"
           done

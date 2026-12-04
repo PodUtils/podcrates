@@ -13,6 +13,9 @@
 //! * [`index`]: the release index `release-index.json` (the schema
 //!   `schemas/release-index.v1.schema.json`); `scripts/release-index.py`
 //!   writes it in CI.
+//! * [`manifest`]: the manifest `TARGET-artifact.json` of a target of
+//!   podos, pinned by the caller, and each of its files checked by its
+//!   descriptor, or copied as it is hashed into a private directory.
 //! * [`version`]: the versions of the tags, in the order of semver, and the
 //!   tags of the list of releases of GitHub's API and of its Atom feed.
 //! * [`trial`], [`replace`], [`keep`]: the new binary runs once with
@@ -33,6 +36,7 @@
 
 pub mod index;
 pub mod keep;
+pub mod manifest;
 pub mod replace;
 pub mod sigstore;
 pub mod sums;

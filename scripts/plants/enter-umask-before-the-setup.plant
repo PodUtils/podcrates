@@ -1,0 +1,6 @@
+# pod-enter: the child sets the mask of the plan before the setup of the tree, so the working directory that it makes under the tmpfs of the namespace rung takes the mask of the payload; the test of the mask must fail (T-2273).
+ENTRY=T-2273
+GROUP=enter
+EXPECT='the mask Some\(63\)'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800

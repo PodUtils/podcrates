@@ -290,7 +290,7 @@
 283 issue closed
 284 issue closed
 285 issue closed
-286 issue open
+286 issue closed
 287 issue open
 288 issue open
 289 pull closed
@@ -299,5 +299,6 @@
 292 pull closed
 293 pull closed
 294 issue open
-295 issue open
+295 issue closed
 296 issue open
+297 issue open

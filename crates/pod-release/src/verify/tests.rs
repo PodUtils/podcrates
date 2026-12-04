@@ -146,3 +146,5 @@ fn a_file_in_memory_is_checked_by_its_line() {
     assert!(matches!(verified.check("podlab-install.sh", &script), Err(Error::Refused(_))));
     assert!(matches!(verified.check("podlab-sparc64", b""), Err(Error::Refused(_))));
 }
+
+mod podos;

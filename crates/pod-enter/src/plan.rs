@@ -125,6 +125,12 @@ pub struct Plan {
     /// (`run -t`) keeps its name in the payload. A join of a run keeps the
     /// devpts of the run. Each other entry ignores it.
     pub pts: PtsSource,
+    /// The file mode mask of the payload (docker gives 0o022); `None` keeps
+    /// the mask of the caller. The child of each entry sets it after the
+    /// setup of the tree and before the exec, so the directories and the
+    /// files of the setup keep their modes. The kernel keeps the bits
+    /// 0o777 of it.
+    pub umask: Option<u32>,
 }
 
 /// The devpts on the `/dev/pts` of the image on the namespace rung

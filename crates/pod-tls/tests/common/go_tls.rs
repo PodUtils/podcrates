@@ -10,7 +10,6 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The peer, built once for each run of the tests, in the target directory.
 pub struct Go(PathBuf);
@@ -61,31 +60,7 @@ fn build() -> Result<Go, String> {
     Ok(Go(out))
 }
 
-/// A directory of the temporary directory, removed when it is dropped.
-struct Scratch(PathBuf);
-
-impl Scratch {
-    fn new() -> Result<Scratch, String> {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("pod-tls-go-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        Ok(Scratch(dir))
-    }
-
-    fn file(&self, name: &str, text: &str) -> Result<PathBuf, String> {
-        let path = self.0.join(name);
-        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(path)
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+use crate::scratch::Scratch;
 
 /// A Go server for one connection: it reads a line and sends it back in
 /// upper case. Stopped when it is dropped.
@@ -105,7 +80,7 @@ impl Drop for Server {
 impl Go {
     /// A server that presents `leaf` with `key` (PEM).
     pub fn server(&self, leaf: &str, key: &str) -> Result<Server, String> {
-        let files = Scratch::new()?;
+        let files = Scratch::new("pod-tls-go")?;
         let (leaf, key) = (files.file("leaf.pem", leaf)?, files.file("key.pem", key)?);
         let mut child = Command::new(&self.0)
             .arg("server")
@@ -125,7 +100,7 @@ impl Go {
     /// A client of `addr` under `name` that trusts `ca` (PEM) and reads one
     /// byte; blocking, at most 10 s for each step.
     pub fn client(&self, addr: SocketAddr, name: &str, ca: &str) -> Result<(), String> {
-        let files = Scratch::new()?;
+        let files = Scratch::new("pod-tls-go")?;
         let ca = files.file("ca.pem", ca)?;
         let out = Command::new(&self.0)
             .arg("client")

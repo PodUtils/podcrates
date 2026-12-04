@@ -158,6 +158,53 @@ fn another_signer_is_refused() {
     }
 }
 
+const PODOS: &str = "podos-20261203-ac8389b";
+
+/// A release of podos: its workflow signs on the branch `main`, and it has
+/// no index. One changed byte of an asset, and another workflow, branch or
+/// tag, each give 77.
+#[test]
+fn a_podos_release_verifies_with_the_branch_of_its_workflow() {
+    let podos = |extra: &[&str], dir: &Path| {
+        let mut args = vec!["verify", "--repo", "PodUtils/podos"];
+        args.extend(extra);
+        run(&args, dir)
+    };
+    let dir = release(PODOS, |_| {});
+    let out = podos(&["--branch", "main"], dir.path());
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out.stderr));
+    let said = text(&out.stdout);
+    assert!(said.starts_with("ok lkl-BUILDINFO.txt\nok lkl-artifact.json\nmissing "), "{said}");
+    assert!(said.contains("2 files checked, 98 missing"), "{said}");
+    assert!(
+        said.contains("signed by https://github.com/PodUtils/podos/.github/workflows/release.yml@refs/heads/main"),
+        "{said}"
+    );
+    for name in ["lkl-artifact.json", "lkl-BUILDINFO.txt"] {
+        let changed = release(PODOS, |d| flip(&d.join(name), 100));
+        fails(&podos(&["--branch", "main"], changed.path()), REFUSED, "refused", &format!("the SHA-256 of {name}"));
+    }
+    for extra in [
+        &["--branch", "main", "--workflow", "ci.yml"][..],
+        &["--branch", "dev"],
+        &["--branch", "release/main"],
+        &["--tag", PODOS],
+    ] {
+        fails(&podos(extra, dir.path()), REFUSED, "refused", "the signature of SHA256SUMS");
+    }
+    for extra in [
+        &["--branch", "main", "--tag", PODOS][..],
+        &["--branch", "../main"],
+        &["--branch", "main/"],
+        &["--branch", ".main"],
+        &["--branch", "a b"],
+        &[],
+    ] {
+        let out = podos(extra, dir.path());
+        assert_eq!(out.status.code(), Some(USAGE), "{extra:?}: {}", text(&out.stderr));
+    }
+}
+
 /// With `--all`, each file of `SHA256SUMS` must be there; a file that the
 /// caller names must be there and in `SHA256SUMS`.
 #[test]

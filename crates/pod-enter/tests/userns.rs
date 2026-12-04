@@ -61,6 +61,8 @@ mod ctty;
 mod dev_caller;
 #[path = "userns/ids.rs"]
 mod ids;
+#[path = "userns/mount_ns.rs"]
+mod mount_ns;
 #[path = "userns/nested.rs"]
 mod nested;
 #[path = "userns/pid.rs"]
@@ -69,6 +71,8 @@ mod pid;
 mod pts;
 #[path = "userns/tmpfs.rs"]
 mod tmpfs;
+#[path = "userns/umask.rs"]
+mod umask;
 #[path = "userns/upper.rs"]
 mod upper;
 #[path = "userns/volumes.rs"]
@@ -141,6 +145,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         read_only_root: false,
         qemu: None,
         pts: pod_enter::PtsSource::New,
+        umask: None,
     }
 }
 
@@ -330,6 +335,16 @@ fn the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal() {
         "pid-ctty",
         ctty::leads_its_session,
     );
+}
+
+#[test]
+fn the_payload_gets_the_umask_of_the_plan() {
+    pid::as_root_then_nobody("the_payload_gets_the_umask_of_the_plan", "umask", umask::of_the_plan);
+}
+
+#[test]
+fn a_join_by_a_descriptor_of_the_mount_namespace_after_the_user_namespace() {
+    mount_ns::by_a_descriptor("a_join_by_a_descriptor_of_the_mount_namespace_after_the_user_namespace");
 }
 
 #[test]

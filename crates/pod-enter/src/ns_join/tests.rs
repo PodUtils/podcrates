@@ -18,7 +18,7 @@ fn the_pid_of_a_pidfd_is_read_from_its_fdinfo() {
 /// of the caller joins the mount namespace alone.
 #[test]
 fn the_join_takes_the_user_namespace_only_where_it_differs() {
-    let own = Join { pidfd: 9, overlay: false, user: false, pid: false, owner: None };
+    let own = Join { pidfd: 9, overlay: false, user: false, pid: false, owner: None, mnt: None };
     assert_eq!(own.flags(), sys::CLONE_NEWNS);
     assert_eq!(own.step(), NS_JOIN_STEP);
     let other = Join { user: true, ..own };
@@ -32,7 +32,7 @@ fn the_join_takes_the_user_namespace_only_where_it_differs() {
 /// one call, with a step of its own.
 #[test]
 fn the_join_takes_the_pid_namespace_only_where_it_differs() {
-    let own = Join { pidfd: 9, overlay: false, user: false, pid: true, owner: None };
+    let own = Join { pidfd: 9, overlay: false, user: false, pid: true, owner: None, mnt: None };
     assert_eq!(own.flags(), sys::CLONE_NEWNS | sys::CLONE_NEWPID);
     assert_eq!(own.step(), NS_JOIN_PID_STEP);
     let other = Join { user: true, ..own };
@@ -58,7 +58,7 @@ fn a_child_in_the_own_user_namespace_is_not_in_another() {
     };
     assert!(!other_user_namespace(pidfd));
     assert!(!other_namespace(pidfd, "pid"));
-    assert_eq!(Join::of(pidfd, true), Join { pidfd, overlay: true, user: false, pid: false, owner: None });
+    assert_eq!(Join::of(pidfd, true), Join { pidfd, overlay: true, user: false, pid: false, owner: None, mnt: None });
     let _ = sys::close(pidfd);
     let _ = child.kill();
     let _ = child.wait();
@@ -110,7 +110,8 @@ fn a_join_of_this_process_enters_no_owner_first() {
     assert!(mount_owner(-1).is_none(), "a descriptor that names no process");
     let step = ns_setup_step(NS_JOIN_OWNER_STEP);
     assert_eq!(step, Some("setns(the owner of the mount namespace of the run, CLONE_NEWUSER)"));
-    let with = Join { owner: Some(-1), ..Join { pidfd: -1, overlay: false, user: true, pid: false, owner: None } };
+    let with =
+        Join { owner: Some(-1), ..Join { pidfd: -1, overlay: false, user: true, pid: false, owner: None, mnt: None } };
     // `enter` makes its process not dumpable: it runs in a child. In the
     // test process, the files of `/proc/self` then belong to root, and a
     // test of a caller that is not root cannot read them.
@@ -129,3 +130,36 @@ fn a_join_of_this_process_enters_no_owner_first() {
 
 /// `prctl(PR_GET_DUMPABLE)`.
 const PR_GET_DUMPABLE: u64 = 3;
+
+/// The status of a child that runs `enter` of `j` and exits 0 where it
+/// gives `want` (`enter` makes its process not dumpable).
+fn enter_gives(j: Join, want: std::result::Result<(), (u8, Errno)>) -> i32 {
+    match unsafe { sys::clone_fork(sys::SIGCHLD) } {
+        Ok(0) => sys::exit_group(i32::from(j.enter() != want)),
+        Ok(pid) => {
+            let mut st = 0i32;
+            sys::wait4(pid, &mut st).unwrap();
+            st
+        }
+        Err(e) => panic!("fork: {e:?}"),
+    }
+}
+
+/// A descriptor of the mount namespace of this process, and its steps. With
+/// no user namespace to join, the child joins the mounts by the descriptor
+/// (a bad one fails at its own step, not at the pidfd); with one, the
+/// child joins the user namespace and the mounts in one call by the pidfd.
+#[test]
+fn a_descriptor_of_the_mounts_joins_where_no_user_namespace_is_to_join() {
+    let pidfd = sys::pidfd_open(sys::getpid()).expect("pidfd_open of this process");
+    assert!(mount_ns(pidfd).is_some(), "this process opens its own mount namespace");
+    let _ = sys::close(pidfd);
+    assert!(mount_ns(-1).is_none(), "a descriptor that names no process");
+    let step = ns_setup_step(NS_JOIN_MNT_STEP);
+    assert_eq!(step, Some("setns(the mount namespace of the run, CLONE_NEWNS)"));
+    assert_eq!(ns_setup_step(NS_JOIN_PID_ONLY_STEP), Some("setns(pidfd, CLONE_NEWPID)"));
+    let plain = Join { pidfd: -1, overlay: false, user: false, pid: false, owner: None, mnt: Some(-1) };
+    assert_eq!(enter_gives(plain, Err((NS_JOIN_MNT_STEP, sys::EBADF))), 0, "the mounts by the descriptor");
+    let user = Join { user: true, ..plain };
+    assert_eq!(enter_gives(user, Err((NS_JOIN_USER_STEP, sys::EBADF))), 0, "one call with the user namespace");
+}

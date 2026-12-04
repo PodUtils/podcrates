@@ -6,9 +6,7 @@ use std::path::{Path, PathBuf};
 
 use clap::CommandFactory as _;
 
-use pod_manual::check::{
-    ParserFlag, assert_none, examples, exit_codes, flags, generated, help, model, texts, variables,
-};
+use pod_manual::check::{assert_none, exit_codes, generated, help, model, texts, variables};
 use pod_manual::{Manual, Rule, llms, roff, scan};
 
 fn manual() -> Manual {
@@ -42,12 +40,7 @@ fn each_text_of_the_manual_keeps_the_rules() {
 /// `--help` of each command itself, from the model.
 #[test]
 fn the_manual_agrees_with_the_parser() {
-    let parser = pod_manual::clap::parser(super::Cli::command());
-    assert_none(flags(&manual(), |path: &[String]| {
-        let mut c = parser(path)?;
-        c.flags.push(ParserFlag { spellings: vec!["-h".into(), "--help".into()], takes_value: false });
-        Some(c)
-    }));
+    assert_none(pod_manual::clap::flags_agree(&manual(), super::Cli::command()));
 }
 
 #[test]
@@ -89,11 +82,7 @@ fn each_exit_code_has_a_fact() {
 /// The parser takes each example of the manual.
 #[test]
 fn the_parser_takes_each_example() {
-    let parse = |args: &[String]| {
-        let argv = std::iter::once("pod-release".to_string()).chain(args.iter().cloned());
-        super::Cli::command().try_get_matches_from(argv).map(drop).map_err(|e| e.to_string())
-    };
-    assert_none(examples(&manual(), parse));
+    assert_none(pod_manual::clap::examples_parse(&manual(), super::Cli::command()));
 }
 
 /// The help of each command, as the binary answers `-h`.
@@ -106,7 +95,8 @@ fn the_help_of_each_command_comes_from_the_model() {
 }
 
 /// The rules of the signer and of the files are in the manual: one signer
-/// is required, `--tag` and `--repo` need each other, the workflow is of
+/// is required, `--repo` needs one of `--tag` and `--branch`, each of them
+/// needs `--repo`, the workflow is of
 /// `--repo` and the issuer of `--identity`, and `--all` excludes the names
 /// of files.
 #[test]
@@ -118,14 +108,16 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
         |flag: &str, need: &str| Rule::Needs { flag: flag.into(), value: None, needs: vec![need.into()], one: false };
     for rule in [
         Rule::OneOf { flags: vec!["--repo".into(), "--identity".into()], required: true },
-        needs("--repo", "--tag"),
+        Rule::OneOf { flags: vec!["--tag".into(), "--branch".into()], required: false },
+        Rule::Needs { flag: "--repo".into(), value: None, needs: vec!["--tag".into(), "--branch".into()], one: true },
         needs("--tag", "--repo"),
+        needs("--branch", "--repo"),
         Rule::Excludes { flags: vec!["--identity".into(), "--workflow".into()] },
         Rule::Excludes { flags: vec!["--issuer".into(), "--repo".into()] },
         Rule::Excludes { flags: vec!["--all".into(), "FILE".into()] },
     ] {
         assert!(verify.contains(&rule), "no {rule:?} in {verify:?}");
     }
-    assert_eq!(verify.len(), 6, "{verify:?}");
+    assert_eq!(verify.len(), 8, "{verify:?}");
     assert!(rules("sums").contains(&Rule::Excludes { flags: vec!["--all".into(), "FILE".into()] }));
 }

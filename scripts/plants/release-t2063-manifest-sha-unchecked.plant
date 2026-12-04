@@ -1,0 +1,7 @@
+# A file of a podos manifest passes with another SHA-256 (T-2063,
+# PodUtils/podvm#729).
+ENTRY=T-2063
+GROUP=release
+EXPECT='a_changed_byte_of_a_file_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib manifest::tests'
+LIMIT=900

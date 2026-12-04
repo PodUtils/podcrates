@@ -27,6 +27,7 @@ fn plan(qemu: Option<Qemu>) -> Plan {
         read_only_root: false,
         qemu,
         pts: crate::PtsSource::New,
+        umask: None,
     }
 }
 
@@ -48,16 +49,16 @@ fn a_file() -> String {
 }
 
 fn refusal(p: &Plan) -> String {
-    prepare(p).expect_err("refused").to_string()
+    prepare(p, "/").expect_err("refused").to_string()
 }
 
 /// A plan with no qemu registers nothing; a foreign row with a file
 /// registers as `PRODUCT-qemu-NAME`.
 #[test]
 fn the_registration_takes_the_product_and_the_qemu_name() {
-    assert!(prepare(&plan(None)).unwrap().is_none());
+    assert!(prepare(&plan(None), "/").unwrap().is_none());
     let row = foreign();
-    let p = prepare(&plan(qemu(row, &a_file()))).unwrap().expect("a registration");
+    let p = prepare(&plan(qemu(row, &a_file())), "/").unwrap().expect("a registration");
     assert_eq!(p.name(), format!("{}-qemu-{}", Names::DEFAULT.product, row.qemu));
     assert!(p.line().ends_with(b":POF\n") || p.line().ends_with(b":POF"), "{:?}", String::from_utf8_lossy(p.line()));
 }
@@ -94,7 +95,7 @@ fn an_entry_with_no_user_namespace_refuses_a_qemu() {
 #[test]
 fn a_refused_registration_names_its_step() {
     assert!(crate::entry::ns_setup_step(NS_BINFMT_STEP).is_none());
-    let p = prepare(&plan(qemu(foreign(), &a_file()))).unwrap();
+    let p = prepare(&plan(qemu(foreign(), &a_file())), "/").unwrap();
     let mount = NsMount {
         user: None,
         tmp_target: CBuf::new("/tmp").unwrap(),
@@ -114,4 +115,9 @@ fn a_refused_registration_names_its_step() {
     // The read back names the registration file.
     let e = failure(own, NS_BINFMT_STEP, sys::ENOENT, 3).expect("a refusal").to_string();
     assert!(e.contains("after the registration: ENOENT"), "{e}");
+    // The mount of the instance in the tree, and a tree with no proc.
+    let e = failure(own, NS_BINFMT_STEP, sys::ENOENT, HOLD).expect("a refusal").to_string();
+    assert!(e.contains("holds the registration after the pivot: ENOENT"), "{e}");
+    let e = failure(own, NS_BINFMT_STEP, sys::Errno(0), NO_PROC).expect("a refusal").to_string();
+    assert!(e.contains("/proc of the tree is not a proc"), "{e}");
 }

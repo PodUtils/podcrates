@@ -1,7 +1,7 @@
 //! A binary that links pod-core, pod-tls, pod-wg, pod-confine, the STUN
 //! codec of pod-turn, pod-udf, pod-beneath, pod-control, pod-unit,
-//! pod-tpm, pod-gzip and pod-gotmpl with no default feature, so that no
-//! tokio is in it.
+//! pod-tpm, pod-gzip, pod-gotmpl and pod-trial with no default feature, so
+//! that no tokio is in it.
 //! `scripts/check-static.sh` checks the binary on each target, and
 //! `scripts/check-probe.py` checks the tree (docs/design.md, section 7).
 
@@ -40,6 +40,10 @@ fn main() {
     let row = pod_gotmpl::Data::text(&[("Names", "static-probe-lean".to_string())]);
     let names = pod_gotmpl::Template::parse("table {{upper .Names}}").and_then(|t| t.render_list(&[row], &[]));
     println!("pod-gotmpl: {}", names.unwrap_or_else(|e| e.to_string()).replace('\n', " "));
+    let manifest = br#"{"schema":"pod-trial.manifest.v1","name":"lean","runs":1,"timeout_ms":1,"work":"ops",
+        "cases":[{"id":"a","argv":["true"]}]}"#;
+    let trial = pod_trial::check(manifest, &Default::default()).map_or_else(|e| e.to_string(), |c| c.len().to_string());
+    println!("pod-trial: {trial}");
     confine();
 }
 

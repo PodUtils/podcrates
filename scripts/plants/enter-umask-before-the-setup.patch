@@ -1,0 +1,21 @@
+diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
+index 1444e6b8..5e512944 100644
+--- a/crates/pod-enter/src/launch.rs
++++ b/crates/pod-enter/src/launch.rs
+@@ -231,6 +231,7 @@ pub(crate) fn spawn_with(
+                     sys::exit_group(SETUP_FAILED);
+                 }
+             }
++            let _ = plan.umask.map(sys::umask);
+             // The raise of a hard limit before a join and the lock, which
+             // take away the capability that it needs (T-1638).
+             if let Err((e, at)) = crate::limits::raise_hard(&limits) {
+@@ -346,8 +347,6 @@ pub(crate) fn spawn_with(
+             if let Some(s) = &shown {
+                 s.apply();
+             }
+-            // The mask of the plan, after each file of the setup.
+-            let _ = plan.umask.map(sys::umask);
+ 
+             // The paths of the rules open here, in the view of the payload:
+             // after the passed descriptors, the mounts and the root change,

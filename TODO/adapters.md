@@ -3491,3 +3491,67 @@ the next base, as before. A `POST` is sent once (call C1110). Tests in
 try of each method fails the `POST` test. `cargo test -p pod-warp
 --all-features api`: 9 passed. `cargo test -p pod-warp --all-features`: 254
 passed, 1 ignored. Clippy with `-D warnings`: clean.
+
+# T-2275: `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945)
+
+**Source:** the scheduled run 47257270945 of `services.yml` at `2f93a0a`: one `MOVED` line.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`MOVED cloudflare-tunnel-edge github-files`: `features/features.go` of the fact `cloudflared-files` is `098fb887...` at the pin `2026.11.1`; the service gives `1083060f...` at `2026.12.0`. The other 260 watches hold.
+
+## Premise
+
+- Read: the log of the job `watch`; `crates/pod-services/services/cloudflare-tunnel-edge.toml` (the facts `cloudflared-tag` = `2026.11.1` and `cloudflared-files`); `crates/pod-cloudflare/src/cloudflare/cloudflared-pin.txt` is the pin of the crate.
+- Not read: `features/features.go` at both tags; the other cited files at `2026.12.0`.
+
+## Approach
+
+1. Read `features/features.go` at `2026.11.1` and at `2026.12.0` through the mirror of the forge. When a feature that `pod-cloudflare` sends or reads changed, change the crate, with a test.
+2. Move the pin of `pod-cloudflare` and the fact `cloudflared-tag` to `2026.12.0`, and set the sum of each cited file that changed, with the read date (the way of T-930).
+3. The hand-off names the new pin for podnet and podssh.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+cargo test -p pod-cloudflare --all-features
+```
+
+## Done
+
+2026-12-04, 42b73205: read through the mirror of the forge (`fetch.` of the raw files, the compare `2026.11.1...2026.12.0`, 16 commits, with 2026.11.2 between). Of the 11 files of `cloudflared-files`, only `features/features.go` changed (`1083060f...`, the sum of the watch): it adds the feature `support_regionalization` and `FeatureSnapshot::SupportsRegionalization`. `features/selector.go` sends it only when the user asks for it (`--features`), and only then `supervisor/tunnel.go` restarts the group when the edge closes a connection with the QUIC code 10002. `pod-cloudflare` does not send it and does not read the code 10002, as cloudflared by default: no change of the features; the comment of `FEATURES` says why. Two changes outside the cited files touch the crate: `connection/errors.go` makes the cause `RateLimitExceeded` final, also with a retry from the edge (`rpc::refusal`, `rpc::RATE_LIMIT_EXCEEDED`; the reason of the stop tells the operator to stop a connector or use fewer connections), and `tunnelrpc/quic/protocol.go` reads the two bytes of the version in full (the crate used `read_exact` already; a test now reads each preamble one byte at a time). The pin and the facts `cloudflared-tag`, `cloudflared-commit` (`735442ba`), `cloudflared-released` (2026-12-03) and `cloudflared-files` move to `2026.12.0` (read 2026-12-04); the pin and the fact add `features/selector.go`, `connection/errors.go` and `tunnelrpc/quic/protocol.go` (call C1215). The other cited files (`cmd/cloudflared/tunnel/cmd.go`, `edgediscovery/allregions/discovery.go`, `connection/protocol.go`) have the same sum at both tags. The text of a failed write of a `ConnectResponse` named the request; it names the response now. `python3 -I crates/pod-cloudflare/tools/check-upstream.py`: 13 files, 0 faults. `cargo test -p pod-services -p pod-cloudflare --all-features` passes; the tests `a_tunnel_at_its_limit_of_connections_is_not_retried` and `the_preamble_is_read_from_a_stream_that_gives_one_byte_at_a_time`, and `crates/pod-services/tests/api.rs::a_fact_is_read_by_its_type` (the date 2026-12-03). The README table "Where the consumers differed" keeps the pins of the import; it has no row of the current pin. The hand-off of the next release names the pin 2026.12.0 for podnet and podssh.
+
+# T-2343: `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887)
+
+**Source:** PodUtils/podnet#887 (COORD-174 of podnet, podnet@T-739, PodUtils/podnet#879; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`TunnelBuilder::start` sends no event at the start of a step: the request of a quick tunnel, the discovery of the edge, each attempt of a leg and its target. podnet can name the steps of its own relay dial and SRV resolver alone; for the rest it shows the plan and the last event.
+
+## Premise
+
+- Read: the ask; `crates/pod-cloudflare/src/tunnel.rs` (`pub async fn start(self) -> Result<TunnelHandle>`).
+- Not read: the event type of the crate and its kinds.
+
+## Approach
+
+1. An Info event (kind `tunnel.wait`, with the step and its target) at the start of each step.
+2. A test with the stand-in edge that reads the events of a start in order.
+
+## Prove
+
+```sh
+cargo test -p pod-cloudflare --all-features events
+```
