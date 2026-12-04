@@ -11693,6 +11693,12 @@ The error of `flow::create_signing_kept` says "the hierarchy 0x40000001 has a pa
 cargo test -p pod-tpm --all-features
 ```
 
+## Done
+
+2026-12-04. Commits `1841fa87` (the lines and the test), `37b7c63e` (the plant), `86b1d5aa` (the test of `flow`). Each error text of `pod-tpm` that said "the crate" says what the TPM or the file has and what "this tool" does not do. The owner's hierarchy line is now `the hierarchy 0x40000001 has a password, and it refused the empty password; and no storage key kept at 0x81000001 takes the key: ...`; the README row of `create_signing_kept` quotes it. `tests/wording.rs` reads each string literal of `src/` and finds no word "crate" (3 tests); `tests/common/proof.rs` checks the reached line of `create_signing_kept` (with swtpm and mssim). `cargo test -p pod-tpm --all-features`: 95 passed, 0 failed. `cargo clippy -p pod-tpm --all-targets --all-features -- -D warnings`: clean. Plant `tpm-text-names-the-crate` (a text with "the crate" in `flow/pcr.rs`): caught by `no_text_of_the_source_names_the_crate`.
+
+For the hand-off (podssh): the texts of `pod_tpm::Error` change; podssh matches no text that changed but the line of `create_signing_kept`, which keeps "has a password" and "no storage key kept at 0x81000001". New line: "the hierarchy 0x40000001 has a password, and it refused the empty password; and no storage key kept at 0x81000001 takes the key".
+
 # T-2274: `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5)
 
 **Source:** PodUtils/podvm#742 (COORD-295 of podvm, ask 5; author COLLABORATOR).
