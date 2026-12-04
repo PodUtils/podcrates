@@ -1,0 +1,13 @@
+diff --git a/crates/pod-guest/src/plan/vnc.rs b/crates/pod-guest/src/plan/vnc.rs
+index 9b2c4243..e26a95b0 100644
+--- a/crates/pod-guest/src/plan/vnc.rs
++++ b/crates/pod-guest/src/plan/vnc.rs
+@@ -58,7 +58,7 @@ impl Plan {
+ /// that ends at once. A caller that wants the run with no VNC calls
+ /// [`Plan::fit_vnc`] first.
+ pub(crate) fn check(plan: &Plan) -> Result<()> {
+-    if plan.options.vnc.is_none() || has_vnc(&plan.emulator) {
++    if plan.options.vnc.is_some() || has_vnc(&plan.emulator) {
+         return Ok(());
+     }
+     Err(failure(Class::Unavailable, format!("{}; Plan::fit_vnc removes the VNC socket", no_vnc(&plan.emulator))))

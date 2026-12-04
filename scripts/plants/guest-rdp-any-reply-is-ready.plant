@@ -1,0 +1,8 @@
+# The RDP check takes any reply as ready: a TCP accept and four bytes of
+# a server that is no RDP service (T-2348, PodUtils/podvm#755). The test
+# of a reply that is not TPKT must fail.
+ENTRY=T-2348
+GROUP=guest
+EXPECT='test rdp::tests::rdp_a_reply_that_is_not_tpkt_is_a_parse_failure \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- rdp::tests::rdp_a_reply_that_is_not_tpkt_is_a_parse_failure'
+LIMIT=1800

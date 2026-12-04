@@ -1,0 +1,13 @@
+diff --git a/crates/pod-guest/src/plan.rs b/crates/pod-guest/src/plan.rs
+index cb5af44a..9065e87b 100644
+--- a/crates/pod-guest/src/plan.rs
++++ b/crates/pod-guest/src/plan.rs
+@@ -58,7 +58,7 @@ impl Accel {
+     pub fn line(self) -> String {
+         match self {
+             Accel::Kvm => "kvm".to_string(),
+-            Accel::Tcg => format!("tcg,thread=multi,tb-size={TB_SIZE_MIB}"),
++            Accel::Tcg => "tcg".to_string(),
+         }
+     }
+ 

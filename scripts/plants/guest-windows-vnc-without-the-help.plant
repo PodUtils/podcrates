@@ -1,0 +1,8 @@
+# The plan passes `-vnc` with no read of the -help of the emulator: a
+# build with no VNC ends at once with "invalid option" (T-2349,
+# PodUtils/podvm#755). The test of the check before a spawn must fail.
+ENTRY=T-2349
+GROUP=guest
+EXPECT='test plan::windows_tests::windows_a_spawn_with_vnc_needs_an_emulator_that_lists_it \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- plan::windows_tests::windows_a_spawn_with_vnc_needs_an_emulator_that_lists_it'
+LIMIT=1800
