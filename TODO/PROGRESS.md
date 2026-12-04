@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1324 entries: 217 open, 35 partial, 9 blocked, 1063 done.
+`TODO/INDEX.md` holds 1325 entries: 217 open, 35 partial, 9 blocked, 1064 done.
 
 ## State
 
@@ -22,7 +22,8 @@
   `magic-wormhole-mailbox`, T-1096 when `freedos-image` times out again.
 - Open defects: T-963 (`live.yml`: the second Nostr relay is `nos.lol`; a
   giver still waits its whole limit after a refusal of the relay); T-131
-  (`pod-gsr` on Windows ARM64); T-204 (a random failure of `pod-session`).
+  (`pod-gsr` on Windows ARM64); T-2280 (a loss of a move test of
+  `pod-session` under load).
   `release.yml` has steps that run on a tag only, which the dry
   run does not test (`docs/maintenance.md`, "A release").
 - T-975 (podvm's ask) is open: its code is not on `main`. `pod-iroh` is on
@@ -162,8 +163,8 @@ for podnet: T-526. Then the items below, in order.
    (the proposals of PodUtils/podnet#437 for `pod-proxy` and `pod-core`).
 7. **M2, the relay:** the contract of `pod-link` from the study of zmux
    (`docs/research/zmux.md`): T-798, T-799; T-212; T-290 (the layer of
-   `pod-relay` as a feature); then T-204 (a random failure of
-   `pod-session`); then T-124 (the failover of the reverse road across the
+   `pod-relay` as a feature); then T-2280 (a loss of
+   `a_session_moves_before_each_cap` under load); then T-124 (the failover of the reverse road across the
    relays of several operators, the ruling "Open questions"), T-121 (the
    asks of podnet); then T-197 (`pod-netstack`).
 8. **M3, the adapters:** T-028, T-030.

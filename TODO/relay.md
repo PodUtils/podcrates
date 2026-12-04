@@ -2122,7 +2122,7 @@ cargo test -p pod-netstack --lib link
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2170,6 +2170,51 @@ defect of the test or of the code (`docs/development.md`).
 ```sh
 for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_session_moves_while_both_ends_send_at_full_speed || break; done
 ```
+
+## Done
+
+2026-12-03, commits 26c2faf9 and fd92ed72 (branch `w-t204`).
+
+- Cause: a defect of the code, not of the test. `Keeper::take` read the
+  newest resume of the session, then locked the slots. Under load an older
+  resume (number 14) stopped between the two. A newer resume (16) raised
+  the newest and took the slot. Resume 14 then locked the slots, found the
+  link of resume 16 live, and stopped it. The client read the end of that
+  link with no word (`Lost(None)`) and resumed on a new link. The far end's
+  events (`keep::RESUME`, kept by a stand-in sink in the test) showed it:
+  the link of resume 16 ended `Stopped`, then "resume 14 did not take it
+  ... (resume 16)". The client moves many times while a far end waits for
+  its old link, so several resumes wait at once.
+- Fix (`crates/pod-session/src/keep.rs`): `take` reads the newest under
+  the lock of the slots. A newer resume raises the newest before it takes
+  the slot, so an older resume never stops a newer link. In the same
+  function, the wait for the old link asks for its wake before it looks
+  at the slot (`Notified::enable`): an end of the old link between the two
+  no longer costs `STOP_CHECK` (50 ms), which let the client move many
+  times before the far end took the session.
+- `tests/session_move.rs`: the test of four sessions under a cap counts
+  each loss again, not only a failed move. The message of each loss of
+  the move tests gives the count of links that met the cap.
+- Loops (the test binary built once; six busy loops
+  `sh -c 'while :; do :; done'` on four cores; 6 to 8 copies at a time):
+  - Before: the test alone, 8 copies, 480 s: 0 failures in 1,367 runs.
+    The whole binary (its five tests at once), 6 copies, 480 s: 1 failure
+    in 386 runs (`[Lost { why: "the link ended with no word from the far
+    end" }, Resumed { resent: 98328, .. }]`).
+  - After: the whole binary, 6 copies, 450 s to 500 s a batch: 0
+    failures of this test in 978 runs (387, 244 and 347). In the batch of
+    244, `a_session_moves_before_each_cap` said a loss two times: T-2280.
+- Plant: a sleep of 2 ms between the read of the newest and the lock of
+  the slots (the old code), the test alone, 2 copies, no load, 120 s: 2
+  failures in 269 runs, each with an older resume that gave way just
+  after it stopped the newer link. The same sleep inside the lock (the
+  fix): 0 failures in 220 runs. The plant is not deterministic: the race
+  needs a client that piles up moves while the far end waits, and no await
+  point lies between the two locks, so a test cannot order the two
+  resumes without a hook in the code.
+- `cargo test -p pod-session --all-features`: 189 passed, 0 failed.
+  `cargo clippy -p pod-session --all-targets --all-features -- -D
+  warnings` and `cargo fmt --all --check`: clean.
 
 # T-212: `pod-relay`: the lines for the user as events, and the words of podssh's commands as the caller's
 
@@ -15333,4 +15378,56 @@ of podssh with the chunk.
 
 ```sh
 cargo test -p pod-offline --all-features spool
+```
+
+# T-2280: `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load
+
+**Source:** T-204 (its loops under load).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+In a loop of the binary of `crates/pod-session/tests/session_move.rs`
+(6 copies at a time beside six busy loops on four cores, after the fix of
+T-204), `a_session_moves_before_each_cap` failed two times in 244 runs:
+`no loss, no failed move: [Lost { why: "the link ended with no word from
+the far end" }, Resumed { resent: 65536, .. }]` and the same with
+`resent: 0`. Each run took 11 s to 14 s. A random failure is a defect of
+the test or of the code (`docs/development.md`).
+
+## Premise
+
+- Measured: 2 failures in 244 runs of one batch; 0 in 734 runs of two
+  other batches under the same load (one before the message gave the
+  count of capped links, one after); 0 in 386 runs before the fix of
+  T-204.
+- Read: the test paces each writer at a fixed time (`host::scaled` of
+  2 ms for each 32 KiB), moves at 768 KiB, and the stand-in relay ends a
+  link at 1 MiB both ways. The far end has no window in this test, so it
+  sends on the old link while the new link shakes hands. On a slow host a
+  link met its cap in this way (T-167).
+- Not measured: whether a link met its cap in the two failures (the
+  message of a loss gives the count from commit fd92ed72); whether the
+  faster wait of `Keeper::take` (T-204) changes the timing.
+
+## Approach
+
+1. Run the binary of fd92ed72 or later in loops under the same load until
+   the test fails; read the count of capped links in the message.
+2. If a link met its cap: the margin of 256 KiB is a time at the fixed
+   pace, and a host under load makes the handshake slower than the pace.
+   Make the test hold under load (a window at the far end and the mark of
+   `resume::move_under`, or a pace that follows the measured handshake),
+   and keep its assertion of no loss.
+3. If no link met its cap: find what ended the link, with the far end's
+   events (`keep::RESUME`), and fix the cause in the code.
+
+## Prove
+
+```sh
+for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_session_moves_before_each_cap || break; done
 ```

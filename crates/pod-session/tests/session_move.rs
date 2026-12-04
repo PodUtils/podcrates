@@ -196,7 +196,7 @@ async fn a_session_moves_before_each_cap() {
     let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
     let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
     assert!(moves > 8, "{moves} moves for 16 MiB under a cap of 1 MiB");
-    assert!(losses.is_empty(), "no loss, no failed move: {losses:?}");
+    assert!(losses.is_empty(), "no loss, no failed move: {losses:?}; {capped} links met the cap");
     assert_eq!(capped, 0, "no link met its cap");
 }
 
@@ -208,7 +208,7 @@ async fn a_session_moves_while_both_ends_send_at_full_speed() {
     let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
     let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
     assert!(moves > 16, "{moves} moves for 16 MiB, with a mark at 256 KiB of each link");
-    assert!(losses.is_empty(), "no loss, no failed move: {losses:?}");
+    assert!(losses.is_empty(), "no loss, no failed move: {losses:?}; {capped} links met the cap");
     assert_eq!(capped, 0);
 }
 
@@ -220,7 +220,7 @@ async fn both_ends_close_at_once_while_the_session_moves() {
     for round in 0..50 {
         let (notes, capped) = moved(moving_at(16 * KIB), 64 * MIB, false, 64 * KIB, false).await;
         let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
-        assert!(losses.is_empty(), "session {round}: no loss, no failed move: {losses:?}");
+        assert!(losses.is_empty(), "session {round}: no loss, no failed move: {losses:?}; {capped} links met the cap");
         assert_eq!(capped, 0);
     }
 }
@@ -238,8 +238,8 @@ async fn a_failed_move_does_not_stall_the_session() {
 /// Four sessions at once, each at full speed both ways, move at
 /// `resume::move_under` of a cap of 1 MiB and the window of the pair's
 /// road, which `Settings::under_cap` takes: no link meets the cap of the
-/// stand-in relay (PodUtils/podnet#756, T-1450). A loss that a resume
-/// carries over is not counted here (T-204).
+/// stand-in relay (PodUtils/podnet#756, T-1450), and no move fails or
+/// loses its link.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sessions_at_the_move_under_a_cap_never_meet_it() {
     let window = pod_session::replay::PAIR_WINDOW;
@@ -250,9 +250,9 @@ async fn sessions_at_the_move_under_a_cap_never_meet_it() {
     for run in runs {
         let (notes, capped) = run.await.unwrap();
         let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
-        let failed: Vec<&Note> = notes.iter().filter(|n| matches!(n, Note::MoveFailed { .. })).collect();
+        let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
         assert!(moves > 4 * MIB / CAP, "{moves} moves for 4 MiB, with a mark at {move_at} bytes of each link");
-        assert!(failed.is_empty(), "no failed move: {failed:?}");
+        assert!(losses.is_empty(), "no loss, no failed move: {losses:?}; {capped} links met the cap");
         assert_eq!(capped, 0, "no link met the cap of 1 MiB");
     }
 }
