@@ -683,17 +683,20 @@ podvm's own rows in `docs/research/services/podvm-inventory.md`), at
   `the_embedded_edge_roots_are_real_certificates`,
   `quic_alpn_and_sni_are_different_strings`,
   `the_servers_are_ip_addresses_of_two_operators`.
-* `tests/podvm.rs` (18): the constants of podvm come back from the files
+* `tests/podvm.rs` (11): the constants of podvm come back from the files
   (`reference.rs`, `images.rs`, `workload.rs`, `371-validationos-stream.sh`,
   the entry `2019` of `podvm-windows` `catalog.rs`);
   each registry answers at `/v2/`; each image is a repository and a
   SHA-256 digest; each sum of a guest image is a SHA-256; the registry of
   playwright holds podvm's pin; the npm archive of workerd and the release
-  archive of wasmtime hold podvm's pins; the static QEMU, the qemu-user
-  emulators and the emulators of the foreign guests of each host, the
-  static Node.js and the kernels of podos hold the pins of
-  PodUtils/podvm#720; the archives of gVisor and the members of the runsc
-  tier of each host hold the pins of PodUtils/podvm#604. podvm has no test of these values to move.
+  archive of wasmtime hold podvm's pins. podvm has no test of these values
+  to move.
+* `tests/podos.rs` (7): the static QEMU of podos, its variants `pcache`
+  and `pcid`, the qemu-user emulators and the emulators of the foreign
+  guests of each host, the static Node.js, the aarch64 netboot and the
+  kernels of podos hold
+  the pins of PodUtils/podvm#720; the archives of gVisor and the members
+  of the runsc tier of each host hold the pins of PodUtils/podvm#604.
 * The plant `scripts/plants/services-no-source` (group `services`): a
   service file whose fact names no source; the build must fail with the
   file and the field.
