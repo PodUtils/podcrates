@@ -15455,6 +15455,8 @@ for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_se
 1. The line uses `plain(&one_line(..))`, as the other lines of the crate. Search for each other `one_line` of an `io::Error` in the crate and do the same.
 2. Tests: the line of a refused connect has no "os error"; a plant that removes `plain`.
 
+State of the work: `plain` is in the line of a failed connect (`node::unreached`), the line of a link that ended, and the cause of a member's ask (commit fab73f66); test `the_lines_of_the_node_say_no_os_error`, plant `relay-node-line-keeps-os-error`. Left: run the Prove and the plant, then write Done.
+
 ## Prove
 
 ```sh
@@ -15483,6 +15485,8 @@ cargo test -p pod-relay --all-features os_error
 
 1. Each attempt of `Failure` has a flag `noted` (set when a note said it), and `Failure::lines_unsaid()` gives the lines of the attempts that no note said. The note of an unresolved host names its kinds, as the line does.
 2. Tests: two hosts that fail with notes: `lines_unsaid` is empty and `lines` keeps both; a host with no note stays in `lines_unsaid`. A plant that does not set the flag.
+
+State of the work: `Failure::attempts` is `Vec<Tried>` with `noted`, and `Failure::lines_unsaid` (commit fab73f66, call C1301); tests `an_attempt_that_a_note_said_is_noted` (tests/forward_plain.rs) and `a_noted_attempt_keeps_its_hints`, plant `relay-open-noted-not-set`. Left: run the Prove (feature plain-ws) and the plant, then write Done.
 
 ## Prove
 

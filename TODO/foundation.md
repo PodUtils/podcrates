@@ -5496,6 +5496,8 @@ cargo test -p pod-identity --all-features
 2. The words name a node name, not a rule of the relay.
 3. Tests: one row for each cause, with its words; a plant that gives `Char` for a bad first character.
 
+State of the work: `NameError`, `check_named` and the callers of `pod-relay` are in the code (commit fab73f66, merge d73c1f3f keeps `NODE_NAME_RULE` and adds its agreement with the causes); plant `core-name-first-is-char`. Left: run the Prove, the plant, clippy and doc, then write Done.
+
 ## Prove
 
 ```sh
