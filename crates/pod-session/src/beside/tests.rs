@@ -5,6 +5,8 @@ use super::*;
 
 use std::cell::RefCell;
 
+use crate::pump::DEAD_AFTER;
+
 use tokio::io::DuplexStream;
 
 const MS: Duration = Duration::from_millis(1);
@@ -134,6 +136,28 @@ async fn a_failed_spare_keeps_the_hold_of_the_mark_and_the_move_follows() {
     assert!(!watch.hold.on(), "the failed move lifted the hold");
 }
 
+/// The quiet before a spare is two heartbeats of the link's own [`Beat`]: a
+/// slow profile pings each 30 s, and its spare waits 60 s, not
+/// [`SPARE_QUIET`].
+#[tokio::test(start_paused = true)]
+async fn a_spare_beside_a_link_of_a_slow_profile_waits_two_of_its_heartbeats() {
+    assert_eq!(Beat::default().spare_quiet(), SPARE_QUIET);
+    let slow = Beat { ping_every: Duration::from_secs(30), dead_after: Duration::from_secs(90) };
+    let (watch, state, hearing) = (Watch::default().beating(slow), Mutex::new(Link::new(0, 0)), Hearing::default());
+    let (said, _notes) = tokio::sync::mpsc::unbounded_channel();
+    let begun = Instant::now();
+    let tried = RefCell::new(Vec::new());
+    let mut connect = |_: &Ended| {
+        tried.borrow_mut().push(begun.elapsed());
+        async { Next::<DuplexStream>::Retry("no link".into()) }
+    };
+    let plan = Plan { moves: false, spares: true, ..plan(&watch, &state, &hearing, &said) };
+    let _ = tokio::time::timeout(slow.spare_quiet() + SPARE_EVERY / 2, next(plan, &mut connect)).await;
+    let tried = tried.borrow();
+    assert_eq!(tried.len(), 1, "one spare: {tried:?}");
+    assert!(tried[0] >= slow.spare_quiet(), "the spare came after {:?}", tried[0]);
+}
+
 #[test]
 fn a_question_waits_three_round_trips_of_the_link_1_s_at_least_and_3_s_at_most() {
     assert_eq!(spare_after(None), SPARE_AFTER, "no answer yet: the wait of before");
@@ -148,26 +172,30 @@ fn a_question_waits_three_round_trips_of_the_link_1_s_at_least_and_3_s_at_most()
 fn the_wait_doubles_after_each_spare_that_moved_nothing_up_to_dead_after_and_a_move_sets_it_back() {
     let mut wait = SpareWait::default();
     let base = SPARE_AFTER;
-    assert_eq!(wait.wait(base, (0, 0)), base, "no spare took the session yet");
+    assert_eq!(wait.wait(base, (0, 0), DEAD_AFTER), base, "no spare took the session yet");
     wait.took((10, 20));
-    assert_eq!(wait.wait(base, (10, 20)), base * 2, "the session did not move since the spare");
-    assert_eq!(wait.wait(base, (11, 20)), base, "a byte came");
-    assert_eq!(wait.wait(base, (10, 21)), base, "the far end acknowledged a byte");
+    assert_eq!(wait.wait(base, (10, 20), DEAD_AFTER), base * 2, "the session did not move since the spare");
+    assert_eq!(wait.wait(base, (11, 20), DEAD_AFTER), base, "a byte came");
+    assert_eq!(wait.wait(base, (10, 21), DEAD_AFTER), base, "the far end acknowledged a byte");
     wait.took((10, 20));
-    assert_eq!(wait.wait(base, (10, 20)), base * 4);
+    assert_eq!(wait.wait(base, (10, 20), DEAD_AFTER), base * 4);
     wait.took((10, 20));
-    assert_eq!(wait.wait(base, (10, 20)), base * 8);
+    assert_eq!(wait.wait(base, (10, 20), DEAD_AFTER), base * 8);
     wait.took((10, 20));
-    assert_eq!(wait.wait(base, (10, 20)), DEAD_AFTER, "the heartbeat's limit at most");
+    assert_eq!(wait.wait(base, (10, 20), DEAD_AFTER), DEAD_AFTER, "the heartbeat's limit at most");
     for _ in 0..40 {
         wait.took((10, 20));
     }
-    assert_eq!(wait.wait(base, (10, 20)), DEAD_AFTER, "no overflow");
-    assert_eq!(wait.wait(SPARE_SOONEST, (10, 20)), DEAD_AFTER);
-    assert_eq!(wait.wait(DEAD_AFTER * 2, (10, 20)), DEAD_AFTER * 2, "never under the link's own wait");
+    assert_eq!(wait.wait(base, (10, 20), DEAD_AFTER), DEAD_AFTER, "no overflow");
+    assert_eq!(wait.wait(SPARE_SOONEST, (10, 20), DEAD_AFTER), DEAD_AFTER);
+    assert_eq!(wait.wait(DEAD_AFTER * 2, (10, 20), DEAD_AFTER), DEAD_AFTER * 2, "never under the link's own wait");
     // A spare that takes the session after a move starts again at two.
     wait.took((10, 30));
-    assert_eq!(wait.wait(base, (10, 30)), base * 2);
+    assert_eq!(wait.wait(base, (10, 30), DEAD_AFTER), base * 2);
     wait.took((10, 30));
-    assert_eq!(wait.wait(SPARE_SOONEST, (10, 30)), SPARE_SOONEST * 4, "the wait of a fast link doubles too");
+    assert_eq!(
+        wait.wait(SPARE_SOONEST, (10, 30), DEAD_AFTER),
+        SPARE_SOONEST * 4,
+        "the wait of a fast link doubles too"
+    );
 }

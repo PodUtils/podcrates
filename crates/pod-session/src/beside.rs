@@ -3,10 +3,10 @@
 //!
 //! When the client's address changes, its TCP link through the proxy and
 //! the relay often goes silent with no error, and the heartbeat finds it
-//! dead only after 30 s. A spare link opens sooner: when a question of this
+//! dead only after its dead time (30 s by default). A spare link opens sooner: when a question of this
 //! side (`DATA` that the far end acknowledges, a `PING`) has waited three
 //! round trips of the link, 1 s to 3 s, with nothing from the far
-//! end, or nothing at all came for two heartbeats. The old link is asked
+//! end, or nothing at all came for two heartbeats ([`Beat::spare_quiet`]). The old link is asked
 //! too, so that one that only lagged closes the spare within a round trip.
 //! The spare reads its far end's `GREETING` and sends nothing: when the old
 //! link's bytes come first, it closes before its handshake, and the far end
@@ -20,7 +20,7 @@
 //! (a third party's tunnel of HTTP) would get a spare on each link, each
 //! before the replayed bytes come through. So the wait doubles after a
 //! spare that took the session when the session moved no byte before the
-//! next silence, up to [`DEAD_AFTER`], and the first byte that moves sets
+//! next silence, up to the dead time of the link, and the first byte that moves sets
 //! it back ([`SpareWait`]).
 
 use std::future::Future;
@@ -36,14 +36,14 @@ use tokio::time::Instant;
 use super::client;
 use super::hearing::Hearing;
 use super::link::Link;
-use super::pump::{DEAD_AFTER, End, Ended, Watch};
+use super::pump::{Beat, End, Ended, Watch};
 use super::resume::{Greeted, Next, Note, greeted};
 
 /// The most that a question of this side waits, with nothing from the far
 /// end, before a spare link opens; all of it before the round trip is known.
 pub const SPARE_AFTER: Duration = Duration::from_secs(3);
 /// How long nothing at all may come before a spare link opens: two
-/// heartbeats (`pump::PING_EVERY`).
+/// heartbeats of the default [`Beat`] ([`Beat::spare_quiet`]).
 pub const SPARE_QUIET: Duration = Duration::from_secs(20);
 /// At most one spare link each this long.
 pub const SPARE_EVERY: Duration = Duration::from_secs(10);
@@ -255,32 +255,33 @@ impl SpareWait {
     }
 
     /// How long a question waits before a spare opens, at `now`, on a link
-    /// whose own wait is `base`: `base` doubled for each spare that took the
-    /// session at `now` with no move, [`DEAD_AFTER`] at most; `base` once
-    /// the session moved.
-    pub fn wait(&self, base: Duration, now: Position) -> Duration {
+    /// whose own wait is `base` and whose dead time is `dead_after`: `base`
+    /// doubled for each spare that took the session at `now` with no move,
+    /// `dead_after` at most; `base` once the session moved.
+    pub fn wait(&self, base: Duration, now: Position, dead_after: Duration) -> Duration {
         if self.taken_at != Some(now) {
             return base;
         }
         let times = 1u32.checked_shl(self.doubled).unwrap_or(u32::MAX);
-        base.saturating_mul(times).min(DEAD_AFTER).max(base)
+        base.saturating_mul(times).min(dead_after).max(base)
     }
 }
 
 /// Until the link is silent: a question waited [`spare_after`] the link's
-/// round trip, or, with a heartbeat, nothing came for [`SPARE_QUIET`]; each
+/// round trip, or, with a heartbeat, nothing came for [`Beat::spare_quiet`]; each
 /// as long at least as the [`SpareWait`] of the session; and [`SPARE_EVERY`]
 /// after the last spare. How long nothing came.
 async fn silence(plan: &Plan<'_>, last_spare: Option<Instant>) -> Duration {
     let hearing = plan.hearing;
+    let beat: Beat = plan.watch.beat;
     if let Some(last) = last_spare {
         tokio::time::sleep_until(last + SPARE_EVERY).await;
     }
     loop {
         let now = Instant::now();
         let quiet = hearing.quiet(now);
-        let after = plan.wait.wait(spare_after(hearing.round_trip()), position(plan.state));
-        if hearing.silent(now, after).is_some() || (plan.heartbeat && quiet >= SPARE_QUIET.max(after)) {
+        let after = plan.wait.wait(spare_after(hearing.round_trip()), position(plan.state), beat.dead_after);
+        if hearing.silent(now, after).is_some() || (plan.heartbeat && quiet >= beat.spare_quiet().max(after)) {
             return quiet;
         }
         // The next look comes at the instant that a waiting question reaches

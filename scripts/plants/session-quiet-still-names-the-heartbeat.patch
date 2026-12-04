@@ -1,8 +1,8 @@
 diff --git a/crates/pod-session/src/lib.rs b/crates/pod-session/src/lib.rs
-index 46bd42f..97a90be 100644
+index de6881f1..634b7605 100644
 --- a/crates/pod-session/src/lib.rs
 +++ b/crates/pod-session/src/lib.rs
-@@ -195,7 +195,7 @@ impl Settings {
+@@ -229,7 +229,7 @@ impl Settings {
      /// The feature names that this end gives: [`Settings::features`], with
      /// no `heartbeat.v1` when [`Settings::heartbeat`] is off.
      pub fn names(&self) -> Vec<&'static str> {
@@ -10,4 +10,4 @@ index 46bd42f..97a90be 100644
 +        self.features.to_vec()
      }
  
-     /// These settings with no heartbeat: for a link of a relay whose
+     /// The heartbeat of each link: [`Settings::ping_every`] and

@@ -1,0 +1,8 @@
+# The dead time of a link profile does not count the longest outage: under
+# the profile degraded a link and a session are dead after 30 s, within an
+# outage of 60 s. The table test of the profiles must fail (T-2050).
+ENTRY=T-2050
+GROUP=link
+EXPECT='test each_timeout_of_a_profile_holds_one_record_and_outlives_the_outage \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --test link_profile'
+LIMIT=1800

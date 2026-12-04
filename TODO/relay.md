@@ -14643,7 +14643,7 @@ settings) and `pod-cloudflare` (`EdgeRelay`) name the field.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14659,7 +14659,7 @@ The user selects the profile; it is never measured (PROF-3). podssh can use the 
 
 ## Premise
 
-- Read: the ask; `crates/pod-session/src/pump.rs:72` says "pub const PING_EVERY: Duration = Duration::from_secs(10);" and `crates/pod-session/src/pump.rs:75` says "pub const DEAD_AFTER: Duration = Duration::from_secs(30);"; `crates/pod-link/src/settings.rs:86` says "dead_after: Duration::from_secs(30),"; `crates/pod-offline/src/hf.rs:68` says "pub const DEGRADED: DeferArq = DeferArq::new(5);".
+- Read: the ask; `crates/pod-session/src/pump.rs:73` says "pub const PING_EVERY: Duration = Duration::from_secs(10);" and `crates/pod-session/src/pump.rs:77` says "pub const DEAD_AFTER: Duration = Duration::from_secs(30);"; `crates/pod-link/src/settings.rs:86` says "dead_after: Duration::from_secs(30),"; `crates/pod-offline/src/hf.rs:68` says "pub const DEGRADED: DeferArq = DeferArq::new(5);".
 - `pod-link` does not depend on `pod-session`, and `pod-session` does not depend on `pod-link` (their `Cargo.toml`). A function in `pod-link` that returns `pod_session::Settings` adds a dependency.
 
 ## Approach
@@ -14676,6 +14676,10 @@ cargo test -p pod-core --all-features profile
 cargo test -p pod-link --all-features profile
 cargo test -p pod-session --all-features profile
 ```
+
+## Done
+
+2026-12-04, commits `2251d455` (the code), `0f576658` (the record and the plant), `9a8b9392` (the plants of the heartbeat moved to the `Watch`), `d1e34eaf`. `pod_core::Profile` (re-exported as `pod_link::Profile`) holds the bandwidth, the latency, the loss per mille, the jitter, the longest outage and the reconnection budget, with `Profile::DEFAULT`, `Profile::DEGRADED` and `Profile::named`. `pod_link::Settings::for_profile`, `ArqSettings::for_profile`, `pod_link::handshake_timeout(&profile, base)` and `pod_session::Settings::for_profile` derive each value by the rules of ask 3 (call C1280). `pod_session::Settings::{ping_every, dead_after}` are fields (10 s and 30 s); the pump and the spare link read them from `Watch::beat` (`Watch::settled(&settings)`). Under `DEFAULT` each value stays (`the_default_profile_keeps_each_setting_of_the_link`, `the_default_profile_keeps_each_setting_of_the_session`). Under `DEGRADED`: frames and chunks of 1 KiB (9.1 s), a keepalive and a ping of 10 s, a link dead after 78.2 s and a session after 78.3 s, an ARQ window of 1 with an RTO of 9.4 s to 16.9 s (it gives up after 144.8 s), a handshake of 35.7 s for a base of 20 s, a resume deadline of 1 h. The table test is `crates/pod-link/tests/link_profile.rs` (`each_timeout_of_a_profile_holds_one_record_and_outlives_the_outage`); the plant `scripts/plants/link-profile-dead-in-the-outage.plant` removes the outage from `Profile::beat`, and the test catches it. `cargo test -p pod-core --all-features profile`: 7 passed; `cargo test -p pod-link --all-features profile`: 3 and 2 passed; `cargo test -p pod-session --all-features profile`: 3 passed; `cargo test -p pod-core -p pod-session --all-features`: 380 passed; `cargo test -p pod-link --all-features`: 321 passed. The other fixed timeouts of a session and the handshake field of each carrier are T-2410.
 
 # T-2051: `pod-offline`: a queue of jobs over the spool, run one time with no shell and collected by id (PodUtils/podnet#824)
 
@@ -15537,3 +15541,38 @@ input is the seed `fuzz/seeds/ntfy_message/refusal-empty-error`.
 `cargo test -p pod-wormhole --all-features --lib ntfy::wire`: 4 passed.
 `cargo test --manifest-path fuzz/Cargo.toml --lib`: 17 passed, 7 ignored.
 Not run here: the target under libFuzzer (the next run of `fuzz.yml`).
+
+# T-2410: `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile
+
+**Source:** T-2050 (PodUtils/podnet#823, ask 3: "no timeout is less than the time of one record under the profile").
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+T-2050 derives the heartbeat of the pump, the chunk, the resume deadline, the link settings, the ARQ settings and a handshake timeout from a `pod_core::Profile`. Other timeouts of a session are constants, and some are less than one record under `Profile::DEGRADED` (9.1 s for a record of 1 KiB at 1 kbit/s with 5 % loss):
+
+- `pod-session`: `pump::FINISH` (2 s), `pump::DRAIN` (5 s), `pump::LINGER` (10 s), `client::HANDSHAKE_LIMIT` and `far::HANDSHAKE_LIMIT` (30 s, a handshake of some records), `beside::SPARE_AFTER` (3 s) and `SPARE_SOONEST` (1 s): a spare link opens on each question that waits 3 s, and a 1 kbit/s link never answers in that time.
+- `pod-link`: each carrier has its handshake timeout as a field with its own constant (`dns::HANDSHAKE_TIMEOUT` 20 s, `udp::HANDSHAKE_TIMEOUT` and `poll::HANDSHAKE_TIMEOUT` 10 s, and more). `pod_link::handshake_timeout(&profile, base)` gives the value, but no carrier takes a profile.
+
+## Premise
+
+- Read: `crates/pod-session/src/pump.rs`, `crates/pod-session/src/beside.rs`, `crates/pod-session/src/client.rs` and `crates/pod-session/src/far.rs` at the commit of T-2050; the constants above are not in `Settings` or `Watch`.
+- Not measured: a session over a link of 1 kbit/s.
+
+## Approach
+
+1. Move the waits of the pump and of the spare link that a slow record passes into `pump::Beat` (or a new `Waits` of the `Watch`), with the present constants as the defaults, and derive them in `pod_session::Settings::for_profile` by `Profile::timeout`.
+2. The handshake limits of `client` and `far` from `Settings`, derived the same way.
+3. A `with_profile(&Profile)` on each carrier of `pod-link` that sets its `handshake_timeout` by `handshake_timeout(&profile, CONSTANT)`.
+4. Extend the table test of `crates/pod-link/tests/link_profile.rs` with each new value.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features profile
+cargo test -p pod-link --all-features profile
+```

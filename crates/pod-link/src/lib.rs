@@ -58,6 +58,11 @@
 //! [`datagram::lossy::Lossy`] are a datagram pair in one process and a
 //! shim that loses, reorders and duplicates from a seed.
 //!
+//! A [`Profile`] that the user selects (`default`, `degraded`) gives each
+//! timeout of a link: [`Settings::for_profile`],
+//! [`arq::ArqSettings::for_profile`] and the [`handshake_timeout`] of a
+//! carrier from its present one.
+//!
 //! The resume of a link after the loss of its carrier is `pod-session`'s:
 //! a consumer runs the link over the application side of a resumable
 //! session, which is a byte stream (call C120).
@@ -98,6 +103,7 @@ mod pipes;
 pub mod poll;
 #[cfg(any(feature = "h2", feature = "poll"))]
 mod post_url;
+mod profile;
 #[cfg(feature = "quic")]
 pub mod quic;
 #[cfg(any(feature = "quic", feature = "udp"))]
@@ -126,6 +132,8 @@ pub use carrier::{
 pub use error::{Error, GoAwayCode, ResetCode};
 pub use frame::{Decoder, Frame, FrameError, MAX_RECORD};
 pub use link::Link;
+pub use pod_core::profile::{Profile, ProfileError};
+pub use profile::handshake_timeout;
 pub use settings::{
     CONTROL_LIMIT, INITIAL_WINDOW, MAX_CREDIT, MAX_LINGER, MAX_STREAMS, MAX_WINDOW, MIN_FRAME, MIN_QUEUE, MIN_WINDOW,
     Settings, SettingsError,
