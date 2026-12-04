@@ -1370,3 +1370,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2341](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
 | [T-2342](roads.md) | P3 | S | M4 | chore | open | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
 | [T-2343](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887) |
+| [T-2370](upkeep.md) | P1 | S | M5 | chore | partial | `upstream.yml` is red: the sources of `pod-core`, `pod-gotmpl`, `pod-guest` and `pod-services` changed in podssh and podvm |
+| [T-2371](relay.md) | P2 | S | M2 | defect | partial | `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`) |
+| [T-2372](upkeep.md) | P1 | S | M5 | defect | partial | The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux |
+| [T-2373](upkeep.md) | P1 | S | M5 | defect | partial | `plants.yml` misses four plants that `plant-each.sh` catches here |

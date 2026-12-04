@@ -15312,3 +15312,40 @@ cargo test -p pod-e2e -p pod-relay --all-features
 ```sh
 cargo test -p pod-offline --all-features spool
 ```
+
+# T-2371: `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`)
+
+**Source:** the scheduled run 47267836059 of `fuzz.yml` at `2f93a0ac` (2026-12-04), job `fuzz (1)`, step "Each target": the target `ntfy_message` crashed (`crash-b10502a2a4963e138cbcf7411e6fdf37dcfb870d`).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The input is an answer of ntfy with an empty `error` and a code:
+`{"code":42901,"http":429,"error":"","link":"..."}`.
+`ntfy::wire::refusal` gives "HTTP N:  (code 42901)": the words of `error`
+are empty, so the line has two blanks after the colon. The target checks
+that a refusal is one line (`is_one_line`: no two blanks, no blank at an
+end), and the check fails.
+
+## Premise
+
+- Read: the log of the job; `fuzz/src/targets/wormhole.rs`
+  (`ntfy_message`); `crates/pod-wormhole/src/ntfy/wire.rs` (`refusal`).
+- Not measured: whether ntfy.sh sends an empty `error`.
+
+## Approach
+
+An empty `error` with a code gives "code N" alone. A unit test of
+`refusal` with the crash input fails on the code before the fix. The crash
+input becomes the seed `refusal-empty-error` of `ntfy_message`.
+
+## Prove
+
+```sh
+cargo test -p pod-wormhole --all-features --lib ntfy::wire
+cargo test --manifest-path fuzz/Cargo.toml --lib
+```
