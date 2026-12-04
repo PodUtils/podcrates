@@ -1,4 +1,5 @@
 use super::*;
+use serve::answer_with_no_sigpipe;
 use crate::ns_setup_step;
 
 /// A map reads as its lines of three numbers; anything else does not.

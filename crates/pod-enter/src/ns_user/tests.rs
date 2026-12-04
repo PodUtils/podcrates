@@ -214,8 +214,8 @@ fn the_userns_ids_need_no_nested_namespace_where_the_maps_hold_them() {
     let range = "         0     100000      65536\n";
     let split = "0 1000 1\n1 100000 65536\n";
     assert!(holds_ids((1001, 1001), range, range, "allow\n"));
-    assert!(holds_ids((65535, 1), split, split, "allow"));
-    assert!(!holds_ids((65536, 1), split, split, "allow"), "past the last id");
+    assert!(holds_ids((65536, 1), split, split, "allow"));
+    assert!(!holds_ids((65537, 1), split, split, "allow"), "past the last id");
     assert!(!holds_ids((1001, 1001), range, range, "deny\n"), "the groups of the caller would stay");
     assert!(!holds_ids((0, 0), range, range, "allow"), "uid 0 keeps the lock");
     assert!(!holds_ids((1001, 1001), "0 1000 1\n", "0 1000 1\n", "allow"), "one id");

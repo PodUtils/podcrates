@@ -70,7 +70,7 @@ pub(super) fn serve(served: &Served<'_>, pid: i64, ask: i64, answer: i64) {
 /// a child that ended after its ask closed the read end, and the write
 /// then raises SIGPIPE, which ends a caller that did not ignore it. A
 /// SIGPIPE that the write raised is taken back before the mask returns.
-fn answer_with_no_sigpipe(answer: i64, bytes: &[u8]) {
+pub(super) fn answer_with_no_sigpipe(answer: i64, bytes: &[u8]) {
     let pipe = sys::sigbit(sys::SIGPIPE);
     let mut old = 0u64;
     let blocked = sys::sigblock(pipe, &mut old).is_ok();
