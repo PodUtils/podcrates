@@ -258,7 +258,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
                 }
             });
             let result = tried.unwrap_or_else(|why| {
-                let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(&plan.names.product, &why));
+                let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(plan.names.product, &why));
                 mount.user = Some(Maps::of_caller_inside(ids));
                 spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err)
             });

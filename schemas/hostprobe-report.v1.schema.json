@@ -198,6 +198,7 @@
             "memfd_create+exec",
             "setsid",
             "prctl(PR_SET_PDEATHSIG)",
+            "prctl(PR_SET_SYSCALL_USER_DISPATCH)",
             "exec(/tmp/execprobe)",
             "getrandom",
             "write(/etc/probe)",
