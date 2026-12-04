@@ -150,17 +150,23 @@ fn file_home(uid: u32) -> Option<PathBuf> {
     passwd_home(&String::from_utf8_lossy(&bytes), uid)
 }
 
-/// The home of `uid`'s entry: on Linux and the BSDs the file alone.
+/// The home of `uid`'s entry in the user database of this host, when it is
+/// absolute: on Linux and the BSDs the file `/etc/passwd` alone, of which
+/// the first 16 MiB are read ([`passwd_home`] gives the entry). A uid with no
+/// entry, and a file that is missing or unreadable, give none. On macOS the
+/// directory of the system first, then the file.
 #[cfg(not(target_os = "macos"))]
-fn entry_home(uid: u32) -> Option<PathBuf> {
+pub fn entry_home(uid: u32) -> Option<PathBuf> {
     file_home(uid)
 }
 
-/// On macOS the users are in the system's directory, which `getpwuid_r`
-/// reads, as for the login name; the file, which holds the system's
-/// own accounts and root's, is the fallback.
+/// The home of `uid`'s entry in the user database of this host, when it is
+/// absolute. On macOS the users are in the system's directory, which
+/// `getpwuid_r` reads, as for the login name; the file `/etc/passwd`, which
+/// holds the system's own accounts and root's, is the fallback, of which the
+/// first 16 MiB are read. A uid with no entry gives none.
 #[cfg(target_os = "macos")]
-fn entry_home(uid: u32) -> Option<PathBuf> {
+pub fn entry_home(uid: u32) -> Option<PathBuf> {
     directory_home(uid).or_else(|| file_home(uid))
 }
 

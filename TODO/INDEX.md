@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1323 entries: 221 open, 35 partial, 9 blocked, 1058 done.**
+**1323 entries: 218 open, 35 partial, 9 blocked, 1061 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 14 | 12 | 0 | 294 | 320 |
-| P2 | 96 | 11 | 6 | 560 | 673 |
-| P3 | 111 | 12 | 3 | 202 | 328 |
-| **All** | 221 | 35 | 9 | 1058 | 1323 |
+| P2 | 94 | 11 | 6 | 562 | 673 |
+| P3 | 110 | 12 | 3 | 203 | 328 |
+| **All** | 218 | 35 | 9 | 1061 | 1323 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1345,14 +1345,14 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2122](transport.md) | P3 | M | M1 | feature | open | `pod-tls` ECH: a post-quantum HPKE KEM (GitHub #294) |
 | [T-2123](fleet.md) | P3 | S | M8 | feature | open | `pod-acme` and `pod-broker`: keys of a type that can change, for ML-DSA certificates (GitHub #294) |
 | [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
-| [T-2180](relay.md) | P2 | S | M2 | defect | open | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
+| [T-2180](relay.md) | P2 | S | M2 | defect | done | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
 | [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
 | [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |
 | [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |
 | [T-2260](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos) |
 | [T-2270](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: `ns_join` opens the mount namespace of the target before the join of its user namespace (PodUtils/podvm#742, ask 1) |
-| [T-2271](podvm.md) | P2 | S | M6 | feature | open | `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2) |
-| [T-2272](podvm.md) | P3 | S | M6 | feature | open | `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3) |
+| [T-2271](podvm.md) | P2 | S | M6 | feature | done | `pod-supervise`: `reconcile` removes a record of `--rm` that it marks `Dead`, with its tree (PodUtils/podvm#742, ask 2) |
+| [T-2272](podvm.md) | P3 | S | M6 | feature | done | `pod-core`: `files::entry_home(uid)` is public (PodUtils/podvm#742, ask 3) |
 | [T-2273](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
 | [T-2275](adapters.md) | P2 | S | M5 | defect | done | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |

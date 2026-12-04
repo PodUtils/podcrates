@@ -15258,7 +15258,7 @@ cargo test -p pod-wg --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15283,6 +15283,28 @@ T-1694 gave `Channel::chunked(n)`, which sets the bytes of the application that 
 ```sh
 cargo test -p pod-e2e -p pod-relay --all-features
 ```
+
+## Done
+
+2026-12-03, commit ad02424e (call C1210). `ends::Node::chunk` (default
+`MAX_DATA` in `open_to_all`) sets the bytes of the application in one
+message that the node seals: `serve_asked` and `hold::resume` apply it, so
+the node of the next binary keeps its chunk after a handover, and the bytes
+of `ChannelState` do not change. The operator's end is the builder
+`ends::Operator` (`identity`, `route`, `docs`, `chunk`; `new`, `chunked`,
+`bound(app, check, mint, told)`); `operator_bound` and the functions before
+it keep their signatures and the default. The operator's functions moved to
+`crates/pod-e2e/src/ends/operator.rs`. `pod_relay::blocking` gives the
+channel `OperatorLimits::chunk`. Tests in `crates/pod-e2e/tests/chunk.rs`:
+`the_node_and_the_operator_each_seal_messages_of_their_own_chunk` (a node
+of 8 KiB and an operator of the default, and the other way) and
+`a_handover_keeps_the_chunk_of_the_node`. Plants: `resume` with no chunk
+and the operator's carry with no chunk fail both tests; `serve_asked` with
+no chunk fails the first ("the node sealed a message of 64529 bytes").
+`cargo test -p pod-e2e -p pod-relay --all-features`: 108 and 566 passed
+(22 ignored). `cargo clippy -p pod-e2e -p pod-relay --all-targets
+--all-features -- -D warnings`: clean. Not measured: the echo of a node road
+of podssh with the chunk.
 
 # T-2340: `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884)
 
