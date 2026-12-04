@@ -75,7 +75,7 @@ async fn target() -> Echo {
 /// The plan of a stand-in that takes `alpn` and asks for the test's Basic.
 fn plan(alpn: &[&[u8]], mode: Mode) -> Plan {
     let alpn = alpn.iter().map(|p| p.to_vec()).collect();
-    Plan { alpn, mode, credentials: Some((USER.to_string(), password())) }
+    Plan { alpn, mode, credentials: Some((USER.to_string(), password())), ..Plan::new() }
 }
 
 fn basic() -> String {

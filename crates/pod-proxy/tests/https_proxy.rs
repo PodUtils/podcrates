@@ -41,8 +41,8 @@ fn password() -> String {
 /// caller's TLS: a context of podnet and the trust of the test CA alone.
 async fn proxy() -> (Stand, Arc<Context>, Trust) {
     let (acceptor, roots) = cert::server_for(NAME).expect("a test server");
-    let plan =
-        Plan { alpn: vec![b"http/1.1".to_vec()], mode: Mode::Carry, credentials: Some((USER.to_string(), password())) };
+    let credentials = Some((USER.to_string(), password()));
+    let plan = Plan { alpn: vec![b"http/1.1".to_vec()], mode: Mode::Carry, credentials, ..Plan::new() };
     let stand = pod_egress::standin::via::start(acceptor.config().clone(), plan).await.expect("a stand-in");
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podnet"))));
