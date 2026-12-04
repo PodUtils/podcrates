@@ -195,7 +195,9 @@ async fn a_changed_member_in_the_store_is_fetched_again() {
     let got = fetch_arch(&fetcher(), &demo, "x86_64", store.path(), &Limits::default()).await.unwrap();
     std::fs::write(got.path("tool"), b"#!/bin/sh\necho changed\n").unwrap();
     let err = got.verify().unwrap_err();
-    assert!(matches!(err, Error::Refused(_)) && err.why().contains("/tool has SHA-256 "), "{err}");
+    // The path of this system: Windows parts its names with `\`.
+    let changed = format!("{} has SHA-256 ", got.path("tool").display());
+    assert!(matches!(err, Error::Refused(_)) && err.why().contains(&changed), "{err}");
     let again = fetch_arch(&fetcher(), &demo, "x86_64", store.path(), &Limits::default()).await.unwrap();
     assert!(matches!(&again.how, How::Repaired(why) if why.contains("not the pin")), "{:?}", again.how);
     assert_eq!(std::fs::read(again.path("tool")).unwrap(), TOOL);
@@ -260,7 +262,8 @@ async fn each_failure_is_one_true_line() {
     let file = store.path().join("file");
     std::fs::write(&file, b"").unwrap();
     let err = fetch_arch(&fetcher(), &demo, "x86_64", &file, &limits).await.unwrap_err();
-    assert!(matches!(err, Error::CantWrite(_)) && err.why().contains("/file/demo: "), "{err:?}");
+    let under = format!("{}: ", file.join("demo").display());
+    assert!(matches!(err, Error::CantWrite(_)) && err.why().contains(&under), "{err:?}");
 }
 
 #[test]
