@@ -11726,7 +11726,7 @@ sh scripts/test-machine-test.sh
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11734,8 +11734,8 @@ podvm fetches wasmtime with `gh release download` first (podvm@T-1667): an authe
 
 ## Premise
 
-- Read: the ask.
-- Not read: `crates/pod-release/src/tool.rs` and `tool/` (the partial file, the lock, the order of the URLs).
+- Read: the ask (PodUtils/podvm#752, author COLLABORATOR); `crates/pod-release/src/tool.rs`, `crates/pod-release/src/tool/download.rs` and `crates/pod-release/src/tool/unpack.rs`. The fetch takes the lock of the tool, then `download::any` streams each URL into `.STEM.part` and checks the length and the SHA-256; `unpack::members` takes the checked partial file. A refusal of the bytes of one URL hands over to the next URL.
+- Not measured: the route of podvm (`gh release download`) itself; the tests use a closure that writes the bytes.
 
 ## Approach
 
@@ -11748,6 +11748,10 @@ podvm fetches wasmtime with `gh release download` first (podvm@T-1667): an authe
 ```sh
 cargo test -p pod-release --all-features tool
 ```
+
+## Done
+
+2026-12-04, commit (this one). `pod_release::tool::fetch_from(.., &source)` asks a `Source` of the caller (a closure `Fn(&Asset, &Path) -> Result<bool, String> + Sync`) before the URLs. The source writes into `.STEM.given`; the fetch checks a regular file (no link, mode 0600), the pinned length and the pinned SHA-256, then renames it over the partial file and unpacks it as for a URL. Other bytes end the fetch with `Refused` and no URL (call C1230). `Ok(false)` or `Err(why)` hands over to the URLs; the line of a failure of the URLs names `why` first. A cached directory asks nothing. `fetch` and `fetch_arch` stay. README: "A pinned tool". Tests (`src/tool/tests/source.rs`): `a_source_with_the_pinned_bytes_lands_with_no_request`, `a_source_with_other_bytes_is_refused_and_no_url_is_tried` (another SHA-256, another length, a link), `a_source_with_no_bytes_hands_over_to_the_urls`. `cargo test -p pod-release --all-features` passes (101 in the library, 15 of `tool`); clippy is clean. The plant `release-t2325-source-digest-skipped` (no check of the SHA-256 of the source) fails `a_source_with_other_bytes_is_refused_and_no_url_is_tried`.
 
 # T-2326: `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2)
 

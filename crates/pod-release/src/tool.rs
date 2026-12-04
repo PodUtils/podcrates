@@ -11,7 +11,10 @@
 //!    used as it is: no request goes out.
 //! 2. Else the caller takes the lock of the tool in the store, and checks
 //!    again: another caller can have fetched it in the meantime.
-//! 3. The asset streams through the caller's `pod_proxy::Client` into a
+//! 3. A [`Source`] of the caller ([`fetch_from`]) gives the bytes first,
+//!    checked as the bytes of a URL; a source that gives no bytes hands
+//!    over to the URLs, and other bytes end the fetch (call C1230). Else
+//!    the asset streams through the caller's `pod_proxy::Client` into a
 //!    partial file, bounded by its pinned length. Its SHA-256 is checked
 //!    before a byte of it is unpacked. A break of the transfer keeps the
 //!    partial file: the next URL, or the next call, resumes it with
@@ -131,6 +134,25 @@ pub struct Tool {
     /// The version that the pins hold: a part of the directory name.
     pub version: String,
     pub assets: Vec<Asset>,
+}
+
+/// A source of the bytes of an asset before its URLs: an authenticated
+/// route of the caller (`gh release download`) or a local file. The call
+/// is blocking, as the file work of the fetch.
+pub trait Source: Sync {
+    /// Writes the bytes of `asset` into the new file `into`, which does not
+    /// exist. `Ok(true)`: the file is there, and the fetch checks its length
+    /// and its SHA-256 as for a URL; other bytes end the fetch with
+    /// `Refused` and no URL is tried. `Ok(false)`: no bytes; the URLs
+    /// follow. `Err(why)`: the source failed; the URLs follow, and when
+    /// they fail too, the line names `why`.
+    fn give(&self, asset: &Asset, into: &Path) -> Result<bool, String>;
+}
+
+impl<F: Fn(&Asset, &Path) -> Result<bool, String> + Sync> Source for F {
+    fn give(&self, asset: &Asset, into: &Path) -> Result<bool, String> {
+        self(asset, into)
+    }
 }
 
 /// The time limits of a fetch.
@@ -284,6 +306,30 @@ pub async fn fetch_arch(
     store: &Path,
     limits: &Limits,
 ) -> Result<Installed, Error> {
+    fetch_any(fetcher, tool, arch, store, limits, None).await
+}
+
+/// [`fetch_arch`] that asks `source` for the bytes of the asset before its
+/// URLs. A cached directory asks nothing.
+pub async fn fetch_from(
+    fetcher: &Fetcher,
+    tool: &Tool,
+    arch: &str,
+    store: &Path,
+    limits: &Limits,
+    source: &dyn Source,
+) -> Result<Installed, Error> {
+    fetch_any(fetcher, tool, arch, store, limits, Some(source)).await
+}
+
+async fn fetch_any(
+    fetcher: &Fetcher,
+    tool: &Tool,
+    arch: &str,
+    store: &Path,
+    limits: &Limits,
+    source: Option<&dyn Source>,
+) -> Result<Installed, Error> {
     tool.check()?;
     let name = format!("{} {}", tool.name, tool.version);
     let asset = tool
@@ -309,7 +355,7 @@ pub async fn fetch_arch(
     let stem = asset.dir_name(&tool.version);
     let part = home.join(format!(".{stem}.part"));
     let new = home.join(format!(".{stem}.new"));
-    let got = install(fetcher, asset, &part, &new, &dir, limits).await;
+    let got = install(fetcher, asset, source, &part, &new, &dir, limits).await;
     // A new directory that did not take its name goes in each case. The
     // partial file goes after a success, a refusal of the bytes or a full
     // disk; else it stays when a break left bytes for a resume. A failure
@@ -328,6 +374,7 @@ pub async fn fetch_arch(
 async fn install(
     fetcher: &Fetcher,
     asset: &Asset,
+    source: Option<&dyn Source>,
     part: &Path,
     new: &Path,
     dir: &Path,
@@ -336,7 +383,7 @@ async fn install(
     // A rest of a fetch that stopped (a kill) before its cleanup. A partial
     // file stays: the download resumes it, and the pin checks its bytes.
     let _ = std::fs::remove_dir_all(new);
-    download::any(fetcher, asset, part, limits).await?;
+    download::any(fetcher, asset, source, part, limits).await?;
     unpack::members(asset, part, new, limits.unpacked)?;
     std::fs::rename(new, dir).map_err(|e| Error::CantWrite(format!("{}: {e}", dir.display())))
 }

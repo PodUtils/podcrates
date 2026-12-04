@@ -14,6 +14,7 @@ use crate::fetch::test_client as client;
 use crate::{hex, sha256};
 
 mod resume;
+mod source;
 
 const TOOL: &[u8] = b"#!/bin/sh\necho tool 1.0\n";
 const HELPER: &[u8] = b"helper of the tool\n";

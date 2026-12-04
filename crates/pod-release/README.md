@@ -234,6 +234,17 @@ let program = installed.path("runsc");
   one member, named by the last part of the URL), `Asset::archive(..,
   pack)`, `Asset::member(path, sha256)`, `Asset::mirror(url)`; `Pack`:
   `File`, `TarGz`, `TarXz`, `TarBz2`.
+- `tool::fetch_from(&fetcher, &tool, arch, store, &limits, &source)`: a
+  `Source` of the caller gives the bytes of the asset before its URLs (an
+  authenticated route such as `gh release download`, or a local file). A
+  closure `Fn(&Asset, &Path) -> Result<bool, String> + Sync` is a
+  `Source`. It writes the bytes into the new file `into` and gives
+  `Ok(true)`; the fetch checks them as the bytes of a URL (a regular
+  file, the pinned length, the pinned SHA-256) and unpacks them, with no
+  request. Other bytes end the fetch with `Refused`, and no URL is tried
+  (call C1230). `Ok(false)` (no bytes) or `Err(why)` (the source failed)
+  hands over to the URLs; when they fail too, the line names `why` first.
+  A cached directory asks the source for nothing. The call is blocking.
 - `Limits { head, idle, lock, unpacked }`: the request and its head (60
   s), the wait for the next bytes (120 s), the wait for the lock of another
   caller (900 s), the bytes out of a decoder (4 GiB).
