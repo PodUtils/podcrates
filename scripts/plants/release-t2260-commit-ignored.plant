@@ -1,0 +1,7 @@
+# The identity ignores its commit: the files of another release of a
+# branch signer pass (T-2260).
+ENTRY=T-2260
+GROUP=release
+EXPECT='the_commit_of_the_tag_binds_a_podos_release \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib verify::tests::podos'
+LIMIT=900

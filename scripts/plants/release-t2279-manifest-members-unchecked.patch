@@ -1,0 +1,17 @@
+diff --git a/crates/pod-release/src/manifest.rs b/crates/pod-release/src/manifest.rs
+index 7fcf582b..f8b8e654 100644
+--- a/crates/pod-release/src/manifest.rs
++++ b/crates/pod-release/src/manifest.rs
+@@ -399,10 +399,10 @@ fn check_members(entry: &Entry) -> Result<(), String> {
+     if members.is_empty() {
+         return Err(format!("the binary {name} has no members"));
+     }
+-    if let Some(bad) = members.iter().find(|m| !crate::plain_path(m.strip_prefix("./").unwrap_or(m))) {
++    if let Some(bad) = members.iter().find(|m| m.is_empty()) {
+         return Err(format!("the member {bad:?} of {name} is not a relative path"));
+     }
+-    if members.windows(2).any(|w| w[0] >= w[1]) {
++    if members.windows(2).any(|w| w[0] == w[1]) {
+         return Err(format!("the members of {name} are not sorted, or name a file twice"));
+     }
+     Ok(())
