@@ -218,9 +218,12 @@ fn stream(value: &str) -> Result<Stream, String> {
     Ok(Stream { kept: kept.parse().map_err(|_| bad())?, cut: cut.parse().map_err(|_| bad())? })
 }
 
+/// The keys and the values of the header lines.
+type Lines<'a> = Vec<(&'a str, &'a str)>;
+
 /// The header lines as keys and values, and the body after the first empty
 /// line.
-fn split<'a>(bytes: &'a [u8], first: &str) -> Result<(Vec<(&'a str, &'a str)>, &'a [u8]), String> {
+fn split<'a>(bytes: &'a [u8], first: &str) -> Result<(Lines<'a>, &'a [u8]), String> {
     let rest = bytes.strip_prefix(first.as_bytes()).ok_or_else(|| format!("no line {first:?}"))?;
     let end = rest.windows(2).position(|w| w == b"\n\n").map(|at| at + 1);
     let (header, body) = match end {
