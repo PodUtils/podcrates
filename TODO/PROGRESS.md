@@ -74,7 +74,7 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-The asks of the triage of 2026-12-03 and later, in this order: T-2066 (partial: the hypervisors of podos), T-2046, T-2051,
+The asks of the triage of 2026-12-03 and later, in this order: T-2046, T-2051,
 then the P3 asks T-2329, T-2342, T-2343 (PodUtils/podnet#883, #886, #887), T-2181, T-2160,
 T-2043, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of
