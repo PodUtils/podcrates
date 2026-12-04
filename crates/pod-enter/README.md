@@ -385,7 +385,11 @@ The entries:
   payload that changed its own namespaces gives the exec those, and a
   payload that is not dumpable refuses the join. The payload of the exec
   sees the `/tmp` and the `/proc` of the payload of the run; the entry
-  mounts nothing. A refused join (a kernel before 5.8, `EPERM`, a process
+  mounts nothing. A run whose payload changed to its ids with no nested
+  user namespace (`Plan::userns_ids` where the namespace of a caller of
+  uid 0 maps them) has no user namespace to join: the child of the join
+  changes to the ids of its plan, else to the effective ids of the process
+  of the run (`/proc/PID/status`), before the exec. A refused join (a kernel before 5.8, `EPERM`, a process
   that ended) writes `ns_join_fallback_line` and enters
   `spawn_namespace`. `spawn_joined_root` takes a `Root`: for an overlay
   root the chroot must land on an overlay that is not the lower

@@ -20142,9 +20142,9 @@ record).
   as nobody, the map holds the range where the host has one and the
   tools, else one line and the line of the cause).
 - Plant `enter-subid-ignores-the-tools`.
-- Not run here: the path with a real `newuidmap`. This host has no
-  `newuidmap` and no `/etc/subuid`; the test of the range runs on the
-  hosts of CI that have them.
+- Not run here: the path with a real `newuidmap`. The host of the work
+  has no `newuidmap`; the test of the range runs on the hosts of CI that
+  have the tools and a line of the caller.
 
 # T-2278: `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2)
 
@@ -20230,6 +20230,30 @@ Before T-2278, the payload of a plan with `Plan::userns_ids` of a caller that is
 ```sh
 cargo test -p pod-enter --all-features --test userns range
 ```
+
+## Done
+
+2026-12-04. Commits `65d633a8` (the code and the tests), `e65ba546` (the
+plant), and the next commit (the README and this record).
+
+- `crates/pod-enter/src/ns_join.rs`: `joined_ids`: a join whose run is in
+  the user namespace of a caller of uid 0 (`Join::user` false) changes to
+  ids before the exec: the ids of its plan, else the effective ids of the
+  process of the run (`/proc/PID/status`; the pid of the pidfd is read
+  again after it). `joined_change` keeps the ids only where the namespace
+  is not the initial one and maps them for a uid that is not 0
+  (`ns_user::maps_ids`); a run of uid 0 and host root keep the ids of the
+  caller.
+- `crates/pod-enter/src/ns_lock.rs`: `nested_for` gives a join a `Nested`
+  with `drop` and no namespace; `launch.rs` opens no `/proc/self` for it.
+  `caps.rs`: a refused change of a join with no ids is `the ids of the
+  joined run: CALL`.
+- Tests: `ns_join::tests::a_join_in_a_range_changes_to_the_ids_of_its_run`,
+  `ns_join::tests::the_ids_of_a_run_are_the_effective_ids_of_its_status`
+  and the join of `tests/userns/range.rs` (a join of the run of 1001:1002,
+  with no ids and with the ids, is 1001:1002 with no capability and cannot
+  write a file of root). With the plant applied, the userns test fails.
+- Plant `enter-join-keeps-uid-0`.
 
 # T-2348: `pod-guest`: an RDP readiness check (an X.224 Connection Request and its Confirm, with a deadline) (PodUtils/podvm#755, ask 1)
 
