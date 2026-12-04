@@ -1,0 +1,6 @@
+# pod-hostprobe: the shed of a child keeps each registered slot, so a second clone_fork of the child closes a number that the child used again (T-2321, PodUtils/podvm#749 ask 2).
+ENTRY=T-2321
+GROUP=hostprobe
+EXPECT='a_second_clone_fork_keeps_a_descriptor_that_the_child_reused'
+RUN='cargo test -p pod-hostprobe --lib -- sys::tests::a_second_clone_fork_keeps_a_descriptor_that_the_child_reused --exact'
+LIMIT=1800
