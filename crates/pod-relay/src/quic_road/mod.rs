@@ -93,7 +93,7 @@ impl Choice {
 /// stream that ended for good, which each road of the race would get alike:
 /// it ends the race.
 pub fn decisive(e: &ConnectError) -> bool {
-    matches!(e, ConnectError::Refused { .. } | ConnectError::Config(_) | ConnectError::Ended(_))
+    matches!(e, ConnectError::Refused { .. } | ConnectError::Config(_) | ConnectError::Roots(_) | ConnectError::Ended(_))
 }
 
 /// The session of `config` with `token` to a host of a list that the user
