@@ -710,10 +710,10 @@ The tests of a `security.capability` (filter `capability`):
 malformed value to the conversion, and
 `a_capability_of_the_caller_stays_byte_for_byte` walks a v3 value of
 `Meant` on a hard link. `tests/capability_tree.rs` (no libtest) puts v3
-with a root id that is not 0 on a tree: as root directly, as another user
-by a child of the binary in a user namespace of one id. The walk and the
-disk (read with `debugfs` where the host has it) hold v2, and the value
-of the caller stays. Where the kernel sets no v3 value, the test says
+with a root id that is not 0 on a tree: as root directly (and v2 too), as
+another user by a child of the binary in a user namespace of one id. The
+walk and the disk (read with `debugfs` where the host has it) hold v2,
+also for a hard link, and the value of the caller stays. Where the kernel sets no v3 value, the test says
 `skipping`. The plant `guest-t2276-capability-v3-copied` (the walk copies
 v3) fails the conversion test.
 

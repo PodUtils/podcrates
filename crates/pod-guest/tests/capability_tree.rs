@@ -3,14 +3,14 @@
 //! the host uid of the root of that namespace as its root id, and the
 //! kernel of a guest ignores that value.
 //!
-//! The tree holds a v3 value with a root id that is not 0, a v2 value, a
-//! hard link of the v3 file and a v3 value that the caller replaces. As
-//! root, the test sets v3 with the root id 1000. As another user, a child
-//! of this binary in a user namespace of one id sets v2, and the kernel
-//! keeps v3 with the uid of the user as the root id. Where the kernel
-//! gives neither, the test says `skipping` and passes. With no libtest
-//! (`harness = false`): the child calls `unshare(2)` from a process with
-//! one thread.
+//! The tree holds a v3 value with a root id that is not 0, a hard link of
+//! the v3 file, a v3 value that the caller replaces and, as root, a v2
+//! value. As root, the test sets v3 with the root id 1000. As another
+//! user, a child of this binary in a user namespace of one id sets v2, and
+//! the kernel keeps v3 with the uid of the user as the root id. Where the
+//! kernel gives neither, the test says `skipping` and passes. With no
+//! libtest (`harness = false`): the child calls `unshare(2)` from a
+//! process with one thread.
 
 #[cfg(target_os = "linux")]
 fn main() {
@@ -147,13 +147,17 @@ mod cases {
             let _ = std::fs::remove_dir_all(&d);
             return;
         }
-        set(&r.join("bin/ping2"), &unhex(V2)).unwrap();
+        // A v2 value on the tree needs `CAP_SETFCAP` of the host: root's.
+        let root = pod_testkit::nobody::is_root();
+        if root {
+            set(&r.join("bin/ping2"), &unhex(V2)).unwrap();
+        }
         std::fs::hard_link(r.join("bin/ping"), r.join("bin/ping3")).unwrap();
         let mut m = Meant::default();
         m.unset.insert("bin/given".into(), vec![(NAME.into(), unhex(V3_0))]);
         let t = Tree::walk(&r, &m).unwrap();
         assert_eq!(capability(&t, "bin/ping"), Some(unhex(V2)), "the v3 value of the tree");
-        assert_eq!(capability(&t, "bin/ping2"), Some(unhex(V2)), "the v2 value of the tree");
+        assert_eq!(capability(&t, "bin/ping2"), root.then(|| unhex(V2)), "the v2 value of the tree");
         assert!(std::ptr::eq(node(&t, "bin/ping"), node(&t, "bin/ping3")), "a hard link is one node");
         assert_eq!(capability(&t, "bin/given"), Some(unhex(V3_0)), "the value of the caller");
         if !Path::new(DEBUGFS).exists() {
@@ -167,7 +171,11 @@ mod cases {
         f.set_len(p.layout.blocks * BLOCK).unwrap();
         let names = Names { uuid: [7; 16], hash_seed: [9; 16], label: "capability".into() };
         image::write(&p, &t, &f, &names).unwrap();
-        for (path, want) in [("/bin/ping", V2), ("/bin/ping3", V2), ("/bin/ping2", V2), ("/bin/given", V3_0)] {
+        let mut cases = vec![("/bin/ping", V2), ("/bin/ping3", V2), ("/bin/given", V3_0)];
+        if root {
+            cases.push(("/bin/ping2", V2));
+        }
+        for (path, want) in cases {
             let out = d.join("ea.out");
             let _ = std::fs::remove_file(&out);
             Command::new(DEBUGFS)
