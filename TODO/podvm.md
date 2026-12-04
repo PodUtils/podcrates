@@ -19934,3 +19934,32 @@ the README and the plant) and the next commit (this record).
 ```sh
 cargo test -p pod-enter --all-features caps
 ```
+
+# T-2276: `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753)
+
+**Source:** PodUtils/podvm#753 (COORD-306 of podvm; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_guest::ext4::tree::Tree::walk` copies the `security.capability` of each file of the tree unchanged. A tree that a user namespace extracted (uid 1000) holds the v3 form, with a root id of the host uid of the namespace's root (1000). The guest kernel takes a v3 value only where its root id is 0 in the namespace of the guest, so it ignores the capability: `ping` as a user in the guest fails with "socket: Operation not permitted", and `debugfs` shows v3 with the root id `e8030000` (podvm experiment 507).
+
+## Premise
+
+- Read: the ask; `crates/pod-guest/src/ext4/tree.rs` (the walk reads `security.capability`, `user.*` and the POSIX ACLs of the tree).
+- Not read: the parse of a `vfs_ns_cap_data` value in other crates (search with `codegraph.py similar capability`).
+
+## Approach
+
+1. The walk reads a `security.capability` value of the tree: a v3 value (magic `0x03000000`, 24 bytes) becomes v2 (magic `0x02000000`, 20 bytes) with the same flags and sets and no root id; a v2 value stays; a value that is not v1, v2 or v3 is refused with its path. A value that the caller gives (the sidecar of the image) stays byte for byte.
+2. Tests: a tree with a v3 value of root id 1000 and a v2 value gives v2 for both on the disk; a value of the caller stays byte for byte; a hard link gets the value of its first name. A plant that copies the v3 value.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features capability
+```

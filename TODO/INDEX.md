@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1323 entries: 218 open, 35 partial, 9 blocked, 1061 done.**
+**1324 entries: 219 open, 35 partial, 9 blocked, 1061 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 14 | 12 | 0 | 294 | 320 |
-| P2 | 94 | 11 | 6 | 562 | 673 |
+| P2 | 95 | 11 | 6 | 562 | 674 |
 | P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 218 | 35 | 9 | 1061 | 1323 |
+| **All** | 219 | 35 | 9 | 1061 | 1324 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1356,6 +1356,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2273](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: a field `umask` of `Plan` (PodUtils/podvm#742, ask 4) |
 | [T-2274](fleet.md) | P3 | S | M8 | defect | done | `scripts/test-machine-test.sh` writes the placeholder `OWNER/REPO` in its own check (PodUtils/podvm#742, ask 5) |
 | [T-2275](adapters.md) | P2 | S | M5 | defect | done | `pod-services`: cloudflared 2026.12.0 changed `features/features.go` (services 47257270945) |
+| [T-2276](podvm.md) | P2 | S | M6 | defect | open | `pod-guest`: `ext4::tree::Tree::walk` writes a `security.capability` of the tree as v2 (PodUtils/podvm#753) |
 | [T-2320](podvm.md) | P1 | S | M6 | defect | open | `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1) |
 | [T-2321](podvm.md) | P1 | S | M6 | defect | open | `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2) |
 | [T-2322](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
