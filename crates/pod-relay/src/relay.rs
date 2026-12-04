@@ -75,7 +75,7 @@ pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {
 
 /// The byte budget under a relay's `limits` (podssh T-342): the compiled-in one, or
 /// less when the relay's `max_session_bytes` is smaller; a larger one never
-/// raises it, except at the user's own relay ([`Limits::own`], [`own`]).
+/// raises it, except at the user's own relay ([`Limits::own`]).
 /// Under a cap, the budget is the larger of the cap less the
 /// margin and three quarters of the cap: each cap gets a budget under it,
 /// and a larger cap never gets a smaller budget (PodUtils/podssh#314). The
