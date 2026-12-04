@@ -1,0 +1,13 @@
+diff --git a/crates/pod-core/src/process.rs b/crates/pod-core/src/process.rs
+index 1285a50a..6fe23a52 100644
+--- a/crates/pod-core/src/process.rs
++++ b/crates/pod-core/src/process.rs
+@@ -148,7 +148,7 @@ pub(crate) fn copy_capped<W: Write + Send + 'static>(
+                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                 Err(_) => break,
+             };
+-            let room = keep.saturating_sub(stream.kept).min(n as u64) as usize;
++            let room = n;
+             if open && room > 0 && sink.write_all(&buf[..room]).is_ok() {
+                 stream.kept += room as u64;
+                 stream.cut += (n - room) as u64;

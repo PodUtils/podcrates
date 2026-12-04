@@ -1,0 +1,6 @@
+# The forget deletes nothing, so a second collect of the same id gets the
+# job again; the test must fail.
+ENTRY=T-2051
+GROUP=offline
+EXPECT='test jobs::a_second_collect_of_the_same_id_is_no_such_job \.\.\. FAILED'
+RUN='cargo test -p pod-offline --all-features --test jobs -- jobs::a_second_collect_of_the_same_id_is_no_such_job --exact'

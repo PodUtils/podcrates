@@ -106,8 +106,8 @@ where
     if let Some(writer) = writer {
         let _ = writer.join();
     }
-    let stream = |copy: std::thread::JoinHandle<(_, Stream)>| copy.join().map(|(_, s)| s).unwrap_or_default();
-    let (stdout, stderr) = (stream(out), stream(err));
+    let stdout = out.join().map(|(_, s)| s).unwrap_or_default();
+    let stderr = err.join().map(|(_, s)| s).unwrap_or_default();
     Ok(Capped { code: status.code(), signal: status.signal(), timed_out, stdout, stderr })
 }
 
@@ -137,7 +137,8 @@ mod tests {
 
     fn sh(script: &str, env: &[(OsString, OsString)], input: &[u8], keep: u64) -> (Capped, Vec<u8>, Vec<u8>) {
         let argv = ["sh", "-c", script].map(OsString::from);
-        let spec = Spec { program: Path::new("/bin/sh"), argv: &argv, env, input, keep, limit: Duration::from_secs(20) };
+        let spec =
+            Spec { program: Path::new("/bin/sh"), argv: &argv, env, input, keep, limit: Duration::from_secs(20) };
         let (out, err) = (Shared::default(), Shared::default());
         let capped = run_capped(&spec, out.clone(), err.clone()).expect("a run");
         let take = |s: Shared| s.0.lock().unwrap().clone();
@@ -165,8 +166,14 @@ mod tests {
     #[test]
     fn a_name_that_is_not_absolute_does_not_start() {
         let argv = [OsString::from("sh")];
-        let spec =
-            Spec { program: Path::new("sh"), argv: &argv, env: &[], input: b"", keep: 1, limit: Duration::from_secs(1) };
+        let spec = Spec {
+            program: Path::new("sh"),
+            argv: &argv,
+            env: &[],
+            input: b"",
+            keep: 1,
+            limit: Duration::from_secs(1),
+        };
         let fault = run_capped(&spec, io::sink(), io::sink()).expect_err("no search");
         assert!(matches!(fault, RunFault::Start(ref e) if e.kind() == io::ErrorKind::InvalidInput), "{fault}");
     }

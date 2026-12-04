@@ -1,0 +1,13 @@
+diff --git a/crates/pod-offline/src/jobs/queue.rs b/crates/pod-offline/src/jobs/queue.rs
+index c94d150a..fb9beb24 100644
+--- a/crates/pod-offline/src/jobs/queue.rs
++++ b/crates/pod-offline/src/jobs/queue.rs
+@@ -132,7 +132,7 @@ impl Queue {
+             self.spool.consume(&entry)?;
+         }
+         let dir = self.job_dir(&collected.id);
+-        match fs::remove_dir_all(&dir) {
++        match Ok::<(), io::Error>(()) {
+             Ok(()) => Ok(()),
+             Err(e) if e.kind() == io::ErrorKind::NotFound => Err(Error::NoSuchJob { id: collected.id.to_string() }),
+             Err(e) => Err(Error::file(dir, e)),

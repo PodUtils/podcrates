@@ -70,7 +70,13 @@ mod jobs {
                 outcome: Outcome::Exited(0),
                 stdout: b"$HOME; x\n",
             },
-            Row { argv: vec![tool("cat")], env: &[], stdin: b"in\0put", outcome: Outcome::Exited(0), stdout: b"in\0put" },
+            Row {
+                argv: vec![tool("cat")],
+                env: &[],
+                stdin: b"in\0put",
+                outcome: Outcome::Exited(0),
+                stdout: b"in\0put",
+            },
             Row { argv: vec![tool("false")], env: &[], stdin: b"", outcome: Outcome::Exited(1), stdout: b"" },
             Row {
                 argv: vec![tool("env")],

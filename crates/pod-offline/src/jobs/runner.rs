@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use pod_core::lock::{FileLock, Mode};
-use pod_core::process::capped::{Capped, Spec, run_capped};
 use pod_core::process::Stream;
+use pod_core::process::capped::{Capped, Spec, run_capped};
 
 use super::format::{Job, JobId, Outcome, Report};
 use super::queue::{Queue, read_result};

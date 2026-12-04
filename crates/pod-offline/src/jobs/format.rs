@@ -183,8 +183,13 @@ pub struct Report {
 impl Report {
     pub(crate) fn encode(&self) -> Vec<u8> {
         let stream = |s: &Stream| format!("{} {}", s.kept, s.cut);
-        format!("{RESULT}outcome: {}\nstdout: {}\nstderr: {}\n", self.outcome, stream(&self.stdout), stream(&self.stderr))
-            .into_bytes()
+        format!(
+            "{RESULT}outcome: {}\nstdout: {}\nstderr: {}\n",
+            self.outcome,
+            stream(&self.stdout),
+            stream(&self.stderr)
+        )
+        .into_bytes()
     }
 
     pub(crate) fn parse(bytes: &[u8]) -> Result<Report, String> {

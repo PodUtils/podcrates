@@ -5180,6 +5180,7 @@ name = "pod-offline"
 version = "0.89.0"
 dependencies = [
  "libc",
+ "pod-core",
  "pod-identity",
  "sha2 0.11.1",
 ]

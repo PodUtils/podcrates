@@ -1,0 +1,6 @@
+# The capped run writes each byte to the sink and cuts none, so a job can
+# fill the disk; the test of the limit must fail.
+ENTRY=T-2051
+GROUP=core
+EXPECT='test process::capped::tests::a_capped_run_keeps_the_limit_and_counts_the_rest \.\.\. FAILED'
+RUN='cargo test -p pod-core --lib -- process::capped::tests::a_capped_run_keeps_the_limit_and_counts_the_rest --exact'
