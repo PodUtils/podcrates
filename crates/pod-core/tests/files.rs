@@ -299,7 +299,7 @@ fn exact_name_is_one_to_one() {
 /// the file (PodUtils/podvm#742).
 #[cfg(all(unix, not(target_os = "macos")))]
 #[test]
-fn the_home_of_a_uid_comes_from_the_user_database_of_the_host() {
+fn the_home_of_an_owner_comes_from_the_user_database_of_the_host() {
     use pod_core::files::{entry_home, passwd_home};
     // Far above each range of uids that a system gives, and not -1 or -2.
     assert_eq!(entry_home(4_000_000_123), None, "a uid with no entry");

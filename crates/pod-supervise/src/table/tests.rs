@@ -259,7 +259,7 @@ fn the_reconcile_reads_the_end_that_a_launcher_left_beside_the_record() {
 /// no `--rm` stays `Dead`, and one whose launcher lives stays
 /// (PodUtils/podvm#742).
 #[test]
-fn a_record_of_rm_whose_launcher_is_gone_goes_with_its_tree() {
+fn the_reconcile_removes_a_record_of_rm_whose_launcher_is_gone_with_its_tree() {
     let s = scratch("rm-gone");
     std::fs::create_dir_all(&s.root).unwrap();
     let rm = |id: &str, name: &str| Container { rm: true, ..c(id, name, State::Running) };
