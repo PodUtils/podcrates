@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1338 entries: 224 open, 35 partial, 9 blocked, 1070 done.
+`TODO/INDEX.md` holds 1339 entries: 225 open, 35 partial, 9 blocked, 1070 done.
 
 ## State
 
@@ -74,7 +74,7 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-The asks of the triage of 2026-12-03 and later, in this order: T-2279 (PodUtils/podos#16), T-2066 (partial: the hypervisors of podos), T-2260, T-2065, T-2046, T-2050, T-2051, T-2064,
+The asks of the triage of 2026-12-03 and later, in this order: T-2374 (PodUtils/podnet#899, the watchers), T-2279 (PodUtils/podos#16), T-2066 (partial: the hypervisors of podos), T-2260, T-2065, T-2046, T-2050, T-2051, T-2064,
 T-2324 (PodUtils/podvm#751), T-2276 (PodUtils/podvm#753), T-2277, T-2278 (PodUtils/podvm#754), T-2348, T-2349 (PodUtils/podvm#755), T-2327, T-2340, T-2341 (PodUtils/podnet#883 to #885), T-2344 to T-2347 (PodUtils/podssh#389); then the P3 asks T-2328, T-2329, T-2342, T-2343 (PodUtils/podnet#883, #886, #887), T-2181, T-2160,
 T-2043, T-2060, T-2061, T-2057, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of

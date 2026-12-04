@@ -9040,3 +9040,49 @@ egress-vless-open-wait-none`: caught (exit 101). `cargo test -p pod-egress
 --apply`: 0 stale. Not measured: the cause of the misses of
 `enter-volume-through-a-link` and `turn-coturn-redirect-not-followed` on
 the runner, which the next `plants.yml` run shows.
+
+# T-2374: `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899)
+
+**Source:** PodUtils/podnet#899 (COORD-176 of podnet; author COLLABORATOR). The same refusal here: `runs.py --once` gave `GET repos/PodUtils/podcrates/actions/runs: HTTP 403` at the start of the session of 2026-12-04, and `gh api` of the same path passed.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The two watchers read the GitHub API only through
+`forge.web.pkgforge.dev/github` (`watch.read`). When the mirror refuses
+each read (HTTP 403, 429 or 5xx after `TRIES`), `runs.py` reports no run
+and `watch.py` reports no issue. A session then sees no red run and no
+new ask, and its log shows only one line of failure for each poll.
+
+## Premise
+
+- Read: the ask; `scripts/agent/watch.py` (`read`, `MIRROR`, `TRIES`);
+  `scripts/agent/runs.py` (`get`).
+- `gh api PATH` reads the same path with the token of the session, when
+  `gh` is on `PATH` and has a token. The output of `gh api` is the JSON
+  of the answer; its exit code is not zero on an HTTP error.
+
+## Approach
+
+1. One fallback in `watch.read`: when the mirror refuses a read after its
+   tries, read the same path once with `gh api` (no shell; a time limit),
+   when `gh` is on `PATH`. Print one line that names the path that gave
+   the answer (`via gh api`). `runs.get` uses the same fallback before its
+   own failure line.
+2. When each path fails, print one line with the two causes, and go on at
+   the next poll.
+3. One table-driven self-test of each watcher: the mirror answers; the
+   mirror refuses and `gh` answers; each refuses; no `gh` on the host. The
+   runner of `gh` is a parameter, so the test runs no process.
+4. Answer PodUtils/podnet#899 in the hand-off of the next release.
+
+## Prove
+
+```sh
+python3 -I scripts/agent/watch.py --self-test
+python3 -I scripts/agent/runs.py --self-test
+```
