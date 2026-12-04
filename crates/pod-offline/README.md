@@ -59,7 +59,11 @@ The namespaces are `session:` and `peer:`.
   codec, and the ARQ window.
 - `hf`: the modem driver and the deferring session ARQ.
 - `spool`: a directory of entries, each with a checksum, a sequence and the
-  sender's key.
+  sender's key. `Spool::open` makes the directory for a writer.
+  `Spool::existing` takes the directory for a reader and makes nothing: a
+  missing directory is `Error::SpoolMissing`, a path that is not a
+  directory is `Error::SpoolNotDirectory`, and a directory that cannot be
+  read is `Error::SpoolUnreadable`.
 - `discovery`: the signed TXT announcement, the peers that verified, and the
   one radio interface.
 - `bundle`: the signed manifest, the files, and a delta from a named base.
