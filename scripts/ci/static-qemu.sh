@@ -3,7 +3,7 @@
 # qemu-system-x86_64, qemu-system-aarch64 and qemu-img, and share/qemu with
 # the firmware, so that the emulator finds its data with no -L
 # (bin/../share/qemu). The pins are the facts of the service
-# crates/pod-services/services/static-pkgs-qemu.toml: each archive is
+# crates/pod-services/services/podos-qemu.toml: each archive is
 # checked by its SHA-256 (scripts/ci/fetch-tool.sh), and each binary by its
 # own SHA-256 after the unpack.
 #
@@ -15,9 +15,10 @@ set -eu
 dir=${1:-}
 [ -n "$dir" ] || { echo "usage: static-qemu.sh DIR" >&2; exit 64; }
 here=$(dirname "$0")
-service=$here/../../crates/pod-services/services/static-pkgs-qemu.toml
+service=$here/../../crates/pod-services/services/podos-qemu.toml
 # One line for each archive: NAME URL SHA256 MEMBER BIN_SHA256; the data
-# archive has "-" as its member and the SHA-256 of its member.
+# archive has "-" as its member and the SHA-256 of its member. The
+# manifests (NAME-artifact-json) are no archives.
 pins=$(python3 -I - "$service" <<'EOF'
 import sys
 import tomllib
@@ -27,6 +28,8 @@ with open(sys.argv[1], "rb") as f:
 facts = {f["name"]: f["value"] for f in s["fact"]}
 for e in s["endpoint"]:
     n = e["name"]
+    if n.endswith("-artifact-json"):
+        continue
     url = f"https://{e['host']}{e['path']}"
     member = facts.get(f"{n}-member", "-")
     print(n, url, facts[f"{n}-sha256"], member, facts.get(f"{n}-bin-sha256", "-"))

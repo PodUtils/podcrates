@@ -1,0 +1,382 @@
+# The variant qemu-pcache of the static QEMU 11.1.3 of PodUtils/podos
+# (GPL-2.0-only) in the release podos-20261204-30d303b: the qemu-user
+# emulators (aarch64, arm, i386, loongarch64, ppc64, ppc64le, riscv64, s390x,
+# x86_64) with a persistent cache of the translated code (the QEMU_PCACHE
+# variables), qemu-img and the data archive, for an x86_64 (amd64) host
+# only: the cache needs an x86_64 host (PodUtils/podvm#742, PodUtils/podos#7).
+# The 14 patches of the variant are assets of the release (the role source
+# of the manifest). The manifest qemu-pcache-amd64-artifact.json (schema
+# podos-artifact-1) gives the role, the members, the size and the SHA-256
+# of each file. Each pin is its line in the signed SHA256SUMS of the release
+# and the digest of the release API; the binaries in the archives were not
+# measured (no NAME-bin-sha256 fact). podvm's store checks the size and the
+# sha256 of each archive before it uses a byte.
+id = "podos-qemu-pcache"
+kind = "tool"
+party = "PodUtils"
+about = "The static qemu-user emulators of QEMU 11.1.3 with the persistent translation cache for an x86_64 Linux host in the release podos-20261204-30d303b of PodUtils/podos"
+
+[[endpoint]]
+name = "qemu-aarch64-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-aarch64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of aarch64 programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "qemu-arm-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-arm-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of arm programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "data-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-data-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "share/qemu of the variant: the firmware and the option ROMs" }
+
+[[endpoint]]
+name = "qemu-i386-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-i386-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of i386 programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "qemu-img-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-img-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "qemu-img of the variant on an x86_64 host" }
+
+[[endpoint]]
+name = "qemu-loongarch64-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-loongarch64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of loongarch64 programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "qemu-ppc64-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-ppc64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of ppc64 programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "qemu-ppc64le-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-ppc64le-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of ppc64le programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "qemu-riscv64-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-riscv64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of riscv64 programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "qemu-s390x-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-s390x-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of s390x programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "qemu-x86-64-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-x86_64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the qemu-user emulator of x86_64 programs with the persistent translation cache on an x86_64 host (PodUtils/podvm#742)" }
+
+[[endpoint]]
+name = "qemu-pcache-amd64-artifact-json"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-pcache-amd64-artifact.json"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the manifest of the build qemu-pcache of an x86_64 host (schema podos-artifact-1): the role, the members, the size and the SHA-256 of each file" }
+
+[[fact]]
+name = "version"
+value = "11.1.3"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member version of each manifest qemu-pcache-HOST-artifact.json" }
+
+[[fact]]
+name = "release"
+value = "podos-20261204-30d303b"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "a prerelease of GitHub, published 2026-12-04 from main of PodUtils/podos at 30d303b7; the release notes and PodUtils/podos#8 name the hypervisor builds" }
+
+[[fact]]
+name = "commit"
+value = "30d303b7eaf84dac8164c7b1f0c62965ae2fccd8"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the commit of the tag" }
+
+[[fact]]
+name = "qemu-aarch64-amd64-sha256"
+value = "9085731268a00a93d4c3da7f81052bf56cdc8ccdeb56b72bddfc6497eb78c227"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-aarch64-amd64-bytes"
+value = 2131450
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-aarch64-amd64-member"
+value = "./bin/qemu-aarch64"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-arm-amd64-sha256"
+value = "494bd945cccd10947353232c13ee464df4cf0bc3f01af0249ed60e77f9246b08"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-arm-amd64-bytes"
+value = 1595349
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-arm-amd64-member"
+value = "./bin/qemu-arm"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "data-amd64-sha256"
+value = "c8eded48df88e64c46d652771826c1fb26637c29edc21e1af71e3b626a060dde"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "data-amd64-bytes"
+value = 4768478
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-i386-amd64-sha256"
+value = "7e49629a7bf87bf3fa64100e53e0012044c5ae017e3f40828b28cb71fe6a9415"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-i386-amd64-bytes"
+value = 1414047
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-i386-amd64-member"
+value = "./bin/qemu-i386"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-img-amd64-sha256"
+value = "8d1ec92693a0c83cdceb92d5f2d5b92665679f0ec4de5b0c25e1247407fde4f1"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-img-amd64-bytes"
+value = 1430775
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-img-amd64-member"
+value = "./bin/qemu-img"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-loongarch64-amd64-sha256"
+value = "834ec20af1f4ceafcb5f62d95df38a453e439643d047386e149f3a0b857aab35"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-loongarch64-amd64-bytes"
+value = 1340863
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-loongarch64-amd64-member"
+value = "./bin/qemu-loongarch64"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-ppc64-amd64-sha256"
+value = "d68270e762fede923ca9fe3cccd6ba2f8084993ce67b9bb97518a97adeff698c"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-ppc64-amd64-bytes"
+value = 1526528
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-ppc64-amd64-member"
+value = "./bin/qemu-ppc64"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-ppc64le-amd64-sha256"
+value = "40a8c2c47eebc317203f43ec053a2cc80dae07019b635be4ee92ae17e651fe20"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-ppc64le-amd64-bytes"
+value = 1522743
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-ppc64le-amd64-member"
+value = "./bin/qemu-ppc64le"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-riscv64-amd64-sha256"
+value = "57d5da0e282206e519dcabf41ae23b11153d680e614f0984405178f2a39a0f60"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-riscv64-amd64-bytes"
+value = 1507088
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-riscv64-amd64-member"
+value = "./bin/qemu-riscv64"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-s390x-amd64-sha256"
+value = "97de5e1bb552c6a7b69594737e2aaf353a1a611e924a0cc1af7dcd08134156ab"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-s390x-amd64-bytes"
+value = 1341553
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-s390x-amd64-member"
+value = "./bin/qemu-s390x"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-x86-64-amd64-sha256"
+value = "5386ec00e7e8601caeaccb24e2bbddb82981f152ad420df0aecac89938f2492d"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the same SHA-256 in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-x86-64-amd64-bytes"
+value = 1407320
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API and in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-x86-64-amd64-member"
+value = "./bin/qemu-x86_64"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the member list of the file in qemu-pcache-amd64-artifact.json" }
+
+[[fact]]
+name = "qemu-pcache-amd64-artifact-json-sha256"
+value = "50f95387989987761a9ace469ff1eb7e4a3ae84f95b7a44a8f44ccd7605ed463"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
+
+[[fact]]
+name = "qemu-pcache-amd64-artifact-json-bytes"
+value = 7081
+unit = "bytes"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the size of the asset in the release API" }
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-aarch64-amd64"
+fact = "qemu-aarch64-amd64-sha256"
+length = "qemu-aarch64-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-arm-amd64"
+fact = "qemu-arm-amd64-sha256"
+length = "qemu-arm-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "data-amd64"
+fact = "data-amd64-sha256"
+length = "data-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-i386-amd64"
+fact = "qemu-i386-amd64-sha256"
+length = "qemu-i386-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-img-amd64"
+fact = "qemu-img-amd64-sha256"
+length = "qemu-img-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-loongarch64-amd64"
+fact = "qemu-loongarch64-amd64-sha256"
+length = "qemu-loongarch64-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-ppc64-amd64"
+fact = "qemu-ppc64-amd64-sha256"
+length = "qemu-ppc64-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-ppc64le-amd64"
+fact = "qemu-ppc64le-amd64-sha256"
+length = "qemu-ppc64le-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-riscv64-amd64"
+fact = "qemu-riscv64-amd64-sha256"
+length = "qemu-riscv64-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-s390x-amd64"
+fact = "qemu-s390x-amd64-sha256"
+length = "qemu-s390x-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-x86-64-amd64"
+fact = "qemu-x86-64-amd64-sha256"
+length = "qemu-x86-64-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "qemu-pcache-amd64-artifact-json"
+fact = "qemu-pcache-amd64-artifact-json-sha256"
+length = "qemu-pcache-amd64-artifact-json-bytes"
