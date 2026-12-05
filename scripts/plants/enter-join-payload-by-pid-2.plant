@@ -1,0 +1,5 @@
+# pod-enter: a join finds the payload of a PID namespace only as pid 2 of the namespace, so a payload that a writer of the maps made pid 3 is not found and the join enters the init; the test of the first child of the init must fail (T-2762).
+ENTRY=T-2762
+GROUP=enter
+EXPECT='test ns_join::tests::the_payload_is_the_first_child_of_the_init_and_not_pid_2 \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- ns_join::tests::the_payload_is_the_first_child_of_the_init_and_not_pid_2 --exact'

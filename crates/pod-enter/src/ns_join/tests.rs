@@ -216,3 +216,48 @@ fn a_join_into_the_range_of_the_rung_takes_the_ids_of_the_run() {
     assert_eq!(entered_change(None, Some((30033, 30033)), one, one), None);
     assert_eq!(entered_change(Some((1001, 1001)), Some((30033, 30033)), one, one), None);
 }
+
+/// The payload of an init is its child that started first, whatever its
+/// pid: a writer of the maps that took pid 2 before it makes it pid 3
+/// (T-2762). A later child stands for an orphan of the payload that the
+/// init adopted. A pid that is no child of the init, or of another depth,
+/// is not the payload.
+#[test]
+fn the_payload_is_the_first_child_of_the_init_and_not_pid_2() {
+    let mut init = std::process::Command::new("sh").args(["-c", "sleep 31 & sleep 32 & wait"]).spawn().unwrap();
+    let init_pid = i64::from(init.id());
+    let children = |pid: i64| -> Vec<i64> {
+        std::fs::read_to_string(format!("/proc/{pid}/task/{pid}/children"))
+            .unwrap_or_default()
+            .split_whitespace()
+            .filter_map(|w| w.parse().ok())
+            .collect()
+    };
+    let arg = |pid: i64| std::fs::read_to_string(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+    // Both children after their exec, so that each shows its argument.
+    let mut kids = Vec::new();
+    for _ in 0..250 {
+        kids = children(init_pid);
+        if kids.len() >= 2 && kids.iter().all(|k| arg(*k).starts_with("sleep")) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let found = payload_of(init_pid, 1, kids.iter().rev().copied().chain([sys::getpid()]).collect());
+    let first = found.as_ref().map(|f| arg(f.0));
+    let other_depth = payload_of(init_pid, 2, kids.clone());
+    let other_init = payload_of(sys::getpid(), 1, kids.clone());
+    let _ = init.kill();
+    for k in &kids {
+        let _ = sys::kill(*k, 9);
+    }
+    let _ = init.wait();
+    if kids.len() < 2 {
+        return pod_testkit::host::skip_line("the kernel has no /proc/PID/task/TID/children");
+    }
+    let (pid, of_pid, _) = found.expect("the first child of the init");
+    assert_eq!(first.as_deref(), Some("sleep\x0031\x00"), "the child {pid} of {kids:?}");
+    assert_eq!(of_pid, vec![pid]);
+    assert!(other_depth.is_none(), "another depth");
+    assert!(other_init.is_none(), "the children of another process");
+}

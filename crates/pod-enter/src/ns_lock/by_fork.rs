@@ -10,9 +10,10 @@
 //!
 //! Where the child is the init of a PID namespace (`ns_pid`), the writer
 //! takes pid 2, and the payload would then be pid 3: the payload of the
-//! namespace is pid 2, and a join of a caller with no capabilities finds
-//! the payload by that pid (`ns_join::joinable`). So the writer sets
-//! `ns_last_pid` of the namespace back before it ends ([`give_back_pid`]).
+//! namespace is pid 2 (`$$` of a shell). So the writer sets `ns_last_pid`
+//! of the namespace back before it ends ([`give_back_pid`]). A join does
+//! not depend on it: it finds the payload as the child of the init that
+//! started first (`ns_join::payload_of`).
 
 use pod_hostprobe::sys::{self, Errno};
 use pod_hostprobe::userns::Maps;

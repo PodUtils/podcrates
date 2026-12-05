@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1347 entries: 192 open, 34 partial, 10 blocked, 1111 done.
+`TODO/INDEX.md` holds 1347 entries: 191 open, 34 partial, 10 blocked, 1112 done.
 
 ## State
 
@@ -76,7 +76,7 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First T-2762 (the payload of a PID namespace without pid 2). The asks of the triage of 2026-12-03 and later, in this order:
+The asks of the triage of 2026-12-03 and later, in this order:
 the P3 asks T-2048 and
 T-2049 (these two wait for T-036: no crate `pod-relay-serve`). Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).

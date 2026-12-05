@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
+index 0d036604..dba14e2b 100644
+--- a/crates/pod-enter/src/ns_join.rs
++++ b/crates/pod-enter/src/ns_join.rs
+@@ -275,7 +275,7 @@ pub(crate) fn payload_of(init: i64, depth: usize, pids: Vec<i64>) -> Option<(i64
+     pids.into_iter()
+         .filter_map(|c| {
+             let (parent, of_c) = status_ids(&c.to_string())?;
+-            (parent == init && of_c.len() == depth).then_some(())?;
++            (parent == init && of_c.len() == depth && of_c.last() == Some(&2)).then_some(())?;
+             Some((c, of_c, start_of(c)?))
+         })
+         .min_by_key(|(_, of_c, start)| (*start, of_c.last().copied()))

@@ -224,9 +224,10 @@ pub struct Member {
 /// opens its namespaces (`setns` on its pidfd, `/proc/PID/ns/*`,
 /// `/proc/PID/root`) only for a holder of `CAP_SYS_PTRACE` over the user
 /// namespace of its memory, the one of the caller of the run. A caller
-/// with no capabilities opens the payload: pid 2 of the namespace, the
-/// child of the init, in the namespaces of the run while it does not change
-/// them. A payload that is not dumpable refuses such a join too.
+/// with no capabilities opens the payload: the child of the init that
+/// started first ([`payload_of`]), in the namespaces of the run while it
+/// does not change them. A payload that is not dumpable refuses such a join
+/// too.
 pub fn joinable(pidfd: i64) -> Option<Member> {
     let (init, ns) = pidfd_ids(pidfd).filter(|(_, ns)| ns.len() > 1 && ns.last() == Some(&1))?;
     // A caller with the right opens the init: the payload can change its
@@ -243,24 +244,51 @@ pub fn joinable(pidfd: i64) -> Option<Member> {
             .filter_map(|e| e.file_name().to_str().and_then(|n| n.parse().ok()))
             .collect(),
     };
+    let (c, of_c, start) = payload_of(init, ns.len(), pids)?;
     // `pidfd_open` takes a pid of the PID namespace of this process, which
     // is under the one of `/proc` after a join of the PID namespace of the
     // run.
     let depth = status_ids("self")?.1.len();
-    let payload = |c: i64| {
-        let (parent, of_c) = status_ids(&c.to_string())?;
-        (parent == init && of_c.len() == ns.len() && of_c.last() == Some(&2)).then_some(of_c)
-    };
-    pids.into_iter().find_map(|c| {
-        let fd = sys::pidfd_open(*payload(c)?.get(depth.checked_sub(1)?)?).ok()?;
-        // SAFETY: `pidfd_open` gave the descriptor, and nothing else owns it.
-        let member = Member { pid: c, pidfd: unsafe { OwnedFd::from_raw_fd(fd as i32) } };
-        // After the open: the descriptor names `c` before and after a new
-        // read of `c`, and the init lives, so no other process took either
-        // pid between the reads.
-        let names = |fd: i64, pid: i64| pidfd_ids(fd).is_some_and(|(p, _)| p == pid);
-        (names(fd, c) && payload(c).is_some() && names(fd, c) && names(pidfd, init)).then_some(member)
-    })
+    let fd = sys::pidfd_open(*of_c.get(depth.checked_sub(1)?)?).ok()?;
+    // SAFETY: `pidfd_open` gave the descriptor, and nothing else owns it.
+    let member = Member { pid: c, pidfd: unsafe { OwnedFd::from_raw_fd(fd as i32) } };
+    // After the open: the descriptor names `c` before and after a new read
+    // of `c`, which is still the child of the init with the same start, and
+    // the init lives, so no other process took either pid between the reads.
+    let names = |fd: i64, pid: i64| pidfd_ids(fd).is_some_and(|(p, _)| p == pid);
+    let same = || status_ids(&c.to_string()).is_some_and(|(p, _)| p == init) && start_of(c) == Some(start);
+    (names(fd, c) && same() && names(fd, c) && names(pidfd, init)).then_some(member)
+}
+
+/// The payload among `pids`, the children of `init`: its pid of `/proc`,
+/// its pids of each PID namespace (`depth` of them) and its start time.
+///
+/// The payload is not always pid 2 of the namespace: under the lock of a
+/// range a forked writer of the maps takes pid 2 first (`ns_lock`), and
+/// where the kernel refuses its write of `ns_last_pid` the payload is pid
+/// 3. The writer ends before the fork of the payload. Each other child of
+/// the init is an orphan of the tree of the payload, which the init
+/// adopted, and which started after the payload. So the payload is the
+/// child that started first; at the same tick, the one with the lowest pid
+/// of the namespace.
+pub(crate) fn payload_of(init: i64, depth: usize, pids: Vec<i64>) -> Option<(i64, Vec<i64>, u64)> {
+    pids.into_iter()
+        .filter_map(|c| {
+            let (parent, of_c) = status_ids(&c.to_string())?;
+            (parent == init && of_c.len() == depth).then_some(())?;
+            Some((c, of_c, start_of(c)?))
+        })
+        .min_by_key(|(_, of_c, start)| (*start, of_c.last().copied()))
+}
+
+/// The start time of the process `pid` of `/proc`, in clock ticks after the
+/// boot: field 22 of its `stat`, which the kernel shows also for a process
+/// that is not dumpable.
+fn start_of(pid: i64) -> Option<u64> {
+    let text = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // The name in parentheses can hold spaces: the fields start after the
+    // last `)`, at field 3.
+    text.rsplit_once(')')?.1.split_whitespace().nth(19)?.parse().ok()
 }
 
 /// The ids that a join changes to before its exec, or `None` (T-2400). A
