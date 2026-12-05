@@ -23,6 +23,8 @@ mod kinds;
 mod layer;
 #[path = "wire/leases.rs"]
 mod leases;
+#[path = "wire/renewals.rs"]
+mod renewals;
 #[path = "wire/reverse.rs"]
 mod reverse;
 #[path = "wire/tokens.rs"]

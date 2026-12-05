@@ -1,0 +1,269 @@
+{
+  "wire": 4,
+  "part": "renewals",
+  "about": "The sliding renewal of a pair, with a rotated node token and leg leases, and the bootstrap lease of one POST /v1/pair.",
+  "vectors": [
+    {
+      "name": "an empty object asks for no leg",
+      "kind": "renew-ask",
+      "text": "{}",
+      "legs": 0
+    },
+    {
+      "name": "an empty body asks for no leg",
+      "kind": "renew-ask",
+      "text": "",
+      "legs": 0
+    },
+    {
+      "name": "two legs",
+      "kind": "renew-ask",
+      "text": "{\"legs\":2}",
+      "legs": 2
+    },
+    {
+      "name": "eight legs, and a member that the relay ignores",
+      "kind": "renew-ask",
+      "text": "{\"legs\":8,\"later\":true}",
+      "legs": 8
+    },
+    {
+      "name": "nine legs is refused",
+      "kind": "renew-ask-refused",
+      "text": "{\"legs\":9}"
+    },
+    {
+      "name": "a count in a string is refused",
+      "kind": "renew-ask-refused",
+      "text": "{\"legs\":\"1\"}"
+    },
+    {
+      "name": "a count with a fraction is refused",
+      "kind": "renew-ask-refused",
+      "text": "{\"legs\":1.5}"
+    },
+    {
+      "name": "a negative count is refused",
+      "kind": "renew-ask-refused",
+      "text": "{\"legs\":-1}"
+    },
+    {
+      "name": "not an object is refused",
+      "kind": "renew-ask-refused",
+      "text": "[]"
+    },
+    {
+      "name": "an answer with two leg leases",
+      "kind": "renew-answer",
+      "text": "{\"name\":\"p-7f3a\",\"node_token\":\"ERERERERERERERERERERERERERERERERERERERERERE\",\"expires\":1796688000000,\"legTokens\":[\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAQEBAQEBAQEBAQEBAQEBAQ1yZWxheS5leGFtcGxlABIvdjEvY29ubmVjdC9wLTdmM2Ecr6YK5OzEEgbp14sQrxG18nOjBYr9ZY6J9t6p3vrvCMhR3UbCjCqKTz_OuYw-GiEWuD5E3p9NGjAm0CpEJlEI\",\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAgICAgICAgICAgICAgICAg1yZWxheS5leGFtcGxlABIvdjEvY29ubmVjdC9wLTdmM2G-0Uogr5tuZ5PxHuecJyPuKWP09DH73a38Yz-CBSkCeg_KkECBGmSKKBT0mTzBFxLlLO4SR41P3qditpRLe9gH\"]}",
+      "pair": "p-7f3a",
+      "host": "relay.example",
+      "expires_before": 1796432400000,
+      "legs": 2,
+      "node_token": "ERERERERERERERERERERERERERERERERERERERERERE",
+      "expires": 1796688000000
+    },
+    {
+      "name": "an answer with no leg lease",
+      "kind": "renew-answer",
+      "text": "{\"name\":\"p-7f3a\",\"node_token\":\"ERERERERERERERERERERERERERERERERERERERERERE\",\"expires\":1796688000000,\"legTokens\":[]}",
+      "pair": "p-7f3a",
+      "host": "relay.example",
+      "expires_before": 1796432400000,
+      "legs": 0,
+      "node_token": "ERERERERERERERERERERERERERERERERERERERERERE",
+      "expires": 1796688000000
+    },
+    {
+      "name": "not an object is refused",
+      "kind": "renew-answer-refused",
+      "text": "[]",
+      "pair": "p-7f3a",
+      "host": "relay.example",
+      "expires_before": 1796432400000,
+      "legs": 2,
+      "reason": "form"
+    },
+    {
+      "name": "another pair's name is refused",
+      "kind": "renew-answer-refused",
+      "text": "{\"name\":\"p-7f3a\",\"node_token\":\"ERERERERERERERERERERERERERERERERERERERERERE\",\"expires\":1796688000000,\"legTokens\":[\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAQEBAQEBAQEBAQEBAQEBAQ1yZWxheS5leGFtcGxlABIvdjEvY29ubmVjdC9wLTdmM2Ecr6YK5OzEEgbp14sQrxG18nOjBYr9ZY6J9t6p3vrvCMhR3UbCjCqKTz_OuYw-GiEWuD5E3p9NGjAm0CpEJlEI\",\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAgICAgICAgICAgICAgICAg1yZWxheS5leGFtcGxlABIvdjEvY29ubmVjdC9wLTdmM2G-0Uogr5tuZ5PxHuecJyPuKWP09DH73a38Yz-CBSkCeg_KkECBGmSKKBT0mTzBFxLlLO4SR41P3qditpRLe9gH\"]}",
+      "pair": "p-other",
+      "host": "relay.example",
+      "expires_before": 1796432400000,
+      "legs": 2,
+      "reason": "name"
+    },
+    {
+      "name": "a node token of 5 bytes is refused",
+      "kind": "renew-answer-refused",
+      "text": "{\"name\":\"p-7f3a\",\"node_token\":\"short\",\"expires\":1796688000000,\"legTokens\":[]}",
+      "pair": "p-7f3a",
+      "host": "relay.example",
+      "expires_before": 1796432400000,
+      "legs": 0,
+      "reason": "token"
+    },
+    {
+      "name": "an end before the pair's is refused",
+      "kind": "renew-answer-refused",
+      "text": "{\"name\":\"p-7f3a\",\"node_token\":\"ERERERERERERERERERERERERERERERERERERERERERE\",\"expires\":1796432399999,\"legTokens\":[]}",
+      "pair": "p-7f3a",
+      "host": "relay.example",
+      "expires_before": 1796432400000,
+      "legs": 0,
+      "reason": "expires"
+    },
+    {
+      "name": "two leg leases for one asked is refused",
+      "kind": "renew-answer-refused",
+      "text": "{\"name\":\"p-7f3a\",\"node_token\":\"ERERERERERERERERERERERERERERERERERERERERERE\",\"expires\":1796688000000,\"legTokens\":[\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAQEBAQEBAQEBAQEBAQEBAQ1yZWxheS5leGFtcGxlABIvdjEvY29ubmVjdC9wLTdmM2Ecr6YK5OzEEgbp14sQrxG18nOjBYr9ZY6J9t6p3vrvCMhR3UbCjCqKTz_OuYw-GiEWuD5E3p9NGjAm0CpEJlEI\",\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAgICAgICAgICAgICAgICAg1yZWxheS5leGFtcGxlABIvdjEvY29ubmVjdC9wLTdmM2G-0Uogr5tuZ5PxHuecJyPuKWP09DH73a38Yz-CBSkCeg_KkECBGmSKKBT0mTzBFxLlLO4SR41P3qditpRLe9gH\"]}",
+      "pair": "p-7f3a",
+      "host": "relay.example",
+      "expires_before": 1796432400000,
+      "legs": 1,
+      "reason": "legs"
+    },
+    {
+      "name": "a leg lease of another pair is refused",
+      "kind": "renew-answer-refused",
+      "text": "{\"name\":\"p-7f3a\",\"node_token\":\"ERERERERERERERERERERERERERERERERERERERERERE\",\"expires\":1796688000000,\"legTokens\":[\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAwMDAwMDAwMDAwMDAwMDAw1yZWxheS5leGFtcGxlABMvdjEvY29ubmVjdC9wLW90aGVyaSLTVrl5TZ9-6yBTRevk0OWRGMaoJPByiOye8ZX_cqO6CVJOsvUEg4U1BzKtHNtjjfsaCQb4uN6SS0AyO9y7AQ\"]}",
+      "pair": "p-7f3a",
+      "host": "relay.example",
+      "expires_before": 1796432400000,
+      "legs": 1,
+      "reason": "leg"
+    },
+    {
+      "name": "leg leases of another relay host is refused",
+      "kind": "renew-answer-refused",
+      "text": "{\"name\":\"p-7f3a\",\"node_token\":\"ERERERERERERERERERERERERERERERERERERERERERE\",\"expires\":1796688000000,\"legTokens\":[\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAQEBAQEBAQEBAQEBAQEBAQ1yZWxheS5leGFtcGxlABIvdjEvY29ubmVjdC9wLTdmM2Ecr6YK5OzEEgbp14sQrxG18nOjBYr9ZY6J9t6p3vrvCMhR3UbCjCqKTz_OuYw-GiEWuD5E3p9NGjAm0CpEJlEI\",\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAgICAgICAgICAgICAgICAg1yZWxheS5leGFtcGxlABIvdjEvY29ubmVjdC9wLTdmM2G-0Uogr5tuZ5PxHuecJyPuKWP09DH73a38Yz-CBSkCeg_KkECBGmSKKBT0mTzBFxLlLO4SR41P3qditpRLe9gH\"]}",
+      "pair": "p-7f3a",
+      "host": "relay.other",
+      "expires_before": 1796432400000,
+      "legs": 2,
+      "reason": "leg"
+    },
+    {
+      "name": "a pair renewed three times, with a lost answer, until it ends",
+      "kind": "term",
+      "node_token": "node-token-1",
+      "expires": 1796432400000,
+      "steps": [
+        {
+          "op": "renew",
+          "token": "connect-token-1",
+          "now": 1796428800000,
+          "then": "forbidden"
+        },
+        {
+          "op": "renew",
+          "token": "node-token-1",
+          "now": 1796428800000,
+          "then": "ok",
+          "entropy": "2121212121212121212121212121212121212121212121212121212121212121",
+          "expires": 1796688000000
+        },
+        {
+          "op": "renew",
+          "token": "node-token-1",
+          "now": 1796428830000,
+          "then": "ok",
+          "entropy": "2222222222222222222222222222222222222222222222222222222222222222",
+          "expires": 1796688030000
+        },
+        {
+          "op": "node",
+          "token": "ISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISE",
+          "now": 1796428831000,
+          "then": "forbidden"
+        },
+        {
+          "op": "node",
+          "token": "node-token-1",
+          "now": 1796428832000,
+          "then": "ok"
+        },
+        {
+          "op": "node",
+          "token": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+          "now": 1796428833000,
+          "then": "ok"
+        },
+        {
+          "op": "node",
+          "token": "node-token-1",
+          "now": 1796428834000,
+          "then": "forbidden"
+        },
+        {
+          "op": "renew",
+          "token": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+          "now": 1796601600000,
+          "then": "ok",
+          "entropy": "2323232323232323232323232323232323232323232323232323232323232323",
+          "expires": 1796860800000
+        },
+        {
+          "op": "node",
+          "token": "IyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyM",
+          "now": 1796860800000,
+          "then": "ended"
+        },
+        {
+          "op": "renew",
+          "token": "IyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyM",
+          "now": 1796860800000,
+          "then": "ended"
+        }
+      ],
+      "pair": "p-7f3a"
+    },
+    {
+      "name": "an empty body",
+      "kind": "mint-ask",
+      "text": "",
+      "scope": "forward"
+    },
+    {
+      "name": "an empty object",
+      "kind": "mint-ask",
+      "text": "{}",
+      "scope": "forward"
+    },
+    {
+      "name": "the forward scope",
+      "kind": "mint-ask",
+      "text": "{\"scope\":\"forward\"}",
+      "scope": "forward"
+    },
+    {
+      "name": "the bootstrap scope",
+      "kind": "mint-ask",
+      "text": "{\"scope\":\"bootstrap-pair\"}",
+      "scope": "bootstrap-pair"
+    },
+    {
+      "name": "another scope is refused",
+      "kind": "mint-ask",
+      "text": "{\"scope\":\"admin\"}",
+      "scope": null
+    },
+    {
+      "name": "a scope that is not text is refused",
+      "kind": "mint-ask",
+      "text": "{\"scope\":1}",
+      "scope": null
+    },
+    {
+      "name": "a bootstrap lease and its answer",
+      "kind": "bootstrap",
+      "issuer_seed": "4242424242424242424242424242424242424242424242424242424242424242",
+      "host": "relay.example",
+      "now": 1796428800,
+      "nonce": "07070707070707070707070707070707",
+      "lease": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsBwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlAAgvdjEvcGFpctT9yRt2rovHwSbxYJM0qpPBrCLT4qDnrTdSIH7KbLGmTVIvii3SbQetGVzfzioiVSkKj2gupR9ifkzOi0sIDQE",
+      "answer": "{\"lease\":\"lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsBwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlAAgvdjEvcGFpctT9yRt2rovHwSbxYJM0qpPBrCLT4qDnrTdSIH7KbLGmTVIvii3SbQetGVzfzioiVSkKj2gupR9ifkzOi0sIDQE\",\"expires\":1796429100000,\"scope\":\"bootstrap-pair\"}"
+    }
+  ]
+}

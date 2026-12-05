@@ -14,6 +14,11 @@
 //! - [`lease`]: a credential of one use for one relay host, one path and
 //!   one window, sent in `X-Relay-Lease` in the place of a token, and its
 //!   check for a relay role;
+//! - [`bootstrap`]: a lease of one `POST /v1/pair`, which a new host takes
+//!   once to make its own pair;
+//! - [`sliding`]: a sliding renewal of a pair by its node token, with a
+//!   rotated node token and leases of one leg, and the relay role's state of
+//!   it, with no IO;
 //! - [`access`]: the service token of Cloudflare Access from files, for the
 //!   hosts that the user named, on each WebSocket road;
 //! - [`addresses`]: the addresses that carried a session to each relay
@@ -65,6 +70,7 @@ pub mod access;
 pub mod addresses;
 #[cfg(feature = "blocking")]
 pub mod blocking;
+pub mod bootstrap;
 pub mod budget;
 pub mod cache;
 pub mod cleartext;
@@ -100,6 +106,7 @@ pub mod relay;
 #[cfg(feature = "pair")]
 pub mod reverse;
 pub mod settings;
+pub mod sliding;
 pub mod stream;
 #[cfg(test)]
 mod testing;

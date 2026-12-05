@@ -35,6 +35,9 @@ pub mod part;
 pub mod renew;
 /// A pair's stop token, rotated in podssh's relay role (podssh T-615).
 pub mod rotate;
+/// A sliding renewal of a pair by its node token, with a rotated node token
+/// (GitHub #277).
+pub mod slide;
 /// The labels of the store, and the pair with the most time left (podnet).
 pub mod stored;
 

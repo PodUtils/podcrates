@@ -22,6 +22,10 @@ fn reader(part: &str, kind: &str) -> Option<Reader> {
         ("layer", "record" | "refused" | "partial" | "secret") => true,
         ("leases", "lease" | "lease-refused") => true,
         (
+            "renewals",
+            "renew-ask" | "renew-ask-refused" | "renew-answer" | "renew-answer-refused" | "term" | "mint-ask" | "bootstrap",
+        ) => true,
+        (
             "reverse",
             "node-frame" | "operator-frame" | "node-frame-refused" | "too-long" | "chunks" | "control-out"
             | "control-in" | "control-cut",

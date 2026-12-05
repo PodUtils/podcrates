@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 3
+Wire version: 4
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -83,6 +83,18 @@ the vectors, and section 8 the versions.
 - A refused lease is `403`; the reason (`form`, `audience`, `target`, `issuer`, `signature`, `life`, `early`, `expired`, `spent` or `full`) may follow `forward: ` in the body.
 - A client sends a lease to its audience alone.
 
+### Bootstrap leases
+
+- A bootstrap lease is a lease (above) whose target is `/v1/pair`.
+- A client sends it in `X-Relay-Lease` with `POST /v1/pair`, in the place of a token; the relay then makes one pair.
+- The relay takes each bootstrap lease once; a second use is `403`, with the reason `spent`.
+- `POST /v1/mint` with `{"scope":"bootstrap-pair"}` at the relay role answers `200` and `{"lease":TEXT,"expires":MS,"scope":"bootstrap-pair"}`.
+- The relay role signs that lease with its own key, for its own host, from now for 300 s; `expires` is its `exp` in milliseconds.
+- The relay role mints a bootstrap lease only for a caller that its policy takes; another caller gets `403`.
+- An issuer key that the relay takes can also sign a bootstrap lease.
+- In `/v1/mint`, an empty body, `{}` and `{"scope":"forward"}` ask for a forward token; another `scope` is `400`.
+- A client refuses an answer whose `scope` is not `bootstrap-pair`, whose `expires` is not the lease's `exp` in milliseconds, or whose lease is not for its relay host and `/v1/pair`.
+
 ## 4. The reverse road
 
 ### Pairs
@@ -94,6 +106,25 @@ the vectors, and section 8 the versions.
 - `GET /v1/status/<name>` with the connect token answers `{"online": BOOL, "sessions": N}`; the relay role adds `"expires": MS`.
 - `POST /v1/stop/<name>` with the stop token answers `{"stopped": BOOL, "sessions": N}`.
 - A failed authentication is `403 reverse: forbidden`, whichever token failed.
+
+### Renewal of a pair
+
+- `POST /v1/pair/<name>/renew` with `node_token` in `X-Relay-Token` renews the pair.
+- The body is empty, `{}`, or `{"legs":N}`, with N a whole number from 0 to 8; the relay ignores other members.
+- Another body is `400`.
+- The answer is `200` and `{"name":NAME,"node_token":TOKEN,"expires":MS,"legTokens":[LEASE,...]}`, in this order, with no space.
+- `expires` is the later of the pair's end and now + 72 hours (259200000 ms).
+- `node_token` is a new node token; the connect token and the stop token do not change.
+- The relay takes the old node token until the first use of the new one, on `/v1/node/<name>` or in a renewal.
+- After that first use, the relay refuses the old node token.
+- A renewal with the old node token while the new one is unused gives another new token; the relay refuses the unused one from then.
+- `legTokens` holds N leases (section 3), signed by the relay's key, for its host, with the target `/v1/connect/<name>`, each from now for 300 s.
+- An operator sends a leg lease in `X-Relay-Lease` on `/v1/connect/<name>`; it takes one upgrade.
+- Only a node token of the pair renews it; another token (the connect token too) is `403 reverse: forbidden`.
+- An ended pair is not renewed: `403 reverse: forbidden`.
+- A relay that has no renewal answers `404` or `405`.
+- A node renews when 24 hours (86400000 ms) or less are left.
+- A node refuses an answer with another `name`, a `node_token` that is not 8 to 4096 printable ASCII bytes, an `expires` before the pair's end, more leg leases than it asked for, or a leg lease that is not a lease for its relay host and `/v1/connect/<name>`.
 
 ### Sockets
 
@@ -300,6 +331,18 @@ Each vector has a `name` and a `kind`. Integers in the vectors are under 2^53.
 - `lease`: `issuer_seed`, `issuer`, `audience`, `target`, `nbf`, `exp`, `nonce`, and `text`, the lease.
 - `lease-refused`: `text`, the `audience` and the `target` of the check, `now`, and the `reason` of the first check that fails, with the issuer of the seed `42` repeated 32 times as the one key that the relay takes.
 
+### `renewals.json`
+
+- `renew-ask`: `text`, a body, and `legs`, the count that the relay reads.
+- `renew-ask-refused`: `text`, a body that the relay refuses with `400`.
+- `renew-answer`: `text`, an answer, which the node reads with the pair's name `pair`, its relay `host`, its end `expires_before` and the `legs` it asked for; `node_token` and `expires` are read from it. Each leg lease is signed by the seed `42` repeated 32 times.
+- `renew-answer-refused`: `text`, `pair`, `host`, `expires_before`, `legs`, and the `reason` of the first check that fails: `form`, `name`, `token`, `expires`, `legs` or `leg`.
+- `term`: the relay's state of one pair: its name `pair`, its first `node_token`, its first `expires`, and `steps`.
+- Each step has `op` (`node`, an upgrade of the node, or `renew` with no legs), `token`, `now` (ms), and `then`: `ok`, `forbidden` or `ended`.
+- A `renew` step that is `ok` has `entropy`, 32 bytes in hex; the new node token is its base64url, and `expires` is the pair's new end.
+- `mint-ask`: `text`, a body of `/v1/mint`, and the `scope` that it asks for, or `null` for a `400`.
+- `bootstrap`: `issuer_seed`, `host`, `now` (s), `nonce`, the `lease` that the seed signs for `/v1/pair` from `now` for 300 s, and `answer`, the text of `/v1/mint`; a second use of the lease is `spent`.
+
 ### `reverse.json`
 
 - `node-frame`: `id`, `payload`, and `hex`, the frame.
@@ -342,3 +385,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | 1 | 2026-11-17 | 35d1886cabad3c2027526ac909b285cee92bdbb148d0f3655f7acb6488eb106d |
 | 2 | 2026-11-25 | 746b4c220aefa8080f5eeb61475ae02eeef87c0e57dd7ea92ddf5d6c61edd3b2 |
 | 3 | 2026-12-04 | 2e69b5f98ef4026479676685c4799f70e10c83db26f3cfcc719397e0d6c1dd97 |
+| 4 | 2026-12-05 | 9babb902d00f78afd5c2355d5e5783bac55dd821a90741348d932728a902ed08 |

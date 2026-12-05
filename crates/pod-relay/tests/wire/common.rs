@@ -5,10 +5,10 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 /// The version of `docs/wire.md` that these vectors are of.
-pub const WIRE: u64 = 3;
+pub const WIRE: u64 = 4;
 
 /// Each file of `tests/vectors/`.
-pub const PARTS: [&str; 7] = ["closes", "forward", "grants", "layer", "leases", "reverse", "tokens"];
+pub const PARTS: [&str; 8] = ["closes", "forward", "grants", "layer", "leases", "renewals", "reverse", "tokens"];
 
 /// The repository's root.
 pub fn root() -> PathBuf {
