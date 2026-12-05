@@ -224,8 +224,7 @@ fn a_join_into_the_range_of_the_rung_takes_the_ids_of_the_run() {
 /// is not the payload.
 #[test]
 fn the_payload_is_the_first_child_of_the_init_and_not_pid_2() {
-    let mut init =
-        std::process::Command::new("sh").args(["-c", "sleep 31 & sleep 0.3; sleep 32 & wait"]).spawn().unwrap();
+    let mut init = std::process::Command::new("sh").args(["-c", "sleep 31 & sleep 32 & wait"]).spawn().unwrap();
     let init_pid = i64::from(init.id());
     let children = |pid: i64| -> Vec<i64> {
         std::fs::read_to_string(format!("/proc/{pid}/task/{pid}/children"))
@@ -234,15 +233,16 @@ fn the_payload_is_the_first_child_of_the_init_and_not_pid_2() {
             .filter_map(|w| w.parse().ok())
             .collect()
     };
+    let arg = |pid: i64| std::fs::read_to_string(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+    // Both children after their exec, so that each shows its argument.
     let mut kids = Vec::new();
-    for _ in 0..100 {
+    for _ in 0..250 {
         kids = children(init_pid);
-        if kids.len() >= 2 {
+        if kids.len() >= 2 && kids.iter().all(|k| arg(*k).starts_with("sleep")) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    let arg = |pid: i64| std::fs::read_to_string(format!("/proc/{pid}/cmdline")).unwrap_or_default();
     let found = payload_of(init_pid, 1, kids.iter().rev().copied().chain([sys::getpid()]).collect());
     let first = found.as_ref().map(|f| arg(f.0));
     let other_depth = payload_of(init_pid, 2, kids.clone());
