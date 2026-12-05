@@ -15,7 +15,7 @@ fn the_rung_maps_the_subid_range_of_the_caller() {
 }
 
 /// The range that the entry can map for this caller, or `None`.
-fn range_of_this_caller() -> Option<(subid::Range, subid::Range)> {
+pub fn range_of_this_caller() -> Option<(subid::Range, subid::Range)> {
     let uid = ids_of_this_process().0;
     let passwd = fs::read_to_string("/etc/passwd").unwrap_or_default();
     let name = subid::user_name(&passwd, uid);

@@ -269,10 +269,14 @@ pub fn joinable(pidfd: i64) -> Option<Member> {
 /// (`ns_user::maps_ids`). A join of it enters no user namespace, so it
 /// changes to ids itself: the ids of its plan, else the ids of the process
 /// of the run. A run of uid 0, a caller that is not uid 0 and host root
-/// keep the ids of the caller.
+/// keep the ids of the caller. A join that enters the user namespace of
+/// the run goes through [`entered_ids`].
 pub(crate) fn joined_ids(plan: &Plan, j: &Join) -> Result<Option<(u32, u32)>> {
+    if j.user {
+        return entered_ids(plan, j.pidfd);
+    }
     let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
-    if j.user || euid != 0 {
+    if euid != 0 {
         return Ok(None);
     }
     let ids = match plan.userns_ids {
@@ -280,6 +284,58 @@ pub(crate) fn joined_ids(plan: &Plan, j: &Join) -> Result<Option<(u32, u32)>> {
         None => run_ids(j.pidfd),
     };
     joined_change(ids, euid, &|name| std::fs::read_to_string(format!("/proc/self/{name}")))
+}
+
+/// The ids of a join that enters the user namespace of the process of
+/// `pidfd`. After `setns` the join is the owner of that namespace, uid 0
+/// with each capability. Where the namespace maps the subordinate range of
+/// the rung (`ns_subid`), a payload of other ids changed to them with no
+/// nested namespace, and uid 0 owns each id of the range: the join then
+/// changes to the ids of its plan, else to the ids of the process of the
+/// run ([`entered_change`]). A map of one id keeps the ids of the join:
+/// the caller is the id inside, and the `execve` of an id that is not 0
+/// drops the capabilities. The pid is read again after the files.
+fn entered_ids(plan: &Plan, pidfd: i64) -> Result<Option<(u32, u32)>> {
+    let plan_ids = match plan.userns_ids {
+        Some(_) => Some(crate::ns_user::userns_ids(plan)?),
+        None => None,
+    };
+    let Some(pid) = pid_of(pidfd) else { return Ok(None) };
+    let read = |name: &str| std::fs::read_to_string(format!("/proc/{pid}/{name}"));
+    let (Ok(uid_map), Ok(gid_map), Ok(status)) = (read("uid_map"), read("gid_map"), read("status")) else {
+        return Ok(None);
+    };
+    if pid_of(pidfd) != Some(pid) {
+        return Ok(None);
+    }
+    Ok(entered_change(plan_ids, effective_ids(&status), &uid_map, &gid_map))
+}
+
+/// [`entered_ids`] on the texts: the maps of the namespace of the run as
+/// this process reads them (the ids of this namespace on the right) and the
+/// effective ids `run` of the process of the run in this namespace. `None`
+/// for maps of one id each, and for ids that are 0 inside.
+pub(crate) fn entered_change(
+    plan_ids: Option<(u32, u32)>,
+    run: Option<(u32, u32)>,
+    uid_map: &str,
+    gid_map: &str,
+) -> Option<(u32, u32)> {
+    let (uids, gids) = (crate::ns_lock::map_lines(uid_map)?, crate::ns_lock::map_lines(gid_map)?);
+    let one = |lines: &[(u32, u32, u32)]| matches!(lines, [(_, _, 1)]);
+    if one(&uids) && one(&gids) {
+        return None;
+    }
+    let inside = |lines: &[(u32, u32, u32)], id: u32| {
+        lines.iter().find_map(|&(first, lower, count)| {
+            (id >= lower && u64::from(id) < u64::from(lower) + u64::from(count)).then(|| first + (id - lower))
+        })
+    };
+    let ids = match plan_ids {
+        Some(ids) => ids,
+        None => run.and_then(|(u, g)| Some((inside(&uids, u)?, inside(&gids, g)?)))?,
+    };
+    (ids.0 != 0).then_some(ids)
 }
 
 /// [`joined_ids`] for a join in the user namespace of the caller: `ids`

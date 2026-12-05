@@ -20433,7 +20433,7 @@ plan."
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20478,3 +20478,55 @@ this cause, not for their own, and are MISSED.
 cargo test -p pod-enter --all-features --test userns
 sh scripts/plant-each.sh enter-pid-join-outside enter-userns-ids-ignored
 ```
+
+## Done
+
+2026-12-05. Commit: the commit of this section (the code, the tests and
+the plant).
+
+- Reproduced as a normal user here (`useradd -m podtest`, a line
+  `podtest:100000:65536` in `/etc/subuid` and `/etc/subgid`, the package
+  `uidmap`, the test binaries in a directory of mode 755, `setpriv
+  --reuid=podtest`): the same five failures of `tests/userns.rs` as on
+  the runner. With no line in `/etc/subuid` the 29 tests pass. The runner
+  user has a subordinate range and `newuidmap`; the worker of T-2277 had
+  no `newuidmap`, and as root the tests run as uid 65534, which has no
+  range.
+- Cause 1 (pid.rs, `tests/locked.rs`): with the range, a payload of uid 0
+  takes the lock whose maps a fork of the child writes
+  (`ns_lock/by_fork.rs`). In a PID namespace the child is pid 1, so the
+  writer took pid 2 and the payload became pid 3. `ns_join::joinable`
+  finds the payload by pid 2; it found none, the join opened the init,
+  which is not dumpable, and the kernel refused `setns(pidfd,
+  CLONE_NEWNS)` with `EPERM`. Fix: the writer sets `ns_last_pid` of the
+  PID namespace to the pid before its own (`give_back_pid`), through the
+  descriptor of `/proc/self` of before the change of root; it holds
+  `CAP_SYS_ADMIN` in the user namespace of the rung, which owns the PID
+  namespace. The payload is pid 2 again.
+- Cause 2 (ids.rs): with the range the caller is uid 0 inside and 1001
+  is an id of the range (`Plan::userns_ids`, `ns_subid`, PodUtils/podvm#754:
+  a payload of `USER 1001` must not own the files of the caller). The
+  test wanted the map of one id. The test now reads the range of the
+  caller (`subid::range_of_this_caller`) and wants, with a range, a file
+  of the caller owned by 0:0, the first map line `0 UID 1` and the second
+  line the range; with no range, as before. The checks of the ids, the
+  capabilities, the new file and the host name stay.
+- Cause 3, found by the same test: a join of a run of the range rung
+  enters its user namespace and is uid 0 there, with each capability, so
+  a join of a run of 1001 ran as uid 0 of the range. Fix:
+  `ns_join::entered_ids` and `entered_change`: where the namespace of the
+  run maps more than one id, the join changes to the ids of its plan,
+  else to the ids of the run inside; a map of one id and a run of uid 0
+  keep the ids of the join. Test
+  `ns_join::tests::a_join_into_the_range_of_the_rung_takes_the_ids_of_the_run`.
+- Plant `enter-userns-ids-ignored`: its patch changed only the check of
+  the ids in `ns_subid::rung_maps`, which does not change the maps or the
+  ids of a rung of the range, so it was MISSED on a host with a range for
+  that reason too. The patch now also takes away the change to the ids
+  in `ns_lock::of_range`; as `podtest` with the range the test fails at
+  `left: Ok(21)`. The plant `enter-pid-join-outside` is caught as
+  `podtest` with the range (`left: Ok(42)`).
+- Result: as `podtest` with a range, `tests/userns.rs` 29 passed and
+  `tests/locked.rs` 0 failed; with no range the same; as root (uid 65534
+  for the rung) the same, with no skip line. `cargo test -p pod-enter
+  --all-features`, clippy and fmt pass.
