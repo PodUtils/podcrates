@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1341 entries: 214 open, 35 partial, 9 blocked, 1083 done.**
+**1341 entries: 213 open, 35 partial, 9 blocked, 1084 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 301 | 324 |
 | P2 | 93 | 11 | 6 | 577 | 687 |
-| P3 | 110 | 12 | 3 | 203 | 328 |
-| **All** | 214 | 35 | 9 | 1083 | 1341 |
+| P3 | 109 | 12 | 3 | 204 | 328 |
+| **All** | 213 | 35 | 9 | 1084 | 1341 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1346,7 +1346,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2123](fleet.md) | P3 | S | M8 | feature | open | `pod-acme` and `pod-broker`: keys of a type that can change, for ML-DSA certificates (GitHub #294) |
 | [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
 | [T-2180](relay.md) | P2 | S | M2 | defect | done | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
-| [T-2181](fleet.md) | P3 | S | M8 | defect | open | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
+| [T-2181](fleet.md) | P3 | S | M8 | defect | done | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
 | [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |
 | [T-2240](upkeep.md) | P1 | S | M5 | defect | done | `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own |
 | [T-2260](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: bind a release of a branch signer to its tag by the commit of the leaf (podos) |
