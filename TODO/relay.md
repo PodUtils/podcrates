@@ -1373,7 +1373,7 @@ the trial at podnet `98d8a71`; `v0.30.0` is at `613058c` (GitHub #89).
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -1404,6 +1404,58 @@ A test drops 3 % of the frames for a long run. No frame is lost or repeated.
 ## Start condition
 
 T-016 and T-020 are done.
+
+## Done
+
+2026-12-04, commits 4b81d17b (the code), e5ff6552 (the plants), 449e2c64 (the
+long run), and the commit of this section. `pod_session::held` (calls
+C1610 to C1612):
+
+- `held::run(&Held, dial, app, note) -> HeldEnd`: the first link with the
+  backoff, then `resume::run` with a random wait up to `Held::jitter` (1 s)
+  before each new dial. `Held::settings()`: `PING`/`PONG` of the layer each
+  25 s, a link lost after 75 s with nothing heard, `require_layer`.
+  `HeldEnd::exit_code`: 0 for a `CLOSE`, 69 for no new link in the window
+  or a forgotten session, 77 for a refused upgrade or resume, 78 for a
+  header that cannot be read.
+- `held::upgrade::Upgrade`: headers from secret files and from a command
+  (`Name: value` lines of declared names), read again for each dial; no
+  value in an error.
+- `held::ws::WsDial::link`: one WebSocket through the caller's
+  `pod_ws::Way` (its proxy, CONNECT and dialer) and `Trust` (a private CA),
+  the headers of the way and of the upgrade, `ws_link::Link` over it.
+- `held::frames`: frames of a 4-byte big-endian length; `Frames::serve`
+  moves whole frames between the session and one local client at a time.
+- Tests: `tests/held_link.rs` (a stand-in server on the loopback drops the
+  socket with no Close at 3 % of the WebSocket frames each way; 60000 frames
+  of 612 bytes each way arrive in order with no gap and no repeat; each
+  upgrade runs the command again; a 403 ends at once with 77; a header file
+  of mode 0644 ends with 78 and shows no value; a part of a frame of a
+  client that left never reaches the session), `tests/held_idle.rs` (15
+  minutes idle on a paused clock with a ping each 25 s, one link, no loss;
+  an idle WebSocket link through a stand-in CONNECT proxy on one tunnel).
+- Plants: `held-frames-part-sent`, `held-stop-loses-cause`,
+  `held-header-line-shown`.
+
+Results: `cargo test -p pod-session --all-features`: each target passed;
+the long run: 164 sockets dropped, 146 losses, 146 resumes, 21.6 s.
+`cargo clippy -p pod-session --all-targets --all-features -- -D warnings`:
+no warning. `cargo fmt --all --check`: clean. `sh scripts/plant-each.sh
+held-frames-part-sent held-stop-loses-cause held-header-line-shown`: 3
+caught.
+
+Not verified: a 1-hour run with a server restart each minute (the ask's
+acceptance): the stand-in keeps its sessions across a drop, and a server
+that forgets them ends the session (C1610). The socket's mode 0600 and its
+check of the user are `pod-link`'s unix carrier, tested there.
+
+Hand-off line for podssh (`PodUtils/podssh@T-719`, `podssh link URL --socket PATH`):
+"`pod_session::held` at the next tag: bind PATH with `pod_link::unix::Unix`
+(mode 0600, the same uid), build a `WsDial` from the URL, `--header-file
+NAME=PATH` (`Upgrade::file`), `--header-cmd` (`Upgrade::command` with the
+declared names) and `--ca-file` (`Trust`), run `held::run(&Held::default(),
+|| dial.link(), app, note)`, give each accepted client to
+`Frames::serve`, and exit with `HeldEnd::exit_code()`."
 
 # T-111: `pod-relay`: a lease header, Access headers from files on each WebSocket road, a heartbeat that a relay offers (GitHub #35)
 

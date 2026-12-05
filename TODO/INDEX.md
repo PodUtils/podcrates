@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1344 entries: 194 open, 34 partial, 10 blocked, 1106 done.**
+**1344 entries: 193 open, 34 partial, 10 blocked, 1107 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 11 | 12 | 1 | 302 | 326 |
+| P1 | 10 | 12 | 1 | 303 | 326 |
 | P2 | 84 | 10 | 6 | 587 | 687 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 194 | 34 | 10 | 1106 | 1344 |
+| **All** | 193 | 34 | 10 | 1107 | 1344 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-107](podvm.md) | P2 | S | M6 | feature | done | `pod-hostprobe`: a JSON report with a published schema (GitHub #35) |
 | [T-108](podvm.md) | P1 | M | M7 | feature | done | `pod-confine`: Landlock, a seccomp deny filter, no_new_privs and rlimits from one profile (GitHub #35) |
 | [T-109](podvm.md) | P2 | S | M7 | research | done | Research: the hold of each connect of a payload, from the `podnet-netns` of podnet, for podvm (GitHub #35, #36) |
-| [T-110](relay.md) | P1 | M | M2 | feature | open | `pod-session`: the held link to a server that is not a podssh relay (GitHub #35) |
+| [T-110](relay.md) | P1 | M | M2 | feature | done | `pod-session`: the held link to a server that is not a podssh relay (GitHub #35) |
 | [T-111](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a lease header, Access headers from files on each WebSocket road, a heartbeat that a relay offers (GitHub #35) |
 | [T-112](transport.md) | P1 | S | M1 | feature | done | `pod-services`: the party of each service as a filter, and the effective set as JSON (GitHub #35) |
 | [T-113](adapters.md) | P1 | L | M3 | feature | open | `pod-cloudflare`: the connector of the fleet, part 1: remote config, readiness, drain, revoked token, Access JWT, colos (GitHub #35) |
