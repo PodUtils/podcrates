@@ -77,8 +77,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First the red run T-2761 (`ci` and `plants.yml` at `01d026c0`). The asks of the triage of 2026-12-03 and later, in this order:
-then the P3 asks T-2160 (partial),
-T-2044, T-2045, T-2048 and
+the P3 asks T-2048 and
 T-2049 (these two wait for T-036: no crate `pod-relay-serve`). Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
 Then, in podcrates:
@@ -88,7 +87,7 @@ T-1504). Then the
 asks of podrunner (COORD-134, #225): each new ask of podrunner; then the
 entries that a need of githome or cfb names for their CI: T-106 (partial;
 cfb's A-X-18 waits for cfb's answer on #223, call C792). Then cfb's asks
-that podssh takes (call C782, PodUtils/podssh#316): T-112, T-110, T-111,
+that podssh takes (call C782, PodUtils/podssh#316): T-110, T-111,
 T-117. Then COORD-161 `(to all)`: the test machines for the sibling projects
 (done on `main`). Then
 T-1696 (`cargo todo archive`, the ruling "Record archive").
