@@ -4790,6 +4790,7 @@ dependencies = [
  "p256 0.14.0",
  "pod-core",
  "pod-h2",
+ "pod-hostprobe",
  "pod-proxy",
  "pod-services",
  "pod-testkit",

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1342 entries: 203 open, 34 partial, 10 blocked, 1095 done.**
+**1342 entries: 201 open, 34 partial, 10 blocked, 1097 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 1 | 301 | 325 |
 | P2 | 85 | 10 | 6 | 586 | 687 |
-| P3 | 107 | 12 | 3 | 206 | 328 |
-| **All** | 203 | 34 | 10 | 1095 | 1342 |
+| P3 | 105 | 12 | 3 | 208 | 328 |
+| **All** | 201 | 34 | 10 | 1097 | 1342 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1296,7 +1296,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2040](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817) |
 | [T-2041](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: the deny list of addresses and names with no broker, with a mode that denies each IPv4-mapped and NAT64 net (PodUtils/podnet#816, ask 1) |
 | [T-2042](transport.md) | P1 | S | M1 | feature | done | `pod-proxy`: a check of each resolved address before the connect of a `Dialer` (PodUtils/podnet#816, ask 2) |
-| [T-2043](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4) |
+| [T-2043](fleet.md) | P3 | S | M8 | feature | done | `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4) |
 | [T-2044](relay.md) | P3 | M | M2 | feature | open | The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1) |
 | [T-2045](relay.md) | P3 | M | M2 | feature | open | The Syncthing Relay Protocol v1 codec of podnet's third-party road, with its stand-in (PodUtils/podnet#819, ask 2) |
 | [T-2046](roads.md) | P2 | M | M4 | feature | open | `pod-egress`: a stand-in proxy that refuses IP literals, maps names, and has plain TCP, SOCKS5 and MITM TLS faces (PodUtils/podnet#820) |
@@ -1313,7 +1313,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2057](services.md) | P3 | S | M5 | feature | open | `pod-services`: the limits of a free hostc tunnel as facts of the service `hostc` (PodUtils/podssh#380) |
 | [T-2058](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
 | [T-2059](relay.md) | P3 | S | M2 | feature | done | `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2) |
-| [T-2060](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5) |
+| [T-2060](relay.md) | P3 | S | M2 | feature | done | `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5) |
 | [T-2061](upkeep.md) | P3 | S | M5 | chore | open | The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6) |
 | [T-2062](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: verify a release of podos (its signed `SHA256SUMS`, each asset by SHA-256) for podvm and podinit (PodUtils/podvm#729, ask 2) |
 | [T-2063](fleet.md) | P3 | M | M8 | feature | done | `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2) |
