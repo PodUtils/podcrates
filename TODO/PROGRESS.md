@@ -78,7 +78,7 @@ and "Discipline".
 
 The asks of the triage of 2026-12-03 and later, in this order:
 then the P3 asks T-2160 (partial),
-T-2043, T-2060, T-2061, T-2044, T-2045, T-2048,
+T-2043, T-2060, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
 Then, in podcrates:
