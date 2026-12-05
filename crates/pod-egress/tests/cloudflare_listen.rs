@@ -19,7 +19,8 @@ use tokio::net::{TcpListener, TcpStream};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 const AGENT: &str = "podssh/0.0.0-test";
-const HOST: &str = "ssh.example.test";
+/// The loopback road takes a host of the loopback alone.
+const HOST: &str = "127.0.0.1";
 const ID: &str = "made-up-client-id.access";
 const SECRET: &str = "made-up-client-secret-of-this-test";
 

@@ -1003,7 +1003,7 @@ static probe calls `blocking::open`.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -1029,6 +1029,25 @@ cargo test -p pod-egress --all-features
 ## Start condition
 
 T-035 is done.
+
+## Done
+
+2026-12-04, commit of this entry on the branch `w-access`. `pod_egress::cloudflare` (feature `cloudflare`) has the
+local listener of `cloudflared access tcp`: `Tunnel::new(host, access, way, trust, at)` checks the host and each
+credential before any dial (`Config`, exit 78); `serve(listener, tunnel)` opens one WebSocket session for each
+accepted connection and returns only the failure that ends it: a refusal of Access (401, 403 or a redirect to its
+login page) is `Refused`, exit 77 (`failure(host, e)`); another failure closes the one local connection. The
+service token comes from two files: `Access::service_token_files(id, secret)` (`pod_core::files::read_secret`,
+8 KiB at most, one value; each refusal `Config`, exit 78, with the path and never the value). The stand-in
+`pod_egress::standin::access` (features `standin` and `cloudflare`) is the edge and the origin with a policy of
+one service token; it takes the pump of the wstunnel stand-in. Calls C1630 and C1631. Tests: `tests/cloudflare_listen.rs`
+(two local connections at once with the token of the files, the end with exit 77 by 403 and by the login page, a far
+end that does not answer, the files that cannot be used), unit tests of `cloudflare::listen`. Plants
+`egress-access-refusal-keeps-listening`, `egress-access-any-failure-ends-listening`,
+`egress-access-token-file-unchecked`. Not verified: a live Access application; the Windows ACL check of the files
+runs in CI only. Hand-off line for podssh (draft): "pod-egress: `cloudflare::Tunnel` and `cloudflare::serve` are the
+listener of the Access TCP client, with `Access::service_token_files`; the command binds the local port, gives its
+`Way` and `Trust`, and exits with `failure.class.exit_code()` (77 or 78)."
 
 # T-129: `pod-gsr`: the tests over `AF_UNIX` do not build on Windows
 

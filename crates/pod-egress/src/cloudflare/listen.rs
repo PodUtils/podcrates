@@ -160,11 +160,13 @@ fn is_final(class: Class) -> bool {
 }
 
 /// Take each connection of `listener` to its own session of `tunnel`, until
-/// a failure that each next connection would meet too: a refusal of
-/// Cloudflare Access (class `Refused`, exit code 77), a configuration that
-/// cannot be used (`Config`, 78), or the end of the listener. The return is
-/// that failure. A listener that other hosts can reach is told in a
-/// warning, as each of them can use the tunnel with the service token.
+/// a failure that each next connection would meet too: a refusal (class
+/// `Refused`, exit code 77: of Cloudflare Access, of the caller's proxy, or a
+/// certificate of the edge that the trust refuses), a revoked credential or
+/// a configuration that cannot be used (`Config`, 78), or the end of the
+/// listener. The return is that failure. A listener that other hosts can
+/// reach is told in a warning, as each of them can use the tunnel with the
+/// service token.
 pub async fn serve(listener: TcpListener, tunnel: Tunnel) -> Failure {
     match listener.local_addr() {
         Ok(addr) if !addr.ip().is_loopback() => {
