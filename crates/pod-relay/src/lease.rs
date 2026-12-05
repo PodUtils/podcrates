@@ -1,4 +1,4 @@
-//! A lease (`docs/wire.md`, "Leases"; cfb's ask A-S-14, podssh T-722): a
+//! A lease (`docs/wire.md`, "Leases"; cfb's ask A-S-14, PodUtils/podssh@T-722): a
 //! short credential of one use that an issuer's Ed25519 key signs for one
 //! relay host (the audience), one path of an upgrade (the target) and one
 //! window. A caller sends it in `X-Relay-Lease` in the place of a relay

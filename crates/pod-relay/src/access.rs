@@ -1,5 +1,5 @@
 //! The service token of Cloudflare Access from files, on each WebSocket road
-//! (cfb's ask A-C-04, podssh T-718): a relay, a pair's road or a forwarder
+//! (cfb's ask A-C-04, PodUtils/podssh@T-718): a relay, a pair's road or a forwarder
 //! behind Access gets the two headers of the token, and a host that the user
 //! did not name gets none.
 //!

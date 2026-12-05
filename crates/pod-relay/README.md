@@ -369,7 +369,7 @@ default names are neutral).
 | podssh | `Settings` |
 | --- | --- |
 | `PODSSH_RELAY_TOKEN` | `token` |
-| `--lease-file PATH` (podssh T-722; the text of `lease::read_file`) | `lease` |
+| `--lease-file PATH` (PodUtils/podssh@T-722; the text of `lease::read_file`) | `lease` |
 | `PODSSH_OFFLINE` | `offline` |
 | `PODSSH_RELAY_KEYS`; the settings file's `RelayKeys` and the net's relay members' keys | `keys`; `keys_by_settings` |
 | the net's relay members (`pool::members::set_by_net`) | `members` |
