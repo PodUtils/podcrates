@@ -1,5 +1,5 @@
 diff --git a/crates/pod-unit/src/fstab.rs b/crates/pod-unit/src/fstab.rs
-index 975ad9d0..ad9e13db 100644
+index c0fa7e39..1c1db016 100644
 --- a/crates/pod-unit/src/fstab.rs
 +++ b/crates/pod-unit/src/fstab.rs
 @@ -77,7 +77,7 @@ pub fn block(table: &str, mark: &str, entries: Option<&[Entry]>) -> Result<(Stri
@@ -10,4 +10,4 @@ index 975ad9d0..ad9e13db 100644
 +        ([], []) | ([_], []) => None,
          ([s], [e]) if s < e => Some((*s, *e)),
          _ => {
-             return Err(config(format!("the markers of {mark} in fstab are not one whole block: correct them by hand")));
+             return Err(config(format!(
