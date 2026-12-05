@@ -10993,7 +10993,7 @@ cargo test -p pod-unit --all-features
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11028,6 +11028,10 @@ line does nothing; a binary with one changed byte fails before `execve`.
 ```sh
 sh scripts/install/test.sh
 ```
+
+## Done
+
+2026-12-04, commit a1be3b2c and the next one. A cut stream: `pins.py stamp` puts the body after the first line into one brace group and refuses a source whose last line is not `inst_main "$@"` (call C1710); the old last line ran the install with no options when the stream stopped after `inst_main`. The pins: the size, then the SHA-256, before the run of `--version` (call C1712). The offline bundle (`scripts/install/core-files.sh`, call C1711): where `cosign` is there, the signature of `SHA256SUMS` next to the bundle, each pin, the installer, and the SHA-256 of the `.tar.gz` against its line, before `tar` reads it; then `tar -o` of the files of the plan alone, each once under `FILE` or `TOP/FILE` and a plain file. `inst_secret_ok FILE`: no link, a plain file, no bit of 077, no ACL, the owner `id -u`. `scripts/install/test-guards.sh`: a stream cut at each of 36795 bytes before the last line runs nothing under `dash` (four workers, 35 s), and the whole stream installs through a pipe; a binary with one changed byte and the same size fails by its SHA-256 and its mark shows no run; a signed bundle installs, a changed bundle fails before `tar` runs, a bundle with no signature fails with the knob, a link, a name with `..` and a name twice are refused, a member outside the plan is not unpacked; the modes 640, 604, 620, 602, 610 and 601, a link, a directory, no file and (as root) another owner are refused. `release.yml` installs the signed bundle with cosign on the tag run. `sh scripts/install/test.sh`: 35 passed, 2 skipped (no podlab binary, so no labs), `--case lint` passes with shellcheck 0.11. The plants `install-cut-stream-runs`, `install-size-pin-ignored`, `install-offline-bundle-unchecked`, `install-bundle-link-unpacked`, `install-secret-mode-ignored`; `install-corrupt-file-installs` now runs `--case tamper`. Not verified: the ACL part (no `setfacl` on the host), the owner part as a user that is not root, the real `cosign` 3 offline (the tag run of `release.yml` proves it). Hand-off: each project with an installer takes `core.sh`, `core-net.sh`, `core-files.sh` and `pins.py` of the tag, adds the include of `core-files.sh` to the block of the core, keeps `inst_main "$@"` as the last line, tells a user of `--offline` to keep `SHA256SUMS` and `SHA256SUMS.sigstore.json` next to the bundle, and calls `inst_secret_ok` before a hook reads or writes a credential.
 
 # T-1669: `pod-release`: a CA bundle of the host or of `--ca-bundle` for a proxy that opens TLS, with no switch that turns the check off (GitHub #277)
 

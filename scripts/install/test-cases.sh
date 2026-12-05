@@ -89,14 +89,12 @@ sig_mirror() { # DIR: SHA256SUMS of the release and its stand-in bundle
     python3 -I "$here/pins.py" sums "$1" $assets podlab-install.sh > /dev/null || fail "pins.py sums"
     echo "stand-in $(sum "$1/SHA256SUMS")" > "$1/SHA256SUMS.sigstore.json"
 }
-c_sig() {
-    m=$work/m
+# The stand-in of cosign in $work/cosign, with its log $work/cosign.log.
+sig_standin() {
     # The issuer is a name in the certificate: the test reaches no host.
     id=https://github.com/PodUtils/podcrates/.github/workflows/release.yml@refs/tags/v$version
     iss=https://token.actions.githubusercontent.com
-    cp "$installer" "$m/good/podlab-install.sh"
-    sig_mirror "$m/good"
-    mkdir -p "$work/cosign" "$m/sig-changed" "$m/sig-other" "$m/sig-nobundle" "$work/sig"
+    mkdir -p "$work/cosign"
     cat > "$work/cosign/cosign" << END
 #!/bin/sh
 printf '%s\n' "\$*" >> '$work/cosign.log'
@@ -112,6 +110,14 @@ echo "Verified OK" >&2
 END
     chmod 0755 "$work/cosign/cosign"
     : > "$work/cosign.log"
+}
+
+c_sig() {
+    m=$work/m
+    cp "$installer" "$m/good/podlab-install.sh"
+    sig_mirror "$m/good"
+    mkdir -p "$m/sig-changed" "$m/sig-other" "$m/sig-nobundle" "$work/sig"
+    sig_standin
 
     s=$(gets 'get /good/SHA256SUMS$') b=$(gets 'get /good/SHA256SUMS.sigstore.json$')
     xpath=$work/cosign
@@ -130,9 +136,9 @@ END
     run sh "$work/p-sig-dry" --dry-run || fail "the dry run with cosign"
     expect 'dry run: .*/SHA256SUMS and its signature, checked with cosign' "the dry run names the check"
     run sh "$work/p-sig-off" --offline "$work/m/good" || fail "the offline run with cosign"
-    expect 'offline: the signature of SHA256SUMS is not checked' "the offline run says so"
+    expect 'the signature of SHA256SUMS: ok .*the bundle agrees with it' "the offline run checks the signature"
     reset
-    ok "sig: the dry run names the check; the offline run says that it does not check"
+    ok "sig: the dry run names the check; the offline run from a directory checks the signature"
 
     # A changed SHA256SUMS: its signature does not cover it.
     awk 'NR == 1 { $0 = (substr($0, 1, 1) == "0" ? "1" : "0") substr($0, 2) } { print }' \

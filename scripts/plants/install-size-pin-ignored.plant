@@ -1,0 +1,8 @@
+# The installer core does not compare the size of a download with its pin:
+# a file with one more byte fails by its SHA-256 alone, with no reason of
+# the size. The test must fail.
+ENTRY=T-1668
+GROUP=install
+EXPECT='FAIL: the error names the size'
+RUN='sh scripts/install/test.sh --case corrupt'
+LIMIT=300

@@ -1,0 +1,7 @@
+# The installer core unpacks a member of the bundle that is a symbolic
+# link, and copies the file that it names. The test must fail.
+ENTRY=T-1668
+GROUP=install
+EXPECT='FAIL: a bundle \(link\) installs'
+RUN='sh scripts/install/test.sh --case bundle'
+LIMIT=300

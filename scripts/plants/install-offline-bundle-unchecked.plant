@@ -1,0 +1,7 @@
+# The installer core does not compare the offline bundle with its line of
+# the signed SHA256SUMS: tar reads a changed bundle. The test must fail.
+ENTRY=T-1668
+GROUP=install
+EXPECT='FAIL: a changed bundle'
+RUN='sh scripts/install/test.sh --case bundle'
+LIMIT=300

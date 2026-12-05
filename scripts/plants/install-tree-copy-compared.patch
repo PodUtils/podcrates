@@ -1,10 +1,10 @@
 diff --git a/scripts/install/core-net.sh b/scripts/install/core-net.sh
-index 0014045..7300c07 100644
+index 157c0fb2..e23cc5c2 100644
 --- a/scripts/install/core-net.sh
 +++ b/scripts/install/core-net.sh
-@@ -163,9 +163,7 @@ EOF
+@@ -175,9 +175,7 @@ EOF
      # This installer itself, when it runs from a file (not from a pipe).
-     inst_v=$(inst_sumline "$(inst_tag).sh" "$inst_tmp.SHA256SUMS")
+     inst_v=$(inst_sumline "$(inst_tag).sh" "$1")
      case $0 in *.sh) [ -f "$0" ] || inst_v='-' ;; *) inst_v='-' ;; esac
 -    if [ -z "$inst_stamped" ]; then
 -        inst_say "this installer holds no pins of its own: it is not compared with $(inst_tag).sh of SHA256SUMS"

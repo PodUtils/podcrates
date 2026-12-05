@@ -1,0 +1,13 @@
+diff --git a/scripts/install/pins.py b/scripts/install/pins.py
+index 6b66c435..e02c4d21 100644
+--- a/scripts/install/pins.py
++++ b/scripts/install/pins.py
+@@ -149,7 +149,7 @@ def stamp(args: list[str]) -> int:
+         head, _, tail = split(text, BEGIN, END, str(src))
+         text = head + block(opts["--version"], Path(opts["--assets"])) + tail
+         head, _, tail = split(text, CORE_BEGIN, CORE_END, str(src))
+-        text = whole(head + inline_core() + tail, str(src))
++        text = head + inline_core() + tail
+     except (OSError, ValueError) as e:
+         return fault(str(e))
+     out = Path(opts["--out"])
