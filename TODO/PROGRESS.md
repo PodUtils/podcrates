@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1343 entries: 200 open, 34 partial, 10 blocked, 1099 done.
+`TODO/INDEX.md` holds 1343 entries: 199 open, 34 partial, 10 blocked, 1100 done.
 
 ## State
 

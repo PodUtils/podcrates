@@ -8524,7 +8524,7 @@ cargo todo check
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8547,6 +8547,23 @@ The take of `v0.87.0` by podssh met a struct of a public API that gained a field
 ```sh
 python3 -I scripts/check-api-fields.py --self-test
 ```
+
+## Done
+
+2026-12-05, commit `eec8e88e` (branch `w-notes`). The script `scripts/check-api-fields.py [OLD [NEW]]` parses each braced `pub struct` of `crates/*/src/**/*.rs` at two git revisions (the last tag and `HEAD` by default) and prints one line for each struct that gained, lost or retyped a `pub` field, or gained or lost `#[non_exhaustive]` (call C1560: the source, not rustdoc JSON). The release procedure (`docs/maintenance.md`, "A release", step 1) runs it and puts the lines in the breaking changes of the notes. The self-test (7 cases, a planted field, a lost field, a retyped field, a comment and a string that hold a fake struct) is in `scripts/agent/check.sh` and in the job of `ci.yml` beside `check-history.py`; `docs/design.md` names the script. Control: `v0.86.0` against `v0.87.0` lists `pod-egress src/wisp/mod.rs Connect: gained `login``, the struct of the ask.
+
+`python3 -I scripts/check-api-fields.py v0.89.0 main` (the output):
+
+    pod-e2e src/ends.rs Node: gained `chunk`
+    pod-enter src/plan.rs Plan: gained `caps`
+    pod-relay src/open.rs Failure: retyped `attempts`
+    pod-release src/manifest.rs Entry: gained `members`
+    pod-release src/manifest.rs Manifest: gained `build_flags`, `commit`, `upstream`, `version`; retyped `tuning`, `vcpus_max`
+    pod-release src/sigstore.rs Identity: gained `commit`
+    pod-session src/lib.rs Settings: gained `dead_after`, `ping_every`
+    pod-session src/pump/watch.rs Watch: gained `beat`
+
+Not verified: the lines are of the source, so a struct in a private module is listed too (call C1560).
 
 # T-2064: One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730)
 

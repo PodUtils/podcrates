@@ -410,7 +410,12 @@ fourth argument of the script names the list when it is elsewhere.
    change), and set `version` of `[workspace.package]` to `X.Y.Z`. Set the
    tag `next` of each row of `schemas/CHANGES.md` to `vX.Y.Z`, with no
    backticks. Then run `sh scripts/plant-each.sh --apply`: a plant whose
-   patch has a `next` row as its context needs the new tag.
+   patch has a `next` row as its context needs the new tag. Run
+   `python3 -I scripts/check-api-fields.py` (the last tag against `HEAD`):
+   it prints one line for each public struct that gained, lost or retyped
+   a public field, or that gained or lost `#[non_exhaustive]`. Put each
+   line in the section of the breaking changes of the notes, so that a
+   consumer that builds the struct field by field finds the change.
 2. Push, and wait for the green `ci` run of the commit.
 3. Run `release.yml` with no input (a dry run), then with
    `version=X.Y.Z`. It tags `vX.Y.Z` and starts itself on the tag. The
