@@ -14524,7 +14524,7 @@ limit).
 **Milestone:** M2
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14549,6 +14549,47 @@ cargo test -p pod-link --all-features irc
 cargo test -p pod-services-watch --all-features irc
 ```
 
+## Done
+
+2026-12-05, commits d3f58226 and 720fcc28 (plants). `pod-link` has the
+carrier `irc` (feature `irc`; `irc-standin` adds `irc::standin`), call
+C1550: `irc::Irc::new(way)` dials and listens on
+`[irc://]HOST[:PORT]/CHANNEL[?nick=NICK&stream=ID]` through the way out of
+the caller; `irc::session::open(io, &Session)` runs a session over a
+stream that the caller connected (podnet's `IrcStream::from_stream`). The
+codec `irc::wire` keeps podnet's frame text byte for byte and adds a limit
+on each length (call C1551): a line that the client makes has at most 512
+bytes, a line that it reads at most 8703 (`irc::Lines`), a frame at most
+240 bytes, a nick 1 to 30 bytes and a channel 2 to 50 bytes of RFC 2812. A
+gap in the sequence numbers ends the session with `InvalidData`.
+`pod-services-watch` takes `irc::wire::{parse, Line, is_refusal, READ_MAX}`
+in place of its own parser. `crates/pod-link/SOURCES` names podnet's
+`src/roads/third_party/irc.rs` (blob 10ab7ce at 07efd7f). The stand-in
+relays each `PRIVMSG` of a channel to its other members, sends a `PING`
+first and refuses a line of more than 512 bytes. Tests:
+`cargo test -p pod-link --features irc-standin irc`: 14 passed in the lib
+(`irc::wire::tests::a_malformed_or_oversized_frame_is_an_error`,
+`irc::wire::tests::each_data_line_with_the_longest_channel_fits_with_a_prefix`,
+`irc::lines::tests::a_line_over_the_limit_is_an_error` and more), 5 passed
+in `tests/irc.rs` (`one_mib_each_way_through_the_standin`,
+`a_link_runs_over_the_irc_carrier`,
+`a_gap_in_the_sequence_numbers_ends_the_session`,
+`the_standin_refuses_a_line_over_512_bytes`,
+`a_refusal_of_the_server_fails_the_join`);
+`cargo test -p pod-services-watch --all-features irc`: 4 passed; `cargo
+clippy -p pod-link -p pod-services-watch --all-targets --features
+pod-link/irc-standin -- -D warnings`: clean (also with `--all-features`,
+at commit 883e4731). `sh scripts/plant-each.sh
+link-irc-chunk-unchecked link-irc-read-unbounded link-irc-gap-unchecked
+link-irc-frame-base64-unbounded`: 4 caught. The hand-off line for podnet
+(draft): "podcrates takes the IRC road into `pod_link::irc` (feature `irc`,
+call C1550): `Irc::new(way)` as a carrier, or `irc::session::open(stream,
+&Session)` in place of `IrcStream::from_stream`; the frame text is
+podnet's. A gap in the sequence numbers now ends the session, each line has
+at most 512 bytes, and a channel or nick out of RFC 2812 is refused. The
+test stand-in is `irc::standin::Standin` (feature `irc-standin`). podnet
+can remove `src/roads/third_party/irc.rs` at the tag that holds it."
+
 # T-2045: The Syncthing Relay Protocol v1 codec of podnet's third-party road, with its stand-in (PodUtils/podnet#819, ask 2)
 
 **Source:** PodUtils/podnet#819 (COORD-151 of podnet, ask 2, podnet@T-368, the ruling "Shared code"; author COLLABORATOR).
@@ -14556,7 +14597,7 @@ cargo test -p pod-services-watch --all-features irc
 **Milestone:** M2
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14579,6 +14620,68 @@ podnet has the codec of the Syncthing Relay Protocol v1 (`PodUtils/podnet:src/ro
 ```sh
 cargo test -p pod-link --all-features syncthing
 ```
+
+## Done
+
+2026-12-05, commits 1b8acae3 and 883e4731 (plants). `pod-link` has the
+carrier `syncthing` (feature `syncthing`; `syncthing-standin` adds
+`syncthing::standin`), call C1552. It speaks the Relay Protocol v1 of the
+relay of Syncthing, not podnet's form of it: podnet's `JoinRelayRequest`
+sent a list of subprotocols (the protocol: a token string), its
+`ConnectRequest` sent the text of the device ID (the protocol: its 32
+bytes; a relay refuses a field of more than 32 bytes), it had no
+`RelayFull`, a limit of 64 KiB on a body (the relay: 1024 bytes), and TLS
+on the session connection (the relay: plain TCP; it reads the first byte
+of each connection). The codec `syncthing::wire` refuses each field over
+its limit, trailing bytes and a port over 65535, and reads no body before
+the check of its length (call C1553). `syncthing::DeviceId` gives the
+device ID of a certificate (SHA-256) and its text with the check
+characters of Syncthing; the device IDs of two relays of the service
+`syncthing-relay` round trip. `syncthing::pin` pins the device ID of the
+relay (allowed in `crates/pod-tls/tests/no_permissive_verifier.rs`) and
+presents the Ed25519 certificate of the identity of the end, with the ALPN
+`bep-relay`. `syncthing::Syncthing` listens on
+`relay://HOST:PORT/?id=RELAY_ID[&token=TOKEN]` (each invitation is a peer)
+and dials the same with `&to=DEVICE_ID`, through the way out of the
+caller. The stand-in relay reads the first byte of each connection, takes
+the clients that the caller names (the server of `pod_tls::peer`), and
+gives the join, the invitation and the session connection. `base32` of the
+dns carrier is `crate::base32` (the plant `dns-wire-base32-roundtrip`
+follows it). `crates/pod-link/SOURCES` names podnet's
+`src/roads/third_party/syncthing.rs` (blob fbb2e8a at 07efd7f). Tests:
+`cargo test -p pod-link --features syncthing-standin,irc-standin,dns --lib
+-- syncthing irc base32 dns::wire authority`: 29 passed
+(`syncthing::wire::tests::each_message_has_its_bytes`,
+`syncthing::wire::tests::a_field_over_its_limit_is_refused_both_ways`,
+`syncthing::wire::tests::a_bad_header_is_refused`,
+`syncthing::wire::tests::a_malformed_body_is_refused`,
+`syncthing::device::tests::a_device_id_of_a_relay_round_trips` and more);
+`tests/syncthing.rs`: 5 passed (`one_mib_each_way_through_the_standin`,
+`a_link_runs_over_the_syncthing_carrier`,
+`a_relay_of_another_device_id_is_refused`,
+`a_wrong_token_and_an_unknown_device_are_refused`,
+`a_session_of_an_unknown_key_is_refused`); `tests/irc.rs`: 5 passed;
+`cargo clippy -p pod-link --all-targets --features
+syncthing-standin,irc-standin,dns -- -D warnings` and `cargo clippy -p
+pod-link -p pod-services-watch -p pod-tls --all-targets --all-features --
+-D warnings`: clean; `cargo test -p pod-link --all-features syncthing`: 12
+passed; `cargo test -p pod-tls --test no_permissive_verifier`: 2 passed.
+`sh scripts/plant-each.sh link-syncthing-pin-skipped
+link-syncthing-opaque-unbounded link-syncthing-body-unbounded
+dns-wire-base32-roundtrip`: 4 caught; `--apply`: 0 stale. The
+hand-off line for podnet (draft): "podcrates takes the Syncthing relay road
+into `pod_link::syncthing` (feature `syncthing`, call C1552), as the relay
+of Syncthing speaks it: the token of `JoinRelayRequest`, the 32 bytes of
+the device ID in `ConnectRequest`, `RelayFull`, a body of at most 1024
+bytes, TLS with the pin of the device ID of the relay and the ALPN
+`bep-relay` on the protocol connection, and plain TCP on the session
+connection. podnet's form did not work with a public relay. Use
+`Syncthing::new(way, provider, identity)` as a carrier
+(`relay://HOST:PORT/?id=RELAY_ID[&to=DEVICE_ID]`), or `Client` for the
+steps; the relays come from the service `syncthing-relay`. The test
+stand-in is `syncthing::standin::Standin` (feature `syncthing-standin`).
+podnet can remove `src/roads/third_party/syncthing.rs` at the tag that
+holds it."
 
 # T-2047: `pod-relay`: a session budget in `Settings` that `byte_budget`, `meter_for` and the edge leg of `pod-cloudflare` read (PodUtils/podnet#821)
 
