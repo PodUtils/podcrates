@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1344 entries: 200 open, 34 partial, 10 blocked, 1100 done.
+`TODO/INDEX.md` holds 1344 entries: 198 open, 34 partial, 10 blocked, 1102 done.
 
 ## State
 
@@ -78,8 +78,8 @@ and "Discipline".
 
 First the red run T-2761 (`ci` and `plants.yml` at `01d026c0`). The asks of the triage of 2026-12-03 and later, in this order:
 then the P3 asks T-2160 (partial),
-T-2043, T-2060, T-2044, T-2045, T-2048,
-T-2049. Then the red runs of
+T-2044, T-2045, T-2048 and
+T-2049 (these two wait for T-036: no crate `pod-relay-serve`). Then the red runs of
 the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
 Then, in podcrates:
 the red nightly (T-916, T-938), T-1053 (a lossy run of E2-1 that takes 20 s),

@@ -1,0 +1,6 @@
+# A cache entry and an own address of the local table read as connected
+# nets of IPv6; the test of the IPv6 routes must fail.
+ENTRY=T-2043
+GROUP=hostprobe
+EXPECT='test net::tests::the_routes_of_ipv6_give_the_connected_nets \.\.\. FAILED'
+RUN='cargo test -p pod-hostprobe --all-features --lib -- net::tests::the_routes_of_ipv6_give_the_connected_nets --exact'

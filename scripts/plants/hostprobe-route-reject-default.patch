@@ -1,12 +1,13 @@
-diff --git a/crates/pod-hostprobe/src/probes/network.rs b/crates/pod-hostprobe/src/probes/network.rs
-index 31acf9df..9309ccbc 100644
---- a/crates/pod-hostprobe/src/probes/network.rs
-+++ b/crates/pod-hostprobe/src/probes/network.rs
-@@ -127,7 +127,6 @@ pub fn default_v6(text: &str) -> bool {
-         f.first().is_some_and(|d| d.len() == 32 && d.bytes().all(|b| b == b'0'))
-             && f.get(1) == Some(&"00")
-             && flags & RTF_UP != 0
--            && flags & RTF_REJECT == 0
-     })
- }
+diff --git a/crates/pod-hostprobe/src/net.rs b/crates/pod-hostprobe/src/net.rs
+index 3e959d03..ec84a4e2 100644
+--- a/crates/pod-hostprobe/src/net.rs
++++ b/crates/pod-hostprobe/src/net.rs
+@@ -130,7 +130,7 @@ impl Route {
+     /// A default route that can carry a packet: prefix 0, up, and no reject
+     /// route (the "unreachable" entry on `lo` of a net with no default).
+     pub fn is_default(&self) -> bool {
+-        self.prefix == 0 && self.is_up() && self.flags & RTF_REJECT == 0
++        self.prefix == 0 && self.is_up()
+     }
  
+     /// A net on a link of this host: up, with no next hop, no reject, no

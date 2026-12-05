@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/vsock/linux.rs b/crates/pod-link/src/vsock/linux.rs
+index dd22026a..253e6318 100644
+--- a/crates/pod-link/src/vsock/linux.rs
++++ b/crates/pod-link/src/vsock/linux.rs
+@@ -19,7 +19,7 @@ use super::VsockAddr;
+ /// peer; else the class of the kind of the error.
+ pub(super) fn failure(step: String, e: io::Error) -> Failure {
+     let class = match e.raw_os_error() {
+-        Some(libc::EAFNOSUPPORT | libc::EPROTONOSUPPORT | libc::ESOCKTNOSUPPORT) => Class::Unsupported,
++        Some(libc::EPROTONOSUPPORT | libc::ESOCKTNOSUPPORT) => Class::Unsupported,
+         // No transport reaches the CID (`ENODEV`), or no route to it.
+         Some(libc::ENODEV | libc::EHOSTUNREACH | libc::ENETUNREACH) => Class::Unavailable,
+         _ => return Failure::io(Stage::Connect, step, e),

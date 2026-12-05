@@ -1,0 +1,6 @@
+# Each VM of Hyper-V reads as Azure, by the vendor in place of the asset
+# tag; the test of the DMI table must fail.
+ENTRY=T-2043
+GROUP=hostprobe
+EXPECT='test net::tests::the_dmi_files_name_the_cloud \.\.\. FAILED'
+RUN='cargo test -p pod-hostprobe --all-features --lib -- net::tests::the_dmi_files_name_the_cloud --exact'

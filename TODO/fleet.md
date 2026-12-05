@@ -11426,7 +11426,7 @@ builds of Windows and macOS (CI runs them).
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11436,8 +11436,8 @@ podssh: pure parsers of the connected networks of `/proc/net/route` and `/proc/n
 
 ## Premise
 
-- Read: both asks. `crates/pod-hostprobe/src/probes/network.rs:74` says "pub fn nameservers(text: &str) -> usize {": a count only. `default_v4` of the same file reads `/proc/net/route` for a default route alone.
-- A second reader of the route table: `crates/pod-dns/src/route.rs:29` says "pub fn default_route_in(text: &str, ipv6: bool) -> bool {". No crate reads the DMI files.
+- Read: both asks. `crates/pod-hostprobe/src/probes/network.rs:70` says "pub fn nameservers(text: &str) -> usize {": a count only. `default_v4` of the same file reads `/proc/net/route` for a default route alone.
+- A second reader of the route table: `crates/pod-dns/src/route.rs:28` says "pub fn default_route_in(text: &str, ipv6: bool) -> bool {". No crate reads the DMI files.
 - Not read: the copies of podssh and podnet.
 
 ## Approach
@@ -11453,6 +11453,10 @@ podssh: pure parsers of the connected networks of `/proc/net/route` and `/proc/n
 cargo test -p pod-hostprobe --all-features net
 cargo test -p pod-dns --all-features route
 ```
+
+## Done
+
+2026-12-05, commit a1fc5799 and the next five (local branch `w-netp`). New module `pod_hostprobe::net` (`src/net.rs`, `src/net/cloud.rs`, `src/net/tests.rs`): `resolv(text) -> Resolv` (each `Nameserver { ip, zone }` in order, `search` of the last `search` or `domain` line, the words of each `options` line, `invalid`: the `nameserver` lines with no address; `used()` gives the first `MAXNS` = 3); `routes_v4(text)` and `routes_v6(text)` give each `Route { dest, prefix, gateway, device, flags, metric }`, with `is_default` (prefix 0, up, no reject) and `is_connected` (up, no next hop, no reject, cache or local entry, not `lo`), and `connected(&routes)`; `cloud::Dmi::read(dir)`, `Dmi::cloud()`, `Dmi::row()` and `cloud(dir)` by `cloud::TABLE` (18 rows, each with its source: AWS, GCP, Azure and OCI as podssh reads them, and nine clouds of `tools/ds-identify` of cloud-init). `probes::network::{nameservers, default_v4, default_v6}` and `pod_dns::route::default_route_in` use these parsers, so one parser of each file stays (call C1540: `pod-dns` takes `pod-hostprobe` on Linux alone). Tests: `net::tests::the_resolver_gives_the_nameservers_in_order_with_search_and_options`, `net::tests::a_malformed_nameserver_line_is_counted_and_passed_over`, `net::tests::the_routes_of_ipv4_give_the_connected_nets`, `net::tests::the_routes_of_ipv6_give_the_connected_nets`, `net::tests::the_dmi_files_name_the_cloud`, `net::tests::the_dmi_files_are_read_from_a_directory` (a directory of the test; no host file). `cargo test -p pod-hostprobe --all-features net` passes (12); `cargo test -p pod-dns --all-features route` passes (2); clippy of `pod-hostprobe`, `pod-dns` and `pod-link` with all targets and features is clean. Plants: `hostprobe-t2043-connected-keeps-local`, `hostprobe-t2043-zone-on-ipv4`, `hostprobe-t2043-mask-with-hole`, `hostprobe-t2043-hyperv-is-azure`; the patch of `hostprobe-route-reject-default` (T-745) is made again for `Route::is_default`. `cargo test -p pod-hostprobe -p pod-dns -p pod-link --all-features` passes; `sh scripts/plant-each.sh` catches each plant of T-2043, T-745 and T-2060 (7 caught, 0 missed or stale). Hand-off (draft, for PodUtils/podnet@T-635 and PodUtils/podssh@T-1095): "podcrates `pod_hostprobe::net` (next tag) gives `resolv(text)` (the nameservers in order with their zones, `search`, `options`), `routes_v4`/`routes_v6` with `Route::is_connected` and `is_default`, and `cloud::Dmi::read(Path::new(DMI_DIR)).cloud()`; podnet's own read of `/etc/resolv.conf` and podssh's `kernel_v4`, `kernel_v6`, `resolvers` and `cloud_of` can go. The filter of `left_out` and the `Net` arithmetic stay in podssh." 
 
 # T-2062: `pod-release`: verify a release of podos (its signed `SHA256SUMS`, each asset by SHA-256) for podvm and podinit (PodUtils/podvm#729, ask 2)
 

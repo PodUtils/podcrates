@@ -38,6 +38,11 @@ bytes = { workspace = true }
 # The diagnostics: the source of each answer.
 tracing = { workspace = true }
 
+# The parser of the route tables of Linux (`pod_hostprobe::net`), so that
+# one parser of the tables stays.
+[target.'cfg(target_os = "linux")'.dependencies]
+pod-hostprobe = { workspace = true }
+
 [dev-dependencies]
 pod-testkit = { workspace = true }
 tokio = { workspace = true, features = ["net", "time", "rt", "rt-multi-thread", "io-util", "macros", "sync"] }

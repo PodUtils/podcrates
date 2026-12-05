@@ -1,0 +1,6 @@
+# A mask of IPv4 with a hole reads as a prefix; the test of the IPv4
+# routes must fail.
+ENTRY=T-2043
+GROUP=hostprobe
+EXPECT='test net::tests::the_routes_of_ipv4_give_the_connected_nets \.\.\. FAILED'
+RUN='cargo test -p pod-hostprobe --all-features --lib -- net::tests::the_routes_of_ipv4_give_the_connected_nets --exact'

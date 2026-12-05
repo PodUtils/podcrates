@@ -1,0 +1,6 @@
+# A zone on an IPv4 nameserver is taken; the test of the malformed lines
+# must fail.
+ENTRY=T-2043
+GROUP=hostprobe
+EXPECT='test net::tests::a_malformed_nameserver_line_is_counted_and_passed_over \.\.\. FAILED'
+RUN='cargo test -p pod-hostprobe --all-features --lib -- net::tests::a_malformed_nameserver_line_is_counted_and_passed_over --exact'

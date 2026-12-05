@@ -13,27 +13,22 @@ pub const ROUTES_V6: &str = "/proc/net/ipv6_route";
 
 /// True when this host has a default route of the family ([`ROUTES_V4`] for
 /// IPv4, [`ROUTES_V6`] for IPv6). With no file, true for IPv4 and false for
-/// IPv6.
+/// IPv6. Another target than Linux has no file.
 pub fn has_default_route(ipv6: bool) -> bool {
-    let path = if ipv6 { ROUTES_V6 } else { ROUTES_V4 };
-    match std::fs::read_to_string(path) {
-        Ok(text) => default_route_in(&text, ipv6),
-        Err(_) => !ipv6,
+    #[cfg(target_os = "linux")]
+    if let Ok(text) = std::fs::read_to_string(if ipv6 { ROUTES_V6 } else { ROUTES_V4 }) {
+        return default_route_in(&text, ipv6);
     }
+    !ipv6
 }
 
-/// Whether the text of a route file of Linux holds a default route: in
-/// `/proc/net/route` a destination and a mask of `00000000`; in
-/// `/proc/net/ipv6_route` the destination `::/0` on an interface that is not
-/// the loopback.
+/// Whether the text of a route file of Linux holds a default route that is
+/// up and is no reject route (`pod_hostprobe::net::Route::is_default`).
+#[cfg(target_os = "linux")]
 pub fn default_route_in(text: &str, ipv6: bool) -> bool {
-    if ipv6 {
-        return text.lines().any(|l| l.starts_with("00000000000000000000000000000000 00 ") && !l.ends_with(" lo"));
-    }
-    text.lines().skip(1).any(|l| {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        f.len() > 7 && f[1] == "00000000" && f[7] == "00000000"
-    })
+    use pod_hostprobe::net;
+    let routes = if ipv6 { net::routes_v6(text) } else { net::routes_v4(text) };
+    routes.iter().any(net::Route::is_default)
 }
 
 /// The resolvers of the family of this host first (`ipv4_route`: the host
@@ -69,6 +64,7 @@ mod tests {
     }
 
     /// The default routes of the files of Linux, and a file with none.
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_default_route_is_read_from_the_text_of_the_routes() {
         let v4 = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n\

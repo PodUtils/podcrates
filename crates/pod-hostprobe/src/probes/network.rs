@@ -16,10 +16,6 @@ pub const PROXY_VARIABLES: &[&str] = &["https_proxy", "HTTPS_PROXY", "all_proxy"
 /// and Go.
 pub const CERT_VARIABLE: &str = "SSL_CERT_FILE";
 
-/// `RTF_UP` and `RTF_REJECT` of `linux/route.h`.
-const RTF_UP: u32 = 0x0001;
-const RTF_REJECT: u32 = 0x0200;
-
 /// The items of the proxy URL `value` of the variable `name`: its scheme,
 /// whether it holds a credential, and its port. The host and the
 /// credential are not in the items: a report goes to other people.
@@ -70,9 +66,9 @@ pub(super) fn p_cert_file() -> Outcome {
     }
 }
 
-/// The `nameserver` lines of a text of `/etc/resolv.conf`.
+/// The nameservers of a text of `/etc/resolv.conf` ([`crate::net::resolv`]).
 pub fn nameservers(text: &str) -> usize {
-    text.lines().filter(|l| l.split_whitespace().next() == Some("nameserver")).count()
+    crate::net::resolv(text).nameservers.len()
 }
 
 /// With no `nameserver` line, the C libraries ask `127.0.0.1:53`: the row
@@ -108,27 +104,16 @@ pub(super) fn p_resolver() -> Outcome {
     Outcome::ok_with(items(&out))
 }
 
-/// Whether a text of `/proc/net/route` has a default route that is up:
-/// destination 0 and mask 0.
+/// Whether a text of `/proc/net/route` has a default route that is up
+/// ([`crate::net::Route::is_default`]).
 pub fn default_v4(text: &str) -> bool {
-    text.lines().skip(1).any(|l| {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        let flags = f.get(3).and_then(|x| u32::from_str_radix(x, 16).ok()).unwrap_or(0);
-        f.get(1) == Some(&"00000000") && f.get(7) == Some(&"00000000") && flags & RTF_UP != 0
-    })
+    crate::net::routes_v4(text).iter().any(crate::net::Route::is_default)
 }
 
 /// Whether a text of `/proc/net/ipv6_route` has a default route that is up
 /// and is no reject route (the "unreachable" entry on `lo`).
 pub fn default_v6(text: &str) -> bool {
-    text.lines().any(|l| {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        let flags = f.get(8).and_then(|x| u32::from_str_radix(x, 16).ok()).unwrap_or(0);
-        f.first().is_some_and(|d| d.len() == 32 && d.bytes().all(|b| b == b'0'))
-            && f.get(1) == Some(&"00")
-            && flags & RTF_UP != 0
-            && flags & RTF_REJECT == 0
-    })
+    crate::net::routes_v6(text).iter().any(crate::net::Route::is_default)
 }
 
 fn routes(file: &str, default: fn(&str) -> bool) -> Result<Outcome, std::io::Error> {

@@ -48,6 +48,9 @@ smtp = ["dep:pod-tls", "dep:rustls", "dep:base64", "pod-core/async"]
 # The IMAP retrieval carrier: `APPEND` up and `UID FETCH` down over 143 with
 # STARTTLS or 993 with TLS (`imap`), with the TLS of `pod-tls`.
 imap = ["dep:pod-tls", "dep:rustls", "dep:base64", "pod-core/async"]
+# The dialer of `AF_VSOCK` streams (`vsock`), Linux alone; on another
+# target it fails with `Unsupported`. libc compiles no C.
+vsock = []
 # The reader of HTTP/1.1 and of SSE of the poll carriers is public in
 # `poll::fuzzing`, for the fuzz target `link_poll_wire` of fuzz/. No
 # consumer turns this on.

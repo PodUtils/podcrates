@@ -25,6 +25,7 @@ pub mod identity;
 pub mod interp;
 pub mod machine;
 pub mod mounts;
+pub mod net;
 pub mod probes;
 #[cfg(feature = "report")]
 pub mod report;

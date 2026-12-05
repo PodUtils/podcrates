@@ -1,0 +1,12 @@
+diff --git a/crates/pod-hostprobe/src/net.rs b/crates/pod-hostprobe/src/net.rs
+index 3e959d03..847b5d2b 100644
+--- a/crates/pod-hostprobe/src/net.rs
++++ b/crates/pod-hostprobe/src/net.rs
+@@ -172,7 +172,6 @@ fn route_v4(line: &str) -> Option<Route> {
+     };
+     let (dest, gateway, mask) = (addr(f[1])?, addr(f[2])?, u32::from(addr(f[7])?));
+     let prefix = mask.leading_ones();
+-    (mask.count_ones() == prefix).then_some(())?;
+     Some(Route {
+         dest: IpAddr::V4(dest),
+         prefix: prefix as u8,
