@@ -5183,6 +5183,7 @@ dependencies = [
  "libc",
  "pod-core",
  "pod-identity",
+ "pod-testkit",
  "sha2 0.11.1",
 ]
 
@@ -5590,6 +5591,7 @@ dependencies = [
  "libc",
  "pod-core",
  "pod-manual",
+ "pod-testkit",
  "rand 0.10.4",
  "serde",
  "serde_json",
