@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1346 entries: 192 open, 34 partial, 10 blocked, 1110 done.
+`TODO/INDEX.md` holds 1347 entries: 192 open, 34 partial, 10 blocked, 1111 done.
 
 ## State
 
@@ -87,12 +87,13 @@ T-1504). Then the
 asks of podrunner (COORD-134, #225): each new ask of podrunner; then the
 entries that a need of githome or cfb names for their CI: T-106 (partial;
 cfb's A-X-18 waits for cfb's answer on #223, call C792). Then cfb's asks
-that podssh takes (call C782, PodUtils/podssh#316): T-110 and T-111. Then COORD-161 `(to all)`: the test machines for the sibling projects
+that podssh takes (call C782, PodUtils/podssh#316) are on `main`. Then COORD-161 `(to all)`: the test machines for the sibling projects
 (done on `main`). Then
 T-1696 (`cargo todo archive`, the ruling "Record archive").
 Then the owner's proposals (the ruling "Q26: the proposals #275 to
-#278"): T-1664, T-1665 (`pod-broker`), T-1668 (the installers), T-1669 and
-T-830 (`pod-release`), T-1667 (`pod-unit`), T-1670 with T-111 (`pod-relay`),
+#278"): T-1665 (`pod-broker`), T-2980 (the narrow defaults of a
+credential, `broker-policy.v2`), T-1668 (the installers), T-1669 and
+T-830 (`pod-release`), T-1667 (`pod-unit`), T-1670 (`pod-relay`),
 T-1663 (`pod-sysinfo`), T-1662 (`pod-converge`), T-1666 (the inference
 translator). `PodUtils/podos` exists and holds `PodUtils/podos#1` (moved
 from #278). Then the open asks of the consumers, podvm's first, then
@@ -202,7 +203,7 @@ for podnet: T-526. Then the items below, in order.
     top of this order). T-490 (the server half of ECH,
     #130) waits too. The asks of podswarm that help podswarm alone (T-430
     to T-437, T-440 to T-443, T-445, T-446, T-449, T-450) wait until the
-    podswarm session starts (the ruling "podswarm"). T-110 to T-119 wait,
+    podswarm session starts (the ruling "podswarm"). T-113 to T-119 wait,
     unless a consumer needs one first. T-113 to T-116 wait for the first
     release on crates.io. T-191 and T-194 (the proposals of
     PodUtils/podnet#437 for `pod-broker`, for the egress of podrunner) go
