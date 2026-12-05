@@ -105,6 +105,7 @@ pub enum Func {
     Lower,
     Len,
     Println,
+    Printf,
 }
 
 /// Each function by its name in a template.
@@ -116,6 +117,7 @@ pub const FUNCS: &[(&str, Func)] = &[
     ("lower", Func::Lower),
     ("len", Func::Len),
     ("println", Func::Println),
+    ("printf", Func::Printf),
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -411,6 +413,10 @@ fn command(toks: &[Tok], src: &str, depth: usize) -> Result<Cmd, Bad> {
         let (a, next) = operand(toks, i, src, depth)?;
         args.push(a);
         i = next;
+    }
+    // A format in the template: its verbs are checked before any record.
+    if let (Some(Func::Printf), Some(Arg::Str(serde_json::Value::String(format)))) = (func, args.first()) {
+        crate::printf::check(format).map_err(|why| parse_bad(src, &why))?;
     }
     match func {
         Some(f) => Ok(Cmd::Call(f, args)),
