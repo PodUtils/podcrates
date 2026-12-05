@@ -3463,6 +3463,7 @@ copy misses the others. Among them:
 ## Premise
 
 - Read: the output of `codegraph.py dups` on `main`.
+- Read: the test CA of the stand-in proxy of `pod-egress` (`crates/pod-egress/src/standin/via/mitm.rs`, `Ca`, T-2046) repeats about 20 lines of the stand-in CA of `pod-cloudflare`; `codegraph.py` names no clone, and the two crates do not depend on each other. A shared test CA (in `pod-tls` behind a test feature) would remove both copies.
 - Not measured: whether each pair must stay the same (a copy that must
   differ later is no clone to merge).
 
