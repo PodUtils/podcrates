@@ -20425,3 +20425,56 @@ replace `windows::plan::has_vnc` and `help_has_vnc`: podvm can remove
 those two and its own TCG and RAM lines of the `windows` lane, and call
 `plan.fit_vnc()` (and print the line that it gives) after it builds the
 plan."
+
+# T-2761: `ci` and `plants.yml` are red at `01d026c0`: a join and the payload of the user-namespace rung under a PID namespace say "setns(pidfd, CLONE_NEWNS) (EPERM)" on the runner
+
+**Source:** `ci` run 47452135391 at `01d026c0` (workflow_dispatch of GitHub #298, 2026-12-05), job `test` (145456346685), step "The namespace rung through a user namespace"; `plants.yml` run 47452145238, shard 2: MISSED `enter-pid-join-outside` (T-806) and `enter-userns-ids-ignored` (T-786). The last green `ci` of `main` is `e1c1a036`.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+On the runner (a normal user, uid 1001), five tests of
+`crates/pod-enter/tests/userns/` fail: `pid.rs`
+`a_join_lands_in_the_pid_namespace_of_its_run`,
+`the_init_and_the_relay_show_a_title_and_no_environment`,
+`the_init_of_a_pid_namespace_keeps_no_descriptor_of_the_caller`,
+`the_pid_namespace_hides_the_processes_of_the_host`, and `ids.rs`
+`the_payload_runs_as_the_ids_inside_of_the_plan`. Each banner holds the
+line `pod-enter: the entry does not share the mounts of the payload:
+setns(pidfd, CLONE_NEWNS) (EPERM (1)); entered a mount namespace of its
+own`, or other words where the test wants none. `tests/locked.rs` fails
+"a join lands in the namespaces of the payload and is locked, with PID
+namespace" with the same line. The two plants of these tests fail for
+this cause, not for their own, and are MISSED.
+
+## Premise
+
+- Read: the logs of the two jobs.
+- The change came between `e1c1a036` and `01d026c0`. The merge of
+  `wip/w-enter3` (T-2324, T-2065, T-2277, T-2278, T-2400: the capability
+  sets, the ids with no nested user namespace, and the ids of a join) is
+  in that range and changes `ns_join.rs`, `ns_lock.rs` and `launch.rs`.
+  Its worker ran these tests as root, where they pass.
+- Not measured: the tests as a normal user on this host.
+
+## Approach
+
+1. Run the userns tests as a normal user here (a user with no capability,
+   a target dir that the user can read, the static busybox of CI), and
+   see the failure.
+2. Find the change of the range that makes the join and the payload under
+   a PID namespace take this path (`git log e1c1a036..01d026c0 --
+   crates/pod-enter crates/pod-hostprobe`), and fix the cause; do not
+   weaken a test.
+3. Run the two plants.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns
+sh scripts/plant-each.sh enter-pid-join-outside enter-userns-ids-ignored
+```

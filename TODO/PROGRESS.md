@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1343 entries: 199 open, 34 partial, 10 blocked, 1100 done.
+`TODO/INDEX.md` holds 1344 entries: 200 open, 34 partial, 10 blocked, 1100 done.
 
 ## State
 
@@ -76,7 +76,7 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-The asks of the triage of 2026-12-03 and later, in this order:
+First the red run T-2761 (`ci` and `plants.yml` at `01d026c0`). The asks of the triage of 2026-12-03 and later, in this order:
 then the P3 asks T-2160 (partial),
 T-2043, T-2060, T-2044, T-2045, T-2048,
 T-2049. Then the red runs of
