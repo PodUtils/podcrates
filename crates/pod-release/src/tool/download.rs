@@ -66,9 +66,7 @@ pub(super) async fn any(
 /// and new, goes into the SHA-256 of the pin.
 async fn one(fetcher: &Fetcher, asset: &Asset, url: &str, part: &Path, limits: &super::Limits) -> Result<(), Error> {
     let at = shown(url);
-    if fetcher.https_only && !url.starts_with("https://") {
-        return Err(Error::Config(format!("{at}: not an https:// URL")));
-    }
+    fetcher.check_url(url)?;
     let pinned = asset.bytes;
     let cant_write = |e: std::io::Error| Error::CantWrite(format!("{}: {e}", part.display()));
     let mut from = kept(part, pinned).map_err(cant_write)?;

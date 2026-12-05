@@ -11036,7 +11036,7 @@ sh scripts/install/test.sh
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11064,6 +11064,29 @@ older signed release, is T-830.
 ```sh
 cargo test -p pod-release --all-features
 ```
+
+## Done
+
+2026-12-04, commits 421ea03d and 64c9f2be. The client of `pod-release` is the
+consumer's `pod_proxy::Client`, so the trust is the consumer's
+`pod_tls::Context`; the command `pod-release` uses no network, so it takes
+no `--ca-bundle` (call C1670). `pod_tls::CaFile::from(EnvBundle)` makes the
+bundle of `pod_tls::env_bundle` (`SSL_CERT_FILE` first) the CA file of
+`Settings::ca_file`, used alone; the README of `pod-release` gives the
+choice: the consumer's flag, else the environment. `Fetcher::check_url`:
+`allow_plain_http` takes an `http://` URL of the loopback alone (call
+C1671), so no setting of the crate fetches with no TLS or with no check of
+a certificate. `tests/ca_bundle.rs` (a TLS stand-in on the loopback with a
+private CA of rcgen): the CA of `SSL_CERT_FILE` or `CURL_CA_BUNDLE` trusts
+it; with no CA file the fetch fails on the certificate; the flag wins over
+the environment and is used alone; an empty CA file is an error, not a
+fall back. `cargo test -p pod-release -p pod-tls --all-features`: 0 failed
+(29 targets); clippy of both 0; the plant `release-plain-http-any-host` is
+caught.
+Hand-off (draft): `pod-release`: a fetch behind a proxy that signs TLS
+again takes the CA file of the consumer's flag, else of `SSL_CERT_FILE`
+(`pod_tls::CaFile::from(env_bundle)`), used alone; plain HTTP reaches the
+loopback alone.
 
 # T-1671: A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278)
 

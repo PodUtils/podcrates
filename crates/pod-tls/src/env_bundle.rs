@@ -18,6 +18,15 @@ pub struct EnvBundle {
     pub path: PathBuf,
 }
 
+impl From<EnvBundle> for crate::CaFile {
+    /// The bundle as the CA file of [`crate::Settings::ca_file`], used
+    /// alone, with the variable as its source: a proxy that signs TLS again
+    /// names its root this way, and the roots of the host must not hide it.
+    fn from(bundle: EnvBundle) -> crate::CaFile {
+        crate::CaFile::new(bundle.var, bundle.path)
+    }
+}
+
 /// A variable that was set and passed over, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passed {
@@ -82,6 +91,8 @@ mod tests {
         assert!(passed[1].why.contains("is not a file"), "{passed:?}");
         assert!(passed[2].why.contains("cannot be read"), "{passed:?}");
         assert_eq!(env_bundle(|_| None), (None, Vec::new()));
+        let ca = crate::CaFile::from(got.unwrap());
+        assert_eq!(ca, crate::CaFile::new("NODE_EXTRA_CA_CERTS", file.clone()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

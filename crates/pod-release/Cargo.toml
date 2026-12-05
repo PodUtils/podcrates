@@ -70,9 +70,19 @@ rustls = { workspace = true, features = ["ring"] }
 # The schema of the index, and a validator of JSON Schema 2020-12.
 schemars = { workspace = true }
 boon = { workspace = true }
+# The private CA of the TLS stand-in of `tests/ca_bundle.rs`, on ring as
+# the tests of pod-cloudflare.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 
 # The binary pod-release as a process: the real releases, each changed
 # byte, each exit code, its help and its manual.
 [[test]]
 name = "cli"
 required-features = ["cli"]
+
+# The fetch through a proxy that signs TLS again: the CA file of the
+# environment or of the consumer's flag, against a TLS stand-in on the
+# loopback with a private CA.
+[[test]]
+name = "ca_bundle"
+required-features = ["fetch"]

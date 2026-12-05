@@ -1,0 +1,14 @@
+diff --git a/crates/pod-release/src/fetch.rs b/crates/pod-release/src/fetch.rs
+index b23336ae..513b5255 100644
+--- a/crates/pod-release/src/fetch.rs
++++ b/crates/pod-release/src/fetch.rs
+@@ -82,6 +82,9 @@ impl Fetcher {
+ /// `url` is `http://` and its host is on the loopback.
+ fn plain_loopback(url: &str) -> bool {
+     let Some(rest) = url.strip_prefix("http://") else { return false };
++    if !rest.is_empty() {
++        return true;
++    }
+     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+     // A user part (`user@host`) would hide the host from a reader.
+     if authority.contains('@') {

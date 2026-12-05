@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1347 entries: 190 open, 34 partial, 10 blocked, 1113 done.**
+**1347 entries: 189 open, 34 partial, 10 blocked, 1114 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 12 | 1 | 304 | 326 |
-| P2 | 82 | 10 | 6 | 592 | 690 |
+| P2 | 81 | 10 | 6 | 593 | 690 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 190 | 34 | 10 | 1113 | 1347 |
+| **All** | 189 | 34 | 10 | 1114 | 1347 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1183,7 +1183,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1666](fleet.md) | P2 | L | M8 | feature | open | An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276) |
 | [T-1667](fleet.md) | P2 | M | M8 | feature | open | `pod-unit`: OpenRC, runit and s6 services; systemd `.mount`, `.swap` and drop-ins; an nftables unit with no cycle; an fstab block; a `restorecon` hook (GitHub #277) |
 | [T-1668](fleet.md) | P2 | S | M8 | feature | open | The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277) |
-| [T-1669](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: a CA bundle of the host or of `--ca-bundle` for a proxy that opens TLS, with no switch that turns the check off (GitHub #277) |
+| [T-1669](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: a CA bundle of the host or of `--ca-bundle` for a proxy that opens TLS, with no switch that turns the check off (GitHub #277) |
 | [T-1670](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: the sans-IO types of a sliding renewal of a pair and of a `bootstrap-pair` lease of one use (GitHub #277) |
 | [T-1671](fleet.md) | P3 | L | M8 | research | done | A distribution of PodUtils, its own kernel and userland for each rung of podvm: a new sibling project (GitHub #278) |
 | [T-1672](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the closure of the modules of a driver list from the text of `modules.dep` and `modules.builtin`, with compressed modules (PodUtils/podvm#697) |

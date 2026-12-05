@@ -199,6 +199,23 @@ if update::plan(&newest, &current, false, false, false) == Plan::Install {
 - `fetch::Fetcher` (feature `fetch`): a GET through the caller's
   `pod_proxy::Client`, HTTPS only, 5 redirects, a bound of size and time;
   a 404 is `Error::NotFound`; no message holds the query of a URL.
+  `Fetcher::allow_plain_http` (a stand-in of a test) takes an `http://`
+  URL of the loopback alone; `Fetcher::check_url` refuses each other URL
+  that is not `https://` with `Error::Config`.
+- The trust of a fetch is the client's `pod_tls::Context`. On a host behind
+  a proxy that signs TLS again with a private CA, give the context that CA
+  file, used alone: the consumer's flag first, else the bundle that the
+  environment names (`SSL_CERT_FILE` first, `pod_tls::BUNDLE_VARS`). A
+  file with no usable root is an error, not a fall back. No setting turns
+  the check of a certificate off (call C1670):
+
+  ```rust
+  let mut settings = pod_tls::Settings::new(pod_tls::Words::new("podssh"));
+  settings.ca_file = match flag {
+      Some(path) => Some(pod_tls::CaFile::new("--ca-bundle", path)),
+      None => pod_tls::env_bundle(|v| std::env::var(v).ok()).0.map(pod_tls::CaFile::from),
+  };
+  ```
 - `update::Source`, `update::newest`, `update::plan`, `update::signed`,
   `update::binary`, `update::install` (feature `fetch`).
 - `update::Source::former` (a list of `update::Former { repo, last }`,
