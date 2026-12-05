@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/bootstrap.rs b/crates/pod-relay/src/bootstrap.rs
+index 3801b303..d4529e84 100644
+--- a/crates/pod-relay/src/bootstrap.rs
++++ b/crates/pod-relay/src/bootstrap.rs
+@@ -142,7 +142,7 @@ pub fn take(
+     issuers: impl Fn(&PublicKey) -> bool,
+     now: u64,
+ ) -> Result<Verified, Refused> {
+-    leases.verify(text, host, TARGET, issuers, now)
++    leases.verify(text, host, &Lease::read(text)?.target, issuers, now)
+ }
+ 
+ #[cfg(test)]

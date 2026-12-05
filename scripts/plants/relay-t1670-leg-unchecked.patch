@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/sliding.rs b/crates/pod-relay/src/sliding.rs
+index 30ac57a0..27627bdc 100644
+--- a/crates/pod-relay/src/sliding.rs
++++ b/crates/pod-relay/src/sliding.rs
+@@ -225,7 +225,7 @@ impl Answer {
+         let target = leg_target(expect.name);
+         for leg in &legs {
+             let lease = Lease::read(leg).map_err(|_| Refused::Leg)?;
+-            if !lease.is_for(expect.host) || lease.target != target {
++            if lease.target.is_empty() && target.is_empty() {
+                 return Err(Refused::Leg);
+             }
+         }

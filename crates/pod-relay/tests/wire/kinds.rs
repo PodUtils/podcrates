@@ -23,7 +23,13 @@ fn reader(part: &str, kind: &str) -> Option<Reader> {
         ("leases", "lease" | "lease-refused") => true,
         (
             "renewals",
-            "renew-ask" | "renew-ask-refused" | "renew-answer" | "renew-answer-refused" | "term" | "mint-ask" | "bootstrap",
+            "renew-ask"
+            | "renew-ask-refused"
+            | "renew-answer"
+            | "renew-answer-refused"
+            | "term"
+            | "mint-ask"
+            | "bootstrap",
         ) => true,
         (
             "reverse",

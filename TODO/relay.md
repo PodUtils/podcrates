@@ -13949,6 +13949,49 @@ renewal.
 cargo test -p pod-relay --all-features
 ```
 
+# T-3100: `pod-relay`: the sans-IO types of the relay role (leases, bootstrap leases, sliding renewal) build for `wasm32-unknown-unknown`, with a CI build
+
+**Source:** T-1670 (GitHub #277, part 4): its acceptance asks a build of `pod-relay-serve` for `wasm32-unknown-unknown`.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`pod_relay::lease`, `pod_relay::bootstrap`, `pod_relay::sliding` and the
+record `once` do no IO and read no clock, but they are modules of
+`pod-relay`, which takes tokio with `net`, `pod-ws`, `pod-tls` and
+`pod-proxy`. No build proves that they compile for
+`wasm32-unknown-unknown`, and a relay role on a Worker (T-036) cannot take
+them without the whole client. `lease::read_file` reads a file
+(`pod_core::files`).
+
+## Premise
+
+- Read: `crates/pod-relay/Cargo.toml`, `src/lease.rs`, `src/once.rs`,
+  `src/sliding.rs`, `src/bootstrap.rs` (T-1670).
+- Not read: whether `pod-identity` (`ed25519-dalek`, its entropy) builds
+  for `wasm32-unknown-unknown`.
+
+## Approach
+
+1. Move the sans-IO wire types of the relay role (the lease form and its
+   verifier, the record of one use, the bootstrap lease, the sliding
+   renewal) into one crate with no IO (or one feature of `pod-relay` with
+   no default IO), and keep `read_file` in `pod-relay`.
+2. Add a CI build of that crate for `wasm32-unknown-unknown` and for
+   `x86_64-unknown-linux-musl`, with a plant (a use of `std::fs` in the
+   crate).
+3. T-036 takes the crate into `pod-relay-serve`.
+
+## Prove
+
+```sh
+cargo build -p CRATE --target wasm32-unknown-unknown
+```
+
 # T-1692: `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2)
 
 **Source:** PodUtils/podssh#368 (COORD-155 of podssh; PodUtils/podssh@T-1053), ask 2.

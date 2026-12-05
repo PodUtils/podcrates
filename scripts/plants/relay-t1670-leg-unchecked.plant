@@ -1,0 +1,6 @@
+# The node does not check the host and the target of a leg lease; the test
+# of the refusals of an answer must fail.
+ENTRY=T-1670
+GROUP=relay
+EXPECT='test sliding::tests::the_node_refuses_each_wrong_answer \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- sliding::tests::the_node_refuses_each_wrong_answer'

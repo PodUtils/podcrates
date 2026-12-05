@@ -1,0 +1,6 @@
+# A renewal does not move the end of the pair; the test of the slide must
+# fail.
+ENTRY=T-1670
+GROUP=relay
+EXPECT='test sliding::tests::the_end_slides_to_72_h_from_each_renewal_and_never_back \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- sliding::tests::the_end_slides_to_72_h_from_each_renewal_and_never_back'

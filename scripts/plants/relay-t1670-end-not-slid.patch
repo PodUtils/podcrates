@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/sliding/term.rs b/crates/pod-relay/src/sliding/term.rs
+index 957b25d6..c5cb0ee5 100644
+--- a/crates/pod-relay/src/sliding/term.rs
++++ b/crates/pod-relay/src/sliding/term.rs
+@@ -153,7 +153,7 @@ impl Term {
+             legs.push(leg);
+         }
+         self.next = Some(digest(&fresh));
+-        self.expires_ms = self.expires_ms.max(now_ms.saturating_add(LIFE_MS));
++
+         Ok(Answer::new(&self.name, fresh, self.expires_ms, legs))
+     }
+ }

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/sliding/term.rs b/crates/pod-relay/src/sliding/term.rs
+index 957b25d6..c57962ab 100644
+--- a/crates/pod-relay/src/sliding/term.rs
++++ b/crates/pod-relay/src/sliding/term.rs
+@@ -110,7 +110,6 @@ impl Term {
+     fn take(&mut self, token: &str) -> Result<(), Refusal> {
+         let given = digest(token);
+         if self.next == Some(given) {
+-            self.node = given;
+             self.next = None;
+             return Ok(());
+         }

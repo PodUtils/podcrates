@@ -1,0 +1,6 @@
+# A bootstrap lease of any path makes a pair; the test of its target must
+# fail.
+ENTRY=T-1670
+GROUP=relay
+EXPECT='test bootstrap::tests::a_bootstrap_lease_is_for_the_path_of_a_pair_alone \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- bootstrap::tests::a_bootstrap_lease_is_for_the_path_of_a_pair_alone'

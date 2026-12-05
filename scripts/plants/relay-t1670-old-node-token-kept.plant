@@ -1,0 +1,6 @@
+# The first use of the new node token does not replace the old one, so the
+# old one stays good; the test of the rotation must fail.
+ENTRY=T-1670
+GROUP=relay
+EXPECT='test sliding::tests::the_new_node_token_replaces_the_old_at_its_first_use \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- sliding::tests::the_new_node_token_replaces_the_old_at_its_first_use'

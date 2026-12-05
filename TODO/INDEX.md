@@ -1394,3 +1394,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2762](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a join finds the payload of a PID namespace by its pid 2, which a refused write of `ns_last_pid` makes false |
 | [T-2763](podvm.md) | P2 | S | M6 | feature | done | `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775) |
 | [T-2980](fleet.md) | P2 | S | M8 | feature | open | `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`) |
+| [T-3100](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: the sans-IO types of the relay role (leases, bootstrap leases, sliding renewal) build for `wasm32-unknown-unknown`, with a CI build |

@@ -17,7 +17,12 @@ fn signer() -> Identity {
 }
 
 fn expect(v: &Value) -> Expect<'_> {
-    Expect { name: text(v, "pair"), host: text(v, "host"), expires_ms: number(v, "expires_before"), legs: small(v, "legs") }
+    Expect {
+        name: text(v, "pair"),
+        host: text(v, "host"),
+        expires_ms: number(v, "expires_before"),
+        legs: small(v, "legs"),
+    }
 }
 
 #[test]
@@ -34,7 +39,8 @@ fn each_body_of_a_renewal_reads_as_its_vector_says() {
 fn each_answer_reads_back_and_is_the_relay_s_text() {
     let takes = |key: &PublicKey| *key == signer().public();
     for v in of_kind("renewals", "renew-answer") {
-        let answer = Answer::read(text(&v, "text").as_bytes(), &expect(&v)).unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
+        let answer =
+            Answer::read(text(&v, "text").as_bytes(), &expect(&v)).unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
         assert_eq!((answer.node_token(), answer.expires_ms), (text(&v, "node_token"), number(&v, "expires")));
         assert_eq!(answer.text().as_str(), text(&v, "text"), "{}", name(&v));
         let leases = Leases::default();
@@ -85,7 +91,8 @@ fn each_bootstrap_lease_signs_to_its_text_and_goes_once() {
     for v in of_kind("renewals", "bootstrap") {
         let issuer = Identity::from_seed(&array(&v, "issuer_seed"));
         let (host, now) = (text(&v, "host"), number(&v, "now"));
-        let minted = bootstrap::mint(&issuer, host, now, array(&v, "nonce")).unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
+        let minted =
+            bootstrap::mint(&issuer, host, now, array(&v, "nonce")).unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
         assert_eq!((minted.lease(), minted.text().as_str()), (text(&v, "lease"), text(&v, "answer")));
         let read = Minted::read(text(&v, "answer").as_bytes(), host).unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
         let leases = Leases::default();

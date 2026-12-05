@@ -123,7 +123,8 @@ fn the_node_refuses_each_wrong_answer() {
     let mut term = Term::new(NAME, "node-token-1", NOW + HOUR);
     let answer = renew(&mut term, "node-token-1", 1, NOW, &mut fill).unwrap();
     let text = answer.text();
-    let read = |body: &str, expect: Expect<'_>| Answer::read(body.as_bytes(), &expect).map(|_| ()).map_err(Refused::name);
+    let read =
+        |body: &str, expect: Expect<'_>| Answer::read(body.as_bytes(), &expect).map(|_| ()).map_err(Refused::name);
     assert_eq!(read(&text, expect(NOW + HOUR, 1)), Ok(()));
     assert_eq!(read("[]", expect(NOW, 1)), Err("form"));
     assert_eq!(read(&text, Expect { name: "p-other", ..expect(NOW, 1) }), Err("name"));
