@@ -785,3 +785,32 @@ podnet builds `tls://IP` of Cloudflare's DNS from the `udp` endpoints of `cloudf
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+# T-2760: `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint
+
+**Source:** T-2329 (PodUtils/podnet#883, ask 3): the approach of that entry asks for a watch that does a TLS handshake and one query.
+**Category:** feature
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The DoT endpoints of `cloudflare-dns` (`dot-1`, `dot-2`, `dot-v6-1`, `dot-v6-2`) have the watch `tls-names`: it checks the TLS handshake and the names in the certificate. No watch kind sends a DNS query over the TLS stream, so the watch does not show that the server answers DNS on port 853.
+
+## Premise
+
+- Read: `crates/pod-services-watch/src/tls.rs` (`tls-names`), the kind `doh-answer` (`crates/pod-services-watch/src/dns.rs`, the arguments in `schema.rs`) and `crates/pod-services/services/cloudflare-dns.toml`.
+- Not read: the DNS wire code that `doh-answer` uses, and whether `pod-dns` has a DoT client.
+
+## Approach
+
+1. Add the kind `dot-answer` (arguments `role` or `endpoint`, `name`, `type`): a verified handshake, one query with the 2-byte length prefix of RFC 7858, and a check of the answer code and of one record.
+2. Add the arguments to `schema.rs`, a test with a local TLS stand-in, and the watch to the endpoints of the role `dot` of `cloudflare-dns`.
+
+## Prove
+
+```sh
+cargo test -p pod-services-watch --all-features
+```

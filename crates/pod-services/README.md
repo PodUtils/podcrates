@@ -217,7 +217,7 @@ let relay = services.of_kind("relay").next();
 | `github-actions-runner` | `runner-release` | `releases` | `runner-tag` (the pin of `actions/runner`; `github-release` fails past 30 days, GitHub's rule of updates) |
 | `cloudflare-doh`, `google-doh` | `doh` | `v4-1`, `v4-2` (role `v4`), `v6-1`, `v6-2` (role `v6`) | `json-path`, `wire-path`, `http2-only` |
 | `quad9-doh` | `doh` | `v4-1`, `v4-2` (role `v4`) | `wire-path`, `http2-only` (no `json-path`: no JSON form) |
-| `cloudflare-dns` | `dns` | `udp-1`, `udp-2` (role `udp`), `trace` | `whoami-name`, `check-name` |
+| `cloudflare-dns` | `dns` | `udp-1`, `udp-2` (role `udp`), `dot-1`, `dot-2`, `dot-v6-1`, `dot-v6-2` (role `dot`: `tls`, port 853, name `one.one.one.one`, one address each; the watch `tls-names`), `trace` | `whoami-name`, `check-name` |
 | `cloudflare-stun`, `google-stun`, `easybell-stun` | `stun` | `udp` | `rfc5780`, `response-port` (`easybell-stun`) |
 | `tailcat-derp` | `derp` | `new-york`, `san-francisco`, `frankfurt`, `tokyo` (role `region`) | `probe-path` |
 | `tailscale-derp` | `derp` | one for each server, its role the code of its region (`nyc-1`, ...: 93 in 27 regions) | |
@@ -622,9 +622,9 @@ podvm's own rows in `docs/research/services/podvm-inventory.md`), at
 
 * `src/schema_tests.rs` (12): each rule of the schema refuses its fault
   with the file and the field; the built-in files pass the same reader.
-* `tests/api.rs` (21): by id, by kind and by rank, the roles, the
+* `tests/api.rs` (22): by id, by kind and by rank, the roles, the
   accessors, a source and a date for each value, the watches, and the
-  values of single services.
+  values of single services (also the DoT endpoints of `cloudflare-dns`).
 * `tests/actions.rs` (3): the hosts of GitHub Actions and the pin of the
   official runner, each with its source and its watch.
 * `tests/forward.rs` (7): each service of the kind `ssh-tunnel` is a

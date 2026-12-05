@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1341 entries: 206 open, 34 partial, 9 blocked, 1092 done.**
+**1342 entries: 207 open, 34 partial, 9 blocked, 1092 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 301 | 324 |
 | P2 | 86 | 10 | 6 | 585 | 687 |
-| P3 | 109 | 12 | 3 | 204 | 328 |
-| **All** | 206 | 34 | 9 | 1092 | 1341 |
+| P3 | 110 | 12 | 3 | 204 | 329 |
+| **All** | 207 | 34 | 9 | 1092 | 1342 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1388,3 +1388,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2374](upkeep.md) | P1 | S | M5 | defect | done | `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899) |
 | [T-2400](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a join of a run whose payload changed to the ids of its plan with no nested namespace runs as uid 0 of the namespace of the caller |
 | [T-2410](relay.md) | P2 | M | M2 | feature | open | `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile |
+| [T-2760](services.md) | P3 | S | M5 | feature | open | `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint |
