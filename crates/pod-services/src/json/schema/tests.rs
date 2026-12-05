@@ -31,7 +31,7 @@ fn the_schema_file_is_generated_from_the_types() {
 fn the_id_names_the_version_of_the_set() {
     assert!(SCHEMA_ID.ends_with(&format!("/services-set.v{VERSION}.schema.json")), "{SCHEMA_ID}");
     assert_eq!(schema()["$id"], SCHEMA_ID);
-    assert_eq!(schema()["properties"]["version"]["const"], VERSION);
+    assert_eq!(schema()["properties"]["schema"]["const"], VERSION);
 }
 
 #[test]
@@ -45,11 +45,11 @@ fn each_set_of_the_built_in_services_passes_the_schema() {
 
 #[test]
 fn the_schema_refuses_a_set_out_of_its_rules() {
-    let good = json!({ "version": 1, "services": [{ "id": "a", "kind": "relay", "party": "P", "side": "own",
+    let good = json!({ "schema": 1, "services": [{ "id": "a", "kind": "relay", "party": "P", "side": "own",
         "about": "A", "endpoints": [{ "name": "e", "url": "wss://a.example" }] }] });
     assert!(valid(&good));
     let mut bad = good.clone();
-    bad["version"] = json!(2);
+    bad["schema"] = json!(2);
     assert!(!valid(&bad), "another version");
     let mut bad = good.clone();
     bad["services"][0]["side"] = json!("public");

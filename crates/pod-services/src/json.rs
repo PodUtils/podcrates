@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::service::{Endpoint, Party, Service};
 
-/// The version of the object, in its field `version`.
+/// The version of the object, in its field `schema`.
 pub const VERSION: u32 = 1;
 
 #[derive(Serialize)]
@@ -18,7 +18,7 @@ pub const VERSION: u32 = 1;
 pub(crate) struct Document<'a> {
     /// The version of the object: 1.
     #[cfg_attr(any(test, feature = "schema"), schemars(schema_with = "schema::version"))]
-    version: u32,
+    schema: u32,
     /// The services of the set, in the order that the consumer gave.
     services: Vec<Entry<'a>>,
 }
@@ -69,7 +69,7 @@ pub fn side(party: Party) -> &'static str {
 
 /// The object of the set `services`, in the order of the iterator.
 pub fn document<'a>(services: impl IntoIterator<Item = &'a Service>) -> serde_json::Value {
-    let doc = Document { version: VERSION, services: services.into_iter().map(entry).collect() };
+    let doc = Document { schema: VERSION, services: services.into_iter().map(entry).collect() };
     serde_json::to_value(doc).expect("the set is JSON")
 }
 

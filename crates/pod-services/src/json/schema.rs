@@ -19,7 +19,7 @@ pub fn schema() -> serde_json::Value {
     s.to_value()
 }
 
-/// The field `version`: the version that this crate writes.
+/// The field `schema`: the version that this crate writes.
 pub(super) fn version(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "type": "integer", "const": VERSION })
 }

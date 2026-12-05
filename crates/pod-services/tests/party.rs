@@ -66,7 +66,7 @@ endpoint = "default"
 #[test]
 fn the_json_of_a_set_gives_each_service_with_its_side_and_its_urls() {
     let set = pod_services::json::document(pod_services::of_party(Party::Own));
-    assert_eq!(set["version"], 1);
+    assert_eq!(set["schema"], 1);
     let services = set["services"].as_array().unwrap();
     assert_eq!(services.len(), pod_services::of_party(Party::Own).count());
     assert!(services.iter().all(|s| s["side"] == "own"));
@@ -78,5 +78,5 @@ fn the_json_of_a_set_gives_each_service_with_its_side_and_its_urls() {
     let third = pod_services::json::document(pod_services::of_party(Party::Third));
     assert!(third["services"].as_array().unwrap().iter().all(|s| s["side"] == "third"));
     let none = pod_services::json::document([]);
-    assert_eq!(none, serde_json::json!({ "version": 1, "services": [] }));
+    assert_eq!(none, serde_json::json!({ "schema": 1, "services": [] }));
 }

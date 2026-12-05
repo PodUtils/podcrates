@@ -84,21 +84,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "schema": {
+      "const": 1,
+      "description": "The version of the object: 1.",
+      "type": "integer"
+    },
     "services": {
       "description": "The services of the set, in the order that the consumer gave.",
       "items": {
         "$ref": "#/$defs/Entry"
       },
       "type": "array"
-    },
-    "version": {
-      "const": 1,
-      "description": "The version of the object: 1.",
-      "type": "integer"
     }
   },
   "required": [
-    "version",
+    "schema",
     "services"
   ],
   "title": "The effective set of services of pod-services",
