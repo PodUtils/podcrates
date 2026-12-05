@@ -10,8 +10,8 @@
   Its hand-off is COORD-166 (#297); it replaces COORD-164 (#295) and
   COORD-162 (#286). The hand-off of the test machines is COORD-161 (#287).
 - `main` after the tag holds the work of `v0.90.0` (`docs/HANDOFF.md`,
-  "Draft lines"). No run of GitHub Actions starts after 2026-12-04 15:19
-  UTC, not for a push and not for a schedule (T-2411, blocked; the request
+  "Draft lines"). No run of GitHub Actions starts now, not for a push
+  and not for a schedule (T-2411, blocked; the request
   GitHub #298). Cut `v0.90.0` only after a green `ci` of its head.
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
   T-1654, T-1655; the cross tests of riscv64, loongarch64 and ppc64le:
