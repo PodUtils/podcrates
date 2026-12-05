@@ -357,3 +357,49 @@ fn the_servers_of_smee_io_and_hostc() {
     assert_eq!(hostc.text("tunnel-zone"), Some("hostc.app"));
     assert_eq!(hostc.int("protocol-version"), Some(6));
 }
+
+/// podnet builds `tls://IP` from these (PodUtils/podnet#883): one address each, the TLS name of
+/// Cloudflare, and a watch of the handshake.
+#[test]
+fn cloudflare_dns_has_a_dot_endpoint_for_each_address() {
+    let dns = pod_services::get("cloudflare-dns").unwrap();
+    let dot: Vec<_> = dns.endpoints_of("dot").collect();
+    assert_eq!(dot.iter().map(|e| e.name()).collect::<Vec<_>>(), ["dot-1", "dot-2", "dot-v6-1", "dot-v6-2"]);
+    assert!(dot.iter().all(|e| e.scheme() == "tls" && e.port() == 853 && e.server_name() == "one.one.one.one"));
+    let sockets: Vec<SocketAddr> = dot.iter().flat_map(|e| e.socket_addrs()).collect();
+    let want = ["1.1.1.1:853", "1.0.0.1:853", "[2606:4700:4700::1111]:853", "[2606:4700:4700::1001]:853"];
+    assert_eq!(sockets, want.map(|a| a.parse::<SocketAddr>().unwrap()));
+    assert_eq!(dns.endpoint("dot-1").unwrap().url(), "tls://one.one.one.one:853");
+    assert!(dns.watches().iter().any(|w| w.kind() == "tls-names" && w.arg("role").is_some()), "a handshake watch");
+}
+
+/// The free limits of a hosted tunnel (PodUtils/podssh#380): the numbers of `FREE_LIMITS` and
+/// `CREATE_RATE_LIMIT`, each with a watch of its line.
+#[test]
+fn hostc_has_the_limits_of_a_free_tunnel() {
+    let hostc = pod_services::get("hostc").expect("hostc");
+    let ints = [
+        ("create-rate-limit", 10),
+        ("create-rate-period-seconds", 60),
+        ("free-max-duration-ms", 6 * 60 * 60 * 1000),
+        ("free-max-streams", 64),
+        ("free-max-waiting", 128),
+        ("free-max-requests", 50_000),
+        ("free-max-bytes", 5 * 1024 * 1024 * 1024),
+        ("free-max-total-frames", 250_000),
+        ("free-max-public-websockets", 8),
+        ("free-max-public-websocket-connections", 100),
+        ("free-max-public-websocket-messages", 20_000),
+        ("free-max-public-websocket-bytes", 100 * 1024 * 1024),
+        ("free-max-public-websocket-messages-per-10s", 1_500),
+    ];
+    for (name, value) in ints {
+        assert_eq!(hostc.int(name), Some(value), "{name}");
+    }
+    assert_eq!(hostc.fact("free-max-duration-ms").unwrap().unit(), Some("ms"));
+    let limits = hostc.watches().iter().filter(|w| {
+        w.kind() == "http-text"
+            && w.arg("url").and_then(|u| u.as_text()).is_some_and(|u| u.ends_with("/apps/server/src/limits.ts"))
+    });
+    assert_eq!(limits.count(), ints.len(), "one watch for each number");
+}

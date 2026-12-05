@@ -688,7 +688,7 @@ cargo run -q -p pod-services-watch -- --service shiftr-mqtt --network test
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -710,6 +710,12 @@ podssh's hostc road speaks protocol 6 since `fdd91a4` (PodUtils/podssh@T-1093). 
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+## Done
+
+Done (2026-12-04, commit `5ebafffd` and the next one): `hostc` has 13 facts of the free tunnel, each with the line of `apps/server/src/limits.ts` at `7ea9401` (the pin of the fact `protocol-version`) as its source: `create-rate-limit` (10) and `create-rate-period-seconds` (60) from `CREATE_RATE_LIMIT`, and from `FREE_LIMITS`: `free-max-duration-ms` (21,600,000: 6 hours), `free-max-streams` (64), `free-max-waiting` (128), `free-max-requests` (50,000), `free-max-bytes` (5 GiB), `free-max-total-frames` (250,000), `free-max-public-websockets` (8), `free-max-public-websocket-connections` (100), `free-max-public-websocket-messages` (20,000), `free-max-public-websocket-bytes` (100 MiB) and `free-max-public-websocket-messages-per-10s` (1,500). Each fact has the watch `http-text` of its line in `limits.ts` on `HEAD`, so a change of a number is a `MOVED` line. The values are those of `FREE_LIMITS`; a self-hosted server can override them (`TUNNEL_LIMITS`). The ids of 16 characters (`725ceea`) are not a fact: no number of the file holds them. Test: `hostc_has_the_limits_of_a_free_tunnel` (`crates/pod-services/tests/api.rs`, 405 lines); the README row and the test count (23). `cargo test -p pod-services --all-features`: 113 passed (`tests/api.rs`: 23); `cargo clippy -p pod-services --all-targets --all-features -- -D warnings`: clean. Not verified: the live watches, and the number of each limit against a running hostc server.
+
+The hand-off line (draft): to podssh (PodUtils/podssh#380): "podcrates vTAG: `pod-services` has the limits of a free hostc tunnel as facts of `hostc`, read by `Service::int`: `create-rate-limit` (10) per `create-rate-period-seconds` (60), `free-max-duration-ms`, `free-max-bytes`, `free-max-requests`, `free-max-streams`, `free-max-waiting`, `free-max-total-frames`, `free-max-public-websockets`, `free-max-public-websocket-connections`, `free-max-public-websocket-messages`, `free-max-public-websocket-bytes` and `free-max-public-websocket-messages-per-10s`; each has a watch of its line of `limits.ts`."
 
 # T-2066: `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2)
 
@@ -764,7 +770,7 @@ The hand-off line (draft): to podvm (PodUtils/podvm#742): "podcrates vTAG: `pod-
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -784,4 +790,39 @@ podnet builds `tls://IP` of Cloudflare's DNS from the `udp` endpoints of `cloudf
 
 ```sh
 cargo test -p pod-services --all-features
+```
+
+## Done
+
+Done (2026-12-04, commit `22f6d49c` and the next one): `cloudflare-dns` has the role `dot` with 4 endpoints: `dot-1` (`1.1.1.1`), `dot-2` (`1.0.0.1`), `dot-v6-1` (`2606:4700:4700::1111`) and `dot-v6-2` (`2606:4700:4700::1001`). Each has the scheme `tls`, the port 853, the host `one.one.one.one` (the TLS name) and one address, as the `udp` endpoints have one. Source: the page "DNS over TLS" of the 1.1.1.1 documentation of Cloudflare (read 2026-12-04). The watch `tls-names` with `role = "dot"` checks the handshake at each address and the names of the certificate. Test: `cloudflare_dns_has_a_dot_endpoint_for_each_address` (`crates/pod-services/tests/api.rs`); the README row and the test count (22). `cargo test -p pod-services --all-features` and `cargo clippy -p pod-services --all-targets --all-features -- -D warnings`: see the Done of T-2057 for the last run. Not verified: the live watch, the certificate of the 4 addresses (the page gives the names; no handshake was made), a DNS query over TLS. The query is the new entry T-2760 (the watch kind `dot-answer`).
+
+The hand-off line (draft): to podnet (PodUtils/podnet#883, ask 3): "podcrates vTAG: `pod-services` has the DoT endpoints of `cloudflare-dns`: `get(\"cloudflare-dns\").endpoints_of(\"dot\")` gives `dot-1`, `dot-2`, `dot-v6-1` and `dot-v6-2` (scheme `tls`, port 853, `server_name()` `one.one.one.one`, one address each); build `tls://IP` from them in place of the `udp` endpoints. A query-level watch is T-2760."
+
+# T-2760: `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint
+
+**Source:** T-2329 (PodUtils/podnet#883, ask 3): the approach of that entry asks for a watch that does a TLS handshake and one query.
+**Category:** feature
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The DoT endpoints of `cloudflare-dns` (`dot-1`, `dot-2`, `dot-v6-1`, `dot-v6-2`) have the watch `tls-names`: it checks the TLS handshake and the names in the certificate. No watch kind sends a DNS query over the TLS stream, so the watch does not show that the server answers DNS on port 853.
+
+## Premise
+
+- Read: `crates/pod-services-watch/src/tls.rs` (`tls-names`), the kind `doh-answer` (`crates/pod-services-watch/src/dns.rs`, the arguments in `schema.rs`) and `crates/pod-services/services/cloudflare-dns.toml`.
+- Not read: the DNS wire code that `doh-answer` uses, and whether `pod-dns` has a DoT client.
+
+## Approach
+
+1. Add the kind `dot-answer` (arguments `role` or `endpoint`, `name`, `type`): a verified handshake, one query with the 2-byte length prefix of RFC 7858, and a check of the answer code and of one record.
+2. Add the arguments to `schema.rs`, a test with a local TLS stand-in, and the watch to the endpoints of the role `dot` of `cloudflare-dns`.
+
+## Prove
+
+```sh
+cargo test -p pod-services-watch --all-features
 ```

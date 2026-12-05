@@ -217,7 +217,7 @@ let relay = services.of_kind("relay").next();
 | `github-actions-runner` | `runner-release` | `releases` | `runner-tag` (the pin of `actions/runner`; `github-release` fails past 30 days, GitHub's rule of updates) |
 | `cloudflare-doh`, `google-doh` | `doh` | `v4-1`, `v4-2` (role `v4`), `v6-1`, `v6-2` (role `v6`) | `json-path`, `wire-path`, `http2-only` |
 | `quad9-doh` | `doh` | `v4-1`, `v4-2` (role `v4`) | `wire-path`, `http2-only` (no `json-path`: no JSON form) |
-| `cloudflare-dns` | `dns` | `udp-1`, `udp-2` (role `udp`), `trace` | `whoami-name`, `check-name` |
+| `cloudflare-dns` | `dns` | `udp-1`, `udp-2` (role `udp`), `dot-1`, `dot-2`, `dot-v6-1`, `dot-v6-2` (role `dot`: `tls`, port 853, name `one.one.one.one`, one address each; the watch `tls-names`), `trace` | `whoami-name`, `check-name` |
 | `cloudflare-stun`, `google-stun`, `easybell-stun` | `stun` | `udp` | `rfc5780`, `response-port` (`easybell-stun`) |
 | `tailcat-derp` | `derp` | `new-york`, `san-francisco`, `frankfurt`, `tokyo` (role `region`) | `probe-path` |
 | `tailscale-derp` | `derp` | one for each server, its role the code of its region (`nyc-1`, ...: 93 in 27 regions) | |
@@ -252,7 +252,7 @@ let relay = services.of_kind("relay").next();
 | `localtunnel` | `localtunnel` | `api` | `tunnel-zone` |
 | `bore` | `tcp-tunnel` | `control` (`tcp://bore.pub:7835`) | `control-port`, `tunnel-hours` |
 | `smee-io` | `smee` | `server` (`https://smee.io`: a POST to `/CHANNEL` comes out of a GET of `/CHANNEL` as server-sent events) | `routes` (the routes of `lib/server.js`) |
-| `hostc` | `hostc` | `api` (`https://hostc.dev`) | `tunnel-zone` (`hostc.app`), `protocol-version` (6) |
+| `hostc` | `hostc` | `api` (`https://hostc.dev`) | `tunnel-zone` (`hostc.app`), `protocol-version` (6), `create-rate-limit` (10) and `create-rate-period-seconds` (60), and the facts `free-max-*` of the free tunnel (`FREE_LIMITS`: `duration-ms` 6 hours, `streams`, `waiting`, `requests`, `bytes` 5 GiB, `total-frames`, `public-websockets`, `public-websocket-connections` 100, `public-websocket-messages`, `public-websocket-bytes` 100 MiB, `public-websocket-messages-per-10s`), each with a watch `http-text` of its line of `limits.ts` |
 | `zerotier-tcp-relay` | `tcp-relay` | `tcp` (`204.80.128.1:443`, anycast; records like TLS, no TLS) | `relay` (`ZT_TCP_FALLBACK_RELAY` of ZeroTierOne) |
 | `tox-tcp-relay` | `tcp-relay` | `node-KEY8` (5: each node of the list of Tox with 443 in `tcp_ports` and `status_tcp` true, scheme `tcp`, its IPv4 literal, port 443; the name holds the first eight digits of its key; in the order of the keys, C83) | `public-key-node-KEY8` (the node's public key, 64 hex digits, to which the handshake of the TCP relay boxes) |
 | `syncthing-relay` | `syncthing-relay` | `relay-ID7` (60: each relay of the pool of Syncthing on port 443 with an IP literal that was up 7 days or more at the read, or that restarted at the same address since an earlier read (C1075), scheme `tls`; the name holds the first seven characters of its device ID; in the order of the device IDs, C104) | `device-id-relay-ID7` (the relay's device ID, as its URL gives it; podssh pins the TLS of the relay to it, PodUtils/podssh@T-571) |
@@ -622,9 +622,10 @@ podvm's own rows in `docs/research/services/podvm-inventory.md`), at
 
 * `src/schema_tests.rs` (12): each rule of the schema refuses its fault
   with the file and the field; the built-in files pass the same reader.
-* `tests/api.rs` (21): by id, by kind and by rank, the roles, the
+* `tests/api.rs` (23): by id, by kind and by rank, the roles, the
   accessors, a source and a date for each value, the watches, and the
-  values of single services.
+  values of single services (also the DoT endpoints of `cloudflare-dns`
+  and the free limits of `hostc`).
 * `tests/actions.rs` (3): the hosts of GitHub Actions and the pin of the
   official runner, each with its source and its watch.
 * `tests/forward.rs` (7): each service of the kind `ssh-tunnel` is a

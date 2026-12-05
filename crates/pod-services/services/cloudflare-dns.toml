@@ -4,7 +4,7 @@
 id = "cloudflare-dns"
 kind = "dns"
 party = "Cloudflare"
-about = "1.1.1.1 and 1.0.0.1: DNS on UDP port 53, and /cdn-cgi/trace of one.one.one.one on port 443"
+about = "1.1.1.1 and 1.0.0.1: DNS on UDP port 53, DNS over TLS on port 853, and /cdn-cgi/trace of one.one.one.one on port 443"
 
 [[endpoint]]
 name = "udp-1"
@@ -21,6 +21,45 @@ scheme = "udp"
 host = "1.0.0.1"
 port = 53
 source = { url = "https://developers.cloudflare.com/1.1.1.1/ip-addresses/", read = 2026-11-06 }
+
+# DNS over TLS (RFC 7858): the TLS name is one.one.one.one, and each
+# endpoint has one address, as the `udp` endpoints have. podnet builds
+# `tls://IP` from them (PodUtils/podnet#883).
+[[endpoint]]
+name = "dot-1"
+role = "dot"
+scheme = "tls"
+host = "one.one.one.one"
+port = 853
+addresses = ["1.1.1.1"]
+source = { url = "https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-tls/", read = 2026-12-04, note = "Cloudflare supports DNS over TLS on 1.1.1.1, 1.0.0.1 and the IPv6 addresses on port 853; the name one.one.one.one is for a client that takes no IP address" }
+
+[[endpoint]]
+name = "dot-2"
+role = "dot"
+scheme = "tls"
+host = "one.one.one.one"
+port = 853
+addresses = ["1.0.0.1"]
+source = { url = "https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-tls/", read = 2026-12-04, note = "the same page names this address" }
+
+[[endpoint]]
+name = "dot-v6-1"
+role = "dot"
+scheme = "tls"
+host = "one.one.one.one"
+port = 853
+addresses = ["2606:4700:4700::1111"]
+source = { url = "https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-tls/", read = 2026-12-04, note = "the same page names this address" }
+
+[[endpoint]]
+name = "dot-v6-2"
+role = "dot"
+scheme = "tls"
+host = "one.one.one.one"
+port = 853
+addresses = ["2606:4700:4700::1001"]
+source = { url = "https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-tls/", read = 2026-12-04, note = "the same page names this address" }
 
 # The trace of the exit (podnet), the target of a probe through WARP
 # (podssh) and the TCP probe of the WARP data path (podnet T-068,
@@ -52,3 +91,9 @@ contains = "h=one.one.one.one"
 [[watch]]
 kind = "tls-names"
 endpoint = "trace"
+
+# The handshake at each DoT address: the certificate names one.one.one.one
+# and the address. No kind sends a DNS query over TLS yet (T-2760).
+[[watch]]
+kind = "tls-names"
+role = "dot"

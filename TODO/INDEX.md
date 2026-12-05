@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1342 entries: 203 open, 34 partial, 10 blocked, 1095 done.**
+**1343 entries: 202 open, 34 partial, 10 blocked, 1097 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 1 | 301 | 325 |
 | P2 | 85 | 10 | 6 | 586 | 687 |
-| P3 | 107 | 12 | 3 | 206 | 328 |
-| **All** | 203 | 34 | 10 | 1095 | 1342 |
+| P3 | 106 | 12 | 3 | 208 | 329 |
+| **All** | 202 | 34 | 10 | 1097 | 1343 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1310,7 +1310,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2054](relay.md) | P2 | S | M2 | defect | done | `pod-link`: the udp and quic dials wait 10 s after an ICMP refusal, since they send from a socket that is not connected (PodUtils/podnet#868, ask 3) |
 | [T-2055](relay.md) | P2 | S | M2 | feature | done | `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869) |
 | [T-2056](relay.md) | P2 | S | M2 | defect | done | `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870) |
-| [T-2057](services.md) | P3 | S | M5 | feature | open | `pod-services`: the limits of a free hostc tunnel as facts of the service `hostc` (PodUtils/podssh#380) |
+| [T-2057](services.md) | P3 | S | M5 | feature | done | `pod-services`: the limits of a free hostc tunnel as facts of the service `hostc` (PodUtils/podssh#380) |
 | [T-2058](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
 | [T-2059](relay.md) | P3 | S | M2 | feature | done | `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2) |
 | [T-2060](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5) |
@@ -1370,7 +1370,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2326](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: one tool of several plain files, placed in one directory under one lock (PodUtils/podvm#752, ask 2) |
 | [T-2327](roads.md) | P2 | S | M4 | defect | done | `pod-proxy`, `pod-egress`: a failure of `Dial::dial` from a `DialError` has the text "opening the connection" alone, so a consumer that shows the text loses the words of the dial (PodUtils/podnet#883, ask 1) |
 | [T-2328](roads.md) | P3 | S | M4 | defect | done | `pod-derp`: `far::home` records a miss with `why.to_string()`, so the cause of a miss is lost (PodUtils/podnet#883, ask 2) |
-| [T-2329](services.md) | P3 | S | M5 | feature | open | `pod-services`: a DoT endpoint (`tls`, port 853) of `cloudflare-dns` (PodUtils/podnet#883, ask 3) |
+| [T-2329](services.md) | P3 | S | M5 | feature | done | `pod-services`: a DoT endpoint (`tls`, port 853) of `cloudflare-dns` (PodUtils/podnet#883, ask 3) |
 | [T-2340](relay.md) | P2 | S | M2 | defect | done | `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884) |
 | [T-2341](roads.md) | P2 | S | M4 | defect | done | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
 | [T-2342](roads.md) | P3 | S | M4 | chore | done | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
@@ -1389,3 +1389,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2400](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a join of a run whose payload changed to the ids of its plan with no nested namespace runs as uid 0 of the namespace of the caller |
 | [T-2410](relay.md) | P2 | M | M2 | feature | open | `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile |
 | [T-2411](upkeep.md) | P1 | S | M5 | defect | blocked | No run of GitHub Actions starts after 2026-12-04 15:19 UTC: the pushes and the schedules of `main` have no run (GitHub #298) |
+| [T-2760](services.md) | P3 | S | M5 | feature | open | `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint |
