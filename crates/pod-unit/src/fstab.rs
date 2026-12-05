@@ -80,7 +80,9 @@ pub fn block(table: &str, mark: &str, entries: Option<&[Entry]>) -> Result<(Stri
         ([], []) => None,
         ([s], [e]) if s < e => Some((*s, *e)),
         _ => {
-            return Err(config(format!("the markers of {mark} in fstab are not one whole block: correct them by hand")));
+            return Err(config(format!(
+                "the markers of {mark} in fstab are not one whole block: correct them by hand"
+            )));
         }
     };
     let mut new = Vec::new();
