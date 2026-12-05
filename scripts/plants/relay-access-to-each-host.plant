@@ -1,0 +1,6 @@
+# The service token of Access goes to each host, not to the named hosts
+# alone; the test of a named host must fail.
+ENTRY=T-111
+GROUP=relay
+EXPECT='test access::tests::the_parts_from_files_go_to_a_named_host_alone \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- access::tests::the_parts_from_files_go_to_a_named_host_alone'

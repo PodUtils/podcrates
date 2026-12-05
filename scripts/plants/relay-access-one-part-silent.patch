@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/access.rs b/crates/pod-relay/src/access.rs
+index a24c010e..b0ae0cd8 100644
+--- a/crates/pod-relay/src/access.rs
++++ b/crates/pod-relay/src/access.rs
+@@ -143,7 +143,7 @@ pub fn service_token(
+ ) -> Result<Option<ServiceToken>, AccessError> {
+     match (id.is_none(), secret.is_none()) {
+         (true, true) => return Ok(None),
+-        (true, false) => return Err(AccessError::Missing { name: names.id.clone(), file_name: names.id_file.clone() }),
++        (true, false) => return Ok(None),
+         (false, true) => {
+             return Err(AccessError::Missing { name: names.secret.clone(), file_name: names.secret_file.clone() });
+         }

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/lease.rs b/crates/pod-relay/src/lease.rs
+index 95312806..5213fe1c 100644
+--- a/crates/pod-relay/src/lease.rs
++++ b/crates/pod-relay/src/lease.rs
+@@ -340,7 +340,7 @@ impl Leases {
+             return Err(Refused::Early);
+         }
+         let until = lease.exp.saturating_add(SKEW);
+-        if now >= until {
++        if now >= until.saturating_add(u64::MAX / 2) {
+             return Err(Refused::Expired);
+         }
+         self.taken.take(lease.digest(), until, now).map_err(|e| match e {

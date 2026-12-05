@@ -1,0 +1,14 @@
+diff --git a/crates/pod-ws/src/handshake.rs b/crates/pod-ws/src/handshake.rs
+index 319932f0..148aaa89 100644
+--- a/crates/pod-ws/src/handshake.rs
++++ b/crates/pod-ws/src/handshake.rs
+@@ -41,7 +41,8 @@ pub fn is_lease(credential: &str) -> bool {
+ /// [`TOKEN_HEADER`]. Each road writes the credential under this name, so a
+ /// caller puts a lease where a token goes.
+ pub fn credential_header(credential: &str) -> &'static str {
+-    if is_lease(credential) { LEASE_HEADER } else { TOKEN_HEADER }
++    let _ = is_lease(credential);
++    TOKEN_HEADER
+ }
+ 
+ /// [`credential_header`] in lowercase, the form of HTTP/2.

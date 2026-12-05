@@ -82,8 +82,7 @@ async fn open(ctx: &Context, port: u16, path: &str) -> Result<(), pod_relay::Fai
     let relays = select_relays(Some(&format!("http://127.0.0.1:{port}")), None, &[]).unwrap();
     let trust = pod_ws::Trust::Default;
     let mode = pod_relay::failover::Mode::default();
-    let request =
-        Request { ctx, relays: &relays, path, trust: &trust, target: "127.0.0.1", rounds: 1, failover: mode };
+    let request = Request { ctx, relays: &relays, path, trust: &trust, target: "127.0.0.1", rounds: 1, failover: mode };
     tokio::time::timeout(LIMIT, open_on_loopback(&request, &mut |_| {})).await.expect("in time").map(|_| ())
 }
 

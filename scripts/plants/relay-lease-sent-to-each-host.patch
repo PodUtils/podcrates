@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/token.rs b/crates/pod-relay/src/token.rs
+index 49ea6547..240c2ad2 100644
+--- a/crates/pod-relay/src/token.rs
++++ b/crates/pod-relay/src/token.rs
+@@ -267,7 +267,7 @@ fn given_lease(ctx: &MintContext<'_>) -> Result<Option<Token>, TokenError> {
+     };
+     let lease =
+         crate::lease::Lease::read(text).map_err(|_| TokenError::BadLease { give: settings.names.lease.clone() })?;
+-    if !lease.is_for(&ctx.relay.host) {
++    if lease.audience.is_empty() && !lease.is_for(&ctx.relay.host) {
+         return Err(TokenError::LeaseElsewhere { host: relay_name(ctx.relay) });
+     }
+     Ok(Some(Token {

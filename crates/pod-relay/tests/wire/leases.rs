@@ -13,9 +13,8 @@ fn each_lease_signs_to_its_text_and_reads_back_whole() {
         let issuer = Identity::from_seed(&array(&v, "issuer_seed"));
         assert_eq!(issuer.public().hex(), text(&v, "issuer"), "{}", name(&v));
         let (nbf, exp) = (number(&v, "nbf"), number(&v, "exp"));
-        let minted =
-            lease::mint(&issuer, text(&v, "audience"), text(&v, "target"), nbf, exp - nbf, array(&v, "nonce"))
-                .unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
+        let minted = lease::mint(&issuer, text(&v, "audience"), text(&v, "target"), nbf, exp - nbf, array(&v, "nonce"))
+            .unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
         assert_eq!(minted.as_str(), text(&v, "text"), "{}", name(&v));
         let read = Lease::read(text(&v, "text")).unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
         assert_eq!((read.audience.as_str(), read.target.as_str()), (text(&v, "audience"), text(&v, "target")));

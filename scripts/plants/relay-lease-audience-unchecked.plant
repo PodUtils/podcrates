@@ -1,0 +1,6 @@
+# The verifier of leases takes a lease of another relay host; the test of
+# the fields must fail.
+ENTRY=T-111
+GROUP=relay
+EXPECT='test lease::tests::each_field_binds_the_lease \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- lease::tests::each_field_binds_the_lease'

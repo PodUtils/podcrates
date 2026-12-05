@@ -20,8 +20,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use pod_core::{Class, Failure, Stage};
-use pod_ws::headers::{Header, Headers, Zeroizing};
 use pod_ws::ConnectError;
+use pod_ws::headers::{Header, Headers, Zeroizing};
 
 /// The headers of a service token, as Cloudflare documents them.
 pub const CLIENT_ID: &str = "CF-Access-Client-Id";

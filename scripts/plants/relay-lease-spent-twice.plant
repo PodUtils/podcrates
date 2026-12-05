@@ -1,0 +1,6 @@
+# The verifier of leases records no lease, so a lease goes twice; the test of
+# one use must fail.
+ENTRY=T-111
+GROUP=relay
+EXPECT='test lease::tests::a_lease_goes_once \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- lease::tests::a_lease_goes_once'
