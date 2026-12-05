@@ -96,7 +96,7 @@ The TLS end reads a tunnel to a host that a credential names, or to a
 host whose rules each have a path, when the job starts it with a TLS
 handshake; each other tunnel passes as it is (docs/decisions.md, C812).
 Inside the tunnel it checks the SNI and each `Host` against the CONNECT
-target (421), the target in origin form (400) and each path (403); it
+target (403; a name needs an SNI, C1640), the target in origin form (400) and each path (403); it
 swaps each placeholder for its value in the places of its credential;
 it opens its own TLS to the far end with the trust of the host; and it
 puts the placeholder back in each answer, in a header or in the body, as
@@ -144,7 +144,8 @@ missing and each other variable is set (a test holds it):
 | Google Cloud CLI | `CLOUDSDK_CORE_CUSTOM_CA_CERTS_FILE` | yes | with a proxy of its properties, or a CA file of its installation, it reads no other variable |
 | Hex of Elixir (`mix`) | `HEX_CACERTS_PATH` | yes | the key of `HEX_API_KEY` is the whole value of `Authorization`; `mix` ends with 0 after a refused leaf |
 
-A client that sends a `Host` that is not the target gets 421 (C816): for
+A client that sends a `Host` that is not the target gets 403 (C816,
+C1640): for
 example, `http.request` of Node.js with no agent over a socket of the
 tunnel writes `Host: NAME:80`. A host that no credential names gets its
 tunnel as it is, and the job checks its leaf with the roots of the
@@ -296,7 +297,7 @@ The words of PodUtils/podvm#184. Each answer closes the connection.
 | 400 | a malformed head; an ambiguous target: user information, a host in percent-encoding, an IPv4 address in another spelling (`2130706433`, `0177.0.0.1`, `127.1`), an IPv6 address with no brackets, a port out of range or with a leading zero, `%2e`, `%2f`, `%5c`, a dot segment, `//`, a fragment; a target in origin form; two `Host` headers; a body with two framings | usage |
 | 408, 431, 505 | no head within `Settings::head_timeout`; a head over 16 KiB; a version of HTTP other than 1.x | timeout, usage |
 | 407 | no `Proxy-Authorization`, a scheme other than Basic or Bearer, a token of no job, or a Basic user that is not the job of the token | refused |
-| 421 | the `Host` and the CONNECT target or the URL differ; inside a tunnel of the TLS end, the SNI or a `Host` is not the CONNECT target | usage |
+| 403 | the `Host` and the CONNECT target or the URL differ (rule `host-mismatch`, class usage); inside a tunnel of the TLS end, the SNI or a `Host` is not the CONNECT target, or a CONNECT of a name has no SNI (C1640) | usage |
 | 403 | a deny or the policy refused the target | policy |
 | 502 | the resolve, the upstream proxy or the far end failed | of the failure |
 | 504 | the resolve or the far end did not answer in time | timeout |

@@ -4,7 +4,7 @@
 //! the bytes.
 //!
 //! The checks: a request-target in origin form with a path in its normal
-//! form (400), one `Host` that names the CONNECT target (421), a path that
+//! form (400), one `Host` that names the CONNECT target (403), a path that
 //! a rule allows (403), and a body with one framing (400).
 
 use base64::Engine as _;
@@ -53,7 +53,7 @@ pub fn check(request: &Request, authority: &Authority, policy: &Compiled) -> Res
     let [host] = hosts[..] else { return Err(refused(400, "host-bad", "a request has one Host")) };
     let named = parse_authority(host, Some(authority.port)).map_err(|e| refused(400, "host-bad", e.0))?;
     if named != *authority {
-        return Err(refused(421, "host-mismatch", "the Host is not the target of the CONNECT"));
+        return Err(refused(403, "host-mismatch", "the Host is not the target of the CONNECT"));
     }
     let framing = crate::forward::request_framing(request).map_err(|why| refused(400, "body-bad", why))?;
     let Some(rule) = policy.allows_path(authority, &path) else {

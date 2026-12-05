@@ -2,7 +2,7 @@
 //! go both ways as they are ([`Splice`]), or a [`TunnelEnd`] that the host
 //! gives takes them: the TLS end of [`crate::tls_end`] (T-100) reads the SNI
 //! and each request, checks the SNI and the `Host` against the CONNECT
-//! target (421), checks each path ([`Tunnel::allows_path`]), swaps the
+//! target (403), checks each path ([`Tunnel::allows_path`]), swaps the
 //! placeholder credentials and scrubs each answer.
 
 use std::collections::BTreeSet;

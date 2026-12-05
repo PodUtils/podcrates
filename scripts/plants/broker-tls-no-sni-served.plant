@@ -1,0 +1,8 @@
+# The TLS end serves a job that sends no name in its handshake (SNI) to a
+# CONNECT of a name: the job could reach another name of the far end
+# (T-1664).
+ENTRY=T-1664
+GROUP=proxy
+EXPECT='a_host_or_an_sni_that_is_not_the_connect_target_gets_403'
+RUN='cargo test -p pod-broker --all-features --test tls_swap'
+LIMIT=1800

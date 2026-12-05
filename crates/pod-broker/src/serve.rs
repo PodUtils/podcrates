@@ -3,8 +3,8 @@
 //! tunnel or the plain request. Each connection writes one audit line.
 //!
 //! The answers (the words of PodUtils/podvm#184): 400 a malformed or an
-//! ambiguous request, 407 no token or a token of no job, 421 a CONNECT
-//! target and a `Host` that differ, 403 a refusal of a deny or of the
+//! ambiguous request, 407 no token or a token of no job, 403 a CONNECT
+//! target and a `Host` that differ, or a refusal of a deny or of the
 //! policy, 502 the far end or the upstream failed, 504 the far end did not
 //! answer in time. A 502 names what failed and the upstream proxy
 //! ([`crate::words`]); a 403 of `policy:no-rule` names the half of the
@@ -235,7 +235,7 @@ impl Broker {
         Ok(lease)
     }
 
-    /// The target of the request, checked against its `Host` (421).
+    /// The target of the request, checked against its `Host` (403).
     fn next(&self, request: &Request, note: &mut Note) -> Result<Next, Refusal> {
         let ambiguous = |words: String| refuse(400, "target", Class::Usage, words);
         let hosts: Vec<&str> = request.headers.iter().filter(|(n, _)| n == "host").map(|(_, v)| v.as_str()).collect();
@@ -256,7 +256,7 @@ impl Broker {
         if let Some(host) = hosts.first() {
             let named = parse_authority(host, Some(authority.port)).map_err(|e| ambiguous(e.0))?;
             if named != authority {
-                return Err(refuse(421, "host-mismatch", Class::Usage, "the Host is not the target of the request"));
+                return Err(refuse(403, "host-mismatch", Class::Usage, "the Host is not the target of the request"));
             }
         }
         Ok(next)
