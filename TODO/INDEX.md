@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1343 entries: 202 open, 34 partial, 10 blocked, 1097 done.**
+**1343 entries: 201 open, 34 partial, 10 blocked, 1098 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 1 | 301 | 325 |
 | P2 | 85 | 10 | 6 | 586 | 687 |
-| P3 | 106 | 12 | 3 | 208 | 329 |
-| **All** | 202 | 34 | 10 | 1097 | 1343 |
+| P3 | 105 | 12 | 3 | 209 | 329 |
+| **All** | 201 | 34 | 10 | 1098 | 1343 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1314,7 +1314,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2058](foundation.md) | P2 | S | M5 | defect | done | `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1) |
 | [T-2059](relay.md) | P3 | S | M2 | feature | done | `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2) |
 | [T-2060](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5) |
-| [T-2061](upkeep.md) | P3 | S | M5 | chore | open | The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6) |
+| [T-2061](upkeep.md) | P3 | S | M5 | chore | done | The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6) |
 | [T-2062](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: verify a release of podos (its signed `SHA256SUMS`, each asset by SHA-256) for podvm and podinit (PodUtils/podvm#729, ask 2) |
 | [T-2063](fleet.md) | P3 | M | M8 | feature | done | `pod-release`: one reader of a podos `artifact.json` v1, with a streaming hash, a size limit, a pinned digest and an open file for the launcher (PodUtils/podvm#729, ask 2) |
 | [T-2064](upkeep.md) | P2 | M | M5 | feature | done | One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730) |
