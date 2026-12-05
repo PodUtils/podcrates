@@ -209,7 +209,8 @@ impl Class {
         use io::ErrorKind as K;
         match kind {
             K::TimedOut | K::WouldBlock => Class::Timeout,
-            K::InvalidInput => Class::Usage,
+            // A file that a user names and that is over the bound of its reader.
+            K::InvalidInput | K::FileTooLarge => Class::Usage,
             K::InvalidData | K::UnexpectedEof => Class::Protocol,
             K::PermissionDenied => Class::Refused,
             K::NotFound => Class::NotFound,

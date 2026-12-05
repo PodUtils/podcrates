@@ -89,7 +89,7 @@ fn a_copy_of_the_key_file_does_not_load_in_another_tpm() {
     assert_eq!(why.class(), Class::Policy);
 }
 
-/// A TPM whose trial reaches another digest than the crate's: no key is
+/// A TPM whose trial reaches another digest than this tool computes: no key is
 /// made.
 #[test]
 fn a_policy_that_the_tpm_reads_otherwise_makes_no_key() {
@@ -97,7 +97,7 @@ fn a_policy_that_the_tpm_reads_otherwise_makes_no_key() {
     tpm.other_trial = true;
     let statement = pcr::policy_pcr_now(&mut tpm, &sel("7")).unwrap();
     let why = flow::create_signing(&mut tpm, &mut Bytes(1), RH_OWNER, &Policy::new(vec![statement])).unwrap_err();
-    assert!(why.to_string().contains("not the crate's"), "{why}");
+    assert!(why.to_string().contains("not the digest that this tool computes"), "{why}");
     assert_eq!(tpm.count(CC_CREATE), 0, "no TPM2_Create was sent");
     assert_eq!(tpm.loaded(), 0);
 }

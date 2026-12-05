@@ -1,8 +1,11 @@
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use super::super::{Others, new_temp_dir, read_own, read_own_bytes, read_private, read_private_up_to};
+use pod_testkit::fifo;
+
+use super::super::{
+    Others, new_temp_dir, read_own, read_own_bytes, read_private, read_private_up_to, read_public, read_public_text,
+};
 use super::read_secret;
 
 /// A new private directory for one test, and a file `name` of mode 0600 in it.
@@ -14,31 +17,13 @@ fn scratch(label: &str, name: &str, body: &[u8]) -> (PathBuf, PathBuf) {
     (dir, file)
 }
 
-/// The result of `read`, which must come in 5 seconds. A read that waits
-/// fails the test: an open of the FIFO for writing then frees it.
-fn within<T: Send + 'static>(fifo: &Path, read: impl FnOnce() -> T + Send + 'static) -> T {
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = tx.send(read());
-    });
-    match rx.recv_timeout(Duration::from_secs(5)) {
-        Ok(value) => value,
-        Err(_) => {
-            let _ = std::fs::OpenOptions::new().write(true).custom_flags(libc::O_NONBLOCK).open(fifo);
-            panic!("the read of a FIFO with no writer waited");
-        }
-    }
-}
-
 /// PodUtils/podssh#381: a FIFO with no writer at the path of a private file
 /// is refused at once by each reader, not waited on.
 #[test]
 fn a_fifo_is_refused_at_once_by_each_reader() {
     let dir = new_temp_dir(&std::env::temp_dir(), "pod-core-secret-fifo").unwrap();
     let fifo = dir.join("key");
-    let name = std::ffi::CString::new(fifo.as_os_str().as_encoded_bytes()).unwrap();
-    // SAFETY: mkfifo with a path that ends in NUL.
-    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0, "mkfifo");
+    fifo::make(&fifo);
     type Reader = fn(&Path) -> Result<(), String>;
     let readers: [(&str, Reader); 5] = [
         ("read_secret", |p| read_secret(p, 1024).map(drop)),
@@ -49,9 +34,37 @@ fn a_fifo_is_refused_at_once_by_each_reader() {
     ];
     for (label, reader) in readers {
         let at = fifo.clone();
-        let e = within(&fifo, move || reader(&at)).unwrap_err();
+        let e = fifo::within(&fifo, move || reader(&at)).unwrap_err();
         assert!(e.contains("is not a regular file"), "{label}: {e}");
     }
+    for label in ["read_public", "read_public_text"] {
+        let at = fifo.clone();
+        let text = label == "read_public_text";
+        let e = fifo::within(&fifo, move || {
+            if text { read_public_text(&at, 1024).map(drop) } else { read_public(&at, 1024).map(drop) }
+        })
+        .unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::InvalidInput, "{label}: {e}");
+        assert!(e.to_string().starts_with("not a regular file"), "{label}: {e}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A public file is read through a link and whatever its mode; one over the
+/// bound, one that is not text, and one that is not there each give their
+/// own kind of error.
+#[test]
+fn a_public_file_is_read_with_its_bound() {
+    let (dir, file) = scratch("public", "grant", b"line\n");
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let link = dir.join("via");
+    std::os::unix::fs::symlink(&file, &link).unwrap();
+    assert_eq!(read_public_text(&link, 5).unwrap(), "line\n");
+    assert_eq!(read_public(&file, 4).unwrap_err().kind(), std::io::ErrorKind::FileTooLarge);
+    std::fs::write(&file, b"\xff").unwrap();
+    assert_eq!(read_public_text(&file, 5).unwrap_err().kind(), std::io::ErrorKind::InvalidData);
+    assert_eq!(read_public(&dir.join("none"), 5).unwrap_err().kind(), std::io::ErrorKind::NotFound);
+    assert_eq!(read_public(&dir, 5).unwrap_err().kind(), std::io::ErrorKind::InvalidInput);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -74,10 +74,14 @@ pub fn parse_token(token: &str) -> Result<Credentials> {
     Ok(Credentials::Explicit { account_tag: parsed.a, tunnel_id, secret })
 }
 
-/// Load a cloudflared credentials file.
+/// The largest credentials file read: cloudflared writes some 200 bytes.
+const MAX_CREDENTIALS: u64 = 64 * 1024;
+
+/// Load a cloudflared credentials file. The open does not wait, so a FIFO at
+/// the path is refused (C1500: no check of the owner or the mode).
 pub fn parse_credentials_file(path: &std::path::Path) -> Result<Credentials> {
-    let text =
-        std::fs::read_to_string(path).io_fail(Stage::Host, format!("reading credentials file {}", path.display()))?;
+    let text = pod_core::files::read_public_text(path, MAX_CREDENTIALS)
+        .io_fail(Stage::Host, format!("reading credentials file {}", path.display()))?;
     // The error of serde names a missing field, or the place of bad JSON.
     let parsed: CredentialsJson = serde_json::from_str(&text).or_fail(
         Stage::Host,

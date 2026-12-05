@@ -44,7 +44,7 @@ pub fn hash(alg: HashAlg, parts: &[&[u8]]) -> Result<Vec<u8>, Error> {
         HashAlg::Sha384 => Ok(of::<Sha384>(parts)),
         HashAlg::Sha512 => Ok(of::<Sha512>(parts)),
         HashAlg::Sha1 => {
-            Err(Error::Unsupported("a digest of SHA-1: the crate hashes with SHA-256, SHA-384 and SHA-512".into()))
+            Err(Error::Unsupported("a digest of SHA-1: this tool hashes only with SHA-256, SHA-384 and SHA-512".into()))
         }
     }
 }
@@ -273,7 +273,7 @@ fn split_pcr(body: &[u8]) -> Result<(&[u8], &[u8]), Error> {
     let selection = input.rest();
     PcrSelection::read(&mut input)?;
     if !input.is_empty() || !(digest.is_empty() || DIGEST_SIZES.contains(&digest.len())) {
-        return Err(Error::Malformed("a body of TPM2_PolicyPCR in a layout that the crate does not know".into()));
+        return Err(Error::Malformed("a body of TPM2_PolicyPCR in a layout that this tool does not know".into()));
     }
     Ok((selection, digest))
 }
@@ -320,7 +320,7 @@ impl Policy {
                 }
                 other => {
                     return Err(Error::Unsupported(format!(
-                        "{} in a policy, which the crate does not compute",
+                        "{} in a policy, which this tool does not compute",
                         cmd::name(other)
                     )));
                 }

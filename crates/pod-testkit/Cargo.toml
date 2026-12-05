@@ -79,7 +79,7 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "rin
 
 # The probe of a user and a mount namespace (need_userns!): fork, unshare,
 # mount. The child that holds a listener until its exec (src/held.rs):
-# poll, accept, write.
+# poll, accept, write. The FIFO of a test of a reader (src/fifo.rs): mkfifo.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

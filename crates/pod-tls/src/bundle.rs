@@ -19,6 +19,15 @@ use std::path::Path;
 
 use rustls_pki_types::CertificateDer;
 
+/// The largest file of certificates read: a system bundle is some 200 KiB.
+const MAX_PEM: u64 = 16 << 20;
+
+/// The bytes of a file of certificates that a user names. The open does not
+/// wait, so a FIFO at the path is refused, not waited on.
+pub(crate) fn read_pem(path: &Path) -> std::io::Result<Vec<u8>> {
+    pod_core::files::read_public(path, MAX_PEM)
+}
+
 /// **A missing file and an unparseable file are different failures** and a
 /// doctor reports the path in both. The path is in the error because a
 /// deployment that cannot find its trust store cannot be diagnosed from "TLS
@@ -31,7 +40,7 @@ pub fn load_bundle(path: &Path) -> Result<Vec<CertificateDer<'static>>, String> 
 /// path itself ([`crate::Error::Bundle`]). A read error has the system's
 /// words alone.
 pub(crate) fn read_certificates(path: &Path) -> Result<Vec<CertificateDer<'static>>, String> {
-    let bytes = std::fs::read(path).map_err(|e| pod_core::text::io_words(&e))?;
+    let bytes = read_pem(path).map_err(|e| pod_core::text::io_words(&e))?;
     certificates_of(&bytes)
 }
 

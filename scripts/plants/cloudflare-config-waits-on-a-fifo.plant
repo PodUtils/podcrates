@@ -1,0 +1,6 @@
+# pod-cloudflare: load_file opens the config in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=cloudflare
+EXPECT='a_fifo_at_the_config_or_the_credentials_is_refused_at_once'
+RUN='cargo test -p pod-cloudflare --all-features --lib config::'
+LIMIT=900

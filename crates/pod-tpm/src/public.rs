@@ -108,7 +108,7 @@ impl EccPublic {
         let kind = input.u16()?;
         if kind != ALG_ECC {
             return Err(Error::Unsupported(format!(
-                "the key is of type {}, where the crate takes ECC P-256 keys",
+                "the key is of type {}, where this tool takes only ECC P-256 keys",
                 describe(kind)
             )));
         }
@@ -132,7 +132,7 @@ impl EccPublic {
         let curve = input.u16()?;
         if curve != CURVE_P256 {
             return Err(Error::Unsupported(format!(
-                "the key is on curve {curve:#06x}, where the crate takes NIST P-256 (0x0003)"
+                "the key is on curve {curve:#06x}, where this tool takes only NIST P-256 (0x0003)"
             )));
         }
         if input.u16()? != ALG_NULL {

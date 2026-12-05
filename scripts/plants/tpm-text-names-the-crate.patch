@@ -1,0 +1,13 @@
+diff --git a/crates/pod-tpm/src/flow/pcr.rs b/crates/pod-tpm/src/flow/pcr.rs
+index 27f9a692..3a9b626d 100644
+--- a/crates/pod-tpm/src/flow/pcr.rs
++++ b/crates/pod-tpm/src/flow/pcr.rs
+@@ -71,7 +71,7 @@ pub fn pcr_read(transport: &mut dyn Transport, selection: &PcrSelection) -> Resu
+         }
+         return Ok(ordered);
+     }
+-    Err(fail(Class::TempFail, format!("the PCRs {selection} changed three times during the read")))
++    Err(fail(Class::TempFail, format!("the PCRs {selection} changed three times while the crate read them")))
+ }
+ 
+ /// The statement of a `TPM2_PolicyPCR` of `selection` with the values that

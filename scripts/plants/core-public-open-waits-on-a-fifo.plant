@@ -1,0 +1,6 @@
+# pod-core: read_public opens a file that a user names in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=core
+EXPECT='a_fifo_is_refused_at_once_by_each_reader'
+RUN='cargo test -p pod-core --all-features --lib files::secret'
+LIMIT=900

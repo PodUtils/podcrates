@@ -38,12 +38,14 @@ pub fn sign(
     digest: &[u8; 32],
 ) -> Result<EcdsaSignature, Error> {
     if !file.empty_auth {
-        return Err(Error::Unsupported("the key needs an authorization value, which the crate does not give".into()));
+        return Err(Error::Unsupported("the key needs an authorization value, and this tool gives none".into()));
     }
     let wanted = EccPublic::read(&file.public)?.auth_policy;
     let statements = &file.policy.statements;
     let Some(first) = statements.first() else {
-        return Err(Error::Unsupported("the key file has no policy: the crate signs with keys under a policy".into()));
+        return Err(Error::Unsupported(
+            "the key file has no policy: this tool signs only with keys under a policy".into(),
+        ));
     };
     if first.code != CC_POLICY_AUTHORIZE {
         let key_handle = key.handle();
@@ -106,7 +108,7 @@ fn attempt(
         return Err(unmet("a signed policy of another policy key, or of another policyRef"));
     }
     if steps.iter().any(|s| s.code == CC_POLICY_AUTHORIZE) {
-        return Err(unmet("a signed policy with a second policy key, which the crate does not run"));
+        return Err(unmet("a signed policy with a second policy key, which this tool does not run"));
     }
     let approved = Policy::new(steps.to_vec()).digest(HashAlg::Sha256).map_err(Attempt::Unmet)?;
     let key_handle = key.handle();
@@ -127,7 +129,7 @@ fn attempt(
 fn run_step(transport: &mut dyn Transport, session: u32, statement: &Statement) -> Result<(), Error> {
     if statement.code != CC_POLICY_PCR {
         return Err(Error::Unsupported(format!(
-            "{} in the policy of a key: the crate runs PolicyPCR and PolicyAuthorize",
+            "{} in the policy of a key: this tool runs only PolicyPCR and PolicyAuthorize",
             cmd::name(statement.code)
         )));
     }
@@ -159,7 +161,10 @@ fn take_signed(transport: &mut dyn Transport, session: u32, signed: &Authorize, 
     let reply = transact(transport, &command).map_err(step("the TPM did not load the policy key"))?;
     let mut external = Handle::new(transport, reply.handle()?, Held::External);
     if cmd::Loaded::read(&reply)?.name != name {
-        return Err(fail(Class::Protocol, "the TPM names the policy key otherwise than the crate does"));
+        return Err(fail(
+            Class::Protocol,
+            "the TPM gives the policy key a name that is not the name of its public area",
+        ));
     }
     let command = cmd::verify_signature(external.handle(), &a_hash, &signed.signature)?;
     let reply = transact(external.transport(), &command).map_err(|e| match code_of(&e) {

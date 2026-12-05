@@ -1,0 +1,6 @@
+# pod-tpm: an error text says "the crate", which a user of a program does not know (T-2181).
+ENTRY=T-2181
+GROUP=tpm
+EXPECT='no_text_of_the_source_names_the_crate'
+RUN='cargo test -p pod-tpm --all-features --test wording'
+LIMIT=900

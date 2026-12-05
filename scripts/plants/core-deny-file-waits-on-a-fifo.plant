@@ -1,0 +1,6 @@
+# pod-core: DenyList::read opens the deny file in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=core
+EXPECT='a_fifo_at_the_deny_file_is_refused_at_once'
+RUN='cargo test -p pod-core --all-features --lib deny::'
+LIMIT=900

@@ -1,13 +1,18 @@
+diff --git a/crates/pod-tpm/src/flow/sign.rs b/crates/pod-tpm/src/flow/sign.rs
+index 0ba908e8..ffee46b3 100644
 --- a/crates/pod-tpm/src/flow/sign.rs
 +++ b/crates/pod-tpm/src/flow/sign.rs
-@@ -154,19 +154,19 @@
+@@ -159,22 +159,22 @@ fn take_signed(transport: &mut dyn Transport, session: u32, signed: &Authorize,
      let a_hash = approved_policy_hash(alg, approved, &signed.policy_ref)?;
      let command = cmd::load_external(&signed.public, RH_OWNER)?;
      let reply = transact(transport, &command).map_err(step("the TPM did not load the policy key"))?;
 -    let mut external = Handle::new(transport, reply.handle()?, Held::External);
 +    let external = Handle::new(transport, reply.handle()?, Held::External).release();
      if cmd::Loaded::read(&reply)?.name != name {
-         return Err(fail(Class::Protocol, "the TPM names the policy key otherwise than the crate does"));
+         return Err(fail(
+             Class::Protocol,
+             "the TPM gives the policy key a name that is not the name of its public area",
+         ));
      }
 -    let command = cmd::verify_signature(external.handle(), &a_hash, &signed.signature)?;
 -    let reply = transact(external.transport(), &command).map_err(|e| match code_of(&e) {

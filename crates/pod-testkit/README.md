@@ -35,6 +35,9 @@ consumer that wants it. It is never a dependency of a release binary.
 * `echo::carries(io, banner, sent, limit)` (feature `echo`): the banner
   from a stream to a target, then `sent` back through it, each byte within
   `limit`, for the test of a stream that a dial gives.
+* `fifo::make(path)` and `fifo::within(fifo, read)`: a FIFO with no
+  writer, and a read that must end in 5 seconds, for the test of a reader
+  that must not wait on a FIFO. Unix only.
 * `tamper::flip(path, at)`: one bit of the byte `at` of a file changed
   (the last byte for an `at` past the end), for the test of a check that
   must refuse one changed byte.

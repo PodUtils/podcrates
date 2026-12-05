@@ -295,7 +295,7 @@ impl fmt::Display for ResponseCode {
             );
         }
         if self.is_tpm12() {
-            return write!(f, "an answer of a TPM 1.2, code {raw:#06x}: this crate speaks TPM 2.0");
+            return write!(f, "an answer of a TPM 1.2, code {raw:#06x}: this tool speaks only TPM 2.0");
         }
         let code = self.code();
         match code.name() {

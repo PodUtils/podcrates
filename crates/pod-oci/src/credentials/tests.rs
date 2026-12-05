@@ -1,5 +1,7 @@
 use super::*;
 use std::io::Write;
+#[cfg(unix)]
+use std::os::unix::fs::FileTypeExt;
 
 const CANARY_USER: &str = "canary-user-09f2";
 const CANARY_PASS: &str = "canary-pass-7b3e";
@@ -329,4 +331,25 @@ fn the_helper_of_docker_hub_is_found_by_each_of_its_names() {
     }
     assert_eq!(helper_for(&docker, &dir.join("none.json"), "ghcr.io"), None);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A FIFO with no writer at the path of an `auths` file is not waited on:
+/// a lookup reads it as no file, and a store refuses to write over it.
+#[cfg(unix)]
+#[test]
+fn a_fifo_at_an_auths_file_is_not_waited_on() {
+    let dir = scratch_dir();
+    let docker = dir.path().join("config.json");
+    let containers = dir.path().join("auth.json");
+    pod_testkit::fifo::make(&docker);
+    let (d, c) = (docker.clone(), containers.clone());
+    let found = pod_testkit::fifo::within(&docker, move || lookup_in(&d, &c, HOST).map_err(|e| e.chain()));
+    assert!(matches!(found, Ok(None)), "{found:?}");
+    let (d, c) = (docker.clone(), containers.clone());
+    let stored = pod_testkit::fifo::within(&docker, move || {
+        store_login_in(&d, &c, HOST, CANARY_USER, CANARY_PASS).map_err(|e| e.chain())
+    });
+    let e = stored.unwrap_err();
+    assert!(e.contains("would not read") && e.contains("not a regular file") && !e.contains(CANARY_PASS), "{e}");
+    assert!(std::fs::symlink_metadata(&docker).unwrap().file_type().is_fifo(), "the FIFO stays");
 }

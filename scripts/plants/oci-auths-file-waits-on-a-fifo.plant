@@ -1,0 +1,6 @@
+# pod-oci: an auths file is opened in blocking mode, so a FIFO with no writer holds a lookup (T-2160).
+ENTRY=T-2160
+GROUP=oci
+EXPECT='a_fifo_at_an_auths_file_is_not_waited_on'
+RUN='cargo test -p pod-oci --all-features --lib credentials::'
+LIMIT=900

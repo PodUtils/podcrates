@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/grant/mod.rs b/crates/pod-relay/src/grant/mod.rs
+index 040a935f..0aa8c0ca 100644
+--- a/crates/pod-relay/src/grant/mod.rs
++++ b/crates/pod-relay/src/grant/mod.rs
+@@ -87,7 +87,7 @@ pub fn read_file(path: &Path) -> Result<Cert, String> {
+     }
+     // A line of base64 for each certificate: a file much larger is no grant.
+     // One open with no wait: a FIFO at the path is refused, not waited on.
+-    let text = pod_core::files::read_public_text(path, (4 * MAX_GRANT) as u64).map_err(|e| match e.kind() {
++    let text = std::fs::read_to_string(path).map_err(|e| match e.kind() {
+         std::io::ErrorKind::FileTooLarge => format!("{shown} is larger than a grant can be"),
+         _ => format!("{shown}: {}", pod_core::text::file_words(path, &e)),
+     })?;

@@ -5418,7 +5418,7 @@ T-2058 makes each reader of `pod_core::files` open with no wait and check the op
 
 ## Premise
 
-- Read: `crates/pod-relay/src/grant/mod.rs:88` says "let meta = std::fs::metadata(path)" (a check of the path, then a second open); `crates/pod-cloudflare/src/config.rs:80` says "std::fs::read_to_string(path)"; `crates/pod-oci/src/credentials.rs:164` says "std::fs::read_to_string(path)".
+- Read, before the first batch: `grant::read_file` of `pod-relay` called `std::fs::metadata(path)` (a check of the path, then a second open); `parse_credentials_file` of `pod-cloudflare` and `read_auth_file` of `pod-oci` called `std::fs::read_to_string(path)`.
 - Read: `crates/pod-core/src/deny/mod.rs:151` (`DenyList::read`, the deny file of a host, moved from `pod-broker` by T-2041) says "let size = std::fs::metadata(path)" and then opens the path again with `read_to_string`: the same check of the path and second open as `grant::read_file`.
 - Not measured: the hang of each (a test with `mkfifo` gives it).
 
@@ -5428,12 +5428,31 @@ T-2058 makes each reader of `pod_core::files` open with no wait and check the op
 2. A public file that a user names (a grant, a config, the deny file of `DenyList::read`) takes one public reader of `pod-core` that opens with no wait, checks the open file and reads up to a bound; search for it first (`codegraph.py similar`).
 3. Tests: a FIFO with no writer at each path is refused under a time limit.
 
+The first batch (2026-12-04, commits `38abdb12` and `acdb28ef`): `pod_core::files::read_public` and `read_public_text` (one open with no wait, a regular file under a bound, a link followed, the `io::ErrorKind` of the system kept; `FileTooLarge` is of the class `Usage`), and `pod_testkit::fifo` (`make`, `within`). These take them, each with a FIFO test and a plant: `pod_core::deny::DenyList::read`, `pod_relay::grant::read_file`, `pod_cloudflare::config::parse_credentials_file` and `config::load_file_with`, the `auths` files of `pod_oci::credentials` (a lookup, a store, a logout; a store no longer writes over a file that it cannot read), and `pod_tls::bundle` (`load_bundle` and the roots file of `roots::add_file`). `cargo test --all-features`: `pod-core` 192 passed, `pod-relay` 567, `pod-cloudflare` 238, `pod-oci` 128, `pod-tls` 213, each with 0 failed. `cargo clippy -p pod-core -p pod-testkit -p pod-relay -p pod-cloudflare -p pod-oci -p pod-tls --all-targets --all-features -- -D warnings`: clean. `sh scripts/plant-each.sh` of the six plants `core-public-open-waits-on-a-fifo`, `core-deny-file-waits-on-a-fifo`, `relay-grant-file-waits-on-a-fifo`, `cloudflare-config-waits-on-a-fifo`, `oci-auths-file-waits-on-a-fifo`, `tls-bundle-waits-on-a-fifo` (a plain blocking open), and of `core-secret-open-waits-on-a-fifo`: each caught.
+
+For the hand-off: new `pod_core::files::read_public` and `read_public_text`; `Class::of_io(FileTooLarge)` is `Usage`. A FIFO, a device or a directory at the path of a deny file, a grant (podssh), a cloudflared config or credentials file (podnet), an `auths` file (podvm) or a bundle of certificates is refused at once with "not a regular file". New bounds: a cloudflared config 4 MiB, a credentials file 64 KiB, an `auths` file 1 MiB, a bundle 16 MiB. `pod_oci::credentials::store_login_in` refuses to write over an `auths` file that it cannot read ("would not read PATH").
+
+What remains (each reads a file that a user names with a plain open, or checks the path before a second open):
+
+- `pod-warp`: `rules::load_file` (`rules.rs`), `rules::matcher::load_nets`, and `store::read` (`files::check_private` of the path, then `read_to_string`).
+- `pod-broker`: `Policy::read` (`policy.rs`).
+- `pod-offline`: `capture::read` and `replication::Replica::load`.
+- `pod-proxy`: `detect::read_file` (the proxy settings of the user's files).
+- `pod-trial`: `read_manifest` (`bin/pod-trial.rs`).
+- `pod-services-watch`: `last_state` (`main.rs`).
+
+## Decision
+
+C1500 (`docs/decisions.md`): the credentials files of cloudflared, docker and podman take `read_public`, not `read_secret`: the tools that write them make no check of the owner or the mode, and a secret of Kubernetes is mounted as a link to a file of root.
+
 ## Prove
 
 ```sh
 cargo test -p pod-relay --all-features grant
 cargo test -p pod-cloudflare --all-features config
 cargo test -p pod-oci --all-features credentials
+cargo test -p pod-core --all-features --lib -- files::secret deny::
+cargo test -p pod-tls --all-features --test bundle
 ```
 
 # T-2058: `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1)

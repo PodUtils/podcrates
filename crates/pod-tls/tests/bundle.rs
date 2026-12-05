@@ -222,3 +222,19 @@ fn an_extra_bundle_adds_to_the_default_roots_and_a_missing_one_is_passed_over() 
     assert_eq!(missing.count, plain.count);
     assert_eq!(missing.source, plain.source);
 }
+
+/// A FIFO with no writer at the path of a bundle is refused at once, not
+/// waited on.
+#[cfg(unix)]
+#[test]
+fn a_fifo_at_the_path_of_a_bundle_is_refused_at_once() {
+    let dir = std::env::temp_dir().join(format!("pod-tls-fifo-bundle-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let fifo = dir.join("ca.pem");
+    pod_testkit::fifo::make(&fifo);
+    let at = fifo.clone();
+    let e = pod_testkit::fifo::within(&fifo, move || bundle::load_bundle(&at).map(drop)).unwrap_err();
+    assert!(e.contains("not a regular file"), "{e}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
