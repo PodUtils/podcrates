@@ -1,7 +1,8 @@
 diff --git a/crates/pod-relay/src/token.rs b/crates/pod-relay/src/token.rs
+index 49ea6547..f183fe50 100644
 --- a/crates/pod-relay/src/token.rs
 +++ b/crates/pod-relay/src/token.rs
-@@ -87,7 +87,8 @@ impl std::fmt::Display for TokenError {
+@@ -96,7 +96,8 @@ impl std::fmt::Display for TokenError {
                  write!(f, "the relay is rate-limiting token minting; retry shortly")
              }
              TokenError::NotIssued { give } => {
@@ -10,4 +11,4 @@ diff --git a/crates/pod-relay/src/token.rs b/crates/pod-relay/src/token.rs
 +                write!(f, "this relay does not issue tokens (HTTP 503); ask its operator for one and give it as the relay token")
              }
              TokenError::Failed { status, detail } => write!(f, "minting a relay token failed: HTTP {status}{detail}"),
-         }
+             TokenError::BadLease { give } => write!(f, "the lease in {give} is not a relay lease"),

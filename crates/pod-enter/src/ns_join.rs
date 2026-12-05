@@ -225,7 +225,7 @@ pub struct Member {
 /// `/proc/PID/root`) only for a holder of `CAP_SYS_PTRACE` over the user
 /// namespace of its memory, the one of the caller of the run. A caller
 /// with no capabilities opens the payload: the child of the init that
-/// started first ([`payload_of`]), in the namespaces of the run while it
+/// started first (`payload_of`), in the namespaces of the run while it
 /// does not change them. A payload that is not dumpable refuses such a join
 /// too.
 pub fn joinable(pidfd: i64) -> Option<Member> {
