@@ -1,0 +1,13 @@
+diff --git a/crates/pod-egress/src/cloudflare/listen.rs b/crates/pod-egress/src/cloudflare/listen.rs
+index 957b7d94..4b9d82f7 100644
+--- a/crates/pod-egress/src/cloudflare/listen.rs
++++ b/crates/pod-egress/src/cloudflare/listen.rs
+@@ -156,7 +156,7 @@ pub fn failure(host: &str, e: ConnectError) -> Failure {
+ 
+ /// Whether a failure of one connection is the same for each next one.
+ fn is_final(class: Class) -> bool {
+-    matches!(class, Class::Refused | Class::Revoked | Class::Config)
++    !matches!(class, Class::Internal)
+ }
+ 
+ /// Take each connection of `listener` to its own session of `tunnel`, until

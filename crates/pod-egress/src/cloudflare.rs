@@ -18,8 +18,10 @@
 //! end of the session.
 
 use std::fmt;
+use std::path::Path;
 use std::time::Duration;
 
+use pod_core::{Class, Failure, Stage};
 use zeroize::Zeroizing;
 
 use pod_tls::Trust;
@@ -42,6 +44,11 @@ pub const LOGIN_PATH: &str = "/cdn-cgi/access/login";
 pub const CLIENT_ID: &str = "Cf-Access-Client-Id";
 pub const CLIENT_SECRET: &str = "Cf-Access-Client-Secret";
 pub const TOKEN: &str = "Cf-Access-Token";
+/// The most bytes of a file of a credential.
+pub const MAX_CREDENTIAL: u64 = 8 * 1024;
+
+mod listen;
+pub use listen::{Tunnel, failure, serve};
 
 /// The credentials of Cloudflare Access: a service token (its id and its
 /// secret), a token of a user (`cloudflared access token`), both, or none for
@@ -64,6 +71,32 @@ impl fmt::Debug for Access {
 }
 
 impl Access {
+    /// The service token of the files `client_id` and `client_secret`, each
+    /// read as a secret file (`pod_core::files::read_secret`): the owner's
+    /// own file, private, with one name. A file that cannot be used is a
+    /// failure of the class `Config` (exit code 78), and the words name the
+    /// file, never its contents.
+    pub fn service_token_files(client_id: &Path, client_secret: &Path) -> Result<Access, Failure> {
+        Ok(Access {
+            client_id: Some(credential(client_id, "client id")?),
+            client_secret: Some(credential(client_secret, "client secret")?),
+            token: None,
+        })
+    }
+
+    /// A service token that has its id and no secret, or the reverse, is
+    /// not a credential: Cloudflare Access would refuse it.
+    fn check(&self) -> Result<(), Failure> {
+        match (&self.client_id, &self.client_secret) {
+            (Some(_), None) | (None, Some(_)) => Err(Failure::new(
+                Stage::Host,
+                Class::Config,
+                "a service token of Cloudflare Access needs its client id and its client secret",
+            )),
+            _ => Ok(()),
+        }
+    }
+
     /// The values that must not be shown.
     fn secrets(&self) -> impl Iterator<Item = &str> {
         [&self.client_id, &self.client_secret, &self.token].into_iter().flatten().map(|s| s.as_str())
@@ -112,6 +145,23 @@ pub fn request(host: &str, access: &Access, key: &str, user_agent: &str) -> Resu
     }
     request.extend_from_slice(b"\r\n");
     Ok(request)
+}
+
+/// The one value of the credential file `path`, with the line end and the
+/// spaces around it removed.
+fn credential(path: &Path, what: &str) -> Result<Zeroizing<String>, Failure> {
+    let config =
+        |why: String| Failure::new(Stage::Host, Class::Config, format!("the {what} of Cloudflare Access: {why}"));
+    let bytes = Zeroizing::new(pod_core::files::read_secret(path, MAX_CREDENTIAL).map_err(config)?);
+    let shown = path.display();
+    let text = std::str::from_utf8(&bytes).map_err(|_| config(format!("{shown} is not UTF-8 text")))?.trim();
+    if text.is_empty() {
+        return Err(config(format!("{shown} is empty")));
+    }
+    if text.contains(|c: char| c.is_control() || c.is_whitespace()) {
+        return Err(config(format!("{shown} holds more than one value: write the value alone on one line")));
+    }
+    Ok(Zeroizing::new(text.to_string()))
 }
 
 fn put_line(out: &mut Vec<u8>, name: &str, value: &str) {

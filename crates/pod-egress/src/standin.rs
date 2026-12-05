@@ -20,6 +20,8 @@
 //!   AEAD form and of Shadowsocks 2022, from the specification's own
 //!   ciphers.
 //! * [`echo`]: a target that sends a version line, then echoes.
+//! * `access` (with the feature `cloudflare` too): the edge and the origin of
+//!   a TCP application behind Cloudflare Access, over plain TCP.
 //!
 //! The TLS of a stand-in is the caller's `rustls::ServerConfig`: the crate
 //! mints no certificate, except the leaves of the MITM of [`via`], from a
@@ -28,6 +30,8 @@
 //! connections when its value drops ([`Stand::detach`] keeps it until the
 //! runtime ends).
 
+#[cfg(feature = "cloudflare")]
+pub mod access;
 #[cfg(feature = "shadowsocks")]
 pub mod shadowsocks;
 pub mod trojan;

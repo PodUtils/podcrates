@@ -1,0 +1,6 @@
+# A refusal of Cloudflare Access closes one connection and the listener
+# goes on: the test must see no end with exit code 77.
+ENTRY=T-117
+GROUP=egress
+EXPECT='test a_refusal_of_access_ends_the_listener_with_exit_code_77 \.\.\. FAILED'
+RUN='cargo test -p pod-egress --all-features --test cloudflare_listen -- a_refusal_of_access_ends_the_listener_with_exit_code_77'

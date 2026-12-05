@@ -1,0 +1,6 @@
+# Each failure of an open ends the listener: the test of a far end that
+# does not answer must see the listener end.
+ENTRY=T-117
+GROUP=egress
+EXPECT='test a_far_end_that_does_not_answer_closes_one_connection_only \.\.\. FAILED'
+RUN='cargo test -p pod-egress --all-features --test cloudflare_listen -- a_far_end_that_does_not_answer_closes_one_connection_only'

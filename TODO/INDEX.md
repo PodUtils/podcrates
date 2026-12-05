@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1346 entries: 195 open, 34 partial, 10 blocked, 1107 done.**
+**1346 entries: 194 open, 34 partial, 10 blocked, 1108 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 10 | 12 | 1 | 303 | 326 |
-| P2 | 86 | 10 | 6 | 587 | 689 |
+| P2 | 85 | 10 | 6 | 588 | 689 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 195 | 34 | 10 | 1107 | 1346 |
+| **All** | 194 | 34 | 10 | 1108 | 1346 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -163,7 +163,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-114](adapters.md) | P2 | L | M3 | feature | open | `pod-cloudflare`: the connector of the fleet, part 2: several tunnels, pools, a Workers runtime ingress, VPC allow list, rate and meter, post-quantum (GitHub #35) |
 | [T-115](adapters.md) | P2 | L | M3 | feature | open | `pod-warp`: the rate of `quic+warp`, team enrolment with a service token, a Mesh node in user space, posture (GitHub #35) |
 | [T-116](adapters.md) | P2 | M | M3 | measurement | open | The live and bench workflows of the tunnel with a test account (GitHub #35) |
-| [T-117](roads.md) | P2 | M | M4 | feature | open | `pod-egress`: the Access TCP client as a local listener (GitHub #35) |
+| [T-117](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: the Access TCP client as a local listener (GitHub #35) |
 | [T-118](foundation.md) | P2 | M | M5 | chore | open | Supply chain: an SBOM for each release and a planted advisory that fails `deny.yml` (GitHub #35) |
 | [T-119](podvm.md) | P3 | L | M7 | feature | open | `pod-netlab`: the CI matrix of restricted hosts (GitHub #35) |
 | [T-120](relay.md) | P2 | M | M2 | docs | done | The wire documents of the layer, the reverse dialect and the role's extensions, with test vectors (GitHub #35) |
