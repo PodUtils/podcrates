@@ -150,11 +150,10 @@ impl Checked {
 
 /// The header names of `names` in lower case, or why one is not usable.
 fn header_names(names: &[String]) -> Result<Vec<String>, String> {
-    let token = |b: u8| b.is_ascii_alphanumeric() || b"!#$%&'*+.^_`|~-".contains(&b);
     let mut out = Vec::with_capacity(names.len().max(1));
     for name in names {
         let lower = name.to_ascii_lowercase();
-        if !(1..=64).contains(&name.len()) || !name.bytes().all(token) {
+        if !(1..=64).contains(&name.len()) || !name.bytes().all(pod_core::http1::is_tchar) {
             return Err(format!("{name:?} is not the name of a header"));
         }
         if NOT_SWAPPED.contains(&lower.as_str()) {
