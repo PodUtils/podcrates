@@ -1,0 +1,8 @@
+# The switch of plain HTTP of the fetch takes an http:// URL of any host,
+# not of the loopback alone: a file of another host comes with no TLS
+# (T-1669).
+ENTRY=T-1669
+GROUP=release
+EXPECT='plain_http_reaches_the_loopback_alone \.\.\. FAILED'
+RUN='cargo test -p pod-release --all-features --lib fetch::tests'
+LIMIT=900
