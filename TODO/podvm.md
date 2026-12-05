@@ -20530,3 +20530,43 @@ the plant).
   `tests/locked.rs` 0 failed; with no range the same; as root (uid 65534
   for the rung) the same, with no skip line. `cargo test -p pod-enter
   --all-features`, clippy and fmt pass.
+
+# T-2762: `pod-enter`: a join finds the payload of a PID namespace by its pid 2, which a refused write of `ns_last_pid` makes false
+
+**Source:** the review of T-2761 (2026-12-05).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`ns_join::joinable` takes pid 2 of a PID namespace as the payload. Under
+the lock of a range (`ns_lock/by_fork.rs`), a forked writer of the maps
+takes pid 2 first, and `give_back_pid` writes `ns_last_pid` so that the
+payload gets pid 2 again. Where the write is refused (a `/proc` that is
+read-only, as in a container), the payload is pid 3. Then a join enters
+the init, and the kernel refuses `setns(pidfd, CLONE_NEWNS)` with EPERM.
+
+## Premise
+
+- Read: T-2761, `crates/pod-enter/src/ns_join.rs`,
+  `crates/pod-enter/src/ns_lock/by_fork.rs`.
+- Not measured: a run with a `/proc` that is read-only.
+
+## Approach
+
+1. Find the payload by its relation to the init (the one child of pid 1
+   that is not a writer, from `/proc/1/task/1/children`), or record its
+   pid in the run state, in place of the fixed pid 2.
+2. Keep `give_back_pid`, so that `$$` of the payload stays 2 where the
+   kernel accepts the write.
+3. A test makes the write fail (a `ns_last_pid` that is not writable) and
+   joins the run.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns
+```

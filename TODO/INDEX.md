@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1344 entries: 193 open, 34 partial, 10 blocked, 1107 done.**
+**1345 entries: 194 open, 34 partial, 10 blocked, 1107 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 10 | 12 | 1 | 303 | 326 |
-| P2 | 84 | 10 | 6 | 587 | 687 |
+| P2 | 85 | 10 | 6 | 587 | 688 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 193 | 34 | 10 | 1107 | 1344 |
+| **All** | 194 | 34 | 10 | 1107 | 1345 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1391,3 +1391,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2411](upkeep.md) | P1 | S | M5 | defect | blocked | No run of GitHub Actions starts after 2026-12-04 15:19 UTC: the pushes and the schedules of `main` have no run (GitHub #298) |
 | [T-2760](services.md) | P3 | S | M5 | feature | open | `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint |
 | [T-2761](podvm.md) | P1 | S | M6 | defect | done | `ci` and `plants.yml` are red at `01d026c0`: a join and the payload of the user-namespace rung under a PID namespace say "setns(pidfd, CLONE_NEWNS) (EPERM)" on the runner |
+| [T-2762](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: a join finds the payload of a PID namespace by its pid 2, which a refused write of `ns_last_pid` makes false |
