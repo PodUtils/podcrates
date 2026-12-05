@@ -1469,7 +1469,13 @@ Results: `cargo test -p pod-relay --all-features --lib --test lease_access
 --test wire_vectors` (filters `lease access once bearer token wire each_`):
 74, 2 and 17 passed, 0 failed; `python3 -I scripts/check-wire-vectors.py`:
 133 vectors of 7 files, wire version 3, ok; `--plant`: each file's change
-found. Plants, each caught: RESULTS_OF_PLANTS.
+found. `cargo test -p pod-relay -p pod-ws --all-features`: 762 passed,
+0 failed; `cargo clippy -p pod-relay -p pod-ws --all-targets
+--all-features -- -D warnings`: clean. Plants, each caught (`sh
+scripts/plant-each.sh`, 7 caught): `relay-lease-spent-twice`,
+`relay-lease-window-unchecked`, `relay-lease-audience-unchecked`,
+`relay-lease-sent-to-each-host`, `ws-lease-in-the-token-header`,
+`relay-access-to-each-host`, `relay-access-one-part-silent`.
 
 Not verified: the take in podssh (PodUtils/podssh@T-722, PodUtils/podssh@T-718) and a relay role that
 checks leases (T-036).
