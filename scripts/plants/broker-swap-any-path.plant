@@ -1,0 +1,7 @@
+# The swap ignores the paths of a credential: a request on another path of
+# its host gets the real value of the secret (T-1664).
+ENTRY=T-1664
+GROUP=proxy
+EXPECT='a_swap_holds_to_the_path_prefix_of_its_credential'
+RUN='cargo test -p pod-broker --all-features --test tls_scope'
+LIMIT=1800
