@@ -1,0 +1,103 @@
+{
+  "wire": 3,
+  "part": "leases",
+  "about": "Leases: credentials of one use for one relay host, one path and one window, sent in X-Relay-Lease.",
+  "vectors": [
+    {
+      "name": "a lease of a forward session",
+      "kind": "lease",
+      "issuer_seed": "4242424242424242424242424242424242424242424242424242424242424242",
+      "issuer": "2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12",
+      "audience": "relay.example",
+      "target": "/connect/example.org/22",
+      "nbf": 1796428800,
+      "exp": 1796428860,
+      "nonce": "07070707070707070707070707070707",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1Q8BwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMrhhE6hE7d1Z3H_m3ZoUJlji7A2bP-sfjhG75lQn8Y4rb_H4zEQV_yKQtKWPcMmX1R2i2XWReCNluHT65LU_iAg"
+    },
+    {
+      "name": "a lease of a node's socket",
+      "kind": "lease",
+      "issuer_seed": "4242424242424242424242424242424242424242424242424242424242424242",
+      "issuer": "2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12",
+      "audience": "relay.example",
+      "target": "/v1/node/podssh-p-0123",
+      "nbf": 1796428800,
+      "exp": 1796429100,
+      "nonce": "000102030405060708090a0b0c0d0e0f",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UsAAECAwQFBgcICQoLDA0ODw1yZWxheS5leGFtcGxlABYvdjEvbm9kZS9wb2Rzc2gtcC0wMTIzNxvy5hDxJ5O8KqX03rQ7BvkObdLd0NgeT95XU6Sea53T_FbV9kaANGOj7Gq2s_MCNqgRm59pJuECXOJjtFFdAw"
+    },
+    {
+      "name": "a cut lease",
+      "kind": "lease-refused",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1Q8BwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMrhhE6hE7d1Z3H_m3ZoUJlji7A2bP-sfjhG75lQn8Y4rb_H4zEQV_yKQtKWPcMmX1R2i2XWReCNluHT65LU_",
+      "audience": "relay.example",
+      "target": "/connect/example.org/22",
+      "now": 1796428801,
+      "reason": "form"
+    },
+    {
+      "name": "a lease with no prefix",
+      "kind": "lease-refused",
+      "text": "cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1Q8BwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMrhhE6hE7d1Z3H_m3ZoUJlji7A2bP-sfjhG75lQn8Y4rb_H4zEQV_yKQtKWPcMmX1R2i2XWReCNluHT65LU_iAg",
+      "audience": "relay.example",
+      "target": "/connect/example.org/22",
+      "now": 1796428801,
+      "reason": "form"
+    },
+    {
+      "name": "a lease of another relay host",
+      "kind": "lease-refused",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1Q8BwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMrhhE6hE7d1Z3H_m3ZoUJlji7A2bP-sfjhG75lQn8Y4rb_H4zEQV_yKQtKWPcMmX1R2i2XWReCNluHT65LU_iAg",
+      "audience": "other.example",
+      "target": "/connect/example.org/22",
+      "now": 1796428801,
+      "reason": "audience"
+    },
+    {
+      "name": "a lease of another path",
+      "kind": "lease-refused",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1Q8BwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMrhhE6hE7d1Z3H_m3ZoUJlji7A2bP-sfjhG75lQn8Y4rb_H4zEQV_yKQtKWPcMmX1R2i2XWReCNluHT65LU_iAg",
+      "audience": "relay.example",
+      "target": "/connect/example.org/23",
+      "now": 1796428801,
+      "reason": "target"
+    },
+    {
+      "name": "a lease whose exp changed",
+      "kind": "lease-refused",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1Q9BwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMrhhE6hE7d1Z3H_m3ZoUJlji7A2bP-sfjhG75lQn8Y4rb_H4zEQV_yKQtKWPcMmX1R2i2XWReCNluHT65LU_iAg",
+      "audience": "relay.example",
+      "target": "/connect/example.org/22",
+      "now": 1796428801,
+      "reason": "signature"
+    },
+    {
+      "name": "a lease of a window of 301 s",
+      "kind": "lease-refused",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1UtBwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMnlS8nOBRs5rWNq7rDfqW8WNS6368gyk0mVWn1yqGtFYIBCRx5Wv49Obi7C2YDrtwGxT6yLxuey_n2EvPN_dDg8",
+      "audience": "relay.example",
+      "target": "/connect/example.org/22",
+      "now": 1796428801,
+      "reason": "life"
+    },
+    {
+      "name": "a lease before its window and the skew",
+      "kind": "lease-refused",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1Q8BwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMrhhE6hE7d1Z3H_m3ZoUJlji7A2bP-sfjhG75lQn8Y4rb_H4zEQV_yKQtKWPcMmX1R2i2XWReCNluHT65LU_iAg",
+      "audience": "relay.example",
+      "target": "/connect/example.org/22",
+      "now": 1796428789,
+      "reason": "early"
+    },
+    {
+      "name": "a lease after its window and the skew",
+      "kind": "lease-refused",
+      "text": "lease1.cG9kLWxlYXNlLzEKIVL40Zt5HSRFMkLhXy6rbLfP-ntqXtMAl5YOBpiB2xIAAAAAaxNUAAAAAABrE1Q8BwcHBwcHBwcHBwcHBwcHBw1yZWxheS5leGFtcGxlABcvY29ubmVjdC9leGFtcGxlLm9yZy8yMrhhE6hE7d1Z3H_m3ZoUJlji7A2bP-sfjhG75lQn8Y4rb_H4zEQV_yKQtKWPcMmX1R2i2XWReCNluHT65LU_iAg",
+      "audience": "relay.example",
+      "target": "/connect/example.org/22",
+      "now": 1796428870,
+      "reason": "expired"
+    }
+  ]
+}

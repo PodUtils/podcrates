@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/lease.rs b/crates/pod-relay/src/lease.rs
+index 95312806..f0bfec43 100644
+--- a/crates/pod-relay/src/lease.rs
++++ b/crates/pod-relay/src/lease.rs
+@@ -321,7 +321,7 @@ impl Leases {
+         now: u64,
+     ) -> Result<Verified, Refused> {
+         let lease = Lease::read(text)?;
+-        if !lease.is_for(audience) {
++        if lease.audience.is_empty() && !lease.is_for(audience) {
+             return Err(Refused::Audience);
+         }
+         if lease.target != target {

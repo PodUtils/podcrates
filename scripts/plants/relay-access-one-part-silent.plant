@@ -1,0 +1,6 @@
+# One part of the service token alone gives no token and no word; the test
+# of the missing variable must fail.
+ENTRY=T-111
+GROUP=relay
+EXPECT='test access::tests::one_part_alone_names_the_missing_variable \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- access::tests::one_part_alone_names_the_missing_variable'

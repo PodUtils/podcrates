@@ -1,0 +1,6 @@
+# Each road writes a lease under X-Relay-Token; the test of the header of a
+# lease must fail.
+ENTRY=T-111
+GROUP=ws
+EXPECT='test handshake::tests::a_lease_goes_in_its_own_header_in_place_of_the_token \.\.\. FAILED'
+RUN='cargo test -p pod-ws --lib -- handshake::tests::a_lease_goes_in_its_own_header_in_place_of_the_token'

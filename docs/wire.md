@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 2
+Wire version: 3
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -31,6 +31,7 @@ the vectors, and section 8 the versions.
 - The client opens a WebSocket (RFC 6455) to `/connect/<host>/<port>`.
 - The upgrade is HTTP/1.1, over TLS on port 443.
 - The token goes in the header `X-Relay-Token`.
+- A lease goes in the header `X-Relay-Lease`, in the place of the token (section 3, "Leases").
 - `?token=` and `/t/<token>/...` exist for a client with no headers; podssh never uses them.
 - An IPv6 address is written bare in the path: `/connect/2001:db8::1/22`.
 - The relay dials the target before the upgrade; a target it cannot reach is a plain HTTP `502`.
@@ -63,6 +64,24 @@ the vectors, and section 8 the versions.
 - Its NONCE is 16 random bytes in base64url; its MAC is over `once1.` EXPIRY `.` NONCE; it lives 5 minutes.
 - Another relay may make its MAC another way; a client treats a token as opaque text of 8 to 4096 printable ASCII bytes.
 - Never write a whole token in a log, a URL or a document.
+
+### Leases
+
+- A lease is a credential of one use: an issuer's Ed25519 key signs it for one relay host, one path and one window.
+- A client sends it in the header `X-Relay-Lease`, in the place of `X-Relay-Token`, on the forward and the reverse roads.
+- A request with a lease holds no `X-Relay-Token`.
+- Its text is `lease1.` and the base64url of its bytes.
+- Its bytes are, in order: the magic `pod-lease/1` and a newline (12 bytes), the issuer's key (32), `nbf` u64, `exp` u64, a nonce (16), the audience (a u8 length, then its bytes), the target (a u16 length, then its bytes), then the signature (64).
+- `nbf` and `exp` are seconds since the epoch; `exp` is after `nbf`, by at most 300 s.
+- The audience is the relay's host name in lowercase, with no port and no last dot, of 1 to 253 bytes.
+- The target is the path of the upgrade, of 1 to 1024 visible ASCII bytes; it starts with `/` and holds no `?` and no `#`.
+- The signature is Ed25519 (RFC 8032), by the issuer's key, of each byte before the signature.
+- The relay checks a lease before the upgrade, in this order: the form, the audience, the target, the issuer, the signature, the window.
+- The relay compares the audience with its own host name in lowercase, with no last dot.
+- The relay refuses a lease whose `nbf` is more than 10 s after its clock, or whose `exp` and 10 s passed.
+- The relay takes each lease once; its digest, SHA-256 of the signed bytes, names it until its `exp` and 10 s pass.
+- A refused lease is `403`; the reason (`form`, `audience`, `target`, `issuer`, `signature`, `life`, `early`, `expired`, `spent` or `full`) may follow `forward: ` in the body.
+- A client sends a lease to its audience alone.
 
 ## 4. The reverse road
 
@@ -276,6 +295,11 @@ Each vector has a `name` and a `kind`. Integers in the vectors are under 2^53.
 - `check`: `secret`, `expiry`, `mac`, `now_ms`, and `valid`, whether the relay takes it.
 - The token is `ephm1.` EXPIRY `.forward.` MAC; the files hold its parts alone.
 
+### `leases.json`
+
+- `lease`: `issuer_seed`, `issuer`, `audience`, `target`, `nbf`, `exp`, `nonce`, and `text`, the lease.
+- `lease-refused`: `text`, the `audience` and the `target` of the check, `now`, and the `reason` of the first check that fails, with the issuer of the seed `42` repeated 32 times as the one key that the relay takes.
+
 ### `reverse.json`
 
 - `node-frame`: `id`, `payload`, and `hex`, the frame.
@@ -317,3 +341,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | --- | --- | --- |
 | 1 | 2026-11-17 | 35d1886cabad3c2027526ac909b285cee92bdbb148d0f3655f7acb6488eb106d |
 | 2 | 2026-11-25 | 746b4c220aefa8080f5eeb61475ae02eeef87c0e57dd7ea92ddf5d6c61edd3b2 |
+| 3 | 2026-12-04 | 2e69b5f98ef4026479676685c4799f70e10c83db26f3cfcc719397e0d6c1dd97 |

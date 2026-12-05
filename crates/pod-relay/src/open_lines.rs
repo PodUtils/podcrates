@@ -86,6 +86,11 @@ impl OpenError {
                     ConnectError::Refused { status: 403, .. } if *origin == Origin::Environment => {
                         Some("the relay token that was given was rejected".to_string())
                     }
+                    ConnectError::Refused { status: 401 | 403, .. } if *origin == Origin::Lease => Some(
+                        "the lease that was given was refused: a lease goes once, to one relay host, for one path \
+                         and one window"
+                            .to_string(),
+                    ),
                     ConnectError::Dial(DialError::ProxyRefused { status, .. }) if *status >= 500 => Some(format!(
                         "the proxy could not reach the relay (it answered {status}); another relay host may work"
                     )),

@@ -1,5 +1,6 @@
-"""The layer, the grants and the versions of scripts/check-wire-vectors.py
-(T-120), from docs/wire.md alone: sections 5, 6 and 8 of that page."""
+"""The layer, the grants, the leases and the versions of
+scripts/check-wire-vectors.py (T-120), from docs/wire.md alone: sections 5,
+6, 3 ("Leases") and 8 of that page."""
 
 from __future__ import annotations
 
@@ -361,6 +362,99 @@ def check_grants(v: dict) -> list[str]:
         problems.append("its signature fails")
     if ["once@podssh", ""] not in v["critical"]:
         problems.append("a grant has the critical option once@podssh")
+    return problems
+
+
+# --- section 3: leases --------------------------------------------------
+
+LEASE_MAGIC = b"pod-lease/1\n"
+LEASE_PREFIX = "lease1."
+
+
+def lease_signed(v: dict) -> bytes:
+    """The signed bytes of a lease, from its fields."""
+    aud, tgt = v["audience"].encode(), v["target"].encode()
+    return (LEASE_MAGIC + bytes.fromhex(v["issuer"]) + u64(v["nbf"]) + u64(v["exp"]) + bytes.fromhex(v["nonce"])
+            + bytes([len(aud)]) + aud + struct.pack(">H", len(tgt)) + tgt)
+
+
+def read_lease(text: str) -> tuple[dict, bytes, bytes]:
+    """The fields, the signed bytes and the signature of a lease's text."""
+    if not text.startswith(LEASE_PREFIX):
+        raise Refused("form")
+    body = text[len(LEASE_PREFIX):]
+    try:
+        raw = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
+    except ValueError:
+        raise Refused("form") from None
+    fixed = len(LEASE_MAGIC) + 32 + 8 + 8 + 16
+    if len(raw) < fixed + 3 + 64 or not raw.startswith(LEASE_MAGIC):
+        raise Refused("form")
+    at = len(LEASE_MAGIC)
+    nbf, exp = struct.unpack(">QQ", raw[at + 32:at + 48])
+    alen = raw[fixed]
+    tat = fixed + 1 + alen
+    if len(raw) < tat + 2:
+        raise Refused("form")
+    tlen = struct.unpack(">H", raw[tat:tat + 2])[0]
+    end = tat + 2 + tlen
+    if len(raw) != end + 64:
+        raise Refused("form")
+    try:
+        aud, tgt = raw[fixed + 1:tat].decode(), raw[tat + 2:end].decode()
+    except UnicodeDecodeError:
+        raise Refused("form") from None
+    if not (1 <= alen <= 253 and 1 <= tlen <= 1024 and tgt.startswith("/") and aud == aud.lower()):
+        raise Refused("form")
+    fields = {"issuer": raw[at:at + 32].hex(), "nbf": nbf, "exp": exp, "nonce": raw[at + 48:fixed].hex(),
+              "audience": aud, "target": tgt}
+    return fields, raw[:end], raw[end:]
+
+
+def lease_refusal(v: dict, issuer: str) -> str | None:
+    """The first check of the page that the lease of `v` fails, or None."""
+    try:
+        f, signed, sig = read_lease(v["text"])
+    except Refused as e:
+        return str(e)
+    if f["audience"] != v["audience"].rstrip(".").lower():
+        return "audience"
+    if f["target"] != v["target"]:
+        return "target"
+    if f["issuer"] != issuer:
+        return "issuer"
+    if not ed.verify(bytes.fromhex(f["issuer"]), signed, sig):
+        return "signature"
+    if not 0 < f["exp"] - f["nbf"] <= 300:
+        return "life"
+    if f["nbf"] > v["now"] + 10:
+        return "early"
+    if v["now"] >= f["exp"] + 10:
+        return "expired"
+    return None
+
+
+def check_leases(v: dict) -> list[str]:
+    """A lease's fields sign to its text, and its text reads back; a refused
+    lease fails the check that its vector names."""
+    issuer = ed.public(bytes([0x42]) * 32).hex()
+    if v["kind"] == "lease-refused":
+        got = lease_refusal(v, issuer)
+        return [] if got == v["reason"] else [f"the page refuses it for {got}, not {v['reason']}"]
+    problems = []
+    seed = bytes.fromhex(v["issuer_seed"])
+    if ed.public(seed).hex() != v["issuer"]:
+        problems.append("the issuer is not the key of its seed")
+    signed = lease_signed(v)
+    text = LEASE_PREFIX + base64.urlsafe_b64encode(signed + ed.sign(seed, signed)).rstrip(b"=").decode()
+    if text != v["text"]:
+        problems.append("its fields do not encode to its text")
+    try:
+        f, _, _ = read_lease(v["text"])
+        if any(f[k] != v[k] for k in f):
+            problems.append("its text decodes to other fields")
+    except Refused as e:
+        problems.append(f"its text is refused: {e}")
     return problems
 
 

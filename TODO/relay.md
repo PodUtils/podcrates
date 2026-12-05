@@ -1464,7 +1464,7 @@ declared names) and `--ca-file` (`Trust`), run `held::run(&Held::default(),
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -1490,6 +1490,57 @@ cargo test -p pod-relay --all-features
 ## Start condition
 
 T-025 is done.
+
+## Done
+
+2026-12-04, branch `w-lease` (commits `ab4d23b0` and after). Built:
+
+- The lease (A-S-14): `pod_relay::lease` (`docs/wire.md`, "Leases", wire
+  version 3; calls C1620, C1621, C1622). `mint`, `Lease::read`,
+  `Leases::verify` (the check of a relay role before the upgrade: the form,
+  the audience, the target, the issuer, the signature, the window, and one
+  use by SHA-256 of the signed bytes), `read_file` (a client's file, read as
+  a key). `Settings::lease` sends it in `X-Relay-Lease` in the place of each
+  token, to its audience alone; `pod-ws` writes a credential that starts
+  with `lease1.` under `X-Relay-Lease` on each road
+  (`handshake::credential_header`). The record of one use is shared with
+  the bearers of `grant` (`once::Record`). `Settings` shows no token and no
+  lease in its `Debug` now (before, a derived `Debug` showed the token).
+- The service token of Access from files (A-C-04): `pod_relay::access`
+  (C1623): `service_token` (a value or a file for each part, the names of
+  the variables; each file read by `pod_ws::headers::value_file`, C1624, the
+  one reader that T-117's `Access::service_token_files` takes at the merge), `ServiceToken::headers` for `pod_ws::Way::with_headers`
+  (a named host alone, no road in cleartext), `refusal` (a 401 or 403 of
+  the gate: class `Refused`, with the variables). A missing part or a bad
+  file is `Config` with the name of the variable.
+- The heartbeat (A-S-05) is T-845's (`liveness`, done before this entry):
+  the `liveness` offer of `hello`, `ready` and `/relays.json`, a WebSocket
+  Ping of 30 to 60 s. Nothing more was needed.
+
+Results: `cargo test -p pod-relay --all-features --lib --test lease_access
+--test wire_vectors` (filters `lease access once bearer token wire each_`):
+74, 2 and 17 passed, 0 failed; `python3 -I scripts/check-wire-vectors.py`:
+133 vectors of 7 files, wire version 3, ok; `--plant`: each file's change
+found. `cargo test -p pod-relay -p pod-ws --all-features`: 762 passed,
+0 failed; `cargo clippy -p pod-relay -p pod-ws --all-targets
+--all-features -- -D warnings`: clean. Plants, each caught (`sh
+scripts/plant-each.sh`, 7 caught): `relay-lease-spent-twice`,
+`relay-lease-window-unchecked`, `relay-lease-audience-unchecked`,
+`relay-lease-sent-to-each-host`, `ws-lease-in-the-token-header`,
+`relay-access-to-each-host`, `relay-access-one-part-silent`.
+
+Not verified: the take in podssh (PodUtils/podssh@T-722, PodUtils/podssh@T-718) and a relay role that
+checks leases (T-036).
+
+Draft hand-off line for podssh (COORD, to podssh): "podcrates T-111 is in
+the next tag: `pod_relay::lease` (`mint`, `Leases::verify` for the relay
+role, `read_file` for `--lease-file`; `Settings::lease` sends the lease in
+`X-Relay-Lease` in the place of each token, to its audience alone;
+`docs/wire.md` wire version 3, `leases.json`), and `pod_relay::access`
+(`service_token` from the `_FILE` variables, `ServiceToken::headers` for
+`Way::with_headers`, `refusal` for exit 77 with the variables). podssh
+PodUtils/podssh@T-722 can take the lease; PodUtils/podssh@T-718 can move its `access` module onto the
+crate."
 
 # T-120: The wire documents of the layer, the reverse dialect and the role's extensions, with test vectors (GitHub #35)
 

@@ -25,6 +25,9 @@ pub enum Origin {
     Environment,
     Cache,
     Minted,
+    /// A lease that the user gave (`Settings::lease`), sent in the place of
+    /// a token: never cached, never minted again.
+    Lease,
 }
 
 /// A relay token in memory, wiped on drop. Its `Debug` never shows it.
@@ -73,6 +76,12 @@ pub enum TokenError {
     NotIssued { give: String },
     /// Any other answer.
     Failed { status: u16, detail: String },
+    /// The lease that the user gave is not a lease. `give`: where the user
+    /// gives one (`Names::lease`).
+    BadLease { give: String },
+    /// The lease that the user gave is for another relay host, so it does
+    /// not go to `host`: a lease of one use goes to its audience alone.
+    LeaseElsewhere { host: String },
 }
 
 impl std::fmt::Display for TokenError {
@@ -90,6 +99,10 @@ impl std::fmt::Display for TokenError {
                 write!(f, "this relay does not issue tokens (HTTP 503); ask its operator for one and give it in {give}")
             }
             TokenError::Failed { status, detail } => write!(f, "minting a relay token failed: HTTP {status}{detail}"),
+            TokenError::BadLease { give } => write!(f, "the lease in {give} is not a relay lease"),
+            TokenError::LeaseElsewhere { host } => {
+                write!(f, "the lease that was given is for another relay host, so it is not sent to {host}")
+            }
         }
     }
 }
@@ -209,6 +222,9 @@ pub async fn obtain(ctx: &MintContext<'_>, fresh: bool) -> Result<Token, TokenEr
 /// The token that the settings give, or that the run or the cache keep for
 /// the relay of `ctx`, with no mint: `None` when there is none.
 pub fn kept(ctx: &MintContext<'_>) -> Result<Option<Token>, TokenError> {
+    if let Some(lease) = given_lease(ctx)? {
+        return Ok(Some(lease));
+    }
     let key = token_key(ctx.relay);
     let given = ctx.ctx.settings.token.as_deref().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
     if let Some(value) = given {
@@ -240,6 +256,27 @@ pub fn kept(ctx: &MintContext<'_>) -> Result<Option<Token>, TokenError> {
         }));
     }
     Ok(None)
+}
+
+/// The lease that the settings give, in the place of each token, for the
+/// lease's own relay host alone: `None` when there is none.
+fn given_lease(ctx: &MintContext<'_>) -> Result<Option<Token>, TokenError> {
+    let settings = &ctx.ctx.settings;
+    let Some(text) = settings.lease.as_deref().map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    let lease =
+        crate::lease::Lease::read(text).map_err(|_| TokenError::BadLease { give: settings.names.lease.clone() })?;
+    if !lease.is_for(&ctx.relay.host) {
+        return Err(TokenError::LeaseElsewhere { host: relay_name(ctx.relay) });
+    }
+    Ok(Some(Token {
+        secret: Zeroizing::new(text.to_string()),
+        origin: Origin::Lease,
+        cache_warning: None,
+        cache_note: None,
+        minted_at: None,
+    }))
 }
 
 #[derive(Deserialize)]

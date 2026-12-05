@@ -9,12 +9,17 @@ use pod_identity::KeyName;
 
 use crate::pool::members::Member;
 
-/// What the consumer gives.
-#[derive(Debug, Clone)]
+/// What the consumer gives. Its `Debug` shows no token and no lease.
+#[derive(Clone)]
 pub struct Settings {
     /// A relay token that the user gave: taken before the cache and a mint
     /// (podssh: `PODSSH_RELAY_TOKEN`).
     pub token: Option<String>,
+    /// A lease that the user gave, the text of its file
+    /// ([`crate::lease::read_file`]; podssh: `--lease-file`): sent in
+    /// `X-Relay-Lease` in the place of each token, to the lease's own relay
+    /// host alone.
+    pub lease: Option<String>,
     /// Connect to no relay (podssh: `PODSSH_OFFLINE`).
     pub offline: bool,
     /// The keys that a signed list of relay hosts may be signed by, as text
@@ -58,6 +63,7 @@ impl Default for Settings {
     fn default() -> Settings {
         Settings {
             token: None,
+            lease: None,
             offline: false,
             keys: None,
             keys_by_settings: Vec::new(),
@@ -75,10 +81,35 @@ impl Default for Settings {
     }
 }
 
+impl std::fmt::Debug for Settings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let given = |v: &Option<String>| v.as_ref().map(|_| "<not shown>");
+        f.debug_struct("Settings")
+            .field("token", &given(&self.token))
+            .field("lease", &given(&self.lease))
+            .field("offline", &self.offline)
+            .field("keys", &self.keys)
+            .field("keys_by_settings", &self.keys_by_settings)
+            .field("members", &self.members)
+            .field("rank", &self.rank)
+            .field("rank_by_file", &self.rank_by_file)
+            .field("rank_auto_by_file", &self.rank_auto_by_file)
+            .field("rank_pace", &self.rank_pace)
+            .field("h2", &self.h2)
+            .field("quic", &self.quic)
+            .field("cleartext", &self.cleartext)
+            .field("session_budget", &self.session_budget)
+            .field("names", &self.names)
+            .finish()
+    }
+}
+
 impl Settings {
-    /// Whether the user gave a token.
+    /// Whether the user gave a token or a lease: either one is for one
+    /// deployment, so the run asks no pool for more hosts.
     pub fn token_given(&self) -> bool {
-        self.token.as_deref().is_some_and(|v| !v.trim().is_empty())
+        let given = |v: &Option<String>| v.as_deref().is_some_and(|v| !v.trim().is_empty());
+        given(&self.token) || given(&self.lease)
     }
 
     /// The session budget of `text`: a whole number of bytes, at least
@@ -100,6 +131,7 @@ pub struct Names {
     /// The program: `podssh`, `podnet`.
     pub app: String,
     pub token: String,
+    pub lease: String,
     pub offline: String,
     pub keys: String,
     pub rank: String,
@@ -115,6 +147,7 @@ impl Default for Names {
         Names {
             app: "this client".into(),
             token: "the relay token setting".into(),
+            lease: "the lease file setting".into(),
             offline: "the offline setting".into(),
             keys: "the setting of the relay keys".into(),
             rank: "the rank setting".into(),
@@ -133,6 +166,7 @@ impl Names {
         Names {
             app: "podssh".into(),
             token: "PODSSH_RELAY_TOKEN".into(),
+            lease: "--lease-file".into(),
             offline: "PODSSH_OFFLINE".into(),
             keys: "PODSSH_RELAY_KEYS".into(),
             rank: "PODSSH_RELAY_RANK".into(),

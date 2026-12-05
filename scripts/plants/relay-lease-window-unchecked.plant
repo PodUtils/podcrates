@@ -1,0 +1,6 @@
+# The verifier of leases takes a lease after its window; the test of the
+# window must fail.
+ENTRY=T-111
+GROUP=relay
+EXPECT='test lease::tests::a_lease_goes_inside_its_window_and_the_skew_alone \.\.\. FAILED'
+RUN='cargo test -p pod-relay --lib -- lease::tests::a_lease_goes_inside_its_window_and_the_skew_alone'

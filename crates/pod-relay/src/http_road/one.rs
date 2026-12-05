@@ -132,7 +132,7 @@ pub(super) async fn open(road: &Road, path: &str, token: &str, extra: &Extra) ->
 
 /// The form on `io`, a connection of HTTP/1.1.
 async fn on_http1(road: &Road, path: &str, token: &str, extra: &Extra, mut io: BoxIo) -> Result<Opened, Failed> {
-    let mut headers = extra.after(pod_ws::handshake::TOKEN_HEADER, token);
+    let mut headers = extra.after(pod_ws::handshake::credential_header(token), token);
     headers.push(("Transfer-Encoding", "chunked"));
     let head = request("POST", &road.user_agent, &road.authority, path, &headers, None);
     let sent = tokio::time::timeout(LIMIT, async {
