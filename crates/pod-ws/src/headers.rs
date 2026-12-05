@@ -31,6 +31,29 @@ pub type Header = (&'static str, Zeroizing<String>);
 /// it (a name or an IP address, with no port and no brackets).
 pub type ForHost = dyn Fn(&str) -> Vec<Header> + Send + Sync;
 
+/// The largest file of one value of a header that [`value_file`] reads.
+pub const MAX_VALUE_FILE: u64 = 8 * 1024;
+
+/// The one value in the file `path`, such as a part of a service token of
+/// Cloudflare Access: read as a secret file (`pod_core::files::read_secret`:
+/// the owner's own private file with one name, at most [`MAX_VALUE_FILE`]
+/// bytes), with the line end and the spaces around it cut. An empty file,
+/// a file that is not UTF-8 and a file of more than one value are refused.
+/// A refusal names the file, never its contents; the caller gives it its
+/// class (a setting).
+pub fn value_file(path: &std::path::Path) -> Result<Zeroizing<String>, String> {
+    let bytes = Zeroizing::new(pod_core::files::read_secret(path, MAX_VALUE_FILE)?);
+    let shown = path.display();
+    let text = std::str::from_utf8(&bytes).map_err(|_| format!("{shown} is not UTF-8 text"))?.trim();
+    if text.is_empty() {
+        return Err(format!("{shown} is empty"));
+    }
+    if text.contains(|c: char| c.is_control() || c.is_whitespace()) {
+        return Err(format!("{shown} holds more than one value: write the value alone on one line"));
+    }
+    Ok(Zeroizing::new(text.to_string()))
+}
+
 /// What replaces a value of a header in the words of a refusal.
 pub const MASK: &str = "<not shown>";
 

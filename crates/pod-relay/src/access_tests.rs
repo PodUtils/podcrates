@@ -71,7 +71,7 @@ fn the_parts_from_files_go_to_a_named_host_alone() {
 }
 
 /// The value of a variable beats its file; a file that is not there, an
-/// empty file and a file open to others are each a setting that names the
+/// empty file, a file of two values and a file open to others are each a setting that names the
 /// variable of the file, never a value.
 #[cfg(unix)]
 #[test]
@@ -89,6 +89,9 @@ fn a_file_that_cannot_be_read_names_its_variable() {
     std::fs::write(&path, "\n").unwrap();
     let e = service_token(&names, &file(path.clone()), &value(SECRET), &hosts(&["r.test"])).unwrap_err();
     assert!(e.to_string().starts_with("PODSSH_CF_ACCESS_CLIENT_ID_FILE: ") && e.to_string().contains("empty"), "{e}");
+    std::fs::write(&path, format!("{SECRET}\nmore")).unwrap();
+    let e = service_token(&names, &file(path.clone()), &value(SECRET), &hosts(&["r.test"])).unwrap_err();
+    assert!(e.to_string().contains("more than one value") && !e.to_string().contains(SECRET), "{e}");
     std::fs::write(&path, SECRET).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
     let e = service_token(&names, &value(ID), &file(path), &hosts(&["r.test"])).unwrap_err();

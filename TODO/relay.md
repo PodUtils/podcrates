@@ -1456,7 +1456,8 @@ T-025 is done.
   lease in its `Debug` now (before, a derived `Debug` showed the token).
 - The service token of Access from files (A-C-04): `pod_relay::access`
   (C1623): `service_token` (a value or a file for each part, the names of
-  the variables), `ServiceToken::headers` for `pod_ws::Way::with_headers`
+  the variables; each file read by `pod_ws::headers::value_file`, C1624, the
+  one reader that T-117's `Access::service_token_files` takes at the merge), `ServiceToken::headers` for `pod_ws::Way::with_headers`
   (a named host alone, no road in cleartext), `refusal` (a 401 or 403 of
   the gate: class `Refused`, with the variables). A missing part or a bad
   file is `Config` with the name of the variable.

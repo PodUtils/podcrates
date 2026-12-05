@@ -5,9 +5,9 @@
 //!
 //! The crate reads no variable: the consumer gives the value of each part or
 //! the path of its file, and the names of its variables ([`Names`]), which
-//! the words cite. A file is read as a key is read
-//! (`pod_core::files::read_secret`), and its value stays in memory that is
-//! wiped. A value is never shown.
+//! the words cite. A file is read by `pod_ws::headers::value_file`, which
+//! the TCP road of `pod-egress` shares, and its value stays in memory that
+//! is wiped. A value is never shown.
 //!
 //! **Two exit classes.** A part that is missing, or a file that cannot be
 //! read, is a setting: [`AccessError`] is `Config`, with the name of the
@@ -26,8 +26,6 @@ use pod_ws::headers::{Header, Headers, Zeroizing};
 /// The headers of a service token, as Cloudflare documents them.
 pub const CLIENT_ID: &str = "CF-Access-Client-Id";
 pub const CLIENT_SECRET: &str = "CF-Access-Client-Secret";
-/// The largest file of a part that is read.
-pub const MAX_FILE: u64 = 8 * 1024;
 /// The words of an answer of the gate of Access, in lowercase: its login path
 /// and its domain.
 const GATE_WORDS: &[&str] = &["/cdn-cgi/access", "cloudflareaccess.com"];
@@ -158,20 +156,14 @@ pub fn service_token(
     Ok(Some(ServiceToken { id, secret, hosts: Arc::new(hosts) }))
 }
 
-/// The value of one part: its variable's, else its file's, cut.
+/// The value of one part: its variable's, else its file's
+/// (`pod_ws::headers::value_file`), cut.
 fn part(given: &Given, file_name: &str) -> Result<Zeroizing<String>, AccessError> {
     if let Some(value) = given.value.as_deref().map(|v| v.trim()).filter(|v| !v.is_empty()) {
         return Ok(Zeroizing::new(value.to_string()));
     }
     let path = given.file.as_deref().unwrap_or(std::path::Path::new(""));
-    let failed = |why: String| AccessError::File { file_name: file_name.to_string(), why };
-    let bytes = Zeroizing::new(pod_core::files::read_secret(path, MAX_FILE).map_err(failed)?);
-    let text = std::str::from_utf8(&bytes).map_err(|_| failed(format!("{} holds no text", path.display())))?;
-    let value = text.trim();
-    if value.is_empty() {
-        return Err(failed(format!("{} is empty", path.display())));
-    }
-    Ok(Zeroizing::new(value.to_string()))
+    pod_ws::headers::value_file(path).map_err(|why| AccessError::File { file_name: file_name.to_string(), why })
 }
 
 impl ServiceToken {
