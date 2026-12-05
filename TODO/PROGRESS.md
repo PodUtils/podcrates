@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1345 entries: 194 open, 34 partial, 10 blocked, 1107 done.
+`TODO/INDEX.md` holds 1346 entries: 195 open, 34 partial, 10 blocked, 1107 done.
 
 ## State
 
@@ -12,7 +12,7 @@
 - `main` after the tag holds the work of `v0.90.0` (`docs/HANDOFF.md`,
   "Draft lines"). No run of GitHub Actions starts now, not for a push
   and not for a schedule (T-2411, blocked; the request
-  GitHub #298). Cut `v0.90.0` only after a green `ci` of its head.
+  GitHub #299). Cut `v0.90.0` only after a green `ci` of its head.
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
   T-1654, T-1655; the cross tests of riscv64, loongarch64 and ppc64le:
   T-916, T-938). Fixed on `main`, each waiting for its next run:
@@ -99,7 +99,8 @@ translator). `PodUtils/podos` exists and holds `PodUtils/podos#1` (moved
 from #278). Then the open asks of the consumers, podvm's first, then
 podnet's, then podssh's:
 
-- podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
+- podvm: T-2763 (`printf` of `pod-gotmpl`, PodUtils/podvm#775, COORD-315);
+  T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
   for the parity of PodUtils/podrunner#316); T-1391 (blocked: a static
   `mkfs.erofs` of static-pkgs, COORD-163, #288); T-1321 (a C backend of
   `pod-gzip`, measured); T-1945 (a hard limit of a host root with a qemu
@@ -222,7 +223,7 @@ takes the number after the last row of that table.
   `POD_DEVTUNNEL_ACCESS_TOKEN` for a tunnel with no anonymous access), host
   the tunnel (`devtunnel host -p 22 --allow-anonymous`), and tell the
   session: it dispatches `live.yml` with `measure=devtunnel`.
-- Run the block of GitHub #298 (`[gh action] requested`, T-2411): no run of
+- Run the block of GitHub #299 (`[gh action] requested`, T-2411): no run of
   GitHub Actions starts in this repository; enable Actions when it is off.
 - Run the block of a `[gh action] requested` issue, which a session opens
   only when its probe of the rights to dispatch fails (the ruling

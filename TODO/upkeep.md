@@ -9158,8 +9158,10 @@ proof of each push, and a release cannot run: `release.yml` needs a green
 
 ## Approach
 
-1. The operator runs the block of GitHub #298 and writes the output back;
-   when Actions is off for the repository, the owner enables it.
+1. The operator runs the block of a request (GitHub #298: `ci` and
+   `plants` red at `01d026c0`, T-2761; now GitHub #299 for the head with
+   the fix) and writes the output back; when Actions is off for the
+   repository, the owner enables it.
 2. When runs start again: read the runs of the head of `main`; a red run
    gets its entry before other work.
 3. Cut `v0.90.0` only after a green `ci` of its head.
@@ -9172,5 +9174,5 @@ gh api 'repos/PodUtils/podcrates/actions/runs?branch=main&per_page=5' --jq '.wor
 
 ## Blocker
 
-The block of GitHub #298 (the owner's local agent), or the setting of
+The block of GitHub #299 (the owner's local agent), or the setting of
 Actions of the repository (the owner).

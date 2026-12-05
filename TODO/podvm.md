@@ -20570,3 +20570,41 @@ the init, and the kernel refuses `setns(pidfd, CLONE_NEWNS)` with EPERM.
 ```sh
 cargo test -p pod-enter --all-features --test userns
 ```
+
+# T-2763: `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775)
+
+**Source:** PodUtils/podvm#775 (COORD-315 of podvm; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podvm inspect --format '{{printf "%s" .Name}}'` works with docker. At
+`v0.89.0`, `pod-gotmpl` refuses `printf` by name: its functions are
+`json`, `index`, `join`, `upper`, `lower`, `len` and `println`. podvm
+writes no second template engine, so `printf` gives one line and exit 1.
+
+## Premise
+
+- Read: PodUtils/podvm#775, `crates/pod-gotmpl/src`.
+- Not measured: the output of Go's `fmt` for each verb against this
+  crate.
+
+## Approach
+
+1. `printf FORMAT ARGS...` as in Go's `text/template`: the verbs `%s`,
+   `%d`, `%v` and `%q`, the flags of width and precision, and `%%`.
+2. A verb that does not fit its argument gives Go's text
+   (`%!d(string=x)`), and a missing argument gives `%!d(MISSING)`, as Go
+   does; no refusal.
+3. A verb outside this set gives one refusal that names the verb.
+4. Test vectors from Go's `fmt` for each verb, flag and mismatch.
+
+## Prove
+
+```sh
+cargo test -p pod-gotmpl --all-features printf
+```
