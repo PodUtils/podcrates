@@ -60,7 +60,7 @@ zeroize = { workspace = true }
 libc = "0.2"
 
 [dev-dependencies]
-pod-testkit = { workspace = true }
+pod-testkit = { workspace = true, features = ["refused"] }
 # The identities of the tests of `serve`.
 pod-identity = { workspace = true }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "rt-multi-thread", "macros", "test-util"] }

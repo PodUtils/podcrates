@@ -255,8 +255,9 @@ async fn a_silence_and_a_dial_that_reached_nothing_are_named() {
     let wait = Duration::from_millis(500);
     let silent = cleartext::probe(&common::way(), "127.0.0.1", port, wait).await;
     assert_eq!(silent, Heard::Silent(wait));
-    // A port where nothing listens: the one of a listener that went.
-    let gone = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    // A port that refuses each connect, held so that no test beside it binds it.
+    let (_held, gone) = pod_testkit::refused::refused();
+    let gone = gone.port();
     let unreached = cleartext::probe(&common::way(), "127.0.0.1", gone, LIMIT).await;
     assert!(matches!(&unreached, Heard::Unreached(DialError::Connect { .. })), "{unreached:?}");
     assert!(unreached.words().starts_with("not reached: "), "{}", unreached.words());

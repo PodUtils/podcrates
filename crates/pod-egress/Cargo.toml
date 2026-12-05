@@ -110,7 +110,7 @@ chacha20poly1305 = { workspace = true, optional = true }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"], optional = true }
 
 [dev-dependencies]
-pod-testkit = { workspace = true }
+pod-testkit = { workspace = true, features = ["refused"] }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "rt-multi-thread", "macros", "test-util"] }
 # The way of the tests: TLS on ring.
 rustls = { workspace = true, features = ["ring"] }

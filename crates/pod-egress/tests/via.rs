@@ -245,7 +245,8 @@ async fn a_refusal_an_unreachable_target_and_another_name_fail_with_their_words(
         let forbids = proxy(alpn, Mode::Forbid).await;
         let e = open(&client(forbids.port, &root, Offer::Both, true, ProxyChoice::Direct), aim).await.err().unwrap();
         assert!(matches!(e, DialError::ProxyRefused { status: 403, .. }), "{e}");
-        let closed = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+        let (_held, closed) = pod_testkit::refused::refused();
+        let closed = closed.port();
         let carries = proxy(alpn, Mode::Carry).await;
         let e = open(&client(carries.port, &root, Offer::Both, true, ProxyChoice::Direct), closed).await.err().unwrap();
         assert!(matches!(e, DialError::ProxyRefused { status: 502, .. }), "{e}");
