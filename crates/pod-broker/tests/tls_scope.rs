@@ -71,10 +71,9 @@ async fn a_swap_holds_to_the_path_prefix_of_its_credential() {
 
 #[tokio::test]
 async fn a_swap_in_a_header_holds_to_the_names_of_its_credential() {
-    // No `headers`: only `authorization`.
     let far = TlsFar::new(echo());
     let (broker, _) = tls_broker(far.clone());
-    let ca = load_secret(&broker, &scoped(""));
+    let ca = load_secret(&broker, &scoped(r#","headers":["authorization"]"#));
     let mut tls = tls_to(&broker, 443, &ca).await;
     send(&mut tls, &get("/", &format!("X-Api-Key: {PH}\r\nCookie: t={PH}\r\n"))).await;
     assert!(!far.seen().contains(SECRET), "{}", far.seen());
@@ -88,6 +87,13 @@ async fn a_swap_in_a_header_holds_to_the_names_of_its_credential() {
     send(&mut tls, &get("/", &format!("Authorization: Bearer {PH}\r\nX-Other: {PH}\r\n"))).await;
     assert!(!far.seen().contains(SECRET), "{}", far.seen());
     send(&mut tls, &get("/", &format!("x-api-key: {PH}\r\n"))).await;
+    assert!(far.seen().contains(&format!("x-api-key: {SECRET}")), "{}", far.seen());
+    // No `headers`: each header that the broker passes, and never `host`.
+    let far = TlsFar::new(echo());
+    let (broker, _) = tls_broker(far.clone());
+    let ca = load_secret(&broker, &scoped(""));
+    let mut tls = tls_to(&broker, 443, &ca).await;
+    send(&mut tls, &get("/", &format!("X-Api-Key: {PH}\r\n"))).await;
     assert!(far.seen().contains(&format!("x-api-key: {SECRET}")), "{}", far.seen());
 }
 

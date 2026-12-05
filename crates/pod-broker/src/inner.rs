@@ -88,11 +88,14 @@ pub(crate) struct Outgoing {
 }
 
 impl Outgoing {
-    /// The swaps of a request to `authority` on the normal path `path`.
-    pub fn of(vault: &Vault, authority: &Authority, path: &str) -> Outgoing {
-        let headers = vault.headers().into_iter().map(|name| {
-            (name.to_string(), vault.outgoing(authority, path, Place::Header, Some(name)))
-        });
+    /// The swaps of `request` to `authority` on the normal path `path`.
+    pub fn of(vault: &Vault, authority: &Authority, request: &Request, path: &str) -> Outgoing {
+        let mut names: Vec<&str> = request.headers.iter().map(|(n, _)| n.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        let headers = names
+            .into_iter()
+            .map(|name| (name.to_string(), vault.outgoing(authority, path, Place::Header, Some(name))));
         Outgoing {
             headers: headers.filter(|(_, pairs)| !pairs.is_empty()).collect(),
             basic: vault.outgoing(authority, path, Place::Basic, None),

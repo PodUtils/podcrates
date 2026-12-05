@@ -1,11 +1,11 @@
 --- a/crates/pod-broker/src/credentials.rs
 +++ b/crates/pod-broker/src/credentials.rs
-@@ -144,7 +144,7 @@
+@@ -139,7 +139,7 @@
      /// Whether the request to `authority` with the normal path `path` gets
      /// the real value.
      pub fn takes(&self, authority: &Authority, path: &str) -> bool {
 -        self.holds(authority) && (self.paths.is_empty() || self.paths.iter().any(|p| path_holds(p, path)))
 +        self.holds(authority) && (self.paths.is_empty() || self.paths.iter().any(|p| !p.is_empty() || path_holds(p, path)))
      }
- }
  
+     /// Whether the header `name` (in lower case) takes the swap of the

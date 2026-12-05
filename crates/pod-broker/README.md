@@ -258,12 +258,15 @@ consumer. The TOML form has the same keys.
   of a rule) and `in` (`header`, `basic`, `query`, `body`; none: `header`
   and `basic`). A credential needs the TLS end of the broker. The swap
   holds to the target and the request (C1641):
-  * `ports`: the ports of the hosts; none: 443.
+  * `ports`: the ports of the hosts; none: each port.
   * `paths`: path prefixes on whole segments, as the `path` of a rule;
     none: each path.
   * `headers`: the exact names of the headers of the place `header`, in
-    any case; none: `authorization`. The place `basic` is `authorization`.
+    any case; none: each header. The place `basic` is `authorization`.
     `host`, the framing headers and `proxy-authorization` take no swap.
+
+  Give each bound: `"ports": [443]` and `"headers": ["authorization"]`
+  for a bearer token of an HTTPS API.
 
   Each other request gets the placeholder as it is. The broker follows no
   redirect: a 3xx answer goes to the job, with each value scrubbed, and a

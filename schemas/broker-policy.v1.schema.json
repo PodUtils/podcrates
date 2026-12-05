@@ -69,6 +69,22 @@
           ],
           "placeholder": "PODCRED_GITHUB_TOKEN_0001",
           "secret": "github"
+        },
+        {
+          "headers": [
+            "x-api-key"
+          ],
+          "hosts": [
+            "api.anthropic.com"
+          ],
+          "paths": [
+            "/v1"
+          ],
+          "placeholder": "PODCRED_ANTHROPIC_KEY_0001",
+          "ports": [
+            443
+          ],
+          "secret": "anthropic"
         }
       ],
       "mode": "open",
@@ -98,6 +114,14 @@
       "description": "One placeholder credential of a policy.",
       "type": "object",
       "properties": {
+        "headers": {
+          "description": "The exact names of the headers that take the swap of the place\n`header`, in any case; none: `authorization`. The place `basic` is\n`authorization` always.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$"
+          }
+        },
         "hosts": {
           "description": "The hosts that get the real value: a name, `*.NAME` or an address,\nas the host of an allow rule. Each other host gets the placeholder.",
           "type": "array",
@@ -115,10 +139,28 @@
             "$ref": "#/$defs/Place"
           }
         },
+        "paths": {
+          "description": "The path prefixes that get the real value, on whole segments, as the\npath of an allow rule; none: each path.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/[^?#\\\\]*$"
+          }
+        },
         "placeholder": {
           "description": "The text that the job holds: 16 to 256 of `A-Z a-z 0-9 _ . -`.",
           "type": "string",
           "pattern": "^[A-Za-z0-9_.-]{16,256}$"
+        },
+        "ports": {
+          "description": "The ports of the hosts that get the real value; none: 443.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 1
+          }
         },
         "secret": {
           "description": "The name of the secret whose value the host gives at the load: 1 to\n128 of `A-Z a-z 0-9 . _ : -`.",

@@ -236,7 +236,7 @@ impl TlsEnd {
                     return Ok(());
                 }
             };
-            let out = Outgoing::of(vault, tunnel.authority, &inner.path);
+            let out = Outgoing::of(vault, tunnel.authority, &request, &inner.path);
             let (head, swaps, basic_back) = request_head(&request, &inner, &out);
             tunnel.report.swaps.fetch_add(swaps, Ordering::Relaxed);
             let head = Zeroizing::new(head);

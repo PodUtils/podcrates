@@ -86,22 +86,13 @@ impl Vault {
         let held = self.swaps.iter().filter(|s| {
             s.checked.takes(authority, path)
                 && s.checked.places.contains(&place)
-                && header.is_none_or(|h| s.checked.headers.iter().any(|n| n == h))
+                && header.is_none_or(|h| s.checked.takes_header(h))
         });
         held.map(|s| {
             let value = if place == Place::Query { percent(&s.value) } else { s.value.to_string() };
             (s.checked.placeholder.as_bytes().to_vec(), value.into_bytes())
         })
         .collect()
-    }
-
-    /// The names of the headers of each credential that takes `header`, in
-    /// lower case.
-    pub(crate) fn headers(&self) -> Vec<&str> {
-        let mut names: Vec<&str> = self.swaps.iter().flat_map(|s| s.checked.headers.iter().map(String::as_str)).collect();
-        names.sort_unstable();
-        names.dedup();
-        names
     }
 
     /// Each form of each value that an answer can hold, and the form of its
@@ -159,7 +150,7 @@ mod tests {
         assert_eq!(text(&vault.outgoing(&host, "/", Place::Query, None)), [(ph, pct)]);
         assert!(vault.outgoing(&host, "/", Place::Header, Some("authorization")).is_empty());
         assert!(vault.outgoing(&at("b.example", 443), "/", Place::Query, None).is_empty());
-        assert!(vault.outgoing(&at("a.example", 8443), "/", Place::Query, None).is_empty());
+        assert_eq!(vault.outgoing(&at("a.example", 8443), "/", Place::Query, None).len(), 1);
         assert!(!format!("{vault:?}").contains(value));
     }
 }
