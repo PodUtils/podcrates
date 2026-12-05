@@ -47,6 +47,12 @@ ALLOWED = {
                            "a consumer turns it on in [dev-dependencies] only, and no binary carries schemars",
     ("pod-broker", "schema"): "the JsonSchema of the policy, for the tests that generate broker-policy.v1 and log.v1; "
                             "no binary carries schemars",
+    ("pod-services", "schema"): "json::schema, the JSON Schema of the set of services, for the tests of a consumer "
+                                "that validate a set; no binary carries schemars",
+    ("pod-link", "irc-standin"): "the stand-in IRC server of the tests of this crate and of a consumer; "
+                                 "a consumer turns it on in [dev-dependencies] only, and no binary carries it",
+    ("pod-link", "syncthing-standin"): "the stand-in Syncthing relay of the tests of this crate and of a consumer; "
+                                       "a consumer turns it on in [dev-dependencies] only, and no binary carries it",
     ("pod-hostprobe", "schema"): "report::schema, the JSON Schema of the report, for the tests of a consumer "
                                  "that validate a report; no binary carries schemars",
     ("pod-testkit", "screen"): "a crate of tests; it is not in a released binary",

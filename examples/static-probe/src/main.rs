@@ -85,8 +85,9 @@ fn main() {
         ),
         format!("pod-proxy blocking: {blocking_proxy}"),
         format!(
-            "pod-services: {} services, the first DoH resolver {doh}, an empty overlay refused at {empty}",
-            services.iter().count()
+            "pod-services: {} services, the first DoH resolver {doh}, an empty overlay refused at {empty}, {} bytes of JSON",
+            services.iter().count(),
+            pod_services::json::document(services.iter()).to_string().len()
         ),
         format!(
             "pod-dns: {}, {} resolvers, the first {first}",
