@@ -36,7 +36,8 @@ fn the_id_names_the_version_of_the_set() {
 
 #[test]
 fn each_set_of_the_built_in_services_passes_the_schema() {
-    for set in [document(crate::all()), document(crate::of_party(Party::Own)), document(crate::of_party(Party::Third))] {
+    for set in [document(crate::all()), document(crate::of_party(Party::Own)), document(crate::of_party(Party::Third))]
+    {
         assert!(valid(&set), "{set:#}");
     }
     assert!(valid(&document([])));
