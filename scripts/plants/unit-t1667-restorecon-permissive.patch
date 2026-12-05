@@ -1,0 +1,13 @@
+diff --git a/crates/pod-unit/src/install_system.rs b/crates/pod-unit/src/install_system.rs
+index fb735682..8a8950a7 100644
+--- a/crates/pod-unit/src/install_system.rs
++++ b/crates/pod-unit/src/install_system.rs
+@@ -256,7 +256,7 @@ pub(crate) fn this_file_meta(path: &Path) -> std::io::Result<FileMeta> {
+ 
+ /// [`crate::install::restorecon`].
+ pub(crate) fn restorecon(host: &dyn Host, paths: &[&Path]) -> Result<Vec<String>, Failure> {
+-    if paths.is_empty() || !host.selinux_enforcing() {
++    if paths.is_empty() {
+         return Ok(Vec::new());
+     }
+     let mut args = vec!["-R".to_string(), "-F".to_string(), "--".to_string()];

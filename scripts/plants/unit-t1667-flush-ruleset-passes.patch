@@ -1,0 +1,13 @@
+diff --git a/crates/pod-unit/src/nftables.rs b/crates/pod-unit/src/nftables.rs
+index 233e1dea..f6b24711 100644
+--- a/crates/pod-unit/src/nftables.rs
++++ b/crates/pod-unit/src/nftables.rs
+@@ -117,7 +117,7 @@ impl Nftables {
+ pub fn rules_ok(text: &str) -> Result<(), Failure> {
+     for (n, line) in text.lines().enumerate() {
+         let code = line.split('#').next().unwrap_or_default();
+-        for command in code.split(';') {
++        for command in code.split(';').take(1) {
+             let words: Vec<&str> = command.split_whitespace().collect();
+             if words.windows(2).any(|w| w == ["flush", "ruleset"]) {
+                 return Err(usage(format!(

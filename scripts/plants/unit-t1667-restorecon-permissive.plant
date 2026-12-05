@@ -1,0 +1,6 @@
+# pod-unit: restorecon runs on a host where SELinux does not enforce (T-1667, GitHub #277). The test must fail.
+ENTRY=T-1667
+GROUP=unit
+EXPECT='test restorecon_relabels_only_where_selinux_enforces \.\.\. FAILED'
+RUN='cargo test -p pod-unit --all-features --test install_system -- restorecon_relabels_only_where_selinux_enforces'
+LIMIT=900

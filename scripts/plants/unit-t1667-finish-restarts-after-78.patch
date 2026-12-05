@@ -1,0 +1,13 @@
+diff --git a/crates/pod-unit/src/svdir.rs b/crates/pod-unit/src/svdir.rs
+index 350adb88..a558c805 100644
+--- a/crates/pod-unit/src/svdir.rs
++++ b/crates/pod-unit/src/svdir.rs
+@@ -103,7 +103,7 @@ pub(crate) fn finish_script(unit: &Unit, code_note: &str, stop: &str) -> String
+     if !unit.restart.always {
+         codes.push("0".to_string());
+     }
+-    codes.extend(unit.restart.prevent.iter().map(u8::to_string));
++    codes.extend(unit.restart.prevent.iter().filter(|c| **c != 78).map(u8::to_string));
+     if !codes.is_empty() {
+         out.push(format!("# {code_note}"));
+         if !unit.restart.prevent.is_empty() {
