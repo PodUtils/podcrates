@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1346 entries: 194 open, 34 partial, 10 blocked, 1108 done.**
+**1346 entries: 193 open, 34 partial, 10 blocked, 1109 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 10 | 12 | 1 | 303 | 326 |
-| P2 | 85 | 10 | 6 | 588 | 689 |
+| P2 | 84 | 10 | 6 | 589 | 689 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 194 | 34 | 10 | 1108 | 1346 |
+| **All** | 193 | 34 | 10 | 1109 | 1346 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1392,4 +1392,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2760](services.md) | P3 | S | M5 | feature | open | `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint |
 | [T-2761](podvm.md) | P1 | S | M6 | defect | done | `ci` and `plants.yml` are red at `01d026c0`: a join and the payload of the user-namespace rung under a PID namespace say "setns(pidfd, CLONE_NEWNS) (EPERM)" on the runner |
 | [T-2762](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: a join finds the payload of a PID namespace by its pid 2, which a refused write of `ns_last_pid` makes false |
-| [T-2763](podvm.md) | P2 | S | M6 | feature | open | `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775) |
+| [T-2763](podvm.md) | P2 | S | M6 | feature | done | `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775) |
