@@ -160,7 +160,7 @@ pub fn service_token(
 
 /// The value of one part: its variable's, else its file's, cut.
 fn part(given: &Given, file_name: &str) -> Result<Zeroizing<String>, AccessError> {
-    if let Some(value) = given.value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+    if let Some(value) = given.value.as_deref().map(|v| v.trim()).filter(|v| !v.is_empty()) {
         return Ok(Zeroizing::new(value.to_string()));
     }
     let path = given.file.as_deref().unwrap_or(std::path::Path::new(""));

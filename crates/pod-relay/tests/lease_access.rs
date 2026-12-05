@@ -149,5 +149,5 @@ async fn a_host_not_named_gets_no_header_and_the_gate_names_the_variables() {
     let OpenError::Connect { error, .. } = failure.last() else { panic!("{failure:?}") };
     let said = access::refusal(&Names::podssh(), None, "127.0.0.1", error).expect("the gate's");
     assert_eq!(said.class, pod_core::Class::Refused);
-    assert!(said.text.contains("PODSSH_CF_ACCESS_CLIENT_SECRET_FILE"), "{said}");
+    assert!(said.text().contains("PODSSH_CF_ACCESS_CLIENT_SECRET_FILE"), "{said}");
 }

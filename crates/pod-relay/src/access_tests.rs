@@ -107,16 +107,16 @@ fn a_refusal_of_the_gate_is_refused_and_names_the_variables() {
     let refused = |status, body: &str| ConnectError::Refused { status, body: body.into() };
     let sent = refusal(&names, Some(&token), "relay.test", &refused(403, "Forbidden")).expect("the gate's");
     assert_eq!((sent.stage, sent.class), (Stage::WebSocket, Class::Refused));
-    assert!(sent.text.contains("PODSSH_CF_ACCESS_CLIENT_SECRET (or PODSSH_CF_ACCESS_CLIENT_SECRET_FILE)"), "{}", sent);
+    assert!(sent.text().contains("PODSSH_CF_ACCESS_CLIENT_SECRET (or PODSSH_CF_ACCESS_CLIENT_SECRET_FILE)"), "{}", sent);
     let gate = refused(302, "Found: https://team.cloudflareaccess.com/cdn-cgi/access/login/relay.test");
     let unsent = refusal(&names, Some(&token), "other.test", &gate).expect("the gate's");
     assert_eq!(unsent.class, Class::Refused);
-    assert!(unsent.text.contains("PODSSH_CF_ACCESS_CLIENT_ID") && unsent.text.contains("--access-host"), "{unsent}");
+    assert!(unsent.text().contains("PODSSH_CF_ACCESS_CLIENT_ID") && unsent.text().contains("--access-host"), "{unsent}");
     assert!(refusal(&names, None, "other.test", &gate).is_some(), "no token at all");
     assert!(refusal(&names, None, "relay.test", &refused(403, "reverse: forbidden")).is_none());
     assert!(refusal(&names, Some(&token), "relay.test", &refused(502, "relay: cannot reach")).is_none());
     assert!(refusal(&names, Some(&token), "relay.test", &ConnectError::Tls("reset".into())).is_none());
-    for shown in [sent.text.clone(), unsent.text, format!("{token:?}")] {
+    for shown in [sent.text().to_string(), unsent.text().to_string(), format!("{token:?}")] {
         assert!(!shown.contains(SECRET) && !shown.contains(ID), "{shown}");
     }
 }
