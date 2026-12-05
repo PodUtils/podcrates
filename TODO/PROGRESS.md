@@ -87,8 +87,7 @@ T-1504). Then the
 asks of podrunner (COORD-134, #225): each new ask of podrunner; then the
 entries that a need of githome or cfb names for their CI: T-106 (partial;
 cfb's A-X-18 waits for cfb's answer on #223, call C792). Then cfb's asks
-that podssh takes (call C782, PodUtils/podssh#316): T-110, T-111,
-T-117. Then COORD-161 `(to all)`: the test machines for the sibling projects
+that podssh takes (call C782, PodUtils/podssh#316): T-110 and T-111. Then COORD-161 `(to all)`: the test machines for the sibling projects
 (done on `main`). Then
 T-1696 (`cargo todo archive`, the ruling "Record archive").
 Then the owner's proposals (the ruling "Q26: the proposals #275 to
