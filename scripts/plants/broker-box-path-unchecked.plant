@@ -1,0 +1,6 @@
+# box-add takes a socket path of more than 100 bytes (T-1665).
+ENTRY=T-1665
+GROUP=control
+EXPECT='a_bad_id_a_long_path_and_a_secret_in_the_params_are_refused'
+RUN='cargo test -p pod-broker --all-features --test boxes a_bad_id_a_long_path_and_a_secret_in_the_params_are_refused'
+LIMIT=1800
