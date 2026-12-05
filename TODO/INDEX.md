@@ -1178,7 +1178,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1661](services.md) | P2 | S | M5 | measurement | done | `services.yml`: four services gave no answer or a 503 (openwebtorrent-tracker, litterbox, quad9-doh, node-xhttp-193-160-208-240) |
 | [T-1662](fleet.md) | P2 | L | M8 | feature | open | `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275) |
 | [T-1663](fleet.md) | P2 | L | M8 | feature | open | `pod-sysinfo`: the census of the OS, the hardware, the disks, cgroup `memory.low` and the listeners, in Rust alone (GitHub #275) |
-| [T-1664](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
+| [T-1664](fleet.md) | P2 | M | M8 | feature | done | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
 | [T-1665](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
 | [T-1666](fleet.md) | P2 | L | M8 | feature | open | An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276) |
 | [T-1667](fleet.md) | P2 | M | M8 | feature | open | `pod-unit`: OpenRC, runit and s6 services; systemd `.mount`, `.swap` and drop-ins; an nftables unit with no cycle; an fstab block; a `restorecon` hook (GitHub #277) |
@@ -1391,3 +1391,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2411](upkeep.md) | P1 | S | M5 | defect | blocked | No run of GitHub Actions starts after 2026-12-04 15:19 UTC: the pushes and the schedules of `main` have no run (GitHub #298) |
 | [T-2760](services.md) | P3 | S | M5 | feature | open | `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint |
 | [T-2761](podvm.md) | P1 | S | M6 | defect | open | `ci` and `plants.yml` are red at `01d026c0`: a join and the payload of the user-namespace rung under a PID namespace say "setns(pidfd, CLONE_NEWNS) (EPERM)" on the runner |
+| [T-2980](fleet.md) | P2 | S | M8 | feature | open | `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`) |

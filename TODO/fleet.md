@@ -10739,7 +10739,7 @@ cargo todo check
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10779,6 +10779,85 @@ the secret; a secret split across two chunks of 4 bytes is scrubbed;
 
 ```sh
 cargo test -p pod-broker --all-features
+```
+
+## Done
+
+2026-12-04, commits `ae22df27` to `1e149d96` (calls C1640 to C1642). Each rule of GitHub #276, part 1,
+read against `crates/pod-broker/src`, with a test for each rule of the acceptance:
+
+- One name across the CONNECT, the SNI and the `Host` (fixed): a mismatch gets 403, not 421, on the
+  CONNECT, on a plain request and inside a tunnel of the TLS end; a CONNECT of a name with no SNI gets
+  403 (C1640). Tests: `answers.rs::a_host_that_differs_from_the_target_gets_403`,
+  `tls_swap.rs::a_host_or_an_sni_that_is_not_the_connect_target_gets_403`,
+  `tls_end::tests::the_sni_must_name_the_connect_target`.
+- The bounds of a swap (new): the optional keys `ports`, `paths` and `headers` of a credential of
+  `broker-policy.v1` (rows `next` of `schemas/CHANGES.md`); a key that is not given keeps the meaning of
+  v1; `host`, the framing headers and `proxy-authorization` take no swap (C1641). The narrow defaults
+  wait for `broker-policy.v2` (T-2980). Tests: `tls_scope.rs::a_swap_holds_to_the_port_of_its_credential`,
+  `a_swap_holds_to_the_path_prefix_of_its_credential`,
+  `a_swap_in_a_header_holds_to_the_names_of_its_credential`,
+  `credentials::tests::a_credential_with_no_headers_takes_each_header_but_the_ones_of_the_broker`.
+- No redirect, the pinned resolve, the denies of an IPv4 address inside an IPv6 address, the removal of
+  `Accept-Encoding` and the streamed scrub were there (C1642). Tests:
+  `tls_scope.rs::a_redirect_of_a_host_of_a_credential_never_carries_the_value_on`,
+  `resolve_once.rs::an_ipv4_address_inside_an_ipv6_answer_is_checked_before_the_dial`
+  (`::ffff:127.0.0.1`, `64:ff9b::a9fe:a9fe`),
+  `tls_scope.rs::a_value_split_over_answer_chunks_of_4_bytes_is_scrubbed`,
+  `replace::tests::a_text_over_pieces_of_4_bytes_is_found_and_the_carry_stays_under_its_length`.
+- The selective TLS end was there: it reads a tunnel only to a host and a port of a credential, or of a
+  rule with a path.
+- Plants: `broker-tls-no-sni-served`, `broker-swap-any-port`, `broker-swap-any-path`,
+  `broker-swap-any-header`; `broker-tls-sni-not-checked`, `broker-tls-swap-for-any-host` and
+  `broker-tls-answer-not-scrubbed` follow the code. `pod_core::http1::is_tchar` is public, and `pod-ws`
+  takes it in place of its copy.
+
+`cargo test -p pod-broker --all-features`: 131 passed. `cargo clippy -p pod-broker -p pod-core -p pod-ws
+--all-targets --all-features -- -D warnings`: clean.
+
+The hand-off line for podrunner (draft): "pod-broker: a mismatch of the CONNECT target, the SNI and the
+`Host` gets 403 (was 421), and a CONNECT of a name needs an SNI; a credential takes the optional keys
+`ports`, `paths` and `headers` to hold its swap (give `"ports": [443]` and `"headers": ["authorization"]`
+for a bearer token); with no `headers`, the swap skips `host` and the framing headers (C1640, C1641)."
+
+# T-2980: `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`)
+
+**Source:** T-1664 (GitHub #276, the owner, 2026-11-28), call C1641.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-1664 gave a credential the bounds `ports`, `paths` and `headers`. A
+credential with no `ports` takes each port, and with no `headers` each
+header: the meaning of `broker-policy.v1`. The owner's proposal holds each
+swap to `(host, port, path_prefix, exact_header_name)`, so a policy that
+names no bound gets a wide swap. The narrow defaults (443, `authorization`)
+change the meaning of a credential of v1: the ruling "Schema ids" needs a
+new id and a COORD issue `(to all)`.
+
+## Premise
+
+- Read: `crates/pod-broker/src/credentials.rs`, `schemas/CHANGES.md`, the
+  ruling "Schema ids".
+- Not read: the policies of podrunner (githome G-35) and their bounds.
+
+## Approach
+
+1. Ask podrunner by a COORD issue which ports and headers its credentials
+   use.
+2. Write `broker-policy.v2` (`schema` 2) with the defaults 443 and
+   `authorization`, a row `new` of `schemas/CHANGES.md`, and the COORD issue
+   `(to all)`; `pod-job` takes the new id in an offer.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features
+python3 -I scripts/check-schemas.py
 ```
 
 # T-1665: `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276)
