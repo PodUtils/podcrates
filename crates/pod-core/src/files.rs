@@ -37,7 +37,7 @@ pub use dirs::{App, Chosen, Passed, Places, candidate_dirs_from, chosen_from, pl
 pub use own::{Others, create_file_in_first, create_private, read_own, read_own_bytes};
 #[cfg(unix)]
 pub use owner::{Host, entry_home, make_dirs as make_dirs_with, passwd_home};
-pub use public::{read_public, read_public_text};
+pub use public::{open_public, read_public, read_public_text, read_up_to};
 pub use replace::{Commit, Failed, Mode, Replace, Step, replace, replace_private};
 pub use secret::read_secret;
 #[cfg(unix)]

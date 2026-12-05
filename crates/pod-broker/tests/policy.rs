@@ -149,6 +149,20 @@ fn a_policy_file_is_toml_by_its_name_or_else_json() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A FIFO with no writer at the path of a policy file is refused at once,
+/// not waited on.
+#[cfg(unix)]
+#[test]
+fn a_fifo_at_the_policy_s_path_is_refused_at_once() {
+    let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-broker-policy-fifo").unwrap();
+    let fifo = dir.join("p.json");
+    pod_testkit::fifo::make(&fifo);
+    let at = fifo.clone();
+    let err = pod_testkit::fifo::within(&fifo, move || Policy::read(&at).map(drop).map_err(|e| e.chain())).unwrap_err();
+    assert!(err.contains("not a regular file"), "{err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// The JSON Schema of `schemas/` agrees with the reader: each example is a
 /// policy, the modes are the same, and each key of a rule is a field.
 #[test]

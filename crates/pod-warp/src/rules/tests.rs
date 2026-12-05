@@ -199,3 +199,21 @@ fn a_tcp_rule_of_a_name_and_of_an_ipv6_address() {
     }
     assert_eq!(t.rules[0].matcher_text(), "tcp:DB.Example.:5432");
 }
+
+/// A FIFO with no writer at the path of a rules file or of a prefix file is
+/// refused at once, not waited on.
+#[cfg(unix)]
+#[test]
+fn a_fifo_at_a_rules_file_or_a_prefix_file_is_refused_at_once() {
+    let dir = crate::test_dir("rules-fifo");
+    let fifo = dir.join("rules");
+    pod_testkit::fifo::make(&fifo);
+    let at = fifo.clone();
+    let err = pod_testkit::fifo::within(&fifo, move || load_file(&at).map(drop).map_err(|e| e.chain())).unwrap_err();
+    assert!(err.contains("not a regular file"), "{err}");
+    let at = fifo.clone();
+    let err = pod_testkit::fifo::within(&fifo, move || matcher::load_nets(&at).map(drop).map_err(|e| e.chain()))
+        .unwrap_err();
+    assert!(err.contains("not a regular file"), "{err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

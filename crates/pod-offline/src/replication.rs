@@ -26,6 +26,8 @@ use crate::hex;
 pub const SESSION: &str = "session:";
 /// The namespace of the registry of peers.
 pub const PEER: &str = "peer:";
+/// The most bytes of a log that [`Replica::load`] reads.
+pub const MAX_LOG: u64 = 64 << 20;
 
 /// The counts of one key, by the key of each actor.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -243,7 +245,8 @@ impl Replica {
     /// Read a log into a replica of `identity`.
     pub fn load(path: impl AsRef<Path>, identity: &Identity) -> Result<Replica, Error> {
         let path = path.as_ref();
-        let text = std::fs::read_to_string(path).map_err(|e| Error::file(path, e))?;
+        // One open with no wait: a FIFO at the path is refused, not waited on.
+        let text = pod_core::files::read_public_text(path, MAX_LOG).map_err(|e| Error::file(path, e))?;
         let mut replica = Replica::new(identity);
         let records: Vec<Record> =
             text.lines().filter(|line| !line.is_empty()).map(Record::decode).collect::<Result<_, _>>()?;
@@ -308,6 +311,23 @@ mod tests {
 
     fn seed(n: u8) -> Identity {
         Identity::from_seed(&[n; 32])
+    }
+
+    /// A FIFO with no writer at the path of a log is refused at once, not
+    /// waited on.
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_at_the_log_s_path_is_refused_at_once() {
+        let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-offline-log-fifo").unwrap();
+        let fifo = dir.join("replica.log");
+        pod_testkit::fifo::make(&fifo);
+        let at = fifo.clone();
+        let err = pod_testkit::fifo::within(&fifo, move || {
+            Replica::load(&at, &seed(1)).map(drop).map_err(|e| e.to_string())
+        });
+        let err = err.unwrap_err();
+        assert!(err.contains("not a regular file"), "{err}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

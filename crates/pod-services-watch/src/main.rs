@@ -93,14 +93,29 @@ fn options() -> Result<Options, String> {
     Ok(out)
 }
 
+/// The most bytes of the list of `--no-answer-was`.
+const MOST_STATE: u64 = 1 << 20;
+
+/// The most bytes of a service file of `--file`.
+const MOST_SERVICE_FILE: u64 = 4 << 20;
+
 /// The state of the last scheduled run from `path`: a missing file is no
 /// state, so each watch with no answer is a first one.
 fn last_state(path: &str) -> Result<State, String> {
-    match std::fs::read_to_string(path) {
+    // One open with no wait: a FIFO at the path is refused, not waited on.
+    match pod_core::files::read_public_text(std::path::Path::new(path), MOST_STATE) {
         Ok(text) => Ok(State::parse(&text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
         Err(e) => Err(format!("pod-services-watch: {path}: {e}")),
     }
+}
+
+/// Lay the service file `path` over `services`.
+fn lay(services: &mut Catalog, path: &str) -> Result<(), String> {
+    // One open with no wait: a FIFO at the path is refused, not waited on.
+    let text = pod_core::files::read_public_text(std::path::Path::new(path), MOST_SERVICE_FILE)
+        .map_err(|e| e.to_string())?;
+    services.lay(path, &text).map_err(|e| e.to_string())
 }
 
 /// The day of the run, in UTC.
@@ -127,10 +142,7 @@ fn main() -> ExitCode {
     };
     let mut services = Catalog::new();
     for path in &options.files {
-        let laid = std::fs::read_to_string(path)
-            .map_err(|e| e.to_string())
-            .and_then(|t| services.lay(path, &t).map_err(|e| e.to_string()));
-        if let Err(why) = laid {
+        if let Err(why) = lay(&mut services, path) {
             eprintln!("pod-services-watch: {path}: {why}");
             return ExitCode::from(2);
         }
@@ -217,4 +229,26 @@ fn main() -> ExitCode {
          network: {network}"
     );
     if found > 0 { ExitCode::from(1) } else { ExitCode::SUCCESS }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// A FIFO with no writer at the path of `--no-answer-was` or of
+    /// `--file` is refused at once, not waited on.
+    #[test]
+    fn a_fifo_at_a_file_of_the_command_line_is_refused_at_once() {
+        let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-services-watch-fifo").unwrap();
+        let fifo = dir.join("no-answer.txt");
+        pod_testkit::fifo::make(&fifo);
+        let at = fifo.to_str().unwrap().to_string();
+        let err = pod_testkit::fifo::within(&fifo, move || last_state(&at).map(drop)).unwrap_err();
+        assert!(err.contains("not a regular file"), "{err}");
+        let at = fifo.to_str().unwrap().to_string();
+        let err = pod_testkit::fifo::within(&fifo, move || lay(&mut Catalog::new(), &at)).unwrap_err();
+        assert!(err.contains("not a regular file"), "{err}");
+        assert!(last_state(dir.join("none").to_str().unwrap()).is_ok(), "a missing file is no state");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

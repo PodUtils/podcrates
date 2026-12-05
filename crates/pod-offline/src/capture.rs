@@ -25,6 +25,8 @@ use crate::hex;
 pub const HEADER: &str = "pod-offline capture 1";
 /// The bytes that replace a secret.
 pub const MARKER: &[u8] = b"<redacted>";
+/// The most bytes of a capture file that [`records`] and [`merge`] read.
+pub const MAX_FILE: u64 = 256 << 20;
 
 /// The side of the link that gave the bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,7 +156,8 @@ pub fn merge(paths: &[PathBuf], out: impl Into<PathBuf>, secrets: Vec<Vec<u8>>) 
 }
 
 fn read(path: &Path, source: usize) -> Result<Vec<Record>, Error> {
-    let text = std::fs::read_to_string(path).map_err(|e| Error::file(path, e))?;
+    // One open with no wait: a FIFO at the path is refused, not waited on.
+    let text = pod_core::files::read_public_text(path, MAX_FILE).map_err(|e| Error::file(path, e))?;
     let mut lines = text.lines();
     if lines.next() != Some(HEADER) {
         return Err(Error::Capture { why: format!("{}: no line {HEADER:?}", path.display()) });
@@ -190,6 +193,21 @@ fn read(path: &Path, source: usize) -> Result<Vec<Record>, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A FIFO with no writer at the path of a capture file is refused at
+    /// once, not waited on.
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_at_a_capture_file_is_refused_at_once() {
+        let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-offline-capture-fifo").unwrap();
+        let fifo = dir.join("link.capture");
+        pod_testkit::fifo::make(&fifo);
+        let at = fifo.clone();
+        let err = pod_testkit::fifo::within(&fifo, move || records(&at).map(drop).map_err(|e| e.to_string()));
+        let err = err.unwrap_err();
+        assert!(err.contains("not a regular file"), "{err}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn a_secret_goes_and_the_marker_stays() {

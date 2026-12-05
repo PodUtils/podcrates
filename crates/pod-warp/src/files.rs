@@ -52,7 +52,7 @@ fn read_failure(path: &Path, e: std::io::Error) -> Failure {
     Failure::caused(Stage::Warp, Class::of_io(e.kind()), text, e)
 }
 
-fn directory(path: &Path) -> Failure {
+pub(crate) fn directory(path: &Path) -> Failure {
     let text = format!("{} is a directory; give the identity file", path.display());
     Failure::new(Stage::Warp, Class::Usage, text)
 }
@@ -63,11 +63,30 @@ fn directory(path: &Path) -> Failure {
 /// (PodUtils/podnet#800): no registration follows it.
 #[cfg(unix)]
 pub(crate) fn check_private_as(path: &Path, uid: u32, foreign: Foreign) -> Result<bool, Failure> {
-    use std::os::unix::fs::MetadataExt;
     let meta = std::fs::metadata(path).map_err(|e| read_failure(path, e))?;
     if meta.is_dir() {
         return Err(directory(path));
     }
+    check_meta_as(path, &meta, uid, foreign)
+}
+
+/// [`check_private`] of a file that is open already, from its metadata:
+/// the check and the read are of one file.
+pub(crate) fn check_open(path: &Path, meta: &std::fs::Metadata, foreign: Foreign) -> Result<bool, Failure> {
+    #[cfg(unix)]
+    {
+        check_meta_as(path, meta, this_uid(), foreign)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (path, meta, foreign);
+        Ok(false)
+    }
+}
+
+#[cfg(unix)]
+fn check_meta_as(path: &Path, meta: &std::fs::Metadata, uid: u32, foreign: Foreign) -> Result<bool, Failure> {
+    use std::os::unix::fs::MetadataExt;
     let other = meta.uid() != uid;
     if other && foreign == Foreign::Refuse {
         let text = format!(

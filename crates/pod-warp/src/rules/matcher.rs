@@ -186,10 +186,15 @@ impl std::fmt::Display for Net {
 /// The most prefixes of one file.
 pub const MAX_NETS: usize = 1_000_000;
 
+/// The most bytes of a prefix file: [`MAX_NETS`] lines of an IPv6 prefix
+/// with a comment.
+pub const MAX_NETS_FILE: u64 = 64 << 20;
+
 /// The prefixes of a file: one on each line; a blank line, and the text
 /// after `#`, are ignored. A bad line is a failure with its number.
 pub fn load_nets(path: &std::path::Path) -> Result<Vec<Net>, Failure> {
-    let text = std::fs::read_to_string(path).map_err(|e| {
+    // One open with no wait: a FIFO at the path is refused, not waited on.
+    let text = pod_core::files::read_public_text(path, MAX_NETS_FILE).map_err(|e| {
         let text = format!("reading the prefix file {}", path.display());
         Failure::caused(Stage::Warp, Class::Usage, text, e)
     })?;

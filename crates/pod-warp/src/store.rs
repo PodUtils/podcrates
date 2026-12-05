@@ -99,17 +99,28 @@ pub fn save(path: &Path, device: &Device, identity: &Identity) -> Result<(), Fai
     write(path, device, identity, None)
 }
 
+/// The most bytes of an identity file: a device and two PEM blocks.
+const MAX_IDENTITY: u64 = 64 * 1024;
+
 /// Read a record: the device, the identity, the state, and whether the
 /// file is of another user.
 fn read(file: &IdentityFile) -> Result<(Stored, Option<String>), Failure> {
     let path = &file.path;
-    let foreign = files::check_private(path, file.foreign)?;
-    let text = std::fs::read_to_string(path).map_err(|e| {
+    let failure = |e: std::io::Error| {
         let text = format!("reading the WARP identity from {}", path.display());
         Failure::caused(Stage::Warp, Class::of_io(e.kind()), text, e)
+    };
+    // One open with no wait: a FIFO at the path is refused, not waited on,
+    // and the owner and the mode are of the file that is read.
+    let (open, meta) = pod_core::files::open_public(path).map_err(|e| match path.is_dir() {
+        true => files::directory(path),
+        false => failure(e),
     })?;
-    let text = zeroize::Zeroizing::new(text);
-    let Read { device, cert_pem, key_pem, state } = serde_json::from_str(&text)
+    let foreign = files::check_open(path, &meta, file.foreign)?;
+    let bytes = zeroize::Zeroizing::new(pod_core::files::read_up_to(&open, &meta, MAX_IDENTITY).map_err(failure)?);
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|_| config(format!("the WARP identity in {} is not text (UTF-8)", path.display())))?;
+    let Read { device, cert_pem, key_pem, state } = serde_json::from_str(text)
         .map_err(|e| config(format!("the WARP identity in {} does not parse: {e}", path.display())))?;
     let key_pem = zeroize::Zeroizing::new(key_pem);
     if let Some(state) = state.as_deref().filter(|s| *s != CREATED) {
@@ -244,4 +255,25 @@ async fn finish(
     }
     save(path, &enrolled, &identity)?;
     Ok(Stored { device: enrolled, identity, foreign: false })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// A FIFO with no writer at the path of an identity is refused at once,
+    /// not waited on; a directory keeps its own words.
+    #[test]
+    fn a_fifo_at_the_identity_s_path_is_refused_at_once() {
+        let dir = crate::test_dir("store-fifo");
+        let fifo = dir.join("warp.json");
+        pod_testkit::fifo::make(&fifo);
+        let file = IdentityFile::new(&fifo);
+        let err = pod_testkit::fifo::within(&fifo, move || load(&file).map(drop).map_err(|e| e.chain())).unwrap_err();
+        assert!(err.contains("not a regular file"), "{err}");
+        let err = load(&IdentityFile::new(&dir)).err().unwrap();
+        assert_eq!(err.class, Class::Usage);
+        assert!(err.to_string().contains("is a directory"), "{err}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
