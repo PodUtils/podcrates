@@ -85,7 +85,7 @@ impl TunnelEnd for TlsEnd {
         Box::pin(async move {
             let paths = tunnel.rule == PATH_NEEDS_TLS_END;
             match tunnel.vault {
-                Some(vault) if paths || vault.names(&tunnel.authority.host) => {
+                Some(vault) if paths || vault.names(tunnel.authority) => {
                     match first_speaker(client, upstream).await? {
                         First::Tls(client, upstream) => self.end(&tunnel, vault, client, upstream).await,
                         // Not TLS (SSH to a host of a credential): no swap. A
@@ -212,8 +212,7 @@ impl TlsEnd {
                     return Err(f);
                 }
             };
-        let out = Outgoing::of(vault, tunnel.authority);
-        let scrub = if out.scrub { vault.scrub() } else { Pairs::new() };
+        let scrub = if vault.has_secrets() { vault.scrub() } else { Pairs::new() };
         let mut ends = Ends { client: Prefixed::new(Vec::new(), client), upstream, up_buf: Vec::new() };
         loop {
             let read =
@@ -237,6 +236,7 @@ impl TlsEnd {
                     return Ok(());
                 }
             };
+            let out = Outgoing::of(vault, tunnel.authority, &inner.path);
             let (head, swaps, basic_back) = request_head(&request, &inner, &out);
             tunnel.report.swaps.fetch_add(swaps, Ordering::Relaxed);
             let head = Zeroizing::new(head);

@@ -72,11 +72,13 @@ pub fn read(head: &[u8], authority: &Authority, policy: &Compiled) -> Result<(Re
     Ok((request, inner))
 }
 
-/// The pairs of a swap for one host: each placeholder and its value, by
-/// place. All empty for a host that no credential names.
+/// The pairs of a swap for one request: each placeholder and its value, by
+/// place, and in a header by the name of the header. All empty for a
+/// target or a path that no credential names.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Outgoing {
-    pub header: Pairs,
+    /// By the name of the header, in lower case.
+    pub headers: Vec<(String, Pairs)>,
     pub basic: Pairs,
     pub query: Pairs,
     pub body: Pairs,
@@ -86,15 +88,23 @@ pub(crate) struct Outgoing {
 }
 
 impl Outgoing {
-    pub fn of(vault: &Vault, authority: &Authority) -> Outgoing {
-        let host = &authority.host;
+    /// The swaps of a request to `authority` on the normal path `path`.
+    pub fn of(vault: &Vault, authority: &Authority, path: &str) -> Outgoing {
+        let headers = vault.headers().into_iter().map(|name| {
+            (name.to_string(), vault.outgoing(authority, path, Place::Header, Some(name)))
+        });
         Outgoing {
-            header: vault.outgoing(host, Place::Header),
-            basic: vault.outgoing(host, Place::Basic),
-            query: vault.outgoing(host, Place::Query),
-            body: vault.outgoing(host, Place::Body),
+            headers: headers.filter(|(_, pairs)| !pairs.is_empty()).collect(),
+            basic: vault.outgoing(authority, path, Place::Basic, None),
+            query: vault.outgoing(authority, path, Place::Query, None),
+            body: vault.outgoing(authority, path, Place::Body, None),
             scrub: vault.has_secrets(),
         }
+    }
+
+    /// The pairs of the header `name` (in lower case).
+    fn header(&self, name: &str) -> &[(Vec<u8>, Vec<u8>)] {
+        self.headers.iter().find(|(n, _)| n == name).map_or(&[], |(_, pairs)| pairs.as_slice())
     }
 }
 
@@ -122,7 +132,7 @@ pub(crate) fn request_head(request: &Request, inner: &Inner, out: &Outgoing) -> 
         if DROPPED.contains(&name.as_str()) || (out.scrub && name == "accept-encoding") {
             continue;
         }
-        let (mut value, n) = replace_text(&out.header, value);
+        let (mut value, n) = replace_text(out.header(name), value);
         swaps += n;
         if name == "authorization"
             && let Some((swapped, n)) = swap_basic(&value, &out.basic)

@@ -78,7 +78,11 @@ pub fn policy_rules(schema: &mut Schema) {
             "schema": 1,
             "mode": "open",
             "credentials": [
-                { "placeholder": "PODCRED_GITHUB_TOKEN_0001", "secret": "github", "hosts": ["api.github.com"] }
+                { "placeholder": "PODCRED_GITHUB_TOKEN_0001", "secret": "github", "hosts": ["api.github.com"] },
+                {
+                    "placeholder": "PODCRED_ANTHROPIC_KEY_0001", "secret": "anthropic", "hosts": ["api.anthropic.com"],
+                    "ports": [443], "paths": ["/v1"], "headers": ["x-api-key"]
+                }
             ]
         }
     ]);

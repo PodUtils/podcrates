@@ -183,7 +183,7 @@ fn the_json_schema_agrees_with_the_policy() {
     assert_eq!(keys, ["allow", "credentials", "deny", "mode", "schema"], "in the order of a map with sorted keys");
     let credential_keys: Vec<&String> =
         schema["$defs"]["Credential"]["properties"].as_object().unwrap().keys().collect();
-    assert_eq!(credential_keys, ["hosts", "in", "placeholder", "secret"]);
+    assert_eq!(credential_keys, ["headers", "hosts", "in", "paths", "placeholder", "ports", "secret"]);
     let places: Vec<&serde_json::Value> =
         schema["$defs"]["Place"]["oneOf"].as_array().unwrap().iter().map(|m| &m["const"]).collect();
     assert_eq!(places, ["header", "basic", "query", "body"]);

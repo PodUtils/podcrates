@@ -140,6 +140,22 @@ mod tests {
     }
 
     #[test]
+    fn a_text_over_pieces_of_4_bytes_is_found_and_the_carry_stays_under_its_length() {
+        let secret = "made-up-secret-0123";
+        let text = format!("a {secret} b {secret}");
+        let mut r = Replace::new(pairs(&[(secret, "PH")]));
+        let mut out = Vec::new();
+        for (n, piece) in text.as_bytes().chunks(4).enumerate() {
+            out.extend(r.push(piece));
+            // The window: the bytes held back are fewer than the longest text.
+            assert!(r.carry.len() < secret.len(), "piece {n}");
+        }
+        out.extend(r.finish());
+        assert_eq!(String::from_utf8(out).unwrap(), "a PH b PH");
+        assert_eq!(r.count(), 2);
+    }
+
+    #[test]
     fn a_start_of_a_text_at_the_end_comes_out_at_the_finish() {
         let mut r = Replace::new(pairs(&[("secret", "PH")]));
         assert_eq!(r.push(b"a secr"), b"a ");

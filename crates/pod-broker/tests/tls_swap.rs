@@ -226,7 +226,7 @@ async fn a_tunnel_to_a_host_of_a_credential_that_carries_no_tls_passes_with_no_s
         .with_audit(audit.clone())
         .with_tunnel_end(std::sync::Arc::new(end));
     let broker = std::sync::Arc::new(broker);
-    load_secret(&broker, &policy("", ""));
+    load_secret(&broker, &policy("", "").replace(r#""hosts":"#, r#""ports":[443,22],"hosts":"#));
     let (head, mut tunnel) = ask(&broker, &connect(&format!("{HOST}:22"))).await;
     assert_eq!(status_of(&head), 200);
     let hello = format!("SSH-2.0-OpenSSH_9.9 {PH}\r\n");

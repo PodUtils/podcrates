@@ -7,8 +7,13 @@
 //!
 //! ```json
 //! { "placeholder": "PODCRED_GITHUB_TOKEN_0001", "secret": "github",
-//!   "hosts": ["api.github.com", "*.githubusercontent.com"], "in": ["header", "basic"] }
+//!   "hosts": ["api.github.com", "*.githubusercontent.com"], "in": ["header", "basic"],
+//!   "ports": [443], "paths": ["/repos/owner"], "headers": ["authorization"] }
 //! ```
+//!
+//! A swap holds to the host, the port, the path prefix and, in a header,
+//! the exact name of the header (C1641). Each other request gets the
+//! placeholder as it is.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -16,8 +21,8 @@ use std::fmt;
 use serde::{Deserialize, Deserializer, Serialize};
 use zeroize::Zeroizing;
 
-use crate::policy::HostRule;
-use crate::target::Host;
+use crate::policy::{HostRule, path_holds, path_prefix};
+use crate::target::Authority;
 
 /// The shortest placeholder: a word of the job's text must not take it by
 /// chance.
@@ -78,7 +83,43 @@ pub struct Credential {
     /// Where the swap happens; none: `header` and `basic`.
     #[serde(default, rename = "in", skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<Place>,
+    /// The ports of the hosts that get the real value; none: 443.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(any(test, feature = "schema"), schemars(inner(range(min = 1))))]
+    pub ports: Vec<u16>,
+    /// The path prefixes that get the real value, on whole segments, as the
+    /// path of an allow rule; none: each path.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(any(test, feature = "schema"), schemars(inner(regex(pattern = r"^/[^?#\\]*$"))))]
+    pub paths: Vec<String>,
+    /// The exact names of the headers that take the swap of the place
+    /// `header`, in any case; none: `authorization`. The place `basic` is
+    /// `authorization` always.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(any(test, feature = "schema"), schemars(inner(regex(pattern = r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$"))))]
+    pub headers: Vec<String>,
 }
+
+/// The port of a credential with no `ports`.
+pub const DEFAULT_PORT: u16 = 443;
+
+/// The header of a credential with no `headers`.
+pub const DEFAULT_HEADER: &str = "authorization";
+
+/// The headers that no credential takes: the broker checks, drops or
+/// writes each of them itself.
+const NOT_SWAPPED: &[&str] = &[
+    "host",
+    "content-length",
+    "transfer-encoding",
+    "connection",
+    "expect",
+    "trailer",
+    "te",
+    "upgrade",
+    "proxy-authorization",
+    "proxy-connection",
+];
 
 /// A credential of a checked policy: no secret value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,13 +128,46 @@ pub struct Checked {
     pub secret: String,
     pub(crate) hosts: Vec<HostRule>,
     pub places: Vec<Place>,
+    pub ports: Vec<u16>,
+    /// In their normal form.
+    pub paths: Vec<String>,
+    /// In lower case.
+    pub headers: Vec<String>,
 }
 
 impl Checked {
-    /// Whether `host` gets the real value.
-    pub fn holds(&self, host: &Host) -> bool {
-        self.hosts.iter().any(|rule| rule.holds(host))
+    /// Whether the target `authority` gets the real value on a path.
+    pub fn holds(&self, authority: &Authority) -> bool {
+        self.ports.contains(&authority.port) && self.hosts.iter().any(|rule| rule.holds(&authority.host))
     }
+
+    /// Whether the request to `authority` with the normal path `path` gets
+    /// the real value.
+    pub fn takes(&self, authority: &Authority, path: &str) -> bool {
+        self.holds(authority) && (self.paths.is_empty() || self.paths.iter().any(|p| path_holds(p, path)))
+    }
+}
+
+/// The header names of `names` in lower case, or why one is not usable.
+fn header_names(names: &[String]) -> Result<Vec<String>, String> {
+    let token = |b: u8| b.is_ascii_alphanumeric() || b"!#$%&'*+.^_`|~-".contains(&b);
+    let mut out = Vec::with_capacity(names.len().max(1));
+    for name in names {
+        let lower = name.to_ascii_lowercase();
+        if !(1..=64).contains(&name.len()) || !name.bytes().all(token) {
+            return Err(format!("{name:?} is not the name of a header"));
+        }
+        if NOT_SWAPPED.contains(&lower.as_str()) {
+            return Err(format!("the header {lower} takes no swap: the broker checks or writes it"));
+        }
+        out.push(lower);
+    }
+    if out.is_empty() {
+        out.push(DEFAULT_HEADER.to_string());
+    }
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
 }
 
 /// The checked form of `credentials`, or why it is not usable.
@@ -119,7 +193,14 @@ pub(crate) fn compile(credentials: &[Credential]) -> Result<Vec<Checked>, String
         let mut places = if c.places.is_empty() { DEFAULT_PLACES.to_vec() } else { c.places.clone() };
         places.sort_unstable();
         places.dedup();
-        checked.push(Checked { placeholder: c.placeholder.clone(), secret: c.secret.clone(), hosts, places });
+        if c.ports.contains(&0) {
+            return Err(fault("port 0 is not a port".into()));
+        }
+        let ports = if c.ports.is_empty() { vec![DEFAULT_PORT] } else { c.ports.clone() };
+        let paths = c.paths.iter().map(|p| path_prefix(p)).collect::<Result<Vec<_>, _>>().map_err(fault)?;
+        let headers = header_names(&c.headers).map_err(fault)?;
+        let (placeholder, secret) = (c.placeholder.clone(), c.secret.clone());
+        checked.push(Checked { placeholder, secret, hosts, places, ports, paths, headers });
     }
     Ok(checked)
 }
