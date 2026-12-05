@@ -5338,6 +5338,7 @@ dependencies = [
  "pod-testkit",
  "pod-tls",
  "rand 0.10.4",
+ "rcgen",
  "rustls",
  "rustls-pki-types",
  "schemars 1.2.3",
