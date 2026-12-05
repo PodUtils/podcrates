@@ -1,0 +1,13 @@
+diff --git a/crates/pod-gotmpl/src/printf.rs b/crates/pod-gotmpl/src/printf.rs
+index 1bc68719..a793b539 100644
+--- a/crates/pod-gotmpl/src/printf.rs
++++ b/crates/pod-gotmpl/src/printf.rs
+@@ -396,7 +396,7 @@ impl Printer {
+     /// Go's `badVerb`: `%!VERB(TYPE=VALUE)`, the value with `%v` and the
+     /// same flags.
+     fn bad(&mut self, v: &Value, verb: char, f: Flags) {
+-        self.put(&format!("%!{verb}({}=", type_name(v)));
++        self.put(&format!("%!{verb}("));
+         self.value(v, 'v', f);
+         self.put(")");
+     }
