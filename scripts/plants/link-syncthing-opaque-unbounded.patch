@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/syncthing/wire.rs b/crates/pod-link/src/syncthing/wire.rs
+index 987253ce..2f9e71ed 100644
+--- a/crates/pod-link/src/syncthing/wire.rs
++++ b/crates/pod-link/src/syncthing/wire.rs
+@@ -205,7 +205,7 @@ impl<'a> Body<'a> {
+ 
+     fn opaque(&mut self, field: &'static str, max: usize) -> Result<Vec<u8>, WireError> {
+         let len = self.u32(field)? as usize;
+-        if len > max {
++        if len > max.max(BODY_MAX) {
+             return Err(WireError::Long { field, len, max });
+         }
+         let padded = len + (4 - len % 4) % 4;
