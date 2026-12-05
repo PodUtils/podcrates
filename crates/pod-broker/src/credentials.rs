@@ -133,7 +133,8 @@ pub struct Checked {
 impl Checked {
     /// Whether the target `authority` gets the real value on a path.
     pub fn holds(&self, authority: &Authority) -> bool {
-        (self.ports.is_empty() || self.ports.contains(&authority.port)) && self.hosts.iter().any(|rule| rule.holds(&authority.host))
+        (self.ports.is_empty() || self.ports.contains(&authority.port))
+            && self.hosts.iter().any(|rule| rule.holds(&authority.host))
     }
 
     /// Whether the request to `authority` with the normal path `path` gets
