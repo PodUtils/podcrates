@@ -295,11 +295,15 @@ fn builtin(ip: IpAddr) -> Option<Action> {
     local.then_some(Action::Reject)
 }
 
+/// The most bytes of a rules file.
+pub const MAX_RULES_FILE: u64 = 16 << 20;
+
 /// The rules of a file: one `KIND:VALUE=ACTION` on each line; a blank line,
 /// and the text after `#`, are ignored. A bad line is a failure with its
 /// number.
 pub fn load_file(path: &Path) -> Result<Vec<Rule>, Failure> {
-    let text = std::fs::read_to_string(path).map_err(|e| {
+    // One open with no wait: a FIFO at the path is refused, not waited on.
+    let text = pod_core::files::read_public_text(path, MAX_RULES_FILE).map_err(|e| {
         let text = format!("reading the rules file {}", path.display());
         Failure::caused(Stage::Warp, Class::Usage, text, e)
     })?;

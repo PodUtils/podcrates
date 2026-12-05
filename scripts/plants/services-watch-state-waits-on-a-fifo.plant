@@ -1,0 +1,6 @@
+# pod-services-watch: last_state opens the list of the last run in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=services
+EXPECT='a_fifo_at_a_file_of_the_command_line_is_refused_at_once'
+RUN='cargo test -p pod-services-watch --all-features --bin pod-services-watch'
+LIMIT=900

@@ -30,6 +30,9 @@ use crate::target::{Authority, Host, normal_path, parse_host};
 /// its field `schema`, as in each schema of `schemas/`.
 pub const SCHEMA: u32 = 1;
 
+/// The most bytes of a policy file.
+pub const MAX_POLICY_FILE: u64 = 4 << 20;
+
 /// The rule of a CONNECT whose host has rules with a path only: the broker
 /// sees no path in a tunnel until a TLS end does ([`crate::TunnelEnd`]).
 pub const PATH_NEEDS_TLS_END: &str = "policy:path-needs-tls-end";
@@ -139,9 +142,11 @@ impl Policy {
     }
 
     /// The policy file at `path`: TOML for a name that ends `.toml`, else
-    /// JSON.
+    /// JSON. A file that is not a regular one (a FIFO, a directory) is
+    /// refused at once, and one over [`MAX_POLICY_FILE`] is refused.
     pub fn read(path: &Path) -> Result<Policy, Failure> {
-        let text = std::fs::read_to_string(path)
+        // One open with no wait: a FIFO at the path is refused, not waited on.
+        let text = pod_core::files::read_public_text(path, MAX_POLICY_FILE)
             .map_err(|e| Failure::io(Stage::Host, format!("reading {}", path.display()), e))?;
         if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("toml")) {
             Policy::from_toml(&text)

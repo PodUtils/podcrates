@@ -1,0 +1,6 @@
+# pod-offline: capture::read opens a capture file in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=offline
+EXPECT='a_fifo_at_a_capture_file_is_refused_at_once'
+RUN='cargo test -p pod-offline --all-features --lib capture::'
+LIMIT=900

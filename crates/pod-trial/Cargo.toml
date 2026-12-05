@@ -36,6 +36,10 @@ libc = "0.2"
 [dev-dependencies]
 tempfile = "3"
 
+[target.'cfg(unix)'.dev-dependencies]
+# The FIFO of the test of the read of a manifest.
+pod-testkit = { workspace = true }
+
 # The binary pod-trial as a process: a run, a check, a forged file.
 [[test]]
 name = "cli"

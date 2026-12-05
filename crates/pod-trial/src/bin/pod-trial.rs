@@ -65,10 +65,19 @@ enum Cmd {
     },
 }
 
-/// The bytes of the manifest at `path`.
+/// The most bytes of a manifest.
+const MOST_MANIFEST: u64 = 1 << 20;
+
+/// The bytes of the manifest at `path`. A file that is not a regular one
+/// (a FIFO, a directory) or that is over [`MOST_MANIFEST`] is a manifest
+/// that cannot be used.
 fn read_manifest(path: &Path) -> Result<Vec<u8>, Error> {
-    std::fs::read(path).map_err(|e| match e.kind() {
+    // One open with no wait: a FIFO at the path is refused, not waited on.
+    pod_core::files::read_public(path, MOST_MANIFEST).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => Error::NotFound(pod_core::text::file_words(path, &e)),
+        std::io::ErrorKind::InvalidInput | std::io::ErrorKind::FileTooLarge => {
+            Error::Config(format!("{}: {e}", path.display()))
+        }
         _ => Error::Unavailable(pod_core::text::file_words(path, &e)),
     })
 }

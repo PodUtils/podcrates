@@ -1,0 +1,6 @@
+# pod-warp: store::read opens the identity file in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=warp
+EXPECT='a_fifo_at_the_identity_s_path_is_refused_at_once'
+RUN='cargo test -p pod-warp --all-features --lib store::'
+LIMIT=900

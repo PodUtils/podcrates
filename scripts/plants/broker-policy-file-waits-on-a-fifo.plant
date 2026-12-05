@@ -1,0 +1,6 @@
+# pod-broker: Policy::read opens the policy file in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=proxy
+EXPECT='a_fifo_at_the_policy_s_path_is_refused_at_once'
+RUN='cargo test -p pod-broker --all-features --test policy'
+LIMIT=900

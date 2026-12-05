@@ -1,6 +1,6 @@
 //! The checks of pod-manual over the manual of `pod-trial`: the text
 //! rules, the parser, the generated files, the variables and the exit
-//! codes.
+//! codes; and the read of a manifest.
 
 use std::path::{Path, PathBuf};
 
@@ -108,4 +108,18 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
     let cmd = super::Cli::command().mut_subcommand("man", |c| c.mut_arg("section", |a| a.requires("no_pager")));
     let needs = Rule::Needs { flag: "SECTION".into(), value: None, needs: vec!["--no-pager".into()], one: false };
     assert_eq!(rules(&pod_trial::cli::manual(cmd)), [conflict, ("man".to_string(), needs)]);
+}
+
+/// A FIFO with no writer at the path of a manifest is refused at once, not
+/// waited on.
+#[cfg(unix)]
+#[test]
+fn a_fifo_at_the_manifest_s_path_is_refused_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let fifo = dir.path().join("manifest.json");
+    pod_testkit::fifo::make(&fifo);
+    let at = fifo.clone();
+    let err = pod_testkit::fifo::within(&fifo, move || super::read_manifest(&at).map(drop)).unwrap_err();
+    assert_eq!(err.class(), pod_core::Class::Config);
+    assert!(err.why().contains("not a regular file"), "{}", err.why());
 }

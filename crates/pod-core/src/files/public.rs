@@ -3,6 +3,7 @@
 //! its checks on the open file, as [`super::read_secret`] reads a secret,
 //! but with no check of the owner or the mode.
 
+use std::fs::{File, Metadata};
 use std::io::{Error, ErrorKind, Read, Result};
 use std::path::Path;
 
@@ -16,6 +17,15 @@ use super::secret::{blocking, holds_more, open_follow};
 /// system gives it, so that the caller can tell a file that is not there.
 /// No error text names the path: the caller puts it before the text.
 pub fn read_public(path: &Path, most: u64) -> Result<Vec<u8>> {
+    let (file, meta) = open_public(path)?;
+    read_up_to(&file, &meta, most)
+}
+
+/// The open file `path` and its metadata, for a caller that checks more on
+/// the open file (an owner, a mode) before it reads: opened as
+/// [`read_public`] opens it, with no wait, and refused when it is not a
+/// regular file. The file blocks again for the read.
+pub fn open_public(path: &Path) -> Result<(File, Metadata)> {
     let file = open_follow(path)?;
     let meta = file.metadata()?;
     if !meta.is_file() {
@@ -25,12 +35,18 @@ pub fn read_public(path: &Path, most: u64) -> Result<Vec<u8>> {
         ));
     }
     blocking(&file)?;
+    Ok((file, meta))
+}
+
+/// The bytes of `file`, which [`open_public`] gave with `meta`, of at most
+/// `most` bytes: `FileTooLarge` past it, also when it grows during the read.
+pub fn read_up_to(file: &File, meta: &Metadata, most: u64) -> Result<Vec<u8>> {
     let large = || Error::new(ErrorKind::FileTooLarge, holds_more(most));
     if meta.len() > most {
         return Err(large());
     }
     let mut bytes = Vec::new();
-    (&file).take(most.saturating_add(1)).read_to_end(&mut bytes)?;
+    file.take(most.saturating_add(1)).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > most {
         return Err(large());
     }

@@ -1,10 +1,10 @@
 diff --git a/crates/pod-warp/src/files.rs b/crates/pod-warp/src/files.rs
-index 5570b35..c2b5005 100644
+index dbfee52c..721f9d9c 100644
 --- a/crates/pod-warp/src/files.rs
 +++ b/crates/pod-warp/src/files.rs
-@@ -68,7 +68,7 @@ pub(crate) fn check_private_as(path: &Path, uid: u32, foreign: Foreign) -> Resul
-         return Err(directory(path));
-     }
+@@ -88,7 +88,7 @@ pub(crate) fn check_open(path: &Path, meta: &std::fs::Metadata, foreign: Foreign
+ fn check_meta_as(path: &Path, meta: &std::fs::Metadata, uid: u32, foreign: Foreign) -> Result<bool, Failure> {
+     use std::os::unix::fs::MetadataExt;
      let other = meta.uid() != uid;
 -    if other && foreign == Foreign::Refuse {
 +    if other && foreign == Foreign::Allow {

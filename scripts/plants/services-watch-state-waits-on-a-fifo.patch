@@ -1,0 +1,13 @@
+diff --git a/crates/pod-services-watch/src/main.rs b/crates/pod-services-watch/src/main.rs
+index 2b23535e..d5dc876d 100644
+--- a/crates/pod-services-watch/src/main.rs
++++ b/crates/pod-services-watch/src/main.rs
+@@ -103,7 +103,7 @@ const MOST_SERVICE_FILE: u64 = 4 << 20;
+ /// state, so each watch with no answer is a first one.
+ fn last_state(path: &str) -> Result<State, String> {
+     // One open with no wait: a FIFO at the path is refused, not waited on.
+-    match pod_core::files::read_public_text(std::path::Path::new(path), MOST_STATE) {
++    match std::fs::read_to_string(path) {
+         Ok(text) => Ok(State::parse(&text)),
+         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
+         Err(e) => Err(format!("pod-services-watch: {path}: {e}")),

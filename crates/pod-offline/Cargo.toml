@@ -33,3 +33,5 @@ libc = { version = "0.2", optional = true }
 [target.'cfg(unix)'.dev-dependencies]
 # The pseudo-terminal of the tests of a serial line and of a modem.
 libc = "0.2"
+# The FIFO of the test of each reader of a file that a user names.
+pod-testkit = { workspace = true }

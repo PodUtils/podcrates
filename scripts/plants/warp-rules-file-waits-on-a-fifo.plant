@@ -1,0 +1,6 @@
+# pod-warp: rules::load_file opens a rules file in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=warp
+EXPECT='a_fifo_at_a_rules_file_or_a_prefix_file_is_refused_at_once'
+RUN='cargo test -p pod-warp --all-features --lib rules::'
+LIMIT=900

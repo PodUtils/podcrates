@@ -109,9 +109,15 @@ pub fn detect(home: Option<&Path>, read: &dyn Fn(&Path) -> Option<String>) -> Op
     })
 }
 
-/// The text of the file at `path`, as the system has it, or none.
+/// The most bytes of a config file that [`read_file`] reads.
+pub const MAX_FILE: u64 = 1 << 20;
+
+/// The text of the file at `path`, as the system has it, or none: none also
+/// for a file that is not a regular one (a FIFO, a directory) or that holds
+/// more than [`MAX_FILE`] bytes.
 pub fn read_file(path: &Path) -> Option<String> {
-    std::fs::read_to_string(path).ok()
+    // One open with no wait: a FIFO at the path is passed over, not waited on.
+    pod_core::files::read_public_text(path, MAX_FILE).ok()
 }
 
 #[cfg(test)]
@@ -144,5 +150,21 @@ mod tests {
         std::fs::write(home.join(".gitconfig"), "[http]\nproxy = http://git:2\n").unwrap();
         assert_eq!(detect(Some(&home), &read_file).unwrap().0, "http://git:2");
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// A FIFO with no writer at the path of a config file is passed over at
+    /// once, not waited on: the next file names the proxy.
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_at_a_config_file_is_passed_over_at_once() {
+        let home = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-proxy-detect-fifo").unwrap();
+        let fifo = home.join(".gitconfig");
+        pod_testkit::fifo::make(&fifo);
+        std::fs::write(home.join(".npmrc"), "proxy=http://npm:1\n").unwrap();
+        let at = home.clone();
+        let found = pod_testkit::fifo::within(&fifo, move || detect(Some(&at), &read_file));
+        assert_eq!(found.map(|(proxy, _)| proxy).as_deref(), Some("http://npm:1"));
+        assert_eq!(read_file(&fifo), None);
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }

@@ -1,0 +1,6 @@
+# pod-proxy: detect::read_file opens a config file in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=proxy
+EXPECT='a_fifo_at_a_config_file_is_passed_over_at_once'
+RUN='cargo test -p pod-proxy --all-features --lib detect::'
+LIMIT=900
