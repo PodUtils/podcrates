@@ -40,6 +40,8 @@
 //! - [`sessions`]: the secrets and offsets that a far end keeps, by id;
 //! - [`handover`]: a far end's sessions, with their targets, handed to the
 //!   binary that takes its place, and taken there;
+//! - [`held`]: one session held to a server that is not a relay, with its
+//!   pings, its dials with jitter, its upgrade headers and its frames;
 //! - [`udp`]: UDP over a byte stream, each datagram after its length, and
 //!   at the far end a flow on a UDP socket; [`ws_link`]: a link over a
 //!   WebSocket of `pod-ws`; [`answer`]: the members of a peer's JSON answer.
@@ -60,6 +62,7 @@ pub mod half_close;
 pub mod handover;
 pub mod handshake;
 pub mod hearing;
+pub mod held;
 pub mod keep;
 pub mod link;
 pub mod offset;

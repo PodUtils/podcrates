@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/held/upgrade.rs b/crates/pod-session/src/held/upgrade.rs
+index b0ce9482..3278f5ec 100644
+--- a/crates/pod-session/src/held/upgrade.rs
++++ b/crates/pod-session/src/held/upgrade.rs
+@@ -151,7 +151,7 @@ pub fn parse(output: &str, names: &[&'static str]) -> Result<Vec<Header>, String
+             continue;
+         }
+         let Some((name, value)) = line.split_once(':') else {
+-            return Err(format!("line {} is not Name: value", i + 1));
++            return Err(format!("line {} is not Name: value: {line}", i + 1));
+         };
+         let name = name.trim();
+         let Some(known) = names.iter().find(|n| n.eq_ignore_ascii_case(name)) else {

@@ -1,0 +1,7 @@
+# The frames of a held link send the part of a frame that a local client
+# wrote before it left: the next client's frames then reach the far end
+# after a broken frame.
+ENTRY=T-110
+GROUP=session
+EXPECT='test a_part_of_a_frame_of_a_client_that_left_never_reaches_the_session \.\.\. FAILED'
+RUN='cargo test -p pod-session --all-features --test held_link -- a_part_of_a_frame_of_a_client_that_left_never_reaches_the_session --exact'

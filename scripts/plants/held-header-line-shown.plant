@@ -1,0 +1,6 @@
+# The error of a line of the header command quotes the line, which can
+# hold the value of a header.
+ENTRY=T-110
+GROUP=session
+EXPECT='test held::upgrade::tests::a_line_of_a_declared_name_is_a_header_and_another_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-session --all-features --lib -- held::upgrade::tests::a_line_of_a_declared_name_is_a_header_and_another_is_refused --exact'

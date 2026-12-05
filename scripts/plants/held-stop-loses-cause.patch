@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/held.rs b/crates/pod-session/src/held.rs
+index 7e4ed9a3..70a62046 100644
+--- a/crates/pod-session/src/held.rs
++++ b/crates/pod-session/src/held.rs
+@@ -206,7 +206,7 @@ where
+ fn ended(outcome: Outcome, refused: Option<Failure>) -> HeldEnd {
+     let failure = match outcome {
+         Outcome::Layer(Ended { end: End::GaveUp(gave_up), .. }) => match (gave_up.cause, refused) {
+-            (GiveUp::Stopped, Some(failure)) => failure,
++            (GiveUp::Stopped, Some(_)) => Failure::new(Stage::Session, Class::Refused, gave_up.reason),
+             (GiveUp::Refused | GiveUp::Stopped, _) => Failure::new(Stage::Session, Class::Refused, gave_up.reason),
+             (GiveUp::UnknownSession | GiveUp::WindowEnded, _) => {
+                 Failure::new(Stage::Session, Class::Unavailable, gave_up.reason)

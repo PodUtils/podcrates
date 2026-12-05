@@ -1,0 +1,6 @@
+# A held link that a failed dial stopped ends as a refusal (exit 77), not
+# with the class of that dial: a credential that cannot be used must give 78.
+ENTRY=T-110
+GROUP=session
+EXPECT='test held::tests::a_lost_link_is_69_a_refusal_77_and_a_bad_credential_78 \.\.\. FAILED'
+RUN='cargo test -p pod-session --all-features --lib -- held::tests::a_lost_link_is_69_a_refusal_77_and_a_bad_credential_78 --exact'
