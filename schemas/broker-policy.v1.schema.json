@@ -115,7 +115,7 @@
       "type": "object",
       "properties": {
         "headers": {
-          "description": "The exact names of the headers that take the swap of the place\n`header`, in any case; none: `authorization`. The place `basic` is\n`authorization` always.",
+          "description": "The exact names of the headers that take the swap of the place\n`header`, in any case; none: each header that the broker passes. The\nplace `basic` is `authorization` always.",
           "type": "array",
           "items": {
             "type": "string",
@@ -153,7 +153,7 @@
           "pattern": "^[A-Za-z0-9_.-]{16,256}$"
         },
         "ports": {
-          "description": "The ports of the hosts that get the real value; none: 443.",
+          "description": "The ports of the hosts that get the real value; none: each port.",
           "type": "array",
           "items": {
             "type": "integer",
