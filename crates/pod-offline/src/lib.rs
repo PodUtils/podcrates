@@ -22,6 +22,9 @@
 //!   of `pod-identity`.
 //! * [`replication`]: an append-only log with last-writer-wins for each key,
 //!   a vector clock and a stated tie break. The README states the model.
+//! * [`jobs`] (Unix): a queue of jobs over the spool. Each job runs one
+//!   time with no shell, with a bounded output, and its sender collects
+//!   the result by its id.
 //!
 //! **No process state.** The crate reads no variable of the environment and
 //! prints nothing. A path, a key and a clock are the caller's.
@@ -39,6 +42,8 @@ pub mod bundle;
 pub mod capture;
 pub mod discovery;
 pub mod hf;
+#[cfg(unix)]
+pub mod jobs;
 pub mod pairing;
 pub mod replication;
 pub mod serial;

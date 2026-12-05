@@ -1,0 +1,13 @@
+diff --git a/crates/pod-offline/src/jobs/runner.rs b/crates/pod-offline/src/jobs/runner.rs
+index 1d9545a5..37205a6d 100644
+--- a/crates/pod-offline/src/jobs/runner.rs
++++ b/crates/pod-offline/src/jobs/runner.rs
+@@ -65,7 +65,7 @@ impl Runner {
+             // entry is the copy that a crash before the consume left.
+             match fs::create_dir(&dir) {
+                 Ok(()) => break (id, entry, dir),
+-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => spool.consume(&entry)?,
++                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => break (id, entry, dir),
+                 Err(e) => return Err(Error::file(&dir, e)),
+             }
+         };

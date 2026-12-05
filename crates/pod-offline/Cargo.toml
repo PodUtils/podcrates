@@ -15,6 +15,9 @@ default = ["serial"]
 serial = ["dep:libc"]
 
 [dependencies]
+# The lock of the one runner of a job queue, and the run of a job with no
+# shell and a bounded output.
+pod-core = { workspace = true }
 # The Ed25519 key that signs an announcement, a bundle, a pairing and a
 # record of the log.
 pod-identity = { workspace = true }

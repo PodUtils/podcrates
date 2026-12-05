@@ -72,6 +72,16 @@ The namespaces are `session:` and `peer:`.
   stores of the taker and the giver, and the paired record that binds the
   two keys.
 - `replication`: the append-only log, the vector clock and the merge rule.
+- `jobs` (Unix): a queue of jobs over the spool. `Queue::submit` puts a
+  job (an argument vector, the names of its variables and its stdin, with
+  a number) into the spool. `Runner::run_next` claims the job with the
+  directory `jobs/<KEY>` before it consumes the entry and starts the
+  program, so a job runs one time, also across a crash. The program is an
+  absolute path, with no shell, and its environment comes from the allow
+  list of the runner. Each output stream keeps at most the output limit,
+  and the result keeps the count of the bytes that it cut.
+  `Queue::collect` reads the result by id; `Queue::forget` deletes it, and
+  a second collect is `Error::NoSuchJob`.
 
 ## Named limits
 
@@ -128,6 +138,12 @@ The namespaces are `session:` and `peer:`.
   stands: the actor key names the writer and does not sign the record. The
   vector clock grows with the number of actors. A value is opaque bytes. A
   key is overwritten, never removed: the crate has no tombstone.
+- A job runs at most one time. A crash of the runner between the claim
+  and the result gives `Outcome::Interrupted`, and the job does not run
+  again: the caller submits it again with a new number. One runner holds
+  the lock of a queue. At the end of a job, and at its time limit, its
+  process group gets `SIGKILL`: a job cannot leave a process behind. The
+  output limit applies to stdout and to stderr each.
 - The crate has no async I/O. A serial read and a modem read block the
   calling thread.
 
@@ -138,6 +154,8 @@ the tests in `tests/`. The tests of the serial line and of the modem use a
 pseudo-terminal pair from `openpty`. A host with no `/dev/ptmx` skips each
 of them with that reason on stderr; a skip is not a failure. The test of the
 spool starts a child process that aborts between `receive` and `consume`.
+The test of the job queue starts a child runner, and the job kills it
+between the claim and the result.
 
 ## Build
 

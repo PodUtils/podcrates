@@ -14688,7 +14688,7 @@ cargo test -p pod-session --all-features profile
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -14718,6 +14718,41 @@ The environment of a job is the allow list of the runner, never the environment 
 ```sh
 cargo test -p pod-offline --all-features jobs
 ```
+
+## Done
+
+2026-12-04, commit dadb0f4f (calls C1510 to C1513). `pod_offline::jobs`
+(Unix): `Queue::open` and `Queue::existing` (a missing queue or part is
+`Error::SpoolMissing`), `Queue::submit(sender, &Job)` gives a `JobId`
+(`<number>-<sender hex>`), `Runner::open(queue, allow, Limits)` holds
+`runner.lock` (`Error::RunnerBusy`), `Runner::run_next` and
+`Runner::run_pending`, `Queue::collect(&JobId)` and `Queue::forget`. The
+runner makes the claim directory and syncs it before it consumes the entry
+and starts the program: a job runs at most one time, and a crash between
+the claim and the result gives `Outcome::Interrupted`. The run is the new
+`pod_core::process::capped::run_capped`: an absolute path, no shell, no
+`PATH` search, `env_clear` with the variables that the job names from the
+allow list of the runner (another name refuses the job), stdout and stderr
+to files up to the output limit each, the rest read and counted
+(`Stream { kept, cut }`), a time limit, and `SIGKILL` to the process group
+at the end. A second collect after `forget` is `Error::NoSuchJob`. Tests:
+`crates/pod-offline/tests/jobs.rs` (the table of ask 4, the output of
+1 GiB cut at 4096 bytes with the count of the cut, a child runner that the
+job kills between the claim and the result, an entry left before the
+consume, a second collect, a missing queue, a second runner),
+`jobs::format::tests`, `process::capped::tests`. Plants:
+`offline-job-claim-runs-again`, `core-capped-run-keeps-all`,
+`offline-job-forget-keeps-the-job`.
+
+Release hand-off to podnet (draft): podnet can remove its own queue work of
+T-688 and call `pod_offline::jobs::{Queue, Runner, Job, JobId, Limits}`:
+`podnet offline job submit` calls `Queue::open(DIR)?.submit(&identity,
+&Job { id, argv, env_names, stdin })`; the link service `jobs` calls
+`Runner::open(Queue::existing(DIR)?, allow, Limits { output, time
+})?.run_pending()` at each connection; `podnet offline job collect ID`
+calls `JobId::parse`, `Queue::collect` and, after the output is written,
+`Queue::forget`. The `exec` service can take
+`pod_core::process::capped::run_capped` for its run with no shell.
 
 # T-2052: `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1)
 

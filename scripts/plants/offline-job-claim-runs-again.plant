@@ -1,0 +1,6 @@
+# The runner runs a job whose claim exists, so the copy of an entry that a
+# crash before the consume left runs a second time; the test must fail.
+ENTRY=T-2051
+GROUP=offline
+EXPECT='test jobs::a_spool_entry_that_a_crash_before_the_consume_left_does_not_run_again \.\.\. FAILED'
+RUN='cargo test -p pod-offline --all-features --test jobs -- jobs::a_spool_entry_that_a_crash_before_the_consume_left_does_not_run_again --exact'
