@@ -20,6 +20,7 @@
 id = "podos-kernels"
 kind = "guest-image"
 party = "PodUtils"
+own = true
 about = "The kernels of podos for the unkernel, TCG, PVM and UML guests of podvm in the release podos-20261204-30d303b of PodUtils/podos"
 
 [[endpoint]]

@@ -110,3 +110,4 @@ that kept its id.
 | v0.88.0 | `log.v1` | `class` | added | The class value `ioerr` (74, `EX_IOERR`) of PodUtils/podssh#363 ask 3 (T-1413). | 46641e137a09d012741b3acb4eeb08c5c841a6e8185b2810308348a81a1e3a0f |
 | v0.88.0 | `release-index.v1` | `version` | added | The tag `NAME-VERSION` of static-pkgs (`qemu-11.1.3.1`): a second form of the `pattern`, and `maxLength` 64 (T-1861). | 2f9fbd51020f2ff242ed594955bd2cf50c99bd9688c65837009e5f281bd75ac2 |
 | next | `hostprobe-report.v1` | `findings.rows.name` | added | The row `prctl(PR_SET_SYSCALL_USER_DISPATCH)` of `probes::DISPATCH` (T-2065, PodUtils/podvm#751). | de701a2e60fc360b5dc70db1f650834c7906f414d28673c78ad66a3eb70b9d9d |
+| next | `services-set.v1` | `*` | new | The effective set of services of `pod-services` as JSON, each service with its side (`own` or `third`) and the URL of each endpoint (T-112, GitHub #35, A-S-04). | b93df7c5e888ac9707b4e4780ef247ca10c7ce6008b6f447487b7349ee4c9f17 |

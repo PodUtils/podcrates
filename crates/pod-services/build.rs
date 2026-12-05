@@ -185,11 +185,12 @@ fn service(code: &mut String, dir: &Path, name: &str, spec: &Spec) -> String {
         .as_ref()
         .map_or_else(|| "None".to_string(), |(v, s)| format!("Some(Rank {{ value: {v}, source: {} }})", source(s)));
     format!(
-        "    Service {{ id: {}, kind: {}, party: {}, about: {}, rank: {rank}, endpoints: {endpoints}, facts: {facts}, \
+        "    Service {{ id: {}, kind: {}, party: {}, own: {}, about: {}, rank: {rank}, endpoints: {endpoints}, facts: {facts}, \
          watches: {watches} }},\n",
         text(&spec.id),
         text(&spec.kind),
         text(&spec.party),
+        spec.own,
         text(&spec.about),
     )
 }

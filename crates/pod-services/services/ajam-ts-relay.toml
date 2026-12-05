@@ -3,6 +3,7 @@
 id = "ajam-ts-relay"
 kind = "ts-relay"
 party = "ajam.dev, the owner of PodUtils"
+own = true
 about = "The DERP relay over WebSocket that podssh's Tailscale road uses with no setup"
 
 [[endpoint]]

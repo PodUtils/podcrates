@@ -97,6 +97,9 @@ pub struct Spec {
     pub id: String,
     pub kind: String,
     pub party: String,
+    /// The service is run by PodUtils, its owner or the consumer: not by a
+    /// third party.
+    pub own: bool,
     pub about: String,
     pub rank: Option<(u32, SourceSpec)>,
     pub endpoints: Vec<EndpointSpec>,
@@ -413,10 +416,15 @@ pub fn type_name(value: &ValueSpec) -> &'static str {
 pub fn parse(file: &str, text: &str, files: bool) -> Result<Spec, Fault> {
     let r = Reader { file };
     let top: Table = text.parse().map_err(|e: toml::de::Error| r.fault("TOML", e.message().to_string()))?;
-    r.keys("top", &top, &["id", "kind", "party", "about", "rank", "endpoint", "fact", "watch"])?;
+    r.keys("top", &top, &["id", "kind", "party", "own", "about", "rank", "endpoint", "fact", "watch"])?;
     let id = r.word("top", &top, "id")?;
     let kind = r.word("top", &top, "kind")?;
     let party = r.line("top", &top, "party")?.ok_or_else(|| r.fault("party", "missing"))?;
+    let own = match top.get("own") {
+        None => false,
+        Some(Toml::Boolean(b)) => *b,
+        Some(_) => return Err(r.fault("own", "not a bool")),
+    };
     let about = r.line("top", &top, "about")?.ok_or_else(|| r.fault("about", "missing"))?;
     let rank = match top.get("rank") {
         None => None,
@@ -448,7 +456,7 @@ pub fn parse(file: &str, text: &str, files: bool) -> Result<Spec, Fault> {
     if let Some(name) = duplicate(facts.iter().map(|f| f.name.as_str())) {
         return Err(r.fault(&format!("fact {name:?}"), "a second fact of this name"));
     }
-    Ok(Spec { id, kind, party, about, rank, endpoints, facts, watches })
+    Ok(Spec { id, kind, party, own, about, rank, endpoints, facts, watches })
 }
 
 /// The first name that comes twice.

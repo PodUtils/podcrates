@@ -18,7 +18,11 @@ file, with no change of code. `build.rs` checks each file against the
 schema and compiles the set in, so a binary parses nothing at run time.
 A consumer reads a service by its id or the services of a kind, and can
 lay its own files of the same schema over the built-in set (feature
-`overlay`). The crate reads no variable, no file and no directory, keeps
+`overlay`). `of_party(Party::Own)` and `of_party(Party::Third)` (also on
+`Catalog`) filter the set by its party: a consumer that turns off the
+services of third parties uses the own set alone. `json::document` (feature
+`json`) gives a set as JSON for the status output of a consumer
+(`schemas/services-set.v1.schema.json`, feature `schema`). The crate reads no variable, no file and no directory, keeps
 no process state and prints nothing.
 
 The watches that each file names run in the workflows of podcrates
@@ -38,6 +42,7 @@ fault, with the file and the field, for example
 | `id` | the id of the service | a word; the name of its file (`ID.toml`); one file for each id |
 | `kind` | what the service is: `relay`, `doh`, `stun`, `derp`, ... | a word: a new kind needs no change of the schema |
 | `party` | who runs the service | one line |
+| `own` | `true`: PodUtils, its owner or the consumer runs the service; else a third party runs it | optional bool; `false` when not given |
 | `about` | what the service is | one line |
 | `[rank]` | the place of the service in the lists of its kind: `value` (a whole number from 0, the lower first) and `source` | optional; a service with no rank comes after each ranked one; the same rank goes by id |
 | `[[endpoint]]` | where a consumer connects | zero or more |

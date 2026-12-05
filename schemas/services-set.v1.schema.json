@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "Entry": {
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "description": "What the service is, in one line.",
+          "type": "string"
+        },
+        "endpoints": {
+          "description": "Where the consumer connects.",
+          "items": {
+            "$ref": "#/$defs/Place"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The id of the service.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The kind of the service: a word, as `relay`, `doh`, `stun`.",
+          "type": "string"
+        },
+        "party": {
+          "description": "Who runs the service, in one line.",
+          "type": "string"
+        },
+        "rank": {
+          "description": "The place in the lists of its kind; none after each ranked service.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "side": {
+          "description": "`own`: PodUtils, its owner or the consumer runs the service;\n`third`: a third party runs it.",
+          "enum": [
+            "own",
+            "third"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "party",
+        "side",
+        "about",
+        "endpoints"
+      ],
+      "type": "object"
+    },
+    "Place": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The name of the endpoint in its service.",
+          "type": "string"
+        },
+        "role": {
+          "description": "The group of the endpoint (`v4`, `v6`, `seed`, ...).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "description": "The URL of the endpoint: scheme, host, port and path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "url"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/PodUtils/podcrates/blob/main/schemas/services-set.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "services": {
+      "description": "The services of the set, in the order that the consumer gave.",
+      "items": {
+        "$ref": "#/$defs/Entry"
+      },
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "description": "The version of the object: 1.",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "services"
+  ],
+  "title": "The effective set of services of pod-services",
+  "type": "object"
+}

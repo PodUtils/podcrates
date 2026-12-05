@@ -4,6 +4,7 @@
 id = "ajam-relay"
 kind = "relay"
 party = "ajam.dev, the owner of PodUtils"
+own = true
 about = "The WebSocket relay that podssh and podnet use with no setup, and the hosts of its pool"
 
 [rank]
