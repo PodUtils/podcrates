@@ -170,7 +170,7 @@ impl ServiceToken {
     /// Whether `host` gets the headers: a host that the user named.
     pub fn sent_to(&self, host: &str) -> bool {
         let host = host_form(host);
-        self.hosts.iter().any(|named| *named == host)
+        self.hosts.contains(&host)
     }
 
     /// The headers for each road (`pod_ws::Way::with_headers`): the two
