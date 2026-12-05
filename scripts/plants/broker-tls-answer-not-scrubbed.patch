@@ -1,10 +1,10 @@
 --- a/crates/pod-broker/src/tls_end.rs
 +++ b/crates/pod-broker/src/tls_end.rs
-@@ -205,7 +205,7 @@
+@@ -212,7 +212,7 @@
+                     return Err(f);
                  }
              };
-         let out = Outgoing::of(vault, tunnel.authority);
--        let scrub = if out.scrub { vault.scrub() } else { Pairs::new() };
+-        let scrub = if vault.has_secrets() { vault.scrub() } else { Pairs::new() };
 +        let scrub = Pairs::new();
          let mut ends = Ends { client: Prefixed::new(Vec::new(), client), upstream, up_buf: Vec::new() };
          loop {
