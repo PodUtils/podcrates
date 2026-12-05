@@ -316,7 +316,7 @@ pub async fn https_with_token(
         return Err(ConnectError::Config("the relay token contains a line break".into()));
     }
     let headers =
-        [("Content-Type", "application/json"), ("Accept", "application/json"), (handshake::TOKEN_HEADER, token)];
+        [("Content-Type", "application/json"), ("Accept", "application/json"), (handshake::credential_header(token), token)];
     https_request(way, method, host, port, path, &headers, body, max_body, trust, timeout).await
 }
 

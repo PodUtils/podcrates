@@ -1,5 +1,5 @@
 {
-  "wire": 2,
+  "wire": 3,
   "part": "reverse",
   "about": "The frames of the reverse road's legs, and the node's control messages.",
   "vectors": [

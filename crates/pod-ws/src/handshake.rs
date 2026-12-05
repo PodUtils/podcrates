@@ -23,6 +23,32 @@ use crate::headers::{Extra, Zeroizing};
 /// The header that carries the relay's token, and nothing else does.
 pub const TOKEN_HEADER: &str = "X-Relay-Token";
 
+/// The header that carries a lease in place of a token (`docs/wire.md`,
+/// "Leases"): a short credential of one use, for one relay host, one path
+/// and one window.
+pub const LEASE_HEADER: &str = "X-Relay-Lease";
+
+/// The start of each lease in its text form. A relay token never starts
+/// with it, so the credential itself tells which header carries it.
+pub const LEASE_PREFIX: &str = "lease1.";
+
+/// Whether `credential` is a lease, not a relay token.
+pub fn is_lease(credential: &str) -> bool {
+    credential.starts_with(LEASE_PREFIX)
+}
+
+/// The header of `credential`: [`LEASE_HEADER`] for a lease, else
+/// [`TOKEN_HEADER`]. Each road writes the credential under this name, so a
+/// caller puts a lease where a token goes.
+pub fn credential_header(credential: &str) -> &'static str {
+    if is_lease(credential) { LEASE_HEADER } else { TOKEN_HEADER }
+}
+
+/// [`credential_header`] in lowercase, the form of HTTP/2.
+pub fn credential_field(credential: &str) -> &'static str {
+    if is_lease(credential) { "x-relay-lease" } else { "x-relay-token" }
+}
+
 /// RFC 6455 §4.1: 16 random bytes, base64-encoded. The value exists only to
 /// prove the response is not a cached file, and it is checked on the way back.
 pub fn generate_key() -> Result<String, WsError> {
@@ -76,9 +102,9 @@ fn request(host_header: &str, path: &str, token: Option<&str>, key: &str, extra:
     req.extend_from_slice(format!("Host: {host_header}\r\n").as_bytes());
     req.extend_from_slice(b"Upgrade: websocket\r\nConnection: Upgrade\r\n");
     req.extend_from_slice(format!("Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n").as_bytes());
-    // The token, in a header. See the module comment.
+    // The token or the lease, in a header. See the module comment.
     if let Some(token) = token {
-        for part in [TOKEN_HEADER, ": ", token, "\r\n"] {
+        for part in [credential_header(token), ": ", token, "\r\n"] {
             req.extend_from_slice(part.as_bytes());
         }
     }
@@ -343,6 +369,19 @@ mod tests {
         assert!(!text.contains(TOKEN_HEADER), "{text}");
         let session = String::from_utf8(build_request("relay.example", "/connect/a/22", "tok", "a2V5")).unwrap();
         assert_eq!(session.replace("X-Relay-Token: tok\r\n", ""), text);
+    }
+
+    /// A lease goes in its own header, in the place of the token, and the
+    /// request holds no token header (T-111).
+    #[test]
+    fn a_lease_goes_in_its_own_header_in_place_of_the_token() {
+        let lease = "lease1.bWFkZS11cA";
+        let asked = String::from_utf8(build_request("r:443", "/connect/a/22", lease, "k")).unwrap();
+        assert!(asked.contains(&format!("\r\nX-Relay-Lease: {lease}\r\n")), "{asked}");
+        assert!(!asked.contains(TOKEN_HEADER), "{asked}");
+        let token = String::from_utf8(build_request("r:443", "/connect/a/22", "ephm1.1.forward.m", "k")).unwrap();
+        assert!(!token.contains(LEASE_HEADER), "{token}");
+        assert_eq!((credential_field(lease), credential_field("tok")), ("x-relay-lease", "x-relay-token"));
     }
 
     fn request(path: &str) -> String {

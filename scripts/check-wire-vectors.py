@@ -37,12 +37,12 @@ from pathlib import Path
 # The curve beside this file, also under `python -I`.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wire_ed25519 as ed  # noqa: E402
-from wire_check_parts import check_grants, check_layer, digest_of, page_versions  # noqa: E402
+from wire_check_parts import check_grants, check_layer, check_leases, digest_of, page_versions  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "wire.md"
 VECTORS = ROOT / "crates" / "pod-relay" / "tests" / "vectors"
-PARTS = ("closes", "forward", "grants", "layer", "reverse", "tokens")
+PARTS = ("closes", "forward", "grants", "layer", "leases", "reverse", "tokens")
 
 
 class Refused(Exception):
@@ -278,6 +278,7 @@ def main(argv: list[str]) -> int:
     checkers = {
         "forward": check_forward, "tokens": check_tokens, "reverse": check_reverse,
         "closes": lambda v: check_closes(v, rows, refusals), "layer": check_layer, "grants": check_grants,
+        "leases": check_leases,
     }
 
     def check_part(part: str, doc: dict) -> list[str]:

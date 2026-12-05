@@ -292,7 +292,7 @@ fn request(config: &WsClientConfig, token: &str, extra: &Extra) -> Result<http::
         .uri(uri)
         .header("sec-websocket-version", "13")
         .header(http::header::USER_AGENT, config.way.user_agent.as_str())
-        .header("x-relay-token", value);
+        .header(crate::handshake::credential_field(token), value);
     for (name, value) in extra.iter() {
         // Checked already (`Extra::checked`); never indexed, as the token.
         let name = http::HeaderName::from_bytes(name.as_bytes())

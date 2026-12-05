@@ -25,6 +25,7 @@ pub fn token(e: &TokenError) -> (Stage, Class) {
         TokenError::RateLimited { .. } => (Stage::Relay, Class::TempFail),
         TokenError::NotIssued { .. } => (Stage::Relay, Class::Unsupported),
         TokenError::Failed { .. } => (Stage::Relay, Class::Unavailable),
+        TokenError::BadLease { .. } | TokenError::LeaseElsewhere { .. } => (Stage::Relay, Class::Usage),
     }
 }
 

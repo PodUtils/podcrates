@@ -14,14 +14,14 @@
 //! The holder is the operator's key that the channel proves: the binding is
 //! taken before the operator's proof, so it does not cover that key.
 
-use std::collections::HashMap;
 use std::fmt;
-use std::sync::{Mutex, PoisonError};
 
 use hmac::{Hmac, KeyInit, Mac};
 use pod_e2e::Binding;
 use pod_identity::{Identity, PublicKey};
 use sha2::Sha256;
+
+use crate::once::{NotTaken, Record};
 
 /// The first bytes of a bearer: the form and its version.
 pub const MAGIC: &[u8; 13] = b"pod-bearer/1\n";
@@ -260,15 +260,13 @@ impl fmt::Display for Verified {
 
 /// A node's verifier of bearers: the record of each `jti` for its life.
 pub struct Bearers {
-    seen: Mutex<HashMap<[u8; 32], u64>>,
-    limit: usize,
+    seen: Record,
 }
 
 /// The count of the record, never a `jti`.
 impl fmt::Debug for Bearers {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let held = self.seen.lock().unwrap_or_else(PoisonError::into_inner).len();
-        f.debug_struct("Bearers").field("held", &held).field("limit", &self.limit).finish()
+        f.debug_struct("Bearers").field("held", &self.seen.held()).field("limit", &self.seen.limit()).finish()
     }
 }
 
@@ -281,7 +279,7 @@ impl Default for Bearers {
 impl Bearers {
     /// A verifier whose record holds at most `limit` live entries.
     pub fn with_limit(limit: usize) -> Bearers {
-        Bearers { seen: Mutex::default(), limit }
+        Bearers { seen: Record::with_limit(limit) }
     }
 
     /// Check the bearer `blob` of the channel of `binding`, whose operator
@@ -327,16 +325,10 @@ impl Bearers {
     /// Record `jti` until `until`, once; the entries whose end passed go
     /// first.
     fn record(&self, jti: [u8; 32], until: u64, now: u64) -> Result<(), Refused> {
-        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        seen.retain(|_, end| *end > now);
-        if seen.contains_key(&jti) {
-            return Err(Refused::Replayed);
-        }
-        if seen.len() >= self.limit {
-            return Err(Refused::Full);
-        }
-        seen.insert(jti, until);
-        Ok(())
+        self.seen.take(jti, until, now).map_err(|e| match e {
+            NotTaken::Used => Refused::Replayed,
+            NotTaken::Full => Refused::Full,
+        })
     }
 }
 

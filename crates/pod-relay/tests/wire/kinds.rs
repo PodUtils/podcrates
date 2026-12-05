@@ -20,6 +20,7 @@ fn reader(part: &str, kind: &str) -> Option<Reader> {
         ("forward", "frame" | "frame-refused") => true,
         ("grants", "grant" | "grant-forged" | "grant-refused" | "bearer" | "bearer-refused") => cfg!(feature = "grant"),
         ("layer", "record" | "refused" | "partial" | "secret") => true,
+        ("leases", "lease" | "lease-refused") => true,
         (
             "reverse",
             "node-frame" | "operator-frame" | "node-frame-refused" | "too-long" | "chunks" | "control-out"

@@ -52,6 +52,7 @@ const RESERVED: &[&str] = &[
     "proxy-connection",
     "user-agent",
     "x-relay-token",
+    "x-relay-lease",
     "x-podssh-proto",
 ];
 

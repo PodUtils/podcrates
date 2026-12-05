@@ -11,6 +11,11 @@
 //! - [`health`]: one host's `/health`;
 //! - [`token`] and [`cache`]: tokens from the settings, the cache or a fresh
 //!   mint, kept between runs in a private file, never printed;
+//! - [`lease`]: a credential of one use for one relay host, one path and
+//!   one window, sent in `X-Relay-Lease` in the place of a token, and its
+//!   check for a relay role;
+//! - [`access`]: the service token of Cloudflare Access from files, for the
+//!   hosts that the user named, on each WebSocket road;
 //! - [`addresses`]: the addresses that carried a session to each relay
 //!   host, kept in the cache for a run whose resolver fails;
 //! - [`mod@open`]: a forward session, failing over from host to host with
@@ -56,6 +61,7 @@
 //! **Typed failures.** Each error converts to a `pod_core::Failure` with its
 //! stage and class (the module [`failure`]).
 
+pub mod access;
 pub mod addresses;
 #[cfg(feature = "blocking")]
 pub mod blocking;
@@ -78,7 +84,9 @@ pub mod h2_road;
 pub mod health;
 pub mod http_road;
 pub mod keyed;
+pub mod lease;
 pub mod liveness;
+mod once;
 pub mod open;
 #[cfg(feature = "pair")]
 pub mod pair;

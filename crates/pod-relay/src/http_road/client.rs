@@ -420,7 +420,7 @@ async fn open_at_with(
         &road.user_agent,
         &road.authority,
         &path,
-        &extra.after(pod_ws::handshake::TOKEN_HEADER, token),
+        &extra.after(pod_ws::handshake::credential_header(token), token),
         Some(0),
     );
     let answer = first.ask(&head, &[], LIMIT).await?;

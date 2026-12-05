@@ -99,7 +99,7 @@ fn request(road: &Road, path: &str, token: &str, extra: &Extra) -> Result<http::
     let mut request = http::Request::builder()
         .method("POST")
         .uri(format!("https://{}{path}", road.authority))
-        .header("x-relay-token", sensitive(token)?);
+        .header(pod_ws::handshake::credential_field(token), sensitive(token)?);
     for (name, value) in extra.iter() {
         let name = http::HeaderName::from_bytes(name.as_bytes()).map_err(|e| e.to_string())?;
         request = request.header(name, sensitive(value)?);
