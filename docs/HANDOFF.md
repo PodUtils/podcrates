@@ -93,12 +93,12 @@ its Approach.
 - `wip/w-sock`: T-1665 (partial): the egress socket of each box in
   `pod-broker` (`Broker::add_box`, `remove_box`, the control rows
   `box-add` and `box-remove`) and the gid rows of `pod-control`; calls
-  C1690 to C1692; entries T-3080 (`gateway.sock`, after T-1666) and T-3081.
+  C1690 to C1692; new entries for `gateway.sock` (after T-1666) and for a lab run under `DynamicUser=yes`.
   Left: the whole test of `pod-broker`, `cargo fmt --all --check`, the
   five plants, `cargo todo check`.
 - `wip/w-ren`: T-1670 (open): the sliding renewal and the bootstrap lease
   of `pod-relay`, wire version 4 (`renewals.json`), calls C1700 to C1703,
-  four plants, entry T-3100 (a sans-IO crate for wasm32). Left: the whole
+  four plants, a new entry for a sans-IO crate for wasm32. Left: the whole
   test of `pod-relay`, the four plants, `cargo todo check`, the Done
   section.
 - `wip/w-sys`: T-1663 (open): the reading and the plan of `pod-sysinfo`
