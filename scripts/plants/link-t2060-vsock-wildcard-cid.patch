@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/vsock.rs b/crates/pod-link/src/vsock.rs
+index 12b8e150..c1bd168f 100644
+--- a/crates/pod-link/src/vsock.rs
++++ b/crates/pod-link/src/vsock.rs
+@@ -80,7 +80,7 @@ impl FromStr for VsockAddr {
+         let (cid, port) = rest.split_once(':').ok_or_else(|| usage(text, "give vsock://CID:PORT"))?;
+         let cid = number(cid).ok_or_else(|| usage(text, "the CID is not a decimal number of 32 bits"))?;
+         let port = number(port).ok_or_else(|| usage(text, "the port is not a decimal number of 32 bits"))?;
+-        if cid == ANY || port == ANY {
++        if port == ANY {
+             return Err(usage(text, "4294967295 is the wildcard of a bind, not a peer"));
+         }
+         Ok(VsockAddr { cid, port })

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hostprobe/src/net.rs b/crates/pod-hostprobe/src/net.rs
+index 3e959d03..667db2fb 100644
+--- a/crates/pod-hostprobe/src/net.rs
++++ b/crates/pod-hostprobe/src/net.rs
+@@ -137,7 +137,7 @@ impl Route {
+     /// cache or local entry, and not on the loopback. The default route is
+     /// not a connected net.
+     pub fn is_connected(&self) -> bool {
+-        let off = RTF_GATEWAY | RTF_REJECT | RTF_CACHE | RTF_LOCAL;
++        let off = RTF_GATEWAY | RTF_REJECT;
+         self.prefix > 0 && self.is_up() && self.flags & off == 0 && self.gateway.is_none() && self.device != "lo"
+     }
+ }

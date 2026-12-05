@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hostprobe/src/net.rs b/crates/pod-hostprobe/src/net.rs
+index 3e959d03..8e08dc4c 100644
+--- a/crates/pod-hostprobe/src/net.rs
++++ b/crates/pod-hostprobe/src/net.rs
+@@ -103,7 +103,7 @@ fn nameserver(word: &str) -> Option<Nameserver> {
+     };
+     let ip: IpAddr = addr.parse().ok()?;
+     // A zone names a link of IPv6; on an IPv4 address it is an error.
+-    (zone.is_none() || ip.is_ipv6()).then_some(Nameserver { ip, zone })
++    Some(Nameserver { ip, zone })
+ }
+ 
+ /// One route of a table of the kernel.

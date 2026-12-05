@@ -280,6 +280,12 @@ and `supervise::tests::the_refusal_names_every_missing_leg_in_run_order`
 check that `; ` separates the legs of a refusal and that the verdict comes
 one time; the plants `hostprobe-machine-legs-run-together` and
 `hostprobe-supervise-legs-run-together` prove them.
+The unit tests of `net/tests.rs` hold the parsers of `net` (the
+resolver with comments, zones and malformed lines, the routes of IPv4 and
+IPv6 of a cloud VM, the DMI words of each cloud); the plants
+`hostprobe-t2043-connected-keeps-local`, `hostprobe-t2043-zone-on-ipv4`,
+`hostprobe-t2043-mask-with-hole` and `hostprobe-t2043-hyperv-is-azure`
+prove them.
 `select::tests::the_leg_through_a_user_namespace_selects_namespace`
 checks the selection through the leg, and the plant
 `hostprobe-userns-leg-not-selected` proves it. `tests/userns_leg.rs` (no

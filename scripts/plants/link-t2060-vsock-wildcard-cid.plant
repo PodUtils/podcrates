@@ -1,0 +1,6 @@
+# The wildcard CID of a bind is taken as a peer; the test of the parse
+# must fail.
+ENTRY=T-2060
+GROUP=link
+EXPECT='test vsock::tests::an_address_is_vsock_cid_port_in_decimal \.\.\. FAILED'
+RUN='cargo test -p pod-link --features vsock --lib -- vsock::tests::an_address_is_vsock_cid_port_in_decimal --exact'

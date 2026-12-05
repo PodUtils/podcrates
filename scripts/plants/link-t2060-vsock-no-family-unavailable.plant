@@ -1,0 +1,6 @@
+# A kernel with no AF_VSOCK reads as a peer that is not there, not as an
+# unsupported host; the test of the classes must fail.
+ENTRY=T-2060
+GROUP=link
+EXPECT='test vsock::tests::on_linux::each_error_of_the_kernel_has_its_class \.\.\. FAILED'
+RUN='cargo test -p pod-link --features vsock --lib -- vsock::tests::on_linux::each_error_of_the_kernel_has_its_class --exact'

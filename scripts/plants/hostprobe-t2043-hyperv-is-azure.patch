@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hostprobe/src/net/cloud.rs b/crates/pod-hostprobe/src/net/cloud.rs
+index af84cefb..8c7e4119 100644
+--- a/crates/pod-hostprobe/src/net/cloud.rs
++++ b/crates/pod-hostprobe/src/net/cloud.rs
+@@ -126,7 +126,7 @@ pub const TABLE: &[Row] = &[
+         Cloud::Oci,
+         "cloud-init tools/ds-identify, dscheck_Oracle",
+     ),
+-    row(Field::ChassisAssetTag, Match::Is, AZURE_TAG, Cloud::Azure, "cloud-init tools/ds-identify, is_azure_chassis"),
++    row(Field::SysVendor, Match::Is, "Microsoft Corporation", Cloud::Azure, "cloud-init tools/ds-identify, is_azure_chassis"),
+     // "Amazon EC2" on Nitro; "4.11.amazon" in the BIOS version on Xen.
+     row(Field::SysVendor, Match::HoldsAnyCase, "amazon", Cloud::Aws, "AWS EC2 User Guide, identify_ec2_instances"),
+     row(Field::BiosVendor, Match::HoldsAnyCase, "amazon", Cloud::Aws, "AWS EC2 User Guide, identify_ec2_instances"),

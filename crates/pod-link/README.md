@@ -349,6 +349,7 @@ let io = mail_pair(smtp.dial("submission.example:587").await?, imap.dial("retrie
 | `ntp` | the NTPv4 carrier (`ntp`): the codec, the session and the poll loop; tokio alone, and no TLS crate |
 | `smtp` | the SMTP submission carrier (`smtp`): `pod-tls` and rustls, with the provider of the caller, and base64 for the body |
 | `imap` | the IMAP retrieval carrier (`imap`): `pod-tls` and rustls, and base64 for the body of a message that this crate submitted |
+| `vsock` | the dialer of `AF_VSOCK` streams (`vsock`), Linux alone; libc on unix; no TLS crate. The tests of the loopback transport run where the kernel has `vsock_loopback` (a bind to the CID 1), and else print `skip:` and why; the plants `link-t2060-vsock-wildcard-cid` and `link-t2060-vsock-no-family-unavailable` prove the parse and the classes |
 | `fuzzing` | `poll`, and the reader of HTTP/1.1 and of SSE of the poll carriers in `poll::fuzzing`, for the fuzz target `link_poll_wire`; no API, and no consumer turns it on |
 
 ## The wire
