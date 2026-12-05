@@ -10870,7 +10870,7 @@ cargo todo check
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10905,6 +10905,43 @@ systemd ones) and golden tests for systemd, OpenRC and runit.
 
 ```sh
 cargo test -p pod-unit --all-features
+```
+
+## Done
+
+2026-12-04, commit e4a64331 (the plants in the next commit). `pod-unit` renders, each a pure function of a struct to text, with golden files in `crates/pod-unit/tests/golden/`: `openrc::render` (a service script of `supervise-daemon`, call C1680), `runit::files` (`run` with `chpst -u`, `finish` with `sv down .` after 64 and 78) and `s6::files` (a service directory and an s6-rc longrun; `finish` exits 125 after 64 and 78; `timeout-finish`, `timeout-kill`); `mount::Mount`, `mount::Swap` and `mount::path_name` (the name of `systemd-escape --path`), `dropin::DropIn`, `nftables::Nftables` (`podinit-nftables.service`: `DefaultDependencies=no`, `After=local-fs.target nftables.service`, `Before=network-pre.target shutdown.target`, `Wants=network-pre.target`, `Conflicts=shutdown.target`; no order after `firewalld.service`) with `nftables::rules_ok` (refuses `flush ruleset`), and `fstab::block` (a marked block of `/etc/fstab`), call C1681. `install::restorecon(HOST, PATHS)` runs `restorecon -R -F --` through the `Host` when `Host::selinux_enforcing` (call C1682). README: "OpenRC, runit and s6", "Beside the services", "The install of the system". Tests: `tests/inits.rs` (9: the golden texts, `sh -n` of each script, each script run by `sh` with fake `supervise-daemon`, `chpst`, `s6-setuidgid`, `sv` and `sleep` on PATH), `tests/units.rs` (9: the golden texts, the names against the examples of `systemd-escape(1)` and against `systemd-escape --path`, `systemd-analyze verify` of the mount, the swap, the unit of nftables and a service with its drop-in, the fstab block), and `restorecon_relabels_only_where_selinux_enforces` in `tests/install_system.rs`. `cargo test -p pod-unit --all-features` passes; clippy is clean. Eight plants `unit-t1667-*` (GROUP `unit`). The install of the three new forms (`rc-update`, a runit link, `s6-rc-compile`) is T-3060.
+
+Hand-off line (draft): pod-unit renders OpenRC, runit and s6 services, systemd mount, swap and drop-in units, `podinit-nftables.service` with no cycle and a marked fstab block, and relabels an install with `install::restorecon` on a host that enforces SELinux (T-1667, GitHub #277).
+
+# T-3060: `pod-unit`: the install and the removal of a service of OpenRC, runit and s6 (`rc-update`, the link of a runit directory, `s6-rc-compile` and `s6-rc-update`) (GitHub #277)
+
+**Source:** T-1667 (GitHub #277, the owner, 2026-11-28), the rest of part 1.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+T-1667 renders a service of OpenRC (`openrc::render`), runit (`runit::files`) and s6 (`s6::files`), but `install::install_system` and `install::remove_system` hold systemd, launchd and a Windows service alone, and `install::probe_system` finds no OpenRC, runit or s6. A consumer (podinit) must write each file and run each program itself.
+
+## Premise
+
+- Read: `crates/pod-unit/src/install.rs`, `install_system.rs` and `install_ways.rs` (the forms, the probe, the write of a file with its mark, the steps through `Host`).
+- Not measured: the places of runit on each distribution (`/var/service` on Void, `/etc/runit/runsvdir/default` on Artix, `/etc/service`) and the database of s6-rc of each distribution (Artix: `s6-db-reload`).
+
+## Approach
+
+1. `Form::OpenRc`, `Form::Runit`, `Form::S6`, with places in `SystemPlaces` (`/etc/init.d`, `/etc/sv` and the directory of `runsvdir`, the source directory of s6-rc).
+2. `probe_system`: OpenRC when `/run/openrc` is a directory, runit when `runsvdir` runs, s6 when `s6-svscan` runs; each a probe of `Host`.
+3. Install: OpenRC writes the script (0755), `rc-update add NAME default`, `rc-service NAME restart`; runit writes the directory and links it into the directory of `runsvdir`, then `sv up`; s6 writes the source directory, `s6-rc-compile` a new database, `s6-rc-update` it, then `s6-rc -u change NAME`. Removal in the reverse order. A file of another mark is refused and stays.
+4. Tests with the `Fake` host and a temp root, never the init system of the host. A plant for each guard.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features --test install_system
 ```
 
 # T-1668: The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277)

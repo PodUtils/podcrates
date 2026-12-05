@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1346 entries: 194 open, 34 partial, 10 blocked, 1108 done.
+`TODO/INDEX.md` holds 1347 entries: 194 open, 34 partial, 10 blocked, 1109 done.
 
 ## State
 
@@ -92,7 +92,7 @@ that podssh takes (call C782, PodUtils/podssh#316): T-110 and T-111. Then COORD-
 T-1696 (`cargo todo archive`, the ruling "Record archive").
 Then the owner's proposals (the ruling "Q26: the proposals #275 to
 #278"): T-1664, T-1665 (`pod-broker`), T-1668 (the installers), T-1669 and
-T-830 (`pod-release`), T-1667 (`pod-unit`), T-1670 with T-111 (`pod-relay`),
+T-830 (`pod-release`), T-3060 (`pod-unit`), T-1670 with T-111 (`pod-relay`),
 T-1663 (`pod-sysinfo`), T-1662 (`pod-converge`), T-1666 (the inference
 translator). `PodUtils/podos` exists and holds `PodUtils/podos#1` (moved
 from #278). Then the open asks of the consumers, podvm's first, then
