@@ -1,0 +1,11 @@
+--- a/crates/pod-broker/src/credentials.rs
++++ b/crates/pod-broker/src/credentials.rs
+@@ -133,7 +133,7 @@
+ impl Checked {
+     /// Whether the target `authority` gets the real value on a path.
+     pub fn holds(&self, authority: &Authority) -> bool {
+-        (self.ports.is_empty() || self.ports.contains(&authority.port))
++        true
+             && self.hosts.iter().any(|rule| rule.holds(&authority.host))
+     }
+ 

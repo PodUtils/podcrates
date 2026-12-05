@@ -45,6 +45,11 @@ fn a_credential_is_checked_at_the_load() {
         (credential(PH, "github", r#"["a.example"]"#), Secrets::new().with("github", "has a space"), "8 to 4096"),
         (credential(PH, "github", r#"["a.example"]"#), Secrets::new().with("github", &PH[2..]), "hold each other"),
         (OPEN.to_string(), secret(), "no credential of the policy"),
+        (credential(PH, "github", r#"["a.example"],"ports":[0]"#), secret(), "port 0"),
+        (credential(PH, "github", r#"["a.example"],"paths":["/a?b"]"#), secret(), "no query"),
+        (credential(PH, "github", r#"["a.example"],"paths":["/a/../b"]"#), secret(), "credential 0"),
+        (credential(PH, "github", r#"["a.example"],"headers":["Host"]"#), secret(), "takes no swap"),
+        (credential(PH, "github", r#"["a.example"],"headers":["x key"]"#), secret(), "not the name of a header"),
     ] {
         let failed = try_load(&broker, &policy, secrets).expect_err(&policy);
         assert_eq!(failed.class, Class::Usage, "{policy}");

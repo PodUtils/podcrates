@@ -170,7 +170,8 @@ fn header_field(line: &[u8]) -> Result<(String, String), RequestError> {
     Ok((name, value.trim_matches([' ', '\t']).to_string()))
 }
 
-/// A character of a token (RFC 9110 section 5.6.2).
-fn is_tchar(b: u8) -> bool {
+/// A character of a token (RFC 9110 section 5.6.2): a method or the name
+/// of a header.
+pub fn is_tchar(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b)
 }

@@ -4,7 +4,7 @@
 //! the bytes.
 //!
 //! The checks: a request-target in origin form with a path in its normal
-//! form (400), one `Host` that names the CONNECT target (421), a path that
+//! form (400), one `Host` that names the CONNECT target (403), a path that
 //! a rule allows (403), and a body with one framing (400).
 
 use base64::Engine as _;
@@ -53,7 +53,7 @@ pub fn check(request: &Request, authority: &Authority, policy: &Compiled) -> Res
     let [host] = hosts[..] else { return Err(refused(400, "host-bad", "a request has one Host")) };
     let named = parse_authority(host, Some(authority.port)).map_err(|e| refused(400, "host-bad", e.0))?;
     if named != *authority {
-        return Err(refused(421, "host-mismatch", "the Host is not the target of the CONNECT"));
+        return Err(refused(403, "host-mismatch", "the Host is not the target of the CONNECT"));
     }
     let framing = crate::forward::request_framing(request).map_err(|why| refused(400, "body-bad", why))?;
     let Some(rule) = policy.allows_path(authority, &path) else {
@@ -72,11 +72,13 @@ pub fn read(head: &[u8], authority: &Authority, policy: &Compiled) -> Result<(Re
     Ok((request, inner))
 }
 
-/// The pairs of a swap for one host: each placeholder and its value, by
-/// place. All empty for a host that no credential names.
+/// The pairs of a swap for one request: each placeholder and its value, by
+/// place, and in a header by the name of the header. All empty for a
+/// target or a path that no credential names.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Outgoing {
-    pub header: Pairs,
+    /// By the name of the header, in lower case.
+    pub headers: Vec<(String, Pairs)>,
     pub basic: Pairs,
     pub query: Pairs,
     pub body: Pairs,
@@ -86,15 +88,26 @@ pub(crate) struct Outgoing {
 }
 
 impl Outgoing {
-    pub fn of(vault: &Vault, authority: &Authority) -> Outgoing {
-        let host = &authority.host;
+    /// The swaps of `request` to `authority` on the normal path `path`.
+    pub fn of(vault: &Vault, authority: &Authority, request: &Request, path: &str) -> Outgoing {
+        let mut names: Vec<&str> = request.headers.iter().map(|(n, _)| n.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        let headers = names
+            .into_iter()
+            .map(|name| (name.to_string(), vault.outgoing(authority, path, Place::Header, Some(name))));
         Outgoing {
-            header: vault.outgoing(host, Place::Header),
-            basic: vault.outgoing(host, Place::Basic),
-            query: vault.outgoing(host, Place::Query),
-            body: vault.outgoing(host, Place::Body),
+            headers: headers.filter(|(_, pairs)| !pairs.is_empty()).collect(),
+            basic: vault.outgoing(authority, path, Place::Basic, None),
+            query: vault.outgoing(authority, path, Place::Query, None),
+            body: vault.outgoing(authority, path, Place::Body, None),
             scrub: vault.has_secrets(),
         }
+    }
+
+    /// The pairs of the header `name` (in lower case).
+    fn header(&self, name: &str) -> &[(Vec<u8>, Vec<u8>)] {
+        self.headers.iter().find(|(n, _)| n == name).map_or(&[], |(_, pairs)| pairs.as_slice())
     }
 }
 
@@ -122,7 +135,7 @@ pub(crate) fn request_head(request: &Request, inner: &Inner, out: &Outgoing) -> 
         if DROPPED.contains(&name.as_str()) || (out.scrub && name == "accept-encoding") {
             continue;
         }
-        let (mut value, n) = replace_text(&out.header, value);
+        let (mut value, n) = replace_text(out.header(name), value);
         swaps += n;
         if name == "authorization"
             && let Some((swapped, n)) = swap_basic(&value, &out.basic)

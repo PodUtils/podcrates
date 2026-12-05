@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1346 entries: 193 open, 34 partial, 10 blocked, 1109 done.**
+**1347 entries: 193 open, 34 partial, 10 blocked, 1110 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 12 | 1 | 304 | 326 |
-| P2 | 85 | 10 | 6 | 588 | 689 |
+| P2 | 85 | 10 | 6 | 589 | 690 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 193 | 34 | 10 | 1109 | 1346 |
+| **All** | 193 | 34 | 10 | 1110 | 1347 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1178,7 +1178,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1661](services.md) | P2 | S | M5 | measurement | done | `services.yml`: four services gave no answer or a 503 (openwebtorrent-tracker, litterbox, quad9-doh, node-xhttp-193-160-208-240) |
 | [T-1662](fleet.md) | P2 | L | M8 | feature | open | `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275) |
 | [T-1663](fleet.md) | P2 | L | M8 | feature | open | `pod-sysinfo`: the census of the OS, the hardware, the disks, cgroup `memory.low` and the listeners, in Rust alone (GitHub #275) |
-| [T-1664](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
+| [T-1664](fleet.md) | P2 | M | M8 | feature | done | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
 | [T-1665](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
 | [T-1666](fleet.md) | P2 | L | M8 | feature | open | An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276) |
 | [T-1667](fleet.md) | P2 | M | M8 | feature | open | `pod-unit`: OpenRC, runit and s6 services; systemd `.mount`, `.swap` and drop-ins; an nftables unit with no cycle; an fstab block; a `restorecon` hook (GitHub #277) |
@@ -1393,3 +1393,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2761](podvm.md) | P1 | S | M6 | defect | done | `ci` and `plants.yml` are red at `01d026c0`: a join and the payload of the user-namespace rung under a PID namespace say "setns(pidfd, CLONE_NEWNS) (EPERM)" on the runner |
 | [T-2762](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: a join finds the payload of a PID namespace by its pid 2, which a refused write of `ns_last_pid` makes false |
 | [T-2763](podvm.md) | P2 | S | M6 | feature | open | `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775) |
+| [T-2980](fleet.md) | P2 | S | M8 | feature | open | `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`) |

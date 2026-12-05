@@ -13,7 +13,7 @@ use crate::ca::JobCa;
 use crate::credentials::{Checked, Place, Secrets, check_value};
 use crate::policy::Compiled;
 use crate::replace::{json_escaped, percent};
-use crate::target::Host;
+use crate::target::Authority;
 
 type Pairs = Vec<(Vec<u8>, Vec<u8>)>;
 
@@ -72,15 +72,22 @@ impl Vault {
         !self.swaps.is_empty()
     }
 
-    /// Whether a credential gives its value to `host`.
-    pub fn names(&self, host: &Host) -> bool {
-        self.swaps.iter().any(|s| s.checked.holds(host))
+    /// Whether a credential gives its value to the target `authority`, on a
+    /// path.
+    pub fn names(&self, authority: &Authority) -> bool {
+        self.swaps.iter().any(|s| s.checked.holds(authority))
     }
 
-    /// Each placeholder that `host` gets the value of in `place`, with the
-    /// value in the form of the place: percent-encoded in a query.
-    pub(crate) fn outgoing(&self, host: &Host, place: Place) -> Pairs {
-        let held = self.swaps.iter().filter(|s| s.checked.holds(host) && s.checked.places.contains(&place));
+    /// Each placeholder that a request to `authority` on the normal path
+    /// `path` gets the value of in `place`, with the value in the form of
+    /// the place: percent-encoded in a query. In a header, only in the
+    /// header `header` of the credential.
+    pub(crate) fn outgoing(&self, authority: &Authority, path: &str, place: Place, header: Option<&str>) -> Pairs {
+        let held = self.swaps.iter().filter(|s| {
+            s.checked.takes(authority, path)
+                && s.checked.places.contains(&place)
+                && header.is_none_or(|h| s.checked.takes_header(h))
+        });
         held.map(|s| {
             let value = if place == Place::Query { percent(&s.value) } else { s.value.to_string() };
             (s.checked.placeholder.as_bytes().to_vec(), value.into_bytes())
@@ -138,10 +145,12 @@ mod tests {
             (b64(value), b64(&ph)),
         ];
         assert_eq!(text(&vault.scrub()), expected);
-        let host = Host::Name("a.example".into());
-        assert_eq!(text(&vault.outgoing(&host, Place::Query)), [(ph, pct)]);
-        assert!(vault.outgoing(&host, Place::Header).is_empty());
-        assert!(vault.outgoing(&Host::Name("b.example".into()), Place::Query).is_empty());
+        let at = |host: &str, port| Authority { host: crate::target::Host::Name(host.into()), port };
+        let host = at("a.example", 443);
+        assert_eq!(text(&vault.outgoing(&host, "/", Place::Query, None)), [(ph, pct)]);
+        assert!(vault.outgoing(&host, "/", Place::Header, Some("authorization")).is_empty());
+        assert!(vault.outgoing(&at("b.example", 443), "/", Place::Query, None).is_empty());
+        assert_eq!(vault.outgoing(&at("a.example", 8443), "/", Place::Query, None).len(), 1);
         assert!(!format!("{vault:?}").contains(value));
     }
 }

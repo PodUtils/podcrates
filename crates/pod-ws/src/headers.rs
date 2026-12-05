@@ -128,7 +128,7 @@ impl Extra {
     pub fn checked(headers: Vec<Header>) -> Result<Extra, ConnectError> {
         let refused = |why: String| Err(ConnectError::Config(why));
         for (i, (name, value)) in headers.iter().enumerate() {
-            if name.is_empty() || !name.bytes().all(is_tchar) {
+            if name.is_empty() || !name.bytes().all(pod_core::http1::is_tchar) {
                 return refused(format!("the caller's header {name:?} is not a name of an HTTP header"));
             }
             let lower = name.to_ascii_lowercase();
@@ -228,11 +228,6 @@ impl Extra {
             other => other,
         }
     }
-}
-
-/// A byte of an HTTP token (RFC 9110, section 5.6.2).
-fn is_tchar(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b)
 }
 
 #[cfg(test)]

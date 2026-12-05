@@ -85,7 +85,7 @@ impl TunnelEnd for TlsEnd {
         Box::pin(async move {
             let paths = tunnel.rule == PATH_NEEDS_TLS_END;
             match tunnel.vault {
-                Some(vault) if paths || vault.names(&tunnel.authority.host) => {
+                Some(vault) if paths || vault.names(tunnel.authority) => {
                     match first_speaker(client, upstream).await? {
                         First::Tls(client, upstream) => self.end(&tunnel, vault, client, upstream).await,
                         // Not TLS (SSH to a host of a credential): no swap. A
@@ -154,6 +154,19 @@ pub(crate) async fn answer_refused<W: AsyncWrite + Unpin>(tunnel: &Tunnel<'_>, c
     let _ = client.shutdown().await;
 }
 
+/// Whether the name of the handshake (SNI) is the host of the CONNECT. A
+/// name needs the same name in the SNI: a job with no SNI could reach
+/// another name of the far end (C1640). An address needs no SNI (RFC 6066
+/// has no address in an SNI). The strict reader of the target folds the
+/// case and the end dot of a name; the SNI gets the same fold.
+pub(crate) fn sni_fits(sni: Option<&str>, host: &Host) -> bool {
+    match (sni, host) {
+        (Some(sni), Host::Name(name)) => sni.strip_suffix('.').unwrap_or(sni).eq_ignore_ascii_case(name),
+        (None, Host::Ip(_)) => true,
+        (None, Host::Name(_)) | (Some(_), Host::Ip(_)) => false,
+    }
+}
+
 /// The two ends of one tunnel after both handshakes.
 pub(crate) struct Ends {
     pub client: Prefixed<BoxedIo>,
@@ -178,15 +191,11 @@ impl TlsEnd {
             }
         };
         tunnel.report.tls.store(true, Ordering::Relaxed);
-        let sni_fits = match (tls.get_ref().1.server_name(), host) {
-            (None, _) => true,
-            (Some(sni), Host::Name(name)) => sni.trim_end_matches('.').eq_ignore_ascii_case(name),
-            (Some(_), Host::Ip(_)) => false,
-        };
+        let sni_fits = sni_fits(tls.get_ref().1.server_name(), host);
         let mut client: BoxedIo = Box::new(tls);
         if !sni_fits {
             let words = "the name of the TLS handshake (SNI) is not the target of the CONNECT".into();
-            answer_refused(tunnel, &mut client, &Refused { status: 421, note: "sni-mismatch", words }).await;
+            answer_refused(tunnel, &mut client, &Refused { status: 403, note: "sni-mismatch", words }).await;
             return Err(Failure::new(Stage::Tls, Class::Usage, "the SNI is not the CONNECT target"));
         }
         let name = match host {
@@ -203,8 +212,7 @@ impl TlsEnd {
                     return Err(f);
                 }
             };
-        let out = Outgoing::of(vault, tunnel.authority);
-        let scrub = if out.scrub { vault.scrub() } else { Pairs::new() };
+        let scrub = if vault.has_secrets() { vault.scrub() } else { Pairs::new() };
         let mut ends = Ends { client: Prefixed::new(Vec::new(), client), upstream, up_buf: Vec::new() };
         loop {
             let read =
@@ -228,6 +236,7 @@ impl TlsEnd {
                     return Ok(());
                 }
             };
+            let out = Outgoing::of(vault, tunnel.authority, &request, &inner.path);
             let (head, swaps, basic_back) = request_head(&request, &inner, &out);
             tunnel.report.swaps.fetch_add(swaps, Ordering::Relaxed);
             let head = Zeroizing::new(head);
@@ -325,4 +334,22 @@ pub(crate) fn body_of<S: tokio::io::AsyncRead + Unpin>(
 /// A replace of `pairs`.
 pub(crate) fn replace_of(pairs: &Pairs) -> Replace {
     Replace::new(pairs.iter().cloned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sni_must_name_the_connect_target() {
+        let name = Host::Name("api.example.com".into());
+        assert!(sni_fits(Some("api.example.com"), &name));
+        assert!(sni_fits(Some("API.example.com."), &name));
+        assert!(!sni_fits(Some("evil.example"), &name));
+        assert!(!sni_fits(Some("api.example.com.evil"), &name));
+        assert!(!sni_fits(None, &name));
+        let ip = Host::Ip("192.0.2.7".parse().unwrap());
+        assert!(sni_fits(None, &ip));
+        assert!(!sni_fits(Some("192.0.2.7"), &ip));
+    }
 }

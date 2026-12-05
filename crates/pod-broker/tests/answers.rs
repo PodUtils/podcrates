@@ -1,4 +1,4 @@
-//! The answers of the broker on the wire: 407, 403, 421, 400, 502 and 504,
+//! The answers of the broker on the wire: 407, 403, 400, 502 and 504,
 //! each with its audit line, and the plain request with a path rule.
 
 mod common;
@@ -100,7 +100,7 @@ async fn a_target_that_no_rule_allows_gets_403() {
 }
 
 #[tokio::test]
-async fn a_host_that_differs_from_the_target_gets_421() {
+async fn a_host_that_differs_from_the_target_gets_403() {
     let far = Far::new(Kind::Echo);
     let (broker, audit) = broker(far.clone(), Answers::public());
     load(&broker, "job1", TOKEN, OPEN);
@@ -112,13 +112,15 @@ async fn a_host_that_differs_from_the_target_gets_421() {
         ("GET http://a.example/x", "a.example:8080"),
     ] {
         let request = format!("{line} HTTP/1.1\r\nHost: {host}\r\n{auth}\r\n");
-        assert_eq!(status(&broker, &request).await, 421, "{line} / {host}");
+        assert_eq!(status(&broker, &request).await, 403, "{line} / {host}");
     }
     for (line, host) in [("CONNECT A.Example.:443", "a.example"), ("CONNECT a.example:443", "a.example:443")] {
         let request = format!("{line} HTTP/1.1\r\nHost: {host}\r\n{auth}\r\n");
         assert_eq!(status(&broker, &request).await, 200, "{line} / {host}");
     }
-    assert!(audit.lines().iter().filter(|l| l.fields["status"] == 421).all(|l| l.fields["rule"] == "host-mismatch"));
+    let mismatches = audit.lines().iter().filter(|l| l.fields["rule"] == "host-mismatch").count();
+    assert_eq!(mismatches, 4);
+    assert!(audit.lines().iter().filter(|l| l.fields["status"] == 403).all(|l| l.fields["rule"] == "host-mismatch"));
     assert_eq!(far.dialed().len(), 2);
 }
 

@@ -33,7 +33,7 @@ async fn a_second_answer_of_the_resolver_never_reaches_the_dial() {
 /// A name with one denied address among public ones is refused whole.
 #[tokio::test]
 async fn a_name_with_any_denied_address_is_refused() {
-    for denied in ["10.0.0.7", "169.254.169.254", "::ffff:127.0.0.1", "fe80::1", "100.64.1.1"] {
+    for denied in ["10.0.0.7", "169.254.169.254", "::ffff:127.0.0.1", "64:ff9b::a9fe:a9fe", "fe80::1", "100.64.1.1"] {
         let far = Far::new(Kind::Echo);
         let answers = Answers::new(&[&[PUBLIC, denied, PUBLIC_TWO]]);
         let (broker, audit) = broker(far.clone(), answers.clone());
@@ -42,6 +42,25 @@ async fn a_name_with_any_denied_address_is_refused() {
         assert!(far.dialed().is_empty(), "{denied}");
         let line = audit.lines().into_iter().find(|l| l.event == "broker.connection").unwrap();
         assert!(line.fields["rule"].as_str().unwrap().starts_with("fixed:"), "{denied}: {line:?}");
+    }
+}
+
+/// An IPv4 address inside an IPv6 address (mapped `::ffff:0:0/96`, NAT64
+/// `64:ff9b::/96`) is checked as IPv4: an answer or a literal of loopback or
+/// of the metadata service is refused before the dial (T-1664).
+#[tokio::test]
+async fn an_ipv4_address_inside_an_ipv6_answer_is_checked_before_the_dial() {
+    for (denied, rule) in [("::ffff:127.0.0.1", "fixed:loopback"), ("64:ff9b::a9fe:a9fe", "fixed:metadata")] {
+        let far = Far::new(Kind::Echo);
+        let (broker, audit) = broker(far.clone(), Answers::new(&[&[denied]]));
+        load(&broker, "job1", TOKEN, OPEN);
+        assert_eq!(status(&broker, &connect("inside.example:443")).await, 403, "{denied}");
+        assert_eq!(status(&broker, &connect(&format!("[{denied}]:443"))).await, 403, "{denied}");
+        assert!(far.dialed().is_empty(), "{denied}");
+        let lines = audit.lines();
+        let connections = lines.iter().filter(|l| l.event == "broker.connection");
+        let rules: Vec<&str> = connections.map(|l| l.fields["rule"].as_str().unwrap_or("")).collect();
+        assert_eq!(rules, [rule, rule], "{denied}");
     }
 }
 

@@ -92,12 +92,13 @@ command.env("JAVA_TOOL_OPTIONS", java);
 command.env("GITHUB_TOKEN", "PODCRED_GITHUB_TOKEN_0001"); // the placeholder
 ```
 
-The TLS end reads a tunnel to a host that a credential names, or to a
-host whose rules each have a path, when the job starts it with a TLS
-handshake; each other tunnel passes as it is (docs/decisions.md, C812).
+The TLS end reads a tunnel to a host and a port that a credential
+names, or to a host whose rules each have a path, when the job starts
+it with a TLS handshake; each other tunnel passes as it is (docs/decisions.md, C812).
 Inside the tunnel it checks the SNI and each `Host` against the CONNECT
-target (421), the target in origin form (400) and each path (403); it
-swaps each placeholder for its value in the places of its credential;
+target (403; a name needs an SNI, C1640), the target in origin form
+(400) and each path (403); it swaps each placeholder for its value in
+the places, the paths and the headers of its credential;
 it opens its own TLS to the far end with the trust of the host; and it
 puts the placeholder back in each answer, in a header or in the body, as
 the value, its percent-encoded form, its form in JSON, its base64, and
@@ -112,7 +113,7 @@ the base64 of each `Basic` value that it wrote (C815). The ALPN is
 | `Accept-Encoding` of a job with a secret | `identity` in its place |
 | an answer with a `Content-Encoding` | 502 to the job, the note `answer-encoded` |
 | an answer with a length up to `max_body` | scrubbed whole, sent with its new length |
-| a larger, chunked or close-delimited answer | scrubbed as it comes, sent in chunks (HTTP/1.1) or to the close (HTTP/1.0) |
+| a larger, chunked or close-delimited answer | scrubbed as it comes, sent in chunks (HTTP/1.1) or to the close (HTTP/1.0); the end of a piece that can start a value (fewer bytes than the longest form) waits for the next piece |
 | `Expect: 100-continue` | the broker answers 100 itself |
 | 101 | the bytes of the job pass; the bytes of the far end come back scrubbed |
 
@@ -144,7 +145,8 @@ missing and each other variable is set (a test holds it):
 | Google Cloud CLI | `CLOUDSDK_CORE_CUSTOM_CA_CERTS_FILE` | yes | with a proxy of its properties, or a CA file of its installation, it reads no other variable |
 | Hex of Elixir (`mix`) | `HEX_CACERTS_PATH` | yes | the key of `HEX_API_KEY` is the whole value of `Authorization`; `mix` ends with 0 after a refused leaf |
 
-A client that sends a `Host` that is not the target gets 421 (C816): for
+A client that sends a `Host` that is not the target gets 403 (C816,
+C1640): for
 example, `http.request` of Node.js with no agent over a socket of the
 tunnel writes `Host: NAME:80`. A host that no credential names gets its
 tunnel as it is, and the job checks its leaf with the roots of the
@@ -254,12 +256,30 @@ consumer. The TOML form has the same keys.
   `placeholder` (16 to 256 of `A-Z a-z 0-9 _ . -`), `secret` (the name of a
   secret whose value the host gives at the load), `hosts` (as the `host`
   of a rule) and `in` (`header`, `basic`, `query`, `body`; none: `header`
-  and `basic`). A credential needs the TLS end of the broker.
+  and `basic`). A credential needs the TLS end of the broker. The swap
+  holds to the target and the request (C1641):
+  * `ports`: the ports of the hosts; none: each port.
+  * `paths`: path prefixes on whole segments, as the `path` of a rule;
+    none: each path.
+  * `headers`: the exact names of the headers of the place `header`, in
+    any case; none: each header. The place `basic` is `authorization`.
+    `host`, the framing headers and `proxy-authorization` take no swap.
+
+  Give each bound: `"ports": [443]` and `"headers": ["authorization"]`
+  for a bearer token of an HTTPS API.
+
+  Each other request gets the placeholder as it is. The broker follows no
+  redirect: a 3xx answer goes to the job, with each value scrubbed, and a
+  request that the job sends after it gets the swap of its own target and
+  path only.
 
 ```json
 { "schema": 1, "mode": "open",
   "credentials": [ { "placeholder": "PODCRED_GITHUB_TOKEN_0001", "secret": "github",
-                     "hosts": ["api.github.com", "*.githubusercontent.com"], "in": ["header", "basic"] } ] }
+                     "hosts": ["api.github.com", "*.githubusercontent.com"], "in": ["header", "basic"] },
+                   { "placeholder": "PODCRED_ANTHROPIC_KEY_0001", "secret": "anthropic",
+                     "hosts": ["api.anthropic.com"], "ports": [443], "paths": ["/v1"],
+                     "headers": ["x-api-key"] } ] }
 ```
 
 ## The denies
@@ -296,7 +316,7 @@ The words of PodUtils/podvm#184. Each answer closes the connection.
 | 400 | a malformed head; an ambiguous target: user information, a host in percent-encoding, an IPv4 address in another spelling (`2130706433`, `0177.0.0.1`, `127.1`), an IPv6 address with no brackets, a port out of range or with a leading zero, `%2e`, `%2f`, `%5c`, a dot segment, `//`, a fragment; a target in origin form; two `Host` headers; a body with two framings | usage |
 | 408, 431, 505 | no head within `Settings::head_timeout`; a head over 16 KiB; a version of HTTP other than 1.x | timeout, usage |
 | 407 | no `Proxy-Authorization`, a scheme other than Basic or Bearer, a token of no job, or a Basic user that is not the job of the token | refused |
-| 421 | the `Host` and the CONNECT target or the URL differ; inside a tunnel of the TLS end, the SNI or a `Host` is not the CONNECT target | usage |
+| 403 | the `Host` and the CONNECT target or the URL differ (rule `host-mismatch`, class usage); inside a tunnel of the TLS end, the SNI or a `Host` is not the CONNECT target, or a CONNECT of a name has no SNI (C1640) | usage |
 | 403 | a deny or the policy refused the target | policy |
 | 502 | the resolve, the upstream proxy or the far end failed | of the failure |
 | 504 | the resolve or the far end did not answer in time | timeout |

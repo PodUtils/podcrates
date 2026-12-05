@@ -9,6 +9,9 @@ use base64::Engine as _;
 use common::*;
 use tls_common::*;
 
+use std::sync::Arc;
+use std::time::Duration;
+
 fn b64(text: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(text)
 }
@@ -182,30 +185,36 @@ async fn a_path_that_no_rule_allows_is_refused_inside_the_tunnel() {
 }
 
 #[tokio::test]
-async fn a_host_or_an_sni_that_is_not_the_connect_target_gets_421() {
+async fn a_host_or_an_sni_that_is_not_the_connect_target_gets_403() {
     let far = TlsFar::new(echo());
     let (broker, audit) = tls_broker(far.clone());
     let ca = load_secret(&broker, &policy("", ""));
     let mut tls = job_tls(&broker, HOST, HOST, &ca).await;
     let request = format!("GET / HTTP/1.1\r\nHost: evil.example\r\nAuthorization: Bearer {PH}\r\n\r\n");
-    assert_eq!(send(&mut tls, request.as_bytes()).await.status, 421);
+    assert_eq!(send(&mut tls, request.as_bytes()).await.status, 403);
     let line = audit.connection("allow").await;
     assert_eq!(line.fields["notes"], "host-mismatch");
     // A job that takes any certificate and asks another name in its
-    // handshake gets 421 inside the TLS, and nothing reaches the far end.
-    let (head, stream) = ask(&broker, &connect(&format!("{HOST}:443"))).await;
-    assert_eq!(status_of(&head), 200);
-    let words = pod_tls::Words::new("test");
-    let config = any_certificate();
-    let tls = pod_tls::tls_over(stream, "evil.example", config, std::time::Duration::from_secs(10), &words).await;
-    let mut tls: pod_core::BoxedIo = Box::new(tls.unwrap());
-    let request = format!("GET / HTTP/1.1\r\nHost: {HOST}\r\nAuthorization: Bearer {PH}\r\n\r\n");
-    use tokio::io::AsyncWriteExt as _;
-    let _ = tls.write_all(request.as_bytes()).await;
-    let answer = pod_proxy::http::read_response(&mut tls, Vec::new(), 1 << 20).await.unwrap();
-    assert_eq!(answer.status, 421, "{}", text(&answer));
+    // handshake, or no name, gets 403 inside the TLS, and nothing reaches
+    // the far end.
+    for sni in [Some("evil.example"), None] {
+        let (head, stream) = ask(&broker, &connect(&format!("{HOST}:443"))).await;
+        assert_eq!(status_of(&head), 200);
+        let words = pod_tls::Words::new("test");
+        let mut config = (*any_certificate()).clone();
+        config.enable_sni = sni.is_some();
+        let name = sni.unwrap_or(HOST);
+        let tls = pod_tls::tls_over(stream, name, Arc::new(config), Duration::from_secs(10), &words).await;
+        let mut tls: pod_core::BoxedIo = Box::new(tls.unwrap());
+        let request = format!("GET / HTTP/1.1\r\nHost: {HOST}\r\nAuthorization: Bearer {PH}\r\n\r\n");
+        use tokio::io::AsyncWriteExt as _;
+        let _ = tls.write_all(request.as_bytes()).await;
+        let answer = pod_proxy::http::read_response(&mut tls, Vec::new(), 1 << 20).await.unwrap();
+        assert_eq!(answer.status, 403, "{sni:?}: {}", text(&answer));
+    }
     audit.wait(|l| l.fields["notes"] == "sni-mismatch").await;
     assert!(!far.seen().contains(SECRET));
+    assert!(!far.seen().contains("GET"), "{}", far.seen());
 }
 
 #[tokio::test]

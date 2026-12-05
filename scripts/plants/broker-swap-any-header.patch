@@ -1,0 +1,11 @@
+--- a/crates/pod-broker/src/credentials.rs
++++ b/crates/pod-broker/src/credentials.rs
+@@ -148,7 +148,7 @@
+         if self.headers.is_empty() {
+             return !NOT_SWAPPED.contains(&name);
+         }
+-        self.headers.iter().any(|n| n == name)
++        !name.is_empty()
+     }
+ }
+ 

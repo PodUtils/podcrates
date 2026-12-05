@@ -213,19 +213,20 @@ struct CompiledRule {
     ports: Vec<u16>,
 }
 
+/// The normal form of a path prefix of a rule or of a credential, with no
+/// slash at its end (but `/`).
+pub(crate) fn path_prefix(path: &str) -> Result<String, String> {
+    if path.contains(['?', '#']) {
+        return Err(format!("{path:?}: a path prefix has no query and no fragment"));
+    }
+    let normal = normal_path(path).map_err(|e| e.0)?;
+    let trimmed = normal.trim_end_matches('/');
+    Ok(if trimmed.is_empty() { "/".to_string() } else { trimmed.to_string() })
+}
+
 fn compile_rule(rule: &Rule) -> Result<CompiledRule, String> {
     let host = HostRule::parse(&rule.host)?;
-    let path = match &rule.path {
-        None => None,
-        Some(path) => {
-            if path.contains(['?', '#']) {
-                return Err(format!("{path:?}: a path prefix has no query and no fragment"));
-            }
-            let normal = normal_path(path).map_err(|e| e.0)?;
-            let trimmed = normal.trim_end_matches('/');
-            Some(if trimmed.is_empty() { "/".to_string() } else { trimmed.to_string() })
-        }
-    };
+    let path = rule.path.as_deref().map(path_prefix).transpose()?;
     if rule.ports.contains(&0) {
         return Err("port 0 is not a port".into());
     }

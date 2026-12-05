@@ -1,11 +1,11 @@
 --- a/crates/pod-broker/src/tls_end.rs
 +++ b/crates/pod-broker/src/tls_end.rs
-@@ -181,7 +181,7 @@
-         tunnel.report.tls.store(true, Ordering::Relaxed);
-         let sni_fits = match (tls.get_ref().1.server_name(), host) {
-             (None, _) => true,
--            (Some(sni), Host::Name(name)) => sni.trim_end_matches('.').eq_ignore_ascii_case(name),
-+            (Some(_), Host::Name(_)) => true,
-             (Some(_), Host::Ip(_)) => false,
-         };
-         let mut client: BoxedIo = Box::new(tls);
+@@ -161,7 +161,7 @@
+ /// case and the end dot of a name; the SNI gets the same fold.
+ pub(crate) fn sni_fits(sni: Option<&str>, host: &Host) -> bool {
+     match (sni, host) {
+-        (Some(sni), Host::Name(name)) => sni.strip_suffix('.').unwrap_or(sni).eq_ignore_ascii_case(name),
++        (Some(_), Host::Name(_)) => true,
+         (None, Host::Ip(_)) => true,
+         (None, Host::Name(_)) | (Some(_), Host::Ip(_)) => false,
+     }

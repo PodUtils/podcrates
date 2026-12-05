@@ -140,7 +140,7 @@ async fn a_planted_secret_is_in_no_log_line_no_audit_line_no_answer_and_no_error
     seen_by_job.push_str(&text(&send(&mut tls, request.as_bytes()).await));
     drop(tls);
     assert!(far.seen().contains(SECRET), "the far end got the value: {}", far.seen());
-    assert!(seen_by_job.contains("502") && seen_by_job.contains("403") && seen_by_job.contains("421"), "{seen_by_job}");
+    assert!(seen_by_job.contains("502") && seen_by_job.matches("403").count() >= 2, "{seen_by_job}");
     // A load that fails, and the control, with the secret in its request.
     let bad = format!(
         r#"{{"schema":1,"mode":"open","credentials":[{{"placeholder":"{SECRET}","secret":"s","hosts":["a.example"]}}]}}"#

@@ -1,0 +1,11 @@
+--- a/crates/pod-broker/src/tls_end.rs
++++ b/crates/pod-broker/src/tls_end.rs
+@@ -162,7 +162,7 @@
+ pub(crate) fn sni_fits(sni: Option<&str>, host: &Host) -> bool {
+     match (sni, host) {
+         (Some(sni), Host::Name(name)) => sni.strip_suffix('.').unwrap_or(sni).eq_ignore_ascii_case(name),
+-        (None, Host::Ip(_)) => true,
++        (None, _) => true,
+         (None, Host::Name(_)) | (Some(_), Host::Ip(_)) => false,
+     }
+ }
