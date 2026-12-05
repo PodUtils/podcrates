@@ -16,6 +16,7 @@ const FEATURES: &[(&str, &str, bool)] = &[
     ("smtp", "tests/mail.rs", cfg!(feature = "smtp")),
     ("quic", "tests/quic.rs", cfg!(feature = "quic")),
     ("tcp", "tests/tcp.rs, tcp_refused.rs", cfg!(feature = "tcp")),
+    ("syncthing-standin", "tests/syncthing.rs", cfg!(feature = "syncthing-standin")),
     ("udp", "tests/udp.rs, udp_loss.rs", cfg!(feature = "udp")),
     ("ws", "tests/ws.rs", cfg!(feature = "ws")),
 ];

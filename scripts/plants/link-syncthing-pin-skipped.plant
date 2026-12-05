@@ -1,0 +1,8 @@
+# The verifier of the syncthing carrier does not compare the device ID of
+# the relay: a relay of another certificate takes the protocol connection
+# (T-2045).
+ENTRY=T-2045
+GROUP=link
+EXPECT='test a_relay_of_another_device_id_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --test syncthing a_relay_of_another_device_id_is_refused'
+LIMIT=1800

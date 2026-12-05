@@ -4,10 +4,12 @@
 //! of the sequence numbers or at a line over the limit (PodUtils/podnet#819,
 //! ask 1).
 
+mod common;
+
 use std::sync::Arc;
 use std::time::Duration;
 
-use pod_core::{BoxFuture, Class, Connected, Dial, Failure, Stage, Target};
+use common::loopback::Loopback;
 use pod_link::irc::standin::Standin;
 use pod_link::irc::{Irc, Session, wire};
 use pod_link::{Carrier, Link, Role, Settings};
@@ -15,29 +17,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-/// A way out that dials an address of the loopback.
-struct Direct;
-
-impl Dial for Direct {
-    fn label(&self) -> String {
-        "test-direct".into()
-    }
-
-    fn dial<'a>(&'a self, target: &'a Target, _: tokio::time::Instant) -> BoxFuture<'a, Result<Connected, Failure>> {
-        Box::pin(async move {
-            let Target::Addr(addr) = target else {
-                return Err(Failure::new(Stage::Dns, Class::NotFound, format!("{target}: the test resolves no name")));
-            };
-            let tcp = TcpStream::connect(addr)
-                .await
-                .map_err(|e| Failure::new(Stage::Connect, Class::of_io(e.kind()), e.to_string()))?;
-            Ok(Connected::new(Box::new(tcp)))
-        })
-    }
-}
-
 fn carrier() -> Irc {
-    Irc::new(Arc::new(Direct))
+    Irc::new(Arc::new(Loopback))
 }
 
 fn session(nick: &str) -> Session {

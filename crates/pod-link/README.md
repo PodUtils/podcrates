@@ -28,7 +28,9 @@ carriers of the network that permits time synchronisation and mail
 SMTP submission (feature `smtp`) and IMAP retrieval (feature `imap`), and
 T-2044 the IRC carrier of podnet's third-party road with its stand-in
 (features `irc` and `irc-standin`; PodUtils/podnet#819, ask 1; calls C1550
-and C1551). The crate reads no environment, keeps no global state and prints nothing.
+and C1551), and T-2045 the Syncthing relay carrier with its stand-in
+(features `syncthing` and `syncthing-standin`; PodUtils/podnet#819, ask 2;
+calls C1552 and C1553). The crate reads no environment, keeps no global state and prints nothing.
 
 ## Use
 
@@ -315,6 +317,10 @@ let io = mail_pair(smtp.dial("submission.example:587").await?, imap.dial("retrie
 | `irc::{Endpoint, Session, session::open, Lines, NAME, PORT, CONNECT_TIMEOUT, REGISTER_TIMEOUT}` | the parsed address; one session over a connected stream (`open(io, &session)`: the registration, the join, then the frames); the reader of lines with a limit on each line |
 | `irc::wire::{Line, parse, Frame, frame, registration, pong, data, eof, check_nick, check_channel, is_refusal, WireError, LINE_MAX, READ_MAX, CHUNK, CHANNEL_MAX, NICK_MAX, TAG}` | the codec: the parser of a line (also the one of `pod-services-watch`), the lines of the client (each at most 512 bytes), the frame `PN1:STREAM:SEQ:BASE64` (at most 240 bytes) and `PN1:STREAM:EOF` |
 | `irc::standin::Standin` (feature `irc-standin`) | an IRC server on an ephemeral port of 127.0.0.1: `start()`, `addr()`, `pongs()`; it relays each `PRIVMSG` of a channel to its other members and refuses a line of more than 512 bytes |
+| `syncthing::Syncthing` (feature `syncthing`) | the Syncthing relay carrier: `new(way, provider, identity)`, `device()` (the device ID of this end), `client(&endpoint)`; the fields `connect_timeout` (10 s), `message_timeout` (10 s); as a `Carrier`: `listen("relay://HOST:PORT/?id=RELAY_ID[&token=TOKEN]")` (each invitation is a peer), `dial` of the same with `&to=DEVICE_ID`, `Facts::STREAM` |
+| `syncthing::{Endpoint, DeviceId, DeviceIdError, Client, Invitation, Waiting, RelayListener, NAME, PORT, CONNECT_TIMEOUT, MESSAGE_TIMEOUT}`, `syncthing::pin::{client_config, device_of, Unpinned, ALPN}` | the parsed address; the device ID (`of_certificate`, `from_bytes`, `as_bytes`, its text with the check characters of Syncthing); the client of a relay (`control`, `invite`, `wait`, `join`) and its invitation; the TLS of the protocol connection (the pin of the device ID of the relay, the certificate of the identity, the ALPN `bep-relay`) |
+| `syncthing::wire::{Message, encode, decode, decode_frame, header, read, write, WireError, MAGIC, HEADER, BODY_MAX, OPAQUE_MAX, kind, code}` | the codec of the Relay Protocol v1: the header of 12 bytes, the 8 messages in XDR, a body of at most 1024 bytes and a key, a device ID or an address of at most 32 bytes |
+| `syncthing::standin::Standin` (feature `syncthing-standin`) | a relay on an ephemeral port of 127.0.0.1: `start(provider, clients, token)`, `addr()`, `device()`, `address()`; the join, the invitation and the session connection, with the TLS of `pod_tls::peer` for the clients that the caller names |
 | `imap::{Credential, Endpoint, Mode}`, `imap::{NAME, BATCH, MIN_BATCH, MAX_BATCH, MAX_FETCH, POLL, MIN_POLL, MAX_POLL, CONNECT_TIMEOUT, HANDSHAKE_TIMEOUT, COMMAND_TIMEOUT}` | the same credential, endpoint and mode, and the constants of the imap carrier |
 | `mail_pair(up, down)`, `mail_body(message)` | one byte stream of a submission carrier's write side and a retrieval carrier's read side; the payload of a message of these carriers (the base64 body, decoded), the body as it is for another tool's message |
 | `Rate` | the rate of a carrier in `Facts::rate`: `bytes_per_second` (`Option<u64>`), `poll_interval` (`Option<Duration>`) and `cost`, the class of `Facts::cost`; `Rate::STREAM`, `Rate::priced(cost)` |
@@ -356,6 +362,8 @@ let io = mail_pair(smtp.dial("submission.example:587").await?, imap.dial("retrie
 | `imap` | the IMAP retrieval carrier (`imap`): `pod-tls` and rustls, and base64 for the body of a message that this crate submitted |
 | `irc` | the IRC carrier (`irc`): base64 for the frames; no TLS crate (put the TLS of a carrier or the layer of the consumer above it) |
 | `irc-standin` | `irc`, and the stand-in of an IRC server in `irc::standin`, for the tests of this crate and of a consumer (in `[dev-dependencies]`); no binary turns it on |
+| `syncthing` | the Syncthing relay carrier (`syncthing`): `pod-tls` and rustls with the provider of the caller, and sha2 for the device ID |
+| `syncthing-standin` | `syncthing`, and the stand-in of a relay in `syncthing::standin`, for the tests of this crate and of a consumer (in `[dev-dependencies]`); no binary turns it on |
 | `fuzzing` | `poll`, and the reader of HTTP/1.1 and of SSE of the poll carriers in `poll::fuzzing`, for the fuzz target `link_poll_wire`; no API, and no consumer turns it on |
 
 ## The wire
@@ -432,6 +440,18 @@ sequence number from 0 in 8 hex digits, 1 to 240 bytes in base64), and
 8703. A frame of another channel, of another stream id or of the nick of
 the end itself is not read; a gap in the sequence numbers ends the session
 with an error of `InvalidData`.
+
+The syncthing carrier speaks the Relay Protocol v1 of Syncthing: a header
+of 12 bytes (the magic `0x9E79BC40`, the type and the length of the body,
+big-endian), then the body in XDR, at most 1024 bytes. The protocol
+connection is TLS with the ALPN `bep-relay`: the listener sends
+`JoinRelayRequest` (its token) and waits for `SessionInvitation`, and
+answers each `Ping` with `Pong`; the dialer sends `ConnectRequest` (the 32
+bytes of the device ID of the listener) and gets its `SessionInvitation`.
+Each end then opens a plain TCP connection to the address of the
+invitation (the relay's own when it has none), sends `JoinSessionRequest`
+with the key, and after a `Response` of code 0 the bytes of the link
+follow with no frame.
 
 A frame is the record that the link gives its carrier: at most 1 MiB of
 body. A carrier with a smaller unit splits a record itself.

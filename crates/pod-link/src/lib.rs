@@ -43,7 +43,10 @@
 //! submission carrier and a retrieval carrier into one stream), and with
 //! the feature `irc`, `irc::Irc` (the bytes in base64 frames of `PRIVMSG`
 //! to one channel of an IRC server; the feature `irc-standin` adds
-//! `irc::standin`, an IRC server on the loopback). Each
+//! `irc::standin`, an IRC server on the loopback), and with the feature
+//! `syncthing`, `syncthing::Syncthing` (the bytes through a relay of the
+//! Syncthing Relay Protocol v1; the feature `syncthing-standin` adds
+//! `syncthing::standin`, a relay on the loopback). Each
 //! carrier says with [`Carrier::available`] why the host cannot use it,
 //! and a listener gives the key that its peer proved with
 //! [`Listener::accept_peer`]. [`Carrier::facts`] gives the cost class and
@@ -75,8 +78,10 @@
 //! stage `Session` for the link, `Connect` for a carrier).
 
 pub mod arq;
-#[cfg(feature = "irc")]
+#[cfg(any(feature = "irc", feature = "syncthing"))]
 mod authority;
+#[cfg(any(feature = "dns", feature = "syncthing"))]
+mod base32;
 mod carrier;
 pub mod datagram;
 #[cfg(any(feature = "dns", feature = "icmp", feature = "s3"))]
@@ -123,6 +128,8 @@ pub mod smtp;
 pub mod split;
 mod state;
 mod stream;
+#[cfg(feature = "syncthing")]
+pub mod syncthing;
 #[cfg(feature = "tcp")]
 pub mod tcp;
 #[cfg(feature = "udp")]

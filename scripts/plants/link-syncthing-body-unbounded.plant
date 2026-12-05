@@ -1,0 +1,7 @@
+# The header of the Relay Protocol v1 takes a body of more than 1024 bytes:
+# a peer makes the reader take any length (T-2045).
+ENTRY=T-2045
+GROUP=link
+EXPECT='test syncthing::wire::tests::a_bad_header_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --lib syncthing::wire::tests::a_bad_header_is_refused'
+LIMIT=1800
