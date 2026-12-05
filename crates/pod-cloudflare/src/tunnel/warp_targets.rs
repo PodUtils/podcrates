@@ -24,6 +24,7 @@ pub(super) async fn warp_targets(
     let Some(first) = discovered.first() else {
         bail!(Stage::Dns, Class::Unavailable, "edge discovery returned no addresses");
     };
+    super::wait(host, format!("the edge leg quic+warp waits for a WARP session to {}", first.socket()));
     let session = sessions.open().await.context("opening the WARP MASQUE tunnel on TCP 443")?;
     let endpoint = session.endpoint.clone();
     let text = format!("the tunnel edge {} is reached through WARP on TCP 443", first.socket());

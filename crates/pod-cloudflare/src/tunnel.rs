@@ -245,6 +245,7 @@ impl Tunnel {
             let attempt: futures::future::BoxFuture<'_, Result<(First, Kept)>> = match kind {
                 LegKind::QuicDirect => Box::pin(bounded(limit(*kind), async move {
                     let edges = direct_targets(&host, &discovery).await?;
+                    leg_waits(&host, *kind, &edges, "");
                     let endpoint = quic_dial::build_endpoint(&host.tls, &host.settings.words.protocol)?;
                     let version = &host.settings.client_version;
                     let (conn, control, location) = register_retrying_with(&host.report, || {
@@ -256,6 +257,8 @@ impl Tunnel {
                 LegKind::H2Direct | LegKind::H2Relay => Box::pin(bounded(limit(*kind), async move {
                     let relay = relay_for(*kind, &host)?;
                     let edges = direct_targets(&host, &discovery).await?;
+                    let through = relay.as_ref().map(|r| format!(" through the relay {}", r.dial.label()));
+                    leg_waits(&host, *kind, &edges, through.as_deref().unwrap_or(""));
                     let options = rpc::ConnectionOptions::default_for_quick_tunnel(&host.settings.client_version);
                     let leg = register_retrying_with(&host.report, || {
                         let (runtime, ingress) = (runtime.clone(), ingress.clone());
@@ -266,6 +269,7 @@ impl Tunnel {
                 })),
                 LegKind::QuicWarp => Box::pin(async move {
                     let (edges, link, endpoint) = warp_targets(&host, &discovery).await?;
+                    leg_waits(&host, *kind, &edges, " through WARP");
                     let version = &host.settings.client_version;
                     let (conn, control, location) = register_retrying_with(&host.report, || {
                         connect_once(&endpoint, auth, tunnel_id, 0, false, &edges, version)

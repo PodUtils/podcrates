@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1341 entries: 206 open, 34 partial, 9 blocked, 1092 done.**
+**1341 entries: 204 open, 34 partial, 9 blocked, 1094 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 0 | 301 | 324 |
 | P2 | 86 | 10 | 6 | 585 | 687 |
-| P3 | 109 | 12 | 3 | 204 | 328 |
-| **All** | 206 | 34 | 9 | 1092 | 1341 |
+| P3 | 107 | 12 | 3 | 206 | 328 |
+| **All** | 204 | 34 | 9 | 1094 | 1341 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1373,8 +1373,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2329](services.md) | P3 | S | M5 | feature | open | `pod-services`: a DoT endpoint (`tls`, port 853) of `cloudflare-dns` (PodUtils/podnet#883, ask 3) |
 | [T-2340](relay.md) | P2 | S | M2 | defect | done | `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884) |
 | [T-2341](roads.md) | P2 | S | M4 | defect | done | `pod-ws`: `ConnectError::Config(String)` loses the typed TLS cause of a roots file that does not load (PodUtils/podnet#885) |
-| [T-2342](roads.md) | P3 | S | M4 | chore | open | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
-| [T-2343](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887) |
+| [T-2342](roads.md) | P3 | S | M4 | chore | done | `pod-warp`: `forward::Listen::parse` moves to a neutral crate (PodUtils/podnet#886) |
+| [T-2343](adapters.md) | P3 | S | M4 | feature | done | `pod-cloudflare`: an Info event at the start of each step of `TunnelBuilder::start` (PodUtils/podnet#887) |
 | [T-2344](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: `names::check_node_name` gives a typed cause, says the cause of the first character, and does not say "the relay takes" for a local label (PodUtils/podssh#389, ask 1) |
 | [T-2345](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: `without_address` puts its placeholder inside a quoted name of the TLS library (PodUtils/podssh#389, ask 2) |
 | [T-2346](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3) |

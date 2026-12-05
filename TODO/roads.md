@@ -3580,7 +3580,7 @@ cargo test -p pod-ws --all-features
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3600,3 +3600,27 @@ cargo test -p pod-ws --all-features
 ```sh
 cargo test -p pod-warp --all-features forward
 ```
+
+## Done
+
+2026-12-04, commits d0f01fe6 and c6fa80fb (branch `w-p3b`).
+
+- `Listen` (`Tcp`, `Unix`), `Listen::parse` and its `Display` move to the
+  new module `pod_core::listen`, re-exported as `pod_core::Listen` (call
+  C1490): the type needs no item of `pod-proxy` and builds with no
+  default feature. A bad form is `Usage` of the stage `Host`, not `Warp`.
+  `pod-warp` re-exports it as `forward::Listen` (`Rule::listen` is of that
+  type). The parse test moves with it as
+  `listen::tests::the_forms_of_a_listen_address`, with more forms (a
+  relative Unix path, IPv6, the round trip of `Display`, the stage and
+  class of each refusal). The README of both crates and `docs/design.md`,
+  section 3, name it.
+- `cargo test -p pod-warp --all-features forward`: passes (4 tests).
+  `cargo test -p pod-core --all-features --lib listen`: passes. `cargo
+  clippy -p pod-core -p pod-warp --all-targets --all-features -- -D
+  warnings`: passes. `cargo check --workspace --all-targets
+  --all-features`: passes; no other crate names `forward::Listen`.
+- For podnet: `podnet-netns` takes `pod_core::Listen` (`Listen::parse`,
+  `Display`) for `ProxyListen` and drops its dependency on
+  `pod_warp::forward` for it; `pod_warp::forward::Listen` stays the same
+  type. A refusal of a bad form now has the stage `host`, not `warp`.

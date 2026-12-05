@@ -1,0 +1,7 @@
+# The HTTP/2 leg of a start sends no event tunnel.wait before its
+# registration (PodUtils/podnet#887); the test of the events of a start
+# must fail.
+ENTRY=T-2343
+GROUP=cloudflare
+EXPECT='test a_start_names_each_step_in_its_events \.\.\. FAILED'
+RUN='cargo test -p pod-cloudflare --all-features --test quick_tunnel_standin -- a_start_names_each_step_in_its_events'

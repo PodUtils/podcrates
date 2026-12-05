@@ -1,0 +1,6 @@
+# The discovery of the edge of a start sends no event tunnel.wait
+# (PodUtils/podnet#887); the test of the events of the discovery must fail.
+ENTRY=T-2343
+GROUP=cloudflare
+EXPECT='test tunnel::tests::the_discovery_of_a_start_says_its_wait_in_the_events \.\.\. FAILED'
+RUN='cargo test -p pod-cloudflare --all-features --lib -- tunnel::tests::the_discovery_of_a_start_says_its_wait_in_the_events'
