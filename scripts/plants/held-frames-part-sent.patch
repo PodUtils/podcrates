@@ -1,0 +1,16 @@
+diff --git a/crates/pod-session/src/held/frames.rs b/crates/pod-session/src/held/frames.rs
+index 1eacbc00..e4425e59 100644
+--- a/crates/pod-session/src/held/frames.rs
++++ b/crates/pod-session/src/held/frames.rs
+@@ -162,7 +162,10 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Frames<T> {
+                     _ = stopped.wait_for(|s| *s) => break Ok(Left::Client),
+                 };
+                 match read {
+-                    Ok(0) | Err(_) => break Ok(Left::Client),
++                    Ok(0) | Err(_) => {
++                        let _ = to_session.write_all(&unframer.buf).await;
++                        break Ok(Left::Client);
++                    }
+                     Ok(n) => unframer.push(&buf[..n]),
+                 }
+             };
