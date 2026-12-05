@@ -764,7 +764,7 @@ The hand-off line (draft): to podvm (PodUtils/podvm#742): "podcrates vTAG: `pod-
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -785,6 +785,12 @@ podnet builds `tls://IP` of Cloudflare's DNS from the `udp` endpoints of `cloudf
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+## Done
+
+Done (2026-12-04, commit `22f6d49c` and the next one): `cloudflare-dns` has the role `dot` with 4 endpoints: `dot-1` (`1.1.1.1`), `dot-2` (`1.0.0.1`), `dot-v6-1` (`2606:4700:4700::1111`) and `dot-v6-2` (`2606:4700:4700::1001`). Each has the scheme `tls`, the port 853, the host `one.one.one.one` (the TLS name) and one address, as the `udp` endpoints have one. Source: the page "DNS over TLS" of the 1.1.1.1 documentation of Cloudflare (read 2026-12-04). The watch `tls-names` with `role = "dot"` checks the handshake at each address and the names of the certificate. Test: `cloudflare_dns_has_a_dot_endpoint_for_each_address` (`crates/pod-services/tests/api.rs`); the README row and the test count (22). `cargo test -p pod-services --all-features` and `cargo clippy -p pod-services --all-targets --all-features -- -D warnings`: see the Done of T-2057 for the last run. Not verified: the live watch, the certificate of the 4 addresses (the page gives the names; no handshake was made), a DNS query over TLS. The query is the new entry T-2760 (the watch kind `dot-answer`).
+
+The hand-off line (draft): to podnet (PodUtils/podnet#883, ask 3): "podcrates vTAG: `pod-services` has the DoT endpoints of `cloudflare-dns`: `get(\"cloudflare-dns\").endpoints_of(\"dot\")` gives `dot-1`, `dot-2`, `dot-v6-1` and `dot-v6-2` (scheme `tls`, port 853, `server_name()` `one.one.one.one`, one address each); build `tls://IP` from them in place of the `udp` endpoints. A query-level watch is T-2760."
 
 # T-2760: `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint
 
