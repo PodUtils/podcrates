@@ -25,8 +25,10 @@ PodUtils/podnet#564; call C552), and T-500 the split of one session over an up c
 (`split`; PodUtils/podnet#473 row E7-1; calls C492 and C493), and the
 carriers of the network that permits time synchronisation and mail
 (PodUtils/podnet#484): the NTPv4 extension field carrier (feature `ntp`),
-SMTP submission (feature `smtp`) and IMAP retrieval (feature `imap`). The
-crate reads no environment, keeps no global state and prints nothing.
+SMTP submission (feature `smtp`) and IMAP retrieval (feature `imap`), and
+T-2044 the IRC carrier of podnet's third-party road with its stand-in
+(features `irc` and `irc-standin`; PodUtils/podnet#819, ask 1; calls C1550
+and C1551). The crate reads no environment, keeps no global state and prints nothing.
 
 ## Use
 
@@ -309,6 +311,10 @@ let io = mail_pair(smtp.dial("submission.example:587").await?, imap.dial("retrie
 | `smtp::Smtp` (feature `smtp`) | the SMTP submission carrier: `new(credential, from, to)`, `with_tls(config)`, `with_mode(mode)`, `limit()`, `address(text)` (the endpoint and the mode of `HOST:PORT`; port 25 is refused by name); the fields `mode` (`None` reads it from the port), `credential`, `from`, `to`, `subject`, `batch` (32 KiB, 256 B to 256 KiB), `flush_after` (250 ms), `connect_timeout` (20 s), `handshake_timeout` (20 s), `submit_timeout` (120 s), `tls`; `check`; `rate`; as a `Carrier`: `dial("HOST:PORT")` (one message for each batch, base64 in the body, `AUTH PLAIN` with the session credential), `listen` refuses (the bytes down are the retrieval carrier's), the cost `Medium`, one direction |
 | `imap::Imap` (feature `imap`) | the IMAP retrieval carrier: `new(credential, inbox, outbox)`, `with_tls(config)`, `with_mode(mode)`, `with_mailboxes(inbox, outbox)`, `limit()`, `address(text)`; the fields `mode`, `credential`, `inbox`, `outbox`, `batch` (32 KiB), `max_fetch` (1 MiB), `poll` (5 s, 100 ms to 300 s), `connect_timeout` (20 s), `handshake_timeout` (20 s), `command_timeout` (120 s), `tls`; `check`; `rate`; as a `Carrier`: `dial("HOST:PORT")` (`APPEND` up, `UID FETCH` down, one session), `listen` refuses (the server is the network's), the cost `High` |
 | `smtp::{Credential, Endpoint, Mode}`, `smtp::{NAME, BATCH, MIN_BATCH, MAX_BATCH, CONNECT_TIMEOUT, HANDSHAKE_TIMEOUT, SUBMIT_TIMEOUT, FLUSH_AFTER}`, `smtp::payload_at_most` | the credential of a session (`new(user, secret)`, `user`, whose `Debug` hides the secret; never the account password, MAIL-3); the host and the port of a dial; the TLS mode (`Starttls` or `Implicit`, `of_smtp`, `of_imap`, `name`); the constants and the payload that fits a `SIZE` limit |
+| `irc::Irc` (feature `irc`) | the IRC carrier: `new(way)`, `with_pace(time)`; the fields `connect_timeout` (10 s), `register_timeout` (30 s), `pace` (zero: no pause between two data lines); as a `Carrier`: `dial` and `listen` of `[irc://]HOST[:PORT]/CHANNEL[?nick=NICK&stream=ID]` (each end registers and joins; the listener gives one stream), the cost `High`, ordered and reliable (a gap in the sequence numbers ends the session with an error) |
+| `irc::{Endpoint, Session, session::open, Lines, NAME, PORT, CONNECT_TIMEOUT, REGISTER_TIMEOUT}` | the parsed address; one session over a connected stream (`open(io, &session)`: the registration, the join, then the frames); the reader of lines with a limit on each line |
+| `irc::wire::{Line, parse, Frame, frame, registration, pong, data, eof, check_nick, check_channel, is_refusal, WireError, LINE_MAX, READ_MAX, CHUNK, CHANNEL_MAX, NICK_MAX, TAG}` | the codec: the parser of a line (also the one of `pod-services-watch`), the lines of the client (each at most 512 bytes), the frame `PN1:STREAM:SEQ:BASE64` (at most 240 bytes) and `PN1:STREAM:EOF` |
+| `irc::standin::Standin` (feature `irc-standin`) | an IRC server on an ephemeral port of 127.0.0.1: `start()`, `addr()`, `pongs()`; it relays each `PRIVMSG` of a channel to its other members and refuses a line of more than 512 bytes |
 | `imap::{Credential, Endpoint, Mode}`, `imap::{NAME, BATCH, MIN_BATCH, MAX_BATCH, MAX_FETCH, POLL, MIN_POLL, MAX_POLL, CONNECT_TIMEOUT, HANDSHAKE_TIMEOUT, COMMAND_TIMEOUT}` | the same credential, endpoint and mode, and the constants of the imap carrier |
 | `mail_pair(up, down)`, `mail_body(message)` | one byte stream of a submission carrier's write side and a retrieval carrier's read side; the payload of a message of these carriers (the base64 body, decoded), the body as it is for another tool's message |
 | `Rate` | the rate of a carrier in `Facts::rate`: `bytes_per_second` (`Option<u64>`), `poll_interval` (`Option<Duration>`) and `cost`, the class of `Facts::cost`; `Rate::STREAM`, `Rate::priced(cost)` |
@@ -348,6 +354,8 @@ let io = mail_pair(smtp.dial("submission.example:587").await?, imap.dial("retrie
 | `ntp` | the NTPv4 carrier (`ntp`): the codec, the session and the poll loop; tokio alone, and no TLS crate |
 | `smtp` | the SMTP submission carrier (`smtp`): `pod-tls` and rustls, with the provider of the caller, and base64 for the body |
 | `imap` | the IMAP retrieval carrier (`imap`): `pod-tls` and rustls, and base64 for the body of a message that this crate submitted |
+| `irc` | the IRC carrier (`irc`): base64 for the frames; no TLS crate (put the TLS of a carrier or the layer of the consumer above it) |
+| `irc-standin` | `irc`, and the stand-in of an IRC server in `irc::standin`, for the tests of this crate and of a consumer (in `[dev-dependencies]`); no binary turns it on |
 | `fuzzing` | `poll`, and the reader of HTTP/1.1 and of SSE of the poll carriers in `poll::fuzzing`, for the fuzz target `link_poll_wire`; no API, and no consumer turns it on |
 
 ## The wire
@@ -413,6 +421,17 @@ for the dialer, down for the listener), `BEAT` (none, after a silence of
 for `lost_after`, a failure, or an end of a carrier before the `END` of
 its peer is the loss of that half; the end that sees the loss writes
 `LOST` on the other half and ends the session.
+
+The irc carrier sends `NICK`, `USER` and `JOIN` and waits for the echo of
+its `JOIN` (or `366`); each `PING` gets its `PONG`, and an `ERROR` or a
+numeric reply of 400 to 599 ends the session. The bytes of the link go in
+`PRIVMSG CHANNEL :PN1:SSSSSSSS:QQQQQQQQ:BASE64` (the stream id and the
+sequence number from 0 in 8 hex digits, 1 to 240 bytes in base64), and
+`PRIVMSG CHANNEL :PN1:SSSSSSSS:EOF` ends a direction. A line has at most
+512 bytes; a line that the client reads, with its IRCv3 tags, at most
+8703. A frame of another channel, of another stream id or of the nick of
+the end itself is not read; a gap in the sequence numbers ends the session
+with an error of `InvalidData`.
 
 A frame is the record that the link gives its carrier: at most 1 MiB of
 body. A carrier with a smaller unit splits a record itself.

@@ -48,6 +48,12 @@ smtp = ["dep:pod-tls", "dep:rustls", "dep:base64", "pod-core/async"]
 # The IMAP retrieval carrier: `APPEND` up and `UID FETCH` down over 143 with
 # STARTTLS or 993 with TLS (`imap`), with the TLS of `pod-tls`.
 imap = ["dep:pod-tls", "dep:rustls", "dep:base64", "pod-core/async"]
+# The IRC carrier: the bytes of a link in base64 frames of `PRIVMSG` to
+# one channel of an IRC server, through the way out of the caller (`irc`).
+irc = ["dep:base64", "pod-core/async"]
+# The stand-in of an IRC server on the loopback (`irc::standin`), for the
+# tests of this crate and of a consumer; no binary turns it on.
+irc-standin = ["irc"]
 # The reader of HTTP/1.1 and of SSE of the poll carriers is public in
 # `poll::fuzzing`, for the fuzz target `link_poll_wire` of fuzz/. No
 # consumer turns this on.
@@ -76,7 +82,8 @@ pod-quic = { workspace = true, optional = true }
 # KCP of the udp carrier: the ARQ of ikcp in pure Rust, with its wire and
 # its congestion window (call C271). No feature: no tokio of its own.
 kcp = { workspace = true, optional = true }
-# The data of the events of SSE (the poll carriers).
+# The data of the events of SSE (the poll carriers) and of the frames of
+# the irc carrier.
 base64 = { workspace = true, optional = true }
 # The DNS query and the TXT answer of the dns carrier: the build of a query
 # with an EDNS0 size, the read of its TXT, the question of a query and the
@@ -132,6 +139,10 @@ required-features = ["s3-standin"]
 [[test]]
 name = "ntp"
 required-features = ["ntp"]
+
+[[test]]
+name = "irc"
+required-features = ["irc-standin"]
 
 [[test]]
 name = "mail"

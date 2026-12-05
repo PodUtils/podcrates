@@ -14,54 +14,15 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use crate::args::{Args, hex, named};
 use crate::{Checked, Finding, Net, Outcome};
 
-/// The longest line that the watch reads: 512 bytes of a message and 8191
-/// of IRCv3 tags.
-const LINE_MOST: usize = 512 + 8191;
 /// The most lines before the welcome and its end: the notices of a
 /// lookup, a long message of the day.
 const LINES_MOST: usize = 1000;
 
-/// One line of IRC: its source (the prefix with no `:`), its command, and
-/// its parameters (the last one with no `:`). The tags are dropped.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Line {
-    pub source: Option<String>,
-    pub command: String,
-    pub params: Vec<String>,
-}
-
-/// The line of `text`, or none when it has no command.
-pub fn parse(text: &str) -> Option<Line> {
-    let mut rest = text.trim_end_matches(['\r', '\n']);
-    if let Some(tagged) = rest.strip_prefix('@') {
-        rest = tagged.split_once(' ')?.1.trim_start_matches(' ');
-    }
-    let mut source = None;
-    if let Some(prefixed) = rest.strip_prefix(':') {
-        let (from, after) = prefixed.split_once(' ')?;
-        source = Some(from.to_string());
-        rest = after.trim_start_matches(' ');
-    }
-    let (command, mut tail) = rest.split_once(' ').unwrap_or((rest, ""));
-    if command.is_empty() {
-        return None;
-    }
-    let mut params = Vec::new();
-    loop {
-        tail = tail.trim_start_matches(' ');
-        if tail.is_empty() {
-            break;
-        }
-        if let Some(trailing) = tail.strip_prefix(':') {
-            params.push(trailing.to_string());
-            break;
-        }
-        let (param, after) = tail.split_once(' ').unwrap_or((tail, ""));
-        params.push(param.to_string());
-        tail = after;
-    }
-    Some(Line { source, command: command.to_ascii_uppercase(), params })
-}
+// The parser of a line, the limit of a line that the watch reads (512
+// bytes of a message and 8191 of IRCv3 tags) and the test of a numeric
+// error are the ones of the irc carrier of pod-link.
+use pod_link::irc::wire::READ_MAX as LINE_MOST;
+pub use pod_link::irc::wire::{Line, is_refusal, parse};
 
 /// The value of `NETWORK=` in a `005` line, or none.
 pub fn network(line: &Line) -> Option<&str> {
@@ -193,11 +154,6 @@ where
     Err(Finding::failed(format!("{at} sent {LINES_MOST} lines and no end of its welcome")))
 }
 
-/// True for a numeric reply of an error (400 to 599).
-fn is_refusal(code: &str) -> bool {
-    code.len() == 3 && code.parse::<u16>().is_ok_and(|n| (400..600).contains(&n))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,11 +175,5 @@ mod tests {
     fn the_text_of_a_005_names_no_network() {
         let line = parse(":irc.test 005 nick CHANTYPES=# :NETWORK=Text").unwrap();
         assert_eq!(network(&line), None);
-    }
-
-    #[test]
-    fn only_a_numeric_of_400_to_599_is_a_refusal() {
-        assert!(is_refusal("433") && is_refusal("465") && is_refusal("599"));
-        assert!(!is_refusal("001") && !is_refusal("376") && !is_refusal("600") && !is_refusal("NOTICE"));
     }
 }

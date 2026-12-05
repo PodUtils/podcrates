@@ -23,6 +23,8 @@ pod-proxy = { workspace = true }
 pod-tls = { workspace = true, features = ["pure", "rsa"] }
 # The SRV and the address records, and a DoH query in each form.
 pod-dns = { workspace = true }
+# The parser of an IRC line (irc-welcome): the one of the irc carrier.
+pod-link = { workspace = true, features = ["irc"] }
 # The WebSocket upgrade and the frames of a forwarder.
 pod-ws = { workspace = true }
 # XHTTP over HTTP/2 (proxy-banner): the client of h2 and the request of

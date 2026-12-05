@@ -1,0 +1,8 @@
+# The session of the irc carrier does not read the sequence numbers: a line
+# that the server dropped leaves a hole in the byte stream of the link
+# (T-2044).
+ENTRY=T-2044
+GROUP=link
+EXPECT='test a_gap_in_the_sequence_numbers_ends_the_session \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --test irc a_gap_in_the_sequence_numbers_ends_the_session'
+LIMIT=1800

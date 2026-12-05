@@ -1,0 +1,8 @@
+# The data line of the irc carrier takes a chunk of more than 240 bytes:
+# with the prefix of a relayed line, a line passes the 512 bytes of IRC,
+# and a server cuts or refuses it (T-2044).
+ENTRY=T-2044
+GROUP=link
+EXPECT='test irc::wire::tests::each_data_line_with_the_longest_channel_fits_with_a_prefix \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --lib irc::wire::tests::each_data_line_with_the_longest_channel_fits_with_a_prefix'
+LIMIT=1800

@@ -5379,6 +5379,7 @@ dependencies = [
  "pod-core",
  "pod-dns",
  "pod-h2",
+ "pod-link",
  "pod-proxy",
  "pod-services",
  "pod-testkit",
