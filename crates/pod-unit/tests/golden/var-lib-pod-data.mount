@@ -1,0 +1,13 @@
+# Written by podinit.
+# No secret is in this file, which each user may read.
+[Unit]
+Description=LABEL=pod data at /var/lib/pod-data
+
+[Mount]
+What=LABEL=pod data
+Where=/var/lib/pod-data
+Type=ext4
+Options=noatime,nodev,x-systemd.device-timeout=10%%
+
+[Install]
+WantedBy=local-fs.target

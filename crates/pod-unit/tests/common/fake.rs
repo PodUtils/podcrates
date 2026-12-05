@@ -15,7 +15,8 @@ use pod_unit::install::{FileMeta, Host};
 /// there (the error of the system, with its code); `crontab -l`
 /// gives `table`; `schtasks /Query` gives `task`; `sc.exe qdescription`
 /// gives `service`; `id -u NAME` gives the uid of `accounts`; a file of
-/// `files` has its owner and mode, and each other file is not there.
+/// `files` has its owner and mode, and each other file is not there;
+/// SELinux enforces its policy when `selinux`.
 #[derive(Default)]
 pub struct Fake {
     pub runs: RefCell<Vec<String>>,
@@ -28,6 +29,7 @@ pub struct Fake {
     pub booted: bool,
     pub accounts: Vec<(&'static str, u32)>,
     pub files: HashMap<PathBuf, FileMeta>,
+    pub selinux: bool,
 }
 
 impl Fake {
@@ -97,6 +99,10 @@ impl Host for Fake {
 
     fn systemd_booted(&self) -> bool {
         self.booted
+    }
+
+    fn selinux_enforcing(&self) -> bool {
+        self.selinux
     }
 
     fn file_meta(&self, path: &Path) -> std::io::Result<FileMeta> {

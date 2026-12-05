@@ -1,0 +1,15 @@
+# Written by podinit.
+# No secret is in this file, which each user may read.
+[Unit]
+Description=nas:/export/pods at /srv/pods
+Wants=network-online.target
+After=network-online.target
+
+[Mount]
+What=nas:/export/pods
+Where=/srv/pods
+Type=nfs4
+Options=_netdev,ro
+
+[Install]
+WantedBy=remote-fs.target

@@ -1,0 +1,11 @@
+# Written by podinit.
+# No secret is in this file, which each user may read.
+[Unit]
+Description=swap at /swapfile
+
+[Swap]
+What=/swapfile
+Priority=10
+
+[Install]
+WantedBy=swap.target

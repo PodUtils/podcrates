@@ -68,6 +68,9 @@ unit.hardening.relax("MemoryDenyWriteExecute", "the engine of rules compiles at 
 | launchd | `launchd::render`: a LaunchAgent, `~/Library/LaunchAgents/LABEL.plist` | `launchd::render`: a LaunchDaemon with `UserName` (a named user is necessary) |
 | Windows | `windows::task_xml`: a task at the logon of the user and each 5 minutes, `LeastPrivilege` | `windows::service_commands`, `service_script`: a service of `sc.exe` (call C859) |
 | cron | `cron::lines`, `cron::table`: `@reboot` and a watchdog each 5 minutes | none |
+| OpenRC | none | `openrc::render`: `/etc/init.d/NAME` (0755), run by `supervise-daemon` as a named account |
+| runit | none | `runit::files`: `/etc/sv/NAME/run` and `finish` (0755), `chpst -u NAME` |
+| s6 | none | `s6::files`: a service directory of s6 and a longrun of s6-rc, `s6-setuidgid NAME` |
 
 Each form:
 
@@ -108,6 +111,68 @@ A form that cannot hold a part of a unit refuses the unit
 Scheduler, a Windows service and cron have no `EnvironmentFile=` and no
 `StateDirectory=`; a task has no variables and no log; a Windows service
 has no directory of the run and no log.
+
+## OpenRC, runit and s6 (call C1680)
+
+Each renders a unit of the system with a named account
+(`Unit::system(Some(NAME))`); a user unit is refused (`Class::Usage`), and a
+unit with no named account or with a file of variables is refused
+(`Class::Unsupported`). The program does not fork.
+
+| Part of a unit | OpenRC (`openrc-run(8)`, `supervise-daemon`) | runit (`runsv(8)`) | s6 (`servicedir.html`, `s6-rc-compile.html`) |
+| --- | --- | --- | --- |
+| a start again | `respawn_delay=DELAY`, `respawn_max=0`; `Restart::always` alone | `finish`: `exec sleep DELAY` | `finish`: `exec sleep DELAY`, `timeout-finish` of DELAY + 5 s |
+| 64 and 78, or 0 with `always` false | no rule of exit codes: the delay bounds the loop | `finish`: `exec sv down .` | `finish`: `exit 125` (a permanent failure) |
+| the time of a stop | `retry=SIGTERM/T/SIGKILL/5`, or `SIGTERM/forever` | none (the `-w` of `sv`) | `timeout-kill` in ms; none with no limit |
+| `Start::Notify` | `notify=socket:ready` (READY=1 at `$NOTIFY_SOCKET`); no watchdog | up at the start | up at the start |
+| variables and secrets | `supervise_daemon_args='--env ...'`; a secret is the path of its file | `export` in `run` | `export` in `run` |
+| the state directory | `start_pre`: `checkpath --directory --mode 0700 --owner NAME /var/lib/STATE` | refused | refused |
+| the network | `depend() { need net }` | none | none: the caller adds the name of the host to `dependencies.d` |
+| the hardening | `umask=077`, `no_new_privs=yes` (each off when relaxed) | `umask 077` | `umask 077` |
+| the log | `output_log`, `error_log` | `exec >>LOG 2>&1`, else stderr with stdout | the same |
+
+`openrc-run` gives `command`, `command_args`, `command_user`, `directory`,
+the logs and `supervise_daemon_args` to `eval`, so each word goes through
+the shell twice: the script quotes each word for both. A path of those keys
+must be plain, and a word with two blanks in a row, a tab or one of `* ? [`
+is refused (`Class::Unsupported`), as the split before `eval` changes it.
+The tests run each script with `sh` and fake programs of the manager on
+PATH (`supervise-daemon`, `chpst`, `s6-setuidgid`, `sv`, `sleep`): each word
+and each variable reaches the program as it is.
+
+The install of these forms (`rc-update`, the link of a runit directory,
+`s6-rc-compile` and `s6-rc-update`) is not in the crate yet (T-3060).
+
+## Beside the services (call C1681)
+
+* `mount::Mount` and `mount::Swap`: a unit `ESCAPED.mount`
+  (`WantedBy=local-fs.target`, or `remote-fs.target` after
+  `network-online.target` with `network`) and `ESCAPED.swap`
+  (`WantedBy=swap.target`). `mount::path_name` is the name of
+  `systemd-escape --path`, of the path that `mount::normal` gives (no `//`,
+  no last `/`, no `.`; `..` refused); the unit holds that path. `%` is
+  doubled in `What=` and `Options=`; an option that names a secret with a
+  value that is not an absolute path (`password=WORD`) is refused: give
+  `credentials=PATH`.
+* `dropin::DropIn`: `UNIT.d/NAME.conf`, each line in its section, in order.
+  The values are in the syntax of systemd (an empty value resets a list).
+* `nftables::Nftables`: `podinit-nftables.service`, a oneshot that loads one
+  table with `nft -f RULES` (also at a reload) and deletes it at a stop.
+  Its order lines are `nftables::ORDER`: `DefaultDependencies=no`,
+  `After=local-fs.target nftables.service`,
+  `Before=network-pre.target shutdown.target`, `Wants=network-pre.target`,
+  `Conflicts=shutdown.target`; never an order after `firewalld.service`.
+  `nftables::rules_ok(TEXT)` refuses rules with `flush ruleset`.
+* `fstab::block(TABLE, MARK, ENTRIES)`: the lines between `# BEGIN MARK`
+  and `# END MARK` of `/etc/fstab`, for OpenRC (`localmount`, `netmount`).
+  The block is replaced where it is, else added at the end; None removes
+  it. Markers that are not one whole block, and a mount point that a line
+  of the host or another entry has, are refused (`Class::Config`) with no
+  change. A blank and a backslash in a field are `\040` and `\134`.
+
+`systemd-analyze verify` accepts each of these units, and a service with
+its drop-in; the names agree with `systemd-escape --path` (each test runs
+where the host has the program).
 
 ## No secret in a unit
 
@@ -232,6 +297,13 @@ The checks come before any write, in this order:
 
 A unit that does not start is removed (the file, or `sc.exe delete`). A
 file or a service of another mark is refused (`Class::Config`) and stays.
+
+`install::restorecon(HOST, PATHS)` gives the binaries and the units of an
+install the labels of the policy (`restorecon -R -F -- PATHS`) when SELinux
+enforces it (`Host::selinux_enforcing`: `/sys/fs/selinux/enforce` holds
+`1`): a file moved from a temporary directory keeps a label that the
+service may not run or read. With no SELinux, or a permissive one, nothing
+runs. The caller calls it after it puts the binary and the unit in place.
 A removal leaves the files of the secrets and the state directory
 (`StateDirectory=`): each holds the data of the program, which a new
 install takes again.

@@ -388,3 +388,12 @@ fn key_ok(key: &str) -> Result<(), Failure> {
     }
     Err(usage(format!("the variable {key:?}: give a letter or _, then letters, digits and _")))
 }
+
+/// One file of a service directory (runit, s6): its name in the directory,
+/// its text and its mode.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnitFile {
+    pub name: String,
+    pub text: String,
+    pub mode: u32,
+}

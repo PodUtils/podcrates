@@ -144,7 +144,17 @@ pub trait Host {
     fn file_meta(&self, path: &Path) -> std::io::Result<FileMeta> {
         crate::install_system::this_file_meta(path)
     }
+
+    /// True when SELinux enforces its policy on this host
+    /// ([`SELINUX_ENFORCE`] holds `1`).
+    fn selinux_enforcing(&self) -> bool {
+        std::fs::read_to_string(SELINUX_ENFORCE).is_ok_and(|t| t.trim() == "1")
+    }
 }
+
+/// The file of the kernel that says whether SELinux enforces its policy
+/// (`selinuxfs`): `1` enforcing, `0` permissive.
+pub const SELINUX_ENFORCE: &str = "/sys/fs/selinux/enforce";
 
 /// The programs of this host, each run within `limit`.
 #[derive(Debug, Clone, Copy)]
@@ -307,6 +317,15 @@ pub fn install_system(unit: &Unit, form: Form, places: &SystemPlaces, host: &dyn
 /// secrets and the state directory are the caller's, and stay.
 pub fn remove_system(unit: &Unit, form: Form, places: &SystemPlaces, host: &dyn Host) -> Result<Removed, Failure> {
     crate::install_system::remove(unit, form, places, host)
+}
+
+/// Give `paths` (the binaries and the units that an install put in place)
+/// the labels of the policy, by `restorecon -R -F`, when SELinux enforces
+/// its policy ([`Host::selinux_enforcing`]): a file moved from a temporary
+/// directory keeps a label that the service may not run or read. With no
+/// SELinux, or a permissive one, nothing runs. The lines say what was done.
+pub fn restorecon(host: &dyn Host, paths: &[&Path]) -> Result<Vec<String>, Failure> {
+    crate::install_system::restorecon(host, paths)
 }
 
 /// `program ARGS` as a step that must pass.

@@ -1,0 +1,27 @@
+#!/sbin/openrc-run
+# Written by podnet unit print.
+# No secret is in this file, which each user may read.
+
+description='podnet relay node'
+supervisor=supervise-daemon
+command=/usr/local/bin/podnet
+command_args='relay node --state /var/lib/podnet-relay-node --label '\''a b'\'''
+command_user=podnet
+# GITHUB_TOKEN: a placeholder, which the broker swaps for its secret.
+# The secret tunnel: the path of its private file.
+supervise_daemon_args='--env RUST_LOG=info --env '\''PODNET_NOTE=100% $HOME'\'' --env GITHUB_TOKEN=PODCRED_GITHUB_TOKEN_0001 --env TUNNEL_TOKEN_FILE=/etc/podnet/tunnel.token'
+respawn_delay=5
+# No limit of starts: a service that stays down locks out what only it reaches.
+respawn_max=0
+retry=SIGTERM/90/SIGKILL/5
+umask=077
+no_new_privs=yes
+
+depend() {
+	need net
+}
+
+# The state of the program, private to its account.
+start_pre() {
+	checkpath --directory --mode 0700 --owner podnet /var/lib/podnet-relay-node
+}

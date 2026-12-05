@@ -142,7 +142,7 @@ fn restart_lines(unit: &Unit, out: &mut Vec<String>) {
 
 /// A name of an account that `User=` holds as it is (podssh's
 /// `user_name_ok`): a blank, a quote or a `%` would change the line.
-fn user_ok(user: &str) -> bool {
+pub(crate) fn user_ok(user: &str) -> bool {
     let fits = (1..=32).contains(&user.len()) && !user.starts_with('-');
     fits && user.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
 }
