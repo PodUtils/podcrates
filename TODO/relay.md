@@ -13958,8 +13958,9 @@ renewal.
   pair::slide` (13), `--test wire_vectors` (23),
   `python3 -I scripts/check-wire-vectors.py` and `--plant` (159 vectors,
   8 files, each plant found).
-- Left: the clippy run after the fix of two redundant references in
-  `format!` (`bootstrap.rs`, `bootstrap_tests.rs`); `cargo test -p
+  `cargo clippy -p pod-relay --all-targets --all-features -- -D warnings`
+  is clean.
+- Left: `cargo test -p
   pod-relay --all-features` whole; `cargo todo check`; the run of the four
   plants (`sh scripts/plant-each.sh relay-t1670-old-node-token-kept
   relay-t1670-end-not-slid relay-t1670-bootstrap-any-target
