@@ -1,0 +1,7 @@
+# printf leaves the type out of the text of a verb that does not fit its
+# argument (`%!s(5)`, not Go's `%!s(int=5)`) (T-2763).
+ENTRY=T-2763
+GROUP=gotmpl
+EXPECT='test tests_printf::printf_errors_as_go \.\.\. FAILED'
+RUN='cargo test -p pod-gotmpl --lib printf_errors_as_go'
+LIMIT=900

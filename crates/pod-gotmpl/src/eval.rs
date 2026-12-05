@@ -14,7 +14,7 @@
 use std::borrow::Cow;
 
 use crate::parse::{Arg, Block, Cmd, Func, Kind, Node, Pipe};
-use crate::{Bad, Data, go_text};
+use crate::{Bad, Data, go_text, printf};
 use serde_json::Value;
 
 /// The largest output of one template, and the largest text that one
@@ -342,6 +342,18 @@ fn call<'d>(f: Func, mut a: Vec<Val<'d>>, p: &Pipe) -> Result<Val<'d>, Bad> {
             }
             line.push('\n');
             Ok(Val::text(line))
+        }
+        Func::Printf => {
+            want(p, "printf", &a, 1..=usize::MAX)?;
+            let Value::String(format) = &*a[0].json else {
+                return Err(exec_bad(p, "the first argument of printf is the format, a string"));
+            };
+            let args: Vec<printf::Arg<'_>> = a[1..].iter().map(|v| (&*v.json, v.plain)).collect();
+            match printf::sprintf(format, &args) {
+                Ok(t) => Ok(Val::text(t)),
+                Err(printf::Fail::Refuse(why)) => Err(exec_bad(p, &why)),
+                Err(printf::Fail::TooLarge) => Err(too_large()),
+            }
         }
         Func::Join => {
             want(p, "join", &a, 2..=2)?;

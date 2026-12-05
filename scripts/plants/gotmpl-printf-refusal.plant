@@ -1,0 +1,7 @@
+# printf takes the verb `%x`, outside its set, and prints a text that is
+# not Go's, not one refusal (T-2763).
+ENTRY=T-2763
+GROUP=gotmpl
+EXPECT='test tests_printf::printf_refuses_each_verb_outside_the_set_by_name \.\.\. FAILED'
+RUN='cargo test -p pod-gotmpl --lib printf_refuses_each_verb_outside_the_set_by_name'
+LIMIT=900

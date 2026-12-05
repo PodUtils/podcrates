@@ -1,0 +1,13 @@
+diff --git a/crates/pod-gotmpl/src/printf.rs b/crates/pod-gotmpl/src/printf.rs
+index 1bc68719..6c71d786 100644
+--- a/crates/pod-gotmpl/src/printf.rs
++++ b/crates/pod-gotmpl/src/printf.rs
+@@ -163,7 +163,7 @@ fn parse(format: &str) -> Result<Vec<Piece<'_>>, String> {
+         }
+         let verb = format[i..].chars().next().unwrap_or('%');
+         i += verb.len_utf8();
+-        if !matches!(verb, 's' | 'd' | 'v' | 'q' | '%') {
++        if !matches!(verb, 's' | 'd' | 'v' | 'q' | '%' | 'x') {
+             return Err(refuse(format, at, i));
+         }
+         out.push(Piece::Verb { flags, wid, prec, verb: Some(verb) });

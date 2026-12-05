@@ -20609,7 +20609,7 @@ cargo test -p pod-enter --all-features --test userns
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20639,3 +20639,37 @@ writes no second template engine, so `printf` gives one line and exit 1.
 ```sh
 cargo test -p pod-gotmpl --all-features printf
 ```
+
+## Done
+
+2026-12-05. Commits `60372e1c` (the code and the tests), `8950d78c`
+(README, `docs/design.md`, C1660 to C1662, the plants), `e1ee1b81` (the
+`%+q` vectors, fmt, the EXPECT of the plants) and the commit of this Done
+section.
+
+- `printf FORMAT ARGS...` (`src/printf.rs`) gives the output of Go's
+  `fmt.Sprintf` for the verbs `%s`, `%d`, `%v`, `%q` and `%%`, the flags
+  `-`, `+`, `0` and space, width, precision and `*`. A verb applies to each
+  element of a list and to each key and value of a map, as in Go.
+- A verb that does not fit its argument, a missing or extra argument, a bad
+  width or precision and no verb give Go's texts (`%!d(string=x)`,
+  `%!d(MISSING)`, `%!(EXTRA ...)`, `%!(BADWIDTH)`, `%!(BADPREC)`,
+  `%!(NOVERB)`); no refusal.
+- Another verb, the flag `#` and an index `[n]` give one refusal that names
+  the directive. A format written in the template is checked at parse time,
+  before a record is read.
+- `src/quote.rs` gives Go's `Quote` and `QuoteRune` (`%+q`: ASCII only);
+  `src/isprint.rs` is the table of printable code points of Unicode 15.0.0,
+  made by `tools/isprint.py` (C1662).
+- Tests: `src/tests_printf.rs`, with the vectors of Go's `fmt_test.go`
+  (`fmtTests`, `startests`) and `doc.go`. `cargo test -p pod-gotmpl
+  --all-features`: 19 and 1 passed. Clippy and fmt of the crate are clean.
+- Plants: `gotmpl-printf-mismatch` and `gotmpl-printf-refusal`, each
+  caught (`sh scripts/plant-each.sh gotmpl-printf-mismatch
+  gotmpl-printf-refusal`).
+- Draft line for the hand-off, podvm: PodUtils/podvm#775 (T-2763):
+  `pod-gotmpl` gives `printf` with the verbs `%s`, `%d`, `%v`, `%q` and
+  `%%`, the flags, width and precision, and Go's error texts; another verb
+  gives one refusal that names it. podvm's test
+  `format_templates::each_verb_reads_dockers_templates_or_refuses_with_one_line`
+  changes from the refusal of `printf` to the values at the next tag.

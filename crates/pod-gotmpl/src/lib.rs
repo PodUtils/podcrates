@@ -4,11 +4,13 @@
 //! and `false`, `( )`, pipelines with `|`, the blocks `range`, `if` and
 //! `with` with `else` (`else if`, `else with`) and `end`, the trim markers
 //! `{{-` and `-}}`, comments, and the functions `json`, `index`, `join`,
-//! `upper`, `lower`, `len` and `println` ([`FUNCS`]); the `table` prefix of
+//! `upper`, `lower`, `len`, `println` and `printf` ([`FUNCS`]; `printf`
+//! with the verbs `%s`, `%d`, `%v` and `%q`); the `table` prefix of
 //! a list with docker's header and the alignment of docker's tabwriter;
 //! `json` alone as `{{json .}}`. A value is empty where Go's is: `false`,
 //! `0`, `""`, an empty list or map, and a null. Each other word of Go's
-//! language (a variable, `printf`, `eq`) is refused by name with one line:
+//! language (a variable, `eq`, a verb of `printf` such as `%x`) is refused
+//! by name with one line:
 //! a template that the crate cannot read never prints a wrong answer.
 //!
 //! **Selected by name, never by position.** An unknown field is refused and
@@ -36,13 +38,18 @@
 mod blocks;
 mod data;
 mod eval;
+mod isprint;
 mod parse;
+mod printf;
+mod quote;
 mod table;
 mod template;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_bounds;
+#[cfg(test)]
+mod tests_printf;
 
 pub use data::{Data, Typed};
 pub use eval::{MAX_MADE, MAX_OUTPUT, MAX_STEPS};
@@ -82,7 +89,7 @@ impl std::fmt::Display for Bad {
                 "`{what}` is not a part of Go's templates that this --format reads. It \
                  reads fields (`.`, `.A.B`), strings, integers, `true` and `false`, `( )`, `|`, \
                  `range`, `if` and `with` with `else` and `end`, and the functions json, index, \
-                 join, upper, lower, len and println"
+                 join, upper, lower, len, println and printf"
             ),
             Bad::UnknownField { got, known } => {
                 format!("there is no field {got:?}. This verb has: {}", known.join(", "))
