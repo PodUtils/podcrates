@@ -54,12 +54,14 @@ is done. Git and the record keep finished work.
   "Takes" at each take of a consumer; it closes when each consumer names
   the tag (call C780). It replaces COORD-164 (#295) and COORD-162 (#286),
   which are closed.
-- `v0.90.0` is the next tag. `main` holds T-2180, T-2271, T-2272,
-  T-2320, T-2321, T-204, T-2325, T-2326 and T-2370 to T-2373 for it. Cut it when the asks of the work order that are in work are on
-  `main` (`TODO/PROGRESS.md`, "Work order"): bump `version` of
-  `[workspace.package]`, set the `next` rows of `schemas/CHANGES.md`, run
-  `plant-each.sh --apply`, then "A release" of `docs/maintenance.md`. Its
-  hand-off is a new COORD issue `(to all)`.
+- `v0.90.0` is the next tag. Its notes are `docs/releases/v0.90.0.md`, and
+  the version of `[workspace.package]` is `0.90.0`. A green `ci` of the
+  release commit, then `release.yml` (a dry run, then `version=0.90.0`),
+  cut it ("A release" of `docs/maintenance.md`). Pushes of the session
+  start no run (T-2411), so a `[gh action] requested` issue dispatches
+  them; push nothing to `main` from its open until the tag exists. Its
+  hand-off is a new COORD issue `(to all)` with the draft lines below; it
+  replaces COORD-166 (#297).
 
 ## Unfinished work on wip branches
 
@@ -103,6 +105,28 @@ Copy them into the COORD issue `(to all)` of the tag, by consumer.
 - w-podnet3 (T-2340, T-2341, T-2327): podnet: PodUtils/podnet#884: `pod-offline` `Spool::existing(dir)` makes no directory; `Error::SpoolMissing`, `SpoolNotDirectory`, `SpoolUnreadable` (map to exit 66; add the arms in `store_error`; remove `existing_spool`). PodUtils/podnet#885: `pod-ws` `ConnectError::Roots(pod_tls::Error)` (stage Tls, class Config, exit 78; remove `trust::roots_fault`). PodUtils/podnet#883 ask 1 (C1235): show `Failure::chain`; remove `podnet_core::network::with_dial_words`.
 - w-link (T-2050): podnet (PodUtils/podnet#823): `pod_core::Profile` (also `pod_link::Profile`) has the profiles `default` and `degraded`; `Profile::named(name)` gives the one for `--link-profile`. Set `link::Settings::default().for_profile(&p)`, `ArqSettings::default().for_profile(&p)` and `pod_session::Settings::default().for_profile(&p)`, and the handshake time of each carrier with `pod_link::handshake_timeout(&p, CARRIER::HANDSHAKE_TIMEOUT)`. Select the same profile at both ends; `default` keeps each present value. podssh: `pod_session::Settings` has `ping_every` (10 s) and `dead_after` (30 s); `SpareWait::wait` takes the dead time as its third argument.
 - w-p3 (T-2328): podnet (PodUtils/podnet#883 ask 2): `pod_derp::far::home` records the miss of a failed handshake with the chain of its failure, so the miss names the cause. No change; a test that matches the old text of a miss accepts the longer text.
+
+### Merged in this session after the wip branches
+
+- podvm (PodUtils/podvm#742, T-2066): `pod-services` pins `podos-kernels` at `podos-20261204-30d303b` (the TCG and PVM guest kernels changed); `static-pkgs-qemu`, `-user` and `-system` are now `podos-qemu`, `podos-qemu-user` and `podos-qemu-system` (the same endpoint names and sums: change the id only); new `podos-qemu-pcache` (amd64) and `podos-qemu-pcid` (amd64, arm64). podos (PodUtils/podos#8): the QEMU of `podos-20261204-30d303b` replaces static-pkgs; Cloud Hypervisor, Firecracker, r64m and arm64emu-user wait for a consumer.
+- podvm (PodUtils/podvm#755 ask 1, T-2348): `pod_guest::rdp::ready(addr, deadline)` replaces `podvm_windows::rdp::confirm`, `parse_confirm`, `REQUEST` and `MAX_REPLY`; remove `crates/podvm-windows/src/rdp.rs`. `Answer::Ready(p)` and `Answer::Refused(code)` are the two confirms; `Error` gives the step.
+- podvm (PodUtils/podvm#755 ask 2, T-2349): `pod_guest::argv` gives a Windows guest the TCG line (`tb-size=512`) and the RAM line of the Linux guests; `plan::has_vnc` and `Plan::fit_vnc` replace `windows::plan::has_vnc` and `help_has_vnc`; call `plan.fit_vnc()` after the plan is built.
+- podvm (T-2400, T-2761): a join of a run in a user namespace that maps more than one id changes to the ids of its plan or of the run; under the lock of a subordinate range the payload of a PID namespace is pid 2 again. No action.
+- podnet (PodUtils/podnet#824, T-2051): `pod_offline::jobs::{Queue, Runner, Job, JobId, Limits}` replace the queue of T-688: `job submit` calls `Queue::open(DIR)?.submit(&identity, &Job { .. })`; the link service `jobs` calls `Runner::open(Queue::existing(DIR)?, allow, Limits { output, time })?.run_pending()`; `job collect ID` calls `JobId::parse`, `Queue::collect`, then `Queue::forget`.
+- podnet (PodUtils/podnet#883 ask 3, T-2329): `get("cloudflare-dns").endpoints_of("dot")` gives `dot-1`, `dot-2`, `dot-v6-1` and `dot-v6-2` (scheme `tls`, port 853, `server_name()` `one.one.one.one`); build `tls://IP` from them in place of the `udp` endpoints.
+- podnet (PodUtils/podnet#886, T-2342): `pod_core::Listen` (also `pod_warp::forward::Listen`); a bad form is `Usage` of the stage `Host`.
+- podnet (PodUtils/podnet#887, T-2343): `TunnelBuilder::start` sends an Info event of kind `tunnel.wait` at the start of each step, with its target.
+- podnet (PodUtils/podnet#820, T-2046): `pod_egress::standin::via::serve(Face, Plan)` with `Face::{Tls, Plain, Socks5}`, `Mode::NamesOnly`, `Plan::names` and `Plan::mitm`; `Seen::intercepted`.
+- podnet, podssh (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4, T-2043): `pod_hostprobe::net::{resolv, routes_v4, routes_v6, connected}` and `net::cloud::{Dmi, cloud, TABLE}`; remove your own parsers of `resolv.conf`, the route tables and the DMI cloud.
+- podnet (PodUtils/podnet#819, T-2044, T-2045): `pod-link` features `irc` and `syncthing`. `irc::Irc::new(way)` on `[irc://]HOST[:PORT]/CHANNEL[?nick=&stream=]` and `irc::session::open(io, &Session)` replace `IrcStream::from_stream`; the frame text is podnet's, with length limits and a refused sequence gap. `syncthing::Syncthing` on `relay://HOST:PORT/?id=RELAY_ID[&to=DEVICE_ID][&token=]` speaks the Relay Protocol v1 of Syncthing: podnet's codec sent the device ID as text and TLS on the session connection, which a public relay refuses. Remove `src/roads/third_party/irc.rs` and `syncthing.rs`.
+- podssh (PodUtils/podssh#380, T-2057): the facts of `hostc` (`create-rate-limit`, `create-rate-period-seconds`, `free-max-*`) by `Service::int`, each with a watch of its line of `limits.ts`.
+- podssh (PodUtils/podssh#381 ask 5, T-2060): `pod_link::vsock::{VsockAddr, connect, VsockStream, probe}` (feature `vsock`; Linux; `Unsupported` elsewhere).
+- podssh (PodUtils/podssh#381 ask 6, T-2061): each release note lists the public structs that gained, lost or retyped a field (`scripts/check-api-fields.py`).
+- podssh (PodUtils/podssh#388 ask 2, T-2181): the texts of `pod_tpm::Error` say no "crate"; the line of `create_signing_kept` keeps "has a password" and "no storage key kept at 0x81000001".
+- podssh (GitHub #35, A-S-04, T-112): `own` in a service file, `Party` and `of_party` filter the own and third-party services, and `json::document` (feature `json`) gives the set as JSON (`services-set.v1`, `{"schema": 1, "services": [...]}`) for `podssh status --json`.
+- podssh (GitHub #35, A-N-07, T-117): `pod_egress::cloudflare::{Tunnel, serve}` are the listener of the Access TCP client, with `Access::service_token_files`; the command binds the local port, gives its `Way` and `Trust`, and exits with `failure.class.exit_code()` (77 or 78).
+- Each consumer (T-2160): a FIFO, a device or a directory at the path of a file that a user names is refused at once with "not a regular file"; new bounds (`docs/releases/v0.90.0.md`, "Breaking changes"). `pod_core::files::open_public` and `read_up_to` are public.
+- podnet (PodUtils/podnet#899, T-2374): answered on `main`: `scripts/agent/watch.py` and `runs.py` read GitHub through `gh api` when the mirror answers 403.
 
 ## Test machines
 
