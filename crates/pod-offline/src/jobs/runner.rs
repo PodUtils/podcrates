@@ -180,13 +180,19 @@ fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     file.write_all(bytes).and_then(|()| file.sync_all()).map_err(|e| Error::file(path, e))
 }
 
-/// Write the result of the job directory `dir` in one rename: a reader
-/// sees no result or a whole one.
+/// Write the result of the job directory `dir` in one atomic replace: a
+/// reader sees no result or a whole one. A result whose directory entry is
+/// not on disk is an error, as a crash could lose it.
 fn write_result(dir: &Path, report: &Report) -> Result<(), Error> {
-    write_synced(&dir.join("result.new"), &report.encode())?;
     let result = dir.join("result");
-    fs::rename(dir.join("result.new"), &result).map_err(|e| Error::file(&result, e))?;
-    sync_dir(dir)
+    let commit = pod_core::files::replace(&result, &report.encode(), pod_core::files::Mode::Private)
+        .map_err(|e| Error::file(&result, e))?;
+    match commit {
+        pod_core::files::Commit::Durable => Ok(()),
+        pod_core::files::Commit::InstalledUnconfirmed(e) | pod_core::files::Commit::InPlace(e) => {
+            Err(Error::file(&result, e))
+        }
+    }
 }
 
 fn sync_dir(dir: &Path) -> Result<(), Error> {
