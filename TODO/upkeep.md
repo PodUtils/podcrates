@@ -9110,3 +9110,49 @@ a process. `docs/hosted-sessions.md`, "The watchers", and the docstrings
 say it. `watch.py` has 486 lines. Live: `runs.py --repo PodUtils/podcrates
 --once` shows the runs. The answer to PodUtils/podnet#899 goes in the
 hand-off of the next release (step 4).
+
+# T-2411: No run of GitHub Actions starts after 2026-12-04 15:19 UTC: the pushes and the schedules of `main` have no run (GitHub #298)
+
+**Source:** the runs of `main` (`gh api repos/PodUtils/podcrates/actions/runs`, 2026-12-05 00:07 UTC): the last run is `deny.yml` (schedule) at 2026-12-04 15:19 UTC; the pushes `69316c24`, `a6a1ceb6`, `3e03574d`, `dedc5600`, `1847288b` and `01d026c0` have no run. The dispatch probe of the session (the ruling "Dispatch probe") answered HTTP 422 "Actions has been disabled for this user". GitHub #298 is the request to the operator.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** blocked
+
+## Problem
+
+No workflow of this repository runs: not `ci.yml` and the other gates of a
+push, not the scheduled `nightly.yml`, `deny.yml` and `services.yml`. The
+checks of `scripts/agent/check.sh` on the host of the session are the only
+proof of each push, and a release cannot run: `release.yml` needs a green
+`ci` of the head of `main`.
+
+## Premise
+
+- Read: the list of runs of the repository (4710 runs; the newest at
+  2026-12-04 15:19 UTC); the answer of the dispatch probe.
+- Not read: the setting of Actions of the repository
+  (`actions/permissions`: the proxy of the session refuses the path).
+- A scheduled run starts with no account of a session, so the stop of the
+  schedules points to a setting of the repository or of the organization,
+  not only of the account of the session. Not measured.
+
+## Approach
+
+1. The operator runs the block of GitHub #298 and writes the output back;
+   when Actions is off for the repository, the owner enables it.
+2. When runs start again: read the runs of the head of `main`; a red run
+   gets its entry before other work.
+3. Cut `v0.90.0` only after a green `ci` of its head.
+
+## Prove
+
+```sh
+gh api 'repos/PodUtils/podcrates/actions/runs?branch=main&per_page=5' --jq '.workflow_runs[].created_at'
+```
+
+## Blocker
+
+The block of GitHub #298 (the owner's local agent), or the setting of
+Actions of the repository (the owner).

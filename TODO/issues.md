@@ -283,6 +283,7 @@ kinds and the rules.
 | #295 | coord | COORD-164: v0.88.0: secp384r1 in pod-tls, the tags of static-pkgs, the asks of podvm, podnet, podssh and podrunner (to all) | closed (the hand-off of `v0.88.0` at `ccfca29`; podssh took it at `846f7f3`, podvm at `1d8116a4`, podnet at `f755e59`; the parts that podrunner and static-pkgs have not taken go with `v0.89.0`, COORD-166, #297; call C780) | |
 | #296 | coord | COORD-165: the answer to PodUtils/podos#5: podcrates builds no kernel; the UML kernel and podos-kernels come from podos releases (to podos) | open | T-975, T-2062, T-2063, T-2066 |
 | #297 | coord | COORD-166: v0.89.0: hybrid post-quantum TLS, the deny list in pod-core, podos releases in pod-release, the asks of podnet, podssh and podvm (to all) | open (the hand-off of `v0.89.0` at `8d47a4c`; it closes when each consumer names the tag, call C780) | |
+| #298 | request | [gh action] requested | open | T-2411 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

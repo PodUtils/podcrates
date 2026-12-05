@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1341 entries: 204 open, 34 partial, 9 blocked, 1094 done.**
+**1342 entries: 204 open, 34 partial, 10 blocked, 1094 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 11 | 12 | 0 | 301 | 324 |
+| P1 | 11 | 12 | 1 | 301 | 325 |
 | P2 | 86 | 10 | 6 | 585 | 687 |
 | P3 | 107 | 12 | 3 | 206 | 328 |
-| **All** | 204 | 34 | 9 | 1094 | 1341 |
+| **All** | 204 | 34 | 10 | 1094 | 1342 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1388,3 +1388,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2374](upkeep.md) | P1 | S | M5 | defect | done | `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899) |
 | [T-2400](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a join of a run whose payload changed to the ids of its plan with no nested namespace runs as uid 0 of the namespace of the caller |
 | [T-2410](relay.md) | P2 | M | M2 | feature | open | `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile |
+| [T-2411](upkeep.md) | P1 | S | M5 | defect | blocked | No run of GitHub Actions starts after 2026-12-04 15:19 UTC: the pushes and the schedules of `main` have no run (GitHub #298) |
