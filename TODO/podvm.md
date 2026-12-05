@@ -20538,7 +20538,7 @@ the plant).
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20570,6 +20570,37 @@ the init, and the kernel refuses `setns(pidfd, CLONE_NEWNS)` with EPERM.
 ```sh
 cargo test -p pod-enter --all-features --test userns
 ```
+
+## Done
+
+2026-12-04. Commit: `b72b197f` (the code and the test), `c33e60bb`
+(the plant), and the commit of this section.
+
+- `ns_join::joinable` finds the payload by `ns_join::payload_of`: of the
+  children of the init (`/proc/INIT/task/INIT/children`, else each
+  process of `/proc`) with the depth of the namespace, the one that
+  started first (field 22 of `/proc/PID/stat`), at the same tick the one
+  with the lowest pid of the namespace. The check after `pidfd_open`
+  also wants the same parent and the same start. Call C1650 of
+  `docs/decisions.md` (not taken: a pid in the run state, as pod-enter
+  keeps none and a join gets only the pidfd of the init). C916 names the
+  new rule.
+- `give_back_pid` stays; the doc of `ns_lock/by_fork.rs` says that a
+  join does not depend on it.
+- Test `ns_join::tests::the_payload_is_the_first_child_of_the_init_and_not_pid_2`:
+  an init with two children that are not pid 2; the first child is the
+  payload, and another init or depth finds none. Plant
+  `enter-join-payload-by-pid-2` puts back the rule of pid 2.
+- Simulation of a refused write (a local build where `give_back_pid`
+  returns at once, not committed), as `podtest` with a range: the joins
+  of `tests/userns.rs` and `tests/locked.rs` land in the run with no
+  line "does not share the mounts"; only the two checks of pid 2 fail
+  (`pid.rs` exit 31, `$$` is not 2, and exit 45, `/proc/2` is not the
+  payload), as the payload is pid 3.
+- Result: as root and as `podtest` (`setpriv --reuid=podtest`, the test
+  binaries in a directory of mode 755) `tests/userns.rs` 29 passed with
+  no skip line and `tests/locked.rs` 0 failed. `cargo test -p pod-enter
+  --all-features` and clippy pass.
 
 # T-2763: `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775)
 
