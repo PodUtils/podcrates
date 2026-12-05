@@ -688,7 +688,7 @@ cargo run -q -p pod-services-watch -- --service shiftr-mqtt --network test
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -710,6 +710,12 @@ podssh's hostc road speaks protocol 6 since `fdd91a4` (PodUtils/podssh@T-1093). 
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+## Done
+
+Done (2026-12-04, commit `5ebafffd` and the next one): `hostc` has 13 facts of the free tunnel, each with the line of `apps/server/src/limits.ts` at `7ea9401` (the pin of the fact `protocol-version`) as its source: `create-rate-limit` (10) and `create-rate-period-seconds` (60) from `CREATE_RATE_LIMIT`, and from `FREE_LIMITS`: `free-max-duration-ms` (21,600,000: 6 hours), `free-max-streams` (64), `free-max-waiting` (128), `free-max-requests` (50,000), `free-max-bytes` (5 GiB), `free-max-total-frames` (250,000), `free-max-public-websockets` (8), `free-max-public-websocket-connections` (100), `free-max-public-websocket-messages` (20,000), `free-max-public-websocket-bytes` (100 MiB) and `free-max-public-websocket-messages-per-10s` (1,500). Each fact has the watch `http-text` of its line in `limits.ts` on `HEAD`, so a change of a number is a `MOVED` line. The values are those of `FREE_LIMITS`; a self-hosted server can override them (`TUNNEL_LIMITS`). The ids of 16 characters (`725ceea`) are not a fact: no number of the file holds them. Test: `hostc_has_the_limits_of_a_free_tunnel` (`crates/pod-services/tests/api.rs`, 405 lines); the README row and the test count (23). `cargo test -p pod-services --all-features`: 113 passed (`tests/api.rs`: 23); `cargo clippy -p pod-services --all-targets --all-features -- -D warnings`: clean. Not verified: the live watches, and the number of each limit against a running hostc server.
+
+The hand-off line (draft): to podssh (PodUtils/podssh#380): "podcrates vTAG: `pod-services` has the limits of a free hostc tunnel as facts of `hostc`, read by `Service::int`: `create-rate-limit` (10) per `create-rate-period-seconds` (60), `free-max-duration-ms`, `free-max-bytes`, `free-max-requests`, `free-max-streams`, `free-max-waiting`, `free-max-total-frames`, `free-max-public-websockets`, `free-max-public-websocket-connections`, `free-max-public-websocket-messages`, `free-max-public-websocket-bytes` and `free-max-public-websocket-messages-per-10s`; each has a watch of its line of `limits.ts`."
 
 # T-2066: `pod-services`: `podos-kernels` at the latest release of podos, with its UML kernels; the hypervisors of podos in place of static-pkgs later (PodUtils/podos#5, ask 2)
 
