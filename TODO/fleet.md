@@ -11023,6 +11023,35 @@ T-1667 renders a service of OpenRC (`openrc::render`), runit (`runit::files`) an
 cargo test -p pod-unit --all-features --test install_system
 ```
 
+# T-3061: `scripts/install/test.sh`: the case `c_pins` fails when it runs after `c_sig`
+
+**Source:** T-1668 (a finding of its tests).
+**Category:** defect
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`sig_mirror` of the case `c_sig` writes `m/good/SHA256SUMS` again. A later case `c_pins` reads the changed file, and fails. The result of the test depends on the order of the cases that `--case` gives.
+
+## Premise
+
+- Read: `scripts/install/test.sh` (`c_sig`, `c_pins`, `sig_mirror`).
+- Not measured: the other cases that share `m/good`.
+
+## Approach
+
+1. `sig_mirror` writes into its own copy of the mirror, not into `m/good`.
+2. A test runs `--case c_sig --case c_pins` in this order and in the reverse order.
+
+## Prove
+
+```sh
+sh scripts/install/test.sh --case c_sig --case c_pins
+```
+
 # T-1668: The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277)
 
 **Source:** GitHub #277 (the owner, 2026-11-28), part 2.

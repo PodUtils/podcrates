@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1348 entries: 188 open, 34 partial, 10 blocked, 1116 done.**
+**1349 entries: 189 open, 34 partial, 10 blocked, 1116 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 12 | 1 | 304 | 326 |
 | P2 | 80 | 10 | 6 | 595 | 691 |
-| P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 188 | 34 | 10 | 1116 | 1348 |
+| P3 | 100 | 12 | 3 | 215 | 330 |
+| **All** | 189 | 34 | 10 | 1116 | 1349 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1395,3 +1395,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2763](podvm.md) | P2 | S | M6 | feature | done | `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775) |
 | [T-2980](fleet.md) | P2 | S | M8 | feature | open | `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`) |
 | [T-3060](fleet.md) | P2 | M | M8 | feature | open | `pod-unit`: the install and the removal of a service of OpenRC, runit and s6 (`rc-update`, the link of a runit directory, `s6-rc-compile` and `s6-rc-update`) (GitHub #277) |
+| [T-3061](fleet.md) | P3 | S | M8 | defect | open | `scripts/install/test.sh`: the case `c_pins` fails when it runs after `c_sig` |
