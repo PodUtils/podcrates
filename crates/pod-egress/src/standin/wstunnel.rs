@@ -192,7 +192,8 @@ where
          sec-websocket-accept: {accept}\r\n{sub}\r\n"
     );
     if stream.write_all(head.as_bytes()).await.is_ok() {
-        pump(stream, pending, conn, &wst, seen).await;
+        let keys = move |key| locked(&seen).keys.push(key);
+        pump(stream, pending, conn, wst.unmask, wst.answers_close, keys).await;
     }
 }
 
@@ -227,12 +228,18 @@ async fn send(w: &tokio::sync::Mutex<impl AsyncWrite + Unpin>, opcode: u8, paylo
 /// The copy both ways, as `propagate_local_to_remote` and its reverse: each
 /// data frame's payload to the target, a Pong for a Ping, and the target's
 /// bytes in binary frames, then a Close at its end. With `answers_close`, a
-/// client's Close is answered and ends the target's bytes.
-async fn pump<S>(stream: S, pending: Vec<u8>, target: TcpStream, wst: &Wst, seen: Arc<Mutex<Seen>>)
-where
+/// client's Close is answered and ends the target's bytes. `keys` hears the
+/// masking key of each frame up.
+pub(super) async fn pump<S>(
+    stream: S,
+    pending: Vec<u8>,
+    target: TcpStream,
+    unmask: bool,
+    answers_close: bool,
+    keys: impl Fn(Option<[u8; 4]>) + Send + 'static,
+) where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let (unmask, answers_close) = (wst.unmask, wst.answers_close);
     let (rd, wr) = tokio::io::split(stream);
     let mut rd = std::io::Cursor::new(pending).chain(rd);
     let wr = Arc::new(tokio::sync::Mutex::new(wr));
@@ -243,7 +250,7 @@ where
     let closed_up = closed.clone();
     let up = tokio::spawn(async move {
         while let Some((opcode, key, payload)) = read_raw(&mut rd, unmask).await {
-            locked(&seen).keys.push(key);
+            keys(key);
             match opcode {
                 frame::OPCODE_CLOSE if answers_close => {
                     if !closed_up.swap(true, Ordering::SeqCst) {
