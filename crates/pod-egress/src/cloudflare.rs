@@ -45,7 +45,7 @@ pub const CLIENT_ID: &str = "Cf-Access-Client-Id";
 pub const CLIENT_SECRET: &str = "Cf-Access-Client-Secret";
 pub const TOKEN: &str = "Cf-Access-Token";
 /// The most bytes of a file of a credential.
-pub const MAX_CREDENTIAL: u64 = 8 * 1024;
+pub const MAX_CREDENTIAL: u64 = pod_ws::headers::MAX_VALUE_FILE;
 
 mod listen;
 pub use listen::{Tunnel, failure, serve};
@@ -150,18 +150,8 @@ pub fn request(host: &str, access: &Access, key: &str, user_agent: &str) -> Resu
 /// The one value of the credential file `path`, with the line end and the
 /// spaces around it removed.
 fn credential(path: &Path, what: &str) -> Result<Zeroizing<String>, Failure> {
-    let config =
-        |why: String| Failure::new(Stage::Host, Class::Config, format!("the {what} of Cloudflare Access: {why}"));
-    let bytes = Zeroizing::new(pod_core::files::read_secret(path, MAX_CREDENTIAL).map_err(config)?);
-    let shown = path.display();
-    let text = std::str::from_utf8(&bytes).map_err(|_| config(format!("{shown} is not UTF-8 text")))?.trim();
-    if text.is_empty() {
-        return Err(config(format!("{shown} is empty")));
-    }
-    if text.contains(|c: char| c.is_control() || c.is_whitespace()) {
-        return Err(config(format!("{shown} holds more than one value: write the value alone on one line")));
-    }
-    Ok(Zeroizing::new(text.to_string()))
+    pod_ws::headers::value_file(path)
+        .map_err(|why| Failure::new(Stage::Host, Class::Config, format!("the {what} of Cloudflare Access: {why}")))
 }
 
 fn put_line(out: &mut Vec<u8>, name: &str, value: &str) {
