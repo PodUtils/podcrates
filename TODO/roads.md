@@ -3262,7 +3262,7 @@ cargo test -p pod-iroh --all-features --test lossy -- --ignored --nocapture
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3293,6 +3293,10 @@ podnet takes the tag that has these and removes its stand-in.
 ```sh
 cargo test -p pod-egress --features standin via
 ```
+
+## Done
+
+2026-12-04, commit 6b01aecf (code) and 1df506be (plant): `pod_egress::standin::via` (now `via.rs` with `via/face.rs`, `via/http2.rs`, `via/mitm.rs`, `via/tests.rs`) has `serve(Face, Plan)` with `Face::{Tls, Plain, Socks5}` (the SOCKS5 face uses `pod_proxy::serve::read_socks5` and `socks5_reply`; `start(config, plan)` stays the TLS face); `Mode::NamesOnly` (an IP literal gets 403 or the SOCKS5 reply 2); `Plan::names` (a mapped name is dialed at its address; another name gets 502 or the reply 4); `Plan::mitm: Option<Mitm { ca, origin }>` with the test CA `Ca` (rcgen on ring, a leaf for the SNI, else the host of the CONNECT), on HTTP/1.1, SOCKS5 and HTTP/2 (by a pipe). `Seen::connects` gives `Connect::refused: Option<Refusal>`, and `Seen::intercepted` gives the target, the SNI, the first 1024 bytes and the failure of the TLS to the origin. Calls C1520 to C1523. Tests (`pod_proxy::Dialer` as the client on each face, h2's client for HTTP/2): `standin::via::tests::{each_face_carries_a_name_of_the_map, names_only_refuses_an_ip_literal_on_each_face, a_name_out_of_the_map_is_refused_and_a_literal_is_carried, the_mitm_ends_the_tls_of_the_client_on_each_face, the_mitm_keeps_why_the_tls_to_the_origin_failed, the_mitm_ends_the_tls_of_the_client_in_an_http2_stream, an_authority_with_an_ip_literal_is_an_address}`. `cargo test -p pod-egress --features standin via`: 7 passed. `cargo test -p pod-egress --all-features`: 281 passed, 4 ignored; `cargo test -p pod-proxy --all-features --test https_proxy`: 5 passed; clippy of pod-egress and pod-proxy (all targets, all features) passes. Plant `egress-standin-literal-carried` (the arm of `NamesOnly` removed) is caught. Not verified: a CA that the caller loads from a file (`Ca::new` alone; C1523), and the stand-in against podnet's own test. The hand-off line for podnet: "`pod-egress` (feature `standin`): `standin::via::serve(Face::{Tls, Plain, Socks5}, Plan)`, `Mode::NamesOnly` (403, SOCKS5 reply 2), `Plan::names` (502, reply 4 for another name), `Plan::mitm` with `standin::via::Ca` and the trust of the origin; `Plan` has two new fields (`..Plan::new()`). podnet removes its stand-in of `src/router/guest/proxy_tests.rs`."
 
 # T-2048: `pod-relay-serve`: a state file that a second host of the deployment reads, so that it serves the pairs of the first (PodUtils/podnet#822, asks 1, 2 and 5)
 
