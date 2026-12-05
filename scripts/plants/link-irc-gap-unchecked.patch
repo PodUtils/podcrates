@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/irc/session.rs b/crates/pod-link/src/irc/session.rs
+index 59d1695a..661e054e 100644
+--- a/crates/pod-link/src/irc/session.rs
++++ b/crates/pod-link/src/irc/session.rs
+@@ -142,7 +142,7 @@ where
+                     Some(Frame::Data { sender, channel, stream, seq, payload })
+                         if ours(&session, sender.as_deref(), &channel, stream) =>
+                     {
+-                        if seq != seq_in {
++                        if false && seq != seq_in {
+                             let why = format!("a gap in the stream: the sequence number {seq}, not {seq_in}");
+                             return Err(err(CarrierErrorKind::Io(std::io::ErrorKind::InvalidData), why));
+                         }
