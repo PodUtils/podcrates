@@ -18,6 +18,8 @@ pub mod h2;
 pub mod hosts;
 #[cfg(feature = "icmp")]
 pub mod icmp;
+#[cfg(any(feature = "irc", feature = "syncthing"))]
+pub mod loopback;
 #[cfg(all(feature = "imap", feature = "smtp"))]
 pub mod mail;
 #[cfg(feature = "ntp")]

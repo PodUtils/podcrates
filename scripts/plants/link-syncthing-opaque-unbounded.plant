@@ -1,0 +1,7 @@
+# The decoder of the Relay Protocol v1 takes a key, a device ID or an
+# address of more than 32 bytes (T-2045).
+ENTRY=T-2045
+GROUP=link
+EXPECT='test syncthing::wire::tests::a_field_over_its_limit_is_refused_both_ways \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --lib syncthing::wire::tests::a_field_over_its_limit_is_refused_both_ways'
+LIMIT=1800

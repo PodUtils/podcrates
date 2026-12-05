@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/irc/wire.rs b/crates/pod-link/src/irc/wire.rs
+index bcf4fade..2f10ff6d 100644
+--- a/crates/pod-link/src/irc/wire.rs
++++ b/crates/pod-link/src/irc/wire.rs
+@@ -237,7 +237,7 @@ pub fn frame(line: &Line) -> Result<Option<Frame>, WireError> {
+     }
+     let (seq, text) = tail.split_once(':').ok_or_else(|| WireError::Frame("no sequence number".into()))?;
+     let seq = hex8(seq, "sequence number")?;
+-    if text.len() > BASE64_MAX {
++    if text.len() > 64 * BASE64_MAX {
+         return Err(WireError::Frame(format!("{} characters of base64, more than {BASE64_MAX}", text.len())));
+     }
+     let payload = BASE64.decode(text).map_err(|e| WireError::Frame(format!("the base64: {e}")))?;

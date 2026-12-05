@@ -10,11 +10,13 @@ const FEATURES: &[(&str, &str, bool)] = &[
     ("h2", "tests/h2.rs", cfg!(feature = "h2")),
     ("icmp", "tests/icmp.rs, icmp_raw.rs", cfg!(feature = "icmp")),
     ("imap", "tests/mail.rs", cfg!(feature = "imap")),
+    ("irc-standin", "tests/irc.rs", cfg!(feature = "irc-standin")),
     ("ntp", "tests/ntp.rs", cfg!(feature = "ntp")),
     ("poll", "tests/poll.rs, poll_lanes.rs", cfg!(feature = "poll")),
     ("smtp", "tests/mail.rs", cfg!(feature = "smtp")),
     ("quic", "tests/quic.rs", cfg!(feature = "quic")),
     ("tcp", "tests/tcp.rs, tcp_refused.rs", cfg!(feature = "tcp")),
+    ("syncthing-standin", "tests/syncthing.rs", cfg!(feature = "syncthing-standin")),
     ("udp", "tests/udp.rs, udp_loss.rs", cfg!(feature = "udp")),
     ("ws", "tests/ws.rs", cfg!(feature = "ws")),
 ];

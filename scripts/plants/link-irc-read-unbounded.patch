@@ -1,0 +1,21 @@
+diff --git a/crates/pod-link/src/irc/lines.rs b/crates/pod-link/src/irc/lines.rs
+index 438e5013..b541d71c 100644
+--- a/crates/pod-link/src/irc/lines.rs
++++ b/crates/pod-link/src/irc/lines.rs
+@@ -25,14 +25,14 @@ impl<R: AsyncRead + Unpin> Lines<R> {
+         let mut chunk = [0u8; 4096];
+         loop {
+             if let Some(end) = self.buf.iter().position(|b| *b == b'\n') {
+-                if end + 1 > self.max {
++                if end + 1 > usize::MAX {
+                     return Err(too_long(end + 1, self.max));
+                 }
+                 let text = String::from_utf8_lossy(&self.buf[..end]).trim_end_matches('\r').to_string();
+                 self.buf.drain(..=end);
+                 return Ok(Some(text));
+             }
+-            if self.buf.len() > self.max {
++            if self.buf.len() > usize::MAX {
+                 return Err(too_long(self.buf.len(), self.max));
+             }
+             let n = self.io.read(&mut chunk).await?;

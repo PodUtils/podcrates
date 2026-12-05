@@ -51,6 +51,19 @@ imap = ["dep:pod-tls", "dep:rustls", "dep:base64", "pod-core/async"]
 # The dialer of `AF_VSOCK` streams (`vsock`), Linux alone; on another
 # target it fails with `Unsupported`. libc compiles no C.
 vsock = []
+# The IRC carrier: the bytes of a link in base64 frames of `PRIVMSG` to
+# one channel of an IRC server, through the way out of the caller (`irc`).
+irc = ["dep:base64", "pod-core/async"]
+# The stand-in of an IRC server on the loopback (`irc::standin`), for the
+# tests of this crate and of a consumer; no binary turns it on.
+irc-standin = ["irc"]
+# The Syncthing relay carrier: the Relay Protocol v1, its protocol
+# connection over the TLS of `pod-tls` with the pin of the device ID of the
+# relay (sha2), and the session connection (`syncthing`).
+syncthing = ["dep:pod-tls", "dep:rustls", "dep:tokio-rustls", "dep:sha2", "pod-core/async"]
+# The stand-in of a Syncthing relay on the loopback (`syncthing::standin`),
+# for the tests of this crate and of a consumer; no binary turns it on.
+syncthing-standin = ["syncthing"]
 # The reader of HTTP/1.1 and of SSE of the poll carriers is public in
 # `poll::fuzzing`, for the fuzz target `link_poll_wire` of fuzz/. No
 # consumer turns this on.
@@ -79,13 +92,15 @@ pod-quic = { workspace = true, optional = true }
 # KCP of the udp carrier: the ARQ of ikcp in pure Rust, with its wire and
 # its congestion window (call C271). No feature: no tokio of its own.
 kcp = { workspace = true, optional = true }
-# The data of the events of SSE (the poll carriers).
+# The data of the events of SSE (the poll carriers) and of the frames of
+# the irc carrier.
 base64 = { workspace = true, optional = true }
 # The DNS query and the TXT answer of the dns carrier: the build of a query
 # with an EDNS0 size, the read of its TXT, the question of a query and the
 # build of an answer (pod_dns::txt).
 pod-dns = { workspace = true, optional = true }
-# SigV4 of the s3 carrier: SHA-256 and HMAC, pure Rust.
+# SigV4 of the s3 carrier: SHA-256 and HMAC, pure Rust; the device ID
+# (SHA-256) of the syncthing carrier.
 sha2 = { workspace = true, optional = true }
 hmac = { workspace = true, optional = true }
 # The driver of a link, the streams, the carriers and the keepalive's clock.
@@ -135,6 +150,14 @@ required-features = ["s3-standin"]
 [[test]]
 name = "ntp"
 required-features = ["ntp"]
+
+[[test]]
+name = "irc"
+required-features = ["irc-standin"]
+
+[[test]]
+name = "syncthing"
+required-features = ["syncthing-standin"]
 
 [[test]]
 name = "mail"

@@ -117,7 +117,7 @@ pub(crate) fn pipes(size: usize, ends: Arc<Ends>) -> (Pipes, Far) {
 /// of a pipe meets the fault too. A task that owns `far` drops it before
 /// the fault, and a read in that gap gives a clean end in place of the
 /// error.
-#[cfg_attr(not(any(feature = "imap", feature = "ntp", feature = "smtp")), allow(dead_code))]
+#[cfg_attr(not(any(feature = "imap", feature = "irc", feature = "ntp", feature = "smtp")), allow(dead_code))]
 pub(crate) fn spawn_task<F>(ends: Arc<Ends>, mut far: Far, task: F)
 where
     F: for<'a> FnOnce(&'a mut Far) -> Pending<'a, ()> + Send + 'static,

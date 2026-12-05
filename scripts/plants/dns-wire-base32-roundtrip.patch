@@ -1,7 +1,8 @@
-diff --git a/crates/pod-link/src/dns/wire.rs b/crates/pod-link/src/dns/wire.rs
---- a/crates/pod-link/src/dns/wire.rs
-+++ b/crates/pod-link/src/dns/wire.rs
-@@ -29,7 +29,7 @@
+diff --git a/crates/pod-link/src/base32.rs b/crates/pod-link/src/base32.rs
+index 3863fd5e..67a6a8d8 100644
+--- a/crates/pod-link/src/base32.rs
++++ b/crates/pod-link/src/base32.rs
+@@ -13,7 +13,7 @@ pub(crate) fn encode(bytes: &[u8]) -> String {
          let bits = u64::from_be_bytes([0, 0, 0, buf[0], buf[1], buf[2], buf[3], buf[4]]);
          let chars = (chunk.len() * 8).div_ceil(5);
          for i in 0..chars {

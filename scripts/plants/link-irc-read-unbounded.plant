@@ -1,0 +1,7 @@
+# The reader of IRC lines keeps no limit: a peer that sends no line end
+# fills the memory of the client and of the stand-in (T-2044).
+ENTRY=T-2044
+GROUP=link
+EXPECT='test irc::lines::tests::a_line_over_the_limit_is_an_error \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --lib irc::lines::tests::a_line_over_the_limit_is_an_error'
+LIMIT=1800

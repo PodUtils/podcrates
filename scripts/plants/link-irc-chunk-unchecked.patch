@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/irc/wire.rs b/crates/pod-link/src/irc/wire.rs
+index bcf4fade..4433ab3c 100644
+--- a/crates/pod-link/src/irc/wire.rs
++++ b/crates/pod-link/src/irc/wire.rs
+@@ -192,7 +192,7 @@ pub fn pong(token: &str) -> Result<String, WireError> {
+ /// `stream`, with the sequence number `seq`.
+ pub fn data(channel: &str, stream: u32, seq: u32, chunk: &[u8]) -> Result<String, WireError> {
+     check_channel(channel)?;
+-    if chunk.len() > CHUNK {
++    if chunk.len() > 3 * CHUNK {
+         return Err(WireError::Frame(format!("a chunk of {} bytes, more than {CHUNK}", chunk.len())));
+     }
+     let text = BASE64.encode(chunk);

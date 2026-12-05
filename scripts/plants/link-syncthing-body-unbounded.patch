@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/syncthing/wire.rs b/crates/pod-link/src/syncthing/wire.rs
+index 987253ce..f4e4a76e 100644
+--- a/crates/pod-link/src/syncthing/wire.rs
++++ b/crates/pod-link/src/syncthing/wire.rs
+@@ -185,7 +185,7 @@ pub fn header(bytes: &[u8; HEADER]) -> Result<(i32, usize), WireError> {
+         return Err(WireError::Magic(magic));
+     }
+     let len = i32::from_be_bytes(word(8));
+-    if !(0..=BODY_MAX as i32).contains(&len) {
++    if len < 0 {
+         return Err(WireError::Length(i64::from(len)));
+     }
+     Ok((i32::from_be_bytes(word(4)), len as usize))

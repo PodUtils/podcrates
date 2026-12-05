@@ -1,0 +1,7 @@
+# The decoder of a frame of the irc carrier takes base64 of any length: a
+# frame of more than 240 bytes passes (T-2044).
+ENTRY=T-2044
+GROUP=link
+EXPECT='test irc::wire::tests::a_malformed_or_oversized_frame_is_an_error \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --lib irc::wire::tests::a_malformed_or_oversized_frame_is_an_error'
+LIMIT=1800

@@ -1,0 +1,27 @@
+# The files of this crate that came from another repository
+# (docs/design.md, section 9). A file line holds the git blob id at the
+# commit (`git ls-tree COMMIT -- PATH` gives it). scripts/check-sources.py
+# compares each with the default branch of its repository.
+
+repo PodUtils/podnet 07efd7fde4796aba56c84a0e4a56f7ac899cd9d8
+# T-2044 (PodUtils/podnet#819, ask 1): the IRC road of podnet. The frame
+# text (`PN1:`, the stream id and the sequence number in 8 hex digits, at
+# most 240 bytes in base64) is podnet's byte for byte. The egress check of
+# podnet's dial is the way out of the caller (`pod_core::Dial`). The parser
+# of a line is the one of pod-services-watch (T-1686).
+# Parts of files that the drift check does not follow, taken in the
+# adaptation: tests/third_party_roads.rs (spawn_irc_standin and
+# irc_road_bidirectional_transfer_against_loopback_standin) in
+# src/irc/standin.rs and tests/irc.rs.
+file 10ab7ceb8cfaa6f67ad934d3563625dfad1f76de src/roads/third_party/irc.rs -> crates/pod-link/src/irc.rs crates/pod-link/src/irc/wire.rs crates/pod-link/src/irc/session.rs crates/pod-link/src/authority.rs
+# T-2045 (PodUtils/podnet#819, ask 2): the Syncthing relay road of podnet,
+# now byte for byte the Relay Protocol v1 of the relay of Syncthing (call
+# C1552): the token of JoinRelayRequest, the 32 bytes of the device ID in
+# ConnectRequest, RelayFull, a body of at most 1024 bytes, and a plain TCP
+# session connection. The egress check of podnet's dial is the way out of
+# the caller. Parts of files that the drift check does not follow, taken in
+# the adaptation: tests/third_party_roads.rs (spawn_syncthing_standin,
+# syncthing_relay_road_bidirectional_transfer_against_loopback_standin and
+# syncthing_relay_road_supports_tls_transport) in src/syncthing/standin.rs
+# and tests/syncthing.rs.
+file fbb2e8a065eddf4e7b205eb56948ee9cdbc5361f src/roads/third_party/syncthing.rs -> crates/pod-link/src/syncthing.rs crates/pod-link/src/syncthing/wire.rs crates/pod-link/src/syncthing/client.rs crates/pod-link/src/syncthing/pin.rs

@@ -36,12 +36,17 @@ const FORBIDDEN: [&str; 3] = ["ServerCertVerifier for", "set_certificate_verifie
 /// `standin`, tests only): it takes the one certificate whose acmeIdentifier
 /// holds the digest of the key authorization of the name (RFC 8737), and
 /// its tests fail when the check is skipped (plant
-/// `net780-t1506-standin-skips-identifier`).
+/// `net780-t1506-standin-skips-identifier`). The pin of the device ID of a
+/// Syncthing relay in `pod-link` (T-2045, feature `syncthing`): it takes
+/// the one certificate whose SHA-256 is the device ID, and its
+/// `tests/syncthing.rs` fails when the pin is skipped (plant
+/// `link-syncthing-pin-skipped`).
 const PINNED: &[(&str, &str)] = &[
     ("pod-tls/src/mutual.rs", "self.pins.holds(&pin)"),
     ("pod-tls/src/peer.rs", "self.keys.admits(&key)"),
     ("pod-warp/src/tls.rs", "if got != self.expected"),
     ("pod-acme/src/standin/validate.rs", "check_certificate(end_entity.as_ref(), &self.name, &self.key_authorization)"),
+    ("pod-link/src/syncthing/pin.rs", "if got != self.device"),
 ];
 
 /// Each file that calls `dangerous()`, and the build of the WebPKI verifier
@@ -54,6 +59,7 @@ const DANGEROUS: &[(&str, &str)] = &[
     ("pod-tls/src/peer.rs", "self.keys.admits(&key)"),
     ("pod-warp/src/tls.rs", "if got != self.expected"),
     ("pod-acme/src/standin/validate.rs", "check_certificate(end_entity.as_ref(), &self.name, &self.key_authorization)"),
+    ("pod-link/src/syncthing/pin.rs", "if got != self.device"),
 ];
 
 /// What the scan read and found.
