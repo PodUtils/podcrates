@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1343 entries: 202 open, 34 partial, 10 blocked, 1097 done.**
+**1343 entries: 201 open, 34 partial, 10 blocked, 1098 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 1 | 301 | 325 |
-| P2 | 85 | 10 | 6 | 586 | 687 |
+| P2 | 84 | 10 | 6 | 587 | 687 |
 | P3 | 106 | 12 | 3 | 208 | 329 |
-| **All** | 202 | 34 | 10 | 1097 | 1343 |
+| **All** | 201 | 34 | 10 | 1098 | 1343 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1299,7 +1299,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2043](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: parsers of the networks of a host: the nameservers of `resolv.conf`, the connected nets of the route tables, and the cloud by DMI (PodUtils/podnet#816 ask 3, PodUtils/podssh#381 ask 4) |
 | [T-2044](relay.md) | P3 | M | M2 | feature | open | The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1) |
 | [T-2045](relay.md) | P3 | M | M2 | feature | open | The Syncthing Relay Protocol v1 codec of podnet's third-party road, with its stand-in (PodUtils/podnet#819, ask 2) |
-| [T-2046](roads.md) | P2 | M | M4 | feature | open | `pod-egress`: a stand-in proxy that refuses IP literals, maps names, and has plain TCP, SOCKS5 and MITM TLS faces (PodUtils/podnet#820) |
+| [T-2046](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a stand-in proxy that refuses IP literals, maps names, and has plain TCP, SOCKS5 and MITM TLS faces (PodUtils/podnet#820) |
 | [T-2047](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: a session budget in `Settings` that `byte_budget`, `meter_for` and the edge leg of `pod-cloudflare` read (PodUtils/podnet#821) |
 | [T-2048](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve`: a state file that a second host of the deployment reads, so that it serves the pairs of the first (PodUtils/podnet#822, asks 1, 2 and 5) |
 | [T-2049](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4) |

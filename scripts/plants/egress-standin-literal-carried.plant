@@ -1,0 +1,6 @@
+# The stand-in proxy in the mode of names alone carries an IP literal: the
+# test must see a tunnel where it wants a 403 and the SOCKS5 reply 2.
+ENTRY=T-2046
+GROUP=egress
+EXPECT='test standin::via::tests::names_only_refuses_an_ip_literal_on_each_face \.\.\. FAILED'
+RUN='cargo test -p pod-egress --features standin --lib -- standin::via::tests::names_only_refuses_an_ip_literal_on_each_face'

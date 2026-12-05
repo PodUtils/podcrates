@@ -4,7 +4,9 @@
 //!
 //! * [`via`]: a forward proxy over TLS that takes HTTP/1.1's CONNECT, as
 //!   squid's `https_port` does, and HTTP/2's CONNECT with h2's own server,
-//!   as Caddy's forwardproxy does; Basic, and a `407` without it.
+//!   as Caddy's forwardproxy does; Basic, and a `407` without it. It also
+//!   has a plain face and a SOCKS5 face, a mode that refuses IP literals, a
+//!   map of names, and a MITM with a test CA.
 //! * [`wstunnel`]: a server of erebe/wstunnel that reads a client as its
 //!   server of v11.1.0 does (the path prefix, the JWT, the restrictions),
 //!   with the answers of 9 and of another server.
@@ -20,7 +22,8 @@
 //! * [`echo`]: a target that sends a version line, then echoes.
 //!
 //! The TLS of a stand-in is the caller's `rustls::ServerConfig`: the crate
-//! mints no certificate. Its IDs, passwords and keys are made-up values or
+//! mints no certificate, except the leaves of the MITM of [`via`], from a
+//! test CA that it makes at run time. Its IDs, passwords and keys are made-up values or
 //! the caller's. Each stand-in keeps what it saw, and stops taking
 //! connections when its value drops ([`Stand::detach`] keeps it until the
 //! runtime ends).

@@ -50,11 +50,13 @@ plain-ws = ["pod-ws/plain-ws"]
 # The stand-ins of the far ends of the roads (src/standin.rs): a forward
 # proxy over TLS, a wstunnel server, VLESS, Trojan and Wisp servers, and with
 # `shadowsocks` the servers of Shadowsocks from the specification's own
-# ciphers (AES-GCM, ChaCha20-Poly1305, MD5, HKDF-SHA1, BLAKE3). For the tests
-# of this crate and of a consumer; no binary needs them.
+# ciphers (AES-GCM, ChaCha20-Poly1305, MD5, HKDF-SHA1, BLAKE3). The forward
+# proxy has a plain, a SOCKS5 and a TLS face, and a MITM whose test CA rcgen
+# writes on ring. For the tests of this crate and of a consumer; no binary
+# needs them.
 standin = [
   "trojan", "dep:h2", "dep:http", "dep:bytes", "dep:base64", "dep:hmac", "dep:sha2", "dep:tokio-rustls",
-  "dep:aes-gcm", "dep:chacha20poly1305", "dep:md5", "dep:hkdf", "dep:sha1", "dep:blake3",
+  "dep:aes-gcm", "dep:chacha20poly1305", "dep:md5", "dep:hkdf", "dep:sha1", "dep:blake3", "dep:rcgen",
 ]
 # The readers of the wire for the fuzz targets of fuzz/ (src/fuzzing.rs):
 # the packets of a Wisp server, the messages of IAP, the request of a Trojan
@@ -103,6 +105,9 @@ crc32fast = { workspace = true, optional = true }
 # crate's own wrapper of them.
 aes-gcm = { workspace = true, optional = true }
 chacha20poly1305 = { workspace = true, optional = true }
+# The test CA of the MITM of the stand-in proxy and its leaves (feature
+# `standin`).
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"], optional = true }
 
 [dev-dependencies]
 pod-testkit = { workspace = true }
