@@ -36,6 +36,7 @@ handshake and what the layer defends against.
 | `deadline`, `hearing`, `round_trip`, `once`, `half_close` | the deadline of each end, what the client heard, the round trip of a link, `once.v1`, `end.v1` |
 | `handover` | `LayerState::{encode, decode}`, `Handed`, `Moved`, `Movable` (for `tokio::net::TcpStream`), `Moving`, `scope`, `current` |
 | `udp` | `codec` (`framed`, `encode`, `Decoder`, `Frames`, `MAX_DATAGRAM`), `flow` (`connect`, `probe`, `carry`, `NoFlow`, `FlowEnd`, `IDLE`) |
+| `held` | `Held` (`settings()`, `jitter`, `first_wait`), `run(&Held, dial, app, note) -> HeldEnd` (`exit_code`), `jitter`, `PING_EVERY`, `DEAD_AFTER`, `JITTER`; `upgrade::Upgrade` (`file`, `command`, `headers`), `ws::WsDial` (`link`), `frames` (`frame`, `Unframer`, `Frames::serve`, `Left`, `MAX_FRAME`): the held link to a server that is not a relay (T-110) |
 | `ws_link` | `Link::start(RelaySession, first)`, `Link::start_by(.., who)`: a byte stream over a WebSocket session of `pod-ws` |
 | `answer` | `says_true`, `offers`, `kept`, `hint`, `dialect` |
 
