@@ -1,0 +1,6 @@
+# The parse of a service file ignores the key own: each service becomes a
+# third party, and the test that holds the key to the party line must fail.
+ENTRY=T-112
+GROUP=services
+EXPECT='test a_built_in_service_is_own_only_when_podutils_or_its_owner_runs_it \.\.\. FAILED'
+RUN='cargo test --locked -p pod-services --test party a_built_in_service_is_own_only_when_podutils_or_its_owner_runs_it'
