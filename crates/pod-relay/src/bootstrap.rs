@@ -101,7 +101,7 @@ impl Minted {
     /// The answer of `/v1/mint`, as a relay role writes it: `lease`,
     /// `expires` and `scope`, in this order, with no space.
     pub fn text(&self) -> Zeroizing<String> {
-        Zeroizing::new(format!(r#"{{"lease":"{}","expires":{},"scope":"{SCOPE}"}}"#, &*self.lease, self.expires_ms))
+        Zeroizing::new(format!(r#"{{"lease":"{}","expires":{},"scope":"{SCOPE}"}}"#, self.lease.as_str(), self.expires_ms))
     }
 
     /// The answer `body` of `/v1/mint`, as a client reads it: a lease of

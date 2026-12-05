@@ -57,7 +57,7 @@ fn the_answer_of_a_mint_reads_back() {
     let later = text.replace(&minted.expires_ms.to_string(), "1");
     assert_eq!(Minted::read(later.as_bytes(), HOST).unwrap_err(), Refused::Form);
     let node = lease::mint(&signer(), HOST, "/v1/node/p-1", NOW, 300, [9; 16]).unwrap();
-    let node = format!(r#"{{"lease":"{}","expires":{},"scope":"{SCOPE}"}}"#, &*node, (NOW + 300) * 1000);
+    let node = format!(r#"{{"lease":"{}","expires":{},"scope":"{SCOPE}"}}"#, node.as_str(), (NOW + 300) * 1000);
     assert_eq!(Minted::read(node.as_bytes(), HOST).unwrap_err(), Refused::Target);
     assert!(!format!("{minted:?}").contains(minted.lease()), "no lease in a print");
 }

@@ -13943,6 +13943,30 @@ renewal.
 2. Write the types and the state machine in `pod-relay` with tests; T-036
    takes them into `pod-relay-serve`.
 
+### State of the work (2026-12-05, local branch `w-ren`)
+
+- Done: `pod_relay::sliding` (`Ask`, `Answer`, `Expect`, `Refused`, `path`,
+  `name_in`, `leg_target`, `due`) and `sliding::term::Term` (the relay
+  role's state: the slide of the end, the rotation of the node token, the
+  leg leases as leases of T-111); `pod_relay::bootstrap` (`Scope`, `Minted`,
+  `mint`, `take` over `Leases::verify` with the target `/v1/pair`);
+  `pair::slide` (the node's call) and `Pair::renewed`; `docs/wire.md`
+  version 4 ("Bootstrap leases", "Renewal of a pair", `renewals.json`) with
+  `scripts/wire_check_renewals.py`; the README; calls C1700 to C1703; four
+  plants `relay-t1670-*`; T-3100 (the wasm32 build). Passed:
+  `cargo test -p pod-relay --all-features --lib -- sliding bootstrap
+  pair::slide` (13), `--test wire_vectors` (23),
+  `python3 -I scripts/check-wire-vectors.py` and `--plant` (159 vectors,
+  8 files, each plant found).
+- Left: the clippy run after the fix of two redundant references in
+  `format!` (`bootstrap.rs`, `bootstrap_tests.rs`); `cargo test -p
+  pod-relay --all-features` whole; `cargo todo check`; the run of the four
+  plants (`sh scripts/plant-each.sh relay-t1670-old-node-token-kept
+  relay-t1670-end-not-slid relay-t1670-bootstrap-any-target
+  relay-t1670-leg-unchecked`); the Done section.
+- Next step: run those checks, then write the Done section with the
+  draft hand-off line (podnet T-161 and T-036), and set the entry done.
+
 ## Prove
 
 ```sh
