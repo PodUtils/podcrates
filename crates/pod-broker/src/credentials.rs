@@ -236,7 +236,9 @@ impl Secrets {
 
     /// The secrets of `names` alone; a name that is not here stays out.
     pub(crate) fn only(&self, names: &[&str]) -> Secrets {
-        Secrets(self.0.iter().filter(|(k, _)| names.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect())
+        Secrets(
+            self.0.iter().filter(|(k, _)| names.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect(),
+        )
     }
 
     /// Each file of `dir` as a secret: its name is the file name, its value

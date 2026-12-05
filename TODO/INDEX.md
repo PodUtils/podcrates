@@ -1179,7 +1179,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1662](fleet.md) | P2 | L | M8 | feature | open | `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275) |
 | [T-1663](fleet.md) | P2 | L | M8 | feature | open | `pod-sysinfo`: the census of the OS, the hardware, the disks, cgroup `memory.low` and the listeners, in Rust alone (GitHub #275) |
 | [T-1664](fleet.md) | P2 | M | M8 | feature | done | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
-| [T-1665](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
+| [T-1665](fleet.md) | P2 | M | M8 | feature | partial | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
 | [T-1666](fleet.md) | P2 | L | M8 | feature | open | An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276) |
 | [T-1667](fleet.md) | P2 | M | M8 | feature | open | `pod-unit`: OpenRC, runit and s6 services; systemd `.mount`, `.swap` and drop-ins; an nftables unit with no cycle; an fstab block; a `restorecon` hook (GitHub #277) |
 | [T-1668](fleet.md) | P2 | S | M8 | feature | open | The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277) |
@@ -1394,3 +1394,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2762](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a join finds the payload of a PID namespace by its pid 2, which a refused write of `ns_last_pid` makes false |
 | [T-2763](podvm.md) | P2 | S | M6 | feature | open | `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775) |
 | [T-2980](fleet.md) | P2 | S | M8 | feature | open | `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`) |
+| [T-3080](fleet.md) | P2 | S | M8 | feature | open | `pod-broker`: the gateway socket of each box serves the inference translator (GitHub #276) |
+| [T-3081](fleet.md) | P3 | M | M8 | feature | open | `pod-unit`: `Group=`, `RuntimeDirectory=` and `RuntimeDirectoryMode=` for a service of its own, and a lab run of the box broker under `DynamicUser=yes` (GitHub #276) |

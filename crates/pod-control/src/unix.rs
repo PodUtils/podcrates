@@ -104,7 +104,8 @@ pub fn serve_listener(
             }
             let Ok(stream) = stream else { continue };
             let ids = pod_core::files::peer_ids(&stream).ok();
-            let peer = Peer { uid: ids.map(|i| i.uid), gid: ids.map(|i| i.gid), pid: ids.and_then(|i| i.pid), sid: None };
+            let peer =
+                Peer { uid: ids.map(|i| i.uid), gid: ids.map(|i| i.gid), pid: ids.and_then(|i| i.pid), sid: None };
             let Some(tier) = server::admit(&accept.settings, &peer, Some(own), None) else {
                 server::refuse(stream, Fault::new(Code::Refused, "the peer is another user"), &accept.settings);
                 continue;

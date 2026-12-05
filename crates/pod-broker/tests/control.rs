@@ -137,7 +137,11 @@ mod socket {
             c.raw(line.as_bytes()).unwrap().unwrap()["error"].clone()
         };
         let listed = |c: &mut Client| -> Vec<(String, String)> {
-            let rows = c.methods().unwrap().into_iter().filter(|m| ["load", "drop", "list"].contains(&m.name.as_str()));
+            let rows = c
+                .methods()
+                .unwrap()
+                .into_iter()
+                .filter(|m| ["load", "drop", "list", "box-add", "box-remove"].contains(&m.name.as_str()));
             rows.map(|m| (m.name, m.tier)).collect()
         };
         let row = |n: &str, t: &str| (n.to_string(), t.to_string());
@@ -153,17 +157,27 @@ mod socket {
         let s = serve("tier-operate", Tier::Operate);
         let mut c = s.client();
         assert_eq!(unknown(&mut c, "load"), none);
-        assert_eq!(listed(&mut c), [row("drop", "operate"), row("list", "read")]);
+        assert_eq!(listed(&mut c), [row("drop", "operate"), row("list", "read"), row("box-remove", "operate")]);
+        assert_eq!(unknown(&mut c, "box-add"), none);
         assert_eq!(c.call("drop", json!({"job": "job1"})).unwrap()["dropped"], false);
         assert_eq!(remote(c.call("load", load_params("job1", TOKEN, 60)).unwrap_err()).code, Code::UnknownMethod);
         assert!(s.broker.list().is_empty());
         c.auth(&pod_control::Token::new(MASTER)).unwrap();
-        assert_eq!(listed(&mut c), [row("load", "master"), row("drop", "operate"), row("list", "read")]);
+        let all = [
+            row("load", "master"),
+            row("drop", "operate"),
+            row("list", "read"),
+            row("box-add", "master"),
+            row("box-remove", "operate"),
+        ];
+        assert_eq!(listed(&mut c), all);
         assert_eq!(c.call("load", load_params("job1", TOKEN, 60)).unwrap()["job"], "job1");
 
         let rows = pod_broker::control::extras();
-        let load = rows.iter().find(|e| e.name == "load").unwrap();
-        assert_eq!((load.tier, load.outlives), (Tier::Master, true));
+        for name in ["load", "box-add"] {
+            let row = rows.iter().find(|e| e.name == name).unwrap();
+            assert_eq!((row.tier, row.outlives), (Tier::Master, true), "{name}");
+        }
     }
 
     /// `pod_control::conformance::check` finds no fault in the control of the

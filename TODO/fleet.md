@@ -990,7 +990,7 @@ path of `/tmp`, with mode 0600 set after the bind.
 
 - Read (this tree): `crates/pod-broker/src/target.rs:92-94`:
   `parse_absolute` refuses a target in origin form ("a proxy takes a
-  request-target in absolute form"). `crates/pod-broker/README.md:291`
+  request-target in absolute form"). `crates/pod-broker/README.md:330`
   lists that 400. They agree with the review.
 - The code moved since `63348de`, the commit of the review (T-161 and
   others). Today `serve_one` is at `crates/pod-broker/src/serve.rs:104`,
@@ -10867,7 +10867,7 @@ python3 -I scripts/check-schemas.py
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -10887,8 +10887,13 @@ different CAs, tokens and sockets, and no read of the credentials of
 ## Premise
 
 - Read: the body of GitHub #276.
-- Not read: the control face of `pod-broker` (`crates/pod-broker/src/control.rs`)
-  and its credentials (`crates/pod-broker/src/credentials.rs`).
+- Read: `crates/pod-broker/src/control.rs` serves the control on
+  `pod_control::unix`, which checks the uid of each peer by `SO_PEERCRED`
+  (`pod_core::files::peer_ids`) and has no row of a gid.
+- Read: `crates/pod-broker/src/credentials.rs` takes the secrets from the
+  caller of `load`; `crates/pod-unit/src/systemd.rs` writes
+  `DynamicUser=yes` and `LoadCredential=`, but no `Group=` and no
+  `RuntimeDirectory=`.
 
 ## Approach
 
@@ -10896,11 +10901,70 @@ different CAs, tokens and sockets, and no read of the credentials of
 2. Add the check of `SO_PEERCRED` and the sockets of each box, with tests
    that run as two users where the host allows it.
 
+State at the stop of the session (branch `w-sock`):
+
+- Done: the code, the README, calls C1690 to C1692, the entries T-3080 and
+  T-3081, four plants and a new patch of `broker-load-lower-tier`.
+  `tests/boxes.rs` (5), `tests/box_peer.rs` (1, as root) and the library
+  tests of `pod-control` (24) pass; clippy of both crates is clean.
+- Left: one run of `cargo test -p pod-broker --all-features` (each test
+  file), `cargo fmt --all --check`, `cargo todo check`, and the run of the
+  five plants (`sh scripts/plant-each.sh control-gid-row-any
+  broker-box-remove-any-uid broker-box-all-host-secrets
+  broker-box-path-unchecked broker-load-lower-tier`).
+- Next step: run these, fix what fails, then set the entry to `done` (the
+  Done section below is the draft).
+
 ## Prove
 
 ```sh
 cargo test -p pod-broker --all-features
 ```
+
+## Done
+
+2026-12-05, the commits of the branch `w-sock` (T-1665). `pod-control`:
+`Settings::gids` admits a peer by its primary gid of `SO_PEERCRED` when no
+row of its uid names it (`Peer::gid`; call C1690). `pod-broker`:
+`pod_broker::boxes` (Unix) with `BoxSettings` (root, sockets 0660,
+directories 0750, the secrets of the host), `Broker::with_boxes`,
+`Broker::add_box`, `Broker::remove_box`; the control rows `box-add` (master,
+outlives) and `box-remove` (operate); `Broker::control` takes the uid of
+the caller. A box is the job `box:ID` with a minted token (32 random bytes)
+and its own CA when its policy has a credential; `ROOT/ID/egress.sock` is a
+listener bound to the job; a path is at most 100 bytes; the uid of the
+caller owns the box (call C1691). `Secrets::read_dir` reads the
+credential files of the host (`LoadCredential=`); a box gets only the
+secrets that its policy names, and `box-add` takes no secret value (call
+C1692). README: "The sockets of the boxes (Unix)". No change of
+`broker-policy.v1`.
+
+- Tests: `tests/boxes.rs` (5): `two_boxes_get_their_own_token_ca_and_socket`
+  (two tokens, two CAs, two sockets of 0660, the secret of the host at the
+  far end and in no answer, the CA of one box refused for the other),
+  `a_remove_a_drop_and_the_ttl_end_the_socket_and_its_directory`,
+  `a_box_of_another_uid_is_refused_at_its_remove`,
+  `a_bad_id_a_long_path_and_a_secret_in_the_params_are_refused`,
+  `the_secrets_of_a_directory_are_read_without_their_line_end`;
+  `tests/box_peer.rs`: `a_peer_is_checked_by_its_uid_and_its_primary_gid`
+  (as root, a thread with another uid: no row is refused, a row of the gid
+  adds a box, another uid of the group cannot remove it; else `skip:`);
+  `pod-control` `a_peer_of_another_user_is_refused_unless_granted` takes the
+  rows of the gid; `tests/control.rs` lists the two new rows by tier.
+- Plants: `control-gid-row-any`, `broker-box-remove-any-uid`,
+  `broker-box-all-host-secrets`, `broker-box-path-unchecked`.
+- Not done here: `gateway.sock` waits for the translator (T-3080, after
+  T-1666); `Group=` and `RuntimeDirectory=` in `pod-unit` and a lab run under
+  a real `DynamicUser=yes` unit (T-3081).
+- Hand-off (podrunner, draft): "pod-broker vX.Y.Z: a host that runs the
+  broker as its own service adds `Broker::with_boxes(BoxSettings)` and rows
+  of `pod_control::Settings::{uids,gids}` of the master tier for the users
+  that start boxes; `box-add {box, ttl_s, policy}` gives the job `box:ID`,
+  a token, `ROOT/ID/egress.sock` and the CA; `box-remove {box}` ends it.
+  `Broker::control` takes the uid of the caller as a third argument. The
+  secrets come from `Secrets::read_dir($CREDENTIALS_DIRECTORY)`, never from
+  the caller."
+
 
 # T-1666: An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276)
 
@@ -11915,3 +11979,102 @@ cargo test -p pod-release --all-features manifest
 
 2026-12-04, commit 7b282e69 and the next two. `pod_release::manifest` reads the 12 manifests of the builds of the podos release `podos-20261204-30d303b` (call C1290); no change of the format of podos. `Manifest::kind()` is `Kind::Build` when the manifest has `version`, else `Kind::Kernel`. New: the fields `version`, `upstream`, `commit`, `build_flags` and `Entry::members`; the roles `binary`, `data`, `components`, `linked`, `source`; `vcpus_max` and `tuning` become `Option` (a build has none). Still strict: an unknown field, role or linking is refused; a build takes only the roles of a build and `buildinfo`, linking `static` only, no field of a kernel, and the three upstream fields together (`https://`, 40 hex digits); a kernel takes no role or field of a build and needs a tuning. `members`: on each `binary` and only there, not empty, sorted with no name twice, each a relative path of plain parts after one `./`. `crate::lower_hex` and `crate::plain_path` are shared by `manifest`, `index`, `tool` and the check of the commit. Fixtures: the 12 manifests, `SHA256SUMS` and its bundle in `crates/pod-release/tests/fixtures/podos-20261204-30d303b/` (each under 21 KB). `manifest::tests::build`: the release verifies with the branch identity and each manifest loads with its pin; 16 changes of a build manifest and 3 of a kernel manifest are refused; `lkl-artifact.json` of `podos-20261203-ac8389b` still loads as a kernel. The plants `release-t2279-manifest-role-any` and `release-t2279-manifest-members-unchecked`. Read: `hypervisors/README.md` ("Manifests") and `hypervisors/artifact.py` of podos at the default branch. Hand-off: answer PodUtils/podos#16: the items are read, no change of the format.
 
+
+# T-3080: `pod-broker`: the gateway socket of each box serves the inference translator (GitHub #276)
+
+**Source:** GitHub #276 (the owner, 2026-11-28), part 2; the rest of T-1665.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask names two sockets of each box: `ROOT/ID/egress.sock` and
+`ROOT/ID/gateway.sock`. T-1665 binds the egress socket only
+(`pod_broker::boxes`, call C1691). The gateway socket is the endpoint of the
+inference translator of T-1666, which needs the bearer token of the box.
+That translator is not there, so no code serves the gateway socket.
+
+## Premise
+
+- Read: `crates/pod-broker/src/boxes.rs` keeps `GATEWAY` for the path
+  check and removes the file at the end of a box; nothing binds it.
+- Read: T-1666 is open.
+
+## Approach
+
+1. When T-1666 gives its server, bind `ROOT/ID/gateway.sock` at
+   `box-add` with the mode of `BoxSettings::mode`, and serve the translator
+   there for the box alone.
+2. The translator refuses a request with no bearer token of the box, and
+   a token of another box.
+3. Tests: two boxes with two gateway sockets; the token of box A on the
+   socket of box B is refused; a remove ends both sockets.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features --test boxes
+```
+
+## Start condition
+
+T-1666 is done.
+
+Depends on T-1665 and T-1666.
+
+# T-3081: `pod-unit`: `Group=`, `RuntimeDirectory=` and `RuntimeDirectoryMode=` for a service of its own, and a lab run of the box broker under `DynamicUser=yes` (GitHub #276)
+
+**Source:** GitHub #276 (the owner, 2026-11-28), part 2; found in T-1665.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask runs `pod-broker` under systemd `DynamicUser=yes` with
+`Group=pod-egress`, `RuntimeDirectory=pod-gateway` and
+`RuntimeDirectoryMode=0750`. `pod-unit` writes `DynamicUser=yes` and
+`LoadCredential=`, but no `Group=`, `RuntimeDirectory=` or
+`RuntimeDirectoryMode=` (`crates/pod-unit/src/systemd.rs`). Also, no test
+runs the box broker under a real unit: `Secrets::read_dir` reads each file
+by `pod_core::files::read_secret`, which refuses a file of another owner.
+systemd gives the credential files to the user of the service by an ACL
+or by a change of owner; with an ACL the owner can stay root (call C1692).
+This is not measured.
+
+## Premise
+
+- Read: `crates/pod-unit/src/systemd.rs` (the lines of `DynamicUser=yes`
+  and `LoadCredential=`), `crates/pod-unit/src/model.rs` (no group and no
+  runtime directory in `Unit`).
+- Not run: a unit of systemd with `DynamicUser=yes` and `LoadCredential=`.
+
+## Approach
+
+1. Add `Unit::group` and `Unit::runtime_dir` (a name and a mode) to
+   `pod-unit`, with the checks of a name of an account and of a mode, and
+   their lines in the unit of systemd.
+2. In a lab of `pod-lab` with systemd: run a small host of the box broker
+   as such a unit, read `$CREDENTIALS_DIRECTORY` with
+   `Secrets::read_dir`, add two boxes from a user of the group, and check
+   that this user cannot read the credential directory.
+3. When systemd keeps root as the owner of a credential file, read the
+   credential files with a reader that takes an owner of root too, and
+   record the call.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features
+```
+
+## Start condition
+
+None.
+
+Depends on T-1665.
