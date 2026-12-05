@@ -241,11 +241,11 @@ mod socket {
 #[tokio::test]
 async fn a_token_of_another_job_is_refused_and_a_reload_replaces_the_job() {
     let (broker, _) = broker(Far::new(Kind::Echo), Answers::public());
-    assert!(broker.control("load", &load_params("job1", TOKEN, 600)).is_ok());
-    let taken = broker.control("load", &load_params("job2", TOKEN, 600)).unwrap_err();
+    assert!(broker.control("load", &load_params("job1", TOKEN, 600), None).is_ok());
+    let taken = broker.control("load", &load_params("job2", TOKEN, 600), None).unwrap_err();
     assert_eq!(taken.code, pod_control::Code::BadParams);
     // A new load of job1 with a new token: the old token is gone.
-    assert!(broker.control("load", &load_params("job1", TOKEN_TWO, 600)).is_ok());
+    assert!(broker.control("load", &load_params("job1", TOKEN_TWO, 600), None).is_ok());
     assert_eq!(status(&broker, &connect("a.example:443")).await, 407);
     let bearer = format!("CONNECT a.example:443 HTTP/1.1\r\nProxy-Authorization: Bearer {TOKEN_TWO}\r\n\r\n");
     assert_eq!(status(&broker, &bearer).await, 200);
@@ -260,7 +260,7 @@ async fn a_dropped_job_ends_its_open_connection() {
     assert_eq!(status_of(&head), 200);
     assert_eq!(round_trip(&mut tunnel, b"before").await, b"before");
     assert_eq!(broker.list()[0].open, 1);
-    assert_eq!(broker.control("drop", &json!({"job": "job1"})).unwrap()["dropped"], true);
+    assert_eq!(broker.control("drop", &json!({"job": "job1"}), None).unwrap()["dropped"], true);
     let mut rest = Vec::new();
     let read =
         tokio::time::timeout(pod_testkit::host::scaled(Duration::from_secs(10)), tunnel.read_to_end(&mut rest)).await;
@@ -278,7 +278,7 @@ async fn a_dropped_job_ends_its_open_connection() {
 #[tokio::test(start_paused = true)]
 async fn a_job_ends_at_its_ttl_with_its_open_connection() {
     let (broker, audit) = broker(Far::new(Kind::Echo), Answers::public());
-    assert_eq!(broker.control("load", &load_params("job1", TOKEN, 5)).unwrap()["expires_in_s"], 5);
+    assert_eq!(broker.control("load", &load_params("job1", TOKEN, 5), None).unwrap()["expires_in_s"], 5);
     let (head, mut tunnel) = ask(&broker, &connect("a.example:443")).await;
     assert_eq!(status_of(&head), 200);
     let started = tokio::time::Instant::now();
@@ -296,7 +296,7 @@ async fn a_job_ends_at_its_ttl_with_its_open_connection() {
 fn a_job_expires_at_a_lookup_with_no_runtime_timer() {
     let (broker, _) = broker(Far::new(Kind::Echo), Answers::public());
     // No runtime yet: the load starts no timer.
-    assert!(broker.control("load", &load_params("job1", TOKEN, 2)).is_ok());
+    assert!(broker.control("load", &load_params("job1", TOKEN, 2), None).is_ok());
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build().unwrap();
     runtime.block_on(async {
         assert_eq!(broker.list().len(), 1);

@@ -103,6 +103,14 @@ fn a_peer_of_another_user_is_refused_unless_granted() {
     assert_eq!(admit(&s, &peer(1001), Some(1000), None), None);
     s.uids.push((1001, Tier::Read));
     assert_eq!(admit(&s, &peer(1001), Some(1000), None), Some(Tier::Read));
+    // A row of the primary gid admits a peer that no row of uid names; a row
+    // of uid comes first.
+    let grouped = |uid, gid| Peer { uid: Some(uid), gid: Some(gid), ..Peer::default() };
+    assert_eq!(admit(&s, &grouped(1002, 900), Some(1000), None), None);
+    s.gids.push((900, Tier::Master));
+    assert_eq!(admit(&s, &grouped(1002, 900), Some(1000), None), Some(Tier::Master));
+    assert_eq!(admit(&s, &grouped(1002, 901), Some(1000), None), None);
+    assert_eq!(admit(&s, &grouped(1001, 900), Some(1000), None), Some(Tier::Read));
     let sid = |s: &str| Peer { sid: Some(s.into()), ..Peer::default() };
     assert_eq!(admit(&s, &sid("S-1-5-21-1"), None, Some("S-1-5-21-1")), Some(Tier::Operate));
     assert_eq!(admit(&s, &sid("S-1-5-21-2"), None, Some("S-1-5-21-1")), None);
