@@ -10726,6 +10726,39 @@ static musl build for x86_64 and aarch64 with no external program.
 2. Build the guard of a blank disk first (it stops a loss of data), then
    the listeners, the cgroup walk and the detectors.
 
+### The state of the work
+
+- Done (reading only, no code): `pod-hostprobe` reads the cgroup
+  mounts of `mountinfo` (`usage::mounts`, with a private `unescape`),
+  the resolver, the routes and the DMI cloud (`net`); it has no census of
+  the OS, the CPU, the RAM, the GPU, the disks or the listeners.
+  `pod-testkit::listener` reads `/proc/net/tcp` for one test only.
+  `PodUtils/podstat:crates/podstat-sysinfo/src/hostinfo.rs` has pure
+  parsers of `/etc/os-release` and `/proc/cpuinfo` (x86_64 and aarch64,
+  with the table of the ARM implementers) and a detector of the
+  virtualization (0BSD; a candidate source).
+- The plan of the crate: a new crate `pod-sysinfo` (the name is held in
+  `docs/design.md`, section 4), Linux only for the host readers, with
+  pure parsers on each target; deps `pod-core` (typed failures) and
+  `linux-raw-sys` (`O_EXCL` of each architecture); no unsafe code (std
+  `custom_flags`, `FileTypeExt::is_block_device`, `/sys/block/DEV/size`
+  for the size). The guard of a blank disk returns the open `File` with
+  the `O_EXCL` claim, so that the caller writes through the same claim.
+  It refuses: not a block device, an `O_EXCL` open that fails, a
+  `MAJ:MIN` of the disk or of a partition in `mountinfo` or in
+  `/proc/swaps`, an entry in a `holders` directory of the disk or of a
+  partition, a named signature (MBR, GPT, ext, XFS, btrfs, LUKS, swap,
+  LVM, ISO 9660), a non-zero byte in the first 16 MiB or in the last
+  1 MiB. The loop test runs as root with `losetup`, else prints `skip:`.
+- Left: all the code; the call in `docs/decisions.md` (C1720: a new
+  crate, not a module of `pod-hostprobe`); the row of `docs/design.md`,
+  M8; `Cargo.toml`, `README.md`, `LICENSE`, the static probes and
+  `scripts/check-probe.py`; one copy of the `mountinfo` unescape
+  (`pod-hostprobe::usage::mounts` and the new crate); the merge of the
+  parsers of `podstat-sysinfo` (a COORD issue to podstat).
+- Next step: write the guard of a blank disk with its pure judge and its
+  fixtures, then the OS, the hardware and `mountinfo`.
+
 ## Prove
 
 ```sh
