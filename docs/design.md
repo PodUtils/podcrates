@@ -309,11 +309,16 @@ agnostic". So the crate knows no provider in its code:
 * **No parse at run time.** `build.rs` reads the files, checks each one
   against the schema (each value has a source and a date; each service has
   a watch), and writes Rust constants. The library depends on `pod-core`
-  only. A new relay or service is a new file, with no change of code.
+  only, and on serde_json with the feature `json`. A new relay or service is a new file, with no change of code.
 * **The consumer reads by id or by kind** (`pod_services::get("ID")`,
   `pod_services::of_kind("doh")`) and can lay its own files of the same
   schema over the built-in set (a setting, rule 6), so that a user's own
   relay needs no new release.
+* **The party is a filter.** The key `own` of a file marks a service of
+  PodUtils, its owner or the consumer; each other service is of a third
+  party (`Party`, `of_party`, `Catalog::of_party`). A consumer's switch
+  over the services of third parties stays in the consumer. The feature
+  `json` gives a set as JSON (`schemas/services-set.v1.schema.json`).
 * **Watches are plugins.** Each file names its watches (`[[watch]]`: a
   watch kind and its arguments: an HTTP document and a JSON pointer, a DNS
   SRV name, the SHA-256 of a text, a GitHub release, the RDAP of a domain,

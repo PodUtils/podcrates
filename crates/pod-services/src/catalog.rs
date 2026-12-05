@@ -3,7 +3,7 @@
 //! files itself and gives their text: the crate reads no file, no variable
 //! and no directory (docs/design.md, section 1, rule 6).
 
-use crate::service::Service;
+use crate::service::{Party, Service};
 
 /// The built-in services, with the services of the consumer's overlay. A
 /// service of the overlay replaces the built-in service of the same id; a
@@ -27,6 +27,12 @@ impl Catalog {
     /// The services of `kind`, by rank and then by id.
     pub fn of_kind<'a>(&'a self, kind: &'a str) -> impl Iterator<Item = &'a Service> + 'a {
         self.services().filter(move |s| s.kind() == kind).collect::<Vec<_>>().into_iter()
+    }
+
+    /// The services of `party`, by rank and then by id: the effective set
+    /// of a consumer that turns off the services of third parties.
+    pub fn of_party(&self, party: Party) -> impl Iterator<Item = &Service> {
+        self.services().filter(move |s| party.holds(s))
     }
 
     /// Each service, by rank and then by id.
@@ -186,6 +192,7 @@ mod overlay {
             id: spec.id.into(),
             kind: spec.kind.into(),
             party: spec.party.into(),
+            own: spec.own,
             about: spec.about.into(),
             rank: spec.rank.map(|(value, s)| Rank { value, source: source(s) }),
             endpoints: endpoints.into(),

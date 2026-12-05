@@ -5366,7 +5366,11 @@ name = "pod-services"
 version = "0.89.0"
 dependencies = [
  "pod-core",
+ "pod-testkit",
  "pod-tls",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
  "toml 1.2.3+spec-1.1.0",
 ]
 

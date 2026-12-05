@@ -14,6 +14,7 @@
 id = "podos-qemu-pcache"
 kind = "tool"
 party = "PodUtils"
+own = true
 about = "The static qemu-user emulators of QEMU 11.1.3 with the persistent translation cache for an x86_64 Linux host in the release podos-20261204-30d303b of PodUtils/podos"
 
 [[endpoint]]

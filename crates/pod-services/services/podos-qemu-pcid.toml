@@ -14,6 +14,7 @@
 id = "podos-qemu-pcid"
 kind = "tool"
 party = "PodUtils"
+own = true
 about = "The static QEMU 11.1.3 emulator of an x86_64 guest with the PCID patch of TCG for an x86_64 or an arm64 Linux host in the release podos-20261204-30d303b of PodUtils/podos"
 
 [[endpoint]]

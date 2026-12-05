@@ -10,6 +10,7 @@
 id = "static-pkgs-node"
 kind = "tool"
 party = "PodUtils"
+own = true
 about = "The static Node.js 26.14.0 for an x86_64 or an arm64 Linux host in the release node-26.14.0 of PodUtils/static-pkgs"
 
 [[endpoint]]

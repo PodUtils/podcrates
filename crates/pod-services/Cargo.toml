@@ -14,10 +14,20 @@ default = []
 # The overlay: a consumer lays files of the same schema over the built-in
 # set at run time (`Catalog::lay`). It parses TOML at run time.
 overlay = ["dep:toml"]
+# The effective set as JSON (`json::document`), for the status output of a
+# consumer. Off by default: a consumer that writes no JSON links no serde.
+json = ["dep:serde", "dep:serde_json"]
+# `json::schema`: the JSON Schema of the set, generated from its types
+# (`schemas/services-set.v1.schema.json`). For the tests of a consumer
+# that validate a set; no binary turns it on.
+schema = ["json", "dep:schemars"]
 
 [dependencies]
 pod-core = { workspace = true }
 toml = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 
 [build-dependencies]
 # build.rs reads each file of services/ and checks it against the schema.
@@ -28,3 +38,10 @@ toml = { workspace = true }
 toml = { workspace = true }
 # The tests of the edge roots read the dates of the certificates.
 pod-tls = { workspace = true }
+# The tests of the schema: the derive of each wire type, and a validator
+# of JSON Schema 2020-12. A path only: cargo publish drops a dev-dependency
+# with no version (scripts/check-publish-order.py).
+pod-testkit = { path = "../pod-testkit", features = ["schema"] }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

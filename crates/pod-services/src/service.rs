@@ -19,11 +19,28 @@ pub struct Service {
     pub(crate) id: Text,
     pub(crate) kind: Text,
     pub(crate) party: Text,
+    pub(crate) own: bool,
     pub(crate) about: Text,
     pub(crate) rank: Option<Rank>,
     pub(crate) endpoints: List<Endpoint>,
     pub(crate) facts: List<Fact>,
     pub(crate) watches: List<Watch>,
+}
+
+/// Who runs a service, as a filter: PodUtils, its owner or the consumer
+/// ([`Party::Own`]), or a third party ([`Party::Third`]). The key `own` of
+/// a service file gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Party {
+    Own,
+    Third,
+}
+
+impl Party {
+    /// True when `service` is of this party.
+    pub fn holds(self, service: &Service) -> bool {
+        service.of_party() == self
+    }
 }
 
 /// The place of a service in the lists of its kind, and its source.
@@ -124,6 +141,12 @@ impl Service {
     /// Who runs the service.
     pub fn party(&self) -> &str {
         &self.party
+    }
+
+    /// [`Party::Own`] when PodUtils, its owner or the consumer runs the
+    /// service, else [`Party::Third`].
+    pub fn of_party(&self) -> Party {
+        if self.own { Party::Own } else { Party::Third }
     }
 
     /// What the service is, in one line.

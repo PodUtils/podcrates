@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1344 entries: 197 open, 34 partial, 10 blocked, 1103 done.**
+**1344 entries: 196 open, 34 partial, 10 blocked, 1104 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 12 | 12 | 1 | 301 | 326 |
+| P1 | 11 | 12 | 1 | 302 | 326 |
 | P2 | 84 | 10 | 6 | 587 | 687 |
 | P3 | 101 | 12 | 3 | 213 | 329 |
-| **All** | 197 | 34 | 10 | 1103 | 1344 |
+| **All** | 196 | 34 | 10 | 1104 | 1344 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -158,7 +158,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-109](podvm.md) | P2 | S | M7 | research | done | Research: the hold of each connect of a payload, from the `podnet-netns` of podnet, for podvm (GitHub #35, #36) |
 | [T-110](relay.md) | P1 | M | M2 | feature | open | `pod-session`: the held link to a server that is not a podssh relay (GitHub #35) |
 | [T-111](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a lease header, Access headers from files on each WebSocket road, a heartbeat that a relay offers (GitHub #35) |
-| [T-112](transport.md) | P1 | S | M1 | feature | open | `pod-services`: the party of each service as a filter, and the effective set as JSON (GitHub #35) |
+| [T-112](transport.md) | P1 | S | M1 | feature | done | `pod-services`: the party of each service as a filter, and the effective set as JSON (GitHub #35) |
 | [T-113](adapters.md) | P1 | L | M3 | feature | open | `pod-cloudflare`: the connector of the fleet, part 1: remote config, readiness, drain, revoked token, Access JWT, colos (GitHub #35) |
 | [T-114](adapters.md) | P2 | L | M3 | feature | open | `pod-cloudflare`: the connector of the fleet, part 2: several tunnels, pools, a Workers runtime ingress, VPC allow list, rate and meter, post-quantum (GitHub #35) |
 | [T-115](adapters.md) | P2 | L | M3 | feature | open | `pod-warp`: the rate of `quic+warp`, team enrolment with a service token, a Mesh node in user space, posture (GitHub #35) |

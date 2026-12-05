@@ -10,10 +10,16 @@
 //! its own files of the same schema over the built-in set ([`Catalog`],
 //! feature `overlay`). The watches that each file names run in the
 //! workflows of podcrates. [`forward`] reads a service as an SSH forward
-//! relay, and reads the URL of its tunnel in its banner.
+//! relay, and reads the URL of its tunnel in its banner. [`Party`] tells a
+//! service of PodUtils, its owner or the consumer from a service of a
+//! third party ([`of_party`], [`Catalog::of_party`]); the module `json` gives the
+//! effective set as JSON (feature `json`).
 
 mod catalog;
 pub mod forward;
+// The tests of the crate cover the JSON with no feature.
+#[cfg(any(test, feature = "json"))]
+pub mod json;
 mod service;
 
 #[cfg(any(test, feature = "overlay"))]
@@ -23,7 +29,7 @@ mod schema;
 pub use catalog::Catalog;
 #[cfg(feature = "overlay")]
 pub use catalog::OverlayError;
-pub use service::{Arg, Date, Endpoint, Fact, List, Origin, Rank, Service, Source, Text, Value, Watch};
+pub use service::{Arg, Date, Endpoint, Fact, List, Origin, Party, Rank, Service, Source, Text, Value, Watch};
 
 use std::borrow::Cow;
 
@@ -45,6 +51,11 @@ pub fn get(id: &str) -> Option<&'static Service> {
 /// The built-in services of `kind`, by rank and then by id.
 pub fn of_kind(kind: &str) -> impl Iterator<Item = &'static Service> + '_ {
     builtin::BUILTIN.iter().filter(move |s| s.kind() == kind)
+}
+
+/// The built-in services of `party`, by rank and then by id.
+pub fn of_party(party: Party) -> impl Iterator<Item = &'static Service> {
+    builtin::BUILTIN.iter().filter(move |s| party.holds(s))
 }
 
 #[cfg(test)]

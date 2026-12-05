@@ -195,3 +195,12 @@ fn each_built_in_file_holds_to_the_schema() {
     assert_eq!(specs.len(), crate::all().len());
     assert_eq!(schema::check_set(specs.iter().map(|(f, s)| (f.as_str(), s)), true), Ok(()));
 }
+
+#[test]
+fn the_key_own_is_a_bool_and_false_when_it_is_not_given() {
+    assert!(!parse(GOOD).unwrap().own, "no key own: a third party");
+    let own = GOOD.replace("party = \"Example\"\n", "party = \"Example\"\nown = true\n");
+    assert!(parse(&own).unwrap().own);
+    let bad = GOOD.replace("party = \"Example\"\n", "party = \"Example\"\nown = \"yes\"\n");
+    assert_eq!(fault(&bad), "services/example-relay.toml: own: not a bool");
+}
