@@ -372,3 +372,34 @@ fn cloudflare_dns_has_a_dot_endpoint_for_each_address() {
     assert_eq!(dns.endpoint("dot-1").unwrap().url(), "tls://one.one.one.one:853");
     assert!(dns.watches().iter().any(|w| w.kind() == "tls-names" && w.arg("role").is_some()), "a handshake watch");
 }
+
+/// The free limits of a hosted tunnel (PodUtils/podssh#380): the numbers of `FREE_LIMITS` and
+/// `CREATE_RATE_LIMIT`, each with a watch of its line.
+#[test]
+fn hostc_has_the_limits_of_a_free_tunnel() {
+    let hostc = pod_services::get("hostc").expect("hostc");
+    let ints = [
+        ("create-rate-limit", 10),
+        ("create-rate-period-seconds", 60),
+        ("free-max-duration-ms", 6 * 60 * 60 * 1000),
+        ("free-max-streams", 64),
+        ("free-max-waiting", 128),
+        ("free-max-requests", 50_000),
+        ("free-max-bytes", 5 * 1024 * 1024 * 1024),
+        ("free-max-total-frames", 250_000),
+        ("free-max-public-websockets", 8),
+        ("free-max-public-websocket-connections", 100),
+        ("free-max-public-websocket-messages", 20_000),
+        ("free-max-public-websocket-bytes", 100 * 1024 * 1024),
+        ("free-max-public-websocket-messages-per-10s", 1_500),
+    ];
+    for (name, value) in ints {
+        assert_eq!(hostc.int(name), Some(value), "{name}");
+    }
+    assert_eq!(hostc.fact("free-max-duration-ms").unwrap().unit(), Some("ms"));
+    let limits = hostc.watches().iter().filter(|w| {
+        w.kind() == "http-text"
+            && w.arg("url").and_then(|u| u.as_text()).is_some_and(|u| u.ends_with("/apps/server/src/limits.ts"))
+    });
+    assert_eq!(limits.count(), ints.len(), "one watch for each number");
+}
