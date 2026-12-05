@@ -9,6 +9,17 @@ is done. Git and the record keep finished work.
 
 ## The first steps of the next session
 
+0. The release of `v0.90.0` first. `main` stays at the release commit
+   `5b8b2fda` until the tag exists: the block of #300 (`[gh action]
+   requested`) refuses another head. Read #300 and its comments.
+   - When the tag `v0.90.0` exists: merge `origin/wip/lead` into `main`
+     (it holds the merges of T-1667, T-1668 and T-1669, the entry T-3061
+     and this page), run the full check and push. Then do the steps of
+     "Releases" below.
+   - When the block of #300 stopped at a red run: read its log, fix the
+     cause on top of `origin/wip/lead`, and open the next request with the
+     new head. Add the lines of T-1667, T-1668 and T-1669 to
+     `docs/releases/v0.90.0.md` when that head holds them.
 1. Start (`docs/hosted-sessions.md`, "Start"). The Claude Code hook runs
    `scripts/session-start.sh`; in another harness, run it by hand, then
    `sh scripts/cloud-setup.sh` on a new host and `. ./scripts/cloud-env.sh`
@@ -59,17 +70,44 @@ is done. Git and the record keep finished work.
   release commit, then `release.yml` (a dry run, then `version=0.90.0`),
   cut it ("A release" of `docs/maintenance.md`). Pushes of the session
   start no run (T-2411), so a `[gh action] requested` issue dispatches
-  them; push nothing to `main` from its open until the tag exists. Its
+  them; push nothing to `main` from its open until the tag exists. The
+  request is #300 (the gates, a dry run, then `version=0.90.0`); #299 is
+  closed (`ci` green at `40031474`). Its
   hand-off is a new COORD issue `(to all)` with the draft lines below; it
-  replaces COORD-166 (#297).
+  replaces COORD-166 (#297). After the tag: verify the release (the
+  images, `SHA256SUMS` and its signature, a dry run of `publish.yml`);
+  write #299 closed and #300 in `TODO/github.txt`, `TODO/issues.md` and
+  T-2411; open the COORD issue; close #297 with a line that names it.
 
 ## Unfinished work on wip branches
 
-None. The wip branches of the last session (w-trial, w-podos, w-enter3,
-w-cap, w-podnet3, w-lines, w-link, w-p3) are on `main`. `wip/w-link2` holds
-no work that `main` lacks. The owner deletes the remote `wip/` branches.
 Take a `wip/` branch by `origin/wip/NAME`, never by `FETCH_HEAD`: each
-worktree shares it.
+worktree shares it. Each entry has a section on the state of its work in
+its Approach.
+
+- `wip/lead`: local `main` after the release commit: the merges of
+  T-1667 (`pod-unit`: OpenRC, runit, s6, mount, swap, drop-in, nftables,
+  fstab), T-1668 (the installer guards) and T-1669 (the CA of
+  `pod-release`), the entry T-3061 and this page. The full check did not
+  run on its head. Merge it into `main` after the tag (step 0).
+- `wip/w-sock`: T-1665 (partial): the egress socket of each box in
+  `pod-broker` (`Broker::add_box`, `remove_box`, the control rows
+  `box-add` and `box-remove`) and the gid rows of `pod-control`; calls
+  C1690 to C1692; entries T-3080 (`gateway.sock`, after T-1666) and T-3081.
+  Left: the whole test of `pod-broker`, `cargo fmt --all --check`, the
+  five plants, `cargo todo check`.
+- `wip/w-ren`: T-1670 (open): the sliding renewal and the bootstrap lease
+  of `pod-relay`, wire version 4 (`renewals.json`), calls C1700 to C1703,
+  four plants, entry T-3100 (a sans-IO crate for wasm32). Left: the whole
+  test of `pod-relay`, the four plants, `cargo todo check`, the Done
+  section.
+- `wip/w-sys`: T-1663 (open): the reading and the plan of `pod-sysinfo`
+  alone, no code. The next step is the guard of a blank disk. Call C1720
+  is not written yet.
+
+The other remote `wip/` branches hold no work that `main` lacks
+(`wip/w-enter2` is replaced by the work of w-enter3 on `main`). The owner
+deletes them.
 
 ## Draft lines for the hand-off of `v0.90.0`
 
@@ -132,6 +170,9 @@ Copy them into the COORD issue `(to all)` of the tag, by consumer.
 - podvm (T-2762): a join finds the payload of a PID namespace as the first child of the init, not by pid 2, also where `/proc` is read-only. No action.
 - Each consumer (T-2160): a FIFO, a device or a directory at the path of a file that a user names is refused at once with "not a regular file"; new bounds (`docs/releases/v0.90.0.md`, "Breaking changes"). `pod_core::files::open_public` and `read_up_to` are public.
 - podnet (PodUtils/podnet#899, T-2374): answered on `main`: `scripts/agent/watch.py` and `runs.py` read GitHub through `gh api` when the mirror answers 403.
+- Each project with an installer (GitHub #277, T-1668; on `wip/lead`): take `core.sh`, `core-net.sh`, `core-files.sh` and `pins.py` of the tag, add the include of `core-files.sh` to the block of the core, keep `inst_main "$@"` as the last line, tell a user of `--offline` to keep `SHA256SUMS` and `SHA256SUMS.sigstore.json` next to the bundle, and call `inst_secret_ok` before a hook reads or writes a credential.
+- Each consumer of `pod-release` (GitHub #277, T-1669; on `wip/lead`): a fetch behind a proxy that signs TLS again takes the CA file of the consumer's flag, else of `SSL_CERT_FILE` (`pod_tls::CaFile::from(env_bundle)`), used alone; plain HTTP reaches the loopback alone.
+- podinit (GitHub #277, T-1667; on `wip/lead`): `pod-unit` renders OpenRC, runit and s6 services, systemd mount, swap and drop-in units, `podinit-nftables.service` with no cycle and a marked fstab block, and relabels an install with `install::restorecon` on a host that enforces SELinux. The install of the three new forms is T-3060.
 
 ## Test machines
 
