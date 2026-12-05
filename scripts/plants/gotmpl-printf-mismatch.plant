@@ -2,6 +2,6 @@
 # argument (`%!s(5)`, not Go's `%!s(int=5)`) (T-2763).
 ENTRY=T-2763
 GROUP=gotmpl
-EXPECT='printf_errors_as_go'
+EXPECT='test tests_printf::printf_errors_as_go \.\.\. FAILED'
 RUN='cargo test -p pod-gotmpl --lib printf_errors_as_go'
 LIMIT=900

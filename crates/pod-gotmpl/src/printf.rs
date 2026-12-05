@@ -46,7 +46,12 @@ enum Num {
 enum Piece<'f> {
     Text(&'f str),
     /// A directive; no verb at the end of the format is `%!(NOVERB)`.
-    Verb { flags: Flags, wid: Num, prec: Num, verb: Option<char> },
+    Verb {
+        flags: Flags,
+        wid: Num,
+        prec: Num,
+        verb: Option<char>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default)]

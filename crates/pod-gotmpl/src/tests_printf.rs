@@ -45,20 +45,20 @@ fn printf_strings_and_quotes_as_fmt_test() {
         ("%q", vec![json!("\n")], r#""\n""#),
         ("%q", vec![json!(r"\n")], r#""\\n""#),
         ("%q", vec![json!("日本語")], r#""日本語""#),
-        ("%+q", vec![json!("日本語")], r#""日本語""#),
+        ("%+q", vec![json!("日本語")], r#""\u65e5\u672c\u8a9e""#),
         ("%q", vec![json!("\x07\x08\x0c\n\r\t\x0b\"\\")], r#""\a\b\f\n\r\t\v\"\\""#),
         ("%+q", vec![json!("\x07\x08\x0c\n\r\t\x0b\"\\")], r#""\a\b\f\n\r\t\v\"\\""#),
         ("%q", vec![json!("☺")], r#""☺""#),
         ("% q", vec![json!("☺")], r#""☺""#),
-        ("%+q", vec![json!("☺")], r#""☺""#),
+        ("%+q", vec![json!("☺")], r#""\u263a""#),
         ("%10q", vec![json!("⌘")], r#"       "⌘""#),
-        ("%+10q", vec![json!("⌘")], r#"  "⌘""#),
+        ("%+10q", vec![json!("⌘")], r#"  "\u2318""#),
         ("%-10q", vec![json!("⌘")], r#""⌘"       "#),
-        ("%+-10q", vec![json!("⌘")], r#""⌘"  "#),
+        ("%+-10q", vec![json!("⌘")], r#""\u2318"  "#),
         ("%010q", vec![json!("⌘")], r#"0000000"⌘""#),
-        ("%+010q", vec![json!("⌘")], r#"00"⌘""#),
+        ("%+010q", vec![json!("⌘")], r#"00"\u2318""#),
         ("%-010q", vec![json!("⌘")], r#""⌘"       "#),
-        ("%+-010q", vec![json!("⌘")], r#""⌘"  "#),
+        ("%+-010q", vec![json!("⌘")], r#""\u2318"  "#),
         ("%q", vec![json!("\u{10ffff}")], r#""\U0010ffff""#),
         ("%+q", vec![json!("\u{10ffff}")], r#""\U0010ffff""#),
         ("%5s", vec![json!("abc")], "  abc"),
@@ -115,18 +115,18 @@ fn printf_integers_and_runes_as_fmt_test() {
         ("%q", vec![json!(u32::from('`'))], "'`'"),
         ("%q", vec![json!(u32::from('x'))], "'x'"),
         ("%q", vec![json!(u32::from('ÿ'))], "'ÿ'"),
-        ("%+q", vec![json!(u32::from('ÿ'))], r"'ÿ'"),
+        ("%+q", vec![json!(u32::from('ÿ'))], r"'\u00ff'"),
         ("%q", vec![json!(u32::from('\n'))], r"'\n'"),
         ("%q", vec![json!(0x263a)], "'☺'"),
-        ("%+q", vec![json!(0x263a)], r"'☺'"),
+        ("%+q", vec![json!(0x263a)], r"'\u263a'"),
         ("% q", vec![json!(0x263a)], "'☺'"),
         ("%.0q", vec![json!(0x263a)], "'☺'"),
         ("%10q", vec![json!(0x2318)], "       '⌘'"),
-        ("%+10q", vec![json!(0x2318)], r"  '⌘'"),
+        ("%+10q", vec![json!(0x2318)], r"  '\u2318'"),
         ("%-10q", vec![json!(0x2318)], "'⌘'       "),
         ("%010q", vec![json!(0x2318)], "0000000'⌘'"),
-        ("%+010q", vec![json!(0x2318)], r"00'⌘'"),
-        ("%q", vec![json!(0x0e00)], r"'฀'"),
+        ("%+010q", vec![json!(0x2318)], r"00'\u2318'"),
+        ("%q", vec![json!(0x0e00)], r"'\u0e00'"),
         ("%q", vec![json!(0x10ffff)], r"'\U0010ffff'"),
         ("%q", vec![json!(-1)], "'\u{fffd}'"),
     ]);
@@ -187,7 +187,11 @@ fn printf_errors_as_go() {
         ("%d", vec![json!({"k": "v"})], "map[%!d(string=k):%!d(string=v)]"),
         ("%s", vec![Value::Null], "%!s(<nil>)"),
         ("%d %d", vec![json!(1)], "1 %!d(MISSING)"),
-        ("%d", vec![json!(1), json!(["a"]), json!({"k": 1})], "1%!(EXTRA []interface {}=[a], map[string]interface {}=map[k:1])"),
+        (
+            "%d",
+            vec![json!(1), json!(["a"]), json!({"k": 1})],
+            "1%!(EXTRA []interface {}=[a], map[string]interface {}=map[k:1])",
+        ),
         ("100%%", vec![], "100%"),
     ]);
 }
@@ -262,7 +266,10 @@ fn printf_in_a_template() {
     let e = run("{{printf .Format .Name}}").unwrap_err();
     assert!(e.starts_with("in {{printf .Format .Name}}: printf reads the verbs") && e.ends_with("`%x`"), "{e}");
     assert_eq!(run("{{printf}}").unwrap_err(), "in {{printf}}: printf takes 1 or more argument(s), and it has 0");
-    assert_eq!(run("{{printf 5}}").unwrap_err(), "in {{printf 5}}: the first argument of printf is the format, a string");
+    assert_eq!(
+        run("{{printf 5}}").unwrap_err(),
+        "in {{printf 5}}: the first argument of printf is the format, a string"
+    );
 }
 
 /// A width of Go's limit over a long list ends with one line, not with a
