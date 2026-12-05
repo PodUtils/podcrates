@@ -89,9 +89,9 @@ fn the_control_takes_the_secrets_and_answers_the_ca_with_no_value() {
         r#"{{"job":"job1","token":"{TOKEN}","ttl_s":60,"policy":{},"secrets":{{"github":"{SECRET}"}}}}"#,
         policy("", "")
     );
-    let answer = broker.control("load", &serde_json::from_str(&params).unwrap()).unwrap();
+    let answer = broker.control("load", &serde_json::from_str(&params).unwrap(), None).unwrap();
     assert!(answer["ca_pem"].as_str().is_some_and(|p| p.contains("BEGIN CERTIFICATE")), "{answer}");
-    let list = broker.control("list", &serde_json::json!({})).unwrap().to_string();
+    let list = broker.control("list", &serde_json::json!({}), None).unwrap().to_string();
     for text in [answer.to_string(), list] {
         assert!(!text.contains(SECRET) && !text.contains("github\":\""), "{text}");
     }

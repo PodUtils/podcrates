@@ -72,6 +72,11 @@ pub struct Settings {
     /// Other uids that may connect, each with its tier (Unix; the mode of the
     /// socket must let them in).
     pub uids: Vec<(u32, Tier)>,
+    /// The primary gids that may connect, each with its tier, for a peer
+    /// that no row of [`Settings::uids`] names (Unix; the mode of the socket
+    /// must let them in). The kernel gives the primary gid of the peer only:
+    /// a member of a supplementary group is not named here.
+    pub gids: Vec<(u32, Tier)>,
     /// The mode of the socket (Unix).
     pub mode: u32,
     /// The master token of `auth`; with none, no caller has the master tier.
@@ -99,6 +104,7 @@ impl Settings {
             callbacks_per_connection: CALLBACKS_PER_CONNECTION,
             same_user: Tier::Operate,
             uids: Vec::new(),
+            gids: Vec::new(),
             mode: 0o600,
             master: None,
         }
@@ -197,7 +203,9 @@ pub(crate) fn admit(settings: &Settings, peer: &Peer, own_uid: Option<u32>, own_
         if theirs == ours {
             return Some(settings.same_user);
         }
-        return settings.uids.iter().find(|(u, _)| *u == theirs).map(|(_, t)| *t);
+        let by_uid = settings.uids.iter().find(|(u, _)| *u == theirs).map(|(_, t)| *t);
+        let by_gid = || peer.gid.and_then(|g| settings.gids.iter().find(|(x, _)| *x == g).map(|(_, t)| *t));
+        return by_uid.or_else(by_gid);
     }
     match (peer.sid.as_deref(), own_sid) {
         (Some(theirs), Some(ours)) if theirs == ours => Some(settings.same_user),
