@@ -1,4 +1,4 @@
-# pod-enter: the rung maps the caller to 0 whatever the ids inside of the plan, so a payload with 1001:1001 sees uid 0; the live test as a caller with no capabilities must fail at its check of the uid (T-786).
+# pod-enter: the rung maps the caller to 0 whatever the ids inside of the plan, and the child of a rung of the subordinate range does not change to them, so a payload with 1001:1001 sees uid 0; the live test as a caller with no capabilities must fail at its check of the uid (T-786).
 ENTRY=T-786
 GROUP=enter
 EXPECT='left: Ok\(21\)'

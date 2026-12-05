@@ -102,6 +102,6 @@ fn give_back_pid(proc_self: i64) {
         return;
     };
     let mut buf = [0u8; 10];
-    let _ = retry(|| sys::write(fd as i64, crate::entry::decimal((pid - 1) as u32, &mut buf)));
-    let _ = sys::close(fd as i64);
+    let _ = retry(|| sys::write(fd, crate::entry::decimal((pid - 1) as u32, &mut buf)));
+    let _ = sys::close(fd);
 }

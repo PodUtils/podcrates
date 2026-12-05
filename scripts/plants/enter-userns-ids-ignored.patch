@@ -1,3 +1,16 @@
+diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
+index 355e2d69..39b4a2f4 100644
+--- a/crates/pod-enter/src/ns_lock.rs
++++ b/crates/pod-enter/src/ns_lock.rs
+@@ -231,7 +231,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
+ fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
+     let ident = |line: &[u8]| map_lines(&String::from_utf8_lossy(line)).map(|l| identity(&l)).unwrap_or_default();
+     let child = Maps::of_lines(ident(user.uid_line()), ident(user.gid_line()));
+-    let drop = (ids.0 != 0).then_some(ids);
++    let drop = (ids.0 != 0).then_some(ids).filter(|_| false);
+     Nested { child: Some(child), fork: true, parent_lines: None, mount: true, host_root: false, ids: false, drop }
+ }
+ 
 diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
 index 56ab9144..9e44d5b0 100644
 --- a/crates/pod-enter/src/ns_user.rs
