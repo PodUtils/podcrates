@@ -100,7 +100,9 @@ pub(super) async fn connect(addr: VsockAddr, limit: Duration) -> Result<VsockStr
             return Err(failure(step, e));
         }
     }
-    let fd = AsyncFd::new(fd).map_err(|e| failure(step.clone(), e))?;
+    // SAFETY: the AsyncFd owns the descriptor, which stays open and the
+    // same until the AsyncFd drops it.
+    let fd = unsafe { AsyncFd::register(fd) }.map_err(|e| failure(step.clone(), e.into_parts().1))?;
     if pending {
         // The kernel ends a connect that no peer answers by its own limit;
         // this one holds where the caller's limit is shorter.

@@ -43,7 +43,7 @@ fn an_address_is_vsock_cid_port_in_decimal() {
 async fn another_system_has_no_vsock() {
     let f = probe().expect_err("probe");
     assert_eq!(f.class, Class::Unsupported);
-    let f = connect(VsockAddr::new(HOST_CID, 22), Duration::from_secs(1)).await.err().expect("connect");
+    let f = connect(VsockAddr::new(HOST_CID, 22), Duration::from_secs(1)).await.expect_err("connect");
     assert_eq!(f.class, Class::Unsupported);
 }
 

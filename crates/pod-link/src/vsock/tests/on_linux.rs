@@ -128,7 +128,7 @@ async fn a_port_with_no_listener_is_unavailable() {
     };
     // The port of a closed listener has no listener now.
     drop(fd);
-    let f = connect(VsockAddr::new(LOCAL_CID, port), LIMIT).await.err().expect("a refused connect");
+    let f = connect(VsockAddr::new(LOCAL_CID, port), LIMIT).await.expect_err("a refused connect");
     assert_eq!(f.class, Class::Unavailable, "{}", f.chain());
     assert!(f.chain().contains(&format!("vsock://1:{port}")), "{}", f.chain());
 }
