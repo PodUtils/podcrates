@@ -1,3 +1,4 @@
+use super::cloud::{AZURE_TAG, TABLE, cloud};
 use super::*;
 
 fn ns(text: &str) -> Vec<String> {
