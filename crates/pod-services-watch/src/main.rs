@@ -113,8 +113,8 @@ fn last_state(path: &str) -> Result<State, String> {
 /// Lay the service file `path` over `services`.
 fn lay(services: &mut Catalog, path: &str) -> Result<(), String> {
     // One open with no wait: a FIFO at the path is refused, not waited on.
-    let text = pod_core::files::read_public_text(std::path::Path::new(path), MOST_SERVICE_FILE)
-        .map_err(|e| e.to_string())?;
+    let text =
+        pod_core::files::read_public_text(std::path::Path::new(path), MOST_SERVICE_FILE).map_err(|e| e.to_string())?;
     services.lay(path, &text).map_err(|e| e.to_string())
 }
 

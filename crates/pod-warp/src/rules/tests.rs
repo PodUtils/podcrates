@@ -212,8 +212,8 @@ fn a_fifo_at_a_rules_file_or_a_prefix_file_is_refused_at_once() {
     let err = pod_testkit::fifo::within(&fifo, move || load_file(&at).map(drop).map_err(|e| e.chain())).unwrap_err();
     assert!(err.contains("not a regular file"), "{err}");
     let at = fifo.clone();
-    let err = pod_testkit::fifo::within(&fifo, move || matcher::load_nets(&at).map(drop).map_err(|e| e.chain()))
-        .unwrap_err();
+    let err =
+        pod_testkit::fifo::within(&fifo, move || matcher::load_nets(&at).map(drop).map_err(|e| e.chain())).unwrap_err();
     assert!(err.contains("not a regular file"), "{err}");
     std::fs::remove_dir_all(&dir).unwrap();
 }

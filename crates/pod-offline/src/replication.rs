@@ -322,9 +322,8 @@ mod tests {
         let fifo = dir.join("replica.log");
         pod_testkit::fifo::make(&fifo);
         let at = fifo.clone();
-        let err = pod_testkit::fifo::within(&fifo, move || {
-            Replica::load(&at, &seed(1)).map(drop).map_err(|e| e.to_string())
-        });
+        let err =
+            pod_testkit::fifo::within(&fifo, move || Replica::load(&at, &seed(1)).map(drop).map_err(|e| e.to_string()));
         let err = err.unwrap_err();
         assert!(err.contains("not a regular file"), "{err}");
         std::fs::remove_dir_all(&dir).unwrap();
