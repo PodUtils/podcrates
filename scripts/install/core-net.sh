@@ -126,11 +126,12 @@ inst_sumline() {
 
 # inst_signature [dry]: check SHA256SUMS of the release and its signature
 # before a download, or say once why there is no check. The plan
-# (inst_plan_text) gives the files of this target.
+# (inst_plan_text) gives the files of this target. --offline takes the
+# signed files next to the bundle (core-files.sh).
 inst_signature() {
     if [ -n "$inst_offline" ]; then
-        inst_say "offline: the signature of SHA256SUMS is not checked; the pins of this installer check each file"
-        return 0
+        inst_offline_signature "$@"
+        return
     fi
     inst_detect_cosign
     if [ -z "$inst_cosign" ]; then
@@ -146,25 +147,33 @@ inst_signature() {
         inst_fetch "$inst_v" "$inst_tmp.$inst_f" ||
             inst_die "$inst_f: the download from $inst_v failed ($inst_dl); no file was changed. With cosign there, the signature is necessary: give ${INST_ENV}_COSIGN=none to install with the pins of this installer alone"
     done
+    inst_sig_verify "$inst_tmp.SHA256SUMS" "$inst_tmp.SHA256SUMS.sigstore.json"
+    inst_say "the signature of SHA256SUMS: ok ($inst_cosign, $(inst_signer))"
+}
+
+# inst_sig_verify SUMS BUNDLE: the cosign signature BUNDLE of the file SUMS;
+# then each pin of the plan, and this installer when it runs from a file,
+# must agree with SUMS.
+inst_sig_verify() {
     # cosign keeps its trust root in TUF_ROOT, else in ~/.sigstore: the
     # install writes no file outside the prefix.
     export TUF_ROOT="${TUF_ROOT:-$inst_tmp.tuf}"
-    inst_wait "$inst_cosign" verify-blob --bundle "$inst_tmp.SHA256SUMS.sigstore.json" \
+    inst_wait "$inst_cosign" verify-blob --bundle "$2" \
         --certificate-identity "$(inst_signer)" --certificate-oidc-issuer "$inst_issuer" \
-        "$inst_tmp.SHA256SUMS" > "$inst_tmp.cosign.log" 2>&1 || {
+        "$1" > "$inst_tmp.cosign.log" 2>&1 || {
         tail -n 5 "$inst_tmp.cosign.log" | tr -cd '\n -~' | sed 's/^/    /' >&2
         inst_die "the cosign signature of SHA256SUMS is not valid for $(inst_signer) (the lines above are the output of $inst_cosign); no file was changed"
     }
     while read -r _ inst_a _; do
         [ -n "$inst_a" ] || continue
-        inst_v=$(inst_sumline "$inst_a" "$inst_tmp.SHA256SUMS")
+        inst_v=$(inst_sumline "$inst_a" "$1")
         [ "$inst_v" = "$(inst_pin "$inst_a")" ] ||
             inst_die "$inst_a: the pin of this installer does not agree with the signed SHA256SUMS (${inst_v:-no line}); no file was changed"
     done << EOF
 $inst_plan_text
 EOF
     # This installer itself, when it runs from a file (not from a pipe).
-    inst_v=$(inst_sumline "$(inst_tag).sh" "$inst_tmp.SHA256SUMS")
+    inst_v=$(inst_sumline "$(inst_tag).sh" "$1")
     case $0 in *.sh) [ -f "$0" ] || inst_v='-' ;; *) inst_v='-' ;; esac
     if [ -z "$inst_stamped" ]; then
         inst_say "this installer holds no pins of its own: it is not compared with $(inst_tag).sh of SHA256SUMS"
@@ -173,5 +182,4 @@ EOF
     elif [ "$inst_v" != - ] && [ "$(inst_sha256 "$0")" != "$inst_v" ]; then
         inst_die "$0 is not $(inst_tag).sh of the signed SHA256SUMS: take the installer of the release again; no file was changed"
     fi
-    inst_say "the signature of SHA256SUMS: ok ($inst_cosign, $(inst_signer))"
 }

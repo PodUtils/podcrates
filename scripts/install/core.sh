@@ -3,8 +3,8 @@
 # The core of each installer of PodUtils (docs/install.md). POSIX sh: it
 # runs under dash, busybox sh, bash --posix, the sh of macOS and Git Bash.
 # A project installer sets INST_NAME, INST_ENV and INST_REPO, holds the
-# block of pins, includes this file and core-net.sh (scripts/install/pins.py
-# puts them inline for a release), can replace the hooks inst_files,
+# block of pins, includes this file, core-net.sh and core-files.sh
+# (scripts/install/pins.py puts them inline for a release), can replace the hooks inst_files,
 # inst_selfcheck and inst_setup, and calls inst_main "$@".
 #
 # The rules: no root; no file outside the prefix; no file of the host read
@@ -35,13 +35,13 @@ inst_size() { eval "printf '%s' \"\${INST_SIZE_$(inst_key "$1"):-0}\""; }
 # The hooks. inst_files TARGET EXE: one line "NAME ASSET" for each file.
 inst_files() { printf '%s %s\n' "$INST_NAME$2" "$INST_NAME-$1$2"; }
 # The first line of FILE --version must be "INST_NAME VERSION".
-# shellcheck disable=SC2317 # a project redefines each hook; the core calls it by name.
+# shellcheck disable=SC2317,SC2329 # a project redefines each hook; the core calls it by name.
 inst_version_ok() { case $1 in "$INST_NAME $INST_VERSION" | "$INST_NAME $INST_VERSION "*) return 0 ;; *) return 1 ;; esac; }
 # The last step: a check of the installed program, with no network.
-# shellcheck disable=SC2317 # a project redefines each hook; the core calls it by name.
+# shellcheck disable=SC2317,SC2329 # a project redefines each hook; the core calls it by name.
 inst_selfcheck() { return 0; }
 # The setup of the project after the files (for example a config file).
-# shellcheck disable=SC2317 # a project redefines each hook; the core calls it by name.
+# shellcheck disable=SC2317,SC2329 # a project redefines each hook; the core calls it by name.
 inst_setup() { return 0; }
 
 inst_usage() {
@@ -292,20 +292,6 @@ inst_check_space() {
         inst_die "$inst_prefix has $inst_free KiB free; the install needs $1 KiB. Free space there, or give --prefix DIR on a file system with more space (the install writes no file outside the prefix)"
 }
 
-# The bundle of --offline, unpacked into the prefix once.
-inst_bundle() {
-    [ -z "${inst_bdir:-}" ] || return 0
-    [ ! -d "$inst_offline" ] || { inst_bdir=$inst_offline && return 0; }
-    [ -f "$inst_offline" ] || inst_die "$inst_offline: no such file: give --offline FILE with the bundle of a release"
-    { inst_have gzip && inst_have tar; } || inst_die "no gzip or no tar: install them, or give --offline DIR with an unpacked bundle"
-    inst_v=$(gzip -dc < "$inst_offline" 2> /dev/null | wc -c | tr -d ' ')
-    inst_check_space $((inst_v / 1024 + inst_need))
-    mkdir "$inst_tmp.bundle" || inst_die "cannot make $inst_tmp.bundle"
-    gzip -dc < "$inst_offline" | (cd "$inst_tmp.bundle" && tar -xf -) ||
-        inst_die "$inst_offline: not a bundle (.tar.gz): the unpack failed"
-    inst_bdir=$inst_tmp.bundle
-}
-
 # Get ASSET to FILE (a temporary name in the prefix), and check its pin.
 # shellcheck disable=SC2154 # core-net.sh sets inst_dl.
 inst_get() {
@@ -323,6 +309,13 @@ inst_get() {
             rm -f "$2"
             inst_die "$1: the download from $inst_v failed ($inst_dl)"
         }
+    fi
+    # The size first: a short file gets a clear reason. A copy that sets
+    # its pins at run time from SHA256SUMS has no size pin.
+    inst_v=$(wc -c < "$2" | tr -d ' ')
+    if [ "$(inst_size "$1")" != 0 ] && [ "$inst_v" != "$(inst_size "$1")" ]; then
+        rm -f "$2"
+        inst_die "$1: the size is $inst_v bytes, not the pin $(inst_size "$1"): the file is wrong or partial; no file was changed"
     fi
     inst_v=$(inst_sha256 "$2")
     if [ "$inst_v" != "$(inst_pin "$1")" ]; then

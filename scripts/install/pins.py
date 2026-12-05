@@ -9,7 +9,9 @@
       scripts/install/core-net.sh) inline in its block of the core, and the
       block of pins for each file of DIR/SHA256SUMS (its version, its
       SHA-256 and its size); a file that does not agree with its line of
-      SHA256SUMS fails
+      SHA256SUMS fails. The body after the first line goes into one brace
+      group, so that sh runs nothing of a cut stream; the last line of
+      INSTALLER must be inst_main "$@"
   pins.py check INSTALLER
       exit 1 when the copy of the tree holds pins, or has no block of
       pins, or its block of the core does not include each file of the core
@@ -35,7 +37,11 @@ END = "# END PINS"
 CORE_BEGIN = "# BEGIN CORE (scripts/install/pins.py puts scripts/install/core.sh here)"
 CORE_END = "# END CORE"
 # The files of the core, in the order of their include.
-CORE = [Path(__file__).resolve().parent / n for n in ("core.sh", "core-net.sh")]
+CORE = [Path(__file__).resolve().parent / n for n in ("core.sh", "core-net.sh", "core-files.sh")]
+LAST = 'inst_main "$@"'
+# sh parses a brace group whole before it runs a command of it: a stream that
+# stops before the last line is a syntax error, and runs nothing.
+WHOLE = "# One brace group: sh runs no command of it until it reads the last line.\n{\n"
 VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
 TARGET = re.compile(r"-((?:x86_64|aarch64|armv7|arm|i686|riscv64gc|powerpc64le|loongarch64)-[a-z0-9_-]+?)(?:\.exe)?$")
 NAME = re.compile(r"^[A-Za-z0-9._+-]+$")
@@ -117,6 +123,13 @@ def inline_core() -> str:
     return f"{CORE_BEGIN}\n" + "\n".join(bodies) + f"\n{CORE_END}\n"
 
 
+def whole(text: str, name: str) -> str:
+    lines = text.rstrip("\n").split("\n")
+    if len(lines) < 2 or not lines[0].startswith("#!") or lines[-1] != LAST:
+        raise ValueError(f"{name}: the first line must be #! and the last line {LAST}")
+    return lines[0] + "\n" + WHOLE + "\n".join(lines[1:]) + "\n}\n"
+
+
 def stamp(args: list[str]) -> int:
     opts = {"--version": "", "--assets": "", "--out": ""}
     rest = []
@@ -136,7 +149,7 @@ def stamp(args: list[str]) -> int:
         head, _, tail = split(text, BEGIN, END, str(src))
         text = head + block(opts["--version"], Path(opts["--assets"])) + tail
         head, _, tail = split(text, CORE_BEGIN, CORE_END, str(src))
-        text = head + inline_core() + tail
+        text = whole(head + inline_core() + tail, str(src))
     except (OSError, ValueError) as e:
         return fault(str(e))
     out = Path(opts["--out"])

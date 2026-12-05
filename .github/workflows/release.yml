@@ -286,6 +286,12 @@ jobs:
           PODLAB_MIRROR="file://$PWD/dist" sh dist/podlab-install.sh --prefix "$RUNNER_TEMP/signed" > "$RUNNER_TEMP/signed.txt"
           cat "$RUNNER_TEMP/signed.txt"
           grep -q 'the signature of SHA256SUMS: ok (cosign, ' "$RUNNER_TEMP/signed.txt"
+          # The offline bundle with the signed files next to it: the bundle
+          # agrees with the signed SHA256SUMS before tar reads it.
+          v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          sh dist/podlab-install.sh --offline "dist/podlab-$v.tar.gz" --prefix "$RUNNER_TEMP/signed-offline" > "$RUNNER_TEMP/signed-offline.txt"
+          cat "$RUNNER_TEMP/signed-offline.txt"
+          grep -q 'the signature of SHA256SUMS: ok (cosign, .*the bundle agrees with it' "$RUNNER_TEMP/signed-offline.txt"
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/v')
         run: |

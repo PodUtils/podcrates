@@ -7,8 +7,8 @@
 #   sh scripts/install/test.sh [--strict] [--case NAME]...
 #
 # The cases: pins, first, second, dryrun, upgrade, broken, corrupt, cut,
-# offline, space, downloaders, proxy, addpath, shells, exe, sig, labs,
-# lint. With no --case, each one runs. A tool that is not on this host (a
+# offline, space, downloaders, proxy, addpath, shells, exe, sig, whole,
+# tamper, bundle, secret, labs, lint. With no --case, each one runs. A tool that is not on this host (a
 # shell, a downloader, podlab, shellcheck) skips its part; with --strict a
 # skip fails. A part that the host OS does not have (the list of na) is
 # "n/a" and does not fail. Each run of the installer has a time limit of
@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ -n "$cases" ] || cases='pins first second dryrun upgrade broken corrupt cut offline space downloaders proxy addpath shells exe sig labs lint'
+[ -n "$cases" ] || cases='pins first second dryrun upgrade broken corrupt cut offline space downloaders proxy addpath shells exe sig whole tamper bundle secret labs lint'
 limit=${INSTALL_TEST_LIMIT:-30}
 # Not under /tmp: the labs of small-tmp and noexec-tmp mount a tmpfs there.
 work=$root/target/install-test.$$
@@ -53,7 +53,7 @@ fail() {
 # each host: the job on Linux runs it. Linux has no such part.
 os=$(uname -s)
 case $os in Linux) os=linux ;; Darwin) os=macos ;; MINGW* | MSYS* | CYGWIN*) os=windows ;; *) os=other ;; esac
-na() { case $os in macos) echo busybox labs shellcheck ;; windows) echo dash busybox wget labs cut shellcheck ;; esac; }
+na() { case $os in macos) echo busybox labs shellcheck ;; windows) echo dash busybox wget labs cut secret shellcheck ;; esac; }
 # Git Bash: a native program (python, curl) needs SYSTEMROOT for a socket.
 osenv=''
 [ "$os" != windows ] || osenv="SYSTEMROOT=${SYSTEMROOT:-C:\\Windows}"
@@ -268,7 +268,7 @@ c_corrupt() {
     mirror=http://127.0.0.1:$port/bad
     run sh "$p" && fail "a corrupt file installs"
     reset
-    expect "error: $asset: the SHA-256 is [0-9a-f]{64}, not the pin" "the error names the file"
+    expect "error: $asset: the size is [0-9]+ bytes, not the pin [0-9]+" "the error names the size"
     [ ! -e "$p/$bin" ] || fail "a corrupt file is in place"
     [ "$(temps "$p")" = 0 ] || fail "a temporary file stayed"
     ok "corrupt: a file that does not agree with its pin fails by name"
@@ -361,7 +361,7 @@ c_offline() {
     done
     python3 -I "$here/pins.py" bundle "$work/bad.tar.gz" "podlab-$version" "$work/m/bad/$asset" > /dev/null || fail "pins.py bundle"
     run sh "$work/p-off-bad" --offline "$work/bad.tar.gz" && fail "a corrupt bundle installs"
-    expect "$asset: the SHA-256 is" "the error names the file"
+    expect "$asset: the size is" "the error names the file"
     ok "offline: a bundle (.tar.gz or a directory) with no network; a corrupt bundle fails"
 }
 
@@ -462,17 +462,20 @@ c_lint() {
     done
     if command -v shellcheck > /dev/null 2>&1; then
         # From the root: the source directives name paths from there.
-        (cd "$root" && shellcheck -x --shell=sh scripts/install/core.sh scripts/install/core-net.sh \
-            scripts/install/podlab.sh scripts/install/test.sh scripts/install/test-cases.sh "$installer") || fail "shellcheck"
+        (cd "$root" && shellcheck -x --shell=sh scripts/install/core.sh scripts/install/core-net.sh scripts/install/core-files.sh \
+            scripts/install/podlab.sh scripts/install/test.sh scripts/install/test-cases.sh scripts/install/test-guards.sh \
+            "$installer") || fail "shellcheck"
         ok "lint: shellcheck --shell=sh"
     else
         skip shellcheck "lint: no shellcheck"
     fi
 }
 
-# The cases downloaders, proxy, exe and sig.
+# The cases downloaders, proxy, exe and sig; whole, tamper, bundle and secret.
 # shellcheck source=scripts/install/test-cases.sh
 . "$here/test-cases.sh"
+# shellcheck source=scripts/install/test-guards.sh
+. "$here/test-guards.sh"
 
 for c in $cases; do
     command -v "c_$c" > /dev/null 2>&1 || fail "no case $c"

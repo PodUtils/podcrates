@@ -20,6 +20,8 @@ INST_TARGETS=""
 . "$(dirname "$0")/core.sh"
 # shellcheck source=scripts/install/core-net.sh
 . "$(dirname "$0")/core-net.sh"
+# shellcheck source=scripts/install/core-files.sh
+. "$(dirname "$0")/core-files.sh"
 # END CORE
 
 # The self-check: the table of the profiles, with no network and no lab.
