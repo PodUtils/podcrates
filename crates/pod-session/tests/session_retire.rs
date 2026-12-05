@@ -114,7 +114,8 @@ async fn the_far_end_ends_a_moved_link_before_the_client_does() {
                 *count
             };
             let (client_link, far_link) = relayed(link, &ends);
-            links_tx.send(far_link).unwrap();
+            // After the far end has ended, a late dial of the client has no taker.
+            let _ = links_tx.send(far_link);
             async move { Next::Link(client_link) }
         }
     };

@@ -99,8 +99,7 @@ translator). `PodUtils/podos` exists and holds `PodUtils/podos#1` (moved
 from #278). Then the open asks of the consumers, podvm's first, then
 podnet's, then podssh's:
 
-- podvm: T-2763 (`printf` of `pod-gotmpl`, PodUtils/podvm#775, COORD-315);
-  T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
+- podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
   for the parity of PodUtils/podrunner#316); T-1391 (blocked: a static
   `mkfs.erofs` of static-pkgs, COORD-163, #288); T-1321 (a C backend of
   `pod-gzip`, measured); T-1945 (a hard limit of a host root with a qemu
