@@ -1,0 +1,13 @@
+diff --git a/scripts/install/core-files.sh b/scripts/install/core-files.sh
+index ea82d0fd..54083ff7 100644
+--- a/scripts/install/core-files.sh
++++ b/scripts/install/core-files.sh
+@@ -85,7 +85,7 @@ inst_bundle() {
+         [ "$inst_bs" = get ] || continue
+         inst_bm=$(inst_member "$inst_ba" "$inst_tmp.names")
+         [ -n "$inst_bm" ] || inst_die "$inst_ba: not in the bundle $inst_offline once, under a safe name; no file was changed"
+-        inst_plain "$inst_bm" "$inst_tmp.long" ||
++        true || inst_plain "$inst_bm" "$inst_tmp.long" ||
+             inst_die "$inst_ba: not a plain file in the bundle $inst_offline (a link or another type); no file was changed"
+         inst_members="$inst_members $inst_bm"
+     done << EOF

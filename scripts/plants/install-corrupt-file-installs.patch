@@ -1,9 +1,9 @@
 diff --git a/scripts/install/core.sh b/scripts/install/core.sh
-index 37e3ba00..58ca8352 100644
+index e65e1939..197e4927 100644
 --- a/scripts/install/core.sh
 +++ b/scripts/install/core.sh
-@@ -354,7 +354,7 @@ inst_get() {
-         }
+@@ -318,7 +318,7 @@ inst_get() {
+         inst_die "$1: the size is $inst_v bytes, not the pin $(inst_size "$1"): the file is wrong or partial; no file was changed"
      fi
      inst_v=$(inst_sha256 "$2")
 -    if [ "$inst_v" != "$(inst_pin "$1")" ]; then

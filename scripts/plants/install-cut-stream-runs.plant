@@ -1,0 +1,7 @@
+# pins.py stamps the installer with no brace group: a stream cut after
+# "inst_main" runs the install with no options. The test must fail.
+ENTRY=T-1668
+GROUP=install
+EXPECT='FAIL: a stream cut at byte [0-9]+ of [0-9]+ ran a part of the installer'
+RUN='sh scripts/install/test.sh --case whole'
+LIMIT=600

@@ -13,8 +13,6 @@
 # share the cuts; each one has its own prefix and HOME, and no exec but
 # head and the shell for each cut.
 c_whole() {
-    [ "$(tail -n 1 "$installer")" = '}' ] || fail "the last line of the stamped installer is not }"
-    sed -n 2,3p "$installer" | grep -q -x '{' || fail "the stamped installer is not one brace group"
     size=$(wc -c < "$installer" | tr -d ' ')
     last=$((size - 2))
     sh_=dash
