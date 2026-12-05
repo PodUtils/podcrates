@@ -12,22 +12,3 @@ index cb36a57e..88d85a8e 100644
      }
  
      /// The headers for each road (`pod_ws::Way::with_headers`): the two
-diff --git a/scripts/plants/relay-access-to-each-host.patch b/scripts/plants/relay-access-to-each-host.patch
-index 8417e73a..e69de29b 100644
---- a/scripts/plants/relay-access-to-each-host.patch
-+++ b/scripts/plants/relay-access-to-each-host.patch
-@@ -1,14 +0,0 @@
--diff --git a/crates/pod-relay/src/access.rs b/crates/pod-relay/src/access.rs
--index a24c010e..15be89a1 100644
----- a/crates/pod-relay/src/access.rs
--+++ b/crates/pod-relay/src/access.rs
--@@ -178,7 +178,8 @@ impl ServiceToken {
--     /// Whether `host` gets the headers: a host that the user named.
--     pub fn sent_to(&self, host: &str) -> bool {
--         let host = host_form(host);
---        self.hosts.iter().any(|named| *named == host)
--+        let _ = host;
--+        !self.hosts.is_empty()
--     }
-- 
--     /// The headers for each road (`pod_ws::Way::with_headers`): the two
