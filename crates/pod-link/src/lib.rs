@@ -122,6 +122,8 @@ pub mod tcp;
 pub mod udp;
 #[cfg(unix)]
 pub mod unix;
+#[cfg(feature = "vsock")]
+pub mod vsock;
 #[cfg(feature = "ws")]
 pub mod ws;
 
