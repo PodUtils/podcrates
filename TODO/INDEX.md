@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1343 entries: 199 open, 34 partial, 10 blocked, 1100 done.**
+**1343 entries: 198 open, 34 partial, 10 blocked, 1101 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 12 | 1 | 301 | 325 |
 | P2 | 84 | 10 | 6 | 587 | 687 |
-| P3 | 104 | 12 | 3 | 210 | 329 |
-| **All** | 199 | 34 | 10 | 1100 | 1343 |
+| P3 | 103 | 12 | 3 | 211 | 329 |
+| **All** | 198 | 34 | 10 | 1101 | 1343 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1344,7 +1344,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2121](transport.md) | P3 | S | M1 | feature | open | `pod-tls`: the hybrid groups SecP256r1MLKEM768 and SecP384r1MLKEM1024 for servers that take NIST curves alone (GitHub #294) |
 | [T-2122](transport.md) | P3 | M | M1 | feature | open | `pod-tls` ECH: a post-quantum HPKE KEM (GitHub #294) |
 | [T-2123](fleet.md) | P3 | S | M8 | feature | open | `pod-acme` and `pod-broker`: keys of a type that can change, for ML-DSA certificates (GitHub #294) |
-| [T-2160](foundation.md) | P3 | S | M5 | defect | open | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
+| [T-2160](foundation.md) | P3 | S | M5 | defect | done | the readers of a secret or a config file that a user names outside `pod-core` wait on a FIFO or check the path before the open |
 | [T-2180](relay.md) | P2 | S | M2 | defect | done | `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1) |
 | [T-2181](fleet.md) | P3 | S | M8 | defect | done | `pod-tpm`: the lines that a user reads say no "crate" (PodUtils/podssh#388, ask 2) |
 | [T-2220](foundation.md) | P3 | S | M5 | chore | open | `pod-warp`: the net of a `cidr` rule is `pod_core::deny::Net`, not a copy of it |

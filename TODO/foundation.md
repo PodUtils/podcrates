@@ -5410,7 +5410,7 @@ cargo test -p pod-warp --all-features rules
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5453,7 +5453,19 @@ cargo test -p pod-cloudflare --all-features config
 cargo test -p pod-oci --all-features credentials
 cargo test -p pod-core --all-features --lib -- files::secret deny::
 cargo test -p pod-tls --all-features --test bundle
+cargo test -p pod-warp --all-features --lib -- rules:: store::
+cargo test -p pod-broker --all-features --test policy
+cargo test -p pod-offline --all-features --lib -- capture:: replication::
+cargo test -p pod-proxy --all-features --lib detect::
+cargo test -p pod-trial --all-features --bin pod-trial
+cargo test -p pod-services-watch --all-features --bin pod-services-watch
 ```
+
+## Done
+
+2026-12-05, commits `1570cbf4` to `cd0e5f84` (the second batch; the first batch is in the Approach). New `pod_core::files::open_public(path) -> io::Result<(File, Metadata)>` (the open of `read_public`, for a caller that checks more on the open file) and `files::read_up_to(file, meta, most)`; `read_public` is the two together. These take them, each with a FIFO test under the limit of `pod_testkit::fifo::within` and a plant: `pod_warp::rules::load_file` (16 MiB, `rules::MAX_RULES_FILE`) and `rules::matcher::load_nets` (64 MiB, `matcher::MAX_NETS_FILE`); `pod_warp::store::read` (64 KiB) opens once with `open_public` and checks the owner and the mode on the open file (`files::check_open`), not on the path before a second open; `pod_broker::Policy::read` (4 MiB, `policy::MAX_POLICY_FILE`); `pod_offline::capture::records` and `merge` (256 MiB, `capture::MAX_FILE`) and `replication::Replica::load` (64 MiB, `replication::MAX_LOG`); `pod_proxy::detect::read_file` (1 MiB, `detect::MAX_FILE`; a FIFO or a directory is passed over as no file); `read_manifest` of `pod-trial` (1 MiB; a file that is not regular or is too large is `Error::Config`); `last_state` (1 MiB) and the read of `--file` (4 MiB) of `pod-services-watch`. The WARP identity holds a key, but it takes no `read_secret`: a caller can allow a file of another user (`Foreign::Allow`), a link is followed, and its checks keep their own words and classes (call C1570). Tests: `rules::tests::a_fifo_at_a_rules_file_or_a_prefix_file_is_refused_at_once`, `store::tests::a_fifo_at_the_identity_s_path_is_refused_at_once`, `a_fifo_at_the_policy_s_path_is_refused_at_once` (`pod-broker/tests/policy.rs`), `capture::tests::a_fifo_at_a_capture_file_is_refused_at_once`, `replication::tests::a_fifo_at_the_log_s_path_is_refused_at_once`, `detect::tests::a_fifo_at_a_config_file_is_passed_over_at_once`, `tests::a_fifo_at_the_manifest_s_path_is_refused_at_once` (bin `pod-trial`), `tests::a_fifo_at_a_file_of_the_command_line_is_refused_at_once` (bin `pod-services-watch`). `cargo test --all-features`: `pod-core` 198 passed, `pod-warp` 256, `pod-broker` 119, `pod-offline` 90, `pod-proxy` 259, `pod-trial` 24, `pod-services-watch` 89, each with 0 failed. `cargo clippy -p pod-core -p pod-warp -p pod-broker -p pod-offline -p pod-proxy -p pod-trial -p pod-services-watch --all-targets --all-features -- -D warnings`: clean. `cargo check -p pod-offline -p pod-core -p pod-trial -p pod-proxy --no-default-features`: clean. `sh scripts/plant-each.sh` of the nine plants `core-public-open-waits-on-a-fifo`, `warp-rules-file-waits-on-a-fifo`, `warp-identity-waits-on-a-fifo`, `broker-policy-file-waits-on-a-fifo`, `offline-capture-waits-on-a-fifo`, `offline-log-waits-on-a-fifo`, `proxy-detect-file-waits-on-a-fifo`, `trial-manifest-waits-on-a-fifo`, `services-watch-state-waits-on-a-fifo` (a plain blocking open) and of `warp-foreign-owner-taken`: 10 caught, 0 missed or stale; `plant-each.sh --apply`: 0 stale. `core-public-open-waits-on-a-fifo` and `warp-foreign-owner-taken` are made again for the moved code. Not verified: the Windows path (no Windows target on this host).
+
+For the hand-off: new `pod_core::files::open_public` and `read_up_to`. A FIFO, a device or a directory at the path of a WARP rules file or prefix file or identity file (podnet), a broker policy (podrunner), a capture file or a replication log, a manifest of `pod-trial` or a file of `pod-services-watch` is refused at once with "not a regular file"; a directory at the path of a WARP identity keeps "is a directory". `pod_proxy::detect::read_file` gives no text for such a file. New bounds: a WARP rules file 16 MiB, a prefix file 64 MiB, a WARP identity 64 KiB, a broker policy 4 MiB, a capture file 256 MiB, a replication log 64 MiB, a proxy config file 1 MiB, a manifest of `pod-trial` 1 MiB. A WARP identity that is not UTF-8 is now a `Config` failure.
 
 # T-2058: `pod-core`: a secret file that is a FIFO hangs the read; one reader `files::read_secret` that checks the open file (PodUtils/podssh#381, ask 1)
 
