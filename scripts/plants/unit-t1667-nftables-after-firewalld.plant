@@ -1,0 +1,6 @@
+# pod-unit: the unit of nftables is ordered after firewalld.service (T-1667, GitHub #277). The test must fail.
+ENTRY=T-1667
+GROUP=unit
+EXPECT='test the_unit_of_nftables_has_no_cycle_and_is_its_golden_text \.\.\. FAILED'
+RUN='cargo test -p pod-unit --all-features --test units -- the_unit_of_nftables_has_no_cycle_and_is_its_golden_text'
+LIMIT=900

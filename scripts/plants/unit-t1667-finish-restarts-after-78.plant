@@ -1,0 +1,6 @@
+# pod-unit: finish of runit and s6 starts the program again after 78 (T-1667, GitHub #277). The test must fail.
+ENTRY=T-1667
+GROUP=unit
+EXPECT='test finish_stops_a_loop_after_64_and_78_and_waits_else \.\.\. FAILED'
+RUN='cargo test -p pod-unit --all-features --test inits -- finish_stops_a_loop_after_64_and_78_and_waits_else'
+LIMIT=900

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-unit/src/mount.rs b/crates/pod-unit/src/mount.rs
+index 565a7a5a..f22e3f3e 100644
+--- a/crates/pod-unit/src/mount.rs
++++ b/crates/pod-unit/src/mount.rs
+@@ -136,7 +136,7 @@ pub fn path_name(path: &Path) -> Result<String, Failure> {
+         match b {
+             b'/' => out.push('-'),
+             b'.' if n == 0 => out.push_str("\\x2e"),
+-            b if b.is_ascii_alphanumeric() || b":_.".contains(&b) => out.push(char::from(b)),
++            b if b.is_ascii_alphanumeric() || b":_.-".contains(&b) => out.push(char::from(b)),
+             b => out.push_str(&format!("\\x{b:02x}")),
+         }
+     }

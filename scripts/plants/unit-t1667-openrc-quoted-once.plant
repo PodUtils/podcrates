@@ -1,0 +1,6 @@
+# pod-unit: a word of OpenRC is quoted once, not for the eval of openrc-run (T-1667, GitHub #277). The test must fail.
+ENTRY=T-1667
+GROUP=unit
+EXPECT='test the_words_of_openrc_pass_eval_as_they_are \.\.\. FAILED'
+RUN='cargo test -p pod-unit --all-features --test inits -- the_words_of_openrc_pass_eval_as_they_are'
+LIMIT=900

@@ -1,0 +1,6 @@
+# pod-unit: the name of a path keeps a dash that systemd-escape escapes (T-1667, GitHub #277). The test must fail.
+ENTRY=T-1667
+GROUP=unit
+EXPECT='test the_name_of_a_path_is_that_of_systemd_escape \.\.\. FAILED'
+RUN='cargo test -p pod-unit --all-features --test units -- the_name_of_a_path_is_that_of_systemd_escape'
+LIMIT=900

@@ -1,0 +1,11 @@
+diff --git a/crates/pod-unit/src/openrc.rs b/crates/pod-unit/src/openrc.rs
+index 4590d640..58f475e8 100644
+--- a/crates/pod-unit/src/openrc.rs
++++ b/crates/pod-unit/src/openrc.rs
+@@ -122,5 +122,5 @@ fn twice(what: &str, word: &str) -> Result<String, Failure> {
+             "{what}: openrc-run gives it to eval, which joins two blanks into one and expands * ? [ and a tab"
+         )));
+     }
+-    Ok(sh_word(word))
++    Ok(word.to_string())
+ }

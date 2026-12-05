@@ -253,3 +253,20 @@ pub(crate) fn this_file_meta(path: &Path) -> std::io::Result<FileMeta> {
         Ok(FileMeta { uid: None, mode: None })
     }
 }
+
+/// [`crate::install::restorecon`].
+pub(crate) fn restorecon(host: &dyn Host, paths: &[&Path]) -> Result<Vec<String>, Failure> {
+    if paths.is_empty() || !host.selinux_enforcing() {
+        return Ok(Vec::new());
+    }
+    let mut args = vec!["-R".to_string(), "-F".to_string(), "--".to_string()];
+    for path in paths {
+        if !crate::model::absolute(path) {
+            return Err(usage(format!("{}: give an absolute path to restorecon", path.display())));
+        }
+        args.push(path.display().to_string());
+    }
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    step(host, "restorecon", &args, None)?;
+    Ok(vec![format!("restorecon {}", args.join(" "))])
+}

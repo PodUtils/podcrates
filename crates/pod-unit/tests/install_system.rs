@@ -357,3 +357,24 @@ fn the_root_check_and_the_probes_name_only_this_platform() {
     assert_eq!(of_user.contains("launchctl"), macos, "{of_user}");
     assert!(of_user.contains("systemctl") && of_user.contains("crontab"), "{of_user}");
 }
+
+/// GitHub #277: after an install, the binary and the unit take the labels
+/// of the policy by `restorecon -R -F` when SELinux enforces it; with no
+/// SELinux nothing runs, and a failed relabel is a failure.
+#[test]
+fn restorecon_relabels_only_where_selinux_enforces() {
+    let paths = [Path::new("/usr/local/bin/podnet"), Path::new("/etc/systemd/system/podnet-relay-node.service")];
+    let off = host();
+    assert_eq!(install::restorecon(&off, &paths).expect("no relabel"), Vec::<String>::new());
+    assert!(off.runs.take().is_empty());
+    let on = Fake { selinux: true, ..host() };
+    let lines = install::restorecon(&on, &paths).expect("a relabel");
+    let want = "restorecon -R -F -- /usr/local/bin/podnet /etc/systemd/system/podnet-relay-node.service";
+    assert_eq!(lines, [want]);
+    assert_eq!(on.runs.take(), [want]);
+    let failed = Fake { selinux: true, fail: vec!["restorecon"], ..host() };
+    assert_eq!(install::restorecon(&failed, &paths).expect_err("a failure").class, Class::Unavailable);
+    let relative = install::restorecon(&on, &[Path::new("podnet")]).expect_err("a refusal");
+    assert_eq!(relative.class, Class::Usage);
+    assert!(on.runs.take().is_empty());
+}

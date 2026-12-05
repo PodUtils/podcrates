@@ -1,0 +1,31 @@
+==> type (644) <==
+longrun
+==> run (755) <==
+#!/bin/sh
+# Written by podnet unit print.
+# No secret is in this file, which each user may read.
+# stderr goes to the log service with stdout, when the directory has one.
+exec 2>&1
+umask 077
+export RUST_LOG=info
+export 'PODNET_NOTE=100% $HOME'
+# GITHUB_TOKEN: a placeholder, which the broker swaps for its secret.
+export GITHUB_TOKEN=PODCRED_GITHUB_TOKEN_0001
+# The secret tunnel: the path of its private file.
+export TUNNEL_TOKEN_FILE=/etc/podnet/tunnel.token
+exec s6-setuidgid podnet /usr/local/bin/podnet relay node --state /var/lib/podnet-relay-node --label 'a b'
+==> finish (755) <==
+#!/bin/sh
+# Written by podnet unit print.
+# No secret is in this file, which each user may read.
+# s6-supervise gives the exit code of run as $1, 256 after a signal.
+# 64 and 78: a usage or a configuration, or a revoked credential: no start helps.
+case "$1" in
+64|78) exit 125 ;;
+esac
+# The wait before a start again.
+exec sleep 5
+==> timeout-finish (644) <==
+10000
+==> timeout-kill (644) <==
+90000

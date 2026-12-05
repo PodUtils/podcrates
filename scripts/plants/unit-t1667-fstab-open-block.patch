@@ -1,0 +1,13 @@
+diff --git a/crates/pod-unit/src/fstab.rs b/crates/pod-unit/src/fstab.rs
+index c0fa7e39..1c1db016 100644
+--- a/crates/pod-unit/src/fstab.rs
++++ b/crates/pod-unit/src/fstab.rs
+@@ -77,7 +77,7 @@ pub fn block(table: &str, mark: &str, entries: Option<&[Entry]>) -> Result<(Stri
+     let starts: Vec<usize> = (0..lines.len()).filter(|&n| lines[n] == first).collect();
+     let ends: Vec<usize> = (0..lines.len()).filter(|&n| lines[n] == last).collect();
+     let at = match (starts.as_slice(), ends.as_slice()) {
+-        ([], []) => None,
++        ([], []) | ([_], []) => None,
+         ([s], [e]) if s < e => Some((*s, *e)),
+         _ => {
+             return Err(config(format!(

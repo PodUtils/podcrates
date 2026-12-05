@@ -1,0 +1,6 @@
+# /etc/fstab of the host
+UUID=1 / ext4 defaults 0 1
+proc /proc proc defaults 0 0
+# BEGIN podinit
+LABEL=pod\040data /srv/pod\040data ext4 noatime 0 2
+# END podinit
