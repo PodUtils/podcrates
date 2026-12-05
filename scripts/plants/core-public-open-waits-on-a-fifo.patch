@@ -1,8 +1,8 @@
 diff --git a/crates/pod-core/src/files/public.rs b/crates/pod-core/src/files/public.rs
-index c5330183..65c4fce4 100644
+index aa3df3a3..f446a52e 100644
 --- a/crates/pod-core/src/files/public.rs
 +++ b/crates/pod-core/src/files/public.rs
-@@ -6,7 +6,7 @@
+@@ -7,7 +7,7 @@ use std::fs::{File, Metadata};
  use std::io::{Error, ErrorKind, Read, Result};
  use std::path::Path;
  
@@ -11,10 +11,10 @@ index c5330183..65c4fce4 100644
  
  /// The bytes of the file `path`, of at most `most` bytes. A symbolic link
  /// is followed. The open does not wait, so a FIFO with no writer or a device
-@@ -16,7 +16,7 @@ use super::secret::{blocking, holds_more, open_follow};
- /// system gives it, so that the caller can tell a file that is not there.
- /// No error text names the path: the caller puts it before the text.
- pub fn read_public(path: &Path, most: u64) -> Result<Vec<u8>> {
+@@ -26,7 +26,7 @@ pub fn read_public(path: &Path, most: u64) -> Result<Vec<u8>> {
+ /// [`read_public`] opens it, with no wait, and refused when it is not a
+ /// regular file. The file blocks again for the read.
+ pub fn open_public(path: &Path) -> Result<(File, Metadata)> {
 -    let file = open_follow(path)?;
 +    let file = std::fs::File::open(path)?;
      let meta = file.metadata()?;

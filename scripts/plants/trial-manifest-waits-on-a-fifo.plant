@@ -1,0 +1,6 @@
+# pod-trial: read_manifest opens the manifest in blocking mode, so a FIFO with no writer holds the run (T-2160).
+ENTRY=T-2160
+GROUP=trial
+EXPECT='a_fifo_at_the_manifest_s_path_is_refused_at_once'
+RUN='cargo test -p pod-trial --all-features --bin pod-trial'
+LIMIT=900

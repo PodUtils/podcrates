@@ -1,0 +1,13 @@
+diff --git a/crates/pod-warp/src/rules.rs b/crates/pod-warp/src/rules.rs
+index 1dea141d..8136a8ab 100644
+--- a/crates/pod-warp/src/rules.rs
++++ b/crates/pod-warp/src/rules.rs
+@@ -303,7 +303,7 @@ pub const MAX_RULES_FILE: u64 = 16 << 20;
+ /// number.
+ pub fn load_file(path: &Path) -> Result<Vec<Rule>, Failure> {
+     // One open with no wait: a FIFO at the path is refused, not waited on.
+-    let text = pod_core::files::read_public_text(path, MAX_RULES_FILE).map_err(|e| {
++    let text = std::fs::read_to_string(path).map_err(|e| {
+         let text = format!("reading the rules file {}", path.display());
+         Failure::caused(Stage::Warp, Class::Usage, text, e)
+     })?;

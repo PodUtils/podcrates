@@ -1,0 +1,13 @@
+diff --git a/crates/pod-trial/src/bin/pod-trial.rs b/crates/pod-trial/src/bin/pod-trial.rs
+index a07837b2..3ee1357a 100644
+--- a/crates/pod-trial/src/bin/pod-trial.rs
++++ b/crates/pod-trial/src/bin/pod-trial.rs
+@@ -73,7 +73,7 @@ const MOST_MANIFEST: u64 = 1 << 20;
+ /// that cannot be used.
+ fn read_manifest(path: &Path) -> Result<Vec<u8>, Error> {
+     // One open with no wait: a FIFO at the path is refused, not waited on.
+-    pod_core::files::read_public(path, MOST_MANIFEST).map_err(|e| match e.kind() {
++    std::fs::read(path).map_err(|e| match e.kind() {
+         std::io::ErrorKind::NotFound => Error::NotFound(pod_core::text::file_words(path, &e)),
+         std::io::ErrorKind::InvalidInput | std::io::ErrorKind::FileTooLarge => {
+             Error::Config(format!("{}: {e}", path.display()))

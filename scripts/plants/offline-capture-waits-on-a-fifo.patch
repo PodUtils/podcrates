@@ -1,0 +1,13 @@
+diff --git a/crates/pod-offline/src/capture.rs b/crates/pod-offline/src/capture.rs
+index c0fb5ce7..426d7b97 100644
+--- a/crates/pod-offline/src/capture.rs
++++ b/crates/pod-offline/src/capture.rs
+@@ -157,7 +157,7 @@ pub fn merge(paths: &[PathBuf], out: impl Into<PathBuf>, secrets: Vec<Vec<u8>>)
+ 
+ fn read(path: &Path, source: usize) -> Result<Vec<Record>, Error> {
+     // One open with no wait: a FIFO at the path is refused, not waited on.
+-    let text = pod_core::files::read_public_text(path, MAX_FILE).map_err(|e| Error::file(path, e))?;
++    let text = std::fs::read_to_string(path).map_err(|e| Error::file(path, e))?;
+     let mut lines = text.lines();
+     if lines.next() != Some(HEADER) {
+         return Err(Error::Capture { why: format!("{}: no line {HEADER:?}", path.display()) });

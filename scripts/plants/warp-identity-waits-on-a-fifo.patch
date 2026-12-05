@@ -1,0 +1,13 @@
+diff --git a/crates/pod-warp/src/store.rs b/crates/pod-warp/src/store.rs
+index 5ac59a8a..81088fc2 100644
+--- a/crates/pod-warp/src/store.rs
++++ b/crates/pod-warp/src/store.rs
+@@ -112,7 +112,7 @@ fn read(file: &IdentityFile) -> Result<(Stored, Option<String>), Failure> {
+     };
+     // One open with no wait: a FIFO at the path is refused, not waited on,
+     // and the owner and the mode are of the file that is read.
+-    let (open, meta) = pod_core::files::open_public(path).map_err(|e| match path.is_dir() {
++    let (open, meta) = std::fs::File::open(path).and_then(|f| f.metadata().map(|m| (f, m))).map_err(|e| match path.is_dir() {
+         true => files::directory(path),
+         false => failure(e),
+     })?;

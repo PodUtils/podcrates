@@ -1,0 +1,13 @@
+diff --git a/crates/pod-proxy/src/detect.rs b/crates/pod-proxy/src/detect.rs
+index 7a5ce78f..0e7fe948 100644
+--- a/crates/pod-proxy/src/detect.rs
++++ b/crates/pod-proxy/src/detect.rs
+@@ -117,7 +117,7 @@ pub const MAX_FILE: u64 = 1 << 20;
+ /// more than [`MAX_FILE`] bytes.
+ pub fn read_file(path: &Path) -> Option<String> {
+     // One open with no wait: a FIFO at the path is passed over, not waited on.
+-    pod_core::files::read_public_text(path, MAX_FILE).ok()
++    std::fs::read_to_string(path).ok()
+ }
+ 
+ #[cfg(test)]

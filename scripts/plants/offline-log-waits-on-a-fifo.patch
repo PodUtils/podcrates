@@ -1,0 +1,13 @@
+diff --git a/crates/pod-offline/src/replication.rs b/crates/pod-offline/src/replication.rs
+index 47f1b744..7a2b9999 100644
+--- a/crates/pod-offline/src/replication.rs
++++ b/crates/pod-offline/src/replication.rs
+@@ -246,7 +246,7 @@ impl Replica {
+     pub fn load(path: impl AsRef<Path>, identity: &Identity) -> Result<Replica, Error> {
+         let path = path.as_ref();
+         // One open with no wait: a FIFO at the path is refused, not waited on.
+-        let text = pod_core::files::read_public_text(path, MAX_LOG).map_err(|e| Error::file(path, e))?;
++        let text = std::fs::read_to_string(path).map_err(|e| Error::file(path, e))?;
+         let mut replica = Replica::new(identity);
+         let records: Vec<Record> =
+             text.lines().filter(|line| !line.is_empty()).map(Record::decode).collect::<Result<_, _>>()?;

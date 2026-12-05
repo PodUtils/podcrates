@@ -1,0 +1,13 @@
+diff --git a/crates/pod-broker/src/policy.rs b/crates/pod-broker/src/policy.rs
+index 0376f2c8..1725ee26 100644
+--- a/crates/pod-broker/src/policy.rs
++++ b/crates/pod-broker/src/policy.rs
+@@ -146,7 +146,7 @@ impl Policy {
+     /// refused at once, and one over [`MAX_POLICY_FILE`] is refused.
+     pub fn read(path: &Path) -> Result<Policy, Failure> {
+         // One open with no wait: a FIFO at the path is refused, not waited on.
+-        let text = pod_core::files::read_public_text(path, MAX_POLICY_FILE)
++        let text = std::fs::read_to_string(path)
+             .map_err(|e| Failure::io(Stage::Host, format!("reading {}", path.display()), e))?;
+         if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("toml")) {
+             Policy::from_toml(&text)
