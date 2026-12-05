@@ -7,6 +7,12 @@
 //! kernel refuses its write. A fork of the child stays in the namespace of
 //! the rung with each capability there, and writes the maps of the child
 //! through the child's descriptor of `/proc/self`.
+//!
+//! Where the child is the init of a PID namespace (`ns_pid`), the writer
+//! takes pid 2, and the payload would then be pid 3: the payload of the
+//! namespace is pid 2, and a join of a caller with no capabilities finds
+//! the payload by that pid (`ns_join::joinable`). So the writer sets
+//! `ns_last_pid` of the namespace back before it ends ([`give_back_pid`]).
 
 use pod_hostprobe::sys::{self, Errno};
 use pod_hostprobe::userns::Maps;
@@ -68,6 +74,34 @@ fn write_when_asked(proc_self: i64, maps: &Maps, ask: i64, answer: i64) -> ! {
         Ok(()) => [0, 0, 0],
         Err((step, e)) => [nested_byte(step), (e.0 & 0xff) as u8, ((e.0 >> 8) & 0xff) as u8],
     };
+    give_back_pid(proc_self);
     let _ = retry(|| sys::write(answer, &reply));
     sys::exit_group(0)
+}
+
+/// In the writer, where its parent is pid 1 (the init of a PID namespace):
+/// set `ns_last_pid` to the pid before the pid of the writer, so that the
+/// next fork of the init, after the end of the writer, gets the pid of the
+/// writer again. The kernel sets the value of the PID namespace of the
+/// writer, and only for a holder of `CAP_SYS_ADMIN` over its owner: the
+/// writer stays in the user namespace of the rung, which owns the PID
+/// namespace. The file is opened through `proc_self` (a proc of before the
+/// change of root), as the `/proc/sys` of the image can be read-only. A
+/// refusal changes nothing: the payload is then pid 3. Async-signal-safe.
+fn give_back_pid(proc_self: i64) {
+    let pid = sys::getpid();
+    if sys::getppid() != 1 || pid < 2 {
+        return;
+    }
+    const PATH: &[u8] = b"../sys/kernel/ns_last_pid\0";
+    // SAFETY: a literal path with its NUL; the kernel gives a descriptor or
+    // an errno.
+    let flags = sys::O_WRONLY | sys::O_CLOEXEC;
+    let Ok(fd) = (unsafe { sys::sys(sys::SYS_OPENAT, [proc_self as u64, PATH.as_ptr() as u64, flags, 0, 0, 0]) })
+    else {
+        return;
+    };
+    let mut buf = [0u8; 10];
+    let _ = retry(|| sys::write(fd as i64, crate::entry::decimal((pid - 1) as u32, &mut buf)));
+    let _ = sys::close(fd as i64);
 }

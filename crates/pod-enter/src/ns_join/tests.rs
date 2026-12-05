@@ -200,3 +200,19 @@ fn a_join_in_a_range_changes_to_the_ids_of_its_run() {
     let host = files("         0          0 4294967295\n", "allow\n");
     assert_eq!(joined_change(Some((1001, 1002)), 0, &host).unwrap(), None);
 }
+
+/// A join that enters a user namespace of the subordinate range of the
+/// rung changes to the ids of its plan, else to the ids of the run inside
+/// (T-2761); a run of uid 0 and a namespace of one id keep the ids of the
+/// join.
+#[test]
+fn a_join_into_the_range_of_the_rung_takes_the_ids_of_the_run() {
+    let range = "         0      30033          1\n         1     100000      65536\n";
+    assert_eq!(entered_change(None, Some((101000, 101000)), range, range), Some((1001, 1001)));
+    assert_eq!(entered_change(Some((7, 8)), Some((101000, 101000)), range, range), Some((7, 8)));
+    assert_eq!(entered_change(None, Some((30033, 30033)), range, range), None);
+    assert_eq!(entered_change(None, None, range, range), None);
+    let one = "      1001      30033          1\n";
+    assert_eq!(entered_change(None, Some((30033, 30033)), one, one), None);
+    assert_eq!(entered_change(Some((1001, 1001)), Some((30033, 30033)), one, one), None);
+}

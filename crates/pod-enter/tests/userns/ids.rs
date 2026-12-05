@@ -5,6 +5,11 @@
 //! the payload holds no capability; the mounts and the host name of the
 //! rung stay. An exec that joins that run is 1001 too: the map of the run
 //! holds. With no ids the payload is 0, as before.
+//!
+//! Where the rung maps the subordinate range of the caller (`ns_subid`,
+//! `subid.rs`), the caller is 0 inside and 1001 is an id of the range: a
+//! file of the caller then shows as owned by 0, the first line of the map
+//! is `0 UID 1` and the second line is the range (`Plan::userns_ids`).
 
 use std::os::unix::fs::MetadataExt;
 
@@ -41,13 +46,21 @@ pub fn inside(root: &Path) {
     let (uid, gid) = (meta.uid(), meta.gid());
     let dir = RootDir::open(root.to_str().unwrap()).unwrap();
     let (u, g) = IDS;
+    // The ids of the caller inside, and the second line of each map.
+    let range = subid::range_of_this_caller().filter(|(us, gs)| us.count >= u && gs.count >= g);
+    let ((cu, cg), (second_u, second_g)) = match range {
+        Some((us, gs)) => ((0, 0), (format!("1 {} {}", us.start, us.count), format!("1 {} {}", gs.start, gs.count))),
+        None => ((u, g), (String::new(), String::new())),
+    };
     let script = format!(
         "test \"$(id -u)\" = {u} || exit 21; test \"$(id -g)\" = {g} || exit 22; \
-         test \"$(stat -c %u:%g /{OF_THE_CALLER})\" = {u}:{g} || exit 23; \
+         test \"$(stat -c %u:%g /{OF_THE_CALLER})\" = {cu}:{cg} || exit 23; \
          grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status || exit 24; \
          grep -Eq '^CapPrm:[[:space:]]+0+$' /proc/self/status || exit 25; \
-         read a b c < /proc/self/uid_map; test \"$a $b $c\" = \"{u} {uid} 1\" || exit 26; \
-         read a b c < /proc/self/gid_map; test \"$a $b $c\" = \"{g} {gid} 1\" || exit 27; \
+         {{ read a b c; read d e f; }} < /proc/self/uid_map; \
+         test \"$a $b $c\" = \"{cu} {uid} 1\" && test \"$(echo $d $e $f)\" = \"{second_u}\" || exit 26; \
+         {{ read a b c; read d e f; }} < /proc/self/gid_map; \
+         test \"$a $b $c\" = \"{cg} {gid} 1\" && test \"$(echo $d $e $f)\" = \"{second_g}\" || exit 27; \
          touch /tmp/new && test \"$(stat -c %u /tmp/new)\" = {u} || exit 28; \
          test \"$(uname -n)\" = {NAME} || exit 29"
     );
