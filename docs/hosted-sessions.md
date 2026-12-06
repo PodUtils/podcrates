@@ -30,7 +30,7 @@ sh scripts/cloud-setup.sh
 cargo todo check
 ```
 
-* `scripts/session-start.sh` sets the git identity of the repository,
+* On hosts that permit local Git settings, `scripts/session-start.sh` sets the Git identity,
   `commit.gpgsign false`, the hooks path `.githooks` and the merge driver
   of the record. In the lead checkout it puts a clean tree on `main` (an
   existing `main` only moves forward to `origin/main`) and starts the two
@@ -111,6 +111,21 @@ session does not load the project hook, run `sh scripts/session-start.sh`
 at the start. After wake, run `sh scripts/session-start.sh --watchers-only`
 if the watchers do not run.
 
+Set **Git commit author** in the account settings to the identity in
+AGENTS.md. The Git wrapper applies `GIT_AUTHOR_*` and `GIT_COMMITTER_*`
+at commit time. `git config user.*` can show the bot instead. The start
+script checks the settings and does not write local Git config here.
+The first Open IDE SSH connection can ask you to trust the
+`ssh.devin.ai` host key. This prompt is not a connection failure.
+
+Run `sh .githooks/commit-msg FILE` on the proposed message. Commit with
+`git commit -m 'subject' -m 'body'`, not `git commit -F FILE`. After
+the full check and commit, run `sh scripts/agent/check.sh pre-push`.
+This checks the message range and the recorded tree without a hooks
+path. Probe Git push rights with `git push --dry-run origin HEAD:main`.
+The Git Manager remote and the `gh` account can have different rights.
+A `push: false` result from `gh` does not test the Git Manager remote.
+
 The host sleeps after five idle minutes by default. A new session boots
 from the environment snapshot, not from the files of this session.
 Keep setup in the environment blueprint. Keep work that must survive a
@@ -151,10 +166,15 @@ images, set `runs-on: ubuntu:24.04` at the top of the organization or
 enterprise blueprint, not in the repository blueprint. These minimal
 images do not include Rust or the C toolchain.
 
-For a repository environment blueprint, review this dependency-only
-example. The maintenance step runs from the repository root. The setup
-script installs the pinned Zig and cargo-zigbuild and the default musl
-target.
+Use pinned PodUtils tools first on Linux x86_64. Run
+`sh scripts/cloud-setup.sh --pinned-tools --dev-tools` and
+`. ./scripts/cloud-env.sh`. The setup verifies the release downloads
+before it installs them. Use passwordless sudo for host packages that
+the pinned tools do not supply. For example:
+`sudo apt-get install -y clang cmake pkg-config musl-tools mandoc python3-yaml`.
+
+For a repository environment blueprint, use this dependency-only
+example. The maintenance step runs from the repository root.
 
 ```yaml
 initialize:
@@ -164,8 +184,46 @@ initialize:
       sudo apt-get install -y --no-install-recommends build-essential curl file binutils xz-utils python3-yaml
 maintenance:
   - name: Install the static toolchain
-    run: sh scripts/cloud-setup.sh --dev-tools
+    run: sh scripts/cloud-setup.sh --pinned-tools --dev-tools
 ```
+
+### Check with podvm
+
+Try the podos kernel and agent-box image on the podvm machine tier.
+Use KVM when `/dev/kvm` is available; omit the acceleration override
+otherwise. Use a scratch checkout and attach the sibling checkouts
+read-only. An explicit kernel can make podvm copy the directories into
+the guest; it does not write changes back. Do not treat that run as the
+host pre-push check.
+
+```sh
+release=podos-20261205-1ba8863
+url=https://github.com/PodUtils/podos/releases/download/$release
+assets=${XDG_CACHE_HOME:-$HOME/.cache}/podcrates/$release
+sh scripts/ci/fetch-tool.sh "$url/native-x86_64-bzImage" \
+  65f204bf4fa53eb44a14ec0965b6cc51023d454041f8aba51c510241cc34e108 \
+  native-x86_64-bzImage "$assets" &&
+curl -qfsSL -o "$assets/agent-box-amd64.oci.tar" "$url/agent-box-amd64.oci.tar" &&
+printf '%s  %s\n' \
+  0d4a0562e8352e53697bf7824cf2e37e05aaaa71250f6fb51a8358d9371cb072 \
+  "$assets/agent-box-amd64.oci.tar" | sha256sum -c - &&
+podvm load -i "$assets/agent-box-amd64.oci.tar" &&
+PODVM_MACHINE_KERNEL="$assets/native-x86_64-bzImage" PODVM_MACHINE_ACCEL=kvm \
+  podvm run --podvm-tier=machine --podvm-mem=8G --timeout 3500 \
+  -v "$PWD:/checkout:ro" -v "$PWD/../podssh:/workspace/podssh:ro" \
+  -v "$PWD/../podnet:/workspace/podnet:ro" -v "$PWD/../podvm:/workspace/podvm:ro" \
+  --entrypoint /bin/sh agent-box:debian13 \
+  -c 'cp -a /checkout /workspace/podcrates &&
+      chown -R agent:agent /workspace/podcrates &&
+      cd /workspace/podcrates &&
+      /usr/sbin/runuser -u agent -- sh scripts/agent/check.sh'
+```
+
+With podvm beta.43, the default podos guest kernel provides shared 9p
+mounts. The explicit native kernel gives copies instead. The image needs
+PyYAML, the musl Rust target and guest mount preparation for the full
+check. Even after this setup, the systemd verifier did not pass. Use
+the pinned host tools and the host check above for the push gate.
 
 ### Sibling source checkouts
 

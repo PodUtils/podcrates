@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1348 entries: 190 open, 34 partial, 10 blocked, 1114 done.
+`TODO/INDEX.md` holds 1350 entries: 192 open, 34 partial, 10 blocked, 1114 done.
 
 ## State
 
@@ -24,6 +24,7 @@
   services: T-1741).
   `services.yml`: T-1415 opens again on a second 5xx of
   `magic-wormhole-mailbox`, T-1096 when `freedos-image` times out again.
+- Red push run: plants shard 0 at `8feeaa04` (T-2983).
 - Open defects: T-963 (`live.yml`: the second Nostr relay is `nos.lol`; a
   giver still waits its whole limit after a refusal of the relay); T-131
   (`pod-gsr` on Windows ARM64); T-2280 (a loss of a move test of

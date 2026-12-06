@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1348 entries: 190 open, 34 partial, 10 blocked, 1114 done.**
+**1350 entries: 192 open, 34 partial, 10 blocked, 1114 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 12 | 1 | 304 | 326 |
-| P2 | 82 | 10 | 6 | 593 | 691 |
+| P2 | 84 | 10 | 6 | 593 | 693 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 190 | 34 | 10 | 1114 | 1348 |
+| **All** | 192 | 34 | 10 | 1114 | 1350 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1395,3 +1395,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2763](podvm.md) | P2 | S | M6 | feature | done | `pod-gotmpl`: the function `printf` of `text/template` (PodUtils/podvm#775) |
 | [T-2980](fleet.md) | P2 | S | M8 | feature | open | `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`) |
 | [T-2981](upkeep.md) | P2 | S | M5 | chore | done | Hosted session setup and build limits |
+| [T-2982](upkeep.md) | P2 | M | M5 | defect | open | Run the full hosted check on the podos agent-box with podvm |
+| [T-2983](upkeep.md) | P2 | S | M5 | defect | open | Diagnose the long-poll plant miss on Actions |

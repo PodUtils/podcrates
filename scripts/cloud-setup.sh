@@ -4,10 +4,12 @@
 # cargo-zigbuild. Each step is skipped when its tool is there. The versions
 # of zig and cargo-zigbuild are the ones of the CI workflows.
 #
-#   sh scripts/cloud-setup.sh [--dev-tools] [--test-machine] [TARGET...]
+#   sh scripts/cloud-setup.sh [--pinned-tools] [--dev-tools] [--test-machine] [TARGET...]
 #
 # With no TARGET, it adds x86_64-unknown-linux-musl. A new shell finds
 # cargo, rustup, zig and cargo-zigbuild with `. ./scripts/cloud-env.sh`.
+# --pinned-tools adds podvm, QEMU, Python, ShellCheck and cargo-deny
+# from pinned PodUtils releases on Linux x86_64.
 # --dev-tools also installs the tools of the optional checks that the host
 # does not have (shellcheck for check.sh, groff and mandoc for
 # check-man.sh) with apt-get, as root or with sudo that asks for no
@@ -17,14 +19,16 @@
 # a key and the block of ~/.ssh/config; docs/session-protocol.md).
 set -eu
 dev_tools=0
+pinned_tools=0
 test_machine=0
 targets=
 for arg in "$@"; do
     case "$arg" in
         --dev-tools) dev_tools=1 ;;
+        --pinned-tools) pinned_tools=1 ;;
         --test-machine) test_machine=1 ;;
         -h | --help) awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//' && exit 0 ;;
-        -*) echo "usage: sh scripts/cloud-setup.sh [--dev-tools] [--test-machine] [TARGET...]" >&2 && exit 64 ;;
+        -*) echo "usage: sh scripts/cloud-setup.sh [--pinned-tools] [--dev-tools] [--test-machine] [TARGET...]" >&2 && exit 64 ;;
         *) targets="$targets $arg" ;;
     esac
 done
@@ -132,6 +136,32 @@ if ! cargo-zigbuild --version > /dev/null 2>&1; then
     else
         cargo install --locked --quiet cargo-zigbuild --version "$ZIGBUILD_VERSION"
     fi
+fi
+if [ "$pinned_tools" = 1 ]; then
+    if [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ]; then
+        echo "cloud-setup: --pinned-tools needs Linux x86_64" >&2
+        exit 64
+    fi
+    while read -r tool url sum; do
+        asset=${url##*/}
+        sh "$here/ci/fetch-tool.sh" "$url" "$sum" "$asset" "$tools/pinned/bin"
+        ln -sf "$tools/pinned/bin/$asset" "$HOME/.local/bin/$tool"
+    done <<'PINS'
+podvm https://github.com/PodUtils/podvm/releases/download/v0.2.0-beta.43/podvm-x86_64 0e639148ca80298af1a70c354c644bfd314d2bf36b33cf27cca3e0777bd50efe
+shellcheck https://github.com/PodUtils/static-pkgs/releases/download/shellcheck-0.12.0/shellcheck-x86_64-Linux-full 2e1c33d3178d2638978618a20bdb9d0dc099899d2570d91a6f5cc37224aece46
+cargo-deny https://github.com/PodUtils/static-pkgs/releases/download/cargo-deny-0.22.2/cargo-deny-x86_64-Linux-full da62dad53fba572b3757248afee158e1d9e235f87d4e4956bf6d197ee9d6abc2
+PINS
+    python_url=https://github.com/PodUtils/static-pkgs/releases/download/python3-3.15.2.1/python3-3.15.2.1-linux-amd64.tar.gz
+    python_dir=$tools/pinned/python
+    sh "$here/ci/fetch-tool.sh" "$python_url" \
+        dc7b4050f758b577ce588918b6a3058f3b3c2524a0906e3f18a8cade4716aa43 \
+        ./bin/python3.15 "$python_dir"
+    tar -xzf "$python_dir/${python_url##*/}" -C "$python_dir" ./bin ./lib
+    ln -sf "$python_dir/bin/python3" "$HOME/.local/bin/python3"
+    PATH=$HOME/.local/bin:$PATH sh "$here/ci/static-qemu.sh" "$tools/pinned/qemu"
+    for tool in qemu-system-x86_64 qemu-system-aarch64 qemu-img; do
+        ln -sf "$tools/pinned/qemu/bin/$tool" "$HOME/.local/bin/$tool"
+    done
 fi
 if [ "$dev_tools" = 1 ]; then
     missing=

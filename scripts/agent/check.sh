@@ -33,9 +33,17 @@
 # .work/agent/checked-trees (a full run) or .work/agent/linted-trees
 # (notest): .githooks/pre-push refuses a push of another tree.
 #
-#   sh scripts/agent/check.sh [notest]
+#   sh scripts/agent/check.sh [notest | pre-push]
 set -u
 cd "$(dirname "$0")/../.." || exit 1
+if [ "${1:-}" = pre-push ]; then
+    base=$(git rev-parse --verify refs/remotes/origin/main) || exit 1
+    head=$(git rev-parse --verify HEAD) || exit 1
+    sh .githooks/commit-msg --range "$base..$head" || exit 1
+    printf 'refs/heads/main %s refs/heads/main %s\n' "$head" "$base" |
+        sh .githooks/pre-push origin
+    exit "$?"
+fi
 # The toolchain and the cargo limits in a harness that does not load
 # cloud-env.sh in each shell (no CLAUDE_ENV_FILE). A value that is set
 # already stays.

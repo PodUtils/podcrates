@@ -9239,3 +9239,97 @@ On Ubuntu 22.04, installing QEMU 6.2 exposes four failures in the
 test reads the emulator at a fixed path and expects no VNC support.
 All four pass with the pinned QEMU 11.1.3 on PATH and at the fixed path
 in a private mount namespace. The installed package stays intact.
+
+The hosted start checks the account's Git identity without writing Git
+config. The manual pre-push check uses the same hooks as Git. The
+Linux x86_64 setup can install pinned PodUtils host tools without apt.
+
+# T-2982: Run the full hosted check on the podos agent-box with podvm
+
+**Source:** the owner: use the published kernel and image with podvm.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+Podvm beta.43 boots the native kernel from podos-20261205-1ba8863 on
+KVM. With `PODVM_MACHINE_KERNEL` it reports that the kernel "has no 9p
+module, so writes in the guest do not return to the host".
+
+## Premise
+
+The native config has `CONFIG_9P_FS=y` and `CONFIG_NET_9P_VIRTIO=y`.
+The default guest kernel mounts the same directories over 9p.
+
+The agent-box image lacks PyYAML and the musl Rust target. The full
+check with these tools provided returned `static 0` and `test 101`
+in 2368.09 seconds. The failing targets were pod-enter, pod-lab and
+pod-unit. With a tmpfs at `/tmp` and devpts at `/dev/pts`, the
+targeted overlay tests passed. A targeted systemd run first reported
+`Failed to create directory '/run/systemd/': Permission denied`.
+After preparation of `/run/systemd`, the security test passed; unit
+verification still reported a cycle through `tmp.mount` and
+`podos-swapfile.service`, and
+`Failed to add a watch for /run/systemd/ask-password: No such file or directory`.
+
+## Approach
+
+Use the native recipe in `docs/hosted-sessions.md` to check the share
+mode. Ask podvm to account for built-in 9p. Ask podos to make the image
+ready for the repository checks. Use the pinned host tools until the
+guest check passes.
+
+## Prove
+
+Load the verified native kernel and agent-box as in
+`docs/hosted-sessions.md`. Run this from podcrates:
+
+```sh
+PODVM_MACHINE_KERNEL="$assets/native-x86_64-bzImage" PODVM_MACHINE_ACCEL=kvm \
+  podvm run --podvm-tier=machine --podvm-mem=8G --timeout 60 \
+  -v "$PWD/scripts:/mnt/probe:ro" --entrypoint /bin/sh agent-box:debian13 \
+  -c 'uname -r; findmnt -T /mnt/probe -n -o SOURCE,FSTYPE;
+      python3 -c "import yaml";
+      test -d "$(rustc --print target-libdir --target x86_64-unknown-linux-musl)"'
+```
+
+The native kernel reports `7.3.7-podos` and `rootfs rootfs` for the
+probe path, not 9p. Python reports
+`ModuleNotFoundError: No module named 'yaml'`. The target directory
+test returns 1.
+
+Run `sh scripts/agent/check.sh` as the agent user in the machine tier
+with the published native kernel and with the four checkouts shared.
+
+# T-2983: Diagnose the long-poll plant miss on Actions
+
+**Source:** plants shard 0, run 47631099415 at `8feeaa04`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`link-poll-duplicate-taken` failed with `CarrierEnded`, not
+`PeerGoAway|came back whole`.
+
+## Premise
+
+The same plant was caught on the parent commit in Actions run
+47508952908. The targeted run catches the plant locally at both commits.
+
+## Approach
+
+Separate a failure to deliver GoAway from another loss of the carrier.
+Compare the runner with the adaptive job count and with the former
+limit. Do not broaden the match without a cause specific to the plant.
+
+## Prove
+
+Run `sh scripts/plant-each.sh link-poll-duplicate-taken` on the same
+runner type and check the shard result.

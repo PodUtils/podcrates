@@ -47,23 +47,48 @@ class SessionStart(unittest.TestCase):
             PODCRATES_NO_WATCHERS="1",
         )
 
-    def hook(self, source):
+    def hook(self, source, env=None):
         return subprocess.run(
             ["sh", "-c", HOOK],
             input=json.dumps({"source": source}),
             text=True,
-            env=self.env,
+            env=self.env if env is None else env,
             cwd=self.root.parent,
             capture_output=True,
             check=False,
         )
 
     def test_startup(self):
-        result = self.hook("startup")
+        env = self.env.copy()
+        del env["DEVIN_PROJECT_DIR"]
+        env.pop("DEVIN_DIR", None)
+        result = subprocess.run(
+            ["sh", "scripts/session-start.sh", "--hook"],
+            input=json.dumps({"source": "startup"}),
+            text=True, env=env, cwd=self.root, capture_output=True, check=False,
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls.read_text()
         self.assertIn("config --local user.name ", calls)
         self.assertIn("fetch -q origin ", calls)
+
+    def test_devin_startup_reads_the_identity_without_config_writes(self):
+        host = self.root / "host"
+        host.mkdir()
+        author = host / "git_author"
+        for name in ("Other", "Azathothas"):
+            with self.subTest(name=name):
+                author.write_text(
+                    f"GIT_AUTHOR_NAME={name}\nGIT_COMMITTER_NAME={name}\n"
+                    "GIT_AUTHOR_EMAIL=ajamx101@gmail.com\n"
+                    "GIT_COMMITTER_EMAIL=ajamx101@gmail.com\n"
+                )
+                result = self.hook("startup", dict(self.env, DEVIN_DIR=str(host)))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("set Git commit author" in result.stderr, name == "Other")
+                calls = self.calls.read_text()
+                self.assertNotIn("config --local", calls)
+                self.assertIn("fetch -q origin ", calls)
 
     def test_resume(self):
         result = self.hook("resume")

@@ -281,6 +281,9 @@ that started the session (the owner's ruling "Dispatch probe",
 2026-12-01). Probe them at the start, or before the first dispatch of the
 session:
 
+This probe tests Actions dispatch. For Git push rights on a Devin host,
+use the separate probe in `docs/hosted-sessions.md`, "Devin".
+
 1. Dispatch `record-issues.yml` on `main`: it only reads the record and
    GitHub, and it ends in some minutes. Use the GitHub MCP tool
    `actions_run_trigger` (`run_workflow`). In a harness with no GitHub MCP

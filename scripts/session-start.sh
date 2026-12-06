@@ -120,9 +120,30 @@ running() {
     return 1
 }
 
+check_hosted_identity() {
+    author_file=${DEVIN_DIR:-/opt/.devin}/git_author
+    if [ -r "$author_file" ] && command -v bash > /dev/null 2>&1 &&
+        bash -c '
+            . "$1" || exit 1
+            [ "${GIT_AUTHOR_NAME:-}" = "$2" ] &&
+                [ "${GIT_AUTHOR_EMAIL:-}" = "$3" ] &&
+                [ "${GIT_COMMITTER_NAME:-}" = "$2" ] &&
+                [ "${GIT_COMMITTER_EMAIL:-}" = "$3" ]
+        ' sh "$author_file" "$name" "$email"; then
+        return
+    fi
+    printf 'session-start: set Git commit author to %s <%s> in Devin account settings; see docs/hosted-sessions.md.\n' "$name" "$email" >&2
+}
+
 configure_git() {
-    git config --local user.name Azathothas
-    git config --local user.email ajamx101@gmail.com
+    name=Azathothas
+    email=ajamx101@gmail.com
+    if [ -n "${DEVIN_DIR:-}${DEVIN_PROJECT_DIR:-}" ]; then
+        check_hosted_identity
+        return
+    fi
+    git config --local user.name "$name"
+    git config --local user.email "$email"
     # The signing key of a cloud session belongs to another identity.
     git config --local commit.gpgsign false
     # Install the commit and push checks.
