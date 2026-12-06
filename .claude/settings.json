@@ -66,7 +66,6 @@
   },
   "sessionUrl": false,
   "env": {
-    "CARGO_BUILD_JOBS": "4",
     "GIT_AUTHOR_NAME": "Azathothas",
     "GIT_AUTHOR_EMAIL": "ajamx101@gmail.com",
     "GIT_COMMITTER_NAME": "Azathothas",

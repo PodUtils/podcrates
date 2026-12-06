@@ -9176,3 +9176,66 @@ gh api 'repos/PodUtils/podcrates/actions/runs?branch=main&per_page=5' --jq '.wor
 
 The block of GitHub #299 (the owner's local agent), or the setting of
 Actions of the repository (the owner).
+
+# T-2981: Hosted session setup and build limits
+
+**Source:** the owner: extend the hosted session setup to the cloud VM, and set the job count from the CPU count.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The hosted VM needs the same setup and checks as the other hosts. A
+fixed Cargo job count does not account for the CPU count or memory.
+
+## Premise
+
+The hosted VM has sibling clones next to the checkout. Its default
+Python lacks `tomllib`. Both detached watchers survive the start shell.
+Sleep and wake were not tested on the live VM.
+
+The check with the host tools reported a peak process RSS of
+1,815,492 KiB. Allow 3 GiB per build job for that peak and concurrent
+work within the job. This is a budget, not a memory guarantee.
+
+## Approach
+
+Start with the shared script. On wake, start only missing watchers.
+Find source clones in the parent directory when the check names them.
+Report tool and check availability without installing tools. Reuse Zig
+when it is installed outside PATH. Limit jobs by CPUs and memory unless
+the shell sets a job count. Document a dependency-only blueprint.
+
+## Prove
+
+```sh
+python3 -IB scripts/agent/session_start_test.py
+python3 -IB scripts/agent/hosted_tools_test.py
+sh scripts/cloud-ready.sh
+sh scripts/agent/check.sh
+```
+
+## Done
+
+2026-12-06, working tree: four tests in
+`scripts/agent/session_start_test.py` and two tests in
+`scripts/agent/hosted_tools_test.py` pass. Setup reports Zig 0.16.0.
+`sh scripts/cloud-ready.sh` reports eight jobs and the installed musl
+target with Python 3.12 on PATH. The watcher PIDs stay the same across
+two calls to the start script. The host's systemd 249 fails unit
+verification. The same test binary reports 13 passed with systemd 255
+in a clean Ubuntu 24.04 container. The blueprint is not applied.
+
+`scripts/cloud-ready.sh` reports the verifier version and warns below
+255. The hosted-session guide gives the container procedure and the
+supported base images. It records that the `/dev/shm` canary disappeared
+without a reboot and that the cause is unknown.
+
+On Ubuntu 22.04, installing QEMU 6.2 exposes four failures in the
+`pod-guest` tests. Three need the newer QMP commands. The VNC refusal
+test reads the emulator at a fixed path and expects no VNC support.
+All four pass with the pinned QEMU 11.1.3 on PATH and at the fixed path
+in a private mount namespace. The installed package stays intact.

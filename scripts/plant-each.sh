@@ -49,8 +49,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 [ -d "$dir" ] || { echo "plant-each: $dir is missing" >&2; exit 71; }
-: "${CARGO_BUILD_JOBS:=4}"
-export CARGO_BUILD_JOBS
+. ./scripts/cloud-env.sh
 CARGO_TARGET_DIR=$root/target/plant-build
 export CARGO_TARGET_DIR
 

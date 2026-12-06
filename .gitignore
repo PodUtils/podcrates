@@ -12,3 +12,5 @@ __pycache__/
 # machine. .claude/settings.json is shared and committed.
 /.claude/worktrees/
 /.claude/settings.local.json
+/.devin/config.local.json
+/.devin/mcp_config.local.json

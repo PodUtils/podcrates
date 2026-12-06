@@ -27,7 +27,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: never
-  CARGO_BUILD_JOBS: "4"
 
 jobs:
   live:
@@ -37,6 +36,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set Cargo jobs
+        run: |
+          . ./scripts/cloud-env.sh
+          echo "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS" >> "$GITHUB_ENV"
       - name: Toolchain
         run: sh scripts/retry.sh rustup toolchain install
       - name: build the tests

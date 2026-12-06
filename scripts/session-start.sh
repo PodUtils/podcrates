@@ -6,8 +6,9 @@
 # (.claude/session-start.sh) runs it; another harness or a person runs it
 # from the checkout:
 #
-#   sh scripts/session-start.sh [--no-watchers]
+#   sh scripts/session-start.sh [--no-watchers | --watchers-only]
 #   sh scripts/session-start.sh --run-watcher watch|runs
+#   sh scripts/session-start.sh --hook < EVENT.json
 #
 # It changes no global setting. It drops no commit: an existing main is
 # checked out as it is and only fast-forwarded to origin/main; a new main
@@ -26,12 +27,22 @@
 # PODCRATES_NO_WATCHERS=1 skips them on each host; 0 starts them on each
 # host.
 set -u
-usage="usage: sh scripts/session-start.sh [--no-watchers | --run-watcher watch|runs]"
+usage="usage: sh scripts/session-start.sh [--no-watchers | --watchers-only | --run-watcher watch|runs | --hook]"
 watchers=${PODCRATES_NO_WATCHERS:-auto}
+watchers_only=0
 run=
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --no-watchers) watchers=1 ;;
+        --watchers-only) watchers_only=1 ;;
+        --hook)
+            source=$(python3 -I -c 'import json, sys; print(json.load(sys.stdin)["source"])') || exit 1
+            case "$source" in
+                startup) ;;
+                resume) watchers_only=1 ;;
+                *) echo "session-start: expected hook source startup or resume" >&2; exit 64 ;;
+            esac
+            ;;
         -h | --help) awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//' && exit 0 ;;
         --run-watcher)
             case "${2:-}" in
@@ -109,20 +120,18 @@ running() {
     return 1
 }
 
-git config --local user.name Azathothas
-git config --local user.email ajamx101@gmail.com
-# The signing key of a cloud session belongs to another identity, so a
-# signature of this identity never shows as verified on GitHub. Off, the
-# stop hook of the session does not ask each turn to change the identity.
-git config --local commit.gpgsign false
-# The commit-msg hook refuses agent attribution lines (AGENTS.md, section 3)
-# in each harness; the pre-push hook refuses a tree that check.sh did not
-# pass (section 11).
-git config --local core.hooksPath .githooks
-# The merge of the branch of an agent merges the rows of TODO/INDEX.md and
-# derives the counts again (.gitattributes, scripts/agent/merge_todo.py).
-git config --local merge.podcrates-todo.name "the rows and the counts of the record"
-git config --local merge.podcrates-todo.driver "python3 -I scripts/agent/merge_todo.py %O %A %B %P"
+configure_git() {
+    git config --local user.name Azathothas
+    git config --local user.email ajamx101@gmail.com
+    # The signing key of a cloud session belongs to another identity.
+    git config --local commit.gpgsign false
+    # Install the commit and push checks.
+    git config --local core.hooksPath .githooks
+    # Merge the record rows and derive the counts.
+    git config --local merge.podcrates-todo.name "the rows and the counts of the record"
+    git config --local merge.podcrates-todo.driver "python3 -I scripts/agent/merge_todo.py %O %A %B %P"
+}
+[ "$watchers_only" = 1 ] || configure_git
 
 git_dir=$(cd "$(git rev-parse --git-dir)" && pwd -P)
 common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
@@ -169,30 +178,32 @@ fi
 # No prompt for credentials and a limit of time: a host with no network or
 # no access to origin still starts. The explicit refspec also updates
 # origin/main in a clone of another single branch.
-upstream=refs/remotes/origin/main
-GIT_TERMINAL_PROMPT=0 bounded 60 git fetch -q origin "+refs/heads/main:$upstream" < /dev/null 2> /dev/null ||
-    echo "session-start: git fetch of origin main failed; main stays as it is" >&2
-cur=$(git symbolic-ref --short -q HEAD)
-if [ "$cur" != main ]; then
-    if [ -n "$(git status --porcelain 2> /dev/null)" ]; then
-        echo "session-start: the tree has changes on ${cur:-a detached HEAD}; it stays there" >&2
-    elif git rev-parse -q --verify "$upstream" > /dev/null &&
-        ! git merge-base --is-ancestor HEAD "$upstream" 2> /dev/null; then
-        echo "session-start: ${cur:-a detached HEAD} has commits that origin/main does not have; it stays there" >&2
-    elif git rev-parse -q --verify refs/heads/main > /dev/null; then
-        git checkout -q main 2> /dev/null || echo "session-start: main could not be checked out" >&2
-    elif git rev-parse -q --verify "$upstream" > /dev/null; then
-        git checkout -q -b main --track origin/main 2> /dev/null ||
-            echo "session-start: main could not be made from origin/main" >&2
+update_main() {
+    upstream=refs/remotes/origin/main
+    GIT_TERMINAL_PROMPT=0 bounded 60 git fetch -q origin "+refs/heads/main:$upstream" < /dev/null 2> /dev/null ||
+        echo "session-start: git fetch of origin main failed; main stays as it is" >&2
+    cur=$(git symbolic-ref --short -q HEAD)
+    if [ "$cur" != main ]; then
+        if [ -n "$(git status --porcelain 2> /dev/null)" ]; then
+            echo "session-start: the tree has changes on ${cur:-a detached HEAD}; it stays there" >&2
+        elif git rev-parse -q --verify "$upstream" > /dev/null &&
+            ! git merge-base --is-ancestor HEAD "$upstream" 2> /dev/null; then
+            echo "session-start: ${cur:-a detached HEAD} has commits that origin/main does not have; it stays there" >&2
+        elif git rev-parse -q --verify refs/heads/main > /dev/null; then
+            git checkout -q main 2> /dev/null || echo "session-start: main could not be checked out" >&2
+        elif git rev-parse -q --verify "$upstream" > /dev/null; then
+            git checkout -q -b main --track origin/main 2> /dev/null ||
+                echo "session-start: main could not be made from origin/main" >&2
+        fi
     fi
-fi
-# A main that is behind origin/main moves forward; a main with commits of
-# its own stays as it is, and the session merges by hand.
-if [ "$(git symbolic-ref --short -q HEAD)" = main ] &&
-    git rev-parse -q --verify "$upstream" > /dev/null; then
-    git merge -q --ff-only "$upstream" 2> /dev/null ||
-        echo "session-start: main and origin/main differ; nothing was moved" >&2
-fi
+    # A main that is behind origin/main moves forward.
+    if [ "$(git symbolic-ref --short -q HEAD)" = main ] &&
+        git rev-parse -q --verify "$upstream" > /dev/null; then
+        git merge -q --ff-only "$upstream" 2> /dev/null ||
+            echo "session-start: main and origin/main differ; nothing was moved" >&2
+    fi
+}
+[ "$watchers_only" = 1 ] || update_main
 
 # The logs and the state of the watchers are for this user alone.
 umask 077
@@ -240,6 +251,10 @@ start() {
     return 1
 }
 
+if [ "$watchers_only" = 1 ] && running watch.py podcrates --state .work/agent &&
+    running runs.py --repo PodUtils/podcrates; then
+    exit 0
+fi
 if ! bounded 60 python3 -I scripts/agent/watch.py --self-test > .work/watchers-self-test.log 2>&1 < /dev/null ||
     ! bounded 60 python3 -I scripts/agent/runs.py --self-test >> .work/watchers-self-test.log 2>&1 < /dev/null; then
     echo "session-start: a watcher failed its self-test (.work/watchers-self-test.log); no watcher was started" >&2
@@ -260,6 +275,7 @@ else
     # shellcheck disable=SC2046
     start $(watcher_args runs) || status=1
 fi
+[ "$watchers_only" = 0 ] || exit "$status"
 # The host: the free disk (a full check needs 22 GB, AGENTS.md, section 7)
 # and the tools of the static builds.
 free=$(df -Pk . 2> /dev/null | awk 'NR == 2 { print int($4 / 1048576) }')
@@ -268,5 +284,8 @@ if [ -n "$free" ] && [ "$free" -lt 25 ]; then
 fi
 (. ./scripts/cloud-env.sh && command -v cargo > /dev/null && command -v zig > /dev/null) ||
     echo "session-start: cargo or zig is missing; run sh scripts/cloud-setup.sh" >&2
+if [ -n "${DEVIN_PROJECT_DIR:-}${DEVIN_DIR:-}" ]; then
+    echo "session-start: after wake, use --watchers-only if the watchers did not restart"
+fi
 echo "session-start: read .work/watch.log and .work/runs.log after each step; load the toolchain in each shell with . ./scripts/cloud-env.sh; then read docs/HANDOFF.md"
 exit "$status"

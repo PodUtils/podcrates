@@ -1,0 +1,14 @@
+{
+  "SessionStart": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "sh \"${DEVIN_PROJECT_DIR:-.}/scripts/session-start.sh\" --hook",
+          "timeout": 240
+        }
+      ]
+    }
+  ]
+}

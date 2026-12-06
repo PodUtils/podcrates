@@ -4,12 +4,8 @@
 #   . ./scripts/cloud-env.sh
 #
 # It puts the tools of scripts/cloud-setup.sh on PATH ($HOME/.local/bin and
-# the bin of CARGO_HOME), and gives cargo the limits of AGENTS.md, section
-# 7, and docs/maintenance.md, "Rules of the work": 4 jobs (fewer on a
-# host with fewer CPUs), and no incremental data (it fills the disk while
-# agents build). A value that is
-# set already stays. The Claude Code hook (.claude/session-start.sh) loads
-# it for each shell command of the session through CLAUDE_ENV_FILE.
+# the bin of CARGO_HOME). It limits jobs by CPU and memory and turns off
+# incremental data by default. A value that is set already stays.
 # shellcheck shell=sh
 case ":$PATH:" in
     *":${CARGO_HOME:-$HOME/.cargo}/bin:"*) ;;
@@ -20,10 +16,38 @@ case ":$PATH:" in
     *) PATH=$HOME/.local/bin:$PATH ;;
 esac
 if [ -z "${CARGO_BUILD_JOBS:-}" ]; then
-    case "$(nproc 2> /dev/null)" in
-        1 | 2 | 3) CARGO_BUILD_JOBS=$(nproc) ;;
-        *) CARGO_BUILD_JOBS=4 ;;
-    esac
+    CARGO_BUILD_JOBS=$(
+        cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+        case "$cpus" in '' | *[!0-9]*) cpus=1 ;; esac
+        if [ -r /proc/meminfo ]; then
+            bytes=$(awk '/^MemAvailable:/ {printf "%.0f", $2 * 1024}' /proc/meminfo)
+        else
+            bytes=$(sysctl -n hw.memsize 2>/dev/null || :)
+        fi
+        if [ -r /proc/self/cgroup ]; then
+            group=$(awk -F: '$1 == "0" {print $3}' /proc/self/cgroup)
+        else
+            group=
+        fi
+        {
+            printf '%s\n' "$bytes"
+            while [ -n "$group" ] && [ "$group" != / ]; do
+                if [ -r "/sys/fs/cgroup$group/memory.max" ]; then
+                    head -n 1 "/sys/fs/cgroup$group/memory.max"
+                fi
+                group=${group%/*}
+            done
+            for limit in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes; do
+                if [ -r "$limit" ]; then head -n 1 "$limit"; fi
+            done
+        } | awk -v cpus="$cpus" '
+            /^[0-9]+$/ && (!mem || $1 < mem) { mem = $1 }
+            END {
+                jobs = int(mem / (3 * 1024^3))
+                if (jobs > cpus) jobs = cpus
+                print (jobs > 0 ? jobs : 1)
+            }'
+    )
 fi
 : "${CARGO_INCREMENTAL:=0}"
 export PATH CARGO_BUILD_JOBS CARGO_INCREMENTAL

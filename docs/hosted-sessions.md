@@ -17,6 +17,7 @@ same checks. Only the command that starts them changes:
 | --- | --- | --- | --- |
 | Claude Code, cloud or local | The hook `.claude/session-start.sh` | Started detached by the hook | Loaded by the hook (`CLAUDE_ENV_FILE`) |
 | Codex, cloud or local | `sh scripts/session-start.sh` | Started detached | `. ./scripts/cloud-env.sh` |
+| Devin Cloud | `SessionStart` hook when loaded; else `sh scripts/session-start.sh` | Started detached; use `--watchers-only` to restart missing watchers after wake | `. ./scripts/cloud-env.sh` |
 | Gemini / Antigravity Cloud | `.agents/environment.json` at the start of the VM, else `sh scripts/session-start.sh --no-watchers` | Two daemon tasks: `sh scripts/session-start.sh --run-watcher watch` and `--run-watcher runs` | `. ./scripts/cloud-env.sh` |
 | A local Linux or macOS shell | `sh scripts/session-start.sh` | Started detached | `. ./scripts/cloud-env.sh` |
 
@@ -37,10 +38,12 @@ cargo todo check
   `origin/main` does not have, stays where it is. A worktree keeps its
   branch and starts no watcher. It changes no global setting. The Claude
   Code hook `.claude/session-start.sh` runs it at each start of a session.
-  In Codex and in each other harness, run it by hand. Its flags (`--help`
+  In a harness that does not load a hook, run it by hand. Its flags (`--help`
   prints them):
   * `--no-watchers`: the start with no watcher. It prints the two
     commands of the daemon tasks.
+  * `--watchers-only`: start missing watchers without changing Git
+    settings, fetching refs, or changing branch.
   * `--run-watcher watch` or `--run-watcher runs`: one watcher in the
     foreground, with its lock and its log, for a daemon task of the
     harness. When the watcher runs already, it exits 0 at once. In a
@@ -59,10 +62,21 @@ cargo todo check
   `apt-get` alone):
   `check.sh` and `scripts/check-man.sh` then run their optional steps.
 * `scripts/cloud-env.sh` puts the tools on `PATH` and sets
-  `CARGO_BUILD_JOBS=4` (the number of CPUs on a host with fewer) and
-  `CARGO_INCREMENTAL=0`. Load it in each new
+  `CARGO_BUILD_JOBS` and `CARGO_INCREMENTAL=0`. The job limit is the
+  lower of the CPU count (`nproc` when available) and one job per 3 GiB
+  of available memory. It uses visible Linux memory limits and uses at
+  least one job. A value that is set already takes priority. Load it in each new
   shell. The Claude Code hook loads it for each shell command through
   `CLAUDE_ENV_FILE`. `scripts/agent/check.sh` loads it itself.
+* Run `sh scripts/cloud-ready.sh` to report tool versions and checks
+  that cannot run. The report does not install tools. Put Python 3.11 or
+  newer with `tomllib` first on `PATH` before the full check. If the
+  default is Python 3.10, select an installed newer version (for example,
+  `pyenv shell 3.12` if that version and the pyenv shell integration are
+  available). The workflow check also needs PyYAML in that Python or
+  in `/usr/bin/python3`. The unit tests use `systemd-analyze` when
+  available. Use a current systemd in a clean environment if the
+  host's system units or an older verifier cause errors.
 
 Then read `docs/HANDOFF.md`, `TODO/PROGRESS.md`, `docs/maintenance.md`,
 `docs/design.md` and `docs/decisions.md` (`AGENTS.md`, section 8).
@@ -85,6 +99,88 @@ The facts of each host:
 * Another harness: it reads `AGENTS.md` and runs no Claude Code hook. Run
   the start by hand, and load `scripts/cloud-env.sh` in each shell. Use
   the permissions of the session of that harness.
+
+### Devin Cloud
+
+The project hook in `.devin/hooks.v1.json` runs the shared start on
+`SessionStart`. A wake has source `resume`. On a wake, the hook runs
+only the watcher start. The shell does not get a `CLAUDE_ENV_FILE`.
+
+Cloud hooks run in the background and can come from a plugin. If the
+session does not load the project hook, run `sh scripts/session-start.sh`
+at the start. After wake, run `sh scripts/session-start.sh --watchers-only`
+if the watchers do not run.
+
+The host sleeps after five idle minutes by default. A new session boots
+from the environment snapshot, not from the files of this session.
+Keep setup in the environment blueprint. Keep work that must survive a
+new session in Git. After wake, check both watcher logs; do not assume a
+background process is still running.
+
+Do not use `/dev/shm` for files that must survive a turn. A session
+canary disappeared from this tmpfs without a VM reboot. Its copies in
+`/tmp` and the home directory remained. The cause is unknown. The
+checks that use the host's `/dev/shm` remove their own test files only.
+Use the home directory for work files between turns.
+
+Detached watchers can survive the shell that starts them on this host.
+Sleep and recovery are separate events. If the host stops detached
+watchers, use separate daemon tasks with
+`sh scripts/session-start.sh --run-watcher watch` and
+`sh scripts/session-start.sh --run-watcher runs`.
+
+The default Linux image is Ubuntu 22.04. Its systemd 249 verifier fails
+the `pod-unit` unit verification test. A clean Ubuntu 24.04 container
+with systemd 255 passed the same test. To check on a 22.04 host, put a
+wrapper for that container's `systemd-analyze` first on `PATH`.
+Pass the arguments unchanged. Mount only the test's temporary unit
+directory at the same path, read-only. Run the container without network
+access.
+
+Ubuntu 22.04 also installs QEMU 6.2, which cannot run the current
+medium-change and migration tests of `pod-guest`. Use the pinned QEMU
+from `scripts/ci/static-qemu.sh` first on `PATH` for those tests.
+The VNC refusal test uses `/usr/bin/qemu-system-x86_64` directly and
+expects no VNC support. For a full check, expose the pinned no-VNC
+binary at that path in a private mount namespace. Do not replace the
+system binary.
+
+The [base images](https://docs.devin.ai/onboard-devin/environment/base-images.md)
+are `ubuntu:24.04` and `ubuntu:26.04`. If the deployment enables base
+images, set `runs-on: ubuntu:24.04` at the top of the organization or
+enterprise blueprint, not in the repository blueprint. These minimal
+images do not include Rust or the C toolchain.
+
+For a repository environment blueprint, review this dependency-only
+example. The maintenance step runs from the repository root. The setup
+script installs the pinned Zig and cargo-zigbuild and the default musl
+target.
+
+```yaml
+initialize:
+  - name: Install build tools
+    run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends build-essential curl file binutils xz-utils python3-yaml
+maintenance:
+  - name: Install the static toolchain
+    run: sh scripts/cloud-setup.sh --dev-tools
+```
+
+### Sibling source checkouts
+
+If the host attaches sibling checkouts to the parent directory of this
+checkout, pass each repository name without a path:
+
+```sh
+python3 -I scripts/check-sources.py --clone PodUtils/podssh pod-e2e
+```
+
+The check uses the sibling directory with the repository name and checks
+its origin. Fetch its refs first to check the latest source. For a clone
+at a different path, use `--clone PodUtils/podssh=DIR`. Sources not named
+by `--clone` use the read-only mirror. Keep adoption trials in their own
+scratch directories; do not patch the attached checkouts.
 
 ### Gemini / Antigravity Cloud
 
@@ -227,8 +323,8 @@ Each brief carries these items:
    another worker can replace it before the `worktree add`.
 4. Cargo: run each cargo command under the lock of the session
    (`flock -o SCRATCH/cargo.lock cargo ...`; `-o`: a process that a
-   failed test leaves does not hold the lock), with `CARGO_BUILD_JOBS=4` and
-   `CARGO_INCREMENTAL=0`. Build only the crates of the task (`-p CRATE`).
+   failed test leaves does not hold the lock). Load
+   `. ./scripts/cloud-env.sh`. Build only the crates of the task (`-p CRATE`).
    Build in a `CARGO_TARGET_DIR` of the worker in the scratchpad when
    `df -h /` shows room for it (a debug target of a few crates takes some
    GB; of the workspace, more than 20 GB). Else use the shared target of
@@ -294,8 +390,8 @@ Each brief carries these items:
 
 ## Disk and memory
 
-* A build can use all the memory of the machine: one cargo build at a
-  time, with `CARGO_BUILD_JOBS=4`, also with workers.
+* A build can use all the memory of the machine. Load
+  `. ./scripts/cloud-env.sh`. Run one Cargo build at a time, also with workers.
 * Read `df -h /` before each large build. A full check needs 22 GB free;
   `scripts/session-start.sh` says when the disk has less than 25 GB.
   Remove `target/debug` when a build fails with "No space left on

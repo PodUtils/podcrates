@@ -129,7 +129,8 @@ the watchers and their logs, and the roles of the lead and its workers.
     cargo-zigbuild. It links `cargo`, `rustc` and `rustup` into
     `$HOME/.local/bin` for a new shell.
   * `cloud-env.sh`: load it in each shell (`. ./scripts/cloud-env.sh`):
-    the tools on `PATH`, `CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`.
+    the tools on `PATH`, a CPU and memory limit for `CARGO_BUILD_JOBS`,
+    and `CARGO_INCREMENTAL=0`.
   * `qa-bundle.sh BINARY OUTPUT_DIR`: the bundle of a blind QA pass: the
     binary, its manual, the licence and `SHA256SUMS`
     (`docs/hosted-sessions.md`, "Blind QA").

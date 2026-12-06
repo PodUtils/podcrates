@@ -172,10 +172,10 @@ in `vendor/` keeps its own licence.
 
 ## 7. Safety
 
-* Builds can use all the memory of the machine. Set
-  `CARGO_BUILD_JOBS=4` (`.claude/settings.json` sets it for Claude Code;
-  `. ./scripts/cloud-env.sh` sets it in the shell of another harness). Run
-  one cargo build at a time, also with subagents.
+* Builds can use all the memory of the machine. Load
+  `. ./scripts/cloud-env.sh` to set `CARGO_BUILD_JOBS` from CPU and
+  memory. An explicit value takes priority. Run one Cargo build at a
+  time, also with subagents.
 * The disk is limited. `target/` grows past 20 GB: remove `target/debug`
   when a build fails with "No space left on device". Remove the scratch
   copies of the consumers after an adoption trial.
@@ -192,9 +192,11 @@ in `vendor/` keeps its own licence.
 
 `scripts/session-start.sh` prepares each session: the identity, the hooks
 path, the merge driver of the record, the branch `main` and the two
-watchers of step 5. The Claude Code hook `.claude/session-start.sh` runs
-it. In another harness, or when the hook did not run, run
-`sh scripts/session-start.sh` from the checkout, then
+watchers of step 5. The hooks in `.claude/session-start.sh` and
+`.devin/hooks.v1.json` run it. When the hook did not run, run
+`sh scripts/session-start.sh` from the checkout. After a cloud wake,
+run `sh scripts/session-start.sh --watchers-only` if the watchers did
+not restart. Run `sh scripts/cloud-ready.sh` to check the tools. Run
 `sh scripts/cloud-setup.sh` on a new host and `. ./scripts/cloud-env.sh`
 in each shell. In a worktree, the start sets the identity, the hooks path
 and the merge driver only: the lead checkout runs the watchers.

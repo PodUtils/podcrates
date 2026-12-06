@@ -2,7 +2,7 @@
 """Compare the imported files of each crate with the default branch of their
 repository (docs/design.md, section 9: drift).
 
-  python3 -I scripts/check-sources.py [--clone REPO=DIR]... [--plant-change] [CRATE...]
+  python3 -I scripts/check-sources.py [--clone OWNER/REPO[=DIR]]... [--plant-change] [CRATE...]
   python3 -I scripts/check-sources.py record --clone DIR --repo OWNER/REPO --commit SHA
           --crate CRATE --map SRC=DST [--map SRC=DST]... [--skip PATH]... DIR...
 
@@ -51,6 +51,7 @@ import argparse
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import urllib.error
@@ -357,6 +358,23 @@ def record(args) -> int:
     return 0
 
 
+def sibling_clone(repo: str, root: Path) -> Path:
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        raise Unreadable("use OWNER/REPO or OWNER/REPO=DIR with --clone")
+    name = repo.split("/")[1]
+    path = root.parent / name
+    if name not in (".", "..") and (path / ".git").exists():
+        origin = Clone(str(path)).git("remote", "get-url", "origin").strip()
+        match = re.fullmatch(
+            r"(?:https://(?:git-manager\.devin\.ai/proxy/)?github\.com/"
+            r"|ssh://(?:git@)?github\.com/|git@github\.com:)([^/]+/[^/]+)/?",
+            origin, re.IGNORECASE,
+        )
+        if match and match[1].removesuffix(".git").casefold() == repo.casefold():
+            return path
+    raise Unreadable(f"no sibling clone of {repo} at {path}; use --clone {repo}=DIR")
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["record"]:
         p = argparse.ArgumentParser(prog="check-sources.py record")
@@ -373,11 +391,18 @@ def main(argv: list[str]) -> int:
             print(f"check-sources: {e}", file=sys.stderr)
             return 2
     p = argparse.ArgumentParser(prog="check-sources.py")
-    p.add_argument("--clone", action="append", default=[], help="REPO=DIR")
+    p.add_argument("--clone", action="append", default=[], help="OWNER/REPO[=DIR]")
     p.add_argument("--plant-change", action="store_true")
     p.add_argument("crates", nargs="*")
     args = p.parse_args(argv)
-    clones = dict(c.split("=", 1) for c in args.clone)
+    clones = {}
+    try:
+        for option in args.clone:
+            repo, sep, path = option.partition("=")
+            clones[repo] = path if sep else str(sibling_clone(repo, ROOT))
+    except Unreadable as e:
+        print(f"check-sources: {e}", file=sys.stderr)
+        return 2
     return check(args.crates, clones, args.plant_change)
 
 

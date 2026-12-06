@@ -41,6 +41,10 @@ cd "$(dirname "$0")/../.." || exit 1
 # already stays.
 # shellcheck source=scripts/cloud-env.sh
 . ./scripts/cloud-env.sh
+if ! python3 -IB -c 'import tomllib' > /dev/null 2>&1; then
+    echo "check: put Python 3.11 or newer with tomllib first on PATH" >&2
+    exit 1
+fi
 # check-workflows.py needs PyYAML: the python3 of the system has it on
 # some hosts where the python3 of PATH does not.
 yaml_py=python3
@@ -99,7 +103,11 @@ echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/siz
     sh .githooks/commit-msg --self-test &&
     { ! git rev-parse -q --verify origin/main > /dev/null || sh .githooks/commit-msg --range origin/main..HEAD; } &&
     sh -n scripts/session-start.sh && sh -n .claude/session-start.sh && sh -n scripts/cloud-env.sh &&
-    sh -n scripts/cloud-setup.sh && python3 -I -m json.tool .agents/environment.json > /dev/null &&
+    sh -n scripts/cloud-setup.sh && sh -n scripts/cloud-ready.sh &&
+    python3 -I -m json.tool .agents/environment.json > /dev/null &&
+    python3 -I -m json.tool .devin/hooks.v1.json > /dev/null &&
+    python3 -I scripts/agent/session_start_test.py &&
+    python3 -IB scripts/agent/hosted_tools_test.py &&
     { sh scripts/session-start.sh --bad-flag 2> /dev/null; [ "$?" -eq 64 ]; } &&
     sh -n scripts/qa-bundle.sh && sh -n .githooks/pre-push && sh scripts/test-machine.sh --self-test &&
     python3 -I scripts/codegraph.py dups && python3 -I scripts/codegraph.py --self-test &&
@@ -111,7 +119,7 @@ python3 -I scripts/codegraph.py new --base origin/main 2>&1 | grep -v "^codegrap
 if command -v shellcheck > /dev/null 2>&1; then
     shellcheck -x --shell=sh scripts/install/core.sh scripts/install/core-net.sh scripts/install/podlab.sh \
         scripts/install/test.sh scripts/install/test-cases.sh scripts/session-start.sh scripts/cloud-setup.sh \
-        scripts/cloud-env.sh scripts/agent/check.sh .claude/session-start.sh scripts/test-machine.sh scripts/test-machine-test.sh > "$log/shellcheck.log" 2>&1; sc=$?
+        scripts/cloud-env.sh scripts/cloud-ready.sh scripts/agent/check.sh .claude/session-start.sh scripts/test-machine.sh scripts/test-machine-test.sh > "$log/shellcheck.log" 2>&1; sc=$?
     echo "shellcheck $sc"; [ "$sc" -eq 0 ] || { rc=1; head -20 "$log/shellcheck.log"; }
 fi
 if [ -f examples/static-probe/Cargo.toml ] && command -v zig > /dev/null 2>&1; then

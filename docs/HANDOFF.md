@@ -9,9 +9,12 @@ is done. Git and the record keep finished work.
 
 ## The first steps of the next session
 
-1. Start (`docs/hosted-sessions.md`, "Start"). The Claude Code hook runs
-   `scripts/session-start.sh`; in another harness, run it by hand, then
-   `sh scripts/cloud-setup.sh` on a new host and `. ./scripts/cloud-env.sh`
+1. Start (`docs/hosted-sessions.md`, "Start"). The hooks in `.claude/`
+   and `.devin/` run `scripts/session-start.sh`. If no hook runs, run
+   `sh scripts/session-start.sh` by hand. After a cloud wake, use
+   `--watchers-only` if the watchers did not restart.
+   Run `sh scripts/cloud-ready.sh` to check the tools. On a new host run
+   `sh scripts/cloud-setup.sh`. Load `. ./scripts/cloud-env.sh`
    in each shell. Read `.work/watch.log` and `.work/runs.log` after each
    step. Give the work to workers by the role table and the brief of
    `docs/hosted-sessions.md`, "Lead and workers". Work until each task is

@@ -31,7 +31,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: never
-  CARGO_BUILD_JOBS: "4"
   XRAY_RELEASE: "v26.10.21"
   XRAY_SHA256: "0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978"
 
@@ -43,6 +42,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set Cargo jobs
+        run: |
+          . ./scripts/cloud-env.sh
+          echo "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS" >> "$GITHUB_ENV"
       - name: Toolchain
         run: sh scripts/retry.sh rustup toolchain install
       - name: Xray-core of the pinned release

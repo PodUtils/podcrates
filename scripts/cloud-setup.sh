@@ -54,6 +54,7 @@ RUSTUP_VERSION=${RUSTUP_VERSION:-1.29.3}
 tools=${PODCRATES_TOOLS:-$HOME/.local/podcrates}
 cargo_bin=${CARGO_HOME:-$HOME/.cargo}/bin
 mkdir -p "$HOME/.local/bin" "$tools"
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH=$HOME/.local/bin:$PATH && export PATH ;; esac
 # Two setups at the same time install each tool once.
 if command -v flock > /dev/null 2>&1; then
     exec 9> "$tools/setup.lock"
@@ -110,11 +111,13 @@ fi
 bounded 600 rustup target add "$@" < /dev/null
 
 if ! command -v zig > /dev/null 2>&1; then
-    mkdir -p "$tools"
-    sh "$here/fetch-zig.sh" "$ZIG_VERSION" "$ZIG_SHA256" "$tools/zig.tar.xz"
-    tar -xJf "$tools/zig.tar.xz" -C "$tools"
-    rm -f "$tools/zig.tar.xz"
-    ln -sf "$tools/zig-$ZIG_ARCH-linux-$ZIG_VERSION/zig" "$HOME/.local/bin/zig"
+    zig=$tools/zig-$ZIG_ARCH-linux-$ZIG_VERSION/zig
+    if [ ! -x "$zig" ]; then
+        sh "$here/fetch-zig.sh" "$ZIG_VERSION" "$ZIG_SHA256" "$tools/zig.tar.xz"
+        tar -xJf "$tools/zig.tar.xz" -C "$tools"
+        rm -f "$tools/zig.tar.xz"
+    fi
+    ln -sf "$zig" "$HOME/.local/bin/zig"
 fi
 # `cargo zigbuild --version` is refused as an argument of the build; the
 # binary itself prints its version.
