@@ -222,8 +222,14 @@ PODVM_MACHINE_KERNEL="$assets/native-x86_64-bzImage" PODVM_MACHINE_ACCEL=kvm \
 With podvm beta.43, the default podos guest kernel provides shared 9p
 mounts. The explicit native kernel gives copies instead. The image needs
 PyYAML, the musl Rust target and guest mount preparation for the full
-check. Even after this setup, the systemd verifier did not pass. Use
-the pinned host tools and the host check above for the push gate.
+check. Even after this setup, the systemd verifier did not pass. See
+[COORD-167](https://github.com/PodUtils/podcrates/issues/301) for the mounts
+and [COORD-168](https://github.com/PodUtils/podcrates/issues/302) for the image.
+Use the pinned host tools and the host check above for the push gate.
+
+The proposed one-command check is `podvm box -- sh scripts/agent/check.sh`
+([COORD-169](https://github.com/PodUtils/podcrates/issues/303)).
+This command is not available in the pinned podvm release.
 
 ### Sibling source checkouts
 

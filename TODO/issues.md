@@ -285,6 +285,14 @@ kinds and the rules.
 | #297 | coord | COORD-166: v0.89.0: hybrid post-quantum TLS, the deny list in pod-core, podos releases in pod-release, the asks of podnet, podssh and podvm (to all) | open (the hand-off of `v0.89.0` at `8d47a4c`; it closes when each consumer names the tag, call C780) | |
 | #298 | request | [gh action] requested | closed (the block ran; `ci` and `plants` red at `01d026c0`, T-2761) | T-2411, T-2761 |
 | #299 | request | [gh action] requested | open | T-2411 |
+| #300 | request | [gh action] requested | open | T-2411 |
+| #301 | coord | COORD-167: podvm machine tier ignores built-in 9p of the podos native kernel (to podvm) | open | T-2982 |
+| #302 | coord | COORD-168: make agent-box ready for the full checks of PodUtils repositories (to podos) | open | T-2982 |
+| #303 | coord | COORD-169: podvm box: one command that makes another machine on any host, with no configuration (to podvm) | open | T-2982 |
+| #304 | coord | COORD-170: podvm doctor --json: the rungs of this host, why each fails, and the rung that a run selects (to podvm) | open | T-2982 |
+| #305 | coord | COORD-171: a repository file for podvm box: image, siblings, caches and setup, so a run needs no flags (to podvm) | open | T-2982 |
+| #306 | coord | COORD-172: a dev profile of agent-box with every tool of the PodUtils checks (to podos) | open | T-2982 |
+| #307 | coord | COORD-173: one digest for a kernel and image set, a latest index, and built-in 9p and virtiofs (to podos) | open | T-2982 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

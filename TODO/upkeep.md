@@ -9278,9 +9278,15 @@ verification still reported a cycle through `tmp.mount` and
 ## Approach
 
 Use the native recipe in `docs/hosted-sessions.md` to check the share
-mode. Ask podvm to account for built-in 9p. Ask podos to make the image
-ready for the repository checks. Use the pinned host tools until the
-guest check passes.
+mode. COORD-167 (#301) asks podvm to account for built-in 9p.
+COORD-168 (#302) asks podos to make the image ready for the repository
+checks. Use the pinned host tools until the guest check passes.
+
+For a one-command check, COORD-169 (#303) asks for `podvm box`,
+COORD-170 (#304) asks for host diagnostics, and COORD-171 (#305) asks
+for repository defaults. COORD-172 (#306) asks for an agent-box
+development profile. COORD-173 (#307) asks for one digest for the
+kernel and image set and for built-in 9p and virtiofs.
 
 ## Prove
 
