@@ -105,11 +105,19 @@ fn chown_alone_of_the_caps_lets_chown_and_refuses_mknod() {
         // the userns test of the rung covers another caller.
         return;
     }
+    let map = |name: &str| std::fs::read_to_string(format!("/proc/self/{name}")).unwrap();
+    if !crate::ns_user::holds_ids((1234, 1234), &map("uid_map"), &map("gid_map"), "allow") {
+        pod_testkit::host::skip_line("the user namespace of this process maps no id 1234, so no chown to it passes");
+        return;
+    }
     let d = dir("caps-chown");
+    // The node is `c 4 1`, not `c 1 3`: an Incus host makes `/dev/null`
+    // and the other usual nodes for each mknod of the container, with no
+    // check of CAP_MKNOD.
     let (file, node, err) = (d.join("f"), d.join("node"), d.join("err.txt"));
     std::fs::write(&file, "x").unwrap();
     let script = format!(
-        "chown 1234:1234 {f} || exit 3; mknod {n} c 1 3 2> {e} && exit 4; exit 0",
+        "chown 1234:1234 {f} || exit 3; mknod {n} c 4 1 2> {e} && exit 4; exit 0",
         f = file.display(),
         n = node.display(),
         e = err.display()

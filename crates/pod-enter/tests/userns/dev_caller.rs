@@ -44,7 +44,7 @@ fn names_in(dir: &Path) -> Vec<String> {
 /// The directory of the caller holds no new entry after a run, and after
 /// a volume under it; each missing device has its line.
 pub fn a_dev_of_the_caller(root: &Path) {
-    let initial = pod_hostprobe::userns::is_initial_map(&fs::read_to_string("/proc/self/uid_map").unwrap());
+    let initial = pod_testkit::host::initial_userns();
     assert!(nobody::is_root() && !initial, "the test must run as uid 0 of a user namespace");
     let lit = |p: &Path| sys::CBuf::new(p.to_str().unwrap()).unwrap();
     let mine = root.join(MINE);

@@ -54,31 +54,39 @@ pub fn again_as_root_of_a_range(args: &[&str], env: &[(&str, &str)]) -> Result<i
     os(unsafe { libc::pipe2(ask.as_mut_ptr(), libc::O_CLOEXEC) }).map_err(|e| e.to_string())?;
     os(unsafe { libc::pipe2(go.as_mut_ptr(), libc::O_CLOEXEC) }).map_err(|e| e.to_string())?;
     let (ask_w, go_r) = (ask[1], go[0]);
+    let (ask_r, go_w) = (ask[0], go[1]);
     // SAFETY: the closure runs in the child between the fork and the exec,
     // and makes only calls of the C library with no allocation.
-    unsafe { command.pre_exec(move || ranged(ask_w, go_r)) };
-    let (ask_r, go_w) = (ask[0], go[1]);
+    unsafe { command.pre_exec(move || ranged(ask_w, go_r, [ask_r, go_w])) };
     let writer = std::thread::spawn(move || write_range_maps(ask_r, go_w));
     let child = command.spawn();
     unsafe {
         libc::close(ask_w);
         libc::close(go_r);
     }
-    let _ = writer.join();
-    let status = child.and_then(|mut c| c.wait()).map_err(|e| format!("this test binary in a range: {e}"))?;
+    let wrote = writer.join().unwrap_or_else(|_| Err("the writer of the maps panicked".to_string()));
+    let status = child.and_then(|mut c| c.wait()).map_err(|e| match &wrote {
+        Err(why) => format!("this test binary in a range: {why}"),
+        Ok(()) => format!("this test binary in a range: {e}"),
+    })?;
     Ok(status.code().unwrap_or(128))
 }
 
 /// In this process: the pid that the child sends on `ask`, its two maps,
-/// then one byte on `go`. Each descriptor closes here.
-fn write_range_maps(ask: i32, go: i32) {
+/// then one byte on `go`. Each descriptor closes here. `Err` names a map
+/// that the kernel refused.
+fn write_range_maps(ask: i32, go: i32) -> Result<(), String> {
     let mut pid = [0u8; 4];
     let got = unsafe { libc::read(ask, pid.as_mut_ptr().cast(), 4) };
+    let mut wrote = Ok(());
     if got == 4 {
         let pid = i32::from_ne_bytes(pid);
         let line = format!("0 {RANGE_START} {RANGE_COUNT}");
-        let wrote = ["uid_map", "gid_map"].iter().all(|m| std::fs::write(format!("/proc/{pid}/{m}"), &line).is_ok());
-        if wrote {
+        wrote = ["uid_map", "gid_map"].iter().try_for_each(|m| {
+            std::fs::write(format!("/proc/{pid}/{m}"), &line)
+                .map_err(|e| format!("the kernel refuses the {m} {line:?} of the child: {e}"))
+        });
+        if wrote.is_ok() {
             unsafe { libc::write(go, [1u8].as_ptr().cast(), 1) };
         }
     }
@@ -86,17 +94,28 @@ fn write_range_maps(ask: i32, go: i32) {
         libc::close(ask);
         libc::close(go);
     }
+    wrote
 }
 
 /// The child of [`again_as_root_of_a_range`]: the user namespace, the ask
 /// for its maps, the ids 0, then the mount and PID namespaces and a fork.
-fn ranged(ask: i32, go: i32) -> std::io::Result<()> {
+/// The child first closes `parent`, the ends of the parent: else its own
+/// copy of the write end of `go` keeps the read from an end of file when
+/// the parent cannot write the maps (a namespace that maps no id of the
+/// range, as in an Incus container).
+fn ranged(ask: i32, go: i32, parent: [i32; 2]) -> std::io::Result<()> {
+    unsafe {
+        libc::close(parent[0]);
+        libc::close(parent[1]);
+    }
     os(unsafe { libc::unshare(libc::CLONE_NEWUSER) })?;
     let pid = unsafe { libc::getpid() }.to_ne_bytes();
     os(unsafe { libc::write(ask, pid.as_ptr().cast(), 4) })?;
     let mut b = 0u8;
     if unsafe { libc::read(go, (&mut b as *mut u8).cast(), 1) } != 1 {
-        return Err(std::io::Error::other("the maps of the range were not written"));
+        // No allocation after the fork: `again_as_root_of_a_range` names
+        // the cause from the writer.
+        return Err(std::io::Error::from_raw_os_error(libc::EPERM));
     }
     os(unsafe { libc::setresgid(0, 0, 0) })?;
     os(unsafe { libc::setresuid(0, 0, 0) })?;

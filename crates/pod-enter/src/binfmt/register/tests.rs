@@ -59,8 +59,7 @@ fn the_initial_user_namespace_is_refused() {
     let a = by_name("s390x").unwrap();
     let e = register(a, Path::new("/q"), "pod-enter-test-", false).unwrap_err();
     assert!(e.contains("made no user namespace"), "{e}");
-    let map = std::fs::read_to_string("/proc/self/uid_map").unwrap();
-    if pod_hostprobe::userns::is_initial_map(&map) {
+    if pod_testkit::host::initial_userns() {
         let e = register(a, Path::new("/q"), "pod-enter-test-", true).unwrap_err();
         assert!(e.contains("initial user namespace"), "{e}");
     } else {

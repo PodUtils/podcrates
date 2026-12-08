@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1441 entries: 227 open, 36 partial, 8 blocked, 1170 done.
+`TODO/INDEX.md` holds 1444 entries: 227 open, 36 partial, 8 blocked, 1173 done.
 
 ## State
 
@@ -84,8 +84,7 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First T-2997 (three tests that fail as root in an Incus container, the
-host class of podvm). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
+First the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3104, T-3111, T-3113, T-3112. Beside it: T-3315 and T-3316 (the
@@ -93,7 +92,8 @@ findings of the relay facts); then T-3004, T-3006, T-3017, T-1391 (the
 static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3001, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-08:
 T-3063, T-3068, T-3051, T-3064, T-3067; the podnet asks
-T-3053, T-3054, T-3055, T-3056; then T-2991 (a quic test that failed once).
+T-3053, T-3054, T-3055, T-3056; then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
+container that maps a range of ids).
 
 The asks of the triage of 2026-12-03 and later, in this order:
 the P3 asks T-2048 and

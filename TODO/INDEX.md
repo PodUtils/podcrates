@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1441 entries: 227 open, 36 partial, 8 blocked, 1170 done.**
+**1444 entries: 227 open, 36 partial, 8 blocked, 1173 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 13 | 13 | 0 | 323 | 349 |
-| P2 | 107 | 11 | 5 | 617 | 740 |
+| P1 | 12 | 13 | 0 | 325 | 350 |
+| P2 | 108 | 11 | 5 | 618 | 742 |
 | P3 | 107 | 12 | 3 | 228 | 350 |
-| **All** | 227 | 36 | 8 | 1170 | 1441 |
+| **All** | 227 | 36 | 8 | 1173 | 1444 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1407,7 +1407,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2991](relay.md) | P3 | S | M2 | defect | open | `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree |
 | [T-2992](roads.md) | P1 | S | M4 | defect | done | `pod_relay_core::token`: verify allows 5 minutes of clock skew, and `token::plain` gives the API of the operator's Worker (GitHub #312) |
 | [T-2996](upkeep.md) | P1 | S | M5 | defect | done | `pod-oci` `tests/manifest.rs` does not compile on macOS and Windows (nightly) |
-| [T-2997](podvm.md) | P1 | M | M6 | defect | open | In an unprivileged Incus container, three tests of `pod-confine` and `pod-enter` fail as root in a user namespace of a range |
+| [T-2997](podvm.md) | P1 | M | M6 | defect | done | In an unprivileged Incus container, three tests of `pod-confine` and `pod-enter` fail as root in a user namespace of a range |
 | [T-3000](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
 | [T-3001](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
@@ -1488,3 +1488,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3316](roads.md) | P2 | S | M4 | feature | open | `pod-services`: the pin of the contract documents of the ts and iroh relays |
 | [T-3320](roads.md) | P2 | S | M1 | defect | done | `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977) |
 | [T-3335](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features |
+| [T-3350](podvm.md) | P2 | S | M6 | defect | done | In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener |
+| [T-3351](podvm.md) | P1 | S | M6 | defect | done | `pod-testkit`: `again_as_root_of_a_range` hangs where the kernel refuses the maps of the range |
+| [T-3352](podvm.md) | P2 | M | M6 | chore | open | CI runs the tests of `pod-confine` and `pod-enter` as root of a user namespace of a range |
