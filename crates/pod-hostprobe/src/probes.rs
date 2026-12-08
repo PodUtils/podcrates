@@ -424,6 +424,7 @@ mod attribution;
 use attribution::*;
 
 mod machine;
+mod path_search;
 pub use machine::EMULATOR_VARIABLE;
 use machine::*;
 mod kvm;

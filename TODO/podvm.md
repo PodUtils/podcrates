@@ -21111,7 +21111,7 @@ cargo test -p pod-hostprobe --all-features census
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21133,6 +21133,27 @@ The probe of the emulator (`probes/machine.rs`, `Emu::output`) reads an `EACCES`
 ```sh
 cargo test -p pod-hostprobe --all-features --test emulator
 ```
+
+## Done
+
+2026-12-08. Commit `f7f2aec26`.
+
+- `probes/path_search.rs`: one search of `PATH` like `execvp` (`search`,
+  and `search_with` with an injected `stat`). A directory that refuses the
+  search (`EACCES` of `stat`) is kept. An executable file wins; a file with
+  no execute bit is returned only when no executable exists, so its spawn
+  gives the denial.
+- `Emu::output` searches before the spawn. No file: the skip says "no
+  qemu-system-x86_64 on PATH; DIR of PATH refused the search" for each
+  refused directory. A found file that gives `EACCES` stays a denial. A
+  path of `Settings::emulator` is not searched.
+- Proof: `crates/pod-hostprobe/src/probes/path_search/tests.rs` (nine tests;
+  they use an injected `stat`, so they hold as root, which no directory
+  refuses) and `crates/pod-hostprobe/tests/emulator.rs` (a directory of mode
+  0 on `PATH`, a file of mode 0644, and an executable on `PATH`). The leg of
+  mode 0 runs only where the directory refuses the user: as root it is
+  skipped with a printed line, as uid 65534 it ran and passed.
+
 
 # T-3071: `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768)
 
