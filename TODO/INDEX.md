@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1461 entries: 235 open, 38 partial, 8 blocked, 1180 done.**
+**1464 entries: 238 open, 38 partial, 8 blocked, 1180 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 15 | 15 | 0 | 326 | 356 |
-| P2 | 112 | 11 | 5 | 623 | 751 |
+| P2 | 115 | 11 | 5 | 623 | 754 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 235 | 38 | 8 | 1180 | 1461 |
+| **All** | 238 | 38 | 8 | 1180 | 1464 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1508,3 +1508,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3369](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
 | [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
+| [T-3393](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1) |
+| [T-3394](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1) |
+| [T-3395](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1) |
