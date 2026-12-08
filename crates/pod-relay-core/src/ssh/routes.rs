@@ -15,7 +15,7 @@
 pub mod path {
     pub use crate::contract::ssh::path::{HEALTH, LLMS, LLMS_FULL, MINT, PAIR, RELAYS, TRACE};
     /// The probes of a stream: what a path does to it.
-    pub const PROBES: [&str; 2] = ["/v1/probe/drip", "/v1/probe/anything"];
+    pub const PROBES: [&str; 2] = [crate::ssh::probe::DRIP, crate::ssh::probe::ANYTHING];
     /// The application-layer credential of a cover name.
     pub const DELEGATE: &str = "/v1/delegate";
     /// The forward road as a WebSocket.

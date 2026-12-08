@@ -123,7 +123,7 @@ async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn each_name_serves_each_road_and_a_document_of_the_contract_gets_501() {
+async fn each_name_serves_each_road_and_the_documents_of_its_relay() {
     let running = daemon(Admission::Open, 64).await;
     for name in NAMES {
         assert!(running.get(name, "/health").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
@@ -131,8 +131,20 @@ async fn each_name_serves_each_road_and_a_document_of_the_contract_gets_501() {
         assert!(running.get(name, "/ping").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
         assert!(running.get(name, "/generate_204").await.starts_with("HTTP/1.1 204 No Content\r\n"), "{name}");
     }
-    let ssh = running.get(NAMES[0], "/trace").await;
-    assert!(ssh.starts_with("HTTP/1.1 501 Not Implemented: this middleware does not serve the ssh contract"), "{ssh}");
+    let trace = running.get(NAMES[0], "/trace").await;
+    assert!(trace.starts_with("HTTP/1.1 200 OK\r\n") && trace.contains("\"relay\""), "{trace}");
+    let relays = running.get(NAMES[0], "/relays.json").await;
+    let doc: serde_json::Value = serde_json::from_str(relays.split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!((doc["pool"][0]["host"].as_str(), doc["meet"]["derp"].as_str()), (Some(NAMES[0]), Some(NAMES[0])));
+    // The documents of the relay of each name: a label `iroh` names the
+    // iroh relay, a name of no relay the first one on, the ssh relay.
+    let iroh = running.get(NAMES[1], "/llms-full.txt").await;
+    assert!(iroh.starts_with("HTTP/1.1 200 OK\r\n") && iroh.contains("# iroh.test: "), "{iroh}");
+    assert!(iroh.contains("7842"), "the port of QUIC address discovery: {iroh}");
+    let ssh = running.get(NAMES[0], "/llms.txt").await;
+    assert!(ssh.contains("# derp.test documentation index") && ssh.contains("ssh relay"), "{ssh}");
+    let map = running.get(NAMES[0], "/derpmap.json").await;
+    assert!(map.starts_with("HTTP/1.1 501 "), "{map}");
     let node = running.get(NAMES[0], "/v1/node/p-a").await;
     assert!(node.starts_with("HTTP/1.1 403 ") && node.contains("reverse: forbidden"), "{node}");
     let health = running.get(NAMES[0], "/health").await;

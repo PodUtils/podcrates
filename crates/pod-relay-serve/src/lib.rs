@@ -11,8 +11,11 @@
 //!   its resumable layer (`/v1/layer/`; [`ssh::layer`]), its
 //!   reverse road (`/v1/pair`, `/v1/node/`, `/v1/connect/` and the others;
 //!   [`ssh::reverse`]) and its mailbox (`/v1/mailbox`; [`ssh::mailbox`]),
-//!   and `/health` ([`health`]). Another path of the ssh contract gets
-//!   `501` until its road is in this crate (T-3368, T-3369). A connection
+//!   its documents and probes (`/relays.json`, `/trace`, `/v1/probe/`;
+//!   [`ssh::docs`], [`ssh::probe`]), `/health` ([`health`]), and
+//!   `/llms.txt` and `/llms-full.txt` of the relay of each name ([`docs`]).
+//!   Another path of the ssh contract gets `501` until its road is in this
+//!   crate (T-3368, T-3369). A connection
 //!   whose first byte begins no TLS handshake takes the cleartext road of
 //!   the ssh contract ([`ssh::cleartext`]).
 //! * [`Daemon::serve_plain`]: the plain listener of port 80:
@@ -29,6 +32,7 @@
 
 pub mod budget;
 mod conn;
+pub mod docs;
 pub mod health;
 pub mod plain;
 pub mod route;
@@ -46,6 +50,9 @@ use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
 pub use budget::{Budget, Limits};
+
+/// The program and its version, as `/health` and the documents name it.
+pub const SERVER: &str = concat!("podrelay ", env!("CARGO_PKG_VERSION"));
 
 /// The bound of a TLS handshake, from the accept.
 pub const HANDSHAKE: Duration = Duration::from_secs(10);
@@ -78,6 +85,11 @@ pub struct Roads {
     pub iroh: Option<Relay>,
     /// The forward road of the ssh contract and its mint.
     pub ssh: Option<Arc<ssh::Ssh>>,
+    /// The UDP port of STUN, where the caller bound it: the documents name
+    /// it.
+    pub stun_port: Option<u16>,
+    /// The UDP port of QUIC address discovery, where the caller bound it.
+    pub qad_port: Option<u16>,
 }
 
 /// The daemon: its roads, its budget, its TLS and its lines.

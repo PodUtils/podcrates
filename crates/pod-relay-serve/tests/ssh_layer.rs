@@ -7,7 +7,7 @@
 //! dials the target once for the whole session, the digests are equal, and
 //! each link's request names the target alone, never the layer's secret.
 //! OpenSSH's client and server do the same where this host has them. The
-//! road offers itself, and refuses a link before the upgrade as `/connect/`
+//! road offers itself in `/relays.json`, and refuses a link before the upgrade as `/connect/`
 //! does. Behind one name that two processes share, each link goes to the
 //! process that named itself in its offer; and a new session past the
 //! budget is refused in its handshake, before its client sent a byte of it.
@@ -32,7 +32,7 @@ use pod_session::{Ask, End, Ended, OsEntropy, Settings, half_close};
 use sha2::{Digest, Sha256};
 use ssh_harness::{Role, refusal, token};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 
 const MIB: usize = 1 << 20;
 /// The bytes of each way.
@@ -62,6 +62,9 @@ async fn private_role() -> Role {
 }
 
 /// The road as a client of `pod-relay` names it.
+/// The `User-Agent` of the test's reads of `/relays.json`.
+const AGENT: &str = "pod-relay-serve-test";
+
 fn relay(role: &Role) -> Relay {
     Relay { host: "127.0.0.1".into(), port: role.port }
 }
@@ -175,10 +178,10 @@ async fn openssh_through_the_role_lives_on_20_cuts_with_equal_digests() {
 async fn the_role_offers_the_road_and_refuses_a_link_before_the_upgrade_as_connect_does() {
     let role = Role::start(|_| {}).await;
     let token = token();
-    // The offer, as the client reads `forward` of `/relays.json`.
-    let doc = format!(r#"{{"forward":{}}}"#, role.ssh.resumes.offer());
-    let offered = offer::of(doc.as_bytes(), &relay(&role));
-    assert!(offered.layer, "the road is offered: {doc}");
+    let mut tcp = TcpStream::connect(("127.0.0.1", role.port)).await.unwrap();
+    let offered = offer::over(&mut tcp, AGENT, &format!("127.0.0.1:{}", role.port), &relay(&role)).await;
+    let offered = offered.expect("/relays.json");
+    assert!(offered.layer, "/relays.json offers the road");
     assert_eq!(offered.at, None, "a road with no name of its own names none: {offered:?}");
     let (status, body) = refusal(role.socket("/v1/layer/127.0.0.1/22", "wrong").await);
     assert_eq!((status, body.contains("missing or wrong token")), (403, true), "{body}");
@@ -211,10 +214,12 @@ async fn behind_one_name_each_link_goes_to_the_process_that_named_itself() {
     let to_a = Cutter::among(door_a, vec![a.port], NAMED_CUTS, CUT_AT, seed);
     let to_b = Cutter::among(door_b, vec![b.port], NAMED_CUTS, CUT_AT, seed ^ 0x55);
     let shared = Cutter::among(bind().await, vec![a.port, b.port], NAMED_CUTS, CUT_AT, seed ^ 0xaa);
-    // The balancer sends its first connection to the first process: its
-    // offer is the one that the client reads through the shared name.
-    let doc = format!(r#"{{"forward":{}}}"#, a.ssh.resumes.offer());
-    let offered = offer::of(doc.as_bytes(), &shared.relay());
+    // The client reads the offer through the shared name, as a balancer
+    // gives it one of the processes.
+    let mut tcp = TcpStream::connect(("127.0.0.1", shared.port)).await.unwrap();
+    let offered = offer::over(&mut tcp, AGENT, &format!("127.0.0.1:{}", shared.port), &shared.relay()).await;
+    drop(tcp);
+    let offered = offered.expect("the offer, through the shared name");
     assert!(offered.layer && offered.refused.is_none(), "{offered:?}");
     let dialer = Dialer::on_loopback_for(&shared.relay(), &offered, "127.0.0.1", target, &token).unwrap();
     let (held, other, door) = if dialer.relay().port == to_a.port { (&a, &b, &to_a) } else { (&b, &a, &to_b) };

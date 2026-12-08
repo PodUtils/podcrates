@@ -57,7 +57,7 @@ pub fn document(roads: &Roads, budget: &Budget) -> Value {
     });
     if roads.ssh.is_some() {
         doc["service"] = json!(pod_relay::health::SERVICE);
-        doc["version"] = json!(concat!("podrelay ", env!("CARGO_PKG_VERSION")));
+        doc["version"] = json!(crate::SERVER);
         doc["contract"] = json!(ssh::VERSION);
     }
     if let Some(server) = &roads.derp {

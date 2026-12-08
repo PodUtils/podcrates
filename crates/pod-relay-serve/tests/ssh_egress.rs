@@ -5,7 +5,8 @@
 //! directly; the proxy's refusal as the road's `502` with its status, which
 //! never names the proxy or its credentials; a target that the policy
 //! refuses, before any connect; and an IPv6 target on a host with no IPv6
-//! route out, which the proxy's way out decides.
+//! route out, which the proxy's way out decides. `/trace` names the leg of
+//! the proxy by its kind, and says the proxy's refusal.
 
 mod ssh_harness;
 
@@ -49,8 +50,21 @@ async fn a_target_goes_through_the_hosts_proxy_by_its_checked_address_or_by_its_
     let lazy = role.socket("/connect/2001:db8::7/22?dial=lazy", &token).await.expect("a lazy dial");
     lazy.send_binary(b"first").await.unwrap();
     assert_eq!(next(&lazy).await, Some((OPCODE_BINARY, GREETING.to_vec())));
-    let asked =
-        ["CONNECT target.invalid:22 HTTP/1.1", "CONNECT 10.255.255.1:22 HTTP/1.1", "CONNECT [2001:db8::7]:22 HTTP/1.1"];
+    // `/trace` names the proxy's leg by its kind, never where the proxy is.
+    let (status, body) = role.http("GET", "/trace?target=10.255.255.1:22", Some(token.as_str())).await;
+    assert_eq!(status, 200, "{body}");
+    let traced: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let leg = &traced["target"];
+    assert_eq!((leg["road"].as_str(), leg["proxy"].as_str()), (Some("proxy"), Some("http")), "{body}");
+    assert_eq!((leg["dialed"].as_str(), leg["address_family"].as_str()), (Some("10.255.255.1"), Some("4")), "{body}");
+    assert_eq!(leg["banner"].as_str(), Some("SSH-2.0-through-the-proxy"), "{body}");
+    assert!(!body.contains(&format!("127.0.0.1:{}", stand_in.port)), "{body}");
+    let asked = [
+        "CONNECT target.invalid:22 HTTP/1.1",
+        "CONNECT 10.255.255.1:22 HTTP/1.1",
+        "CONNECT [2001:db8::7]:22 HTTP/1.1",
+        "CONNECT 10.255.255.1:22 HTTP/1.1",
+    ];
     assert_eq!(stand_in.asked(), asked);
     // The loopback goes directly: no proxy reaches this host's.
     let local = role.socket(&format!("/connect/127.0.0.1/{target}"), &token).await.expect("the loopback");
@@ -85,6 +99,12 @@ async fn the_proxys_refusal_is_the_roles_502_with_its_status_and_never_its_place
     let basic = base64::engine::general_purpose::STANDARD.encode(&credentials);
     let heads = stand_in.heads();
     assert!(heads[0].contains(&format!("Proxy-Authorization: Basic {basic}\r\n")), "{heads:?}");
+    // `/trace` says the proxy's refusal as it is.
+    let (status, body) = role.http("GET", "/trace?target=target.invalid:22", Some(token().as_str())).await;
+    assert_eq!(status, 200, "{body}");
+    let traced: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let error = traced["target"]["error"].as_str().unwrap_or_default();
+    assert!(error.contains("403 Forbidden") && !error.contains(&at), "{body}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -125,6 +145,14 @@ async fn a_name_that_does_not_resolve_and_one_that_the_policy_refuses_answer_the
             "{body}"
         );
         bodies.push(body.replace(host, "TARGET"));
+        // `/trace` asks no family: the public literal would be dialed.
+        if family.is_empty() {
+            let (status, trace) = role.http("GET", &format!("/trace?target={host}:22"), Some(&token())).await;
+            assert!(
+                status == 200 && !trace.contains("127.0.0.1") && !trace.contains("not a public address"),
+                "{trace}"
+            );
+        }
     }
     assert!(bodies.windows(2).all(|w| w[0] == w[1]), "{bodies:?}");
     assert!(bodies[0].contains("not in the ALLOW list"), "{bodies:?}");
@@ -151,6 +179,6 @@ async fn through_the_hosts_proxy_its_way_out_decides() {
     lazy.send_binary(b"first").await.unwrap();
     assert_eq!(next(&lazy).await, Some((OPCODE_BINARY, GREETING.to_vec())));
     assert_eq!(stand_in.asked(), ["CONNECT [2001:db8::7]:22 HTTP/1.1"]);
-    let doc = role.ssh.ipv6.doc(&role.ssh.egress);
-    assert!(doc["ipv6"].is_null(), "the proxy's way out is not the road's to tell: {doc}");
+    let doc = ssh_harness::relays(&role).await;
+    assert!(doc["egress"]["ipv6"].is_null(), "the proxy's way out is not the road's to tell: {doc}");
 }

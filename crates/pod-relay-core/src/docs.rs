@@ -132,6 +132,24 @@ pub fn site<'a>(deployments: &'a [Deployment], asked: Option<&str>) -> Option<Si
     })
 }
 
+/// The site of the `Host` that a request asked for, on a host that serves
+/// the relays `on` (the daemon of a middleware): the site of the facts
+/// where its relay is on; else the relay of `on` whose name is a label of
+/// the host's name (`mw-1.ts.example`); else the first relay of `on`. The
+/// last two are a [`Kind::Middleware`]. `None` where `on` is empty or the
+/// facts have no deployment of the relay.
+pub fn site_on<'a>(deployments: &'a [Deployment], asked: Option<&str>, on: &[Relay]) -> Option<Site<'a>> {
+    if let Some(site) = site(deployments, asked).filter(|s| on.contains(&s.relay)) {
+        return Some(site);
+    }
+    let host = authority(asked);
+    let labels = || strip_port(&host).split('.');
+    let named = on.iter().copied().find(|r| labels().any(|label| label == crate::contract::facts::name(*r)));
+    let relay = named.or_else(|| on.first().copied())?;
+    let deployment = deployments.iter().find(|d| d.relay == relay)?;
+    Some(Site::new(deployment, Kind::Middleware, asked))
+}
+
 /// The `Host` of a request, where it is an authority: a name, an address or
 /// `[v6]`, with a port or none, at most 261 bytes. Any other text is the
 /// client's own and goes into no document: it gives [`NO_HOST`].
@@ -146,7 +164,7 @@ pub fn authority(asked: Option<&str>) -> String {
 }
 
 /// The name of an authority with no port: `[v6]` stays as it is.
-fn strip_port(host: &str) -> &str {
+pub(crate) fn strip_port(host: &str) -> &str {
     match host.rsplit_once(':') {
         Some((name, port)) if !name.contains(':') && port.parse::<u16>().is_ok() => name,
         Some((name, port)) if name.ends_with(']') && port.parse::<u16>().is_ok() => name,

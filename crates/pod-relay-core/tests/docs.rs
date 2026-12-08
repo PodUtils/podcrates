@@ -232,3 +232,27 @@ fn a_host_that_mints_no_token_names_the_worker() {
     assert!(!files.full.contains("Mint a token |"));
     assert!(!files.full.contains("/v1/node/") && !files.full.contains("Reverse close codes"));
 }
+
+/// A host that serves some relays (the daemon of a middleware) writes the
+/// documents of the site of the facts where its relay is on, else of the
+/// relay that a label of its name names, else of its first relay; and the
+/// facts that the crate holds are the vectors.
+#[test]
+fn a_host_that_serves_some_relays_picks_the_site_of_one_of_them() {
+    let all = facts::own();
+    assert_eq!(all, deployments(), "the facts that the crate holds are vectors/relay-facts.json");
+    let both = [Relay::Ssh, Relay::Iroh];
+    let cases = [
+        ("mw-lax-1.iroh.relay.ajam.dev", &both[..], Relay::Iroh, Kind::Middleware),
+        ("tcp.ssh.relay.ajam.dev", &both[..], Relay::Ssh, Kind::Worker),
+        ("mw-lax-1.ts.relay.ajam.dev", &both[..], Relay::Ssh, Kind::Middleware),
+        ("mw-new-9.iroh.example:8443", &both[..], Relay::Iroh, Kind::Middleware),
+        ("localhost:8443", &both[..], Relay::Ssh, Kind::Middleware),
+        ("localhost", &[Relay::Ts][..], Relay::Ts, Kind::Middleware),
+    ];
+    for (asked, on, relay, kind) in cases {
+        let site = docs::site_on(&all, Some(asked), on).unwrap_or_else(|| panic!("{asked}"));
+        assert_eq!((site.relay, site.kind), (relay, kind), "{asked}");
+    }
+    assert!(docs::site_on(&all, Some("localhost"), &[]).is_none(), "no relay is on");
+}

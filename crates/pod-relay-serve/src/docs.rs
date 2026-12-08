@@ -1,0 +1,95 @@
+//! `/llms.txt` and `/llms-full.txt` of each name of the daemon: the text of
+//! `pod_relay_core::docs` for the relay of the `Host` asked for, from the
+//! facts that `pod-relay-core` holds and the roads that are on now. The
+//! daemon writes no text of its own, so a middleware and a Worker say the
+//! same for the same facts.
+
+use pod_proxy::http::request::{Request, refusal};
+use pod_relay_core::contract::facts;
+use pod_relay_core::docs::{self, Files, Live};
+use pod_relay_core::middleware::Relay;
+
+use crate::Roads;
+use crate::ssh::Mint;
+
+/// The words of `404` where no relay of the daemon is on.
+pub const NONE_ON: &str = "this middleware serves no relay";
+
+/// The relays that `roads` serve now, in the order of [`Relay::ALL`].
+pub fn on(roads: &Roads) -> Vec<Relay> {
+    let derp = roads.derp.is_some();
+    let served = [(Relay::Ssh, roads.ssh.is_some()), (Relay::Ts, derp), (Relay::Iroh, roads.iroh.is_some())];
+    served.into_iter().filter_map(|(relay, on)| on.then_some(relay)).collect()
+}
+
+/// The two documents of the `Host` `asked` with `roads`; `None` where no
+/// relay is on.
+pub fn files(roads: &Roads, asked: Option<&str>) -> Option<Files> {
+    let deployments = facts::own();
+    let site = docs::site_on(&deployments, asked, &on(roads))?;
+    let ssh = roads.ssh.as_deref();
+    // The ssh road's mint gives the `forward` scope, and the `iroh` scope
+    // at a name of the iroh relay where it holds that secret.
+    let mints = ssh.is_some_and(|ssh| ssh.mint == Mint::Anyone);
+    let mint = match site.relay {
+        Relay::Ssh => mints,
+        Relay::Iroh => mints && ssh.is_some_and(|ssh| !ssh.iroh.is_empty()),
+        Relay::Ts => false,
+    };
+    let live = Live {
+        plan: None,
+        mint,
+        reverse: site.relay == Relay::Ssh && ssh.is_some_and(|ssh| ssh.reverse_on()),
+        stun_port: roads.stun_port,
+        qad_port: roads.qad_port,
+        server: Some(crate::SERVER),
+    };
+    Some(docs::files(&site, &live))
+}
+
+/// The answer of `/llms.txt` or `/llms-full.txt` of `head`.
+pub fn answer(roads: &Roads, head: &Request) -> Vec<u8> {
+    let Some(files) = files(roads, head.header("host")) else { return refusal(404, NONE_ON, &[]) };
+    let path = head.target.split(['?', '#']).next().unwrap_or_default();
+    let body = if path == pod_relay_core::contract::ssh::path::LLMS { files.index } else { files.full };
+    crate::ssh::docs::text(&body)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    fn ssh(shape: impl FnOnce(&mut crate::ssh::Ssh)) -> Roads {
+        let mut road = crate::ssh::Ssh::new(Vec::new(), Arc::new(pod_core::NoEvents)).unwrap();
+        shape(&mut road);
+        Roads { ssh: Some(Arc::new(road)), ..Roads::default() }
+    }
+
+    /// The text is the model's, for the relay of the name asked for, with
+    /// the live state of the daemon.
+    #[test]
+    fn the_documents_are_the_model_s_for_the_name_asked_for() {
+        let roads = ssh(|_| {});
+        let got = files(&roads, Some("mw-lax-1.ssh.relay.ajam.dev")).expect("the ssh road is on");
+        let all = facts::own();
+        let site = docs::site(&all, Some("mw-lax-1.ssh.relay.ajam.dev")).unwrap();
+        let live = Live { mint: true, reverse: true, server: Some(crate::SERVER), ..Live::default() };
+        assert_eq!(got, docs::files(&site, &live));
+        assert!(got.full.contains(crate::SERVER), "the program that serves the host");
+        let none = ssh(|road| road.mint = Mint::Nobody);
+        let quiet = files(&none, Some("localhost:8443")).unwrap();
+        assert!(quiet.index.contains("This host mints no token"), "{}", quiet.index);
+        assert!(quiet.index.contains("The reverse road is not on this host"), "{}", quiet.index);
+    }
+
+    #[test]
+    fn with_no_relay_on_the_documents_are_404() {
+        let text = |b: Vec<u8>| String::from_utf8(b).unwrap();
+        let head = pod_core::http1::parse_request(b"GET /llms.txt HTTP/1.1\r\nHost: a.test\r\n\r\n").unwrap();
+        assert!(text(answer(&Roads::default(), &head)).starts_with("HTTP/1.1 404 "));
+        let full = text(answer(&ssh(|_| {}), &head));
+        assert!(full.starts_with("HTTP/1.1 200 OK\r\n") && full.contains("# a.test documentation index"), "{full}");
+    }
+}
