@@ -6026,7 +6026,7 @@ sh scripts/check-wasm.sh
 
 ## Done
 
-2026-12-08, commits `9b182b4e` and `3656fc0f` (branch `w-ssh`). 31 unit
+2026-12-08, commits `91e116c2` and `731ce0a4` (branch `w-ssh`). 31 unit
 tests of `pod_relay_core::ssh` pass on the host and on `wasm32-wasip1`;
 `sh scripts/check-wasm.sh` passes with the budget of call C1765 (the
 module is 368302 bytes); `python3 -I scripts/check-sources.py --clone
@@ -6036,8 +6036,8 @@ PodUtils/podssh=DIR pod-relay-core` gives 21 files, 0 changes. The tests:
 `crates/pod-relay-core/src/ssh/policy_tests.rs::a_bad_target_by_its_form_is_refused_before_any_resolver`,
 `crates/pod-relay-core/src/ssh/asked_tests.rs::the_target_and_options_of_a_connect_path_are_read`,
 `crates/pod-relay-core/src/ssh/brake_tests.rs::the_121st_request_of_an_address_waits_until_its_oldest_is_a_minute_old`,
-`a_failed_accept_is_said_once_a_minute` in `slots.rs`
-(`no_cap_is_no_count_that_refuses_and_a_failed_accept_is_said_once_a_minute`).
+`no_cap_is_no_count_that_refuses_and_a_failed_accept_is_said_once_a_minute`
+(`crates/pod-relay-core/src/ssh/slots.rs`).
 Not ported here: `kept_probe` of `routes.rs` (T-3366), the I/O of
 `policy.rs` (the resolver, the proxy, the IPv6 route; T-3368), the
 `monotonic` clock of `brake.rs` (T-3368).
