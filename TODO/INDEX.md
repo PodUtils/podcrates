@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1375 entries: 211 open, 35 partial, 9 blocked, 1120 done.**
+**1376 entries: 211 open, 35 partial, 9 blocked, 1121 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 10 | 12 | 0 | 307 | 329 |
+| P1 | 10 | 12 | 0 | 308 | 330 |
 | P2 | 99 | 11 | 6 | 596 | 712 |
 | P3 | 102 | 12 | 3 | 215 | 332 |
-| **All** | 211 | 35 | 9 | 1120 | 1375 |
+| **All** | 211 | 35 | 9 | 1121 | 1376 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1402,6 +1402,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2986](upkeep.md) | P2 | S | M5 | defect | done | `pod-enter` `ns_caller::tests::the_mount_of_a_file` fails under qemu-user (statx gives one mount key) |
 | [T-2987](services.md) | P2 | S | M5 | chore | done | `services.yml` 47811268483: `podos-kernels` at the release podos-20261205-1ba8863, three Syncthing relays leave the set |
 | [T-2988](services.md) | P2 | S | M5 | defect | done | `services.yml`: the free limits of `hostc` moved to other values (`limits.ts` doubled them, the byte limit is null) |
+| [T-2989](relay.md) | P1 | S | M2 | defect | done | `pod-link`: on macOS each udp and quic dial with no way out ends at its time limit, since it sends with an address on a connected socket (EISCONN) |
 | [T-3000](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
 | [T-3001](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
