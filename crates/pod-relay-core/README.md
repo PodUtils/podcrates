@@ -6,7 +6,8 @@ and the iroh relay. The daemon `pod-relay-serve`, each middleware and each
 Worker link this crate, so that each one takes the same tokens and the same
 facts.
 
-New code. No source. The form of the token is the operator's spec of
+The module `ssh` comes from podssh's relay role (`SOURCES`; T-036). The
+other modules are new code. The form of the token is the operator's spec of
 GitHub #312.
 
 ## Rules
@@ -257,6 +258,35 @@ and of `Live` only. The golden files are `vectors/docs/RELAY-KIND.llms.txt`
 and `.llms-full.txt` for each relay and each kind. To write them again:
 `cargo test -p pod-relay-core --test docs -- --ignored write_the_generated_files`.
 
+## `ssh`: the pure parts of the ssh relay role
+
+The decisions of podssh's relay role (`crates/podssh-relay/src/serve/` at
+`3a7306b`) that need no socket and no clock (call C1767). The roads on
+tokio call them; a Worker can call them too.
+
+* `routes`: the table of the routes (`ROUTES`, `classify`), the reach of
+  each under a cover (`Reach`), the path of each road (`path`), and the
+  `serves` of each road. DERP and iroh answer only where the caller's
+  `Served` turns them on.
+* `target`: the path form of a token (`/t/<token>/...`, `path_token`), the
+  token of a request (`token_of`: the header `X-Relay-Token` wins over
+  `?token=`), and the absolute form of a request-target (`origin_form`).
+* `asked`: the target and the options of `/connect/...` (`asked`): a bad
+  target by its form is `None`, a `400`.
+* `policy`: what the role dials. `bad_target` refuses a target by its form
+  before any resolver; `checked` takes what the caller's resolver found and
+  gives the addresses to dial or `Refused` (`403`, or `502` for the role's
+  own fault); `public` is the list of the addresses of the public internet.
+* `ranges`: a range of addresses, `ADDR/BITS`, strict for a flag.
+* `brake`: 120 attempts of one address (an IPv4 address, or a /64) in a
+  sliding minute on the caller's `Clock`, with `Retry-After`; a wrong token
+  is a strike.
+* `slots`: the open connections of a listener, by address and in all; a
+  `Slot` gives its place back when it drops. `now_ms` is the caller's.
+
+The later phases of T-036 add the pairs, the mailbox table, the usage
+counts and the server half of the window of the HTTP road (T-3367).
+
 ## wasm32
 
 The crate is in the Worker class (`docs/design.md`, section 7): the job
@@ -269,6 +299,7 @@ probe under wasmtime, and runs its tests on `wasm32-wasip1`.
 | Consumer | Old | New |
 | --- | --- | --- |
 | podssh | `crates/podssh-relay/src/serve/tokens.rs`: the forward token (base64url MAC over `ephm1.EXPIRY.forward` under a key of each run) | `pod_relay_core::token::{mint, verify}` with one secret file for each scope; `once1` and `c1` stay in podssh until question 3 of the reply to GitHub #312 has an answer |
+| podssh | `crates/podssh-relay/src/serve/`: `surface.rs`, `brake.rs`, `slots.rs`, `ranges.rs`, the pure parts of `policy.rs`, `routes.rs`, `absolute.rs` and `forward_asked.rs` | `pod_relay_core::ssh`, through `pod-relay-serve` (T-036) |
 | The Workers (JavaScript, TypeScript, Rust) | their own token code (the iroh Worker's `token.rs`) | a Rust Worker: `pod_relay_core::token::plain::{mac_hex, issue, verify, from_request}`; another Worker: a check of its code against the asset `pod-relay-core-tokens.json` of a release (`vectors/tokens.json` of the tag); later the Wasm build of this crate (T-3112) |
 | The Workers | `shared/middlewares.js` (the ssh Worker; the ts Worker vendors it; the iroh Worker ports it) | a Rust Worker: `pod_relay_core::middleware`; another Worker: a check of its code against the asset `pod-relay-core-middlewares.json` of a release |
 | podssh | `crates/podssh-probe/facts/relay-limits.toml` and `relay-facts.toml`, written by hand; `scripts/check-relay-limits.py` | the asset `pod-relay-core-relay-facts.json` of a release (the parts in the table of `contract`), or `pod_relay_core::contract::ssh` in the code |

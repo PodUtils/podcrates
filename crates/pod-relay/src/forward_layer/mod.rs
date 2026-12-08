@@ -28,8 +28,9 @@ pub use client::{Dialer, Missed, carry, carry_or_road, no_room};
 pub use link::Link;
 pub use offer::{Offer, offered};
 
-/// The head of the path; the target follows it as on `/connect/`.
-pub const PATH: &str = "/v1/layer/";
+/// The head of the path; the target follows it as on `/connect/`: the
+/// role's own (`pod_relay_core::ssh::routes::path`).
+pub use pod_relay_core::ssh::routes::path::LAYER as PATH;
 
 /// The path of a session to `host:port`, `/v1/layer/<host>/<port>`, by the
 /// rules of the forward path: nothing that a user types can add a segment,

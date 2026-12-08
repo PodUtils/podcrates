@@ -86,15 +86,13 @@ pub mod window;
 
 use std::time::Duration;
 
-/// The paths of the road, under the role's `/v1/`.
-pub const PREFIX: &str = "/v1/http/";
-pub const OPEN: &str = "/v1/http/open/";
-pub const SESSION: &str = "/v1/http/s/";
 /// The one-POST form's path, before `HOST/PORT`.
-pub const ONE: &str = "/v1/http/one/";
+pub use pod_relay_core::ssh::routes::path::HTTP_ONE as ONE;
 /// The opens of a link of the resumable layer, before `HOST/PORT`.
-pub const OPEN_LAYER: &str = "/v1/http/open-layer/";
-pub const ONE_LAYER: &str = "/v1/http/one-layer/";
+pub use pod_relay_core::ssh::routes::path::{HTTP_ONE_LAYER as ONE_LAYER, HTTP_OPEN_LAYER as OPEN_LAYER};
+/// The paths of the road, under the role's `/v1/`: the role's own
+/// (`pod_relay_core::ssh::routes::path`).
+pub use pod_relay_core::ssh::routes::path::{HTTP_OPEN as OPEN, HTTP_ROAD as PREFIX, HTTP_SESSION as SESSION};
 /// The first bytes of the one-POST form's answer: no hop holds the answer,
 /// nor the request's body.
 pub const MARK: &[u8] = b"podssh-http-one 1\n";

@@ -1,0 +1,35 @@
+# The files of this crate that came from another repository
+# (docs/design.md, section 9). A file line holds the git blob id at the
+# commit (`git ls-tree COMMIT -- PATH` gives it). scripts/check-sources.py
+# compares each with the default branch of its repository.
+
+repo PodUtils/podssh 3a7306b95a7141439816baeff6acbfd3506b0d7a
+# The pure state and decisions of podssh's relay role (T-036, phase 1; call
+# C1681): the routes, the request-target, the target and its policy, the
+# brake and the slots, with their unit tests. The clock, the resolver, the
+# host's proxy and its IPv6 route are the caller's. The I/O of each file
+# below stays in podssh until pod-relay-serve takes it (the later phases of
+# T-036). podssh changes serve/ for fixes only, and each fix is ported.
+file 992f8ba6076ccd7cc98ce86c89a831df70812ccd crates/podssh-relay/src/serve/surface.rs -> crates/pod-relay-core/src/ssh/routes.rs crates/pod-relay-core/src/ssh/routes_tests.rs
+file 9050d93ae4a9f126d275803a22b363b052e02fba crates/podssh-relay/src/serve/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs crates/pod-relay-core/src/ssh/target.rs
+file 7c5fef4d6dfa91940e20251303958b7573fa7cdb crates/podssh-relay/src/serve/routes.rs -> crates/pod-relay-core/src/ssh/target.rs crates/pod-relay-core/src/ssh/target_tests.rs
+file 283733298cfb02df762d1c38619b244f9d0f5272 crates/podssh-relay/src/serve/absolute.rs -> crates/pod-relay-core/src/ssh/target.rs crates/pod-relay-core/src/ssh/target_tests.rs
+file 4ea078b5ccac6a42f88098a6ff9234cd6d994d88 crates/podssh-relay/src/serve/forward_asked.rs -> crates/pod-relay-core/src/ssh/asked.rs
+file d842a9c6ea9b556c5f6371e620a3c852f8b7bd37 crates/podssh-relay/src/serve/forward.rs -> crates/pod-relay-core/src/ssh/asked.rs
+file 2217ceac681952232fcd54f40c2d268bfa380855 crates/podssh-relay/src/serve/forward_tests.rs -> crates/pod-relay-core/src/ssh/asked_tests.rs
+file 9bef47f0c3aaa22ab7b5217593e5d8fa1c9fbc89 crates/podssh-relay/src/serve/policy.rs -> crates/pod-relay-core/src/ssh/policy.rs crates/pod-relay-core/src/ssh/policy_tests.rs
+file b57a7b32188b068c752c7b30b3e129ba72d86685 crates/podssh-relay/src/serve/policy_ranges_tests.rs -> crates/pod-relay-core/src/ssh/policy_tests.rs
+file 278438881b499009d8868e96df7af4fbc0500e34 crates/podssh-relay/src/serve/ranges.rs -> crates/pod-relay-core/src/ssh/ranges.rs
+file 0fa10cff3092d4cb7a1f9c716de61d89c2650698 crates/podssh-relay/src/serve/brake.rs -> crates/pod-relay-core/src/ssh/brake.rs
+file 4a5fcf0de6e0f099103b73c65ca45be3c0c67355 crates/podssh-relay/src/serve/brake_tests.rs -> crates/pod-relay-core/src/ssh/brake_tests.rs
+file 64e3f5f283bd9bc4cd3c10677a9d3173bb3a2d9f crates/podssh-relay/src/serve/slots.rs -> crates/pod-relay-core/src/ssh/slots.rs
+# The `serves` of each road, and its paths, are in routes.rs; the roads
+# themselves are I/O.
+file 7f3af5a7cdb17ce71cf161b60f8924ba6cc77e10 crates/podssh-relay/src/serve/derp.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file 8bdcf20c2d89fd7155f0e2ca6f3be49a06a4df28 crates/podssh-relay/src/serve/meet.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file 960a7a3188e6dcc50c2ad9091777c3241287372b crates/podssh-relay/src/serve/leg.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file 4cbee4c2334ca7b7956494e2b3eecc30ecce2b04 crates/podssh-relay/src/serve/layer.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file 517b90ffa5b2a336cd231636f7fd185da47a46e2 crates/podssh-relay/src/serve/probe.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file 80a0d6f95582c42c810574f6d73c0fb9453a89b5 crates/podssh-relay/src/serve/mailbox/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file 24ee4a26fdf6fb8f245232d7b80ef4813e95fc58 crates/podssh-relay/src/serve/reverse/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file 34290e23542c2bcfee162f2457c3a5e29897ea7f crates/podssh-relay/src/serve/http_road/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs

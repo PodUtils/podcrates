@@ -28,7 +28,7 @@ pub extern "C" fn probe_pod_relay_core(now_ms: u64) -> u32 {
     };
     let taken = verify(std::slice::from_ref(&secret), Scope::Forward, &token, now_ms).is_ok();
     let other = verify(std::slice::from_ref(&secret), Scope::Iroh, &token, now_ms).is_err();
-    u32::from(taken && other && middlewares(now_ms) && docs())
+    u32::from(taken && other && middlewares(now_ms) && docs() && ssh(now_ms))
 }
 
 /// Read a list, judge two answers of `/health`, and give the order and the
@@ -83,6 +83,34 @@ fn docs() -> bool {
     site.kind == Kind::Middleware
         && files.index.contains("`https://mw-a.iroh.example`, then `https://iroh.example`")
         && files.full.contains("wss://mw-a.iroh.example:443/relay")
+}
+
+/// Route a request of the ssh contract, read its target, judge its policy,
+/// and count it in the brake and the slots, as the role does for one
+/// connection.
+#[cfg(feature = "pod-relay-core")]
+fn ssh(now_ms: u64) -> bool {
+    use pod_relay_core::ssh::brake::{Brake, Who};
+    use pod_relay_core::ssh::slots::{Caps, Slots};
+    use pod_relay_core::ssh::{asked, policy::Policy, routes, target};
+    let Ok(Some(read)) = target::path_token("/t/ephm1.9.forward.ab/connect/github.com/22") else {
+        return false;
+    };
+    let route = routes::classify("GET", &read.target, routes::Served::default()).map(|r| r.id);
+    let Some(asked) = asked::asked(&read.target) else {
+        return false;
+    };
+    let policy = Policy::default();
+    let found = Policy::literal("140.82.112.3", asked.port).map(|at| vec![at]);
+    let dialed = policy.checked("140.82.112.3", asked.port, None, found).is_ok();
+    let bad = policy.bad_target("db.internal", 22).is_some();
+    let brake = Brake::new(1, 60_000, 16, std::sync::Arc::new(move || now_ms));
+    let who = Who::of(Some(core::net::IpAddr::from([192, 0, 2, 1])));
+    let braked = brake.take(who).is_ok() && brake.take(who).is_err();
+    let slots = Slots::new(Caps { per_address: 1, total: 0 });
+    let held = slots.admit(core::net::IpAddr::from([192, 0, 2, 1]), now_ms);
+    let refused = slots.admit(core::net::IpAddr::from([192, 0, 2, 1]), now_ms).is_err();
+    route == Some(routes::Id::Connect) && dialed && bad && braked && held.is_ok() && refused
 }
 
 /// The planted defects. Each one is for wasm32 only: a host build of the
