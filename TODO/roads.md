@@ -4011,7 +4011,7 @@ drift stay here.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4035,6 +4035,15 @@ and the Rust Worker ports it.
   needs read access.
 - Read: `crates/pod-relay/src/health.rs` (the client's reading of
   `/health`) and `crates/pod-relay/src/rank_list.rs`.
+- Read (2026-12-08, through the proxy of the session): `/relays.json`,
+  `/health` and `llms-full.txt` of `tcp.ssh.relay.ajam.dev` (version
+  2026-12-08-r8: `middleware_policy` with `slow_ms` 150,
+  `leave_slow_ms` 200, the minimum of 5 samples in 600 s, two GETs back
+  to back); `/relays.json` and `/derpmap.json` of `tcp.ts.relay.ajam.dev`;
+  `/relays.json` of `iroh.relay.ajam.dev`; `/health` of
+  `mw-lax-1.ssh.relay.ajam.dev`. The shapes of the module follow these
+  reads (calls C1737 and C1738).
+- Read: `pod_relay::pool::middleware` (T-3205), the reader of the `pool`.
 
 ## Approach
 
@@ -4059,6 +4068,80 @@ sh scripts/check-wasm.sh
 
 T-3100 and T-3101 are done. The read of `middlewares.js` needs read access
 to the operator's Worker repository (question of the reply to GitHub #312).
+
+## Done
+
+2026-12-08, the commit `0fa15b372` and the commit of this section.
+`pod_relay_core::middleware` gives `list`, `judge`, `probe`, `faster`,
+`Table` (the state of each middleware, serde data for the cache of a
+colo), `plan` (`preferred`, own hosts, `slow`; `down` and `unknown` out of
+the order) and `shape::{middlewares, ssh_pool, ts_hosts, iroh_hosts,
+derp_map, pin}`, sans-IO. The rules of the state are the live contract
+r8 (call C1737); the edges are call C1738; the budget of the Worker class
+is 327680 bytes (call C1739; the module has 232279 bytes). Each release
+attaches `pod-relay-core-middlewares.json`. The check of the vectors
+against `middlewares.js` is T-3291.
+
+- `cargo test -p pod-relay-core --all-features`: 22 tests pass, with
+  `crates/pod-relay-core/tests/middleware_vectors.rs::each_order_vector_gives_its_order_and_its_shapes`
+  and `crates/pod-relay-core/tests/middleware.rs::checked_has_the_form_of_to_iso_string`.
+- `cargo test -p pod-relay --all-features --test middleware_core`:
+  `crates/pod-relay/tests/middleware_core.rs::the_client_reads_the_pool_that_the_core_writes`
+  passes (the core writes the `pool`, `pod_relay::pool::middleware`
+  reads it).
+- `sh scripts/check-wasm.sh`: the module has no import and 232279 bytes
+  (budget 327680); `probe_pod_relay_core` (the token and the middlewares)
+  returns 1 under wasmtime 51.0.1; the tests pass on `wasm32-wasip1`. The
+  plants `--plant-import` and `--plant-clock` still fail.
+
+# T-3291: Check `vectors/middlewares.json` against the operator's `middlewares.js` and the live shapes of the three relays (GitHub #312)
+
+**Source:** T-3103 (the Approach, item 2: the vectors come from the outputs of `middlewares.js`; the file is private).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-relay-core/vectors/middlewares.json` comes from the spec of
+GitHub #312 and from reads of the live `/relays.json`, `/health` and
+`/derpmap.json`, not from the code of the Workers. The rules that the
+deployments do not show are calls of podcrates (C1737, C1738): the words
+of a `reason`, the median of an even number of samples, the place of an
+`unknown` middleware, the `paused` and `ok` values that are not booleans,
+and the field names `ipv4` and `ipv6` of a `MIDDLEWARES` entry. A Worker
+can disagree with the core on each one, and no check finds it.
+
+## Premise
+
+- Not read: `shared/middlewares.js` of the ssh Worker (private).
+- Read (2026-12-08): the live shapes of the three relays (T-3103,
+  Premise). The live `middlewares` entries also carry
+  `probe_median_ms`, `samples`, `reason`, `checked` and `cached`, which
+  the core writes.
+
+## Approach
+
+1. When the operator gives read access (question of the reply to GitHub
+   #312): run `middlewares.js` on each input of the vectors, and fix the
+   core or the file where they disagree, with a call for each change.
+2. A live test in `live.yml`: read `/relays.json` of the three relays and
+   `/derpmap.json`, and check that each middleware entry has the fields
+   and the words of `pod_relay_core::middleware::shape`, and that the
+   order of `pool` and `hosts` is `preferred`, own hosts, `slow`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features middleware
+```
+
+## Start condition
+
+Item 1 waits for read access to the operator's Worker repository. Item 2
+has no condition.
 
 # T-3104: `pod-relay-core::docs`: the contract, `llms.txt` and `llms-full.txt` of each relay and each host, made from the model (GitHub #312)
 
