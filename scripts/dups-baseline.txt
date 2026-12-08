@@ -22,7 +22,7 @@ clone:c71a1b1e2644130d  T-917: scripts/agent/watch.py trusted and its copies
 clone:d4b2c85b6d40ca13  T-917: crates/pod-warp/src/tun/probe.rs tcp_packet and its copies
 clone:e19da24559ee654c  T-917: crates/pod-relay/src/h2_road.rs parse and its copies
 test-clone:01aa52b06359aeea  T-918: crates/pod-core/tests/files.rs scratch and its copies
-test-clone:0b992bf3d297ec13  T-918: crates/pod-relay/tests/mailbox_harness/mod.rs way and its copies
+test-clone:3830e0ab44a951e1  T-918: crates/pod-relay/tests/mailbox_harness/mod.rs way and its copies
 test-clone:557474c908957248  T-918: crates/pod-gsr/tests/blocking.rs dial and its copies
 test-clone:0ebb92df39a6a012  T-918: crates/pod-e2e/tests/session_handover.rs client_session and its copies
 test-clone:16f54722f58f7f6b  T-918: crates/pod-link/tests/h2.rs a_silent_listener_ends_the_dial_at_its_time_limit and its copies
@@ -40,7 +40,7 @@ test-clone:2d3888695e714c82  T-918: crates/pod-link/tests/common/mod.rs scratch 
 test-clone:2fefe94808e00d7b  T-918: crates/pod-relay/tests/mailbox_harness/mod.rs python and its copies
 test-clone:3584f392c48445e0  T-918: crates/pod-egress/tests/forwarder.rs echo and its copies
 test-clone:39181963e441f89d  T-918: crates/pod-identity/tests/identity.rs write_own and its copies
-test-clone:3a9c143e558372b6  T-918: crates/pod-iroh/tests/pkarr_lookup.rs trusting and its copies
+test-clone:abdd5e91bc703c55  T-918: crates/pod-iroh/tests/pkarr_lookup.rs trusting and its copies
 test-clone:41da541ca38c828d  T-918: crates/pod-ws/tests/control_frames.rs next_from_client and its copies
 test-clone:4262b20b5cc90eb7  T-918: crates/pod-supervise/tests/foreground.rs until and its copies
 test-clone:46c929ba717e9205  T-918: crates/pod-link/tests/dns_loss.rs cross and its copies
