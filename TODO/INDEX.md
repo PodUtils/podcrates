@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1491 entries: 244 open, 40 partial, 8 blocked, 1199 done.**
+**1491 entries: 243 open, 41 partial, 8 blocked, 1199 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 13 | 17 | 0 | 330 | 360 |
+| P1 | 12 | 18 | 0 | 330 | 360 |
 | P2 | 123 | 11 | 5 | 635 | 774 |
 | P3 | 108 | 12 | 3 | 231 | 354 |
-| **All** | 244 | 40 | 8 | 1199 | 1491 |
+| **All** | 243 | 41 | 8 | 1199 | 1491 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1506,7 +1506,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3366](roads.md) | P1 | S | M4 | defect | open | `pod-relay-serve`: a probe of DERP and of iroh and port 80's `/generate_204` keep their connection, as derper's do (podssh `78629a0a`, `3a7306b9`) |
 | [T-3367](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-core`: the pure state of podssh's relay role in `ssh`: the pairs, the mailbox table, the spares, the usage counts and the window of the HTTP road (T-036, phase 2) |
 | [T-3368](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3) |
-| [T-3369](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
+| [T-3369](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
 | [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
 | [T-3390](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994) |

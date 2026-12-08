@@ -9,18 +9,34 @@
 //!   asked for, or a token of one session (`?once=1`).
 //! * [`forward`]: `/connect/<host>/<port>`: the token, the target and its
 //!   policy before the `426`, the dial, then the frames both ways.
-//! * [`dial`]: the policy with the host's resolver and its IPv6 route, and
-//!   the dial of a target with `TCP_NODELAY`.
+//! * [`dial`]: the policy with the host's resolver, its IPv6 route and its
+//!   proxy, and the dial of a target with `TCP_NODELAY`.
+//! * [`egress`]: the host's proxy for the targets (`HTTPS_PROXY` as the
+//!   caller read it), and the dial through it.
+//! * [`layer`]: `/v1/layer/<host>/<port>`, the forward road with the
+//!   resumable layer at the road: the sessions outlive their links.
+//! * [`reverse`]: the reverse road (T-036, phase 4): `/v1/pair`, the node's
+//!   and the operators' sockets, the status, the stop, the renewal, the
+//!   rotation, the halt and the spares.
+//! * [`mailbox`]: `/v1/mailbox`, the meeting point of the pairing by a code.
+//! * [`cleartext`]: the cleartext road at the TLS listener, by the first
+//!   byte of a connection: the mint of a token of one session, and
+//!   `/connect/` with it.
 //!
-//! The other roads of the contract (the reverse road, the resumable layer,
-//! the HTTP road, the documents) answer `501` until they are in this crate.
+//! The other roads of the contract (the HTTP road, HTTP/2, the leg, the
+//! documents) answer `501` until they are in this crate.
 
+pub mod cleartext;
 pub mod dial;
+pub mod egress;
 pub mod forward;
 pub mod ipv6;
+pub mod layer;
+pub mod mailbox;
 pub mod mint;
 mod pump;
 pub mod request;
+pub mod reverse;
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -36,7 +52,9 @@ use pod_relay_core::ssh::said::Of;
 use pod_relay_core::ssh::usage::Usage;
 use pod_relay_core::token::{self, Scope, Secret};
 
+pub use egress::Egress;
 pub use ipv6::Ipv6Out;
+pub use layer::Resumes;
 /// Milliseconds since the epoch: the clock of the tokens, as the iroh road
 /// reads it.
 pub use pod_iroh::serve::now_ms;
@@ -98,14 +116,24 @@ pub struct Ssh {
     /// The tokens of one session and the challenges of this run.
     pub once: Once,
     pub mint: Mint,
+    /// Whether the TLS listener serves the cleartext road beside TLS, by
+    /// the first byte of a connection.
+    pub cleartext: bool,
     pub policy: Policy,
     /// What the host's way out to IPv6 is known to be.
     pub ipv6: Ipv6Out,
+    /// How the road reaches its targets: directly, or through the host's
+    /// proxy.
+    pub egress: Egress,
+    /// The sessions of the resumable layer, kept across their links.
+    pub resumes: Resumes,
     pub limits: Limits,
     /// The counts of the mints and of the wrong tokens of each address.
     pub brake: Brake,
     /// What each key carried.
     pub usage: Usage,
+    /// The pairs of the reverse road, their sockets, and the mailbox.
+    pub pairs: Arc<reverse::Pairs>,
     events: Arc<dyn Events>,
 }
 
@@ -124,13 +152,23 @@ impl Ssh {
             iroh: Vec::new(),
             once: Once::new(secret),
             mint: Mint::Anyone,
+            cleartext: true,
             policy: Policy::default(),
             ipv6: Ipv6Out::default(),
+            egress: Egress::Direct,
+            resumes: Resumes::default().told(events.clone()),
             limits: Limits::default(),
             brake: Brake::standard(monotonic),
             usage: Usage::in_memory(Arc::new(now_ms)),
+            pairs: Arc::new(reverse::Pairs::in_memory()),
             events,
         })
+    }
+
+    /// Whether the reverse road makes a pair at `/v1/pair`: `/health` says
+    /// so, so that a node goes to a host that serves it.
+    pub fn reverse_on(&self) -> bool {
+        self.mint != Mint::Nobody
     }
 
     /// Whether `token` is good for the forward road now, without spending a
@@ -138,6 +176,12 @@ impl Ssh {
     pub fn token_ok(&self, token: &str) -> bool {
         let now = now_ms();
         token::verify(&self.forward, Scope::Forward, token, now).is_ok() || self.once.is_once(token, now)
+    }
+
+    /// Whether `token` is a token of the `forward` scope, good now: a link
+    /// of the resumable layer takes no token of one session.
+    pub fn forward_ok(&self, token: &str) -> bool {
+        token::verify(&self.forward, Scope::Forward, token, now_ms()).is_ok()
     }
 
     /// Take `token` for one upgrade: a token of one session is spent here,

@@ -19,6 +19,8 @@ use std::time::{Duration, Instant};
 use pod_relay_core::ssh::ipv6::{ANY_PUBLIC, Route, carries, out_of_host, routes};
 use serde_json::{Value, json};
 
+use super::egress::Egress;
+
 /// The road's words for a target that its host has no route to, which the
 /// client of `pod-relay` reads.
 pub const NO_IPV6_ROUTE: &str = "this relay's host has no IPv6 route out";
@@ -113,11 +115,16 @@ impl Ipv6Out {
         self.routes(ANY_PUBLIC)
     }
 
-    /// `addresses` without the IPv6 ones that this host cannot route, so
-    /// that a name of both families keeps its IPv4 ones. `Err` holds the
+    /// `addresses` without the IPv6 ones that this host dials (`direct`)
+    /// and cannot route, so that a name of both families keeps its IPv4
+    /// ones; through a proxy, the proxy's way out decides. `Err` holds the
     /// words of the `502` when nothing is left.
-    pub fn keep(&self, addresses: Vec<SocketAddr>) -> Result<Vec<SocketAddr>, String> {
-        let lost = |a: &SocketAddr| out_of_host(a).is_some_and(|ip| self.routes(ip).0 == Some(false));
+    pub fn keep(
+        &self,
+        addresses: Vec<SocketAddr>,
+        direct: impl Fn(&SocketAddr) -> bool,
+    ) -> Result<Vec<SocketAddr>, String> {
+        let lost = |a: &SocketAddr| out_of_host(a).is_some_and(|ip| direct(a) && self.routes(ip).0 == Some(false));
         let (out, kept): (Vec<SocketAddr>, Vec<SocketAddr>) = addresses.into_iter().partition(lost);
         if kept.is_empty() && !out.is_empty() {
             return Err(NO_IPV6_ROUTE.to_string());
@@ -143,8 +150,11 @@ impl Ipv6Out {
     }
 
     /// The road's word in a document: whether its host routes IPv6 out,
-    /// `null` where nothing tells, and by what.
-    pub fn doc(&self) -> Value {
+    /// `null` where nothing tells or where its proxy decides, and by what.
+    pub fn doc(&self, egress: &Egress) -> Value {
+        if egress.proxy_for(&ANY_PUBLIC.to_string()).is_some() {
+            return json!({ "ipv6": null, "known_by": "the proxy of the relay's host decides" });
+        }
         let (routed, how) = self.out();
         json!({ "ipv6": routed, "known_by": how })
     }
@@ -188,9 +198,12 @@ mod tests {
         assert_eq!(Ipv6Out::reading(up).out(), (Some(true), "the routes of this host"));
         let none = Ipv6Out::reading(reject);
         assert_eq!(none.out().0, Some(false));
-        let kept = none.keep(vec![at("[2001:db8::7]:22"), at("192.0.2.1:22"), at("[::1]:22")]).unwrap();
+        let direct = |_: &SocketAddr| true;
+        let kept = none.keep(vec![at("[2001:db8::7]:22"), at("192.0.2.1:22"), at("[::1]:22")], direct).unwrap();
         assert_eq!(kept, vec![at("192.0.2.1:22"), at("[::1]:22")], "IPv4 and the loopback stay");
-        assert_eq!(none.keep(vec![at("[2001:db8::7]:22")]), Err(NO_IPV6_ROUTE.to_string()));
+        assert_eq!(none.keep(vec![at("[2001:db8::7]:22")], direct), Err(NO_IPV6_ROUTE.to_string()));
+        let proxied = none.keep(vec![at("[2001:db8::7]:22")], |_: &SocketAddr| false);
+        assert_eq!(proxied, Ok(vec![at("[2001:db8::7]:22")]), "the proxy's way out decides");
         assert_eq!(Ipv6Out::reading(dir.join("absent")).out(), (None, "nothing before a dial"));
         std::fs::remove_dir_all(&dir).unwrap();
     }

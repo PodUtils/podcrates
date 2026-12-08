@@ -6,6 +6,8 @@
 mod args;
 #[path = "podrelay/manual.rs"]
 mod manual;
+#[path = "podrelay/resumes.rs"]
+mod resumes;
 #[path = "podrelay/run.rs"]
 mod run;
 

@@ -6,7 +6,7 @@
 //! `400` before any resolver. A client frame past `max_frame_bytes` gets the
 //! contract's Close, `1009 frame larger than 262144 bytes`.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use pod_proxy::http::request::{Request, refusal};
@@ -19,10 +19,11 @@ use pod_ws::session::RelaySession;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-use super::dial::{cannot_reach, dial, plan};
-use super::pump::pump;
+use super::Ssh;
+use super::dial::{cannot_reach, plan, target as dial};
+use super::egress::Plan;
+use super::pump::{AfterClose, pump};
 use super::request::answer;
-use super::{Ssh, dial as dials};
 
 /// The largest client frame that the session reads, so that one past the
 /// contract's `max_frame_bytes` gets the contract's Close, where the reader
@@ -63,7 +64,8 @@ where
     // address with no route out is its 502, any other its 426.
     if !server::asks_upgrade(&head) {
         let literal = asked.host.parse::<IpAddr>().is_ok() || asked.family == Some(6);
-        if literal && let Err(refused) = plan(&ssh.policy, &ssh.ipv6, &asked.host, asked.port, asked.family).await {
+        let planned = plan(&ssh.policy, &ssh.ipv6, &ssh.egress, &asked.host, asked.port, asked.family);
+        if literal && let Err(refused) = planned.await {
             let said = ssh.refused(&of, refused.status(), &refused.answer(), refused.logged());
             return answer(&mut stream, said).await;
         }
@@ -71,8 +73,8 @@ where
             return answer(&mut stream, refused.answer()).await;
         }
     }
-    let addresses = match plan(&ssh.policy, &ssh.ipv6, &asked.host, asked.port, asked.family).await {
-        Ok(addresses) => addresses,
+    let planned = match plan(&ssh.policy, &ssh.ipv6, &ssh.egress, &asked.host, asked.port, asked.family).await {
+        Ok(planned) => planned,
         Err(refused) => {
             let said = ssh.refused(&of, refused.status(), &refused.answer(), refused.logged());
             return answer(&mut stream, said).await;
@@ -86,7 +88,7 @@ where
     let dialed = if asked.lazy {
         None
     } else {
-        match dial(&addresses, &ssh.ipv6, ssh.limits.connect).await {
+        match dial(&asked.host, &planned, &ssh).await {
             Ok(mut tcp) => {
                 if !asked.precheck.is_zero() {
                     let mut buf = vec![0u8; PRECHECK_READ];
@@ -96,6 +98,7 @@ where
                 }
                 Some(tcp)
             }
+            // A proxy's refusal too: the road's 502, with the proxy's status.
             Err(why) => {
                 let why = format!("relay: {}", cannot_reach(&target, &why));
                 ssh.event_of(&of, &format!("refused 502 {}", why.trim_start_matches("relay: ")));
@@ -113,7 +116,7 @@ where
     let tcp = match dialed {
         Some(tcp) => tcp,
         // `?dial=lazy`: the target is dialed once the client's first bytes come.
-        None => match first_then_dial(&session, &addresses, &ssh).await {
+        None => match first_then_dial(&session, &asked.host, &planned, &ssh).await {
             Ok((mut tcp, first)) => {
                 if tcp.write_all(&first).await.is_err() {
                     let _ = session.send_close(1011, "write failed: the target took no bytes").await;
@@ -129,14 +132,16 @@ where
             Err(None) => return,
         },
     };
-    pump(session, tcp.into_split(), early, ssh, meter, of).await;
+    let after = AfterClose::Drains(ssh.limits.half_closed);
+    pump(session, tcp.into_split(), early, ssh, after, meter, of).await;
 }
 
 /// `?dial=lazy`: wait for the client's first payload, then dial.
 /// `Err(None)` when the client went first.
 async fn first_then_dial<S>(
     session: &RelaySession<S>,
-    addresses: &[SocketAddr],
+    host: &str,
+    planned: &Plan,
     ssh: &Ssh,
 ) -> Result<(TcpStream, Vec<u8>), Option<String>>
 where
@@ -150,10 +155,7 @@ where
                 return Err(None);
             }
             frame::OPCODE_BINARY | frame::OPCODE_CONTINUATION if !f.payload.is_empty() => {
-                return dials::dial(addresses, &ssh.ipv6, ssh.limits.connect)
-                    .await
-                    .map(|tcp| (tcp, f.payload))
-                    .map_err(Some);
+                return dial(host, planned, ssh).await.map(|tcp| (tcp, f.payload)).map_err(Some);
             }
             frame::OPCODE_CLOSE => {
                 let _ = session.send_close(1000, "client closed before the target was dialed").await;

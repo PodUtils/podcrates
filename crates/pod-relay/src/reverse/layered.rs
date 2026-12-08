@@ -20,9 +20,6 @@ use pod_session::{Settings, far};
 
 /// Each direction of the pipe between the node's session and the layer.
 const PIPE: usize = 256 * 1024;
-/// How often the sessions whose links are lost are checked for their
-/// deadline.
-const SWEEP_EVERY: Duration = Duration::from_secs(10);
 /// The replay memory of the whole node: the relay lets a node carry 64
 /// sessions, and 4 MiB of each would be 256 MiB in a cage (podssh T-153).
 pub const NODE_BUDGET: usize = 64 << 20;
@@ -78,17 +75,7 @@ impl<H: Handler> Layered<H> {
     /// One task forgets the sessions whose deadline passed; started with the
     /// first session, inside the node's runtime.
     fn sweep(&self) {
-        if self.sweeping.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let keeper = Arc::downgrade(&self.keeper);
-        tokio::spawn(async move {
-            loop {
-                tokio::time::sleep(SWEEP_EVERY).await;
-                let Some(keeper) = keeper.upgrade() else { return };
-                keeper.expire().await;
-            }
-        });
+        pod_session::keep::sweep(&self.keeper, &self.sweeping);
     }
 }
 

@@ -102,5 +102,8 @@ mod tests {
         assert!(once_asked("/v1/mint?x=2&once=true"));
         assert!(!once_asked("/v1/mint"));
         assert!(!once_asked("/v1/mint?once=10"));
+        for no in ["/v1/mint?once=0", "/v1/mint?nonce=1", "/v1/mint/once=1"] {
+            assert!(!once_asked(no), "{no}");
+        }
     }
 }

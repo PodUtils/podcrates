@@ -28,6 +28,19 @@ const CLOSE_WAIT: Duration = Duration::from_secs(2);
 /// wait for a large buffer.
 const READ: usize = 16 * 1024;
 
+/// What the client's Close does to the target's way to the client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AfterClose {
+    /// It ends the session, answered by the reader: a link of the layer,
+    /// whose session goes on without it.
+    Ends,
+    /// The target's bytes go on until it closes, or is silent this long
+    /// after its last byte or the Close; the session's Close is the answer.
+    /// Its session holds the answer
+    /// ([`RelaySession::holding_close_answer`]).
+    Drains(Duration),
+}
+
 /// How a session ended, and the Close that says so.
 enum End {
     /// The client's Close: the target's writing side is shut.
@@ -39,13 +52,15 @@ enum End {
 
 /// Bytes both ways between the client and the target's two halves until one
 /// side ends or a limit is met. `early` holds the target's bytes that came
-/// before the upgrade; `meter`, the payload of each way for its key,
-/// charged at the end; `of`, the client and the target that its lines name.
+/// before the upgrade; `after`, what the client's Close does; `meter`, the
+/// payload of each way for its key, charged at the end; `of`, the client and
+/// the target that its lines name.
 pub(super) async fn pump<S, R, W>(
     session: Arc<RelaySession<S>>,
     (mut from_target, mut to_target): (R, W),
     early: Vec<u8>,
     ssh: Arc<Ssh>,
+    after: AfterClose,
     meter: Meter,
     of: Of,
 ) where
@@ -163,17 +178,17 @@ pub(super) async fn pump<S, R, W>(
         end = &mut down => end,
         end = &mut limit => end,
     };
-    let end = match end {
+    let end = match (end, after) {
         // The target's writing side is shut; its answer still comes.
-        End::Client => {
-            let quiet = until_quiet(started, started.elapsed(), &heard, limits.half_closed);
+        (End::Client, AfterClose::Drains(idle)) => {
+            let quiet = until_quiet(started, started.elapsed(), &heard, idle);
             tokio::select! {
                 end = &mut down => end,
                 end = &mut limit => end,
                 end = quiet => end,
             }
         }
-        end => end,
+        (end, _) => end,
     };
     let words = match &end {
         End::Client => "end client".to_string(),

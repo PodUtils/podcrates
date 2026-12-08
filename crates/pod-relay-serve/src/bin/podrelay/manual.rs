@@ -46,15 +46,30 @@ fn facts() -> pod_manual::Facts {
             ),
         ],
     };
-    let variables = vec![secrets, pod_manual::pager::variables()];
+    let proxy = VarGroup {
+        name: "The proxy of the targets".to_string(),
+        vars: vec![
+            var(
+                &["https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"],
+                "The proxy of the targets of the forward road, http:// or socks5h://, the first that is set. The \
+                 loopback goes directly. A proxy that cannot be read stops the start.",
+            ),
+            var(&["no_proxy", "NO_PROXY"], "The targets that go directly, not through the proxy."),
+        ],
+    };
+    let variables = vec![secrets, proxy, pod_manual::pager::variables()];
     pod_manual::Facts { variables, exits, ..pod_manual::Facts::default() }
 }
 
 const DESCRIPTION: &[&str] = &[
-    "podrelay is the daemon of a middleware of the relays of PodUtils. One process serves the DERP relay, the iroh relay and the forward road of the ssh relay for each DNS name of the host.",
+    "podrelay is the daemon of a middleware of the relays of PodUtils. One process serves the DERP relay, the iroh relay and the ssh relay for each DNS name of the host.",
     "The TLS listener (port 443) has one certificate of the names. It sends each request to a road by its path.",
     "The DERP road has /derp and the probes of DERP. The iroh road has /relay and /ping. /health gives the health of the host and its roads.",
-    "The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint. --forward-secret turns it on. A token comes in the X-Relay-Token header, in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public targets alone, port 25 never; --allow-private and --route add other targets. Another path of the ssh contract gets 501: this daemon does not serve it yet.",
+    "The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint. --forward-secret turns it on. A token comes in the X-Relay-Token header, in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public targets alone, port 25 never; --allow-private and --route add other targets.",
+    "/v1/layer/HOST/PORT is the forward road in the resumable layer: a session outlives its link, and the target stays open while the client connects again. --resume-deadline sets how long a session with no link is kept, and --resume-budget sets the replay buffers of all sessions.",
+    "The cleartext road is on the HTTPS port beside TLS, for a client whose proxy cuts TLS: a connection whose first byte begins no TLS handshake. It has /health, POST /v1/mint?once=1, which mints a token of one session, and /connect/HOST/PORT with such a token, which the upgrade spends. Each other request gets 403 there. --no-cleartext turns it off.",
+    "The forward road dials its targets through the proxy of HTTPS_PROXY or ALL_PROXY, where one is set. The loopback and the targets of NO_PROXY go directly. A refusal of the proxy is a 502 with the status of the proxy.",
+    "The reverse road of the ssh relay comes on with the forward road. It has /v1/pair, /v1/node/NAME, /v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME, with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. /v1/mailbox is the mailbox of the pairing by a code. The pairs are in memory: a restart of podrelay ends them. With --no-mint, /v1/pair makes no pair, and /health says reverse: false. Another path of the ssh contract gets 501: this daemon does not serve it yet.",
     "The plain listener (port 80) answers /generate_204 and sends each other request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP 7842) answer each source at a bound rate.",
     "A connection past --max-connections is closed at its accept. Over --memory-ceiling, each new session is refused with the close code 1013, and /health says ok: false.",
     "Each secret is in a file: the iroh secrets, the forward secrets, the bearer of the DERP keys and the TLS key. podrelay print-unit writes a unit of systemd that gives each file as a credential.",

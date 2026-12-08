@@ -63,3 +63,7 @@ file aed0fcfd0e2b241e350e4170eaab75426bbc320f crates/podssh-relay/src/serve/prox
 file a3ab445af340ee849f458afea1ac849998683ba0 crates/podssh-relay/src/serve/proxy_header_tests.rs -> crates/pod-relay-core/src/ssh/proxy_header_tests.rs
 file 905ba49f8371dbffed42025147dd32495160e873 crates/podssh-relay/src/serve/ipv6.rs -> crates/pod-relay-core/src/ssh/ipv6.rs
 file c2eff2df20ed032daf71726db09de829a6f7c34e crates/podssh-relay/src/serve/ipv6_tests.rs -> crates/pod-relay-core/src/ssh/ipv6_tests.rs
+# The room of a new session of the resumable layer within its budget, the
+# words of its refusal and the offer of the road (T-3368): the pure part of
+# serve/layer.rs; its sessions and their links are pod-relay-serve's.
+file 4cbee4c2334ca7b7956494e2b3eecc30ecce2b04 crates/podssh-relay/src/serve/layer.rs -> crates/pod-relay-core/src/ssh/layer.rs

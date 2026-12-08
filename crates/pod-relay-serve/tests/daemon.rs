@@ -2,8 +2,9 @@
 //! of DERP (this workspace's) and two clients of iroh (iroh-relay's own,
 //! each with a token) pass through the one TLS listener; `/health` names
 //! each road and counts what each carried; the forward road of the ssh
-//! contract mints a token and carries a target, and another path of the
-//! contract gets 501; STUN answers on its
+//! contract mints a token and carries a target, its reverse road refuses a
+//! node with no token, and a document of the contract gets 501; STUN
+//! answers on its
 //! socket; the cap closes a connection past it; over the memory ceiling, a
 //! new session gets the close 1013.
 
@@ -103,7 +104,9 @@ async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
     assert!(health.starts_with("HTTP/1.1 200 OK\r\n"), "{health}");
     let body = health.split("\r\n\r\n").nth(1).unwrap();
     let doc: serde_json::Value = serde_json::from_str(body).unwrap();
-    assert_eq!(doc["roads"], serde_json::json!({"forward": true, "derp": true, "iroh": true}), "{doc}");
+    let roads = serde_json::json!({"forward": true, "derp": true, "iroh": true, "reverse": true, "mailbox": true});
+    assert_eq!(doc["roads"], roads, "{doc}");
+    assert_eq!(doc["reverse"]["enabled"], true, "{doc}");
     assert_eq!(doc["ok"], true);
     assert_eq!(doc["derp_clients"], 2);
     // What each road carried and dropped since the start.
@@ -120,7 +123,7 @@ async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn each_name_serves_each_road_and_the_reverse_road_gets_501() {
+async fn each_name_serves_each_road_and_a_document_of_the_contract_gets_501() {
     let running = daemon(Admission::Open, 64).await;
     for name in NAMES {
         assert!(running.get(name, "/health").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
@@ -128,8 +131,10 @@ async fn each_name_serves_each_road_and_the_reverse_road_gets_501() {
         assert!(running.get(name, "/ping").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
         assert!(running.get(name, "/generate_204").await.starts_with("HTTP/1.1 204 No Content\r\n"), "{name}");
     }
-    let ssh = running.get(NAMES[0], "/v1/node/a").await;
+    let ssh = running.get(NAMES[0], "/trace").await;
     assert!(ssh.starts_with("HTTP/1.1 501 Not Implemented: this middleware does not serve the ssh contract"), "{ssh}");
+    let node = running.get(NAMES[0], "/v1/node/p-a").await;
+    assert!(node.starts_with("HTTP/1.1 403 ") && node.contains("reverse: forbidden"), "{node}");
     let health = running.get(NAMES[0], "/health").await;
     assert!(health.contains("\"forward\":true"), "{health}");
     assert!(running.get(NAMES[0], "/nothing").await.starts_with("HTTP/1.1 404 "));
@@ -221,6 +226,11 @@ async fn the_forward_road_mints_a_token_and_carries_a_target() {
     let token = doc["token"].as_str().expect("a token");
     let refused = running.get(NAMES[0], &format!("/connect/127.0.0.1/{port}")).await;
     assert!(refused.starts_with("HTTP/1.1 403 "), "{refused}");
+    // The resumable layer is the same road's: a GET with a token and no
+    // upgrade gets its `426`.
+    let layer = format!("GET /v1/layer/127.0.0.1/{port} HTTP/1.1\r\nHost: derp.test\r\nX-Relay-Token: {token}\r\n\r\n");
+    let asked = running.ask(NAMES[0], &layer).await;
+    assert!(asked.starts_with("HTTP/1.1 426 "), "{asked}");
     let upgrade = format!(
         "GET /connect/127.0.0.1/{port} HTTP/1.1\r\nHost: derp.test\r\nX-Relay-Token: {token}\r\n\
          Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\

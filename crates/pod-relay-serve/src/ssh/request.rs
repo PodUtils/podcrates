@@ -15,7 +15,7 @@ use pod_relay_core::ssh::target::{TOKEN_HEADER, path_token, token_of};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use super::mint::{BODY_MOST, mint};
-use super::{Ssh, forward};
+use super::{Ssh, forward, layer, mailbox, reverse};
 
 /// How long a client has to send the body of its request.
 const BODY_WAIT: Duration = Duration::from_secs(30);
@@ -80,6 +80,9 @@ pub async fn serve<S>(
     match routes::classify(&head.method, &path, Served::default()).map(|route| route.id) {
         Some(Id::Mint) => mint(&mut stream, &head, pending, &ssh, sni.as_deref(), from).await,
         Some(Id::Connect) => forward::connect(stream, head, pending, ssh, from).await,
+        Some(Id::Layer) => layer::connect(stream, head, pending, ssh, from).await,
+        Some(Id::Reverse) => reverse::request(stream, head, pending, ssh, from).await,
+        Some(Id::Mailbox) => mailbox::request(stream, head, pending, ssh).await,
         Some(_) => answer(&mut stream, refusal(501, NOT_YET, &[])).await,
         None => answer(&mut stream, refusal(404, &format!("{path}: not found"), &[])).await,
     }
@@ -89,7 +92,7 @@ pub async fn serve<S>(
 /// once the address of `from` filled its minute; a token missing or wrong
 /// counts a strike against that address. A good token that a later check
 /// refuses (its policy, its road) is none.
-fn strike(ssh: &Ssh, head: &Request, path: &str, from: Option<IpAddr>) -> Result<(), Braked> {
+pub(super) fn strike(ssh: &Ssh, head: &Request, path: &str, from: Option<IpAddr>) -> Result<(), Braked> {
     if !brake::needs_token(&head.method, path) {
         return Ok(());
     }
@@ -103,8 +106,14 @@ fn strike(ssh: &Ssh, head: &Request, path: &str, from: Option<IpAddr>) -> Result
 
 /// The brake's `429`, with the seconds to wait in `Retry-After`. The body
 /// is read first, as for each answer.
-async fn slow_down<S>(stream: &mut S, head: &Request, pending: Vec<u8>, path: &str, braked: Braked, ssh: &Ssh)
-where
+pub(super) async fn slow_down<S>(
+    stream: &mut S,
+    head: &Request,
+    pending: Vec<u8>,
+    path: &str,
+    braked: Braked,
+    ssh: &Ssh,
+) where
     S: AsyncRead + AsyncWrite + Unpin,
 {
     let _ = body(stream, head, pending, BODY_MOST, path).await;

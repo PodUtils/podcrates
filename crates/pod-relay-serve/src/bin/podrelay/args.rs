@@ -74,6 +74,9 @@ pub struct Flags {
     /// Mint no token at /v1/mint: the owner gives the tokens.
     #[arg(long)]
     pub no_mint: bool,
+    /// Serve TLS alone on the HTTPS port: no cleartext road beside it.
+    #[arg(long)]
+    pub no_cleartext: bool,
     /// Dial private, loopback and link-local targets too.
     #[arg(long)]
     pub allow_private: bool,
@@ -81,6 +84,18 @@ pub struct Flags {
     /// road dials too, though they are not public.
     #[arg(long = "route", value_name = "RANGE")]
     pub routes: Vec<String>,
+    /// How long the road keeps a session of the resumable layer whose link
+    /// is lost: a span of time from 1m to 3d.
+    #[arg(long, value_name = "TIME")]
+    pub resume_deadline: Option<String>,
+    /// The MiB of replay buffers of the sessions of the resumable layer in
+    /// all, from 4 (one session) to 16384, or 0 for no session.
+    #[arg(long, value_name = "MIB")]
+    pub resume_budget: Option<String>,
+    /// The name of this process in the offer of the resumable layer,
+    /// HOST or HOST:PORT, where several processes share one name.
+    #[arg(long, value_name = "HOST")]
+    pub resume_host: Option<String>,
     /// The file of the DERP node keys that the relay admits, one key on each
     /// line. It turns on the DERP road.
     #[arg(long, value_name = "FILE", conflicts_with_all = ["derp_keys_url", "derp_open"])]
@@ -166,12 +181,23 @@ impl Flags {
         for range in &self.routes {
             flag("route", range.clone());
         }
+        let resumes = [
+            ("resume-deadline", &self.resume_deadline),
+            ("resume-budget", &self.resume_budget),
+            ("resume-host", &self.resume_host),
+        ];
+        for (name, value) in resumes {
+            if let Some(value) = value {
+                flag(name, value.clone());
+            }
+        }
         flag("max-connections", self.max_connections.to_string());
         flag("memory-ceiling", self.memory_ceiling.to_string());
         let switches = [
             (self.iroh_open, "--iroh-open"),
             (self.derp_open, "--derp-open"),
             (self.no_mint, "--no-mint"),
+            (self.no_cleartext, "--no-cleartext"),
             (self.allow_private, "--allow-private"),
         ];
         for (on, name) in switches {

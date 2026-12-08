@@ -15924,6 +15924,12 @@ and the middleware daemon (T-3106). The rule "each host of the pool
 serves `/v1/pair`, or says `reverse: false`" is a case of `podrelay
 conform` (T-3110).
 
+2026-12-08, the server's half (T-3369, call C1792): the daemon's `/health`
+says `reverse.enabled` (true where `/v1/pair` makes a pair: the forward
+road is on and the daemon mints) and `roads.reverse`, which
+`pod_relay::health::Health::reverse` reads. Steps 1 to 3 (the client's
+choice of a host) stay open.
+
 # T-3017: `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3)
 
 **Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 3; author COLLABORATOR).
@@ -16034,6 +16040,16 @@ cargo test -p pod-relay --all-features reverse
 contract in `pod-relay-core` (T-036, call C1681), which the middleware and
 the Workers both run (T-3106, T-3112); step 4 is a case of T-3110 and the
 vectors of the core, not a hand-off alone.
+
+2026-12-08, the server's age (T-3369, call C1794): the daemon's reverse
+road answers a second node of a held name with `409 reverse: a node holds
+this name; its socket is N s old`, and says `refused 409 reverse: a node
+holds this name (N s)` in its line
+(`crates/pod-relay-serve/tests/ssh_reverse_lost.rs::a_second_node_hears_the_age_of_the_socket_that_holds_the_name`).
+Its node's socket that answers nothing is let go in 30 to 40 s
+(`ssh::reverse::lost`). Left: the takeover by the node token (a header of
+the wire in `docs/wire.md` with vectors, the server's rule, the client's
+ask), and the same rules in `pod_relay_core::ssh` for a Worker.
 
 # T-2989: `pod-link`: on macOS each udp and quic dial with no way out ends at its time limit, since it sends with an address on a connected socket (EISCONN)
 
