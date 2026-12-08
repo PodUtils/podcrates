@@ -566,6 +566,60 @@ middleware is T-3106; its DERP road is T-3107, its iroh road T-3109, its
 STUN T-3108. The Start condition holds for `behind` (the quick tunnel of
 `pod-cloudflare`) alone: the other parts start without T-030.
 
+Source of the move, answered by podssh (PodUtils/podssh#405): the
+commits `a6343493` and `f88aedc9` (the test-only `6ae2524d` goes with
+them). The fixes after them, each to port:
+
+- `8030ab69` (PodUtils/podssh@T-1136): a forward token in `?token=`; the header
+  wins. One reader serves the forward road, the resumable layer, the
+  brake's strike, the cover's gate and the usage meter. The cleartext road
+  keeps its header check of a token of one session.
+- `1b257772` (PodUtils/podssh@T-1137): over HTTP/2 each request but the HTTP road's
+  and the probes' gets a whole answer; the path form `/t/<token>/...` (a
+  broken encoding is 400); the token, the target, its policy and its route
+  come before the 426 of the upgrade; digits and dots that are no IPv4
+  address of four parts are a bad target (400); `?family=6` of an IPv4
+  address on a host with no IPv6 route gets 502; `/relays.json` has `auth`;
+  a refused DERP key is said once in ten minutes with the count between;
+  a client frame past 262144 bytes gets `1009 frame larger than 262144
+  bytes` (T-3300 is the `pod-ws` side).
+- `b5355506` (PodUtils/podssh@T-1138): `TCP_NODELAY` on each socket that the role
+  accepts and on each target that it dials.
+- `d5721294` (PodUtils/podssh@T-1139): the 200 of an extended CONNECT that carries
+  `Sec-WebSocket-Key` carries its `Sec-WebSocket-Accept` (undici before
+  8.12.0 checks it over HTTP/2), and a client that does not end its side
+  within 2 s of the END_STREAM of the role gets RST_STREAM(NO_ERROR).
+- `f97f1eb3` (PodUtils/podssh@T-1140): a bad target by its form is 400 before any
+  resolver, with the words of the default relay (an address not public and
+  in no range of the owner's, a name of an internal suffix where no range
+  is listed, port 25); what a resolver found keeps one 403; a plain GET of
+  `/connect/` asks no resolver (426); `[v6]:PORT` and `HOST:PORT` in one
+  segment; `GET /v1/mint` is 405; `POST /v1/pair` with `{}` or nothing
+  where anyone mints; a `close {id}` of a node comes back to it.
+- `4bef762a` (PodUtils/podssh@T-1142): the release profile (T-3302).
+
+What the port keeps, measured by podssh:
+
+1. Tokens. A verifier takes 5 minutes past 72 h (`SKEW_MS`) and reads the
+   hex MAC in either case; T-2992 is done. `/v1/mint` mints `iroh` at a
+   name with the label `iroh` only where the role holds an `iroh` secret.
+2. The DERP feed rules of `f88aedc9` (T-3107): an empty 200 is the list
+   (deny each node, a warning); a 304 to the ETag keeps the copy fresh; a
+   503 or another answer keeps the copy; `Retry-After` delays the next
+   ask; `/health` names `derp_list` (state, keys, age). The mtime of the
+   copy is the time of the last good answer (a 304 sets it); the 30 days
+   count from it. The role fails closed until the first answer and reads
+   the bearer again for each ask.
+3. `podrelay print-unit` keeps each secret file as a credential, and a
+   secret flag (`--token-secret`, `--derp-keys-token`) is not in
+   `ExecStart` (`pod-unit` refuses it). T-3301 is the path of a credential.
+4. The role reads `$CREDENTIALS_DIRECTORY/<name>` where no flag and no
+   variable names a secret.
+5. The test bed (a Go program with Tailscale's `derphttp` and `stun`
+   packages and fixed node keys, n0's `ClientBuilder::auth_token`,
+   iroh-relay's `QuicClient`, a stub of the allowlist, and the unit run by
+   the host's systemd on the real ports) is T-3111.
+
 # T-037: `pod-iroh`: the iroh road
 
 **Source:** `docs/design.md`, section 4 (M4).
@@ -4237,6 +4291,15 @@ sh scripts/agent/check.sh
 T-036 is done (the first part, the listener and `/health`, can start with
 T-3100 and T-3105).
 
+## Correction
+
+2026-12-08, the answer of podssh (PodUtils/podssh#405). The daemon takes
+`a6343493` and `f88aedc9`, the fixes after them and the items that the
+port keeps, as listed in the Correction of T-036. The several `--acme`
+names are T-3105 (done: `pod-tls` `Served::set_for` is the resolver by
+SNI; podssh's `ByName` is not needed). Its `--print-unit` is
+`podrelay print-unit` (T-3301 for the path of a credential).
+
 # T-3107: `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312)
 
 **Source:** GitHub #312 (the ruling "Relays", scope item 2 and "Admission"; author MEMBER).
@@ -4620,6 +4683,15 @@ COORD-176 to podrelay-worker (GitHub #314); COORD-177 to all (GitHub #315).
 Left: the answers of podssh (the source commit) and of the owner (the
 questions 1 to 9 of the reply, and the access to the Worker repositories).
 
+2026-12-08, podssh answered (PodUtils/podssh#405, COORD-169). The source
+commits are `a6343493` (the role as a middleware), `f88aedc9` (the DERP
+feed rules) and the test-only `6ae2524d`. podssh accepts the freeze and
+writes no token crate. PodUtils/podssh#404 is superseded by the plan and
+podssh closes it. The later fixes to port and the asks are in the
+Correction of T-036 and T-3106 and in T-3300 to T-3302. Left: the answer
+of the owner (the questions 1 to 9 of the reply, and the access to the
+Worker repositories).
+
 # T-3170: The names `pod-relay-core` and `pod-trial` on crates.io before the release
 
 **Source:** T-3100 (`python3 -I scripts/check-crates-io-names.py` on 2026-12-08).
@@ -4939,3 +5011,134 @@ README table. Tests: `crates/pod-services/tests/own_relays.rs`
 `the_middleware_of_the_ts_relay_comes_before_the_worker`); `cargo test -p
 pod-services --all-features` passes. No live watch of a middleware: it
 gave no answer in 10 s.
+
+# T-3300: `pod-ws`: a frame past the receive cap closes the session with `1009` and its words, not `1002` (PodUtils/podssh#405)
+
+**Source:** `PodUtils/podssh#405` (COORD-169 of podssh; author COLLABORATOR; the answer to COORD-175, GitHub #313).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The session reader of `pod-ws` closes a frame past the receive cap with
+`1002` and no reason. The relay contract says `1009` with the words
+`frame larger than 262144 bytes`. podssh reads up to four times the frame
+and closes by itself until the crate does it.
+
+## Premise
+
+- Read: `crates/pod-ws/src/session.rs`, `read_frame` (the `fail(1002, ...)`
+  of an error of `next_event_from`), and `crates/pod-ws/src/limits.rs` (its
+  comment says that a larger frame closes with 1002).
+- Read: `crates/pod-ws/src/close.rs` (`TOO_BIG`, and the words of the
+  default relay in its test).
+- Not measured: which error type `next_event_from` gives for a frame past
+  the cap.
+
+## Approach
+
+1. In `read_frame`, a frame past the cap fails the session with `1009`
+   and the reason `frame larger than {cap} bytes`; `SessionError::TooLarge`
+   carries it. A protocol error stays `1002`.
+2. Correct the comment of `Limits` in `limits.rs`.
+3. Tell podssh by the take of T-036 that its interim reader can go.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+```
+
+# T-3301: `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405)
+
+**Source:** `PodUtils/podssh#405` (COORD-169 of podssh; author COLLABORATOR; the answer to COORD-175, GitHub #313).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Unit::secret_file` renders `Environment=VAR=%d/NAME`. systemd 249
+drops this line ("Invalid slot"), so a unit of a credential starts with
+no path of its secret. Debian 13 has systemd 257, but 249 is in use.
+
+## Premise
+
+- Read: `crates/pod-unit/src/systemd.rs` (the `Environment=` line with
+  `%d`), `crates/pod-unit/src/quote.rs` (`systemd_env_spec`),
+  `crates/pod-unit/src/model.rs` (`secret_file`).
+- Read: PodUtils/podssh#405, "What the port should keep", item 3.
+- Not measured: the unit name that the render knows at that point (the
+  file name, or the `name` of the unit).
+
+## Approach
+
+1. Render `Environment=VAR=/run/credentials/UNIT/NAME` with the unit
+   name, which systemd expands in no specifier, in place of `%d`. A unit
+   with a `User` or a template name keeps its form as the file name gives it.
+2. Give consumers `Unit::credential_path(name)` for a program that reads
+   the path itself (`$CREDENTIALS_DIRECTORY/NAME` is the other form).
+3. A test that the rendered text has no `%d`; a test of the path.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features
+```
+
+# T-3302: The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405)
+
+**Source:** `PodUtils/podssh#405` (COORD-169 of podssh; author COLLABORATOR; the answer to COORD-175, GitHub #313).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A binary that ships the pure provider of `pod-tls` at `opt-level = "z"`
+seals AES-GCM at 30 to 38 MiB/s for each core (each block is a call to
+the `memcpy` of musl); half of the CPU of the relay role went to TLS
+records. Overrides of the RustCrypto crates alone gave 62 MiB/s; with
+`pod-tls` too, 1390 MiB/s (podssh T-1142, `4bef762a`, a 2.1 GHz Xeon with
+AES-NI, fat LTO). The binary grew 284 KiB. The profiles are those of the
+root workspace, so each binary needs its own lines.
+
+## Premise
+
+- Read: the root `Cargo.toml`: `[profile.release]` has `opt-level = 3`,
+  `lto = "thin"`, `codegen-units = 1`; no profile sets `"z"`. The binaries
+  of this repository are `pod-release`, `podlab` and `podrelay` (T-3106,
+  to come); they take the root profile.
+- Read: PodUtils/podssh#405, the entry of `4bef762a`: the list of crates
+  `pod-tls`, `aes`, `aes-gcm`, `ctr`, `ghash`, `polyval`, `chacha20`,
+  `poly1305`, `chacha20poly1305`, `cipher`, `universal-hash`, `aead`,
+  `inout`, `crypto-common`, `hybrid-array`.
+- Not measured here: the speed of the seal on this host.
+
+## Approach
+
+1. Keep `opt-level = 3` for the root release profile, and add a check
+   (a test of `scripts/` or of `pod-todo`'s sibling checker) that fails
+   when a workspace profile sets `"z"` or `"s"` and the override list of
+   this entry is missing.
+2. Add to `docs/design.md` (the section of the static build) the rule and
+   the list of crates for a binary that sets a size profile.
+3. Add the same lines to `podrelay`'s own profile if T-3106 sets a size
+   profile for the release binary.
+4. Hand-off: one line in the next COORD to podssh and podnet (and each
+   consumer with a size profile): a binary with the pure provider at
+   `"z"` adds `[profile.release.package.*] opt-level = 3` for the list.
+
+## Prove
+
+```sh
+python3 -I scripts/check-release-profile.py
+cargo todo check
+```

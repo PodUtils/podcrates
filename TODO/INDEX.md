@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1432 entries: 232 open, 36 partial, 8 blocked, 1156 done.**
+**1435 entries: 235 open, 36 partial, 8 blocked, 1156 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 17 | 13 | 0 | 318 | 348 |
-| P2 | 105 | 11 | 5 | 611 | 732 |
+| P2 | 108 | 11 | 5 | 611 | 735 |
 | P3 | 110 | 12 | 3 | 225 | 350 |
-| **All** | 232 | 36 | 8 | 1156 | 1432 |
+| **All** | 235 | 36 | 8 | 1156 | 1435 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1479,3 +1479,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3240](upkeep.md) | P2 | S | M5 | defect | open | Each test key of rcgen is P-256 by name, so rcgen 0.14.11 (a P-384 default key) does not break the stand-ins (PodUtils/podnet#975) |
 | [T-3260](podvm.md) | P2 | S | M6 | defect | done | The notes of `v0.90.0` do not give two changes, and `scripts/check-api-fields.py` does not compare functions (PodUtils/podvm#789, ask 1) |
 | [T-3261](podvm.md) | P2 | S | M6 | feature | done | `pod-supervise`: a reconcile gives the records of `--rm` that it removed (PodUtils/podvm#789, ask 2) |
+| [T-3300](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: a frame past the receive cap closes the session with `1009` and its words, not `1002` (PodUtils/podssh#405) |
+| [T-3301](roads.md) | P2 | S | M4 | defect | open | `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405) |
+| [T-3302](roads.md) | P2 | S | M4 | defect | open | The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405) |

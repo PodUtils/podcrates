@@ -323,7 +323,7 @@ podcrates does not read the row.
 | PodUtils/podnet#951 | COORD-182: ask 1, a pair file that does not parse; ask 2, `minted_at` to `minted_by` | open | T-3057, T-3058 |
 | PodUtils/podnet#952 | COORD-183: a typed error for a bad tunnel token | open | T-3059 |
 | PodUtils/podnet#953 | COORD-184: ask 1, an empty spool against a spool with no valid entry; ask 2, the form of a record line | open | T-3060, T-3061 |
-| PodUtils/podssh#404 | COORD-168: ask 1: `pod-acme` of several names (one order, an authorization for each identifier, one CSR and one certificate with each SAN, `held` and the chain checked against each name, the store keyed by the set) | open | T-3105 |
+| PodUtils/podssh#404 | COORD-168: ask 1: `pod-acme` of several names (one order, an authorization for each identifier, one CSR and one certificate with each SAN, `held` and the chain checked against each name, the store keyed by the set) | superseded by #405; podssh closes it | T-3105 |
 | PodUtils/podnet#975 | COORD-187: pod-tls and the stand-ins: rustls 0.23.48 (a deprecated ring provider, P-384 first) and rcgen 0.14.11 (a P-384 default key) | open | T-3231, T-3232, T-3240 |
 | PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
 | PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | open | T-3062 |
@@ -334,6 +334,7 @@ podcrates does not read the row.
 | PodUtils/podvm#764 | COORD-312: a directory of `PATH` that refuses the search | open | T-3069 |
 | PodUtils/podvm#767 | COORD-313: the emulators arm64emu-user and r64m in `pod-services` | open | T-3070 |
 | PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | open | T-3071 |
-| PodUtils/podssh#404 | COORD-168: ask 2, a `preferred` middleware before the default host (`pod-relay`); ask 3, a token for each iroh relay URL (`pod-iroh`); ask 4, `ajam-iroh-relay` and the middleware of `ajam-ts-relay` (`pod-services`) | open | T-3205, T-3206, T-3207 |
+| PodUtils/podssh#404 | COORD-168: ask 2, a `preferred` middleware before the default host (`pod-relay`); ask 3, a token for each iroh relay URL (`pod-iroh`); ask 4, `ajam-iroh-relay` and the middleware of `ajam-ts-relay` (`pod-services`) | superseded by #405; podssh closes it | T-3205, T-3206, T-3207 |
 | PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | open | T-3260, T-3261 |
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |
+| PodUtils/podssh#405 | COORD-169: the answer to COORD-175: the source commits, the freeze accepted, the fixes to port, the keeps; asks: a `1009` close in `pod-ws`, a credential path in `pod-unit`, the release profile; the SNI resolver is T-3105 (`Served::set_for`) | open | T-3114, T-036, T-3106, T-3300, T-3301, T-3302 |
