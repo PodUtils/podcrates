@@ -150,16 +150,24 @@ type = "texts"
 value = []
 source = { ruling = "PodUtils/podssh docs/relay-operator.md, item 14: a signed /relays.json is optional for the operator, who published no key", read = 2026-11-05 }
 
+# The document names the probe of each middleware on one line, and the line
+# changes at each read. The sum and the length leave that line out.
+[[fact]]
+name = "contract-live-lines"
+type = "texts"
+value = ["- `mw-lax-1.ssh.relay.ajam.dev` \u2014 mw-lax-1 (us-west, LAX): "]
+source = { measured = "the line of each middleware under Configured here in GET https://tcp.ssh.relay.ajam.dev/llms-full.txt: its state and probe ms differed in three reads", read = 2026-12-08 }
+
 [[fact]]
 name = "contract-sha256"
-value = "2209af52f57f162d43882baa0bcaf0cfc6c6b42213c278877a2f5514c3f28aa4"
-source = { measured = "the SHA-256 of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt; two reads gave the same", read = 2026-12-08 }
+value = "4d1e8671ee116c824e3dddead86fd0a1e9a02a694cf34ff8dac3a048bc1fa0c4"
+source = { measured = "the SHA-256 of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines; five reads gave the same", read = 2026-12-08 }
 
 [[fact]]
 name = "contract-bytes"
-value = 25434
+value = 25240
 unit = "bytes"
-source = { measured = "the length of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt", read = 2026-12-08 }
+source = { measured = "the length of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines", read = 2026-12-08 }
 
 [[watch]]
 kind = "http-json"
@@ -208,3 +216,4 @@ kind = "http-sha256"
 endpoint = "contract"
 fact = "contract-sha256"
 length = "contract-bytes"
+skip = "contract-live-lines"

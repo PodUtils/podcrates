@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1451 entries: 232 open, 37 partial, 8 blocked, 1174 done.**
+**1453 entries: 232 open, 37 partial, 8 blocked, 1176 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 14 | 0 | 325 | 350 |
-| P2 | 113 | 11 | 5 | 619 | 748 |
+| P2 | 113 | 11 | 5 | 621 | 750 |
 | P3 | 108 | 12 | 3 | 228 | 351 |
-| **All** | 232 | 37 | 8 | 1174 | 1451 |
+| **All** | 232 | 37 | 8 | 1176 | 1453 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1498,3 +1498,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3352](podvm.md) | P2 | M | M6 | chore | open | CI runs the tests of `pod-confine` and `pod-enter` as root of a user namespace of a range |
 | [T-3355](roads.md) | P2 | S | M4 | chore | open | podssh and the Workers serve the documents of `pod_relay_core::docs` in place of their own (GitHub #312) |
 | [T-3356](roads.md) | P3 | M | M4 | feature | open | the facts of the live relay documents that the model does not hold go into the contract, the facts or `Live` (GitHub #312) |
+| [T-3360](services.md) | P2 | S | M5 | chore | done | `services.yml` 48026893449: the contract of `ajam-relay` moved again; its pin leaves out the live line of the middleware probe |
+| [T-3361](services.md) | P2 | S | M5 | defect | done | `pod-services-watch`: `http-sha256` has no way to leave out the live lines of a document |

@@ -100,3 +100,21 @@ async fn tls_names_skips_ipv6_on_a_host_with_no_route() {
     let report = crate::common::one_in(&mut net, &file("n4", &(ep + w))).await;
     assert!(report.holds() && text(&report).contains("::1 not checked"), "{}", text(&report));
 }
+
+#[tokio::test]
+async fn http_sha256_leaves_the_skipped_lines_out_of_the_sum_and_the_length() {
+    pod_testkit::need_loopback!();
+    let reads = std::sync::atomic::AtomicUsize::new(0);
+    let stand = https(move |_| {
+        let n = reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Answer::new(200, format!("fixed\nprobe {n} ms {}\nend\n", "x".repeat(n)).into_bytes())
+    });
+    let sum = hex(&Sha256::digest(b"fixed\nend\n"));
+    let ep = endpoint("file", "https", NAME, stand.port(), "path = \"/a.txt\"");
+    let w =
+        "[[watch]]\nkind = \"http-sha256\"\nendpoint = \"file\"\nfact = \"sum\"\nlength = \"bytes\"\nskip = \"live\"\n";
+    let facts = fact("sum", &format!("\"{sum}\"")) + &fact("bytes", "10") + &fact("live", "\"probe \"");
+    for name in ["s1", "s2", "s3"] {
+        assert!(one(&file(name, &(ep.clone() + &facts + w))).await.holds());
+    }
+}

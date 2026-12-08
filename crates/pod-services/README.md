@@ -127,7 +127,7 @@ T-324). The kinds that the files name now:
 | `rdap` | `domain`, `ahead-days` (30), `registrar` (an IANA registrar id), if any | the registration of the domain ends `ahead-days` or more after the run (a domain of the owner gives 90); where the registry's server and `rdap.org` refuse, the RDAP server of the registrar (from IANA's list of the registrar ids) gives the record |
 | `oci-ping` | `endpoint`; `fact`, if any | `GET /v2/` answers 200, or 401 with a `Bearer` challenge whose realm is `https://` and equals the fact |
 | `oci-digest` | `endpoint`, `facts` | each `REPOSITORY[:TAG]@sha256:DIGEST` of the facts pulls by its digest; the tag that moved is reported |
-| `http-sha256` | `endpoint`; `fact`, or `files` with `facts`; for a range `start`, `sector`, `bytes` (facts), and `length` (a fact) if any | the SHA-256 of the file (or of each file under the path, or of the range) equals the fact; the length equals `length` |
+| `http-sha256` | `endpoint`; `fact`, or `files` with `facts`; for a range `start`, `sector`, `bytes` (facts), `length` (a fact) if any, and `skip` (a fact of texts) if any | the SHA-256 of the file (or of each file under the path, or of the range) equals the fact; the length equals `length`; with `skip`, the sum and the length leave out each line that starts with a text of `skip` |
 
 An example:
 
