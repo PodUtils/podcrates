@@ -131,10 +131,12 @@ fn roads(
     provider: Arc<rustls::crypto::CryptoProvider>,
     events: Arc<dyn Events>,
 ) -> Result<Roads, Failure> {
-    let mut roads = Roads::default();
     // The documents name the UDP ports that the start binds.
-    roads.stun_port = flags.stun.0.map(|at| at.port());
-    roads.qad_port = flags.qad.0.map(|at| at.port());
+    let mut roads = Roads {
+        stun_port: flags.stun.0.map(|at| at.port()),
+        qad_port: flags.qad.0.map(|at| at.port()),
+        ..Roads::default()
+    };
     let iroh = args::secret_path(&flags.iroh_secret, IROH_SECRET);
     let iroh_secrets = match &iroh {
         Some(file) => args::read_secrets(file).map_err(config)?,
