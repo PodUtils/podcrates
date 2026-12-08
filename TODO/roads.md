@@ -6287,7 +6287,7 @@ T-3368 and T-3369 are done.
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6313,3 +6313,13 @@ copy breaks the road with no failed test.
 ```sh
 cargo test -p pod-relay --all-features http_road
 ```
+
+## Done
+
+2026-12-08, commit `4b050a4e` (branch `w-ssh`). `pod_relay::http_road::{PREFIX,
+OPEN, SESSION, ONE, OPEN_LAYER, ONE_LAYER}` and
+`pod_relay::forward_layer::PATH` re-export the paths of
+`pod_relay_core::ssh::routes::path` (`HTTP_SESSION` is new there); one
+copy stays. `cargo test -p pod-relay --all-features http_road` passes
+(21 tests), with
+`crates/pod-relay-core/src/ssh/routes_tests.rs::each_road_knows_its_paths`.

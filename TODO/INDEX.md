@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1460 entries: 236 open, 38 partial, 8 blocked, 1178 done.**
+**1460 entries: 235 open, 38 partial, 8 blocked, 1179 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 15 | 15 | 0 | 326 | 356 |
 | P2 | 112 | 11 | 5 | 622 | 750 |
-| P3 | 109 | 12 | 3 | 228 | 352 |
-| **All** | 236 | 38 | 8 | 1178 | 1460 |
+| P3 | 108 | 12 | 3 | 229 | 352 |
+| **All** | 235 | 38 | 8 | 1179 | 1460 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1506,4 +1506,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3368](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3) |
 | [T-3369](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
 | [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
-| [T-3371](roads.md) | P3 | S | M4 | chore | open | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
+| [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
