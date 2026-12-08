@@ -5566,7 +5566,7 @@ cargo test -p pod-relay --all-features reverse
 
 ## Done
 
-2026-12-08, commit COMMIT. `pod-relay` takes `pod-relay-core` as a normal
+2026-12-08, commit f0b5a3a5c. `pod-relay` takes `pod-relay-core` as a normal
 dependency. The caps of `reverse/framing.rs` are the constants of
 `contract::ssh::reverse`. Each row of `CLOSE_ROWS` takes its code and its
 reason from `contract::ssh::REVERSE_CLOSES`; a match ignores the case of the
