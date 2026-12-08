@@ -332,4 +332,5 @@ podcrates does not read the row.
 | PodUtils/podvm#764 | COORD-312: a directory of `PATH` that refuses the search | open | T-3069 |
 | PodUtils/podvm#767 | COORD-313: the emulators arm64emu-user and r64m in `pod-services` | open | T-3070 |
 | PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | open | T-3071 |
+| PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | open | T-3260, T-3261 |
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |

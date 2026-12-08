@@ -11,6 +11,17 @@ use crate::Result;
 use crate::Settings;
 use crate::lock::{Lock, is_read_only};
 
+/// The answer of [`reconcile_removed`].
+#[derive(Debug, Clone)]
+pub struct Reconciled<X> {
+    /// The reconciled table, as on disk after the reconcile.
+    pub table: Table<X>,
+    /// Each record of `--rm` that the reconcile removed from the table, as
+    /// it was marked: the consumer removes its own state of each one.
+    /// Empty when the store refused the write.
+    pub removed: Vec<Container<X>>,
+}
+
 /// Mark `Dead` each record that the table calls running and whose launcher
 /// is gone, with the time of the notice. The reconciled table comes back,
 /// with no output: whether it deserves a line is the question of the
@@ -19,6 +30,8 @@ use crate::lock::{Lock, is_read_only};
 /// A record of `--rm` ([`crate::auto_remove`]) whose launcher is gone is
 /// not in the table that comes back: the reconcile removes it and its
 /// directory, as the launcher does at the end of a run (PodUtils/podvm#742).
+/// A consumer that keeps state of its own for a record calls
+/// [`reconcile_removed`], which gives each removed record.
 ///
 /// A store that the caller cannot write (`EROFS`, `EACCES`; a read-only
 /// mount or a mode) gives the reconciled table with no lock and no write
@@ -29,6 +42,16 @@ pub fn reconcile<X>(s: &Settings) -> Result<Table<X>>
 where
     X: Clone + Serialize + DeserializeOwned,
 {
+    Ok(reconcile_removed(s)?.table)
+}
+
+/// [`reconcile`], and each record of `--rm` that it removed
+/// (PodUtils/podvm#789): only the reconcile that writes the table knows
+/// which records it removed.
+pub fn reconcile_removed<X>(s: &Settings) -> Result<Reconciled<X>>
+where
+    X: Clone + Serialize + DeserializeOwned,
+{
     let guard = match Lock::exclusive(&s.table_lock) {
         Ok(g) => Some(g),
         Err(e) if is_read_only(&e) => None,
@@ -36,16 +59,18 @@ where
     };
     let mut table = read(s)?;
     let marked = mark_gone(s, &mut table);
+    let kept = |table| Ok(Reconciled { table, removed: Vec::new() });
     let (Some(_held), Some(Marked { noted, removed })) = (guard.as_ref(), marked) else {
-        return Ok(table);
+        return kept(table);
     };
     // A store that refuses the write keeps each record: the answer is the
     // table on disk, reconciled.
-    let mut written = table.clone();
-    written.containers.retain(|c| !removed.contains(&c.id));
+    let (gone, kept_records): (Vec<_>, Vec<_>) =
+        table.containers.iter().cloned().partition(|c| removed.contains(&c.id));
+    let written = Table { version: table.version, containers: kept_records };
     match write(s, &written) {
         Ok(()) => {}
-        Err(e) if is_read_only(&e) => return Ok(table),
+        Err(e) if is_read_only(&e) => return kept(table),
         Err(e) => return Err(e),
     }
     // The end of each run is in the table on disk now: its side file goes.
@@ -58,7 +83,7 @@ where
             let _ = std::fs::remove_dir_all(dir);
         }
     }
-    Ok(written)
+    Ok(Reconciled { table: written, removed: gone })
 }
 
 /// The records that a reconcile changed.

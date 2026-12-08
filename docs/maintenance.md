@@ -417,9 +417,14 @@ fourth argument of the script names the list when it is elsewhere.
    patch has a `next` row as its context needs the new tag. Run
    `python3 -I scripts/check-api-fields.py` (the last tag against `HEAD`):
    it prints one line for each public struct that gained, lost or retyped
-   a public field, or that gained or lost `#[non_exhaustive]`. Put each
-   line in the section of the breaking changes of the notes, so that a
-   consumer that builds the struct field by field finds the change.
+   a public field, or that gained or lost `#[non_exhaustive]`, and one
+   line for each `pub fn` whose signature changed. Put each line that a
+   consumer can see in the section of the breaking changes of the notes,
+   so that a consumer that builds the struct field by field or calls the
+   function finds the change. The script finds no change of behaviour:
+   read each row of the table of the crates, and give each change of what
+   an existing item does (a record that it removes, an error that it
+   gives) a line in "Other changes that need a step".
 2. Push, and wait for the green `ci` run of the commit.
 3. Run `release.yml` with no input (a dry run), then with
    `version=X.Y.Z`. It tags `vX.Y.Z` and starts itself on the tag. The
