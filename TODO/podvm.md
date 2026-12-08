@@ -21345,7 +21345,7 @@ pod-supervise --all-features`: 52 unit tests and 1 integration test passed. `car
 **Milestone:** M6
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21396,3 +21396,195 @@ cargo test -p pod-enter --all-features --lib caps::tests::chown_alone_of_the_cap
 Run them as root in an Incus system container and on a host with no user
 namespace; each passes.
 
+## Done
+
+2026-12-08, commits `989d22ffc` and `966e96528`. Each failure is a test
+that assumed the initial user namespace; no code of `pod-confine` or
+`pod-enter` changes. `pod_testkit::host::initial_userns` tells the
+initial namespace from another one (it replaces five copies of the read
+of `/proc/self/uid_map` in the tests of `pod-enter`).
+
+- `crates/pod-confine/tests/apply.rs::a_confined_root_keeps_only_the_capabilities_of_the_spec`:
+  in a namespace that is not the initial one, `CAP_SYS_ADMIN` alone reads
+  no environment of the parent, with no confinement too (measured with
+  `setpriv` on Linux 6.12 in Incus and on Linux 6.18 in
+  `unshare --map-root-user`; `CAP_SYS_PTRACE` passes). The test wants
+  `EACCES` there and 0 in the initial namespace.
+- `crates/pod-enter/src/caps/tests.rs::chown_alone_of_the_caps_lets_chown_and_refuses_mknod`:
+  Incus answers each `mknod` of `c 1 3` (and the other usual nodes) for
+  the container with a bind of the device, with no check of `CAP_MKNOD`
+  (C1759). The test makes `c 4 1`, which no host makes for it; it skips
+  with a line where the namespace maps no id 1234 (a map of one id).
+  `crates/pod-enter/tests/userns/caps.rs` makes `c 4 1` too.
+- `crates/pod-enter/src/ns_user/tests.rs::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace`:
+  uid 0 of a namespace that is not the initial one and that maps the ids
+  of the plan joins with a change to them (`Nested::drop`, T-2400), not
+  with a namespace. The test wants that result in that class.
+
+Result: the three tests pass as root in the Incus container of the test
+machine (Linux 6.12, `uid_map` `0 1262144 65536`), on this host (root of
+the initial namespace, Linux 6.18) and in `unshare --user
+--map-root-user` on this host. `cargo test -p pod-confine -p pod-enter
+-p pod-testkit --all-features` passes on the machine (26 test binaries,
+0 failed, with T-3350 and T-3351) and on this host. Clippy with `-D
+warnings` passes on the three crates. Step 3 of the Approach (a job of
+CI in the class) is T-3352.
+
+
+# T-3350: In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener
+
+**Source:** the run of `cargo test -p pod-enter --all-features` as root in an Incus system container (Debian 13, Linux 6.12, `uid_map` `0 1262144 65536`), 2026-12-08, during T-2997.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-enter/tests/locked.rs` prints "test host root: a join is not
+dumpable between its join and its exec, with no PID namespace ...
+FAILED: a seccomp filter with a user notification (Linux 5.5):
+Errno(22)". The case needs a seccomp filter with a listener
+(`SECCOMP_FILTER_FLAG_NEW_LISTENER`) to hold the exec of the join. The
+container has a filter of Incus with a listener (`Seccomp_filters: 1`;
+Incus answers `mknod` for the container), and the kernel refuses a
+second listener. The label "host root" is also wrong there: the process
+is uid 0 of a user namespace that is not the initial one.
+
+## Premise
+
+- Measured on the machine: `seccomp(SECCOMP_SET_MODE_FILTER, 0, ALLOW)`
+  gives 0; the same filter with `SECCOMP_FILTER_FLAG_NEW_LISTENER` gives
+  `EINVAL`. On this host (no filter of a parent) both pass.
+- Not measured: a host whose filter of a parent has no listener.
+
+## Approach
+
+1. `hold_each_exec` gives `None` at `EINVAL` or `EBUSY` where
+   `/proc/self/status` shows a filter of a parent (`Seccomp_filters`
+   over 0). The case then prints one skip line with the reason: the
+   kernel cannot give the hold there.
+2. The label of the path of the caller comes from `run::host_root`
+   (uid 0 of the initial namespace), with "uid 0 of the user namespace of
+   this process" for root of another namespace.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test locked
+```
+
+As root in an Incus container: the case prints `skipping, a join is not
+dumpable: a seccomp filter of the host has a listener, ...` and does not
+fail. On this host the case passes as before.
+
+## Done
+
+2026-12-08, commit `96703b8b0`: `hold_each_exec` and `has_filter` in
+`crates/pod-enter/tests/locked/join_dump.rs`, the label in
+`crates/pod-enter/tests/locked/cases.rs`. `cargo test -p pod-enter
+--all-features --test locked` passes as root in the Incus container of
+the test machine with the skip line, and on this host with the case.
+
+# T-3351: `pod-testkit`: `again_as_root_of_a_range` hangs where the kernel refuses the maps of the range
+
+**Source:** the run of `cargo test -p pod-enter --all-features` as root in an Incus system container (`uid_map` `0 1262144 65536`), 2026-12-08, during T-2997: `tests/locked.rs` did not end in 30 minutes.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`nobody::again_as_root_of_a_range` forks a child that waits on the pipe
+`go` for the maps `0 200000 65536`, which a thread of the parent writes.
+In the container the namespace maps only 65536 ids, so the kernel
+refuses the maps, and the writer closes its end of `go` with no byte. The
+child holds its own copy of the write end of `go` (`O_CLOEXEC` closes it
+only at the exec), so its read never gets an end of file. The parent
+waits in `spawn` for the exec of the child: the test binary hangs.
+
+## Premise
+
+- Measured on the machine: the parent waits in `recvfrom` (the channel of
+  `spawn`), the child waits in `read` of fd 5 (the read end of `go`); the
+  child has the two ends of each pipe.
+- Not measured: a host with no such range where the test ran before.
+
+## Approach
+
+1. The child closes the ends of the parent (`ask` read, `go` write) first
+   in its `pre_exec`. A refused map then gives an end of file, and the
+   spawn fails with no allocation in the child.
+2. The writer gives the refused map as `Err`; the error of the spawn
+   names it, so the caller prints a skip line with the cause.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test locked
+```
+
+As root in an Incus container the binary ends, with `skipping, uid 0 of a
+user namespace of a range of ids: this test binary in a range: the
+kernel refuses the uid_map ...`.
+
+## Done
+
+2026-12-08, commit `ce6e49dfa`: `ranged` and `write_range_maps` in
+`crates/pod-testkit/src/nobody/special.rs`. `cargo test -p pod-enter
+--all-features --test locked` ends as root in the Incus container of the
+test machine with `skipping, uid 0 of a user namespace of a range of
+ids: this test binary in a range: the kernel refuses the uid_map "0
+200000 65536" of the child: Operation not permitted (os error 1)`, and
+passes on this host.
+
+# T-3352: CI runs the tests of `pod-confine` and `pod-enter` as root of a user namespace of a range
+
+**Source:** T-2997, step 3 of its Approach, 2026-12-08.
+**Category:** chore
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The class of an Incus or LXD system container (root of a user namespace
+that maps a range of ids, with each capability in that namespace, and a
+seccomp filter of the host with a listener) is the host of podvm's users.
+No job of CI runs the tests there. T-2997, T-3350 and T-3351 came from a
+run on a test machine, not from CI.
+
+## Premise
+
+- Read: `scripts/ci/userns-tests.sh` runs the tests as a user with no
+  capabilities and as uid 65534; `nobody::again_as_root_of_a_range` runs
+  one test binary as root of a range. No job runs the whole crate tests
+  in that class.
+- Not measured: whether a runner of GitHub can start an Incus container
+  (`incus` from the Zabbly packages, a nested container with
+  `security.nesting`), or whether an `unshare` with `newuidmap` of a
+  range gives the same results.
+
+## Approach
+
+1. Try an Incus container on a runner of GitHub (Ubuntu 24.04) in a job
+   of `nightly.yml`: install Incus, start a Debian container, copy the
+   test binaries of `pod-confine` and `pod-enter` into it, and run them as
+   root.
+2. Else run the test binaries as root of a namespace of a range
+   (`unshare --map-users`, `--map-groups`) in `userns-tests.sh`, and
+   record the difference from Incus (the seccomp listener).
+
+## Prove
+
+```sh
+cargo test -p pod-confine -p pod-enter --all-features
+```
+
+The job runs that command (or its test binaries) as root in the class,
+and it fails on a plant of T-2997 (the test of the join with the old
+assertion).
