@@ -90,9 +90,9 @@ impl SupportedKxGroup for Hybrid {
 /// `provider` with X25519MLKEM768 first: its own group of that name where
 /// it has one (aws-lc-rs), else the one of this module. The other groups
 /// keep their order, and the suites, the signatures and the random source
-/// stay as they are. A binary that keeps ring for its suites gets the hybrid
-/// group with one call:
-/// `Arc::new(pod_tls::crypto::hybrid_first(rustls::crypto::ring::default_provider()))`.
+/// stay as they are. A binary that keeps ring for its suites calls
+/// `pod_tls::crypto::ring_hybrid()` (feature `ring`), which uses this
+/// function.
 /// The first hello also holds an X25519 share where the provider has X25519.
 pub fn hybrid_first(mut provider: CryptoProvider) -> CryptoProvider {
     let own = provider.kx_groups.iter().position(|g| g.name() == NamedGroup::X25519MLKEM768);

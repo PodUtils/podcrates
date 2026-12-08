@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1425 entries: 242 open, 36 partial, 8 blocked, 1139 done.**
+**1429 entries: 244 open, 36 partial, 8 blocked, 1141 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 17 | 13 | 0 | 317 | 347 |
-| P2 | 111 | 11 | 5 | 600 | 727 |
-| P3 | 114 | 12 | 3 | 220 | 349 |
-| **All** | 242 | 36 | 8 | 1139 | 1425 |
+| P2 | 112 | 11 | 5 | 602 | 730 |
+| P3 | 115 | 12 | 3 | 220 | 350 |
+| **All** | 244 | 36 | 8 | 1141 | 1429 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1472,3 +1472,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3205](roads.md) | P1 | S | M2 | feature | done | `pod-relay`: a `preferred` middleware of `/relays.json` goes before the default host at the dial (PodUtils/podssh#404 ask 2) |
 | [T-3206](roads.md) | P1 | S | M2 | feature | done | `pod-iroh`: a token for each relay URL, sent as `Authorization: Bearer` (PodUtils/podssh#404 ask 3) |
 | [T-3207](roads.md) | P1 | S | M4 | feature | done | `pod-services`: the service `ajam-iroh-relay` and the middleware `mw-lax-1` of `ajam-ts-relay` (PodUtils/podssh#404 ask 4) |
+| [T-3230](services.md) | P2 | S | M5 | chore | done | `services.yml` 47983676783: `ajam-relay` moved to the version 2026-12-08-r8 and a new contract of 25434 bytes |
+| [T-3231](upkeep.md) | P2 | S | M5 | feature | done | `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975) |
+| [T-3232](upkeep.md) | P3 | M | M5 | chore | open | Raise rustls to 0.23.48 and replace each call of the deprecated ring provider in the workspace (PodUtils/podnet#975) |
+| [T-3240](upkeep.md) | P2 | S | M5 | defect | open | Each test key of rcgen is P-256 by name, so rcgen 0.14.11 (a P-384 default key) does not break the stand-ins (PodUtils/podnet#975) |

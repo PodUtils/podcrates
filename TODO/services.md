@@ -1047,3 +1047,39 @@ Each binary is a static ELF with no `PT_INTERP` (checked by podvm).
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+# T-3230: `services.yml` 47983676783: `ajam-relay` moved to the version 2026-12-08-r8 and a new contract of 25434 bytes
+
+**Source:** the scheduled run 47983676783 of `services.yml` (2026-12-08): `MOVED ajam-relay http-json` (`measured-version`) and two `MOVED ajam-relay http-sha256` lines (`contract-sha256`, `contract-bytes`). The operator changed the relay contract on 2026-12-08 (GitHub #312, the ruling "Relays": tokens with a 5-minute skew, middlewares).
+The hand-off line (draft): to podssh and podnet: "podcrates vTAG: `ajam-relay` `measured-version` is 2026-12-08-r8. The contract (`llms-full.txt`) has 25434 bytes: a verifier accepts a token expiry up to 72 h + 5 min ahead of its clock; `/health` and `/relays.json` list `middlewares` (`mw-lax-1`); the `pool` has 38 hosts. The facts of the limits stay."
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+- `measured-version` is 2026-10-03-r2; the relay gives 2026-12-08-r8.
+- `contract-sha256` and `contract-bytes` are the values of 2026-11-12; the contract changed.
+
+## Premise
+
+- Read: the log of the run (the run read r2 and 23914 bytes; the relay was deployed again since, and `/health` gave r8 at the read of this entry); `/health` and `/llms-full.txt` of `tcp.ssh.relay.ajam.dev` through the proxy of the session (two reads of the document gave one SHA-256).
+- The contract, read against `pod-relay` (PodUtils/podnet#463): the forward token is `ephm1.<exp>.forward.<mac>`, at most 72 h of life, checked at each upgrade; a verifier accepts an expiry up to 72 h + 5 min ahead of its clock; `POST /v1/mint` answers `{token, expires, scope}`; the limits are unchanged (180000 ms idle, 720 min and 64 MiB of a session); relay-middlewares serve `/connect`, `/v1/mint` and `/health` on `*.ssh.relay.ajam.dev`, and `/relays.json` has `pool` entries with `kind` and a `middlewares` list; `?middlewares=0` and `?relay=NAME` are new query knobs; the reverse and the forward close codes are listed for the version 2026-12-08-r8. The clients of `pod-relay` are the work of T-3102 and T-3113.
+- Not read: a line-by-line difference of the old and the new document (the old document is not kept); the close-code tables against `pod-relay` (T-3102).
+
+## Approach
+
+Set `measured-version` to 2026-12-08-r8, `contract-sha256` to `2209af52f57f162d43882baa0bcaf0cfc6c6b42213c278877a2f5514c3f28aa4` and `contract-bytes` to 25434, with `read` 2026-12-08. No test or README names these values (the other uses of 2026-10-03-r2 name the version of a vendored spec copy).
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+cargo run -q -p pod-services-watch -- --service ajam-relay
+```
+
+## Done
+
+2026-12-08, the commit of this entry. The three facts are current. `cargo test -p pod-services --all-features` passes. The local `pod-services-watch` run for `ajam-relay`: 8 hold, 0 moved. Test: `crates/pod-services/tests/` (the schema and the facts of each file), and the watch `ajam-relay http-sha256`.

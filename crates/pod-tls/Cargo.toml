@@ -20,6 +20,10 @@ async = ["dep:tokio", "dep:tokio-rustls", "pod-core/async"]
 # binary that keeps the suites of its own provider (ring):
 # `pod_tls::crypto::hybrid_first`. Pure Rust.
 hybrid = ["dep:ml-kem", "dep:x25519-dalek", "dep:rand", "dep:zeroize"]
+# The `ring` provider of rustls (`pod_tls::crypto::ring_hybrid`, with the
+# hybrid group first, and `ring_classical`). rustls 0.23.48 deprecates its
+# own function for this provider; these two are the calls of PodUtils.
+ring = ["hybrid", "rustls/ring"]
 # The pure-Rust `CryptoProvider` (`pod_tls::crypto`): no C compiler.
 pure = [
     "hybrid",

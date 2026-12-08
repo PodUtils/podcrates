@@ -38,7 +38,7 @@ fn named(key: PublicKey) -> KeyName {
 }
 
 fn providers() -> Vec<(&'static str, Arc<CryptoProvider>)> {
-    vec![("pure", Arc::new(pod_tls::crypto::provider())), ("ring", Arc::new(rustls::crypto::ring::default_provider()))]
+    vec![("pure", Arc::new(pod_tls::crypto::provider())), ("ring", Arc::new(pod_tls::crypto::ring_classical()))]
 }
 
 /// A server on loopback with `config`. For each connection it sends the
@@ -311,7 +311,7 @@ async fn a_key_is_named_by_its_fingerprint_or_its_display_form_and_a_rotation_ta
 
 #[test]
 fn a_provider_with_no_ed25519_is_refused_by_name() {
-    let mut provider = rustls::crypto::ring::default_provider();
+    let mut provider = pod_tls::crypto::ring_classical();
     let all = provider.signature_verification_algorithms;
     let mapping: Vec<_> = all.mapping.iter().filter(|(s, _)| *s != rustls::SignatureScheme::ED25519).copied().collect();
     provider.signature_verification_algorithms =

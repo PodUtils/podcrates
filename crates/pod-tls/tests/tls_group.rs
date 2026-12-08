@@ -189,16 +189,12 @@ async fn a_file_that_does_not_read_is_set_aside() {
 /// A kept X25519 hint, which a server that did not know the hybrid group
 /// gave, does not put X25519 before the hybrid group: a server that now
 /// takes the hybrid group alone takes the first hello with no retry. Each
-/// provider with the hybrid group first: the pure one, and ring through
-/// `hybrid_first`.
-#[cfg(feature = "hybrid")]
+/// provider with the hybrid group first: the pure one, and `ring_hybrid`.
+#[cfg(feature = "ring")]
 #[tokio::test]
 async fn the_kept_groups_give_a_hybrid_first_share_after_an_x25519_hint() {
     pod_testkit::need_loopback!();
-    let mut each = vec![(
-        "ring with hybrid_first",
-        Arc::new(pod_tls::crypto::hybrid_first(rustls::crypto::ring::default_provider())),
-    )];
+    let mut each = vec![("ring_hybrid", Arc::new(pod_tls::crypto::ring_hybrid()))];
     #[cfg(feature = "pure")]
     each.push(("pure", Arc::new(pod_tls::crypto::provider())));
     for (each, provider) in each {
@@ -210,7 +206,7 @@ async fn the_kept_groups_give_a_hybrid_first_share_after_an_x25519_hint() {
     }
 }
 
-#[cfg(feature = "hybrid")]
+#[cfg(feature = "ring")]
 fn now_ms() -> u128 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("after 1970").as_millis()
 }

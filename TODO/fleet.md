@@ -1007,7 +1007,7 @@ path of `/tmp`, with mode 0600 set after the bind.
   `Context::connect_over` (`crates/pod-tls/src/context.rs:172`) is a
   verified handshake over an open stream, with no fall back to plain text.
   `pod-tls` has no pod dependency but `pod-core`
-  (`crates/pod-tls/Cargo.toml:43`).
+  (`crates/pod-tls/Cargo.toml:47`).
 - Read: `check` takes the path of a plain request
   (`crates/pod-broker/src/serve.rs:269`). The path rules of a policy thus
   apply in this mode with no TLS end; a CONNECT needs a TLS end for them
