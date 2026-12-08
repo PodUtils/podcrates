@@ -1171,7 +1171,7 @@ cargo test -p pod-services-watch --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -1194,3 +1194,7 @@ cargo run -q -p pod-services-watch -- --service podos-kernels
 ```
 
 `crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.
+
+## Done
+
+2026-12-08, the commit of this entry. `podos-kernels` is at `podos-20261208-766fa28` (commit `766fa28e6d79`; the digests of the release API agree with `SHA256SUMS`). The pins of the TCG, PVM, UML and native kernels, their configs and manifests, the `TARGET-artifact.json` of each kernel and the amd64 and arm64 agent-box images change; `unkernel.wasm`, `distros.json`, `alpine.erofs` and `debian.erofs` stay. The release adds the profile dev of agent-box (PodUtils/podos#21): the service adds 11 endpoints `agent-box-dev-*` (the OCI, EROFS and ext4.zst images and the rung results of amd64 and arm64) with their pins and watches, and the fact `agent-box-dev-profile`. The service holds the 12 head sums of the images again, each from a range read of 65536 bytes. No asset left the pins. The QEMU services and `podos-emulators` stay at `podos-20261204-30d303b` (their archives did not change). The test `crates/pod-services/tests/podos.rs` has `KERNELS` at the new tag, and `native_kernels_and_agent_box_are_pinned` checks the dev profile. A local `pod-services-watch --service podos-kernels` gave 52 `holds`; the watch `github-release` failed with HTTP 403 of `api.github.com` through the proxy of the host. The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261208-766fa28` (commit `766fa28e6d79ab17a659a7dd2c5c17f4d9a80471`): each TCG, PVM, UML and native kernel, config, manifest and agent-box image of amd64 and arm64 has a new SHA-256 and length; `unkernel.wasm`, `distros.json`, `alpine.erofs` and `debian.erofs` stay. The abi (5), `distros-base`, `tcg-linux` (7.3.7), `pvm-guest-linux` (7.3.6), `uml-linux-release` and `native-linux-release` (7.3.7-podos) stay. New: the images `agent-box-dev-ARCH.*` of the profile dev (`agent-box-dev-profile`) with the endpoints `agent-box-dev-*`." The test: `crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.
