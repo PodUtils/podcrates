@@ -162,7 +162,10 @@ async fn a_peer_of_another_protocol_ends_the_link() {
     let (near, mut far) = pod_link::memory::pair(1 << 16);
     let link = Link::new(near, Role::Listener, Settings::default()).unwrap();
     far.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
-    assert_eq!(timeout(limit(), link.closed()).await.unwrap(), Error::Frame(FrameError::Preface(b"GET / HTTP/1.1\r\n".to_vec())));
+    assert_eq!(
+        timeout(limit(), link.closed()).await.unwrap(),
+        Error::Frame(FrameError::Preface(b"GET / HTTP/1.1\r\n".to_vec()))
+    );
     let mut first = [0; 8];
     far.read_exact(&mut first).await.unwrap();
     assert_eq!(&first, PREFACE);

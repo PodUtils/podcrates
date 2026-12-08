@@ -7,7 +7,7 @@ mod common;
 
 use common::wire::{compact, show, unhex};
 use pod_link::frame::PREFACE;
-use pod_link::{Decoder, Frame};
+use pod_link::{Decoder, Frame, FrameError};
 
 const CASES: &str = include_str!("wire/frames.txt");
 
@@ -53,7 +53,10 @@ fn run(case: &Case) -> (String, Vec<Frame>, usize) {
                     decoder.push(&[1; 16]);
                     assert_eq!(decoder.buffered(), 0, "{}: the decoder took bytes after its error", case.id);
                     let list = frames.iter().map(show).collect::<Vec<_>>().join("; ");
-                    let text = if list.is_empty() { format!("err {e:?}") } else { format!("err {e:?} after {list}") };
+                    // The wire file names a bad preface, not the bytes that it keeps.
+                    let name =
+                        if matches!(e, FrameError::Preface(_)) { "Preface".to_string() } else { format!("{e:?}") };
+                    let text = if list.is_empty() { format!("err {name}") } else { format!("err {name} after {list}") };
                     return (text, frames, 0);
                 }
             }

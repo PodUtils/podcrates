@@ -16231,7 +16231,7 @@ cargo test -p pod-link --all-features --test quic refuses_a_listener_of_another_
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16253,6 +16253,10 @@ cargo test -p pod-link --all-features --test quic refuses_a_listener_of_another_
 ```sh
 cargo test -p pod-link --all-features --lib frame
 ```
+
+## Done
+
+2026-12-08, commit `d714e106f`. `FrameError::Preface(Vec<u8>)` keeps the first bytes that came, at most `pod_link::frame::PREFACE_SEEN` (16); the `Display` line ends with `, it sent 0xHEX`. The decoder still fails at the first wrong byte, and the link still writes its own preface first. Tests: `crates/pod-link/tests/frames.rs::a_wrong_preface_keeps_the_first_bytes_of_the_peer`, `crates/pod-link/tests/frames.rs::a_wrong_preface_fails_at_its_first_byte`, `crates/pod-link/tests/limits.rs::a_peer_of_another_protocol_ends_the_link` pass. Hand-off (draft, for PodUtils/podnet#950 ask 1): "podcrates `FrameError::Preface(Vec<u8>)` (next tag) holds the first bytes of the peer, at most 16; match `FrameError::Preface(seen)` and name the protocol from `seen` (`HTTP/`, the `--resume` greeting)."
 
 # T-3054: `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2)
 
@@ -16282,6 +16286,10 @@ cargo test -p pod-link --all-features --lib frame
 ```sh
 cargo test -p pod-link --all-features --features dns dns
 ```
+
+## Done
+
+2026-12-08, commit `COMMIT`. The lines of `Dns::connect` and `Dns::connect_bare` name the zone and the server that gets the queries: "the handshake with ZONE through SERVER:PORT took more than ...". For DNS over HTTPS the server is the resolver (`NAME:PORT`). The `Target` keeps the zone as its name (it is the SNI); `CarrierError::renamed` (crate private) rewrites the text of the error. Test: `crates/pod-link/tests/dns.rs::a_silent_server_ends_the_dial_at_its_time_limit` (the line holds `ZONE through ADDR` and not `ZONE:53`). Hand-off (draft, for PodUtils/podnet#950 ask 2): "podcrates `Dns::connect` (next tag) names `ZONE through SERVER:PORT` in its lines; podnet's `link_dns::named` can go."
 
 # T-3055: `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3)
 
