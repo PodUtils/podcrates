@@ -10,12 +10,12 @@ use pod_tls::Context;
 use tokio::time::Instant;
 
 use crate::cause::{Kind, Unresolved, Why};
-use crate::dns_safe;
 use crate::kept::Kept;
 use crate::memory::{Memory, now_ms, split};
 use crate::order::{Found, Known, Source, resolve_in};
 use crate::settings::{Settings, key};
 use crate::way::Way;
+use crate::{dns_safe, hosts};
 
 /// The resolver: see the crate.
 pub struct Resolver {
@@ -145,11 +145,17 @@ impl Resolver {
         Ok(found.addrs.iter().map(|a| a.ip()).collect())
     }
 
-    /// What is known of `host` before the network is asked.
+    /// What is known of `host` before the network is asked. The hosts file
+    /// is read only when no IP address and no pin come before it.
     fn known(&self, host: &str) -> Known {
         let bare = host.trim_start_matches('[').trim_end_matches(']');
         let (fresh, old) = split(&self.memory.remembered(host), now_ms());
-        Known { literal: bare.parse().ok(), pins: self.pinned_for(host), fresh, old, asks: dns_safe(host) }
+        let (literal, pins) = (bare.parse().ok(), self.pinned_for(host));
+        let hosts = match &self.settings.hosts {
+            Some(path) if literal.is_none() && pins.is_empty() && dns_safe(host) => hosts::read(path, host),
+            _ => Vec::new(),
+        };
+        Known { literal, pins, hosts, fresh, old, asks: dns_safe(host) }
     }
 
     /// The system resolver, within the bound of the settings and `deadline`.
@@ -174,11 +180,13 @@ impl Resolver {
         }
     }
 
-    /// DNS over HTTPS through the way of the resolver, or why it is not
-    /// asked.
+    /// DNS over HTTPS through the way of the resolver, within the bound of
+    /// the whole step ([`Settings::step`]) from its start and `deadline`, or
+    /// why it is not asked.
     async fn doh_lookup(&self, host: &str, deadline: Instant) -> Result<Vec<IpAddr>, Why> {
+        let until = self.settings.step.map_or(deadline, |bound| deadline.min(Instant::now() + bound));
         match self.way() {
-            Some(way) => way.lookup_in(&self.settings.resolvers, host, deadline).await,
+            Some(way) => way.lookup_in(&self.settings.resolvers, host, until).await,
             None => Err(Why::new(Kind::NotAsked, "not asked for this name")),
         }
     }
