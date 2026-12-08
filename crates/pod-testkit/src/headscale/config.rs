@@ -212,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn the_certificates_are_pem_and_the_key_is_private() {
+    fn the_certificates_are_pem_and_the_key_is_private_and_p256() {
         let dir = std::env::temp_dir().join(format!("pod-testkit-hs-certs-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         certificates(&dir).unwrap();
@@ -222,6 +222,8 @@ mod tests {
         }
         let key = std::fs::read_to_string(dir.join(KEY)).unwrap();
         assert!(key.starts_with("-----BEGIN PRIVATE KEY-----"), "{key}");
+        // pod_tls::server takes P-256 alone; rcgen 0.14.11 makes P-384 its default.
+        assert_eq!(KeyPair::from_pem(&key).unwrap().algorithm(), &rcgen::PKCS_ECDSA_P256_SHA256);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;

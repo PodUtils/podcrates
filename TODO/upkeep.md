@@ -9823,7 +9823,7 @@ T-3240): no failure; `pod-tls` 216 passed, 7 ignored. Tests:
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9852,6 +9852,30 @@ grep -rn "KeyPair::generate()" crates
 ```
 
 The tests pass on rcgen 0.14.11, and the grep finds nothing.
+
+## Done
+
+2026-12-08, the commit of this section. `Cargo.lock` holds rcgen 0.14.11.
+The 9 calls of `KeyPair::generate()` take
+`KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)`. The 2 calls of
+`rcgen::generate_simple_self_signed` (also the default key) in
+`pod-iroh` go to the new `pod_iroh::test_relay::self_signed`, with a P-256
+key. The root `clippy.toml` refuses `rcgen::KeyPair::generate` and
+`rcgen::generate_simple_self_signed` (call C1732): a planted
+`KeyPair::generate()` in `pod-testkit` fails `cargo clippy -p pod-testkit
+--all-targets --all-features -- -D warnings` ("use of a disallowed
+method"). Premise, read: the 2 calls of `pod-link` `tests/common/cert.rs` serve
+through `pod_tls::server::acceptor`; the other stand-ins build a
+`rustls::ServerConfig` on ring, which takes P-384 too, and headscale reads
+its key in Go. Measured on rcgen 0.14.11: with `KeyPair::generate()` in
+`pod-link` `tests/common/cert.rs`, `cargo test -p pod-link --all-features
+--test mail` fails 7 of 8 ("the key's curve is not P-256"); with the fix
+all 8 pass. The tests of `pod-cloudflare`, `pod-egress`, `pod-link`,
+`pod-testkit` and `pod-iroh` pass on rcgen 0.14.11, and the grep finds
+nothing. Tests:
+`crates/pod-link/tests/mail.rs::three_hundred_bytes_each_way_with_implicit_tls`,
+`crates/pod-testkit/src/headscale/config.rs::the_certificates_are_pem_and_the_key_is_private_and_p256`.
+crates.io has rcgen 0.14.12 (ML-DSA keys from PKCS #8): not taken here.
 
 # T-2996: `pod-oci` `tests/manifest.rs` does not compile on macOS and Windows (nightly)
 
