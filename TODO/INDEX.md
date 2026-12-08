@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1461 entries: 235 open, 38 partial, 8 blocked, 1180 done.**
+**1472 entries: 243 open, 38 partial, 8 blocked, 1183 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 15 | 15 | 0 | 326 | 356 |
-| P2 | 112 | 11 | 5 | 623 | 751 |
+| P1 | 16 | 15 | 0 | 328 | 359 |
+| P2 | 119 | 11 | 5 | 624 | 759 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 235 | 38 | 8 | 1180 | 1461 |
+| **All** | 243 | 38 | 8 | 1183 | 1472 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1508,3 +1508,14 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3369](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
 | [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
+| [T-3400](upkeep.md) | P1 | S | M5 | chore | open | `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm |
+| [T-3401](services.md) | P2 | S | M5 | chore | open | `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28` |
+| [T-3402](roads.md) | P2 | S | M5 | defect | done | `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times |
+| [T-3403](relay.md) | P2 | M | M2 | defect | open | `pod-link`: three tests of the closed port and of the preface fail on Windows (os error 10053, a QUIC handshake over 10 s, a reset of the UDP carrier) |
+| [T-3404](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows |
+| [T-3405](fleet.md) | P1 | S | M6 | defect | done | `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`) |
+| [T-3406](roads.md) | P1 | S | M4 | defect | done | `pod-relay-serve`: the unit text of `podrelay print-unit` has the credential path of the host (`unit.rs:90`, `tests.rs:133`) |
+| [T-3407](fleet.md) | P2 | S | M6 | defect | open | `pod-release`: `a_tool_of_two_files_lands_both_in_one_directory` fails on Windows ("/initrd has SHA-256" is not in the text) |
+| [T-3408](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows |
+| [T-3409](roads.md) | P2 | S | M4 | defect | open | `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation |
+| [T-3410](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check |

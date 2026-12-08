@@ -401,6 +401,8 @@ cargo run -q -p pod-services-watch -- --service openwebtorrent-tracker --service
 
 2026-12-02. The last five scheduled runs of `services.yml`: 2026-11-27 passed; 2026-11-28, 2026-11-29, 2026-11-30 and 2026-12-01 failed. `node-xhttp-193-160-208-240` failed all four with `connecting to 193.160.208.240:443 timed out after 29s` (a failure, not a first no answer, in each). Its file is gone and the row `node-*` of `crates/pod-services/README.md` is gone (call C1023); `docs/live-calls.md` L21 names no node. `openwebtorrent-tracker` (HTTP 503; T-963), `litterbox` and `quad9-doh` failed on 2026-11-30 only and held on the three other runs, so they stay. A probe from this host: `litterbox.catbox.moe/tools.php` gave 200 and the DoH of dns.quad9.net gave 200 (through the HTTPS proxy of the host); the tracker upgrade and the node gave no usable answer, and the node answer here came from the proxy's own certificate, so the probe of the node is not evidence. The run of 2026-12-01 also gave two new findings: T-1741. Not verified: a run of `pod-services-watch` from a runner after the change. Commit: see `git log` for T-1661.
 
+2026-12-08: the run 48083188740 of `services.yml` gave `openwebtorrent-tracker websocket-upgrade` HTTP 503 again. The cause is external (the tracker host), as in this entry; the service stays, and the next run reads it.
+
 # T-1740: podssh: the hostc carrier sends `hostc-protocol: 6` and stops at the close code 4002
 
 **Source:** T-1660 (the commit `7ea9401` of akazwz/hostc).
@@ -1161,3 +1163,34 @@ cargo test -p pod-services-watch --all-features
 ## Done
 
 2026-12-08, the commit of this entry. Test: `crates/pod-services-watch/tests/watches/files.rs::http_sha256_leaves_the_skipped_lines_out_of_the_sum_and_the_length` (a stand-in whose live line grows at each read; the watch holds at three reads).
+
+# T-3401: `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28`
+
+**Source:** the scheduled run of `services.yml` at `fb4ed0d` (2026-12-08): `MOVED podos-kernels github-release`. The form is that of T-2987 and T-3003.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podos-kernels` pins `podos-20261205-1ba8863`. The newest tag `podos-*` is `podos-20261208-766fa28`.
+
+## Premise
+
+- Read: the recon of the red runs at `fb4ed0d`.
+- Not read yet: `SHA256SUMS`, `RELEASE-NOTES.md`, `distros.json` and each `TARGET-artifact.json` of the new release.
+
+## Approach
+
+Move each endpoint, fact and note of `podos-kernels` to the new tag. Set the commit, `distros-base`, and the SHA-256 and the length of each file that changed. Set `read` to the day of the read. Keep the QEMU services at their own tag when the release did not change them, and keep the own constant of the test `crates/pod-services/tests/podos.rs`. Write the hand-off line to podvm in the Done section, as T-2987 did.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+cargo run -q -p pod-services-watch -- --service podos-kernels
+```
+
+`crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.

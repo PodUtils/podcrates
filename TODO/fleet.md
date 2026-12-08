@@ -12222,3 +12222,74 @@ link to `pod-release`: a caller passes its `NAME-bin-bytes` fact to
 `Asset::member_sized`. Proof:
 `crates/pod-release/src/tool/tests/cached.rs::a_member_that_changed_is_not_cached`
 and `a_fetched_tool_is_cached`.
+
+# T-3405: `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`)
+
+**Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A unit text of systemd is the same text on each host. On Windows it is not. Two tests of `pod-unit` fail on both Windows jobs:
+
+- `crates/pod-unit/tests/systemd.rs:111` `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`.
+- `crates/pod-unit/tests/common/mod.rs:22` `a_unit_of_the_system_is_its_golden_text`: `podnet-relay-node.service differs from its golden file`.
+
+A consumer that prints a unit on a Windows host (`podnet unit print`) gets a path that systemd cannot use.
+
+## Premise
+
+- Read: `crates/pod-unit/src/model.rs` builds the path of a credential as `Path::new("/run/credentials").join(NAME.service).join(NAME)`. On Windows `join` writes a backslash, so the text of the unit has `\` in the line `Environment="..._FILE=/run/credentials/..."`.
+- Read: the golden test `crates/pod-unit/tests/common/mod.rs` already removes the CR of a checkout. The difference that remains is the separator.
+- Not measured: a local run on Windows; the exact diff line of the log.
+
+## Approach
+
+Build the path of a credential as a string with `/`, not with `Path::join`: `format!("/run/credentials/{}/{name}", file_name(self))`. Audit the other paths of the crate that go into the text of a unit (`ExecStart`, `LoadCredential`, `StateDirectory`) for `Path` and `display()`. T-3406 has the same cause in `pod-relay-serve`.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features
+```
+
+The next `nightly.yml` run passes both tests on both Windows jobs.
+
+## Done
+
+2026-12-08, commit `7bf12ed0b`. `Unit::credential_path` builds the path as a string with `/`; the other paths of the unit text are not joined with `Path::join`. Proof: `crates/pod-unit/tests/systemd.rs::a_unit_of_the_system_has_no_backslash_in_a_path_on_any_host`, `crates/pod-unit/tests/systemd.rs::a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd` and `crates/pod-unit/tests/systemd.rs::a_unit_of_the_system_is_its_golden_text` pass on Linux. The Windows run is not measured here.
+
+# T-3407: `pod-release`: `a_tool_of_two_files_lands_both_in_one_directory` fails on Windows ("/initrd has SHA-256" is not in the text)
+
+**Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-release/src/tool/tests/files.rs:50` `tool::tests::files::a_tool_of_two_files_lands_both_in_one_directory`: `assertion failed: got.verify().unwrap_err().why().contains("/initrd has SHA-256 ")`.
+
+## Premise
+
+- Read: the test and the log. The text of `verify` joins the directory and the file name with the separator of the host, so on Windows it has `\initrd`.
+- Not read yet: the code of `verify` that writes the text.
+- Not measured: a local run on Windows.
+
+## Approach
+
+Write the name of the file in the text of `verify` as the name of the asset (`initrd`) with the prefix `/` from a string, or make the test read the separator of the host. Prefer the first: the text is shown to the user, and it should be the same on each host.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features files
+```
+
+The next `nightly.yml` run passes the test on both Windows jobs.

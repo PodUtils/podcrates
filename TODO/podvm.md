@@ -21679,3 +21679,33 @@ cargo test -p pod-confine -p pod-enter -p pod-rootfs -p pod-hostprobe -p pod-lab
 The job runs that command (or its test binaries) as root in the class,
 and it fails on a plant of T-2997 (the test of the join with the old
 assertion).
+
+# T-3410: `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check
+
+**Source:** the job of loongarch64 of the nightly 48068166762 (run of 2026-12-08).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-enter/src/ns_pid/tests.rs:81`: `assertion failed: sys::close(with.parent.unwrap()).is_err()`. The test says that the check closed the descriptor. On loongarch64 the close succeeds, so the descriptor was open.
+
+## Premise
+
+- Read: the test. It closes the number of the descriptor again and expects EBADF. Under emulation another thread of the process can open a file and take the free number, so the second close succeeds. T-3352 is not the same fault: it is about the class of the host.
+- Not read yet: `with_parent` and whether it closes the descriptor.
+
+## Approach
+
+Read `with_parent`. If it keeps the descriptor in `parent` (the test reads `with.parent`), the check does not close it and the comment is wrong: fix the test to close it once and to check `parent_ended`. Else test the closing with a `fcntl(F_GETFD)` of a number that no other thread can take, or with a pipe whose other end reads EOF.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features ns_pid
+```
+
+The next `nightly.yml` run passes the test on loongarch64.
