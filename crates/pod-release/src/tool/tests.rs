@@ -13,6 +13,7 @@ use super::*;
 use crate::fetch::test_client as client;
 use crate::{hex, sha256};
 
+#[cfg(unix)]
 mod cached;
 mod files;
 mod resume;
