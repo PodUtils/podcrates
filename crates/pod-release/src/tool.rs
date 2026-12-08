@@ -32,6 +32,10 @@
 //! server or a hash mismatch (`NotFound`, `Refused`), the store or a full
 //! disk (`CantWrite`).
 //!
+//! [`Tool::cached`] is the cheap check of a run that fetched the tool
+//! before: it takes each member by its pinned length and mode 0755, with no
+//! hash.
+//!
 //! The file work is blocking: a caller on a runtime of one thread waits for
 //! it.
 
@@ -43,6 +47,7 @@ use pod_core::lock::{FileLock, Mode};
 use crate::Error;
 use crate::fetch::Fetcher;
 
+mod cached;
 mod download;
 mod unpack;
 
@@ -69,6 +74,8 @@ pub struct Member {
     pub path: String,
     /// 64 lowercase hex digits.
     pub sha256: String,
+    /// The length of the member. [`Tool::cached`] needs it.
+    pub bytes: Option<u64>,
 }
 
 /// The asset of one architecture.
@@ -91,7 +98,7 @@ impl Asset {
     /// A file that is its own member, named by the last part of `url`.
     pub fn file(arch: &str, url: &str, sha256: &str, bytes: u64) -> Asset {
         let name = crate::fetch::shown(url).rsplit('/').next().unwrap_or_default();
-        let member = Member { path: name.to_string(), sha256: sha256.to_string() };
+        let member = Member { path: name.to_string(), sha256: sha256.to_string(), bytes: Some(bytes) };
         Asset { members: vec![member], ..Asset::archive(arch, url, sha256, bytes, Pack::File) }
     }
 
@@ -110,7 +117,13 @@ impl Asset {
 
     /// A member of the archive and its SHA-256.
     pub fn member(mut self, path: &str, sha256: &str) -> Asset {
-        self.members.push(Member { path: path.to_string(), sha256: sha256.to_string() });
+        self.members.push(Member { path: path.to_string(), sha256: sha256.to_string(), bytes: None });
+        self
+    }
+
+    /// A member of the archive with its SHA-256 and its length.
+    pub fn member_sized(mut self, path: &str, sha256: &str, bytes: u64) -> Asset {
+        self.members.push(Member { path: path.to_string(), sha256: sha256.to_string(), bytes: Some(bytes) });
         self
     }
 

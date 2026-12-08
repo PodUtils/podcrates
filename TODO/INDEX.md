@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1432 entries: 238 open, 36 partial, 8 blocked, 1150 done.**
+**1432 entries: 237 open, 36 partial, 8 blocked, 1151 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 17 | 13 | 0 | 318 | 348 |
 | P2 | 106 | 11 | 5 | 610 | 732 |
-| P3 | 115 | 12 | 3 | 220 | 350 |
-| **All** | 238 | 36 | 8 | 1150 | 1432 |
+| P3 | 114 | 12 | 3 | 221 | 350 |
+| **All** | 237 | 36 | 8 | 1151 | 1432 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1442,7 +1442,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3062](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Manifest::stored_bytes` counts a layer blob once for each entry of `layers`, so a manifest that names one blob twice gives too many bytes (PodUtils/podvm#744) |
 | [T-3063](services.md) | P2 | M | M5 | feature | open | `pod-services`: a consumer that calls `get` links each of the 98 services, so podvm carries 569 344 bytes of services that it does not read (PodUtils/podvm#745) |
 | [T-3064](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: the waiter forwards a terminal SIGINT, SIGQUIT or SIGTSTP to the payload, not to the foreground group of its terminal, so a payload with `-t` and no `-i` misses Ctrl-C (PodUtils/podvm#746, ask 1) |
-| [T-3065](fleet.md) | P3 | M | M8 | feature | open | `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2) |
+| [T-3065](fleet.md) | P3 | M | M8 | feature | done | `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2) |
 | [T-3066](podvm.md) | P3 | S | M6 | feature | open | `pod-guest`: no public parse of the QEMU version, so podvm parses `--version` itself (PodUtils/podvm#748, ask 2) |
 | [T-3067](services.md) | P2 | M | M5 | feature | open | `pod-services`: the firmware of the static QEMU is pinned as one archive, so `pod_release::tool` cannot take it by member (PodUtils/podvm#748, ask 3) |
 | [T-3068](podvm.md) | P2 | M | M6 | defect | open | `pod-hostprobe`: the census makes its device nodes under the shared `/tmp` and ignores a failed unlink, so a host where the unlink fails fills `/tmp` (PodUtils/podvm#762) |

@@ -12186,7 +12186,7 @@ cargo test -p pod-hostprobe --all-features
 **Milestone:** M8
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12208,3 +12208,17 @@ cargo test -p pod-hostprobe --all-features
 ```sh
 cargo test -p pod-release --all-features tool
 ```
+
+## Done
+
+2026-12-08. Commit: the one with `T-3065` in its subject. `Member::bytes:
+Option<u64>`, `Asset::member_sized` and `Tool::cached(store, arch)` in
+`crates/pod-release/src/tool/cached.rs`. A member is taken by its pinned
+length and mode 0755, as a regular file (no link), in a store directory
+that group and others cannot write; no hash is made. A pin with no length,
+another length, another mode, a missing member or a writable directory gives
+`None`. `Asset::file` pins the length of the asset. `pod-services` has no
+link to `pod-release`: a caller passes its `NAME-bin-bytes` fact to
+`Asset::member_sized`. Proof:
+`crates/pod-release/src/tool/tests/cached.rs::a_member_that_changed_is_not_cached`
+and `a_fetched_tool_is_cached`.
