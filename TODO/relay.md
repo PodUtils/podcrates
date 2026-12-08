@@ -16076,3 +16076,67 @@ lines and their tests fail. Not verified here: macOS. The proof on macOS is
 the next `nightly.yml` run, the step Test of test (macos-15) and test
 (macos-15-intel). No plant: Linux accepts `sendto(2)` on a connected socket,
 so no test on Linux can see the defect.
+
+# T-2990: `pod-hold`: under an i686 build, `spawn::start` of an x86_64 program gives a program that dies with SIGSEGV (nightly cross i686)
+
+**Source:** `nightly.yml` run 47811733023, job cross i686 (146603592798), step "Run the tests": `spawn::tests::spawn_answers_each_stopped_call_of_the_child_before_its_execve` failed with "the program ran: status 0x8b".
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The filter of `pod-hold` refuses each system call whose `seccomp_data.arch`
+is not `AUDIT_ARCH_NATIVE` with `ENOSYS`. The i686 test binary runs on an
+x86_64 kernel and starts `/bin/true` of the host, an x86_64 program. Each
+call of that program has the arch `AUDIT_ARCH_X86_64` and gets `ENOSYS`.
+The loader of the program then dies with SIGSEGV (status `0x8b`). The same
+occurs for each program of another ABI that the kernel runs directly: i386
+or x32 under an x86_64 build, arm under an aarch64 build, and the reverse.
+`spawn::start` gave no failure for it.
+
+## Premise
+
+- Read: `crates/pod-hold/src/filter.rs` (`program`: the arch check that
+  returns `ENOSYS`), `crates/pod-hold/src/spawn.rs`, the log of the job.
+- Measured: the i686 test binary (`cargo zigbuild --target
+  i686-unknown-linux-musl`) fails the test on this x86_64 host, as in the
+  job. `/bin/true` of the host is an x86_64 ELF.
+- The hold cannot stop the calls of a second ABI: its list has the numbers
+  of the ABI of the build only.
+
+## Approach
+
+1. Before the fork, `spawn::start` reads the ELF header of the program
+   (and of each `#!` interpreter, to the depth of the kernel). When the
+   machine is of the family of the build (x86, arm, powerpc) but the
+   machine or the class differs, refuse with the class `Unsupported` and
+   a text that names the two ABIs. An ELF of another family goes on to
+   `execve` (qemu-user by `binfmt_misc` runs it with the native ABI).
+2. The test of the stopped calls before the `execve` asserts the refusal
+   when the program of the host is of another ABI, then runs the test
+   binary itself as the program.
+
+## Prove
+
+```sh
+cargo zigbuild -p pod-hold --all-features --tests --target i686-unknown-linux-musl
+target/i686-unknown-linux-musl/debug/deps/pod_hold-HASH spawn
+cargo test -p pod-hold --all-features spawn
+```
+
+## Done
+
+2026-12-08, commit 894d3071e. `spawn::start` checks the ABI of the program
+before the fork (`spawn::native::check`): an ELF of the family of the
+build with another machine or class, also behind `#!` interpreters, is a
+failure of the class `Unsupported`. The test of the stopped calls asserts
+that refusal under an i686 build and then runs the test binary. The i686
+test binaries of `pod-hold` (lib, `hold`, `veth`) pass on this x86_64
+host; `cargo test -p pod-hold --all-features` passes on x86_64. A small
+fix in place: `filter::tests::call` has a clippy allow for the cast that
+is the same type on a 32-bit target (clippy of i686 failed). Tests:
+`crates/pod-hold/src/spawn/native.rs::a_program_of_another_abi_of_this_family_is_refused`,
+`crates/pod-hold/src/spawn/tests.rs::spawn_answers_each_stopped_call_of_the_child_before_its_execve`.

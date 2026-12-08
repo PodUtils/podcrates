@@ -123,7 +123,10 @@ pub struct Started {
 }
 
 /// Start `program` under the filter of `calls`. A failed `execve` is a
-/// failure with its errno and the class of the errno. Until the `execve`,
+/// failure with its errno and the class of the errno. A program of another
+/// system call ABI that the kernel runs directly (x86_64 under an i686
+/// build) is a failure of the class `Unsupported`: the filter refuses each
+/// of its calls. Until the `execve`,
 /// `start` answers each stopped call of the child itself: the kernel runs
 /// `close`, and each other call fails with `EPERM`.
 pub fn start(program: Program, calls: &Calls) -> Result<Started, Failure> {
@@ -134,6 +137,7 @@ pub fn start(program: Program, calls: &Calls) -> Result<Started, Failure> {
 /// test stands in for an emulator of `execve` with it. The function makes
 /// only async-signal-safe calls.
 fn launch(program: Program, calls: &Calls, before_exec: Option<fn()>) -> Result<Started, Failure> {
+    native::check(Path::new(OsStr::from_bytes(program.path.as_bytes())))?;
     let calls = calls.clone();
     let count = calls.numbers().len();
     // A good execve closes the end of the child (FD_CLOEXEC): the parent
@@ -280,6 +284,8 @@ fn exec_errno(read_end: &OwnedFd) -> Option<i32> {
     }
     Some(i32::from_ne_bytes(bytes))
 }
+
+mod native;
 
 #[cfg(test)]
 mod tests;
