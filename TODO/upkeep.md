@@ -9339,3 +9339,33 @@ limit. Do not broaden the match without a cause specific to the plant.
 
 Run `sh scripts/plant-each.sh link-poll-duplicate-taken` on the same
 runner type and check the shard result.
+
+# T-2984: `deny.yml` fails on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in `serde_json` 1.0.154
+
+**Source:** `deny.yml` run 47908295232 (the job log lists both advisories).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`cargo deny check advisories` fails: `serde_json` 1.0.154 has RUSTSEC-2026-0649 (a `RawValue` read from a `Map` can hold more than one JSON value) and RUSTSEC-2026-0650 (a `RawValue` input skips the nesting limit).
+
+## Premise
+
+- Read: the job log of the run; `Cargo.lock`.
+- Not read: the patched range of each advisory. `cargo deny` is not installed on the host of the session, so CI proves the fix.
+
+## Approach
+
+Run `cargo update -p serde_json` to 1.0.157. Run `deny.yml`.
+
+## Prove
+
+`.github/workflows/deny.yml` (`cargo deny check advisories`).
+
+## Done
+
+2026-12-08, the commit of this entry. `Cargo.lock` has `serde_json` 1.0.157. The workflow `.github/workflows/deny.yml` proves it; `cargo deny` is not installed on this host, so the run of CI is the check.
