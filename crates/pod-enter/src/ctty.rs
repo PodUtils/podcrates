@@ -42,6 +42,10 @@ impl Ctty {
     /// controlling terminal. A refusal writes one line to the standard
     /// error of the payload, and the payload runs on. Async-signal-safe.
     pub(crate) fn take(&self) {
+        // `nohup` ignores SIGHUP, and `execve` keeps that. The payload of a
+        // terminal needs the hangup of the terminal. The call fails only on
+        // a bad signal number.
+        let _ = sys::sigdfl(sys::SIGHUP);
         if let Err(e) = sys::setsid() {
             return say(&self.setsid, e);
         }

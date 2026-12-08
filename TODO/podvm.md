@@ -21717,7 +21717,7 @@ The next `nightly.yml` run passes the test on loongarch64.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21759,6 +21759,16 @@ cargo test -p pod-enter --all-features ctty
 ```
 
 The test fails when step 2 is removed (a plant).
+
+## Done
+
+Done 2026-12-08, commit 4af1e8fc0. `sys::sigdfl` in `pod-hostprobe` resets one
+signal to `SIG_DFL`; `Ctty::take` calls it for SIGHUP before `setsid`. All
+rungs start the payload in the one child of `launch.rs`, so each one has the
+reset. The test `a_payload_on_a_new_session_gets_the_default_sighup`
+(`crates/pod-enter/src/ctty/tests.rs`) ignores SIGHUP in the test process and
+reads `SigIgn` of the payload. The plant
+`scripts/plants/enter-t3393-keeps-ignored-sighup.patch` fails it.
 
 # T-3394: `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1)
 
