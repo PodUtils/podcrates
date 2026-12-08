@@ -1,0 +1,7 @@
+# The certificate kept is held when it names one name of the set, not
+# each name (T-3105). The test of a kept chain that lacks a name must fail.
+ENTRY=T-3105
+GROUP=acme
+EXPECT='test a_kept_chain_that_lacks_one_name_of_the_set_is_not_held \.\.\. FAILED'
+RUN='cargo test -p pod-acme --all-features --test standin_names a_kept_chain_that_lacks_one_name_of_the_set_is_not_held -- --exact'
+LIMIT=900

@@ -1,0 +1,11 @@
+--- a/crates/pod-acme/src/lib.rs
++++ b/crates/pod-acme/src/lib.rs
+@@ -130,7 +130,7 @@ impl Acme {
+         let Some(text) = self.store.held()? else { return Ok(None) };
+         let (pair, leaf) = certs::load(text.as_bytes(), text.as_bytes())
+             .map_err(|why| format!("{}: {why}", self.store.pem_path().display()))?;
+-        if !self.names.missing(&leaf.names).is_empty() || leaf.not_after <= now_secs {
++        if !leaf.names.contains(&self.names.as_slice()[self.names.as_slice().len() - 1]) || leaf.not_after <= now_secs {
+             return Ok(None);
+         }
+         Ok(Some((pair, leaf)))

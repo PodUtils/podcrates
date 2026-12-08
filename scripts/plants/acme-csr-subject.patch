@@ -1,12 +1,12 @@
 --- a/crates/pod-acme/src/certs.rs
 +++ b/crates/pod-acme/src/certs.rs
-@@ -42,8 +42,7 @@
- /// it: the name in subjectAltName alone, and no subject, as RFC 8555 lets a
- /// CA read the names from there.
- pub fn csr(name: &str, key: &Key) -> Result<Vec<u8>, String> {
--    let mut params = rcgen::CertificateParams::new(vec![name.to_string()]).map_err(|e| format!("{name}: {e}"))?;
+@@ -55,8 +55,7 @@ pub fn pem_block(text: &str, label: &str) -> Option<Zeroizing<Vec<u8>>> {
+ /// sends it: each name in subjectAltName alone, and no subject, as RFC 8555
+ /// lets a CA read the names from there.
+ pub fn csr(names: &Names, key: &Key) -> Result<Vec<u8>, String> {
+-    let mut params = rcgen::CertificateParams::new(names.as_slice().to_vec()).map_err(|e| format!("{names}: {e}"))?;
 -    params.distinguished_name = rcgen::DistinguishedName::new();
-+    let params = rcgen::CertificateParams::new(vec![name.to_string()]).map_err(|e| format!("{name}: {e}"))?;
-     let request = params.serialize_request(key).map_err(|e| format!("the CSR of {name}: {e}"))?;
++    let params = rcgen::CertificateParams::new(names.as_slice().to_vec()).map_err(|e| format!("{names}: {e}"))?;
+     let request = params.serialize_request(key).map_err(|e| format!("the CSR of {names}: {e}"))?;
      Ok(request.der().as_ref().to_vec())
  }
