@@ -12,6 +12,9 @@ default = ["turn"]
 # The codec of STUN alone (`pod_turn::stun`, `pod_turn::md5`): pure Rust, no
 # async, no TLS. pod-proxy takes this feature alone.
 stun = ["dep:crc32fast", "dep:hmac", "dep:sha1", "dep:sha2"]
+# The STUN responder on a caller's tokio UDP socket
+# (`pod_turn::stun::serve`), with the rate bound of `pod_turn::stun::Limit`.
+stun-serve = ["stun", "dep:tokio"]
 # The TURN client (`pod_turn::Client`) on tokio, with TLS through pod-tls.
 turn = ["stun", "dep:pod-core", "dep:pod-tls", "dep:tokio", "dep:tracing", "dep:zeroize"]
 
@@ -47,6 +50,10 @@ rustls-pki-types = { workspace = true }
 p256 = { workspace = true }
 sha2 = { workspace = true }
 hmac = { workspace = true }
+
+[[test]]
+name = "stun_serve"
+required-features = ["stun-serve"]
 
 [[test]]
 name = "turn_udp"

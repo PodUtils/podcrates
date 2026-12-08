@@ -4497,7 +4497,7 @@ T-3106 has its listener.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4528,6 +4528,41 @@ of PodUtils answers STUN; `pod-turn` has the codec only.
 ```sh
 cargo test -p pod-turn --all-features stun
 ```
+
+## Done
+
+2026-12-08, commit `f2a843e5`. The port of `serve/stun.rs` of
+`PodUtils/podssh@f88aedc9` (`answer`, the loop, its two tests), with the
+rate bound added:
+
+- `pod_turn::stun::answer(request, from)`: a Binding success with
+  XOR-MAPPED-ADDRESS for a well-formed Binding request (a FINGERPRINT, when
+  present, must be last and match); no answer to each other datagram; the
+  answer is never larger than the request plus the address attribute
+  (call C1743). It builds for `wasm32-unknown-unknown` with the feature
+  `stun` alone.
+- `pod_turn::stun::{Limit, Rates}`: a token bucket for each source (an IPv4
+  address or an IPv6 /64) and one in total, on the caller's clock
+  (`Duration`), with a bound on the table (call C1744). The QAD port of
+  T-3109 takes the same limit.
+- `pod_turn::stun::serve(socket, rates)` (feature `stun-serve`): the loop
+  on a tokio UDP socket that the caller bound. The daemon of T-036 binds
+  3478/udp and spawns it.
+
+Tests: `cargo test -p pod-turn --all-features`: the lib (47) and each test
+file pass;
+`crates/pod-turn/src/stun_answer_tests.rs::a_binding_request_gets_its_source_in_xor_mapped_address`
+(IPv4, mapped IPv4, IPv6; a header alone and Tailscale's form),
+`rfc_5769_s_request_gets_the_address_of_its_response`,
+`each_other_datagram_gets_no_answer`,
+`an_answer_is_never_larger_than_the_request_and_the_address`,
+`a_flood_from_one_source_is_cut_and_others_are_not`,
+`an_ipv6_64_and_a_mapped_ipv4_are_one_source`,
+`the_total_bucket_cuts_many_sources`,
+`a_full_table_refuses_a_new_source_until_an_idle_one_is_dropped`;
+`crates/pod-turn/tests/stun_serve.rs::a_binding_request_gets_its_address_over_the_loopback`
+and `a_flood_from_one_source_gets_its_burst_alone`.
+
 
 # T-3109: `pod-iroh`: the server road over `vendor/iroh-relay` with the gate of an `iroh` token and QUIC address discovery on 7842/udp (GitHub #312)
 

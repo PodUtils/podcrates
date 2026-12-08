@@ -4,8 +4,11 @@
 //!   the attributes, the XOR addresses, ERROR-CODE, MESSAGE-INTEGRITY and
 //!   MESSAGE-INTEGRITY-SHA256, FINGERPRINT, the long-term keys of MD5 and
 //!   SHA-256, the password algorithms, and the methods and attributes of
-//!   TURN. Pure Rust, no I/O, no async, no TLS. `pod_proxy::stun` is this
-//!   module.
+//!   TURN; a server's answer to a Binding request and its rate bound for
+//!   each source (`stun::answer`, `stun::Limit`). Pure Rust, no I/O, no
+//!   async, no TLS. `pod_proxy::stun` is this module.
+//! * `stun::serve` (feature `stun-serve`): the STUN responder on a tokio
+//!   UDP socket that the caller bound.
 //! * [`md5`] (feature `stun`): MD5, for the long-term key and for HTTP
 //!   Digest in `pod-proxy`.
 //! * [`Client`] (feature `turn`): a TURN client (RFC 8656) over UDP, over

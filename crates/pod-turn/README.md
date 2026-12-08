@@ -16,6 +16,7 @@ clock and the UDP socket are the caller's.
 | Feature | What | Dependencies |
 | --- | --- | --- |
 | `stun` | `pod_turn::stun` (the codec) and `pod_turn::md5`: pure Rust, no async, no TLS | `hmac`, `sha1`, `sha2` |
+| `stun-serve` | `pod_turn::stun::serve`: the STUN responder on a tokio UDP socket of the caller | `stun`, `tokio` |
 | `turn` (default) | `pod_turn::Client` and its settings, on tokio | `stun`, `pod-core`, `pod-tls`, `tokio`, `tracing`, `zeroize` |
 
 The workspace entry has no default feature: `pod-proxy` takes
@@ -95,6 +96,9 @@ client.address_error();                                 // the family that the s
 | `stun::{signed, integrity, IntegrityError, long_term_key}` | MESSAGE-INTEGRITY (HMAC-SHA1) and the MD5 key (RFC 8489, 9.2.2, 14.5) |
 | `stun::{signed_sha256, integrity_sha256, sha256_key, PasswordAlgorithm, password_algorithms, write_password_algorithms, integrity_of}` | MESSAGE-INTEGRITY-SHA256 (a HMAC of 16 to 32 bytes is checked), the SHA-256 key, PASSWORD-ALGORITHM(S) (RFC 8489, 14.6, 14.11, 14.12) |
 | `stun::{fingerprinted, fingerprint_ok}` | FINGERPRINT (RFC 8489, 14.7) |
+| `stun::{answer, address_attribute_len}` | a server's Binding success for a well-formed Binding request, never larger than the request plus the address attribute; no answer to each other datagram |
+| `stun::{Limit, Rates}` | the rate bound of a STUN or QAD port: a token bucket for each source (an IPv4 address or an IPv6 /64) and one in total, on the caller's clock |
+| `stun::serve` (feature `stun-serve`) | the responder loop on a caller's tokio UDP socket |
 | `stun::{nonce_features, NONCE_COOKIE}` | the 24 bits of a nonce that starts with `obMatJos2` (RFC 8489, 9.2), as they are |
 | `stun::{SecurityFeature, nonce_cookie}` | the features of the cookie (`PasswordAlgorithms`, `UsernameAnonymity`): `bit` (erratum 6290: bit 0 is the least significant), `bits` (both orders), `announced_by(nonce)`; the cookie of 24 bits as a server writes it |
 | `stun::{userhash, USERHASH}` | USERHASH (RFC 8489, 14.4): SHA-256 of `user:realm` |
