@@ -47,7 +47,8 @@ enum Cmd {
         /// The branch of the release workflow, as main, when the workflow
         /// signs on a branch and not on a tag. Each release of the branch
         /// has the same signer: give --commit, or make sure that the files
-        /// are of the release that you want.
+        /// are of the release that you want. The release index of a branch
+        /// signer needs --commit.
         #[arg(long, value_name = "BRANCH", requires = "repo")]
         branch: Option<String>,
         /// The start of the commit of the release, 7 to 40 lowercase hex
