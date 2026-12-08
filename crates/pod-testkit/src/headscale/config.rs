@@ -54,14 +54,14 @@ pub const POLICY: &str = r#"{
 /// file has the mode 0600.
 pub fn certificates(dir: &Path) -> Result<(), String> {
     let fail = |what: &str, e: rcgen::Error| format!("headscale stand-in: {what}: {e}");
-    let ca_key = KeyPair::generate().map_err(|e| fail("a CA key", e))?;
+    let ca_key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).map_err(|e| fail("a CA key", e))?;
     let mut ca = CertificateParams::new(Vec::<String>::new()).map_err(|e| fail("the CA parameters", e))?;
     ca.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     ca.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     ca.distinguished_name.push(DnType::CommonName, "pod-testkit headscale stand-in CA");
     let ca_pem = ca.self_signed(&ca_key).map_err(|e| fail("the CA certificate", e))?.pem();
     let issuer = Issuer::new(ca, ca_key);
-    let leaf_key = KeyPair::generate().map_err(|e| fail("a leaf key", e))?;
+    let leaf_key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).map_err(|e| fail("a leaf key", e))?;
     let mut leaf = CertificateParams::new(vec!["localhost".to_string()]).map_err(|e| fail("the leaf parameters", e))?;
     leaf.subject_alt_names.push(SanType::IpAddress([127, 0, 0, 1].into()));
     leaf.distinguished_name.push(DnType::CommonName, "127.0.0.1");

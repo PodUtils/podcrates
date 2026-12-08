@@ -20,7 +20,7 @@ pub struct Pair {
 /// Open a connection from a client endpoint to a server endpoint on the
 /// loopback (the name `edge.test`, the ALPN `podnet-test`).
 pub async fn local_pair() -> Pair {
-    let key = rcgen::KeyPair::generate().unwrap();
+    let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
     let cert = rcgen::CertificateParams::new(vec!["edge.test".to_string()]).unwrap().self_signed(&key).unwrap();
     let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into());
     let mut server_tls = rustls::ServerConfig::builder()
