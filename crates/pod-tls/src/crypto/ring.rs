@@ -3,7 +3,6 @@
 //! the hybrid group X25519MLKEM768 first. Use [`ring_classical`] only where
 //! a classical provider is necessary (a test, a probe of a classical peer).
 
-use rustls::NamedGroup;
 use rustls::crypto::CryptoProvider;
 
 /// The `ring` provider with X25519MLKEM768 first ([`super::hybrid_first`]).
@@ -25,6 +24,7 @@ pub fn ring_classical() -> CryptoProvider {
 mod tests {
     use super::*;
     use crate::classical::ORDER;
+    use rustls::NamedGroup;
 
     /// `ring_hybrid` offers X25519MLKEM768 first; `ring_classical` has no
     /// hybrid group. Both keep the suites of ring.
