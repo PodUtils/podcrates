@@ -1,7 +1,9 @@
 //! The daemon on the loopback with one certificate of two names: a client
 //! of DERP (this workspace's) and two clients of iroh (iroh-relay's own,
 //! each with a token) pass through the one TLS listener; `/health` names
-//! each road and counts what each carried; a path of the ssh contract gets 501; STUN answers on its
+//! each road and counts what each carried; the forward road of the ssh
+//! contract mints a token and carries a target, and another path of the
+//! contract gets 501; STUN answers on its
 //! socket; the cap closes a connection past it; over the memory ceiling, a
 //! new session gets the close 1013.
 
@@ -118,7 +120,7 @@ async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn each_name_serves_each_road_and_the_ssh_contract_gets_501() {
+async fn each_name_serves_each_road_and_the_reverse_road_gets_501() {
     let running = daemon(Admission::Open, 64).await;
     for name in NAMES {
         assert!(running.get(name, "/health").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
@@ -126,8 +128,10 @@ async fn each_name_serves_each_road_and_the_ssh_contract_gets_501() {
         assert!(running.get(name, "/ping").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
         assert!(running.get(name, "/generate_204").await.starts_with("HTTP/1.1 204 No Content\r\n"), "{name}");
     }
-    let ssh = running.get(NAMES[0], "/connect/example.com/22").await;
+    let ssh = running.get(NAMES[0], "/v1/node/a").await;
     assert!(ssh.starts_with("HTTP/1.1 501 Not Implemented: this middleware does not serve the ssh contract"), "{ssh}");
+    let health = running.get(NAMES[0], "/health").await;
+    assert!(health.contains("\"forward\":true"), "{health}");
     assert!(running.get(NAMES[0], "/nothing").await.starts_with("HTTP/1.1 404 "));
 }
 
@@ -194,4 +198,45 @@ async fn over_the_memory_ceiling_a_new_session_gets_1013_and_health_is_not_ok() 
     assert_eq!(running.daemon.budget().over_refused(), 2);
     running.memory.store(0, Ordering::SeqCst);
     assert!(running.get(NAMES[0], "/health").await.contains("\"ok\":true"));
+}
+
+/// The forward road through the TLS listener: a mint, then an upgrade of
+/// `/connect/` with the minted token, and the target's first bytes in a
+/// binary frame; a request with no token gets 403.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_forward_road_mints_a_token_and_carries_a_target() {
+    let running = daemon(Admission::Open, 64).await;
+    let target = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = target.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut tcp, _) = target.accept().await.unwrap();
+        tcp.write_all(b"SSH-2.0-tls\r\n").await.unwrap();
+        let mut sink = [0u8; 64];
+        while matches!(tcp.read(&mut sink).await, Ok(n) if n > 0) {}
+    });
+    let mint = "POST /v1/mint HTTP/1.1\r\nHost: derp.test\r\nContent-Length: 2\r\n\r\n{}";
+    let minted = running.ask(NAMES[0], mint).await;
+    let body = minted.split_once("\r\n\r\n").expect("a head").1;
+    let doc: serde_json::Value = serde_json::from_str(body).expect("JSON");
+    let token = doc["token"].as_str().expect("a token");
+    let refused = running.get(NAMES[0], &format!("/connect/127.0.0.1/{port}")).await;
+    assert!(refused.starts_with("HTTP/1.1 403 "), "{refused}");
+    let upgrade = format!(
+        "GET /connect/127.0.0.1/{port} HTTP/1.1\r\nHost: derp.test\r\nX-Relay-Token: {token}\r\n\
+         Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+         Sec-WebSocket-Version: 13\r\n\r\n"
+    );
+    let mut tls = running.connect(NAMES[0]).await;
+    tls.write_all(upgrade.as_bytes()).await.unwrap();
+    let mut got = Vec::new();
+    let mut chunk = [0u8; 1024];
+    while !got.ends_with(b"SSH-2.0-tls\r\n") {
+        let n = tokio::time::timeout(LIMIT, tls.read(&mut chunk)).await.unwrap().unwrap();
+        assert!(n > 0, "the end before the target's bytes: {}", String::from_utf8_lossy(&got));
+        got.extend_from_slice(&chunk[..n]);
+    }
+    let text = String::from_utf8_lossy(&got);
+    assert!(text.starts_with("HTTP/1.1 101 "), "{text}");
+    let end = got.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+    assert_eq!(got[end], 0x82, "a binary frame");
 }

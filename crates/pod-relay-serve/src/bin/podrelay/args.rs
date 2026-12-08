@@ -12,10 +12,13 @@ use pod_unit::Secret as SecretFile;
 pub const IROH_SECRET_VAR: &str = "PODRELAY_IROH_SECRET_FILE";
 /// The variable of the file of the bearer of the feed of DERP keys.
 pub const DERP_TOKEN_VAR: &str = "PODRELAY_DERP_KEYS_TOKEN_FILE";
+/// The variable of the file of the secrets of the forward road.
+pub const FORWARD_SECRET_VAR: &str = "PODRELAY_FORWARD_SECRET_FILE";
 /// The variable of the file of the TLS key.
 pub const TLS_KEY_VAR: &str = "PODRELAY_TLS_KEY_FILE";
 /// The names of the credentials of the unit.
 pub const IROH_SECRET: &str = "iroh-secret";
+pub const FORWARD_SECRET: &str = "forward-secret";
 pub const DERP_TOKEN: &str = "derp-keys-token";
 pub const TLS_KEY: &str = "tls-key";
 /// The most bytes of a file of secrets.
@@ -63,6 +66,21 @@ pub struct Flags {
     /// Turn on the iroh road with no token.
     #[arg(long)]
     pub iroh_open: bool,
+    /// The file of the secrets of the tokens of the forward road of the ssh
+    /// contract, one secret on each line, the current one first. It turns on
+    /// the forward road and its mint.
+    #[arg(long, value_name = "FILE", env = FORWARD_SECRET_VAR)]
+    pub forward_secret: Option<PathBuf>,
+    /// Mint no token at /v1/mint: the owner gives the tokens.
+    #[arg(long)]
+    pub no_mint: bool,
+    /// Dial private, loopback and link-local targets too.
+    #[arg(long)]
+    pub allow_private: bool,
+    /// A range of addresses (ADDR or ADDR/BITS) whose targets the forward
+    /// road dials too, though they are not public.
+    #[arg(long = "route", value_name = "RANGE")]
+    pub routes: Vec<String>,
     /// The file of the DERP node keys that the relay admits, one key on each
     /// line. It turns on the DERP road.
     #[arg(long, value_name = "FILE", conflicts_with_all = ["derp_keys_url", "derp_open"])]
@@ -145,9 +163,18 @@ impl Flags {
             flag("derp-keys-url", url.clone());
             flag("derp-keys-copy", self.derp_keys_copy.display().to_string());
         }
+        for range in &self.routes {
+            flag("route", range.clone());
+        }
         flag("max-connections", self.max_connections.to_string());
         flag("memory-ceiling", self.memory_ceiling.to_string());
-        for (on, name) in [(self.iroh_open, "--iroh-open"), (self.derp_open, "--derp-open")] {
+        let switches = [
+            (self.iroh_open, "--iroh-open"),
+            (self.derp_open, "--derp-open"),
+            (self.no_mint, "--no-mint"),
+            (self.allow_private, "--allow-private"),
+        ];
+        for (on, name) in switches {
             if on {
                 out.push(name.into());
             }
@@ -163,6 +190,7 @@ impl Flags {
         [
             file(TLS_KEY, &self.key, TLS_KEY_VAR),
             file(IROH_SECRET, &self.iroh_secret, IROH_SECRET_VAR),
+            file(FORWARD_SECRET, &self.forward_secret, FORWARD_SECRET_VAR),
             file(DERP_TOKEN, &self.derp_keys_token, DERP_TOKEN_VAR),
         ]
         .into_iter()

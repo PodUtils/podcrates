@@ -24,8 +24,7 @@ use crate::budget::Budget;
 pub fn document(roads: &Roads, budget: &Budget) -> Value {
     let over = budget.over_ceiling();
     let derp = roads.derp.as_ref().is_some_and(|d| d.ready());
-    // The road of the ssh contract is not in this daemon yet (T-036).
-    let on = [(Relay::Ssh, false), (Relay::Ts, derp), (Relay::Iroh, roads.iroh.is_some())];
+    let on = [(Relay::Ssh, roads.ssh.is_some()), (Relay::Ts, derp), (Relay::Iroh, roads.iroh.is_some())];
     let named: serde_json::Map<String, Value> = on.iter().map(|(r, on)| (r.road().to_string(), json!(on))).collect();
     let mut doc = json!({
         "ok": !over,

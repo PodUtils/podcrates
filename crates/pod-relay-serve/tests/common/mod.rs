@@ -56,8 +56,8 @@ pub struct Running {
     pub memory: Arc<AtomicU64>,
 }
 
-/// A daemon with the DERP road of `derp` and the iroh road that admits a
-/// live `iroh` token, under a cap of `connections` and a ceiling of 1000
+/// A daemon with the DERP road of `derp`, the iroh road that admits a
+/// live `iroh` token and the forward road that dials private targets, under a cap of `connections` and a ceiling of 1000
 /// bytes of the memory that [`Running::memory`] gives (0 at the start).
 pub async fn daemon(derp: Admission, connections: usize) -> Running {
     let (cert, key) = certificate();
@@ -68,7 +68,11 @@ pub async fn daemon(derp: Admission, connections: usize) -> Running {
     let provider = Arc::new(pod_tls::crypto::ring_classical());
     let acceptor = pod_tls::server::acceptor_for(provider, served, &[HTTP1]).unwrap();
     let derp = DerpServer::new(pod_derp::Secret::random(&mut OsEntropy).unwrap(), derp, events(), Box::new(OsEntropy));
-    let roads = Roads { derp: Some(derp), derp_feed: None, iroh: Some(Relay::new(Gate::tokens(vec![secret()]))) };
+    // The forward road dials the test's targets on the loopback.
+    let mut ssh = pod_relay_serve::ssh::Ssh::new(vec![secret()], events()).unwrap();
+    ssh.policy.private = true;
+    let iroh = Some(Relay::new(Gate::tokens(vec![secret()])));
+    let roads = Roads { derp: Some(derp), derp_feed: None, iroh, ssh: Some(Arc::new(ssh)) };
     let memory = Arc::new(AtomicU64::new(0));
     let read = memory.clone();
     let meter = Arc::new(move || Some(read.load(Ordering::SeqCst)));

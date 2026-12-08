@@ -1,6 +1,6 @@
 [package]
 name = "pod-relay-serve"
-description = "The daemon of a middleware of the relays of PodUtils: one TLS listener for several names that routes by path to the DERP road and the iroh road and answers /health with its roads, the plain listener of port 80, STUN and QUIC address discovery on the caller's UDP sockets, a cap of connections and a memory ceiling; and the binary podrelay with serve and print-unit."
+description = "The daemon of a middleware of the relays of PodUtils: one TLS listener for several names that routes by path to the DERP road, the iroh road and the forward road of the ssh contract with its mint, and answers /health with its roads, the plain listener of port 80, STUN and QUIC address discovery on the caller's UDP sockets, a cap of connections and a memory ceiling; and the binary podrelay with serve and print-unit."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -63,3 +63,5 @@ iroh-relay = { version = "1.6.0", default-features = false }
 iroh-dns = { version = ">=1.6.0, <1.7", default-features = false }
 n0-future = "0.3"
 serde_json = { workspace = true }
+# The plain WebSocket client of the tests of the forward road on the loopback.
+pod-ws = { workspace = true, features = ["plain-ws"] }

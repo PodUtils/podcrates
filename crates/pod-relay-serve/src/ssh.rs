@@ -1,0 +1,190 @@
+//! The forward road of the ssh contract (T-036, phase 3): the request of a
+//! path of the contract, its token, the brake, the mint and `/connect/`.
+//! The pure state and the decisions are `pod_relay_core::ssh`'s; this module
+//! holds the sockets, the resolver, the clock and the randomness.
+//!
+//! * [`request`]: one request: the path form of a token, the strike and the
+//!   brake, then its route.
+//! * [`mint`]: `POST /v1/mint`: an `ephm1` token of the scope of the name
+//!   asked for, or a token of one session (`?once=1`).
+//! * [`forward`]: `/connect/<host>/<port>`: the token, the target and its
+//!   policy before the `426`, the dial, then the frames both ways.
+//! * [`dial`]: the policy with the host's resolver and its IPv6 route, and
+//!   the dial of a target with `TCP_NODELAY`.
+//!
+//! The other roads of the contract (the reverse road, the resumable layer,
+//! the HTTP road, the documents) answer `501` until they are in this crate.
+
+pub mod dial;
+pub mod forward;
+pub mod ipv6;
+pub mod mint;
+mod pump;
+pub mod request;
+
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use pod_core::{Event, Events};
+use pod_proxy::http::request::refusal;
+use pod_relay_core::contract::ssh::{LIMITS, flow};
+use pod_relay_core::ssh::brake::{Brake, Clock};
+use pod_relay_core::ssh::once::Once;
+use pod_relay_core::ssh::policy::Policy;
+use pod_relay_core::ssh::said::Of;
+use pod_relay_core::ssh::usage::Usage;
+use pod_relay_core::token::{self, Scope, Secret};
+
+pub use ipv6::Ipv6Out;
+
+/// The kind of each line of the road.
+pub const EVENT: &str = "relay.ssh";
+
+/// The life of a token of the forward road that `/v1/mint` gives.
+pub const TOKEN_LIFE_MS: u64 = 72 * 3600 * 1000;
+
+/// The limits of a forward session (the contract's "Limits").
+#[derive(Debug, Clone)]
+pub struct Limits {
+    /// The dial of a target, before the upgrade.
+    pub connect: Duration,
+    /// No payload either way for this long ends a session.
+    pub idle: Duration,
+    pub session: Duration,
+    /// Payload bytes, both ways together.
+    pub bytes: u64,
+    /// An empty binary frame to the client this often.
+    pub keepalive: Duration,
+    /// After the client's Close, the target's bytes go on until it is
+    /// silent this long.
+    pub half_closed: Duration,
+}
+
+impl Default for Limits {
+    /// The contract's limits.
+    fn default() -> Self {
+        Limits {
+            connect: Duration::from_millis(LIMITS.connect_timeout_ms),
+            idle: Duration::from_millis(LIMITS.idle_timeout_ms),
+            session: Duration::from_millis(LIMITS.max_session_ms),
+            bytes: LIMITS.max_session_bytes,
+            keepalive: Duration::from_millis(flow::KEEPALIVE_MS),
+            half_closed: Duration::from_millis(flow::HALF_CLOSE_IDLE_MS),
+        }
+    }
+}
+
+/// Who may mint a token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mint {
+    /// Anyone, as the default relay mints.
+    Anyone,
+    /// No one: `503`, which a client reads as "do not retry"; the owner
+    /// gives the tokens.
+    Nobody,
+}
+
+/// The road of the ssh contract: its secrets, its policy and its counts.
+pub struct Ssh {
+    /// The secrets of the `forward` scope, the current one first.
+    pub forward: Vec<Secret>,
+    /// The secrets of the `iroh` scope: a mint at a name with the label
+    /// `iroh` gives that scope where this is not empty.
+    pub iroh: Vec<Secret>,
+    /// The tokens of one session and the challenges of this run.
+    pub once: Once,
+    pub mint: Mint,
+    pub policy: Policy,
+    /// What the host's way out to IPv6 is known to be.
+    pub ipv6: Ipv6Out,
+    pub limits: Limits,
+    /// The counts of the mints and of the wrong tokens of each address.
+    pub brake: Brake,
+    /// What each key carried.
+    pub usage: Usage,
+    events: Arc<dyn Events>,
+}
+
+impl Ssh {
+    /// The road with the secrets of `forward`, minting for anyone, the
+    /// default policy and the contract's limits; the secret of the tokens of
+    /// one session is drawn from the system. `None` where the system gives
+    /// no random bytes.
+    pub fn new(forward: Vec<Secret>, events: Arc<dyn Events>) -> Option<Ssh> {
+        let mut secret = [0u8; 32];
+        pod_core::entropy::Entropy::fill(&mut pod_core::entropy::OsEntropy, &mut secret).ok()?;
+        let started = Instant::now();
+        let monotonic: Clock = Arc::new(move || started.elapsed().as_millis() as u64);
+        Some(Ssh {
+            forward,
+            iroh: Vec::new(),
+            once: Once::new(secret),
+            mint: Mint::Anyone,
+            policy: Policy::default(),
+            ipv6: Ipv6Out::default(),
+            limits: Limits::default(),
+            brake: Brake::standard(monotonic),
+            usage: Usage::in_memory(Arc::new(now_ms)),
+            events,
+        })
+    }
+
+    /// Whether `token` is good for the forward road now, without spending a
+    /// token of one session.
+    pub fn token_ok(&self, token: &str) -> bool {
+        let now = now_ms();
+        token::verify(&self.forward, Scope::Forward, token, now).is_ok() || self.once.is_once(token, now)
+    }
+
+    /// Take `token` for one upgrade: a token of one session is spent here,
+    /// whatever the end of the upgrade.
+    pub fn take_token(&self, token: &str) -> bool {
+        let now = now_ms();
+        token::verify(&self.forward, Scope::Forward, token, now).is_ok() || self.once.take(token, now)
+    }
+
+    /// A line of the road.
+    pub fn event(&self, line: &str) {
+        self.events.event(Event::info(EVENT, line.to_string()));
+    }
+
+    /// A line of `words` for the connection `of`: its client, and its
+    /// target where it has one.
+    pub fn event_of(&self, of: &Of, words: &str) {
+        self.event(&of.line(words));
+    }
+
+    /// The answer of a refusal of `of`'s request, and its line, `refused
+    /// STATUS WHY client=... target=...`. `logged`, where the road keeps a
+    /// cause that the client does not get, is said in place of the words.
+    pub fn refused(&self, of: &Of, status: u16, why: &str, logged: Option<String>) -> Vec<u8> {
+        self.refused_with(of, status, why, logged, &[])
+    }
+
+    /// [`Ssh::refused`] with the answer's own headers.
+    pub fn refused_with(
+        &self,
+        of: &Of,
+        status: u16,
+        why: &str,
+        logged: Option<String>,
+        headers: &[(&str, &str)],
+    ) -> Vec<u8> {
+        match logged {
+            Some(line) => self.event_of(of, &line),
+            None => self.event_of(of, &format!("refused {status} {why}")),
+        }
+        refusal(status, why, headers)
+    }
+
+    /// The client of a request from `from`, for its lines.
+    pub fn client(from: Option<IpAddr>) -> Of {
+        Of::client(from)
+    }
+}
+
+/// Milliseconds since the epoch: the clock of the tokens.
+pub fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}

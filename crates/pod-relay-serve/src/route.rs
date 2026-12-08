@@ -15,6 +15,9 @@ pub enum Road {
     Iroh,
     /// `/ping`.
     IrohPing,
+    /// A road of the ssh contract that this daemon serves: `/connect/`,
+    /// the path form of a token, `/v1/mint`.
+    Ssh,
     /// A path of the ssh contract, or a document of a relay, that this
     /// daemon does not serve yet.
     NotYet(&'static str),
@@ -26,9 +29,6 @@ pub enum Road {
 pub const SSH_NOT_YET: &str = "this middleware does not serve the ssh contract yet";
 /// The words of `501` for the documents of a relay (T-3104).
 pub const DOCS_NOT_YET: &str = "this middleware does not serve the documents of the relays yet";
-/// The words of `501` for a mint (the command and the road of a mint are
-/// later work).
-pub const MINT_NOT_YET: &str = "this middleware does not mint tokens yet";
 
 /// The road of the path of `target` (its query cut off).
 pub fn road(target: &str) -> Road {
@@ -38,7 +38,8 @@ pub fn road(target: &str) -> Road {
         iroh::path::RELAY => Road::Iroh,
         iroh::path::PING => Road::IrohPing,
         _ if pod_derp::server::serves(path) => Road::Derp,
-        ssh::path::MINT => Road::NotYet(MINT_NOT_YET),
+        ssh::path::MINT => Road::Ssh,
+        _ if path.starts_with(CONNECT) || path.starts_with(TOKEN_FORM) => Road::Ssh,
         ssh::path::LLMS | ssh::path::LLMS_FULL | ssh::path::RELAYS | ts::path::DERP_MAP => Road::NotYet(DOCS_NOT_YET),
         ssh::path::TRACE | ssh::path::PAIR => Road::NotYet(SSH_NOT_YET),
         _ if ssh_prefix(path) => Road::NotYet(SSH_NOT_YET),
@@ -46,20 +47,17 @@ pub fn road(target: &str) -> Road {
     }
 }
 
-/// A path under a prefix of the ssh contract: the forward road (also with
-/// the token in the path) and the reverse road.
+/// The prefix of the forward road.
+const CONNECT: &str = pod_relay_core::ssh::routes::path::CONNECT;
+/// The prefix of the path form of a token.
+const TOKEN_FORM: &str = "/t/";
+
+/// A path under a prefix of the reverse road of the ssh contract.
 fn ssh_prefix(path: &str) -> bool {
     let prefix = |template: &str| template.split('{').next().unwrap_or(template).to_string();
-    [
-        ssh::path::CONNECT,
-        ssh::path::CONNECT_TOKEN,
-        ssh::path::NODE,
-        ssh::path::OPERATOR,
-        ssh::path::STATUS,
-        ssh::path::STOP,
-    ]
-    .iter()
-    .any(|template| path.starts_with(&prefix(template)))
+    [ssh::path::NODE, ssh::path::OPERATOR, ssh::path::STATUS, ssh::path::STOP]
+        .iter()
+        .any(|template| path.starts_with(&prefix(template)))
 }
 
 #[cfg(test)]
@@ -87,22 +85,15 @@ mod tests {
     }
 
     #[test]
-    fn each_path_of_the_ssh_contract_is_not_served_yet() {
-        for target in [
-            "/connect/example.com/22",
-            "/t/ephm1.1.forward.00/connect/example.com/22",
-            "/v1/node/a",
-            "/v1/connect/a",
-            "/v1/status/a",
-            "/v1/stop/a",
-            "/v1/pair",
-            "/trace",
-        ] {
+    fn each_path_of_the_ssh_contract_has_its_road() {
+        for target in ["/connect/example.com/22", "/t/ephm1.1.forward.00/connect/example.com/22", "/v1/mint"] {
+            assert_eq!(road(target), Road::Ssh, "{target}");
+        }
+        for target in ["/v1/node/a", "/v1/connect/a", "/v1/status/a", "/v1/stop/a", "/v1/pair", "/trace"] {
             assert_eq!(road(target), Road::NotYet(SSH_NOT_YET), "{target}");
         }
         for target in ["/llms.txt", "/llms-full.txt", "/relays.json", "/derpmap.json"] {
             assert_eq!(road(target), Road::NotYet(DOCS_NOT_YET), "{target}");
         }
-        assert_eq!(road("/v1/mint"), Road::NotYet(MINT_NOT_YET));
     }
 }

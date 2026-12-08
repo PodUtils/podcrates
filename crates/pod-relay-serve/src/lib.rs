@@ -6,9 +6,10 @@
 //!   each server name (`pod_tls::server::Served`). It reads the head of
 //!   each request and routes it by its path ([`route`]): the DERP road
 //!   (`/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`), the
-//!   iroh road (`/relay`, `/ping`) and `/health` ([`health`]). A path of
-//!   the ssh contract gets `501` until the road of the ssh contract is in
-//!   this crate (T-036).
+//!   iroh road (`/relay`, `/ping`), the forward road of the ssh contract
+//!   (`/connect/`, the path form of a token, `/v1/mint`; [`ssh`]) and
+//!   `/health` ([`health`]). Another path of the ssh contract gets `501`
+//!   until its road is in this crate (T-3368, T-3369).
 //! * [`Daemon::serve_plain`]: the plain listener of port 80:
 //!   `/generate_204`, and a redirect to HTTPS for each other path.
 //! * [`udp`]: STUN (port 3478) and QUIC address discovery (port 7842) on
@@ -26,6 +27,7 @@ mod conn;
 pub mod health;
 pub mod plain;
 pub mod route;
+pub mod ssh;
 pub mod udp;
 pub mod unit;
 
@@ -69,6 +71,8 @@ pub struct Roads {
     pub derp_feed: Option<(Arc<Mutex<Feed>>, std::path::PathBuf)>,
     /// The iroh road.
     pub iroh: Option<Relay>,
+    /// The forward road of the ssh contract and its mint.
+    pub ssh: Option<Arc<ssh::Ssh>>,
 }
 
 /// The daemon: its roads, its budget, its TLS and its lines.
