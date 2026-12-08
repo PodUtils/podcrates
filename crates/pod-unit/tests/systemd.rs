@@ -131,16 +131,54 @@ fn verifiable(mut unit: Unit, dir: &Path) -> std::path::PathBuf {
     path
 }
 
+/// The targets that a generated unit names or gets by default. Empty
+/// stand-ins in the search path of the verify keep each unit of the host
+/// out of it, so the check needs no `/run/systemd` and no root.
+const TARGETS: &[&str] =
+    &["basic", "sysinit", "shutdown", "sockets", "paths", "timers", "multi-user", "network-online"];
+
+/// `systemd-analyze verify` of one unit, with a search path of `dir` alone and
+/// a private runtime directory. It returns the exit success and the text of
+/// stderr.
+fn verify(analyze: &Path, dir: &Path, unit: &Path) -> (bool, String) {
+    for name in TARGETS {
+        let path = dir.join(format!("{name}.target"));
+        std::fs::write(path, format!("[Unit]\nDescription={name}\n")).expect("a write");
+    }
+    let runtime = dir.join("run");
+    std::fs::create_dir_all(&runtime).expect("a directory");
+    let out = Command::new(analyze)
+        .args(["verify", "--man=no"])
+        .arg(unit)
+        .env("SYSTEMD_UNIT_PATH", dir)
+        .env("XDG_RUNTIME_DIR", &runtime)
+        .output()
+        .expect("a run");
+    (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
 #[test]
 fn systemd_analyze_verify_accepts_each_unit() {
     let Some(analyze) = tool("systemd-analyze") else { return };
     let dir = tempfile::tempdir().expect("a directory");
     for unit in [podrunner(), node()] {
         let path = verifiable(unit, dir.path());
-        let out = Command::new(analyze).args(["verify", "--man=no"]).arg(&path).output().expect("a run");
-        let said = String::from_utf8_lossy(&out.stderr);
-        assert!(out.status.success() && said.trim().is_empty(), "{}: {said}", path.display());
+        let (ok, said) = verify(Path::new(analyze), dir.path(), &path);
+        assert!(ok && said.trim().is_empty(), "{}: {said}", path.display());
     }
+}
+
+/// A unit with a key that systemd does not know fails the verify: the
+/// isolated search path does not hide a fault of a unit.
+#[test]
+fn systemd_analyze_verify_refuses_a_unit_with_a_bad_key() {
+    let Some(analyze) = tool("systemd-analyze") else { return };
+    let dir = tempfile::tempdir().expect("a directory");
+    let path = verifiable(node(), dir.path());
+    let text = std::fs::read_to_string(&path).expect("a read");
+    std::fs::write(&path, text.replace("[Service]\n", "[Service]\nPodBogusKey=1\n")).expect("a write");
+    let (ok, said) = verify(Path::new(analyze), dir.path(), &path);
+    assert!(!ok || said.contains("PodBogusKey"), "a bad key passed: {said}");
 }
 
 /// The exposure of a unit of the system, as `systemd-analyze security`
