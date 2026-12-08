@@ -21762,7 +21762,7 @@ The test fails when step 2 is removed (a plant).
 
 ## Done
 
-Done 2026-12-08, commit COMMIT. `sys::sigdfl` in `pod-hostprobe` resets one
+Done 2026-12-08, commit 4af1e8fc0. `sys::sigdfl` in `pod-hostprobe` resets one
 signal to `SIG_DFL`; `Ctty::take` calls it for SIGHUP before `setsid`. All
 rungs start the payload in the one child of `launch.rs`, so each one has the
 reset. The test `a_payload_on_a_new_session_gets_the_default_sighup`
