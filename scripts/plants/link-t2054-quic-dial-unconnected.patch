@@ -1,11 +1,11 @@
 diff --git a/crates/pod-link/src/reach.rs b/crates/pod-link/src/reach.rs
 --- a/crates/pod-link/src/reach.rs
 +++ b/crates/pod-link/src/reach.rs
-@@ -134,7 +134,6 @@
+@@ -153,7 +153,6 @@
          SocketAddr::V6(_) => (Ipv6Addr::UNSPECIFIED, 0).into(),
      };
      let socket = UdpSocket::bind(any).await?;
 -    socket.connect(peer).await?;
-     Ok(Arc::new(Reach { inner: SystemDatagrams::new(socket), fault: Fault::default() }))
+     Ok(Arc::new(Reach { inner: SystemDatagrams::new(socket), peer, fault: Fault::default() }))
  }
  

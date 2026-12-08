@@ -3,6 +3,9 @@
 //! the peer (a closed port, no route) only to the calls of a connected
 //! socket. The first such error ends the dial at once, not at the limit of
 //! its handshake.
+//!
+//! A send to the peer uses `send(2)` with no address: a BSD host (macOS)
+//! refuses `sendto(2)` with an address on a connected socket (`EISCONN`).
 
 use std::future::Future;
 use std::io::{self, IoSliceMut};
@@ -67,6 +70,7 @@ fn of_the_peer(e: &io::Error) -> bool {
 #[derive(Debug)]
 pub(crate) struct Reach {
     inner: SystemDatagrams,
+    peer: SocketAddr,
     fault: Fault,
 }
 
@@ -91,13 +95,28 @@ impl Reach {
     }
 }
 
+impl Reach {
+    /// Send to the peer with no address (each segment as one datagram).
+    /// A transmit to another address keeps `sendto(2)`.
+    fn send(&self, t: &Transmit<'_>) -> io::Result<()> {
+        if t.destination != self.peer {
+            return self.inner.try_send(t);
+        }
+        let size = t.segment_size.filter(|s| *s > 0).unwrap_or(t.contents.len().max(1));
+        for chunk in t.contents.chunks(size) {
+            self.inner.socket().try_send(chunk)?;
+        }
+        Ok(())
+    }
+}
+
 impl Datagrams for Reach {
     fn poll_writable(&self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         self.inner.poll_writable(cx)
     }
 
     fn try_send(&self, transmit: &Transmit<'_>) -> io::Result<()> {
-        match self.inner.try_send(transmit) {
+        match self.send(transmit) {
             Err(e) if of_the_peer(&e) => {
                 self.fault.keep(&e);
                 Ok(())
@@ -135,7 +154,7 @@ pub(crate) async fn connect(peer: SocketAddr) -> io::Result<Arc<Reach>> {
     };
     let socket = UdpSocket::bind(any).await?;
     socket.connect(peer).await?;
-    Ok(Arc::new(Reach { inner: SystemDatagrams::new(socket), fault: Fault::default() }))
+    Ok(Arc::new(Reach { inner: SystemDatagrams::new(socket), peer, fault: Fault::default() }))
 }
 
 /// `dial`, ended by the first error of the peer of `reach`: the error of
@@ -150,5 +169,38 @@ pub(crate) async fn race<T>(
     tokio::select! {
         done = dial => done,
         e = reach.refused() => Err(CarrierError::io(carrier, format!("the dial of {target}"), e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::future::poll_fn;
+
+    use super::*;
+
+    /// A BSD host refuses `sendto(2)` with an address on a connected
+    /// socket: the transmits of KCP and QUIC to the peer must go out.
+    #[tokio::test]
+    async fn a_connected_socket_sends_the_segments_of_a_transmit_to_its_peer() {
+        pod_testkit::need_loopback!();
+        let far = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let peer = far.local_addr().unwrap();
+        let reach = connect(peer).await.unwrap();
+        let t = Transmit { destination: peer, contents: b"aaabbbc", segment_size: Some(3), src_ip: None };
+        poll_fn(|cx| reach.poll_writable(cx)).await.unwrap();
+        reach.try_send(&t).unwrap();
+        assert!(reach.fault.get().is_none(), "the send failed: {:?}", reach.fault.get());
+        let mut got = Vec::new();
+        for _ in 0..3 {
+            let mut buf = [0u8; 16];
+            let (n, from) = far.recv_from(&mut buf).await.unwrap();
+            assert_eq!(from.port(), reach.local_addr().unwrap().port());
+            got.push(buf[..n].to_vec());
+        }
+        assert_eq!(got, [b"aaa".to_vec(), b"bbb".to_vec(), b"c".to_vec()]);
+        let own = SocketAddr::from((Ipv4Addr::LOCALHOST, reach.local_addr().unwrap().port()));
+        far.send_to(b"back", own).await.unwrap();
+        let (n, from) = pod_core::datagrams::recv_from(&*reach, &mut [0u8; 16]).await.unwrap();
+        assert_eq!((n, from), (4, peer));
     }
 }
