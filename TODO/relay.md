@@ -15847,3 +15847,155 @@ T-2050 derives the heartbeat of the pump, the chunk, the resume deadline, the li
 cargo test -p pod-session --all-features profile
 cargo test -p pod-link --all-features profile
 ```
+
+# T-3016: `pod-relay`: the reverse road goes to a host whose `/health` says that its reverse road is on (PodUtils/podssh#403, ask 2)
+
+**Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 2; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`/relays.json` lists 37 hosts. `/health` says `reverse.enabled: true` on
+`tcp.ssh.relay.ajam.dev` only, and `/v1/pair` on the 36 hosts of the
+pool answers `503 reverse: unavailable`. So a node behind NAT has one
+relay. The ask: "Either make the pool serve `/v1/pair` or expose the road
+capability so `podssh relay status`/`doctor` can refuse early. This
+extends T-124."
+
+## Premise
+
+- Read: `crates/pod-relay/src/health.rs`. `Health::reverse` gives the
+  `reverse` of `/health`, and `Health::line` says "its reverse road is
+  off". So the capability is exposed for each host that a consumer asks.
+- Read: `crates/pod-relay/src/pair/error.rs`. A `503` of `/v1/pair` is
+  `PairError::NotIssued` with the words of the relay.
+- Read: T-124 (open). A failover across the relays of several operators
+  is its Approach; a pair is made on the control host only.
+- The pool of the owner's relay is the deployment of the Worker, not
+  code of podcrates.
+
+## Approach
+
+1. A function of the reverse road: from the ranked hosts
+   (`crates/pod-relay/src/rank_list.rs`) and their health, the hosts that
+   say `reverse: true`, in rank order; a host that does not say is asked
+   last.
+2. `pair`, `node` and `stop` use the first such host. A refusal names
+   the hosts that said "off", so `doctor` gives one line before a pair.
+3. Tests with stand-ins: a list where only host 5 serves the reverse
+   road; a list where none does.
+4. The failover between operators stays T-124.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features health
+```
+
+# T-3017: `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3)
+
+**Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podssh has no session that survives a reboot; `--persist` uses tmux,
+which ends at a reboot. The ask: "a serializable session (name, cwd, env
+allowlist, pty size, bounded replay buffer, last exit status) with a
+handover that `serve`/`node` can adopt. Acceptance: three sessions
+restored in their cwds after a reboot, and `ssh-add -l` in a pre-reboot
+shell (the agent socket is the same record's other half)."
+
+## Premise
+
+- Read: `crates/pod-session/src/handover/mod.rs`. The handover gives the
+  state of a live session (offsets, replay buffer, bytes not written) to
+  the next binary on the same host. The process of the session lives;
+  after a reboot it does not.
+- A reboot ends each process. So "restored" means a new shell in the
+  record's cwd with the record's environment and size, and the replay
+  shown to the client; the old process does not come back.
+- Not read: how podssh forwards the agent socket.
+
+## Approach
+
+1. A record with a version: name, cwd, the allowed variables with their
+   values, rows and columns, the replay (a bound in bytes), the last exit
+   status, and the path of the agent socket of the session. Written with
+   the durable replace of `pod-core` (T-192) on each change of cwd, size or
+   exit, and at a bound of time for the replay.
+2. A store of records in a directory of the caller, with a lock, a list
+   and a removal.
+3. An adoption: `serve` reads the records at its start and gives each to
+   the caller, which starts a shell and gives the replay to the next
+   client. The agent socket is made again at the same path.
+4. Tests: a record round trip, a record of a newer version refused with
+   one line, a replay at its bound, and a store with three records after
+   a restart of the process.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features
+```
+
+# T-3018: `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5)
+
+**Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 5, a comment of 2026-12-07; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A frozen node (SIGSTOP: the TCP connection stays open, the process
+answers nothing): a restart at 30 s, 210 s, 360 s and 600 s each got
+`409` and ended after 32 to 41 s. The relay still held the old socket at
+10 minutes. A crashed node (SIGKILL, RST) came online again in 1 s. "So
+the hold is governed by the old TCP's life, not by the idle timer." The
+ask: "either enforce the documented idle timeout on a registered reverse
+socket, or let a node that presents the pair's node token take over its
+own previous slot (close the old socket), and expose the slot's age so
+the node can report 'held by my own previous socket, 6 min'."
+
+## Premise
+
+- Read: `docs/wire.md`, "Sockets": "One node socket holds a name; a
+  second gets `409`." The document has no takeover and no age.
+- Read: `crates/pod-relay/src/reverse/node.rs` (`held_line`; the node
+  counts the time of `409` after a loss, and gives up after
+  `Settings::lost_hold`).
+- The server of the relay in podcrates is T-036 (`pod-relay-serve`,
+  open). The Worker that serves the owner's relay today is not code of
+  this repository; its owner deploys the new rule.
+- Not measured: the idle timer of the Worker on a socket with no frames.
+
+## Approach
+
+1. The wire: a node upgrade with `node_token` and a header that asks for
+   a takeover closes the old socket of the same name with a close code
+   that says "taken over", and takes the slot. A wrong token keeps the
+   `409`. The `409` body gives the age of the held socket in seconds.
+   Write it in `docs/wire.md` with test vectors.
+2. The client: after a loss, the node asks for a takeover at its first
+   retry, and its line gives the age from the `409`.
+3. The server: the same rule in the sans-IO core of T-036, and the idle
+   timer of a registered socket with no ping answer.
+4. Tell the owner of the Worker, by the hand-off, the rule and the
+   vectors.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features reverse
+```

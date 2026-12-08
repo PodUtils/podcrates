@@ -281,18 +281,22 @@ kinds and the rules.
 | #288 | coord | COORD-163: a static erofs-utils release (mkfs.erofs --tar=f), for podvm's rootless disk image (to static-pkgs) | open | T-1391 |
 | #294 | report | Meta: Post-Quantum & Post-AI Cryptography Audit, Migration Plan, and E2E Defense-in-Depth across PodUtils/* (author MEMBER) | open | T-1977, T-2100, T-2101, T-2102, T-2103, T-2104, T-2105, T-2106, T-2107, T-2108, T-2109, T-2110, T-2111, T-2112, T-2113, T-2114, T-2115, T-2116, T-2117, T-2118, T-2119, T-2120, T-2121, T-2122, T-2123 |
 | #295 | coord | COORD-164: v0.88.0: secp384r1 in pod-tls, the tags of static-pkgs, the asks of podvm, podnet, podssh and podrunner (to all) | closed (the hand-off of `v0.88.0` at `ccfca29`; podssh took it at `846f7f3`, podvm at `1d8116a4`, podnet at `f755e59`; the parts that podrunner and static-pkgs have not taken go with `v0.89.0`, COORD-166, #297; call C780) | |
-| #296 | coord | COORD-165: the answer to PodUtils/podos#5: podcrates builds no kernel; the UML kernel and podos-kernels come from podos releases (to podos) | open | T-975, T-2062, T-2063, T-2066 |
-| #297 | coord | COORD-166: v0.89.0: hybrid post-quantum TLS, the deny list in pod-core, podos releases in pod-release, the asks of podnet, podssh and podvm (to all) | open (the hand-off of `v0.89.0` at `8d47a4c`; it closes when each consumer names the tag, call C780) | |
+| #296 | coord | COORD-165: the answer to PodUtils/podos#5: podcrates builds no kernel; the UML kernel and podos-kernels come from podos releases (to podos) | closed (podos answered in PodUtils/podos#8; T-2062, T-2063 and T-2066 are in `v0.89.0`; PodUtils/podvm#602 and PodUtils/podos#5 track T-975; GitHub #311) | T-975, T-2062, T-2063, T-2066 |
+| #297 | coord | COORD-166: v0.89.0: hybrid post-quantum TLS, the deny list in pod-core, podos releases in pod-release, the asks of podnet, podssh and podvm (to all) | closed (the hand-off of `v0.89.0` at `8d47a4c`; COORD-174, #310, replaces it) | |
 | #298 | request | [gh action] requested | closed (the block ran; `ci` and `plants` red at `01d026c0`, T-2761) | T-2411, T-2761 |
-| #299 | request | [gh action] requested | open | T-2411 |
-| #300 | request | [gh action] requested | open | T-2411 |
-| #301 | coord | COORD-167: podvm machine tier ignores built-in 9p of the podos native kernel (to podvm) | open | T-2982 |
-| #302 | coord | COORD-168: make agent-box ready for the full checks of PodUtils repositories (to podos) | open | T-2982 |
-| #303 | coord | COORD-169: podvm box: one command that makes another machine on any host, with no configuration (to podvm) | open | T-2982 |
-| #304 | coord | COORD-170: podvm doctor --json: the rungs of this host, why each fails, and the rung that a run selects (to podvm) | open | T-2982 |
-| #305 | coord | COORD-171: a repository file for podvm box: image, siblings, caches and setup, so a run needs no flags (to podvm) | open | T-2982 |
-| #306 | coord | COORD-172: a dev profile of agent-box with every tool of the PodUtils checks (to podos) | open | T-2982 |
-| #307 | coord | COORD-173: one digest for a kernel and image set, a latest index, and built-in 9p and virtiofs (to podos) | open | T-2982 |
+| #299 | request | [gh action] requested | closed (the runs of Actions start again on push: `ci` at `91a5a066` passed) | T-2411 |
+| #300 | request | [gh action] requested | closed (the release `v0.90.0` ran: run 47513487717) | T-2411 |
+| #301 | coord | COORD-167: podvm machine tier ignores built-in 9p of the podos native kernel (to podvm) | closed (moved to PodUtils/podvm#782; the parts of podcrates are #308) | T-2982 |
+| #302 | coord | COORD-168: make agent-box ready for the full checks of PodUtils repositories (to podos) | closed (moved to PodUtils/podos#21 and PodUtils/podvm#782; the part of podcrates is #309) | T-2982 |
+| #303 | coord | COORD-169: podvm box: one command that makes another machine on any host, with no configuration (to podvm) | closed (moved to PodUtils/podvm#783; the parts of podcrates are #308 and #309) | T-2982 |
+| #304 | coord | COORD-170: podvm doctor --json: the rungs of this host, why each fails, and the rung that a run selects (to podvm) | closed (moved to PodUtils/podvm#784; the part of podcrates is #309) | T-2982 |
+| #305 | coord | COORD-171: a repository file for podvm box: image, siblings, caches and setup, so a run needs no flags (to podvm) | closed (moved to PodUtils/podvm#785; the part of podcrates is #309) | T-2982 |
+| #306 | coord | COORD-172: a dev profile of agent-box with every tool of the PodUtils checks (to podos) | closed (moved to PodUtils/podos#21 and PodUtils/static-pkgs#20) | T-2982 |
+| #307 | coord | COORD-173: one digest for a kernel and image set, a latest index, and built-in 9p and virtiofs (to podos) | closed (moved to PodUtils/podos#22; the part of podcrates is #308) | T-2982 |
+| #308 | report | pod-release, pod-services, pod-guest, and pod-oci: per-arch podos set digests, latest index, IKCONFIG probe, and Docker-free OCI overlay (author COLLABORATOR) | open | T-3000, T-3001, T-3002, T-3003, T-3004, T-3005, T-3006 |
+| #309 | report | pod-hostprobe, pod-unit, and podcrates .podvm.toml: structured rung diagnostics/fixes, shared box primitives, and unprivileged systemd-analyze verify (author COLLABORATOR) | open | T-3007, T-3008, T-3009, T-3010, T-3011, T-3012, T-3013, T-3014 |
+| #310 | coord | COORD-174: v0.90.0: pod-trial, capability sets and ids of a plan in pod-enter, podos manifests in pod-release, the asks of podnet, podssh and podvm (to all) | open (the hand-off of `v0.90.0` at `5b8b2fd`; it closes when each consumer names the tag, call C780) | |
+| #311 | report | Meta: the open issues of PodUtils that concern podcrates, and the state of each (author MEMBER) | open | T-3019 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

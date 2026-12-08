@@ -11915,3 +11915,210 @@ cargo test -p pod-release --all-features manifest
 
 2026-12-04, commit 7b282e69 and the next two. `pod_release::manifest` reads the 12 manifests of the builds of the podos release `podos-20261204-30d303b` (call C1290); no change of the format of podos. `Manifest::kind()` is `Kind::Build` when the manifest has `version`, else `Kind::Kernel`. New: the fields `version`, `upstream`, `commit`, `build_flags` and `Entry::members`; the roles `binary`, `data`, `components`, `linked`, `source`; `vcpus_max` and `tuning` become `Option` (a build has none). Still strict: an unknown field, role or linking is refused; a build takes only the roles of a build and `buildinfo`, linking `static` only, no field of a kernel, and the three upstream fields together (`https://`, 40 hex digits); a kernel takes no role or field of a build and needs a tuning. `members`: on each `binary` and only there, not empty, sorted with no name twice, each a relative path of plain parts after one `./`. `crate::lower_hex` and `crate::plain_path` are shared by `manifest`, `index`, `tool` and the check of the commit. Fixtures: the 12 manifests, `SHA256SUMS` and its bundle in `crates/pod-release/tests/fixtures/podos-20261204-30d303b/` (each under 21 KB). `manifest::tests::build`: the release verifies with the branch identity and each manifest loads with its pin; 16 changes of a build manifest and 3 of a kernel manifest are refused; `lkl-artifact.json` of `podos-20261203-ac8389b` still loads as a kernel. The plants `release-t2279-manifest-role-any` and `release-t2279-manifest-members-unchecked`. Read: `hypervisors/README.md` ("Manifests") and `hypervisors/artifact.py` of podos at the default branch. Hand-off: answer PodUtils/podos#16: the items are read, no change of the format.
 
+
+# T-3000: `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308)
+
+**Source:** GitHub #308, requirement 1 (the signing identity; author COLLABORATOR; it replaces the parts of #301, #303, #305 and #307 for podcrates).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: "Reconcile `Index::signed_as` with `podos`'s signing identity
+(support `@refs/heads/main` + verified `index.commit` alongside
+`@refs/tags/<TAG>`, or enforce tag-signing once `podos` switches its
+workflow)." The release workflow of podos signs `SHA256SUMS` on the
+branch `main`. `Index::signed_as` (`crates/pod-release/src/index.rs`)
+takes the tag from `@refs/tags/` of the identity and compares it with
+`Index::version`. With a branch identity the tag is empty, so a
+`release-index.json` of podos is refused.
+
+## Premise
+
+- Read: `crates/pod-release/src/index.rs` (`Index::commit` is the commit
+  of the tag, optional), `crates/pod-release/src/sigstore.rs`
+  (`Identity::github_branch`, `Identity::at_commit`: the leaf must name a
+  commit that starts with the prefix) and
+  `crates/pod-release/src/verify/tests/podos.rs` (the verifier takes the
+  podos release with the branch identity and the commit of the tag).
+- `verify_release` takes a branch identity already. Only the check of the
+  index refuses it.
+- Not measured: a `release-index.json` of podos. The releases of podos
+  that were read have none.
+
+## Approach
+
+1. In `Index::signed_as`: an identity at `@refs/tags/TAG` keeps its rule
+   (the tag is `Index::version`). An identity at `@refs/heads/BRANCH`
+   needs `Identity::commit` and `Index::commit`, and the commit of the
+   index must start with the commit of the identity. Each other ref is
+   refused with one line.
+2. Tests: the index of the fixture `podos-20261203-ac8389b` with its
+   commit passes; another commit, no commit and a tag identity with
+   another version each fail.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features index
+cargo test -p pod-release --all-features podos
+```
+
+# T-3001: `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308)
+
+**Source:** GitHub #308, requirement 1 (the sets and the images; author COLLABORATOR; #307, COORD-173, moved to PodUtils/podos#22).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: extend `pod_release::manifest::Manifest` and
+`pod_release::index::Index` (`schemas/release-index.v1.schema.json`,
+`scripts/release-index.py`, `schemas/CHANGES.md`) "to represent `podos`
+images (`oci`, `erofs`, `ext4.zst`) and per-arch kernel+image sets
+(`podos-set-1` or `sets` table) keyed by `(profile, rung, arch)` with one
+canonical SHA-256 set digest". Acceptance: tests verify a podos
+`release-index.json` and a set manifest against a Sigstore bundle, and
+refuse a set digest that was changed.
+
+## Premise
+
+- Read: `crates/pod-release/src/manifest.rs` (`SCHEMA` is
+  `podos-artifact-1`; `Kind` is `Kernel` or `Build`; the roles include
+  `Kconfig`; `deny_unknown_fields`) and `crates/pod-release/src/index.rs`
+  (`files` only).
+- Read: the asset list of `podos-20261205-1ba8863`. It has
+  `agent-box-amd64.oci.tar`, `.erofs`, `.ext4.zst`,
+  `agent-box-amd64-kvm.json`, `-tcg.json`, `-uml.json`, `-container.json`
+  and the same for arm64, beside `native-x86_64-bzImage`,
+  `native-x86_64-config` and `native-x86_64-artifact.json`.
+- Not read: the form of a set and of an image manifest. PodUtils/podos#22
+  defines it.
+
+## Approach
+
+1. Read the format of PodUtils/podos#22 when podos publishes it. Write
+   the set and the image kinds as podos writes them; no second format.
+2. The digest of a set is the SHA-256 of the canonical bytes that podos
+   defines. The reader computes it and compares it with the pin of the
+   caller.
+3. The schema of the index gains the sets in a new schema version, with
+   its line in `schemas/CHANGES.md`.
+4. Fixtures from a real release of podos, and a changed byte for each
+   refusal.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
+cargo test -p pod-release --all-features index
+```
+
+## Start condition
+
+PodUtils/podos#22 publishes a release with the set manifest and the image
+manifests.
+
+# T-3002: `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308)
+
+**Source:** GitHub #308, requirement 1 (the `latest` resolver; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: "Add a `latest` index resolver in `pod-release` that fetches a
+fixed `latest` pointer, verifies the referenced release's `SHA256SUMS` +
+`SHA256SUMS.sigstore.json`, and returns the pinned `(tag, set_digest,
+asset_digests)` for `podvm box` and `.podvm.toml`." Acceptance: a test
+verifies the pointer end to end, and refuses a pointer to another tag or
+commit.
+
+## Premise
+
+- Read: `crates/pod-release/src/version.rs` (semver tags,
+  `tags_of_api`, `tags_of_atom`, `newest`), `crates/pod-release/src/fetch.rs`
+  and `crates/pod-release/src/update.rs`. They resolve the newest tag of a
+  list. No code reads a fixed pointer.
+- Not read: the form and the URL of the pointer. PodUtils/podos#22
+  defines them.
+
+## Approach
+
+1. A pointer gives a tag only. The resolver does not trust the pointer:
+   it fetches `SHA256SUMS` and its bundle of that tag, verifies them with
+   the identity of T-3000, reads the set of T-3001, and gives the tag, the
+   set digest and the digest of each asset.
+2. The caller writes the result as a pin. Later runs use the pin and do
+   not read the pointer.
+3. Tests with a stand-in server: a good pointer, a pointer to an unsigned
+   tag, a set digest that does not agree, and a pointer that is too large.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features latest
+```
+
+## Start condition
+
+T-3000 and T-3001 are done, and PodUtils/podos#22 publishes the pointer.
+
+# T-3009: `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309)
+
+**Source:** GitHub #309, requirement 1 (the probes of the fleet trials; author COLLABORATOR; GitHub #275).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: extend `pod-hostprobe` or `pod-sysinfo` with the probes of the
+fleet trials: "PVM CPU/KPTI/Meltdown capability check, QEMU virtio
+`ROTA=1` SSD override, `x86-64-v2` vs `avx2`, `zswap` presence and active
+compressor (`zstd` vs LZO fallback), hypervisor-forced SRSO/TSA
+mitigation detection, and `auditd` active rule presence." The PVM check
+names `fsgsbase`, `rdtscp`, `cx16`, `cpuid_fault`, `pti=off` and the
+Meltdown state, and `nokaslr`.
+
+## Premise
+
+- Read: the ask. Not read: the scripts of the fleet trials
+  (`hostinfo.sh`, `experiments/`).
+- Read: T-1663 (the census of `pod-sysinfo`, open). Its Premise names
+  the zswap reader of `PodUtils/podstat:crates/podstat-sysinfo`.
+- `pod-hostprobe` reads no CPU flag, no zswap parameter, no file of
+  `/sys/devices/system/cpu/vulnerabilities` and no audit rule.
+- Not measured: the cost of the audit rules on a syscall, and a host
+  with each fact.
+
+## Approach
+
+1. Each fact is a row of the report with its source file: the flags of
+   `/proc/cpuinfo` and the x86-64 level, the words of
+   `/sys/devices/system/cpu/vulnerabilities/*`, the kernel command line,
+   `/sys/module/zswap/parameters/*`, the `rotational` flag of each virtio
+   disk, and the count of audit rules (`/proc/self/status` does not give
+   it: read the audit netlink as a reader, or report "not read").
+2. The PVM readiness is one verdict from the flags and the command line,
+   with the missing items in its reason; T-3008 reads it.
+3. Give the facts that are a census and not a rung to T-1663 when
+   `pod-sysinfo` exists (the ruling "Shared code").
+4. Tests with fixture trees of `/proc` and `/sys`.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features
+```

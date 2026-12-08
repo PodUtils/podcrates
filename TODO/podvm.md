@@ -20673,3 +20673,272 @@ section.
   gives one refusal that names it. podvm's test
   `format_templates::each_verb_reads_dockers_templates_or_refuses_with_one_line`
   changes from the refusal of `printf` to the values at the next tag.
+
+# T-3004: `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308)
+
+**Source:** GitHub #308, requirement 3 (author COLLABORATOR; #301, COORD-167, moved to PodUtils/podvm#782).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podvm boots the native kernel of podos with `PODVM_MACHINE_KERNEL`. It
+says that the kernel "has no 9p module, so writes in the guest do not
+return to the host", and copies each `-v` directory into the guest. The
+native config has `CONFIG_9P_FS=y` and `CONFIG_NET_9P_VIRTIO=y`. The ask:
+"a pure-Rust `IKCONFIG` (`IKCFG_ST`..`IKCFG_ED`, gzip-decompressed)
+config reader for `bzImage`/`Image` kernels so `podvm` can determine
+built-in guest drivers (`9p`, `9pnet_virtio`, `virtiofs`, `overlay`,
+`fuse`, `ext4`, `erofs`, `virtio_blk`, `virtio_net`, `virtio_console`,
+`vsock`) on `PODVM_MACHINE_KERNEL` without requiring `/lib/modules` or
+assuming `CONFIG_MODULES=n`." Acceptance: the reader gives
+`CONFIG_9P_FS=y`, `CONFIG_NET_9P_VIRTIO=y`, `CONFIG_VIRTIO_FS=y`,
+`CONFIG_OVERLAY_FS=y` and `CONFIG_MODULES=y` from a native bzImage of
+podos with `CONFIG_IKCONFIG=y`, and `None` for a kernel with no IKCONFIG.
+
+## Premise
+
+- Read: `crates/pod-guest/src/modloop/closure.rs`. `Tree::parse` takes
+  `modules.dep` (necessary), `modules.builtin` and the config text, and
+  `Tree::config` reads one symbol. `symbol` maps the names of the ask to
+  their symbols. No code reads the config of a kernel file.
+- Read: `crates/pod-guest/src/modloop/file.rs`. The crate has the
+  decoders of gzip (`flate2`), xz (`xz4rust`) and zstd (`ruzstd`).
+- Read: the asset list of `podos-20261205-1ba8863`. Each native kernel
+  has its config file (`native-x86_64-config`) and a manifest with the
+  role `kconfig` (`pod_release::manifest::Role::Kconfig`). So for a kernel
+  of podos, podvm can read the published config today, with the pin of
+  the manifest.
+- Not measured: whether the native kernels have `CONFIG_IKCONFIG=y`
+  (PodUtils/podos#22 asks for it), and the compression of their payload.
+
+## Approach
+
+1. A function that takes the bytes of a kernel file and gives its config
+   text or `None`. It finds the payload of a bzImage (the setup header)
+   or an arm64 Image (raw or gzip), decodes it with the decoders of the
+   crate (gzip, xz, zstd; lz4 and lzma refused with one line), finds
+   `IKCFG_ST` and `IKCFG_ED`, and decodes the gzip between them. A bound
+   of size on each decoded stream.
+2. A `Tree` from a config alone, for a kernel with no `modules.dep`: a
+   built-in symbol (`=y`) is `Have::BuiltIn`; a symbol `=m` needs the
+   module tree.
+3. Tests with fixtures: a small kernel made in the test with each
+   compression, a kernel with no IKCONFIG, a truncated payload; and an
+   ignored test against the native kernel of a podos release.
+4. Tell podvm in the hand-off: the published `kconfig` file of a podos
+   kernel first, the IKCONFIG of the file second (call C1664).
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features modloop
+```
+
+# T-3005: `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308)
+
+**Source:** GitHub #308, requirement 4 (the order of the layers; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: "Audit and test `pod-oci` concurrent layer pulling to guarantee
+blobs are paired to manifest descriptors strictly by SHA-256 digest
+(handling duplicate layer digests and checking declared byte lengths)."
+Acceptance: a test proves that out-of-order completions still give the
+layers in the order of the manifest.
+
+## Premise
+
+- Read: `crates/pod-oci/src/pull.rs`. `fetch_parallel` gives each job to
+  one worker by its index, and merges the slots by index, "never in the
+  order of completion". A blob is staged under a new path, checked for
+  its digest and size, and committed under its digest. The test
+  `the_transcript_stays_in_manifest_order_however_fetches_interleave`
+  (`crates/pod-oci/src/pull/tests.rs`) proves the order. So the main part
+  of the ask exists.
+- Not tested: a manifest that names one digest for two layers (two
+  workers stage and commit the same blob), and a blob whose size differs
+  from the size of its descriptor in the pool.
+
+## Approach
+
+1. A test of a manifest with one digest two times: the report has two
+   slots, one blob is in the store, and no staged file stays.
+2. The pool fetches each digest one time and gives each slot of that
+   digest the same result, if the test shows two fetches.
+3. A test of a blob with one byte more and one byte less than its
+   descriptor: the fetch fails, and no blob is committed.
+
+## Prove
+
+```sh
+cargo test -p pod-oci --all-features pull
+```
+
+# T-3006: `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308)
+
+**Source:** GitHub #308, requirement 4 (the layer appender; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: "Provide a deterministic pure-Rust OCI layer appender (`mtime=0`
+GNU tar.gz, `diff_ids` + `layers` update, OCI image-layout output) keyed
+by `(base_digest, overlay_sha256)` so `podvm` and `podinit` can layer
+static guest tools onto any upstream OCI image without Docker."
+Acceptance: a round trip appends a static binary layer to a small OCI
+archive, and two runs give the same SHA-256.
+
+## Premise
+
+- Read: `crates/pod-oci/src/layout.rs` (`index_json`, the names of a
+  layout), `crates/pod-oci/src/rootfs.rs` (`check_layers`: the count of
+  `diff_ids` and of layers) and `crates/pod-oci/src/spec.rs`.
+- Read: the README of `pod-gzip`. It writes gzip members with the same
+  bytes for one input, one level and one version of its backend.
+- `codegraph.py similar tar writer deterministic` finds no tar writer in
+  the workspace; `pod-extract` reads tar only.
+- Not read: the code of the overlay of `lilco-dev/lilbox` that the ask
+  names.
+
+## Approach
+
+1. A tar writer of a list of files (path, mode, bytes, a symlink): ustar
+   headers with PAX for a long name, uid and gid 0, mtime 0, sorted
+   paths, and two zero blocks at the end.
+2. The layer: the tar through `pod-gzip` at a fixed level. Its
+   `diff_id` is the SHA-256 of the tar, and its digest the SHA-256 of the
+   gzip.
+3. The image: a new config with the `diff_id` added and no new time,
+   a new manifest with the layer added, and an OCI layout with
+   `index.json`. The key of the result is the base digest and the
+   SHA-256 of the list of files.
+4. Tests: two runs give the same bytes; `pod-extract` reads the new layer;
+   `check_layers` passes on the new image.
+
+## Prove
+
+```sh
+cargo test -p pod-oci --all-features append
+```
+
+# T-3007: `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309)
+
+**Source:** GitHub #309, requirement 1 (author COLLABORATOR; #304, COORD-170, moved to PodUtils/podvm#784).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: "Upstream `podvm-probe/src/{kvm.rs, pvm_host.rs, leaf.rs}` into
+`pod-hostprobe`", so that `podvm doctor --json` and `podinfo probe
+--json` have "zero duplicated KVM/PVM/cgroup probe logic". The three
+modules of podvm each say: "a probe of the host belongs in
+`pod-hostprobe` (AGENTS.md, 2a). podcrates has none; this module waits
+for a COORD issue (to podcrates)."
+
+## Premise
+
+- Read: `PodUtils/podvm:crates/podvm-probe/src/kvm.rs` (166 lines at
+  podvm `9b97898`: the backend of `/dev/kvm` from `/sys/module`, PVM or
+  hardware or unknown, and its grade), `pvm_host.rs` (185 lines: the
+  route of the kernel and the modules of the PVM tier from two variables)
+  and `leaf.rs` (286 lines: where a run makes its cgroup leaf, or why
+  not; a dry test of `cgroup.subtree_control`).
+- Read: `crates/pod-hostprobe/src/probes/kvm.rs` (does `/dev/kvm` run a
+  guest of the build's architecture), `crates/pod-hostprobe/src/machine.rs`
+  (the legs of the machine tier) and `crates/pod-hostprobe/src/cgroup.rs`
+  (the nearest directory that passes the write test). They do not tell
+  PVM from hardware KVM, and do not place a leaf.
+- Not read: the tests of the three modules in podvm.
+
+## Approach
+
+1. Port `kvm.rs` as a fact of the KVM leg: the backend from
+   `/sys/module`, with PVM when `kvm_pvm` and a hardware module are both
+   loaded (the weaker claim wins).
+2. Port `leaf.rs` beside `cgroup.rs`: the place of the leaf and the
+   reason of a refusal, with the dry test of the write.
+3. Port `pvm_host.rs` with the names of the variables as arguments of the
+   caller (the crate reads no variable).
+4. Port the tests of podvm. Tell podvm and podinfo the names in the
+   hand-off; podvm removes its copies.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features
+```
+
+# T-3008: `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309)
+
+**Source:** GitHub #309, requirement 1 (author COLLABORATOR; #303 and #304 moved to PodUtils/podvm#783 and #784; PodUtils/podinfo#1).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask: "Define a stable, serializable per-rung assessment type covering
+`machine/kvm`, `machine/pvm`, `incus`, `runsc`, `namespace`,
+`overlay-chroot`, `userland`, `uml`, and `tcg`: `rung`, `available:
+bool`, `isolation_grade` (`hardware_vm | isolated_container |
+cooperative_only`), `reason: Option<String>`, `fix: Option<String>`
+(distro-agnostic, naming exact capability/command rather than a package
+manager). Deterministic ranking function returning `selected_rung`
+(honoring optional minimum `isolation_grade` / `trust` constraint)."
+Acceptance: `podvm doctor --json` and `podinfo probe --json` read one API.
+
+## Premise
+
+- Read: `crates/pod-hostprobe/src/select.rs` (`Rung`: the ladder of an
+  entry, `Namespace` to `Unsupported`; `Selection::choose`; a weaker rung
+  never satisfies a stronger request) and
+  `crates/pod-hostprobe/src/machine.rs` (`assess`: six legs, the profile
+  `Full` or `Tcg`, a refusal with no fix).
+- Read: `schemas/hostprobe-report.v1.schema.json`, the schema of the
+  report.
+- The grades of podvm's `kvm.rs` (`hardware_vm`, `pvm_vm`,
+  `emulated_vm`) differ from the three grades of the ask.
+- Not read: the rungs of incus and runsc in podvm.
+
+## Approach
+
+1. One table of the rungs of a box, strongest first, each with its grade.
+   The grade set is the union of podvm's grades and of the ask; write
+   the call in `docs/decisions.md`.
+2. Each rung reads the legs that exist (`select`, `machine`, the KVM
+   backend of T-3007) and gives `available`, `reason` and `fix`. A fix
+   names a capability, a device or a command, never a package manager.
+3. `select` gives the first available rung at or above a minimum grade,
+   or a refusal that names each rung and its reason.
+4. The report gains the rungs in a new schema version; a test holds the
+   file to the types.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features select
+cargo test -p pod-hostprobe --all-features report
+```
+
+## Start condition
+
+T-3007 is done.

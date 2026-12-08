@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1350 entries: 192 open, 34 partial, 9 blocked, 1115 done.**
+**1370 entries: 211 open, 35 partial, 9 blocked, 1115 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 9 | 12 | 0 | 305 | 326 |
-| P2 | 84 | 10 | 6 | 593 | 693 |
-| P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 192 | 34 | 9 | 1115 | 1350 |
+| P1 | 10 | 12 | 0 | 305 | 327 |
+| P2 | 99 | 11 | 6 | 593 | 709 |
+| P3 | 102 | 12 | 3 | 215 | 332 |
+| **All** | 211 | 35 | 9 | 1115 | 1370 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1397,3 +1397,23 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2981](upkeep.md) | P2 | S | M5 | chore | done | Hosted session setup and build limits |
 | [T-2982](upkeep.md) | P2 | M | M5 | defect | open | Run the full hosted check on the podos agent-box with podvm |
 | [T-2983](upkeep.md) | P2 | S | M5 | defect | open | Diagnose the long-poll plant miss on Actions |
+| [T-3000](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
+| [T-3001](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
+| [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
+| [T-3003](services.md) | P2 | S | M5 | feature | open | `pod-services`: `podos-kernels` gives the native kernels, their configs and the agent-box images of podos (GitHub #308) |
+| [T-3004](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
+| [T-3005](podvm.md) | P3 | S | M6 | feature | open | `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308) |
+| [T-3006](podvm.md) | P2 | M | M6 | feature | open | `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308) |
+| [T-3007](podvm.md) | P1 | M | M6 | feature | open | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |
+| [T-3008](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |
+| [T-3009](fleet.md) | P3 | M | M8 | feature | open | `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309) |
+| [T-3010](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309) |
+| [T-3011](foundation.md) | P3 | S | M5 | feature | open | `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309) |
+| [T-3012](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309) |
+| [T-3013](upkeep.md) | P2 | S | M5 | defect | open | `pod-unit`: `systemd_analyze_verify_accepts_each_unit` reads the units of the host and needs `/run/systemd` (GitHub #309) |
+| [T-3014](upkeep.md) | P2 | S | M5 | chore | open | podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309) |
+| [T-3015](transport.md) | P2 | M | M1 | feature | open | `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1) |
+| [T-3016](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: the reverse road goes to a host whose `/health` says that its reverse road is on (PodUtils/podssh#403, ask 2) |
+| [T-3017](relay.md) | P2 | M | M2 | feature | open | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
+| [T-3018](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5) |
+| [T-3019](upkeep.md) | P2 | M | M5 | chore | partial | Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311) |
