@@ -6095,7 +6095,7 @@ python3 -I scripts/check-sources.py pod-derp
 **Milestone:** M4
 **Priority:** P1
 **Effort:** L
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -6135,6 +6135,31 @@ sh scripts/check-wasm.sh
 ## Start condition
 
 T-3365 is done.
+
+## Correction
+
+2026-12-08, the first part of the move (commits on the branch `w-ssh2`;
+calls C1773 and C1774). Done, from podssh at `3a7306b9`, with the unit tests
+of each file: `pairs` (`reverse/pairs.rs` with `draw.rs`, `share.rs`,
+`legs.rs`, `member_leg.rs` and the join guard of `stop.rs`; the sockets of a
+pair are the caller's `Sockets`), `mailbox` (`mailbox/table.rs`), `once`
+(`once1` and `c1` of `tokens.rs`; the scope of a mint at a name), `usage`
+(`usage.rs`, `usage_keyed.rs`, `usage_file.rs`; the meter and the counts,
+the file as text in and a body out), `said`, `sni`, `proxy_header` (the
+parse and the reader's steps) and `ipv6` (the parse of the route table and
+the kernel's choice). The Worker probe makes a pair, meets at the mailbox
+and takes a token of one session. `SOURCES` holds the blob of each file.
+None of the five fixes after `4bef762a` touches these files.
+
+Left in this entry: `reverse/halt.rs` (the halt and its status, its pure
+part), `reverse/spares.rs` (the spares and their spacing), the sessions of
+a pair's state (`State::forget`, `in_flight`, the grace of a frame in
+flight), `spec_doc.rs` and `spec_doc_roads.rs` against
+`pod_relay_core::docs`, and the server half of `http_road/sessions.rs`.
+Each of them holds a session's writer (`Outbox`) in podssh: the port takes
+it as a parameter of the caller's `Sockets`, as `pairs` does. The I/O of
+the list goes to T-3368 and T-3369 (call C1774).
+
 
 # T-3368: `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3)
 

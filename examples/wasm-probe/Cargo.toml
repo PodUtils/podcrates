@@ -18,9 +18,11 @@ crate-type = ["cdylib"]
 
 [dependencies]
 pod-relay-core = { workspace = true, optional = true }
+# The commands of the mailbox are JSON values.
+serde_json = { workspace = true, optional = true }
 
 [features]
-pod-relay-core = ["dep:pod-relay-core"]
+pod-relay-core = ["dep:pod-relay-core", "dep:serde_json"]
 # The plants of scripts/check-wasm.sh: an import of the host, and a read of
 # the clock, which has no source on wasm32-unknown-unknown.
 plant-import = []

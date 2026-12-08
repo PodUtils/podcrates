@@ -13,13 +13,33 @@
 //! * [`brake`]: the sliding minute of each address for the mint, the pair
 //!   and a wrong token.
 //! * [`slots`]: the open connections of the listener, by address and in all.
+//! * [`pairs`]: the pairs of the reverse road, their tokens, the kept file,
+//!   the tokens of one leg and a key's share of the table.
+//! * [`mailbox`]: the nameplates and the mailboxes of the pairing by a code.
+//! * [`once`]: the tokens of one session of the cleartext road and the
+//!   challenges of a key.
+//! * [`usage`]: what each key carried, and its budget for a day.
+//! * [`said`]: the shape of the role's event lines.
+//! * [`sni`]: the name and the ALPN of a ClientHello, before any handshake.
+//! * [`proxy_header`]: the PROXY header of a balancer of the owner's.
+//! * [`ipv6`]: the table of the host's IPv6 routes.
 //!
-//! The clock is the caller's: each function that needs the time takes it.
+//! The clock, the randomness, the files and the sockets are the caller's:
+//! each function that needs the time takes it, a table that draws takes a
+//! [`pairs::Random`], and a table that is kept gives its body to write.
 
 pub mod asked;
 pub mod brake;
+pub mod ipv6;
+pub mod mailbox;
+pub mod once;
+pub mod pairs;
 pub mod policy;
+pub mod proxy_header;
 pub mod ranges;
 pub mod routes;
+pub mod said;
 pub mod slots;
+pub mod sni;
 pub mod target;
+pub mod usage;

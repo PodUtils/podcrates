@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1477 entries: 246 open, 38 partial, 8 blocked, 1185 done.**
+**1477 entries: 245 open, 39 partial, 8 blocked, 1185 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 16 | 15 | 0 | 328 | 359 |
+| P1 | 15 | 16 | 0 | 328 | 359 |
 | P2 | 122 | 11 | 5 | 625 | 763 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 246 | 38 | 8 | 1185 | 1477 |
+| **All** | 245 | 39 | 8 | 1185 | 1477 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1504,7 +1504,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3361](services.md) | P2 | S | M5 | defect | done | `pod-services-watch`: `http-sha256` has no way to leave out the live lines of a document |
 | [T-3365](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the pure decisions of podssh's relay role in `ssh`: the routes, the request-target, the target and its policy, the brake and the slots (T-036, phase 1) |
 | [T-3366](roads.md) | P1 | S | M4 | defect | open | `pod-relay-serve`: a probe of DERP and of iroh and port 80's `/generate_204` keep their connection, as derper's do (podssh `78629a0a`, `3a7306b9`) |
-| [T-3367](roads.md) | P1 | L | M4 | feature | open | `pod-relay-core`: the pure state of podssh's relay role in `ssh`: the pairs, the mailbox table, the spares, the usage counts and the window of the HTTP road (T-036, phase 2) |
+| [T-3367](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-core`: the pure state of podssh's relay role in `ssh`: the pairs, the mailbox table, the spares, the usage counts and the window of the HTTP road (T-036, phase 2) |
 | [T-3368](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3) |
 | [T-3369](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
 | [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
