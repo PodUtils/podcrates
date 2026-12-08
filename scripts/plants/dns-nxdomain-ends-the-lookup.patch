@@ -1,13 +1,13 @@
 diff --git a/crates/pod-dns/src/lookup.rs b/crates/pod-dns/src/lookup.rs
-index 33f53d1..aabd412 100644
+index c2494a7a7..f4071f628 100644
 --- a/crates/pod-dns/src/lookup.rs
 +++ b/crates/pod-dns/src/lookup.rs
-@@ -46,7 +46,7 @@ where
-         }
-         match ask(i, at.clone()).await {
-             Ok((ips, _)) => return Ok(ips),
--            Err(e) if e.missed.why.ends_with(NXDOMAIN) && rule == Nxdomain::End => {
-+            Err(e) if e.missed.why.ends_with(NXDOMAIN) => {
-                 return Err(Why::new(Kind::NoAddress, e.missed.why));
-             }
-             Err(e) if e.missed.why.ends_with(NXDOMAIN) => {
+@@ -68,7 +68,7 @@ where
+         for (i, at, answer) in landed(&mut flight, deadline).await {
+             match answer {
+                 Ok((ips, _)) => return Ok(ips),
+-                Err(e) if e.missed.why.ends_with(NXDOMAIN) && rule == Nxdomain::End => {
++                Err(e) if e.missed.why.ends_with(NXDOMAIN) => {
+                     return Err(Why::new(Kind::NoAddress, e.missed.why));
+                 }
+                 Err(e) if e.missed.why.ends_with(NXDOMAIN) => {
