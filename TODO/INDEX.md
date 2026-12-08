@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1444 entries: 227 open, 36 partial, 8 blocked, 1173 done.**
+**1446 entries: 227 open, 36 partial, 8 blocked, 1175 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 12 | 13 | 0 | 325 | 350 |
-| P2 | 108 | 11 | 5 | 618 | 742 |
+| P2 | 108 | 11 | 5 | 620 | 744 |
 | P3 | 107 | 12 | 3 | 228 | 350 |
-| **All** | 227 | 36 | 8 | 1173 | 1444 |
+| **All** | 227 | 36 | 8 | 1175 | 1446 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1491,3 +1491,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3350](podvm.md) | P2 | S | M6 | defect | done | In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener |
 | [T-3351](podvm.md) | P1 | S | M6 | defect | done | `pod-testkit`: `again_as_root_of_a_range` hangs where the kernel refuses the maps of the range |
 | [T-3352](podvm.md) | P2 | M | M6 | chore | open | CI runs the tests of `pod-confine` and `pod-enter` as root of a user namespace of a range |
+| [T-3360](services.md) | P2 | S | M5 | chore | done | `services.yml` 48026893449: the contract of `ajam-relay` moved again; its pin leaves out the live line of the middleware probe |
+| [T-3361](services.md) | P2 | S | M5 | defect | done | `pod-services-watch`: `http-sha256` has no way to leave out the live lines of a document |

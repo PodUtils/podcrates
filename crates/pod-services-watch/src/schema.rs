@@ -52,7 +52,9 @@ pub fn arguments(kind: &str) -> Option<Arguments> {
         "http-status" => args(&["status"], ENDPOINT_OR_ROLE, &["path"]),
         "http-text" => args(&["contains"], &[&["url", "endpoint"]], &[]),
         "github-ssh-keys" => args(&["url", "pointer", "fact"], &[], &[]),
-        "http-sha256" => args(&["endpoint"], &[&["fact", "files"]], &["facts", "start", "sector", "bytes", "length"]),
+        "http-sha256" => {
+            args(&["endpoint"], &[&["fact", "files"]], &["facts", "start", "sector", "bytes", "length", "skip"])
+        }
         "tls-name" | "tls-names" => args(&[], ENDPOINT_OR_ROLE, &[]),
         "dns-srv" => args(&["fact", "role"], &[], &[]),
         "dns-addresses" => args(&["role", "facts"], &[], &[]),
@@ -77,7 +79,7 @@ pub fn arguments(kind: &str) -> Option<Arguments> {
 }
 
 /// The arguments whose values name a fact of the service.
-const FACT_NAMES: &[&str] = &["fact", "facts", "tag", "template", "length", "start", "sector", "bytes"];
+const FACT_NAMES: &[&str] = &["fact", "facts", "tag", "template", "length", "start", "sector", "bytes", "skip"];
 
 /// Each fault of the arguments of `watch` of `service`: a kind with no
 /// table, a missing or an unknown argument, and a name of an endpoint, a

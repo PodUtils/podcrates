@@ -1094,3 +1094,70 @@ cargo run -q -p pod-services-watch -- --service ajam-relay
 ## Done
 
 2026-12-08, the commit of this entry. The three facts are current. `cargo test -p pod-services --all-features` passes. The local `pod-services-watch` run for `ajam-relay`: 8 hold, 0 moved. Test: `crates/pod-services/tests/` (the schema and the facts of each file), and the watch `ajam-relay http-sha256`.
+
+# T-3360: `services.yml` 48026893449: the contract of `ajam-relay` moved again; its pin leaves out the live line of the middleware probe
+
+**Source:** the scheduled run 48026893449 of `services.yml` (2026-12-08, `b1f7749`): `MOVED ajam-relay http-sha256` (`contract-sha256` was 2209af52..., the service gave c49a7649...).
+The hand-off line (draft): to podssh and podnet: "podcrates vTAG: the contract of `ajam-relay` (`llms-full.txt`) has no new rule; the version stays 2026-12-08-r8. Its pin leaves out the line of each middleware probe, which changes at each read. `ajam-ts-relay` stays r8 and `ajam-iroh-relay` stays r6."
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+- The pin of T-3230 (25434 bytes, 2209af52...) does not hold: the run read c49a7649..., and three local reads gave ce6edbab... (25430 bytes), then 0e1fcf80... (25434 bytes).
+- The cause is in the document, not in a new contract: the line under "Configured here, as seen from this colo when the page was generated" gives the state and the probe time of `mw-lax-1` (`slow (probe 202 ms)`, `preferred (probe 69 ms)`), and the line changes with the probe. See T-3361.
+
+## Premise
+
+- Read: `/health` of the three relays (ssh and ts r8, iroh r6: the same as `pod_relay_core::contract::ssh::VERSION`, `ts::VERSION` and `iroh::VERSION`); `/llms-full.txt` of `tcp.ssh.relay.ajam.dev`, six reads; a `diff` of two reads shows that the one line differs.
+- The version did not move, so the limits, the closes, the paths and the token rules of the contract are as T-3230 read them. `pod_relay_core::contract::ssh` needs no change.
+- Not read: the CI read that gave c49a7649...: the log keeps the sum only (its text is gone); the line may have had another state.
+
+## Approach
+
+Pin the document without the live line (T-3361): `contract-sha256` is `4d1e8671ee116c824e3dddead86fd0a1e9a02a694cf34ff8dac3a048bc1fa0c4` and `contract-bytes` is 25240, with `read` 2026-12-08. Regenerate `relay-facts.json` (`spec_sha256` and `spec_bytes` follow the two facts).
+
+## Prove
+
+```sh
+cargo test -p pod-services -p pod-relay-core --all-features
+cargo run -q -p pod-services-watch -- --service ajam-relay
+```
+
+## Done
+
+2026-12-08, the commit of this entry. The two facts are current and `relay-facts.json` is regenerated. `cargo test -p pod-services -p pod-relay-core --all-features` passes. The local watch of `ajam-relay`: 8 hold, 0 moved; of `ajam-ts-relay` and `ajam-iroh-relay`: 3 hold each. Test: `crates/pod-services/tests/relay_facts.rs::relay_facts_json_equals_the_model` and the watch `ajam-relay http-sha256`.
+
+# T-3361: `pod-services-watch`: `http-sha256` has no way to leave out the live lines of a document
+
+**Source:** T-3360: the run 48026893449 of `services.yml` and three local reads of `llms-full.txt` gave three sums.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+- A watch of `http-sha256` on a document that names live state gives a new sum at each read, and `services.yml` reports a move that is no change (T-3360).
+
+## Premise
+
+- The relay documents list the probe state of each middleware in the text. The sum and the length change with each probe.
+
+## Approach
+
+`http-sha256` takes the argument `skip`: a fact of texts. The sum and the length leave out each line that starts with one of the texts. A middleware that is new, or a line of another form, is a line that stays in the sum, so a real change still moves the pin. `ajam-relay` uses it with the fact `contract-live-lines`.
+
+## Prove
+
+```sh
+cargo test -p pod-services-watch --all-features
+```
+
+## Done
+
+2026-12-08, the commit of this entry. Test: `crates/pod-services-watch/tests/watches/files.rs::http_sha256_leaves_the_skipped_lines_out_of_the_sum_and_the_length` (a stand-in whose live line grows at each read; the watch holds at three reads).

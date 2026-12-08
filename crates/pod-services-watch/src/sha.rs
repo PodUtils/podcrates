@@ -1,5 +1,6 @@
 //! `http-sha256`: the SHA-256 of a file at an endpoint, of each file under
-//! its path, or of a range of it, and its length.
+//! its path, or of a range of it, and its length. The argument `skip` leaves
+//! the lines of a live report out of the sum and the length.
 
 use pod_services::{Fact, Service, Watch};
 use sha2::{Digest, Sha256};
@@ -13,8 +14,10 @@ use crate::{Checked, Finding, Net, Outcome};
 /// of the range of `bytes` bytes from sector `start` of `sector` bytes)
 /// is the fact's; with `length`, the length of the file is the fact's;
 /// with `files` and `facts`, the SHA-256 of each file under the path of the
-/// endpoint is its fact's. Each argument but `endpoint` and `files` names
-/// a fact.
+/// endpoint is its fact's. With `skip`, a fact of texts, the sum and the
+/// length are those of the file without each line that starts with one of
+/// the texts: a line of a live probe changes at each read. Each argument but
+/// `endpoint` and `files` names a fact.
 pub async fn check(service: &Service, watch: &Watch, net: &Net) -> Checked {
     let args = Args::new(service, watch);
     let endpoint = args.endpoint()?;
@@ -28,12 +31,16 @@ pub async fn check(service: &Service, watch: &Watch, net: &Net) -> Checked {
         let base = url.trim_end_matches('/');
         for (file, fact) in files.iter().zip(&facts) {
             let fact = fact_of(service, fact)?;
-            let (sum, _, _) = read(net, &format!("{base}/{file}"), None).await?;
+            let (sum, _, _) = read(net, &format!("{base}/{file}"), None, &[]).await?;
             judge(&mut out, fact, &sum, file);
         }
         return Ok(out);
     }
     let fact = args.fact("fact")?;
+    let skip = match args.opt_text("skip") {
+        Some(_) => fact_texts(args.fact("skip")?)?,
+        None => Vec::new(),
+    };
     let range = match args.opt_text("start") {
         Some(_) => {
             let (start, sector, bytes) = (int(&args, "start")?, int(&args, "sector")?, int(&args, "bytes")?);
@@ -41,7 +48,7 @@ pub async fn check(service: &Service, watch: &Watch, net: &Net) -> Checked {
         }
         None => None,
     };
-    let (sum, count, total) = read(net, &url, range).await?;
+    let (sum, count, total) = read(net, &url, range, &skip).await?;
     if let Some((_, bytes)) = range
         && count != bytes
     {
@@ -57,6 +64,16 @@ pub async fn check(service: &Service, watch: &Watch, net: &Net) -> Checked {
         }
     }
     Ok(out)
+}
+
+fn fact_texts(fact: &Fact) -> Result<Vec<String>, Finding> {
+    match fact.value() {
+        v if v.as_text().is_some() => Ok(vec![v.as_text().unwrap_or_default().to_string()]),
+        v => v
+            .as_texts()
+            .map(|l| l.iter().map(|t| t.to_string()).collect())
+            .ok_or_else(|| Finding::failed(format!("the fact {:?} is no text", fact.name()))),
+    }
 }
 
 fn fact_of<'a>(service: &'a Service, name: &str) -> Result<&'a Fact, Finding> {
@@ -83,7 +100,14 @@ fn judge(out: &mut Outcome, fact: &Fact, sum: &str, what: &str) {
 /// The SHA-256 of the body of a GET of `url` (of the range `(start, count)`
 /// when given), the count of bytes read, and the length of the whole file:
 /// the `Content-Length` of a whole answer, the total of `Content-Range`.
-async fn read(net: &Net, url: &str, range: Option<(u64, u64)>) -> Result<(String, u64, Option<i64>), Finding> {
+/// With `skip`, the sum, the count and the length leave out each line that
+/// starts with one of its texts.
+async fn read(
+    net: &Net,
+    url: &str,
+    range: Option<(u64, u64)>,
+    skip: &[String],
+) -> Result<(String, u64, Option<i64>), Finding> {
     let mut request = net.request("GET", url).redirects(5);
     if let Some((start, count)) = range {
         request = request.header("Range", format!("bytes={start}-{}", start + count.max(1) - 1));
@@ -99,6 +123,7 @@ async fn read(net: &Net, url: &str, range: Option<(u64, u64)>) -> Result<(String
     };
     let mut hash = Sha256::new();
     let mut count = 0u64;
+    let mut body = Vec::new();
     let mut chunk = vec![0u8; 64 * 1024];
     loop {
         let n =
@@ -106,11 +131,25 @@ async fn read(net: &Net, url: &str, range: Option<(u64, u64)>) -> Result<(String
         if n == 0 {
             break;
         }
-        hash.update(&chunk[..n]);
+        if skip.is_empty() {
+            hash.update(&chunk[..n]);
+        } else {
+            body.extend_from_slice(&chunk[..n]);
+        }
         count += n as u64;
     }
     if range.is_none() && total.is_some_and(|t: i64| t as u64 != count) {
         return Err(Finding::failed(format!("{} ended after {count} bytes of its length", shown(url))));
+    }
+    if !skip.is_empty() {
+        let mut kept = 0u64;
+        for line in body.split_inclusive(|&b| b == b'\n') {
+            if !skip.iter().any(|s| line.starts_with(s.as_bytes())) {
+                hash.update(line);
+                kept += line.len() as u64;
+            }
+        }
+        return Ok((hex(&hash.finalize()), kept, Some(kept as i64)));
     }
     Ok((hex(&hash.finalize()), count, total.or(range.is_none().then_some(count as i64))))
 }

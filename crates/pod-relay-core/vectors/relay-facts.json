@@ -358,8 +358,8 @@
         ],
         "origin": "tcp.ssh.relay.ajam.dev",
         "pin": {
-          "spec_bytes": 25434,
-          "spec_sha256": "2209af52f57f162d43882baa0bcaf0cfc6c6b42213c278877a2f5514c3f28aa4",
+          "spec_bytes": 25240,
+          "spec_sha256": "4d1e8671ee116c824e3dddead86fd0a1e9a02a694cf34ff8dac3a048bc1fa0c4",
           "version": "2026-12-08-r8"
         },
         "service": "ajam-relay"
