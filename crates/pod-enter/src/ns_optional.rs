@@ -8,9 +8,11 @@
 //!
 //! In a user namespace of the rung (`ns_user`) the kernel refuses the
 //! fresh proc with `EPERM`: the PID namespace belongs to the user
-//! namespace of the host. There the child binds the host's `/proc`
+//! namespace of the host. A Linux security module (AppArmor) refuses it
+//! with `EACCES`. There the child binds the host's `/proc`
 //! (`ns_proc_bind`), where that proc is the one of the PID namespace of the
-//! entry.
+//! entry. [`binds_host_proc`] makes that choice, and it never binds in a PID
+//! namespace of the entry.
 
 use pod_hostprobe::sys::{self, CBuf};
 
@@ -39,7 +41,7 @@ pub(crate) struct Optional {
     fstype: CBuf,
     flags: u64,
     refused: Vec<u8>,
-    /// What the child does at `EPERM` in a user namespace.
+    /// What the child does at `EPERM` or `EACCES`.
     fallback: Fallback,
     /// The new devpts instance that replaces the bind in a user namespace
     /// (`ns_pts`).
@@ -107,15 +109,35 @@ pub fn devpts_instance(pts: PtsSource, rung_userns: bool, caller_userns: bool) -
     }
 }
 
+/// Does the refusal `e` of a fresh proc call for the bind of the host's
+/// `/proc`? `EPERM` and `EACCES` do, for a rung in a user namespace
+/// (`user`) and for a caller that holds `CAP_SYS_ADMIN` of the initial
+/// namespace (`caller_root`): the bind needs only that capability over the
+/// mount namespace of the rung. Another errno does not.
+pub fn calls_for_bind(e: sys::Errno, user: bool, caller_root: bool) -> bool {
+    (user || caller_root) && (e == sys::EPERM || e == sys::EACCES)
+}
+
+/// Does the child bind the host's `/proc`? Only where [`calls_for_bind`]
+/// says so and the entry makes no PID namespace (`pid`): in a PID namespace
+/// the host's `/proc` shows the processes of another namespace, and its
+/// `/proc/self` is wrong.
+pub fn binds_host_proc(e: sys::Errno, user: bool, caller_root: bool, pid: bool) -> bool {
+    !pid && calls_for_bind(e, user, caller_root)
+}
+
 /// Make each optional mount, in the child after the tmpfs on `/tmp`: no
 /// allocation. A refused one writes its line and the next one goes on.
 /// Where a user namespace owns the mount namespace (the one of the rung, or
 /// one of the caller), `/dev/pts` is first a new devpts instance
-/// (`ns_pts`) where [`devpts_instance`] says so, `EPERM` calls for the
-/// fallback of the mount, and the host's devices come after
+/// (`ns_pts`) where [`devpts_instance`] says so, [`binds_host_proc`] says
+/// when the fallback of the mount runs, and the host's devices come after
 /// (`ns_dev_bind`): with them the `ptmx` of the devpts on `/dev/pts`.
 pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
     let user = ns.userns();
+    // The rung mounted its tmpfs already: with no user namespace the caller
+    // holds `CAP_SYS_ADMIN`.
+    let caller_root = !user;
     let instance = devpts_instance(ns.pts, ns.user.is_some(), ns.caller_userns);
     for m in &ns.optional {
         if let Some(n) = m.devpts.as_ref().filter(|_| instance)
@@ -124,9 +146,15 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
             continue;
         }
         let Err(e) = sys::mount(&m.source, &m.target, &m.fstype, m.flags) else { continue };
-        if user && e == sys::EPERM && !matches!(m.fallback, Fallback::None) {
-            crate::ns_proc_bind::bind(&m.fallback, &m.target);
-            continue;
+        if !matches!(m.fallback, Fallback::None) {
+            if binds_host_proc(e, user, caller_root, ns.pid) {
+                crate::ns_proc_bind::bind(&m.fallback, &m.target, e);
+                continue;
+            }
+            if ns.pid && calls_for_bind(e, user, caller_root) {
+                crate::ns_proc_bind::refuse_in_pid_namespace(&m.fallback, e);
+                continue;
+            }
         }
         refused_line(&m.refused, e);
     }
@@ -138,10 +166,16 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
 /// The start of a line, the number of the errno and a newline, to the
 /// standard error of the payload. No allocation.
 pub(crate) fn refused_line(start: &[u8], e: sys::Errno) {
-    let mut digits = [0u8; 10];
     let _ = sys::write(2, start);
-    let _ = sys::write(2, decimal(e.0.unsigned_abs(), &mut digits));
+    write_errno(e);
     let _ = sys::write(2, b"\n");
+}
+
+/// The number of the errno, to the standard error of the payload. No
+/// allocation.
+pub(crate) fn write_errno(e: sys::Errno) {
+    let mut digits = [0u8; 10];
+    let _ = sys::write(2, decimal(e.0.unsigned_abs(), &mut digits));
 }
 
 #[cfg(test)]

@@ -106,6 +106,7 @@ fn a_refused_registration_names_its_step() {
         caller_userns: false,
         binfmt: p,
         pts: crate::PtsSource::New,
+        pid: false,
     };
     let own = Some(NsEntry::Own(&mount));
     let e = failure(own, NS_BINFMT_STEP, sys::EPERM, 0).expect("a refusal").to_string();

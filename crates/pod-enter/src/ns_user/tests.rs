@@ -195,6 +195,7 @@ pub(crate) fn own_mount(user: Maps) -> NsMount {
         caller_userns: false,
         binfmt: None,
         pts: crate::PtsSource::New,
+        pid: false,
     }
 }
 

@@ -24,3 +24,41 @@ fn the_devpts_of_the_payload_follows_the_plan_and_the_user_namespace() {
     }
     assert_eq!(PtsSource::default(), PtsSource::New, "the default keeps the new instance");
 }
+
+/// The refusal of a fresh proc calls for the bind at `EPERM` and at
+/// `EACCES` (an AppArmor profile that denies a proc mount), for a rung in a
+/// user namespace and for a caller with `CAP_SYS_ADMIN`; another errno
+/// writes the line. A caller with neither gets no bind.
+#[test]
+fn a_refused_fresh_proc_calls_for_the_bind_at_eperm_and_eacces() {
+    // (the errno, a user namespace, a root caller, the bind)
+    let table = [
+        (sys::EPERM, true, false, true),
+        (sys::EACCES, true, false, true),
+        (sys::ENOENT, true, false, false),
+        (sys::EPERM, false, true, true),
+        (sys::EACCES, false, true, true),
+        (sys::ENOENT, false, true, false),
+        (sys::EPERM, false, false, false),
+        (sys::EACCES, false, false, false),
+        (sys::ENOENT, false, false, false),
+    ];
+    for (e, user, root, want) in table {
+        assert_eq!(calls_for_bind(e, user, root), want, "errno {}, user {user}, root {root}", e.0);
+    }
+}
+
+/// A PID namespace of the entry never binds the host's `/proc`, whatever
+/// the errno, the user namespace or the caller; with none it gives the
+/// result of `calls_for_bind`.
+#[test]
+fn a_pid_namespace_never_binds_the_host_proc() {
+    for e in [sys::EPERM, sys::EACCES, sys::ENOENT] {
+        for user in [true, false] {
+            for root in [true, false] {
+                assert!(!binds_host_proc(e, user, root, true), "errno {}, user {user}, root {root}", e.0);
+                assert_eq!(binds_host_proc(e, user, root, false), calls_for_bind(e, user, root));
+            }
+        }
+    }
+}

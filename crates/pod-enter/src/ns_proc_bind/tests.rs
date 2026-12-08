@@ -30,26 +30,17 @@ fn the_remount_gives_the_flags_of_the_fresh_proc() {
 /// and each refusal names the fresh proc and the step after it.
 #[test]
 fn the_fallback_of_this_host_is_the_bind() {
-    let Fallback::Bind { bind_refused, remount_refused, .. } = fallback(&Names::DEFAULT) else {
+    let Fallback::Bind { head, bind_refused, remount_refused, .. } = fallback(&Names::DEFAULT) else {
         panic!("the /proc of the test is not bound");
     };
+    let h = String::from_utf8(head).unwrap();
+    assert!(h.ends_with("the namespace rung runs with no /proc: mounting proc on /proc failed with errno "), "{h}");
     let b = String::from_utf8(bind_refused).unwrap();
-    assert!(
-        b.ends_with(
-            "the namespace rung runs with no /proc: mounting proc on /proc failed with errno 1, then binding the \
-             host's /proc on /proc failed with errno "
-        ),
-        "{b}"
-    );
+    assert_eq!(b, ", then binding the host's /proc on /proc failed with errno ");
     let r = String::from_utf8(remount_refused).unwrap();
-    assert!(r.contains("then remounting the bind of /proc nosuid, nodev and noexec failed with errno "), "{r}");
-    let n = not_bound_line(&Names::DEFAULT, "is not the proc of the PID namespace of the entry");
-    assert!(
-        n.ends_with(
-            "and the host's /proc is not the proc of the PID namespace of the entry, so the entry does not bind it\n"
-        ),
-        "{n}"
-    );
+    assert!(r.contains(", then remounting the bind of /proc nosuid, nodev and noexec failed with errno "), "{r}");
+    let n = not_bound_tail("is not the proc of the PID namespace of the entry");
+    assert_eq!(n, ", and the host's /proc is not the proc of the PID namespace of the entry, so the entry does not bind it\n");
 }
 
 /// The new steps have bytes of their own.

@@ -4,10 +4,12 @@
 //! The kernel gives a fresh proc only to a holder of `CAP_SYS_ADMIN` over
 //! the user namespace that owns the PID namespace. With no PID namespace
 //! of the plan (`ns_pid`), the PID namespace is the host's, so in its own
-//! user namespace the mount gets `EPERM`. A bind needs only
+//! user namespace the mount gets `EPERM`. A Linux security module
+//! (AppArmor) can refuse it with `EACCES`. A bind needs only
 //! `CAP_SYS_ADMIN` over the mount namespace of the rung. In a PID namespace
-//! of the plan, the host's `/proc` is never bound: its `/proc/self` is not
-//! the pid of the child.
+//! of the plan, the host's `/proc` is never bound: `ns_optional::binds_host_proc`
+//! checks it in `mount_each`, and [`host_proc`] checks the link `/proc/self`
+//! as a second guard.
 //!
 //! What the bind shows: the processes of the PID namespace of the entry,
 //! as a fresh proc of the rung as root shows them. The entry binds only a
@@ -26,7 +28,7 @@ use pod_hostprobe::sys::{self, CBuf};
 
 use crate::entry::ns_setup_step;
 use crate::names::Names;
-use crate::ns_optional::{NS_PROC_STEP, refused_line};
+use crate::ns_optional::{NS_PROC_STEP, refused_line, write_errno};
 
 /// The step byte of the bind of the host's `/proc`. It names its step but
 /// never goes to the readiness pipe, as [`NS_PROC_STEP`].
@@ -40,10 +42,13 @@ pub const NS_PROC_REMOUNT_STEP: u8 = 29;
 pub(crate) enum Fallback {
     /// Nothing: a mount with no fallback (the bind of `/dev/pts`).
     None,
-    /// The bind of the host's `/proc`, and the lines of its refusals.
-    Bind { source: CBuf, empty: CBuf, remount: u64, bind_refused: Vec<u8>, remount_refused: Vec<u8> },
-    /// No bind: the host's `/proc` cannot serve. The full line.
-    Refused(Vec<u8>),
+    /// The bind of the host's `/proc`, the start of the line (it ends at
+    /// the errno of the fresh proc) and the ends of the lines of its
+    /// refusals.
+    Bind { head: Vec<u8>, source: CBuf, empty: CBuf, remount: u64, bind_refused: Vec<u8>, remount_refused: Vec<u8> },
+    /// No bind: the host's `/proc` cannot serve. The start and the end of
+    /// the line; the errno of the fresh proc goes between them.
+    Refused { head: Vec<u8>, tail: Vec<u8> },
 }
 
 /// Is a proc whose `/proc/self` link reads `self_link` the proc of the PID
@@ -75,61 +80,85 @@ fn host_proc() -> std::result::Result<bool, &'static str> {
     Ok(fs.flag(sys::ST_RDONLY) == Some(true))
 }
 
-/// The start of the line of a refused fresh proc and of the step after it.
-fn then_line(names: &Names, step: u8) -> String {
+/// The start of the line of a refused fresh proc: it ends at the errno.
+fn head_line(names: &Names) -> String {
     format!(
-        "{}: the namespace rung runs with no /proc: {} failed with errno {}, then {} failed with errno ",
+        "{}: the namespace rung runs with no /proc: {} failed with errno ",
         names.product,
         ns_setup_step(NS_PROC_STEP).unwrap_or("the proc mount"),
-        sys::EPERM.0,
-        ns_setup_step(step).unwrap_or("the bind of /proc"),
     )
 }
 
-/// The line where the host's `/proc` cannot serve: `why` is the cause.
-pub fn not_bound_line(names: &Names, why: &str) -> String {
-    format!(
-        "{}: the namespace rung runs with no /proc: {} failed with errno {}, and the host's /proc {why}, so the \
-         entry does not bind it\n",
-        names.product,
-        ns_setup_step(NS_PROC_STEP).unwrap_or("the proc mount"),
-        sys::EPERM.0,
-    )
+/// The text between the errno of the fresh proc and the errno of the step
+/// `step` after it. It names the fallback.
+fn then_line(step: u8) -> String {
+    format!(", then {} failed with errno ", ns_setup_step(step).unwrap_or("the bind of /proc"))
 }
+
+/// The end of the line where the host's `/proc` cannot serve: `why` is the
+/// cause.
+pub fn not_bound_tail(why: &str) -> String {
+    format!(", and the host's /proc {why}, so the entry does not bind it\n")
+}
+
+/// The end of the line where the entry makes a PID namespace.
+const PID_TAIL: &[u8] = b", and the entry does not bind the host's /proc in a PID namespace\n";
 
 /// The fallback of the proc mount, read and built before the fork.
 pub(crate) fn fallback(names: &Names) -> Fallback {
+    let head = head_line(names).into_bytes();
     match host_proc() {
         Ok(read_only) => Fallback::Bind {
+            head,
             source: CBuf::new("/proc").expect("a literal"),
             empty: sys::cempty(),
             remount: remount_flags(read_only),
-            bind_refused: then_line(names, NS_PROC_BIND_STEP).into_bytes(),
-            remount_refused: then_line(names, NS_PROC_REMOUNT_STEP).into_bytes(),
+            bind_refused: then_line(NS_PROC_BIND_STEP).into_bytes(),
+            remount_refused: then_line(NS_PROC_REMOUNT_STEP).into_bytes(),
         },
-        Err(why) => Fallback::Refused(not_bound_line(names, why).into_bytes()),
+        Err(why) => Fallback::Refused { head, tail: not_bound_tail(why).into_bytes() },
     }
 }
 
-/// In the child, at `EPERM` of the fresh proc in a user namespace: the
+/// In the child, in a PID namespace: the line that says why the entry does
+/// not bind the host's `/proc`. `e` is the errno of the fresh proc. No
+/// allocation.
+pub(crate) fn refuse_in_pid_namespace(f: &Fallback, e: sys::Errno) {
+    if let Fallback::Bind { head, .. } | Fallback::Refused { head, .. } = f {
+        let _ = sys::write(2, head);
+        write_errno(e);
+        let _ = sys::write(2, PID_TAIL);
+    }
+}
+
+/// In the child, at `EPERM` or `EACCES` of the fresh proc (`e`): the
 /// bind, then its remount. A refused remount removes the bind, so the
 /// payload never holds a proc without the flags. No allocation.
-pub(crate) fn bind(f: &Fallback, target: &CBuf) {
+pub(crate) fn bind(f: &Fallback, target: &CBuf, e: sys::Errno) {
     match f {
         Fallback::None => {}
-        Fallback::Refused(line) => {
-            let _ = sys::write(2, line);
+        Fallback::Refused { head, tail } => {
+            let _ = sys::write(2, head);
+            write_errno(e);
+            let _ = sys::write(2, tail);
         }
-        Fallback::Bind { source, empty, remount, bind_refused, remount_refused } => {
-            if let Err(e) = sys::mount(source, target, empty, sys::MS_BIND | sys::MS_REC) {
-                return refused_line(bind_refused, e);
+        Fallback::Bind { head, source, empty, remount, bind_refused, remount_refused } => {
+            if let Err(e2) = sys::mount(source, target, empty, sys::MS_BIND | sys::MS_REC) {
+                return then_refused(head, e, bind_refused, e2);
             }
-            if let Err(e) = sys::mount(empty, target, empty, *remount) {
+            if let Err(e2) = sys::mount(empty, target, empty, *remount) {
                 let _ = sys::umount_detach(target);
-                refused_line(remount_refused, e);
+                then_refused(head, e, remount_refused, e2);
             }
         }
     }
+}
+
+/// The line of a refused step after the fresh proc: both errnos.
+fn then_refused(head: &[u8], first: sys::Errno, then: &[u8], e: sys::Errno) {
+    let _ = sys::write(2, head);
+    write_errno(first);
+    refused_line(then, e);
 }
 
 #[cfg(test)]
