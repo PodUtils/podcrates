@@ -188,11 +188,13 @@ pub(super) fn connection_error(
                 io::Error::new(io::ErrorKind::InvalidData, e),
             )
         }
+        // The reason of the close is the Debug text of rustls of the far
+        // end: it names the key again with type names, so it is not kept.
         ConnectionError::ConnectionClosed(close) if refused_by_peer(close.error_code) => CarrierError::with_source(
             NAME,
             CarrierErrorKind::KeyRefused,
             format!("the peer at {peer} refused the key of this end, {}", own.fingerprint()),
-            io::Error::new(io::ErrorKind::PermissionDenied, e),
+            io::Error::new(io::ErrorKind::PermissionDenied, "the peer closed the connection with a certificate alert"),
         ),
         _ => {
             let kind = match e {

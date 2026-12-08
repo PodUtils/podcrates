@@ -103,6 +103,10 @@ async fn the_dialer_refuses_a_listener_of_another_key_and_names_it() {
     let far = far.err().expect("the listener took a dialer that refused its key");
     assert_eq!(far.kind, CarrierErrorKind::KeyRefused, "the listener learns that its key was refused: {far}");
     assert_eq!(far.class().exit_code(), 77);
+    // One mention of the key, and no Debug text of rustls (PodUtils/podnet#909).
+    let line = far.to_string();
+    assert_eq!(line.matches(&server.public().fingerprint()).count(), 1, "{line}");
+    assert!(!line.contains("Other(") && !line.contains("PublicKey("), "{line}");
 }
 
 #[tokio::test]
