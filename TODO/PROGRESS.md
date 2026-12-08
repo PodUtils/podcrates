@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1419 entries: 247 open, 35 partial, 8 blocked, 1129 done.
+`TODO/INDEX.md` holds 1420 entries: 247 open, 36 partial, 8 blocked, 1129 done.
 
 ## State
 
@@ -84,13 +84,13 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the plan of the ruling "Relays" (GitHub #312, call C1687): T-3100
-(the token of `pod-relay-core`, P1: the `MINT_SECRET` of the ssh relay
-changes on 2026-12-08), T-3101 (the class `wasm32-unknown-unknown`),
+First, the plan of the ruling "Relays" (GitHub #312, call C1687): T-3101
+(the class `wasm32-unknown-unknown`, and the vectors of `pod-relay-core`
+as a release asset),
 T-3114 (the hand-over issues), T-3102, T-3103, T-3105, then T-036 with
 T-3106 (and T-2048, T-2049, T-3016, T-3018), T-3107, T-3108, T-3109,
 T-3110, T-3104, T-3111, T-3113, T-3112. Beside it, the asks of 2026-12-08
-for podvm and podos (GitHub #308, #309): T-3007 (P1), T-3013, T-3000, T-3003,
+for podvm and podos (GitHub #308, #309): T-3013, T-3000, T-3003,
 T-3010, T-3012, T-3008; then the podssh asks of PodUtils/podssh#403:
 T-3015; then T-3004, T-3006, T-3017, T-1391 (the static `mkfs.erofs` is
 out); then T-3005, T-3011, T-3009, T-3001, T-3002, T-3014, T-3151; then
@@ -195,7 +195,7 @@ for podnet: T-526. Then the items below, in order.
    asks of podnet); then T-197 (`pod-netstack`).
 8. **M3, the adapters:** T-028, T-030.
 9. **M4, the roads:** T-131 (a defect of `pod-gsr` on Windows ARM64)
-   first; then T-036 (with T-856, the vectors of `tokens.json`), T-039.
+   first; then T-036, T-039.
 10. **M5, the upkeep:** T-1343 (partial: the moves of step 2 in the other
     crates, and step 3), then T-932 (the temp files, PodUtils/podvm#567),
     T-917 (the copies of product code that `codegraph.py dups` finds),

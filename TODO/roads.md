@@ -4415,7 +4415,7 @@ T-3103 is done.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -4448,6 +4448,16 @@ documents. Each must stop and hand over, or the copies drift.
 ```sh
 cargo todo check
 ```
+
+## Done
+
+2026-12-08, steps 1 to 4 sent: the answer on GitHub #312 (two comments:
+the plan, and the answers to the move of the Worker's `relay-core`);
+COORD-175 to podssh (GitHub #313: no second token crate, the freeze of
+`serve/` and `relay_serve/`, the source commit, the facts, the takes);
+COORD-176 to podrelay-worker (GitHub #314); COORD-177 to all (GitHub #315).
+Left: the answers of podssh (the source commit) and of the owner (the
+questions 1 to 9 of the reply, and the access to the Worker repositories).
 
 # T-3170: The names `pod-relay-core` and `pod-trial` on crates.io before the release
 

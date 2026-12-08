@@ -298,6 +298,9 @@ kinds and the rules.
 | #310 | coord | COORD-174: v0.90.0: pod-trial, capability sets and ids of a plan in pod-enter, podos manifests in pod-release, the asks of podnet, podssh and podvm (to all) | open (the hand-off of `v0.90.0` at `5b8b2fd`; it closes when each consumer names the tag, call C780) | |
 | #311 | report | Meta: the open issues of PodUtils that concern podcrates, and the state of each (author MEMBER) | open | T-3019 |
 | #312 | report | Relays: podcrates owns the ssh, DERP and iroh relays end to end (the operator's ruling and plan) (author MEMBER) | open (the ruling "Relays"; the reply is the lead's) | T-3100, T-3101, T-3102, T-3103, T-3104, T-3105, T-3106, T-3107, T-3108, T-3109, T-3110, T-3111, T-3112, T-3113, T-3114, T-036 |
+| #313 | coord | COORD-175: the ruling Relays: podcrates writes the token (T-3100); freeze serve/ and relay_serve/, name the source commit (to podssh) | open (the hand-over of the ruling "Relays") | T-3114 |
+| #314 | coord | COORD-176: the ruling Relays: the Worker core is pod-relay-core (Wasm); no core of its own (to podrelay-worker) | open (the hand-over of the ruling "Relays") | T-3114 |
+| #315 | coord | COORD-177: the ruling Relays: no sibling writes relay code, tokens, relay lists, relay documents or relay tests (to all) | open (the hand-over of the ruling "Relays") | T-3114 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

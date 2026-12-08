@@ -16457,3 +16457,44 @@ cargo test -p pod-offline --all-features spool
 ```sh
 cargo test -p pod-offline --all-features --lib replication
 ```
+
+# T-2991: `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree
+
+**Source:** a worker of 2026-12-08: a full run of `crates/pod-link/tests/quic.rs` on the code of T-3052 (commit `63ab6cce3`) failed two tests; the next four runs passed.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`the_dialer_refuses_a_listener_of_another_key_and_names_it` and
+`the_listener_refuses_a_client_of_another_key_and_stays_open` of
+`crates/pod-link/tests/quic.rs` failed in one run (10 passed, 2 failed)
+on a tree with no plant. Four later runs passed 12 of 12. The failure text
+was not kept.
+
+## Premise
+
+- Read: the report of the worker; the run shared four CPUs with other
+  builds.
+- Not measured: the failure text, and whether the cause is the load, the
+  close of a QUIC connection before its frame of refusal arrives, or the
+  change of T-3052.
+
+## Approach
+
+1. Run the two tests 50 times under load (`stress-ng` or a parallel
+   build) and keep each failure text.
+2. If a refusal can arrive as a plain close, make the test accept the
+   typed refusal only, and fix the carrier so that the refusal always
+   comes first; else fix the timing of the test.
+3. If no run fails, close the entry with the measure.
+
+## Prove
+
+```sh
+for i in $(seq 50); do cargo test -p pod-link --all-features --test quic refuses -- --test-threads 4 || break; done
+```
+

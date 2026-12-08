@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1419 entries: 247 open, 35 partial, 8 blocked, 1129 done.**
+**1420 entries: 247 open, 36 partial, 8 blocked, 1129 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 20 | 12 | 0 | 311 | 343 |
+| P1 | 19 | 13 | 0 | 311 | 343 |
 | P2 | 113 | 11 | 5 | 597 | 726 |
-| P3 | 114 | 12 | 3 | 219 | 348 |
-| **All** | 247 | 35 | 8 | 1129 | 1419 |
+| P3 | 115 | 12 | 3 | 219 | 349 |
+| **All** | 247 | 36 | 8 | 1129 | 1420 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1404,6 +1404,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2988](services.md) | P2 | S | M5 | defect | done | `services.yml`: the free limits of `hostc` moved to other values (`limits.ts` doubled them, the byte limit is null) |
 | [T-2989](relay.md) | P1 | S | M2 | defect | done | `pod-link`: on macOS each udp and quic dial with no way out ends at its time limit, since it sends with an address on a connected socket (EISCONN) |
 | [T-2990](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: under an i686 build, `spawn::start` of an x86_64 program gives a program that dies with SIGSEGV (nightly cross i686) |
+| [T-2991](relay.md) | P3 | S | M2 | defect | open | `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree |
 | [T-3000](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
 | [T-3001](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
@@ -1461,7 +1462,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3111](roads.md) | P2 | M | M4 | feature | open | The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312) |
 | [T-3112](roads.md) | P2 | L | M4 | feature | open | The Worker cores: the Wasm builds that the three Workers run, with the rules of the platform (writes of 32 KiB, a bound on queued bytes, IPv6, `1012`), and a run in workerd (GitHub #312) |
 | [T-3113](roads.md) | P2 | M | M2 | feature | open | The clients: `pod-relay` puts a `preferred` middleware before the default host, `pod-iroh` takes the operator's relays then n0's, and the DERP host list comes from `pod-services` (GitHub #312) |
-| [T-3114](roads.md) | P1 | S | M4 | chore | open | The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312) |
+| [T-3114](roads.md) | P1 | S | M4 | chore | partial | The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312) |
 | [T-3150](upkeep.md) | P3 | S | M5 | chore | done | `deny.yml`: cargo-deny 0.22.2 from the static-pkgs release (PodUtils/static-pkgs#32) |
 | [T-3151](upkeep.md) | P3 | M | M5 | chore | open | Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32) |
 | [T-3170](roads.md) | P2 | S | M4 | release | open | The names `pod-relay-core` and `pod-trial` on crates.io before the release |
