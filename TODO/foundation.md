@@ -5658,7 +5658,7 @@ cargo test -p pod-core --all-features url
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5697,6 +5697,25 @@ after a signal.
 ```sh
 cargo test -p pod-core --all-features provision
 ```
+
+## Done
+
+2026-12-08, commit 84699301f. `pod_core::provision::Provision`: `start` arms
+the guard, `make` makes a resource and records its undo step under the
+guard, `commit` keeps the resources, and an error, a drop, a panic or a
+signal of `SIGNALS` (`SIGINT`, `SIGTERM`, `SIGHUP`) runs the steps once,
+the last first. On a signal, the thread of the module runs the steps of
+each live provision, then the process ends with the status of the signal
+(call C1722: the list and the handler are not shared with
+`pod-supervise`). Tests:
+`crates/pod-core/src/provision/tests.rs::a_signal_during_a_provision_removes_each_resource_and_no_state_is_written`
+(a child process for each signal of the list; it fails with no handler),
+`crates/pod-core/src/provision/tests.rs::a_signal_after_the_commit_keeps_each_resource_and_the_state`,
+`crates/pod-core/src/provision/tests.rs::an_error_and_a_drop_remove_each_resource_the_last_first`,
+`crates/pod-core/src/provision/tests.rs::a_step_that_panics_does_not_stop_the_others_and_a_panic_runs_the_steps`.
+Also: `crates/pod-core/tests/traits.rs` builds only with the feature
+`async`, so `cargo test -p pod-core --no-default-features` builds. podvm
+`box` and podinit `box` take the guard at the next tag (call C1663).
 # T-3072: `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6)
 
 **Source:** PodUtils/podos#6 (COORD-005 of podos, the note of 2026-12-05; author COLLABORATOR).
