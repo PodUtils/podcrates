@@ -5544,6 +5544,14 @@ until it does. The check is `scripts/check-release-profile.py --self-test`
 cargo test -p pod-testkit --all-features headscale
 ```
 
+## Correction
+
+2026-12-08: the `ci` run 48128182247 (job `test`) ran the live test: the
+client of headscale 0.29.7 gives "backend error: invalid pre auth key" for
+a key of the right form that headscale does not hold, not "auth-key not
+found". `crates/pod-testkit/tests/headscale.rs::an_unknown_key_is_refused`
+takes both texts; "too short" still fails it.
+
 ## Done
 
 2026-12-08, commit ffe2e944c: `unknown_key` gives `hskey-auth-` and 12 and 64 characters of the base64 URL-safe alphabet (88 bytes). The unit test `an_unknown_key_has_the_form_and_length_of_a_real_key` (`crates/pod-testkit/src/headscale.rs`) passes. The live test `crates/pod-testkit/tests/headscale.rs::an_unknown_key_is_refused` checks the refusal line; it did not run here (no headscale, no Tailscale).

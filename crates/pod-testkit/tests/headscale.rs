@@ -79,7 +79,10 @@ fn an_unknown_key_is_refused() {
     assert!(why.contains("tailscale up exited"), "the up failed, not the start: {why}");
     assert!(!why.contains("too short"), "the client parsed the key: {why}");
     let seen = format!("{why}\n{}", hs.log()).to_lowercase();
-    assert!(seen.contains("auth-key not found"), "headscale refused the key as unknown: {seen}");
+    // headscale 0.29.7 answers "invalid pre auth key" to the client for a key
+    // of the right form that it does not hold; its log can say "not found".
+    let unknown = seen.contains("invalid pre auth key") || seen.contains("auth-key not found");
+    assert!(unknown, "headscale refused the key as unknown: {seen}");
     let nodes = hs.nodes().unwrap();
     assert_eq!(nodes.as_array().map(Vec::len).unwrap_or(0), 0, "headscale knows no node: {nodes}");
     eprintln!("headscale: an unknown pre-auth key was refused");
