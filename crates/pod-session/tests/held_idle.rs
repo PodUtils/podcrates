@@ -152,11 +152,13 @@ async fn an_idle_websocket_link_holds_through_a_connect_proxy() {
     let (proxy_port, tunnels) = connect_proxy().await;
     let proxy = Proxy::parse(&format!("http://127.0.0.1:{proxy_port}")).unwrap();
     let url = WsUrl::parse(&format!("ws://127.0.0.1:{port}/agent")).unwrap();
-    let upgrade = Upgrade::none().command(
-        "/bin/sh",
-        vec!["-c".into(), "echo X-Node-Id: node-7; echo X-Node-Signature: sig-$$".into()],
-        &["X-Node-Id", "X-Node-Signature"],
-    );
+    // Windows has no `/bin/sh`: the command of the upgrade is `cmd` there.
+    let (program, args) = if cfg!(windows) {
+        ("cmd", vec!["/C".into(), "echo X-Node-Id: node-7& echo X-Node-Signature: sig-1".into()])
+    } else {
+        ("/bin/sh", vec!["-c".into(), "echo X-Node-Id: node-7; echo X-Node-Signature: sig-$$".into()])
+    };
+    let upgrade = Upgrade::none().command(program, args, &["X-Node-Id", "X-Node-Signature"]);
     let mut ws = WsDial::new(url, support::way_via(ProxyChoice::Via(proxy))).with_upgrade(upgrade);
     ws.cleartext = true;
 
