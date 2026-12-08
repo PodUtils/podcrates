@@ -12,7 +12,7 @@ use rustls::crypto::CryptoProvider;
 /// Each provider that a test of a configuration runs on, with its name.
 pub fn providers() -> Vec<(&'static str, Arc<CryptoProvider>)> {
     #[allow(unused_mut)]
-    let mut each = vec![("ring", Arc::new(rustls::crypto::ring::default_provider()))];
+    let mut each = vec![("ring", Arc::new(pod_tls::crypto::ring_classical()))];
     #[cfg(feature = "pure")]
     each.push(("pure", Arc::new(pod_tls::crypto::provider())));
     each

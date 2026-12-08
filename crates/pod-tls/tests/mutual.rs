@@ -31,7 +31,7 @@ fn key(name: &str) -> (Arc<CertifiedKey>, Pin) {
 }
 
 fn providers() -> Vec<(&'static str, Arc<CryptoProvider>)> {
-    vec![("pure", Arc::new(pod_tls::crypto::provider())), ("ring", Arc::new(rustls::crypto::ring::default_provider()))]
+    vec![("pure", Arc::new(pod_tls::crypto::provider())), ("ring", Arc::new(pod_tls::crypto::ring_classical()))]
 }
 
 /// A server on loopback that requires a client pinned in `clients`. For

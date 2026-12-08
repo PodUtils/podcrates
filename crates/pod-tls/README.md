@@ -33,6 +33,7 @@ shares it.
 | `Error` (`Bundle`, `Config`, `Roots`, `Server`, `Split`) | a trust, the roots, a configuration, the pair of a server or a split that cannot be used; `From<Error> for Failure` (`Class::Config`) |
 | `groups` | `GroupFile`, `Groups`, `Kept` (the group that each server took, kept across runs; no hint of X25519 before a first hybrid group), `Dirs` (the file `tls-groups.txt` in the first of the consumer's directories), `HEADER`; `is_post_quantum`, `classical_part`, `Taken` (the key exchange of a connection: `X25519MLKEM768 (hybrid)` or `X25519 (classical)`), `Kept::taken`, `Context::group_taken` |
 | `crypto::hybrid_first(provider)` | feature `hybrid`: the provider with X25519MLKEM768 first (its own, or the pure one), the rest as it is |
+| `crypto::ring_hybrid()`, `crypto::ring_classical()` | feature `ring`: the `ring` provider of rustls with X25519MLKEM768 first, and the `ring` provider with no change. Use these in place of `rustls::crypto::ring::default_provider()`, which rustls 0.23.48 deprecates |
 | `bundle` | `load_bundle`, `parse_bundle`, `pem_certificates`: the PEM reader of `CERTIFICATE` blocks |. `Error::Bundle` names the path once; the text of `load_bundle` and `parse_bundle` names it once. A read error has the words of the system with no code (T-1423)
 | `stores` | `read`, `summary`, `Store`: the roots of the stores of Windows (crypt32) and macOS (Security framework) |
 | `fragment` | `Split` (`mode`, `min`, `max`), `Split::parse(mode, size)`, `Mode` (`Record`, `Sni`), `Part` (`accepted`, `what`), `DEFAULT_SIZE`, `wrap(io, split)`, `fragment_with`, `Fragmenting`: the first ClientHello of a stream in records of a random size, or cut in the server name |
@@ -49,6 +50,7 @@ shares it.
 | `async` (default) | the handshake over a tokio stream (`tls_over`, `Context::tls_over`, `Context::connect_over`), the split of a ClientHello on a stream (`fragment::wrap`; it changes nothing unless the caller gives a split), the acceptor of a server (`server::acceptor`) |
 | none | with `default-features = false`: no tokio. The configurations, the trust, the roots, the stores, the configuration of a server (`server::server_config`), the parse of a split, and the blocking handshake (`tls_over_blocking`, `Context::tls_over_blocking`: rustls's own `StreamOwned` over a `Read + Write` stream). The binary gives a provider (ring, aws-lc or the pure one) |
 | `hybrid` | the hybrid group X25519MLKEM768 alone (`crypto::hybrid`, draft-ietf-tls-ecdhe-mlkem, 0x11EC): ML-KEM-768 of `ml-kem` and X25519 of `x25519-dalek`, pure Rust |
+| `ring` | the `ring` provider of rustls (`crypto::ring_hybrid`, `crypto::ring_classical`); it turns on `hybrid` and `rustls/ring` (C, with `cc`) |
 | `pure` | the pure-Rust `CryptoProvider`: TLS 1.3 and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305), X25519MLKEM768, X25519, P-256 and P-384 (the first hello holds the hybrid share and the X25519 share; a server that takes another group answers with a HelloRetryRequest), ECDSA and Ed25519, the keys of QUIC; no C compiler. It turns on `hybrid` |
 | `rsa` | `pure` with the RSA verifier (PKCS #1 v1.5 and PSS, 2048 to 4096 bits) and the ECDHE_RSA suites. Verify only: RUSTSEC-2023-0071 concerns the operations of `rsa` 0.9 with a private key (`deny.toml` ignores it) |
 | `ech` | ECH, with the HPKE of `pure` (rustls has HPKE only from aws-lc); it turns on `async` |
@@ -153,7 +155,7 @@ shares it.
 | podssh | `ech::open_with(&cache, mode, &dial)` | `ech::open_with(&context, &cache, mode, &route)` |
 | podssh | `resolve::https::{Published, doh_https}` as ECH reads them | `ech::Published`; an `ech::Records` that `pod-dns` implements (T-015) |
 | podssh | the test switches `PODSSH_TEST_OPENSSL`, `PODSSH_TEST_STORE_ROOT`, `PODSSH_TEST_STORE_HOLDS`, `PODSSH_LIVE` | `POD_TLS_TEST_OPENSSL`, `POD_TLS_TEST_STORE_ROOT`, `POD_TLS_TEST_STORE_HOLDS`, `POD_TLS_LIVE` |
-| podnet | `crate::init_crypto()` before each configuration | `let context = Arc::new(pod_tls::Context::new(Arc::new(rustls::crypto::ring::default_provider()), settings))`, once in `main`; podnet can keep its process default for its other code |
+| podnet | `crate::init_crypto()` before each configuration | `let context = Arc::new(pod_tls::Context::new(Arc::new(pod_tls::crypto::ring_hybrid()), settings))`, once in `main`; podnet can keep its process default for its other code |
 | podnet | `trust::set_ca_file(path)` | `settings.ca_file = Some(pod_tls::CaFile::new("--ca-file", path))` |
 | podnet | `trust::CA_FILE_VARIABLE` (`SSL_CERT_FILE`, read in `trust::roots`) | podnet keeps the constant and reads the variable: with no `--ca-file` and a value that is not empty, `settings.ca_file = Some(CaFile::new("SSL_CERT_FILE", value))` |
 | podnet | `trust::BESIDE_BINARY` (`podnet-ca.pem`), the path from `std::env::current_exe` | podnet keeps both: `settings.extra_bundle = current_exe().parent().join(BESIDE_BINARY)` |

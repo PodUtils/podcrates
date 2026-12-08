@@ -39,7 +39,7 @@ fn only_a_name_under_podssh_s_own_trust_is_sealed() {
     for address in ["127.0.0.1", "::1", "[2001:db8::1]", "localhost"] {
         assert!(!asks(Mode::On, address, &own), "{address}");
     }
-    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    let provider = std::sync::Arc::new(crate::crypto::ring_classical());
     let groups = std::sync::Arc::new(crate::groups::Kept::new());
     let config = crate::client_config(&crate::roots_from_compiled_set(), provider, groups).expect("a configuration");
     let caller = Trust::caller(config).expect("no ALPN");

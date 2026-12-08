@@ -99,7 +99,7 @@ fn pure() -> CryptoProvider {
 }
 
 fn ring() -> CryptoProvider {
-    rustls::crypto::ring::default_provider()
+    pod_tls::crypto::ring_classical()
 }
 
 fn full(group: NamedGroup) -> Seen {

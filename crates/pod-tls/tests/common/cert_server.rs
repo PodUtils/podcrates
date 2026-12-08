@@ -29,7 +29,7 @@ pub fn server_for_groups(
     dns_name: &str,
     groups: Option<Vec<&'static dyn rustls::crypto::SupportedKxGroup>>,
 ) -> Result<(tokio_rustls::TlsAcceptor, rustls::RootCertStore), String> {
-    let mut provider = rustls::crypto::ring::default_provider();
+    let mut provider = pod_tls::crypto::ring_classical();
     if let Some(groups) = groups {
         provider.kx_groups = groups;
     }

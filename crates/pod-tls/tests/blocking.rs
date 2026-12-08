@@ -37,7 +37,7 @@ fn server(name: &str) -> (u16, Arc<Context>, Trust) {
             let _ = stream.flush();
         }
     });
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(Context::new(provider, Settings::new(Words::new("podvm"))));
     let config = context
         .client_config(&TlsRoots { count: roots.len(), roots, source: "the test's own CA".into() })

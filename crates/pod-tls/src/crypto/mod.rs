@@ -19,6 +19,8 @@
 //!
 //! The hybrid group X25519MLKEM768 ([`hybrid`]) also builds alone (feature
 //! `hybrid`), for a binary that keeps the suites of its own provider.
+//! With the feature `ring`, `ring_hybrid` gives the `ring` provider with
+//! that group first, and `ring_classical` gives it with no change.
 
 #[cfg(feature = "pure")]
 pub mod aead;
@@ -37,6 +39,8 @@ pub mod kx;
 #[cfg(feature = "pure")]
 pub mod quic;
 pub mod random;
+#[cfg(feature = "ring")]
+mod ring;
 #[cfg(feature = "rsa")]
 pub mod rsa_sig;
 #[cfg(feature = "pure")]
@@ -48,6 +52,8 @@ pub mod tls12;
 mod x25519;
 
 pub use hybrid::hybrid_first;
+#[cfg(feature = "ring")]
+pub use ring::{ring_classical, ring_hybrid};
 #[cfg(feature = "pure")]
 pub use suites::provider;
 
