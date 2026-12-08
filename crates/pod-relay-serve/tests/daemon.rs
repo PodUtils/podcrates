@@ -1,0 +1,190 @@
+//! The daemon on the loopback with one certificate of two names: a client
+//! of DERP (this workspace's) and two clients of iroh (iroh-relay's own,
+//! each with a token) pass through the one TLS listener; `/health` names
+//! each road; a path of the ssh contract gets 501; STUN answers on its
+//! socket; the cap closes a connection past it; over the memory ceiling, a
+//! new session gets the close 1013.
+
+mod common;
+
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+use common::{LIMIT, NAMES, Running, daemon, events, iroh_token};
+use iroh::{EndpointId, RelayUrl, SecretKey};
+use iroh_relay::client::{Client, ClientBuilder};
+use iroh_relay::protos::relay::{ClientToRelayMsg, Datagrams, RelayToClientMsg};
+use n0_future::{SinkExt, StreamExt};
+use pod_core::entropy::OsEntropy;
+use pod_derp::conn::Setup;
+use pod_derp::server::Admission;
+use pod_derp::{Conn, Key, Names, Secret, Server};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+fn nodekey(key: &Key) -> String {
+    format!("nodekey:{}\n", key.hex())
+}
+
+/// A file of the node keys of `secrets`, in a new directory of the test.
+fn keys_file(tag: &str, secrets: &[&Secret]) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("pod-relay-serve-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("keys");
+    std::fs::write(&file, secrets.iter().map(|s| nodekey(&s.public())).collect::<String>()).unwrap();
+    file
+}
+
+/// A DERP client of `secret` through the daemon, with the server name
+/// `derp.test`.
+async fn derp_client(running: &Running, secret: Secret, serves: bool) -> Conn {
+    let tls = running.connect(NAMES[0]).await;
+    let setup = Setup { secret: Arc::new(secret), serves, events: events(), names: Names::default() };
+    let server = Server::new(NAMES[0], running.at.port()).unwrap();
+    tokio::time::timeout(LIMIT, Conn::start(server, Box::new(tls), setup)).await.unwrap().expect("a DERP login")
+}
+
+/// An iroh client of the key of `seed` through the daemon, with `token`.
+async fn iroh_client(running: &Running, seed: u8, token: &str) -> Result<Client, String> {
+    let url: RelayUrl = format!("https://127.0.0.1:{}", running.at.port()).parse().unwrap();
+    let builder = ClientBuilder::new(url, SecretKey::from_bytes(&[seed; 32]), iroh_dns::dns::DnsResolver::new());
+    let builder = builder.tls_client_config(running.client_config()).auth_token(token);
+    tokio::time::timeout(LIMIT, builder.connect()).await.unwrap().map_err(|e| format!("{e:#}"))
+}
+
+/// Send from `from` to `to` each 50 ms until `to` reads a datagram of
+/// `from`: a client may not be in the registry when its handshake ends.
+async fn reach(from: &mut Client, to: &mut Client, to_id: EndpointId, from_id: EndpointId) {
+    let deadline = tokio::time::Instant::now() + LIMIT;
+    loop {
+        let datagram = ClientToRelayMsg::Datagrams { dst_endpoint_id: to_id, datagrams: Datagrams::from(&b"hi"[..]) };
+        from.send(datagram).await.expect("the relay takes a datagram");
+        if let Ok(got) = tokio::time::timeout(std::time::Duration::from_millis(50), to.next()).await {
+            match got {
+                Some(Ok(RelayToClientMsg::Datagrams { remote_endpoint_id, .. })) if remote_endpoint_id == from_id => {
+                    return;
+                }
+                Some(Ok(_)) => {}
+                other => panic!("the relay ended the client: {other:?}"),
+            }
+        }
+        assert!(tokio::time::Instant::now() < deadline, "the datagram never came through the daemon");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
+    let (node, client) = (Secret::from_bytes([1; 32]), Secret::from_bytes([2; 32]));
+    let running = daemon(Admission::File(keys_file("roads", &[&node, &client])), 64).await;
+
+    let node_key = node.public();
+    let node = derp_client(&running, node, true).await;
+    let client = derp_client(&running, client, false).await;
+    let mut link = client.open_link(node_key, &mut OsEntropy).unwrap();
+    let accepting = async { tokio::time::timeout(LIMIT, node.accept()).await.unwrap().expect("a link") };
+    let (mut far, opened) = tokio::join!(accepting, tokio::time::timeout(LIMIT, link.opened()));
+    opened.unwrap().unwrap();
+    link.write_all(b"through the daemon").await.unwrap();
+    let mut got = [0u8; 18];
+    tokio::time::timeout(LIMIT, far.read_exact(&mut got)).await.unwrap().unwrap();
+    assert_eq!(&got, b"through the daemon");
+
+    let token = iroh_token();
+    let mut a = iroh_client(&running, 7, &token).await.expect("a client with a token");
+    let mut b = iroh_client(&running, 8, &token).await.expect("a client with a token");
+    let (a_id, b_id) = (SecretKey::from_bytes(&[7; 32]).public(), SecretKey::from_bytes(&[8; 32]).public());
+    reach(&mut a, &mut b, b_id, a_id).await;
+    let Err(refused) = iroh_client(&running, 9, "ephm1.1.iroh.00").await else { panic!("no refusal") };
+    assert!(refused.contains("401"), "{refused}");
+
+    let health = running.get(NAMES[1], "/health").await;
+    assert!(health.starts_with("HTTP/1.1 200 OK\r\n"), "{health}");
+    let body = health.split("\r\n\r\n").nth(1).unwrap();
+    let doc: serde_json::Value = serde_json::from_str(body).unwrap();
+    assert_eq!(doc["roads"], serde_json::json!({"forward": false, "derp": true, "iroh": true}), "{doc}");
+    assert_eq!(doc["ok"], true);
+    assert_eq!(doc["derp_clients"], 2);
+    for relay in pod_relay_core::middleware::Relay::ALL {
+        let judged = pod_relay_core::middleware::judge(200, body.as_bytes(), relay);
+        assert_eq!(judged.is_ok(), relay != pod_relay_core::middleware::Relay::Ssh, "{relay:?}: {judged:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_name_serves_each_road_and_the_ssh_contract_gets_501() {
+    let running = daemon(Admission::Open, 64).await;
+    for name in NAMES {
+        assert!(running.get(name, "/health").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
+        assert!(running.get(name, "/derp/probe").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
+        assert!(running.get(name, "/ping").await.starts_with("HTTP/1.1 200 OK\r\n"), "{name}");
+        assert!(running.get(name, "/generate_204").await.starts_with("HTTP/1.1 204 No Content\r\n"), "{name}");
+    }
+    let ssh = running.get(NAMES[0], "/connect/example.com/22").await;
+    assert!(ssh.starts_with("HTTP/1.1 501 Not Implemented: this middleware does not serve the ssh contract"), "{ssh}");
+    assert!(running.get(NAMES[0], "/nothing").await.starts_with("HTTP/1.1 404 "));
+}
+
+#[tokio::test]
+async fn stun_answers_on_the_caller_s_socket() {
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let at = socket.local_addr().unwrap();
+    let task = pod_relay_serve::udp::stun(socket, pod_turn::stun::Rates::default()).unwrap();
+    let client = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let id = [5u8; 12];
+    client.send_to(&pod_turn::stun::binding_request(&id), at).await.unwrap();
+    let mut buffer = [0u8; 256];
+    let (n, _) = tokio::time::timeout(LIMIT, client.recv_from(&mut buffer)).await.unwrap().unwrap();
+    let read = pod_turn::stun::decode(&buffer[..n]).unwrap();
+    assert_eq!((read.kind, read.id), (pod_turn::stun::BINDING_SUCCESS, id));
+    assert_eq!(read.mapped().unwrap().unwrap(), client.local_addr().unwrap());
+    task.abort();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_cap_closes_a_connection_past_it_before_its_tls() {
+    let running = daemon(Admission::Open, 2).await;
+    let first = tokio::net::TcpStream::connect(running.at).await.unwrap();
+    let second = tokio::net::TcpStream::connect(running.at).await.unwrap();
+    let wait = tokio::time::Instant::now() + LIMIT;
+    while running.daemon.budget().open() < 2 {
+        assert!(tokio::time::Instant::now() < wait, "the daemon never took two connections");
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let mut third = tokio::net::TcpStream::connect(running.at).await.unwrap();
+    let mut byte = [0u8; 1];
+    let read = tokio::time::timeout(LIMIT, third.read(&mut byte)).await.expect("the daemon closes it at once");
+    assert!(matches!(read, Ok(0) | Err(_)), "{read:?}");
+    assert_eq!(running.daemon.budget().refused(), 1);
+    drop((first, second));
+    let wait = tokio::time::Instant::now() + LIMIT;
+    while running.daemon.budget().open() > 0 {
+        assert!(tokio::time::Instant::now() < wait, "the slots never came back");
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let health = running.get(NAMES[0], "/health").await;
+    assert!(health.contains("\"refused\":1"), "{health}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn over_the_memory_ceiling_a_new_session_gets_1013_and_health_is_not_ok() {
+    let running = daemon(Admission::Open, 64).await;
+    running.memory.store(1000, Ordering::SeqCst);
+    let upgrade = "GET /derp HTTP/1.1\r\nHost: derp.test\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+                   Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\
+                   Sec-WebSocket-Protocol: derp\r\n\r\n";
+    let answer = running.ask_bytes(NAMES[0], upgrade).await;
+    let end = answer.windows(4).position(|w| w == b"\r\n\r\n").expect("a head") + 4;
+    let (head, frame) = (String::from_utf8_lossy(&answer[..end]), &answer[end..]);
+    assert!(head.starts_with("HTTP/1.1 101 ") && head.contains("Sec-WebSocket-Protocol: derp"), "{head}");
+    assert_eq!(frame[0], 0x88, "a close frame: {frame:?}");
+    assert_eq!(u16::from_be_bytes([frame[2], frame[3]]), pod_relay_serve::budget::OVER_CODE);
+    let raw = running
+        .ask(NAMES[0], "GET /derp HTTP/1.1\r\nHost: derp.test\r\nUpgrade: DERP\r\nConnection: Upgrade\r\n\r\n")
+        .await;
+    assert!(raw.starts_with("HTTP/1.1 503 "), "{raw}");
+    let health = running.get(NAMES[0], "/health").await;
+    assert!(health.contains("\"ok\":false"), "{health}");
+    assert_eq!(running.daemon.budget().over_refused(), 2);
+    running.memory.store(0, Ordering::SeqCst);
+    assert!(running.get(NAMES[0], "/health").await.contains("\"ok\":true"));
+}

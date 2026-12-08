@@ -1,0 +1,375 @@
+.TH PODRELAY 1 "" "podrelay" "podrelay manual"
+.nh
+.ad l
+.SH NAME
+podrelay \- Serve the DERP relay and the iroh relay of a middleware
+.SH SYNOPSIS
+\fBpodrelay COMMAND [OPTIONS]\fR
+.PP
+\fBStart here:\fR
+.TP
+\fBpodrelay serve \-\-name NAME \-\-acme \-\-derp\-open\fR
+Serve the relays.
+.TP
+\fBpodrelay man\fR
+Read the manual.
+.PP
+\fBServe the relays:\fR
+.TP
+\fBserve\fR
+Serve the relays until SIGTERM or SIGINT
+.TP
+\fBprint\-unit\fR
+Write the unit of systemd that runs podrelay serve with these flags. Each
+secret file is a credential of the unit
+.PP
+\fBRead the manual:\fR
+.TP
+\fBman\fR
+The manual: each command, exit code and variable. A pager shows it on a
+terminal
+.PP
+\fBOptions:\fR
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help.
+.SH DESCRIPTION
+podrelay is the daemon of a middleware of the relays of PodUtils. One process
+serves the DERP relay and the iroh relay for each DNS name of the host.
+.PP
+The TLS listener (port 443) has one certificate of the names. It sends each
+request to a road by its path.
+.PP
+The DERP road has /derp and the probes of DERP. The iroh road has /relay and
+/ping. /health gives the health of the host and its roads.
+.PP
+A path of the ssh contract gets 501: this daemon does not serve the ssh
+contract yet.
+.PP
+The plain listener (port 80) answers /generate_204 and sends each other
+request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP
+7842) answer each source at a bound rate.
+.PP
+A connection past \-\-max\-connections is closed at its accept. Over
+\-\-memory\-ceiling, each new session is refused with the close code 1013, and
+/health says ok: false.
+.PP
+Each secret is in a file: the iroh secrets, the bearer of the DERP keys and
+the TLS key. podrelay print\-unit writes a unit of systemd that gives each
+file as a credential.
+.SH COMMANDS
+.SS "podrelay serve"
+Serve the relays until SIGTERM or SIGINT.
+.PP
+Usage: \fBpodrelay serve [OPTIONS]\fR
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-name\fR \fINAME\fR
+A DNS name of this host. Give each name of the certificate: the names of the
+relays that this host serves. Required.
+.TP
+\fB\-\-cert\fR \fIFILE\fR
+The certificate chain of the names, in PEM.
+.TP
+\fB\-\-key\fR \fIFILE\fR
+The P\-256 key of the certificate, in PEM. Variable: PODRELAY_TLS_KEY_FILE.
+.TP
+\fB\-\-acme\fR
+Get one certificate of the names from an ACME CA (Let's Encrypt by default) by
+TLS\-ALPN\-01 on the HTTPS port, and renew it.
+.TP
+\fB\-\-acme\-dir\fR \fIDIR\fR
+The directory of the ACME account and certificate. Default:
+/var/lib/podrelay/acme.
+.TP
+\fB\-\-acme\-ca\fR \fIURL\fR
+The directory URL of the ACME CA.
+.TP
+\fB\-\-https\fR \fIADDR\fR
+The address of the TLS listener. Default: 0.0.0.0:443.
+.TP
+\fB\-\-http\fR \fIADDR\fR
+The address of the plain listener, or off. Default: 0.0.0.0:80.
+.TP
+\fB\-\-stun\fR \fIADDR\fR
+The UDP address of STUN, or off. Default: 0.0.0.0:3478.
+.TP
+\fB\-\-qad\fR \fIADDR\fR
+The UDP address of the QUIC address discovery of iroh, or off. Default:
+0.0.0.0:7842.
+.TP
+\fB\-\-iroh\-secret\fR \fIFILE\fR
+The file of the secrets of the iroh tokens, one secret on each line, the
+current one first. It turns on the iroh road. Variable:
+PODRELAY_IROH_SECRET_FILE.
+.TP
+\fB\-\-iroh\-open\fR
+Turn on the iroh road with no token.
+.TP
+\fB\-\-derp\-keys\fR \fIFILE\fR
+The file of the DERP node keys that the relay admits, one key on each line. It
+turns on the DERP road.
+.TP
+\fB\-\-derp\-keys\-url\fR \fIURL\fR
+The URL of the list of DERP node keys, asked each minute. It turns on the DERP
+road.
+.TP
+\fB\-\-derp\-keys\-token\fR \fIFILE\fR
+The file of the bearer token of the URL of the DERP keys. Variable:
+PODRELAY_DERP_KEYS_TOKEN_FILE.
+.TP
+\fB\-\-derp\-keys\-copy\fR \fIFILE\fR
+The file of the copy of the list from the URL. Default:
+/var/lib/podrelay/derp\-keys.
+.TP
+\fB\-\-derp\-open\fR
+Turn on the DERP road for each node key.
+.TP
+\fB\-\-max\-connections\fR \fIN\fR
+The most open connections of all listeners. Default: 2048.
+.TP
+\fB\-\-memory\-ceiling\fR \fIMIB\fR
+The memory ceiling in MiB: over it, each new session is refused. 0 sets no
+ceiling. Default: 640.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBRules:\fR
+.PP
+Give only one of \-\-acme, \-\-cert.
+.PP
+Give only one of \-\-iroh\-open, \-\-iroh\-secret.
+.PP
+Give only one of \-\-derp\-keys, \-\-derp\-keys\-url.
+.PP
+Give only one of \-\-derp\-keys, \-\-derp\-open.
+.PP
+Give only one of \-\-derp\-keys\-url, \-\-derp\-open.
+.PP
+\fBExamples:\fR
+.PP
+Serve DERP and iroh on two names, with a certificate from Let's Encrypt.
+.RS 4
+.nf
+$ podrelay serve \-\-name mw\-1.ts.example \-\-name mw\-1.iroh.example \-\-acme \-\-derp\-keys /etc/podrelay/derp\-keys \-\-iroh\-secret /etc/podrelay/iroh\-secret
+.fi
+.RE
+.SS "podrelay print\-unit"
+Write the unit of systemd that runs podrelay serve with these flags. Each
+secret file is a credential of the unit.
+.PP
+Usage: \fBpodrelay print\-unit [OPTIONS]\fR
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-program\fR \fIPATH\fR
+The absolute path of the binary in the unit. Default: /usr/local/bin/podrelay.
+.TP
+\fB\-\-name\fR \fINAME\fR
+A DNS name of this host. Give each name of the certificate: the names of the
+relays that this host serves. Required.
+.TP
+\fB\-\-cert\fR \fIFILE\fR
+The certificate chain of the names, in PEM.
+.TP
+\fB\-\-key\fR \fIFILE\fR
+The P\-256 key of the certificate, in PEM. Variable: PODRELAY_TLS_KEY_FILE.
+.TP
+\fB\-\-acme\fR
+Get one certificate of the names from an ACME CA (Let's Encrypt by default) by
+TLS\-ALPN\-01 on the HTTPS port, and renew it.
+.TP
+\fB\-\-acme\-dir\fR \fIDIR\fR
+The directory of the ACME account and certificate. Default:
+/var/lib/podrelay/acme.
+.TP
+\fB\-\-acme\-ca\fR \fIURL\fR
+The directory URL of the ACME CA.
+.TP
+\fB\-\-https\fR \fIADDR\fR
+The address of the TLS listener. Default: 0.0.0.0:443.
+.TP
+\fB\-\-http\fR \fIADDR\fR
+The address of the plain listener, or off. Default: 0.0.0.0:80.
+.TP
+\fB\-\-stun\fR \fIADDR\fR
+The UDP address of STUN, or off. Default: 0.0.0.0:3478.
+.TP
+\fB\-\-qad\fR \fIADDR\fR
+The UDP address of the QUIC address discovery of iroh, or off. Default:
+0.0.0.0:7842.
+.TP
+\fB\-\-iroh\-secret\fR \fIFILE\fR
+The file of the secrets of the iroh tokens, one secret on each line, the
+current one first. It turns on the iroh road. Variable:
+PODRELAY_IROH_SECRET_FILE.
+.TP
+\fB\-\-iroh\-open\fR
+Turn on the iroh road with no token.
+.TP
+\fB\-\-derp\-keys\fR \fIFILE\fR
+The file of the DERP node keys that the relay admits, one key on each line. It
+turns on the DERP road.
+.TP
+\fB\-\-derp\-keys\-url\fR \fIURL\fR
+The URL of the list of DERP node keys, asked each minute. It turns on the DERP
+road.
+.TP
+\fB\-\-derp\-keys\-token\fR \fIFILE\fR
+The file of the bearer token of the URL of the DERP keys. Variable:
+PODRELAY_DERP_KEYS_TOKEN_FILE.
+.TP
+\fB\-\-derp\-keys\-copy\fR \fIFILE\fR
+The file of the copy of the list from the URL. Default:
+/var/lib/podrelay/derp\-keys.
+.TP
+\fB\-\-derp\-open\fR
+Turn on the DERP road for each node key.
+.TP
+\fB\-\-max\-connections\fR \fIN\fR
+The most open connections of all listeners. Default: 2048.
+.TP
+\fB\-\-memory\-ceiling\fR \fIMIB\fR
+The memory ceiling in MiB: over it, each new session is refused. 0 sets no
+ceiling. Default: 640.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBRules:\fR
+.PP
+Give only one of \-\-acme, \-\-cert.
+.PP
+Give only one of \-\-iroh\-open, \-\-iroh\-secret.
+.PP
+Give only one of \-\-derp\-keys, \-\-derp\-keys\-url.
+.PP
+Give only one of \-\-derp\-keys, \-\-derp\-open.
+.PP
+Give only one of \-\-derp\-keys\-url, \-\-derp\-open.
+.PP
+\fBExamples:\fR
+.PP
+Write the unit of systemd of a daemon.
+.RS 4
+.nf
+$ podrelay print\-unit \-\-name mw\-1.ts.example \-\-acme \-\-derp\-open > /etc/systemd/system/podrelay.service
+.fi
+.RE
+.SS "podrelay man"
+The manual: each command, exit code and variable. A pager shows it on a
+terminal.
+.PP
+Usage: \fBpodrelay man [OPTIONS] [SECTION]...\fR
+.PP
+\fBArguments:\fR
+.TP
+\fI[SECTION]...\fR
+One section: a command, a topic, a table of facts.
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-no\-pager\fR
+Write the text with no pager, also on a terminal.
+.TP
+\fB\-\-roff\fR
+Write the manual as a man(7) page.
+.TP
+\fB\-\-json\fR
+Write the manual as one JSON object.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBRules:\fR
+.PP
+Give only one of \-\-json, \-\-roff.
+.PP
+\fBExamples:\fR
+.PP
+Write the section of podrelay serve, with no pager.
+.RS 4
+.nf
+$ podrelay man \-\-no\-pager serve
+.fi
+.RE
+.SH "ENVIRONMENT"
+\fBThe secret files:\fR
+.TP
+\fBPODRELAY_TLS_KEY_FILE\fR
+The file of the TLS key, when \-\-key is not given. Used by: serve.
+.TP
+\fBPODRELAY_IROH_SECRET_FILE\fR
+The file of the iroh secrets, when \-\-iroh\-secret is not given. Used by:
+serve.
+.TP
+\fBPODRELAY_DERP_KEYS_TOKEN_FILE\fR
+The file of the bearer of the DERP keys, when \-\-derp\-keys\-token is not
+given. Used by: serve.
+.TP
+\fBCREDENTIALS_DIRECTORY\fR
+The credentials of systemd. With no flag and no variable for a secret,
+podrelay reads the file of its name there: tls\-key, iroh\-secret or
+derp\-keys\-token. Used by: serve.
+.PP
+\fBThe pager:\fR
+.TP
+\fBPAGER\fR
+The pager of the manual on a terminal. An empty value or cat writes the text
+with no pager. Used by: man.
+.TP
+\fBTERM\fR
+With no PAGER, less is used only when TERM names a terminal that is not dumb.
+Used by: man.
+.TP
+\fBPATH\fR
+The directories where the probe looks for less. Used by: man.
+.TP
+\fBLINES\fR
+The lines of a screen of the built\-in pager, when the terminal size is not
+known. Used by: man.
+.TP
+\fBLESS\fR
+The options of less. When it is not set, the pager sets FRX. Used by: man.
+podrelay reads it and sets it.
+.SH "EXIT STATUS"
+.TP
+\fB0\fR (ok)
+The daemon stopped at SIGTERM or SIGINT, or the command wrote its text.
+.TP
+\fB64\fR (usage)
+A usage error of the command line.
+.TP
+\fB69\fR (unavailable)
+A port cannot be bound, or ACME gave no certificate to serve.
+.TP
+\fB78\fR (config)
+A file of the flags cannot be read, or it is not valid.
+.SH "EXAMPLES"
+Serve DERP and iroh on two names, with a certificate from Let's Encrypt.
+.RS 4
+.nf
+$ podrelay serve \-\-name mw\-1.ts.example \-\-name mw\-1.iroh.example \-\-acme \-\-derp\-keys /etc/podrelay/derp\-keys \-\-iroh\-secret /etc/podrelay/iroh\-secret
+.fi
+.RE
+.PP
+Write the unit of systemd of a daemon.
+.RS 4
+.nf
+$ podrelay print\-unit \-\-name mw\-1.ts.example \-\-acme \-\-derp\-open > /etc/systemd/system/podrelay.service
+.fi
+.RE
+.PP
+Write the section of podrelay serve, with no pager.
+.RS 4
+.nf
+$ podrelay man \-\-no\-pager serve
+.fi
+.RE
+.SH "SEE ALSO"
+https://github.com/PodUtils/podcrates

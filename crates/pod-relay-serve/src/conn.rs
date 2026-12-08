@@ -71,7 +71,9 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send,
 {
     daemon.budget.count_over();
-    daemon.events.event(Event::warn(event::MEMORY, format!("a new session at {} was refused: {OVER_REASON}", path(head))));
+    daemon
+        .events
+        .event(Event::warn(event::MEMORY, format!("a new session at {} was refused: {OVER_REASON}", path(head))));
     let Ok(key) = pod_ws::server::check_upgrade(head) else {
         return answer(stream, &refusal(503, OVER_REASON, &[("Retry-After", "30")])).await;
     };

@@ -16,7 +16,7 @@ required-features = ["cli"]
 
 [features]
 # The binary `podrelay`: clap, and its help and manual from pod-manual.
-cli = ["dep:clap", "dep:pod-manual", "pod-manual/clap"]
+cli = ["dep:clap", "dep:pod-manual", "pod-manual/clap", "tokio/signal", "tokio/rt-multi-thread"]
 
 [dependencies]
 # The events, the entropy of the DERP key, the secret files, the head of a
@@ -62,3 +62,4 @@ iroh = { version = ">=1.6.0, <1.7", default-features = false, features = ["tls-r
 iroh-relay = { version = "1.6.0", default-features = false }
 iroh-dns = { version = ">=1.6.0, <1.7", default-features = false }
 n0-future = "0.3"
+serde_json = { workspace = true }

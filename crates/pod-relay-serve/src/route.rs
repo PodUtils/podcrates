@@ -50,9 +50,16 @@ pub fn road(target: &str) -> Road {
 /// the token in the path) and the reverse road.
 fn ssh_prefix(path: &str) -> bool {
     let prefix = |template: &str| template.split('{').next().unwrap_or(template).to_string();
-    [ssh::path::CONNECT, ssh::path::CONNECT_TOKEN, ssh::path::NODE, ssh::path::OPERATOR, ssh::path::STATUS, ssh::path::STOP]
-        .iter()
-        .any(|template| path.starts_with(&prefix(template)))
+    [
+        ssh::path::CONNECT,
+        ssh::path::CONNECT_TOKEN,
+        ssh::path::NODE,
+        ssh::path::OPERATOR,
+        ssh::path::STATUS,
+        ssh::path::STOP,
+    ]
+    .iter()
+    .any(|template| path.starts_with(&prefix(template)))
 }
 
 #[cfg(test)]

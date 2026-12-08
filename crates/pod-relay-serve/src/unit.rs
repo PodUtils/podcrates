@@ -40,6 +40,8 @@ pub struct Plan {
     /// over it, so that the daemon refuses sessions before the kernel stops
     /// it.
     pub ceiling: Option<u64>,
+    /// The paths that the daemon writes outside its state directory.
+    pub write: Vec<PathBuf>,
 }
 
 /// The unit of `plan`.
@@ -50,6 +52,7 @@ pub fn unit(plan: &Plan) -> Result<Unit, Failure> {
     for secret in &plan.secrets {
         unit = unit.secret_file(&secret.name, &secret.path, &secret.variable);
     }
+    unit.hardening.write.extend(plan.write.iter().cloned());
     unit.hardening.capability("CAP_NET_BIND_SERVICE", "the daemon binds the ports 80 and 443 as no root")?;
     if let Some(ceiling) = plan.ceiling {
         let max = ceiling.saturating_add(ceiling / 4) >> 20;
@@ -77,6 +80,7 @@ mod tests {
                 variable: "PODRELAY_IROH_SECRET_FILE".into(),
             }],
             ceiling: Some(640 << 20),
+            write: Vec::new(),
         }
     }
 
@@ -86,7 +90,7 @@ mod tests {
         for want in [
             "DynamicUser=yes",
             "LoadCredential=iroh-secret:/etc/podrelay/iroh-secret",
-            "Environment=PODRELAY_IROH_SECRET_FILE=/run/credentials/podrelay.service/iroh-secret",
+            "Environment=\"PODRELAY_IROH_SECRET_FILE=/run/credentials/podrelay.service/iroh-secret\"",
             "ExecStart=/usr/local/bin/podrelay serve --name mw-1.ts.example",
             "StateDirectory=podrelay",
             "CapabilityBoundingSet=CAP_NET_BIND_SERVICE",

@@ -112,9 +112,9 @@ impl Budget {
 
     /// A ticket for one more connection, or `None` when the cap is full.
     pub fn admit(&self) -> Option<Ticket> {
-        let taken = self.open.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
-            (n < self.limits.connections).then_some(n + 1)
-        });
+        let taken = self
+            .open
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n < self.limits.connections).then_some(n + 1));
         match taken {
             Ok(_) => Some(Ticket { open: self.open.clone() }),
             Err(_) => {
@@ -253,7 +253,8 @@ mod tests {
 
     #[test]
     fn the_ceiling_holds_at_and_over_its_bytes() {
-        let at = |now: u64| Budget::with_meter(Limits { connections: 1, memory: Some(100) }, Arc::new(move || Some(now)));
+        let at =
+            |now: u64| Budget::with_meter(Limits { connections: 1, memory: Some(100) }, Arc::new(move || Some(now)));
         assert!(!at(99).over_ceiling());
         assert!(at(100).over_ceiling());
         let none = Budget::with_meter(Limits { connections: 1, memory: None }, Arc::new(|| Some(u64::MAX)));
