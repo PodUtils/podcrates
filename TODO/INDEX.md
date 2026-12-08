@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1429 entries: 243 open, 36 partial, 8 blocked, 1142 done.**
+**1429 entries: 241 open, 36 partial, 8 blocked, 1144 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 17 | 13 | 0 | 317 | 347 |
-| P2 | 111 | 11 | 5 | 603 | 730 |
+| P2 | 109 | 11 | 5 | 605 | 730 |
 | P3 | 115 | 12 | 3 | 220 | 350 |
-| **All** | 243 | 36 | 8 | 1142 | 1429 |
+| **All** | 241 | 36 | 8 | 1144 | 1429 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1416,9 +1416,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3007](podvm.md) | P1 | M | M6 | feature | done | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |
 | [T-3008](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |
 | [T-3009](fleet.md) | P3 | M | M8 | feature | open | `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309) |
-| [T-3010](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309) |
+| [T-3010](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309) |
 | [T-3011](foundation.md) | P3 | S | M5 | feature | open | `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309) |
-| [T-3012](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309) |
+| [T-3012](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309) |
 | [T-3013](upkeep.md) | P2 | S | M5 | defect | done | `pod-unit`: `systemd_analyze_verify_accepts_each_unit` reads the units of the host and needs `/run/systemd` (GitHub #309) |
 | [T-3014](upkeep.md) | P2 | S | M5 | chore | open | podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309) |
 | [T-3015](transport.md) | P2 | M | M1 | feature | open | `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1) |

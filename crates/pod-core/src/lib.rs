@@ -25,6 +25,8 @@
 //!   to decide, before its own;
 //! * [`profile`]: the [`Profile`] of a link that the user selects, from
 //!   which each timeout of a link and of a session comes;
+//! * [`provision`]: a guard that removes the resources of a provision on
+//!   an error, a drop or a signal, until its commit;
 //! * [`abort`], [`metered`], [`quota`], [`pick`], [`backoff`], [`clock`], [`text`],
 //!   [`names`], [`sockopt`]: the small helpers.
 //!
@@ -58,6 +60,7 @@ pub mod prefixed;
 pub mod proc_stat;
 pub mod process;
 pub mod profile;
+pub mod provision;
 pub mod quota;
 pub mod sockopt;
 pub mod text;

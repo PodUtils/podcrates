@@ -1,5 +1,6 @@
 //! The traits with loopback implementations: a dialer that connects with
 //! TCP, and a resolver with two sources.
+#![cfg(feature = "async")]
 
 use std::net::SocketAddr;
 use std::sync::Mutex;

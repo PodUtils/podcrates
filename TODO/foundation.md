@@ -5555,7 +5555,7 @@ of `check_named` in `pod-relay` `pair.rs`, and the test
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5590,6 +5590,22 @@ The ask: a "strict human memory parser (whole-MiB validation, rejecting
 ```sh
 cargo test -p pod-core --all-features number
 ```
+
+## Done
+
+2026-12-08, commit 78d5cf96e. `pod_core::number::Kind::Grained(granule)`
+takes a size with a fraction (`0.5G` is 512 MiB) and refuses a size that
+is not whole in the granule with `Edge::Grain` (`1.9M`, `1.3K`); the line
+names the granule (`the size is not a whole number of 1 MiB`).
+`Kind::Span` takes digits and one unit of `s`, `m`, `h` or `d` in seconds,
+and refuses no unit, a fraction and an overflow; `show` writes a span in
+its largest whole unit (`30m`). The constants `SIZE_FRACTION` and `SPAN`
+give the text of each rule. Tests:
+`crates/pod-core/src/number/tests.rs::a_size_with_a_fraction_is_whole_in_its_granule`,
+`crates/pod-core/src/number/tests.rs::a_span_takes_one_unit_and_gives_seconds`,
+and the two new rules of the table of
+`crates/pod-core/src/number/tests.rs::each_rule_refuses_each_value_outside_with_one_line`.
+podvm `box` and podinit `box` take them at the next tag (call C1663).
 
 # T-3011: `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309)
 
@@ -5642,7 +5658,7 @@ cargo test -p pod-core --all-features url
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5681,6 +5697,25 @@ after a signal.
 ```sh
 cargo test -p pod-core --all-features provision
 ```
+
+## Done
+
+2026-12-08, commit 84699301f. `pod_core::provision::Provision`: `start` arms
+the guard, `make` makes a resource and records its undo step under the
+guard, `commit` keeps the resources, and an error, a drop, a panic or a
+signal of `SIGNALS` (`SIGINT`, `SIGTERM`, `SIGHUP`) runs the steps once,
+the last first. On a signal, the thread of the module runs the steps of
+each live provision, then the process ends with the status of the signal
+(call C1722: the list and the handler are not shared with
+`pod-supervise`). Tests:
+`crates/pod-core/src/provision/tests.rs::a_signal_during_a_provision_removes_each_resource_and_no_state_is_written`
+(a child process for each signal of the list; it fails with no handler),
+`crates/pod-core/src/provision/tests.rs::a_signal_after_the_commit_keeps_each_resource_and_the_state`,
+`crates/pod-core/src/provision/tests.rs::an_error_and_a_drop_remove_each_resource_the_last_first`,
+`crates/pod-core/src/provision/tests.rs::a_step_that_panics_does_not_stop_the_others_and_a_panic_runs_the_steps`.
+Also: `crates/pod-core/tests/traits.rs` builds only with the feature
+`async`, so `cargo test -p pod-core --no-default-features` builds. podvm
+`box` and podinit `box` take the guard at the next tag (call C1663).
 # T-3072: `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6)
 
 **Source:** PodUtils/podos#6 (COORD-005 of podos, the note of 2026-12-05; author COLLABORATOR).
