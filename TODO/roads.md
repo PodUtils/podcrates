@@ -6160,6 +6160,15 @@ Each of them holds a session's writer (`Outbox`) in podssh: the port takes
 it as a parameter of the caller's `Sockets`, as `pairs` does. The I/O of
 the list goes to T-3368 and T-3369 (call C1774).
 
+2026-12-08, the daemon's part (T-3369, call C1791): the halt, the spares
+and the sessions of a pair's state (`forget`, `in_flight`, the grace of a
+frame in flight) are in `pod_relay_serve::ssh::reverse` (`link`, `halt`,
+`spares`), as they hold the daemon's writers; the parse of a halt's words,
+its status and its frames are there too. Left in this entry: the same for
+a Worker, in `pod_relay_core::ssh`, when the Worker's reverse road
+(T-3112) needs them; `spec_doc.rs` and `spec_doc_roads.rs`; the server
+half of `http_road/sessions.rs`.
+
 
 # T-3368: `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3)
 
@@ -6251,7 +6260,7 @@ go through a proxy or read `/trace` and `/relays.json`).
 **Milestone:** M4
 **Priority:** P1
 **Effort:** L
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -6291,6 +6300,42 @@ cargo test -p pod-relay-serve --all-features reverse
 ## Start condition
 
 T-3367 and T-3368 are done.
+
+## Correction
+
+2026-12-08, the first part (commits on the branch `w-ssh4`; calls C1791 to
+C1794). Done, from podssh at `3d268a64` (with `f97f1eb3`: a node's `close
+{id}` comes back to it; `f0a968fb`: the `413` of a body of `/v1/pair` past
+1 KiB): the reverse road (`ssh::reverse`: `/v1/pair` with `?once=1`,
+`/v1/node/`, `/v1/connect/` with the tokens of one leg, `/v1/status/`,
+`/v1/stop/`, `/v1/renew/`, `/v1/rotate/`, `/v1/halt/`, `/v1/resume/`; the
+writer of each socket with the bound of 1 MiB and a fair line for each
+session, the lost node of 30 to 40 s of silence, the dialect's `426`, the
+spares, the frame in flight, the planned stop `Pairs::restart`), over
+`pod_relay_core::ssh::pairs` with the daemon's sockets (`reverse::link`),
+and the mailbox (`ssh::mailbox`) over `pod_relay_core::ssh::mailbox`. The
+`409` of a second node says the age of the socket that holds the name
+(T-3018, the server's half of its age). `/health` says `roads.reverse`,
+`roads.mailbox` and `reverse.enabled` (T-3016, the server's half). The
+unit tests of each file, and podssh's `relay_serve_reverse.rs`,
+`relay_serve_reverse_cap.rs`, `relay_serve_halt.rs`,
+`relay_serve_lost.rs`, `relay_serve_spares.rs` and `pair_code.rs` (at the
+road's mailbox) against the daemon, with `pod-relay`'s own node and
+operator.
+
+Left in this entry: the leg of a member (`leg.rs`,
+`reverse/member_leg.rs`; it needs the mint for keys of T-3368), the
+carrier (`reverse/carrier.rs`) and its tests (`reverse_carrier.rs`, the
+fair line of `relay_serve_reverse.rs` on a carrier's pipes), the
+published names (`reverse/publish.rs`, `relay_serve_publish.rs`), the
+meeting point of iroh (`meet.rs`, `meet_iroh.rs`, `meet_iroh_urls.rs`,
+`relay_meet*.rs`), the DERP hub (`derp.rs`, `derp_hub.rs`), `quic.rs`,
+`qad.rs`, `stun.rs`, `sshd.rs`, `reverse_restart.rs` and
+`session_relay_resume.rs` (they need the resumable layer of T-3368), the
+test of the mint for keys of `relay_serve_reverse.rs` (its share of the
+table), `relay_serve_once.rs` and `relay_serve_usage.rs`, and a file of
+the pairs (podssh's `--pairs FILE`, `Pairs::open` with a keep; the flag is
+T-3370's).
 
 # T-3370: `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5)
 
