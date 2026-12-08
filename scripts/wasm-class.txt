@@ -1,0 +1,13 @@
+# The crates of the Worker class: each one builds for
+# wasm32-unknown-unknown into a module with no import, under its budget
+# (call C1684; docs/design.md, section 7). scripts/check-wasm.sh reads this
+# list. One line for each crate:
+#
+#   NAME BUDGET [MODULE...]
+#
+# BUDGET is the most bytes of the module of examples/wasm-probe with the
+# feature NAME alone. MODULE admits the imports of one module of a backend
+# that the crate enables for wasm32 alone (scripts/check-wasm.py --allow).
+# A new crate adds its line here, and its feature and its function
+# probe_NAME (each - a _) in examples/wasm-probe.
+pod-relay-core 65536

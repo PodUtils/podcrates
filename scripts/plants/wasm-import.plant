@@ -1,0 +1,8 @@
+# The module of a crate of the Worker class imports a function of the host:
+# the import check must refuse it (call C1684).
+ENTRY=T-3101
+GROUP=static
+EXPECT='imports func host\.host_now_ms'
+RUN='rustup target add wasm32-unknown-unknown wasm32-wasip1 > /dev/null 2>&1; sh scripts/check-wasm.sh --plant-import'
+LIMIT=900
+SWITCH=1

@@ -1,0 +1,27 @@
+[package]
+name = "wasm-probe"
+description = "A module of wasm32-unknown-unknown for each crate of the Worker class, so that CI can check its imports, its size and one run of its code (docs/design.md, section 7)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+# A cdylib makes a module from an rlib. It is the smallest form: an rlib
+# has no import section, and a cdylib of the crate itself exports nothing,
+# so the linker removes its code and the check sees an empty module. One
+# feature for each crate of scripts/wasm-class.txt gives one module for
+# each crate, so that each crate has its own size budget.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pod-relay-core = { workspace = true, optional = true }
+
+[features]
+pod-relay-core = ["dep:pod-relay-core"]
+# The plants of scripts/check-wasm.sh: an import of the host, and a read of
+# the clock, which has no source on wasm32-unknown-unknown.
+plant-import = []
+plant-clock = []

@@ -1,0 +1,9 @@
+# The module of a crate of the Worker class reads the system clock, which
+# has no source on wasm32-unknown-unknown: the run under wasmtime must trap
+# (call C1684).
+ENTRY=T-3101
+GROUP=static
+EXPECT='probe_pod_relay_core trapped under wasmtime'
+RUN='rustup target add wasm32-unknown-unknown wasm32-wasip1 > /dev/null 2>&1; sh scripts/check-wasm.sh --plant-clock'
+LIMIT=900
+SWITCH=1
