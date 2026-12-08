@@ -12,7 +12,7 @@ use tokio::net::TcpStream;
 
 use crate::budget::{Held, OVER_CODE, OVER_REASON, Ticket};
 use crate::route::{self, Road};
-use crate::{Daemon, HANDSHAKE, HEAD, event, health};
+use crate::{Daemon, HANDSHAKE, HEAD, event, health, ssh};
 
 /// The words of `404` for a path of a road that is off.
 const OFF: &str = "this middleware does not serve this road";
@@ -20,13 +20,16 @@ const OFF: &str = "this middleware does not serve this road";
 const UNKNOWN: &str = "no road of this middleware has this path";
 
 pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
+    let from = tcp.peer_addr().ok().map(|at| at.ip().to_canonical());
     let Ok(Ok(tls)) = tokio::time::timeout(HANDSHAKE, daemon.acceptor.accept(tcp)).await else { return };
+    let sni = tls.get_ref().1.server_name().map(str::to_string);
     let mut stream = Held::new(tls, ticket);
     // A connection of the challenge of TLS-ALPN-01 ends here, with no
     // request.
-    let Ok(Ok((head, pending))) = tokio::time::timeout(HEAD, read_request(&mut stream, Vec::new())).await else {
+    let Ok(Ok((mut head, pending))) = tokio::time::timeout(HEAD, read_request(&mut stream, Vec::new())).await else {
         return;
     };
+    ssh::request::origin_form(&mut head);
     match route::road(&head.target) {
         Road::Health => answer(stream, &health::answer(&daemon.health())).await,
         Road::Derp => {
@@ -44,6 +47,13 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
             if let Outcome::Failed(why) = relay.serve(stream, &head, pending).await {
                 daemon.events.event(Event::info(event::IROH, why));
             }
+        }
+        Road::Ssh => {
+            let Some(ssh) = daemon.roads.ssh.clone() else { return answer(stream, &refusal(404, OFF, &[])).await };
+            if pod_ws::server::asks_upgrade(&head) && daemon.budget.over_ceiling() {
+                return over(&daemon, stream, &head).await;
+            }
+            ssh::request::serve(stream, head, pending, ssh, sni, from).await;
         }
         Road::IrohPing if daemon.roads.iroh.is_some() => answer(stream, &ping()).await,
         Road::IrohPing => answer(stream, &refusal(404, OFF, &[])).await,

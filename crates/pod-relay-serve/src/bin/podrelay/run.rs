@@ -9,11 +9,13 @@ use pod_derp::server::feed::{ASK_WAIT, Answer, MOST, STALE};
 use pod_derp::server::feed_task::{FeedTask, Fetch};
 use pod_derp::server::{Admission, DerpServer, Feed};
 use pod_iroh::serve::{Gate, Relay};
+use pod_relay_core::ssh::ranges::Range;
+use pod_relay_serve::ssh::{Mint, Ssh};
 use pod_relay_serve::{Budget, Daemon, Limits, Roads, udp};
 use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
 use tokio::net::TcpListener;
 
-use super::args::{self, DERP_TOKEN, Flags, IROH_SECRET, TLS_KEY};
+use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
 
 fn config(why: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Config, why.into())
@@ -126,10 +128,27 @@ fn roads(
 ) -> Result<Roads, Failure> {
     let mut roads = Roads::default();
     let iroh = args::secret_path(&flags.iroh_secret, IROH_SECRET);
-    if let Some(file) = &iroh {
-        roads.iroh = Some(Relay::new(Gate::tokens(args::read_secrets(file).map_err(config)?)));
+    let iroh_secrets = match &iroh {
+        Some(file) => args::read_secrets(file).map_err(config)?,
+        None => Vec::new(),
+    };
+    if !iroh_secrets.is_empty() {
+        roads.iroh = Some(Relay::new(Gate::tokens(iroh_secrets.clone())));
     } else if flags.iroh_open {
         roads.iroh = Some(Relay::new(Gate::anyone()));
+    }
+    if let Some(file) = args::secret_path(&flags.forward_secret, FORWARD_SECRET) {
+        let forward = args::read_secrets(&file).map_err(config)?;
+        let mut ssh =
+            Ssh::new(forward, events.clone()).ok_or_else(|| unavailable("this host gives no random bytes"))?;
+        // A mint at a name of the iroh relay gives its scope.
+        ssh.iroh = iroh_secrets;
+        ssh.mint = if flags.no_mint { Mint::Nobody } else { Mint::Anyone };
+        ssh.policy.private = flags.allow_private;
+        for word in &flags.routes {
+            ssh.policy.ranges.push(Range::strict(word).map_err(|why| config(format!("--route {word}: {why}")))?);
+        }
+        roads.ssh = Some(Arc::new(ssh));
     }
     let admission = if let Some(file) = &flags.derp_keys {
         Some(Admission::File(file.clone()))

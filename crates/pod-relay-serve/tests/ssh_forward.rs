@@ -1,0 +1,220 @@
+//! The forward road of the ssh contract, on raw clients of the contract, as
+//! podssh's tests of its role run it (`relay_serve_contract.rs`,
+//! `relay_serve_routes.rs`, `relay_serve_limits.rs`, `relay_serve_ipv6.rs`):
+//! a bad target by its form is `400` before any resolver; a name that does
+//! not resolve gets the one `403` of a refused name, and the line keeps the
+//! cause; a private target that a range holds is dialed; the idle cut and
+//! the byte cap close with the contract's words; the target's answer after
+//! the client's Close reaches the client; a frame past 262144 bytes gets
+//! `1009`; an IPv6 target with no route out gets `502` before the upgrade.
+
+mod ssh_harness;
+
+use std::time::Duration;
+
+use pod_relay_core::ssh::ranges::Range;
+use pod_relay_serve::ssh::{Ipv6Out, Limits};
+use pod_ws::frame::OPCODE_BINARY;
+use ssh_harness::{Role, greeting, next, refusal, token, until_close};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::time::Instant;
+
+const LINE: &str = "SSH-2.0-OpenSSH_9.6\r\n";
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_target_carries_its_bytes_both_ways_and_its_end() {
+    let target = greeting(LINE).await;
+    let role = Role::private().await;
+    let session = role.socket(&format!("/connect/127.0.0.1/{target}"), &token()).await.expect("a forward session");
+    assert_eq!(next(&session).await, Some((OPCODE_BINARY, LINE.as_bytes().to_vec())));
+    role.until_said("upgrade client=127.0.0.1").await;
+    session.send_close(1000, "").await.unwrap();
+    role.until_said("close 1000").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_bad_target_by_its_form_is_400_before_any_resolver() {
+    let role = Role::start(|_| {}).await;
+    let table = [
+        ("/connect/10.255.255.1/22", "private, loopback and link-local addresses are refused"),
+        ("/connect/127.0.0.1/22", "private, loopback and link-local addresses are refused"),
+        ("/connect/140.82.112.3/25", "port 25 is blocked"),
+        ("/connect/db.internal/22", "db.internal is an internal-only name and is refused"),
+        ("/connect/localhost/22", "localhost is an internal-only name and is refused"),
+    ];
+    for (path, words) in table {
+        let (status, body) = refusal(role.socket(path, &token()).await);
+        assert_eq!(status, 400, "{path}: {body}");
+        assert!(body.contains(words), "{path}: {body}");
+    }
+    // Digits and dots that are no IPv4 address of four parts, and `0x`.
+    for path in ["/connect/127.1/22", "/connect/2130706433/22", "/connect/0x7f.0.0.1/22", "/connect/h/0"] {
+        let (status, body) = refusal(role.socket(path, &token()).await);
+        assert_eq!(status, 400, "{path}: {body}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_name_that_does_not_resolve_gets_the_one_answer_and_the_line_keeps_why() {
+    let role = Role::start(|_| {}).await;
+    let (status, body) = refusal(role.socket("/connect/no-such-name.invalid/22", &token()).await);
+    assert_eq!(status, 403, "{body}");
+    assert!(
+        body.contains("no-such-name.invalid:22 not in the ALLOW list: this relay dials no address of it"),
+        "{body}"
+    );
+    assert!(!body.contains("resolve"), "the client does not learn why: {body}");
+    role.until_said("refused 403 forward: no-such-name.invalid:22 not in the ALLOW list").await;
+    assert!(role.said("does not resolve on the relay's host"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_private_target_in_a_range_is_dialed_and_one_outside_gets_the_words_of_before() {
+    let target = greeting(LINE).await;
+    let ranged = Role::start(|ssh| ssh.policy.ranges = vec![Range::strict("127.0.0.1").unwrap()]).await;
+    let inside = ranged.socket(&format!("/connect/127.0.0.1/{target}"), &token()).await.expect("inside a range");
+    assert_eq!(next(&inside).await, Some((OPCODE_BINARY, LINE.as_bytes().to_vec())));
+    let plain = Role::start(|_| {}).await;
+    for host in ["127.0.0.2", "10.255.255.1"] {
+        let path = format!("/connect/{host}/{target}");
+        let (status, body) = refusal(ranged.socket(&path, &token()).await);
+        assert_eq!((status, body), refusal(plain.socket(&path, &token()).await), "{host}");
+    }
+    let (status, body) = refusal(ranged.socket("/connect/127.0.0.1/25", &token()).await);
+    assert_eq!(status, 400, "port 25 stays refused inside a range: {body}");
+    // A name whose each address a range holds.
+    let named = Role::start(|ssh| {
+        ssh.policy.ranges = vec![Range::strict("127.0.0.0/8").unwrap(), Range::strict("::1").unwrap()]
+    })
+    .await;
+    let session = named.socket(&format!("/connect/localhost/{target}"), &token()).await.expect("localhost");
+    assert_eq!(next(&session).await, Some((OPCODE_BINARY, LINE.as_bytes().to_vec())));
+}
+
+/// A target that holds its one client, sends `bytes` at once, then says
+/// nothing; it reads and drops what comes.
+async fn holding(bytes: usize) -> u16 {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let Ok((mut tcp, _)) = listener.accept().await else { return };
+        let _ = tcp.write_all(&vec![7u8; bytes]).await;
+        let mut sink = [0u8; 4096];
+        while matches!(tcp.read(&mut sink).await, Ok(n) if n > 0) {}
+    });
+    port
+}
+
+async fn limited(port: u16, limits: Limits) -> (Role, pod_ws::RelaySession<tokio::net::TcpStream>) {
+    let role = Role::start(move |ssh| {
+        ssh.policy.private = true;
+        ssh.limits = limits;
+    })
+    .await;
+    let session = role.socket(&format!("/connect/127.0.0.1/{port}"), &token()).await.expect("a forward session");
+    (role, session)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_idle_cut_closes_a_silent_session_with_1001() {
+    let port = holding(0).await;
+    let limits = Limits { idle: Duration::from_secs(2), keepalive: Duration::from_millis(500), ..Limits::default() };
+    let (_role, client) = limited(port, limits).await;
+    let opened = Instant::now();
+    let (_, close) = until_close(&client, Duration::from_secs(15)).await;
+    assert_eq!(close, (Some(1001), "idle timeout".to_string()));
+    assert!(opened.elapsed() >= Duration::from_millis(1800), "closed before the idle cut: {:?}", opened.elapsed());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_byte_cap_ends_a_session_that_carries_more_with_1009() {
+    let port = holding(8 << 20).await;
+    let (_role, client) = limited(port, Limits { bytes: 1 << 20, ..Limits::default() }).await;
+    let (got, close) = until_close(&client, Duration::from_secs(15)).await;
+    assert_eq!(close, (Some(1009), "session byte cap".to_string()));
+    assert_eq!(got.len(), 1 << 20, "the cap's bytes and not one more");
+}
+
+/// A target that reads its client's input to its end, then answers `delay`
+/// later with the count; with `closes` it then closes, else it holds.
+async fn late(delay: Duration, closes: bool) -> u16 {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let Ok((mut tcp, _)) = listener.accept().await else { return };
+        let mut input = Vec::new();
+        let _ = tcp.read_to_end(&mut input).await;
+        tokio::time::sleep(delay).await;
+        let _ = tcp.write_all(format!("took {} bytes", input.len()).as_bytes()).await;
+        if closes {
+            let _ = tcp.shutdown().await;
+        } else {
+            tokio::time::sleep(ssh_harness::LIMIT).await;
+        }
+    });
+    port
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_targets_answer_after_the_clients_close_reaches_the_client() {
+    let port = late(Duration::from_millis(500), true).await;
+    let (_role, client) = limited(port, Limits::default()).await;
+    client.send_binary(b"the question").await.unwrap();
+    client.send_close(1000, "").await.unwrap();
+    let (answer, close) = until_close(&client, Duration::from_secs(15)).await;
+    assert_eq!(String::from_utf8_lossy(&answer), "took 12 bytes");
+    assert_eq!(close, (Some(1000), "target closed".to_string()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_silent_target_after_the_clients_close_ends_the_session_in_the_contracts_words() {
+    let port = late(Duration::from_millis(600), false).await;
+    let (_role, client) = limited(port, Limits { half_closed: Duration::from_secs(1), ..Limits::default() }).await;
+    client.send_binary(b"ask").await.unwrap();
+    client.send_close(1000, "").await.unwrap();
+    let sent = Instant::now();
+    let (answer, close) = until_close(&client, Duration::from_secs(15)).await;
+    assert_eq!(String::from_utf8_lossy(&answer), "took 3 bytes");
+    assert_eq!(close, (Some(1000), "client half-closed, target idle for 1s".to_string()));
+    assert!(sent.elapsed() >= Duration::from_millis(1500), "silent since its last byte: {:?}", sent.elapsed());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_frame_past_262144_bytes_gets_1009_and_a_text_frame_1003() {
+    let target = greeting(LINE).await;
+    let role = Role::private().await;
+    let path = format!("/connect/127.0.0.1/{target}");
+    let big = role.socket(&path, &token()).await.expect("a forward session");
+    big.send_binary(&vec![1u8; 262_145]).await.unwrap();
+    let (_, close) = until_close(&big, Duration::from_secs(15)).await;
+    assert_eq!(close, (Some(1009), "frame larger than 262144 bytes".to_string()));
+    let text = role.socket(&path, &token()).await.expect("a forward session");
+    text.send_text("hello").await.unwrap();
+    let (_, close) = until_close(&text, Duration::from_secs(15)).await;
+    assert_eq!(close, (Some(1003), "text frames are not accepted".to_string()));
+    // `?dial=lazy` reads the first frame before the dial: the same 1009.
+    let lazy = role.socket(&format!("{path}?dial=lazy"), &token()).await.expect("a lazy session");
+    lazy.send_binary(&vec![1u8; 262_145]).await.unwrap();
+    assert_eq!(until_close(&lazy, Duration::from_secs(15)).await.1.0, Some(1009));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_a_route_out_an_ipv6_target_gets_the_502_before_the_upgrade() {
+    let ipv4 = greeting("SSH-2.0-over-ipv4\r\n").await;
+    let role = Role::start(|ssh| {
+        ssh.policy.private = true;
+        ssh.ipv6 = Ipv6Out::none();
+    })
+    .await;
+    for path in ["/connect/2001:db8::7/22?dial=lazy", "/connect/2001:db8::7/22", "/connect/[2001:db8::7]/22?family=6"] {
+        let (status, body) = refusal(role.socket(path, &token()).await);
+        assert_eq!(status, 502, "{path}: {body}");
+        assert!(body.contains("no IPv6 route out") && body.contains("[2001:db8::7]:22"), "{path}: {body}");
+    }
+    // An IPv4 address with `?family=6`: 502, also with no upgrade asked.
+    let (status, body) = role.http("GET", "/connect/192.0.2.1/22?family=6", Some(&token())).await;
+    assert_eq!(status, 502, "{body}");
+    assert!(!role.said("upgrade"), "an upgrade with no route: {:?}", role.events.lock().unwrap());
+    let v4 = role.socket(&format!("/connect/127.0.0.1/{ipv4}"), &token()).await.expect("an IPv4 target");
+    assert_eq!(next(&v4).await, Some((OPCODE_BINARY, b"SSH-2.0-over-ipv4\r\n".to_vec())));
+}

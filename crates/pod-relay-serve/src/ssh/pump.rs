@@ -1,0 +1,248 @@
+//! The bytes of a forward session both ways, with the contract's limits and
+//! close codes. Each write waits for the reader on the other side, so no
+//! queue grows without a bound: a slow client slows the target's reads, as
+//! TCP would. The client's Close shuts the target's writing side, and the
+//! target's bytes still go to the client until it closes or is silent for
+//! the half-close idle. Each session counts its payload each way for its
+//! token's key, which its end charges.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use pod_relay_core::ssh::asked::{half_closed, oversize};
+use pod_relay_core::ssh::said::Of;
+use pod_relay_core::ssh::usage::Meter;
+use pod_ws::frame;
+use pod_ws::session::RelaySession;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::time::Instant;
+
+use super::{Limits, Ssh};
+
+/// How often the limits are looked at.
+const TICK: Duration = Duration::from_millis(500);
+/// The wait for the client's Close after the road's own.
+const CLOSE_WAIT: Duration = Duration::from_secs(2);
+/// One read of the target: one TLS record, so that a slow link does not
+/// wait for a large buffer.
+const READ: usize = 16 * 1024;
+
+/// How a session ended, and the Close that says so.
+enum End {
+    /// The client's Close: the target's writing side is shut.
+    Client,
+    /// Nothing more can be said to the client.
+    Gone,
+    Close(u16, String),
+}
+
+/// Bytes both ways between the client and the target's two halves until one
+/// side ends or a limit is met. `early` holds the target's bytes that came
+/// before the upgrade; `meter`, the payload of each way for its key,
+/// charged at the end; `of`, the client and the target that its lines name.
+pub(super) async fn pump<S, R, W>(
+    session: Arc<RelaySession<S>>,
+    (mut from_target, mut to_target): (R, W),
+    early: Vec<u8>,
+    ssh: Arc<Ssh>,
+    meter: Meter,
+    of: Of,
+) where
+    S: AsyncRead + AsyncWrite + Send + 'static,
+    R: AsyncRead + Unpin + Send,
+    W: AsyncWrite + Unpin + Send,
+{
+    let started = Instant::now();
+    let moved = Arc::new(AtomicU64::new(0));
+    // A session from here: a refusal, or a target out of reach, is none.
+    meter.start();
+    let meter = Arc::new(meter);
+    // The time of the last payload, in ms after the start: keepalives and
+    // pings do not count, as on the default relay.
+    let heard = Arc::new(AtomicU64::new(0));
+    let limits: Limits = ssh.limits.clone();
+    let cap = limits.bytes;
+    let stamp = |heard: &AtomicU64| heard.store(started.elapsed().as_millis() as u64, Ordering::SeqCst);
+
+    let up = {
+        let (session, moved, heard, meter, of, ssh) =
+            (session.clone(), moved.clone(), heard.clone(), meter.clone(), &of, &ssh);
+        async move {
+            loop {
+                let Ok(f) = session.read_frame().await else { return End::Gone };
+                match f.opcode {
+                    frame::OPCODE_BINARY | frame::OPCODE_CONTINUATION => {
+                        if f.payload.is_empty() {
+                            continue;
+                        }
+                        if f.payload.len() > frame::FORWARD_MAX_FRAME {
+                            return End::Close(1009, oversize());
+                        }
+                        let take = charge(&moved, f.payload.len(), cap);
+                        if let Err(e) = to_target.write_all(&f.payload[..take]).await {
+                            return End::Close(1011, format!("write failed: {e}"));
+                        }
+                        meter.up(take);
+                        stamp(&heard);
+                        if take < f.payload.len() {
+                            return End::Close(1009, "session byte cap".into());
+                        }
+                    }
+                    frame::OPCODE_CLOSE => {
+                        ssh.event_of(of, &format!("close {}", close_code(&f.payload)));
+                        let _ = to_target.shutdown().await;
+                        return End::Client;
+                    }
+                    _ => return End::Close(1003, "text frames are not accepted".into()),
+                }
+            }
+        }
+    };
+    let down = {
+        let (session, moved, heard, meter) = (session.clone(), moved.clone(), heard.clone(), meter.clone());
+        async move {
+            if !early.is_empty() {
+                let take = charge(&moved, early.len(), cap);
+                if session.send_binary(&early[..take]).await.is_err() {
+                    return End::Gone;
+                }
+                meter.down(take);
+                stamp(&heard);
+                if take < early.len() {
+                    return End::Close(1009, "session byte cap".into());
+                }
+            }
+            let mut buf = vec![0u8; READ];
+            loop {
+                let n = match from_target.read(&mut buf).await {
+                    Ok(0) => return End::Close(1000, "target closed".into()),
+                    Ok(n) => n,
+                    Err(e) => return End::Close(1011, format!("target read failed: {e}")),
+                };
+                let take = charge(&moved, n, cap);
+                if session.send_binary(&buf[..take]).await.is_err() {
+                    return End::Gone;
+                }
+                meter.down(take);
+                stamp(&heard);
+                if take < n {
+                    return End::Close(1009, "session byte cap".into());
+                }
+            }
+        }
+    };
+    let limit = {
+        let (session, moved, heard, limits) = (session.clone(), moved.clone(), heard.clone(), limits.clone());
+        async move {
+            let mut kept = Instant::now();
+            loop {
+                tokio::time::sleep(TICK).await;
+                let idle = started.elapsed().saturating_sub(Duration::from_millis(heard.load(Ordering::SeqCst)));
+                if idle >= limits.idle {
+                    return End::Close(1001, "idle timeout".into());
+                }
+                if started.elapsed() >= limits.session {
+                    return End::Close(1001, "session time cap".into());
+                }
+                if moved.load(Ordering::SeqCst) >= limits.bytes {
+                    return End::Close(1009, "session byte cap".into());
+                }
+                if kept.elapsed() >= limits.keepalive {
+                    // An empty binary frame, which the client skips.
+                    let _ = session.send_binary(&[]).await;
+                    kept = Instant::now();
+                }
+            }
+        }
+    };
+    // The way down and the limits outlive the client's Close.
+    tokio::pin!(down, limit);
+    let end = tokio::select! {
+        end = up => end,
+        end = &mut down => end,
+        end = &mut limit => end,
+    };
+    let end = match end {
+        // The target's writing side is shut; its answer still comes.
+        End::Client => {
+            let quiet = until_quiet(started, started.elapsed(), &heard, limits.half_closed);
+            tokio::select! {
+                end = &mut down => end,
+                end = &mut limit => end,
+                end = quiet => end,
+            }
+        }
+        end => end,
+    };
+    let words = match &end {
+        End::Client => "end client".to_string(),
+        End::Gone => "end gone: the client went with no Close".to_string(),
+        End::Close(code, why) => format!("end close {code} {why}"),
+    };
+    ssh.event_of(&of, &words);
+    if let End::Close(code, why) = end
+        && session.send_close(code, &why).await.is_ok()
+    {
+        closing(&session).await;
+    }
+    // The session's one charge, at its end; a drop of this task charges it
+    // too, as the meter's last holder goes.
+    meter.settle();
+}
+
+/// The closing handshake after the road's Close: what the client still
+/// sends is read until it lets the connection go, within [`CLOSE_WAIT`]. A
+/// socket closed with bytes unread resets the connection, and a reset can
+/// take the Close with it.
+async fn closing<S: AsyncRead + AsyncWrite + Send + 'static>(session: &RelaySession<S>) {
+    let read = async { while session.read_frame().await.is_ok() {} };
+    let _ = tokio::time::timeout(CLOSE_WAIT, read).await;
+}
+
+/// The bytes of `n` that the session's cap still takes, charged at once:
+/// each pump stops at the cap itself, as the tick of the limits would let a
+/// fast target carry any amount past it.
+fn charge(moved: &AtomicU64, n: usize, cap: u64) -> usize {
+    let mut now = moved.load(Ordering::SeqCst);
+    loop {
+        let take = (n as u64).min(cap.saturating_sub(now));
+        match moved.compare_exchange(now, now + take, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return take as usize,
+            Err(seen) => now = seen,
+        }
+    }
+}
+
+/// Until the target was silent for `idle` since its last byte, or since the
+/// client's Close at `closed_at`, each counted from `started`.
+async fn until_quiet(started: Instant, closed_at: Duration, heard: &AtomicU64, idle: Duration) -> End {
+    loop {
+        // After the Close, only the target's bytes move `heard`.
+        let last = Duration::from_millis(heard.load(Ordering::SeqCst)).max(closed_at);
+        let due = started + last + idle;
+        if Instant::now() >= due {
+            return End::Close(1000, half_closed(idle));
+        }
+        tokio::time::sleep_until(due).await;
+    }
+}
+
+/// The code of a Close's payload, 1005 for none.
+fn close_code(payload: &[u8]) -> u16 {
+    if payload.len() >= 2 { u16::from_be_bytes([payload[0], payload[1]]) } else { 1005 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_cap_takes_what_is_left_and_no_more() {
+        let moved = AtomicU64::new(0);
+        assert_eq!(charge(&moved, 600, 1000), 600);
+        assert_eq!(charge(&moved, 600, 1000), 400);
+        assert_eq!(charge(&moved, 1, 1000), 0);
+        assert_eq!((close_code(&[0x03, 0xe8, b'x']), close_code(&[])), (1000, 1005));
+    }
+}

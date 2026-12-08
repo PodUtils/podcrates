@@ -32,13 +32,17 @@ fn facts() -> pod_manual::Facts {
             var(&["PODRELAY_TLS_KEY_FILE"], "The file of the TLS key, when --key is not given."),
             var(&["PODRELAY_IROH_SECRET_FILE"], "The file of the iroh secrets, when --iroh-secret is not given."),
             var(
+                &["PODRELAY_FORWARD_SECRET_FILE"],
+                "The file of the secrets of the forward road, when --forward-secret is not given.",
+            ),
+            var(
                 &["PODRELAY_DERP_KEYS_TOKEN_FILE"],
                 "The file of the bearer of the DERP keys, when --derp-keys-token is not given.",
             ),
             var(
                 &["CREDENTIALS_DIRECTORY"],
                 "The credentials of systemd. With no flag and no variable for a secret, podrelay reads the file of \
-                 its name there: tls-key, iroh-secret or derp-keys-token.",
+                 its name there: tls-key, iroh-secret, forward-secret or derp-keys-token.",
             ),
         ],
     };
@@ -47,13 +51,13 @@ fn facts() -> pod_manual::Facts {
 }
 
 const DESCRIPTION: &[&str] = &[
-    "podrelay is the daemon of a middleware of the relays of PodUtils. One process serves the DERP relay and the iroh relay for each DNS name of the host.",
+    "podrelay is the daemon of a middleware of the relays of PodUtils. One process serves the DERP relay, the iroh relay and the forward road of the ssh relay for each DNS name of the host.",
     "The TLS listener (port 443) has one certificate of the names. It sends each request to a road by its path.",
     "The DERP road has /derp and the probes of DERP. The iroh road has /relay and /ping. /health gives the health of the host and its roads.",
-    "A path of the ssh contract gets 501: this daemon does not serve the ssh contract yet.",
+    "The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint. --forward-secret turns it on. A token comes in the X-Relay-Token header, in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public targets alone, port 25 never; --allow-private and --route add other targets. Another path of the ssh contract gets 501: this daemon does not serve it yet.",
     "The plain listener (port 80) answers /generate_204 and sends each other request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP 7842) answer each source at a bound rate.",
     "A connection past --max-connections is closed at its accept. Over --memory-ceiling, each new session is refused with the close code 1013, and /health says ok: false.",
-    "Each secret is in a file: the iroh secrets, the bearer of the DERP keys and the TLS key. podrelay print-unit writes a unit of systemd that gives each file as a credential.",
+    "Each secret is in a file: the iroh secrets, the forward secrets, the bearer of the DERP keys and the TLS key. podrelay print-unit writes a unit of systemd that gives each file as a credential.",
 ];
 
 fn s(t: &str) -> String {

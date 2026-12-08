@@ -1,0 +1,170 @@
+//! `GET /connect/<host>/<port>`: the token, the target and its policy, the
+//! dial before the upgrade, then binary frames both ways with the
+//! contract's limits and close codes ([`super::pump`]). The token, the
+//! target, its policy and its route come before the `426` of a GET with no
+//! upgrade, as the default relay checks them; a bad target by its form is a
+//! `400` before any resolver. A client frame past `max_frame_bytes` gets the
+//! contract's Close, `1009 frame larger than 262144 bytes`.
+
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+
+use pod_proxy::http::request::{Request, refusal};
+use pod_relay_core::ssh::asked::{asked, oversize};
+use pod_relay_core::ssh::policy::shown;
+use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
+use pod_ws::frame;
+use pod_ws::server;
+use pod_ws::session::RelaySession;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::net::TcpStream;
+
+use super::dial::{cannot_reach, dial, plan};
+use super::pump::pump;
+use super::request::answer;
+use super::{Ssh, dial as dials};
+
+/// The largest client frame that the session reads, so that one past the
+/// contract's `max_frame_bytes` gets the contract's Close, where the reader
+/// of `pod-ws` closes with `1002`: four times the contract's frame.
+const OVERSIZE_READ: usize = 4 * frame::FORWARD_MAX_FRAME;
+/// One read of `?precheck`.
+const PRECHECK_READ: usize = 16 * 1024;
+
+/// Serve one `/connect/` request on `stream`, `pending` the bytes that came
+/// after its head, of a client at `from`, whom its lines name.
+pub async fn connect<S>(mut stream: S, head: Request, pending: Vec<u8>, ssh: Arc<Ssh>, from: Option<IpAddr>)
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    // A token of one session is spent here, whatever the upgrade's end, so
+    // that a hop that read it in cleartext has no second use.
+    let token = token_of(head.header(TOKEN_HEADER), &head.target);
+    let client = Ssh::client(from);
+    let Some(token) = token.filter(|t| ssh.take_token(t)) else {
+        return answer(&mut stream, ssh.refused(&client, 403, "forward: missing or wrong token", None)).await;
+    };
+    // The token's key, and its budget, before anything is dialed.
+    let meter = match ssh.usage.meter(&token, false) {
+        Ok(meter) => meter,
+        Err(why) => return answer(&mut stream, ssh.refused(&client, 403, &format!("forward: {why}"), None)).await,
+    };
+    let Some(asked) = asked(&head.target) else {
+        let why = format!("{}: the path is /connect/HOST/PORT", path(&head.target));
+        return answer(&mut stream, refusal(400, &why, &[])).await;
+    };
+    let target = shown(&asked.host, asked.port);
+    let of = client.to(&target);
+    // A bad target by its form, before any name resolves.
+    if let Some(why) = ssh.policy.bad_target(&asked.host, asked.port) {
+        return answer(&mut stream, ssh.refused(&of, 400, &format!("forward: {why}"), None)).await;
+    }
+    // A GET with no upgrade asks no resolver, as the default relay: an IPv6
+    // address with no route out is its 502, any other its 426.
+    if !server::asks_upgrade(&head) {
+        let literal = asked.host.parse::<IpAddr>().is_ok() || asked.family == Some(6);
+        if literal && let Err(refused) = plan(&ssh.policy, &ssh.ipv6, &asked.host, asked.port, asked.family).await {
+            let said = ssh.refused(&of, refused.status(), &refused.answer(), refused.logged());
+            return answer(&mut stream, said).await;
+        }
+        if let Err(refused) = server::check_upgrade(&head) {
+            return answer(&mut stream, refused.answer()).await;
+        }
+    }
+    let addresses = match plan(&ssh.policy, &ssh.ipv6, &asked.host, asked.port, asked.family).await {
+        Ok(addresses) => addresses,
+        Err(refused) => {
+            let said = ssh.refused(&of, refused.status(), &refused.answer(), refused.logged());
+            return answer(&mut stream, said).await;
+        }
+    };
+    let key = match server::check_upgrade(&head) {
+        Ok(key) => key,
+        Err(refused) => return answer(&mut stream, refused.answer()).await,
+    };
+    let mut early = Vec::new();
+    let dialed = if asked.lazy {
+        None
+    } else {
+        match dial(&addresses, &ssh.ipv6, ssh.limits.connect).await {
+            Ok(mut tcp) => {
+                if !asked.precheck.is_zero() {
+                    let mut buf = vec![0u8; PRECHECK_READ];
+                    if let Ok(Ok(n)) = tokio::time::timeout(asked.precheck, tcp.read(&mut buf)).await {
+                        early.extend_from_slice(&buf[..n]);
+                    }
+                }
+                Some(tcp)
+            }
+            Err(why) => {
+                let why = format!("relay: {}", cannot_reach(&target, &why));
+                ssh.event_of(&of, &format!("refused 502 {}", why.trim_start_matches("relay: ")));
+                return answer(&mut stream, refusal(502, &why, &[])).await;
+            }
+        }
+    };
+    if stream.write_all(&server::switching(&key)).await.is_err() {
+        return;
+    }
+    ssh.event_of(&of, "upgrade");
+    // The client's Close is answered once the target's bytes are over.
+    let session = Arc::new(server::session(stream, pending, None).holding_close_answer());
+    session.set_receive_cap(OVERSIZE_READ);
+    let tcp = match dialed {
+        Some(tcp) => tcp,
+        // `?dial=lazy`: the target is dialed once the client's first bytes come.
+        None => match first_then_dial(&session, &addresses, &ssh).await {
+            Ok((mut tcp, first)) => {
+                if tcp.write_all(&first).await.is_err() {
+                    let _ = session.send_close(1011, "write failed: the target took no bytes").await;
+                    return;
+                }
+                meter.up(first.len());
+                tcp
+            }
+            Err(Some(why)) => {
+                let _ = session.send_close(1011, &format!("connect failed: {why}")).await;
+                return;
+            }
+            Err(None) => return,
+        },
+    };
+    pump(session, tcp.into_split(), early, ssh, meter, of).await;
+}
+
+/// `?dial=lazy`: wait for the client's first payload, then dial.
+/// `Err(None)` when the client went first.
+async fn first_then_dial<S>(
+    session: &RelaySession<S>,
+    addresses: &[SocketAddr],
+    ssh: &Ssh,
+) -> Result<(TcpStream, Vec<u8>), Option<String>>
+where
+    S: AsyncRead + AsyncWrite,
+{
+    loop {
+        let f = session.read_frame().await.map_err(|_| None)?;
+        match f.opcode {
+            frame::OPCODE_BINARY | frame::OPCODE_CONTINUATION if f.payload.len() > frame::FORWARD_MAX_FRAME => {
+                let _ = session.send_close(1009, &oversize()).await;
+                return Err(None);
+            }
+            frame::OPCODE_BINARY | frame::OPCODE_CONTINUATION if !f.payload.is_empty() => {
+                return dials::dial(addresses, &ssh.ipv6, ssh.limits.connect)
+                    .await
+                    .map(|tcp| (tcp, f.payload))
+                    .map_err(Some);
+            }
+            frame::OPCODE_CLOSE => {
+                let _ = session.send_close(1000, "client closed before the target was dialed").await;
+                return Err(None);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The path of a target, with no query: a query can hold a token.
+fn path(target: &str) -> &str {
+    target.split('?').next().unwrap_or_default()
+}

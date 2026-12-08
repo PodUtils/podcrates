@@ -1,0 +1,28 @@
+# The files of this crate that came from another repository
+# (docs/design.md, section 9). A file line holds the git blob id at the
+# commit (`git ls-tree COMMIT -- PATH` gives it). scripts/check-sources.py
+# compares each with the default branch of its repository.
+
+repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
+# The forward road of podssh's relay role on tokio (T-036, phase 3; T-3368):
+# the router of the ssh paths, /connect/ and its pump, the mint, the policy
+# with the host's resolver and its IPv6 route, and the dial with
+# TCP_NODELAY. The pure parts are pod-relay-core's (phases 1 and 2). The
+# egress through the host's proxy, the resumable layer, the cleartext road,
+# the HTTP road, HTTP/2 and the documents stay in podssh until T-3368 takes
+# them.
+file 9050d93ae4a9f126d275803a22b363b052e02fba crates/podssh-relay/src/serve/mod.rs -> crates/pod-relay-serve/src/ssh.rs crates/pod-relay-serve/src/ssh/request.rs
+file 7c5fef4d6dfa91940e20251303958b7573fa7cdb crates/podssh-relay/src/serve/routes.rs -> crates/pod-relay-serve/src/ssh/request.rs
+file d842a9c6ea9b556c5f6371e620a3c852f8b7bd37 crates/podssh-relay/src/serve/forward.rs -> crates/pod-relay-serve/src/ssh/forward.rs crates/pod-relay-serve/src/ssh/pump.rs
+file f5ab5fdf41fb95e535f42bfbc3685e9f057b5276 crates/podssh-relay/src/serve/minting.rs -> crates/pod-relay-serve/src/ssh/mint.rs
+file 9bef47f0c3aaa22ab7b5217593e5d8fa1c9fbc89 crates/podssh-relay/src/serve/policy.rs -> crates/pod-relay-serve/src/ssh/dial.rs
+file fd806e1d10220aa0233906137fceeec93628c78d crates/podssh-relay/src/serve/egress.rs -> crates/pod-relay-serve/src/ssh/dial.rs
+file a5afee9ff5412e59a9fa24b3fff5b4e2b5a6a037 crates/podssh-relay/src/serve/sockets.rs -> crates/pod-relay-serve/src/ssh/dial.rs
+file 905ba49f8371dbffed42025147dd32495160e873 crates/podssh-relay/src/serve/ipv6.rs -> crates/pod-relay-serve/src/ssh/ipv6.rs
+file 6929a0c272d2174b2ca63e490a0a0711b96bf0b2 crates/podssh-relay/src/serve/cleartext.rs -> crates/pod-relay-serve/src/ssh/mint.rs
+file 8ca903e9b8e813e180a0ba7d0ce7d59939c8b917 crates/podssh-relay/tests/relay_serve_contract.rs -> crates/pod-relay-serve/tests/ssh_forward.rs
+file 9902ba72cff2c268221c79a060477145108d6491 crates/podssh-relay/tests/relay_serve_routes.rs -> crates/pod-relay-serve/tests/ssh_forward.rs
+file e3059ebcdc1c8a0b5765a99cc2df85aefcb298f1 crates/podssh-relay/tests/relay_serve_limits.rs -> crates/pod-relay-serve/tests/ssh_forward.rs
+file aae905d969ed8efa177d8cc38082c78dffa4d00f crates/podssh-relay/tests/relay_serve_ipv6.rs -> crates/pod-relay-serve/tests/ssh_forward.rs
+file 65db7b5a0942e328103470497b750031bc82c52e crates/podssh-relay/tests/role_harness/mod.rs -> crates/pod-relay-serve/tests/ssh_harness/mod.rs
+file 9be0b705a887397fc98e6f6588e860789e58fa4b crates/podssh-relay/tests/role_harness/proxy.rs -> crates/pod-relay-serve/tests/ssh_harness/mod.rs
