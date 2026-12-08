@@ -125,5 +125,8 @@ fn the_query_token_is_the_first_one_and_a_fragment_is_not_its_part() {
 fn ping_answers_200_with_no_body() {
     let answer = String::from_utf8(ping()).unwrap();
     assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"), "{answer}");
-    assert!(answer.contains("Access-Control-Allow-Origin: *\r\n") && answer.ends_with("Content-Length: 0\r\nConnection: close\r\n\r\n"));
+    assert!(
+        answer.contains("Access-Control-Allow-Origin: *\r\n")
+            && answer.ends_with("Content-Length: 0\r\nConnection: close\r\n\r\n")
+    );
 }
