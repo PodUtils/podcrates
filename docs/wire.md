@@ -66,7 +66,7 @@ gives the form of the vectors, and section 8 the versions.
 - Each upgrade checks the token once; no frame is checked.
 - `POST /v1/mint?once=1` at the relay role gives a token of one upgrade, `once1.` EXPIRY `.` NONCE `.` MAC, and `"once": true`.
 - Its NONCE is 16 random bytes in base64url; its MAC is over `once1.` EXPIRY `.` NONCE; it lives 5 minutes.
-- Another relay may make its MAC another way; a client treats a token as opaque text of 8 to 4096 printable ASCII bytes.
+- A client treats a token as opaque text of 8 to 4096 printable ASCII bytes.
 - Never write a whole token in a log, a URL or a document.
 
 ### Leases
