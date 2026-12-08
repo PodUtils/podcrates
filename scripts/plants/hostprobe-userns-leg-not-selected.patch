@@ -1,13 +1,13 @@
 diff --git a/crates/pod-hostprobe/src/select.rs b/crates/pod-hostprobe/src/select.rs
-index 67d0f876..743acb4d 100644
+index 6d250242c..4d4c370b7 100644
 --- a/crates/pod-hostprobe/src/select.rs
 +++ b/crates/pod-hostprobe/src/select.rs
-@@ -168,7 +168,7 @@ impl Selection {
-         // cannot use.
-         // A caller with no capabilities gets the rung through a user
-         // namespace of its own: the leg measures that whole sequence.
--        if mount_only(f) || ok(f, USERNS_LEG) {
-+        if mount_only(f) {
-             return Selection { rung: Rung::Namespace, rejected, ..Selection::controls(f) };
-         }
-         rejected.push(Rejection {
+@@ -188,7 +188,7 @@ fn mount_only(f: &Findings) -> bool {
+ /// namespace of the caller, or the leg through a user namespace of its own.
+ /// [`Selection::choose`] and [`crate::ladder`] read this one rule.
+ pub(crate) fn namespace_holds(f: &Findings) -> bool {
+-    mount_only(f) || ok(f, USERNS_LEG)
++    mount_only(f)
+ }
+ 
+ fn evidence_of(f: &Findings, names: &[&str]) -> String {
