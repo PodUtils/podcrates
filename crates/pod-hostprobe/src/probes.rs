@@ -161,6 +161,10 @@ pub static PROBES: &[Probe] = &[
             kind: Kind::Child { ns_flags: 0, body: p_mknod_real } },
     Probe { name: "mknod(chr 0:0 = whiteout)", group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_mknod_whiteout } },
+    // A device that Incus and LXD do not make for the process: a refusal of
+    // it is a refusal by capability, also where the runtime answers `1:3`.
+    Probe { name: "mknod(chr 4:1 /tmp/ttyprobe)", group: Group::Census,
+            kind: Kind::Child { ns_flags: 0, body: p_mknod_tty } },
     Probe { name: "setuid(1000)", group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_setuid_1000 } },
     Probe { name: "setuid(0)", group: Group::Census,

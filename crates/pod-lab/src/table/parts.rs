@@ -187,7 +187,7 @@ pub(super) const NNP_SET: Part = Part {
 pub(super) const NO_CAPS: Part = Part {
     name: "no-caps",
     about: "no effective capability, and mknod of a device fails",
-    observe: &[Observe::Identity(IdFact::NoCaps), row("mknod(chr 1:3 /tmp/nodprobe)", Expect::Refused(&[EPERM]))],
+    observe: &[Observe::Identity(IdFact::NoCaps), row("mknod(chr 4:1 /tmp/ttyprobe)", Expect::Refused(&[EPERM]))],
     hold: Hold::DropCaps,
 };
 

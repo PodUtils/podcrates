@@ -103,7 +103,7 @@ fn the_identity_facts_read_the_status_fields() {
     let p = profile("nonroot-nocaps");
     let mut f = findings(&[
         ("setuid(0)", Outcome::denied(EPERM)),
-        ("mknod(chr 1:3 /tmp/nodprobe)", Outcome::denied(EPERM)),
+        ("mknod(chr 4:1 /tmp/ttyprobe)", Outcome::denied(EPERM)),
         ("ptrace(PTRACE_TRACEME)", Outcome::denied(EPERM)),
     ]);
     f.identity.uid = 1000;

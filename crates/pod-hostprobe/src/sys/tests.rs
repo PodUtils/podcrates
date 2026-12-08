@@ -279,14 +279,18 @@ fn the_ids_match_proc_self_status() {
 }
 
 /// A child with an id above 65535 reads it whole. Needs root; skipped
-/// otherwise.
+/// otherwise. A user namespace that maps no such id (a container of 65536
+/// ids) cannot give the case: the kernel refuses the change.
 #[test]
 fn an_id_above_65535_reads_whole() {
     use std::os::unix::process::CommandExt;
+    const HIGH: u32 = 100_000;
     if unsafe { syscall6(SYS_GETUID, 0, 0, 0, 0, 0, 0) } != 0 {
         return;
     }
-    const HIGH: u32 = 100_000;
+    if !pod_testkit::host::maps_id(HIGH) {
+        return pod_testkit::host::skip_line("the user namespace of this process maps no id 100000");
+    }
     let mut cmd = std::process::Command::new("true");
     unsafe {
         cmd.pre_exec(|| {

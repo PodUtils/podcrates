@@ -155,6 +155,16 @@ pub fn is_initial_map(uid_map: &str) -> bool {
     first.as_deref() == Some(&["0", "0", "4294967295"][..]) && lines.next().is_none()
 }
 
+/// Does `map` (the text of a `uid_map` or a `gid_map`) map the id `id` of
+/// its namespace? A line is `inside outside count`; a line that does not
+/// read maps no id.
+pub fn maps_id(map: &str, id: u32) -> bool {
+    map.lines().any(|l| {
+        let w: Vec<u64> = l.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+        matches!(w[..], [inside, _, count] if (inside..inside + count).contains(&u64::from(id)))
+    })
+}
+
 /// Write `bytes` into the file at `path` under the directory `dir` in one
 /// `write(2)`: the kernel takes a map in one write only. No allocation.
 fn write_file_at(dir: i64, path: &CBuf, bytes: &[u8]) -> Result<(), Errno> {
@@ -278,6 +288,19 @@ mod tests {
         {
             assert!(!is_initial_map(other), "{other:?}");
         }
+    }
+
+    /// A map of a container of 65536 ids has no id 65536; the initial map
+    /// and a second line do.
+    #[test]
+    fn an_id_is_mapped_only_inside_a_line_of_the_map() {
+        let incus = "         0    1262144      65536\n";
+        assert!(maps_id(incus, 0) && maps_id(incus, 65535));
+        assert!(!maps_id(incus, 65536) && !maps_id(incus, 100_000));
+        assert!(maps_id("0 0 4294967295\n", 100_000) && maps_id("0 0 4294967295\n", u32::MAX - 1));
+        assert!(maps_id("0 1000 1\n100000 200000 10\n", 100_009));
+        assert!(!maps_id("0 1000 1\n100000 200000 10\n", 100_010));
+        assert!(!maps_id("", 0) && !maps_id("0 x 1\n", 0));
     }
 
     #[test]

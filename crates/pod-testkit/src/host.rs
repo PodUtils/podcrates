@@ -201,6 +201,22 @@ pub fn initial_userns() -> bool {
     }
 }
 
+/// Does the user namespace of this process map the uid and the gid `id`?
+/// Root of a container that maps 65536 ids has no id above 65535, and the
+/// kernel refuses a change to it. A target other than Linux gives `false`.
+pub fn maps_id(id: u32) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let read = |f: &str| std::fs::read_to_string(f).unwrap_or_default();
+        ["/proc/self/uid_map", "/proc/self/gid_map"].iter().all(|f| pod_hostprobe::userns::maps_id(&read(f), id))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = id;
+        false
+    }
+}
+
 #[cfg(not(target_os = "linux"))]
 fn probe_userns() -> Result<(), String> {
     Err("user and mount namespaces are Linux only".into())
