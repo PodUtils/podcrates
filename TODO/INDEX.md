@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1422 entries: 245 open, 36 partial, 8 blocked, 1133 done.**
+**1422 entries: 243 open, 36 partial, 8 blocked, 1135 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 18 | 13 | 0 | 313 | 344 |
-| P2 | 112 | 11 | 5 | 599 | 727 |
-| P3 | 115 | 12 | 3 | 219 | 349 |
-| **All** | 245 | 36 | 8 | 1133 | 1422 |
+| P2 | 111 | 11 | 5 | 600 | 727 |
+| P3 | 114 | 12 | 3 | 220 | 349 |
+| **All** | 243 | 36 | 8 | 1135 | 1422 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1396,7 +1396,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2980](fleet.md) | P2 | S | M8 | feature | open | `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`) |
 | [T-2981](upkeep.md) | P2 | S | M5 | chore | done | Hosted session setup and build limits |
 | [T-2982](upkeep.md) | P2 | M | M5 | defect | open | Run the full hosted check on the podos agent-box with podvm |
-| [T-2983](upkeep.md) | P2 | S | M5 | defect | open | Diagnose the long-poll plant miss on Actions |
+| [T-2983](upkeep.md) | P2 | S | M5 | defect | done | Diagnose the long-poll plant miss on Actions |
 | [T-2984](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml` fails on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in `serde_json` 1.0.154 |
 | [T-2985](upkeep.md) | P1 | S | M5 | defect | done | `pod-session` `held_link.rs` does not compile on Windows (nightly, windows-2025 and windows-11-arm) |
 | [T-2986](upkeep.md) | P2 | S | M5 | defect | done | `pod-enter` `ns_caller::tests::the_mount_of_a_file` fails under qemu-user (statx gives one mount key) |
@@ -1448,7 +1448,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3069](podvm.md) | P2 | S | M6 | defect | done | `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764) |
 | [T-3070](services.md) | P2 | S | M5 | feature | open | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
 | [T-3071](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |
-| [T-3072](foundation.md) | P3 | S | M5 | docs | open | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |
+| [T-3072](foundation.md) | P3 | S | M5 | docs | done | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |
 | [T-3100](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312) |
 | [T-3101](roads.md) | P1 | S | M4 | feature | done | The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312) |
 | [T-3102](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |

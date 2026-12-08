@@ -9335,7 +9335,7 @@ with the published native kernel and with the four checkouts shared.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9357,6 +9357,18 @@ limit. Do not broaden the match without a cause specific to the plant.
 
 Run `sh scripts/plant-each.sh link-poll-duplicate-taken` on the same
 runner type and check the shard result.
+
+## Done
+
+2026-12-08. The log of the miss (run 47631099415, shard 0) shows the test
+`a_link_over_the_long_poll_carries_streams_across_a_lost_answer` failing
+at `tests/poll.rs:56` with `CarrierEnded`. The plant gives duplicate
+bytes to the link: they break its framing, and the far side ends the
+carrier or gets GoAway, by the timing of the run. The EXPECT of
+`scripts/plants/link-poll-duplicate-taken.plant` takes `CarrierEnded`
+too, and the plant runs its test five times. The plant is caught
+(`sh scripts/plant-each.sh link-poll-duplicate-taken`; `--apply` shows 0
+stale). The test is `crates/pod-link/tests/poll.rs::a_link_over_the_long_poll_carries_streams_across_a_lost_answer`.
 
 # T-3013: `pod-unit`: `systemd_analyze_verify_accepts_each_unit` reads the units of the host and needs `/run/systemd` (GitHub #309)
 

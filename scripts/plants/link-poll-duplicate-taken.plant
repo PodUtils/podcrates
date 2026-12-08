@@ -2,6 +2,9 @@
 # offset: a POST again after a lost answer gives its bytes to the link twice (T-422).
 ENTRY=T-422
 GROUP=link
-EXPECT='PeerGoAway|came back whole'
-RUN='cargo test -p pod-link --all-features --test poll a_link_over_the_long_poll'
+# The duplicate bytes break the framing of the link: the far side ends
+# the carrier (CarrierEnded) or gets GoAway, by the timing of the run.
+EXPECT='PeerGoAway|came back whole|CarrierEnded'
+# Five runs make a miss rare.
+RUN='for n in 1 2 3 4 5; do cargo test -p pod-link --all-features --test poll a_link_over_the_long_poll || exit 1; done'
 LIMIT=1800

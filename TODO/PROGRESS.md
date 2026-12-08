@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1422 entries: 245 open, 36 partial, 8 blocked, 1133 done.
+`TODO/INDEX.md` holds 1422 entries: 243 open, 36 partial, 8 blocked, 1135 done.
 
 ## State
 
@@ -93,11 +93,10 @@ T-3110, T-3104, T-3111, T-3113, T-3112. Beside it, the asks of 2026-12-08
 for podvm and podos (GitHub #308, #309): T-3000, T-3003,
 T-3010, T-3012, T-3008; then the podssh asks of PodUtils/podssh#403:
 T-3015; then T-3004, T-3006, T-3017, T-1391 (the static `mkfs.erofs` is
-out); then T-3005, T-3011, T-3009, T-3001, T-3002, T-3014, T-3151; then
-T-2983 (a plant that missed once). Then the sibling asks of the triage of
+out); then T-3005, T-3011, T-3009, T-3001, T-3002, T-3014, T-3151. Then the sibling asks of the triage of
 2026-12-08: T-3069, T-3063, T-3068, T-3070, T-3071, T-3051, T-3064,
 T-3067; the podnet asks T-3057, T-3059, T-3060, T-3061, T-3053, T-3054,
-T-3055, T-3058, T-3056; then T-3066, T-3065, T-3072.
+T-3055, T-3058, T-3056; then T-3066, T-3065.
 
 The asks of the triage of 2026-12-03 and later, in this order:
 the P3 asks T-2048 and

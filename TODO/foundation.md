@@ -5688,7 +5688,7 @@ cargo test -p pod-core --all-features provision
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5709,3 +5709,15 @@ podos took the client of COORD-161 (#287) at `5def3ef` in its `9d404cd`. "The he
 sh scripts/test-machine.sh --self-test
 sha256sum scripts/test-machine.sh
 ```
+
+## Done
+
+2026-12-08. The header of `scripts/test-machine.sh` names the fleet
+(`https://eph.ajam.dev/llms.txt`) and the protocol document at
+`https://github.com/PodUtils/podcrates/blob/main/docs/session-protocol.md`,
+with no need of a file of podcrates. `sh scripts/test-machine.sh --self-test`
+passes (`scripts/test-machine-test.sh`). The new SHA-256 of
+`scripts/test-machine.sh` is
+`7471b0e11e0691b02c0c0eead0326f0ead1280777b921f41d7aec11415e8ee18`
+(the old one: `166e7821be86cde8e091d110527a4710eb09fea415e7c7e34a8229333ae2d607`).
+The test is `scripts/test-machine-test.sh` (`test-machine self-test: passed`).
