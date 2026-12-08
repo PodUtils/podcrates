@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1432 entries: 238 open, 36 partial, 8 blocked, 1150 done.**
+**1432 entries: 237 open, 36 partial, 8 blocked, 1151 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 17 | 13 | 0 | 318 | 348 |
-| P2 | 106 | 11 | 5 | 610 | 732 |
+| P2 | 105 | 11 | 5 | 611 | 732 |
 | P3 | 115 | 12 | 3 | 220 | 350 |
-| **All** | 238 | 36 | 8 | 1150 | 1432 |
+| **All** | 237 | 36 | 8 | 1151 | 1432 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1415,7 +1415,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3005](podvm.md) | P3 | S | M6 | feature | open | `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308) |
 | [T-3006](podvm.md) | P2 | M | M6 | feature | open | `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308) |
 | [T-3007](podvm.md) | P1 | M | M6 | feature | done | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |
-| [T-3008](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |
+| [T-3008](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |
 | [T-3009](fleet.md) | P3 | M | M8 | feature | open | `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309) |
 | [T-3010](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309) |
 | [T-3011](foundation.md) | P3 | S | M5 | feature | open | `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309) |
