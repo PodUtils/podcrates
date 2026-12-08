@@ -1,13 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_optional.rs b/crates/pod-enter/src/ns_optional.rs
-index 3f3eaf1..0fc42f7 100644
+index 867bc6bd1..4cf62910f 100644
 --- a/crates/pod-enter/src/ns_optional.rs
 +++ b/crates/pod-enter/src/ns_optional.rs
-@@ -106,7 +106,7 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
-             continue;
+@@ -147,7 +147,7 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
          }
          let Err(e) = sys::mount(&m.source, &m.target, &m.fstype, m.flags) else { continue };
--        if user && e == sys::EPERM && !matches!(m.fallback, Fallback::None) {
-+        if false && user && e == sys::EPERM && !matches!(m.fallback, Fallback::None) {
-             crate::ns_proc_bind::bind(&m.fallback, &m.target);
-             continue;
-         }
+         if !matches!(m.fallback, Fallback::None) {
+-            if binds_host_proc(e, user, caller_root, ns.pid) {
++            if false && binds_host_proc(e, user, caller_root, ns.pid) {
+                 crate::ns_proc_bind::bind(&m.fallback, &m.target, e);
+                 continue;
+             }

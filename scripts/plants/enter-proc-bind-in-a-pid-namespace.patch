@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_optional.rs b/crates/pod-enter/src/ns_optional.rs
+index 867bc6bd1..95f141036 100644
+--- a/crates/pod-enter/src/ns_optional.rs
++++ b/crates/pod-enter/src/ns_optional.rs
+@@ -123,7 +123,7 @@ pub fn calls_for_bind(e: sys::Errno, user: bool, caller_root: bool) -> bool {
+ /// the host's `/proc` shows the processes of another namespace, and its
+ /// `/proc/self` is wrong.
+ pub fn binds_host_proc(e: sys::Errno, user: bool, caller_root: bool, pid: bool) -> bool {
+-    !pid && calls_for_bind(e, user, caller_root)
++    calls_for_bind(e, user, caller_root)
+ }
+ 
+ /// Make each optional mount, in the child after the tmpfs on `/tmp`: no

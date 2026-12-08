@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_optional.rs b/crates/pod-enter/src/ns_optional.rs
+index 867bc6bd1..28c955ec6 100644
+--- a/crates/pod-enter/src/ns_optional.rs
++++ b/crates/pod-enter/src/ns_optional.rs
+@@ -115,7 +115,7 @@ pub fn devpts_instance(pts: PtsSource, rung_userns: bool, caller_userns: bool) -
+ /// namespace (`caller_root`): the bind needs only that capability over the
+ /// mount namespace of the rung. Another errno does not.
+ pub fn calls_for_bind(e: sys::Errno, user: bool, caller_root: bool) -> bool {
+-    (user || caller_root) && (e == sys::EPERM || e == sys::EACCES)
++    (user || caller_root) && e == sys::EPERM
+ }
+ 
+ /// Does the child bind the host's `/proc`? Only where [`calls_for_bind`]
