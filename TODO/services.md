@@ -826,3 +826,50 @@ The DoT endpoints of `cloudflare-dns` (`dot-1`, `dot-2`, `dot-v6-1`, `dot-v6-2`)
 ```sh
 cargo test -p pod-services-watch --all-features
 ```
+
+# T-3003: `pod-services`: `podos-kernels` gives the native kernels, their configs and the agent-box images of podos (GitHub #308)
+
+**Source:** GitHub #308, requirement 2 (author COLLABORATOR).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: "Add `native-x86_64-bzImage`, `native-arm64-Image`, `agent-box`
+(`default` and `dev`), and per-arch set entries alongside the existing
+`pvm-guest`, `tcg-*`, `uml*`, and `unkernel-*` entries; repin once the
+`podos` set release ships." `crates/pod-services/services/podos-kernels.toml`
+pins `podos-20261204-30d303b` and lists the unkernel, TCG, PVM and UML
+files only.
+
+## Premise
+
+- Read: `crates/pod-services/services/podos-kernels.toml` and the asset
+  lists of the releases of podos. `podos-20261204-30d303b` and
+  `podos-20261205-1ba8863` each have `native-x86_64-bzImage`,
+  `native-arm64-Image`, `native-*-config`, `native-*-artifact.json` and
+  the agent-box images of amd64 and arm64 (`.oci.tar`, `.erofs`,
+  `.ext4.zst`, and a JSON file for each rung). No release has a `dev`
+  profile of agent-box (PodUtils/podos#21) or a set (PodUtils/podos#22).
+- Not measured: the SHA-256 of each new file.
+
+## Approach
+
+1. Pin the newest release of podos that passed its checks. Add the native
+   kernels, their configs and manifests, and the agent-box files of
+   amd64 and arm64, each with its size and SHA-256 from `SHA256SUMS`, its
+   line and the digest of the release API, as T-2066 did.
+2. When PodUtils/podos#21 and #22 publish the `dev` profile and the sets,
+   pin that release and add the set of each architecture (T-3001).
+3. The tests of the catalog pass, and the watch of the release reads the
+   new pins.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+cargo test -p pod-services-watch --all-features
+```

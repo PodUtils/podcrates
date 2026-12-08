@@ -5547,3 +5547,137 @@ of `check_named` in `pod-relay` `pair.rs`, and the test
 `cargo test -p pod-core -p pod-dns -p pod-relay --all-features`: 844 passed, 0 failed.
 `cargo check --workspace --all-targets --all-features`: passed.
 
+
+# T-3010: `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309)
+
+**Source:** GitHub #309, requirement 2 (author COLLABORATOR; #303, COORD-169, moved to PodUtils/podvm#783 and PodUtils/podinit#6).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: a "strict human memory parser (whole-MiB validation, rejecting
+`1.9M` truncation)" that allows `0.5G`, and a "duration parser (`30m`,
+`8h`, `2d`)", for `podvm box` and `podinit box`.
+
+## Premise
+
+- Read: `crates/pod-core/src/number.rs`. `Kind::Bytes` takes digits and a
+  unit with no fraction, so `0.5G` and `1.9M` are both refused (`Edge::Bad`).
+  `Kind::Milli` takes a fraction with no unit. No kind takes a span of
+  time with a unit.
+- `codegraph.py similar parse duration` finds a duration parser of the
+  Cloudflare config only (`humantime` in `crates/pod-cloudflare/src/ingress.rs`),
+  which takes a fraction of a second.
+
+## Approach
+
+1. A kind of size with a fraction and a granule of the rule (1 MiB for
+   memory): `0.5G` is 512 MiB, `1.9M` is refused because it is not a
+   whole MiB, and the line says the granule.
+2. A kind of span: digits and one unit of `s`, `m`, `h` or `d`, the value
+   in seconds, and a refusal of no unit, a fraction and an overflow.
+3. The rule and `line()` stay one path; the tests of `number` gain the
+   new edges.
+4. A consumer that has its own parser takes this one at the next tag
+   (call C1663: the primitives of the box go to `pod-core`).
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features number
+```
+
+# T-3011: `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309)
+
+**Source:** GitHub #309, requirement 2 (`url_command`; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: a "loopback URL rewriter for `url_command`: extracts the first
+URL from stdout and, if its authority is loopback (`127.0.0.1`,
+`localhost`, `::1`), rewrites `scheme://host[:port]` onto an external base
+URL while preserving path and query parameters (e.g. `?token=...`)".
+Acceptance: tests keep the token and the path, and do not change a URL
+that is not loopback.
+
+## Premise
+
+- `codegraph.py similar loopback url rewrite` finds three `is_loopback`
+  functions (`pod-netstack`, `pod-devtunnel`, `pod-egress`) and no URL
+  rewrite.
+- Not read: the `url_command` of podvm and podinit.
+
+## Approach
+
+1. A function: the first `http://` or `https://` URL in a text, by the
+   rules of RFC 3986 for its end. If its host is `localhost`, an address
+   of `127.0.0.0/8` or `::1`, give the base URL with the path and the query
+   of the found URL; else give the found URL as it is.
+2. The base URL keeps its own path as a prefix. A query of the base and of
+   the found URL are joined with `&`.
+3. The function puts no URL with a query in an error line (a token is a
+   credential).
+4. Tests: a Jupyter line with `?token=`, an IPv6 loopback with a port, a
+   URL that is not loopback, and a text with no URL.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features url
+```
+
+# T-3012: `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309)
+
+**Source:** GitHub #309, requirement 2 (author COLLABORATOR).
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: a "signal-guarded atomic provisioning helper
+(`SIGINT`/`SIGTERM`/`SIGHUP` registered before resource creation,
+invoking cleanup closure on error or signal prior to committing state)",
+for `podvm box` and `podinit box`. Acceptance: a unit test of a cleanup
+after a signal.
+
+## Premise
+
+- Read: `crates/pod-guest/src/scratch.rs` (`RunGuard`: a per-run
+  directory that removes itself on drop; "No guard survives `SIGKILL`")
+  and `crates/pod-supervise/src/launcher/catch.rs` (a handler that keeps
+  each signal of a list until a block).
+- No code of the workspace runs a cleanup when `SIGINT`, `SIGTERM` or
+  `SIGHUP` stops a provision.
+- Not read: the code of `lilco-dev/lilbox` that the ask names.
+
+## Approach
+
+1. A guard: block the three signals in the thread before the first
+   resource, and read them with `signalfd` or a self-pipe on a thread of
+   the guard. A signal sets a flag and runs the cleanup steps in reverse
+   order; then the guard ends the process with the status of the signal.
+2. `commit` ends the guard: after it, the state is the caller's, and a
+   signal has its default action again.
+3. An error and a drop with no commit run the cleanup too.
+4. Read `catch.rs` first, and share the list of signals and the handler
+   code with `pod-supervise` where the two agree.
+5. Tests in a child process: a `SIGTERM` during the provision removes each
+   resource and writes no state; a commit and then a signal keep it.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features provision
+```

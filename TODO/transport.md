@@ -5686,6 +5686,11 @@ runs the ignored test. A finding (a value that differs, a refused
 re-exchange) becomes an entry and a change of the facts of
 `microsoft-devtunnel`.
 
+PodUtils/podssh#403, ask 4, asks for the same run (the host with
+`devtunnel host -t -` and a token of an operator), and for the measured
+handshake, echo and throughput and the lines of each failure of the form
+of the token. If the run passes, podssh turns the road on by default.
+
 ## Prove
 
 ```sh
@@ -9873,3 +9878,56 @@ quotes. Test `lookup::tests::without_address_takes_a_quoted_name_as_a_whole`;
 plant `dns-quoted-address-in-the-name` caught.
 `cargo test -p pod-dns --all-features without_address`: 1 passed.
 
+
+# T-3015: `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1)
+
+**Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podssh `1.1.0-beta.3` on a host with no working resolver: the first
+connect took 5727 ms; with a pre-seeded `relay-addresses.json`, 670 ms.
+"`/etc/hosts` is not consulted first, and six DoH resolvers are tried
+serially. Required: the host file first; one bounded DoH attempt (about
+1 s); the cause as a kind. Acceptance: first connect under 1.5 s with no
+resolver and no pin."
+
+## Premise
+
+- Read: `crates/pod-dns/src/order.rs` (`Source::ORDER`: literal, pin,
+  system, cache, DoH, old cache; `resolve_in` asks each source in turn),
+  `crates/pod-dns/src/settings.rs` (`EACH` 5 s for each resolver,
+  `CONNECT` 3 s, `system` default the deadline of the lookup) and
+  `crates/pod-dns/src/resolver.rs` (the system step is
+  `tokio::net::lookup_host`).
+- The cause as a kind exists: `pod_dns::cause::Kind` and
+  `Unresolved::causes` (`Resolver::lookup`).
+- The crate reads no file unless the caller asks. No source reads a hosts
+  file; `getaddrinfo` reads it, but only after the libc's own wait in
+  some cases.
+- Not measured: the split of the 5727 ms between the system step and the
+  DoH step.
+
+## Approach
+
+1. Measure first: a test host with no resolver (a namespace with an empty
+   `resolv.conf` or an address that drops), and the time of each step.
+2. A source `Hosts` after `Pin`: the caller gives the path (default none;
+   podssh gives `/etc/hosts`), the crate parses it once for each lookup,
+   with a size bound.
+3. `Settings::doh_total`: one bound for the whole DoH step. Inside it,
+   the first two operators race (each by its address), and the next
+   operator starts only if both fail before the bound.
+4. Tests with the stand-ins of the crate: a hosts entry answers with no
+   network; six resolvers that drop end in the total bound.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features
+```

@@ -9288,6 +9288,11 @@ for repository defaults. COORD-172 (#306) asks for an agent-box
 development profile. COORD-173 (#307) asks for one digest for the
 kernel and image set and for built-in 9p and virtiofs.
 
+The owner closed #301 to #307 on 2026-12-06 and moved each ask to its
+owner: PodUtils/podvm#782 to #785, PodUtils/podos#21 and #22, and GitHub
+#308 and #309 for podcrates (T-3000 to T-3014; the check in a box is
+T-3014, the verify test of `pod-unit` is T-3013).
+
 ## Prove
 
 Load the verified native kernel and agent-box as in
@@ -9339,3 +9344,156 @@ limit. Do not broaden the match without a cause specific to the plant.
 
 Run `sh scripts/plant-each.sh link-poll-duplicate-taken` on the same
 runner type and check the shard result.
+
+# T-3013: `pod-unit`: `systemd_analyze_verify_accepts_each_unit` reads the units of the host and needs `/run/systemd` (GitHub #309)
+
+**Source:** GitHub #309, requirement 3 (author COLLABORATOR; #302, COORD-168, moved to PodUtils/podos#21; T-2982).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test `systemd_analyze_verify_accepts_each_unit` of
+`crates/pod-unit/tests/systemd.rs` runs `systemd-analyze verify --man=no
+UNIT` with no isolated unit path. In the agent-box of podos as uid 1000,
+with no systemd as PID 1, it failed with "Failed to create directory
+'/run/systemd/': Permission denied". After a preparation of
+`/run/systemd` it reported an ordering cycle through `tmp.mount` and
+`podos-swapfile.service` (units of the guest, not of the test) and
+"Failed to add a watch for /run/systemd/ask-password: No such file or
+directory". The ask: the test verifies the generated units both under
+systemd as PID 1 and as a user with no systemd as PID 1, "without masking
+real unit errors". Acceptance: `cargo test -p pod-unit` passes as uid
+1000 in the agent-box, with `--podvm-init=image` and without systemd as
+PID 1.
+
+## Premise
+
+- Read: `crates/pod-unit/tests/systemd.rs`. The security test beside it
+  passes `--offline=true`; the verify test passes no such option.
+- Measured on 2026-12-08 on this host (systemd 255.4 of Ubuntu, PID 1 not
+  systemd): as uid 65534 in a mount namespace with an empty tmpfs on
+  `/run`, `systemd-analyze verify --man=no` of a small unit in a
+  directory that the user reads gave exit 0, with and without
+  `SYSTEMD_UNIT_PATH` set to that directory. So the failure of the report
+  did not reproduce here. Not measured: the systemd of the agent-box.
+- The cycle of `tmp.mount` is a fault of the image (PodUtils/podos#21);
+  the test reads it only because it reads the units of the host.
+
+## Approach
+
+1. Run the verify with `SYSTEMD_UNIT_PATH` set to the directory of the
+   test and the units that the generated units name (a stand-in of
+   `multi-user.target`, `network-online.target`), so no unit of the host
+   enters.
+2. Run the test in the agent-box of podos as uid 1000 with no systemd as
+   PID 1. If a line about `/run/systemd` stays, give the verify a private
+   runtime directory, or skip with one line that names the missing
+   directory; a line about a generated unit always fails the test.
+3. A plant: a generated unit with a bad key fails the test in both modes.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features --test systemd
+```
+
+# T-3014: podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309)
+
+**Source:** GitHub #309, requirement 4 (author COLLABORATOR; #305, COORD-171, moved to PodUtils/podvm#785; T-2982).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: "Add a `.podvm.toml` (`< 20` lines) at repo root pinning the
+`podos` `agent-box:dev` set digest, sibling checkouts, and persistent
+cache paths (`~/.cargo`, `target/`)", and replace the recipe of
+`docs/hosted-sessions.md` ("Check with podvm": `curl`, `sha256sum`,
+`podvm load`, `PODVM_MACHINE_KERNEL=... podvm run`) with `podvm box -- sh
+scripts/agent/check.sh`. Acceptance: that command ends with `test 0` with
+no other flag.
+
+## Premise
+
+- Read: `docs/hosted-sessions.md`, "Check with podvm", and T-2982.
+- `podvm box` (PodUtils/podvm#783), `.podvm.toml` (PodUtils/podvm#785),
+  the `dev` profile of agent-box (PodUtils/podos#21) and the sets of
+  PodUtils/podos#22 are not released.
+
+## Approach
+
+1. Write `.podvm.toml` by the schema of PodUtils/podvm#785: the pinned set
+   digest of agent-box `dev` (T-3002 gives it), the sibling checkouts, and
+   the caches `~/.cargo` and `target/`.
+2. Replace the recipe in `docs/hosted-sessions.md` with one command, and
+   keep the manual path of the hosted check as a fallback for a host with
+   no `podvm`.
+3. Run the command on a host with KVM and on one with no KVM; write the
+   rung and the result in the Done section and in T-2982.
+
+## Prove
+
+```sh
+podvm box -- sh scripts/agent/check.sh
+```
+
+## Start condition
+
+podvm releases `podvm box` and `.podvm.toml`, and podos releases the
+`dev` profile of agent-box with its set digest.
+
+# T-3019: Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311)
+
+**Source:** GitHub #311 (author MEMBER; the read of 2026-12-08 at `91a5a066`).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+GitHub #311 lists each open issue of PodUtils that concerns podcrates,
+with a class for each: "close now (by podcrates)", "close now (by
+SIBLING)", "stays open", or "needs triage" (no entry of podcrates holds
+the ask). The record must agree with each class: each issue of the class
+"needs triage" gets its entries, and each issue of podcrates that GitHub
+closed is closed in `TODO/issues.md` and `TODO/github.txt`.
+
+## Premise
+
+- Read: the body of GitHub #311 (the sections of podcrates and podnet),
+  `TODO/issues.md` and `TODO/github.txt`.
+- Done in the commit of this entry: GitHub #296, #297, #299, #300 and
+  #301 to #307 are closed in the record (GitHub closed them on
+  2026-12-06 and 2026-12-08); GitHub #308 and #309 have the entries
+  T-3000 to T-3014; PodUtils/podssh#403 has T-3015 to T-3018, and its
+  ask 4 is T-386; GitHub #310 is in the record.
+- Not done: the issues of podnet, podvm and podos of the class "needs
+  triage" (another worker takes them), and the issues of the class "close
+  now (by SIBLING)", which their sessions close.
+
+## Approach
+
+1. For each issue of the class "needs triage": write its entries, and
+   name them in this entry.
+2. For each issue of the class "close now (by podcrates)": close it in
+   the record with its reason.
+3. Run the check of `record-issues.yml` after each change of
+   `TODO/github.txt`.
+4. Set this entry to `done` when no issue of the catalogue is of the
+   class "needs triage" or "close now (by podcrates)".
+
+## Prove
+
+```sh
+python3 -I scripts/check-github-numbers.py
+cargo todo check
+```
