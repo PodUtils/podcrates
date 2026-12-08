@@ -84,13 +84,13 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First, the plan of the ruling "Relays" (GitHub #312, call C1687): T-3101
-(the class `wasm32-unknown-unknown`, and the vectors of `pod-relay-core`
-as a release asset),
-T-3114 (the hand-over issues), T-3102, T-3103, T-3105, then T-036 with
+First, the plan of the ruling "Relays" (GitHub #312, call C1687): the skew
+of 5 minutes of the token and the operator's API (GitHub #312), the asks of
+PodUtils/podssh#404 (T-3105, and the entries of asks 2 to 4 when they land), T-3114 (the
+hand-over issues, partial), T-3102, T-3103, then T-036 with
 T-3106 (and T-2048, T-2049, T-3016, T-3018), T-3107, T-3108, T-3109,
 T-3110, T-3104, T-3111, T-3113, T-3112. Beside it, the asks of 2026-12-08
-for podvm and podos (GitHub #308, #309): T-3013, T-3000, T-3003,
+for podvm and podos (GitHub #308, #309): T-3000, T-3003,
 T-3010, T-3012, T-3008; then the podssh asks of PodUtils/podssh#403:
 T-3015; then T-3004, T-3006, T-3017, T-1391 (the static `mkfs.erofs` is
 out); then T-3005, T-3011, T-3009, T-3001, T-3002, T-3014, T-3151; then

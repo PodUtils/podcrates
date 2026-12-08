@@ -79,6 +79,7 @@ one line here, by consumer.
 - podvm (GitHub #309, T-3007): remove `crates/podvm-probe/src/kvm.rs`, `pvm_host.rs`, `leaf.rs` and `leaf/tests.rs` (keep `the_cgroup_key_has_the_leaf_or_the_why` in your report tests). Use `pod_hostprobe::kvm::{Backend, backend, backend_at, grade, says}`, `pod_hostprobe::cgroup::leaf::{probe, decide, assess, dry_enable, holds_process, refused_write, Place, Refusal, Why, Enable}` and `pod_hostprobe::pvm::{Route, route_of, tree, line, refusal, Names}`: set `NAMES = Names { kernel: KERNEL_VAR, modules: MODULES_VAR }`, then replace `route()` with `route_of(NAMES, var_os(KERNEL_VAR), var_os(MODULES_VAR))`, `REFUSAL` with `refusal(NAMES)` and `line(&r)` with `line(NAMES, &r)`.
 - podssh (GitHub #312, COORD-175, T-3100): replace the forward token of `crates/podssh-relay/src/serve/tokens.rs` with `pod_relay_core::token::{Secret, mint, verify}`; read one secret file for each scope (`forward`, `iroh`), the current one, then the one before. Keep `once1` and `c1` until T-3171. `docs/wire.md` is wire version 4; `crates/pod-relay/tests/vectors/tokens.json` is gone.
 - The Workers (GitHub #312, T-3100): check each `ephm1` mint and verify against `crates/pod-relay-core/vectors/tokens.json` of the tag (each vector has its own `now_ms`; a secret is UTF-8 text).
+- The Workers (T-3101): each release carries `pod-relay-core-tokens.json` (in `SHA256SUMS` and the release index); `pod-relay-core` builds for `wasm32-unknown-unknown` with no import, and CI checks it on each push.
 
 ## Test machines
 
