@@ -4376,7 +4376,7 @@ of `crates/pod-tls/src/server/served.rs`; the plants
 **Milestone:** M4
 **Priority:** P1
 **Effort:** L
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -4435,6 +4435,41 @@ port keeps, as listed in the Correction of T-036. The several `--acme`
 names are T-3105 (done: `pod-tls` `Served::set_for` is the resolver by
 SNI; podssh's `ByName` is not needed). Its `--print-unit` is
 `podrelay print-unit` (T-3301 for the path of a credential).
+
+## Done
+
+2026-12-08, partial (phase 1). Commits `5458ce00a`, `72823a224`,
+`cc807fe76`. The crate `pod-relay-serve` and the binary `podrelay`
+(feature `cli`): one TLS listener (HTTP/1.1) for several names with the
+pair of each name (`pod_tls::server::Served`), the routes by path to the
+DERP road (`/derp`, `/derp/probe`, `/derp/latency-check`,
+`/generate_204`), the iroh road (`/relay`, `/ping`) and `/health` with
+`roads` by the names of `pod_relay_core::middleware::Relay::road`; `501`
+for each path of the ssh contract and the documents; port 80 with
+`/generate_204` and `308` to HTTPS; STUN and QUIC address discovery on
+the caller's sockets; `TCP_NODELAY` on each accepted socket
+(PodUtils/podssh@b5355506); the cap of connections (closed at the accept)
+and the memory ceiling (`VmRSS`; the close `1013` of a new session,
+`/health` `ok: false`) (calls C1755 to C1758). `podrelay serve` takes the
+names, a certificate from files or ACME, the ports, the iroh secrets, the
+DERP keys from a file or a URL with its bearer file, the cap and the
+ceiling; `podrelay print-unit` writes the unit with each secret file as a
+credential, `CAP_NET_BIND_SERVICE` and `MemoryMax=`; the help and the
+manual from `pod-manual`. `cargo test -p pod-relay-serve --all-features`:
+13 unit tests, 9 of the binary, 5 of
+`crates/pod-relay-serve/tests/daemon.rs` (among them
+`crates/pod-relay-serve/tests/daemon.rs::a_derp_client_and_two_iroh_clients_pass_through_one_listener`
+and
+`crates/pod-relay-serve/tests/daemon.rs::the_cap_closes_a_connection_past_it_before_its_tls`),
+each passed; a run of the debug binary on the loopback answered `/health`,
+`308` and `501`. The release profile needs no lines (T-3302): the binary
+takes the root profile.
+
+Left: the road of the ssh contract, the resume buffers and their bound
+(T-036); `podrelay conform` (T-3110); `podrelay mint` and `podrelay docs`
+(T-3345); HTTP/2 (T-3346); a cap of each source and the close `1012` at a
+planned stop (T-3347); the static binaries of the release, the installer
+and the lab (T-3348); the v3 URLs of the iroh road (T-3349).
 
 # T-3107: `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312)
 
@@ -5578,4 +5613,203 @@ call C1681) cannot link the crate for `wasm32-unknown-unknown`.
 ```sh
 cargo build -p pod-derp --no-default-features --target wasm32-unknown-unknown
 cargo test -p pod-derp --all-features
+```
+
+# T-3345: `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host
+
+**Source:** T-3106 (call C1685: the commands `serve`, `conform`, `mint`, `docs` and `print-unit`; GitHub #312).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podrelay` has `serve`, `print-unit` and `man` (T-3106, phase 1). Call
+C1685 also names `mint` and `docs`. An operator has no command to mint a
+token for a test of a middleware, and the daemon answers `/v1/mint`,
+`/llms.txt`, `/llms-full.txt`, `/relays.json` and `/derpmap.json` with
+`501`.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/route.rs` (`MINT_NOT_YET`,
+  `DOCS_NOT_YET`); `pod_relay_core::token::mint`.
+- T-3104 (`pod-relay-core::docs`) makes the documents from the model; it
+  is open.
+
+## Approach
+
+1. `podrelay mint --scope SCOPE --secret FILE [--life SECONDS]`: one
+   token on the output, from the first secret of the file.
+2. `podrelay docs HOST`: the documents of T-3104 for the host, on the
+   output.
+3. The daemon serves the documents of T-3104 at their paths, and
+   `POST /v1/mint` of the scope of the host where it holds its secret
+   (T-036, item 1 of "what the port keeps").
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features
+```
+
+## Start condition
+
+T-3104 is done for item 2 and the documents of item 3.
+
+# T-3346: `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket
+
+**Source:** T-3106 (the spec of GitHub #312, "Hosts and roads": "HTTP/1.1 and HTTP/2").
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The TLS listener of the daemon offers the ALPN `http/1.1` alone (T-3106,
+phase 1; call C1758). The spec of the operator asks for HTTP/1.1 and
+HTTP/2 on port 443. A client that dials HTTP/2 only (a browser's
+WebSocket over RFC 8441, undici) cannot reach a road.
+
+## Premise
+
+- Read: `vendor/h2` (the fork of `h2`, the crate `pod-h2`) and the
+  HTTP/2 road of podssh's role (`1b257772`, `d5721294`: a whole answer
+  over HTTP/2 for each request but the HTTP road and the probes; the 200
+  of an extended CONNECT carries `Sec-WebSocket-Accept`; `RST_STREAM`
+  after 2 s with no END_STREAM of the client).
+- The roads of `pod-derp` and `pod-iroh` take a stream after an HTTP/1.1
+  head. Not measured: whether derper's clients and iroh's clients dial
+  HTTP/2.
+
+## Approach
+
+1. The acceptor offers `h2` and `http/1.1`; a connection of `h2` goes to
+   a server of `pod-h2` with `SETTINGS_ENABLE_CONNECT_PROTOCOL`.
+2. Each request maps to the head that the roads read (`pod_core::http1::Request`);
+   an extended CONNECT of a WebSocket gives the stream of its body to the
+   road as the stream after the head.
+3. The fixes of podssh's `1b257772` and `d5721294` for HTTP/2.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features h2
+```
+
+# T-3347: `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop
+
+**Source:** T-3106 (Approach 3 and 5; GitHub #312, ask 6).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The budget of the daemon has one cap of all connections and a memory
+ceiling (T-3106, phase 1). One source can take the whole cap. At SIGTERM
+the daemon ends each session with no close code, so a client of a relay
+cannot tell a planned stop from a failure.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/budget.rs`; `pod_ws::serve::Caps`
+  (`per_prefix`: a /32 of IPv4 and a /64 of IPv6).
+- Read: `crates/pod-derp/src/server/serve.rs` and
+  `crates/pod-iroh/src/serve.rs`: neither road keeps a handle to close
+  each session from outside.
+
+## Approach
+
+1. `Limits::per_source`: the connections of one /32 or /64; a connection
+   past it is closed at the accept, as past the cap.
+2. A stop handle of each road: DERP's hub and iroh's registry close each
+   WebSocket with `1012` ("service restart") before the daemon ends,
+   within the `TimeoutStopSec` of the unit.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features
+```
+
+# T-3348: `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab
+
+**Source:** T-3106 (call C1685; the rulings "Discipline" and "Installer and issues": T-692, T-702).
+**Category:** release
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The binary `podrelay` builds (T-3106, phase 1), but the release of
+podcrates does not hold it, no installer installs it, and no lab runs it.
+The middleware runs `podssh relay serve` until it can download
+`podrelay`.
+
+## Premise
+
+- Read: `.github/workflows/release.yml` (the binaries `podlab`,
+  `pod-release`, `pod-trial`), `scripts/agent/check.sh` (the static
+  check of `pod-release`), T-692 and T-702.
+
+## Approach
+
+1. The release builds `podrelay` for `x86_64-unknown-linux-musl` and
+   `aarch64-unknown-linux-musl` with `--features cli`, checks that each is
+   static, and puts each in `SHA256SUMS` and the release index.
+2. The POSIX `sh` installer of T-702 installs `podrelay` and its unit
+   (`podrelay print-unit`).
+3. A lab of `pod-lab` runs the daemon with its unit and the clients of
+   T-3111.
+
+## Prove
+
+```sh
+python3 -I scripts/check-workflows.py
+cargo todo check
+```
+
+# T-3349: `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host
+
+**Source:** T-3106 (`pod_iroh::serve::Relay::with`, T-3109).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podrelay serve` makes the iroh road with `Relay::new`, which holds no
+relay URL: it offers the versions 2 and 1 of iroh's relay protocol
+alone. A client of version 3 signs the URL that it dialed, and the road
+needs the URLs of the host to check it.
+
+## Premise
+
+- Read: `crates/pod-iroh/src/serve.rs` (`Relay::with`, `set_urls`,
+  `OFFERED`, `UNBOUND`); `iroh_relay::server::RelayUrls`.
+- The test `tests/daemon.rs` of `pod-relay-serve` connects iroh-relay's
+  client of version 2.
+
+## Approach
+
+1. `podrelay serve` gives `Relay::with` the URLs `https://NAME` of each
+   `--name`.
+2. A test of the daemon connects a client of version 3 at the name of the
+   certificate.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features
 ```

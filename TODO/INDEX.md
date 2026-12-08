@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1440 entries: 226 open, 36 partial, 8 blocked, 1170 done.**
+**1445 entries: 230 open, 37 partial, 8 blocked, 1170 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 12 | 13 | 0 | 323 | 348 |
-| P2 | 107 | 11 | 5 | 617 | 740 |
+| P1 | 11 | 14 | 0 | 323 | 348 |
+| P2 | 112 | 11 | 5 | 617 | 745 |
 | P3 | 107 | 12 | 3 | 228 | 350 |
-| **All** | 226 | 36 | 8 | 1170 | 1440 |
+| **All** | 230 | 37 | 8 | 1170 | 1445 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1456,7 +1456,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3103](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312) |
 | [T-3104](roads.md) | P2 | M | M4 | feature | open | `pod-relay-core::docs`: the contract, `llms.txt` and `llms-full.txt` of each relay and each host, made from the model (GitHub #312) |
 | [T-3105](roads.md) | P1 | M | M4 | feature | done | `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312) |
-| [T-3106](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the daemon of a middleware: one listener for several names, ports 443, 80, 3478 and 7842, `/health` with `roads`, budgets for a host of 1 GB, and the binary `podrelay` (GitHub #312) |
+| [T-3106](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the daemon of a middleware: one listener for several names, ports 443, 80, 3478 and 7842, `/health` with `roads`, budgets for a host of 1 GB, and the binary `podrelay` (GitHub #312) |
 | [T-3107](roads.md) | P1 | M | M4 | feature | done | `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312) |
 | [T-3108](roads.md) | P1 | S | M4 | feature | done | `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312) |
 | [T-3109](roads.md) | P1 | M | M4 | feature | done | `pod-iroh`: the server road over `vendor/iroh-relay` with the gate of an `iroh` token and QUIC address discovery on 7842/udp (GitHub #312) |
@@ -1487,3 +1487,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3316](roads.md) | P2 | S | M4 | feature | open | `pod-services`: the pin of the contract documents of the ts and iroh relays |
 | [T-3320](roads.md) | P2 | S | M1 | defect | done | `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977) |
 | [T-3335](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features |
+| [T-3345](roads.md) | P2 | S | M4 | feature | open | `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host |
+| [T-3346](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
+| [T-3347](roads.md) | P2 | S | M4 | feature | open | `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop |
+| [T-3348](roads.md) | P2 | M | M4 | release | open | `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab |
+| [T-3349](roads.md) | P2 | S | M4 | feature | open | `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host |

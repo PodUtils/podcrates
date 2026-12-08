@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 
 use pod_core::Failure;
-use pod_unit::Unit;
+use pod_unit::{Secret, Unit};
 
 /// The name of the unit and of its state directory.
 pub const NAME: &str = "podrelay";
@@ -19,15 +19,6 @@ pub const STATE: &str = "/var/lib/podrelay";
 /// The first line of the unit.
 pub const MARK: &str = "podrelay print-unit (PodUtils/podcrates)";
 
-/// One secret file of the daemon: its name as a credential, its file on the
-/// host, and the variable that gives the daemon the path of its copy.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SecretFile {
-    pub name: String,
-    pub path: PathBuf,
-    pub variable: String,
-}
-
 /// What the unit runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
@@ -35,7 +26,8 @@ pub struct Plan {
     pub program: PathBuf,
     /// The words after the program: `serve` and its flags, with no secret.
     pub args: Vec<String>,
-    pub secrets: Vec<SecretFile>,
+    /// Each secret file, as a credential of the unit.
+    pub secrets: Vec<Secret>,
     /// The memory ceiling of the daemon, in bytes: `MemoryMax=` is a quarter
     /// over it, so that the daemon refuses sessions before the kernel stops
     /// it.
@@ -49,9 +41,7 @@ pub fn unit(plan: &Plan) -> Result<Unit, Failure> {
     let mut unit = Unit::new(NAME, &plan.program, MARK).system(None).args(&plan.args);
     unit.description = "podrelay: the DERP and iroh relays of a middleware".to_string();
     unit.state_dir = Some(NAME.to_string());
-    for secret in &plan.secrets {
-        unit = unit.secret_file(&secret.name, &secret.path, &secret.variable);
-    }
+    unit.secrets.extend(plan.secrets.iter().cloned());
     unit.hardening.write.extend(plan.write.iter().cloned());
     unit.hardening.capability("CAP_NET_BIND_SERVICE", "the daemon binds the ports 80 and 443 as no root")?;
     if let Some(ceiling) = plan.ceiling {
@@ -74,7 +64,7 @@ mod tests {
         Plan {
             program: PathBuf::from("/usr/local/bin/podrelay"),
             args: vec!["serve".into(), "--name".into(), "mw-1.ts.example".into()],
-            secrets: vec![SecretFile {
+            secrets: vec![Secret {
                 name: "iroh-secret".into(),
                 path: PathBuf::from("/etc/podrelay/iroh-secret"),
                 variable: "PODRELAY_IROH_SECRET_FILE".into(),

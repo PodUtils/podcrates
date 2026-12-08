@@ -5,7 +5,8 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use pod_relay_core::token::Secret;
-use pod_relay_serve::unit::{STATE, SecretFile};
+use pod_relay_serve::unit::STATE;
+use pod_unit::Secret as SecretFile;
 
 /// The variable of the file of the iroh secrets.
 pub const IROH_SECRET_VAR: &str = "PODRELAY_IROH_SECRET_FILE";
