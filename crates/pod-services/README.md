@@ -216,7 +216,8 @@ let relay = services.of_kind("relay").next();
 | Id | Kind | Endpoints | Facts |
 | --- | --- | --- | --- |
 | `ajam-relay` | `relay` | `default`; `seed-*` (role `seed`, 6) | `connect-timeout-ms`, `idle-timeout-ms`, `max-session-ms`, `max-session-bytes`, `max-frame-bytes`, `measured-version`, `signed-list-keys` |
-| `ajam-ts-relay` | `ts-relay` | `default` | |
+| `ajam-ts-relay` | `ts-relay` | `mw-lax-1` (role `middleware`, before the Worker), `default` | |
+| `ajam-iroh-relay` | `iroh-relay` | `mw-lax-1`, `worker` (role `relay`, in order; each takes a token of the scope `iroh`) | |
 | `github-ssh` | `ssh-host` | `ssh`, `ssh-443` (`ssh.github.com:443`) | `host-key-sha256` (the same keys on both ports) |
 | `github-actions` | `ci-service` | `github`, `api`, `broker`, `runner-auth`, `results-receiver` (role `control`), `codeload`, `release-assets` (role `download`) | `full-domains`, `wildcard-domains` (the `actions_inbound` domains of GitHub's meta API, each watched by `http-json`), `multi-tenant` (the wildcards that hold the content of other parties) |
 | `github-actions-runner` | `runner-release` | `releases` | `runner-tag` (the pin of `actions/runner`; `github-release` fails past 30 days, GitHub's rule of updates) |

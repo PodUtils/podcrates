@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1422 entries: 242 open, 36 partial, 8 blocked, 1136 done.**
+**1425 entries: 242 open, 36 partial, 8 blocked, 1139 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 17 | 13 | 0 | 314 | 344 |
+| P1 | 17 | 13 | 0 | 317 | 347 |
 | P2 | 111 | 11 | 5 | 600 | 727 |
 | P3 | 114 | 12 | 3 | 220 | 349 |
-| **All** | 242 | 36 | 8 | 1136 | 1422 |
+| **All** | 242 | 36 | 8 | 1139 | 1425 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1469,3 +1469,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3170](roads.md) | P2 | S | M4 | release | open | The names `pod-relay-core` and `pod-trial` on crates.io before the release |
 | [T-3171](roads.md) | P2 | S | M4 | feature | open | `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors |
 | [T-3190](roads.md) | P2 | S | M4 | chore | open | cargo-deny checks no dependency that only the Worker class `wasm32-unknown-unknown` links |
+| [T-3205](roads.md) | P1 | S | M2 | feature | done | `pod-relay`: a `preferred` middleware of `/relays.json` goes before the default host at the dial (PodUtils/podssh#404 ask 2) |
+| [T-3206](roads.md) | P1 | S | M2 | feature | done | `pod-iroh`: a token for each relay URL, sent as `Authorization: Bearer` (PodUtils/podssh#404 ask 3) |
+| [T-3207](roads.md) | P1 | S | M4 | feature | done | `pod-services`: the service `ajam-iroh-relay` and the middleware `mw-lax-1` of `ajam-ts-relay` (PodUtils/podssh#404 ask 4) |

@@ -69,6 +69,11 @@ pub struct Options {
     /// [`Tuning::from_value`], or a test's own; `None` is the arm of
     /// [`crate::tuning::DEFAULT`].
     pub quic: Option<Tuning>,
+    /// A token for each relay URL that asks for one, sent as
+    /// `Authorization: Bearer` at the relay's upgrade
+    /// (`RelayConfig::auth_token`). The consumer mints each one. A relay
+    /// with no token here gets none.
+    pub tokens: Vec<(RelayUrl, String)>,
 }
 
 impl Options {
@@ -89,6 +94,7 @@ impl Options {
             relay_tls: None,
             qad_port: None,
             quic: None,
+            tokens: Vec::new(),
         }
     }
 }
@@ -105,6 +111,8 @@ impl std::fmt::Debug for Options {
             .field("accepts", &self.accepts)
             .field("qad_port", &self.qad_port)
             .field("quic", &self.quic)
+            // A token is a credential: its count alone.
+            .field("tokens", &self.tokens.len())
             .finish_non_exhaustive()
     }
 }
@@ -172,13 +180,17 @@ pub fn default_relays() -> Vec<RelayUrl> {
 }
 
 /// The relay map of `relays`, or of the table when it is empty; each relay's
-/// QUIC address discovery on iroh's port, or on `qad_port`.
-fn relay_mode(relays: &[RelayUrl], qad_port: Option<u16>) -> RelayMode {
+/// QUIC address discovery on iroh's port, or on `qad_port`; each relay's
+/// token of `tokens`, by its URL.
+fn relay_mode(relays: &[RelayUrl], qad_port: Option<u16>, tokens: &[(RelayUrl, String)]) -> RelayMode {
     let relays = if relays.is_empty() { default_relays() } else { relays.to_vec() };
     let configs = relays.into_iter().map(|url| {
         let mut config = RelayConfig::from(url);
         if let (Some(port), Some(quic)) = (qad_port, config.quic.as_mut()) {
             quic.port = port;
+        }
+        if let Some((_, token)) = tokens.iter().find(|(of, _)| *of == config.url) {
+            config = config.with_auth_token(token.clone());
         }
         config
     });
@@ -350,7 +362,7 @@ pub(crate) async fn open_with(
         Some(tls) => tls.clone(),
         None => relay_tls(&options.tls, &options.trust)?,
     };
-    let mode = relay_mode(&options.relays, options.qad_port);
+    let mode = relay_mode(&options.relays, options.qad_port, &options.tokens);
     let proxy = proxy_url(&options.proxy, &mode, &*options.resolve).await?;
     let parts = Parts { tls, mode, proxy, quic };
     let opened = |endpoint: Endpoint, udp: Answer| Opened { endpoint, udp, quic: tuning, kept: kept.clone() };
@@ -427,6 +439,10 @@ async fn make(parts: &Parts, options: &Options, udp: bool, secret: Option<Secret
 #[cfg(test)]
 #[path = "endpoint_udp_tests.rs"]
 mod udp_tests;
+
+#[cfg(test)]
+#[path = "endpoint_token_tests.rs"]
+mod token_tests;
 
 #[cfg(test)]
 mod tests {

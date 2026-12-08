@@ -1,0 +1,35 @@
+# The iroh relays of the owner, in order: the middleware first, the Worker
+# as the fallback. Each relay takes a client with a token of the scope
+# `iroh` (`POST https://HOST/v1/mint`); the client sends it as
+# `Authorization: Bearer` (pod-iroh `Options::tokens`).
+id = "ajam-iroh-relay"
+kind = "iroh-relay"
+party = "ajam.dev, the owner of PodUtils"
+own = true
+about = "The iroh relays of the owner, before n0's public relays"
+
+[[endpoint]]
+name = "mw-lax-1"
+role = "relay"
+scheme = "https"
+host = "mw-lax-1.iroh.relay.ajam.dev"
+port = 443
+source = { ruling = "the operator's ruling of 2026-12-08, as PodUtils/podssh#404 ask 4 gives it", read = 2026-12-08, note = "a middleware: no live watch, its answer is not stable" }
+
+[[endpoint]]
+name = "worker"
+role = "relay"
+scheme = "https"
+host = "iroh.relay.ajam.dev"
+port = 443
+source = { url = "https://iroh.relay.ajam.dev/health", read = 2026-12-08, note = "service iroh-relay, roads iroh and mint" }
+
+[[watch]]
+kind = "http-status"
+endpoint = "worker"
+path = "/health"
+status = 200
+
+[[watch]]
+kind = "tls-name"
+endpoint = "worker"
