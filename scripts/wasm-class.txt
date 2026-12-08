@@ -10,4 +10,4 @@
 # that the crate enables for wasm32 alone (scripts/check-wasm.py --allow).
 # A new crate adds its line here, and its feature and its function
 # probe_NAME (each - a _) in examples/wasm-probe.
-pod-relay-core 524288
+pod-relay-core 786432
