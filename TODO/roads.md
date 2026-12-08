@@ -4076,7 +4076,7 @@ T-3114. Proof:
 `crates/pod-acme/tests/standin_names.rs::one_order_of_three_names_proves_each_by_its_own_challenge_and_gives_one_certificate_of_three_sans`,
 `crates/pod-acme/tests/standin_names.rs::a_ca_that_drops_one_name_gives_a_failure_that_names_it_and_nothing_is_kept`,
 `crates/pod-acme/tests/standin_names.rs::a_kept_chain_that_lacks_one_name_of_the_set_is_not_held`,
-the unit tests of `names_tests` in `crates/pod-acme/src/names.rs`
+the unit tests of `crates/pod-acme/src/names.rs`
 (`a_set_is_sorted_and_lower_case_so_each_order_gives_one_key`),
 `a_csr_of_a_set_names_each_name_and_no_other`, and
 `a_hello_for_a_name_gets_the_pair_of_that_name_and_another_the_pair_served_now`
