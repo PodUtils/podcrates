@@ -32,12 +32,16 @@ file e7510c89acfcfddfefd715a45c22b124d4cc55b1 crates/podssh-relay/tests/derp_liv
 file 6f2e1828cf86ad39f9586612f68f5e16a18ee22d crates/podssh-relay/tests/derp_main_live.rs -> crates/pod-derp/tests/derp_main_live.rs
 file 645198964d71f6796625f43ec0cf584e4d779957 crates/podssh-relay/tests/derp_stand_in/mod.rs -> crates/pod-derp/src/standin.rs
 
-repo PodUtils/podssh 1b257772562e6cf6f90aec4187aab785993ae66e
+repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # The DERP server of podssh's relay role, ported to the feature `server`
 # (T-3107): the feed's rules of f88aedc9 and the rate of the lines of a
 # refused key of 1b257772. podssh's serve/ changes for fixes only, each
-# told here; each fix is ported.
-file 64829bad79b133f2c9ba7c15c6967bb072617b72 crates/podssh-relay/src/serve/derp.rs -> crates/pod-derp/src/server/serve.rs crates/pod-derp/src/server/http.rs crates/pod-derp/src/server/keys.rs
-file ee2e29f672ba4416e756880ac4c6ed23a94f7755 crates/podssh-relay/src/serve/derp_hub.rs -> crates/pod-derp/src/server/hub.rs crates/pod-derp/src/server/serve.rs
-file cd27e01ecfed2423c6c6d24dc662fb72c02e62c0 crates/podssh-relay/src/serve/derp_tests.rs -> crates/pod-derp/src/server/hub_tests.rs crates/pod-derp/src/server/keys_tests.rs
+# told here; each fix is ported. T-3400: 3d268a64 (podssh T-1151) is
+# ported: a queue of 512 packets and 256 KiB a client, a write of each
+# frame that waits (64 KiB at most), a raw read with no zeroed buffer, and
+# the counts of `DerpServer::counts` that `/health` of pod-relay-serve
+# gives. Its read cursor (`Inbox`) is `frame::Decoder` here already.
+file b2cb6632e0328b1b27cdd0db48898f91c4ad97e9 crates/podssh-relay/src/serve/derp.rs -> crates/pod-derp/src/server/serve.rs crates/pod-derp/src/server/http.rs crates/pod-derp/src/server/keys.rs
+file 656c7ccdaad86ddb7179fe91d6d039aeec898e5b crates/podssh-relay/src/serve/derp_hub.rs -> crates/pod-derp/src/server/hub.rs crates/pod-derp/src/server/serve.rs
+file e5b3533206668f8bec1c82c98bbf31824e0f0a58 crates/podssh-relay/src/serve/derp_tests.rs -> crates/pod-derp/src/server/hub_tests.rs crates/pod-derp/src/server/keys_tests.rs crates/pod-derp/src/server/serve_tests.rs
 file 337356169ae5bbf71003ab4162c432fb989b7d80 crates/podssh-cli/src/relay_serve/derp_keys.rs -> crates/pod-derp/src/server/feed.rs crates/pod-derp/src/server/feed_task.rs crates/pod-derp/src/server/feed_tests.rs

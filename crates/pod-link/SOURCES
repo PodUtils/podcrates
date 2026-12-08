@@ -4,6 +4,9 @@
 # compares each with the default branch of its repository.
 
 repo PodUtils/podnet 07efd7fde4796aba56c84a0e4a56f7ac899cd9d8
+# podnet took the irc and syncthing carriers of v0.90.0 at 6a752e5 (its
+# T-807, T-673) and removed its two files (T-3400).
+taken 6a752e517a8d0b74052cd44ea511ef33a238d4c7
 # T-2044 (PodUtils/podnet#819, ask 1): the IRC road of podnet. The frame
 # text (`PN1:`, the stream id and the sequence number in 8 hex digits, at
 # most 240 bytes in base64) is podnet's byte for byte. The egress check of

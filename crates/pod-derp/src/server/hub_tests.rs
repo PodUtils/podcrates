@@ -19,11 +19,12 @@ fn a_packet_goes_to_the_key_that_it_names_with_its_sender() {
     assert_eq!(*queue, "b");
     assert_eq!(frame, frame::encode(kind::RECV_PACKET, &[&a.0[..], b"wg"]));
     // To a key that is not up: lost.
-    assert!(hub.route(&a, &[&[9u8; 32][..], b"wg"].concat()).is_none());
+    assert_eq!(hub.route(&a, &[&[9u8; 32][..], b"wg"].concat()).err(), Some(Unrouted::NoPeer));
     // Too short to name a key, or past DERP's largest packet: lost.
-    assert!(hub.route(&a, &[1, 2, 3]).is_none());
-    assert!(hub.route(&a, &[&b.0[..], &vec![0u8; MAX_PACKET + 1][..]].concat()).is_none());
-    assert!(hub.route(&a, &[&b.0[..], &vec![0u8; MAX_PACKET][..]].concat()).is_some());
+    assert_eq!(hub.route(&a, &[1, 2, 3]).err(), Some(Unrouted::Malformed));
+    let large = hub.route(&a, &[&b.0[..], &vec![0u8; MAX_PACKET + 1][..]].concat());
+    assert_eq!(large.err(), Some(Unrouted::Malformed));
+    assert!(hub.route(&a, &[&b.0[..], &vec![0u8; MAX_PACKET][..]].concat()).is_ok());
 }
 
 #[test]
@@ -33,8 +34,8 @@ fn of_three_keys_a_packet_reaches_the_named_one_alone() {
     for (k, q) in [(a, 'a'), (b, 'b'), (c, 'c')] {
         hub.join(k, q);
     }
-    assert_eq!(hub.route(&a, &[&c.0[..], b"for c"].concat()).map(|(q, _)| *q), Some('c'));
-    assert_eq!(hub.route(&a, &[&b.0[..], b"for b"].concat()).map(|(q, _)| *q), Some('b'));
+    assert_eq!(hub.route(&a, &[&c.0[..], b"for c"].concat()).map(|(q, _)| *q), Ok('c'));
+    assert_eq!(hub.route(&a, &[&b.0[..], b"for b"].concat()).map(|(q, _)| *q), Ok('b'));
 }
 
 #[test]
