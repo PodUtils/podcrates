@@ -2,7 +2,7 @@
 
 > Serve the DERP relay and the iroh relay of a middleware.
 
-podrelay is the daemon of a middleware of the relays of PodUtils. One process serves the DERP relay, the iroh relay, and the forward road, the reverse road and the mailbox of the ssh relay for each DNS name of the host.
+podrelay is the daemon of a middleware of the relays of PodUtils. One process serves the DERP relay, the iroh relay and the ssh relay for each DNS name of the host.
 The TLS listener (port 443) has one certificate of the names. It sends each request to a road by its path.
 The DERP road has /derp and the probes of DERP. The iroh road has /relay and /ping. /health gives the health of the host and its roads.
 The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint. --forward-secret turns it on. A token comes in the X-Relay-Token header, in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public targets alone, port 25 never; --allow-private and --route add other targets.
