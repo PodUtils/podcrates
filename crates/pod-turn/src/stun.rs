@@ -20,6 +20,16 @@ pub use sha256::*;
 mod nat;
 pub use nat::*;
 
+#[path = "stun_answer.rs"]
+mod server;
+pub use server::*;
+
+#[cfg(feature = "stun-serve")]
+#[path = "stun_serve.rs"]
+mod serve;
+#[cfg(feature = "stun-serve")]
+pub use serve::serve;
+
 /// The magic cookie of each message of RFC 5389 and later (RFC 8489, 5).
 pub const MAGIC: u32 = 0x2112_a442;
 /// The header: the type, the length, the cookie and the transaction's id.

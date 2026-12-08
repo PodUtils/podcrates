@@ -7,12 +7,12 @@ use super::*;
 
 /// RFC 5769, 2.1: a request with SOFTWARE, PRIORITY, ICE-CONTROLLED,
 /// USERNAME, MESSAGE-INTEGRITY and FINGERPRINT.
-const REQUEST: &str = "000100582112a442b7e7a701bc34d686fa87dfae802200105354554e207465737420636c69656e74\
+pub(super) const REQUEST: &str = "000100582112a442b7e7a701bc34d686fa87dfae802200105354554e207465737420636c69656e74\
                        002400046e0001ff80290008932ff9b151263b36000600096576746a3a6836765920202000080014\
                        9aeaa70cbfd8cb56781ef2b5b2d3f249c1b571a280280004e57a3bcf";
 
 /// RFC 5769, 2.2: a response that names 192.0.2.1 port 32853.
-const RESPONSE_V4: &str = "0101003c2112a442b7e7a701bc34d686fa87dfae8022000b7465737420766563746f7220\
+pub(super) const RESPONSE_V4: &str = "0101003c2112a442b7e7a701bc34d686fa87dfae8022000b7465737420766563746f7220\
                            002000080001a147e112a643000800142b91f599fd9e90c38c7489f92af9ba53f06be7d7\
                            80280004c07d4c96";
 
@@ -23,9 +23,9 @@ const RESPONSE_V6: &str = "010100482112a442b7e7a701bc34d686fa87dfae8022000b74657
                            1784c97c8292c275bfe3ed4180280004c8fb0b4c";
 
 /// The transaction's id of each vector.
-const ID: TransactionId = [0xb7, 0xe7, 0xa7, 0x01, 0xbc, 0x34, 0xd6, 0x86, 0xfa, 0x87, 0xdf, 0xae];
+pub(super) const ID: TransactionId = [0xb7, 0xe7, 0xa7, 0x01, 0xbc, 0x34, 0xd6, 0x86, 0xfa, 0x87, 0xdf, 0xae];
 
-fn hex(text: &str) -> Vec<u8> {
+pub(super) fn hex(text: &str) -> Vec<u8> {
     let digits: Vec<u8> = text.bytes().filter(u8::is_ascii_hexdigit).collect();
     digits.chunks(2).map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()).collect()
 }
