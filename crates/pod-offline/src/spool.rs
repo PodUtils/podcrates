@@ -188,11 +188,6 @@ impl Spool {
         Ok(self.scan()?.faults)
     }
 
-    fn read(&self, file: &Path) -> Result<Entry, crate::Error> {
-        let bytes = fs::read(file).map_err(|e| crate::Error::file(file, e))?;
-        parse(file, &bytes)
-    }
-
     fn files(&self) -> Result<Vec<PathBuf>, crate::Error> {
         let mut out = Vec::new();
         let listing = fs::read_dir(&self.dir).map_err(|e| crate::Error::file(&self.dir, e))?;
