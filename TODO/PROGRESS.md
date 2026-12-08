@@ -22,7 +22,16 @@
   services: T-1741).
   `services.yml`: T-1415 opens again on a second 5xx of
   `magic-wormhole-mailbox`, T-1096 when `freedos-image` times out again.
-- Red push run: plants shard 0 at `8feeaa04` (T-2983).
+- Red runs of `91a5a066`, each fixed on `main` and waiting for its next
+  run: `deny.yml` (T-2984, T-3150); `nightly.yml` on Windows (T-2985), on
+  macOS (T-2989), the cross jobs under qemu-user (T-2986) and on i686
+  (T-2990); `services.yml` (T-2987, T-2988); `record-issues.yml` (the map
+  of #296 to #312). A plant of shard 0 missed once at `8feeaa04` (T-2983).
+- The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
+  ssh, DERP and iroh relays end to end. The answer is on #312; the plan is
+  T-3100 to T-3114 (call C1687).
+- #311 is the catalogue of each open issue of PodUtils that concerns
+  podcrates, with its state (T-3019).
 - Open defects: T-963 (`live.yml`: the second Nostr relay is `nos.lol`; a
   giver still waits its whole limit after a refusal of the relay); T-131
   (`pod-gsr` on Windows ARM64); T-2280 (a loss of a move test of
@@ -74,6 +83,18 @@ own order", 2026-12-01): an ask of another session is an entry here, as
 each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
+
+First, the plan of the ruling "Relays" (GitHub #312, call C1687): T-3100
+(the token of `pod-relay-core`, P1: the `MINT_SECRET` of the ssh relay
+changes on 2026-12-08), T-3101 (the class `wasm32-unknown-unknown`),
+T-3114 (the hand-over issues), T-3102, T-3103, T-3105, then T-036 with
+T-3106 (and T-2048, T-2049, T-3016, T-3018), T-3107, T-3108, T-3109,
+T-3110, T-3104, T-3111, T-3113, T-3112. Beside it, the asks of 2026-12-08
+for podvm and podos (GitHub #308, #309): T-3007 (P1), T-3013, T-3000, T-3003,
+T-3010, T-3012, T-3008; then the podssh asks of PodUtils/podssh#403:
+T-3015; then T-3004, T-3006, T-3017, T-1391 (the static `mkfs.erofs` is
+out); then T-3005, T-3011, T-3009, T-3001, T-3002, T-3014, T-3151; then
+T-2983 (a plant that missed once).
 
 The asks of the triage of 2026-12-03 and later, in this order:
 the P3 asks T-2048 and
