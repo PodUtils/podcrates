@@ -77,6 +77,9 @@ fn an_unknown_key_is_refused() {
         panic!("a node joined with a key that headscale does not know");
     };
     assert!(why.contains("tailscale up exited"), "the up failed, not the start: {why}");
+    assert!(!why.contains("too short"), "the client parsed the key: {why}");
+    let seen = format!("{why}\n{}", hs.log()).to_lowercase();
+    assert!(seen.contains("auth-key not found"), "headscale refused the key as unknown: {seen}");
     let nodes = hs.nodes().unwrap();
     assert_eq!(nodes.as_array().map(Vec::len).unwrap_or(0), 0, "headscale knows no node: {nodes}");
     eprintln!("headscale: an unknown pre-auth key was refused");

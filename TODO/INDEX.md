@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1436 entries: 233 open, 36 partial, 8 blocked, 1159 done.**
+**1437 entries: 233 open, 36 partial, 8 blocked, 1160 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 16 | 13 | 0 | 319 | 348 |
-| P2 | 109 | 11 | 5 | 611 | 736 |
+| P2 | 109 | 11 | 5 | 612 | 737 |
 | P3 | 108 | 12 | 3 | 227 | 350 |
-| **All** | 233 | 36 | 8 | 1159 | 1436 |
+| **All** | 233 | 36 | 8 | 1160 | 1437 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1483,3 +1483,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3300](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: a frame past the receive cap closes the session with `1009` and its words, not `1002` (PodUtils/podssh#405) |
 | [T-3301](roads.md) | P2 | S | M4 | defect | open | `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405) |
 | [T-3302](roads.md) | P2 | S | M4 | defect | open | The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405) |
+| [T-3320](roads.md) | P2 | S | M1 | defect | done | `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977) |

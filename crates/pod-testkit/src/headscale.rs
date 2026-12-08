@@ -286,15 +286,16 @@ impl Headscale {
         self.private_file("auth", key.as_bytes())
     }
 
-    /// A pre-auth key that headscale does not know, of the shape of one, in
-    /// a file of the mode 0600: a node that joins with it must fail.
+    /// A pre-auth key that headscale does not know, of the form of one
+    /// (`hskey-auth-` PREFIX `-` SECRET, 88 bytes), in a file of the mode
+    /// 0600: `tailscale up` and headscale parse it, and headscale refuses
+    /// it as unknown. A node that joins with it must fail.
     pub fn unknown_key(&self) -> Result<PathBuf, String> {
-        let mut bytes = [0u8; 24];
+        let mut bytes = [0u8; UNKNOWN_KEY_RANDOM];
         std::fs::File::open("/dev/urandom")
             .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut bytes))
             .map_err(|e| format!("headscale stand-in: read /dev/urandom: {e}"))?;
-        let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-        self.private_file("unknown", format!("hskey-auth-{hex}").as_bytes())
+        self.private_file("unknown", unknown_key_text(&bytes).as_bytes())
     }
 
     /// The nodes that headscale knows, as the JSON of `nodes list`.
@@ -346,5 +347,33 @@ impl Tailnet {
     /// The key file that the nodes joined with (mode 0600).
     pub fn key(&self) -> &Path {
         &self.key
+    }
+}
+
+/// The random bytes of an unknown key: the prefix and the secret.
+const UNKNOWN_KEY_RANDOM: usize = 12 + 64;
+
+/// The text of a pre-auth key of headscale 0.29: `hskey-auth-`, 12
+/// characters, `-`, 64 characters, each of the base64 URL-safe alphabet.
+fn unknown_key_text(bytes: &[u8; UNKNOWN_KEY_RANDOM]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let (prefix, secret) = bytes.split_at(12);
+    let text = |part: &[u8]| part.iter().map(|b| ALPHABET[usize::from(b & 63)] as char).collect::<String>();
+    format!("hskey-auth-{}-{}", text(prefix), text(secret))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unknown_key_has_the_form_and_length_of_a_real_key() {
+        for fill in [0u8, 63, 64, 255] {
+            let key = unknown_key_text(&[fill; UNKNOWN_KEY_RANDOM]);
+            assert_eq!(key.len(), 88, "{key}");
+            let rest = key.strip_prefix("hskey-auth-").expect("the prefix");
+            assert_eq!(rest.as_bytes()[12], b'-', "{key}");
+            assert!(rest.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'), "{key}");
+        }
     }
 }
