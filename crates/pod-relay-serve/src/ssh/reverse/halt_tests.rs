@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use pod_ws::frame::{self, Frame};
 use pod_ws::close::close_code_and_reason;
+use pod_ws::frame::{self, Frame};
 use pod_ws::session::RelaySession;
 use tokio::io::DuplexStream;
 

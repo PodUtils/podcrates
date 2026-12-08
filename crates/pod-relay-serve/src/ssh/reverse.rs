@@ -50,8 +50,8 @@ use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
 use serde_json::json;
 use tokio::io::{AsyncRead, AsyncWrite};
 
-pub use link::Pairs;
 use link::Pair;
+pub use link::Pairs;
 
 use super::mint::json_answer;
 use super::request::{answer, body};

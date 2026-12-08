@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use pod_ws::frame::OPCODE_BINARY;
 use pod_ws::session::RelaySession;
-use reverse_harness::{next, next_text, Role, LIMIT};
+use reverse_harness::{LIMIT, Role, next, next_text};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 

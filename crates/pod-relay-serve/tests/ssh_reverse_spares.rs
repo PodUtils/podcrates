@@ -8,21 +8,21 @@
 mod reverse_harness;
 
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use pod_relay::pair::Pair;
-use pod_relay::reverse::{self, operator, Exit, Handler, NodeConfig, Opening, OperatorConfig, OperatorLimits};
+use pod_relay::reverse::{self, Exit, Handler, NodeConfig, Opening, OperatorConfig, OperatorLimits, operator};
 use pod_relay::reverse::{Outcome, SessionId, Settings, Wire};
 use pod_relay_serve::ssh::reverse::spares::Spacing;
 use pod_relay_serve::ssh::reverse::{MAX_SESSIONS, Pairs};
-use pod_ws::frame::{OPCODE_BINARY, OPCODE_CLOSE, OPCODE_TEXT};
-use pod_ws::close::close_code_and_reason;
-use pod_ws::session::RelaySession;
 use pod_tls::Trust;
-use reverse_harness::{closed, next, next_text, Role, LIMIT};
-use serde_json::{json, Value};
+use pod_ws::close::close_code_and_reason;
+use pod_ws::frame::{OPCODE_BINARY, OPCODE_CLOSE, OPCODE_TEXT};
+use pod_ws::session::RelaySession;
+use reverse_harness::{LIMIT, Role, closed, next, next_text};
+use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpStream;
 use tokio::sync::oneshot;
@@ -73,7 +73,7 @@ impl Node {
         loop {
             match tokio::time::timeout_at(until, self.0.read_frame()).await {
                 Ok(Ok(f)) if f.opcode == OPCODE_TEXT || f.opcode == OPCODE_BINARY => {
-                    return Some((f.opcode, f.payload))
+                    return Some((f.opcode, f.payload));
                 }
                 Ok(Ok(f)) if f.opcode == OPCODE_CLOSE => {
                     panic!("the role closed the node: {:?}", close_code_and_reason(&f.payload))

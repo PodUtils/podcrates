@@ -226,6 +226,7 @@ impl Pairs {
 /// ids of the mailboxes.
 pub fn system() -> Random {
     Arc::new(|buf: &mut [u8]| {
-        pod_core::entropy::Entropy::fill(&mut pod_core::entropy::OsEntropy, buf).map_err(|_| "the system gave no random bytes".to_string())
+        pod_core::entropy::Entropy::fill(&mut pod_core::entropy::OsEntropy, buf)
+            .map_err(|_| "the system gave no random bytes".to_string())
     })
 }

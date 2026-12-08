@@ -144,7 +144,8 @@ impl Pairs {
         let halt = Halt { since_ms: now_ms, why };
         state.sockets.halted = Some(halt.clone());
         let ids: Vec<SessionId> = state.sockets.sessions.keys().copied().collect();
-        let ended: Vec<(SessionId, Session)> = ids.iter().filter_map(|id| state.sockets.forget(id).map(|s| (*id, s))).collect();
+        let ended: Vec<(SessionId, Session)> =
+            ids.iter().filter_map(|id| state.sockets.forget(id).map(|s| (*id, s))).collect();
         let node = state.sockets.node_outbox();
         // No leg comes to take a spare of a halted pair.
         super::spares::close_all(&mut state, node.as_ref(), HALTED);

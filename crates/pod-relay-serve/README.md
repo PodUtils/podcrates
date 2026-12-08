@@ -18,7 +18,7 @@ roads of the ssh contract come with T-3368 and T-3369.
 
 | Port | What |
 | --- | --- |
-| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/health`. Another path of the ssh contract and the documents of the relays get `501` |
+| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/health`. Another path of the ssh contract and the documents of the relays get `501` |
 | 80/tcp | `/generate_204` (DERP's `CanPort80`), and `308` to HTTPS for each other path |
 | 3478/udp | STUN, with a rate bound of each source |
 | 7842/udp | the QUIC address discovery of iroh, with the same bound |
@@ -96,8 +96,9 @@ cli -- --ignored write_the_generated_files`).
 ## Later work
 
 * The egress through the host's proxy, the resumable layer, the cleartext
-  road, the HTTP road and the documents of the ssh contract: T-3368. Its
-  reverse road: T-3369.
+  road, the HTTP road and the documents of the ssh contract: T-3368. The
+  leg of a member, the meeting point of iroh, the DERP hub, the published
+  names, the carrier and a file of the pairs: T-3369.
 * `podrelay conform`: T-3110. `podrelay mint` and `podrelay docs`: T-3345.
 * HTTP/2 on port 443: T-3346.
 * A cap for each source address, and the close `1012` of each WebSocket at
@@ -110,8 +111,9 @@ cli -- --ignored write_the_generated_files`).
   two names. A DERP client of `pod-derp` and two iroh clients of
   iroh-relay's own code (each with a token) pass through the one listener;
   `/health` names each road; each name serves each road; the forward road
-  mints a token and carries a target; a path of the reverse road gets
-  `501`; STUN answers; the cap closes the connection
+  mints a token and carries a target; the reverse road refuses a node
+  with no token; a document of the contract gets `501`; STUN answers; the
+  cap closes the connection
   past it; over the ceiling a session gets `1013` and `/health` says
   `ok: false`.
 * `tests/ssh_forward.rs` and `tests/ssh_mint.rs` (podssh's
@@ -122,6 +124,19 @@ cli -- --ignored write_the_generated_files`).
   cap, the half-close, `1009` of a large frame, the `502` of an IPv6
   target with no route, the mint of each scope and of one session, the
   three forms of a token, the order before the `426`, the brake.
+* `tests/ssh_reverse.rs`, `tests/ssh_reverse_cap.rs`,
+  `tests/ssh_reverse_halt.rs`, `tests/ssh_reverse_lost.rs`,
+  `tests/ssh_reverse_spares.rs` (podssh's `relay_serve_reverse.rs`,
+  `relay_serve_reverse_cap.rs`, `relay_serve_halt.rs`,
+  `relay_serve_lost.rs`, `relay_serve_spares.rs`): `pod-relay`'s own node
+  and operator, and raw sockets, against the reverse road
+  (`tests/reverse_harness/`): two sessions whole, the bound of 1 MiB of a
+  slow operator, the renewal, a planned stop's `1012`, a node's `close`
+  that comes back to it, the byte cap in the node's line, the halt, a node
+  whose TCP reset, the spares.
+* `tests/ssh_mailbox.rs` (podssh's `pair_code.rs` at the role's mailbox):
+  two ends of a code agree, a wrong code, a second use, a third end, an
+  AppID that the mailbox does not serve.
 * The unit tests of the routes, `/health`, the budget, port 80 and the
   unit; the binary's checks of its manual and of `print-unit`.
 
@@ -129,6 +144,9 @@ cli -- --ignored write_the_generated_files`).
 
 New code over the roads of `pod-derp`, `pod-iroh` and `pod-turn`. The
 ports and the budgets are the operator's spec of GitHub #312; `TCP_NODELAY`
-on each accepted socket is PodUtils/podssh@b5355506. The forward road
-(`src/ssh.rs`, `src/ssh/`) and its tests come from podssh's
-`crates/podssh-relay/src/serve/` at `3d268a64`; `SOURCES` names each file.
+on each accepted socket is PodUtils/podssh@b5355506. The forward road,
+the reverse road and the mailbox (`src/ssh.rs`, `src/ssh/`) and their tests
+come from podssh's `crates/podssh-relay/src/serve/` at `3d268a64`;
+`SOURCES` names each file. The reverse road reads and writes its frames
+with the codecs of `pod-relay`'s own node, and keeps its pairs in
+`pod_relay_core::ssh::pairs`.

@@ -195,7 +195,10 @@ pub(super) fn admit(
     if state.sockets.sessions.len() >= MAX_SESSIONS {
         return Err("node unavailable");
     }
-    state.sockets.sessions.insert(id, Session { operator: operator.clone(), ready: false, answer: Some(told), bytes: 0 });
+    state
+        .sockets
+        .sessions
+        .insert(id, Session { operator: operator.clone(), ready: false, answer: Some(told), bytes: 0 });
     Ok((id, node, false))
 }
 

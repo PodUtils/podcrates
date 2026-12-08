@@ -92,14 +92,8 @@ fn joined(pair: &Pair, serial: u64, outbox: &Outbox) -> bool {
 
 /// Serve the node's socket of `pair`, joined under `serial` with its writer
 /// `outbox`, until it ends.
-async fn socket<S>(
-    session: Arc<RelaySession<S>>,
-    outbox: Outbox,
-    pair: Arc<Pair>,
-    ssh: Arc<Ssh>,
-    serial: u64,
-    of: Of,
-) where
+async fn socket<S>(session: Arc<RelaySession<S>>, outbox: Outbox, pair: Arc<Pair>, ssh: Arc<Ssh>, serial: u64, of: Of)
+where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     // Until the node answered a Close: a planned stop waits for it.

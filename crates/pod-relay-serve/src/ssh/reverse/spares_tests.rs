@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use pod_ws::frame::{self, Frame};
 use pod_ws::session::RelaySession;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::io::DuplexStream;
 use tokio::sync::oneshot;
 

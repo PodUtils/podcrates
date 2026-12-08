@@ -9,10 +9,10 @@
 
 mod reverse_harness;
 
+use pod_ws::client::ConnectError;
 use pod_ws::frame::OPCODE_BINARY;
 use pod_ws::session::RelaySession;
-use pod_ws::client::ConnectError;
-use reverse_harness::{closed, next, next_text, Role, LIMIT};
+use reverse_harness::{LIMIT, Role, closed, next, next_text};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
