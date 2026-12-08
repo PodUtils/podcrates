@@ -16265,7 +16265,7 @@ cargo test -p pod-link --all-features --lib frame
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16289,7 +16289,7 @@ cargo test -p pod-link --all-features --features dns dns
 
 ## Done
 
-2026-12-08, commit `COMMIT`. The lines of `Dns::connect` and `Dns::connect_bare` name the zone and the server that gets the queries: "the handshake with ZONE through SERVER:PORT took more than ...". For DNS over HTTPS the server is the resolver (`NAME:PORT`). The `Target` keeps the zone as its name (it is the SNI); `CarrierError::renamed` (crate private) rewrites the text of the error. Test: `crates/pod-link/tests/dns.rs::a_silent_server_ends_the_dial_at_its_time_limit` (the line holds `ZONE through ADDR` and not `ZONE:53`). Hand-off (draft, for PodUtils/podnet#950 ask 2): "podcrates `Dns::connect` (next tag) names `ZONE through SERVER:PORT` in its lines; podnet's `link_dns::named` can go."
+2026-12-08, commit `663125851`. The lines of `Dns::connect` and `Dns::connect_bare` name the zone and the server that gets the queries: "the handshake with ZONE through SERVER:PORT took more than ...". For DNS over HTTPS the server is the resolver (`NAME:PORT`). The `Target` keeps the zone as its name (it is the SNI); `CarrierError::renamed` (crate private) rewrites the text of the error. Test: `crates/pod-link/tests/dns.rs::a_silent_server_ends_the_dial_at_its_time_limit` (the line holds `ZONE through ADDR` and not `ZONE:53`). Hand-off (draft, for PodUtils/podnet#950 ask 2): "podcrates `Dns::connect` (next tag) names `ZONE through SERVER:PORT` in its lines; podnet's `link_dns::named` can go."
 
 # T-3055: `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3)
 
