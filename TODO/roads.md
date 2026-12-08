@@ -4573,7 +4573,7 @@ The operator answers question 3 of the reply to GitHub #312.
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4617,6 +4617,19 @@ of the token cache." podssh's T-1135 waits for a tag with it.
 cargo test -p pod-relay --all-features --lib pool::middleware
 ```
 
+## Done
+
+2026-12-08, commits `71c8660c5` and `8974ee5c9`. `pool::middleware` reads
+`kind`, `state` and `probe_ms`; `CachedPool.preferred` keeps the preferred
+middlewares; `rank_list::placed_now` puts them before the default host;
+`RelayList::primary()` stays the default host. The test with the pool
+fixture `crates/pod-relay/tests/fixtures/pool/middlewares.json`:
+`pool::middleware::tests::the_dial_tries_the_preferred_middlewares_first_and_demotes_one_that_failed`,
+with three more tests of the module. `cargo test -p pod-relay
+--all-features --lib`: 287 passed; `cargo test -p pod-relay -p pod-iroh -p
+pod-services --all-features`: 802 passed, 0 failed, 23 ignored; clippy
+`-D warnings` of the three crates clean.
+
 # T-3206: `pod-iroh`: a token for each relay URL, sent as `Authorization: Bearer` (PodUtils/podssh#404 ask 3)
 
 **Source:** PodUtils/podssh#404 ask 3 (COORD-168, to podcrates; author COLLABORATOR).
@@ -4624,7 +4637,7 @@ cargo test -p pod-relay --all-features --lib pool::middleware
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4669,6 +4682,16 @@ because a peer that dials by its key alone reads n0's pkarr.
 cargo test -p pod-iroh --all-features --lib endpoint::token_tests
 ```
 
+## Done
+
+2026-12-08, commit `71c8660c5`. `Options::tokens` gives each relay URL its
+token; `relay_mode` sets it with `RelayConfig::with_auth_token`; `Debug`
+shows the count alone. Tests: `endpoint::token_tests::each_relay_takes_its_own_token_and_one_with_none_takes_none`,
+`a_token_of_a_relay_not_in_the_list_goes_nowhere` and
+`the_options_never_show_a_token` (3 passed). The question of n0's pkarr
+stays for the owner (Approach). The whole suite of the three crates: 802
+passed, 0 failed.
+
 # T-3207: `pod-services`: the service `ajam-iroh-relay` and the middleware `mw-lax-1` of `ajam-ts-relay` (PodUtils/podssh#404 ask 4)
 
 **Source:** PodUtils/podssh#404 ask 4 (COORD-168, to podcrates; author COLLABORATOR).
@@ -4676,7 +4699,7 @@ cargo test -p pod-iroh --all-features --lib endpoint::token_tests
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4712,3 +4735,13 @@ T-1134)." The two relays: `https://mw-lax-1.iroh.relay.ajam.dev` and
 ```sh
 cargo test -p pod-services --all-features --test own_relays
 ```
+
+## Done
+
+2026-12-08, commit `71c8660c5`. `ajam-iroh-relay.toml` (watches of the
+Worker alone) and the endpoint `mw-lax-1` of `ajam-ts-relay.toml`; the
+README table. Tests: `crates/pod-services/tests/own_relays.rs`
+(`the_iroh_relays_of_the_owner_come_in_order_before_n0s`,
+`the_middleware_of_the_ts_relay_comes_before_the_worker`); `cargo test -p
+pod-services --all-features` passes. No live watch of a middleware: it
+gave no answer in 10 s.
