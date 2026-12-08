@@ -37,6 +37,8 @@ pub mod ech;
 
 pub mod bundle;
 mod cert_words;
+#[cfg(any(feature = "ring", test))]
+mod classical;
 mod context;
 mod env_bundle;
 mod error;

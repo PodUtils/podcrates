@@ -5756,3 +5756,42 @@ passes (`scripts/test-machine-test.sh`). The new SHA-256 of
 `272c7602f83574752a0dffc987da2ea53559f44b548108276b7147d8867a1051`
 (the old one: `166e7821be86cde8e091d110527a4710eb09fea415e7c7e34a8229333ae2d607`).
 The test is `scripts/test-machine-test.sh` (`test-machine self-test: passed`).
+
+# T-3463: `cargo test -p pod-tls --lib` does not compile with the default features: four test modules call `crate::crypto::ring_classical()`, which needs the feature `ring`
+
+**Source:** plants.yml run 48083187069, shard 5: `tls-group-file-open` and `tls-groups-half-read` MISSED (`cargo test -p pod-tls --lib` fails with `E0433`). T-3231 (`d942457d1`) added the calls.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The module `crypto` needs the feature `hybrid`, and `ring_classical` needs `ring`. The test modules of `fragment.rs`, `wrap.rs`, `kept.rs`, `ech/tests.rs` and `crypto/hybrid_tests.rs` call `crate::crypto::ring_classical()`. The default features and the feature set `ech` or `hybrid` alone do not compile the unit tests. The two plants that run `cargo test -p pod-tls --lib` reported MISSED. With no default feature, `fragment.rs` also needed `random_in` in its tests, and it is `async` only.
+
+## Premise
+
+- Read: the five test modules; `crypto/ring.rs`; the dev-dependency `rustls` has the feature `ring`.
+
+## Approach
+
+1. `src/classical.rs` (`#[cfg(any(feature = "ring", test))]`) holds the order of the groups and `ring_classical`. `crypto::ring_classical` calls it, so there is one sort.
+2. The five test modules call `crate::classical::ring_classical()`.
+3. `random_in` and its imports build under `test` too.
+4. `ci.yml` builds the unit tests of pod-tls under five feature sets.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --lib
+cargo test -p pod-tls --lib --no-default-features
+cargo test -p pod-tls --lib --features ech
+cargo test -p pod-tls --lib --features hybrid
+cargo test -p pod-tls --all-features
+sh scripts/plant-each.sh tls-group-file-open tls-groups-half-read
+```
+
+## Done
+
+2026-12-08. Commit: see the branch `w-tlstest`. Each command of Prove passes, and the two plants are caught. The guard is the step "The unit tests of pod-tls build with each feature set" of `ci.yml`. The test that proves it is `crypto::ring::tests::ring_hybrid_and_ring_classical_have_one_fixed_group_order` (it runs under the default features through `classical::ring_classical`) and `fragment::tests` under `--no-default-features`.

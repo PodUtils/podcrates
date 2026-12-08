@@ -6,10 +6,6 @@
 use rustls::NamedGroup;
 use rustls::crypto::CryptoProvider;
 
-/// The order of the classical groups of [`ring_classical`]: the order of
-/// rustls up to 0.23.47. A group that is not in this list goes last.
-const ORDER: [NamedGroup; 3] = [NamedGroup::X25519, NamedGroup::secp256r1, NamedGroup::secp384r1];
-
 /// The `ring` provider with X25519MLKEM768 first ([`super::hybrid_first`]).
 /// Then come the groups of [`ring_classical`], in its order. The suites, the
 /// signatures and the random source are the ones of ring.
@@ -22,17 +18,13 @@ pub fn ring_hybrid() -> CryptoProvider {
 /// order keeps the second share of a hybrid hello and the group of a
 /// classical peer at X25519 for each version of rustls.
 pub fn ring_classical() -> CryptoProvider {
-    // rustls 0.23.48 deprecates this call because ring has no post-quantum
-    // group. This is the one call in PodUtils, so no consumer needs the allow.
-    #[allow(deprecated)]
-    let mut provider = rustls::crypto::ring::default_provider();
-    provider.kx_groups.sort_by_key(|g| ORDER.iter().position(|&n| n == g.name()).unwrap_or(ORDER.len()));
-    provider
+    crate::classical::ring_classical()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::classical::ORDER;
 
     /// `ring_hybrid` offers X25519MLKEM768 first; `ring_classical` has no
     /// hybrid group. Both keep the suites of ring.

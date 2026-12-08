@@ -82,6 +82,14 @@ jobs:
       # default feature, so with no tokio (T-063).
       - name: The crates with no tokio
         run: cargo clippy --locked -p pod-core -p pod-tls --no-default-features --features pod-tls/pure,pod-tls/rsa -- -D warnings
+      # The unit tests of pod-tls build under each feature set: a test module
+      # must not need a feature that the set lacks (T-3463).
+      - name: The unit tests of pod-tls build with each feature set
+        run: |
+          set -eu
+          for f in "" "--no-default-features" "--features ech" "--features hybrid" "--no-default-features --features ech"; do
+            cargo test --locked -p pod-tls --lib --no-run $f
+          done
       # Each crate alone with its default features, as a consumer takes it
       # (T-870): the steps above turn on each feature.
       - name: Each crate with its default features
