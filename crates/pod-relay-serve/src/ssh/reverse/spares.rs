@@ -236,6 +236,7 @@ pub(super) fn keep(pair: &Pair, spacing: Spacing) {
     }
     let (node, now) = (state.sockets.node_outbox(), Instant::now());
     let aged: Vec<SessionId> = state
+        .sockets
         .spares
         .each
         .iter()

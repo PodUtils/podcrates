@@ -1,12 +1,19 @@
 //! The reverse road's own tests: its paths, its tokens, its frames and a planned stop.
 
-use super::*;
+use pod_proxy::http::request;
 use pod_relay::reverse::control::{self, NodeInbound, NodeLimits};
+use pod_relay_core::ssh::routes::reverse_serves as serves;
+
+use super::*;
 
 fn head(target: &str, token: Option<&str>) -> Request {
     let header = token.map(|t| format!("X-Relay-Token: {t}\r\n")).unwrap_or_default();
     let text = format!("GET {target} HTTP/1.1\r\nHost: relay-a.test\r\n{header}\r\n");
     request::parse_request(text.as_bytes()).unwrap()
+}
+
+fn token_of_head(head: &Request) -> Option<String> {
+    token_of(head.header(TOKEN_HEADER), &head.target)
 }
 
 #[test]
@@ -24,10 +31,10 @@ fn the_paths_of_the_reverse_road_are_its_own() {
 
 #[test]
 fn a_token_comes_from_its_header_first_then_from_the_query() {
-    assert_eq!(token_of(&head("/v1/status/p-a", Some("aaaa"))).as_deref(), Some("aaaa"));
-    assert_eq!(token_of(&head("/v1/status/p-a?x=1&token=bbbb", None)).as_deref(), Some("bbbb"));
-    assert_eq!(token_of(&head("/v1/status/p-a?token=bbbb", Some("aaaa"))).as_deref(), Some("aaaa"));
-    assert_eq!(token_of(&head("/v1/status/p-a", None)), None);
+    assert_eq!(token_of_head(&head("/v1/status/p-a", Some("aaaa"))).as_deref(), Some("aaaa"));
+    assert_eq!(token_of_head(&head("/v1/status/p-a?x=1&token=bbbb", None)).as_deref(), Some("bbbb"));
+    assert_eq!(token_of_head(&head("/v1/status/p-a?token=bbbb", Some("aaaa"))).as_deref(), Some("aaaa"));
+    assert_eq!(token_of_head(&head("/v1/status/p-a", None)), None);
 }
 
 #[test]
@@ -36,14 +43,14 @@ fn podssh_s_node_reads_each_frame_that_the_role_sends_it() {
     match control::parse_inbound(hello(true).as_bytes()).unwrap() {
         NodeInbound::Hello(hello) => {
             limits.apply(&hello);
-            assert!(crate::e2e::legs::offered(&hello.extra), "the tokens of one leg");
+            assert!(pod_e2e::legs::offered(&hello.extra), "the tokens of one leg");
             assert!(pod_relay::reverse::legs::says_rotation(&hello), "the stop token's rotation");
         }
         other => panic!("{other:?}"),
     }
     assert_eq!(limits, NodeLimits { max_sessions: 64, max_frame_bytes: 65536 });
     match control::parse_inbound(hello(false).as_bytes()).unwrap() {
-        NodeInbound::Hello(hello) => assert!(!crate::e2e::legs::offered(&hello.extra), "a carrier's offers none"),
+        NodeInbound::Hello(hello) => assert!(!pod_e2e::legs::offered(&hello.extra), "a carrier's offers none"),
         other => panic!("{other:?}"),
     }
     let digest = [7u8; 32];
@@ -62,24 +69,10 @@ fn podssh_s_node_reads_each_frame_that_the_role_sends_it() {
     assert_ne!(new_id().unwrap(), id, "each id is drawn");
 }
 
-/// A role that mints for anyone, with no listener: its requests come on
+/// A road that mints for anyone, with no listener: its requests come on
 /// pipes.
 fn config() -> Arc<Ssh> {
-    Arc::new(Ssh {
-        version: "podssh test".into(),
-        mint: Mint::Anyone,
-        tokens: super::super::tokens::Tokens::new([5; 32]),
-        policy: Default::default(),
-        egress: Default::default(),
-        limits: Default::default(),
-        pairs: Arc::default(),
-        resumes: Default::default(),
-        answered: Default::default(),
-        brake: Default::default(),
-        usage: Default::default(),
-        cover: None,
-        events: None,
-    })
+    Arc::new(Ssh::new(Vec::new(), Arc::new(pod_core::NoEvents)).expect("random bytes"))
 }
 
 /// PodUtils/podssh@T-255: while a planned stop closes each socket, a node or an operator
@@ -89,7 +82,7 @@ fn config() -> Arc<Ssh> {
 async fn while_a_planned_stop_runs_no_socket_joins() {
     use tokio::io::AsyncReadExt;
     let ssh = config();
-    let made = ssh.pairs.make(super::super::now_ms()).unwrap();
+    let made = ssh.pairs.make(now_ms()).unwrap();
     let held = ssh.pairs.hold_joins();
     let sockets =
         [(format!("/v1/node/{}", made.name), &made.node), (format!("/v1/connect/{}", made.name), &made.connect)];
@@ -102,7 +95,7 @@ async fn while_a_planned_stop_runs_no_socket_joins() {
         let head = request::parse_request(text.as_bytes()).unwrap();
         let (mut near, far) = tokio::io::duplex(4096);
         // Each wait is bounded: a socket that joined would be served on.
-        let asked = request(far, head, Vec::new(), ssh.clone(), None, None);
+        let asked = request(far, head, Vec::new(), ssh.clone(), None);
         let _ = tokio::time::timeout(Duration::from_secs(5), asked).await;
         let mut answer = Vec::new();
         let _ = tokio::time::timeout(Duration::from_secs(5), near.read_to_end(&mut answer)).await;
@@ -119,22 +112,8 @@ async fn while_a_planned_stop_runs_no_socket_joins() {
 /// and why no pair took it; the client's words stay `reverse: forbidden`.
 #[test]
 fn a_reverse_refusal_says_its_cause_to_the_owner_alone() {
-    let ssh = Ssh {
-        version: "test".into(),
-        mint: crate::serve::Mint::Anyone,
-        tokens: crate::serve::tokens::Tokens::new([3; 32]),
-        policy: Default::default(),
-        egress: Default::default(),
-        limits: Default::default(),
-        pairs: Default::default(),
-        resumes: Default::default(),
-        answered: Default::default(),
-        brake: Default::default(),
-        usage: Default::default(),
-        cover: None,
-        events: None,
-    };
-    let made = ssh.pairs.make(crate::serve::now_ms()).expect("a pair");
+    let ssh = config();
+    let made = ssh.pairs.make(now_ms()).expect("a pair");
     let gone = "p-0000000000000000";
     // (kind, name, token, the cause)
     let rows: [(&str, &str, Option<&str>, &str); 5] = [

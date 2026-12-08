@@ -4,7 +4,8 @@
 
 use std::time::Instant;
 
-use pod_ws::session::{close_code_and_reason, RelaySession};
+use pod_ws::close::close_code_and_reason;
+use pod_ws::session::RelaySession;
 use tokio::io::DuplexStream;
 
 use super::*;

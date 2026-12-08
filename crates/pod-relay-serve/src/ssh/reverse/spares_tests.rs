@@ -10,7 +10,9 @@ use serde_json::{json, Value};
 use tokio::io::DuplexStream;
 use tokio::sync::oneshot;
 
-use super::super::pairs::{NodeLink, Role};
+use pod_relay_core::ssh::pairs::Role;
+
+use super::super::link::NodeLink;
 use super::*;
 use pod_relay::reverse::control::{self, NodeInbound};
 
@@ -26,11 +28,11 @@ fn socket(pairs: &Pairs) -> (Outbox, RelaySession<DuplexStream>) {
 /// A pair whose node is joined on a pipe: the pairs, the pair, its name and
 /// the node's end.
 fn joined() -> (Pairs, Arc<Pair>, String, RelaySession<DuplexStream>) {
-    let pairs = Pairs::default();
+    let pairs = Pairs::in_memory();
     let made = pairs.make(1_000).unwrap();
     let pair = pairs.find(&made.name, Role::Node, Some(&made.node), 2_000).unwrap();
     let (node, node_end) = socket(&pairs);
-    pair.lock().node = Some(NodeLink { serial: 1, outbox: Some(node) });
+    pair.lock().sockets.node = Some(NodeLink { serial: 1, outbox: Some(node), since: std::time::Instant::now() });
     (pairs, pair, made.name, node_end)
 }
 
@@ -95,9 +97,9 @@ async fn a_nodes_ask_is_a_whole_number_sixteen_at_most() {
     assert_eq!(asked(&pair, &json!({ "type": "spares" })), Err((1003, "invalid spares frame")));
     assert_eq!(asked(&pair, &json!({ "type": "spares", "want": "4" })), Err((1003, "invalid spares frame")));
     assert_eq!(asked(&pair, &ask(40)), Ok(16));
-    assert_eq!(pair.lock().spares.len(), 16);
+    assert_eq!(pair.lock().sockets.spares.len(), 16);
     assert_eq!(asked(&pair, &ask(0)), Ok(0));
-    assert!(pair.lock().spares.is_empty(), "0 asks for none, and closes those kept");
+    assert!(pair.lock().sockets.spares.is_empty(), "0 asks for none, and closes those kept");
 }
 
 /// A leg takes the youngest spare that the node readied, with no `open`, and
@@ -124,11 +126,11 @@ async fn a_leg_takes_the_youngest_readied_spare_and_never_one_still_opening() {
     assert_eq!(leg(&pair, &operator, numbered(1)), Ok((ids[1], true)), "the youngest readied one");
     let heard = texts(&operator_end, 1).await;
     assert_eq!((heard[0]["type"].as_str(), id_of(&heard[0])), (Some("ready"), ids[1]));
-    assert!(pair.lock().sessions.get(&ids[1]).is_some_and(|s| s.ready), "a session of its own, readied");
+    assert!(pair.lock().sockets.sessions.get(&ids[1]).is_some_and(|s| s.ready), "a session of its own, readied");
     assert_eq!(leg(&pair, &operator, numbered(2)), Ok((ids[0], true)));
     // The third is still opening: the leg goes the way of before.
     assert_eq!(leg(&pair, &operator, numbered(3)), Ok((numbered(3), false)));
-    assert!(pair.lock().spares.holds(&ids[2]), "a spare still opening is left as it is");
+    assert!(pair.lock().sockets.spares.holds(&ids[2]), "a spare still opening is left as it is");
 }
 
 /// The spares and the legs' sessions together stay inside the node's 64;
@@ -139,10 +141,10 @@ async fn the_spares_stay_inside_the_nodes_sessions_and_give_a_leg_their_place() 
     let (operator, _operator_end) = socket(&pairs);
     for n in 0..MAX_SESSIONS - 2 {
         let session = Session { operator: operator.clone(), ready: true, answer: None, bytes: 0 };
-        pair.lock().sessions.insert(numbered(1000 + n), session);
+        pair.lock().sockets.sessions.insert(numbered(1000 + n), session);
     }
     assert_eq!(asked(&pair, &ask(4)), Ok(4));
-    assert_eq!(pair.lock().spares.len(), 2, "64 in all");
+    assert_eq!(pair.lock().sockets.spares.len(), 2, "64 in all");
     for n in 0..2 {
         assert_eq!(leg(&pair, &operator, numbered(n)), Ok((numbered(n), false)));
         refill(&pair);
@@ -180,14 +182,14 @@ async fn a_tick_with_no_take_falls_to_the_floor_and_each_miss_asks_for_one_more(
         let state = pair.lock();
         assert_eq!((state.sockets.spares.level, state.sockets.spares.len()), (3, 3), "two misses, two more");
     }
-    let one = *pair.lock().spares.each.keys().next().unwrap();
+    let one = *pair.lock().sockets.spares.each.keys().next().unwrap();
     ready(&pair, &one);
     assert_eq!(leg(&pair, &operator, numbered(5)), Ok((one, true)));
     refill(&pair);
     keep(&pair, tick);
-    assert_eq!(pair.lock().spares.level, 3, "a tick with a take keeps the number");
+    assert_eq!(pair.lock().sockets.spares.level, 3, "a tick with a take keeps the number");
     keep(&pair, tick);
-    assert_eq!(pair.lock().spares.level, FLOOR, "the next one, with none, falls");
+    assert_eq!(pair.lock().sockets.spares.level, FLOOR, "the next one, with none, falls");
 }
 
 /// A spare that waited its age closes, its id in flight for a frame that
@@ -217,14 +219,14 @@ async fn a_refused_spare_stops_the_drawing_until_the_tick_and_a_closed_one_is_dr
     let ids: Vec<SessionId> = texts(&node_end, 2).await.iter().map(id_of).collect();
     answered(&mut pair.lock(), &ids[0], "reject");
     refill(&pair);
-    assert_eq!(pair.lock().spares.len(), 1, "no spare drawn after a refusal");
-    pair.lock().spares.taken = true;
+    assert_eq!(pair.lock().sockets.spares.len(), 1, "no spare drawn after a refusal");
+    pair.lock().sockets.spares.taken = true;
     keep(&pair, Spacing { check: Duration::from_millis(1), tick: Duration::ZERO, age: HOUR });
-    assert_eq!(pair.lock().spares.len(), 2, "the tick forgives it");
+    assert_eq!(pair.lock().sockets.spares.len(), 2, "the tick forgives it");
     answered(&mut pair.lock(), &ids[1], "close");
-    assert_eq!(pair.lock().spares.len(), 1, "a spare that its target ended is not counted");
+    assert_eq!(pair.lock().sockets.spares.len(), 1, "a spare that its target ended is not counted");
     refill(&pair);
-    assert_eq!(pair.lock().spares.len(), 2, "and is drawn again");
+    assert_eq!(pair.lock().sockets.spares.len(), 2, "and is drawn again");
 }
 
 /// The node's bytes on a spare wait for the leg that takes it, after its
@@ -234,7 +236,7 @@ async fn a_refused_spare_stops_the_drawing_until_the_tick_and_a_closed_one_is_dr
 async fn a_spares_bytes_wait_for_its_leg_and_too_many_close_it() {
     let (pairs, pair, _name, node_end) = joined();
     let (operator, operator_end) = socket(&pairs);
-    let node = pair.lock().node_outbox().unwrap();
+    let node = pair.lock().sockets.node_outbox().unwrap();
     assert_eq!(asked(&pair, &ask(2)), Ok(2));
     let ids: Vec<SessionId> = texts(&node_end, 2).await.iter().map(id_of).collect();
     assert_eq!(data(&mut pair.lock(), &node, &ids[0], b"x"), Err((1003, "data before ready")));
@@ -243,12 +245,12 @@ async fn a_spares_bytes_wait_for_its_leg_and_too_many_close_it() {
     assert_eq!(data(&mut pair.lock(), &node, &ids[0], b"SSH-2.0-banner\r\n"), Ok(()));
     let flood = vec![0u8; HELD + 1];
     assert_eq!(data(&mut pair.lock(), &node, &ids[1], &flood), Ok(()));
-    assert!(!pair.lock().spares.holds(&ids[1]), "past 64 KiB it closed");
+    assert!(!pair.lock().sockets.spares.holds(&ids[1]), "past 64 KiB it closed");
     assert_eq!(leg(&pair, &operator, numbered(1)), Ok((ids[0], true)));
     assert_eq!(id_of(&texts(&operator_end, 1).await[0]), ids[0], "ready first");
     let banner = frame_of(&operator_end).await;
     assert_eq!((banner.opcode, banner.payload.as_slice()), (frame::OPCODE_BINARY, &b"SSH-2.0-banner\r\n"[..]));
-    let counted = pair.lock().sessions.get(&ids[0]).map(|s| s.bytes);
+    let counted = pair.lock().sockets.sessions.get(&ids[0]).map(|s| s.bytes);
     assert_eq!(counted, Some(16), "the bytes held count against the session's cap");
 }
 
@@ -259,9 +261,9 @@ async fn a_halt_closes_the_spares_and_a_resume_draws_them_again() {
     let (pairs, pair, name, _node_end) = joined();
     assert_eq!(asked(&pair, &ask(2)), Ok(2));
     assert!(pairs.halt(&name, None, 5_000).is_some());
-    assert!(pair.lock().spares.is_empty(), "closed with the halt");
+    assert!(pair.lock().sockets.spares.is_empty(), "closed with the halt");
     refill(&pair);
-    assert!(pair.lock().spares.is_empty(), "none while it holds");
+    assert!(pair.lock().sockets.spares.is_empty(), "none while it holds");
     assert_eq!(pairs.resume(&name), Some(true));
-    assert_eq!(pair.lock().spares.len(), 2);
+    assert_eq!(pair.lock().sockets.spares.len(), 2);
 }

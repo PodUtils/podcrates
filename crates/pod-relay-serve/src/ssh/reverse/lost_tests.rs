@@ -11,40 +11,29 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use pod_ws::frame;
+use pod_core::Event;
 use pod_proxy::http::request::{self, Request};
-use pod_ws::session::{close_code_and_reason, RelaySession};
-use serde_json::{json, Value};
+use pod_relay_core::ssh::pairs::{Made, Role};
+use pod_ws::close::close_code_and_reason;
+use pod_ws::frame;
+use pod_ws::session::RelaySession;
+use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, DuplexStream, ReadBuf};
 
-use super::super::pairs::{Made, Pair, Role};
+use super::super::link::Pair;
 use super::super::request as serve;
 use super::*;
-use crate::serve::{tokens, Ssh, Mint};
+use crate::ssh::{Ssh, now_ms};
 
 /// The bound of each wait of these tests but the silent node's.
 const LIMIT: Duration = Duration::from_secs(10);
 
-/// A role that mints for anyone, whose lines the test reads.
+/// A road that mints for anyone, whose lines the test reads.
 fn config() -> (Arc<Ssh>, Arc<Mutex<Vec<String>>>) {
     let lines = Arc::new(Mutex::new(Vec::new()));
     let said = lines.clone();
-    let ssh = Arc::new(Ssh {
-        version: "podssh test".into(),
-        mint: Mint::Anyone,
-        tokens: tokens::Tokens::new([5; 32]),
-        policy: Default::default(),
-        egress: Default::default(),
-        limits: Default::default(),
-        pairs: Arc::default(),
-        resumes: Default::default(),
-        answered: Default::default(),
-        brake: Default::default(),
-        usage: Default::default(),
-        cover: None,
-        events: Some(Box::new(move |line: &str| said.lock().unwrap().push(line.to_string()))),
-    });
-    (ssh, lines)
+    let sink = Arc::new(move |event: Event| said.lock().unwrap().push(event.text));
+    (Arc::new(Ssh::new(Vec::new(), sink).expect("random bytes")), lines)
 }
 
 /// The upgrade of `path` with `token`, as a node or an operator sends it.
@@ -84,7 +73,7 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let (near, far) = tokio::io::duplex(64 * 1024);
-    tokio::spawn(serve(ours(far), upgrade(path, token), Vec::new(), ssh.clone(), None, None));
+    tokio::spawn(serve(ours(far), upgrade(path, token), Vec::new(), ssh.clone(), None));
     near
 }
 
@@ -105,7 +94,7 @@ async fn text_of<S: AsyncRead + AsyncWrite>(peer: &RelaySession<S>) -> Value {
 /// Until the role let the node's socket of `pair` go, `limit` at most.
 async fn let_go(pair: &Pair, limit: Duration) -> bool {
     let start = tokio::time::Instant::now();
-    while pair.lock().node.is_some() {
+    while pair.lock().sockets.node.is_some() {
         if start.elapsed() > limit {
             return false;
         }
@@ -273,6 +262,6 @@ async fn a_node_that_answers_nothing_is_let_go_within_the_nodes_minute() {
     // Its reads answer each Ping, as each WebSocket client does.
     let reads = tokio::spawn(async move { while node.read_frame().await.is_ok() {} });
     tokio::time::sleep(Duration::from_secs(300)).await;
-    assert!(live_pair.lock().node.is_some(), "a node that answers each ping keeps its socket");
+    assert!(live_pair.lock().sockets.node.is_some(), "a node that answers each ping keeps its socket");
     reads.abort();
 }

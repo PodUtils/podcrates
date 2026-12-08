@@ -201,7 +201,7 @@ async fn sleep_until(at: Option<Instant>) {
 /// Whether the node readied session `id`, and so the operator heard its
 /// `ready`.
 fn readied(pair: &Pair, id: &SessionId) -> bool {
-    pair.lock().sessions.get(id).is_some_and(|session| session.ready)
+    pair.lock().sockets.sessions.get(id).is_some_and(|session| session.ready)
 }
 
 fn end(pair: &Pair, id: &SessionId, operator: &Outbox, why: (u16, &str)) {
