@@ -8503,7 +8503,7 @@ frame, then an id on a link frame, then the length; `on_data` in
 stream that never existed, then `DATA` after `CLOSE`, then the window of
 the stream. (2) The rule of the timers: the keepalive fires at the first
 moment where `now >= last_heard + dead_after`
-(`crates/pod-link/src/link.rs:304` says "if now >= dead {"). No text says
+(`crates/pod-link/src/link.rs:316` says "if now >= dead {"). No text says
 which rules are normative, and no test holds the README to the
 constants. The study found that a reader of the README takes the wrong
 model: it looked for a varint and a "bad reset code", and `pod-link` has
@@ -16523,13 +16523,13 @@ for i in $(seq 50); do cargo test -p pod-link --all-features --test quic refuses
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
 Three tests of `pod-link` fail on both Windows jobs:
 
-- `crates/pod-link/tests/preface.rs:93` `a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface`: `run 0: the carrier of the link failed: An established connection was aborted by the software in your host machine. (os error 10053)`.
+- `crates/pod-link/tests/preface.rs:99` `a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface`: `run 0: the carrier of the link failed: An established connection was aborted by the software in your host machine. (os error 10053)`.
 - `crates/pod-link/tests/quic.rs:296` `a_quic_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`: `10.0134968s: the quic carrier: the QUIC handshake with 127.0.0.1:63120 took more than 10s`.
 - `crates/pod-link/tests/udp_loss.rs:351` `a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`: `the udp carrier: the TLS handshake with 127.0.0.1:63191: the datagrams of KCP: An existing connection was forcibly closed by the remote host.` with left `Io(ConnectionReset)` and right `NotFound`.
 
@@ -16553,6 +16553,72 @@ cargo test -p pod-link --all-features --test preface --test quic --test udp_loss
 ```
 
 The next `nightly.yml` run passes these tests on `windows-2025` and `windows-11-arm`.
+
+## Done
+
+2026-12-08, commit afd6893a. Three changes:
+
+- `reach.rs`: `of_the_peer` reads `ConnectionReset` of the connected
+  socket of a dial as the refusal of the port on Windows (an ICMP port
+  unreachable gives `WSAECONNRESET` on the next call). The dial of
+  `quic` and of `udp` ends at once with `NotFound` and the text
+  "connection refused". On Linux the mapping does not change. Test:
+  `crates/pod-link/src/reach.rs::a_reset_of_a_udp_socket_on_windows_is_the_refusal_of_the_port`.
+- `link.rs`: `drive` polls the reader before the writer until the reader
+  has the whole preface of the peer; after it, the two take turns. A
+  peer that greets and closes: the reader takes the greeting before the
+  first write resets the carrier (Windows drops the bytes that wait at a
+  reset, and the write fails with os error 10053).
+- `crates/pod-link/tests/preface.rs::a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface`
+  waits until the greeting is readable before the link starts.
+
+Proved on Linux: `cargo test -p pod-link --all-features` (5 runs of the
+three tests), clippy `-D warnings` on Linux and on
+`x86_64-pc-windows-gnu`. Not proved: a run on Windows. The proof on
+Windows is the next `nightly.yml` run (`windows-2025`,
+`windows-11-arm`). Finding: T-3427.
+
+# T-3427: `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it
+
+**Source:** the work of T-3403 (the Windows rule of `WSAECONNRESET` on a UDP socket).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Windows gives an ICMP port unreachable of a UDP socket as
+`WSAECONNRESET` on the next receive, also on a socket that is not
+connected. The task of a `udp` listener (`udp/listen.rs`) sleeps
+`READ_PAUSE` (50 ms) after each failed read: one gone peer stops the
+datagrams of each session of the listener for 50 ms at each send to it.
+The datagrams of a dial over an unconnected socket (`udp/ends.rs`,
+`recv`) return the error, and KCP ends the link.
+
+## Premise
+
+- Read: `crates/pod-link/src/udp/listen.rs` and `crates/pod-link/src/udp/ends.rs`.
+- Read: `reach.rs` keeps the reset of a connected socket on Windows as
+  the refusal of the port (T-3403); it does not cover these two sockets.
+- Not measured: a run on Windows.
+
+## Approach
+
+- On Windows, read `ConnectionReset` of a receive of an unconnected UDP
+  socket as a lost datagram: read again at once, with no pause.
+- Or set `SIO_UDP_CONNRESET` off on the socket of the listener.
+- Test the mapping on each host with a function that takes the platform
+  as an argument, as `reach::of_the_peer` does.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --test udp
+```
+
+The next `nightly.yml` run passes on both Windows jobs.
 
 # T-3404: `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows
 
