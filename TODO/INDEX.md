@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1421 entries: 246 open, 36 partial, 8 blocked, 1131 done.**
+**1421 entries: 245 open, 36 partial, 8 blocked, 1132 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 18 | 13 | 0 | 312 | 343 |
-| P2 | 113 | 11 | 5 | 598 | 727 |
+| P2 | 112 | 11 | 5 | 599 | 727 |
 | P3 | 115 | 12 | 3 | 219 | 349 |
-| **All** | 246 | 36 | 8 | 1131 | 1421 |
+| **All** | 245 | 36 | 8 | 1132 | 1421 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1396,7 +1396,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2980](fleet.md) | P2 | S | M8 | feature | open | `broker-policy.v2`: the narrow defaults of a credential (port 443, the header `authorization`) |
 | [T-2981](upkeep.md) | P2 | S | M5 | chore | done | Hosted session setup and build limits |
 | [T-2982](upkeep.md) | P2 | M | M5 | defect | open | Run the full hosted check on the podos agent-box with podvm |
-| [T-2983](upkeep.md) | P2 | S | M5 | defect | open | Diagnose the long-poll plant miss on Actions |
+| [T-2983](upkeep.md) | P2 | S | M5 | defect | done | Diagnose the long-poll plant miss on Actions |
 | [T-2984](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml` fails on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in `serde_json` 1.0.154 |
 | [T-2985](upkeep.md) | P1 | S | M5 | defect | done | `pod-session` `held_link.rs` does not compile on Windows (nightly, windows-2025 and windows-11-arm) |
 | [T-2986](upkeep.md) | P2 | S | M5 | defect | done | `pod-enter` `ns_caller::tests::the_mount_of_a_file` fails under qemu-user (statx gives one mount key) |
