@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1423 entries: 248 open, 36 partial, 8 blocked, 1131 done.**
+**1423 entries: 246 open, 36 partial, 8 blocked, 1133 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 18 | 13 | 0 | 312 | 343 |
-| P2 | 115 | 11 | 5 | 598 | 729 |
+| P2 | 113 | 11 | 5 | 600 | 729 |
 | P3 | 115 | 12 | 3 | 219 | 349 |
-| **All** | 248 | 36 | 8 | 1131 | 1423 |
+| **All** | 246 | 36 | 8 | 1133 | 1423 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1468,5 +1468,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3170](roads.md) | P2 | S | M4 | release | open | The names `pod-relay-core` and `pod-trial` on crates.io before the release |
 | [T-3171](roads.md) | P2 | S | M4 | feature | open | `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors |
 | [T-3190](roads.md) | P2 | S | M4 | chore | open | cargo-deny checks no dependency that only the Worker class `wasm32-unknown-unknown` links |
-| [T-3260](podvm.md) | P2 | S | M6 | defect | open | The notes of `v0.90.0` do not give two changes, and `scripts/check-api-fields.py` does not compare functions (PodUtils/podvm#789, ask 1) |
-| [T-3261](podvm.md) | P2 | S | M6 | feature | open | `pod-supervise`: a reconcile gives the records of `--rm` that it removed (PodUtils/podvm#789, ask 2) |
+| [T-3260](podvm.md) | P2 | S | M6 | defect | done | The notes of `v0.90.0` do not give two changes, and `scripts/check-api-fields.py` does not compare functions (PodUtils/podvm#789, ask 1) |
+| [T-3261](podvm.md) | P2 | S | M6 | feature | done | `pod-supervise`: a reconcile gives the records of `--rm` that it removed (PodUtils/podvm#789, ask 2) |

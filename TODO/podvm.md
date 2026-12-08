@@ -21171,7 +21171,7 @@ cargo test -p pod-enter --all-features binfmt
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21206,6 +21206,20 @@ python3 -I scripts/check-api-fields.py --self-test
 python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0 | grep check_node_name
 ```
 
+## Done
+
+2026-12-08, commit 5bdbf1b46 (call C1728). `docs/releases/v0.91.0.md` gives
+the two changes in "Breaking changes", each with its fix.
+`scripts/check-api-fields.py` compares the signature of each `pub fn`
+(`fns`, `compare_fns`); its self-test passes 11 checks, with a planted
+return type and a planted argument of one of two methods of one name.
+`check-api-fields.py v0.89.0 v0.90.0` gives 11 lines of functions, among
+them `pod-core src/names.rs fn check_node_name` and the changed
+`SpareWait::wait`, in 21 s. `docs/maintenance.md`, "A release", tells the
+writer to read the table of the crates for each change of behaviour. The
+change of behaviour of `reconcile` has no signature: the procedure, not
+the script, covers it.
+
 # T-3261: `pod-supervise`: a reconcile gives the records of `--rm` that it removed (PodUtils/podvm#789, ask 2)
 
 **Source:** PodUtils/podvm#789 (COORD-316 of podvm, ask 2; author COLLABORATOR).
@@ -21213,7 +21227,7 @@ python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0 | grep check_node_name
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21244,3 +21258,13 @@ between the read and the reconcile is not seen.
 ```sh
 cargo test -p pod-supervise --all-features the_reconcile_gives_each_record_of_rm_that_it_removed
 ```
+
+## Done
+
+2026-12-08, commit 5bdbf1b46 (call C1729). `table::reconcile_removed` gives
+`Reconciled { table, removed }`; `reconcile` gives its table. The test
+`crates/pod-supervise/src/table/tests.rs::the_reconcile_gives_each_record_of_rm_that_it_removed`
+passes, and fails with `removed` planted empty. `cargo test -p
+pod-supervise --all-features`: 52 unit tests and 1 integration test passed. `cargo clippy -p pod-supervise
+--all-targets --all-features -- -D warnings`: clean. The README line of
+`table` names `reconcile_removed`.
