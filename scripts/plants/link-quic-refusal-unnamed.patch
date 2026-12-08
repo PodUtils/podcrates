@@ -1,10 +1,11 @@
 diff --git a/crates/pod-link/src/quic/io.rs b/crates/pod-link/src/quic/io.rs
+index 26a8e9f50..1365fdc08 100644
 --- a/crates/pod-link/src/quic/io.rs
 +++ b/crates/pod-link/src/quic/io.rs
-@@ -188,7 +188,7 @@
-                 io::Error::new(io::ErrorKind::InvalidData, e),
-             )
+@@ -190,7 +190,7 @@ pub(super) fn connection_error(
          }
+         // The reason of the close is the Debug text of rustls of the far
+         // end: it names the key again with type names, so it is not kept.
 -        ConnectionError::ConnectionClosed(close) if refused_by_peer(close.error_code) => CarrierError::with_source(
 +        ConnectionError::ConnectionClosed(close) if refused_by_peer(close.error_code) && false => CarrierError::with_source(
              NAME,

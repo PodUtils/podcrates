@@ -1,12 +1,13 @@
 diff --git a/crates/pod-link/src/quic/io.rs b/crates/pod-link/src/quic/io.rs
+index 26a8e9f50..b4dd52c2f 100644
 --- a/crates/pod-link/src/quic/io.rs
 +++ b/crates/pod-link/src/quic/io.rs
-@@ -190,7 +190,7 @@
-         }
+@@ -192,7 +192,7 @@ pub(super) fn connection_error(
+         // end: it names the key again with type names, so it is not kept.
          ConnectionError::ConnectionClosed(close) if refused_by_peer(close.error_code) => CarrierError::with_source(
              NAME,
 -            CarrierErrorKind::KeyRefused,
 +            CarrierErrorKind::Refused,
              format!("the peer at {peer} refused the key of this end, {}", own.fingerprint()),
-             io::Error::new(io::ErrorKind::PermissionDenied, e),
+             io::Error::new(io::ErrorKind::PermissionDenied, "the peer closed the connection with a certificate alert"),
          ),
