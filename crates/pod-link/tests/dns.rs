@@ -121,6 +121,9 @@ async fn a_silent_server_ends_the_dial_at_its_time_limit() {
     let e = timeout(limit(), dialing.dial(&at(&id(1).public()))).await.expect("the time limit").err().unwrap();
     assert_eq!(e.kind, CarrierErrorKind::Io(std::io::ErrorKind::TimedOut), "{e}");
     assert_eq!(e.class(), Class::Timeout);
+    let server = silent.local_addr().unwrap();
+    assert!(e.to_string().contains(&format!("{ZONE} through {server}")), "the line names the server: {e}");
+    assert!(!e.to_string().contains(&format!("{ZONE}:53")), "the line names no port 53 of the zone: {e}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

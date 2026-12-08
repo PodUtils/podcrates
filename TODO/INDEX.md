@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1479 entries: 237 open, 40 partial, 8 blocked, 1194 done.**
+**1479 entries: 235 open, 40 partial, 8 blocked, 1196 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 13 | 17 | 0 | 329 | 359 |
 | P2 | 115 | 11 | 5 | 633 | 764 |
-| P3 | 109 | 12 | 3 | 229 | 353 |
-| **All** | 237 | 40 | 8 | 1194 | 1479 |
+| P3 | 107 | 12 | 3 | 231 | 353 |
+| **All** | 235 | 40 | 8 | 1196 | 1479 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1433,8 +1433,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3050](relay.md) | P3 | S | M2 | feature | done | `pod-relay`: `Settings::session_budget_from` takes bytes only and gives no reason for a bad value, so podnet keeps its own parser of KiB, MiB and GiB (PodUtils/podnet#907) |
 | [T-3051](transport.md) | P2 | M | M1 | feature | open | `pod-proxy`: a screen for one dial, so that each guest flow of podnet has its own policy and a server of a road is not screened (PodUtils/podnet#908) |
 | [T-3052](relay.md) | P3 | S | M2 | defect | done | `pod-link`: a refused key on quic keeps the Debug text of rustls as its source, and the line of a `CarrierError` keeps "(os error N)" (PodUtils/podnet#909) |
-| [T-3053](relay.md) | P3 | S | M2 | feature | open | `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1) |
-| [T-3054](relay.md) | P3 | S | M2 | defect | open | `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2) |
+| [T-3053](relay.md) | P3 | S | M2 | feature | done | `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1) |
+| [T-3054](relay.md) | P3 | S | M2 | defect | done | `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2) |
 | [T-3055](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3) |
 | [T-3056](relay.md) | P3 | M | M2 | feature | open | `pod-link`: `available` of the TCP and UDP carriers makes no socket, so it is true on a host that refuses each socket (PodUtils/podnet#950, ask 4) |
 | [T-3057](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: `pair::read_file` says "is not readable" for a file whose content does not parse (PodUtils/podnet#951, ask 1) |

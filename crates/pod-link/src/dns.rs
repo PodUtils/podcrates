@@ -306,6 +306,9 @@ impl Dns {
         self.check()?;
         let client = self.client(zone).await?;
         let target = Target::Name { host: zone.to_string(), port: 53 };
+        // The target stays the zone (it is the SNI); the text names the
+        // server that gets the queries.
+        let named = format!("{zone} through {}", self.through());
         dgram_tls::connect(
             NAME,
             client,
@@ -318,6 +321,17 @@ impl Dns {
             self.handshake_timeout,
         )
         .await
+        .map_err(|e| e.renamed(&target.to_string(), &named))
+    }
+
+    /// The server that gets the queries of a dial: its address, or the
+    /// resolver of DNS over HTTPS.
+    fn through(&self) -> String {
+        match (&self.https, self.server) {
+            (Some(doh), _) => format!("{}:{}", doh.resolver.name, doh.resolver.port),
+            (None, Some(server)) => server.to_string(),
+            (None, None) => "no server".to_string(),
+        }
     }
 
     /// The dial's handshake over the datagrams of one peer: the ARQ, TLS with
@@ -362,7 +376,8 @@ impl Dns {
     pub async fn connect_bare(&self, zone: &str) -> Result<BoxIo, CarrierError> {
         self.check_bare()?;
         let client = self.client(zone).await?;
-        bare::connect(client, self.alpn, self.arq, &zone, self.handshake_timeout).await
+        let named = format!("{zone} through {}", self.through());
+        bare::connect(client, self.alpn, self.arq, &named, self.handshake_timeout).await
     }
 
     /// The bare dial over the datagrams of one peer ([`Dns::bare`]).
