@@ -9761,7 +9761,7 @@ of the release) goes with the next tag.
 **Milestone:** M5
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9792,6 +9792,29 @@ grep -rn "ring::default_provider" crates | grep -v "allow(deprecated)"
 ```
 
 The grep finds only the bodies of the functions of T-3231 and of the one helper.
+
+## Done
+
+2026-12-08, commits 3ab9dba46 and 3a42788d1. `Cargo.lock` holds rustls
+0.23.48. Each of the 87 calls of `rustls::crypto::ring::default_provider`
+out of `pod-tls/src` is a test, a helper of the tests or a stand-in, so
+each takes `pod_tls::crypto::ring_classical()`: the groups X25519, P-256,
+P-384, as rustls 0.23.46 gave them (call C1731). The 24 crates take
+`pod-tls` with the feature `ring` in `[dev-dependencies]`; the features
+`standin` (`pod-cloudflare`) and `test-relay` (`pod-iroh`) take
+`pod-tls/ring` in place of `rustls/ring`; `pod-quic` takes `pod-tls` as a
+dev-dependency. `pod-tls/tests/common/cert_server.rs` calls
+`ring_classical()` too. `vendor/iroh-relay` patch 0003 puts an
+`allow(deprecated)` on its two calls (`crates/pod-iroh/README.md`, "The
+fork of iroh-relay"); `scripts/check-vendor.py` passes. `grep -rn
+"ring::default_provider" --include=*.rs crates examples` finds only
+`crates/pod-tls/src/crypto/ring.rs`. `cargo clippy --workspace
+--all-targets --all-features -- -D warnings`: no warning. `cargo test -p
+CRATE --all-features` for each changed crate (with rcgen 0.14.11 of
+T-3240): no failure; `pod-tls` 216 passed, 7 ignored. Tests:
+`crates/pod-tls/src/crypto/ring.rs::ring_hybrid_and_ring_classical_have_one_fixed_group_order`,
+`crates/pod-tls/tests/tls_group.rs::a_server_that_takes_p384_alone_completes_after_a_retry`
+(the server of `cert_server.rs`).
 
 # T-3240: Each test key of rcgen is P-256 by name, so rcgen 0.14.11 (a P-384 default key) does not break the stand-ins (PodUtils/podnet#975)
 

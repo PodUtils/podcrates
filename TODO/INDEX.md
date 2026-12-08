@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1432 entries: 238 open, 36 partial, 8 blocked, 1150 done.**
+**1432 entries: 237 open, 36 partial, 8 blocked, 1151 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 17 | 13 | 0 | 318 | 348 |
 | P2 | 106 | 11 | 5 | 610 | 732 |
-| P3 | 115 | 12 | 3 | 220 | 350 |
-| **All** | 238 | 36 | 8 | 1150 | 1432 |
+| P3 | 114 | 12 | 3 | 221 | 350 |
+| **All** | 237 | 36 | 8 | 1151 | 1432 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1475,7 +1475,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3207](roads.md) | P1 | S | M4 | feature | done | `pod-services`: the service `ajam-iroh-relay` and the middleware `mw-lax-1` of `ajam-ts-relay` (PodUtils/podssh#404 ask 4) |
 | [T-3230](services.md) | P2 | S | M5 | chore | done | `services.yml` 47983676783: `ajam-relay` moved to the version 2026-12-08-r8 and a new contract of 25434 bytes |
 | [T-3231](upkeep.md) | P2 | S | M5 | feature | done | `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975) |
-| [T-3232](upkeep.md) | P3 | M | M5 | chore | open | Raise rustls to 0.23.48 and replace each call of the deprecated ring provider in the workspace (PodUtils/podnet#975) |
+| [T-3232](upkeep.md) | P3 | M | M5 | chore | done | Raise rustls to 0.23.48 and replace each call of the deprecated ring provider in the workspace (PodUtils/podnet#975) |
 | [T-3240](upkeep.md) | P2 | S | M5 | defect | open | Each test key of rcgen is P-256 by name, so rcgen 0.14.11 (a P-384 default key) does not break the stand-ins (PodUtils/podnet#975) |
 | [T-3260](podvm.md) | P2 | S | M6 | defect | done | The notes of `v0.90.0` do not give two changes, and `scripts/check-api-fields.py` does not compare functions (PodUtils/podvm#789, ask 1) |
 | [T-3261](podvm.md) | P2 | S | M6 | feature | done | `pod-supervise`: a reconcile gives the records of `--rm` that it removed (PodUtils/podvm#789, ask 2) |
