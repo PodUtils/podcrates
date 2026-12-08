@@ -3686,7 +3686,7 @@ cargo test -p pod-warp --all-features forward
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3745,6 +3745,28 @@ python3 -I scripts/check-wire-vectors.py
 python3 -I scripts/check-wire-vectors.py --plant
 cargo build -p pod-relay-core --target wasm32-unknown-unknown --release
 ```
+
+## Done
+
+2026-12-08, commit `c00ae61b` (branch `w-skew`). `token::SKEW_MS`
+(300000) and `token::AHEAD_MAX_MS`; the typed `verify` takes `now < exp <=
+now + 72 h + 5 min`, `mint` keeps 72 h at most (call C1708).
+`token::plain::{mac_hex, issue, verify, from_request}` give `Option`;
+`issue` cuts a long `ttl_ms` to 72 h. `tokens.json` holds 38 vectors: the
+edges 72 h and one ms ahead (taken), exactly 72 h and 5 min ahead (taken),
+one ms more (`too-far`), 5 of kind `issue` and 8 of kind `request`.
+`docs/wire.md` is version 5 (sections 3, 7 and the row of section 8).
+Tests: `crates/pod-relay-core/tests/token.rs::verify_allows_five_minutes_of_skew_and_no_more`
+(it fails on the old window), the 4 tests of
+`crates/pod-relay-core/tests/plain.rs`,
+`crates/pod-relay-core/tests/vectors.rs::each_vector_of_tokens_json_gives_its_result`,
+`crates/pod-relay/tests/wire/tokens.rs::each_issue_vector_gives_its_token_or_none`
+and `crates/pod-relay/tests/wire/tokens.rs::each_request_vector_gives_its_token`.
+`cargo test -p pod-relay-core --all-features`: 11 passed;
+`cargo test -p pod-relay --all-features --test wire_vectors`: 23 passed.
+`python3 -I scripts/check-wire-vectors.py`: "163 vectors of 7 files, wire
+version 5: ok"; `--plant` finds the change of each file. The wasm32
+release build and clippy `-D warnings` pass.
 
 # T-3100: `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312)
 
