@@ -10,6 +10,9 @@
 //!   shapes of `/relays.json`, `/health` and the DERP map.
 //! * [`contract`]: the paths, limits, close codes, versions and token form
 //!   of each relay, and the JSON of the facts of the three relays.
+//! * [`docs`]: `llms.txt` and `llms-full.txt` of each relay and each host,
+//!   from the contract, the facts of the deployment, the `Host` of the
+//!   request and the live state of the host.
 //!
 //! **No I/O, no clock, no randomness.** The caller gives the time (`now_ms`)
 //! and each secret. The crate reads no variable of the environment, keeps no
@@ -24,5 +27,6 @@
 #![forbid(unsafe_code)]
 
 pub mod contract;
+pub mod docs;
 pub mod middleware;
 pub mod token;

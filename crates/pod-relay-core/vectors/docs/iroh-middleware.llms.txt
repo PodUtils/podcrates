@@ -1,0 +1,34 @@
+# mw-lax-1.iroh.relay.ajam.dev documentation index
+
+> The iroh relay (relay protocol iroh-relay-v3, iroh-relay-v2, iroh-relay-v1), contract version 2026-12-08-r6. This file is made from the
+> configuration of this host and the `Host` of the request. Open only the pages that your task needs.
+
+- [Full document](https://mw-lax-1.iroh.relay.ajam.dev/llms-full.txt): the usage and the protocol, as plain-text Markdown.
+- [Relays in order](https://mw-lax-1.iroh.relay.ajam.dev/relays.json): the middlewares and the Worker, each with its relay URL.
+- [Health](https://mw-lax-1.iroh.relay.ajam.dev/health): the version, the roads and the state of each middleware.
+
+## Entry points
+
+- Relay URLs to give an iroh endpoint, in order: `https://mw-lax-1.iroh.relay.ajam.dev`, then `https://iroh.relay.ajam.dev`.
+- `/relay` answers 401 with no live token of the scope `iroh`.
+- Probes: `https://mw-lax-1.iroh.relay.ajam.dev/ping` (latency), `https://mw-lax-1.iroh.relay.ajam.dev/generate_204` (captive portal).
+- QUIC address discovery: UDP `mw-lax-1.iroh.relay.ajam.dev:7842`.
+
+This host: the middleware `mw-lax-1` (us-west, LAX), the default route.
+The program `podrelay 0.0.0` serves this host.
+
+## Token
+
+- `POST https://mw-lax-1.iroh.relay.ajam.dev/v1/mint` with an empty body (or `{}`) answers `{token, expires, scope}`.
+  `expires` is the end of the token in milliseconds since the epoch. The scope is `iroh`.
+- The exact command: `curl -sS -X POST "https://mw-lax-1.iroh.relay.ajam.dev/v1/mint" -H "content-type: application/json" -d '{}'`
+- The token has the form `ephm1.<expMs>.iroh.<mac>`. It lives 72 h at most.
+- A host takes a token until its expiry, and an expiry at most 72 h 5 min ahead of the clock of the host.
+- The Worker and each middleware of this relay hold the same secret of the scope: a token from one
+  host works on each other host of the relay.
+- Send the token as: `header Authorization: Bearer <t>`, `query ?token=<t>`.
+
+## Middlewares (the default route)
+
+- `https://mw-lax-1.iroh.relay.ajam.dev`: `mw-lax-1` (us-west, LAX) (this host)
+

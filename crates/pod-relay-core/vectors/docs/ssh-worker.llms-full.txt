@@ -1,0 +1,186 @@
+# tcp.ssh.relay.ajam.dev: WebSocket to TCP relay
+
+A WebSocket to TCP relay: binary WebSocket frames carry the raw TCP stream in each direction.
+The contract has the version **2026-12-08-r8** and the protocol `rfc6455-binary-raw-tcp`.
+This host: the Cloudflare deployment of the relay, the fallback route.
+
+## Exact addresses
+
+| What | Address |
+| --- | --- |
+| Agent documentation index | https://tcp.ssh.relay.ajam.dev/llms.txt |
+| This document | https://tcp.ssh.relay.ajam.dev/llms-full.txt |
+| Hosts in order, middlewares and limits | https://tcp.ssh.relay.ajam.dev/relays.json |
+| Health and roads | https://tcp.ssh.relay.ajam.dev/health |
+| Diagnostics | https://tcp.ssh.relay.ajam.dev/trace |
+| Mint a token | `POST https://tcp.ssh.relay.ajam.dev/v1/mint` |
+| Any target (WebSocket) | wss://tcp.ssh.relay.ajam.dev/connect/<host>/<port> |
+| Any target, token in the path | wss://tcp.ssh.relay.ajam.dev/t/<token>/connect/<host>/<port> |
+| Reverse node (WebSocket) | wss://tcp.ssh.relay.ajam.dev/v1/node/<name> |
+| Reverse operator (WebSocket) | wss://tcp.ssh.relay.ajam.dev/v1/connect/<name> |
+| Reverse status | https://tcp.ssh.relay.ajam.dev/v1/status/<name> |
+| Stop a node | `POST https://tcp.ssh.relay.ajam.dev/v1/stop/<name>` |
+| Make a pair | `POST https://tcp.ssh.relay.ajam.dev/v1/pair` |
+
+## Forward transport (generic TCP)
+
+Open a WebSocket to `wss://tcp.ssh.relay.ajam.dev/connect/<public-host>/<port>` with the forward token in
+`X-Relay-Token`. The relay writes the binary frames to the TCP socket of the target in order; the
+bytes of the target come back as binary frames. A target can use any TCP protocol. The relay
+refuses the port 25 on each road.
+
+## Getting a token
+
+- `POST https://tcp.ssh.relay.ajam.dev/v1/mint` with an empty body (or `{}`) answers `{token, expires, scope}`.
+  `expires` is the end of the token in milliseconds since the epoch. The scope is `forward`.
+- The exact command: `curl -sS -X POST "https://tcp.ssh.relay.ajam.dev/v1/mint" -H "content-type: application/json" -d '{}'`
+- The token has the form `ephm1.<expMs>.forward.<mac>`. It lives 72 h at most.
+- A host takes a token until its expiry, and an expiry at most 72 h 5 min ahead of the clock of the host.
+- The Worker and each middleware of this relay hold the same secret of the scope: a token from one
+  host works on each other host of the relay.
+- Send the token as: `header X-Relay-Token`, `query ?token=<t>`, `path /t/<t>/connect/...`.
+- The relay checks the token at each WebSocket upgrade, not at each frame.
+- A `403` that names the target is the policy of the relay: a new token does not change it.
+
+## Reverse transport (outbound-only nodes)
+
+`/v1/node/<name>` takes the persistent outbound WebSocket of a node. `/v1/connect/<name>` takes
+the raw-byte session of an operator. `GET /v1/status/<name>` gives the presence, and
+`POST /v1/stop/<name>` stops a node and its sessions. Send a token of the reverse road as
+`X-Relay-Token` or `?token=`.
+
+An agent makes a pair with `POST https://tcp.ssh.relay.ajam.dev/v1/pair` and an empty body. The answer is
+`{name, node_token, connect_token, stop_token, expires}`; a pair lives 72 h at most. The agent
+keeps `node_token` and gives `connect_token` to its operator on a channel that it trusts.
+
+The node gets the JSON control messages `hello`, `open {id}` and `close {id}`. It answers
+`ready {id}` or `reject {id,reason}` in 15 s. Each binary frame of a node starts with the 32
+lowercase hex characters of the session id, then at most 65536 bytes of payload (65568 bytes in all).
+A control frame of a node has at most 4096 bytes. The operator leg has no framing: it gets text
+control frames and sends binary frames of at most 65536 bytes. A session carries at most 64 MiB in
+the two directions together. Over 1 MiB in the queue of a slow receiver, the relay closes
+`1011 relay backpressure`.
+
+## Hosts in order (`/relays.json`)
+
+| rank | URL | kind | state | probe ms |
+| --- | --- | --- | --- | --- |
+| 0 | `wss://tcp.ssh.relay.ajam.dev/connect/...` | cloudflare | fallback | - |
+| 1 | `wss://tcp-us-east-1.ssh.relay.ajam.dev/connect/...` | cloudflare | fallback | - |
+| 2 | `wss://tcp-eu-west-3.ssh.relay.ajam.dev/connect/...` | cloudflare | fallback | - |
+| 3 | `wss://tcp-ap-southeast-1.ssh.relay.ajam.dev/connect/...` | cloudflare | fallback | - |
+| 4 | `wss://tcp-azure-westeurope.ssh.relay.ajam.dev/connect/...` | cloudflare | fallback | - |
+| 5 | `wss://tcp-us-central1.ssh.relay.ajam.dev/connect/...` | cloudflare | fallback | - |
+| 6 | `wss://tcp-ap-south-1.ssh.relay.ajam.dev/connect/...` | cloudflare | fallback | - |
+| 7 | `wss://mw-lax-1.ssh.relay.ajam.dev/connect/...` | middleware | slow | 202 |
+
+A client tries the hosts in this order. It goes to the next host when one refuses the upgrade,
+does not answer in time, or closes `1011` before its first byte.
+
+## Middlewares (the default route)
+
+A middleware is a VPS that serves the forward road of this relay (`/connect/...`, `/v1/mint`,
+`/health`, with the same limits and close codes) on its own DNS-only name, with its own TLS.
+The middlewares are the default route; the Cloudflare deployment is the fallback.
+
+The state of each middleware, as the colo of this answer sees it:
+
+- `wss://mw-lax-1.ssh.relay.ajam.dev/connect/{host}/{port}`: `mw-lax-1` (us-west, LAX): **slow**, 202 ms (median 202 ms, 1 probe)
+
+A Worker gets `https://HOST/health` of each middleware two times, back to back, from the colo that
+answers, each with a timeout of 2500 ms. The faster time is the sample, and a failure of either GET
+is a failed probe. The Worker probes the middleware again after 30 s. A healthy middleware gives
+a 200 JSON object, `ok` is not false, `paused` is not true, and the road `forward` is not false.
+The state follows the minimum of the last 5 healthy probe times in 10 min. A middleware becomes
+**preferred** under 150 ms, and becomes **slow** again only over 200 ms. A failed probe makes it
+**down** at once and clears its samples. The order: the preferred middlewares (fastest first),
+then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
+probe from this colo yet, is not in the order.
+
+## Forward close codes (version 2026-12-08-r8)
+
+A reason in angle brackets holds the text of the runtime or of the target.
+
+| Code | Reason |
+| --- | --- |
+| 1000 | target closed |
+| 1000 | client half-closed, target idle for 15s |
+| 1000 | client closed before the target was dialed |
+| 1001 | idle timeout |
+| 1001 | session time cap |
+| 1003 | unsupported frame type |
+| 1009 | session byte cap |
+| 1009 | frame larger than <n> bytes |
+| 1011 | target closed before sending anything |
+| 1011 | wrong target banner <ident> |
+| 1011 | target sent no banner line |
+| 1011 | connect failed: <error> |
+| 1011 | write failed: <error> |
+| 1011 | client send failed: <error> |
+| 1011 | client error |
+| 1011 | <read error> |
+| 1013 | client receive stalled |
+| 1013 | client receive backlog |
+| 1013 | target write backlog |
+
+Before `101`, a refusal is plain HTTP: `400` bad target, `403` token or policy, `426` no upgrade,
+`429` brake, `502` target not reachable, `503` paused or not configured.
+
+Flow control: over 1 MiB in the queue to the client, the relay stops the read of the target, and
+reads it again under 256 KiB. A write to the target has at most 32 KiB. Over 2 MiB in a queue, the
+relay closes `1013`. A client that reads nothing for 60 s over the pause closes `1013 client
+receive stalled`. After the Close of a client, the relay reads the target until it is silent for
+15 s.
+
+## Reverse close codes (version 2026-12-08-r8)
+
+| Code | Reason | Observed by |
+| --- | --- | --- |
+| 1001 | operator stopped reverse relay | either |
+| 1001 | pair expired | either |
+| 1003 | unknown session id | node |
+| 1003 | invalid control JSON | node |
+| 1003 | invalid session id | node |
+| 1003 | unknown control type | node |
+| 1003 | bad multiplex id | node |
+| 1003 | data before ready | node |
+| 1003 | binary frames required | operator |
+| 1008 | unknown role | either |
+| 1008 | wait for ready | operator |
+| 1009 | control frame byte cap | node |
+| 1009 | bad multiplex frame | node |
+| 1009 | session byte cap | operator |
+| 1009 | frame byte cap | operator |
+| 1011 | relay backpressure | either |
+| 1011 | node unavailable | operator |
+| 1011 | node offline | operator |
+| 1011 | node disconnected | operator |
+| 1011 | socket error | either |
+| 1013 | node open timeout | operator |
+| 1013 | reverse message rate cap | either |
+| 1000 | node-supplied | operator |
+| 1011 | node-supplied | operator |
+| 1000 | session ended | either |
+
+A node `close` arrives as `1000` and a node `reject` as `1011`, each with the reason of the node,
+cut to 100 characters and 123 UTF-8 bytes.
+
+## Protocol (for other clients)
+
+1. `GET <address>` with `Upgrade: websocket`; no subprotocol.
+2. After `101`, **binary** frames carry the raw TCP bytes in each direction.
+3. The relay dials the target before the upgrade (timeout 10000 ms), so a dead target gives a plain
+   HTTP `502`.
+4. `?precheck=<ms>` waits for the first bytes of the target before the upgrade, at most 400 ms.
+5. Send a zero-length frame each 25 s to keep a quiet session. A client ignores an empty frame.
+6. After `101`, a failure closes the WebSocket with a reason (the tables above).
+
+## Limits
+
+- TCP only; no UDP on the forward road.
+- No payload in either direction for 180000 ms closes `1001 idle timeout`. A keepalive frame does not
+  count as payload.
+- A session ends after 720 min (`1001 session time cap`) or 64 MiB in the two directions together
+  (`1009 session byte cap`).
+- A frame of a client has at most 262144 bytes.
+- `/relays.json` gives the limits as `limits`: `connect_timeout_ms` 10000, `idle_timeout_ms` 180000, `max_session_ms` 43200000, `max_session_bytes` 67108864, `max_frame_bytes` 262144.

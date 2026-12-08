@@ -1,0 +1,112 @@
+# tcp.ts.relay.ajam.dev: Tailscale DERP relay
+
+A public DERP relay for each tailnet, in two parts:
+
+- **Middlewares** (the default route): VPS hosts on their own DNS-only names. Each one serves
+  `Upgrade: DERP` and DERP over WebSocket on 443, STUN on UDP 3478, and `/generate_204` on port 80.
+  Stock Tailscale clients can use them.
+- **The Cloudflare Worker** (the fallback): DERP over WebSocket only. Only a DERP client with
+  WebSocket can use it.
+
+The contract has the version **2026-12-08-r8**.
+This host: the Cloudflare deployment of the relay, the fallback route.
+
+## Exact addresses
+
+| What | Address |
+| --- | --- |
+| Agent documentation index | https://tcp.ts.relay.ajam.dev/llms.txt |
+| This document | https://tcp.ts.relay.ajam.dev/llms-full.txt |
+| Hosts in order, for WebSocket clients | https://tcp.ts.relay.ajam.dev/relays.json |
+| Health, version, middleware state | https://tcp.ts.relay.ajam.dev/health |
+| DERP over WebSocket | wss://tcp.ts.relay.ajam.dev/derp (subprotocol `derp`) |
+| Netcheck probes | https://tcp.ts.relay.ajam.dev/derp/probe, https://tcp.ts.relay.ajam.dev/derp/latency-check |
+| Captive-portal check | https://tcp.ts.relay.ajam.dev/generate_204 |
+| Tailscale derpMap for stock clients | https://tcp.ts.relay.ajam.dev/derpmap.json |
+| Admit a node key | `POST https://tcp.ts.relay.ajam.dev/v1/admit` |
+| Look up an admission | https://tcp.ts.relay.ajam.dev/v1/admit?nodekey=nodekey:<64 hex> |
+| Live keys (the middlewares only; bearer) | https://tcp.ts.relay.ajam.dev/v1/middleware/derp-keys |
+
+## Middlewares (the default route)
+
+The state of each middleware, as the colo of this answer sees it:
+
+- `mw-lax-1.ts.relay.ajam.dev`: `mw-lax-1` (us-west, LAX): **slow**, 190 ms (median 190 ms, 1 probe)
+
+A Worker gets `https://HOST/health` of each middleware two times, back to back, from the colo that
+answers, each with a timeout of 2500 ms. The faster time is the sample, and a failure of either GET
+is a failed probe. The Worker probes the middleware again after 30 s. A healthy middleware gives
+a 200 JSON object, `ok` is not false, `paused` is not true, and the road `derp` is not false.
+The state follows the minimum of the last 5 healthy probe times in 10 min. A middleware becomes
+**preferred** under 150 ms, and becomes **slow** again only over 200 ms. A failed probe makes it
+**down** at once and clears its samples. The order: the preferred middlewares (fastest first),
+then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
+probe from this colo yet, is not in the order.
+
+## Hosts in order (`/relays.json`)
+
+| rank | URL | kind | state | probe ms |
+| --- | --- | --- | --- | --- |
+| 0 | `wss://tcp.ts.relay.ajam.dev/derp` | cloudflare | fallback | - |
+| 1 | `wss://mw-lax-1.ts.relay.ajam.dev/derp` | middleware | slow | 190 |
+
+A WebSocket DERP client tries these hosts in order, and goes to the next host when one fails.
+Each middleware has its own DERP server key. The client learns it in the handshake
+(`FrameServerKey`).
+
+## Stock Tailscale clients: the derpMap
+
+A stock client reaches the middlewares through the `derpMap` of the tailnet policy file.
+`https://tcp.ts.relay.ajam.dev/derpmap.json` is that map. Its rules:
+
+- One region, `RegionID` 900 (900 to 999 are for custom regions), with the middlewares only.
+  The Worker is never a node of the map.
+- Each node repeats `RegionID`. `HostName` is the TLS name. `STUNPort` is 3478, `DERPPort` is
+  443, `CanPort80` is true.
+- Put it in the policy as `"derpMap": <the map>` without `OmitDefaultRegions`, so that the
+  regions of Tailscale stay as the fallback.
+- Admit each node of the tailnet before the policy has the region: a stock client does not leave
+  a home region that refuses its login.
+
+## Admission
+
+DERP carries no tailnet identity, only the node key of the client. Each person admits a node key
+for 72 h at most, on the Worker. The Worker and each middleware use the same list of keys.
+
+```sh
+curl -sS -X POST https://tcp.ts.relay.ajam.dev/v1/admit --data "$(tailscale status --json | jq -r .Self.PublicKey)"
+```
+
+- Request: `POST /v1/admit` with the body `nodekey:<64 hex>`, or JSON `{"nodeKey": "nodekey:<64 hex>",
+  "ttl": <seconds>}`. The life is 72 h, or a shorter `ttl` of 120 s or more.
+- The body has at most 1024 bytes. Over 2000 live keys, a new key gets `503`; a renewal always works.
+- Renew: send the request again before the end. A new node key needs a new admission.
+- Check: `GET /v1/admit?nodekey=nodekey:<64 hex>` gives `200` with `expires`, or `404`.
+- The relay refuses the login of a key that is not admitted (`1008 not authorized`). It checks the
+  key at login; it does not close an open connection at the end of the admission.
+- The middlewares get the live keys from `https://tcp.ts.relay.ajam.dev/v1/middleware/derp-keys` with a bearer token of the operator.
+
+## Protocol (DERP over WebSocket)
+
+1. `GET /derp` with `Upgrade: websocket` and `Sec-WebSocket-Protocol: derp`; the `101` gives
+   `derp`. With no subprotocol or no upgrade, the answer is `426`.
+2. Each binary WebSocket message carries DERP frames: a 5-byte header (the type, then a big-endian
+   32-bit length) and the body.
+3. The server sends `FrameServerKey`; the client answers `FrameClientInfo`; the server answers
+   `FrameServerInfo`, then sends each `SendPacket` to its key as `RecvPacket`.
+4. The server sends a keepalive frame each 60 s.
+
+| Code | Reason |
+| --- | --- |
+| 1008 | not authorized |
+| 1008 | bad client info |
+| 1008 | duplicate login |
+| 1008 | mesh not supported |
+| 1009 | frame too large |
+| 1003 | binary frames only |
+
+## Limits
+
+- A DERP frame has at most 1048576 bytes; a packet has at most 65536 bytes.
+- A receiver with over 1 MiB that it did not get loses its packets; the relay does not queue them.
+- The Worker has no UDP: no STUN there. The middlewares serve STUN.

@@ -1,6 +1,6 @@
 [package]
 name = "pod-relay-core"
-description = "The sans-IO core of the relays of PodUtils: the contract of each relay (paths, limits, close codes, versions) and the JSON of their facts; the ephm1 token of each deployment and middleware (mint and verify, a list of secrets for each scope), with its vectors; the list, the health judgement and the order of the middlewares, and the shapes of /relays.json and of the DERP map. No tokio, no clock, no randomness of its own."
+description = "The sans-IO core of the relays of PodUtils: the contract of each relay (paths, limits, close codes, versions) and the JSON of their facts; the ephm1 token of each deployment and middleware (mint and verify, a list of secrets for each scope), with its vectors; the list, the health judgement and the order of the middlewares, and the shapes of /relays.json and of the DERP map; llms.txt and llms-full.txt of each relay and each host. No tokio, no clock, no randomness of its own."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

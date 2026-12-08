@@ -1,0 +1,36 @@
+# tcp.ssh.relay.ajam.dev documentation index
+
+> The ssh relay: a WebSocket to TCP relay, contract version 2026-12-08-r8. This file is made from the
+> configuration of this host and the `Host` of the request. Open only the pages that your task needs.
+
+- [Full document](https://tcp.ssh.relay.ajam.dev/llms-full.txt): the roads, the token, the close codes and the limits, as plain-text Markdown.
+- [Hosts in order](https://tcp.ssh.relay.ajam.dev/relays.json): the pool, the middlewares and the limits, as JSON.
+- [Health](https://tcp.ssh.relay.ajam.dev/health): the version, the roads and the state of each middleware.
+- [Diagnostics](https://tcp.ssh.relay.ajam.dev/trace): the edge and the relay.
+
+## Entry points
+
+- Forward: `wss://tcp.ssh.relay.ajam.dev/connect/{host}/{port}`: raw TCP bytes in binary WebSocket frames, with a token of the scope `forward`.
+- Reverse node: `wss://tcp.ssh.relay.ajam.dev/v1/node/{name}`.
+- Reverse operator: `wss://tcp.ssh.relay.ajam.dev/v1/connect/{name}`.
+- Reverse status: `https://tcp.ssh.relay.ajam.dev/v1/status/{name}`.
+- A pair made by an agent: `POST https://tcp.ssh.relay.ajam.dev/v1/pair` answers `{name, node_token, connect_token, stop_token, expires}`.
+
+This host: the Cloudflare deployment of the relay, the fallback route.
+
+## Middlewares (the default route)
+
+The state of each middleware, as the colo of this answer sees it:
+
+- `wss://mw-lax-1.ssh.relay.ajam.dev/connect/{host}/{port}`: `mw-lax-1` (us-west, LAX): **slow**, 202 ms (median 202 ms, 1 probe)
+
+## Token
+
+- `POST https://tcp.ssh.relay.ajam.dev/v1/mint` with an empty body (or `{}`) answers `{token, expires, scope}`.
+  `expires` is the end of the token in milliseconds since the epoch. The scope is `forward`.
+- The exact command: `curl -sS -X POST "https://tcp.ssh.relay.ajam.dev/v1/mint" -H "content-type: application/json" -d '{}'`
+- The token has the form `ephm1.<expMs>.forward.<mac>`. It lives 72 h at most.
+- A host takes a token until its expiry, and an expiry at most 72 h 5 min ahead of the clock of the host.
+- The Worker and each middleware of this relay hold the same secret of the scope: a token from one
+  host works on each other host of the relay.
+- Send the token as: `header X-Relay-Token`, `query ?token=<t>`, `path /t/<t>/connect/...`.

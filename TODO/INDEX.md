@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1449 entries: 231 open, 37 partial, 8 blocked, 1173 done.**
+**1451 entries: 232 open, 37 partial, 8 blocked, 1174 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 14 | 0 | 325 | 350 |
-| P2 | 113 | 11 | 5 | 618 | 747 |
-| P3 | 107 | 12 | 3 | 228 | 350 |
-| **All** | 231 | 37 | 8 | 1173 | 1449 |
+| P2 | 113 | 11 | 5 | 619 | 748 |
+| P3 | 108 | 12 | 3 | 228 | 351 |
+| **All** | 232 | 37 | 8 | 1174 | 1451 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1455,7 +1455,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3101](roads.md) | P1 | S | M4 | feature | done | The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312) |
 | [T-3102](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |
 | [T-3103](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312) |
-| [T-3104](roads.md) | P2 | M | M4 | feature | open | `pod-relay-core::docs`: the contract, `llms.txt` and `llms-full.txt` of each relay and each host, made from the model (GitHub #312) |
+| [T-3104](roads.md) | P2 | M | M4 | feature | done | `pod-relay-core::docs`: the contract, `llms.txt` and `llms-full.txt` of each relay and each host, made from the model (GitHub #312) |
 | [T-3105](roads.md) | P1 | M | M4 | feature | done | `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312) |
 | [T-3106](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the daemon of a middleware: one listener for several names, ports 443, 80, 3478 and 7842, `/health` with `roads`, budgets for a host of 1 GB, and the binary `podrelay` (GitHub #312) |
 | [T-3107](roads.md) | P1 | M | M4 | feature | done | `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312) |
@@ -1496,3 +1496,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3350](podvm.md) | P2 | S | M6 | defect | done | In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener |
 | [T-3351](podvm.md) | P1 | S | M6 | defect | done | `pod-testkit`: `again_as_root_of_a_range` hangs where the kernel refuses the maps of the range |
 | [T-3352](podvm.md) | P2 | M | M6 | chore | open | CI runs the tests of `pod-confine` and `pod-enter` as root of a user namespace of a range |
+| [T-3355](roads.md) | P2 | S | M4 | chore | open | podssh and the Workers serve the documents of `pod_relay_core::docs` in place of their own (GitHub #312) |
+| [T-3356](roads.md) | P3 | M | M4 | feature | open | the facts of the live relay documents that the model does not hold go into the contract, the facts or `Live` (GitHub #312) |

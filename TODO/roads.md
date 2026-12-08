@@ -4257,7 +4257,7 @@ has no condition.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4299,6 +4299,44 @@ cargo test -p pod-relay-core --all-features docs
 ## Start condition
 
 T-3102 is done.
+
+## Done
+
+2026-12-08, `787d43d2f`. `pod_relay_core::docs` writes `/llms.txt` and
+`/llms-full.txt` of each relay (ssh, ts, iroh) and each kind of host
+(`Kind::Worker`, `Kind::Middleware`) from `contract`, the deployment facts
+(`contract::facts::deployments` reads `vectors/relay-facts.json`), the
+`Host` of the request (`docs::site`, `docs::authority`) and the live state
+(`Live`: the plan of the middlewares, who mints, the reverse road, the
+STUN and QAD ports, the program). The text is ASCII and holds the facts of
+the model only (call C1763). `pod_manual::llms` is not the writer (call
+C1762). The module builds for `wasm32-unknown-unknown`; the probe of
+`examples/wasm-probe` writes the documents of a middleware, and
+`sh scripts/check-wasm.sh` passes (module 301776 bytes, budget 327680).
+Golden files: the 12 files of `crates/pod-relay-core/vectors/docs/` (each
+relay and each kind, `llms.txt` and `llms-full.txt`). Tests:
+`crates/pod-relay-core/tests/docs.rs::the_files_of_vectors_docs_equal_the_model`,
+`crates/pod-relay-core/tests/docs.rs::each_fact_of_the_contract_is_in_the_full_document`,
+`crates/pod-relay-core/tests/docs.rs::the_order_in_the_document_is_the_order_of_relays_json`,
+`crates/pod-relay-core/tests/docs.rs::the_host_of_a_request_picks_the_relay_and_the_kind`.
+
+What differs from the live documents (2026-12-08): the structure (the
+index with its links and entry points; the full document with its
+addresses, token, middlewares with their state and the rule of the probe,
+hosts in order, close tables, flow, protocol and limits) is the same; the
+sentences are new ASCII-only ASD-STE100 text. These facts of the live text
+are not in the model and are not in the documents: the 37 hosts of the ssh
+pool with their buckets and placements (the model holds 6 seed hosts),
+named relays, the knobs `?family=`, `?path=`, `?dial=lazy`, the knobs of
+`/trace`, the brake of 120 each minute, the IPv6 egress rule, the egress by
+the VPC binding, `/client/relay.mjs` and `/.well-known/security.txt`, the
+column "Meaning and action" of the close tables, the rate limit and the
+caches of admission, the protocol of the key feed (ETag,
+`X-Allowlist-State`), the DERP map as JSON with its region code and name,
+the DERP server key, the shard count of the iroh Worker, PAUSE, and the
+Markdown page at `/`. T-3356 adds them to the model. Item 4 (the contract
+part of `PodUtils/podssh:docs/relay.md`) and the move of `podssh relay
+spec` are the hand-over of T-3355 and T-3110.
 
 # T-3105: `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312)
 
@@ -5812,4 +5850,92 @@ needs the URLs of the host to check it.
 
 ```sh
 cargo test -p pod-relay-serve --all-features
+```
+
+# T-3355: podssh and the Workers serve the documents of `pod_relay_core::docs` in place of their own (GitHub #312)
+
+**Source:** T-3104 (the ruling "Relays", scope item 6).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_relay_core::docs` writes `/llms.txt` and `/llms-full.txt` of each
+relay and each host. podssh still serves its own text
+(`PodUtils/podssh:crates/podssh-relay/src/serve/spec_doc.rs`), and each Worker serves its
+own hand-written text, so the documents of one relay drift between hosts.
+
+## Premise
+
+- Read: `PodUtils/podssh:crates/podssh-relay/src/serve/spec_doc.rs` at
+  `f88aedc9` (`document` and `index` from the role's `Config`).
+- Read: the live documents of `tcp.ssh.relay.ajam.dev`,
+  `tcp.ts.relay.ajam.dev` and `iroh.relay.ajam.dev`.
+- Not read: the checks of `podssh relay spec` on the lines of the role's
+  document (`PodUtils/podssh:crates/podssh-probe/facts`).
+
+## Approach
+
+1. A COORD issue to podssh: `spec_doc::document` and `spec_doc::index`
+   become `pod_relay_core::docs::files(&site, &live)`, with `Site::new`
+   for a name that is not in the facts and `Live` from the role's
+   `Config` (who mints, the reverse road, the UDP ports, the version).
+2. The contract part of `PodUtils/podssh:docs/relay.md` points to the
+   generated documents; podssh keeps its user guide.
+3. A note to the operator for the Workers: the Rust Worker calls
+   `docs::files`; the JS and TS Workers take the Wasm build (T-3112).
+4. `podssh relay spec` moves to `podrelay conform` (T-3110), which reads
+   the generated documents.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features --test docs
+```
+
+# T-3356: the facts of the live relay documents that the model does not hold go into the contract, the facts or `Live` (GitHub #312)
+
+**Source:** T-3104 (the comparison of the generated documents with the live ones).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The live documents of the three Workers state facts that
+`pod_relay_core` does not hold, so `pod_relay_core::docs` leaves them
+out (the list is in the Done section of T-3104). A Worker that serves the
+generated documents loses them.
+
+## Premise
+
+- Read: the live `/llms.txt` and `/llms-full.txt` of
+  `tcp.ssh.relay.ajam.dev`, `tcp.ts.relay.ajam.dev` and
+  `iroh.relay.ajam.dev`; `crates/pod-relay-core/src/contract/*.rs`.
+- Not measured: which of these facts the daemon of T-3106 also has (for
+  example the brake and the knobs of `/connect`).
+
+## Approach
+
+1. A fact of the protocol (the knobs `?family=`, `?dial=lazy`, the brake,
+   the admission rate, the protocol of the key feed, the meaning of each
+   close) becomes a constant of `contract`, with its line in
+   `relay-facts.json`.
+2. A fact of a deployment (the pool with buckets and placements, the
+   region code and name of the DERP map, the IPv6 egress) becomes data of
+   `pod-services` and of `facts::Deployment`.
+3. A fact of the run (the DERP server key, the shard count, PAUSE) becomes
+   a member of `docs::Live`.
+4. `docs` writes each one, and the golden files change with them.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-services --test relay_facts
 ```

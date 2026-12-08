@@ -223,6 +223,40 @@ the reverse road to the constants. To write the file again:
 Each release attaches the file as the asset
 `pod-relay-core-relay-facts.json`.
 
+## `docs`: `llms.txt` and `llms-full.txt` of each host
+
+`docs::files(site, live)` writes the two documents of a host: `index`
+(`/llms.txt`) and `full` (`/llms-full.txt`). The Worker of each relay,
+each middleware and the daemon call it for each request, so each host
+serves the same text for the same facts.
+
+```rust
+use pod_relay_core::docs::{self, Kind, Live};
+
+let site = docs::site(&deployments, request_host).unwrap_or_else(|| docs::Site::new(&mine, Kind::Middleware, request_host));
+let plan = pod_relay_core::middleware::plan(&list, &table, site.relay, now_ms);
+let files = docs::files(&site, &Live { plan: Some(&plan), ..Live::of(site.kind, site.relay) });
+```
+
+* `docs::site(deployments, host)`: the relay and the kind of the `Host`
+  of the request. The origin or another host of a deployment is a
+  `Kind::Worker`; a middleware host is a `Kind::Middleware`; another name
+  gives `None`. `contract::facts::deployments(doc)` reads the deployments
+  from `vectors/relay-facts.json`.
+* `docs::authority(host)`: the `Host` in lower case when it is a name, an
+  address or `[v6]` with a port or none (at most 261 bytes); else
+  `relay.invalid`. No other text of the client goes into a document.
+* `Live`: the live state of the host. `plan` is the state of the
+  middlewares as the colo sees them (a Worker); `None` lists them with no
+  state. `mint`, `reverse` (the reverse road of the ssh relay),
+  `stun_port`, `qad_port` and `server` (the program and its version).
+  `Live::of(kind, relay)` gives the values of the contract for a kind.
+
+The text is ASCII and holds the facts of the contract, of the deployment
+and of `Live` only. The golden files are `vectors/docs/RELAY-KIND.llms.txt`
+and `.llms-full.txt` for each relay and each kind. To write them again:
+`cargo test -p pod-relay-core --test docs -- --ignored write_the_generated_files`.
+
 ## wasm32
 
 The crate is in the Worker class (`docs/design.md`, section 7): the job
@@ -239,3 +273,5 @@ probe under wasmtime, and runs its tests on `wasm32-wasip1`.
 | The Workers | `shared/middlewares.js` (the ssh Worker; the ts Worker vendors it; the iroh Worker ports it) | a Rust Worker: `pod_relay_core::middleware`; another Worker: a check of its code against the asset `pod-relay-core-middlewares.json` of a release |
 | podssh | `crates/podssh-probe/facts/relay-limits.toml` and `relay-facts.toml`, written by hand; `scripts/check-relay-limits.py` | the asset `pod-relay-core-relay-facts.json` of a release (the parts in the table of `contract`), or `pod_relay_core::contract::ssh` in the code |
 | The Workers | the limits of `/relays.json` and the `MIDDLEWARES` list in each config | `relays.NAME.contract.limits` and `relays.NAME.deployment.middlewares` of the asset `pod-relay-core-relay-facts.json` |
+| podssh | `crates/podssh-relay/src/serve/spec_doc.rs`: `/llms.txt` and `/llms-full.txt` of the role, from the role's constants | `pod_relay_core::docs::files` with the `Host` of the request and the role's `Live` (the roads that are on, the UDP ports, who mints) |
+| The Workers | their own `/llms.txt` and `/llms-full.txt`, written by hand in each repository | a Rust Worker: `pod_relay_core::docs::files` with its plan of the middlewares; another Worker: the Wasm build of this crate (T-3112) |
