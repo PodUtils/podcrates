@@ -85,7 +85,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First, the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
-(the hand-over issues, partial), T-3102, T-3103, then T-036 with T-3106
+(the hand-over issues, partial), T-3300, T-3301, T-3302 (the asks of PodUtils/podssh#405, before the daemon), T-3102, then T-036 with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3107, T-3108, T-3109, T-3110,
 T-3104, T-3111, T-3113, T-3112. Beside it: T-3232 and T-3240 (rustls
 0.23.48 and rcgen 0.14.11, PodUtils/podnet#975); the podssh ask of
@@ -93,7 +93,7 @@ PodUtils/podssh#403: T-3015; then T-3004, T-3006, T-3017, T-1391 (the
 static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3001, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-08:
 T-3063, T-3068, T-3051, T-3064, T-3067; the podnet asks
-T-3053, T-3054, T-3055, T-3056; then T-3066, T-3065; T-2991 (a quic test that failed once).
+T-3053, T-3054, T-3055, T-3056; then T-2991 (a quic test that failed once).
 
 The asks of the triage of 2026-12-03 and later, in this order:
 the P3 asks T-2048 and

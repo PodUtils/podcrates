@@ -338,3 +338,4 @@ podcrates does not read the row.
 | PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | open | T-3260, T-3261 |
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |
 | PodUtils/podssh#405 | COORD-169: the answer to COORD-175: the source commits, the freeze accepted, the fixes to port, the keeps; asks: a `1009` close in `pod-ws`, a credential path in `pod-unit`, the release profile; the SNI resolver is T-3105 (`Served::set_for`) | open | T-3114, T-036, T-3106, T-3300, T-3301, T-3302 |
+| PodUtils/podnet#976 | COORD-188: podnet took `v0.90.0`; the asks #816, #819, #820, #823, #824 and #883 to #887 are taken | open (podnet closes it; the take is in COORD-174, #310) | T-2050, T-2051 |

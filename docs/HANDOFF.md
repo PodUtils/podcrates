@@ -99,6 +99,9 @@ one line here, by consumer.
 - podnet, podssh (PodUtils/podnet#951, T-3058): `pod_relay::cache::Cached::minted_at`, `cache::Peek::minted_at` and `token::Token::minted_at` are now `minted_by`; the cache file writes `minted_by` and still reads `minted_at`. Rename your readers.
 - podnet (PodUtils/podnet#952, T-3059): `pod_cloudflare::config::parse_token` fails with class `Config` and a `config::TokenError` cause (`NotBase64`, `NotJson`, `MissingField`, `SecretNotBase64`, `TunnelIdNotUuid`); find it with `pod_cloudflare::fail::find::<TokenError>`; its line holds no byte of the token.
 - podnet (PodUtils/podnet#953, T-3060, T-3061): `Spool::receive_counted() -> (Option<Entry>, usize)` tells an empty spool (`(None, 0)`) from a spool with no valid entry (`(None, n)`); `Spool::scan` reads each file once. `Error::Log` of `Record::decode` gives the form of a line and holds no byte of it; `Replica::load` adds "line N: ". No new `Error` variant.
+- The Workers, podssh (GitHub #312, T-3103): `pod_relay_core::middleware` gives the `MIDDLEWARES` list, the health judgement, the state of each middleware for the colo cache, the order (`preferred`, the own hosts, `slow`) and the shapes (`pool`, `hosts`, `middlewares`, `/derpmap.json` region 900); it builds for `wasm32-unknown-unknown`. Each release carries `pod-relay-core-middlewares.json`: check `shared/middlewares.js` against it (calls C1737, C1738 give the rules that the spec does not give). `pod_relay::pool::middleware` reads the `pool` that `shape::ssh_pool` writes.
+- podvm (PodUtils/podvm#746 ask 2, T-3065): build the pin with `Asset::archive(...).member_sized(path, sha, bytes)` and call `tool.cached(store, arch)` before `fetch`; `Installed::verify` keeps the full check.
+- podvm (PodUtils/podvm#748 ask 2, T-3066): replace your own `--version` parse with `pod_guest::warm::QemuVersion::parse(&line)`; the arm64 check is `.at_least(7, 1)`.
 
 ## Test machines
 
