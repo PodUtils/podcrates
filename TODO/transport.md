@@ -9886,7 +9886,7 @@ plant `dns-quoted-address-in-the-name` caught.
 **Milestone:** M1
 **Priority:** P0
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9924,6 +9924,25 @@ operator without need.
 cargo test -p pod-dns --all-features
 sh scripts/ci/coredns-tests.sh
 ```
+
+## Done
+
+2026-12-08, commit `30c93029a`. `lookup::over` starts a host beside one in
+flight only after the head start `Settings::stagger` (default `STAGGER`,
+250 ms; C1777), or at once when a host fails. A fast answer of the first
+operator ends the step with no connection to the second; the bound
+`Settings::step` holds. Tests:
+`crates/pod-dns/tests/doh_coredns.rs::coredns_nxdomain_ends_the_lookup_at_the_first_answer`
+(CoreDNS 1.15.0 by `scripts/ci/coredns-tests.sh`: passes; with no head
+start, "the second was asked");
+`crates/pod-dns/tests/doh_json.rs::a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection`
+(TLS stand-ins: a fast NXDOMAIN gives the second no connection; a silent
+first lets the second start after `STAGGER`);
+`crates/pod-dns/src/lookup.rs::the_second_operator_starts_after_the_head_start_of_the_first`
+(a failure of the first starts the next at once);
+`crates/pod-dns/src/tests/step.rs::a_step_of_silent_resolvers_ends_in_its_one_bound`
+(two connections inside the bound of 400 ms). The plant
+`dns-nxdomain-ends-the-lookup` is refreshed and caught.
 
 # T-3015: `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1)
 
