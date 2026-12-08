@@ -1468,3 +1468,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3170](roads.md) | P2 | S | M4 | release | open | The names `pod-relay-core` and `pod-trial` on crates.io before the release |
 | [T-3171](roads.md) | P2 | S | M4 | feature | open | `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors |
 | [T-3190](roads.md) | P2 | S | M4 | chore | open | cargo-deny checks no dependency that only the Worker class `wasm32-unknown-unknown` links |
+| [T-3230](services.md) | P2 | S | M5 | chore | done | `services.yml` 47983676783: `ajam-relay` moved to the version 2026-12-08-r8 and a new contract of 25434 bytes |

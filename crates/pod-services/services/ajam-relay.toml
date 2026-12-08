@@ -116,8 +116,8 @@ source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json?host=github.com&por
 # The version of the relay that podssh's doctor names.
 [[fact]]
 name = "measured-version"
-value = "2026-10-03-r2"
-source = { url = "https://tcp.ssh.relay.ajam.dev/health", read = 2026-11-06, note = "the member version; podssh docs/relay.md names the same, read on 2026-10-08" }
+value = "2026-12-08-r8"
+source = { url = "https://tcp.ssh.relay.ajam.dev/health", read = 2026-12-08, note = "the member version" }
 
 # The keys of the signed list of deployments that a binary trusts with no
 # setting. The operator published none: the list is empty.
@@ -129,14 +129,14 @@ source = { ruling = "PodUtils/podssh docs/relay-operator.md, item 14: a signed /
 
 [[fact]]
 name = "contract-sha256"
-value = "88eb1b0b8571b829daab17614ea2e27966ba5611951ea28db84660fc41cfa5a8"
-source = { measured = "the SHA-256 of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt; two reads gave the same", read = 2026-11-12 }
+value = "2209af52f57f162d43882baa0bcaf0cfc6c6b42213c278877a2f5514c3f28aa4"
+source = { measured = "the SHA-256 of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt; two reads gave the same", read = 2026-12-08 }
 
 [[fact]]
 name = "contract-bytes"
-value = 18359
+value = 25434
 unit = "bytes"
-source = { measured = "the length of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt", read = 2026-11-12 }
+source = { measured = "the length of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt", read = 2026-12-08 }
 
 [[watch]]
 kind = "http-json"
