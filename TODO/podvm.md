@@ -20931,7 +20931,7 @@ the old paths to the new ones.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20981,6 +20981,35 @@ cargo test -p pod-hostprobe --all-features report
 ## Start condition
 
 T-3007 is done.
+
+## Done
+
+2026-12-08, `2885249ea`. `pod_hostprobe::ladder`: `Ladder::of(&Facts,
+minimum)` gives each rung of the ask (`machine/kvm`, `machine/pvm`,
+`tcg`, `incus`, `runsc`, `uml`, `namespace`, `overlay-chroot`,
+`userland`) with `available`, `isolation_grade`, `reason` and `fix`, the
+rank and the `selected` rung. It runs no probe: it reads the rows of one
+run, `machine::assess` of them, `kvm::backend`, the `pvm` route, and what
+the caller found for incus, runsc and uml (`Found`). Each reason names
+its rows (`NAME=VERDICT`); each fix names a capability, a device, a
+setting of the kernel or a command, and ends with its fact. The grade set
+and the rank are C1734 and C1735; the own schema
+`schemas/hostprobe-ladder.v1.schema.json` (`ladder::wire`, row `next` of
+`schemas/CHANGES.md`) is C1736, in place of a version 2 of the report.
+`select::namespace_holds` is the one rule of the namespace rung for
+`Selection::choose` and the ladder. The tests
+`crates/pod-hostprobe/src/ladder/tests.rs::a_pvm_node_never_meets_a_minimum_of_hardware`,
+`no_dev_kvm_names_the_leg_and_the_module_and_selects_tcg`,
+`a_host_with_no_namespaces_names_each_row`,
+`the_rank_is_deterministic_and_each_line_is_plain`,
+`a_kvm_host_of_hardware_selects_machine_kvm`,
+`a_kvm_node_with_no_kvm_in_the_emulator_names_the_list` and
+`crates/pod-hostprobe/src/ladder/wire/schema.rs::the_ladder_report_validates_and_reads_back`,
+`the_ladder_schema_file_is_generated_from_the_types` pass over fixtures
+of the host facts (`cargo test -p pod-hostprobe --all-features`: 246 unit
+tests). `check-schemas.py`: 15 schemas agree. Hand-off: podvm
+(`podvm doctor --json`) and podinit box call `Ladder::of` and print
+`ladder::wire::write` at the next tag.
 
 # T-3062: `pod-oci`: `Manifest::stored_bytes` counts a layer blob once for each entry of `layers`, so a manifest that names one blob twice gives too many bytes (PodUtils/podvm#744)
 

@@ -1,0 +1,148 @@
+{
+  "$defs": {
+    "WireRung": {
+      "additionalProperties": false,
+      "else": {
+        "properties": {
+          "fix": {
+            "type": "null"
+          },
+          "reason": {
+            "type": "null"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "available": {
+            "const": false
+          }
+        }
+      },
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "fix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "isolation_grade": {
+          "enum": [
+            "hardware_vm",
+            "unknown_vm",
+            "pvm_vm",
+            "emulated_vm",
+            "isolated_container",
+            "cooperative_only"
+          ],
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rung": {
+          "enum": [
+            "machine/kvm",
+            "machine/pvm",
+            "tcg",
+            "incus",
+            "runsc",
+            "uml",
+            "namespace",
+            "overlay-chroot",
+            "userland"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "rung",
+        "available",
+        "isolation_grade"
+      ],
+      "then": {
+        "properties": {
+          "fix": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "fix"
+        ]
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/PodUtils/podcrates/blob/main/schemas/hostprobe-ladder.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "minimum": {
+      "anyOf": [
+        {
+          "enum": [
+            "hardware_vm",
+            "unknown_vm",
+            "pvm_vm",
+            "emulated_vm",
+            "isolated_container",
+            "cooperative_only"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rungs": {
+      "items": {
+        "$ref": "#/$defs/WireRung"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": 1,
+      "type": "integer"
+    },
+    "selected": {
+      "anyOf": [
+        {
+          "enum": [
+            "machine/kvm",
+            "machine/pvm",
+            "tcg",
+            "incus",
+            "runsc",
+            "uml",
+            "namespace",
+            "overlay-chroot",
+            "userland"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "minimum",
+    "selected",
+    "rungs"
+  ],
+  "title": "The rungs of a box, by pod-hostprobe",
+  "type": "object"
+}

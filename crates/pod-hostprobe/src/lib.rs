@@ -24,6 +24,7 @@ pub mod exec;
 pub mod identity;
 pub mod interp;
 pub mod kvm;
+pub mod ladder;
 pub mod machine;
 pub mod mounts;
 pub mod net;
