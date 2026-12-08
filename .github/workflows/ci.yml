@@ -589,8 +589,6 @@ jobs:
   wasm:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      WASMTIME_DIR: ${{ runner.temp }}/wasmtime
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -618,6 +616,8 @@ jobs:
       - name: The self-test of the import check
         run: python3 -I scripts/check-wasm.py --self-test
       - name: The crates of the Worker class
+        env:
+          WASMTIME_DIR: ${{ runner.temp }}/wasmtime
         run: |
           set -eu
           sh scripts/check-wasm.sh

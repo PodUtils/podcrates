@@ -7621,6 +7621,14 @@ sh scripts/actionlint.sh .github/workflows/*.yml
 ```
 The job `workflows` of `ci.yml` passes with the step.
 
+## Correction
+
+2026-12-08: the push of `24833d0` made `ci.yml` invalid for GitHub (run
+48008445206, no job): the job `wasm` of T-3101 read `runner.temp` in its
+job-level `env`, where GitHub gives no `runner` context.
+`scripts/check-workflows.py` and the local check did not see it. A pinned
+actionlint finds this class; take this entry before other upkeep.
+
 # T-1657: `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0
 
 **Source:** the scheduled run `deny` 46498107047 at `04c5d29d` (2026-11-30). The run of 2026-11-29 (46280676232) passed.
