@@ -8,8 +8,12 @@
 // Each test binary uses a part of it.
 #![allow(dead_code)]
 
+// The waits and the reads of the forward road's tests.
+#[path = "../ssh_harness/mod.rs"]
+mod ssh_harness;
+pub use ssh_harness::{LIMIT, next};
+
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use pod_core::Event;
 use pod_relay::Context;
@@ -22,8 +26,6 @@ use pod_ws::client::ConnectError;
 use pod_ws::session::RelaySession;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-
-pub const LIMIT: Duration = Duration::from_secs(20);
 
 /// The road, where it listens, and what it said.
 pub struct Role {
@@ -111,11 +113,7 @@ impl Role {
 
     /// Until the road says `text`, `LIMIT` at most.
     pub async fn until_said(&self, text: &str) {
-        let deadline = Instant::now() + LIMIT;
-        while !self.said(text) {
-            assert!(Instant::now() < deadline, "the road never said {text:?}: {:?}", self.events.lock().unwrap());
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        ssh_harness::until_said(&self.events, text).await
     }
 
     /// A WebSocket to `path` with `token`, plain, as a client of the
@@ -158,15 +156,6 @@ pub fn context() -> Context {
     let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-relay"))));
     Context::new(pod_ws::Way::new(tls, dialer, "pod-relay-serve/test"), Cache::none())
-}
-
-/// The next message of `socket`: its opcode and payload, or `None` at its end
-/// or after `LIMIT`.
-pub async fn next(socket: &RelaySession<TcpStream>) -> Option<(u8, Vec<u8>)> {
-    match tokio::time::timeout(LIMIT, socket.read_frame()).await {
-        Ok(Ok(f)) => Some((f.opcode, f.payload)),
-        _ => None,
-    }
 }
 
 /// The next text frame of `socket`, as JSON.

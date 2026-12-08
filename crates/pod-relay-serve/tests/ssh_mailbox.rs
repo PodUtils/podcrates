@@ -23,9 +23,6 @@ use reverse_harness::{LIMIT, Role, next_text};
 use serde_json::json;
 use zeroize::Zeroizing;
 
-const NAME: &str = "0123456789abcdef0123456789abcdef";
-// The repository's fixture form: a token with no digit but zeros.
-const TOKEN: &str = "testonlyconnect0000000000000000000000000000000000000000000000000";
 const NODE: PublicKey = PublicKey([0x22; 32]);
 const OPERATOR: PublicKey = PublicKey([0x11; 32]);
 
@@ -52,15 +49,20 @@ fn ends(url: &WsUrl, said: &Said) -> Ends {
     Ends::new(vec![url.clone()], config)
 }
 
-fn offer() -> Offer {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
-    let token = Zeroizing::new(TOKEN.to_string());
-    let part = OperatorPart::checked("relay.example.org", NAME.into(), token, now + 3_600_000, now).unwrap();
+/// The offer of a node of a pair that `role` made: the operator's part of
+/// it, which the code moves through the same road's mailbox.
+fn offer(role: &Role) -> Offer {
+    let now = pod_relay_serve::ssh::now_ms();
+    let made = role.ssh.pairs.make(now).expect("a pair");
+    let token = Zeroizing::new(made.connect.clone());
+    let relay = format!("127.0.0.1:{}", role.relay.port);
+    let part = OperatorPart::checked(&relay, made.name.clone(), token, made.expires_ms as i64, now as i64).unwrap();
     Offer { label: "lab".into(), node: NODE, part: Some(part) }
 }
 
 /// What a pairing of two ends gave, and the code that the giver showed.
 struct Pairing {
+    offer: Offer,
     given: Result<Given, Failed>,
     taken: Result<Taken, Failed>,
     code: String,
@@ -68,9 +70,9 @@ struct Pairing {
 
 /// A pairing at `url`, the taker typing `typed` of the code that the giver
 /// showed.
-async fn pairing(url: &WsUrl, said: &Said, typed: fn(&str) -> String) -> Pairing {
+async fn pairing(role: &Role, url: &WsUrl, said: &Said, typed: fn(&str) -> String) -> Pairing {
     let ends = ends(url, said);
-    let offer = offer();
+    let offer = offer(role);
     let (shown_tx, shown_rx) = tokio::sync::oneshot::channel::<String>();
     let mut shown_tx = Some(shown_tx);
     let show = move |made: &Code, _: &str| {
@@ -95,7 +97,7 @@ async fn pairing(url: &WsUrl, said: &Said, typed: fn(&str) -> String) -> Pairing
         (run::take(&ends, &waits, &code, &OPERATOR, &mut check).await, shown)
     };
     let (given, (taken, code)) = tokio::join!(giving, taking);
-    Pairing { given, taken, code }
+    Pairing { offer, given, taken, code }
 }
 
 /// A taker alone of `shown` at `url`.
@@ -120,14 +122,15 @@ fn same(shown: &str) -> String {
 async fn two_podssh_ends_of_one_code_agree_and_move_each_part() {
     let (role, url) = mailbox().await;
     let said = Said::default();
-    let p = pairing(&url, &said, same).await;
+    let p = pairing(&role, &url, &said, same).await;
     let given = p.given.unwrap_or_else(|e| panic!("the giver: {e}"));
     let taken = p.taken.unwrap_or_else(|e| panic!("the taker: {e}"));
     assert_eq!(given.operator, OPERATOR);
     assert!(given.done.admitted);
     assert_eq!((taken.offer.label.as_str(), taken.offer.node), ("lab", NODE));
-    let part = taken.offer.part.as_ref().expect("the operator's part");
-    assert_eq!((part.name.as_str(), part.connect_token()), (NAME, TOKEN));
+    let (part, sent) = (taken.offer.part.as_ref().expect("the operator's part"), p.offer.part.as_ref().unwrap());
+    assert_eq!((part.name.as_str(), part.connect_token()), (sent.name.as_str(), sent.connect_token()));
+    assert_eq!(part.relay.port, role.relay.port, "the part names the road");
     assert_eq!(taken.done, Done { admitted: true, said: "in the test's allowlist".into() });
     // The road learns no code: no line of its holds a word of it.
     let lines = role.events.lock().unwrap().clone();
@@ -138,9 +141,9 @@ async fn two_podssh_ends_of_one_code_agree_and_move_each_part() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wrong_code_fails_both_ends_and_spends_the_code() {
-    let (_role, url) = mailbox().await;
+    let (role, url) = mailbox().await;
     let said = Said::default();
-    let p = pairing(&url, &said, wrong).await;
+    let p = pairing(&role, &url, &said, wrong).await;
     assert_eq!(p.given.err(), Some(Failed::WrongCode), "the giver");
     assert_eq!(p.taken.err(), Some(Failed::WrongCode), "the taker");
     // The right code, after the one failed exchange: nobody holds it.
@@ -150,9 +153,9 @@ async fn a_wrong_code_fails_both_ends_and_spends_the_code() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_second_use_of_a_code_finds_nobody() {
-    let (_role, url) = mailbox().await;
+    let (role, url) = mailbox().await;
     let said = Said::default();
-    let p = pairing(&url, &said, same).await;
+    let p = pairing(&role, &url, &said, same).await;
     assert!(p.given.is_ok() && p.taken.is_ok(), "the first use");
     let again = take_only(&url, &said, &p.code).await;
     assert_eq!(again.err(), Some(Failed::Nobody), "the second use");

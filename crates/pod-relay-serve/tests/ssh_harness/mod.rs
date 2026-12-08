@@ -72,11 +72,7 @@ impl Role {
 
     /// Until the road says `text`, `LIMIT` at most.
     pub async fn until_said(&self, text: &str) {
-        let deadline = Instant::now() + LIMIT;
-        while !self.said(text) {
-            assert!(Instant::now() < deadline, "the road never said {text:?}: {:?}", self.events.lock().unwrap());
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        until_said(&self.events, text).await
     }
 
     /// A WebSocket to `path` with `token` in its header.
@@ -132,6 +128,15 @@ impl Role {
         let body = if method == "POST" { "{}" } else { "" };
         let (status, text) = self.raw(method, path, &header, body).await;
         (status, text.split_once("\r\n\r\n").map(|(_, b)| b.to_string()).unwrap_or_default())
+    }
+}
+
+/// Until a line of `events` holds `text`, `LIMIT` at most.
+pub async fn until_said(events: &Mutex<Vec<String>>, text: &str) {
+    let deadline = Instant::now() + LIMIT;
+    while !events.lock().unwrap().iter().any(|line| line.contains(text)) {
+        assert!(Instant::now() < deadline, "the road never said {text:?}: {:?}", events.lock().unwrap());
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 
