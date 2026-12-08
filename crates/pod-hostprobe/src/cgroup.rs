@@ -16,6 +16,8 @@ use std::path::{Path, PathBuf};
 
 use crate::sys::{self, CBuf, Errno};
 
+pub mod leaf;
+
 /// The mount point of the unified hierarchy.
 pub const ROOT: &str = "/sys/fs/cgroup";
 
@@ -149,11 +151,14 @@ fn nearest(root: &Path, own: &str, writable: &dyn Fn(&Path) -> Result<(), Errno>
     Delegation::None(Reason::NotWritable { cgroup, errno: first.unwrap_or(sys::ENOENT) })
 }
 
+/// The words of a control file such as `cgroup.controllers`. A file that
+/// cannot be read has no word.
+pub fn words_in(file: &Path) -> Vec<String> {
+    std::fs::read_to_string(file).unwrap_or_default().split_whitespace().map(str::to_string).collect()
+}
+
 fn controllers_at(dir: &Path) -> Delegation {
-    let words = |name: &str| -> Vec<String> {
-        let text = std::fs::read_to_string(dir.join(name)).unwrap_or_default();
-        text.split_whitespace().map(str::to_string).collect()
-    };
+    let words = |name: &str| words_in(&dir.join(name));
     let offered = words("cgroup.controllers");
     let missing: Vec<String> =
         WANTED.iter().filter(|w| !offered.iter().any(|o| o == *w)).map(|w| w.to_string()).collect();
