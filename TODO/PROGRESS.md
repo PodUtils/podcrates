@@ -85,7 +85,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First the red runs of 2026-12-08:
-T-3404, T-3407, T-3408
+T-3404, T-3407
 (Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370, and T-3366) with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
