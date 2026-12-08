@@ -374,7 +374,7 @@ pub fn now() -> String {
 }
 
 mod reconcile;
-pub use reconcile::reconcile;
+pub use reconcile::{Reconciled, reconcile, reconcile_removed};
 mod words;
 
 /// The record that `want` names: a name, a full id, or a prefix of one id.

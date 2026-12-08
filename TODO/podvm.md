@@ -21191,3 +21191,107 @@ cargo test -p pod-enter --all-features binfmt
 
 
 
+# T-3260: The notes of `v0.90.0` do not give two changes, and `scripts/check-api-fields.py` does not compare functions (PodUtils/podvm#789, ask 1)
+
+**Source:** PodUtils/podvm#789 (COORD-316 of podvm, ask 1; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+"Breaking changes" of `docs/releases/v0.90.0.md` does not give two changes
+that podvm found at its take: `pod_core::names::check_node_name` returns
+`NameError`, not `String` (T-2344); `table::reconcile` of `pod-supervise`
+removes a record of `--rm` whose launcher is gone (T-2271).
+`scripts/check-api-fields.py` compares the fields of structs only, so it
+cannot find a changed signature. The procedure of a release does not tell
+the writer to give a change of behaviour as a step.
+
+## Premise
+
+- Read: the ask; `git diff v0.89.0 v0.90.0 -- crates/pod-core/src/names.rs
+  crates/pod-supervise/src/table/reconcile.rs` (both changes are true);
+  `scripts/check-api-fields.py`; `docs/maintenance.md`, "A release".
+- The notes of a released tag are the body of its GitHub release; the
+  notes of the next tag give the correction.
+
+## Approach
+
+1. Add the two lines to "Breaking changes" of `docs/releases/v0.91.0.md`.
+2. `scripts/check-api-fields.py` compares the signature of each `pub fn`
+   (call C1728), with a self-test of a planted signature.
+3. `docs/maintenance.md`, "A release": the writer reads the table of the
+   crates for each change of behaviour.
+
+## Prove
+
+```sh
+python3 -I scripts/check-api-fields.py --self-test
+python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0 | grep check_node_name
+```
+
+## Done
+
+2026-12-08, commit 5bdbf1b46 (call C1728). `docs/releases/v0.91.0.md` gives
+the two changes in "Breaking changes", each with its fix.
+`scripts/check-api-fields.py` compares the signature of each `pub fn`
+(`fns`, `compare_fns`); its self-test passes 11 checks, with a planted
+return type and a planted argument of one of two methods of one name.
+`check-api-fields.py v0.89.0 v0.90.0` gives 11 lines of functions, among
+them `pod-core src/names.rs fn check_node_name` and the changed
+`SpareWait::wait`, in 21 s. `docs/maintenance.md`, "A release", tells the
+writer to read the table of the crates for each change of behaviour. The
+change of behaviour of `reconcile` has no signature: the procedure, not
+the script, covers it.
+
+# T-3261: `pod-supervise`: a reconcile gives the records of `--rm` that it removed (PodUtils/podvm#789, ask 2)
+
+**Source:** PodUtils/podvm#789 (COORD-316 of podvm, ask 2; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`table::reconcile` removes a record of `--rm` whose launcher is gone, and
+its directory, but it gives the table alone. The state of the consumer for
+that record (podvm's tree, `Detail::rootfs`) stays on the disk. podvm reads
+the table before the reconcile to find those records
+(`podvm_supervise::reap_gone`); a record that another process removes
+between the read and the reconcile is not seen.
+
+## Premise
+
+- Read: the ask; `crates/pod-supervise/src/table/reconcile.rs`; `reap_gone`
+  in the crate `podvm-supervise` of podvm (it needs `c.of.rootfs`,
+  so it needs the whole record with the fields `X`).
+
+## Approach
+
+1. `table::reconcile_removed` gives `Reconciled { table, removed }`;
+   `reconcile` gives its `table` (call C1729). `removed` is empty when the
+   store refuses the write.
+2. A test: two records of `--rm` whose launcher is gone come back in
+   `removed` with the fields of the consumer and their ends; a second
+   reconcile gives none.
+
+## Prove
+
+```sh
+cargo test -p pod-supervise --all-features the_reconcile_gives_each_record_of_rm_that_it_removed
+```
+
+## Done
+
+2026-12-08, commit 5bdbf1b46 (call C1729). `table::reconcile_removed` gives
+`Reconciled { table, removed }`; `reconcile` gives its table. The test
+`crates/pod-supervise/src/table/tests.rs::the_reconcile_gives_each_record_of_rm_that_it_removed`
+passes, and fails with `removed` planted empty. `cargo test -p
+pod-supervise --all-features`: 52 unit tests and 1 integration test passed. `cargo clippy -p pod-supervise
+--all-targets --all-features -- -D warnings`: clean. The README line of
+`table` names `reconcile_removed`.

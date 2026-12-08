@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List the public structs whose public fields changed between two trees.
+"""List the public structs and functions whose public form changed.
 
   python3 -I scripts/check-api-fields.py [OLD [NEW]] [--self-test]
 
@@ -7,17 +7,22 @@ OLD and NEW are git revisions. OLD is the last tag (version order) and NEW
 is HEAD when not given. The script reads `crates/*/src/**/*.rs` of each
 revision and parses each `pub struct NAME { ... }` item. It prints one line
 for each struct that gained, lost or retyped a `pub` field, or that gained
-or lost `#[non_exhaustive]`:
+or lost `#[non_exhaustive]`, and one line for each `pub fn` whose
+signature changed (the arguments, the return type, the bounds):
 
   pod-egress src/wisp.rs Connect: gained `login`
+  pod-core src/names.rs fn check_node_name: `(name: &str) -> Result<(), String>` is now `(name: &str) -> Result<(), NameError>`
 
 A release puts these lines in the section of the breaking changes of its
 notes (`docs/maintenance.md`, "A release"). The parse is of the source, not
 of the resolved API: a struct in a private module is listed too, a field
 of a macro is not read, and a struct that moves to another file shows as
-lost and gained.
+lost and gained. The functions of one name in one file (methods of two
+types) are compared as one set. A change of behaviour with no change of a
+signature is not found: the notes give it by hand.
 
---self-test runs the parser and the compare on texts with a planted field.
+--self-test runs the parsers and the compares on texts with a planted
+field and a planted signature.
 
 Exit 0: the lines (or none) are printed. Exit 2: a bad revision.
 """
@@ -112,6 +117,38 @@ def structs(src: str) -> dict[str, tuple[dict[str, str], bool]]:
     return found
 
 
+FN = re.compile(r"\bpub\s+(?:(?:const|async|unsafe|extern\s*(?:\"\")?)\s+)*fn\s+(\w+)")
+
+
+def fns(src: str) -> dict[str, tuple[str, ...]]:
+    """Each `pub fn`: name -> its sorted signatures (generics, arguments, return, bounds)."""
+    text = blank(src)
+    found: dict[str, list[str]] = {}
+    for m in FN.finditer(text):
+        i, depth = m.end(), 0
+        while i < len(text):
+            ch = text[i]
+            if ch in "([<":
+                depth += 1
+            elif ch in ")]" or (ch == ">" and text[i - 1] != "-"):
+                depth -= 1
+            elif ch in "{;" and depth <= 0:
+                break
+            i += 1
+        found.setdefault(m.group(1), []).append(" ".join(text[m.end() : i].split()))
+    return {k: tuple(sorted(v)) for k, v in found.items()}
+
+
+def compare_fns(old: dict, new: dict) -> list[str]:
+    """The lines for the functions in both maps (key -> signatures)."""
+    lines = []
+    for key in sorted(old.keys() & new.keys()):
+        if old[key] != new[key]:
+            was, now = " | ".join(old[key]), " | ".join(new[key])
+            lines.append(f"{key[0]} {key[1]} fn {key[2]}: `{was}` is now `{now}`")
+    return lines
+
+
 def compare(old: dict, new: dict) -> list[str]:
     """The lines for the structs in both maps (key -> (fields, non_exhaustive))."""
     lines = []
@@ -141,16 +178,20 @@ def git(*args: str, data: bytes | None = None) -> bytes:
     return r.stdout
 
 
-def tree(rev: str) -> dict:
-    """(crate, path in src, name) -> (fields, non_exhaustive) at a revision."""
+def tree(rev: str) -> tuple[dict, dict]:
+    """At a revision: (crate, path in src, name) -> (fields, non_exhaustive),
+    and (crate, path in src, name) -> the signatures of the `pub fn`."""
     names = git("ls-tree", "-r", "--name-only", rev, "--", "crates").decode().split("\n")
     paths = [p for p in names if re.match(r"crates/[^/]+/src/.*\.rs$", p)]
-    out = {}
+    out, funcs = {}, {}
     for p in paths:
         _, crate, _, rest = p.split("/", 3)
-        for name, value in structs(git("show", f"{rev}:{p}").decode("utf-8", "replace")).items():
+        src = git("show", f"{rev}:{p}").decode("utf-8", "replace")
+        for name, value in structs(src).items():
             out[(crate, "src/" + rest, name)] = value
-    return out
+        for name, value in fns(src).items():
+            funcs[(crate, "src/" + rest, name)] = value
+    return out, funcs
 
 
 def last_tag() -> str:
@@ -209,6 +250,37 @@ def self_test() -> int:
     lost = structs("pub struct Same {}")
     expect("lost", compare(key(o), key(lost)), ["c src/a.rs Same: lost `a`"])
     expect("none", compare(key(o), key(o)), [])
+    old_fn = """
+    pub fn check(name: &str) -> Result<(), String> { "pub fn fake() {}" }
+    pub(crate) fn hidden(a: u8) {}
+    pub fn bound<F: Fn(u8) -> u8>(f: F) -> impl Iterator<Item = u8> where F: Clone;
+    impl A { pub fn new() -> A { A } }
+    impl B { pub fn new() -> B { B } }
+    pub const fn same(x: [u8; 2]) -> u8 { x[0] }
+    """
+    new_fn = """
+    // pub fn check(name: &str) -> u8
+    pub fn check(name: &str) -> Result<(), NameError> {
+        todo!()
+    }
+    pub(crate) fn hidden(a: u16) {}
+    pub fn bound<F: Fn(u8) -> u8>(f: F) -> impl Iterator<Item = u8> where F: Clone;
+    impl A { pub fn new() -> A { A } }
+    impl B { pub fn new(x: u8) -> B { B } }
+    pub const fn same(x: [u8; 2]) -> u8 { x[0] }
+    """
+    fo, fn_ = fns(old_fn), fns(new_fn)
+    expect("fn names", sorted(fo), ["bound", "check", "new", "same"])
+    expect("fn bound", fo["bound"], ("<F: Fn(u8) -> u8>(f: F) -> impl Iterator<Item = u8> where F: Clone",))
+    expect(
+        "fn compare",
+        compare_fns(key(fo), key(fn_)),
+        [
+            "c src/a.rs fn check: `(name: &str) -> Result<(), String>` is now `(name: &str) -> Result<(), NameError>`",
+            "c src/a.rs fn new: `() -> A | () -> B` is now `() -> A | (x: u8) -> B`",
+        ],
+    )
+    expect("fn none", compare_fns(key(fo), key(fo)), [])
     return 0 if ok else 1
 
 
@@ -221,7 +293,8 @@ def main(argv: list[str]) -> int:
         return 2
     old = revs[0] if revs else last_tag()
     new = revs[1] if len(revs) > 1 else "HEAD"
-    for line in compare(tree(old), tree(new)):
+    (os_, of), (ns, nf) = tree(old), tree(new)
+    for line in compare(os_, ns) + compare_fns(of, nf):
         print(line)
     return 0
 

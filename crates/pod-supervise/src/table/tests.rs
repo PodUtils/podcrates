@@ -286,6 +286,40 @@ fn the_reconcile_removes_a_record_of_rm_whose_launcher_is_gone_with_its_tree() {
     let _ = std::fs::remove_dir_all(&s.root);
 }
 
+/// The reconcile gives each record of `--rm` that it removed, with the
+/// fields of the consumer, so that the consumer removes its own state of
+/// it; the next reconcile gives none (PodUtils/podvm#789).
+#[test]
+fn the_reconcile_gives_each_record_of_rm_that_it_removed() {
+    let s = scratch("rm-given");
+    std::fs::create_dir_all(&s.root).unwrap();
+    let rm = |id: &str, name: &str| {
+        let mut x = Container { rm: true, ..c(id, name, State::Running) };
+        x.of.manifest_digest = format!("sha256:{id}");
+        x
+    };
+    update(&s, |x: &mut Table<Fields>| {
+        x.containers =
+            vec![rm("aaa1", "gone"), rm("bbb2", "held"), rm("ddd4", "noted"), c("ccc3", "kept", State::Running)];
+        Ok::<_, Failure>(())
+    })
+    .unwrap();
+    let held = Lock::try_exclusive(&lock_path(&s, "bbb2")).unwrap().expect("a free lock");
+    std::fs::create_dir_all(dir(&s, "ddd4")).unwrap();
+    crate::end_note::write(&s, "ddd4", &crate::end_note::Note { code: 7, end: None }).unwrap();
+    let r: Reconciled<Fields> = reconcile_removed(&s).unwrap();
+    let names = |cs: &[Container<Fields>]| cs.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&r.table.containers), ["held", "kept"], "the table of the answer");
+    assert_eq!(names(&r.removed), ["gone", "noted"], "the removed records");
+    let of = |n: &str| r.removed.iter().find(|c| c.name == n).unwrap().clone();
+    assert_eq!(of("gone").of.manifest_digest, "sha256:aaa1", "the fields of the consumer");
+    assert_eq!(of("gone").state, State::Dead);
+    assert_eq!((of("noted").state, of("noted").exit_code), (State::Exited, Some(7)));
+    assert!(reconcile_removed::<Fields>(&s).unwrap().removed.is_empty(), "a second reconcile gave a record again");
+    drop(held);
+    let _ = std::fs::remove_dir_all(&s.root);
+}
+
 /// Make the table lock of `s` one that the caller cannot open for a write:
 /// the store in mode 0555 with no lock file (a caller that is not root),
 /// else a lock on sysfs, which refuses each create (root). `None` when
