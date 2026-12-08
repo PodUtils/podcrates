@@ -10,7 +10,7 @@ use crate::frame::FORWARD_MAX_FRAME;
 pub const MAX_MESSAGE: usize = 16 * 1024 * 1024;
 
 /// The largest frame and the largest message that a session takes in. A
-/// larger frame closes the session with 1002, a larger message with 1009.
+/// larger frame or a larger message closes the session with 1009.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// A message reassembled from fragments.

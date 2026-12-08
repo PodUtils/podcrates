@@ -25,7 +25,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadHalf, WriteHalf};
 use tokio::sync::Mutex;
 
 use crate::client::Event;
-use crate::error::SessionError;
+use crate::error::{SessionError, WsError};
 use crate::frame::{self, Frame};
 pub use crate::limits::{Limits, MAX_MESSAGE};
 use crate::wire::{next_event_from, write_frame_as};
@@ -360,6 +360,12 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
             let cap = self.receive_cap.load(Ordering::SeqCst);
             let event = match next_event_from(&mut reader.pending, self.role.peer(), cap) {
                 Ok(event) => event,
+                Err(WsError::FrameTooLarge { len, cap }) => {
+                    let why = format!("frame length {len} exceeds the forward cap of {cap}");
+                    let reason = format!("frame larger than {cap} bytes");
+                    let _ = self.send_close(1009, &reason).await;
+                    return Err(SessionError::TooLarge(why));
+                }
                 Err(e) => return Err(self.fail(1002, SessionError::Protocol(e.to_string())).await),
             };
             if event.is_some() {
