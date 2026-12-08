@@ -25,6 +25,11 @@ pub const CONNECT: Duration = Duration::from_secs(3);
 /// costs this once, not [`CONNECT`] for each resolver.
 pub const STEP: Duration = Duration::from_secs(1);
 
+/// The head start of a resolver of DNS over HTTPS before the next operator
+/// is asked beside it (the connection attempt delay of RFC 8305): a fast
+/// answer sends the name to one operator alone.
+pub const STAGGER: Duration = Duration::from_millis(250);
+
 /// What an answer that a name does not exist (NXDOMAIN) does to a lookup of
 /// addresses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -59,6 +64,9 @@ pub struct Settings {
     /// The bound of the whole step of DNS over HTTPS in a lookup of a
     /// [`crate::Resolver`]; `None`: the deadline of the lookup.
     pub step: Option<Duration>,
+    /// The head start of a resolver before a resolver of another operator
+    /// starts beside it; a failure of the first starts the next at once.
+    pub stagger: Duration,
     /// The bound of one resolver's answers.
     pub each: Duration,
     /// The bound of the connection to one resolver asked for addresses.
@@ -81,7 +89,8 @@ pub struct Settings {
 
 impl Default for Settings {
     /// podssh's settings: the [`doh::defaults`] resolvers, the names first,
-    /// no pin, no hosts file, [`STEP`] for the step of DNS over HTTPS,
+    /// no pin, no hosts file, [`STEP`] for the step of DNS over HTTPS, a head
+    /// start of [`STAGGER`],
     /// [`EACH`] and [`CONNECT`], the deadline for the system
     /// resolver, AAAA only when A gave none, NXDOMAIN ends the lookup, the
     /// cache on, the default trust and no user agent.
@@ -92,6 +101,7 @@ impl Default for Settings {
             pins: Vec::new(),
             hosts: None,
             step: Some(STEP),
+            stagger: STAGGER,
             each: EACH,
             connect: CONNECT,
             system: None,

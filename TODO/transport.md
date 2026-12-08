@@ -9879,6 +9879,52 @@ plant `dns-quoted-address-in-the-name` caught.
 `cargo test -p pod-dns --all-features without_address`: 1 passed.
 
 
+# T-2999: `pod-dns`: the race of two operators asks the second operator after an NXDOMAIN of the first
+
+**Source:** ci run 48083187023 (job `test` 147536459393, commit `fb4ed0d`).
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-dns/tests/doh_coredns.rs::coredns_nxdomain_ends_the_lookup_at_the_first_answer`
+failed in CI: "the second was asked". `lookup::over` (T-3015, C1748) starts
+two hosts of two operators at once. The second operator gets a connection
+and the name also when the first answers NXDOMAIN at once. The rule of the
+test and of the plant `dns-nxdomain-ends-the-lookup`: an NXDOMAIN of the
+zone ends the lookup at the first answer, and the name goes to no other
+operator without need.
+
+## Premise
+
+- Read: `crates/pod-dns/src/lookup.rs` (`over`, `landed`), `way.rs`
+  (`lookup_in`), `settings.rs`, the tests of T-3015
+  (`crates/pod-dns/src/tests/step.rs`), C1746 to C1748.
+- `scripts/ci/coredns-tests.sh` fetches CoreDNS 1.15.0 by its SHA-256; the
+  test runs on this host with it.
+
+## Approach
+
+1. A head start of the first host, as happy eyeballs (RFC 8305):
+   `Settings::stagger`, default `STAGGER` (250 ms; C1777). A host starts
+   beside one in flight only after the head start, or at once when a host
+   fails. An answer in the head start ends the step with no connection to
+   the second operator. The bound `Settings::step` holds.
+2. Tests: a fast NXDOMAIN of the first gives the second no connection; a
+   silent first lets the second start after the head start; a failure of
+   the first starts the next at once. The test of six silent resolvers
+   keeps two connections inside its bound.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features
+sh scripts/ci/coredns-tests.sh
+```
+
 # T-3015: `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1)
 
 **Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 1; author COLLABORATOR).

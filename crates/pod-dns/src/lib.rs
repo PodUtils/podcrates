@@ -74,7 +74,7 @@ pub use order::{Found, Source};
 pub use pipe::Pipe;
 pub use pod_core::SOURCE_WAIT;
 pub use resolver::Resolver;
-pub use settings::{CONNECT, EACH, Nxdomain, STEP, Settings, parse_pins};
+pub use settings::{CONNECT, EACH, Nxdomain, STAGGER, STEP, Settings, parse_pins};
 pub use way::Way;
 
 /// The largest answer read: a DNS message is at most 64 KiB.

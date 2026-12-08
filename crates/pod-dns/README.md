@@ -6,7 +6,8 @@ literal, the pins of the user, the hosts file that the caller names, the
 system resolver, the addresses that carried a session (a cache that the
 consumer keeps), DNS over HTTPS, and the old addresses of the cache last.
 The step of DNS over HTTPS has one bound for all its resolvers, and two
-operators race in it. DNS over HTTPS goes to resolvers by
+operators race in it: the second starts after a head start of the first,
+or at once when the first fails. DNS over HTTPS goes to resolvers by
 their address (a resolver needs no resolver), or by their name through a
 proxy that resolves names, in the JSON form or in RFC 8484's wire form,
 over HTTP/1.1 or over HTTP/2, through the caller's dial and TLS. The same
@@ -90,6 +91,7 @@ proxy.
 | `pins` | the pins of the user | `parse_pins` of `--relay-addr`, `PODSSH_RELAY_ADDR` and the settings file's `RelayAddr` | `parse_pins` of `--resolve`, and of `PODNET_RESOLVE` added to them |
 | `hosts` | the hosts file read before the system resolver, at most `HOSTS_MAX` (1 MiB) for each lookup that gets to it; a name in it ends the order as a pin does (`Source::Hosts`); `in_hosts(text, host)` parses the text | `Some("/etc/hosts")` | `Some("/etc/hosts")` |
 | `step` | the bound of the whole step of DNS over HTTPS in a lookup of a `Resolver`: two operators race (the hosts of one operator take turns), and the next host starts when one fails | `Some(STEP)` (1 s, the default) | `None` (the deadline of the lookup) |
+| `stagger` | the head start of a resolver before a resolver of another operator starts beside it (RFC 8305); an answer of the first in its head start (an address or NXDOMAIN) sends the name to no other operator, and a failure of the first starts the next at once | `STAGGER` (250 ms, the default) | `STAGGER` |
 | `each` | the bound of one resolver's answers | `EACH` (5 s) | `EACH` (podnet: 5 s for each request) |
 | `connect` | the bound of the connection to a resolver asked for addresses | `CONNECT` (3 s) | 5 s (podnet's step) |
 | `system` | the bound of the system resolver | `None` (the deadline) | `Some(5 s)` |

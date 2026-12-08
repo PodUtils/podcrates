@@ -257,3 +257,83 @@ async fn each_source_of_a_name_that_does_not_resolve_has_a_kind() {
     assert_eq!(doh.kind, Kind::Unreachable, "{unresolved}");
     assert!(doh.words.contains("Network is unreachable"), "{}", doh.words);
 }
+
+/// A way out that takes each name of `ports` to its port on the loopback,
+/// and keeps each name with the time of its dial.
+struct ByName {
+    ports: Vec<(&'static str, u16)>,
+    start: Instant,
+    dialed: Mutex<Vec<(String, Duration)>>,
+}
+
+impl Dial for ByName {
+    fn label(&self) -> String {
+        "each name to the loopback".into()
+    }
+
+    fn dial<'a>(&'a self, target: &'a Target, _deadline: Instant) -> BoxFuture<'a, Result<Connected, Failure>> {
+        Box::pin(async move {
+            let Target::Name { host, .. } = target else {
+                return Err(Failure::new(Stage::Proxy, Class::Refused, "403 not on the allowlist"));
+            };
+            self.dialed.lock().unwrap().push((host.clone(), self.start.elapsed()));
+            let port = self.ports.iter().find(|(name, _)| name == host).map_or(0, |p| p.1);
+            let tcp = TcpStream::connect(("127.0.0.1", port))
+                .await
+                .map_err(|e| Failure::io(Stage::Connect, "the connection", e))?;
+            Ok(Connected::new(Box::new(tcp)))
+        })
+    }
+
+    fn names_inside(&self) -> bool {
+        true
+    }
+}
+
+/// A resolver on the loopback that takes each connection and holds it with
+/// nothing sent; its port.
+async fn silent() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((stream, _)) = listener.accept().await {
+            held.push(stream);
+        }
+    });
+    port
+}
+
+/// The head start of the first operator (RFC 8305): a fast NXDOMAIN of the
+/// first sends the name to no other operator, and a silent first lets the
+/// second start after the stagger and answer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection() {
+    pod_testkit::need_loopback!();
+    let (port, trust, _) = stand_in().await;
+    let quiet = silent().await;
+    const QUIET: &str = "quiet.test";
+    let context =
+        Context::new(Arc::new(pod_tls::crypto::ring_classical()), pod_tls::Settings::new(Words::new("podssh")));
+    for (names, name) in [([NAME, QUIET], "gone.test"), ([QUIET, NAME], "relay.test")] {
+        let resolvers = vec![
+            Doh::new([192, 0, 2, 1].into(), names[0]).operator("first").json("/resolve"),
+            Doh::new([192, 0, 2, 2].into(), names[1]).operator("second").json("/resolve"),
+        ];
+        let settings = Settings { resolvers, trust: trust.clone(), ..Settings::default() };
+        let ports = vec![(NAME, port), (QUIET, quiet)];
+        let dial = ByName { ports, start: Instant::now(), dialed: Mutex::default() };
+        let way = Way { settings: &settings, context: &context, dial: &dial, kept: None };
+        let found = way.lookup(name, Instant::now() + LIMIT).await;
+        let dialed = dial.dialed.lock().unwrap().clone();
+        let hosts: Vec<&str> = dialed.iter().map(|d| d.0.as_str()).collect();
+        if name == "gone.test" {
+            assert!(found.as_ref().is_err_and(|why| why.ends_with(pod_dns::NXDOMAIN)), "{found:?} {dialed:?}");
+            assert_eq!(hosts, [NAME], "the second operator got a connection");
+        } else {
+            assert_eq!(found, Ok(vec!["192.0.2.1".parse().unwrap()]));
+            assert_eq!(hosts, [QUIET, NAME], "{dialed:?}");
+            assert!(dialed[1].1 >= pod_dns::STAGGER, "the second started at {:?}", dialed[1].1);
+        }
+    }
+}
