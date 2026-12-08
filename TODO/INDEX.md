@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1432 entries: 238 open, 36 partial, 8 blocked, 1150 done.**
+**1432 entries: 236 open, 36 partial, 8 blocked, 1152 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 17 | 13 | 0 | 318 | 348 |
 | P2 | 106 | 11 | 5 | 610 | 732 |
-| P3 | 115 | 12 | 3 | 220 | 350 |
-| **All** | 238 | 36 | 8 | 1150 | 1432 |
+| P3 | 113 | 12 | 3 | 222 | 350 |
+| **All** | 236 | 36 | 8 | 1152 | 1432 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1437,8 +1437,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3057](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: `pair::read_file` says "is not readable" for a file whose content does not parse (PodUtils/podnet#951, ask 1) |
 | [T-3058](relay.md) | P3 | S | M2 | chore | open | `pod-relay`: the field `minted_at` of a cache entry, `Cached` and `Peek` holds the host that minted the token, not a time (PodUtils/podnet#951, ask 2) |
 | [T-3059](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: `config::parse_token` gives the text of the parser for a bad tunnel token, not the part that is wrong (PodUtils/podnet#952) |
-| [T-3060](relay.md) | P3 | S | M2 | feature | open | `pod-offline`: `Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies (PodUtils/podnet#953, ask 1) |
-| [T-3061](relay.md) | P3 | S | M2 | defect | open | `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2) |
+| [T-3060](relay.md) | P3 | S | M2 | feature | done | `pod-offline`: `Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies (PodUtils/podnet#953, ask 1) |
+| [T-3061](relay.md) | P3 | S | M2 | defect | done | `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2) |
 | [T-3062](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Manifest::stored_bytes` counts a layer blob once for each entry of `layers`, so a manifest that names one blob twice gives too many bytes (PodUtils/podvm#744) |
 | [T-3063](services.md) | P2 | M | M5 | feature | open | `pod-services`: a consumer that calls `get` links each of the 98 services, so podvm carries 569 344 bytes of services that it does not read (PodUtils/podvm#745) |
 | [T-3064](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: the waiter forwards a terminal SIGINT, SIGQUIT or SIGTSTP to the payload, not to the foreground group of its terminal, so a payload with `-t` and no `-i` misses Ctrl-C (PodUtils/podvm#746, ask 1) |
