@@ -53,13 +53,16 @@ pub struct Plan {
     pub bad_nonces: usize,
     /// The life of an issued certificate, in days.
     pub days: i64,
+    /// A plant: a name of the order that the issued certificate does not
+    /// hold, as a CA that drops a SAN.
+    pub drop_name: Option<String>,
 }
 
 impl Plan {
     /// A plan that validates at `validate_at`, refuses no contact and no
-    /// good nonce, and issues for 90 days.
+    /// good nonce, and issues for 90 days with each name of the order.
     pub fn new(validate_at: SocketAddr) -> Plan {
-        Plan { validate_at, refused_contacts: Vec::new(), bad_nonces: 0, days: 90 }
+        Plan { validate_at, refused_contacts: Vec::new(), bad_nonces: 0, days: 90, drop_name: None }
     }
 }
 

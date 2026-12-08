@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use common::{NAME, events, listener, places, provider};
 use pod_acme::standin::{Plan, Standin};
-use pod_acme::{Acme, Contact, Failed};
+use pod_acme::{Acme, Contact, Failed, Names};
 use pod_tls::server::Served;
 use rustls::client::danger::ServerCertVerifier as _;
 use rustls_pki_types::{CertificateDer, ServerName, UnixTime};
@@ -50,9 +50,10 @@ async fn one_whole_order_gives_a_chain_of_the_ca_and_the_account_has_its_contact
     plan.bad_nonces = 2;
     let standin = Standin::start(provider(), plan).await.unwrap();
     let (sink, lines) = events();
-    let acme = Acme::new(NAME, Some(&standin.directory), standin.http().unwrap(), &places("order"), sink)
-        .unwrap()
-        .with_contacts(vec![contact("mailto:ops@example.org")]);
+    let acme =
+        Acme::new(Names::one(NAME).unwrap(), Some(&standin.directory), standin.http().unwrap(), &places("order"), sink)
+            .unwrap()
+            .with_contacts(vec![contact("mailto:ops@example.org")]);
 
     let leaf = acme.obtain(&served).await.expect("a certificate from the stand-in");
     assert_eq!(leaf.names, [NAME]);
@@ -97,9 +98,15 @@ async fn a_contact_that_the_ca_refuses_ends_the_order_with_a_failure_that_names_
     let standin = Standin::start(provider(), plan).await.unwrap();
     let (sink, lines) = events();
     let contacts = vec![contact("mailto:ops@example.org"), contact("mailto:nobody@example.org")];
-    let acme = Acme::new(NAME, Some(&standin.directory), standin.http().unwrap(), &places("refused"), sink)
-        .unwrap()
-        .with_contacts(contacts);
+    let acme = Acme::new(
+        Names::one(NAME).unwrap(),
+        Some(&standin.directory),
+        standin.http().unwrap(),
+        &places("refused"),
+        sink,
+    )
+    .unwrap()
+    .with_contacts(contacts);
 
     let failed = acme.obtain(&served).await.unwrap_err();
     let Failed::Ca(text) = &failed else { panic!("not a failure of the CA: {failed:?}") };
@@ -121,11 +128,13 @@ async fn an_account_that_exists_takes_the_contacts_that_the_user_adds_later() {
     let standin = Standin::start(provider(), Plan::new(listener(served.clone()).await)).await.unwrap();
     let places = places("update");
     let (sink, _) = events();
-    let first = Acme::new(NAME, Some(&standin.directory), standin.http().unwrap(), &places, sink.clone()).unwrap();
+    let first =
+        Acme::new(Names::one(NAME).unwrap(), Some(&standin.directory), standin.http().unwrap(), &places, sink.clone())
+            .unwrap();
     first.obtain(&served).await.expect("a certificate with no contact");
     assert_eq!(standin.seen().accounts, [Vec::<String>::new()]);
 
-    let later = Acme::new(NAME, Some(&standin.directory), standin.http().unwrap(), &places, sink)
+    let later = Acme::new(Names::one(NAME).unwrap(), Some(&standin.directory), standin.http().unwrap(), &places, sink)
         .unwrap()
         .with_contacts(vec![contact("mailto:ops@example.org")]);
     later.obtain(&served).await.expect("a certificate with the contact");

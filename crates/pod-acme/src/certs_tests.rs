@@ -15,7 +15,7 @@ const NOW: i64 = 1_793_620_800;
 pub(crate) fn plain(name: &str) -> (String, Zeroizing<String>) {
     let key = Key::generate().unwrap();
     let mut params = rcgen::CertificateParams::new(vec![name.to_string()]).unwrap();
-    params.serial_number = Some(serial().unwrap());
+    params.serial_number = Some(random_serial().unwrap());
     let cert = params.self_signed(&key).unwrap();
     (pem("CERTIFICATE", cert.der()), key.pem())
 }
@@ -30,7 +30,7 @@ fn verifies(public: &[u8], message: &[u8], signature: &[u8]) -> bool {
 #[test]
 fn a_csr_names_its_name_alone_and_its_key_signs_it() {
     let key = Key::generate().unwrap();
-    let der = csr(NAME, &key).unwrap();
+    let der = csr(&Names::one(NAME).unwrap(), &key).unwrap();
     let (rest, request) = X509CertificationRequest::from_der(&der).expect("x509-parser reads the CSR");
     assert!(rest.is_empty());
     let info = &request.certification_request_info;
@@ -45,6 +45,21 @@ fn a_csr_names_its_name_alone_and_its_key_signs_it() {
     let public = &info.subject_pki.subject_public_key.data;
     assert_eq!(&public[..], rcgen::PublicKeyData::der_bytes(&key));
     assert!(verifies(public, info.raw, &request.signature_value.data), "the CSR's signature");
+}
+
+#[test]
+fn a_csr_of_a_set_names_each_name_and_no_other() {
+    let names = Names::new(&["b.relay.podssh.test", "a.relay.podssh.test", "c.relay.podssh.test"]).unwrap();
+    let der = csr(&names, &Key::generate().unwrap()).unwrap();
+    let (_, request) = X509CertificationRequest::from_der(&der).expect("x509-parser reads the CSR");
+    let mut found = Vec::new();
+    for ext in request.requested_extensions().expect("an extension request") {
+        if let ParsedExtension::SubjectAlternativeName(san) = ext {
+            found.extend(san.general_names.iter().map(|n| format!("{n:?}")));
+        }
+    }
+    let want: Vec<String> = names.as_slice().iter().map(|n| format!("{:?}", GeneralName::DNSName(n))).collect();
+    assert_eq!(found, want);
 }
 
 /// The CSR of an OpenTunnel tunnel: its name as the common name,

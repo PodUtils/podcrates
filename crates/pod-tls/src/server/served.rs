@@ -1,7 +1,10 @@
 //! The certificate that a server presents, changed while it serves: a pair
 //! read again on SIGHUP, or one that ACME renewed, is taken by the
 //! handshakes after the change, and a connection that is open keeps the
-//! pair of its own handshake. Beside it, the certificates of
+//! pair of its own handshake. A pair set for a name goes to a hello that
+//! asks for that name (SNI), so that one listener serves several
+//! certificates; another hello gets the pair served now. Beside them, the
+//! certificates of
 //! TLS-ALPN-01 (RFC 8737): a CA's validation offers `acme-tls/1` alone, and
 //! gets the challenge's certificate for the name that it asks for, never the
 //! served one; any other client never gets a challenge's.
@@ -15,10 +18,13 @@ use rustls::sign::CertifiedKey;
 /// The ALPN of TLS-ALPN-01's validation (RFC 8737, section 6.2).
 pub const ACME_TLS_1: &[u8] = b"acme-tls/1";
 
-/// The pair served now, and the challenges of an ACME order under way.
+/// The pair served now, the pairs of the names, and the challenges of an
+/// ACME order under way.
 #[derive(Debug, Default)]
 pub struct Served {
     current: RwLock<Option<Arc<CertifiedKey>>>,
+    /// By the server name of a hello, lower-cased.
+    named: RwLock<HashMap<String, Arc<CertifiedKey>>>,
     /// By the name that the CA validates, lower-cased.
     challenges: RwLock<HashMap<String, Arc<CertifiedKey>>>,
 }
@@ -27,12 +33,38 @@ impl Served {
     /// A server that presents `first`, or nothing until a pair is set: an
     /// ACME role's before its first certificate.
     pub fn new(first: Option<Arc<CertifiedKey>>) -> Arc<Served> {
-        Arc::new(Served { current: RwLock::new(first), challenges: RwLock::default() })
+        Arc::new(Served { current: RwLock::new(first), named: RwLock::default(), challenges: RwLock::default() })
     }
 
     /// Present `pair` from the next handshake on.
     pub fn set(&self, pair: Arc<CertifiedKey>) {
         *self.current.write().unwrap_or_else(PoisonError::into_inner) = Some(pair);
+    }
+
+    /// Present `pair` to a hello for each of `names` (SNI), from the next
+    /// handshake on, in place of the pair served now.
+    pub fn set_for<S: AsRef<str>>(&self, names: &[S], pair: Arc<CertifiedKey>) {
+        let mut named = self.named.write().unwrap_or_else(PoisonError::into_inner);
+        for name in names {
+            named.insert(name.as_ref().to_ascii_lowercase(), pair.clone());
+        }
+    }
+
+    /// A hello for `name` gets the pair served now again.
+    pub fn clear_for(&self, name: &str) {
+        self.named.write().unwrap_or_else(PoisonError::into_inner).remove(&name.to_ascii_lowercase());
+    }
+
+    /// The pair presented to a hello for `name`: its own, else the pair
+    /// served now.
+    pub fn for_name(&self, name: Option<&str>) -> Option<Arc<CertifiedKey>> {
+        if let Some(name) = name {
+            let named = self.named.read().unwrap_or_else(PoisonError::into_inner);
+            if let Some(pair) = named.get(&name.to_ascii_lowercase()) {
+                return Some(pair.clone());
+            }
+        }
+        self.current()
     }
 
     /// The pair presented now.
@@ -56,7 +88,7 @@ impl Served {
             let name = server_name?.to_ascii_lowercase();
             return self.challenges.read().unwrap_or_else(PoisonError::into_inner).get(&name).cloned();
         }
-        self.current()
+        self.for_name(server_name)
     }
 }
 
@@ -107,6 +139,22 @@ mod tests {
         served.set(pair(2));
         assert_eq!(tag(held), Some(1));
         assert_eq!(tag(served.pick(None, false)), Some(2));
+    }
+
+    #[test]
+    fn a_hello_for_a_name_gets_the_pair_of_that_name_and_another_the_pair_served_now() {
+        let served = Served::new(Some(pair(1)));
+        served.set_for(&["SSH.relay.test", "ts.relay.test"], pair(2));
+        served.set_for(&["iroh.relay.test"], pair(3));
+        assert_eq!(tag(served.pick(Some("ssh.relay.test"), false)), Some(2));
+        assert_eq!(tag(served.pick(Some("TS.relay.test"), false)), Some(2));
+        assert_eq!(tag(served.pick(Some("iroh.relay.test"), false)), Some(3));
+        assert_eq!(tag(served.pick(Some("other.relay.test"), false)), Some(1));
+        assert_eq!(tag(served.pick(None, false)), Some(1), "no SNI: the pair served now");
+        // A validation of ACME never gets a pair of a name.
+        assert_eq!(tag(served.pick(Some("ssh.relay.test"), true)), None);
+        served.clear_for("iroh.relay.test");
+        assert_eq!(tag(served.pick(Some("iroh.relay.test"), false)), Some(1));
     }
 
     #[test]

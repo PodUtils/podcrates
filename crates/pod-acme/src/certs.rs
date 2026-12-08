@@ -1,4 +1,4 @@
-//! The certificates of ACME: PEM; the CSR of a name; the self-signed
+//! The certificates of ACME: PEM; the CSR of a set of names; the self-signed
 //! certificate of TLS-ALPN-01 (RFC 8737, section 3); and what a leaf says,
 //! its names and its life. rcgen writes the DER with no crypto of its own:
 //! each signature is the key's ([`crate::key`]). A pair that a server takes
@@ -13,6 +13,7 @@ use x509_parser::prelude::*;
 use zeroize::Zeroizing;
 
 pub use crate::key::Key;
+use crate::names::Names;
 
 /// How long the certificate of a challenge holds: a CA validates within
 /// minutes, and a clock a day off still takes it.
@@ -50,13 +51,13 @@ pub fn pem_block(text: &str, label: &str) -> Option<Zeroizing<Vec<u8>>> {
         .map(|block| Zeroizing::new(block.contents))
 }
 
-/// The CSR of `name` and `key` (RFC 2986), as an order's finalization sends
-/// it: the name in subjectAltName alone, and no subject, as RFC 8555 lets a
-/// CA read the names from there.
-pub fn csr(name: &str, key: &Key) -> Result<Vec<u8>, String> {
-    let mut params = rcgen::CertificateParams::new(vec![name.to_string()]).map_err(|e| format!("{name}: {e}"))?;
+/// The CSR of `names` and `key` (RFC 2986), as an order's finalization
+/// sends it: each name in subjectAltName alone, and no subject, as RFC 8555
+/// lets a CA read the names from there.
+pub fn csr(names: &Names, key: &Key) -> Result<Vec<u8>, String> {
+    let mut params = rcgen::CertificateParams::new(names.as_slice().to_vec()).map_err(|e| format!("{names}: {e}"))?;
     params.distinguished_name = rcgen::DistinguishedName::new();
-    let request = params.serialize_request(key).map_err(|e| format!("the CSR of {name}: {e}"))?;
+    let request = params.serialize_request(key).map_err(|e| format!("the CSR of {names}: {e}"))?;
     Ok(request.der().as_ref().to_vec())
 }
 
@@ -81,7 +82,7 @@ pub fn challenge(name: &str, key_authorization: &str, now_secs: i64) -> Result<(
     let mut params = rcgen::CertificateParams::new(vec![name.to_string()]).map_err(|e| format!("{name}: {e}"))?;
     params.distinguished_name = rcgen::DistinguishedName::new();
     params.distinguished_name.push(rcgen::DnType::CommonName, name);
-    params.serial_number = Some(serial()?);
+    params.serial_number = Some(random_serial()?);
     // The day of a time, at midnight UTC, as rcgen takes it.
     let day = |secs: i64| {
         let (y, m, d) = pod_core::clock::civil_from_days(secs.div_euclid(86_400));
@@ -95,15 +96,6 @@ pub fn challenge(name: &str, key_authorization: &str, now_secs: i64) -> Result<(
     Ok((pem("CERTIFICATE", cert.der()), key.pem()))
 }
 
-/// A serial number of 16 random bytes: with no crypto feature, rcgen draws
-/// none of its own.
-fn serial() -> Result<rcgen::SerialNumber, String> {
-    use pod_core::entropy::Entropy as _;
-    let mut bytes = [0u8; 16];
-    pod_core::entropy::OsEntropy.fill(&mut bytes).map_err(|e| format!("no serial number: {e}"))?;
-    Ok(rcgen::SerialNumber::from_slice(&bytes))
-}
-
 /// A self-signed certificate of `name` and `key`, as PEM, for a TLS whose
 /// client pins the key (podssh's Pinggy road): a year long, from a day
 /// before `now_secs`, so that a client's clock a day off takes it.
@@ -111,7 +103,7 @@ pub fn own(name: &str, key: &Key, now_secs: i64) -> Result<String, String> {
     let mut params = rcgen::CertificateParams::new(vec![name.to_string()]).map_err(|e| format!("{name}: {e}"))?;
     params.distinguished_name = rcgen::DistinguishedName::new();
     params.distinguished_name.push(rcgen::DnType::CommonName, name);
-    params.serial_number = Some(serial()?);
+    params.serial_number = Some(random_serial()?);
     // The day of a time, at midnight UTC, as rcgen takes it.
     let day = |secs: i64| {
         let (y, m, d) = pod_core::clock::civil_from_days(secs.div_euclid(86_400));

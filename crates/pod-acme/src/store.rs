@@ -1,8 +1,9 @@
 //! Where ACME's state is kept, so that a restart asks the CA for nothing:
 //! in a cache directory of the caller's, under `acme/HOST-DIGEST/` for each
 //! directory URL (mode 0700), `account.key`, the account's key, made once and never
-//! replaced; and `NAME.pem`, the certificate's key and its chain in one file
-//! of mode 0600, replaced whole by a rename at each renewal, so that no
+//! replaced; and `KEY.pem`, the certificate's key and its chain in one file
+//! of mode 0600 (`KEY` is [`Names::key`]: the name, or the sorted names
+//! joined by `+`), replaced whole by a rename at each renewal, so that no
 //! reader ever takes the key of one certificate with the chain of another.
 
 use std::path::{Path, PathBuf};
@@ -13,6 +14,7 @@ use zeroize::Zeroizing;
 
 use crate::certs::{self, Key};
 use crate::jws::Account;
+use crate::names::Names;
 use crate::url::Url;
 
 /// The directory under the cache.
@@ -20,11 +22,12 @@ pub const DIR: &str = "acme";
 /// The account's key, in each CA's directory.
 pub const ACCOUNT: &str = "account.key";
 
-/// The state of one name at one CA.
+/// The state of one set of names at one CA.
 #[derive(Debug, Clone)]
 pub struct Store {
     pub dir: PathBuf,
-    pub name: String,
+    /// The key of the set ([`Names::key`]): the stem of its file.
+    pub key: String,
 }
 
 /// `HOST-DIGEST`: the CA's host, and 8 hex digits of the SHA-256 of its
@@ -37,18 +40,18 @@ pub fn tag(directory: &str) -> String {
 }
 
 impl Store {
-    /// The state of `name` at the CA of `directory`, under the caller's
+    /// The state of `names` at the CA of `directory`, under the caller's
     /// cache directories `places`, in their order: in the one that holds
     /// this CA's account already, else in the first one that can be made
     /// private. With no place, none.
-    pub fn open(directory: &str, name: &str, places: &[PathBuf]) -> Result<Store, String> {
+    pub fn open(directory: &str, names: &Names, places: &[PathBuf]) -> Result<Store, String> {
         let ca = tag(directory);
         let dirs: Vec<PathBuf> = places.iter().map(|d| d.join(DIR).join(&ca)).collect();
         let held = dirs.iter().find(|d| d.join(ACCOUNT).is_file());
         let mut tried = Vec::new();
         for dir in held.into_iter().chain(dirs.iter()) {
             match made_private(dir) {
-                Ok(()) => return Ok(Store { dir: dir.clone(), name: name.to_string() }),
+                Ok(()) => return Ok(Store { dir: dir.clone(), key: names.key() }),
                 Err(e) => tried.push(format!("{}: {e}", dir.display())),
             }
         }
@@ -57,7 +60,7 @@ impl Store {
 
     /// The file of the certificate's key and its chain.
     pub fn pem_path(&self) -> PathBuf {
-        self.dir.join(format!("{}.pem", self.name))
+        self.dir.join(format!("{}.pem", self.key))
     }
 
     /// The account's key: the one kept, else a new one, kept now.
@@ -142,26 +145,26 @@ mod tests {
     #[test]
     fn the_account_is_made_once_and_the_certificate_replaced_whole_each_file_private() {
         let s = scratch("store");
-        let store = Store { dir: s.0.join(DIR).join("ca.test-00000000"), name: "relay.podssh.test".into() };
+        let store = Store { dir: s.0.join(DIR).join("ca.test-00000000"), key: "relay.podssh.test".into() };
         made_private(&store.dir).unwrap();
         let first = store.account().unwrap();
         let again = store.account().unwrap();
         assert_eq!(first.thumbprint(), again.thumbprint(), "the account's key is kept, never made again");
         assert!(store.held().unwrap().is_none());
-        let (cert_a, key_a) = certs::tests::plain(&store.name);
+        let (cert_a, key_a) = certs::tests::plain(&store.key);
         let key_a = Key::from_pkcs8(&certs::pem_block(&key_a, "PRIVATE KEY").unwrap()).unwrap();
         let path = store.keep(&key_a, &cert_a).unwrap();
         assert_eq!(path, store.dir.join("relay.podssh.test.pem"));
         let held = store.held().unwrap().expect("the certificate is kept");
         let (_, leaf) = certs::load(held.as_bytes(), held.as_bytes()).expect("one file: the key and its chain");
-        assert_eq!(leaf.names, vec![store.name.clone()]);
-        let (cert_b, key_b) = certs::tests::plain(&store.name);
+        assert_eq!(leaf.names, vec![store.key.clone()]);
+        let (cert_b, key_b) = certs::tests::plain(&store.key);
         let key_b = Key::from_pkcs8(&certs::pem_block(&key_b, "PRIVATE KEY").unwrap()).unwrap();
         store.keep(&key_b, &cert_b).unwrap();
         let held = store.held().unwrap().unwrap();
         assert!(held.contains(cert_b.trim()) && !held.contains(cert_a.trim()), "the new pair alone");
         let left: Vec<_> = std::fs::read_dir(&store.dir).unwrap().map(|e| e.unwrap().file_name()).collect();
-        assert_eq!(left.len(), 2, "account.key and NAME.pem, no temporary file: {left:?}");
+        assert_eq!(left.len(), 2, "account.key and KEY.pem, no temporary file: {left:?}");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

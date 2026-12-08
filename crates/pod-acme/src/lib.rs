@@ -1,7 +1,8 @@
-//! An ACME client (RFC 8555): a certificate for a name from a CA (Let's
-//! Encrypt by default), proven by TLS-ALPN-01 on the caller's own listener
-//! (RFC 8737), so that nothing else listens and port 443 alone is needed;
-//! kept in a cache directory of the caller's and renewed before its end.
+//! An ACME client (RFC 8555): one certificate for one or more names from a
+//! CA (Let's Encrypt by default), each name proven by TLS-ALPN-01 on the
+//! caller's own listener (RFC 8737), so that nothing else listens and port
+//! 443 alone is needed; kept in a cache directory of the caller's and
+//! renewed before its end.
 //!
 //! **The caller gives each part of the way.** The HTTPS client of
 //! `pod-proxy` (the way out, the TLS context, the user agent), the trust of
@@ -20,6 +21,7 @@ pub mod contact;
 mod failed;
 pub mod jws;
 pub mod key;
+pub mod names;
 pub mod order;
 #[cfg(feature = "standin")]
 pub mod standin;
@@ -41,6 +43,7 @@ use url::Url;
 
 pub use contact::Contact;
 pub use failed::Failed;
+pub use names::Names;
 
 /// Let's Encrypt's directory, the default CA: the endpoint `directory` of
 /// `letsencrypt-acme` (`pod-services`).
@@ -63,10 +66,10 @@ const ORDER: Duration = Duration::from_secs(600);
 /// or a host that slept, is seen.
 const NAP: Duration = Duration::from_secs(3600);
 
-/// A name's certificate at one CA.
+/// The certificate of a set of names at one CA.
 #[derive(Clone)]
 pub struct Acme {
-    pub name: String,
+    pub names: Names,
     pub directory: String,
     pub http: Http,
     pub store: Store,
@@ -81,7 +84,7 @@ pub struct Acme {
 impl std::fmt::Debug for Acme {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Acme")
-            .field("name", &self.name)
+            .field("names", &self.names)
             .field("directory", &self.directory)
             .field("http", &self.http)
             .field("store", &self.store)
@@ -91,12 +94,12 @@ impl std::fmt::Debug for Acme {
 }
 
 impl Acme {
-    /// The client for `name` at the CA of `directory` (Let's Encrypt when
+    /// The client for `names` at the CA of `directory` (Let's Encrypt when
     /// `None`), through `http`, its state in the first of the caller's cache
     /// directories `places` that holds it or can hold it, its lines to
     /// `events`.
     pub fn new(
-        name: &str,
+        names: Names,
         directory: Option<&str>,
         http: Http,
         places: &[PathBuf],
@@ -104,8 +107,8 @@ impl Acme {
     ) -> Result<Acme, Failed> {
         let directory = directory.map_or_else(lets_encrypt, str::to_string);
         Url::parse(&directory).map_err(|why| Failed::Directory(format!("{directory}: {why}")))?;
-        let store = Store::open(&directory, name, places).map_err(Failed::Store)?;
-        Ok(Acme { name: name.to_string(), directory, http, store, contacts: Vec::new(), events })
+        let store = Store::open(&directory, &names, places).map_err(Failed::Store)?;
+        Ok(Acme { names, directory, http, store, contacts: Vec::new(), events })
     }
 
     /// The same client, its account with `contacts`: sent at newAccount,
@@ -121,12 +124,13 @@ impl Acme {
         Url::parse(&self.directory).map(|u| u.host).unwrap_or_default()
     }
 
-    /// The certificate kept for the name, while it holds: served at once.
+    /// The certificate kept for the names, while it holds and names each
+    /// one: served at once.
     pub fn held(&self, now_secs: i64) -> Result<Option<(Arc<CertifiedKey>, Leaf)>, String> {
         let Some(text) = self.store.held()? else { return Ok(None) };
         let (pair, leaf) = certs::load(text.as_bytes(), text.as_bytes())
             .map_err(|why| format!("{}: {why}", self.store.pem_path().display()))?;
-        if !leaf.names.contains(&self.name) || leaf.not_after <= now_secs {
+        if !self.names.missing(&leaf.names).is_empty() || leaf.not_after <= now_secs {
             return Ok(None);
         }
         Ok(Some((pair, leaf)))
@@ -145,7 +149,7 @@ impl Acme {
             self.events
                 .event(Event::info("acme.account", format!("a new account at {}{terms}{contacts}", self.host())));
         }
-        let ordered = order::order(&mut client, &self.name, served);
+        let ordered = order::order(&mut client, &self.names, served);
         let issued = match tokio::time::timeout(ORDER, ordered).await {
             Ok(issued) => issued.map_err(Failed::Ca)?,
             Err(_) => return Err(Failed::Late(format!("no certificate within {} s", ORDER.as_secs()))),
@@ -184,11 +188,11 @@ pub fn utc(secs: i64) -> String {
     pod_core::clock::rfc3339(at)
 }
 
-/// Keep the name's certificate for as long as the caller runs: the first
+/// Keep the certificate of the names for as long as the caller runs: the first
 /// one now when `held` is none, then each renewal at its time. A renewal
 /// that fails is said and asked again later, and the certificate of before
 /// stays. Ends only when there is no certificate to serve: the first order
-/// failed, whose failure names the CA and the name.
+/// failed, whose failure names the CA and the names.
 pub async fn keep(acme: Acme, served: Arc<Served>, mut held: Option<Leaf>) -> Failed {
     let mut wait = FIRST_RETRY;
     loop {
@@ -207,7 +211,7 @@ pub async fn keep(acme: Acme, served: Arc<Served>, mut held: Option<Leaf>) -> Fa
                 None => {
                     return why.within(
                         format!("ACME at {}: ", acme.host()),
-                        format!("; no certificate for {} to serve", acme.name),
+                        format!("; no certificate for {} to serve", acme.names),
                     );
                 }
                 Some(leaf) => {
