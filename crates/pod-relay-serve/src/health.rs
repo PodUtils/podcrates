@@ -4,8 +4,14 @@
 //! daemon serves it now. A Worker of a relay takes the middleware only when
 //! its road is not false. `versions` gives the contract version of each
 //! relay; `connections`, `memory` and `derp_list` tell an operator why.
+//! `derp` and `iroh` count what each road carried and dropped since the
+//! start, `null` where the road is off.
 
+use std::sync::atomic::Ordering::Relaxed;
+
+use pod_derp::server::DerpServer;
 use pod_derp::server::keys::copy_age;
+use pod_iroh::serve::Relay as IrohRelay;
 use pod_relay_core::contract::{iroh, ssh, ts};
 use pod_relay_core::middleware::Relay;
 use serde_json::{Value, json};
@@ -41,11 +47,51 @@ pub fn document(roads: &Roads, budget: &Budget) -> Value {
     if let Some(server) = &roads.derp {
         doc["derp_clients"] = json!(server.connected());
     }
+    doc["derp"] = roads.derp.as_deref().map_or(Value::Null, derp_counts);
+    doc["iroh"] = roads.iroh.as_ref().map_or(Value::Null, iroh_counts);
     if let Some((feed, file)) = &roads.derp_feed {
         let feed = feed.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         doc["derp_list"] = feed.health(copy_age(file, std::time::SystemTime::now()));
     }
     doc
+}
+
+/// DERP's links, the packets that it forwarded and their bytes, and the
+/// packets that it dropped by reason: no peer, a full queue
+/// (`pod_derp::server::hub::QUEUE` packets or `QUEUE_BYTES` a client), a
+/// failed write.
+fn derp_counts(server: &DerpServer) -> Value {
+    let c = server.counts();
+    json!({
+        "links": server.connected(),
+        "accepted": c.accepted.load(Relaxed),
+        "refused": c.refused.load(Relaxed),
+        "forwarded": c.forwarded.load(Relaxed),
+        "forwarded_bytes": c.forwarded_bytes.load(Relaxed),
+        "dropped": {
+            "no_peer": c.dropped_no_peer.load(Relaxed),
+            "queue_full": c.dropped_queue_full.load(Relaxed),
+            "write": c.dropped_write.load(Relaxed),
+        },
+    })
+}
+
+/// What iroh's relay carried, as iroh-relay's server counts it: datagrams
+/// received, sent and dropped (a peer that is gone, or a client's queue
+/// that is full), the other frames dropped, the bytes each way, and the
+/// clients that came and went.
+fn iroh_counts(relay: &IrohRelay) -> Value {
+    let m = relay.metrics();
+    json!({
+        "datagrams_received": m.send_packets_recv.get(),
+        "datagrams_sent": m.send_packets_sent.get(),
+        "datagrams_dropped": m.send_packets_dropped.get(),
+        "other_dropped": m.other_packets_dropped.get(),
+        "bytes_received": m.bytes_recv.get(),
+        "bytes_sent": m.bytes_sent.get(),
+        "accepts": m.accepts.get(),
+        "disconnects": m.disconnects.get(),
+    })
 }
 
 /// The answer of `/health`: 200 with the JSON, never cached.
@@ -83,6 +129,12 @@ mod tests {
         }
         assert_eq!(doc["versions"]["ts"], ts::VERSION);
         assert_eq!(doc["connections"]["cap"], 8);
+    }
+
+    #[test]
+    fn a_road_that_is_off_has_no_counts() {
+        let doc = document(&Roads::default(), &budget(1));
+        assert_eq!((&doc["derp"], &doc["iroh"]), (&Value::Null, &Value::Null));
     }
 
     #[test]

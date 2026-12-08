@@ -5,14 +5,21 @@
 //! each time, so this state reads no clock and does no I/O.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::frame::{self, KEY, MAGIC, MAX_PACKET, NONCE, kind};
 use crate::key::{Key, Secret};
 
-/// The packets that wait for one receiver, as derper keeps them; a packet
-/// past them is dropped: WireGuard and the TCP inside it send again.
-pub const QUEUE: usize = 32;
+/// The packets that wait for one receiver: iroh-relay's depth. A packet
+/// past them is dropped: WireGuard and the TCP inside it send again. derper
+/// keeps 32: a burst of one TCP segment of 64 KiB inside WireGuard (about
+/// 45 packets) overflows that while the writer drains, and each loss
+/// stalls the TCP stream inside.
+pub const QUEUE: usize = 512;
+/// The most bytes that wait for one receiver: four such bursts, also of
+/// DERP's largest packets.
+pub const QUEUE_BYTES: usize = 256 * 1024;
 /// A refused key is said at most this often; the refusals between are
 /// counted, and said with the next line.
 pub const SAID_EVERY: Duration = Duration::from_secs(600);
@@ -74,17 +81,17 @@ impl<Q> Hub<Q> {
     }
 
     /// The body of a SendPacket of `from`: the queue of the key that it
-    /// names, and the RecvPacket that names `from`. None for a key that is
-    /// not up, a body too short to name a key, or a packet past DERP's
-    /// largest: each is dropped.
-    pub fn route(&self, from: &Key, body: &[u8]) -> Option<(&Q, Vec<u8>)> {
+    /// names, and the RecvPacket that names `from`. `Err` for a body too
+    /// short to name a key or a packet past DERP's largest, and for a key
+    /// that is not up: each is dropped.
+    pub fn route(&self, from: &Key, body: &[u8]) -> Result<(&Q, Vec<u8>), Unrouted> {
         if body.len() < KEY || body.len() - KEY > MAX_PACKET {
-            return None;
+            return Err(Unrouted::Malformed);
         }
         let mut to = [0u8; KEY];
         to.copy_from_slice(&body[..KEY]);
-        let (_, queue) = self.clients.get(&Key(to))?;
-        Some((queue, frame::encode(kind::RECV_PACKET, &[&from.0[..], &body[KEY..]])))
+        let (_, queue) = self.clients.get(&Key(to)).ok_or(Unrouted::NoPeer)?;
+        Ok((queue, frame::encode(kind::RECV_PACKET, &[&from.0[..], &body[KEY..]])))
     }
 
     /// Whether the refusal of `key` at `now` is to say: `Some` with the
@@ -114,6 +121,41 @@ impl<Q> Hub<Q> {
             }
         }
     }
+}
+
+/// Why [`Hub::route`] found no queue for a packet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unrouted {
+    /// A body too short to name a key, or a packet past DERP's largest.
+    Malformed,
+    /// A key with no connection here.
+    NoPeer,
+}
+
+/// The counts of a server's links and packets since its start, as derper's
+/// `/debug/vars` keeps them: each packet that a client sends reaches its
+/// peer's queue, or is dropped for one of the reasons here.
+#[derive(Debug, Default)]
+pub struct Counts {
+    /// Links that passed the handshake and the list.
+    pub accepted: AtomicU64,
+    /// Handshakes of a key that the list does not admit.
+    pub refused: AtomicU64,
+    /// Packets that reached a peer's queue.
+    pub forwarded: AtomicU64,
+    /// The bytes of those packets, with no header.
+    pub forwarded_bytes: AtomicU64,
+    /// Packets to a key with no link here.
+    pub dropped_no_peer: AtomicU64,
+    /// Packets to a peer whose queue was full, as derper drops them.
+    pub dropped_queue_full: AtomicU64,
+    /// Packets whose write to the peer failed or timed out: its link ends.
+    pub dropped_write: AtomicU64,
+}
+
+/// `n` more of `counter`.
+pub fn add(counter: &AtomicU64, n: u64) {
+    counter.fetch_add(n, Ordering::Relaxed);
 }
 
 /// The server's first frame: the magic and its key.

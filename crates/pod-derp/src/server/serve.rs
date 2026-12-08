@@ -2,9 +2,11 @@
 //! node until its end. The caller's listener reads the request's head
 //! (`pod_proxy::http::request::read_request`) and gives it here with the
 //! bytes after it. The state is the sans-IO [`Hub`]; each client's queue is
-//! a channel of [`QUEUE`] frames, whose writer sends a keepalive each
-//! minute, as derper does.
+//! a channel of [`QUEUE`] frames and [`QUEUE_BYTES`] bytes, whose writer
+//! sends the frames that wait in one write and a keepalive each minute, as
+//! derper does.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -17,7 +19,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, Wr
 use tokio::sync::mpsc;
 
 use super::http::{self, Asked};
-use super::hub::{self, Hub, QUEUE};
+use super::hub::{self, Counts, Hub, QUEUE, QUEUE_BYTES, Unrouted, add};
 use super::keys::Admission;
 use super::*;
 use crate::frame::{self, Decoder, HEADER, MAX_FRAME, NONCE, kind};
@@ -32,7 +34,44 @@ pub const KEEPALIVE: Duration = Duration::from_millis(pod_relay_core::contract::
 /// bounds its own: a reader that takes nothing ends its link.
 const WRITE_WAIT: Duration = Duration::from_secs(30);
 
-type Queue = mpsc::Sender<Vec<u8>>;
+/// The most bytes of frames that one write carries: one TLS record and one
+/// flush for many packets, as derper's writer flushes only when its queue
+/// is empty.
+const BATCH: usize = 64 * 1024;
+
+/// A client's queue: its channel, and the bytes that wait in it now.
+#[derive(Clone)]
+struct Queue {
+    tx: mpsc::Sender<Vec<u8>>,
+    queued: Arc<AtomicUsize>,
+}
+
+/// A client's end of its queue: each frame taken gives its bytes back.
+struct Waiting {
+    rx: mpsc::Receiver<Vec<u8>>,
+    queued: Arc<AtomicUsize>,
+}
+
+impl Waiting {
+    async fn recv(&mut self) -> Option<Vec<u8>> {
+        let frame = self.rx.recv().await?;
+        self.queued.fetch_sub(frame.len(), Ordering::Relaxed);
+        Some(frame)
+    }
+
+    fn try_recv(&mut self) -> Option<Vec<u8>> {
+        let frame = self.rx.try_recv().ok()?;
+        self.queued.fetch_sub(frame.len(), Ordering::Relaxed);
+        Some(frame)
+    }
+}
+
+/// A new queue of [`QUEUE`] frames.
+fn queue() -> (Queue, Waiting) {
+    let (tx, rx) = mpsc::channel(QUEUE);
+    let queued = Arc::new(AtomicUsize::new(0));
+    (Queue { tx, queued: queued.clone() }, Waiting { rx, queued })
+}
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
@@ -45,6 +84,7 @@ pub struct DerpServer {
     hub: Mutex<Hub<Queue>>,
     events: Arc<dyn Events>,
     entropy: Mutex<Box<dyn Entropy + Send>>,
+    counts: Arc<Counts>,
 }
 
 impl DerpServer {
@@ -57,7 +97,14 @@ impl DerpServer {
         events: Arc<dyn Events>,
         entropy: Box<dyn Entropy + Send>,
     ) -> Arc<DerpServer> {
-        Arc::new(DerpServer { secret, admission, hub: Mutex::new(Hub::new()), events, entropy: Mutex::new(entropy) })
+        Arc::new(DerpServer {
+            secret,
+            admission,
+            hub: Mutex::new(Hub::new()),
+            events,
+            entropy: Mutex::new(entropy),
+            counts: Arc::default(),
+        })
     }
 
     /// The server's public key, which its first frame and its 101 name.
@@ -77,6 +124,40 @@ impl DerpServer {
     /// The clients that are up.
     pub fn connected(&self) -> usize {
         lock(&self.hub).len()
+    }
+
+    /// What the server carried and dropped since its start (`/health`).
+    pub fn counts(&self) -> &Counts {
+        &self.counts
+    }
+
+    /// A SendPacket of `from` with `body`: to the queue of the key that it
+    /// names, or dropped and counted by its reason. A queue past
+    /// [`QUEUE_BYTES`] drops the packet as a full one does.
+    fn forward(&self, from: &Key, body: &[u8]) {
+        let routed = lock(&self.hub).route(from, body).map(|(queue, frame)| (queue.clone(), frame));
+        let (queue, frame) = match routed {
+            Ok(routed) => routed,
+            Err(Unrouted::NoPeer) => return add(&self.counts.dropped_no_peer, 1),
+            Err(Unrouted::Malformed) => return,
+        };
+        let packet = (body.len() - frame::KEY) as u64;
+        let size = frame.len();
+        if queue.queued.fetch_add(size, Ordering::Relaxed) + size > QUEUE_BYTES {
+            queue.queued.fetch_sub(size, Ordering::Relaxed);
+            return add(&self.counts.dropped_queue_full, 1);
+        }
+        match queue.tx.try_send(frame) {
+            Ok(()) => {
+                add(&self.counts.forwarded, 1);
+                add(&self.counts.forwarded_bytes, packet);
+            }
+            Err(e) => {
+                queue.queued.fetch_sub(size, Ordering::Relaxed);
+                let full = matches!(e, mpsc::error::TrySendError::Full(_));
+                add(if full { &self.counts.dropped_queue_full } else { &self.counts.dropped_no_peer }, 1);
+            }
+        }
     }
 
     /// Serve one request at a path of [`super::serves`]: a probe, or the
@@ -131,6 +212,7 @@ impl DerpServer {
             return;
         };
         if let Some(why) = self.refused(&key) {
+            add(&self.counts.refused, 1);
             if let Some(again) = lock(&self.hub).to_say(&key, Instant::now()) {
                 let again =
                     if again > 0 { format!(" (and {again} times more since it was said)") } else { String::new() };
@@ -144,7 +226,7 @@ impl DerpServer {
             link.close(1011, "the server has no random bytes").await;
             return;
         }
-        let (queue, waiting) = mpsc::channel(QUEUE);
+        let (queue, waiting) = queue();
         let (id, older) = lock(&self.hub).join(key, queue);
         // The older connection's writer sees its queue end, and closes it.
         drop(older);
@@ -152,8 +234,9 @@ impl DerpServer {
             lock(&self.hub).leave(&key, id);
             return;
         }
+        add(&self.counts.accepted, 1);
         self.events.event(Event::info(event::UP, format!("derp: the node key {} is up", key.short())));
-        let mut writer = tokio::spawn(write_queue(link.clone(), waiting));
+        let mut writer = tokio::spawn(write_queue(link.clone(), waiting, self.counts.clone()));
         loop {
             let frame = tokio::select! {
                 frame = next(&link, &mut decoder) => frame,
@@ -162,13 +245,7 @@ impl DerpServer {
             };
             let Some((t, body)) = frame else { break };
             match hub::asked(t, &body) {
-                hub::Asked::Send(body) => {
-                    let routed = lock(&self.hub).route(&key, body).map(|(queue, frame)| (queue.clone(), frame));
-                    // A receiver whose queue is full loses the packet.
-                    if let Some((queue, frame)) = routed {
-                        let _ = queue.try_send(frame);
-                    }
-                }
+                hub::Asked::Send(body) => self.forward(&key, body),
                 hub::Asked::Pong(pong) => {
                     let _ = link.send(&pong).await;
                 }
@@ -239,8 +316,9 @@ impl<S: AsyncRead + AsyncWrite + Send> Link<S> {
                 }
             },
             Link::Raw { reader, .. } => {
-                let mut chunk = vec![0u8; 64 * 1024];
-                match reader.lock().await.read(&mut chunk).await {
+                // Spare room, not zeroed bytes: no write of 64 KiB for each read.
+                let mut chunk = Vec::with_capacity(64 * 1024);
+                match reader.lock().await.read_buf(&mut chunk).await {
                     Ok(n) if n > 0 => {
                         decoder.push(&chunk[..n]);
                         More::Bytes
@@ -266,18 +344,30 @@ impl<S: AsyncRead + AsyncWrite + Send> Link<S> {
 }
 
 /// The frames of a client's queue to its link, and a keepalive each
-/// [`KEEPALIVE`]; ends when the queue's sender goes, or a write fails.
-async fn write_queue<S>(link: Arc<Link<S>>, mut waiting: mpsc::Receiver<Vec<u8>>)
+/// [`KEEPALIVE`]; ends when the queue's sender goes, or a write fails. Each
+/// write carries each frame that waits, up to [`BATCH`]: a write for each
+/// packet held the road to one record, one syscall and one segment a packet.
+async fn write_queue<S>(link: Arc<Link<S>>, mut waiting: Waiting, counts: Arc<Counts>)
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     let mut tick = tokio::time::interval(KEEPALIVE);
     tick.tick().await;
+    let mut batch = Vec::with_capacity(BATCH);
     loop {
         tokio::select! {
             frame = waiting.recv() => match frame {
                 Some(frame) => {
-                    if !link.send(&frame).await {
+                    batch.clear();
+                    batch.extend_from_slice(&frame);
+                    let mut frames = 1u64;
+                    while batch.len() < BATCH {
+                        let Some(more) = waiting.try_recv() else { break };
+                        batch.extend_from_slice(&more);
+                        frames += 1;
+                    }
+                    if !link.send(&batch).await {
+                        add(&counts.dropped_write, frames);
                         return;
                     }
                 }
@@ -321,3 +411,7 @@ where
         }
     }
 }
+
+#[cfg(test)]
+#[path = "serve_tests.rs"]
+mod tests;

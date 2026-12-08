@@ -1,7 +1,7 @@
 //! The daemon on the loopback with one certificate of two names: a client
 //! of DERP (this workspace's) and two clients of iroh (iroh-relay's own,
 //! each with a token) pass through the one TLS listener; `/health` names
-//! each road; a path of the ssh contract gets 501; STUN answers on its
+//! each road and counts what each carried; a path of the ssh contract gets 501; STUN answers on its
 //! socket; the cap closes a connection past it; over the memory ceiling, a
 //! new session gets the close 1013.
 
@@ -104,6 +104,13 @@ async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
     assert_eq!(doc["roads"], serde_json::json!({"forward": false, "derp": true, "iroh": true}), "{doc}");
     assert_eq!(doc["ok"], true);
     assert_eq!(doc["derp_clients"], 2);
+    // What each road carried and dropped since the start.
+    let derp = &doc["derp"];
+    assert_eq!((derp["links"].as_u64(), derp["accepted"].as_u64()), (Some(2), Some(2)), "{derp}");
+    assert!(derp["forwarded"].as_u64().is_some_and(|n| n > 0) && derp["dropped"]["queue_full"].is_u64(), "{derp}");
+    let iroh = &doc["iroh"];
+    assert!(iroh["datagrams_received"].as_u64().is_some_and(|n| n > 0), "{iroh}");
+    assert!(iroh["datagrams_dropped"].is_u64() && iroh["datagrams_sent"].as_u64().is_some_and(|n| n > 0), "{iroh}");
     for relay in pod_relay_core::middleware::Relay::ALL {
         let judged = pod_relay_core::middleware::judge(200, body.as_bytes(), relay);
         assert_eq!(judged.is_ok(), relay != pod_relay_core::middleware::Relay::Ssh, "{relay:?}: {judged:?}");

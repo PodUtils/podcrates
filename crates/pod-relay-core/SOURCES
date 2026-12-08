@@ -3,7 +3,7 @@
 # commit (`git ls-tree COMMIT -- PATH` gives it). scripts/check-sources.py
 # compares each with the default branch of its repository.
 
-repo PodUtils/podssh 3a7306b95a7141439816baeff6acbfd3506b0d7a
+repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # The pure state and decisions of podssh's relay role (T-036, phase 1; call
 # C1681): the routes, the request-target, the target and its policy, the
 # brake and the slots, with their unit tests. The clock, the resolver, the
@@ -24,8 +24,10 @@ file 0fa10cff3092d4cb7a1f9c716de61d89c2650698 crates/podssh-relay/src/serve/brak
 file 4a5fcf0de6e0f099103b73c65ca45be3c0c67355 crates/podssh-relay/src/serve/brake_tests.rs -> crates/pod-relay-core/src/ssh/brake_tests.rs
 file 64e3f5f283bd9bc4cd3c10677a9d3173bb3a2d9f crates/podssh-relay/src/serve/slots.rs -> crates/pod-relay-core/src/ssh/slots.rs
 # The `serves` of each road, and its paths, are in routes.rs; the roads
-# themselves are I/O.
-file 7f3af5a7cdb17ce71cf161b60f8924ba6cc77e10 crates/podssh-relay/src/serve/derp.rs -> crates/pod-relay-core/src/ssh/routes.rs
+# themselves are I/O. T-3400: 3d268a64 (podssh T-1151) changes the I/O of
+# derp.rs alone (its counts and its read), not its `serves`; pod-derp
+# takes it.
+file b2cb6632e0328b1b27cdd0db48898f91c4ad97e9 crates/podssh-relay/src/serve/derp.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 8bdcf20c2d89fd7155f0e2ca6f3be49a06a4df28 crates/podssh-relay/src/serve/meet.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 960a7a3188e6dcc50c2ad9091777c3241287372b crates/podssh-relay/src/serve/leg.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 4cbee4c2334ca7b7956494e2b3eecc30ecce2b04 crates/podssh-relay/src/serve/layer.rs -> crates/pod-relay-core/src/ssh/routes.rs

@@ -34,7 +34,11 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
  "connections": {"open": 3, "cap": 2048, "refused": 0},
  "memory": {"resident_bytes": 22794240, "ceiling_bytes": 671088640, "over": false, "refused": 0},
  "derp_clients": 2,
- "derp_list": {"state": "ok", "keys": 12, "age_s": 40}}
+ "derp_list": {"state": "ok", "keys": 12, "age_s": 40},
+ "derp": {"links": 2, "accepted": 5, "refused": 1, "forwarded": 9120, "forwarded_bytes": 8834560,
+          "dropped": {"no_peer": 0, "queue_full": 3, "write": 0}},
+ "iroh": {"datagrams_received": 410, "datagrams_sent": 408, "datagrams_dropped": 2, "other_dropped": 0,
+          "bytes_received": 512000, "bytes_sent": 509000, "accepts": 4, "disconnects": 2}}
 ```
 
 The names of `roads` are `pod_relay_core::middleware::Relay::road`, and the
@@ -42,7 +46,10 @@ document is the shape that `pod_relay_core::middleware::judge` reads. A
 road is true when the daemon serves it now: DERP needs a list of keys that
 admits (a fresh copy of the feed), iroh needs its secrets. `forward` is
 false until T-036. `ok` is false while the process is over its memory
-ceiling.
+ceiling. `derp` and `iroh` count what each road carried and
+dropped since the start (`null` for a road that is off). A DERP packet is
+dropped for no peer, for a full queue (512 packets or 256 KiB a client),
+or for a failed write.
 
 ## The budget
 

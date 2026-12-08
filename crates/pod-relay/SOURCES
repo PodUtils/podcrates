@@ -198,7 +198,7 @@ file fc7269d157f2d8af4116ea03f268d3735438a57d crates/podssh-relay/src/lib.rs -> 
 # default branch. A changed vector needs a new version of the page
 # (docs/wire.md, section 8). tests/wire/kinds.rs is new here: it names
 # the reader of each kind of each file.
-repo PodUtils/podssh 04f141b99ea74c1576c07878e267c794e9347fe4
+repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 dir crates/podssh-relay/tests/vectors
 dir crates/podssh-relay/tests/wire
 # T-3100: the token of the ruling "Relays" is pod-relay-core's, with its
@@ -206,19 +206,24 @@ dir crates/podssh-relay/tests/wire
 # podssh's role is not taken.
 skip crates/podssh-relay/tests/vectors/tokens.json
 skip crates/podssh-relay/tests/wire/tokens.rs
-file 419835b4c11f8ec5f51e415fb333408b537ade6b crates/podssh-relay/tests/vectors/closes.json -> crates/pod-relay/tests/vectors/closes.json
-file c9afd259c51b4d526922e017d8672496b5304e34 crates/podssh-relay/tests/vectors/forward.json -> crates/pod-relay/tests/vectors/forward.json
-file 1c244be070019de54282027d234a4d13ae7a965a crates/podssh-relay/tests/vectors/grants.json -> crates/pod-relay/tests/vectors/grants.json
-file ea1f65510c752df0366c7ee593ec6f583329ddcc crates/podssh-relay/tests/vectors/layer.json -> crates/pod-relay/tests/vectors/layer.json
-file 9134bea784419ed06fc1a30201e130d8614f109a crates/podssh-relay/tests/vectors/reverse.json -> crates/pod-relay/tests/vectors/reverse.json
+# T-3400: a14161bd (podssh T-1144, its wire 2) changes the token of
+# section 3 to the hex MAC over `ephm-token-v1` with 5 minutes of skew,
+# and the wire number of each vector file. The wire of podcrates has the
+# token of the ruling "Relays" already (T-3100, wire 4 and 5); its own
+# numbers stay.
+file edb0623c2ac7553b8a7f0c4dfa7e6a415ed638f1 crates/podssh-relay/tests/vectors/closes.json -> crates/pod-relay/tests/vectors/closes.json
+file 54961d975e929eca8dcf3203e25d9b33bfc3a5e3 crates/podssh-relay/tests/vectors/forward.json -> crates/pod-relay/tests/vectors/forward.json
+file 1b1b3325ef1b6a97be62ae9d3819f3e9e371a014 crates/podssh-relay/tests/vectors/grants.json -> crates/pod-relay/tests/vectors/grants.json
+file 034654596b421c90c33b4b4b124a4d87373e8a7e crates/podssh-relay/tests/vectors/layer.json -> crates/pod-relay/tests/vectors/layer.json
+file d8c216c90316202ed80136080ed54244cd12750c crates/podssh-relay/tests/vectors/reverse.json -> crates/pod-relay/tests/vectors/reverse.json
 file 055efe0345b6094c57c4d321c5a8eccbae4cde75 crates/podssh-relay/tests/wire/closes.rs -> crates/pod-relay/tests/wire/closes.rs
-file a18b887a25dbf843efca56224b9450ad35f84827 crates/podssh-relay/tests/wire/common.rs -> crates/pod-relay/tests/wire/common.rs
+file e3f3ef3134e4ae69eb9c4ef679934a87db90c84f crates/podssh-relay/tests/wire/common.rs -> crates/pod-relay/tests/wire/common.rs
 file 9672064d4f55c9ce518cea378c8b0cf8be03bca9 crates/podssh-relay/tests/wire/forward.rs -> crates/pod-relay/tests/wire/forward.rs
 file d4d5ca1bf7f16c1edf0e74da841241b21ae6a98e crates/podssh-relay/tests/wire/grants.rs -> crates/pod-relay/tests/wire/grants.rs
 file 86453939f37556e6b6a05b26c32b17844cc34479 crates/podssh-relay/tests/wire/layer.rs -> crates/pod-relay/tests/wire/layer.rs
 file 6d2005536f4f032bdd81afd256f4135b994d84ed crates/podssh-relay/tests/wire/reverse.rs -> crates/pod-relay/tests/wire/reverse.rs
 file 0265d22d71faed34dc0d3bf85e21b62987ed0080 crates/podssh-relay/tests/wire_vectors.rs -> crates/pod-relay/tests/wire_vectors.rs
-file 08f287a5961d2aa6da85592bd3c93c68767d056e docs/wire.md -> docs/wire.md
-file 2ed93134edff2d1805004cf81118f64209abcdfd scripts/check-wire-vectors.py -> scripts/check-wire-vectors.py
+file 837fa490e7c6ecfc06b2dfa334229a597d009787 docs/wire.md -> docs/wire.md
+file 7935e901181621d36c24a59e086662fd93ceb36e scripts/check-wire-vectors.py -> scripts/check-wire-vectors.py
 file 39f4bb306fe823cfea021735f1f0432a933604e5 scripts/wire_check_parts.py -> scripts/wire_check_parts.py
 file 5b0e42c31bf585b26655b5dee36dadd2f38d87ef scripts/wire_ed25519.py -> scripts/wire_ed25519.py
