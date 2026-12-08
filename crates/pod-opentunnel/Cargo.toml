@@ -34,6 +34,8 @@ rand = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true }
 # The way of the tests and the TLS of the stand-in: ring.
 rustls = { workspace = true, features = ["ring"] }

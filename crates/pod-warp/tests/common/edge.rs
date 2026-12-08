@@ -221,7 +221,7 @@ impl Edge {
 
     /// [`Edge::start`] with the UDP routes `udp` inside.
     pub async fn start_with_udp(api: ApiStandIn, routes: Vec<Route>, udp: Vec<Route>) -> Edge {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let verifier = Arc::new(Enrolled { api, algorithms: provider.signature_verification_algorithms });
         let shown = Arc::new(Shown { keys: Mutex::new(VecDeque::new()), hellos: AtomicUsize::new(0) });
         shown.set(vec![DeviceKey::generate().unwrap()]);

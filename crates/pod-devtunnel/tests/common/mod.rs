@@ -23,7 +23,7 @@ pub const ACCESS_TOKEN: &str = "made-up-access-token-of-the-tests";
 
 /// The way out of a caller: a direct dial, the TLS of ring.
 pub fn way() -> Way {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podssh"))));
     let dialer: Arc<dyn pod_core::Dial> =
         Arc::new(Dialer::new(pod_proxy::Settings::new("podssh", ProxyChoice::Direct), Arc::new(System::new())));

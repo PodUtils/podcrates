@@ -227,7 +227,10 @@ pub type ServerCertVerifierBuilder = Arc<
 /// Prefers `ring` over `aws-lc-rs` if both are enabled.
 #[cfg(feature = "tls-ring")]
 pub fn default_provider() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    // rustls 0.23.48 deprecates the ring provider: it has no hybrid group.
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    Arc::new(provider)
 }
 
 /// Returns the default crypto provider, if enabled via a feature flag.

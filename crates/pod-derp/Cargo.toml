@@ -51,7 +51,7 @@ tokio = { workspace = true, features = ["io-util", "time", "sync", "rt", "rt-mul
 sha2 = { workspace = true }
 # The live tests reach Tailscale's servers through rustls with ring.
 rustls = { workspace = true, features = ["ring"] }
-pod-tls = { workspace = true }
+pod-tls = { workspace = true, features = ["ring"] }
 # The check of the loopback of a test that dials a closed port.
 pod-testkit = { workspace = true, features = ["refused"] }
 

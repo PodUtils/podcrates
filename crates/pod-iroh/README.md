@@ -168,6 +168,12 @@ both, PodUtils/podssh@T-280).
   `cargo test -p pod-iroh --all-features --test proxy_env
   a_socks5_proxy_without_h_gets_the_relay_s_address` fails (plant
   `iroh-socks5-sends-the-name`).
+- **0003-ring-provider-deprecated.patch** (T-3232): an `allow(deprecated)`
+  on the two calls of `rustls::crypto::ring::default_provider` that the
+  library builds (`src/tls.rs`, `src/server/testing.rs`). rustls 0.23.48
+  deprecates that function. The defect without it: with rustls 0.23.48,
+  `cargo clippy -p pod-iroh --all-targets --all-features -- -D warnings`
+  fails with two `deprecated` warnings in `iroh-relay`.
 - **What the patches do**: the relay dial (`dial_url_proxy`) spoke HTTP `CONNECT`
   only. A `socks5://` or `socks5h://` proxy gets the exchange of RFC 1928,
   with no TLS of its own: for `socks5h://` the relay's name with the

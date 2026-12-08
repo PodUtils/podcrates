@@ -75,7 +75,7 @@ pub fn raw(serve: impl Fn(&mut dyn Io) + Send + Sync + 'static) -> Stand {
 /// The way out of a test: a direct dial whose resolver pins the names of
 /// the tests to the loopback, and the trust of the test CA alone.
 pub fn net() -> Net {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("pod-services-watch"))));
     let roots = tls().1.clone();
     let config = context

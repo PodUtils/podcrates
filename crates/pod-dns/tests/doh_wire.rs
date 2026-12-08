@@ -187,7 +187,7 @@ async fn a_wrong_cached_address_fails_tls_on_the_name() {
             let _ = acceptor.accept(stream).await;
         }
     });
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Context::new(provider, pod_tls::Settings::new(Words::new("podssh")));
     let roots = TlsRoots { count: roots.len(), roots, source: "the test's own root".into() };
     let trust = Trust::caller(context.client_config(&roots).unwrap()).unwrap();

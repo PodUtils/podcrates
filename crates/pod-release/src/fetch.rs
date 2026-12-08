@@ -76,7 +76,7 @@ pub(crate) fn test_client() -> Client {
     use std::sync::Arc;
     let dialer =
         Dialer::new(Settings::new("pod-release", ProxyChoice::Direct), Arc::new(pod_proxy::resolve::System::new()));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let words = pod_tls::Words::new("pod-release");
     let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(words)));
     Client::new(context, Arc::new(dialer))

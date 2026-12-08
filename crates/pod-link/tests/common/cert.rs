@@ -39,7 +39,7 @@ pub fn certificate() -> &'static TestCertificate {
 }
 
 pub fn provider() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// The acceptor of the mock servers.

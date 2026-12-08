@@ -21,7 +21,7 @@ pub const USER_AGENT: &str = "pod-iroh/0.0.0-test";
 
 /// The TLS context of the tests: ring.
 pub fn tls() -> Arc<Context> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("pod-iroh"))))
 }
 
@@ -69,7 +69,7 @@ pub async fn spawn_named(dir: &Path, name: &str) -> std::io::Result<TestRelay> {
     let certs = vec![made.cert.der().clone()];
     let key = rustls::pki_types::PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
     let server_config =
-        rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+        rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(pod_tls::crypto::ring_classical()))
             .with_safe_default_protocol_versions()
             .map_err(std::io::Error::other)?
             .with_no_client_auth()

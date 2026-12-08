@@ -38,7 +38,7 @@ enum Kind {
 const KINDS: [Kind; 3] = [Kind::Plain, Kind::Socks5, Kind::Tls];
 
 fn provider() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// A TLS client that trusts `ca` alone and offers `alpn`.

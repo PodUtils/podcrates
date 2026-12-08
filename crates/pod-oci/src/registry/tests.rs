@@ -24,7 +24,7 @@ const TEST_LIMITS: Limits = Limits { head: Duration::from_secs(5), idle: Duratio
 /// The HTTP client of `pod-proxy` with no proxy, whatever the environment
 /// of the test says, and the compiled-in roots.
 pub(crate) fn http_client() -> (pod_proxy::blocking::Client, Trust) {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-oci"))));
     let settings = pod_proxy::Settings::new("pod-oci", pod_proxy::ProxyChoice::Direct);
     let dialer = pod_proxy::blocking::Dialer::new(settings, Arc::new(pod_proxy::resolve::System::new()))

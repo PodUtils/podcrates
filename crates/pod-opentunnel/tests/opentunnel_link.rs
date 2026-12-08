@@ -75,7 +75,7 @@ fn api(stand_in: &Arc<StandIn>) -> Api {
 
 /// The provider of each TLS of the tests: ring.
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// The way of a client: TLS on ring, a direct dial that the stand-in's

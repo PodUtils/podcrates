@@ -18,7 +18,7 @@ flate2 = { workspace = true }
 # the HTTP client of the workspace, its TLS on ring, the URL and the size of
 # the service file, and the digests of the blocks.
 pod-proxy = { workspace = true, features = ["blocking"] }
-pod-tls = { workspace = true }
+pod-tls = { workspace = true, features = ["ring"] }
 rustls = { workspace = true, features = ["ring"] }
 pod-services = { workspace = true }
 sha2 = { workspace = true }

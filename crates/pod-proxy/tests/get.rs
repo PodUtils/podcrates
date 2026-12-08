@@ -45,7 +45,7 @@ async fn server(answer: &'static [u8]) -> (SocketAddr, Trust, Arc<Context>, toki
         let _ = tls.shutdown().await;
         String::from_utf8(head).expect("a head of text")
     });
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podssh"))));
     let config = context
         .client_config(&TlsRoots { count: roots.len(), roots, source: "the test's own CA".into() })

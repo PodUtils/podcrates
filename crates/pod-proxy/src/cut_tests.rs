@@ -78,7 +78,7 @@ impl AsyncWrite for Peer {
 
 async fn handshake(read: Option<Option<ErrorKind>>) -> Failure {
     let bound = Duration::from_millis(300);
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = pod_tls::Context::new(provider, pod_tls::Settings::new(Words::new("podssh")));
     match context.tls_over(Peer { read }, "relay.example", &Trust::Default, bound).await {
         Ok(_) => panic!("a handshake with no server completed"),

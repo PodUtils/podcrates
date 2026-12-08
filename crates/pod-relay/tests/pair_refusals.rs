@@ -89,7 +89,7 @@ fn context() -> Context {
     let resolve = Arc::new(pod_proxy::resolve::System::with_pins(vec![(NAME.to_string(), lo)]));
     let settings = pod_proxy::Settings::new("pod-relay", pod_proxy::ProxyChoice::Direct);
     let dialer = Arc::new(pod_proxy::Dialer::new(settings, resolve));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-relay"))));
     let way = pod_ws::Way::new(tls, dialer, "pod-relay/test");
     Context::new(way, Cache::none())

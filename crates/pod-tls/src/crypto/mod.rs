@@ -20,7 +20,8 @@
 //! The hybrid group X25519MLKEM768 ([`hybrid`]) also builds alone (feature
 //! `hybrid`), for a binary that keeps the suites of its own provider.
 //! With the feature `ring`, `ring_hybrid` gives the `ring` provider with
-//! that group first, and `ring_classical` gives it with no change.
+//! that group first, and `ring_classical` gives it with the classical groups
+//! alone, in one fixed order.
 
 #[cfg(feature = "pure")]
 pub mod aead;

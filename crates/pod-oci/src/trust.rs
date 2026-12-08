@@ -116,7 +116,7 @@ mod tests {
         assert!(roots.count > 0, "no roots from {}", roots.source);
         assert!(!roots.source.is_empty());
         let context = pod_tls::Context::new(
-            std::sync::Arc::new(rustls::crypto::ring::default_provider()),
+            std::sync::Arc::new(pod_tls::crypto::ring_classical()),
             pod_tls::Settings::new(pod_tls::Words::new("pod-oci")),
         );
         assert!(context.client_config(&roots).is_ok());

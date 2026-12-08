@@ -29,7 +29,7 @@ fn quad9_a() -> Vec<u8> {
 
 /// A client configuration that trusts the test's root alone.
 fn client(roots: rustls::RootCertStore) -> Arc<rustls::ClientConfig> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = pod_tls::Context::new(provider, pod_tls::Settings::new(Words::new("podssh")));
     context.client_config(&TlsRoots { count: roots.len(), roots, source: "the test's own root".into() }).unwrap()
 }

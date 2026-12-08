@@ -19,7 +19,7 @@ test-relay = [
   "iroh-relay/server",
   "iroh-relay/test-utils",
   "dep:rcgen",
-  "rustls/ring",
+  "pod-tls/ring",
   "dep:tokio-rustls",
 ]
 
@@ -98,6 +98,8 @@ rcgen = { version = "0.14", optional = true }
 tokio-rustls = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 # The bound of a hang, scaled under an emulator.
 pod-testkit = { workspace = true }
 # This crate with its test relay, for its own tests.

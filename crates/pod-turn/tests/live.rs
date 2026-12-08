@@ -36,7 +36,7 @@ async fn live() {
         Settings::udp(target, credentials, Arc::new(SystemUdp::with_resolver(resolver)))
     } else if let Some(rest) = server.strip_prefix("tls://") {
         let target: pod_core::Target = rest.parse().expect("tls://HOST:PORT");
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let context = pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-turn-live")));
         Settings::tls(target, credentials, Arc::new(System), Arc::new(context))
     } else {

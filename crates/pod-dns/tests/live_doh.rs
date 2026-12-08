@@ -17,7 +17,7 @@ use tokio::time::Instant;
 
 /// The TLS context of the tests, on ring.
 fn context() -> Context {
-    Context::new(Arc::new(rustls::crypto::ring::default_provider()), pod_tls::Settings::new(Words::new("podssh")))
+    Context::new(Arc::new(pod_tls::crypto::ring_classical()), pod_tls::Settings::new(Words::new("podssh")))
 }
 
 /// A dial of `proxy`, over the system resolver.

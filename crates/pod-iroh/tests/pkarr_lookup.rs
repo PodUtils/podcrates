@@ -248,7 +248,7 @@ async fn a_planted_reader_that_skips_the_signature_fails_the_check() {
 fn trusting(der: &[u8]) -> rustls::ClientConfig {
     let mut roots = rustls::RootCertStore::empty();
     roots.add(rustls::pki_types::CertificateDer::from(der.to_vec())).expect("the stand-in's certificate");
-    rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    rustls::ClientConfig::builder_with_provider(Arc::new(pod_tls::crypto::ring_classical()))
         .with_safe_default_protocol_versions()
         .expect("the provider's versions")
         .with_root_certificates(roots)

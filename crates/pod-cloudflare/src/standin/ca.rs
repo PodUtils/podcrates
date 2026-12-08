@@ -37,7 +37,7 @@ impl Ca {
             .expect("leaf parameters")
             .signed_by(&key, &self.issuer)
             .expect("a leaf certificate");
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let mut config = rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .expect("TLS versions")

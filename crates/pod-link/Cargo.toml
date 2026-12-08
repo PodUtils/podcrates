@@ -122,7 +122,7 @@ bytes = { workspace = true }
 # The tests of the tcp carrier: the loopback guard, ring as the provider,
 # a peer of TLS 1.2 and a client of another form.
 pod-testkit = { workspace = true }
-pod-tls = { workspace = true }
+pod-tls = { workspace = true, features = ["ring"] }
 rustls = { workspace = true, features = ["ring"] }
 tokio-rustls = { workspace = true }
 # A link over a resumable session (T-311).

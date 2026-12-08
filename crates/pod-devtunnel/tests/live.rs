@@ -45,7 +45,7 @@ async fn live_a_stream_to_a_port_of_the_users_tunnel() {
     };
     eprintln!("the credential: {}", credential.form());
     let port: u16 = port.parse().expect("a port");
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("pod-devtunnel"))));
     let environment = Environment::read(&|name| std::env::var_os(name));
     let settings = pod_proxy::Settings::new("pod-devtunnel", ProxyChoice::FromEnvironment(environment));

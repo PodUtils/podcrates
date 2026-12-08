@@ -89,7 +89,7 @@ async fn stand_in() -> (u16, Trust, Asked) {
             });
         }
     });
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Context::new(provider, pod_tls::Settings::new(Words::new("podnet")));
     let roots = TlsRoots { count: roots.len(), roots, source: "the test's own CA".into() };
     (port, Trust::caller(context.client_config(&roots).unwrap()).unwrap(), asked)
@@ -162,7 +162,7 @@ async fn podnet_s_chain_asks_the_json_form_for_both_families_by_the_name_after_t
     let (port, trust, asked) = stand_in().await;
     let settings = podnet(trust);
     let context =
-        Context::new(Arc::new(rustls::crypto::ring::default_provider()), pod_tls::Settings::new(Words::new("podnet")));
+        Context::new(Arc::new(pod_tls::crypto::ring_classical()), pod_tls::Settings::new(Words::new("podnet")));
     let dial = NamesAlone { port, targets: Mutex::new(Vec::new()) };
     let way = Way { settings: &settings, context: &context, dial: &dial, kept: None };
     let found =
@@ -189,7 +189,7 @@ async fn a_query_takes_the_first_answer_with_its_status() {
     let (port, trust, _) = stand_in().await;
     let settings = podnet(trust);
     let context =
-        Context::new(Arc::new(rustls::crypto::ring::default_provider()), pod_tls::Settings::new(Words::new("podnet")));
+        Context::new(Arc::new(pod_tls::crypto::ring_classical()), pod_tls::Settings::new(Words::new("podnet")));
     let dial = NamesAlone { port, targets: Mutex::new(Vec::new()) };
     let way = Way { settings: &settings, context: &context, dial: &dial, kept: None };
     let gone = way.query("gone.test", "A", Instant::now() + LIMIT).await.expect("an answer");
@@ -213,7 +213,7 @@ async fn an_nxdomain_of_aaaa_after_the_addresses_of_a_keeps_them() {
     pod_testkit::need_loopback!();
     let (port, trust, asked) = stand_in().await;
     let settings = podnet(trust);
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Context::new(provider, pod_tls::Settings::new(Words::new("podnet")));
     let dial = NamesAlone { port, targets: Mutex::new(Vec::new()) };
     let way = Way { settings: &settings, context: &context, dial: &dial, kept: None };
@@ -233,7 +233,7 @@ async fn each_source_of_a_name_that_does_not_resolve_has_a_kind() {
     let (port, trust, _) = stand_in().await;
     let settings = Settings { nxdomain: Nxdomain::End, system: Some(Duration::from_secs(2)), ..podnet(trust) };
     let context = Arc::new(Context::new(
-        Arc::new(rustls::crypto::ring::default_provider()),
+        Arc::new(pod_tls::crypto::ring_classical()),
         pod_tls::Settings::new(Words::new("podnet")),
     ));
     let dial = Arc::new(NamesAlone { port, targets: Mutex::new(Vec::new()) });

@@ -23,7 +23,7 @@ pub fn dialer() -> Arc<pod_proxy::Dialer> {
 
 /// The way of the tests through `dialer`.
 fn way_through(dialer: Arc<pod_proxy::Dialer>) -> pod_ws::Way {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-relay"))));
     pod_ws::Way::new(tls, dialer, "pod-relay/test")
 }

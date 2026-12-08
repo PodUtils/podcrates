@@ -65,7 +65,7 @@ fn resolver(http2: bool, port: u16) -> Doh {
 /// The failure of asking the resolver at `port` straight at its address,
 /// with no proxy, within `bound`.
 async fn ask_at(http2: bool, port: u16, bound: Duration) -> Result<(), Missed> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Context::new(provider, pod_tls::Settings::new(Words::new("podssh")));
     let dial = Dialer::new(
         pod_proxy::Settings::new("podssh", ProxyChoice::Direct),

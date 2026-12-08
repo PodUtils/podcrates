@@ -62,7 +62,7 @@ impl Pki {
 
     /// A server that presents the leaf, on ring.
     pub fn server_config(&self) -> Arc<rustls::ServerConfig> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let chain = vec![rustls_pki_types::CertificateDer::from(self.leaf_der.clone())];
         let key = rustls_pki_types::PrivateKeyDer::from(rustls_pki_types::PrivateSec1KeyDer::from(self.key_sec1()));
         let config = rustls::ServerConfig::builder_with_provider(provider)
@@ -76,7 +76,7 @@ impl Pki {
 
     /// A client that trusts the root alone, on ring.
     pub fn client_config(&self) -> Arc<rustls::ClientConfig> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .expect("the versions of ring")

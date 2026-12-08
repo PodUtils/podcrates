@@ -27,6 +27,8 @@ socket2 = "0.6"
 tracing = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true }
 tokio = { workspace = true, features = ["net", "time", "sync", "rt", "rt-multi-thread", "macros", "test-util"] }
 # The tests run TLS on ring (docs/design.md, section 1, rule 4).

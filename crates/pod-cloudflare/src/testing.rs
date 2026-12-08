@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 pub fn tls() -> Arc<pod_tls::Context> {
     let settings = pod_tls::Settings::new(pod_tls::Words::new("pod-cloudflare"));
-    Arc::new(pod_tls::Context::new(Arc::new(rustls::crypto::ring::default_provider()), settings))
+    Arc::new(pod_tls::Context::new(Arc::new(pod_tls::crypto::ring_classical()), settings))
 }
 
 /// A direct dial with the system resolver.

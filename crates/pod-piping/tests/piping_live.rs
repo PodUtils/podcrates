@@ -35,7 +35,7 @@ const AGENT: &str = "pod-piping/test";
 /// The way out of the environment: its proxy, the system's resolver, TLS on
 /// ring.
 fn way() -> Arc<Way> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-piping")));
     let proxy = ProxyChoice::FromEnvironment(Environment::read(&|name| std::env::var_os(name)));
     let resolver = Arc::new(pod_proxy::resolve::System::new());

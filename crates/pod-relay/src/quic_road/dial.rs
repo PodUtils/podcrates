@@ -293,7 +293,7 @@ mod tests {
     /// configuration takes.
     #[test]
     fn the_tls_of_quic_offers_the_role_s_alpn_alone() {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let tls = tls(provider, &pod_tls::roots_from_compiled_set()).expect("a configuration");
         assert_eq!(tls.alpn_protocols, vec![ALPN.to_vec()]);
         assert!(QuicClientConfig::try_from(tls).is_ok(), "QUIC takes it");

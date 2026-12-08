@@ -24,7 +24,7 @@ pub fn client(env: Environment, insecure: &[&str]) -> Client {
 
 /// [`client`], whose checked requests trust `verified`.
 pub fn client_trusting(env: Environment, insecure: &[&str], verified: pod_tls::Trust) -> Client {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-oci"))));
     let dialer = pod_proxy::blocking::Dialer::new(
         Settings::new("pod-oci", ProxyChoice::FromEnvironment(env)),

@@ -15,12 +15,12 @@ pub const USER_AGENT: &str = "pod-tor/0.0.0-test";
 /// The provider of rustls of the tests, as the process default: Arti takes
 /// the default provider.
 pub fn provider() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = pod_tls::crypto::ring_classical().install_default();
 }
 
 /// A way through `proxy`.
 pub fn way(proxy: ProxyChoice) -> Way {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("pod-tor"))));
     let resolve = Arc::new(pod_proxy::resolve::System::default());
     Way::new(tls, Arc::new(Dialer::new(Settings::new("pod-tor", proxy), resolve)), USER_AGENT)

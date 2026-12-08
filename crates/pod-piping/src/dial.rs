@@ -94,7 +94,7 @@ mod tests {
     use super::*;
 
     fn context() -> Context {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-piping")))
     }
 

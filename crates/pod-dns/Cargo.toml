@@ -44,6 +44,8 @@ tracing = { workspace = true }
 pod-hostprobe = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true }
 tokio = { workspace = true, features = ["net", "time", "rt", "rt-multi-thread", "io-util", "macros", "sync"] }
 # The tests of TLS run on ring.
