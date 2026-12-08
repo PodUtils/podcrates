@@ -106,10 +106,13 @@ fn chown_alone_of_the_caps_lets_chown_and_refuses_mknod() {
         return;
     }
     let d = dir("caps-chown");
+    // The node is `c 4 1`, not `c 1 3`: an Incus host makes `/dev/null`
+    // and the other usual nodes for each mknod of the container, with no
+    // check of CAP_MKNOD.
     let (file, node, err) = (d.join("f"), d.join("node"), d.join("err.txt"));
     std::fs::write(&file, "x").unwrap();
     let script = format!(
-        "chown 1234:1234 {f} || exit 3; mknod {n} c 1 3 2> {e} && exit 4; exit 0",
+        "chown 1234:1234 {f} || exit 3; mknod {n} c 4 1 2> {e} && exit 4; exit 0",
         f = file.display(),
         n = node.display(),
         e = err.display()

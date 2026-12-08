@@ -21,16 +21,12 @@ fn with_ids(script: &str, ids: Option<(u32, u32)>) -> Plan {
     p
 }
 
-fn initial() -> bool {
-    pod_hostprobe::userns::is_initial_map(&fs::read_to_string("/proc/self/uid_map").unwrap())
-}
-
 /// As root, before the test starts again: the host root keeps the payload
 /// at 0, whatever the ids of the plan. Where this root is uid 0 of another
 /// user namespace (a container), the payload gets the ids.
 pub fn host_root(root: &Path) {
     let dir = RootDir::open(root.to_str().unwrap()).unwrap();
-    let want = if initial() { 0 } else { IDS.0 };
+    let want = if pod_testkit::host::initial_userns() { 0 } else { IDS.0 };
     let script = format!("test \"$(id -u)\" = {want} || exit 11");
     let mut err = Vec::new();
     let code = run_namespace(&dir, &with_ids(&script, Some(IDS)), &mut err);
@@ -40,7 +36,10 @@ pub fn host_root(root: &Path) {
 
 /// The test as uid 0 of a user namespace that is not the initial one.
 pub fn root_of_a_user_namespace(root: &Path) {
-    assert!(nobody::is_root() && !initial(), "the test must run as uid 0 of a user namespace");
+    assert!(
+        nobody::is_root() && !pod_testkit::host::initial_userns(),
+        "the test must run as uid 0 of a user namespace"
+    );
     let dir = RootDir::open(root.to_str().unwrap()).unwrap();
     let (u, g) = IDS;
     let script = format!(

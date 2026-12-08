@@ -39,7 +39,7 @@ fn of_the_plan(root: &Path) {
     }
     if nobody::is_root() {
         let script = "touch /tmp/caps-f || exit 5; busybox chown 1234:1234 /tmp/caps-f || exit 3; \
-                      busybox mknod /tmp/caps-n c 1 3 2>&1 | grep -q 'not permitted' || exit 4";
+                      busybox mknod /tmp/caps-n c 4 1 2>&1 | grep -q 'not permitted' || exit 4";
         for (set, want) in [(CapSet::EMPTY.with(chown), 0), (CapSet::EMPTY, 3)] {
             let _ = fs::remove_file(root.join("tmp/caps-f"));
             let mut p = plan(script, None);

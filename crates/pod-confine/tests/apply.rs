@@ -412,7 +412,11 @@ fn an_mptcp_socket_fails_where_tcp_has_a_list() {
 /// unconfined process of the same uid (the read passes with no
 /// confinement). `CAP_SYS_ADMIN` or `CAP_PERFMON` alone lets the read pass
 /// the Landlock domain (measured on Linux 6.18, ABI 7); docker's set holds
-/// neither. Root only: another user holds no capability to drop.
+/// neither. Root only: another user holds no capability to drop. Root of a
+/// user namespace that is not the initial one (an Incus container) reads
+/// no environment with `CAP_SYS_ADMIN` alone, with no confinement too: the
+/// kernel checks it against the initial namespace (measured on Linux 6.12
+/// and 6.18).
 #[test]
 fn a_confined_root_keeps_only_the_capabilities_of_the_spec() {
     let Some(abi) = landlock(MIN_ABI) else { return };
@@ -441,5 +445,6 @@ fn a_confined_root_keeps_only_the_capabilities_of_the_spec() {
     assert!(got[1] != 0 && got[1] & !docker == 0, "the default keeps docker's set and no other: {got:?}");
     let admin = 1i64 << k::CAP_SYS_ADMIN;
     let got = run(Some(Spec::new().no_caps().keep_cap(k::CAP_SYS_ADMIN)));
-    assert_eq!(got, [0, admin, admin], "CAP_SYS_ADMIN alone passes the domain, and it is the one kept");
+    let read = if pod_testkit::host::initial_userns() { 0 } else { EACCES };
+    assert_eq!(got, [read, admin, admin], "CAP_SYS_ADMIN alone passes the domain, and it is the one kept");
 }

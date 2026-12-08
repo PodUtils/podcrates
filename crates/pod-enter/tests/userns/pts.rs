@@ -101,7 +101,7 @@ pub fn a_refused_instance(root: &Path) {
 /// with no line. With `PtsSource::New` (the default) the payload has a new
 /// instance, and `tty` finds no name.
 pub fn of_the_caller(root: &Path) {
-    let initial = pod_hostprobe::userns::is_initial_map(&fs::read_to_string("/proc/self/uid_map").unwrap());
+    let initial = pod_testkit::host::initial_userns();
     assert!(nobody::is_root() && !initial, "the test must run as uid 0 of a user namespace");
     let lit = |s: &str| sys::CBuf::new(s).unwrap();
     let (devpts, data) = (lit("devpts"), lit(DEVPTS_OPTIONS));

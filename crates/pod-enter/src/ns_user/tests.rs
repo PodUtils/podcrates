@@ -136,15 +136,21 @@ fn only_uid_0_of_a_user_namespace_takes_a_nested_one() {
 }
 
 /// A join and the entry with no chroot take no nested namespace, whatever
-/// the ids; a plan with no ids takes none on each entry.
+/// the ids; a plan with no ids takes none on each entry. Uid 0 of a user
+/// namespace that is not the initial one (an Incus container) and that
+/// maps the ids joins with a change to them, not with a namespace.
 #[test]
 fn a_join_and_the_entry_with_no_chroot_take_no_nested_namespace() {
     let join = NsEntry::Join(
         crate::ns_join::Join { pidfd: -1, overlay: false, user: false, pid: false, owner: None, mnt: None },
         None,
     );
-    let p = plan(Some((1001, 1001)));
-    assert!(nested_for(&p, Some(&join), false).unwrap().is_none());
+    let ids = (1001, 1001);
+    let p = plan(Some(ids));
+    let read = |name: &str| std::fs::read_to_string(format!("/proc/self/{name}"));
+    let change = pod_testkit::nobody::is_root() && !pod_testkit::host::initial_userns() && maps_ids(ids, &read);
+    let got = nested_for(&p, Some(&join), false).unwrap().map(|n| n.drop);
+    assert_eq!(got, change.then_some(Some(ids)), "a join takes no namespace: a change of ids or nothing");
     assert!(nested_for(&p, None, true).unwrap().is_none());
     assert!(nested_for(&plan(None), None, false).unwrap().is_none());
     let e = nested_for(&plan(Some((u32::MAX, 1))), None, false).err().map(|e| e.to_string());

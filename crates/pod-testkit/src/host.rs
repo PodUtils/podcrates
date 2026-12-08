@@ -184,6 +184,23 @@ pub fn root() -> Result<(), String> {
     }
 }
 
+/// Is this process in the initial user namespace? Its `/proc/self/uid_map`
+/// maps each id to itself. Root of a container that maps a range (Incus,
+/// LXD, a rootless engine) is not: there the kernel refuses a capability
+/// that it checks against the initial namespace. A target other than Linux
+/// has no user namespace and gives `true`.
+pub fn initial_userns() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let map = std::fs::read_to_string("/proc/self/uid_map").expect("/proc/self/uid_map reads");
+        pod_hostprobe::userns::is_initial_map(&map)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
 #[cfg(not(target_os = "linux"))]
 fn probe_userns() -> Result<(), String> {
     Err("user and mount namespaces are Linux only".into())
