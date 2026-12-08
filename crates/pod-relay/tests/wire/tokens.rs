@@ -4,7 +4,7 @@
 //! file holds a token's parts alone, so that no whole token stands in the
 //! repository for a scan of secrets to read as live.
 
-use pod_relay_core::token::{self, Scope, Secret};
+use pod_relay_core::token::{self, Scope, Secret, plain};
 use serde_json::Value;
 
 use crate::common::{name, number, of_kind, strings, text};
@@ -47,5 +47,26 @@ fn each_verify_vector_is_taken_or_refused_by_its_kind() {
         let got = token::verify(&secrets, scope(&v), &strings(&v, "parts").join("."), number(&v, "now_ms"));
         let want = if v["valid"] == true { Ok(number(&v, "secret")) } else { Err(text(&v, "refusal")) };
         assert_eq!(got.map(|t| t.secret as u64).map_err(token::Refusal::kind), want, "{}", name(&v));
+    }
+}
+
+#[test]
+fn each_issue_vector_gives_its_token_or_none() {
+    for v in of_kind("tokens", "issue") {
+        let got =
+            plain::issue(text(&v, "secret").as_bytes(), text(&v, "scope"), number(&v, "now_ms"), number(&v, "ttl_ms"));
+        let want = (v["refused"] != true).then(|| {
+            let exp = number(&v, "exp");
+            (format!("ephm1.{exp}.{}.{}", text(&v, "scope"), text(&v, "mac")), exp)
+        });
+        assert_eq!(got, want, "{}", name(&v));
+    }
+}
+
+#[test]
+fn each_request_vector_gives_its_token() {
+    for v in of_kind("tokens", "request") {
+        let got = plain::from_request(v["authorization"].as_str(), v["query"].as_str());
+        assert_eq!(got, v["token"].as_str(), "{}", name(&v));
     }
 }

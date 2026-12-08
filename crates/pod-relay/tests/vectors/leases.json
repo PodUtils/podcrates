@@ -1,5 +1,5 @@
 {
-  "wire": 4,
+  "wire": 5,
   "part": "leases",
   "about": "Leases: credentials of one use for one relay host, one path and one window, sent in X-Relay-Lease.",
   "vectors": [

@@ -1,9 +1,9 @@
-//! `vectors/tokens.json` through `pod_relay_core::token`: each `mac`, `mint`
-//! and `verify` vector gives its result here. The same file is the vectors
+//! `vectors/tokens.json` through `pod_relay_core::token`: each `mac`, `mint`,
+//! `verify`, `issue` and `request` vector gives its result here. The same file is the vectors
 //! of `docs/wire.md`, section 3, which `scripts/check-wire-vectors.py` checks
 //! with Python's `hmac`.
 
-use pod_relay_core::token::{self, Scope, Secret};
+use pod_relay_core::token::{self, Scope, Secret, plain};
 use serde_json::Value;
 
 fn vectors() -> Vec<Value> {
@@ -61,6 +61,19 @@ fn check(v: &Value) -> Result<(), String> {
                 (got, _) => Err(format!("got {got:?}")),
             }
         }
+        "issue" => {
+            let got =
+                plain::issue(text(v, "secret").as_bytes(), text(v, "scope"), number(v, "now_ms"), number(v, "ttl_ms"));
+            let want = (v["refused"] != true).then(|| {
+                let exp = number(v, "exp");
+                (format!("ephm1.{exp}.{}.{}", text(v, "scope"), text(v, "mac")), exp)
+            });
+            if got == want { Ok(()) } else { Err(format!("got {:?}", got.map(|(_, exp)| exp))) }
+        }
+        "request" => {
+            let got = plain::from_request(v["authorization"].as_str(), v["query"].as_str());
+            if got == v["token"].as_str() { Ok(()) } else { Err(format!("got {got:?}")) }
+        }
         kind => Err(format!("no reader of the kind {kind}")),
     }
 }
@@ -71,7 +84,7 @@ fn each_vector_of_tokens_json_gives_its_result() {
     let faults: Vec<String> =
         all.iter().filter_map(|v| check(v).err().map(|e| format!("{}: {e}", text(v, "name")))).collect();
     assert!(faults.is_empty(), "{faults:#?}");
-    for kind in ["mac", "mint", "verify"] {
+    for kind in ["mac", "mint", "verify", "issue", "request"] {
         assert!(all.iter().any(|v| v["kind"] == kind), "no vector of the kind {kind}");
     }
 }

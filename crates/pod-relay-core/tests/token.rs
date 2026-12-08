@@ -2,7 +2,7 @@
 //! round trip of each scope, the bounds of the form and of the time, and
 //! the words of each refusal, which never show a secret or a MAC.
 
-use pod_relay_core::token::{self, EXPIRY_MAX, Error, LIFE_MAX_MS, Refusal, Scope, Secret};
+use pod_relay_core::token::{self, AHEAD_MAX_MS, EXPIRY_MAX, Error, LIFE_MAX_MS, Refusal, SKEW_MS, Scope, Secret};
 
 const NOW: u64 = 1_767_225_600_000;
 
@@ -30,6 +30,21 @@ fn mint_refuses_a_life_and_a_time_out_of_bounds() {
     assert_eq!(token::mint(&secret(1), Scope::Forward, EXPIRY_MAX, 1), Err(Error::Time));
     assert_eq!(token::mint(&secret(1), Scope::Forward, u64::MAX, 1), Err(Error::Time));
     assert_eq!(Secret::new(&[1; 31]).err(), Some(Error::ShortSecret));
+}
+
+/// A relay takes a token of a minter whose clock is up to 5 minutes ahead,
+/// and refuses one ms more; a minter still gives 72 hours at most.
+#[test]
+fn verify_allows_five_minutes_of_skew_and_no_more() {
+    assert_eq!((SKEW_MS, AHEAD_MAX_MS), (300_000, LIFE_MAX_MS + 300_000));
+    let ahead = NOW + SKEW_MS;
+    let t = token::mint(&secret(1), Scope::Iroh, ahead, LIFE_MAX_MS).expect("a token of 72 hours");
+    let exp = ahead + LIFE_MAX_MS;
+    let at = |now: u64| token::verify(&[secret(1)], Scope::Iroh, &t, now).map(|v| v.exp_ms);
+    assert_eq!(at(NOW), Ok(exp), "a minter 5 minutes ahead");
+    assert_eq!(at(NOW - 1), Err(Refusal::TooFar), "a minter 5 minutes and one ms ahead");
+    assert_eq!(at(exp - 1), Ok(exp));
+    assert_eq!(at(exp), Err(Refusal::Expired));
 }
 
 #[test]

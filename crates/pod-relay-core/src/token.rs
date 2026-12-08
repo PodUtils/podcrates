@@ -9,10 +9,17 @@
 //! * MAC: the lowercase hex of HMAC-SHA256 under the bytes of the secret of
 //!   the scope, over `ephm-token-v1`, a newline, EXPIRY, a newline, SCOPE.
 //!
-//! A relay takes a token while `now < EXPIRY <= now + 72 h`. It holds a list
-//! of secrets for each scope (the current one, then the one before it), so
-//! that a rotation does not end each live token at once. A refusal names
-//! its kind and never holds the secret or the MAC.
+//! A minter gives a life of 72 h at most. A relay takes a token while
+//! `now < EXPIRY <= now + 72 h + 5 min`: the 5 minutes ([`SKEW_MS`]) let a
+//! relay take a token of a minter whose clock is a little ahead (call
+//! C1708). A relay holds a list of secrets for each scope (the current one,
+//! then the one before it), so that a rotation does not end each live token
+//! at once. A refusal names its kind and never holds the secret or the MAC.
+//!
+//! [`plain`] gives the same token as bytes and text in, `Option` out: the
+//! form of the operator's Worker, for a port line by line.
+
+pub mod plain;
 
 use std::fmt;
 
@@ -24,8 +31,14 @@ use zeroize::Zeroizing;
 pub const PREFIX: &str = "ephm1";
 /// The first line of the message of the MAC.
 pub const DOMAIN: &str = "ephm-token-v1";
-/// The longest life of a token: 72 hours.
+/// The longest life of a token that a minter gives: 72 hours.
 pub const LIFE_MAX_MS: u64 = 259_200_000;
+/// The clock skew that a relay allows: 5 minutes. A relay takes an expiry
+/// up to [`AHEAD_MAX_MS`] after its own clock.
+pub const SKEW_MS: u64 = 300_000;
+/// The farthest expiry after now that a relay takes: 72 hours and 5
+/// minutes.
+pub const AHEAD_MAX_MS: u64 = LIFE_MAX_MS + SKEW_MS;
 /// The fewest bytes of a secret.
 pub const SECRET_MIN: usize = 32;
 /// The largest expiry: the largest exact integer of JavaScript, so that a
@@ -151,7 +164,7 @@ pub enum Refusal {
     MacForm,
     /// The expiry is now or before now.
     Expired,
-    /// The expiry is more than 72 hours after now.
+    /// The expiry is more than 72 hours and 5 minutes after now.
     TooFar,
     /// No secret of the scope gives the MAC.
     Mac,
@@ -183,7 +196,7 @@ impl fmt::Display for Refusal {
             Refusal::OtherScope => "the token is for a different relay",
             Refusal::MacForm => "the MAC of the token is not 64 lowercase hex digits",
             Refusal::Expired => "the token is expired",
-            Refusal::TooFar => "the expiry of the token is more than 72 hours after now",
+            Refusal::TooFar => "the expiry of the token is more than 72 hours and 5 minutes after now",
             Refusal::Mac => "the MAC of the token is not correct",
             Refusal::NoSecret => "the relay has no secret for the scope of the token",
         })
@@ -240,7 +253,7 @@ pub fn verify(secrets: &[Secret], scope: Scope, token: &str, now_ms: u64) -> Res
     if exp_ms <= now_ms {
         return Err(Refusal::Expired);
     }
-    if exp_ms - now_ms > LIFE_MAX_MS {
+    if exp_ms - now_ms > AHEAD_MAX_MS {
         return Err(Refusal::TooFar);
     }
     if secrets.is_empty() {

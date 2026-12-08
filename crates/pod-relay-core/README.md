@@ -51,9 +51,36 @@ assert_eq!(taken.secret, 0);
   secrets of the relay's scope, the current one first and the one before
   it second, so that a rotation does not end each live token at once.
   `Verified::secret` is the index of the secret that took the token.
-  The relay takes a token while `now < EXPIRY <= now + 72 h`. The MAC is
-  compared with each secret in constant time.
+  The relay takes a token while `now < EXPIRY <= now + 72 h + 5 min`
+  (`AHEAD_MAX_MS`, 259500000): the 5 minutes (`SKEW_MS`, 300000) let a
+  relay take a token of a minter whose clock is ahead (call C1708). The MAC
+  is compared with each secret in constant time.
 * `mac(secret, exp_ms, scope)`: the MAC alone.
+
+### `token::plain`: the form of a Worker
+
+The four functions of the operator's Worker (GitHub #312), over the typed
+core, so that a Worker ports its code line by line. Each one gives `None`
+where the typed core gives an error or a refusal.
+
+```rust
+use pod_relay_core::token::plain;
+
+let (text, exp) = plain::issue(secret, "iroh", now_ms, ttl_ms).ok_or(Bad)?;
+let token = plain::from_request(authorization, query_token).ok_or(NoToken)?;
+let exp = plain::verify(secret, token, "iroh", now_ms).ok_or(Refused)?;
+```
+
+| Function | Gives | `None` for |
+| --- | --- | --- |
+| `mac_hex(secret, exp_ms, scope)` | the MAC | a short secret, a scope out of the set |
+| `issue(secret, scope, now_ms, ttl_ms)` | `(token, exp)`; a `ttl_ms` of more than 72 hours is cut to 72 hours | a short secret, a scope out of the set, a `ttl_ms` of 0, an expiry after 2^53 - 1 |
+| `verify(secret, token, scope, now_ms)` | the expiry of a live token | each refusal of the typed `verify`, a short secret, a scope out of the set |
+| `from_request(authorization, query_token)` | the value of `Authorization: Bearer TOKEN` (the scheme in each case), else the query token; each one trimmed of spaces and tabs | an empty value; a header of another scheme with no query token |
+
+`plain::verify` takes one secret. In a rotation, use the typed `verify`
+with the list of secrets. `issue` cuts a long life; the typed `mint`
+refuses it (`Error::Life`).
 
 ### The refusals
 
@@ -67,14 +94,15 @@ No line holds the token, its MAC or a secret.
 | `other-scope` | the token is for a different relay |
 | `mac-form` | the MAC of the token is not 64 lowercase hex digits |
 | `expired` | the token is expired |
-| `too-far` | the expiry of the token is more than 72 hours after now |
+| `too-far` | the expiry of the token is more than 72 hours and 5 minutes after now |
 | `no-secret` | the relay has no secret for the scope of the token |
 | `mac` | the MAC of the token is not correct |
 
 ### The vectors
 
 `vectors/tokens.json` holds the two vectors of the spec and the edges: one
-ms before and at the expiry, exactly 72 hours ahead and one ms more, a
+ms before and at the expiry, 72 hours and one ms ahead (in the skew),
+exactly 72 hours and 5 minutes ahead and one ms more, a
 scope of another relay, a scope out of the set, an uppercase MAC, a short
 MAC, a changed MAC, a short secret, a life out of bounds, and the previous
 secret of a rotation. Each `verify` vector gives its own `now_ms` and the
@@ -86,6 +114,10 @@ parts of its token (a file holds no whole token). The kinds:
 * `verify`: `secrets` (the current one first), the relay's `scope`,
   `parts`, `now_ms`; `valid`, and the index `secret` or the `refusal`
   kind.
+* `issue` (`plain::issue`): `secret`, `scope`, `now_ms`, `ttl_ms`; the
+  `exp` and the `mac`, or `refused`.
+* `request` (`plain::from_request`): `authorization` and `query`, each
+  text or null; the `token`, or null.
 
 A secret in the file is text; its bytes are its UTF-8. Three readers check
 the file: `tests/vectors.rs` here, the test `wire_vectors` of `pod-relay`,
@@ -108,4 +140,4 @@ probe under wasmtime, and runs its tests on `wasm32-wasip1`.
 | Consumer | Old | New |
 | --- | --- | --- |
 | podssh | `crates/podssh-relay/src/serve/tokens.rs`: the forward token (base64url MAC over `ephm1.EXPIRY.forward` under a key of each run) | `pod_relay_core::token::{mint, verify}` with one secret file for each scope; `once1` and `c1` stay in podssh until question 3 of the reply to GitHub #312 has an answer |
-| The Workers (JavaScript, TypeScript, Rust) | their own token code | a check of their code against the asset `pod-relay-core-tokens.json` of a release; later the Wasm build of this crate (T-3112) |
+| The Workers (JavaScript, TypeScript, Rust) | their own token code (the iroh Worker's `token.rs`) | a Rust Worker: `pod_relay_core::token::plain::{mac_hex, issue, verify, from_request}`; another Worker: a check of its code against the asset `pod-relay-core-tokens.json` of a release (`vectors/tokens.json` of the tag); later the Wasm build of this crate (T-3112) |

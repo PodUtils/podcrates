@@ -129,6 +129,7 @@ def check_forward(v: dict) -> list[str]:
 # --- section 3: tokens --------------------------------------------------
 
 LIFE_MAX_MS = 259200000
+SKEW_MS = 300000
 EXPIRY_MAX = 2**53 - 1
 SCOPES = ("forward", "iroh")
 MAC_FORM = re.compile(r"^[0-9a-f]{64}$")
@@ -157,7 +158,7 @@ def token_verdict(secrets: list[str], relay: str, text: str, now: int) -> tuple[
     expiry = int(exp_text)
     if expiry <= now:
         return False, "expired"
-    if expiry - now > LIFE_MAX_MS:
+    if expiry - now > LIFE_MAX_MS + SKEW_MS:
         return False, "too-far"
     if not secrets:
         return False, "no-secret"
@@ -184,7 +185,30 @@ def check_tokens(v: dict) -> list[str]:
         valid, detail = token_verdict(v["secrets"], v["scope"], ".".join(v["parts"]), v["now_ms"])
         want = v["secret"] if v["valid"] else v["refusal"]
         return [] if (valid, detail) == (v["valid"], want) else [f"the page gives valid={valid} ({detail})"]
+    if kind == "issue":
+        life = min(v["ttl_ms"], LIFE_MAX_MS)
+        expiry = v["now_ms"] + life
+        refused = len(v["secret"].encode()) < 32 or v["scope"] not in SCOPES or life == 0 or expiry > EXPIRY_MAX
+        if refused or v.get("refused"):
+            return [] if refused == bool(v.get("refused")) else [f"the page gives refused={refused}"]
+        if (expiry, token_mac(v["secret"], expiry, v["scope"])) != (v["exp"], v["mac"]):
+            return ["the issued expiry or mac is not the page's"]
+        return []
+    if kind == "request":
+        got = token_of_request(v["authorization"], v["query"])
+        return [] if got == v["token"] else [f"the page gives the token {got!r}"]
     return [f"no reader of the kind {kind}"]
+
+
+def token_of_request(authorization: str | None, query: str | None) -> str | None:
+    """`Authorization: Bearer TOKEN` (the scheme in each case), else `?token=`;
+    each value trimmed of spaces and tabs; an empty value is none."""
+    bearer = None
+    if authorization is not None:
+        m = re.fullmatch(r"([^ \t]*)[ \t](.*)", authorization.strip(" \t"), re.S)
+        if m and m.group(1).lower() == "bearer":
+            bearer = m.group(2).strip(" \t")
+    return bearer or (query or "").strip(" \t") or None
 
 
 # --- section 4: the reverse road ----------------------------------------

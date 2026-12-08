@@ -3679,6 +3679,95 @@ cargo test -p pod-warp --all-features forward
   `pod_warp::forward` for it; `pod_warp::forward::Listen` stays the same
   type. A refusal of a bad form now has the stage `host`, not `warp`.
 
+# T-2992: `pod_relay_core::token`: verify allows 5 minutes of clock skew, and `token::plain` gives the API of the operator's Worker (GitHub #312)
+
+**Source:** GitHub #312 (the comment of 2026-12-08 on clock skew and the proposed API; author MEMBER).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The operator's comment: "A 72 h token minted on a middleware whose clock
+is even 1 ms ahead of Cloudflare's is refused on first use. The contract
+now says: a minter issues at most 72 h; a verifier refuses a token that
+has expired, or that expires more than **72 h + 5 min** ahead of its own
+clock. [...] The tolerance belongs in the shared token crate
+(`pod_relay_core::token`, T-3100) and its vectors, so that no deployment
+encodes it by hand." The verifiers disagree: the relay role of podssh
+takes 72 h + 5 min, the ssh Worker and the iroh Worker took exactly 72 h.
+`pod_relay_core::token::verify` takes exactly 72 h (calls C1682 and
+C1696). The comment proposes this API, from the iroh Worker's `token.rs`,
+which moves here:
+
+```rust
+mac_hex(secret: &[u8], exp_ms: u64, scope: &str) -> String
+issue(secret: &[u8], scope: &str, now_ms: u64, ttl_ms: u64) -> (String, u64)        // (token, exp)
+verify(secret: &[u8], token: &str, scope: &str, now_ms: u64) -> Option<u64>      // Some(exp) if live
+from_request(authorization: Option<&str>, query_token: Option<&str>) -> Option<&str> // Bearer, else ?token=
+```
+
+## Premise
+
+- Read: `crates/pod-relay-core/src/token.rs` refuses `exp - now >
+  LIFE_MAX_MS` as `too-far`; `mint` refuses a life of more than 72 h
+  (`Error::Life`). The vector "taken at exactly 72 hours ahead" and
+  "refused at 72 hours and one ms ahead" of
+  `crates/pod-relay-core/vectors/tokens.json` hold the old window, and
+  `scripts/check-wire-vectors.py` reads the same window.
+- Read: `docs/wire.md` is version 4, published on `main`; section 8 says
+  that a changed vector needs a new version and a new row.
+- The typed `verify` keeps its name; the four functions take the
+  operator's exact names in the module `token::plain`, so no name clashes.
+- Not read: the iroh Worker's `token.rs` (its repository is private).
+
+## Approach
+
+1. `SKEW_MS` (300000) and `AHEAD_MAX_MS` (`LIFE_MAX_MS + SKEW_MS`); the
+   typed `verify` takes `now < exp <= now + AHEAD_MAX_MS`; `mint` keeps
+   72 h at most. Call C1708 replaces the window of C1682 and C1696.
+2. `token::plain::{mac_hex, issue, verify, from_request}` over the typed
+   core. Each one gives `None` for a short secret, a scope out of the set
+   and each error or refusal of the core; `issue` cuts a `ttl_ms` of more
+   than 72 h to 72 h.
+3. The vectors: the edges of the new window, and the kinds `issue` and
+   `request`; the readers of the crate, of `pod-relay` and of Python;
+   `docs/wire.md` version 5.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-relay --all-features --test wire_vectors
+python3 -I scripts/check-wire-vectors.py
+python3 -I scripts/check-wire-vectors.py --plant
+cargo build -p pod-relay-core --target wasm32-unknown-unknown --release
+```
+
+## Done
+
+2026-12-08, commit `c00ae61b` (branch `w-skew`). `token::SKEW_MS`
+(300000) and `token::AHEAD_MAX_MS`; the typed `verify` takes `now < exp <=
+now + 72 h + 5 min`, `mint` keeps 72 h at most (call C1708).
+`token::plain::{mac_hex, issue, verify, from_request}` give `Option`;
+`issue` cuts a long `ttl_ms` to 72 h. `tokens.json` holds 38 vectors: the
+edges 72 h and one ms ahead (taken), exactly 72 h and 5 min ahead (taken),
+one ms more (`too-far`), 5 of kind `issue` and 8 of kind `request`.
+`docs/wire.md` is version 5 (sections 3, 7 and the row of section 8).
+Tests: `crates/pod-relay-core/tests/token.rs::verify_allows_five_minutes_of_skew_and_no_more`
+(it fails on the old window), the 4 tests of
+`crates/pod-relay-core/tests/plain.rs`,
+`crates/pod-relay-core/tests/vectors.rs::each_vector_of_tokens_json_gives_its_result`,
+`crates/pod-relay/tests/wire/tokens.rs::each_issue_vector_gives_its_token_or_none`
+and `crates/pod-relay/tests/wire/tokens.rs::each_request_vector_gives_its_token`.
+`cargo test -p pod-relay-core --all-features`: 11 passed;
+`cargo test -p pod-relay --all-features --test wire_vectors`: 23 passed.
+`python3 -I scripts/check-wire-vectors.py`: "163 vectors of 7 files, wire
+version 5: ok"; `--plant` finds the change of each file. The wasm32
+release build and clippy `-D warnings` pass.
+
 # T-3100: `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312)
 
 **Source:** GitHub #312 (the ruling "Relays", the operator's spec, "Tokens"; author MEMBER).
