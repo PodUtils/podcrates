@@ -4,11 +4,13 @@ mod file;
 pub use file::*;
 
 mod keys;
+mod token;
 use keys::nearest_key;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+pub use token::TokenError;
 
-use crate::fail::{Context, Failure, IoFail, OrFail, Result, bail};
+use crate::fail::{Context, Failure, IoFail, OrFail, Result, bail, caused};
 use base64::Engine;
 use pod_core::{Class, Stage};
 use serde::Deserialize;
@@ -47,13 +49,6 @@ impl std::fmt::Debug for Credentials {
 }
 
 #[derive(Deserialize)]
-struct TokenJson {
-    a: String,
-    t: String,
-    s: String,
-}
-
-#[derive(Deserialize)]
 struct CredentialsJson {
     #[serde(rename = "AccountTag", alias = "account_tag")]
     account_tag: String,
@@ -64,14 +59,22 @@ struct CredentialsJson {
 }
 
 /// Decode a named-tunnel token. Cloudflare gives the JSON envelope in standard
-/// base64. The secret in the envelope is also base64.
+/// base64. The secret in the envelope is also base64. A bad token gives a
+/// [`TokenError`] as the cause of a `Config` failure. No error text holds a
+/// byte of the token.
 pub fn parse_token(token: &str) -> Result<Credentials> {
+    let bad = |kind: TokenError| caused(Stage::Host, Class::Config, "the tunnel token is not valid", kind);
     let token = token.trim();
-    let raw = decode_b64(token).context("token is not valid base64")?;
-    let parsed: TokenJson = serde_json::from_slice(&raw).or_fail(Stage::Host, Class::Config, "the token payload")?;
-    let secret = decode_b64(&parsed.s)?;
-    let tunnel_id = Uuid::parse_str(&parsed.t).or_fail(Stage::Host, Class::Config, "token tunnel id is not a UUID")?;
-    Ok(Credentials::Explicit { account_tag: parsed.a, tunnel_id, secret })
+    let raw = decode_b64(token).map_err(|_| bad(TokenError::NotBase64))?;
+    let json: serde_json::Value = serde_json::from_slice(&raw).map_err(|_| bad(TokenError::NotJson))?;
+    let field = |name: &'static str| match json.get(name) {
+        Some(serde_json::Value::String(text)) => Ok(text.as_str()),
+        _ => Err(bad(TokenError::MissingField(name))),
+    };
+    let (account, tunnel, secret) = (field("a")?, field("t")?, field("s")?);
+    let secret = decode_b64(secret).map_err(|_| bad(TokenError::SecretNotBase64))?;
+    let tunnel_id = Uuid::parse_str(tunnel).map_err(|_| bad(TokenError::TunnelIdNotUuid))?;
+    Ok(Credentials::Explicit { account_tag: account.to_owned(), tunnel_id, secret })
 }
 
 /// The largest credentials file read: cloudflared writes some 200 bytes.
