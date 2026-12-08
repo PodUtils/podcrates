@@ -1,5 +1,7 @@
 //! The sums of a manifest (PodUtils/podvm#744).
 
+#![cfg(target_os = "linux")]
+
 use pod_oci::spec::Manifest;
 
 fn manifest(config: (&str, u64), layers: &[(&str, u64)]) -> Manifest {

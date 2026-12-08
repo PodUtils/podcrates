@@ -9829,3 +9829,47 @@ grep -rn "KeyPair::generate()" crates
 ```
 
 The tests pass on rcgen 0.14.11, and the grep finds nothing.
+
+# T-2996: `pod-oci` `tests/manifest.rs` does not compile on macOS and Windows (nightly)
+
+**Source:** `nightly.yml` run 47983673395 at `f67beb8`, the step Test of test (macos-15), test (macos-15-intel), test (windows-2025) and test (windows-11-arm).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-oci/tests/manifest.rs` (T-3062) has no `#![cfg(target_os =
+"linux")]`. The crate is empty on each other system and takes `serde_json`
+only on Linux, so the test does not compile there ("unresolved import
+`pod_oci::spec`"). The build of the tests stops, so no test of the
+workspace runs on macOS and Windows, and the fixes T-2985 and T-2989 are
+not proven.
+
+## Premise
+
+- Read: the four logs of the run; `crates/pod-oci/src/lib.rs` starts with
+  `#![cfg(target_os = "linux")]`, as each other test file of the crate.
+- The CI of each push runs on Linux alone, so it does not see the fault.
+
+## Approach
+
+1. Put `#![cfg(target_os = "linux")]` at the head of the test file.
+2. Dispatch `nightly.yml` to prove it and the fixes T-2985 and T-2989.
+
+## Prove
+
+```sh
+cargo test -p pod-oci --all-features --test manifest
+```
+
+The proof on macOS and Windows is the next `nightly.yml` run.
+
+## Done
+
+2026-12-08, the commit of this entry: `crates/pod-oci/tests/manifest.rs`
+has the gate of the other test files of the crate. Linux runs its test as
+before. The next `nightly.yml` run proves the build on macOS and Windows.
+
