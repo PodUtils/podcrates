@@ -115,6 +115,8 @@ one line here, by consumer.
 - podvm (T-3065): `Tool::cached` builds on Windows and gives `None` there (no mode bits), so the caller fetches.
 - The operator, podssh (GitHub #312, T-3106): the new crate `pod-relay-serve` and its static binary `podrelay` (`serve`, `print-unit`, `man`) serve the DERP road, the iroh road, `/health` (with `roads`), port 80 (`/generate_204` and a redirect), STUN and QAD on one host for several names; the ssh contract paths answer 501 until T-036. `print-unit` passes each secret file as a credential of systemd.
 - podssh, the Workers (GitHub #312, T-3104): `pod_relay_core::docs::files(&site, &live)` writes `/llms.txt` and `/llms-full.txt` of each relay for a Worker host or a middleware host; it replaces `serve/spec_doc.rs` (T-3355).
+- podssh (GitHub #312, T-036 phase 1, T-3365, T-3371): `pod_relay_core::ssh` holds the pure modules of the role from PodUtils/podssh@3a7306b9: `routes`, `target` (the `/t/<token>/` path form; `X-Relay-Token` wins over `?token=`), `asked`, `policy` (`bad_target` before any lookup), `ranges`, `brake`, `slots` (the clock from the caller). `pod-relay` re-exports the HTTP-road and layer paths from the core. Each fix of these files after `3a7306b9` comes as a COORD issue.
+- Each consumer of `pod-relay` (T-3315): the reverse caps and the close codes come from `pod_relay_core::contract::ssh`; `CloseRow.reason` has the case of the contract (`invalid control JSON`), and `classify` matches with no case.
 - podssh, podnet (T-3360, T-3361): the pin of the contract of `ajam-relay` leaves out the line of each middleware probe (the watch `http-sha256` takes `skip`); the versions stay ssh r8, ts r8, iroh r6.
 
 ## Test machines
