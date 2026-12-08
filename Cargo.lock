@@ -5335,6 +5335,7 @@ dependencies = [
 name = "pod-relay-core"
 version = "0.91.0"
 dependencies = [
+ "base64 0.23.1",
  "hmac 0.13.0",
  "serde",
  "serde_json",
@@ -9590,6 +9591,7 @@ name = "wasm-probe"
 version = "0.91.0"
 dependencies = [
  "pod-relay-core",
+ "serde_json",
 ]
 
 [[package]]

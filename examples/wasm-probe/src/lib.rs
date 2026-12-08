@@ -28,7 +28,7 @@ pub extern "C" fn probe_pod_relay_core(now_ms: u64) -> u32 {
     };
     let taken = verify(std::slice::from_ref(&secret), Scope::Forward, &token, now_ms).is_ok();
     let other = verify(std::slice::from_ref(&secret), Scope::Iroh, &token, now_ms).is_err();
-    u32::from(taken && other && middlewares(now_ms) && docs() && ssh(now_ms))
+    u32::from(taken && other && middlewares(now_ms) && docs() && ssh(now_ms) && ssh_state(now_ms))
 }
 
 /// Read a list, judge two answers of `/health`, and give the order and the
@@ -111,6 +111,37 @@ fn ssh(now_ms: u64) -> bool {
     let held = slots.admit(core::net::IpAddr::from([192, 0, 2, 1]), now_ms);
     let refused = slots.admit(core::net::IpAddr::from([192, 0, 2, 1]), now_ms).is_err();
     route == Some(routes::Id::Connect) && dialed && bad && braked && held.is_ok() && refused
+}
+
+/// Make a pair and find it by its tokens, meet two sides at a nameplate of
+/// the mailbox, and take a token of one session once, as the role does for
+/// one request; the randomness is the caller's, as a Worker's
+/// `crypto.getRandomValues`.
+#[cfg(feature = "pod-relay-core")]
+fn ssh_state(now_ms: u64) -> bool {
+    use pod_relay_core::ssh::mailbox::{APPID, Table};
+    use pod_relay_core::ssh::once::Once;
+    use pod_relay_core::ssh::pairs::{Pairs, Random, Role};
+    let seed = std::sync::atomic::AtomicU8::new(1);
+    let random: Random = std::sync::Arc::new(move |out: &mut [u8]| {
+        out.iter_mut().for_each(|b| *b = seed.fetch_add(7, std::sync::atomic::Ordering::Relaxed));
+        Ok(())
+    });
+    let pairs: Pairs = Pairs::new(random.clone());
+    let Ok(made) = pairs.make(now_ms) else {
+        return false;
+    };
+    let found = pairs.find(&made.name, Role::Connect, Some(&made.connect), now_ms).is_some();
+    let refused = pairs.find(&made.name, Role::Connect, Some(&made.node), now_ms).is_none();
+    let table = Table::new(random);
+    let mut one = table.connection(std::sync::Arc::new(|_| true));
+    let bind = serde_json::json!({ "type": "bind", "appid": APPID, "side": "aaaa" });
+    table.handle(&mut one, &bind, now_ms);
+    let allocated = table.handle(&mut one, &serde_json::json!({ "type": "allocate" }), now_ms);
+    let once = Once::new([3; 32]);
+    let (token, _) = once.mint(now_ms, [5; 16]);
+    let taken = once.take(&token, now_ms) && !once.take(&token, now_ms);
+    found && refused && allocated.get(1).is_some_and(|a| a["nameplate"] == "1") && taken
 }
 
 /// The planted defects. Each one is for wasm32 only: a host build of the

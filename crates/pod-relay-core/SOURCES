@@ -33,3 +33,31 @@ file 517b90ffa5b2a336cd231636f7fd185da47a46e2 crates/podssh-relay/src/serve/prob
 file 80a0d6f95582c42c810574f6d73c0fb9453a89b5 crates/podssh-relay/src/serve/mailbox/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 24ee4a26fdf6fb8f245232d7b80ef4813e95fc58 crates/podssh-relay/src/serve/reverse/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 34290e23542c2bcfee162f2457c3a5e29897ea7f crates/podssh-relay/src/serve/http_road/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
+# The pure state of the role (T-036, phase 2; T-3367): the pairs and their
+# kept file, the mailbox table, the tokens of one session and the challenges,
+# the usage counts, the event lines, the ClientHello, the PROXY header and the
+# table of IPv6 routes. The clock, the randomness, the files and the sockets
+# are the caller's; the I/O of each file stays in podssh until
+# pod-relay-serve takes it (T-3368, T-3369).
+file 130cca10426d80d8d71a3a47e5d76f943ec873a4 crates/podssh-relay/src/serve/reverse/pairs.rs -> crates/pod-relay-core/src/ssh/pairs.rs
+file a902b6e9163730a9163c510894e1c62db3680c16 crates/podssh-relay/src/serve/reverse/pairs_tests.rs -> crates/pod-relay-core/src/ssh/pairs/tests.rs
+file 89c23054fd806d4ceeab6806f04c28d228a431c4 crates/podssh-relay/src/serve/reverse/draw.rs -> crates/pod-relay-core/src/ssh/pairs/draw.rs
+file fd5e659d4cf7372efad2b467f3bd347f1ab587a7 crates/podssh-relay/src/serve/reverse/share.rs -> crates/pod-relay-core/src/ssh/pairs/share.rs
+file aece2eeb43ff686c28098e8037e9daf7a36b2f80 crates/podssh-relay/src/serve/reverse/legs.rs -> crates/pod-relay-core/src/ssh/pairs/legs.rs
+file c0747fcd49ff79ed9f1a320a92b22f4b71e840cf crates/podssh-relay/src/serve/reverse/member_leg.rs -> crates/pod-relay-core/src/ssh/pairs/member_leg.rs
+file 4d25b64892d8554f0e9b472532e27a4e0c112771 crates/podssh-relay/src/serve/reverse/stop.rs -> crates/pod-relay-core/src/ssh/pairs.rs
+file e908fc87449c8ee5c8ff6c79c8558dc8aca151ec crates/podssh-relay/src/serve/mailbox/table.rs -> crates/pod-relay-core/src/ssh/mailbox.rs
+file 18c3b311a474384a54b82f9eeeda2b54421b0cea crates/podssh-relay/src/serve/mailbox/table_tests.rs -> crates/pod-relay-core/src/ssh/mailbox_tests.rs
+file d623fdec3819cd8aea472fb0030d29426a1207ae crates/podssh-relay/src/serve/tokens.rs -> crates/pod-relay-core/src/ssh/once.rs
+file 7b6281b2e855b12b94e68a14a930d71ad013edf2 crates/podssh-relay/src/serve/tokens_tests.rs -> crates/pod-relay-core/src/ssh/once_tests.rs
+file cc59f6ea4ea7cf8b872b11c6d27877dc8326a34e crates/podssh-relay/src/serve/usage.rs -> crates/pod-relay-core/src/ssh/usage.rs
+file 46be94aca59686ebf04fa1a0a136d651f18dba23 crates/podssh-relay/src/serve/usage_keyed.rs -> crates/pod-relay-core/src/ssh/usage/keyed.rs
+file f5a37f7f834f528621b30a8b7a9ac8e981556a49 crates/podssh-relay/src/serve/usage_file.rs -> crates/pod-relay-core/src/ssh/usage.rs
+file c48e4c6fba6d14b1fe5b860b3ed4500199b15cc3 crates/podssh-relay/src/serve/usage_tests.rs -> crates/pod-relay-core/src/ssh/usage/tests.rs
+file 55f00e81f05dc5ec260d97c69f41eaa1aae801e0 crates/podssh-relay/src/serve/said.rs -> crates/pod-relay-core/src/ssh/said.rs
+file 32738e8027cb8d174e0768d26553b60947a12d2b crates/podssh-relay/src/serve/sni.rs -> crates/pod-relay-core/src/ssh/sni.rs
+file 941d023b7b4cbe368264e18d9fca468f7d51a626 crates/podssh-relay/src/serve/sni_tests.rs -> crates/pod-relay-core/src/ssh/sni_tests.rs
+file aed0fcfd0e2b241e350e4170eaab75426bbc320f crates/podssh-relay/src/serve/proxy_header.rs -> crates/pod-relay-core/src/ssh/proxy_header.rs
+file a3ab445af340ee849f458afea1ac849998683ba0 crates/podssh-relay/src/serve/proxy_header_tests.rs -> crates/pod-relay-core/src/ssh/proxy_header_tests.rs
+file 905ba49f8371dbffed42025147dd32495160e873 crates/podssh-relay/src/serve/ipv6.rs -> crates/pod-relay-core/src/ssh/ipv6.rs
+file c2eff2df20ed032daf71726db09de829a6f7c34e crates/podssh-relay/src/serve/ipv6_tests.rs -> crates/pod-relay-core/src/ssh/ipv6_tests.rs
