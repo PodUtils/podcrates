@@ -13,7 +13,8 @@ use linux_raw_sys::ctypes::c_ulong;
 use linux_raw_sys::general::{self as g, kernel_sigset_t};
 
 use super::{
-    SFD_CLOEXEC, SIGALRM, SIGINT, SIGPWR, SIGTERM, SIGUSR1, SIGUSR2, SYS_RT_SIGPROCMASK, SYS_SIGNALFD4, Sysres, sys,
+    SFD_CLOEXEC, SIGALRM, SIGINT, SIGPWR, SIGTERM, SIGUSR1, SIGUSR2, SYS_RT_SIGACTION, SYS_RT_SIGPROCMASK,
+    SYS_SIGNALFD4, Sysres, sys,
 };
 
 /// The terminal's hangup and quit signals, beside `SIGINT` and `SIGTERM`.
@@ -88,6 +89,17 @@ pub fn sigblock(set: u64, old: &mut u64) -> Sysres {
 /// [`super::sigblock_shutdown`] reported.
 pub fn sigrestore(old: u64) -> Sysres {
     sigprocmask(SIG_SETMASK, old, None)
+}
+
+/// Set the action of signal `sig` to the default one. An ignored signal
+/// stays ignored over `execve`; a payload that must see the default action
+/// gets it here. No allocation: a zero `struct sigaction` is `SIG_DFL` with
+/// no flags and an empty mask, on each layout of the kernel.
+pub fn sigdfl(sig: u64) -> Sysres {
+    let action = [0u64; 5];
+    // SAFETY: the kernel reads one `struct sigaction` of at most 40 bytes,
+    // and the size of the mask is the kernel's own.
+    unsafe { sys(SYS_RT_SIGACTION, [sig, action.as_ptr() as u64, 0, SIGSET_BYTES as u64, 0, 0]) }
 }
 
 /// A `signalfd4` with `CLOEXEC` that reads the signals of `set`. The mask

@@ -58,6 +58,19 @@ fn ids(stat: &str) -> Option<[i64; 5]> {
 /// error into a pipe and `ctty`: the line of its `/proc/self/stat`, its
 /// standard error and its exit code. `None` where the host gives no pty.
 fn run(tag: &str, ctty: Option<i64>) -> Option<(String, String, i32, i64)> {
+    run_script(tag, ctty, "read -r s </proc/self/stat; echo \"$s\" >&3")
+}
+
+/// As `run`, with the `SigIgn` line of `/proc/self/status` as the output.
+fn run_status(tag: &str, ctty: Option<i64>) -> Option<(String, String, i32, i64)> {
+    run_script(
+        tag,
+        ctty,
+        "while read -r k v; do case $k in SigIgn:) echo \"$k $v\" >&3;; esac; done </proc/self/status",
+    )
+}
+
+fn run_script(tag: &str, ctty: Option<i64>, script: &str) -> Option<(String, String, i32, i64)> {
     if let Err(why) = pod_testkit::host::tool("/bin/sh") {
         pod_testkit::host::skip_line(&why);
         return None;
@@ -69,7 +82,7 @@ fn run(tag: &str, ctty: Option<i64>) -> Option<(String, String, i32, i64)> {
     let dir = std::env::temp_dir().join(format!("pod-enter-ctty-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ((r, w), (er, ew)) = (pipe(), pipe());
-    let script = "read -r s </proc/self/stat; echo \"$s\" >&3".to_string();
+    let script = script.to_string();
     let fds = Fds { pass: vec![(0, slave), (2, ew), (3, w)], ctty };
     let child = spawn_sh_with(&dir, script, fds);
     let _ = (sys::close(slave), sys::close(w), sys::close(ew));
@@ -125,4 +138,46 @@ fn the_ioctl_numbers_are_the_ones_of_the_kernel() {
     if cfg!(target_arch = "x86_64") || cfg!(target_arch = "aarch64") {
         assert_eq!((TIOCSPTLCK, TIOCGPTPEER), (0x4004_5431, 0x5441));
     }
+}
+
+/// SIGHUP as ignored in this process (what `nohup` does), until dropped.
+struct IgnoreHup;
+
+impl IgnoreHup {
+    fn new() -> IgnoreHup {
+        // The handler word is `SIG_IGN` (1); mips puts the flags first.
+        let mut action = [0u64; 5];
+        action[usize::from(cfg!(any(target_arch = "mips", target_arch = "mips64")))] = 1;
+        // SAFETY: the kernel reads one `struct sigaction`.
+        let r = unsafe {
+            sys::sys(sys::SYS_RT_SIGACTION, [sys::SIGHUP, action.as_ptr() as u64, 0, sys::SIGSET_BYTES as u64, 0, 0])
+        };
+        r.expect("ignore SIGHUP");
+        IgnoreHup
+    }
+}
+
+impl Drop for IgnoreHup {
+    fn drop(&mut self) {
+        let _ = sys::sigdfl(sys::SIGHUP);
+    }
+}
+
+/// A caller that ignores SIGHUP (`nohup`) starts a payload on a new
+/// session: the payload has the default SIGHUP (PodUtils/podvm#797).
+/// With no `ctty` the payload keeps the choice of the caller.
+#[test]
+fn a_payload_on_a_new_session_gets_the_default_sighup() {
+    let _ignore = IgnoreHup::new();
+    let ign = |out: &str| -> u64 {
+        let hex = out.lines().find_map(|l| l.strip_prefix("SigIgn:")).unwrap_or_else(|| panic!("no SigIgn in {out:?}"));
+        u64::from_str_radix(hex.trim(), 16).unwrap()
+    };
+    let hup = sys::sigbit(sys::SIGHUP);
+    let Some((out, err, code, _)) = run_status("hup-on", Some(0)) else { return };
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(ign(&out) & hup, 0, "the payload ignores SIGHUP: {out}");
+    let Some((out, err, code, _)) = run_status("hup-off", None) else { return };
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(ign(&out) & hup, hup, "a payload with no new session loses the choice of the caller: {out}");
 }

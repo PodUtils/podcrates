@@ -1,0 +1,7 @@
+# pod-enter: the payload of a new session keeps the SIGHUP that the caller
+# ignores (T-3393, PodUtils/podvm#797).
+ENTRY=T-3393
+GROUP=enter
+EXPECT='a_payload_on_a_new_session_gets_the_default_sighup'
+RUN='cargo test -p pod-enter --all-features --lib ctty'
+LIMIT=1200

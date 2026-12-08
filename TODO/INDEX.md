@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1477 entries: 243 open, 39 partial, 8 blocked, 1187 done.**
+**1477 entries: 242 open, 39 partial, 8 blocked, 1188 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 14 | 16 | 0 | 329 | 359 |
-| P2 | 121 | 11 | 5 | 626 | 763 |
+| P2 | 120 | 11 | 5 | 627 | 763 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 243 | 39 | 8 | 1187 | 1477 |
+| **All** | 242 | 39 | 8 | 1188 | 1477 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1510,7 +1510,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
 | [T-3390](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994) |
-| [T-3393](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1) |
+| [T-3393](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1) |
 | [T-3394](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1) |
 | [T-3395](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1) |
 | [T-3400](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm |
