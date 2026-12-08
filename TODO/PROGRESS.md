@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1421 entries: 245 open, 36 partial, 8 blocked, 1132 done.
+`TODO/INDEX.md` holds 1421 entries: 244 open, 36 partial, 8 blocked, 1133 done.
 
 ## State
 
@@ -96,7 +96,7 @@ T-3015; then T-3004, T-3006, T-3017, T-1391 (the static `mkfs.erofs` is
 out); then T-3005, T-3011, T-3009, T-3001, T-3002, T-3014, T-3151. Then the sibling asks of the triage of
 2026-12-08: T-3069, T-3063, T-3068, T-3070, T-3071, T-3051, T-3064,
 T-3067; the podnet asks T-3057, T-3059, T-3060, T-3061, T-3053, T-3054,
-T-3055, T-3058, T-3056; then T-3066, T-3065, T-3072.
+T-3055, T-3058, T-3056; then T-3066, T-3065.
 
 The asks of the triage of 2026-12-03 and later, in this order:
 the P3 asks T-2048 and
