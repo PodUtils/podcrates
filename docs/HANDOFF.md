@@ -66,8 +66,12 @@ by `origin/wip/NAME`, never by `FETCH_HEAD`: each worktree shares it.
 
 ## Draft lines for the hand-off of the next tag
 
-None. Each change of `main` after `v0.90.0` that a consumer must act
-on gets one line here, by consumer.
+Each change of `main` after `v0.90.0` that a consumer must act on gets
+one line here, by consumer.
+
+- podvm (T-2987): `pod-services` `podos-kernels` is `podos-20261205-1ba8863`. `unkernel.wasm`, `distros.json`, the TCG, PVM and UML kernels and their manifests changed; the images, `abi` 5 and the kernel versions stay. The QEMU services stay at `podos-20261204-30d303b`.
+- podssh (T-2987): `syncthing-relay` has 56 relays; 53SMKMZ, EB4PHUB, WMYMARB and UNZFMB6 left the set.
+- podssh (T-2057, T-2988): the `free-max-*` facts of `hostc` have the new values of `limits.ts` (for example `duration-ms` 43200000, `streams` 128). `free-max-bytes` is gone: `Service::int("free-max-bytes")` gives `None`. `create-rate-limit` and `create-rate-period-seconds` do not change.
 
 ## Test machines
 
