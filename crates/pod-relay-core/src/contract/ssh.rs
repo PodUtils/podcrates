@@ -1,0 +1,246 @@
+//! The contract of the ssh relay: the WebSocket to TCP relay of
+//! `tcp.ssh.relay.ajam.dev` and of each of its middlewares, at the version
+//! [`VERSION`] of its `llms-full.txt`.
+
+use serde_json::{Value, json};
+
+use super::{Close, TokenUse, closes_json};
+use crate::token::Scope;
+
+/// The version of the contract that these constants give.
+pub const VERSION: &str = "2026-12-08-r8";
+
+/// The WebSocket protocol: binary frames carry the TCP bytes; no subprotocol.
+pub const PROTOCOL: &str = "rfc6455-binary-raw-tcp";
+
+/// The paths of a host.
+pub mod path {
+    /// The forward road to any public target, as a WebSocket.
+    pub const CONNECT: &str = "/connect/{host}/{port}";
+    /// The forward road with the token in the path.
+    pub const CONNECT_TOKEN: &str = "/t/{token}/connect/{host}/{port}";
+    /// `POST`: a token of the scope `forward`.
+    pub const MINT: &str = "/v1/mint";
+    pub const HEALTH: &str = "/health";
+    /// The pool, the middlewares and the limits.
+    pub const RELAYS: &str = "/relays.json";
+    pub const TRACE: &str = "/trace";
+    pub const LLMS: &str = "/llms.txt";
+    pub const LLMS_FULL: &str = "/llms-full.txt";
+    /// The reverse road of a node (the control host only).
+    pub const NODE: &str = "/v1/node/{name}";
+    /// The reverse road of an operator (the control host only).
+    pub const OPERATOR: &str = "/v1/connect/{name}";
+    pub const STATUS: &str = "/v1/status/{name}";
+    /// `POST`: stop an admitted node and its sessions.
+    pub const STOP: &str = "/v1/stop/{name}";
+    /// `POST`: a pair of the reverse road made by an agent.
+    pub const PAIR: &str = "/v1/pair";
+}
+
+/// The token of the forward road and the forms that carry it.
+pub const TOKEN: TokenUse = TokenUse {
+    scope: Scope::Forward,
+    mint: path::MINT,
+    forms: &["header X-Relay-Token", "query ?token=<t>", "path /t/<t>/connect/..."],
+};
+
+/// The header of a token.
+pub const TOKEN_HEADER: &str = "X-Relay-Token";
+
+/// The limits of a forward session: the member `limits` of `/relays.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// The dial of the target before the upgrade.
+    pub connect_timeout_ms: u64,
+    /// No payload in either direction for this time closes `1001 idle timeout`.
+    pub idle_timeout_ms: u64,
+    /// The time cap of a session (`1001 session time cap`).
+    pub max_session_ms: u64,
+    /// The byte cap of a session, both directions together.
+    pub max_session_bytes: u64,
+    /// The largest frame of a client.
+    pub max_frame_bytes: u64,
+}
+
+pub const LIMITS: Limits = Limits {
+    connect_timeout_ms: 10_000,
+    idle_timeout_ms: 180_000,
+    max_session_ms: 43_200_000,
+    max_session_bytes: 64 * 1024 * 1024,
+    max_frame_bytes: 256 * 1024,
+};
+
+impl Limits {
+    /// Each limit with its name in `/relays.json`, in the order of the
+    /// document.
+    pub fn named(&self) -> [(&'static str, u64); 5] {
+        [
+            ("connect_timeout_ms", self.connect_timeout_ms),
+            ("idle_timeout_ms", self.idle_timeout_ms),
+            ("max_session_ms", self.max_session_ms),
+            ("max_session_bytes", self.max_session_bytes),
+            ("max_frame_bytes", self.max_frame_bytes),
+        ]
+    }
+
+    pub fn json(&self) -> Value {
+        Value::Object(self.named().into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect())
+    }
+}
+
+/// The flow control of the forward road.
+pub mod flow {
+    /// The relay stops the read of the target over this queue to the client.
+    pub const PAUSE_BYTES: u64 = 1024 * 1024;
+    /// The relay reads the target again under this queue.
+    pub const RESUME_BYTES: u64 = 256 * 1024;
+    /// The largest write to the target.
+    pub const TARGET_WRITE_MAX: u64 = 32 * 1024;
+    /// A queue to the client over this closes `1013 client receive backlog`;
+    /// a queue to the target over this closes `1013 target write backlog`.
+    pub const BACKLOG_MAX_BYTES: u64 = 2 * 1024 * 1024;
+    /// A client that reads nothing for this time over [`PAUSE_BYTES`] is
+    /// closed `1013 client receive stalled`.
+    pub const STALL_MS: u64 = 60_000;
+    /// After the Close of a client, the relay reads the target until it is
+    /// silent this long.
+    pub const HALF_CLOSE_IDLE_MS: u64 = 15_000;
+    /// A client sends an empty frame this often to keep the session.
+    pub const KEEPALIVE_MS: u64 = 25_000;
+    /// The cap of `?precheck=<ms>`.
+    pub const PRECHECK_MAX_MS: u64 = 400;
+    /// The port that each road refuses.
+    pub const DENIED_PORT: u16 = 25;
+}
+
+/// The caps of the reverse road.
+pub mod reverse {
+    /// The length of a session id: 32 lowercase hex characters.
+    pub const SESSION_ID_LEN: usize = 32;
+    /// The largest payload of a node frame.
+    pub const NODE_PAYLOAD_MAX: usize = 64 * 1024;
+    /// The largest node frame: the id and the payload.
+    pub const NODE_FRAME_MAX: usize = SESSION_ID_LEN + NODE_PAYLOAD_MAX;
+    /// The largest payload of an operator frame.
+    pub const OPERATOR_PAYLOAD_MAX: usize = 64 * 1024;
+    /// The largest control frame of a node.
+    pub const CONTROL_FRAME_MAX: usize = 4096;
+    /// The relay cuts the reason of its own Close to this many characters
+    /// and bytes.
+    pub const CLOSE_REASON_MAX_CHARS: usize = 100;
+    pub const CLOSE_REASON_MAX_BYTES: usize = 123;
+    /// A node answers `open` with `ready` in this time.
+    pub const OPEN_TIMEOUT_S: u64 = 15;
+    /// The queue for a slow receiver over which the relay closes `1011
+    /// relay backpressure`.
+    pub const BACKPRESSURE_BYTES: u64 = 1024 * 1024;
+    /// The byte cap of one session, both directions together.
+    pub const SESSION_BYTES_MAX: u64 = 64 * 1024 * 1024;
+    /// The life of a pair.
+    pub const PAIR_LIFE_MS: u64 = crate::token::LIFE_MAX_MS;
+}
+
+/// Each Close of the forward road after `101`, in the order of the contract.
+pub const FORWARD_CLOSES: &[Close] = &[
+    Close { code: 1000, reason: "target closed", side: "client" },
+    Close { code: 1000, reason: "client half-closed, target idle for 15s", side: "client" },
+    Close { code: 1000, reason: "client closed before the target was dialed", side: "client" },
+    Close { code: 1001, reason: "idle timeout", side: "client" },
+    Close { code: 1001, reason: "session time cap", side: "client" },
+    Close { code: 1003, reason: "unsupported frame type", side: "client" },
+    Close { code: 1009, reason: "session byte cap", side: "client" },
+    Close { code: 1009, reason: "frame larger than <n> bytes", side: "client" },
+    Close { code: 1011, reason: "target closed before sending anything", side: "client" },
+    Close { code: 1011, reason: "wrong target banner <ident>", side: "client" },
+    Close { code: 1011, reason: "target sent no banner line", side: "client" },
+    Close { code: 1011, reason: "connect failed: <error>", side: "client" },
+    Close { code: 1011, reason: "write failed: <error>", side: "client" },
+    Close { code: 1011, reason: "client send failed: <error>", side: "client" },
+    Close { code: 1011, reason: "client error", side: "client" },
+    Close { code: 1011, reason: "<read error>", side: "client" },
+    Close { code: 1013, reason: "client receive stalled", side: "client" },
+    Close { code: 1013, reason: "client receive backlog", side: "client" },
+    Close { code: 1013, reason: "target write backlog", side: "client" },
+];
+
+/// Each Close of the reverse road, in the order of the contract. The row
+/// `node-supplied` has two codes: a node's `close` arrives as `1000` and its
+/// `reject` as `1011`, each with the node's own reason.
+pub const REVERSE_CLOSES: &[Close] = &[
+    Close { code: 1001, reason: "operator stopped reverse relay", side: "either" },
+    Close { code: 1001, reason: "pair expired", side: "either" },
+    Close { code: 1003, reason: "unknown session id", side: "node" },
+    Close { code: 1003, reason: "invalid control JSON", side: "node" },
+    Close { code: 1003, reason: "invalid session id", side: "node" },
+    Close { code: 1003, reason: "unknown control type", side: "node" },
+    Close { code: 1003, reason: "bad multiplex id", side: "node" },
+    Close { code: 1003, reason: "data before ready", side: "node" },
+    Close { code: 1003, reason: "binary frames required", side: "operator" },
+    Close { code: 1008, reason: "unknown role", side: "either" },
+    Close { code: 1008, reason: "wait for ready", side: "operator" },
+    Close { code: 1009, reason: "control frame byte cap", side: "node" },
+    Close { code: 1009, reason: "bad multiplex frame", side: "node" },
+    Close { code: 1009, reason: "session byte cap", side: "operator" },
+    Close { code: 1009, reason: "frame byte cap", side: "operator" },
+    Close { code: 1011, reason: "relay backpressure", side: "either" },
+    Close { code: 1011, reason: "node unavailable", side: "operator" },
+    Close { code: 1011, reason: "node offline", side: "operator" },
+    Close { code: 1011, reason: "node disconnected", side: "operator" },
+    Close { code: 1011, reason: "socket error", side: "either" },
+    Close { code: 1013, reason: "node open timeout", side: "operator" },
+    Close { code: 1013, reason: "reverse message rate cap", side: "either" },
+    Close { code: 1000, reason: "node-supplied", side: "operator" },
+    Close { code: 1011, reason: "node-supplied", side: "operator" },
+    Close { code: 1000, reason: "session ended", side: "either" },
+];
+
+/// The contract of the ssh relay as JSON.
+pub fn json() -> Value {
+    json!({
+        "version": VERSION,
+        "protocol": PROTOCOL,
+        "paths": {
+            "connect": path::CONNECT,
+            "connect_token": path::CONNECT_TOKEN,
+            "mint": path::MINT,
+            "health": path::HEALTH,
+            "relays": path::RELAYS,
+            "trace": path::TRACE,
+            "llms": path::LLMS,
+            "llms_full": path::LLMS_FULL,
+            "node": path::NODE,
+            "operator": path::OPERATOR,
+            "status": path::STATUS,
+            "stop": path::STOP,
+            "pair": path::PAIR,
+        },
+        "token": TOKEN.json(),
+        "limits": LIMITS.json(),
+        "flow": {
+            "pause_bytes": flow::PAUSE_BYTES,
+            "resume_bytes": flow::RESUME_BYTES,
+            "target_write_max_bytes": flow::TARGET_WRITE_MAX,
+            "backlog_max_bytes": flow::BACKLOG_MAX_BYTES,
+            "stall_ms": flow::STALL_MS,
+            "half_close_idle_ms": flow::HALF_CLOSE_IDLE_MS,
+            "keepalive_ms": flow::KEEPALIVE_MS,
+            "precheck_max_ms": flow::PRECHECK_MAX_MS,
+            "denied_port": flow::DENIED_PORT,
+        },
+        "reverse": {
+            "session_id_len": reverse::SESSION_ID_LEN,
+            "node_payload_max_bytes": reverse::NODE_PAYLOAD_MAX,
+            "node_frame_max_bytes": reverse::NODE_FRAME_MAX,
+            "operator_payload_max_bytes": reverse::OPERATOR_PAYLOAD_MAX,
+            "control_frame_max_bytes": reverse::CONTROL_FRAME_MAX,
+            "close_reason_max_chars": reverse::CLOSE_REASON_MAX_CHARS,
+            "close_reason_max_bytes": reverse::CLOSE_REASON_MAX_BYTES,
+            "open_timeout_s": reverse::OPEN_TIMEOUT_S,
+            "backpressure_bytes": reverse::BACKPRESSURE_BYTES,
+            "session_bytes_max": reverse::SESSION_BYTES_MAX,
+            "pair_life_ms": reverse::PAIR_LIFE_MS,
+        },
+        "closes": {"forward": closes_json(FORWARD_CLOSES), "reverse": closes_json(REVERSE_CLOSES)},
+    })
+}

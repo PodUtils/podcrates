@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/src/contract/ssh.rs b/crates/pod-relay-core/src/contract/ssh.rs
+index 1f5f69062..720ff2ae5 100644
+--- a/crates/pod-relay-core/src/contract/ssh.rs
++++ b/crates/pod-relay-core/src/contract/ssh.rs
+@@ -65,7 +65,7 @@ pub struct Limits {
+ 
+ pub const LIMITS: Limits = Limits {
+     connect_timeout_ms: 10_000,
+-    idle_timeout_ms: 180_000,
++    idle_timeout_ms: 120_000,
+     max_session_ms: 43_200_000,
+     max_session_bytes: 64 * 1024 * 1024,
+     max_frame_bytes: 256 * 1024,

@@ -24,6 +24,25 @@ host = "iroh.relay.ajam.dev"
 port = 443
 source = { url = "https://iroh.relay.ajam.dev/health", read = 2026-12-08, note = "service iroh-relay, roads iroh and mint" }
 
+# The version of the contract that pod_relay_core::contract gives; a test of
+# pod-services ties the two.
+[[fact]]
+name = "measured-version"
+value = "2026-12-08-r6"
+source = { url = "https://iroh.relay.ajam.dev/health", read = 2026-12-08, note = "the member version" }
+
+# The place of each middleware: the members region and colo of the
+# MIDDLEWARES list of the Worker (pod_relay_core::middleware::Middleware).
+[[fact]]
+name = "mw-lax-1-region"
+value = "us-west"
+source = { url = "https://iroh.relay.ajam.dev/health", read = 2026-12-08, note = "the members region and colo of the middleware mw-lax-1" }
+
+[[fact]]
+name = "mw-lax-1-colo"
+value = "LAX"
+source = { url = "https://iroh.relay.ajam.dev/health", read = 2026-12-08, note = "the members region and colo of the middleware mw-lax-1" }
+
 [[watch]]
 kind = "http-status"
 endpoint = "worker"
@@ -33,3 +52,9 @@ status = 200
 [[watch]]
 kind = "tls-name"
 endpoint = "worker"
+
+[[watch]]
+kind = "http-json"
+url = "https://iroh.relay.ajam.dev/health"
+pointer = "/version"
+fact = "measured-version"

@@ -5379,6 +5379,7 @@ name = "pod-services"
 version = "0.90.0"
 dependencies = [
  "pod-core",
+ "pod-relay-core",
  "pod-testkit",
  "pod-tls",
  "schemars 1.2.3",

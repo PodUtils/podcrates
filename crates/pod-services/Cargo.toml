@@ -38,6 +38,9 @@ toml = { workspace = true }
 toml = { workspace = true }
 # The tests of the edge roots read the dates of the certificates.
 pod-tls = { workspace = true }
+# tests/relay_facts.rs: the facts of the own relays against the contract of
+# pod-relay-core, and the generated vectors/relay-facts.json.
+pod-relay-core = { workspace = true }
 # The tests of the schema: the derive of each wire type, and a validator
 # of JSON Schema 2020-12. A path only: cargo publish drops a dev-dependency
 # with no version (scripts/check-publish-order.py).

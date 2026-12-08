@@ -45,10 +45,10 @@ pub const SECRET_MIN: usize = 32;
 /// Worker reads each expiry as this crate does.
 pub const EXPIRY_MAX: u64 = (1 << 53) - 1;
 /// The hex digits of a MAC.
-const MAC_HEX: usize = 64;
+pub const MAC_HEX: usize = 64;
 /// The longest token text that the parser reads; a real token has fewer
 /// than 100 bytes.
-const TEXT_MAX: usize = 128;
+pub const TEXT_MAX: usize = 128;
 
 /// The scope of a token: the relay that takes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
