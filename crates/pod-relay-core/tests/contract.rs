@@ -31,18 +31,29 @@ fn the_contract_of_each_relay_is_in_relay_facts_json() {
 #[test]
 fn the_contract_limits_are_the_members_of_relays_json() {
     let named: Vec<&str> = ssh::LIMITS.named().iter().map(|(k, _)| *k).collect();
-    assert_eq!(named, ["connect_timeout_ms", "idle_timeout_ms", "max_session_ms", "max_session_bytes", "max_frame_bytes"]);
+    assert_eq!(
+        named,
+        ["connect_timeout_ms", "idle_timeout_ms", "max_session_ms", "max_session_bytes", "max_frame_bytes"]
+    );
     assert_eq!(ssh::LIMITS.max_session_ms, 720 * 60 * 1000, "the contract gives 720 min");
-    assert_eq!(ssh::LIMITS.max_session_bytes, ssh::reverse::SESSION_BYTES_MAX, "one byte cap of a session on each road");
+    assert_eq!(
+        ssh::LIMITS.max_session_bytes,
+        ssh::reverse::SESSION_BYTES_MAX,
+        "one byte cap of a session on each road"
+    );
 }
+
+// A Close payload holds 2 bytes of code and 123 of reason.
+const _: () = assert!(ssh::reverse::CLOSE_REASON_MAX_BYTES <= 123);
+// The relay pauses the read of the target before a queue reaches its cap.
+const _: () = assert!(ssh::flow::RESUME_BYTES < ssh::flow::PAUSE_BYTES);
+const _: () = assert!(ssh::flow::PAUSE_BYTES < ssh::flow::BACKLOG_MAX_BYTES);
 
 #[test]
 fn the_contract_caps_of_the_reverse_road_keep_their_relations() {
     assert_eq!(ssh::reverse::NODE_FRAME_MAX, 65568, "id + payload == cap");
     assert_eq!(ssh::reverse::NODE_PAYLOAD_MAX, ssh::reverse::OPERATOR_PAYLOAD_MAX);
-    assert!(ssh::reverse::CLOSE_REASON_MAX_BYTES <= 123, "a Close payload holds 2 bytes of code and 123 of reason");
     assert_eq!(ssh::reverse::PAIR_LIFE_MS, token::LIFE_MAX_MS);
-    assert!(ssh::flow::RESUME_BYTES < ssh::flow::PAUSE_BYTES && ssh::flow::PAUSE_BYTES < ssh::flow::BACKLOG_MAX_BYTES);
     assert_eq!(ts::admit::TTL_MAX_S * 1000, token::LIFE_MAX_MS, "an admission lives as long as a token");
     assert_eq!(iroh::TOKEN.scope, token::Scope::Iroh);
     assert_eq!(ssh::TOKEN.scope, token::Scope::Forward);
@@ -53,7 +64,8 @@ fn the_contract_caps_of_the_reverse_road_keep_their_relations() {
 /// frame, and no two rows of one list are the same.
 #[test]
 fn each_close_of_the_contract_is_a_close_that_a_peer_sends() {
-    for (name, list) in [("ssh forward", ssh::FORWARD_CLOSES), ("ssh reverse", ssh::REVERSE_CLOSES), ("ts", ts::CLOSES)] {
+    for (name, list) in [("ssh forward", ssh::FORWARD_CLOSES), ("ssh reverse", ssh::REVERSE_CLOSES), ("ts", ts::CLOSES)]
+    {
         let mut seen = BTreeSet::new();
         for &Close { code, reason, side } in list {
             assert!((1000..=4999).contains(&code) && ![1004, 1005, 1006, 1015].contains(&code), "{name}: {code}");
@@ -68,7 +80,10 @@ fn each_close_of_the_contract_is_a_close_that_a_peer_sends() {
 fn the_contract_versions_have_the_form_of_a_deployment() {
     for v in [ssh::VERSION, ts::VERSION, iroh::VERSION] {
         let (date, rev) = v.split_at(10);
-        assert!(date.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() }), "{v}");
+        assert!(
+            date.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() }),
+            "{v}"
+        );
         assert!(rev.starts_with("-r") && rev[2..].parse::<u32>().is_ok(), "{v}");
     }
 }

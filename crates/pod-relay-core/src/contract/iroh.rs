@@ -30,11 +30,8 @@ pub mod path {
 }
 
 /// The token of the relay and the forms that carry it.
-pub const TOKEN: TokenUse = TokenUse {
-    scope: Scope::Iroh,
-    mint: path::MINT,
-    forms: &["header Authorization: Bearer <t>", "query ?token=<t>"],
-};
+pub const TOKEN: TokenUse =
+    TokenUse { scope: Scope::Iroh, mint: path::MINT, forms: &["header Authorization: Bearer <t>", "query ?token=<t>"] };
 
 /// The status of `/relay` with no live token of the scope.
 pub const NO_TOKEN_STATUS: u16 = 401;

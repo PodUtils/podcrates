@@ -191,6 +191,38 @@ for each relay. `tests/middleware_vectors.rs` reads it, and the test
 Each release attaches the file as the asset
 `pod-relay-core-middlewares.json`.
 
+## `contract`: the facts of each relay
+
+`contract::ssh`, `contract::ts` and `contract::iroh` hold the constants of
+the contract of each relay (call C1683): the version, the paths, the
+limits, the close codes with their reasons and sides, and the token form
+(`contract::token_json`). A protocol fact is a constant here. A fact of a
+deployment (hosts, middlewares, colos, the pin of the contract document)
+is data of `pod-services` (`ajam-relay.toml`, `ajam-ts-relay.toml`,
+`ajam-iroh-relay.toml`).
+
+`contract::facts::document` makes one JSON document from the constants
+and the facts of each deployment that the caller gives:
+`vectors/relay-facts.json` (schema `relay-facts.v1`). Its parts:
+
+| Copy | Part of `relay-facts.json` |
+| --- | --- |
+| podssh `relay-limits.toml`; the `limits` of `/relays.json` of a Worker | `relays.ssh.contract.limits` |
+| podssh `relay-facts.toml`: the pin | `relays.ssh.deployment.pin` |
+| podssh `relay-facts.toml`: the paths, the caps and closes of the reverse road | `relays.ssh.contract.paths`, `.reverse`, `.closes` |
+| the `MIDDLEWARES` of a Worker | `relays.NAME.deployment.middlewares` |
+
+Three tests stop a drift. `tests/contract.rs` checks the contract parts
+of the file against the constants. The test
+`relay_facts_json_equals_the_model` of `pod-services` checks the whole
+file against the model, and its tests tie each fact of a deployment that
+the contract also names (the limits, the versions) to the constant. The
+test `contract` of `pod-relay` ties the caps and the table of closes of
+the reverse road to the constants. To write the file again:
+`cargo test -p pod-services --test relay_facts -- --ignored write_the_generated_files`.
+Each release attaches the file as the asset
+`pod-relay-core-relay-facts.json`.
+
 ## wasm32
 
 The crate is in the Worker class (`docs/design.md`, section 7): the job
@@ -205,3 +237,5 @@ probe under wasmtime, and runs its tests on `wasm32-wasip1`.
 | podssh | `crates/podssh-relay/src/serve/tokens.rs`: the forward token (base64url MAC over `ephm1.EXPIRY.forward` under a key of each run) | `pod_relay_core::token::{mint, verify}` with one secret file for each scope; `once1` and `c1` stay in podssh until question 3 of the reply to GitHub #312 has an answer |
 | The Workers (JavaScript, TypeScript, Rust) | their own token code (the iroh Worker's `token.rs`) | a Rust Worker: `pod_relay_core::token::plain::{mac_hex, issue, verify, from_request}`; another Worker: a check of its code against the asset `pod-relay-core-tokens.json` of a release (`vectors/tokens.json` of the tag); later the Wasm build of this crate (T-3112) |
 | The Workers | `shared/middlewares.js` (the ssh Worker; the ts Worker vendors it; the iroh Worker ports it) | a Rust Worker: `pod_relay_core::middleware`; another Worker: a check of its code against the asset `pod-relay-core-middlewares.json` of a release |
+| podssh | `crates/podssh-probe/facts/relay-limits.toml` and `relay-facts.toml`, written by hand; `scripts/check-relay-limits.py` | the asset `pod-relay-core-relay-facts.json` of a release (the parts in the table of `contract`), or `pod_relay_core::contract::ssh` in the code |
+| The Workers | the limits of `/relays.json` and the `MIDDLEWARES` list in each config | `relays.NAME.contract.limits` and `relays.NAME.deployment.middlewares` of the asset `pod-relay-core-relay-facts.json` |

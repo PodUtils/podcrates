@@ -13,8 +13,11 @@ use pod_services::Service;
 const WRITE: &str = "run cargo test -p pod-services --test relay_facts -- --ignored write_the_generated_files";
 
 /// The service of each relay and the name of the endpoint of its Worker.
-const OWN: [(Relay, &str, &str); 3] =
-    [(Relay::Ssh, "ajam-relay", "default"), (Relay::Ts, "ajam-ts-relay", "default"), (Relay::Iroh, "ajam-iroh-relay", "worker")];
+const OWN: [(Relay, &str, &str); 3] = [
+    (Relay::Ssh, "ajam-relay", "default"),
+    (Relay::Ts, "ajam-ts-relay", "default"),
+    (Relay::Iroh, "ajam-iroh-relay", "worker"),
+];
 
 fn service(id: &str) -> &'static Service {
     pod_services::get(id).unwrap_or_else(|| panic!("pod-services holds no service {id}"))
@@ -58,7 +61,11 @@ fn deployments() -> Vec<Deployment> {
             Deployment {
                 relay,
                 service: id.to_string(),
-                origin: s.endpoint(worker).unwrap_or_else(|| panic!("{id} has no endpoint {worker}")).host().to_string(),
+                origin: s
+                    .endpoint(worker)
+                    .unwrap_or_else(|| panic!("{id} has no endpoint {worker}"))
+                    .host()
+                    .to_string(),
                 hosts: s.endpoints_of("seed").map(|e| e.host().to_string()).collect(),
                 middlewares: middlewares(s, relay),
                 pin: pin(s),
@@ -77,7 +84,11 @@ fn each_limit_of_the_ssh_relay_is_the_contract_constant() {
     for (name, want) in ssh::LIMITS.named() {
         let fact = name.replace('_', "-");
         let got = s.int(&fact).unwrap_or_else(|| panic!("ajam-relay has no fact {fact}"));
-        assert_eq!(u64::try_from(got).ok(), Some(want), "ajam-relay {fact} against pod_relay_core::contract::ssh::LIMITS");
+        assert_eq!(
+            u64::try_from(got).ok(),
+            Some(want),
+            "ajam-relay {fact} against pod_relay_core::contract::ssh::LIMITS"
+        );
     }
     let contract = s.endpoint("contract").expect("the endpoint contract");
     assert_eq!(contract.path(), Some(ssh::path::LLMS_FULL));

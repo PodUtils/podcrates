@@ -68,9 +68,10 @@ pub fn contract(relay: Relay) -> Value {
 
 impl Deployment {
     pub fn json(&self) -> Value {
-        let pin = self.pin.as_ref().map(|p| {
-            json!({"version": p.version, "spec_sha256": p.spec_sha256, "spec_bytes": p.spec_bytes})
-        });
+        let pin = self
+            .pin
+            .as_ref()
+            .map(|p| json!({"version": p.version, "spec_sha256": p.spec_sha256, "spec_bytes": p.spec_bytes}));
         json!({
             "service": self.service,
             "origin": self.origin,
