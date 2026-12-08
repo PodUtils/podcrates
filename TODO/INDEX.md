@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1421 entries: 246 open, 36 partial, 8 blocked, 1131 done.**
+**1421 entries: 245 open, 36 partial, 8 blocked, 1132 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 18 | 13 | 0 | 312 | 343 |
-| P2 | 113 | 11 | 5 | 598 | 727 |
+| P2 | 112 | 11 | 5 | 599 | 727 |
 | P3 | 115 | 12 | 3 | 219 | 349 |
-| **All** | 246 | 36 | 8 | 1131 | 1421 |
+| **All** | 245 | 36 | 8 | 1132 | 1421 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1444,7 +1444,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3066](podvm.md) | P3 | S | M6 | feature | open | `pod-guest`: no public parse of the QEMU version, so podvm parses `--version` itself (PodUtils/podvm#748, ask 2) |
 | [T-3067](services.md) | P2 | M | M5 | feature | open | `pod-services`: the firmware of the static QEMU is pinned as one archive, so `pod_release::tool` cannot take it by member (PodUtils/podvm#748, ask 3) |
 | [T-3068](podvm.md) | P2 | M | M6 | defect | open | `pod-hostprobe`: the census makes its device nodes under the shared `/tmp` and ignores a failed unlink, so a host where the unlink fails fills `/tmp` (PodUtils/podvm#762) |
-| [T-3069](podvm.md) | P2 | S | M6 | defect | open | `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764) |
+| [T-3069](podvm.md) | P2 | S | M6 | defect | done | `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764) |
 | [T-3070](services.md) | P2 | S | M5 | feature | open | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
 | [T-3071](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |
 | [T-3072](foundation.md) | P3 | S | M5 | docs | open | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |
