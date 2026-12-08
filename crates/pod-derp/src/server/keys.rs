@@ -114,19 +114,10 @@ pub fn read_keys(path: &Path) -> Result<Vec<Key>, String> {
     parse_keys(&text).map_err(|why| format!("{}: {why}", path.display()))
 }
 
-/// Write `bytes` to `file` whole: a new file beside it, renamed over it,
-/// so that a login never reads half a list. `tag` makes the new file's
-/// name unique (the caller's random word).
-pub fn write_whole(file: &Path, bytes: &[u8], tag: u32) -> Result<(), String> {
-    let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let new = file.with_file_name(format!(".{name}.{}-{tag:08x}.new", std::process::id()));
-    let said = |e: std::io::Error| format!("{}: {e}", file.display());
-    std::fs::write(&new, bytes).map_err(said)?;
-    if let Err(e) = std::fs::rename(&new, file) {
-        let _ = std::fs::remove_file(&new);
-        return Err(said(e));
-    }
-    Ok(())
+/// Write `bytes` to `file` whole: a new file beside it, synced and
+/// renamed over it, so that a login never reads half a list.
+pub fn write_whole(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    pod_core::files::replace(file, bytes, pod_core::files::Mode::Keep).map(drop).map_err(|e| e.to_string())
 }
 
 /// The copy's time of the last good answer, now: a 304 says it holds.

@@ -53,6 +53,12 @@ fn dir() -> PathBuf {
     dir
 }
 
+/// A file that only its owner reads, as a bearer's.
+fn secret_file(path: &std::path::Path, text: &str) {
+    let _ = std::fs::remove_file(path);
+    pod_core::files::replace(path, text.as_bytes(), pod_core::files::Mode::Private).unwrap();
+}
+
 fn nodekey(key: &Key) -> String {
     format!("nodekey:{}\n", key.hex())
 }
@@ -188,7 +194,7 @@ fn fetch_of(answers: Vec<Result<Answer, String>>) -> (Fetch, Arc<Mutex<Vec<Heade
 async fn a_feed_s_copy_admits_nobody_before_its_first_answer_and_keeps_its_keys_after_a_failure() {
     let dir = dir();
     let (file, token) = (dir.join("keys"), dir.join("bearer"));
-    std::fs::write(&token, "bearer-of-test\n").unwrap();
+    secret_file(&token, "bearer-of-test\n");
     let a = Secret::from_bytes([6; 32]);
     let derp = server(Admission::Fetched { file: file.clone(), stale: STALE });
     assert!(!derp.ready(), "fail closed until the first answer");
@@ -201,7 +207,7 @@ async fn a_feed_s_copy_admits_nobody_before_its_first_answer_and_keeps_its_keys_
     assert!(derp.ready());
     assert!(Raw::login(&derp, &a).await.is_some(), "the first answer admits its key");
     // The bearer is read again for each ask.
-    std::fs::write(&task.token, "another-bearer-of-test\n").unwrap();
+    secret_file(&task.token, "another-bearer-of-test\n");
     let failed = task.once().await;
     assert!(failed.say.unwrap().text.contains("HTTP 503"));
     assert!(Raw::login(&derp, &a).await.is_some(), "a 503 keeps the copy");

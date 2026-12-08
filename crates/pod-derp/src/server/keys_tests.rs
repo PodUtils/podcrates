@@ -88,8 +88,8 @@ fn a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace() {
 fn a_list_is_written_whole_over_the_copy_and_a_touch_makes_it_fresh() {
     let dir = dir();
     let file = dir.join("derp-keys");
-    write_whole(&file, b"old\n", 1).unwrap();
-    write_whole(&file, b"new\n", 2).unwrap();
+    write_whole(&file, b"old\n").unwrap();
+    write_whole(&file, b"new\n").unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), b"new\n");
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no new file is left");
     let old = SystemTime::now() - 10 * DAY;

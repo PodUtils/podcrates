@@ -255,10 +255,15 @@ pub fn bearer(text: &str) -> Result<Zeroizing<String>, String> {
     Ok(token)
 }
 
-/// The bearer in the file at `path`, read now.
+/// The largest file of a bearer.
+const BEARER_MOST: u64 = 4096;
+
+/// The bearer in the file at `path`, read now: a secret file, which only
+/// its owner reads.
 pub fn read_bearer(path: &Path) -> Result<Zeroizing<String>, String> {
-    let text = Zeroizing::new(std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?);
-    bearer(&text).map_err(|why| format!("{}: {why}", path.display()))
+    let bytes = Zeroizing::new(pod_core::files::read_secret(path, BEARER_MOST)?);
+    let text = std::str::from_utf8(&bytes).map_err(|_| format!("{}: not UTF-8", path.display()))?;
+    bearer(text).map_err(|why| format!("{}: {why}", path.display()))
 }
 
 #[cfg(test)]

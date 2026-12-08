@@ -10,7 +10,6 @@
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
@@ -71,9 +70,8 @@ impl FeedTask {
 
 /// Do to the copy at `file` what an answer asks.
 fn keep(file: &Path, store: Store<'_>) -> Result<(), String> {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
     match store {
-        Store::Write(bytes) => write_whole(file, bytes, NEXT.fetch_add(1, Ordering::Relaxed)),
+        Store::Write(bytes) => write_whole(file, bytes),
         Store::Touch => touch(file),
     }
 }
