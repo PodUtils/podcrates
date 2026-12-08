@@ -83,13 +83,18 @@ pub(super) fn holds_more(most: u64) -> String {
     }
 }
 
+/// The refusal of a path that is not a regular file.
+pub(super) fn not_regular(path: &Path) -> String {
+    format!("{} is not a regular file: name one (a process substitution, <(...), gives a pipe)", path.display())
+}
+
 /// The metadata of `file`, opened at `path`, when it is a regular file; the
 /// file is then made to block again for the read. Anything else is refused.
 pub(super) fn regular(path: &Path, file: &File) -> Result<Metadata, String> {
     let shown = path.display();
     let meta = file.metadata().map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
     if !meta.is_file() {
-        return Err(format!("{shown} is not a regular file: name one (a process substitution, <(...), gives a pipe)"));
+        return Err(not_regular(path));
     }
     blocking(file).map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
     Ok(meta)

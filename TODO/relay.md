@@ -3311,7 +3311,7 @@ Not measured: a relay at an IPv6 address on port 443.
 
 ## Problem
 
-`pod_core::files::safe_name` (`crates/pod-core/src/files.rs:160`) writes
+`pod_core::files::safe_name` (`crates/pod-core/src/files.rs:166`) writes
 each character other than `[a-z0-9.-]` as `_`, and `check_host` takes `_`
 in a name. Thus a name with `_` and an IPv6 address, or a name with a port,
 can give one file name: the host `__1` and the address `::1` share
@@ -16627,12 +16627,12 @@ The next `nightly.yml` run passes on both Windows jobs.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
 - `crates/pod-relay/tests/pair.rs:262` `a_pair_file_that_cannot_be_used_holds_its_path_apart`: left `"Access is denied."`, right `"it is not a regular file: name one (a process substitution, <(...), gives a pipe)"`. `pair::read_file` of a directory fails at the open on Windows, before the check of the file type.
-- `crates/pod-relay/tests/forward_plain.rs:241` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
+- `crates/pod-relay/tests/forward_plain.rs:246` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
 
 ## Premise
 
@@ -16652,6 +16652,19 @@ cargo test -p pod-relay --all-features --test pair --test forward_plain
 ```
 
 The next `nightly.yml` run passes these tests on both Windows jobs.
+
+## Done
+
+2026-12-08. Commit: the one of this entry on `w-win2`. `pod_core::files::read_private_up_to`
+checks on Windows that the path is not a directory before the open, so that a
+directory gives the text of Unix ("it is not a regular file: ...").
+`forward_plain.rs` took a dead port, freed it, and then bound the stand-in
+relay: Windows gave the freed port again, so the list had one host, and the
+run had one attempt. The test now starts the stand-in first and holds both dead
+ports together. Tests: `crates/pod-relay/tests/pair.rs::a_pair_file_that_cannot_be_used_holds_its_path_apart`
+and `crates/pod-relay/tests/forward_plain.rs::an_attempt_that_a_note_said_is_noted`
+pass on Linux. `cargo clippy -p pod-core --all-targets --target x86_64-pc-windows-gnu`
+is clean. The proof on Windows is the next `nightly.yml` run.
 
 # T-3408: `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows
 
