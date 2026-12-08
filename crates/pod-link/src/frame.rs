@@ -22,6 +22,9 @@ use std::fmt;
 /// A peer that speaks another protocol or version fails at once.
 pub const PREFACE: &[u8; 8] = b"PODLINK\x01";
 
+/// The most bytes of a bad preface that [`FrameError::Preface`] keeps.
+pub const PREFACE_SEEN: usize = 16;
+
 /// The bytes of a frame header.
 pub const HEADER: usize = 8;
 
@@ -133,8 +136,9 @@ impl Frame {
 /// A frame that breaks the rules of the protocol.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FrameError {
-    /// The first bytes are not [`PREFACE`].
-    Preface,
+    /// The first bytes are not [`PREFACE`]. It holds the bytes that came,
+    /// at most [`PREFACE_SEEN`], so that a caller can say what answered.
+    Preface(Vec<u8>),
     /// A type byte that the protocol does not have.
     UnknownKind(u8),
     /// A body longer than [`MAX_RECORD`].
@@ -154,7 +158,14 @@ pub enum FrameError {
 impl fmt::Display for FrameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            FrameError::Preface => f.write_str("the peer did not start with the preface of pod-link version 1"),
+            FrameError::Preface(seen) => {
+                f.write_str("the peer did not start with the preface of pod-link version 1")?;
+                if seen.is_empty() {
+                    return Ok(());
+                }
+                f.write_str(", it sent 0x")?;
+                seen.iter().try_for_each(|b| write!(f, "{b:02x}"))
+            }
             FrameError::UnknownKind(k) => write!(f, "a frame of the unknown type 0x{k:02x}"),
             FrameError::TooLong(n) => write!(f, "a frame body of {n} bytes, over the limit of {MAX_RECORD}"),
             FrameError::BadLength { kind, len } => write!(f, "a frame of type 0x{kind:02x} with a body of {len} bytes"),
@@ -267,7 +278,7 @@ impl Decoder {
         if self.preface {
             let n = have.len().min(PREFACE.len());
             if have[..n] != PREFACE[..n] {
-                return Err(FrameError::Preface);
+                return Err(FrameError::Preface(have[..have.len().min(PREFACE_SEEN)].to_vec()));
             }
             if n < PREFACE.len() {
                 return Ok(None);

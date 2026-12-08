@@ -16244,9 +16244,9 @@ cargo test -p pod-link --all-features --test quic refuses_a_listener_of_another_
 
 ## Approach
 
-1. `FrameError::Preface(Vec<u8>)`: the first bytes that came, at most the length of `PREFACE`. `Display` shows them as escaped ASCII (`b"HTTP/1.1"`), with no control byte.
+1. `FrameError::Preface(Vec<u8>)`: the first bytes that came, at most `PREFACE_SEEN` (16). `Display` shows them as hex (`it sent 0x48545450`), with no control byte.
 2. Change each match in the workspace.
-3. Tests: a decoder fed `HTTP/1.1 400` gives the bytes; a short input gives the bytes that came.
+3. Tests: a decoder fed `HTTP/1.1 400 Bad Request` gives the first 16 bytes; a short input gives the bytes that came.
 
 ## Prove
 

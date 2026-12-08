@@ -105,10 +105,19 @@ fn a_wrong_preface_fails_at_its_first_byte() {
     decoder.push(b"PODLINK");
     assert_eq!(decoder.next(), Ok(None));
     decoder.push(b"\x02");
-    assert_eq!(decoder.next(), Err(FrameError::Preface));
+    assert_eq!(decoder.next(), Err(FrameError::Preface(b"PODLINK\x02".to_vec())));
     let mut http = Decoder::with_preface();
     http.push(b"G");
-    assert_eq!(http.next(), Err(FrameError::Preface));
+    assert_eq!(http.next(), Err(FrameError::Preface(b"G".to_vec())));
+}
+
+#[test]
+fn a_wrong_preface_keeps_the_first_bytes_of_the_peer() {
+    let mut http = Decoder::with_preface();
+    http.push(b"HTTP/1.1 400 Bad Request\r\n");
+    let e = http.next().unwrap_err();
+    assert_eq!(e, FrameError::Preface(b"HTTP/1.1 400 Bad".to_vec()), "at most 16 bytes");
+    assert!(e.to_string().ends_with(", it sent 0x485454502f312e312034303020426164"), "{e}");
 }
 
 #[test]
