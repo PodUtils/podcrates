@@ -24,7 +24,7 @@ pub mod request;
 
 use std::net::IpAddr;
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use pod_core::{Event, Events};
 use pod_proxy::http::request::refusal;
@@ -37,6 +37,9 @@ use pod_relay_core::ssh::usage::Usage;
 use pod_relay_core::token::{self, Scope, Secret};
 
 pub use ipv6::Ipv6Out;
+/// Milliseconds since the epoch: the clock of the tokens, as the iroh road
+/// reads it.
+pub use pod_iroh::serve::now_ms;
 
 /// The kind of each line of the road.
 pub const EVENT: &str = "relay.ssh";
@@ -182,9 +185,4 @@ impl Ssh {
     pub fn client(from: Option<IpAddr>) -> Of {
         Of::client(from)
     }
-}
-
-/// Milliseconds since the epoch: the clock of the tokens.
-pub fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }

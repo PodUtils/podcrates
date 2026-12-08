@@ -2,20 +2,23 @@
 
 The daemon of a middleware of the relays of PodUtils (the ruling
 "Relays", GitHub #312; calls C1681, C1685 and C1755 to C1758). One
-process serves the DERP relay and the iroh relay of a host, for each DNS
-name of the host, and the binary `podrelay` runs it.
+process serves the DERP relay, the iroh relay and the forward road of the
+ssh relay of a host, for each DNS name of the host, and the binary
+`podrelay` runs it.
 
 The roads are in the crates of their clients: the DERP road is
 `pod-derp`'s feature `server`, the iroh road and its QUIC address
 discovery are `pod-iroh`'s feature `server`, STUN is `pod-turn`'s feature
 `stun-serve`. This crate holds the listeners, the routes, `/health`, the
-budget and the binary. The road of the ssh contract comes with T-036.
+budget, the binary and the forward road of the ssh contract (`ssh`, over
+the pure state of `pod_relay_core::ssh`; calls C1787 to C1790). The other
+roads of the ssh contract come with T-3368 and T-3369.
 
 ## The ports
 
 | Port | What |
 | --- | --- |
-| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/health`. A path of the ssh contract and the documents of the relays get `501` |
+| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/health`. Another path of the ssh contract and the documents of the relays get `501` |
 | 80/tcp | `/generate_204` (DERP's `CanPort80`), and `308` to HTTPS for each other path |
 | 3478/udp | STUN, with a rate bound of each source |
 | 7842/udp | the QUIC address discovery of iroh, with the same bound |
@@ -92,7 +95,9 @@ cli -- --ignored write_the_generated_files`).
 
 ## Later work
 
-* The road of the ssh contract, the resume buffers and their bound: T-036.
+* The egress through the host's proxy, the resumable layer, the cleartext
+  road, the HTTP road and the documents of the ssh contract: T-3368. Its
+  reverse road: T-3369.
 * `podrelay conform`: T-3110. `podrelay mint` and `podrelay docs`: T-3345.
 * HTTP/2 on port 443: T-3346.
 * A cap for each source address, and the close `1012` of each WebSocket at
@@ -104,10 +109,19 @@ cli -- --ignored write_the_generated_files`).
 * `tests/daemon.rs`: the daemon on the loopback with one certificate of
   two names. A DERP client of `pod-derp` and two iroh clients of
   iroh-relay's own code (each with a token) pass through the one listener;
-  `/health` names each road; each name serves each road; a path of the
-  ssh contract gets `501`; STUN answers; the cap closes the connection
+  `/health` names each road; each name serves each road; the forward road
+  mints a token and carries a target; a path of the reverse road gets
+  `501`; STUN answers; the cap closes the connection
   past it; over the ceiling a session gets `1013` and `/health` says
   `ok: false`.
+* `tests/ssh_forward.rs` and `tests/ssh_mint.rs` (podssh's
+  `relay_serve_contract.rs`, `relay_serve_routes.rs`,
+  `relay_serve_limits.rs`, `relay_serve_ipv6.rs`): the forward road on raw
+  clients of the contract over plain TCP (`tests/ssh_harness/`): the bad
+  target `400` before any resolver, the ranges, the idle cut, the byte
+  cap, the half-close, `1009` of a large frame, the `502` of an IPv6
+  target with no route, the mint of each scope and of one session, the
+  three forms of a token, the order before the `426`, the brake.
 * The unit tests of the routes, `/health`, the budget, port 80 and the
   unit; the binary's checks of its manual and of `print-unit`.
 
@@ -115,4 +129,6 @@ cli -- --ignored write_the_generated_files`).
 
 New code over the roads of `pod-derp`, `pod-iroh` and `pod-turn`. The
 ports and the budgets are the operator's spec of GitHub #312; `TCP_NODELAY`
-on each accepted socket is PodUtils/podssh@b5355506.
+on each accepted socket is PodUtils/podssh@b5355506. The forward road
+(`src/ssh.rs`, `src/ssh/`) and its tests come from podssh's
+`crates/podssh-relay/src/serve/` at `3d268a64`; `SOURCES` names each file.

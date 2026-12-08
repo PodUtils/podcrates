@@ -6168,7 +6168,7 @@ the list goes to T-3368 and T-3369 (call C1774).
 **Milestone:** M4
 **Priority:** P1
 **Effort:** L
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -6209,6 +6209,40 @@ cargo test -p pod-relay-serve --all-features
 ## Start condition
 
 T-3365 is done.
+
+## Correction
+
+2026-12-08, the first part (commits on the branch `w-ssh3`; calls C1787 to
+C1790). Done, from podssh at `3d268a64`: the router of the ssh paths
+(`ssh::request`: the path form of a token, `?token=` and the header first,
+the brake's strike of a missing or wrong token and its count of the mints,
+the `429` with `Retry-After`), `/connect/` (`ssh::forward`, `ssh::pump`:
+the token, the target and its policy before the `426`, the bad target by
+its form `400` before any resolver, `?family=6` of an IPv4 address with no
+IPv6 route `502`, `?dial=lazy`, `?precheck`, the limits, the half-close,
+`1009 frame larger than 262144 bytes`, `1003` of a text frame, the usage
+meter), the policy with the host's resolver and its IPv6 route
+(`ssh::dial`, `ssh::ipv6`: the table of `/proc/net/ipv6_route` held 30 s,
+a dial that met no route held 60 s), `TCP_NODELAY` and the bound of unsent
+bytes on each dialed target, the mint (`ssh::mint`: `ephm1` of the scope of
+the name, `once1` with `?once=1`, `405` of another method, `413` past 4096
+bytes, `503` where nobody mints), the absolute form, and `podrelay serve
+--forward-secret`, `--no-mint`, `--allow-private`, `--route`. `/health`
+says `roads.forward: true`.
+
+Left in this entry: the egress through the host's proxy (`egress.rs`), the
+resumable layer (`layer.rs`), the cleartext road (`cleartext.rs`,
+`listener.rs`), the HTTP road (`http_road/`), HTTP/2 with the extended
+CONNECT (`http2/`; T-3346), the documents (`docs.rs`, `/relays.json`,
+`/trace`, `/llms.txt`, `/llms-full.txt`), the probes (`probe.rs`), the
+cover and its control socket (`cover.rs`, `control.rs`), the quick tunnel
+(`behind.rs`), the published names (`published.rs`), the mint for keys
+(`keys.rs`, `keys/list.rs`) and the PROXY header on a socket; and podssh's
+tests of these roads (`relay_serve_h2.rs`, `relay_serve_cleartext.rs`,
+`relay_serve_once.rs`, `relay_serve_usage.rs`,
+`relay_serve_backpressure.rs`, `relay_serve_rate.rs`, `http_road*.rs`,
+and the parts of `relay_serve_contract.rs` and `relay_serve_ipv6.rs` that
+go through a proxy or read `/trace` and `/relays.json`).
 
 # T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
 
