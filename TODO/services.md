@@ -826,3 +826,41 @@ The DoT endpoints of `cloudflare-dns` (`dot-1`, `dot-2`, `dot-v6-1`, `dot-v6-2`)
 ```sh
 cargo test -p pod-services-watch --all-features
 ```
+
+# T-2987: `services.yml` 47811268483: `podos-kernels` at the release podos-20261205-1ba8863, three Syncthing relays leave the set
+
+**Source:** the scheduled run 47811268483 of `services.yml` (2026-12-07): `MOVED podos-kernels github-release` and three `MOVED syncthing-relay http-json` lines. A local watch on 2026-12-08 gave one more `MOVED` line for the relay UNZFMB6.
+The hand-off line (draft): to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261205-1ba8863` (commit `1ba88630e615f4457f312420e313d907a2c28544`, distros base `base-e5b9347a6755bd9a`): the SHA-256 and the length of `unkernel.wasm`, `distros.json`, each TCG, PVM and UML kernel and each `TARGET-artifact.json` change; `alpine.erofs` and `debian.erofs` stay. The facts `tcg-linux` (7.3.7), `pvm-guest-linux` (7.3.6), `uml-linux-release` and `abi` (5) stay. `podos-qemu`, `podos-qemu-user`, `podos-qemu-pcid` and `podos-qemu-system` stay at `podos-20261204-30d303b`." To podssh (PodUtils/podssh@T-571): "`syncthing-relay` has 56 relays: 53SMKMZ, EB4PHUB (port 8443 now), WMYMARB (new address) and UNZFMB6 left the set."
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+- `podos-kernels` pins `podos-20261204-30d303b`; the newest tag `podos-*` is `podos-20261205-1ba8863`.
+- `syncthing-relay`: the device 53SMKMZ is not in `/relays`; EB4PHUB gives port 8443 where the file has 443; WMYMARB gives the host 187.170.11.139 where the file has 187.142.242.141; UNZFMB6 is not in `/relays` at a later read.
+
+## Premise
+
+- Read: the log of the run; `SHA256SUMS` of both releases and `RELEASE-NOTES.md` of the new one (https://github.com/PodUtils/podos/releases/download/TAG/FILE); each `TARGET-artifact.json` and `distros.json` of the new release (each has the SHA-256 of its line in `SHA256SUMS`); `unkernel.wasm` (downloaded: its SHA-256 and its 12731661 bytes agree with `SHA256SUMS`); the tag commit by `git ls-remote`; `https://relays.syncthing.net/endpoint/full` (981 relays); T-930, T-1093, T-1223 and the calls C104, C901 and C1075 of the file.
+- Not read: the release API of GitHub (the proxy of the session refuses it), so no digest of the API; the other kernel files are not downloaded (the lengths come from the `files` of each manifest, and the SHA-256 of each from `SHA256SUMS`, which the manifests repeat).
+
+## Approach
+
+- `podos-kernels`: move each endpoint, fact and note to the new tag; set the commit, `distros-base`, and the SHA-256 and the length of each file that changed (`alpine.erofs` and `debian.erofs` did not change); set `read` to 2026-12-08. The test `crates/pod-services/tests/podos.rs` gets its own constant for the release of the kernels, as the QEMU services stay at the old tag.
+- `syncthing-relay`: a relay that is gone, that has another port, or that runs at a new address leaves the set (C104, C901, T-1093). Remove the endpoint and the fact of each of the four relays; the count in the README goes from 60 to 56.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+cargo run -q -p pod-services-watch -- --service syncthing-relay --service podos-kernels
+```
+
+`crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.
+
+## Done
+
+2026-12-08, the commit of this entry. `podos-kernels` is at `podos-20261205-1ba8863` (commit `1ba88630e615`); the pins of 20 files change. Four relays leave `syncthing-relay` (56 remain). `cargo test -p pod-services --all-features` passes. The local `pod-services-watch` run for `syncthing-relay` was read before the last removal (one `MOVED`: UNZFMB6, now removed). The test: `crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.

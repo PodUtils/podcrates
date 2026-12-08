@@ -117,18 +117,6 @@ value = "4J4VXVG-PTLCZXQ-V4ANH7Q-XXRCHL6-7QTZNEW-YTRKL6K-YAA6H5P-3S5JKAZ"
 source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "the id of the URL of the relay at 45.137.201.95" }
 
 [[endpoint]]
-name = "relay-53smkmz"
-scheme = "tls"
-host = "185.126.255.48"
-port = 443
-source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "relay://185.126.255.48:443 of the device 53SMKMZ: up 3 days at the same address after a restart (call C1075), per-session-rate 0, global-rate 15000000 (bytes/s), location UA" }
-
-[[fact]]
-name = "device-id-relay-53smkmz"
-value = "53SMKMZ-MPLDN3S-PMENM5J-TO65HKE-VPQWLKF-AWLL7SE-P5MEIJD-XGA5AAT"
-source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "the id of the URL of the relay at 185.126.255.48" }
-
-[[endpoint]]
 name = "relay-5pbkxmv"
 scheme = "tls"
 host = "129.13.64.142"
@@ -247,18 +235,6 @@ source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03
 name = "device-id-relay-duni3ai"
 value = "DUNI3AI-J7IG46W-TIBHN4D-4GPRO47-TO5QOAQ-KWTQT4R-I65BKI3-JUMYHQT"
 source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "the id of the URL of the relay at 94.228.253.13" }
-
-[[endpoint]]
-name = "relay-eb4phub"
-scheme = "tls"
-host = "77.90.2.109"
-port = 443
-source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "relay://77.90.2.109:443 of the device EB4PHUB: up 8 days, no rate limit, location DE" }
-
-[[fact]]
-name = "device-id-relay-eb4phub"
-value = "EB4PHUB-2XMRXQ3-IHKRER4-X4OWQQM-T523CIL-T56FEIO-I6GJFVQ-MSFR3QX"
-source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "the id of the URL of the relay at 77.90.2.109" }
 
 [[endpoint]]
 name = "relay-fdgb7ij"
@@ -537,18 +513,6 @@ value = "U5SDUDX-GAA5ECV-R4K5MCY-PZKLAY3-LYISWQM-SQCZW23-H5DIFCH-MGRZHAT"
 source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "the id of the URL of the relay at 51.83.156.161" }
 
 [[endpoint]]
-name = "relay-unzfmb6"
-scheme = "tls"
-host = "176.120.179.209"
-port = 443
-source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "relay://176.120.179.209:443 of the device UNZFMB6: up 27 days, per-session-rate 0, global-rate 3750000 (bytes/s), location RU" }
-
-[[fact]]
-name = "device-id-relay-unzfmb6"
-value = "UNZFMB6-XXBIHST-LKH6EG3-MYLVXDF-F4PY3XU-MTOSEBC-GJBGTE4-HOSAWQG"
-source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "the id of the URL of the relay at 176.120.179.209" }
-
-[[endpoint]]
 name = "relay-uufzsvu"
 scheme = "tls"
 host = "31.70.111.17"
@@ -631,18 +595,6 @@ source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03
 name = "device-id-relay-wk6chrx"
 value = "WK6CHRX-K2IJ3SD-TAE76QR-4PZKF5O-GAPV3UE-3WOOXNF-TRYUKF4-XNIPBQM"
 source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "the id of the URL of the relay at 95.128.168.119" }
-
-[[endpoint]]
-name = "relay-wmymarb"
-scheme = "tls"
-host = "187.142.242.141"
-port = 443
-source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "relay://187.142.242.141:443 of the device WMYMARB: up 70 days, no rate limit, location MX" }
-
-[[fact]]
-name = "device-id-relay-wmymarb"
-value = "WMYMARB-ZPYORNN-AIIH6ZO-KCXO3AR-HECRLY7-7SKSSNI-XOKLXYH-CNOXOA6"
-source = { url = "https://relays.syncthing.net/endpoint/full", read = 2026-12-03, note = "the id of the URL of the relay at 187.142.242.141" }
 
 [[endpoint]]
 name = "relay-wpwnwtu"
