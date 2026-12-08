@@ -12,7 +12,7 @@ use tokio::sync::oneshot;
 
 use pod_relay_core::ssh::pairs::Role;
 
-use super::super::link::NodeLink;
+use super::super::link::{NodeLink, Pairs};
 use super::*;
 use pod_relay::reverse::control::{self, NodeInbound};
 
