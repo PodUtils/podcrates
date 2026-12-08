@@ -67,12 +67,17 @@ pub const LINES: &[Line] = &[
 /// (`AF_NETLINK`: the kernel gives the addresses of the host by netlink).
 const FAMILIES: &[&str] = &["AF_NETLINK", "AF_PACKET", "AF_VSOCK"];
 
+/// The capabilities that a program may keep, each with its reason
+/// (`CAP_NET_BIND_SERVICE`: a server of port 443 that runs as no root).
+const CAPABILITIES: &[&str] = &["CAP_NET_BIND_SERVICE"];
+
 /// The hardening of one unit: the lines that are relaxed, the address
 /// families added, and the paths that the lines must let through.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hardening {
     relaxed: BTreeMap<&'static str, String>,
     families: Vec<(&'static str, String)>,
+    capabilities: Vec<(&'static str, String)>,
     /// `ReadWritePaths=`: written where `ProtectSystem=strict` makes the tree
     /// read-only.
     pub write: Vec<PathBuf>,
@@ -111,6 +116,19 @@ impl Hardening {
         };
         if !self.families.iter().any(|(f, _)| f == known) {
             self.families.push((known, why.to_string()));
+        }
+        Ok(self)
+    }
+
+    /// Keep the capability `capability` (`CAP_NET_BIND_SERVICE`), with the
+    /// reason that the unit says: `CapabilityBoundingSet=` and
+    /// `AmbientCapabilities=` of a unit of the system name it, and no other.
+    pub fn capability(&mut self, capability: &str, why: &str) -> Result<&mut Hardening, pod_core::Failure> {
+        let Some(known) = CAPABILITIES.iter().find(|c| **c == capability) else {
+            return Err(crate::model::usage(format!("{capability}: give one of {}", CAPABILITIES.join(", "))));
+        };
+        if !self.capabilities.iter().any(|(c, _)| c == known) {
+            self.capabilities.push((known, why.to_string()));
         }
         Ok(self)
     }
@@ -169,6 +187,15 @@ impl Hardening {
         }
         for line in LINES.iter().filter(|l| system || l.need == Need::Seccomp) {
             let mut text = format!("{}={}", line.key, line.value);
+            if matches!(line.key, "CapabilityBoundingSet" | "AmbientCapabilities") {
+                for (capability, why) in &self.capabilities {
+                    if line.key == "CapabilityBoundingSet" {
+                        out.push(format!("# {capability}: {why}."));
+                    }
+                    text.push_str(if text.ends_with('=') { "" } else { " " });
+                    text.push_str(capability);
+                }
+            }
             if line.key == "RestrictAddressFamilies" {
                 for (family, why) in &self.families {
                     out.push(format!("# {family}: {why}."));
@@ -194,5 +221,31 @@ impl Hardening {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A kept capability is named in both lines of a unit of the system,
+    /// with its reason; a capability that is not in the list is refused.
+    #[test]
+    fn a_kept_capability_is_in_the_bounding_set_and_the_ambient_set() {
+        let mut hardening = Hardening::default();
+        hardening.capability("CAP_NET_BIND_SERVICE", "the server binds port 443").unwrap();
+        hardening.capability("CAP_NET_BIND_SERVICE", "twice").unwrap();
+        let lines = hardening.lines(true, None);
+        for want in [
+            "# CAP_NET_BIND_SERVICE: the server binds port 443.",
+            "CapabilityBoundingSet=CAP_NET_BIND_SERVICE",
+            "AmbientCapabilities=CAP_NET_BIND_SERVICE",
+        ] {
+            assert!(lines.iter().any(|l| l == want), "{want}: {lines:?}");
+        }
+        assert!(crate::systemd::audit(&lines.join("\n"), true).is_empty());
+        assert!(hardening.capability("CAP_SYS_ADMIN", "no").is_err());
+        let plain = Hardening::default().lines(true, None);
+        assert!(plain.iter().any(|l| l == "CapabilityBoundingSet="), "{plain:?}");
     }
 }

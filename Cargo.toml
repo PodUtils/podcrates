@@ -76,6 +76,7 @@ pod-qga = { path = "crates/pod-qga", version = "0.90.0" }
 pod-quic = { path = "crates/pod-quic", version = "0.90.0" }
 pod-relay = { path = "crates/pod-relay", version = "0.90.0" }
 pod-relay-core = { path = "crates/pod-relay-core", version = "0.90.0" }
+pod-relay-serve = { path = "crates/pod-relay-serve", version = "0.90.0" }
 pod-release = { path = "crates/pod-release", version = "0.90.0" }
 pod-rootfs = { path = "crates/pod-rootfs", version = "0.90.0" }
 pod-services = { path = "crates/pod-services", version = "0.90.0" }

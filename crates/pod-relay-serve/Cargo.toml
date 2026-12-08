@@ -1,0 +1,64 @@
+[package]
+name = "pod-relay-serve"
+description = "The daemon of a middleware of the relays of PodUtils: one TLS listener for several names that routes by path to the DERP road and the iroh road and answers /health with its roads, the plain listener of port 80, STUN and QUIC address discovery on the caller's UDP sockets, a cap of connections and a memory ceiling; and the binary podrelay with serve and print-unit."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# The binary `podrelay`: the daemon of a middleware. It needs the feature
+# `cli`, so that a consumer of the library links no clap.
+[[bin]]
+name = "podrelay"
+path = "src/bin/podrelay.rs"
+required-features = ["cli"]
+
+[features]
+# The binary `podrelay`: clap, and its help and manual from pod-manual.
+cli = ["dep:clap", "dep:pod-manual", "pod-manual/clap"]
+
+[dependencies]
+# The events, the entropy of the DERP key, the secret files, the head of a
+# request and the refusal.
+pod-core = { workspace = true, features = ["async"] }
+# The acceptor of TLS with the pair of each server name; the ring provider,
+# which QUIC address discovery needs as iroh-relay does.
+pod-tls = { workspace = true, features = ["ring"] }
+# The head of each request; the HTTPS client of the feed of DERP keys and of
+# ACME.
+pod-proxy = { workspace = true }
+# The upgrade and the close of a WebSocket that the memory ceiling refuses.
+pod-ws = { workspace = true }
+# The roads: DERP, iroh with QUIC address discovery, STUN.
+pod-derp = { workspace = true, features = ["server"] }
+pod-iroh = { workspace = true, features = ["server"] }
+pod-turn = { workspace = true, features = ["stun-serve"] }
+# The paths, the versions and the road names of `/health`; the tokens.
+pod-relay-core = { workspace = true }
+# One certificate of several names from an ACME CA, renewed.
+pod-acme = { workspace = true }
+# The unit of systemd of `podrelay print-unit`.
+pod-unit = { workspace = true }
+tokio = { workspace = true, features = ["net", "io-util", "time", "rt", "macros", "sync"] }
+tokio-rustls = { workspace = true }
+rustls = { workspace = true }
+serde_json = { workspace = true }
+clap = { workspace = true, optional = true }
+pod-manual = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["net", "io-util", "time", "rt", "rt-multi-thread", "macros", "sync"] }
+# The client side of the TLS of the tests.
+tokio-rustls = { workspace = true }
+rustls = { workspace = true, features = ["ring"] }
+# The self-signed certificate of two names of the daemon on the loopback.
+rcgen = { version = "0.14" }
+# The DERP client of the tests: this workspace's own.
+pod-derp = { workspace = true }
+# The iroh client of the tests: iroh-relay's own (n0's code), as the tests
+# of pod-iroh's server road take it; the versions that pod-iroh builds.
+iroh = { version = ">=1.6.0, <1.7", default-features = false, features = ["tls-ring"] }
+iroh-relay = { version = "1.6.0", default-features = false }
+iroh-dns = { version = ">=1.6.0, <1.7", default-features = false }
+n0-future = "0.3"

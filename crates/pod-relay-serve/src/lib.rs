@@ -1,0 +1,149 @@
+//! The daemon of a middleware of the relays (the ruling "Relays", GitHub
+//! #312): one process serves the DERP relay and the iroh relay of one host
+//! for each of its names.
+//!
+//! * [`Daemon::serve_tls`]: the TLS listener of port 443, with the pair of
+//!   each server name (`pod_tls::server::Served`). It reads the head of
+//!   each request and routes it by its path ([`route`]): the DERP road
+//!   (`/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`), the
+//!   iroh road (`/relay`, `/ping`) and `/health` ([`health`]). A path of
+//!   the ssh contract gets `501` until the road of the ssh contract is in
+//!   this crate (T-036).
+//! * [`Daemon::serve_plain`]: the plain listener of port 80:
+//!   `/generate_204`, and a redirect to HTTPS for each other path.
+//! * [`udp`]: STUN (port 3478) and QUIC address discovery (port 7842) on
+//!   the sockets that the caller binds.
+//! * [`budget`]: a cap of the open connections, and a memory ceiling that
+//!   refuses each new session while the process is over it.
+//!
+//! The caller binds each socket, gives the pair of each name, the secrets
+//! and the lines' sink. The crate reads no variable of the environment and
+//! prints nothing. The binary `podrelay` (feature `cli`) reads its flags
+//! and its secret files, and writes the unit of systemd ([`unit`]).
+
+pub mod budget;
+mod conn;
+pub mod health;
+pub mod plain;
+pub mod route;
+pub mod udp;
+pub mod unit;
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use pod_core::{Event, Events};
+use pod_derp::server::{DerpServer, Feed};
+use pod_iroh::serve::Relay;
+use tokio::net::TcpListener;
+use tokio_rustls::TlsAcceptor;
+
+pub use budget::{Budget, Limits};
+
+/// The bound of a TLS handshake, from the accept.
+pub const HANDSHAKE: Duration = Duration::from_secs(10);
+/// The bound of the head of a request, from the end of the handshake.
+pub const HEAD: Duration = Duration::from_secs(10);
+
+/// The kinds of the events of the daemon.
+pub mod event {
+    /// A connection that the cap refused, said once for each run of
+    /// refusals.
+    pub const CAP: &str = "relay.cap";
+    /// A session that the memory ceiling refused.
+    pub const MEMORY: &str = "relay.memory";
+    /// A listener that failed to accept.
+    pub const ACCEPT: &str = "relay.accept";
+    /// A request of the iroh road that failed after its upgrade.
+    pub const IROH: &str = "relay.iroh";
+}
+
+/// The roads that the daemon serves. A road that is `None` is off: its
+/// paths get `404`, and `/health` says it is false.
+#[derive(Default, Clone)]
+pub struct Roads {
+    /// The DERP road.
+    pub derp: Option<Arc<DerpServer>>,
+    /// The feed of the DERP keys, shared with its task: `/health` names its
+    /// state (`derp_list`).
+    pub derp_feed: Option<(Arc<Mutex<Feed>>, std::path::PathBuf)>,
+    /// The iroh road.
+    pub iroh: Option<Relay>,
+}
+
+/// The daemon: its roads, its budget, its TLS and its lines.
+pub struct Daemon {
+    roads: Roads,
+    budget: Arc<Budget>,
+    acceptor: TlsAcceptor,
+    events: Arc<dyn Events>,
+}
+
+impl Daemon {
+    /// A daemon of `roads` under `budget`, whose TLS is `acceptor`, which
+    /// says its lines to `events`.
+    pub fn new(roads: Roads, budget: Arc<Budget>, acceptor: TlsAcceptor, events: Arc<dyn Events>) -> Arc<Daemon> {
+        Arc::new(Daemon { roads, budget, acceptor, events })
+    }
+
+    pub fn roads(&self) -> &Roads {
+        &self.roads
+    }
+
+    pub fn budget(&self) -> &Arc<Budget> {
+        &self.budget
+    }
+
+    /// The document of `/health` now.
+    pub fn health(&self) -> serde_json::Value {
+        health::document(&self.roads, &self.budget)
+    }
+
+    /// Accept on `listener` until the future is dropped: TLS, then one
+    /// request on each connection. A connection past the cap is closed at
+    /// once, before its TLS.
+    pub async fn serve_tls(self: Arc<Self>, listener: TcpListener) {
+        loop {
+            let Some(tcp) = self.accept(&listener).await else { continue };
+            let Some(ticket) = self.admit() else { continue };
+            let daemon = self.clone();
+            tokio::spawn(async move { conn::tls(daemon, tcp, ticket).await });
+        }
+    }
+
+    /// Accept on `listener` (port 80) until the future is dropped: one
+    /// request on each connection, under the same cap.
+    pub async fn serve_plain(self: Arc<Self>, listener: TcpListener) {
+        loop {
+            let Some(tcp) = self.accept(&listener).await else { continue };
+            let Some(ticket) = self.admit() else { continue };
+            tokio::spawn(async move { plain::serve(tcp, ticket).await });
+        }
+    }
+
+    /// The next connection with `TCP_NODELAY`: a relay forwards small
+    /// frames, which Nagle's algorithm holds for an ACK.
+    async fn accept(&self, listener: &TcpListener) -> Option<tokio::net::TcpStream> {
+        match listener.accept().await {
+            Ok((tcp, _)) => {
+                let _ = tcp.set_nodelay(true);
+                Some(tcp)
+            }
+            Err(e) => {
+                // A full table of files: a short wait lets connections end.
+                self.events.event(Event::warn(event::ACCEPT, format!("an accept failed: {e}")));
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                None
+            }
+        }
+    }
+
+    /// A ticket of the cap, or `None` (the connection drops, unanswered).
+    fn admit(&self) -> Option<budget::Ticket> {
+        let ticket = self.budget.admit();
+        if let Some(said) = self.budget.say_refusals(ticket.is_some()) {
+            self.events.event(said);
+        }
+        ticket
+    }
+}
