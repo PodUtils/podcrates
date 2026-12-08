@@ -13,11 +13,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use pod_core::Event;
-use pod_relay::Context;
+use pod_core::{Event, Events};
 use pod_relay::pair::Pair;
 use pod_relay::reverse::{self, Exit, Handler, NodeConfig, Opening, OperatorConfig, OperatorLimits, operator};
-use pod_relay::reverse::{Outcome, SessionId, Settings, Wire};
+use pod_relay::reverse::{NodeState, Outcome, SessionId, Settings, Wire};
 use pod_tls::Trust;
 use reverse_harness::{LIMIT, Role, context};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
@@ -48,16 +47,16 @@ impl Handler for Echo {
 }
 
 /// `pod-relay`'s node for `pair`, on the plain wire, until `stop`; its
-/// lines go to `ctx`'s events.
-async fn node(pair: Pair, ctx: &Context, stop: oneshot::Receiver<()>) -> Exit {
-    let trust = Trust::Default;
+/// lines go to `events`.
+async fn node(pair: Pair, events: Arc<dyn Events>, stop: oneshot::Receiver<()>) -> Exit {
+    let (trust, ctx) = (Trust::Default, context());
     let mut config = NodeConfig {
         pair,
         label: None,
         trust: &trust,
-        ctx,
+        ctx: &ctx,
         timeout: LIMIT,
-        settings: Settings::default(),
+        settings: Settings { node: Arc::new(NodeState::new(events)), ..Settings::default() },
         repair: None,
         wire: Wire::PlainLoopback,
         say: None,
@@ -130,7 +129,6 @@ async fn a_session_that_the_role_closes_at_its_byte_cap_is_named_in_the_nodes_jo
             kept.lock().unwrap().push(event.text);
         }
     });
-    let ctx = context().with_events(sink);
     let role = Role::start().await;
     let pair = role.pair();
     let (name, token) = (pair.name.clone(), pair.connect_token().to_string());
@@ -150,7 +148,7 @@ async fn a_session_that_the_role_closes_at_its_byte_cap_is_named_in_the_nodes_jo
         (before, capped)
     };
     let ((before, (outcome, got)), exit) =
-        tokio::time::timeout(4 * LIMIT, async { tokio::join!(test, node(pair, &ctx, stopped)) }).await.expect("in time");
+        tokio::time::timeout(4 * LIMIT, async { tokio::join!(test, node(pair, sink, stopped)) }).await.expect("in time");
     assert!(before.is_empty(), "a normal close says nothing: {before:?}");
     assert!(
         matches!(&outcome, Outcome::Ended { code: 1009, reason } if reason == "session byte cap"),
