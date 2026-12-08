@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1463 entries: 236 open, 38 partial, 8 blocked, 1181 done.**
+**1463 entries: 235 open, 38 partial, 8 blocked, 1182 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 15 | 15 | 0 | 326 | 356 |
-| P2 | 113 | 11 | 5 | 623 | 752 |
+| P2 | 112 | 11 | 5 | 624 | 752 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 236 | 38 | 8 | 1181 | 1463 |
+| **All** | 235 | 38 | 8 | 1182 | 1463 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1509,4 +1509,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3369](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
 | [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
-| [T-3390](transport.md) | P2 | S | M1 | defect | open | `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994) |
+| [T-3390](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994) |

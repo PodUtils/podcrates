@@ -10055,7 +10055,7 @@ cargo test -p pod-egress --all-features screen
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10089,3 +10089,13 @@ its cause; the resolve failure of the target has the same lead.
 ```sh
 cargo test -p pod-dns --all-features --test doh_json the_line
 ```
+
+## Done
+
+2026-12-08, commit `3ab841af2`. `get::dial_words` gives the words of the
+`DialError` of a failed dial of a resolver, with no lead; another failure
+keeps its chain. Test
+`crates/pod-dns/tests/doh_json.rs::the_line_of_a_failed_dial_of_each_resolver_says_each_part_once`
+(the line of the dial of the target says each part of 12 bytes or more
+once; with the old `failure.chain()` it said "opening the connection" two
+times). podnet can remove `network::Worded` after the take.
