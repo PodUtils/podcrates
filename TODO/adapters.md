@@ -3619,7 +3619,7 @@ cargo test -p pod-cloudflare --all-features parse_token
 
 ## Done
 
-2026-12-08, commit COMMIT (branch `w-cftoken`).
+2026-12-08, commit 6495a745 (branch `w-cftoken`).
 
 - `config::TokenError` (`NotBase64`, `NotJson`, `MissingField`, `SecretNotBase64`,
   `TunnelIdNotUuid`) is the cause of the `Config` failure of `parse_token`.
