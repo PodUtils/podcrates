@@ -23,6 +23,8 @@ pub mod path {
     /// The HTTP road, and the paths of its sessions that need a token.
     pub const HTTP_ROAD: &str = "/v1/http/";
     pub const HTTP_OPEN: &str = "/v1/http/open/";
+    /// The requests of an open session, by its key.
+    pub const HTTP_SESSION: &str = "/v1/http/s/";
     pub const HTTP_ONE: &str = "/v1/http/one/";
     pub const HTTP_OPEN_LAYER: &str = "/v1/http/open-layer/";
     pub const HTTP_ONE_LAYER: &str = "/v1/http/one-layer/";

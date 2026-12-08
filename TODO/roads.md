@@ -6300,14 +6300,13 @@ copy breaks the road with no failed test.
 
 - Read: `crates/pod-relay/src/http_road/mod.rs`,
   `crates/pod-relay/src/forward_layer/mod.rs`, `crates/pod-relay/Cargo.toml`
-  (no dependency on `pod-relay-core`).
+  (`pod-relay` takes `pod-relay-core` for the caps of the reverse road,
+  T-3315).
 
 ## Approach
 
-1. `pod-relay` depends on `pod-relay-core` (no tokio, a small tree) and
-   re-exports its paths; or a test of `pod-relay-serve` (T-3368) asserts
-   that both copies are equal.
-2. Prefer the dependency: one copy.
+1. `pod_relay::http_road` and `pod_relay::forward_layer` re-export the
+   paths of `pod_relay_core::ssh::routes::path`; one copy stays.
 
 ## Prove
 
