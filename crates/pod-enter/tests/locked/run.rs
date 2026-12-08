@@ -20,8 +20,7 @@ pub const DENIED: i64 = i64::MIN;
 
 /// Is this process root of the initial user namespace?
 pub fn host_root() -> bool {
-    pod_testkit::nobody::is_root()
-        && std::fs::read_to_string("/proc/self/uid_map").is_ok_and(|m| pod_hostprobe::userns::is_initial_map(&m))
+    pod_testkit::nobody::is_root() && pod_testkit::host::initial_userns()
 }
 
 /// The image, the host sides of a read-only and a writable volume, and a

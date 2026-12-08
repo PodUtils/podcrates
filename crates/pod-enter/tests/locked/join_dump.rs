@@ -47,7 +47,7 @@ fn held_join(t: &Tree, root: &RootDir, run: &Running, user: u64) -> Result<(), S
     let out = std::thread::scope(|s| {
         let joiner = s.spawn(|| {
             let held = hold_each_exec();
-            let ok = held.is_ok();
+            let ok = matches!(held, Ok(Some(_)));
             let _ = tx.send(held);
             let joined = if ok {
                 let mut err = Vec::new();
@@ -61,10 +61,16 @@ fn held_join(t: &Tree, root: &RootDir, run: &Running, user: u64) -> Result<(), S
             joined
         });
         let caught = match rx.recv() {
-            Ok(Ok(listener)) => {
+            Ok(Ok(Some(listener))) => {
                 let r = serve(listener, user, run, &done);
                 let _ = k::close(listener);
                 r
+            }
+            Ok(Ok(None)) => {
+                pod_testkit::host::skip_line(
+                    "a join is not dumpable: a seccomp filter of the host has a listener, and the kernel refuses a second one",
+                );
+                Ok(())
             }
             Ok(Err(e)) => Err(e),
             Err(_) => Err("the thread of the join ended before its filter".to_string()),
@@ -80,9 +86,11 @@ fn held_join(t: &Tree, root: &RootDir, run: &Running, user: u64) -> Result<(), S
 const RET_USER_NOTIF: u32 = 0x7fc0_0000;
 
 /// Put on this thread a filter that stops each `execve` and `execveat` for
-/// a user notification. The notification descriptor. The filter stays with
-/// this thread and the children that it forks.
-fn hold_each_exec() -> Result<i64, String> {
+/// a user notification. The notification descriptor, or `None` where a
+/// filter of the host (an Incus container) has a listener and the kernel
+/// refuses a second one. The filter stays with this thread and the children
+/// that it forks.
+fn hold_each_exec() -> Result<Option<i64>, String> {
     let filter: [SockFilter; 7] = [
         bpf_stmt(k::BPF_LD_W_ABS, k::SECCOMP_DATA_ARCH),
         bpf_jump(k::BPF_JEQ_K, k::AUDIT_ARCH_NATIVE, 0, 3),
@@ -95,8 +103,21 @@ fn hold_each_exec() -> Result<i64, String> {
     // `no_new_privs` of this thread alone: a filter of a thread with no
     // `CAP_SYS_ADMIN` needs it.
     k::set_no_new_privs().map_err(|e| format!("PR_SET_NO_NEW_PRIVS: {e:?}"))?;
-    k::seccomp_set_filter(&filter, k::SECCOMP_FILTER_FLAG_NEW_LISTENER)
-        .map_err(|e| format!("a seccomp filter with a user notification (Linux 5.5): {e:?}"))
+    match k::seccomp_set_filter(&filter, k::SECCOMP_FILTER_FLAG_NEW_LISTENER) {
+        Ok(fd) => Ok(Some(fd)),
+        Err(k::EINVAL | k::EBUSY) if has_filter() => Ok(None),
+        Err(e) => Err(format!("a seccomp filter with a user notification (Linux 5.5): {e:?}")),
+    }
+}
+
+/// Does this process have a seccomp filter of its parent (`Seccomp_filters`
+/// of `/proc/self/status` over 0)?
+fn has_filter() -> bool {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .filter_map(|l| l.strip_prefix("Seccomp_filters:"))
+        .any(|n| n.trim().parse::<u32>().is_ok_and(|n| n > 0))
 }
 
 /// `struct seccomp_notif`: the id, the task, the flags and the

@@ -26,7 +26,11 @@ const CAP_SYS_ADMIN: u32 = 21;
 /// namespace) run where this process is root, and print nothing
 /// elsewhere.
 pub fn each_path() -> i32 {
-    let here = if nobody::is_root() { "host root" } else { "the user namespace of the rung" };
+    let here = match (host_root(), nobody::is_root()) {
+        (true, _) => "host root",
+        (false, true) => "uid 0 of the user namespace of this process",
+        (false, false) => "the user namespace of the rung",
+    };
     let mut failed = run_all(here);
     let mut again = Vec::new();
     if nobody::is_root() {
