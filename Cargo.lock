@@ -7507,6 +7507,7 @@ dependencies = [
  "pod-qga",
  "pod-quic",
  "pod-relay",
+ "pod-relay-serve",
  "pod-release",
  "pod-rootfs",
  "pod-services",

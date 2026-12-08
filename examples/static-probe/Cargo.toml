@@ -20,7 +20,7 @@ pod-confine = { workspace = true }
 pod-core = { workspace = true }
 pod-cover = { workspace = true }
 # `standin` is out: it is for the tests of this crate and of a consumer, and no binary turns it on.
-pod-derp = { workspace = true }
+pod-derp = { workspace = true, features = ["server"] }
 # `standin`: the probe runs a client against the stand-in on the loopback.
 pod-devtunnel = { workspace = true, features = ["standin"] }
 pod-dns = { workspace = true, features = ["ech"] }
@@ -46,8 +46,8 @@ pod-hold = { workspace = true, features = ["syn-hold"] }
 pod-identity = { workspace = true }
 # iroh on ring, and the patched iroh-relay of vendor/. `test-relay` is out:
 # it is for the tests of this crate and of a consumer, and no binary turns
-# it on.
-pod-iroh = { workspace = true }
+# it on. `server`: the iroh road of a middleware.
+pod-iroh = { workspace = true, features = ["server"] }
 pod-incus = { workspace = true }
 # `schema` is out: it is for the tests that generate the JSON Schemas, and no binary turns it on.
 pod-job = { workspace = true }
@@ -80,6 +80,10 @@ pod-relay = { workspace = true, features = ["blocking", "code", "grant", "grant-
 # `fetch`: a fetcher over the client of pod-proxy. `schema` is out: it is for
 # the tests that generate the JSON Schema of the index, and no binary turns it on.
 pod-release = { workspace = true, features = ["fetch"] }
+# The daemon of a middleware with its roads (pod-derp `server`, pod-iroh
+# `server`, pod-turn `stun-serve`); `cli`: the parser and the manual of the
+# binary podrelay.
+pod-relay-serve = { workspace = true, features = ["cli"] }
 pod-rootfs = { workspace = true }
 pod-session = { workspace = true }
 pod-services = { workspace = true, features = ["overlay", "json"] }
@@ -88,8 +92,9 @@ pod-sidecar = { workspace = true, features = ["sidecar"] }
 pod-supervise = { workspace = true }
 pod-term = { workspace = true, features = ["transfer"] }
 pod-tls = { workspace = true, features = ["pure", "rsa", "ech", "ring"] }
-# The TURN client turns on the codec of STUN (feature `stun`).
-pod-turn = { workspace = true, features = ["turn"] }
+# The TURN client turns on the codec of STUN (feature `stun`); `stun-serve`:
+# the STUN responder of a middleware.
+pod-turn = { workspace = true, features = ["turn", "stun-serve"] }
 pod-transit = { workspace = true }
 # arti, with SQLite in C, and the two transports of a bridge.
 pod-tor = { workspace = true }
