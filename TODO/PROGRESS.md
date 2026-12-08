@@ -85,7 +85,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
-(the hand-over issues, partial), then T-036 with T-3106
+(the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370, and T-3366) with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345, T-3346,
