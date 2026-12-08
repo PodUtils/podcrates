@@ -57,7 +57,7 @@ impl Names {
     }
 
     /// The key of the set in the store, safe as a file name: the one name,
-    /// or the names joined by `+`; past [`LONGEST_KEY`] bytes, the first
+    /// or the names joined by `+`; past `LONGEST_KEY` bytes, the first
     /// name, the count of the others, and 16 hex digits of the SHA-256 of
     /// the joined names.
     pub fn key(&self) -> String {

@@ -5753,6 +5753,6 @@ sha256sum scripts/test-machine.sh
 with no need of a file of podcrates. `sh scripts/test-machine.sh --self-test`
 passes (`scripts/test-machine-test.sh`). The new SHA-256 of
 `scripts/test-machine.sh` is
-`7471b0e11e0691b02c0c0eead0326f0ead1280777b921f41d7aec11415e8ee18`
+`272c7602f83574752a0dffc987da2ea53559f44b548108276b7147d8867a1051`
 (the old one: `166e7821be86cde8e091d110527a4710eb09fea415e7c7e34a8229333ae2d607`).
 The test is `scripts/test-machine-test.sh` (`test-machine self-test: passed`).
