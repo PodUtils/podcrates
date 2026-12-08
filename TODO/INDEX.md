@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1491 entries: 246 open, 40 partial, 8 blocked, 1197 done.**
+**1491 entries: 244 open, 40 partial, 8 blocked, 1199 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 13 | 17 | 0 | 330 | 360 |
-| P2 | 125 | 11 | 5 | 633 | 774 |
+| P2 | 123 | 11 | 5 | 635 | 774 |
 | P3 | 108 | 12 | 3 | 231 | 354 |
-| **All** | 246 | 40 | 8 | 1197 | 1491 |
+| **All** | 244 | 40 | 8 | 1199 | 1491 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1526,7 +1526,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3410](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check |
 | [T-3427](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it |
 | [T-3452](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1) |
-| [T-3453](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1) |
+| [T-3453](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1) |
 | [T-3454](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2) |
 | [T-3455](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3) |
 | [T-3456](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a mapped range for a host-root caller, with the identity as the default (PodUtils/podcrates#318, asks 1, 3 and 4) |
@@ -1537,4 +1537,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3461](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5) |
 | [T-3462](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4) |
 | [T-3463](foundation.md) | P1 | S | M5 | defect | done | `cargo test -p pod-tls --lib` does not compile with the default features: four test modules call `crate::crypto::ring_classical()`, which needs the feature `ring` |
-| [T-3481](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4) |
+| [T-3481](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4) |

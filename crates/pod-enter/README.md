@@ -58,14 +58,21 @@ The entries:
   `NS_GID_MAP_STEP` 26). Only then does the entry fall back to chroot, and
   the line names both refusals (`both_refused`). The overlay root takes
   the same retry. The files of the caller show as owned by the ids inside
-  (0 by default) in the payload, each other owner as 65534. The kernel refuses a fresh proc there (the
-  PID namespace belongs to the user namespace of the host): the child
+  (0 by default) in the payload, each other owner as 65534. The kernel refuses a fresh proc there with `EPERM` (the
+  PID namespace belongs to the user namespace of the host), and a Linux
+  security module (AppArmor on Google Colab) refuses it with `EACCES`. At
+  either errno, for a rung in a user namespace and for a caller with
+  `CAP_SYS_ADMIN` (`ns_optional::calls_for_bind`), the child
   binds the host's `/proc` recursively (`NS_PROC_BIND_STEP` 28) and
   remounts the bind `nosuid`, `nodev` and `noexec`
   (`NS_PROC_REMOUNT_STEP` 29; a refused remount removes the bind). It
   binds only a proc whose `/proc/self` is the pid of the entry
   (`proc_of_this_pid_namespace`): a proc of another PID namespace gives
-  one line and no `/proc`. The banner goes out one time for each entry,
+  one line and no `/proc`. The line names the errno of the fresh proc and
+  the step after it. With a PID namespace of the plan the child binds
+  nothing, whatever the errno (`ns_optional::binds_host_proc`, a check of
+  `mount_each`); the check of the link `/proc/self` stays as a second
+  guard. The banner goes out one time for each entry,
   also over a retry or a fallback.
 * The ids of the payload inside the user namespace (`Plan::userns_ids`,
   PodUtils/podvm#447): `Some((uid, gid))` writes `<uid> <caller-uid> 1`

@@ -21951,7 +21951,7 @@ cannot reach, or a plant of the errno).
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21998,6 +21998,30 @@ cargo test -p pod-enter --all-features --test userns proc_bind
 ```
 
 The tests fail on the plant that tests `EPERM` only.
+
+## Done
+
+2026-12-08. Commits `fa4546e82` (code and tests) and `5468a8ad9` (the
+plants).
+
+- `ns_optional::calls_for_bind(e, user, caller_root)` takes `EPERM` and
+  `EACCES` for the bind of the host's `/proc`, for a rung in a user
+  namespace and for a caller with `CAP_SYS_ADMIN` (a rung with no user
+  namespace: the child mounted its tmpfs, so it holds the capability).
+  Another errno writes the line.
+- The line of a refused fresh proc carries the errno of the fresh proc
+  (the old line named `EPERM` always) and the step of the fallback after
+  it: `mounting proc on /proc failed with errno 13, then binding the host's
+  /proc on /proc failed with errno N`. The child writes it in parts, with
+  no allocation (`ns_proc_bind::bind`).
+- Tests: `ns_optional::tests::a_refused_fresh_proc_calls_for_the_bind_at_eperm_and_eacces`
+  (the table of EPERM, EACCES and ENOENT with a user namespace, a root
+  caller and neither) and
+  `ns_proc_bind::tests::the_fallback_of_this_host_is_the_bind` (the
+  lines). Plant `enter-proc-bind-eperm-only` is caught.
+- Not proved live: an `EACCES` of the kernel needs an LSM that denies the
+  proc mount; no host of the tests has one. The choice is a pure function
+  and its unit test is the proof.
 
 # T-3454: `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2)
 
@@ -22454,7 +22478,7 @@ cargo test -p pod-hostprobe --all-features isolation
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22517,3 +22541,25 @@ an `NsMount` with `pid` true and a `Fallback::Bind`, and calls `mount_each`
 with a `tmpfs` target that the stub of the mount refuses: no bind is made
 where the host cannot stub, the test of the choice stands alone. A plant
 that drops the `pid` check makes the first test fail.
+
+## Done
+
+2026-12-08. Commits `fa4546e82` (code and tests) and `5468a8ad9` (the
+plants), in one change with T-3453.
+
+- `NsMount::pid` holds `Plan::pid_namespace`. The pure function
+  `ns_optional::binds_host_proc(e, user, caller_root, pid)` is false where
+  `pid` is true and gives `calls_for_bind` otherwise; `mount_each` calls it
+  with `ns.pid`. In a PID namespace the child writes the line `..., and the
+  entry does not bind the host's /proc in a PID namespace`
+  (`ns_proc_bind::refuse_in_pid_namespace`) and binds nothing.
+  `host_proc` keeps the check of `/proc/self` as the second guard. The
+  module documents of `ns_optional.rs` and `ns_proc_bind.rs` and the
+  README say that the rule is a check of `mount_each`.
+- Test: `ns_optional::tests::a_pid_namespace_never_binds_the_host_proc`
+  (each errno, `user` and `caller_root` true and false). Plant
+  `enter-proc-bind-in-a-pid-namespace` is caught.
+- The second test of the entry (a `mount_each` call with a stubbed mount)
+  is not made: `sys::mount` cannot be stubbed, so the test of the pure
+  function stands alone, as the entry allows.
+
