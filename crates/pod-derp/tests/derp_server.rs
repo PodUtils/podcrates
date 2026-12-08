@@ -1,0 +1,224 @@
+//! The server road (`pod_derp::server`, the feature `server`) over pipes in
+//! memory: this crate's client through it over the WebSocket form, two
+//! clients of derper's raw form (`Upgrade: DERP`) with a packet, a ping and
+//! a newer login of one key, a refused key (`1008 not authorized`), a copy
+//! of a feed that admits nobody before its first answer and keeps its keys
+//! after a failure, and the three probes.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use pod_core::entropy::OsEntropy;
+use pod_core::{Class, Event, Events};
+use pod_derp::conn::Setup;
+use pod_derp::frame::{self, Decoder, Frame, NONCE};
+use pod_derp::server::feed::{Answer, STALE};
+use pod_derp::server::feed_task::{FeedTask, Fetch};
+use pod_derp::server::{Admission, DerpServer, Feed};
+use pod_derp::{Conn, Key, Names, Secret, Server};
+use pod_proxy::http::request::read_request;
+use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
+
+const LIMIT: Duration = Duration::from_secs(20);
+
+fn events() -> Arc<dyn Events> {
+    Arc::new(|event: Event| eprintln!("server: {event}"))
+}
+
+fn server(admission: Admission) -> Arc<DerpServer> {
+    let secret = Secret::random(&mut OsEntropy).unwrap();
+    DerpServer::new(secret, admission, events(), Box::new(OsEntropy))
+}
+
+/// A pipe to `derp`, which reads the request's head and serves it.
+fn connect(derp: &Arc<DerpServer>) -> DuplexStream {
+    let (ours, mut theirs) = tokio::io::duplex(1 << 20);
+    let derp = derp.clone();
+    tokio::spawn(async move {
+        let Ok((head, pending)) = read_request(&mut theirs, Vec::new()).await else { return };
+        derp.request(theirs, &head, pending).await;
+    });
+    ours
+}
+
+/// A new empty directory of this test.
+fn dir() -> PathBuf {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("pod-derp-server-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn nodekey(key: &Key) -> String {
+    format!("nodekey:{}\n", key.hex())
+}
+
+/// A client of this crate over the WebSocket form.
+async fn conn(derp: &Arc<DerpServer>, secret: Secret, serves: bool) -> Result<Conn, pod_core::Failure> {
+    let setup = Setup { secret: Arc::new(secret), serves, events: events(), names: Names::default() };
+    let server = Server::new("derp.test", 443).unwrap();
+    Conn::start(server, Box::new(connect(derp)), setup).await
+}
+
+/// A client of derper's raw form, after its handshake.
+struct Raw {
+    io: DuplexStream,
+    decoder: Decoder,
+}
+
+impl Raw {
+    /// The upgrade and the handshake of `secret`; `None` when the server
+    /// ends the connection before its info.
+    async fn login(derp: &Arc<DerpServer>, secret: &Secret) -> Option<Raw> {
+        let mut io = connect(derp);
+        io.write_all(b"GET /derp HTTP/1.1\r\nHost: derp.test\r\nUpgrade: DERP\r\nConnection: Upgrade\r\n\r\n")
+            .await
+            .unwrap();
+        let mut head = Vec::new();
+        while !head.ends_with(b"\r\n\r\n") {
+            let mut byte = [0u8; 1];
+            io.read_exact(&mut byte).await.unwrap();
+            head.push(byte[0]);
+        }
+        let head = String::from_utf8(head).unwrap();
+        assert!(head.starts_with("HTTP/1.1 101 ") && head.contains(&derp.public().hex()), "{head}");
+        let mut raw = Raw { io, decoder: Decoder::new() };
+        let Some(Frame::ServerKey { key }) = raw.frame().await else { panic!("the server's key") };
+        assert_eq!(key, derp.public().0);
+        let sealed = secret.seal(&Key(key), br#"{"version":2}"#, [5; NONCE]);
+        raw.io.write_all(&frame::client_info(&secret.public().0, &sealed)).await.unwrap();
+        let Some(Frame::ServerInfo { sealed }) = raw.frame().await else { return None };
+        assert_eq!(secret.open(&Key(key), &sealed).unwrap(), br#"{"version":2}"#);
+        Some(raw)
+    }
+
+    /// The next frame; `None` at the end of the connection.
+    async fn frame(&mut self) -> Option<Frame> {
+        let mut chunk = [0u8; 4096];
+        loop {
+            if let Some(frame) = self.decoder.decode().unwrap() {
+                return Some(frame);
+            }
+            let n = tokio::time::timeout(LIMIT, self.io.read(&mut chunk)).await.expect("within the limit").ok()?;
+            if n == 0 {
+                return None;
+            }
+            self.decoder.push(&chunk[..n]);
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_client_of_this_crate_reaches_a_node_through_the_websocket_form() {
+    let (node_secret, client_secret) = (Secret::from_bytes([1; 32]), Secret::from_bytes([2; 32]));
+    let dir = dir();
+    let file = dir.join("keys");
+    std::fs::write(&file, nodekey(&node_secret.public()) + &nodekey(&client_secret.public())).unwrap();
+    let derp = server(Admission::File(file));
+    let node_key = node_secret.public();
+    let node = conn(&derp, node_secret, true).await.expect("the node logs in");
+    let client = conn(&derp, client_secret, false).await.expect("the client logs in");
+    assert_eq!(client.server_key(), derp.public());
+    assert_eq!(derp.connected(), 2);
+    let mut link = client.open_link(node_key, &mut OsEntropy).unwrap();
+    let accepting = async { tokio::time::timeout(LIMIT, node.accept()).await.unwrap().expect("a link") };
+    let (mut far, opened) = tokio::join!(accepting, tokio::time::timeout(LIMIT, link.opened()));
+    opened.unwrap().unwrap();
+    link.write_all(b"hello over derp").await.unwrap();
+    let mut got = [0u8; 15];
+    tokio::time::timeout(LIMIT, far.read_exact(&mut got)).await.unwrap().unwrap();
+    assert_eq!(&got, b"hello over derp");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_key_that_the_list_does_not_name_is_closed_with_1008_not_authorized() {
+    let dir = dir();
+    let file = dir.join("keys");
+    std::fs::write(&file, "# nobody\n").unwrap();
+    let derp = server(Admission::File(file.clone()));
+    let refused = conn(&derp, Secret::from_bytes([3; 32]), false).await.err().expect("a refusal");
+    assert_eq!(refused.class, Class::Refused, "{refused}");
+    assert!(refused.to_string().contains("1008 not authorized"), "{refused}");
+    assert!(Raw::login(&derp, &Secret::from_bytes([3; 32])).await.is_none(), "the raw form ends with no word");
+    // A key added to the file goes in with no restart.
+    std::fs::write(&file, nodekey(&Secret::from_bytes([3; 32]).public())).unwrap();
+    assert!(Raw::login(&derp, &Secret::from_bytes([3; 32])).await.is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn two_clients_of_the_raw_form_exchange_a_packet_and_a_ping() {
+    let derp = server(Admission::Open);
+    let (a, b) = (Secret::from_bytes([4; 32]), Secret::from_bytes([5; 32]));
+    let mut ra = Raw::login(&derp, &a).await.unwrap();
+    let mut rb = Raw::login(&derp, &b).await.unwrap();
+    ra.io.write_all(&frame::send_packet(&b.public().0, b"wireguard")).await.unwrap();
+    assert_eq!(rb.frame().await, Some(Frame::RecvPacket { src: a.public().0, packet: b"wireguard".to_vec() }));
+    rb.io.write_all(&frame::ping(*b"12345678")).await.unwrap();
+    assert_eq!(rb.frame().await, Some(Frame::Pong(*b"12345678")));
+    // A newer login of A takes its key; the older connection ends.
+    let mut newer = Raw::login(&derp, &a).await.unwrap();
+    assert_eq!(ra.frame().await, None, "the older connection of the key ends");
+    rb.io.write_all(&frame::send_packet(&a.public().0, b"to the newer")).await.unwrap();
+    assert_eq!(newer.frame().await, Some(Frame::RecvPacket { src: b.public().0, packet: b"to the newer".to_vec() }));
+}
+
+/// The headers of one ask.
+type Headers = Vec<(&'static str, String)>;
+
+/// A fetch that gives the answers of `answers` in turn, then fails.
+fn fetch_of(answers: Vec<Result<Answer, String>>) -> (Fetch, Arc<Mutex<Vec<Headers>>>) {
+    let queue = Arc::new(Mutex::new(answers.into_iter()));
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    let fetch: Fetch = Arc::new(move |headers| {
+        seen.lock().unwrap().push(headers);
+        let next = queue.lock().unwrap().next().unwrap_or_else(|| Err("no more answers".into()));
+        Box::pin(async move { next })
+    });
+    (fetch, asked)
+}
+
+#[tokio::test]
+async fn a_feed_s_copy_admits_nobody_before_its_first_answer_and_keeps_its_keys_after_a_failure() {
+    let dir = dir();
+    let (file, token) = (dir.join("keys"), dir.join("bearer"));
+    std::fs::write(&token, "bearer-of-test\n").unwrap();
+    let a = Secret::from_bytes([6; 32]);
+    let derp = server(Admission::Fetched { file: file.clone(), stale: STALE });
+    assert!(!derp.ready(), "fail closed until the first answer");
+    assert!(Raw::login(&derp, &a).await.is_none());
+    let list = Answer { status: 200, reason: "OK".into(), headers: vec![], body: nodekey(&a.public()).into_bytes() };
+    let gone = Answer { status: 503, reason: "Service Unavailable".into(), ..Answer::default() };
+    let (fetch, asked) = fetch_of(vec![Ok(list), Ok(gone)]);
+    let task = FeedTask { feed: Arc::new(Mutex::new(Feed::new("https://ts.test/...", STALE))), file, token, fetch };
+    assert!(task.once().await.say.is_some());
+    assert!(derp.ready());
+    assert!(Raw::login(&derp, &a).await.is_some(), "the first answer admits its key");
+    // The bearer is read again for each ask.
+    std::fs::write(&task.token, "another-bearer-of-test\n").unwrap();
+    let failed = task.once().await;
+    assert!(failed.say.unwrap().text.contains("HTTP 503"));
+    assert!(Raw::login(&derp, &a).await.is_some(), "a 503 keeps the copy");
+    let asked = asked.lock().unwrap();
+    assert!(asked[0].contains(&("Authorization", "Bearer bearer-of-test".into())));
+    assert!(asked[1].contains(&("Authorization", "Bearer another-bearer-of-test".into())));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn the_three_probes_answer_on_the_server_road() {
+    let derp = server(Admission::Open);
+    for (path, status) in [("/derp/probe", "200"), ("/derp/latency-check", "200"), ("/generate_204", "204")] {
+        let mut io = connect(&derp);
+        io.write_all(format!("GET {path} HTTP/1.1\r\nHost: derp.test\r\n\r\n").as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        tokio::time::timeout(LIMIT, io.read_to_string(&mut answer)).await.unwrap().unwrap();
+        assert!(answer.starts_with(&format!("HTTP/1.1 {status} ")), "{path}: {answer}");
+    }
+}

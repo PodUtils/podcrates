@@ -160,8 +160,8 @@ impl Decoder {
         self.buf.extend_from_slice(bytes);
     }
 
-    /// The next whole frame; `None` until its last byte came.
-    pub fn decode(&mut self) -> Result<Option<Frame>, FrameError> {
+    /// The type and the length of the next frame, once its last byte came.
+    fn whole(&self) -> Result<Option<(u8, usize)>, FrameError> {
         let rest = &self.buf[self.at..];
         if rest.len() < HEADER {
             return Ok(None);
@@ -171,12 +171,26 @@ impl Decoder {
         if len > MAX_FRAME {
             return Err(FrameError::TooLong { kind, len });
         }
-        if rest.len() < HEADER + len {
-            return Ok(None);
-        }
-        let frame = parse(kind, &rest[HEADER..HEADER + len])?;
-        self.at += HEADER + len;
+        Ok((rest.len() >= HEADER + len).then_some((kind, len)))
+    }
+
+    /// The next whole frame; `None` until its last byte came.
+    pub fn decode(&mut self) -> Result<Option<Frame>, FrameError> {
+        let Some((kind, len)) = self.whole()? else { return Ok(None) };
+        let start = self.at + HEADER;
+        let frame = parse(kind, &self.buf[start..start + len])?;
+        self.at = start + len;
         Ok(Some(frame))
+    }
+
+    /// The next whole frame as its type and its body, unparsed: a server
+    /// reads the frames of a client, whose kinds [`Frame`] does not name.
+    pub fn decode_raw(&mut self) -> Result<Option<(u8, Vec<u8>)>, FrameError> {
+        let Some((kind, len)) = self.whole()? else { return Ok(None) };
+        let start = self.at + HEADER;
+        let body = self.buf[start..start + len].to_vec();
+        self.at = start + len;
+        Ok(Some((kind, body)))
     }
 
     /// The bytes that came and are in no frame yet.

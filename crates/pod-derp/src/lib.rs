@@ -41,6 +41,8 @@ pub mod packet;
 pub mod recv;
 pub mod rtt;
 pub mod send;
+#[cfg(feature = "server")]
+pub mod server;
 pub mod servers;
 #[cfg(feature = "standin")]
 pub mod standin;
