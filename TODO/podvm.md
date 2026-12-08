@@ -21337,3 +21337,62 @@ passes, and fails with `removed` planted empty. `cargo test -p
 pod-supervise --all-features`: 52 unit tests and 1 integration test passed. `cargo clippy -p pod-supervise
 --all-targets --all-features -- -D warnings`: clean. The README line of
 `table` names `reconcile_removed`.
+
+# T-2997: In an unprivileged Incus container, three tests of `pod-confine` and `pod-enter` fail as root in a user namespace of a range
+
+**Source:** the full check of the session on a test machine of the fleet (GitHub #316: an Incus system container, Debian 13, `uid_map` `0 1262144 65536`, each capability in `CapEff` and `CapBnd`), tree `38c6bc4`, 2026-12-08.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+On this host the check of the session passes; in the container these
+three tests fail:
+
+- `crates/pod-confine/tests/apply.rs::a_confined_root_keeps_only_the_capabilities_of_the_spec`
+  (line 444): "CAP_SYS_ADMIN alone passes the domain, and it is the one
+  kept": left `[-13, 2097152, 2097152]`, right `[0, 2097152, 2097152]`
+  (the first step gives `EACCES`).
+- `crates/pod-enter/src/caps/tests.rs::chown_alone_of_the_caps_lets_chown_and_refuses_mknod`
+  (line 118): left `Ok(4)`, right `Ok(0)`.
+- `crates/pod-enter/src/ns_user/tests.rs::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace`
+  (line 147): `nested_for(&p, Some(&join), false)` is not `None`.
+
+The host of an Incus or LXD system container is the host class of podvm's
+users (an agent box), so the cause can be a defect of the code, not only of
+the tests.
+
+## Premise
+
+- Read: the three panics in the log of the check on the machine; the
+  machine's `/proc/self/status` and `uid_map`.
+- Not measured: the cause of each. A guess, not checked: the code takes
+  uid 0 with each capability as root of the initial user namespace; here
+  root maps to a range of 65536 ids, and a write that the kernel checks
+  against the initial namespace gives `EACCES`.
+
+## Approach
+
+1. Request a test machine of the same kind (Incus container, `setup:
+   full`) and run each test alone with `RUST_BACKTRACE=1`.
+2. For each, find whether the code or the test assumes the initial user
+   namespace. Fix the code where a user of podvm on such a host gets a
+   wrong result; else make the test read the namespace (a helper of
+   `pod-testkit` that tells the initial user namespace from another) and
+   assert the result of that host class.
+3. Add the class to the matrix of the tests that need it (a job or a lab
+   that runs as root in a user namespace of a range), so CI sees it.
+
+## Prove
+
+```sh
+cargo test -p pod-confine --all-features --test apply a_confined_root_keeps_only_the_capabilities_of_the_spec
+cargo test -p pod-enter --all-features --lib caps::tests::chown_alone_of_the_caps_lets_chown_and_refuses_mknod ns_user::tests::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace
+```
+
+Run them as root in an Incus system container and on a host with no user
+namespace; each passes.
+

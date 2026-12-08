@@ -89,7 +89,7 @@ pod-supervise = { workspace = true }
 pod-term = { workspace = true, features = ["transfer"] }
 pod-tls = { workspace = true, features = ["pure", "rsa", "ech", "ring"] }
 # The TURN client turns on the codec of STUN (feature `stun`).
-pod-turn = { workspace = true, features = ["turn"] }
+pod-turn = { workspace = true, features = ["turn", "stun-serve"] }
 pod-transit = { workspace = true }
 # arti, with SQLite in C, and the two transports of a bridge.
 pod-tor = { workspace = true }
