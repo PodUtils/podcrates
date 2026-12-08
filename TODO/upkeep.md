@@ -9399,3 +9399,33 @@ Add `#![cfg(unix)]` at the head of the file, as `T-2372` gated other tests.
 ## Done
 
 2026-12-08, the commit of this entry. `held_link.rs` has `#![cfg(unix)]`. `cargo clippy -p pod-session --all-targets` and `cargo test -p pod-session --test held_link` pass on Linux; the nightly Windows jobs prove the rest.
+
+# T-2986: `pod-enter` `ns_caller::tests::the_mount_of_a_file` fails under qemu-user (statx gives one mount key)
+
+**Source:** the jobs `cross` of the nightly run (ppc64le, armv7, loongarch64, aarch64): `crates/pod-enter/src/ns_caller/tests.rs:93`, `same_mount(slash, proc)` gives `Ok(true)`, expected `Ok(false)`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+Under qemu-user, `statx(2)` gives `/` and `/proc` the same mount key, so the test sees one mount. The code of the crate is right on a kernel.
+
+## Premise
+
+- Read: `crates/pod-enter/src/ns_caller.rs` (`mount_of`), the test, the five job logs, and the skip of `T-1654` in `ns_tmpfs/tests.rs` (`pod_testkit::host::emulated`).
+- Not measured: whether the emulator gives no mount id (mask) or no device number; both give an equal key.
+
+## Approach
+
+Skip the `/` and `/proc` half with one line when `pod_testkit::host::emulated()` is true and `same_mount(slash, proc)` is `Ok(true)`. A real kernel keeps each assertion.
+
+## Prove
+
+`crates/pod-enter/src/ns_caller/tests.rs::the_mount_of_a_file`: `cargo test -p pod-enter --lib ns_caller`.
+
+## Done
+
+2026-12-08, the commit of this entry. `the_mount_of_a_file` skips the half under an emulator that gives equal keys. The test passes on the Linux host (4 tests of `ns_caller`). The nightly jobs `cross` prove the emulated case.
