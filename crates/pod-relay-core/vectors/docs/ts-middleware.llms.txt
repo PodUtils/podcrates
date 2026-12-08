@@ -1,0 +1,25 @@
+# mw-lax-1.ts.relay.ajam.dev documentation index
+
+> The Tailscale DERP relay, contract version 2026-12-08-r8. This file is made from the configuration of
+> this host and the `Host` of the request. Open only the pages that your task needs.
+
+- [Full document](https://mw-lax-1.ts.relay.ajam.dev/llms-full.txt): the usage and the protocol, as plain-text Markdown.
+- [Hosts in order](https://mw-lax-1.ts.relay.ajam.dev/relays.json): the middlewares and the Worker, each with its `wss://HOST/derp` URL.
+- [Health](https://mw-lax-1.ts.relay.ajam.dev/health): the version, the admission limits and the state of each middleware.
+
+## Entry points
+
+- WebSocket DERP clients: `wss://mw-lax-1.ts.relay.ajam.dev/derp` with the WebSocket subprotocol `derp`. Try the `hosts` of
+  `https://mw-lax-1.ts.relay.ajam.dev/relays.json` in order.
+- Stock Tailscale clients: `Upgrade: DERP` over TLS on `https://mw-lax-1.ts.relay.ajam.dev/derp`.
+- STUN: UDP `mw-lax-1.ts.relay.ajam.dev:3478`.
+- Admission: admit the key of each node before it connects, for 72 h at most, renewable:
+  `curl -sS -X POST https://tcp.ts.relay.ajam.dev/v1/admit --data "$(tailscale status --json | jq -r .Self.PublicKey)"`.
+
+This host: the middleware `mw-lax-1` (us-west, LAX), the default route.
+The program `podrelay 0.0.0` serves this host.
+
+## Middlewares (the default route)
+
+- `mw-lax-1.ts.relay.ajam.dev`: `mw-lax-1` (us-west, LAX) (this host)
+

@@ -94,6 +94,45 @@ pub fn document(deployments: &[Deployment]) -> Value {
     json!({"schema": SCHEMA, "token": super::token_json(), "relays": relays})
 }
 
+/// The facts of each deployment that a document of [`document`] holds, in
+/// the order of [`Relay::ALL`]; a relay whose deployment is `null` gives
+/// none. A Worker reads `vectors/relay-facts.json` with it.
+pub fn deployments(doc: &Value) -> Result<Vec<Deployment>, String> {
+    if doc["schema"] != SCHEMA {
+        return Err(format!("the schema is not {SCHEMA}"));
+    }
+    let mut out = Vec::new();
+    for relay in Relay::ALL {
+        let d = &doc["relays"][name(relay)]["deployment"];
+        if d.is_null() {
+            continue;
+        }
+        let text = |key: &str| d[key].as_str().map(str::to_string).ok_or(format!("{}: no text {key}", name(relay)));
+        let list = |key: &str| -> Result<Vec<String>, String> {
+            serde_json::from_value(d[key].clone()).map_err(|e| format!("{}: {key}: {e}", name(relay)))
+        };
+        let middlewares = serde_json::from_value(d["middlewares"].clone())
+            .map_err(|e| format!("{}: middlewares: {e}", name(relay)))?;
+        let pin = match &d["pin"] {
+            Value::Null => None,
+            p => Some(Pin {
+                version: p["version"].as_str().ok_or("pin: no version")?.to_string(),
+                spec_sha256: p["spec_sha256"].as_str().ok_or("pin: no spec_sha256")?.to_string(),
+                spec_bytes: p["spec_bytes"].as_u64().ok_or("pin: no spec_bytes")?,
+            }),
+        };
+        out.push(Deployment {
+            relay,
+            service: text("service")?,
+            origin: text("origin")?,
+            hosts: list("hosts")?,
+            middlewares,
+            pin,
+        });
+    }
+    Ok(out)
+}
+
 /// The text of the document: JSON with two spaces and a last new line.
 pub fn text(deployments: &[Deployment]) -> String {
     let mut out = serde_json::to_string_pretty(&document(deployments)).expect("a JSON value writes");

@@ -28,7 +28,7 @@ pub extern "C" fn probe_pod_relay_core(now_ms: u64) -> u32 {
     };
     let taken = verify(std::slice::from_ref(&secret), Scope::Forward, &token, now_ms).is_ok();
     let other = verify(std::slice::from_ref(&secret), Scope::Iroh, &token, now_ms).is_err();
-    u32::from(taken && other && middlewares(now_ms))
+    u32::from(taken && other && middlewares(now_ms) && docs())
 }
 
 /// Read a list, judge two answers of `/health`, and give the order and the
@@ -50,6 +50,39 @@ fn middlewares(now_ms: u64) -> bool {
     let map = shape::derp_map(&plan, "probe", "the probe");
     let nodes = map["Regions"]["900"]["Nodes"].as_array().map_or(0, Vec::len);
     plan.preferred.len() == 1 && plan.left_out().count() == 1 && nodes == 1
+}
+
+/// Write the documents of a middleware of the iroh relay for the `Host` of
+/// a request, as a Worker does for `/llms.txt`.
+#[cfg(feature = "pod-relay-core")]
+fn docs() -> bool {
+    use pod_relay_core::contract::facts::Deployment;
+    use pod_relay_core::docs::{self, Kind, Live};
+    use pod_relay_core::middleware::{Middleware, Relay};
+    let mw = Middleware {
+        name: "mw-a".into(),
+        host: "mw-a.iroh.example".into(),
+        region: None,
+        colo: None,
+        roads: vec!["iroh".into()],
+        ipv4: None,
+        ipv6: None,
+    };
+    let all = [Deployment {
+        relay: Relay::Iroh,
+        service: "probe".into(),
+        origin: "iroh.example".into(),
+        hosts: Vec::new(),
+        middlewares: vec![mw],
+        pin: None,
+    }];
+    let Some(site) = docs::site(&all, Some("MW-A.iroh.example:443")) else {
+        return false;
+    };
+    let files = docs::files(&site, &Live::of(Kind::Middleware, Relay::Iroh));
+    site.kind == Kind::Middleware
+        && files.index.contains("`https://mw-a.iroh.example`, then `https://iroh.example`")
+        && files.full.contains("wss://mw-a.iroh.example:443/relay")
 }
 
 /// The planted defects. Each one is for wasm32 only: a host build of the

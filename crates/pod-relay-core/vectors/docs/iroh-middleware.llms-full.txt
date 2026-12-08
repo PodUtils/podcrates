@@ -1,0 +1,82 @@
+# mw-lax-1.iroh.relay.ajam.dev: iroh relay
+
+A public relay for iroh endpoints, in two parts:
+
+- **Middlewares** (the default route): VPS hosts on their own DNS-only names. Each one serves
+  `/relay`, `/ping`, `/generate_204`, and QUIC address discovery on UDP 7842.
+- **The Cloudflare Worker** (the fallback): the same relay protocol over WebSocket at `/relay`. It has
+  no UDP, so it has no QUIC address discovery.
+
+The contract has the version **2026-12-08-r6**.
+This host: the middleware `mw-lax-1` (us-west, LAX), the default route.
+The program `podrelay 0.0.0` serves this host.
+
+## Exact addresses
+
+| What | Address |
+| --- | --- |
+| Agent documentation index | https://mw-lax-1.iroh.relay.ajam.dev/llms.txt |
+| This document | https://mw-lax-1.iroh.relay.ajam.dev/llms-full.txt |
+| Relays in order | https://mw-lax-1.iroh.relay.ajam.dev/relays.json |
+| Health, version, roads, middleware state | https://mw-lax-1.iroh.relay.ajam.dev/health |
+| Mint a token | `POST https://mw-lax-1.iroh.relay.ajam.dev/v1/mint` |
+| Relay (WebSocket) | wss://mw-lax-1.iroh.relay.ajam.dev/relay (subprotocols `iroh-relay-v3`, `iroh-relay-v2`, `iroh-relay-v1`) |
+| Latency probe | https://mw-lax-1.iroh.relay.ajam.dev/ping |
+| Captive-portal check | https://mw-lax-1.iroh.relay.ajam.dev/generate_204 (204) |
+| QUIC address discovery (UDP) | mw-lax-1.iroh.relay.ajam.dev:7842 |
+
+## Use it from iroh
+
+Give the endpoint the relay URLs in this order:
+
+1. `https://mw-lax-1.iroh.relay.ajam.dev` (middleware)
+1. `https://iroh.relay.ajam.dev` (cloudflare)
+
+Each relay URL needs a token of the scope `iroh`:
+
+- `POST https://mw-lax-1.iroh.relay.ajam.dev/v1/mint` with an empty body (or `{}`) answers `{token, expires, scope}`.
+  `expires` is the end of the token in milliseconds since the epoch. The scope is `iroh`.
+- The exact command: `curl -sS -X POST "https://mw-lax-1.iroh.relay.ajam.dev/v1/mint" -H "content-type: application/json" -d '{}'`
+- The token has the form `ephm1.<expMs>.iroh.<mac>`. It lives 72 h at most.
+- A host takes a token until its expiry, and an expiry at most 72 h 5 min ahead of the clock of the host.
+- The Worker and each middleware of this relay hold the same secret of the scope: a token from one
+  host works on each other host of the relay.
+- Send the token as: `header Authorization: Bearer <t>`, `query ?token=<t>`.
+- With no live token, a token of another scope, or an expired token, `/relay` answers **401**
+  before the upgrade. Mint a new token before `expires`.
+
+## Middlewares (the default route)
+
+- `https://mw-lax-1.iroh.relay.ajam.dev`: `mw-lax-1` (us-west, LAX) (this host)
+
+A Worker gets `https://HOST/health` of each middleware two times, back to back, from the colo that
+answers, each with a timeout of 2500 ms. The faster time is the sample, and a failure of either GET
+is a failed probe. The Worker probes the middleware again after 30 s. A healthy middleware gives
+a 200 JSON object, `ok` is not false, `paused` is not true, and the road `iroh` is not false.
+The state follows the minimum of the last 5 healthy probe times in 10 min. A middleware becomes
+**preferred** under 150 ms, and becomes **slow** again only over 200 ms. A failed probe makes it
+**down** at once and clears its samples. The order: the preferred middlewares (fastest first),
+then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
+probe from this colo yet, is not in the order.
+
+## Relays in order (`/relays.json`)
+
+| rank | URL | kind | state | probe ms |
+| --- | --- | --- | --- | --- |
+| 0 | `https://mw-lax-1.iroh.relay.ajam.dev` | middleware | - | - |
+| 1 | `https://iroh.relay.ajam.dev` | cloudflare | - | - |
+
+## Protocol
+
+- `GET /relay` with `Upgrade: websocket`. The client offers `iroh-relay-v3`, `iroh-relay-v2`, `iroh-relay-v1` in `Sec-WebSocket-Protocol`, and
+  the relay takes the newest. With none of them, the answer is **426**.
+- Handshake: the relay sends a challenge of 16 bytes; the client signs a key that it
+  derives from it with its endpoint key; the relay verifies the signature.
+- A frame has at most 65536 bytes. A larger frame, or a frame that a client must not
+  send, closes the connection of that client.
+- The relay does not decrypt the datagrams. It sends the bytes to the endpoint that they name.
+
+## Limits
+
+- The middlewares serve QUIC address discovery on UDP 7842.
+- A token has the scope `iroh` and lives 72 h at most.

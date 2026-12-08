@@ -1,0 +1,262 @@
+//! The documents of the ssh relay: the WebSocket to TCP relay.
+
+use std::fmt::Write as _;
+
+use super::text::{self, row};
+use super::{Live, Site};
+use crate::contract::Close;
+use crate::contract::ssh::{FORWARD_CLOSES, LIMITS, PROTOCOL, REVERSE_CLOSES, TOKEN, TOKEN_HEADER, VERSION};
+use crate::contract::ssh::{flow, path, reverse};
+
+/// The URL of the forward road of a host.
+fn connect(host: &str) -> String {
+    format!("wss://{host}/connect/{{host}}/{{port}}")
+}
+
+/// `/llms.txt`.
+pub(super) fn index(site: &Site<'_>, live: &Live<'_>) -> String {
+    let h = site.host.as_str();
+    let mut out = String::with_capacity(4096);
+    let _ = writeln!(out, "# {h} documentation index\n");
+    let _ = writeln!(
+        out,
+        "> The ssh relay: a WebSocket to TCP relay, contract version {VERSION}. This file is made from the\n\
+         > configuration of this host and the `Host` of the request. Open only the pages that your task needs.\n"
+    );
+    let _ = writeln!(
+        out,
+        "- [Full document](https://{h}{}): the roads, the token, the close codes and the limits, as plain-text Markdown.\n\
+         - [Hosts in order](https://{h}{}): the pool, the middlewares and the limits, as JSON.\n\
+         - [Health](https://{h}{}): the version, the roads and the state of each middleware.\n\
+         - [Diagnostics](https://{h}{}): the edge and the relay.\n",
+        path::LLMS_FULL,
+        path::RELAYS,
+        path::HEALTH,
+        path::TRACE
+    );
+    out.push_str("## Entry points\n\n");
+    let _ = writeln!(
+        out,
+        "- Forward: `{}`: raw TCP bytes in binary WebSocket frames, with a token of the scope `{}`.",
+        connect(h),
+        TOKEN.scope.name()
+    );
+    if live.reverse {
+        let _ = writeln!(
+            out,
+            "- Reverse node: `wss://{h}/v1/node/{{name}}`.\n\
+             - Reverse operator: `wss://{h}/v1/connect/{{name}}`.\n\
+             - Reverse status: `https://{h}/v1/status/{{name}}`.\n\
+             - A pair made by an agent: `POST https://{h}{}` answers `{{name, node_token, connect_token, stop_token, expires}}`.",
+            path::PAIR
+        );
+    } else {
+        let _ =
+            writeln!(out, "- The reverse road is not on this host. Use the Worker host `{}`.", site.deployment.origin);
+    }
+    out.push('\n');
+    text::this_host(&mut out, site, live);
+    out.push_str("\n## Middlewares (the default route)\n\n");
+    text::middlewares(&mut out, site, live, connect);
+    out.push_str("## Token\n\n");
+    text::token(&mut out, site, live, &TOKEN);
+    out
+}
+
+/// `/llms-full.txt`.
+pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
+    let h = site.host.as_str();
+    let mut out = String::with_capacity(16 * 1024);
+    let _ = writeln!(out, "# {h}: WebSocket to TCP relay\n");
+    out.push_str("A WebSocket to TCP relay: binary WebSocket frames carry the raw TCP stream in each direction.\n");
+    let _ = writeln!(out, "The contract has the version **{VERSION}** and the protocol `{PROTOCOL}`.");
+    text::this_host(&mut out, site, live);
+    out.push('\n');
+    addresses(&mut out, site, live);
+    forward(&mut out, h);
+    out.push_str("## Getting a token\n\n");
+    text::token(&mut out, site, live, &TOKEN);
+    out.push_str(
+        "- The relay checks the token at each WebSocket upgrade, not at each frame.\n\
+         - A `403` that names the target is the policy of the relay: a new token does not change it.\n\n",
+    );
+    if live.reverse {
+        reverse_road(&mut out, h);
+    }
+    out.push_str("## Hosts in order (`/relays.json`)\n\n");
+    let entries = text::order(site, live);
+    text::order_table(&mut out, &entries, |host| format!("wss://{host}/connect/..."));
+    out.push_str(
+        "A client tries the hosts in this order. It goes to the next host when one refuses the upgrade,\n\
+         does not answer in time, or closes `1011` before its first byte.\n\n",
+    );
+    out.push_str("## Middlewares (the default route)\n\n");
+    out.push_str(
+        "A middleware is a VPS that serves the forward road of this relay (`/connect/...`, `/v1/mint`,\n\
+         `/health`, with the same limits and close codes) on its own DNS-only name, with its own TLS.\n\
+         The middlewares are the default route; the Cloudflare deployment is the fallback.\n\n",
+    );
+    text::middlewares(&mut out, site, live, connect);
+    text::probe_rule(&mut out, crate::middleware::Relay::Ssh.road());
+    closes(&mut out, "Forward close codes", FORWARD_CLOSES, false);
+    out.push_str(
+        "Before `101`, a refusal is plain HTTP: `400` bad target, `403` token or policy, `426` no upgrade,\n\
+         `429` brake, `502` target not reachable, `503` paused or not configured.\n\n",
+    );
+    flow_part(&mut out);
+    if live.reverse {
+        closes(&mut out, "Reverse close codes", REVERSE_CLOSES, true);
+        let _ = writeln!(
+            out,
+            "A node `close` arrives as `1000` and a node `reject` as `1011`, each with the reason of the node,\n\
+             cut to {} characters and {} UTF-8 bytes.\n",
+            reverse::CLOSE_REASON_MAX_CHARS,
+            reverse::CLOSE_REASON_MAX_BYTES
+        );
+    }
+    protocol(&mut out);
+    limits(&mut out);
+    out
+}
+
+fn addresses(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
+    let h = site.host.as_str();
+    out.push_str("## Exact addresses\n\n| What | Address |\n| --- | --- |\n");
+    row(out, "Agent documentation index", &format!("https://{h}{}", path::LLMS));
+    row(out, "This document", &format!("https://{h}{}", path::LLMS_FULL));
+    row(out, "Hosts in order, middlewares and limits", &format!("https://{h}{}", path::RELAYS));
+    row(out, "Health and roads", &format!("https://{h}{}", path::HEALTH));
+    row(out, "Diagnostics", &format!("https://{h}{}", path::TRACE));
+    if live.mint {
+        row(out, "Mint a token", &format!("`POST https://{h}{}`", path::MINT));
+    }
+    row(out, "Any target (WebSocket)", &format!("wss://{h}/connect/<host>/<port>"));
+    row(out, "Any target, token in the path", &format!("wss://{h}/t/<token>/connect/<host>/<port>"));
+    if live.reverse {
+        row(out, "Reverse node (WebSocket)", &format!("wss://{h}/v1/node/<name>"));
+        row(out, "Reverse operator (WebSocket)", &format!("wss://{h}/v1/connect/<name>"));
+        row(out, "Reverse status", &format!("https://{h}/v1/status/<name>"));
+        row(out, "Stop a node", &format!("`POST https://{h}/v1/stop/<name>`"));
+        row(out, "Make a pair", &format!("`POST https://{h}{}`", path::PAIR));
+    }
+    out.push('\n');
+}
+
+fn forward(out: &mut String, h: &str) {
+    out.push_str("## Forward transport (generic TCP)\n\n");
+    let _ = writeln!(
+        out,
+        "Open a WebSocket to `wss://{h}/connect/<public-host>/<port>` with the forward token in\n\
+         `{TOKEN_HEADER}`. The relay writes the binary frames to the TCP socket of the target in order; the\n\
+         bytes of the target come back as binary frames. A target can use any TCP protocol. The relay\n\
+         refuses the port {} on each road.\n",
+        flow::DENIED_PORT
+    );
+}
+
+fn reverse_road(out: &mut String, h: &str) {
+    out.push_str("## Reverse transport (outbound-only nodes)\n\n");
+    let _ = writeln!(
+        out,
+        "`/v1/node/<name>` takes the persistent outbound WebSocket of a node. `/v1/connect/<name>` takes\n\
+         the raw-byte session of an operator. `GET /v1/status/<name>` gives the presence, and\n\
+         `POST /v1/stop/<name>` stops a node and its sessions. Send a token of the reverse road as\n\
+         `{TOKEN_HEADER}` or `?token=`.\n\n\
+         An agent makes a pair with `POST https://{h}{}` and an empty body. The answer is\n\
+         `{{name, node_token, connect_token, stop_token, expires}}`; a pair lives {} at most. The agent\n\
+         keeps `node_token` and gives `connect_token` to its operator on a channel that it trusts.\n",
+        path::PAIR,
+        text::hours(reverse::PAIR_LIFE_MS)
+    );
+    let _ = writeln!(
+        out,
+        "The node gets the JSON control messages `hello`, `open {{id}}` and `close {{id}}`. It answers\n\
+         `ready {{id}}` or `reject {{id,reason}}` in {} s. Each binary frame of a node starts with the {}\n\
+         lowercase hex characters of the session id, then at most {} bytes of payload ({} bytes in all).\n\
+         A control frame of a node has at most {} bytes. The operator leg has no framing: it gets text\n\
+         control frames and sends binary frames of at most {} bytes. A session carries at most {} MiB in\n\
+         the two directions together. Over {} MiB in the queue of a slow receiver, the relay closes\n\
+         `1011 relay backpressure`.\n",
+        reverse::OPEN_TIMEOUT_S,
+        reverse::SESSION_ID_LEN,
+        reverse::NODE_PAYLOAD_MAX,
+        reverse::NODE_FRAME_MAX,
+        reverse::CONTROL_FRAME_MAX,
+        reverse::OPERATOR_PAYLOAD_MAX,
+        reverse::SESSION_BYTES_MAX >> 20,
+        reverse::BACKPRESSURE_BYTES >> 20,
+    );
+}
+
+/// A table of closes; `side` adds the column of the leg that gets it.
+fn closes(out: &mut String, title: &str, list: &[Close], side: bool) {
+    let _ = writeln!(out, "## {title} (version {VERSION})\n");
+    if !side {
+        out.push_str("A reason in angle brackets holds the text of the runtime or of the target.\n\n");
+    }
+    if side {
+        out.push_str("| Code | Reason | Observed by |\n| --- | --- | --- |\n");
+    } else {
+        out.push_str("| Code | Reason |\n| --- | --- |\n");
+    }
+    for c in list {
+        match side {
+            true => _ = writeln!(out, "| {} | {} | {} |", c.code, c.reason, c.side),
+            false => _ = writeln!(out, "| {} | {} |", c.code, c.reason),
+        }
+    }
+    out.push('\n');
+}
+
+fn flow_part(out: &mut String) {
+    let _ = writeln!(
+        out,
+        "Flow control: over {} MiB in the queue to the client, the relay stops the read of the target, and\n\
+         reads it again under {} KiB. A write to the target has at most {} KiB. Over {} MiB in a queue, the\n\
+         relay closes `1013`. A client that reads nothing for {} s over the pause closes `1013 client\n\
+         receive stalled`. After the Close of a client, the relay reads the target until it is silent for\n\
+         {} s.\n",
+        flow::PAUSE_BYTES >> 20,
+        flow::RESUME_BYTES >> 10,
+        flow::TARGET_WRITE_MAX >> 10,
+        flow::BACKLOG_MAX_BYTES >> 20,
+        flow::STALL_MS / 1000,
+        flow::HALF_CLOSE_IDLE_MS / 1000,
+    );
+}
+
+fn protocol(out: &mut String) {
+    out.push_str("## Protocol (for other clients)\n\n");
+    let _ = writeln!(
+        out,
+        "1. `GET <address>` with `Upgrade: websocket`; no subprotocol.\n\
+         2. After `101`, **binary** frames carry the raw TCP bytes in each direction.\n\
+         3. The relay dials the target before the upgrade (timeout {} ms), so a dead target gives a plain\n   \
+         HTTP `502`.\n\
+         4. `?precheck=<ms>` waits for the first bytes of the target before the upgrade, at most {} ms.\n\
+         5. Send a zero-length frame each {} s to keep a quiet session. A client ignores an empty frame.\n\
+         6. After `101`, a failure closes the WebSocket with a reason (the tables above).\n",
+        LIMITS.connect_timeout_ms,
+        flow::PRECHECK_MAX_MS,
+        flow::KEEPALIVE_MS / 1000,
+    );
+}
+
+fn limits(out: &mut String) {
+    out.push_str("## Limits\n\n");
+    let _ = writeln!(
+        out,
+        "- TCP only; no UDP on the forward road.\n\
+         - No payload in either direction for {} ms closes `1001 idle timeout`. A keepalive frame does not\n  \
+         count as payload.\n\
+         - A session ends after {} min (`1001 session time cap`) or {} MiB in the two directions together\n  \
+         (`1009 session byte cap`).\n\
+         - A frame of a client has at most {} bytes.\n\
+         - `/relays.json` gives the limits as `limits`: {}.",
+        LIMITS.idle_timeout_ms,
+        LIMITS.max_session_ms / 60_000,
+        LIMITS.max_session_bytes >> 20,
+        LIMITS.max_frame_bytes,
+        LIMITS.named().iter().map(|(k, v)| format!("`{k}` {v}")).collect::<Vec<_>>().join(", "),
+    );
+}

@@ -1,0 +1,28 @@
+# tcp.ts.relay.ajam.dev documentation index
+
+> The Tailscale DERP relay, contract version 2026-12-08-r8. This file is made from the configuration of
+> this host and the `Host` of the request. Open only the pages that your task needs.
+
+- [Full document](https://tcp.ts.relay.ajam.dev/llms-full.txt): the usage and the protocol, as plain-text Markdown.
+- [Hosts in order](https://tcp.ts.relay.ajam.dev/relays.json): the middlewares and the Worker, each with its `wss://HOST/derp` URL.
+- [Health](https://tcp.ts.relay.ajam.dev/health): the version, the admission limits and the state of each middleware.
+- [DERP map for stock clients](https://tcp.ts.relay.ajam.dev/derpmap.json): region 900 with the middlewares only.
+- [Admit a node key](https://tcp.ts.relay.ajam.dev/v1/admit): `POST nodekey:<64 hex>` admits a key for 72 h at most.
+
+## Entry points
+
+- WebSocket DERP clients: `wss://tcp.ts.relay.ajam.dev/derp` with the WebSocket subprotocol `derp`. Try the `hosts` of
+  `https://tcp.ts.relay.ajam.dev/relays.json` in order.
+- Stock Tailscale clients: the middlewares only, through the `derpMap` of the tailnet policy
+  (region 900, `https://tcp.ts.relay.ajam.dev/derpmap.json`). The Cloudflare edge refuses `Upgrade: DERP`.
+- Admission: admit the key of each node before it connects, for 72 h at most, renewable:
+  `curl -sS -X POST https://tcp.ts.relay.ajam.dev/v1/admit --data "$(tailscale status --json | jq -r .Self.PublicKey)"`.
+
+This host: the Cloudflare deployment of the relay, the fallback route.
+
+## Middlewares (the default route)
+
+The state of each middleware, as the colo of this answer sees it:
+
+- `mw-lax-1.ts.relay.ajam.dev`: `mw-lax-1` (us-west, LAX): **slow**, 190 ms (median 190 ms, 1 probe)
+
