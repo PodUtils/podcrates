@@ -77,7 +77,8 @@ async fn a_failed_write_of_the_preface_with_no_bytes_of_the_peer_keeps_its_error
 }
 
 /// The same over TCP on the loopback: the peer writes its greeting and
-/// closes before it reads, in each of 100 runs.
+/// closes before it reads, in each of 100 runs. The reader of the link
+/// takes the greeting before the first write of the link.
 #[tokio::test]
 async fn a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface() {
     pod_testkit::need_loopback!();
@@ -88,7 +89,12 @@ async fn a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface() {
         let (mut far, _) = accepted.unwrap();
         far.write_all(GREETING).await.unwrap();
         drop(far);
-        let link = Link::new(dialed.unwrap(), Role::Dialer, Settings::default()).unwrap();
+        // The greeting waits before the link starts: the link reads it
+        // before its first write resets the carrier (Windows drops the
+        // bytes that wait at a reset).
+        let dialed = dialed.unwrap();
+        timeout(limit(), dialed.readable()).await.expect("the greeting in time").unwrap();
+        let link = Link::new(dialed, Role::Dialer, Settings::default()).unwrap();
         let e = timeout(limit(), link.closed()).await.expect("the end of the link in time");
         assert!(is_preface_fault(&e), "run {run}: {e}");
     }
