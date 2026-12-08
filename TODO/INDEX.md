@@ -1469,3 +1469,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3171](roads.md) | P2 | S | M4 | feature | open | `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors |
 | [T-3190](roads.md) | P2 | S | M4 | chore | open | cargo-deny checks no dependency that only the Worker class `wasm32-unknown-unknown` links |
 | [T-3230](services.md) | P2 | S | M5 | chore | done | `services.yml` 47983676783: `ajam-relay` moved to the version 2026-12-08-r8 and a new contract of 25434 bytes |
+| [T-3231](upkeep.md) | P2 | S | M5 | feature | open | `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975) |
+| [T-3232](upkeep.md) | P3 | M | M5 | chore | open | Raise rustls to 0.23.48 and replace each call of the deprecated ring provider in the workspace (PodUtils/podnet#975) |

@@ -9680,3 +9680,77 @@ cargo todo check
 ```
 
 The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the new pins.
+
+# T-3231: `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975)
+
+**Source:** PodUtils/podnet#975 (COORD-187, to podcrates, from a collaborator): rustls 0.23.48 (Dependabot PodUtils/podnet#973) marks `rustls::crypto::ring::default_provider` as deprecated ("no support for post-quantum algorithms"). A consumer that builds with `-D warnings` fails on each call. podnet holds one wrapper, `podnet_core::net::ring_provider()`, with `#[allow(deprecated)]`, and keeps it until the tag that has the functions.
+The hand-off line (draft): to podnet (PodUtils/podnet#975): "podcrates vTAG: `pod_tls::crypto::ring_hybrid()` gives the ring provider with X25519MLKEM768 first; `pod_tls::crypto::ring_classical()` gives the classical one. Both need the feature `ring` of `pod-tls`. The crates build with rustls 0.23.NN."
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+- The workspace locks rustls 0.23.46 (`Cargo.lock`). With 0.23.48 the call `rustls::crypto::ring::default_provider()` warns, and `clippy -D warnings` fails.
+- `pod-tls` calls it in `src/fragment.rs`, `src/wrap.rs` and `src/kept.rs` (the files that wrap a connection, in `ring` builds) and in tests; the doc of `crypto::hybrid_first` in `src/crypto/hybrid.rs` shows it. The crate has `ring` only as a dev-dependency feature, so a consumer has no public way to get the provider with the hybrid group first.
+- Each consumer writes its own wrapper with its own `allow(deprecated)`.
+
+## Premise
+
+- Read: the issue (data); `crates/pod-tls/src/crypto/mod.rs` (`hybrid_first`, `provider` of the pure provider), `hybrid.rs`, `crates/pod-tls/Cargo.toml` (rustls with `ring` in `[dev-dependencies]` only), `Cargo.lock` (rustls 0.23.46).
+- The pure provider `crypto::provider()` has the hybrid group already (T-2103, T-2102); the ask is for the `ring` provider that the consumers use today.
+- Not read: the code of podssh and podvm; the text of the deprecation in 0.23.48 (not fetched: the lock holds 0.23.46).
+
+## Approach
+
+1. Add the feature `ring` to `pod-tls` (`rustls/ring`). Add `crypto::ring_hybrid()` (`hybrid_first` of the classical provider) and `crypto::ring_classical()`, each with one `#[allow(deprecated)]` and a comment that says why. Keep each file at most 500 lines.
+2. Use the two functions in `fragment.rs`, `wrap.rs`, `kept.rs`, the doc of `hybrid_first` and the tests of `pod-tls`.
+3. Put the rustls version that the crates build with in the notes of the next tag (the notes of the release).
+4. T-3232 moves the other crates and raises rustls.
+
+## Prove
+
+```sh
+cargo clippy -p pod-tls --all-targets --all-features -- -D warnings
+cargo test -p pod-tls --all-features
+```
+
+A test in `pod-tls` checks that the first group of `ring_hybrid()` is X25519MLKEM768 and that `ring_classical()` has no hybrid group.
+
+# T-3232: Raise rustls to 0.23.48 and replace each call of the deprecated ring provider in the workspace (PodUtils/podnet#975)
+
+**Source:** PodUtils/podnet#975 (COORD-187) and T-3231. The workspace has 102 calls of `rustls::crypto::ring::default_provider` in 90 files: 22 in the `src` of 10 crates (`pod-piping`, `pod-dns`, `pod-release`, `pod-iroh`, `pod-ws`, `pod-cloudflare`, `pod-link`, `pod-relay`, `pod-oci`, `pod-tls`), the others in tests.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The Dependabot update of rustls to 0.23.48 (podnet#973 shows it) makes each of these calls a `deprecated` warning, and `ci.yml` fails on warnings. The call sites of the tests that need the classical provider repeat the same line.
+
+## Premise
+
+- Read: `grep -rn "ring::default_provider" crates` (102 lines); `Cargo.lock` (0.23.46).
+- Start condition: T-3231 is done.
+- Not measured: the effect of the 0.23.48 deprecation on `cargo deny` or on `quic` crates (`noq`, `iroh`) that pull rustls.
+
+## Approach
+
+1. Raise `rustls` in `Cargo.lock` to 0.23.48 (`cargo update -p rustls`), one Cargo build at a time.
+2. Replace each production call with `pod_tls::crypto::ring_hybrid()` where the connection is real, and with `ring_classical()` only where a test or a probe needs it. A crate that does not depend on `pod-tls` gets one small private function with the `allow(deprecated)` (`codegraph.py similar` first: one helper, not many).
+3. Replace the test calls, or let a shared helper of `pod-testkit` give the provider.
+4. Run the full check.
+
+## Prove
+
+```sh
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
+grep -rn "ring::default_provider" crates | grep -v "allow(deprecated)"
+```
+
+The grep finds only the bodies of the functions of T-3231 and of the one helper.

@@ -323,6 +323,7 @@ podcrates does not read the row.
 | PodUtils/podnet#951 | COORD-182: ask 1, a pair file that does not parse; ask 2, `minted_at` to `minted_by` | open | T-3057, T-3058 |
 | PodUtils/podnet#952 | COORD-183: a typed error for a bad tunnel token | open | T-3059 |
 | PodUtils/podnet#953 | COORD-184: ask 1, an empty spool against a spool with no valid entry; ask 2, the form of a record line | open | T-3060, T-3061 |
+| PodUtils/podnet#975 | COORD-187: pod-tls: one function for the hybrid ring provider and one for the classical ring provider (rustls 0.23.48 deprecates `ring::default_provider`) | open | T-3231, T-3232 |
 | PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
 | PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | open | T-3062 |
 | PodUtils/podvm#745 | COORD-298: link only the services that a consumer reads | open | T-3063 |
