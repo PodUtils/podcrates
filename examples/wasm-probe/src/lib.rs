@@ -16,7 +16,8 @@ pub extern "C" fn probe_pod_relay_core(now_ms: u64) -> u32 {
     let Ok(vector) = Secret::new(b"test-mint-secret-0123456789abcdef") else {
         return 0;
     };
-    if mac(&vector, 1_767_225_600_000, Scope::Forward) != "1975cc64d7ab91d4190b25869c0b8b8ffe59e737f1303b24803a427635fcdad5" {
+    const FIRST: &str = "1975cc64d7ab91d4190b25869c0b8b8ffe59e737f1303b24803a427635fcdad5";
+    if mac(&vector, 1_767_225_600_000, Scope::Forward) != FIRST {
         return 0;
     }
     let Ok(secret) = Secret::new(&[7; 32]) else {
@@ -47,7 +48,21 @@ mod plant {
         // argument; the import check must refuse the module before a run.
         let now_ms = now_ms.max(unsafe { host_now_ms() });
         #[cfg(all(feature = "plant-clock", target_arch = "wasm32"))]
-        let now_ms = now_ms.max(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64));
+        let now_ms = now_ms.max(
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64),
+        );
         now_ms
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The probe gives 1 on the host too, so that a 0 under wasmtime is a
+    /// fault of the target, not of the probe.
+    #[cfg(feature = "pod-relay-core")]
+    #[test]
+    fn the_probe_of_pod_relay_core_returns_1() {
+        assert_eq!(super::probe_pod_relay_core(1_767_225_600_000), 1);
+        assert_eq!(super::probe_pod_relay_core(0), 1);
     }
 }
