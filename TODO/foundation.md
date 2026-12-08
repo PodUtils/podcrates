@@ -5555,7 +5555,7 @@ of `check_named` in `pod-relay` `pair.rs`, and the test
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5590,6 +5590,22 @@ The ask: a "strict human memory parser (whole-MiB validation, rejecting
 ```sh
 cargo test -p pod-core --all-features number
 ```
+
+## Done
+
+2026-12-08, commit 78d5cf96e. `pod_core::number::Kind::Grained(granule)`
+takes a size with a fraction (`0.5G` is 512 MiB) and refuses a size that
+is not whole in the granule with `Edge::Grain` (`1.9M`, `1.3K`); the line
+names the granule (`the size is not a whole number of 1 MiB`).
+`Kind::Span` takes digits and one unit of `s`, `m`, `h` or `d` in seconds,
+and refuses no unit, a fraction and an overflow; `show` writes a span in
+its largest whole unit (`30m`). The constants `SIZE_FRACTION` and `SPAN`
+give the text of each rule. Tests:
+`crates/pod-core/src/number/tests.rs::a_size_with_a_fraction_is_whole_in_its_granule`,
+`crates/pod-core/src/number/tests.rs::a_span_takes_one_unit_and_gives_seconds`,
+and the two new rules of the table of
+`crates/pod-core/src/number/tests.rs::each_rule_refuses_each_value_outside_with_one_line`.
+podvm `box` and podinit `box` take them at the next tag (call C1663).
 
 # T-3011: `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309)
 
