@@ -15889,7 +15889,7 @@ cargo test -p pod-relay --all-features session_budget
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15910,8 +15910,12 @@ On `quic`, a `KeyRefused` at the listener keeps the `CONNECTION_CLOSE` reason of
 
 ```sh
 cargo test -p pod-link --all-features --lib carrier
-cargo test -p pod-link --all-features --features quic --test quic key_refused
+cargo test -p pod-link --all-features --test quic refuses_a_listener_of_another_key
 ```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3052` (branch `w-triage2`). Ask 1: the `KeyRefused` of a quic close (`connection_error` in `crates/pod-link/src/quic/io.rs`) has the source "the peer closed the connection with a certificate alert" (an `io::Error` of the kind `PermissionDenied`), not the `ConnectionError` with the Debug text of rustls. Ask 2: `Display` of `CarrierError` writes its source through `pod_core::text::plain`, so no line says "(os error N)"; the source keeps the errno for a walk of the chain. Tests: `carrier::tests::the_line_of_a_carrier_error_says_no_os_error` and `the_dialer_refuses_a_listener_of_another_key_and_names_it` (`crates/pod-link/tests/quic.rs`: the line of the listener names its key one time and has no `Other(` and no `PublicKey(`). `cargo test -p pod-link --all-features --lib carrier` and `--test quic refuses_a_listener_of_another_key`: 1 passed each. `cargo test -p pod-link --all-features`: 363 passed, 0 failed; clippy with `-D warnings` is clean. Not run: the two tests on the code before the fix (the old line comes from the text of the ask). The hand-off line (draft): to podnet (PodUtils/podnet#909): "podcrates vTAG: `pod-link`: a quic `KeyRefused` has a plain source with no Debug text of rustls, and the line of each `CarrierError` drops ' (os error N)' (the source keeps the errno). Drop the stopgaps of `words::Stepped` and `plain` for these lines."
 
 # T-3053: `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1)
 

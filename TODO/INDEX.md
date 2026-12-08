@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1373 entries: 213 open, 34 partial, 9 blocked, 1117 done.**
+**1373 entries: 212 open, 34 partial, 9 blocked, 1118 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 12 | 0 | 305 | 326 |
 | P2 | 92 | 10 | 6 | 594 | 702 |
-| P3 | 112 | 12 | 3 | 216 | 343 |
-| **All** | 213 | 34 | 9 | 1117 | 1373 |
+| P3 | 111 | 12 | 3 | 217 | 343 |
+| **All** | 212 | 34 | 9 | 1118 | 1373 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1399,7 +1399,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2983](upkeep.md) | P2 | S | M5 | defect | open | Diagnose the long-poll plant miss on Actions |
 | [T-3050](relay.md) | P3 | S | M2 | feature | done | `pod-relay`: `Settings::session_budget_from` takes bytes only and gives no reason for a bad value, so podnet keeps its own parser of KiB, MiB and GiB (PodUtils/podnet#907) |
 | [T-3051](transport.md) | P2 | M | M1 | feature | open | `pod-proxy`: a screen for one dial, so that each guest flow of podnet has its own policy and a server of a road is not screened (PodUtils/podnet#908) |
-| [T-3052](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a refused key on quic keeps the Debug text of rustls as its source, and the line of a `CarrierError` keeps "(os error N)" (PodUtils/podnet#909) |
+| [T-3052](relay.md) | P3 | S | M2 | defect | done | `pod-link`: a refused key on quic keeps the Debug text of rustls as its source, and the line of a `CarrierError` keeps "(os error N)" (PodUtils/podnet#909) |
 | [T-3053](relay.md) | P3 | S | M2 | feature | open | `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1) |
 | [T-3054](relay.md) | P3 | S | M2 | defect | open | `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2) |
 | [T-3055](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3) |
