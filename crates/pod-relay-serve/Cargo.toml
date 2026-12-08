@@ -73,4 +73,7 @@ pod-ws = { workspace = true, features = ["plain-ws"] }
 # The node, the operator and the pairing by a code of the tests of the
 # reverse road and the mailbox: the client's own, on plain ws://.
 pod-relay = { workspace = true, features = ["pair", "plain-ws", "code"] }
+pod-wormhole = { workspace = true }
+pod-identity = { workspace = true }
+zeroize = { workspace = true }
 sha2 = { workspace = true }
