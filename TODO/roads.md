@@ -488,7 +488,7 @@ done.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** L
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -619,6 +619,31 @@ What the port keeps, measured by podssh:
    packages and fixed node keys, n0's `ClientBuilder::auth_token`,
    iroh-relay's `QuicClient`, a stub of the allowlist, and the unit run by
    the host's systemd on the real ports) is T-3111.
+
+2026-12-08, the phase plan (call C1766). Source: podssh `main` at
+`3a7306b9`. Five fixes after `4bef762a` touch the role and are ported in
+their phase: `f0a968fb` (PodUtils/podssh@T-1143: a refused h2 upgrade reset for undici
+8.9, IPv6 literals and `0x` hosts 400, the pair's 413, iroh's drop counts
+in `/health`), `3156670c` (PodUtils/podssh@T-1145: the documents of DERP's and iroh's
+names, `--fallback ROAD=URL`), `31d76a94` (PodUtils/podssh@T-1146: the absolute form of a
+request-target), `78629a0a` (PodUtils/podssh@T-1147: DERP's probes keep their
+connection), `3a7306b9` (PodUtils/podssh@T-1148: port 80's `/generate_204` keeps its
+connection). The modules, with their lines at `3a7306b9`
+(`PodUtils/podssh:crates/podssh-relay/src/serve/`, then `PodUtils/podssh:crates/podssh-cli/src/`):
+
+| Phase | Into | Modules (lines) |
+| --- | --- | --- |
+| 1, T-3365 | `pod_relay_core::ssh` | `surface.rs` (324), `brake.rs` (259) with `brake_tests.rs` (230), `slots.rs` (183), `ranges.rs` (163), `policy.rs` (412, the pure part) with `policy_ranges_tests.rs` (73), `forward_asked.rs` (76) with `forward_tests.rs` (62), `absolute.rs` (71), the path form of `routes.rs` (401), `token_of` of `mod.rs` (452), the `serves` of each road |
+| 2, T-3367 | `pod_relay_core::ssh` | `mailbox/table.rs` (352) with its tests (144), `reverse/pairs.rs` (496) with its tests (397), `reverse/spares.rs` (346), `reverse/outbox.rs` (307), `reverse/halt.rs` (239), `reverse/legs.rs` (219), `reverse/lost.rs` (54), `reverse/share.rs` (76), `reverse/draw.rs` (45), `reverse/stop.rs` (75), `reverse/proto.rs` (62), `tokens.rs` (302, `once1` and `c1`; the forward token is `token`) with its tests (166), `usage.rs` (434), `usage_keyed.rs` (85), `said.rs` (151), `proxy_header.rs` (185), `sni.rs` (200), `ipv6.rs` (237, the parse of the route table), `spec_doc.rs` (363) and `spec_doc_roads.rs` (204) against `pod_relay_core::docs`, the server half of `http_road/sessions.rs` (443) |
+| 3, T-3368 | `pod-relay-serve` | `listener.rs` (133), `sockets.rs` (86, `TCP_NODELAY`), `routes.rs` (the router, `kept_probe`), `mod.rs` (`Config`, the answers), `forward.rs` (464), `cleartext.rs` (130), `layer.rs` (419), `egress.rs` (208), the I/O of `policy.rs` and `ipv6.rs`, `http_road/` (1,577), `http2/` (630, with `d5721294` and `f0a968fb`), `docs.rs` (408), `probe.rs` (421), `minting.rs` (89), `cover.rs` (358), `behind.rs` (124), `published.rs` (204), `control.rs` (236), `keys.rs` (426) and `keys/list.rs` (249) |
+| 4, T-3369 | `pod-relay-serve` | `reverse/mod.rs` (446), `reverse/node.rs` (433), `reverse/operator.rs` (271), `reverse/carrier.rs` (260), `reverse/publish.rs` (174), `reverse/member_leg.rs` (84), `mailbox/mod.rs` (133), `leg.rs` (84), `meet.rs` (141), `meet_iroh.rs` (368), `meet_iroh_urls.rs` (159), `derp.rs` (301) and `derp_hub.rs` (325) over `pod-derp`'s server, `quic.rs` (108), `qad.rs` (55), `stun.rs` (104), `sshd.rs` (171) |
+| 5, T-3370 | `podrelay` (feature `cli`) | `relay_serve.rs` (485) and `relay_serve/` (3,842: args, certs, cover, derp, derp_keys, egress, fallback, files, keys_url, limits, list, mint, plain, publish, quic, quota, resumes, roads, secrets, sshd, stopped, udp, unit); the tests `relay_serve_*.rs` (21 files), `http_road*.rs`, `relay_meet*.rs`, `reverse_carrier.rs`, `reverse_restart.rs`, `session_relay_resume.rs`, `pair_code.rs`; the plants `t173-resume-to-the-shared-name`, `t255-backoff-back`, `t326-cleartext-first` |
+
+Each phase ports `podssh_ws` to `pod-ws`, records its files in the
+`SOURCES` of its crate, and runs the tests of its files. T-3018 (the
+takeover of a held slot) and T-2048, T-2049 (the state file, the renewal)
+go on the pure state of phase 2. T-3366 is the kept connection of the
+probes in the daemon of T-3106.
 
 # T-037: `pod-iroh`: the iroh road
 
@@ -5948,4 +5973,344 @@ generated documents loses them.
 ```sh
 cargo test -p pod-relay-core --all-features
 cargo test -p pod-services --test relay_facts
+```
+
+# T-3365: `pod-relay-core`: the pure decisions of podssh's relay role in `ssh`: the routes, the request-target, the target and its policy, the brake and the slots (T-036, phase 1)
+
+**Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+The roads of the relay role (T-036) and a Worker (T-3112) need the same
+decisions: which route a path is, what a request-target says, which target
+the role dials, when an address waits, and when a connection is refused.
+podssh holds them in `serve/` beside its sockets, with a global for each
+road and `Instant` for the time, so a Worker cannot link them.
+
+## Premise
+
+- Read (podssh at `3a7306b9`): `serve/surface.rs`, `brake.rs`,
+  `brake_tests.rs`, `slots.rs`, `ranges.rs`, `policy.rs`,
+  `policy_ranges_tests.rs`, `forward_asked.rs`, `forward_tests.rs`,
+  `absolute.rs`, `routes.rs` (`path_token`), `mod.rs` (`token_of`), and
+  the `serves` of `derp.rs`, `meet.rs`, `leg.rs`, `layer.rs`, `probe.rs`,
+  `mailbox/mod.rs`, `reverse/mod.rs` and `http_road/mod.rs`.
+- The fixes `8030ab69` (`token_of`), `1b257772` (`path_token`, the bad
+  target of digits and dots), `f97f1eb3` (`bad_target`, the target in one
+  segment), `f0a968fb` (IPv6 literals and `0x` hosts) and `31d76a94` (the
+  absolute form) touch these modules.
+
+## Approach
+
+1. `pod_relay_core::ssh` with `routes`, `target`, `asked`, `policy`,
+   `ranges`, `brake` and `slots`; each file under 500 lines.
+2. No global and no clock (call C1767): `routes::Served` for DERP and
+   iroh, the caller's `Clock` and `now_ms`, the resolver's addresses as an
+   argument, text in and text out for the request-target.
+3. The unit tests of podssh for these modules, ported; the async tests of
+   the policy run with a resolver of the test.
+4. `SOURCES` with the blob of each file at `3a7306b9`; the Worker probe
+   calls each module (`examples/wasm-probe`).
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features ssh
+sh scripts/check-wasm.sh
+```
+
+## Done
+
+2026-12-08, commits `9b182b4e` and `3656fc0f` (branch `w-ssh`). 31 unit
+tests of `pod_relay_core::ssh` pass on the host and on `wasm32-wasip1`;
+`sh scripts/check-wasm.sh` passes with the budget of call C1765 (the
+module is 368302 bytes); `python3 -I scripts/check-sources.py --clone
+PodUtils/podssh=DIR pod-relay-core` gives 21 files, 0 changes. The tests:
+`crates/pod-relay-core/src/ssh/routes_tests.rs::every_public_route_is_in_the_allow_list`,
+`crates/pod-relay-core/src/ssh/target_tests.rs::the_path_form_of_a_token_is_read_as_the_default_relay_reads_it`,
+`crates/pod-relay-core/src/ssh/policy_tests.rs::a_bad_target_by_its_form_is_refused_before_any_resolver`,
+`crates/pod-relay-core/src/ssh/asked_tests.rs::the_target_and_options_of_a_connect_path_are_read`,
+`crates/pod-relay-core/src/ssh/brake_tests.rs::the_121st_request_of_an_address_waits_until_its_oldest_is_a_minute_old`,
+`a_failed_accept_is_said_once_a_minute` in `slots.rs`
+(`no_cap_is_no_count_that_refuses_and_a_failed_accept_is_said_once_a_minute`).
+Not ported here: `kept_probe` of `routes.rs` (T-3366), the I/O of
+`policy.rs` (the resolver, the proxy, the IPv6 route; T-3368), the
+`monotonic` clock of `brake.rs` (T-3368).
+
+# T-3366: `pod-relay-serve`: a probe of DERP and of iroh and port 80's `/generate_204` keep their connection, as derper's do (podssh `78629a0a`, `3a7306b9`)
+
+**Source:** T-036 (the read of podssh at `3a7306b9`); `python3 -I scripts/check-sources.py pod-derp` (2026-12-08).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podssh's role keeps the connection of a GET or a HEAD of HTTP/1.1 to
+`/derp/probe`, `/derp/latency-check`, `/generate_204` and `/ping`, with
+no body and no `Connection: close` (`routes.rs::kept_probe`, `78629a0a`),
+and port 80 keeps the connection of `/generate_204` (`3a7306b9`). The
+fork of tailscale-rs measures DERP's latency with several GETs on one
+connection and fails the region at a close. The daemon of T-3106 closes
+after each probe (`pod_derp::server::http::Asked::Answer`). The check of
+the sources says that `serve/derp.rs` of `pod-derp`'s `SOURCES` changed
+at `78629a0a` (it adds `is_probe`, which `pod_relay_core::ssh::routes::derp_probe` has).
+
+## Premise
+
+- Read (podssh at `3a7306b9`): `serve/routes.rs` (`kept_probe`),
+  `PodUtils/podssh:crates/podssh-cli/src/relay_serve/plain.rs`, `serve/derp.rs`.
+- Read: `crates/pod-relay-serve/src/conn.rs`, `plain.rs`;
+  `crates/pod-derp/src/server/http.rs`.
+
+## Approach
+
+1. A pure rule in `pod_relay_core::ssh::routes`: whether a probe keeps
+   its connection (HTTP/1.1, GET or HEAD, no pending bytes, no
+   `Connection: close`), and the answer with no `Connection: close`.
+2. `pod-relay-serve` reads the next request on the same connection after
+   such a probe, on 443 and on 80.
+3. `pod-derp`'s `SOURCES`: the blob of `serve/derp.rs` at `78629a0a`.
+4. A test with three GETs of `/derp/latency-check` on one connection, and
+   one with `Connection: close`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features probe
+python3 -I scripts/check-sources.py pod-derp
+```
+
+# T-3367: `pod-relay-core`: the pure state of podssh's relay role in `ssh`: the pairs, the mailbox table, the spares, the usage counts and the window of the HTTP road (T-036, phase 2)
+
+**Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The tables of the role (the pairs of the reverse road and their names, the
+mailbox of the pairing by a code, the spares, the outbox, the halt, the
+lost nodes, the usage counts, the tokens of one use, the sessions of the
+HTTP road) are in podssh's `serve/` with `Instant` and tokio's locks. The
+daemon and a Worker need the same tables (call C1681), and T-3018,
+T-2048 and T-2049 change them.
+
+## Premise
+
+- Read (podssh at `3a7306b9`): the list of phase 2 in the Correction of
+  T-036 (about 5,300 lines with their tests).
+- Not read: which of `usage.rs`, `sni.rs` and `proxy_header.rs` read a
+  clock or a file in a path that a Worker cannot take.
+
+## Approach
+
+1. Each table as a value with its time as an argument, under
+   `pod_relay_core::ssh` (`pairs`, `mailbox`, `spares`, `outbox`, `halt`,
+   `usage`, `once`), each file under 500 lines; the maps are `BTreeMap`.
+2. `once1` and `c1` of `tokens.rs` next to `token` (call C1682).
+3. `spec_doc.rs` and `spec_doc_roads.rs` against `pod_relay_core::docs`:
+   each fact that the role's document has and `docs` does not is a fact of
+   `docs::Live` (T-3356).
+4. The unit tests of each file, ported; `SOURCES` at the commit of the
+   read; the Worker probe calls the pairs and the mailbox.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features ssh
+sh scripts/check-wasm.sh
+```
+
+## Start condition
+
+T-3365 is done.
+
+# T-3368: `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3)
+
+**Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The daemon of T-3106 answers each path of the ssh contract with `501`
+(call C1758). A middleware must serve the forward road as podssh's role
+does, with each fix of the list of T-036.
+
+## Premise
+
+- Read (podssh at `3a7306b9`): the list of phase 3 in the Correction of
+  T-036 (about 6,800 lines); `serve/` imports `podssh_ws` (call C1686).
+- Read: `crates/pod-relay-serve/src/route.rs` (the `501` of the ssh
+  paths), `conn.rs`.
+
+## Approach
+
+1. The router of `pod-relay-serve` over `pod_relay_core::ssh::routes`:
+   the path form of a token, the absolute form, the cover's gate, the
+   brake and the strike, then the road.
+2. `/connect/` with the order of `1b257772` (the token, the target, its
+   policy and its route before the `426`), the policy with the host's
+   resolver, its proxy and its IPv6 route, `TCP_NODELAY` (`b5355506`),
+   the `1009` of a large frame (`pod-ws`, T-3300).
+3. The cleartext road, the resumable layer, the HTTP road (its window over
+   `pod_relay::http_road::window`), HTTP/2 with the extended CONNECT
+   (`d5721294`, `f0a968fb`; T-3346), the documents and the mint.
+4. The tests of these roads of podssh (`relay_serve_contract.rs`,
+   `relay_serve_routes.rs`, `relay_serve_h2.rs`, `relay_serve_cleartext.rs`,
+   `relay_serve_dialect.rs`, `relay_serve_ipv6.rs`, `relay_serve_limits.rs`,
+   `relay_serve_rate.rs`, `relay_serve_backpressure.rs`, `http_road*.rs`).
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features
+```
+
+## Start condition
+
+T-3365 is done.
+
+# T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
+
+**Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The reverse road (`/v1/pair`, `/v1/node/`, `/v1/connect/`, `/v1/status/`,
+`/v1/stop/` and the others), the mailbox of the pairing by a code and the
+leg of a member are podssh's alone. A node behind NAT reaches only the
+relays that serve them (T-3016).
+
+## Premise
+
+- Read (podssh at `3a7306b9`): the list of phase 4 in the Correction of
+  T-036 (about 3,600 lines); the fix of `f97f1eb3` (a `close {id}` of a
+  node comes back to it) and of `f0a968fb` (the pair's `413`).
+- `pod-derp` (feature `server`) and `pod-iroh` (feature `server`) hold
+  the server roads of DERP and iroh; the role's `derp_hub.rs` and
+  `meet_iroh.rs` go over them.
+
+## Approach
+
+1. The sockets of the node and of the operator over the pairs of T-3367,
+   with the rules of T-3018 (the takeover of a held slot) and the lost
+   node (podssh T-801).
+2. The mailbox and the leg over the tables of T-3367.
+3. The tests of podssh: `relay_serve_reverse.rs`,
+   `relay_serve_reverse_cap.rs`, `relay_serve_lost.rs`,
+   `relay_serve_halt.rs`, `relay_serve_spares.rs`,
+   `relay_serve_publish.rs`, `relay_serve_once.rs`,
+   `relay_serve_usage.rs`, `reverse_carrier.rs`, `reverse_restart.rs`,
+   `pair_code.rs`, `relay_meet*.rs`, `session_relay_resume.rs`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features reverse
+```
+
+## Start condition
+
+T-3367 and T-3368 are done.
+
+# T-3370: `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5)
+
+**Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** L
+**Status:** open
+
+## Problem
+
+podssh's `relay_serve.rs` and `relay_serve/` (about 4,300 lines) read the
+flags, the certificates, the cover, the DERP keys from a URL, the limits,
+the quota, the resumes, the roads, the secrets, the unit and the UDP
+ports. `podrelay` (T-3106) has a part of them. podssh can drop its role
+only when `podrelay serve` takes each flag that a deployment uses.
+
+## Premise
+
+- Read (podssh at `3a7306b9`): `PodUtils/podssh:crates/podssh-cli/src/relay_serve.rs`
+  (485 lines) and `relay_serve/` (3,842 lines), with `3156670c`
+  (`--fallback ROAD=URL`) and `3a7306b9` (port 80).
+- Read: `crates/pod-relay-serve/src/bin/podrelay/args.rs`.
+
+## Approach
+
+1. Each flag of `podssh relay serve` that a deployment uses, in
+   `podrelay serve`, with its help from `pod-manual`; a flag that
+   `podrelay` has under another name keeps one name, written in the
+   adoption map.
+2. The plants `t173-resume-to-the-shared-name`, `t255-backoff-back` and
+   `t326-cleartext-first` on the code of `pod-relay-serve`.
+3. The live run of the drops through the role (`reverse-drops.yml` with
+   `relay: role`) in `live.yml`.
+4. The hand-over to podssh by a COORD issue: podssh removes its role.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features
+sh scripts/plant-each.sh --apply
+```
+
+## Start condition
+
+T-3368 and T-3369 are done.
+
+# T-3371: `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path`
+
+**Source:** T-3365 (a finding: one path in two crates).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_relay::http_road::{PREFIX, OPEN, ONE, OPEN_LAYER, ONE_LAYER}` and
+`pod_relay::forward_layer::PATH` are the client's copies of the paths
+that `pod_relay_core::ssh::routes::path` gives the role. A change of one
+copy breaks the road with no failed test.
+
+## Premise
+
+- Read: `crates/pod-relay/src/http_road/mod.rs`,
+  `crates/pod-relay/src/forward_layer/mod.rs`, `crates/pod-relay/Cargo.toml`
+  (no dependency on `pod-relay-core`).
+
+## Approach
+
+1. `pod-relay` depends on `pod-relay-core` (no tokio, a small tree) and
+   re-exports its paths; or a test of `pod-relay-serve` (T-3368) asserts
+   that both copies are equal.
+2. Prefer the dependency: one copy.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features http_road
 ```

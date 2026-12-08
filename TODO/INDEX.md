@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1453 entries: 231 open, 37 partial, 8 blocked, 1177 done.**
+**1460 entries: 236 open, 38 partial, 8 blocked, 1178 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 11 | 14 | 0 | 325 | 350 |
+| P1 | 15 | 15 | 0 | 326 | 356 |
 | P2 | 112 | 11 | 5 | 622 | 750 |
-| P3 | 108 | 12 | 3 | 228 | 351 |
-| **All** | 231 | 37 | 8 | 1177 | 1453 |
+| P3 | 109 | 12 | 3 | 228 | 352 |
+| **All** | 236 | 38 | 8 | 1178 | 1460 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -82,7 +82,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-033](roads.md) | P3 | S | M4 | feature | done | `pod-opentunnel`: the OpenTunnel carrier |
 | [T-034](roads.md) | P2 | S | M4 | feature | done | `pod-acme`: the ACME client |
 | [T-035](roads.md) | P2 | L | M4 | feature | done | `pod-egress`: the other roads out (via, VLESS, wstunnel, Wisp, Shadowsocks and more) |
-| [T-036](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the relay role and its mailbox |
+| [T-036](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the relay role and its mailbox |
 | [T-037](roads.md) | P2 | M | M4 | feature | done | `pod-iroh`: the iroh road |
 | [T-038](roads.md) | P3 | S | M4 | feature | done | `pod-tor`: the Tor road through arti |
 | [T-039](roads.md) | P2 | L | M4 | feature | open | `pod-ts`: a Tailscale node in the process |
@@ -1500,3 +1500,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3356](roads.md) | P3 | M | M4 | feature | open | the facts of the live relay documents that the model does not hold go into the contract, the facts or `Live` (GitHub #312) |
 | [T-3360](services.md) | P2 | S | M5 | chore | done | `services.yml` 48026893449: the contract of `ajam-relay` moved again; its pin leaves out the live line of the middleware probe |
 | [T-3361](services.md) | P2 | S | M5 | defect | done | `pod-services-watch`: `http-sha256` has no way to leave out the live lines of a document |
+| [T-3365](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the pure decisions of podssh's relay role in `ssh`: the routes, the request-target, the target and its policy, the brake and the slots (T-036, phase 1) |
+| [T-3366](roads.md) | P1 | S | M4 | defect | open | `pod-relay-serve`: a probe of DERP and of iroh and port 80's `/generate_204` keep their connection, as derper's do (podssh `78629a0a`, `3a7306b9`) |
+| [T-3367](roads.md) | P1 | L | M4 | feature | open | `pod-relay-core`: the pure state of podssh's relay role in `ssh`: the pairs, the mailbox table, the spares, the usage counts and the window of the HTTP road (T-036, phase 2) |
+| [T-3368](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3) |
+| [T-3369](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
+| [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
+| [T-3371](roads.md) | P3 | S | M4 | chore | open | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
