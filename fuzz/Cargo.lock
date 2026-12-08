@@ -2324,6 +2324,7 @@ dependencies = [
  "pod-h2",
  "pod-identity",
  "pod-proxy",
+ "pod-relay-core",
  "pod-services",
  "pod-session",
  "pod-tls",
@@ -2335,6 +2336,17 @@ dependencies = [
  "tokio",
  "tracing",
  "windows-sys 0.61.2",
+ "zeroize",
+]
+
+[[package]]
+name = "pod-relay-core"
+version = "0.90.0"
+dependencies = [
+ "hmac 0.13.0",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
  "zeroize",
 ]
 
