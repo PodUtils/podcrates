@@ -77,8 +77,11 @@ fn the_parent_check_of_pid_1_reads_a_pidfd() {
     };
     assert!(with.parent.is_some());
     assert!(!with.parent_ended(sys::getpid()));
-    // The check closed the descriptor.
-    assert!(sys::close(with.parent.unwrap()).is_err());
+    // The check closed the descriptor. Another test thread can take the
+    // free number, so a second close is no proof: the number must not name
+    // a pidfd any more.
+    let link = std::fs::read_link(format!("/proc/self/fd/{}", with.parent.unwrap()));
+    assert!(!link.is_ok_and(|l| l.to_string_lossy().contains("pidfd")), "the check left the pidfd open");
     // With no pidfd, the check compares the parent.
     assert!(!Pid::default().parent_ended(sys::getppid()));
     assert!(Pid::default().parent_ended(sys::getppid() + 1));

@@ -6431,7 +6431,7 @@ The next `nightly.yml` run passes both tests on both Windows jobs.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6453,3 +6453,8 @@ cargo test -p pod-iroh --all-features --test serve_qad
 ```
 
 The next `nightly.yml` run passes the test on powerpc64le.
+
+## Done
+
+2026-12-08, commit `9aff1d56`. `rates` in the test has `per_source: 0`: the bucket of a source never refills, so the burst is a count and no emulated time changes it. The test `crates/pod-iroh/tests/serve_qad.rs::an_attempt_past_the_burst_of_its_source_gets_no_answer` keeps its proof: the first attempt gets an answer and the second gets none.
+

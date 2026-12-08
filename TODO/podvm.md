@@ -21687,7 +21687,7 @@ assertion).
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21696,7 +21696,7 @@ assertion).
 ## Premise
 
 - Read: the test. It closes the number of the descriptor again and expects EBADF. Under emulation another thread of the process can open a file and take the free number, so the second close succeeds. T-3352 is not the same fault: it is about the class of the host.
-- Not read yet: `with_parent` and whether it closes the descriptor.
+- Read: `parent_ended` closes the descriptor; the number can be reused by a parallel test thread on any host.
 
 ## Approach
 
@@ -21709,6 +21709,11 @@ cargo test -p pod-enter --all-features ns_pid
 ```
 
 The next `nightly.yml` run passes the test on loongarch64.
+
+## Done
+
+2026-12-08, commit `9aff1d56`. `with_parent` keeps the pidfd in `parent` and `parent_ended` closes it. The second `close` of the test could succeed on any host, when another test thread took the free number. The test now reads `/proc/self/fd/N` and asserts that the number names no pidfd. Test: `crates/pod-enter/src/ns_pid/tests.rs::the_parent_check_of_pid_1_reads_a_pidfd`.
+
 
 # T-3393: `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1)
 

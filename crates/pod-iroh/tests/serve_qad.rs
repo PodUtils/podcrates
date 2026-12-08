@@ -25,8 +25,10 @@ fn tls() -> rustls::ServerConfig {
         .unwrap()
 }
 
+/// No refill (`per_source: 0`): the burst is a count, so a slow host cannot
+/// refill it.
 fn rates(burst: u32) -> Rates {
-    Rates { per_source: 1, source_burst: burst, total: 1000, total_burst: 1000, sources: 16 }
+    Rates { per_source: 0, source_burst: burst, total: 1000, total_burst: 1000, sources: 16 }
 }
 
 /// A client endpoint on the loopback, its address, and iroh-relay's client
