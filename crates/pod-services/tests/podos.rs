@@ -321,3 +321,52 @@ fn the_gvisor_release_pins_runsc_and_gvisor_bin_for_each_host() {
     assert_eq!(g.int("archive-amd64-bytes"), Some(75_332_313));
     assert_eq!(g.text("arm64-runsc-sha256"), Some("cbca2f059fdbfd3563d7d7c10b4d77d534aaaa1f524ddb47d76b36285acc6499"));
 }
+
+/// PodUtils/podvm#767: the emulators arm64emu-user (`arm64chroot`, an amd64
+/// and an arm64 host) and r64m (an arm64 host) of the release `PODOS`, each
+/// archive by its SHA-256 and its length from the `SHA256SUMS` of the release.
+#[test]
+fn the_emulators_arm64emu_user_and_r64m_hold_their_pins() {
+    let s = service("podos-emulators");
+    assert_eq!((s.party(), s.text("release")), ("PodUtils", Some(PODOS)));
+    assert_eq!(s.text("arm64emu-user-version"), Some("1.6.0-178-g90fe88c"));
+    assert_eq!(s.text("r64m-version"), Some("0.2.0-alpha.1"));
+    let base = format!("/PodUtils/podos/releases/download/{PODOS}/");
+    let a = "arm64emu-user-1.6.0-178-g90fe88c-linux";
+    let r = "r64m-0.2.0-alpha.1-linux";
+    let rows = [
+        (
+            "arm64emu-user-amd64",
+            format!("{a}-amd64.tar.gz"),
+            "8f2f8ad931eb7f2a8f8e7e57c3c13ef8b116016ea336ab9f756b6ad44f32e05a",
+            472_973,
+            "./bin/arm64chroot",
+        ),
+        (
+            "arm64emu-user-arm64",
+            format!("{a}-arm64.tar.gz"),
+            "96eff0ba3c2f4fa4f461ac1776924d97404aec52964f8506db04f7c4854712a7",
+            431_312,
+            "./bin/arm64chroot",
+        ),
+        (
+            "r64m-arm64",
+            format!("{r}-arm64.tar.gz"),
+            "056128bfe1670c877f6431ff625865c9622bd86abbed60cc5c660cab84c23326",
+            588_229,
+            "./bin/r64m",
+        ),
+    ];
+    let names: Vec<_> = s.endpoints().iter().map(|e| e.name()).collect();
+    assert_eq!(names, rows.iter().map(|r| r.0).collect::<Vec<_>>());
+    for (name, file, sha, bytes, member) in rows {
+        let path = format!("{base}{file}");
+        let e = s.endpoint(name).unwrap();
+        assert_eq!((e.host(), e.path()), ("github.com", Some(path.as_str())), "{name}");
+        assert_eq!(s.text(&format!("{name}-sha256")), Some(sha), "{name}");
+        assert_eq!(s.int(&format!("{name}-bytes")), Some(bytes), "{name}");
+        assert_eq!(s.text(&format!("{name}-member")), Some(member), "{name}");
+        assert!(s.text(&format!("{name}-bin-sha256")).is_some_and(is_sha256), "{name}");
+        assert!(s.int(&format!("{name}-bin-bytes")).is_some_and(|b| b > 500_000), "{name}");
+    }
+}

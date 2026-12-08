@@ -1017,7 +1017,7 @@ cargo test -p pod-services --all-features podos_qemu
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -1047,3 +1047,10 @@ Each binary is a static ELF with no `PT_INTERP` (checked by podvm).
 ```sh
 cargo test -p pod-services --all-features
 ```
+
+## Done
+
+2026-12-08, the commit of this entry. The service `podos-emulators` pins the three archives of `podos-20261204-30d303b` (`arm64emu-user-amd64`, `arm64emu-user-arm64`, `r64m-arm64`) by SHA-256 and length; each sum equals its line in the `SHA256SUMS` of the release. Each archive was fetched: the member (`./bin/arm64chroot`, `./bin/r64m`), the SHA-256 and length of each binary are facts, and each binary has no `PT_INTERP` and no `DT_NEEDED`. The test: `crates/pod-services/tests/podos.rs::the_emulators_arm64emu_user_and_r64m_hold_their_pins`.
+
+
+
