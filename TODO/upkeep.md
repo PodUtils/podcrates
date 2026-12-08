@@ -9683,13 +9683,13 @@ The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the 
 
 # T-3231: `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975)
 
-**Source:** PodUtils/podnet#975 (COORD-187, to podcrates, from a collaborator): rustls 0.23.48 (Dependabot PodUtils/podnet#973) marks `rustls::crypto::ring::default_provider` as deprecated ("no support for post-quantum algorithms"). A consumer that builds with `-D warnings` fails on each call. podnet holds one wrapper, `podnet_core::net::ring_provider()`, with `#[allow(deprecated)]`, and keeps it until the tag that has the functions.
+**Source:** PodUtils/podnet#975 (COORD-187, to podcrates, from a collaborator): rustls 0.23.48 (Dependabot PodUtils/podnet#973) marks `rustls::crypto::ring::default_provider` as deprecated ("no support for post-quantum algorithms"). A consumer that builds with `-D warnings` fails on each call. Ask 3 (amended 2026-12-08 08:10 UTC): rustls 0.23.48 also puts P-384 first in the groups of ring; the functions give one fixed order (the hybrid group, X25519, P-256, P-384). podnet holds one wrapper, `podnet_core::net::ring_provider()`, with `#[allow(deprecated)]`, and keeps it until the tag that has the functions.
 The hand-off line (draft): to podnet (PodUtils/podnet#975): "podcrates vTAG: `pod_tls::crypto::ring_hybrid()` gives the ring provider with X25519MLKEM768 first; `pod_tls::crypto::ring_classical()` gives the classical one. Both need the feature `ring` of `pod-tls`. The crates build with rustls 0.23.NN."
 **Category:** feature
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9707,8 +9707,9 @@ The hand-off line (draft): to podnet (PodUtils/podnet#975): "podcrates vTAG: `po
 
 1. Add the feature `ring` to `pod-tls` (`rustls/ring`). Add `crypto::ring_hybrid()` (`hybrid_first` of the classical provider) and `crypto::ring_classical()`, each with one `#[allow(deprecated)]` and a comment that says why. Keep each file at most 500 lines.
 2. Use the two functions in `fragment.rs`, `wrap.rs`, `kept.rs`, the doc of `hybrid_first` and the tests of `pod-tls`.
-3. Put the rustls version that the crates build with in the notes of the next tag (the notes of the release).
-4. T-3232 moves the other crates and raises rustls.
+3. `ring_classical` sorts the groups of ring to X25519, P-256, P-384, so `ring_hybrid` gives X25519MLKEM768, X25519, P-256, P-384 with each version of rustls (ask 3).
+4. Put the rustls version that the crates build with in the notes of the next tag (the notes of the release).
+5. T-3232 moves the other crates and raises rustls.
 
 ## Prove
 
@@ -9718,6 +9719,28 @@ cargo test -p pod-tls --all-features
 ```
 
 A test in `pod-tls` checks that the first group of `ring_hybrid()` is X25519MLKEM768 and that `ring_classical()` has no hybrid group.
+
+## Done
+
+2026-12-08, commit d942457d1 and the next commit. `pod-tls` has the feature
+`ring` (`hybrid` and `rustls/ring`) with `crypto::ring_hybrid()` and
+`crypto::ring_classical()` in `src/crypto/ring.rs`, with the one
+`allow(deprecated)` of `src/` (call C1719). `ring_classical` gives the
+groups X25519, P-256, P-384, and `ring_hybrid` puts X25519MLKEM768 before
+them, with rustls 0.23.46 and 0.23.48. The unit tests of `fragment.rs`,
+`wrap.rs`, `kept.rs`, `ech/tests.rs`, `crypto/hybrid_tests.rs` and the
+integration tests use the two functions; `tests/common/cert_server.rs`
+keeps the call of rustls, because `cert_for_test.rs` includes it in the
+tests of crates with no `pod-tls` (T-3232). The README and the doc of
+`hybrid_first` name the functions. Tests:
+`crates/pod-tls/src/crypto/ring.rs::ring_hybrid_is_hybrid_first_and_ring_classical_has_no_hybrid_group`,
+`crates/pod-tls/src/crypto/ring.rs::ring_hybrid_and_ring_classical_have_one_fixed_group_order`;
+`cargo test -p pod-tls --all-features`: 215 passed, 7 ignored, on rustls
+0.23.46 and on 0.23.48 (a trial lock; `tls_group.rs` and `tls_hybrid.rs`
+failed on 0.23.48 with the unsorted order of ring). The lock stays at
+0.23.46: on 0.23.48, `cargo clippy --workspace --all-targets
+--all-features` gives 91 `deprecated` warnings (T-3232). Step 4 (the notes
+of the release) goes with the next tag.
 
 # T-3232: Raise rustls to 0.23.48 and replace each call of the deprecated ring provider in the workspace (PodUtils/podnet#975)
 
@@ -9736,6 +9759,9 @@ The Dependabot update of rustls to 0.23.48 (podnet#973 shows it) makes each of t
 
 - Read: `grep -rn "ring::default_provider" crates` (102 lines); `Cargo.lock` (0.23.46).
 - Start condition: T-3231 is done.
+- Measured on a trial lock with rustls 0.23.48 after T-3231 (2026-12-08): `cargo clippy --workspace --all-targets --all-features` gives 91 `deprecated` warnings at 91 call sites, 22 of them in `src/` (`grep` finds 87 calls in 77 files out of `pod-tls`). The crates: `pod-dns` 15, `pod-proxy` 10, `pod-link` 9, `pod-relay` 8, `pod-egress` 5, `pod-iroh` 5, `pod-oci` 5, `pod-cloudflare` 4, `pod-opentunnel` 3, `pod-turn` 3, `pod-wormhole` 3, `pod-ws` 3, `vendor/iroh-relay` 2, `pod-devtunnel` 2, `pod-piping` 2, `pod-tor` 2, `pod-warp` 2, and 1 each in `pod-acme`, `pod-derp`, `pod-quic`, `pod-release`, `pod-services-watch`, `pod-session`, `pod-transit`, `pod-udf`. `pod-tls/tests/common/cert_server.rs` is one of them: `cert_for_test.rs` includes it in 28 test files of crates with no `pod-tls` (`pod-quic`, `pod-egress`, `pod-dns`, `pod-wormhole`, `pod-services-watch`), so it needs a helper of `pod-testkit` or its own allow, not `pod_tls::crypto`.
+- The two vendored calls (`vendor/iroh-relay/src/tls.rs`, `src/server/testing.rs`) are a patch of the vendored code (`AGENTS.md`, section 6).
+- 0.23.48 puts P-384 first in ring: a call site that moves to `ring_classical()` gets X25519 first again; one that keeps the provider of rustls gets P-384 first.
 - Not measured: the effect of the 0.23.48 deprecation on `cargo deny` or on `quic` crates (`noq`, `iroh`) that pull rustls.
 
 ## Approach
@@ -9754,3 +9780,40 @@ grep -rn "ring::default_provider" crates | grep -v "allow(deprecated)"
 ```
 
 The grep finds only the bodies of the functions of T-3231 and of the one helper.
+
+# T-3240: Each test key of rcgen is P-256 by name, so rcgen 0.14.11 (a P-384 default key) does not break the stand-ins (PodUtils/podnet#975)
+
+**Source:** PodUtils/podnet#975, ask 4 (COORD-187, amended 2026-12-08 08:10 UTC, from a collaborator): rcgen 0.14.11 makes P-384 the default key of `KeyPair::generate()`. `pod_tls::server` takes P-256 keys only, so a stand-in that makes its key with `KeyPair::generate()` and serves through `pod_tls::server` fails.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+- `Cargo.lock` holds rcgen 0.14.10. The next `cargo update` (or Dependabot) takes 0.14.11, and then each `KeyPair::generate()` gives a P-384 key.
+- The calls (`grep -rn "KeyPair::generate()" crates`, 9 lines): `pod-cloudflare` `src/standin/ca.rs` (2) and `src/standin/quic.rs` (1), `pod-egress` `src/standin/via/mitm.rs` (2), `pod-testkit` `src/headscale/config.rs` (2), `pod-link` `tests/common/cert.rs` (2).
+- `pod_tls::server` refuses a key that is not P-256 ("the key's curve is not P-256 (prime256v1), the one that the server takes"), so each stand-in that serves through it fails at its start.
+
+## Premise
+
+- Read: the issue (data); the 9 calls; `crates/pod-tls/src/server.rs` (P-256 only); `Cargo.lock` (rcgen 0.14.10).
+- Not measured: the change of rcgen 0.14.11 (the issue says that podnet measured it); which of the 9 calls serve through `pod_tls::server` and which go to rustls directly.
+
+## Approach
+
+1. Replace each `KeyPair::generate()` with `KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)` (rcgen 0.14.10 has it). Run `codegraph.py similar` first: when one helper of `pod-testkit` fits each crate, use it.
+2. Add a check of CI (or a `clippy.toml` `disallowed-methods` entry) that refuses `rcgen::KeyPair::generate`, so that no new call takes the default curve.
+3. Raise rcgen in `Cargo.lock` to 0.14.11 and run the tests of the four crates.
+4. Not taken here: P-384 keys in `pod_tls::server` (a separate change of the server; a stand-in needs one curve).
+
+## Prove
+
+```sh
+cargo update -p rcgen --precise 0.14.11
+cargo test -p pod-cloudflare -p pod-egress -p pod-link -p pod-testkit --all-features
+grep -rn "KeyPair::generate()" crates
+```
+
+The tests pass on rcgen 0.14.11, and the grep finds nothing.
