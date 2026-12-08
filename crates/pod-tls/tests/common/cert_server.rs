@@ -29,13 +29,10 @@ pub fn server_for_groups(
     dns_name: &str,
     groups: Option<Vec<&'static dyn rustls::crypto::SupportedKxGroup>>,
 ) -> Result<(tokio_rustls::TlsAcceptor, rustls::RootCertStore), String> {
-    use rustls::crypto::ring::kx_group::{SECP256R1, SECP384R1, X25519};
-    // The tests of pod-tls build this file with no feature `ring`, so
-    // `pod_tls::crypto::ring_classical` is not available here. The groups
-    // are the fixed order of that function.
-    #[allow(deprecated)]
-    let mut provider = rustls::crypto::ring::default_provider();
-    provider.kx_groups = groups.unwrap_or_else(|| vec![X25519, SECP256R1, SECP384R1]);
+    let mut provider = pod_tls::crypto::ring_classical();
+    if let Some(groups) = groups {
+        provider.kx_groups = groups;
+    }
     server_on(dns_name, provider)
 }
 
