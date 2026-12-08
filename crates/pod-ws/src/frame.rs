@@ -219,7 +219,7 @@ pub fn decode_capped(input: &[u8], role: Role, cap: usize) -> Result<Option<(Fra
                 return Err(WsError::Frame(format!("frame length {v} exceeds this platform")));
             }
             if v > cap as u64 {
-                return Err(WsError::Frame(format!("frame length {v} exceeds the forward cap of {cap}")));
+                return Err(WsError::FrameTooLarge { len: v, cap });
             }
             v as usize
         }
@@ -227,7 +227,7 @@ pub fn decode_capped(input: &[u8], role: Role, cap: usize) -> Result<Option<(Fra
     };
 
     if payload_len > cap {
-        return Err(WsError::Frame(format!("frame length {payload_len} exceeds the forward cap of {cap}")));
+        return Err(WsError::FrameTooLarge { len: payload_len as u64, cap });
     }
 
     // Checked as soon as the length is known, before the payload arrives.

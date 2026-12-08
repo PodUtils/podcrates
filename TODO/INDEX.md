@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1436 entries: 233 open, 36 partial, 8 blocked, 1159 done.**
+**1436 entries: 230 open, 36 partial, 8 blocked, 1162 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 16 | 13 | 0 | 319 | 348 |
-| P2 | 109 | 11 | 5 | 611 | 736 |
+| P2 | 106 | 11 | 5 | 614 | 736 |
 | P3 | 108 | 12 | 3 | 227 | 350 |
-| **All** | 233 | 36 | 8 | 1159 | 1436 |
+| **All** | 230 | 36 | 8 | 1162 | 1436 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1480,6 +1480,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3260](podvm.md) | P2 | S | M6 | defect | done | The notes of `v0.90.0` do not give two changes, and `scripts/check-api-fields.py` does not compare functions (PodUtils/podvm#789, ask 1) |
 | [T-3261](podvm.md) | P2 | S | M6 | feature | done | `pod-supervise`: a reconcile gives the records of `--rm` that it removed (PodUtils/podvm#789, ask 2) |
 | [T-3291](roads.md) | P2 | S | M4 | chore | open | Check `vectors/middlewares.json` against the operator's `middlewares.js` and the live shapes of the three relays (GitHub #312) |
-| [T-3300](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: a frame past the receive cap closes the session with `1009` and its words, not `1002` (PodUtils/podssh#405) |
-| [T-3301](roads.md) | P2 | S | M4 | defect | open | `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405) |
-| [T-3302](roads.md) | P2 | S | M4 | defect | open | The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405) |
+| [T-3300](roads.md) | P2 | S | M4 | defect | done | `pod-ws`: a frame past the receive cap closes the session with `1009` and its words, not `1002` (PodUtils/podssh#405) |
+| [T-3301](roads.md) | P2 | S | M4 | defect | done | `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405) |
+| [T-3302](roads.md) | P2 | S | M4 | defect | done | The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405) |

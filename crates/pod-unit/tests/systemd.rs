@@ -107,7 +107,10 @@ fn a_unit_restarts_after_each_end_with_no_limit_of_starts() {
 fn a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd() {
     let text = systemd::render(&node()).expect("a unit");
     assert!(text.contains("\nLoadCredential=tunnel:/etc/podnet/tunnel.token\n"), "{text}");
-    assert!(text.contains("\nEnvironment=\"TUNNEL_TOKEN_FILE=%d/tunnel\"\n"), "{text}");
+    let path = "/run/credentials/podnet-relay-node.service/tunnel";
+    assert!(text.contains(&format!("\nEnvironment=\"TUNNEL_TOKEN_FILE={path}\"\n")), "{text}");
+    assert!(!text.contains("%d"), "systemd 249 drops a specifier in Environment=: {text}");
+    assert_eq!(node().credential_path("tunnel"), Path::new(path));
     assert!(text.contains("\nDynamicUser=yes\n"), "{text}");
     let user = systemd::render(&podrunner().secret_file("gh", Path::new("/home/ci/.gh"), "GH_FILE")).expect("a unit");
     assert!(user.contains("\nEnvironment=\"GH_FILE=/home/ci/.gh\"\n") && !user.contains("LoadCredential"), "{user}");

@@ -15,7 +15,7 @@ use pod_core::Failure;
 
 use crate::hardening::LINES;
 use crate::model::{Scope, Start, Unit, usage};
-use crate::quote::{list_path_ok, systemd_env, systemd_env_spec, systemd_word};
+use crate::quote::{list_path_ok, systemd_env, systemd_word};
 
 /// The name of the file of the unit: `NAME.service`.
 pub fn file_name(unit: &Unit) -> String {
@@ -77,7 +77,9 @@ pub fn render(unit: &Unit) -> Result<String, Failure> {
             }
             out.push(format!("# The secret {}: systemd copies its file for the program alone.", secret.name));
             out.push(format!("LoadCredential={}:{path}", secret.name));
-            out.push(format!("Environment={}", systemd_env_spec(&secret.variable, &format!("%d/{}", secret.name))));
+            // The path, not `%d`: systemd 249 drops a specifier in this line.
+            let copy = unit.credential_path(&secret.name).display().to_string();
+            out.push(format!("Environment={}", systemd_env(&secret.variable, &copy)));
         } else {
             out.push(format!("# The secret {}: the path of its private file.", secret.name));
             out.push(format!("Environment={}", systemd_env(&secret.variable, &path)));

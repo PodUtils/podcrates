@@ -16,7 +16,7 @@ Environment="PODNET_NOTE=100%% $HOME"
 Environment="GITHUB_TOKEN=PODCRED_GITHUB_TOKEN_0001"
 # The secret tunnel: systemd copies its file for the program alone.
 LoadCredential=tunnel:/etc/podnet/tunnel.token
-Environment="TUNNEL_TOKEN_FILE=%d/tunnel"
+Environment="TUNNEL_TOKEN_FILE=/run/credentials/podnet-relay-node.service/tunnel"
 # The state of the program, private to its account.
 StateDirectory=podnet-relay-node
 StateDirectoryMode=0700

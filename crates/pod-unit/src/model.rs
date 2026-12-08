@@ -257,6 +257,14 @@ impl Unit {
         self
     }
 
+    /// Where systemd of a unit of the system keeps the copy of the secret
+    /// `name`: `/run/credentials/NAME.service/NAME`. A program that reads the
+    /// path by itself uses this; `$CREDENTIALS_DIRECTORY/NAME` is the same
+    /// file.
+    pub fn credential_path(&self, name: &str) -> PathBuf {
+        Path::new("/run/credentials").join(crate::systemd::file_name(self)).join(name)
+    }
+
     /// A word that is public, and no secret, though its form is random. The
     /// scan of a secret skips each place of it in each word; the other rules
     /// of a word still apply. An empty word is ignored.

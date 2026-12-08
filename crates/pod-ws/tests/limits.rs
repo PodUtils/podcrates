@@ -93,9 +93,9 @@ fn session(stream: DuplexStream) -> RelaySession<DuplexStream> {
 }
 
 /// A frame of the cap is read; a frame one byte longer ends the session by
-/// its header alone, before a byte of its payload, with a Close 1002.
+/// its header alone, before a byte of its payload, with a Close 1009 and the relay words.
 #[tokio::test]
-async fn a_frame_past_the_forward_cap_ends_the_session_with_1002() {
+async fn a_frame_past_the_forward_cap_ends_the_session_with_1009() {
     let (stream, mut peer) = tokio::io::duplex(64 * 1024);
     let s = session(stream);
     let at_cap = from_relay(frame::OPCODE_BINARY, true, vec![7; FORWARD_MAX_FRAME]);
@@ -111,11 +111,13 @@ async fn a_frame_past_the_forward_cap_ends_the_session_with_1002() {
     head.extend_from_slice(&(FORWARD_MAX_FRAME as u64 + 1).to_be_bytes());
     peer.write_all(&head).await.unwrap();
     match tokio::time::timeout(pod_testkit::host::scaled(LIMIT), s.read_frame()).await.expect("the read ends") {
-        Err(SessionError::Protocol(why)) => assert!(why.contains("exceeds the forward cap of 262144"), "{why}"),
+        Err(SessionError::TooLarge(why)) => assert!(why.contains("exceeds the forward cap of 262144"), "{why}"),
         other => panic!("{other:?}"),
     }
     let close = from_podssh(&mut peer).await;
-    assert_eq!((close.opcode, close_code_and_reason(&close.payload).0), (frame::OPCODE_CLOSE, Some(1002)));
+    assert_eq!(close.opcode, frame::OPCODE_CLOSE);
+    let (code, reason) = close_code_and_reason(&close.payload);
+    assert_eq!((code, reason.as_str()), (Some(1009), "frame larger than 262144 bytes"));
 }
 
 /// The relay's frames for one message of `fragments` frames of the cap and

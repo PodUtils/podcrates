@@ -72,6 +72,8 @@ pub enum WsError {
     /// unparseable frame mid-stream is a peer fault and must end the session
     /// cleanly.
     Frame(String),
+    /// A frame whose header gives a length past the receive cap.
+    FrameTooLarge { len: u64, cap: usize },
     /// A close code arrived from the peer.
     Closed { code: u16, reason: String },
     /// Anything else, with the context that produced it.
@@ -88,6 +90,9 @@ impl fmt::Display for WsError {
                 write!(f, "WebSocket upgrade returned {status}: {why}")
             }
             WsError::Frame(why) => write!(f, "WebSocket frame: {why}"),
+            WsError::FrameTooLarge { len, cap } => {
+                write!(f, "WebSocket frame: frame length {len} exceeds the forward cap of {cap}")
+            }
             WsError::Closed { code, reason } => {
                 write!(f, "peer closed with {code}: {reason}")
             }
@@ -183,7 +188,9 @@ impl WsError {
             WsError::Handshake(_) => (Stage::Tls, Class::Unavailable),
             WsError::Upgrade { status: 401 | 403 | 407, .. } => (Stage::WebSocket, Class::Refused),
             WsError::Upgrade { status: 429 | 503, .. } => (Stage::WebSocket, Class::TempFail),
-            WsError::Upgrade { .. } | WsError::Frame(_) => (Stage::WebSocket, Class::Protocol),
+            WsError::Upgrade { .. } | WsError::Frame(_) | WsError::FrameTooLarge { .. } => {
+                (Stage::WebSocket, Class::Protocol)
+            }
             WsError::Closed { .. } | WsError::Io(_) => (Stage::WebSocket, Class::Unavailable),
         }
     }
