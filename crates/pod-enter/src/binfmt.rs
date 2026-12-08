@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 // the architecture of this process". One parser.
 pub use pod_hostprobe::binfmt::{BINFMT_DIR, Registration, find_for_header, registrations, registrations_in};
 
-pub use arch::{Arch, by_name, machine_for};
+pub use arch::{Arch, EmuKind, Emulator, by_name, machine_for};
 
 /// The architectures of a foreign image: the OCI name, the name of
 /// qemu-user, the ELF machine, the class, the byte order, the magic and the

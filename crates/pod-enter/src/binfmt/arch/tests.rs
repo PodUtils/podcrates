@@ -144,3 +144,48 @@ fn the_registration_line_is_the_kernels_format() {
     let long = format!("/{}", "q".repeat(2000));
     assert!(rv.register_line("n", &long, "F").unwrap_err().contains("longer than 1920 bytes"));
 }
+
+/// The emulators of each row: qemu-user first and on each host, then r64m
+/// (amd64 on an aarch64 host) and arm64emu-user (arm64, arm and 386 on an
+/// x86_64 host).
+#[test]
+fn each_row_lists_its_emulators() {
+    for a in &ARCHES {
+        let q = &a.emulators[0];
+        assert_eq!((q.name, q.kind), ("qemu-user", EmuKind::Binfmt { argv0_name: None }), "{}", a.oci);
+        assert_eq!(q.program, format!("qemu-{}", a.qemu), "{}", a.oci);
+        assert!(q.hosts.is_empty() && q.runs_on("riscv64") && q.registers(), "{}", a.oci);
+        let others: Vec<&str> = a.emulators[1..].iter().map(|e| e.name).collect();
+        let want: &[&str] = match a.oci {
+            "amd64" => &["r64m"],
+            "386" | "arm64" | "arm" => &["arm64emu-user"],
+            _ => &[],
+        };
+        assert_eq!(others, want, "{}", a.oci);
+    }
+    let r64m = &by_name("amd64").unwrap().emulators[1];
+    assert_eq!((r64m.program, r64m.hosts), ("r64m", &["aarch64"][..]));
+    assert_eq!(r64m.kind, EmuKind::Binfmt { argv0_name: Some("r64m-binfmt") });
+    assert!(r64m.runs_on("aarch64") && !r64m.runs_on("x86_64"));
+    assert_eq!(r64m.argv0_name(), Some("r64m-binfmt"));
+    for oci in ["arm64", "arm", "386"] {
+        let e = &by_name(oci).unwrap().emulators[1];
+        assert_eq!((e.program, e.hosts, e.kind), ("arm64chroot", &["x86_64"][..], EmuKind::OwnRoot), "{oci}");
+        assert!(e.runs_on("x86_64") && !e.runs_on("aarch64") && !e.registers(), "{oci}");
+        assert_eq!(e.argv0_name(), None, "{oci}");
+    }
+}
+
+/// The registration line of r64m: the row of amd64, the interpreter named
+/// `r64m-binfmt` and the flags `POF`.
+#[test]
+fn the_registration_line_of_r64m_names_its_interpreter() {
+    let amd64 = by_name("amd64").unwrap();
+    let r64m = &amd64.emulators[1];
+    let line = amd64.register_line("podvm-r64m-x86_64", "/run/pod/r64m-binfmt", "POF").unwrap();
+    let fields: Vec<&str> = line.split(':').collect();
+    assert_eq!(&fields[..4], ["", "podvm-r64m-x86_64", "M", "0"]);
+    assert_eq!(unescape(fields[4]), amd64.magic.to_vec());
+    assert_eq!(&fields[6..], ["/run/pod/r64m-binfmt", "POF"]);
+    assert!(fields[6].ends_with(r64m.argv0_name().unwrap()));
+}

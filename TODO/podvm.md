@@ -21141,7 +21141,7 @@ cargo test -p pod-hostprobe --all-features --test emulator
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21163,3 +21163,10 @@ cargo test -p pod-hostprobe --all-features --test emulator
 ```sh
 cargo test -p pod-enter --all-features binfmt
 ```
+
+## Done
+
+2026-12-08, the commit of this entry. `Arch::emulators` lists the emulators of each row (`Emulator { name, program, hosts, kind }`, `EmuKind::Binfmt { argv0_name }` or `OwnRoot`): qemu-user first on each host, r64m on the amd64 row (host `aarch64`, `argv0_name` `r64m-binfmt`), arm64emu-user (`arm64chroot`) on the arm64, arm and 386 rows (host `x86_64`, `OwnRoot`). `Prepared::for_emulator` registers an emulator that registers, refuses an `OwnRoot` emulator, and checks the file name of the interpreter against `argv0_name`. The tests: `crates/pod-enter/src/binfmt/arch/tests.rs::each_row_lists_its_emulators`, `the_registration_line_of_r64m_names_its_interpreter` and `crates/pod-enter/src/binfmt/register/tests.rs::an_emulator_registers_with_its_file_name`.
+
+
+
