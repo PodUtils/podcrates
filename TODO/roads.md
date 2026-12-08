@@ -5019,7 +5019,7 @@ gave no answer in 10 s.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5052,6 +5052,16 @@ and closes by itself until the crate does it.
 cargo test -p pod-ws --all-features
 ```
 
+## Done
+
+2026-12-08. Commit `79d2928af`. `read_frame` closes a frame past the
+receive cap with `1009` and the reason `frame larger than {cap} bytes`, and
+returns `SessionError::TooLarge`. A new `WsError::FrameTooLarge` tells this
+fault from the other frame faults, which stay `1002`. The comment of `Limits`
+is right. No other test and no plant names `1002` for this case. Test:
+`crates/pod-ws/tests/limits.rs::a_frame_past_the_forward_cap_ends_the_session_with_1009`.
+podssh can drop its interim reader at the take of T-036.
+
 # T-3301: `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405)
 
 **Source:** `PodUtils/podssh#405` (COORD-169 of podssh; author COLLABORATOR; the answer to COORD-175, GitHub #313).
@@ -5059,7 +5069,7 @@ cargo test -p pod-ws --all-features
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5091,6 +5101,14 @@ no path of its secret. Debian 13 has systemd 257, but 249 is in use.
 cargo test -p pod-unit --all-features
 ```
 
+## Done
+
+2026-12-08. Commit `cf8428d5f`. The unit renders
+`Environment=VAR=/run/credentials/NAME.service/SECRET`, with the file name of
+the unit, and no `%d`. `Unit::credential_path(name)` gives the same path.
+Test: `crates/pod-unit/tests/systemd.rs::a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`
+(the `systemd-analyze verify` test passes with the golden file).
+
 # T-3302: The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405)
 
 **Source:** `PodUtils/podssh#405` (COORD-169 of podssh; author COLLABORATOR; the answer to COORD-175, GitHub #313).
@@ -5098,7 +5116,7 @@ cargo test -p pod-unit --all-features
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5142,3 +5160,14 @@ root workspace, so each binary needs its own lines.
 python3 -I scripts/check-release-profile.py
 cargo todo check
 ```
+
+## Done
+
+2026-12-08. Commit `c3bfc11d6`. `scripts/check-release-profile.py` checks each
+manifest: the root release profile sets `opt-level = 3`, and a profile at
+`"s"` or `"z"` (also by `inherits`) sets `opt-level = 3` for each crate of the
+list. `--self-test` plants ten faults and a control. `check.sh` and `ci.yml`
+run both. `docs/design.md` section 7 has the rule and the list. No binary of
+this repository sets a size profile, so `podrelay` (T-3106) needs no lines
+until it does. The check is `scripts/check-release-profile.py --self-test`
+(`member z without overrides`).
