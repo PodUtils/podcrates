@@ -13,6 +13,9 @@ default = []
 # crate and of a consumer: a consumer turns it on in [dev-dependencies]
 # only, and no binary carries it.
 standin = []
+# The server road (`server`): DERP's hub, both forms of its upgrade, its
+# probes, and the admission by a list of node keys from a file or a URL.
+server = ["dep:pod-relay-core"]
 
 [dependencies]
 # The failure and its stage and class, the events, the entropy, the backoff,
@@ -30,6 +33,8 @@ pod-identity = { workspace = true }
 # The resumable layer over each link: the client across links, the far end
 # and its keeper.
 pod-session = { workspace = true }
+# The paths, the closes and the limits of the DERP relay (`server`).
+pod-relay-core = { workspace = true, optional = true }
 # Tailscale's DERP servers: the services `tailcat-derp` and `tailscale-derp`.
 pod-services = { workspace = true }
 tokio = { workspace = true, features = ["io-util", "time", "sync", "rt", "macros"] }
@@ -58,3 +63,7 @@ pod-testkit = { workspace = true, features = ["refused"] }
 [[test]]
 name = "derp_link"
 required-features = ["standin"]
+
+[[test]]
+name = "derp_server"
+required-features = ["server"]

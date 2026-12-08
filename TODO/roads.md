@@ -4443,7 +4443,7 @@ SNI; podssh's `ByName` is not needed). Its `--print-unit` is
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4489,6 +4489,33 @@ cargo test -p pod-derp --all-features server
 ## Start condition
 
 T-3106 has its listener.
+
+## Done
+
+2026-12-08, commits `ea8d79f8a` and `ff7511e7c` (the source:
+PodUtils/podssh@f88aedc9, with the rate of the lines of
+PodUtils/podssh@1b257772; `crates/pod-derp/SOURCES`). `pod-derp` has the
+feature `server` (module `server`): the sans-IO hub (`server::hub`: the
+clients, the route of a packet, the frames of the handshake, a refused
+key said once in ten minutes with the count between), both upgrade forms
+and the three probes sans-IO (`server::http`), the admission by a file or
+by the copy of a feed (`server::keys::Admission`: the list read again at
+each login, nobody before the first answer, a copy kept 30 days from its
+mtime), the rules of the feed sans-IO (`server::feed::Feed`: an empty 200
+is the list with a warning, a 304 to the ETag touches the copy, another
+answer keeps it, `Retry-After` delays the next ask, `/health`'s
+`derp_list`), the feed on tokio with the caller's fetch and the bearer read
+again for each ask (`server::feed_task`), and the road on tokio
+(`server::serve::DerpServer`). The paths and the closes come from
+`pod_relay_core::contract::ts` (calls C1749, C1750, C1751). Tests:
+`crates/pod-derp/tests/derp_server.rs::a_client_of_this_crate_reaches_a_node_through_the_websocket_form`,
+`two_clients_of_the_raw_form_exchange_a_packet_and_a_ping`,
+`a_key_that_the_list_does_not_name_is_closed_with_1008_not_authorized`,
+`a_feed_s_copy_admits_nobody_before_its_first_answer_and_keeps_its_keys_after_a_failure`,
+`the_three_probes_answer_on_the_server_road`; the unit tests of
+`server::hub`, `server::http`, `server::keys` and `server::feed`. Left:
+the build for wasm32 (Approach 1) is T-3335; the stand-in stays apart
+(C1751); the wiring into the daemon is T-3106's.
 
 # T-3108: `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312)
 
@@ -5461,4 +5488,49 @@ drift from the deployments.
 
 ```sh
 cargo test -p pod-services --all-features --test relay_facts
+```
+
+# T-3335: `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features
+
+**Source:** T-3107 (Approach 1; the ruling "Relays", GitHub #312): the work left after the server road.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The sans-IO parts of DERP (`frame`, `key`, `server::hub`,
+`server::http`, `server::feed`) need no tokio and no socket, but
+`pod-derp` depends on tokio, `pod-ws`, `pod-proxy`, `pod-session` and
+`pod-services` with no feature. A Worker that runs DERP (the ts Worker,
+call C1681) cannot link the crate for `wasm32-unknown-unknown`.
+
+## Premise
+
+- Read: `crates/pod-derp/Cargo.toml` and `src/lib.rs` after T-3107; the
+  feature `server` adds `pod-relay-core` alone, which builds for wasm32.
+- `server::http` reads `pod_ws::server::offers`, `check_upgrade` and
+  `switching_to`. Not measured: whether those build with no tokio.
+- The consumers of the client (`pod-iroh`, podssh, podnet) take the crate
+  with its default features.
+
+## Approach
+
+1. A default feature `client` holds `client`, `conn`, `dial`, `far`,
+   `link`, `send`, `recv`, `rtt`, `servers`, `ticket` and their
+   dependencies; `server` splits into a sans-IO part and `serve`,
+   `feed_task` on tokio (feature `server-tokio` or the same feature with
+   tokio).
+2. `server::http` takes the checks of an upgrade from a sans-IO place
+   (`pod_core::http1` or a sans-IO module of `pod-ws`).
+3. CI builds `pod-derp --no-default-features --features server-core` for
+   `wasm32-unknown-unknown`.
+
+## Prove
+
+```sh
+cargo build -p pod-derp --no-default-features --target wasm32-unknown-unknown
+cargo test -p pod-derp --all-features
 ```

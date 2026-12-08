@@ -28,7 +28,7 @@ PodUtils/podssh@T-684, Q101). It is pure Rust: NaCl's `crypto_box` of RustCrypto
 | `servers` | `Server` (`new`, `parse`, `authority`, `in_fleet`, `fleet_name`, `fleet_note(&Names)`), `tailcat`, `tailcat_fleet`, `main_fleet`, `fleet_with(main)`, `main_wanted(value, &Names)`, `chosen(named, main, &Names)`, `for_client(home, main)`, `for_client_in(home, list)`; derper's probe with the caller's `pod_proxy::Client`: `probe`, `probe_kept` (with `pod_proxy::Missed`), `answers`, `home`; `probe_path`, `PROBE_LIMIT`, `PORT`, `TAILCAT_FLEET`, `MAIN_FLEET` |
 | `ticket` | `Ticket` (`node`: the Ed25519 key of `pod-identity`, `derp`: the node's key on the server, `server`), its `Display` and `parse`; `SCHEME` |
 | `key` | `Key` (`hex`, `short`), `Secret` (`of_node(&Identity)`, `random(&mut dyn Entropy)`, `from_bytes`, `public`, `seal`, `open`), `client_info_json(app)`, `server_info(json)`, `ServerInfo` |
-| `frame` | DERP's frames, sans-IO: `Decoder` (`push`, `decode`, `buffered`), `Frame`, `FrameError`, `encode`, `client_info`, `send_packet`, `ping`, `pong`; `kind`, `gone`, `MAGIC`, `HEADER`, `KEY`, `NONCE`, `MAX_PACKET`, `MAX_FRAME`, `VERSION` |
+| `frame` | DERP's frames, sans-IO: `Decoder` (`push`, `decode`, `decode_raw`, `buffered`), `Frame`, `FrameError`, `encode`, `client_info`, `send_packet`, `ping`, `pong`; `kind`, `gone`, `MAGIC`, `HEADER`, `KEY`, `NONCE`, `MAX_PACKET`, `MAX_FRAME`, `VERSION` |
 | `packet` | the packets of a link, sans-IO: `Packet` (`encode`, `decode`), `Body`, `Ack`, `PacketError`, `data`, `LinkId`; `MAGIC` (`pdl1`), `ID`, `HEAD`, `DATA_HEAD`, `MAX_RANGES`, `MAX_REASON` |
 | `send`, `recv`, `rtt` | the adapter, sans-IO: `Sender`, `Outgoing`, `Receiver`, `Rtt`; `SEGMENT`, `MAX_WINDOW`, `SPAN`, `SEND_BUFFER`, `DEAD_AFTER`, `RECV_BUFFER`, `ACK_DELAY`, `rtt::{INITIAL, MIN, MAX}` |
 | `conn` | `Conn` (`start(server, io, Setup)`, `server`, `key`, `server_key`, `info`, `why_ended`, `ended`, `close`, `links`, `open_link`, `accept`), `Setup` (`secret`, `serves`, `events`, `names`), `HEALTH`; `HANDSHAKE_LIMIT`, `PING_EVERY`, `MAX_LINKS`, `MAX_PER_PEER` |
@@ -36,6 +36,7 @@ PodUtils/podssh@T-684, Q101). It is pure Rust: NaCl's `crypto_box` of RustCrypto
 | `client` | `Dialer` (`new(ticket, fleet, dial, events, names)`, `with_servers(ticket, servers, dial, events, names)`, `servers`, `key`, `server`, `link`, `close`), `carry`, `carry_heard` |
 | `far` | `Node` (`secret`, `server`, `dial`, `events`, `names`), `connect`, `connect_to`, `home(secret, dial, events, names, servers, probe)`, `serve(node, settings, budget, open, tell)`, `serve_kept`, `serve_from`, `serve_roaming`, `Roam` (`servers`, `moved`; `stay`), `Moved`; `MOVE_AFTER`, `MAIN_SEARCH`; the kinds of the node's events `ONLINE`, `ENDED`, `UNREACHABLE`, `RETRY`, `MOVED` |
 | `standin` | (feature `standin`) `StandIn`: a DERP server in memory (`new(drop_percent)`, `server`, `connect`, `dial`, `cut`, `health`, `connected`; the counters `forwarded`, `dropped`, `overflowed`, `logins`; `refuses`) |
+| `server` | (feature `server`) the server road: `DerpServer` (`new(secret, admission, events, entropy)`, `public`, `admission`, `ready`, `connected`, `request(stream, head, pending)`), `Admission` (`Open`, `File`, `Fetched { file, stale }`; `admits`, `ready`, `file`), `serves(path)`, the closes (`REFUSED_CODE`, `REFUSED_REASON`, ...) and the kinds of its events (`event`); sans-IO `hub` (`Hub`, `server_key_frame`, `client_key`, `server_info_frame`, `asked`), `http` (`asked`, `probe`, `no_content`, `switching`, `switching_raw`) and `feed` (`Feed` with `ask`, `answer`, `health`; `Ask`, `Answer`, `Store`, `Step`, `bearer`, `read_bearer`; `EVERY`, `STALE`, `MOST`, `ASK_WAIT`, `RETRY_MOST`); `keys` (`parse_keys`, `read_keys`, `copy_age`, `fresh`, `write_whole`, `touch`); `feed_task` (`FeedTask` with `once`, `spawn`; `Fetch`, the caller's HTTP fetch) |
 
 A failure of a connection is a `pod_core::Failure`: a dial keeps the stage
 and the class of the caller's dial and TLS; the upgrade is `WebSocket`
@@ -52,6 +53,7 @@ stage `Session`. A parse of the user's text (`Server::parse`,
 | Feature | What |
 | --- | --- |
 | `standin` | the stand-in DERP server in memory (`standin`), for the tests of this crate and of a consumer: a consumer turns it on in `[dev-dependencies]` only, and no binary carries it |
+| `server` | the server road of DERP (`server`): both upgrade forms (`Upgrade: DERP` and the WebSocket subprotocol `derp` at `/derp`), the probes (`/derp/probe`, `/derp/latency-check`, `/generate_204`), the admission by a list of node keys from a file or from a URL's feed; it takes `pod-relay-core` for the paths and the closes |
 
 ## Settings
 
