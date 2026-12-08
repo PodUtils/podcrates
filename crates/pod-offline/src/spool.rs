@@ -21,7 +21,8 @@
 //! [`Spool::existing`] takes a spool for a reader and makes nothing: a
 //! name that is not a directory is an error, never an empty spool.
 //!
-//! [`Spool::check`] reports each entry that does not verify, with its file
+//! [`Spool::receive_counted`] tells an empty spool from a spool where no
+//! entry verifies. [`Spool::check`] reports each entry that does not verify, with its file
 //! and its offset, and the receiver never takes one of them.
 
 use std::fs;
@@ -58,6 +59,13 @@ pub struct Fault {
     pub file: PathBuf,
     pub offset: u64,
     pub why: String,
+}
+
+/// The result of one read of a spool.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Scan {
+    pub entries: Vec<Entry>,
+    pub faults: Vec<Fault>,
 }
 
 /// A directory of entries.
@@ -120,25 +128,52 @@ impl Spool {
         Ok(Entry { sequence, sender: public, digest, body: body.to_vec(), file })
     }
 
+    /// Read each file of the spool once. `entries` holds each entry that
+    /// verifies, in the order of its sequence and its file name. `faults`
+    /// holds each file that does not, with its offset.
+    pub fn scan(&self) -> Result<Scan, crate::Error> {
+        let mut files = self.files()?;
+        files.sort();
+        let mut scan = Scan::default();
+        for file in files {
+            let bytes = match fs::read(&file) {
+                Ok(bytes) => bytes,
+                Err(e) => {
+                    scan.faults.push(Fault { file, offset: 0, why: e.to_string() });
+                    continue;
+                }
+            };
+            match parse(&file, &bytes) {
+                Ok(entry) => scan.entries.push(entry),
+                Err(crate::Error::EntryCorrupt { path, offset, why }) => {
+                    scan.faults.push(Fault { file: path, offset, why });
+                }
+                Err(other) => scan.faults.push(Fault { file, offset: 0, why: other.to_string() }),
+            }
+        }
+        scan.entries.sort_by(|a, b| a.sequence.cmp(&b.sequence).then_with(|| a.file.cmp(&b.file)));
+        Ok(scan)
+    }
+
     /// Each entry that verifies, in the order of its sequence and its file
     /// name. An entry that does not verify is left for [`Spool::check`].
     pub fn entries(&self) -> Result<Vec<Entry>, crate::Error> {
-        let mut files = self.files()?;
-        files.sort();
-        let mut out = Vec::new();
-        for file in files {
-            if let Ok(entry) = self.read(&file) {
-                out.push(entry);
-            }
-        }
-        out.sort_by(|a, b| a.sequence.cmp(&b.sequence).then_with(|| a.file.cmp(&b.file)));
-        Ok(out)
+        Ok(self.scan()?.entries)
     }
 
     /// The first entry that verifies, and the one with the lowest sequence.
     /// The entry stays on the disk until [`Spool::consume`].
     pub fn receive(&self) -> Result<Option<Entry>, crate::Error> {
-        Ok(self.entries()?.into_iter().next())
+        Ok(self.receive_counted()?.0)
+    }
+
+    /// As [`Spool::receive`], and the count of the files that do not verify.
+    /// `(None, 0)` is an empty spool. `(None, n)` with `n` above 0 is a
+    /// spool where no entry verifies: [`Spool::check`] gives the faults.
+    pub fn receive_counted(&self) -> Result<(Option<Entry>, usize), crate::Error> {
+        let scan = self.scan()?;
+        let faults = scan.faults.len();
+        Ok((scan.entries.into_iter().next(), faults))
     }
 
     /// Remove the file of `entry`, after the receiver took it.
@@ -150,25 +185,7 @@ impl Spool {
     /// part that is wrong: the header at its line, the body at its first
     /// byte.
     pub fn check(&self) -> Result<Vec<Fault>, crate::Error> {
-        let mut files = self.files()?;
-        files.sort();
-        let mut faults = Vec::new();
-        for file in files {
-            let bytes = match fs::read(&file) {
-                Ok(bytes) => bytes,
-                Err(e) => {
-                    faults.push(Fault { file, offset: 0, why: e.to_string() });
-                    continue;
-                }
-            };
-            if let Err(fault) = parse(&file, &bytes) {
-                match fault {
-                    crate::Error::EntryCorrupt { path, offset, why } => faults.push(Fault { file: path, offset, why }),
-                    other => faults.push(Fault { file, offset: 0, why: other.to_string() }),
-                }
-            }
-        }
-        Ok(faults)
+        Ok(self.scan()?.faults)
     }
 
     fn read(&self, file: &Path) -> Result<Entry, crate::Error> {
@@ -311,6 +328,21 @@ mod tests {
         assert_eq!(faults[0].file, entry.path());
         assert_eq!(faults[0].offset, body_start as u64);
         assert!(spool.receive().unwrap().is_none());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_empty_spool_and_a_spool_with_no_valid_entry_differ_in_the_count() {
+        let dir = scratch("counted");
+        let spool = Spool::open(&dir).unwrap();
+        assert_eq!(spool.receive_counted().unwrap(), (None, 0));
+        fs::write(dir.join("1-bad.entry"), b"not an entry").unwrap();
+        assert_eq!(spool.receive_counted().unwrap(), (None, 1));
+        let sender = Identity::from_seed(&[9; 32]);
+        let entry = spool.put(&sender, 2, b"ok").unwrap();
+        assert_eq!(spool.receive_counted().unwrap(), (Some(entry), 1));
+        let scan = spool.scan().unwrap();
+        assert_eq!((scan.entries.len(), scan.faults.len()), (1, 1));
         let _ = fs::remove_dir_all(dir);
     }
 }
