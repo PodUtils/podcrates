@@ -81,3 +81,27 @@ async fn a_node_whose_tcp_reset_is_taken_again_at_once_and_reached() {
     assert_eq!((ready["type"].as_str(), ready["id"].as_str()), (Some("ready"), Some(id.as_str())));
     assert_eq!(next(&operator).await, Some((OPCODE_BINARY, b"SSH-2.0-node\r\n".to_vec())));
 }
+
+/// While a node's socket holds the name, a second node gets `409` with the
+/// age of the socket that holds it, so that a node can tell its own lost
+/// socket from another node; the road's line says it too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_node_hears_the_age_of_the_socket_that_holds_the_name() {
+    let role = Role::start().await;
+    let pair = role.pair();
+    let path = format!("/v1/node/{}", pair.name);
+    let first = role.socket(&path, pair.node_token()).await.expect("the first node's socket");
+    assert_eq!(next_text(&first).await["type"], "hello");
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    match role.socket(&path, pair.node_token()).await {
+        Err(pod_ws::client::ConnectError::Refused { status: 409, body }) => {
+            let age = body.trim_end().strip_prefix("reverse: a node holds this name; its socket is ");
+            let secs: Option<u64> = age.and_then(|a| a.strip_suffix(" s old")).and_then(|n| n.parse().ok());
+            assert!(secs.is_some_and(|s| s >= 1), "{body}");
+        }
+        Err(other) => panic!("{other}"),
+        Ok(_) => panic!("a second node took the name"),
+    }
+    assert!(role.said("refused 409 reverse: a node holds this name"), "{:?}", role.events.lock().unwrap());
+    drop(first);
+}
