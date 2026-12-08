@@ -20858,7 +20858,7 @@ cargo test -p pod-oci --all-features append
 **Milestone:** M6
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20882,7 +20882,8 @@ for a COORD issue (to podcrates)."
   (the legs of the machine tier) and `crates/pod-hostprobe/src/cgroup.rs`
   (the nearest directory that passes the write test). They do not tell
   PVM from hardware KVM, and do not place a leaf.
-- Not read: the tests of the three modules in podvm.
+- Read: the same three files and `leaf/tests.rs` at podvm `068db24`
+  (the commit of the move; the blobs of `SOURCES`).
 
 ## Approach
 
@@ -20901,6 +20902,27 @@ for a COORD issue (to podcrates)."
 ```sh
 cargo test -p pod-hostprobe --all-features
 ```
+
+## Done
+
+2026-12-08, `51703a8bd`. `pod_hostprobe::kvm` (`Backend`, `backend`,
+`backend_at`, `grade`, `says`), `pod_hostprobe::pvm` (`Route`, `route_of`
+with `Names` of the caller, `tree`, `refusal`, `line`) and
+`pod_hostprobe::cgroup::leaf` (`probe`, `decide`, `assess`, `dry_enable`,
+`holds_process`, `refused_write`, `Place`, `Refusal`, `Why`) come from
+podvm `068db24`. `leaf` reads its control files with `cgroup::words_in`,
+which `cgroup::controllers_at` also uses. The test of podvm's report key
+`cgroup` stays in podvm. The tests
+`crates/pod-hostprobe/src/kvm.rs::the_backend_of_dev_kvm_follows_the_loaded_modules`,
+`crates/pod-hostprobe/src/pvm.rs::the_route_takes_one_release_and_refuses_the_rest`,
+`crates/pod-hostprobe/src/cgroup/leaf/tests.rs::the_leaf_or_the_why_follows_the_host`,
+`the_probe_names_the_controllers_that_a_leaf_gets`,
+`the_dry_enable_writes_nothing`, `each_why_has_one_word` and
+`the_probe_of_this_host_gives_a_leaf_or_one_line` pass
+(`cargo test -p pod-hostprobe --all-features`: 229 unit tests). No test
+needs `/dev/kvm`. `check-sources.py pod-hostprobe` gives 0 changes for
+the three podvm blocks. The README of the crate gives podvm the map of
+the old paths to the new ones.
 
 # T-3008: `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309)
 
