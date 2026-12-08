@@ -102,6 +102,10 @@ one line here, by consumer.
 - The Workers, podssh (GitHub #312, T-3103): `pod_relay_core::middleware` gives the `MIDDLEWARES` list, the health judgement, the state of each middleware for the colo cache, the order (`preferred`, the own hosts, `slow`) and the shapes (`pool`, `hosts`, `middlewares`, `/derpmap.json` region 900); it builds for `wasm32-unknown-unknown`. Each release carries `pod-relay-core-middlewares.json`: check `shared/middlewares.js` against it (calls C1737, C1738 give the rules that the spec does not give). `pod_relay::pool::middleware` reads the `pool` that `shape::ssh_pool` writes.
 - podvm (PodUtils/podvm#746 ask 2, T-3065): build the pin with `Asset::archive(...).member_sized(path, sha, bytes)` and call `tool.cached(store, arch)` before `fetch`; `Installed::verify` keeps the full check.
 - podvm (PodUtils/podvm#748 ask 2, T-3066): replace your own `--version` parse with `pod_guest::warm::QemuVersion::parse(&line)`; the arm64 check is `.at_least(7, 1)`.
+- podssh (PodUtils/podssh#405, T-3300): `pod-ws` closes a frame past the receive cap with 1009 and "frame larger than N bytes" (`WsError::FrameTooLarge`); remove your interim reader at the take of T-036.
+- podssh, podnet (PodUtils/podssh#405, T-3301): `pod_unit::Unit::secret_file` renders `/run/credentials/UNIT.service/NAME` in `Environment=` (no `%d`, which systemd 249 drops); `Unit::credential_path(name)` gives the path.
+- Each consumer with a size profile (PodUtils/podssh#405, T-3302): a profile at `opt-level = "z"` or `"s"` sets `opt-level = 3` for `pod-tls` and the crypto crates of `docs/design.md`, section 7 (`[profile.release.package.CRATE]`); `scripts/check-release-profile.py` checks podcrates.
+- podnet (PodUtils/podnet#977, T-3320): `pod-testkit` `Headscale::unknown_key` gives a key of the form of headscale 0.29.7 (88 bytes); `tailscale up` parses it and headscale refuses it as "auth-key not found".
 
 ## Test machines
 

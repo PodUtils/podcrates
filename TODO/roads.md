@@ -5254,3 +5254,38 @@ run both. `docs/design.md` section 7 has the rule and the list. No binary of
 this repository sets a size profile, so `podrelay` (T-3106) needs no lines
 until it does. The check is `scripts/check-release-profile.py --self-test`
 (`member z without overrides`).
+
+# T-3320: `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977)
+
+**Source:** `PodUtils/podnet#977` (COORD-189 of podnet; to podcrates).
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`Headscale::unknown_key` gives `hskey-auth-` and 48 hex characters. `tailscale up` 1.104.7 and headscale 0.29.7 need at least 77 characters after the prefix. The client refuses the key as too short before headscale reads it. A plant of a consumer (`TS_HS_PLANT=unknown-key`) fails at the parse and proves no refusal of headscale.
+
+## Premise
+
+- Read: `crates/pod-testkit/src/headscale.rs` (`unknown_key`), `crates/pod-testkit/tests/headscale.rs` (`an_unknown_key_is_refused`), `scripts/plants/testkit-headscale-unknown-key.plant`.
+- Read: headscale 0.29.7 `hscontrol/db/preauth_keys.go`: the form is `hskey-auth-` PREFIX `-` SECRET, PREFIX 12 and SECRET 64 characters of the base64 URL-safe alphabet; an unknown prefix gives "auth-key not found".
+- Not measured: the live test. This host has no headscale and no Tailscale. The words that the client and the log of headscale show for the refusal come from the source of headscale.
+
+## Approach
+
+1. `unknown_key` makes 88 bytes of the form above from 76 random bytes.
+2. A unit test of the form and the length.
+3. The live test checks that the client did not refuse the key as too short, and that the line "auth-key not found" is in the error or in the log of headscale.
+
+## Prove
+
+```sh
+cargo test -p pod-testkit --all-features headscale
+```
+
+## Done
+
+2026-12-08, commit ffe2e944c: `unknown_key` gives `hskey-auth-` and 12 and 64 characters of the base64 URL-safe alphabet (88 bytes). The unit test `an_unknown_key_has_the_form_and_length_of_a_real_key` (`crates/pod-testkit/src/headscale.rs`) passes. The live test `crates/pod-testkit/tests/headscale.rs::an_unknown_key_is_refused` checks the refusal line; it did not run here (no headscale, no Tailscale).

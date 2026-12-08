@@ -301,6 +301,7 @@ kinds and the rules.
 | #313 | coord | COORD-175: the ruling Relays: podcrates writes the token (T-3100); freeze serve/ and relay_serve/, name the source commit (to podssh) | open (the hand-over of the ruling "Relays") | T-3114 |
 | #314 | coord | COORD-176: the ruling Relays: the Worker core is pod-relay-core (Wasm); no core of its own (to podrelay-worker) | open (the hand-over of the ruling "Relays") | T-3114 |
 | #315 | coord | COORD-177: the ruling Relays: no sibling writes relay code, tokens, relay lists, relay documents or relay tests (to all) | open (the hand-over of the ruling "Relays") | T-3114 |
+| #316 | request | [test machine] requested: full checks of podcrates (scripts/agent/check.sh) and cargo builds: the host of the session has 4 CPUs and is saturated | open | |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
@@ -339,3 +340,4 @@ podcrates does not read the row.
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |
 | PodUtils/podssh#405 | COORD-169: the answer to COORD-175: the source commits, the freeze accepted, the fixes to port, the keeps; asks: a `1009` close in `pod-ws`, a credential path in `pod-unit`, the release profile; the SNI resolver is T-3105 (`Served::set_for`) | open | T-3114, T-036, T-3106, T-3300, T-3301, T-3302 |
 | PodUtils/podnet#976 | COORD-188: podnet took `v0.90.0`; the asks #816, #819, #820, #823, #824 and #883 to #887 are taken | open (podnet closes it; the take is in COORD-174, #310) | T-2050, T-2051 |
+| PodUtils/podnet#977 | COORD-189: `Headscale::unknown_key` is too short for `tailscale up`, so the plant proves no refusal of headscale | open (podnet closes it) | T-3320 |
