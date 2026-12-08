@@ -3788,7 +3788,7 @@ C1682): T-3171. The name on crates.io: T-3170.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3830,6 +3830,35 @@ sh scripts/check-wasm.sh
 `crates/pod-relay-core/vectors/tokens.json` as an asset of each release,
 with its line in `SHA256SUMS` and in the release index, so that the CI of a
 Worker fetches it by tag.
+
+## Done
+
+2026-12-08, commits `99c3e68f`, `febcf28c`, `8b349de8`, `e9942c33` and
+`77f84d41` (branch `w-wasm`). The class is in `docs/design.md`, sections
+1, 2, 7 and 9 (calls C1704 to C1706). `scripts/wasm-class.txt` lists each
+crate with its budget (`pod-relay-core 65536`); a new crate adds one line,
+and its feature and its function in `examples/wasm-probe` (a cdylib, call
+C1704). `scripts/check-wasm.sh` builds each module in release, checks it
+with `scripts/check-wasm.py` (no import, the export `probe_NAME`, the
+budget; no third-party package), runs `probe_NAME` under wasmtime v51.0.1
+(upstream, pinned by SHA-256, call C1705), and runs the tests of the crate
+on `wasm32-wasip1`. Measured here: the module of `pod-relay-core` has
+45485 bytes, imports nothing, and its probe returns 1; its tests pass on
+`wasm32-wasip1` (4 and 2). The job `wasm` of `ci.yml` runs it on each push,
+and the job `all` needs it. `scripts/agent/check.sh` runs it when both
+targets are there; `scripts/cloud-setup.sh` adds them, and
+`scripts/cloud-ready.sh` names them. The plants
+`scripts/plants/wasm-import.plant` and `scripts/plants/wasm-clock.plant`
+are caught (`sh scripts/plant-each.sh wasm-import wasm-clock`).
+`python3 -I scripts/check-wasm.py --self-test`: 8 cases, 0 failed. Test:
+`examples/wasm-probe/src/lib.rs::the_probe_of_pod_relay_core_returns_1`.
+Step 5 of T-3100: `release.yml` copies the vectors to
+`dist/pod-relay-core-tokens.json` and puts the file in the release index
+and in `SHA256SUMS`. The commands of the step ran by hand on a copy of
+`dist/`: `pod-release sums --all` gave "12 files checked, 0 missing".
+Not verified here: the job `wasm` on GitHub, `plants.yml` with the two
+plants, and the publish of the asset on a tag. cargo-deny does not check
+a dependency of the class for wasm32 alone: T-3190.
 
 # T-3102: `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312)
 
