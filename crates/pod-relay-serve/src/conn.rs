@@ -1,0 +1,93 @@
+//! One connection of the TLS listener: the handshake, the head of one
+//! request, and its road.
+
+use std::sync::Arc;
+
+use pod_core::Event;
+use pod_core::http1::{Request, refusal};
+use pod_iroh::serve::{Outcome, ping};
+use pod_proxy::http::request::read_request;
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
+use tokio::net::TcpStream;
+
+use crate::budget::{Held, OVER_CODE, OVER_REASON, Ticket};
+use crate::route::{self, Road};
+use crate::{Daemon, HANDSHAKE, HEAD, event, health};
+
+/// The words of `404` for a path of a road that is off.
+const OFF: &str = "this middleware does not serve this road";
+/// The words of `404` for a path of no road.
+const UNKNOWN: &str = "no road of this middleware has this path";
+
+pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
+    let Ok(Ok(tls)) = tokio::time::timeout(HANDSHAKE, daemon.acceptor.accept(tcp)).await else { return };
+    let mut stream = Held::new(tls, ticket);
+    // A connection of the challenge of TLS-ALPN-01 ends here, with no
+    // request.
+    let Ok(Ok((head, pending))) = tokio::time::timeout(HEAD, read_request(&mut stream, Vec::new())).await else {
+        return;
+    };
+    match route::road(&head.target) {
+        Road::Health => answer(stream, &health::answer(&daemon.health())).await,
+        Road::Derp => {
+            let Some(derp) = daemon.roads.derp.clone() else { return answer(stream, &refusal(404, OFF, &[])).await };
+            if is_session(&head) && daemon.budget.over_ceiling() {
+                return over(&daemon, stream, &head).await;
+            }
+            derp.request(stream, &head, pending).await;
+        }
+        Road::Iroh => {
+            let Some(relay) = daemon.roads.iroh.clone() else { return answer(stream, &refusal(404, OFF, &[])).await };
+            if daemon.budget.over_ceiling() {
+                return over(&daemon, stream, &head).await;
+            }
+            if let Outcome::Failed(why) = relay.serve(stream, &head, pending).await {
+                daemon.events.event(Event::info(event::IROH, why));
+            }
+        }
+        Road::IrohPing if daemon.roads.iroh.is_some() => answer(stream, &ping()).await,
+        Road::IrohPing => answer(stream, &refusal(404, OFF, &[])).await,
+        Road::NotYet(words) => answer(stream, &refusal(501, words, &[])).await,
+        Road::Unknown => answer(stream, &refusal(404, UNKNOWN, &[])).await,
+    }
+}
+
+/// Write `bytes`, then end the connection.
+pub(crate) async fn answer<S: AsyncWrite + Unpin>(mut stream: S, bytes: &[u8]) {
+    let _ = stream.write_all(bytes).await;
+    let _ = stream.shutdown().await;
+}
+
+/// A request of DERP that opens a session, not a probe.
+fn is_session(head: &Request) -> bool {
+    head.target.split('?').next() == Some(pod_relay_core::contract::ts::path::DERP)
+}
+
+/// Refuse a new session over the memory ceiling: a WebSocket gets its 101
+/// and the close [`OVER_CODE`], which each client of a relay reads as "try
+/// later"; derper's raw form and another request get `503`.
+async fn over<S>(daemon: &Daemon, mut stream: S, head: &Request)
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send,
+{
+    daemon.budget.count_over();
+    daemon
+        .events
+        .event(Event::warn(event::MEMORY, format!("a new session at {} was refused: {OVER_REASON}", path(head))));
+    let Ok(key) = pod_ws::server::check_upgrade(head) else {
+        return answer(stream, &refusal(503, OVER_REASON, &[("Retry-After", "30")])).await;
+    };
+    // A client that offered subprotocols checks that the 101 names one.
+    let offered = head.header("sec-websocket-protocol").and_then(|list| list.split(',').next()).map(str::trim);
+    let offered = offered.filter(|p| pod_ws::server::is_protocol_name(p));
+    if stream.write_all(&pod_ws::server::switching_to(&key, offered)).await.is_err() {
+        return;
+    }
+    let session = pod_ws::server::session(stream, Vec::new(), None);
+    let _ = session.send_close(OVER_CODE, OVER_REASON).await;
+}
+
+/// The path of a request, with no query: a query can hold a token.
+fn path(head: &Request) -> &str {
+    head.target.split('?').next().unwrap_or_default()
+}

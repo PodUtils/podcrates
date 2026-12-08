@@ -1,0 +1,221 @@
+//! The flags of `podrelay serve` and `podrelay print-unit`, the words of
+//! `ExecStart` that give them again, and the secret files.
+
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+
+use pod_relay_core::token::Secret;
+use pod_relay_serve::unit::STATE;
+use pod_unit::Secret as SecretFile;
+
+/// The variable of the file of the iroh secrets.
+pub const IROH_SECRET_VAR: &str = "PODRELAY_IROH_SECRET_FILE";
+/// The variable of the file of the bearer of the feed of DERP keys.
+pub const DERP_TOKEN_VAR: &str = "PODRELAY_DERP_KEYS_TOKEN_FILE";
+/// The variable of the file of the TLS key.
+pub const TLS_KEY_VAR: &str = "PODRELAY_TLS_KEY_FILE";
+/// The names of the credentials of the unit.
+pub const IROH_SECRET: &str = "iroh-secret";
+pub const DERP_TOKEN: &str = "derp-keys-token";
+pub const TLS_KEY: &str = "tls-key";
+/// The most bytes of a file of secrets.
+const SECRETS_MOST: u64 = 64 << 10;
+
+/// The flags of the daemon.
+#[derive(clap::Args, Debug, Clone)]
+pub struct Flags {
+    /// A DNS name of this host. Give each name of the certificate: the
+    /// names of the relays that this host serves.
+    #[arg(long = "name", value_name = "NAME", required = true)]
+    pub names: Vec<String>,
+    /// The certificate chain of the names, in PEM.
+    #[arg(long, value_name = "FILE", conflicts_with = "acme")]
+    pub cert: Option<PathBuf>,
+    /// The P-256 key of the certificate, in PEM.
+    #[arg(long, value_name = "FILE", env = TLS_KEY_VAR)]
+    pub key: Option<PathBuf>,
+    /// Get one certificate of the names from an ACME CA (Let's Encrypt by
+    /// default) by TLS-ALPN-01 on the HTTPS port, and renew it.
+    #[arg(long)]
+    pub acme: bool,
+    /// The directory of the ACME account and certificate.
+    #[arg(long, value_name = "DIR", default_value = "/var/lib/podrelay/acme")]
+    pub acme_dir: PathBuf,
+    /// The directory URL of the ACME CA.
+    #[arg(long, value_name = "URL")]
+    pub acme_ca: Option<String>,
+    /// The address of the TLS listener.
+    #[arg(long, value_name = "ADDR", default_value = "0.0.0.0:443")]
+    pub https: SocketAddr,
+    /// The address of the plain listener, or off.
+    #[arg(long, value_name = "ADDR", default_value = "0.0.0.0:80")]
+    pub http: Port,
+    /// The UDP address of STUN, or off.
+    #[arg(long, value_name = "ADDR", default_value = "0.0.0.0:3478")]
+    pub stun: Port,
+    /// The UDP address of the QUIC address discovery of iroh, or off.
+    #[arg(long, value_name = "ADDR", default_value = "0.0.0.0:7842")]
+    pub qad: Port,
+    /// The file of the secrets of the iroh tokens, one secret on each line,
+    /// the current one first. It turns on the iroh road.
+    #[arg(long, value_name = "FILE", env = IROH_SECRET_VAR, conflicts_with = "iroh_open")]
+    pub iroh_secret: Option<PathBuf>,
+    /// Turn on the iroh road with no token.
+    #[arg(long)]
+    pub iroh_open: bool,
+    /// The file of the DERP node keys that the relay admits, one key on each
+    /// line. It turns on the DERP road.
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["derp_keys_url", "derp_open"])]
+    pub derp_keys: Option<PathBuf>,
+    /// The URL of the list of DERP node keys, asked each minute. It turns
+    /// on the DERP road.
+    #[arg(long, value_name = "URL", conflicts_with = "derp_open")]
+    pub derp_keys_url: Option<String>,
+    /// The file of the bearer token of the URL of the DERP keys.
+    #[arg(long, value_name = "FILE", env = DERP_TOKEN_VAR)]
+    pub derp_keys_token: Option<PathBuf>,
+    /// The file of the copy of the list from the URL.
+    #[arg(long, value_name = "FILE", default_value = "/var/lib/podrelay/derp-keys")]
+    pub derp_keys_copy: PathBuf,
+    /// Turn on the DERP road for each node key.
+    #[arg(long)]
+    pub derp_open: bool,
+    /// The most open connections of all listeners.
+    #[arg(long, value_name = "N", default_value_t = pod_relay_serve::budget::CONNECTIONS)]
+    pub max_connections: usize,
+    /// The memory ceiling in MiB: over it, each new session is refused. 0
+    /// sets no ceiling.
+    #[arg(long, value_name = "MIB", default_value_t = pod_relay_serve::budget::MEMORY >> 20)]
+    pub memory_ceiling: u64,
+}
+
+/// An address, or `off`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Port(pub Option<SocketAddr>);
+
+impl std::str::FromStr for Port {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Port, String> {
+        if text == "off" {
+            return Ok(Port(None));
+        }
+        text.parse().map(|a| Port(Some(a))).map_err(|_| format!("{text:?} is not an ADDR:PORT or off"))
+    }
+}
+
+impl std::fmt::Display for Port {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            Some(addr) => write!(f, "{addr}"),
+            None => f.write_str("off"),
+        }
+    }
+}
+
+impl Flags {
+    /// The words of `serve` that give these flags again, with no file of a
+    /// secret: the unit gives each one as a credential.
+    pub fn words(&self) -> Vec<String> {
+        let mut out = vec!["serve".to_string()];
+        let mut flag = |name: &str, value: String| out.extend([format!("--{name}"), value]);
+        for name in &self.names {
+            flag("name", name.clone());
+        }
+        if let Some(cert) = &self.cert {
+            flag("cert", cert.display().to_string());
+        }
+        if self.acme {
+            out.push("--acme".into());
+            let mut flag = |name: &str, value: String| out.extend([format!("--{name}"), value]);
+            flag("acme-dir", self.acme_dir.display().to_string());
+            if let Some(ca) = &self.acme_ca {
+                flag("acme-ca", ca.clone());
+            }
+        }
+        let mut flag = |name: &str, value: String| out.extend([format!("--{name}"), value]);
+        flag("https", self.https.to_string());
+        flag("http", self.http.to_string());
+        flag("stun", self.stun.to_string());
+        flag("qad", self.qad.to_string());
+        if let Some(keys) = &self.derp_keys {
+            flag("derp-keys", keys.display().to_string());
+        }
+        if let Some(url) = &self.derp_keys_url {
+            flag("derp-keys-url", url.clone());
+            flag("derp-keys-copy", self.derp_keys_copy.display().to_string());
+        }
+        flag("max-connections", self.max_connections.to_string());
+        flag("memory-ceiling", self.memory_ceiling.to_string());
+        for (on, name) in [(self.iroh_open, "--iroh-open"), (self.derp_open, "--derp-open")] {
+            if on {
+                out.push(name.into());
+            }
+        }
+        out
+    }
+
+    /// The secret files of the unit: each file that a flag names.
+    pub fn secret_files(&self) -> Vec<SecretFile> {
+        let file = |name: &str, path: &Option<PathBuf>, variable: &str| {
+            path.as_ref().map(|p| SecretFile { name: name.into(), path: p.clone(), variable: variable.into() })
+        };
+        [
+            file(TLS_KEY, &self.key, TLS_KEY_VAR),
+            file(IROH_SECRET, &self.iroh_secret, IROH_SECRET_VAR),
+            file(DERP_TOKEN, &self.derp_keys_token, DERP_TOKEN_VAR),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// The memory ceiling in bytes.
+    pub fn ceiling(&self) -> Option<u64> {
+        (self.memory_ceiling > 0).then_some(self.memory_ceiling << 20)
+    }
+
+    /// The flags that name a file under the state directory of the unit,
+    /// which the account of the unit can write.
+    pub fn state_paths(&self) -> Vec<&Path> {
+        [
+            self.acme.then_some(self.acme_dir.as_path()),
+            self.derp_keys_url.as_ref().map(|_| self.derp_keys_copy.as_path()),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|p| !p.starts_with(STATE))
+        .collect()
+    }
+}
+
+/// The file that a secret flag names, else the copy of the credential
+/// `name` that systemd keeps (`$CREDENTIALS_DIRECTORY/NAME`), where there
+/// is one.
+pub fn secret_path(flag: &Option<PathBuf>, name: &str) -> Option<PathBuf> {
+    flag.clone().or_else(|| {
+        let copy = Path::new(&std::env::var_os("CREDENTIALS_DIRECTORY")?).join(name);
+        copy.is_file().then_some(copy)
+    })
+}
+
+/// The secrets of a file: one on each line, the current one first.
+pub fn read_secrets(path: &Path) -> Result<Vec<Secret>, String> {
+    let bytes = pod_core::files::read_secret(path, SECRETS_MOST)?;
+    let text = std::str::from_utf8(&bytes).map_err(|_| format!("{}: not UTF-8", path.display()))?;
+    let secrets = parse_secrets(text).map_err(|why| format!("{}: {why}", path.display()))?;
+    Ok(secrets)
+}
+
+/// The secrets of `text`: each line that is not empty, with no space at
+/// its ends.
+pub fn parse_secrets(text: &str) -> Result<Vec<Secret>, String> {
+    let mut out = Vec::new();
+    for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+        out.push(Secret::new(line.trim().as_bytes()).map_err(|e| format!("line {}: {e}", n + 1))?);
+    }
+    if out.is_empty() {
+        return Err("no secret".into());
+    }
+    Ok(out)
+}

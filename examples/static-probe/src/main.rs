@@ -18,6 +18,7 @@ mod netlab;
 mod qga;
 mod relay;
 mod relay_client;
+mod relay_serve;
 mod release;
 mod tor;
 mod tpm;
@@ -142,7 +143,7 @@ fn main() {
     lines.push(netlab::netlab());
     lines.extend([turn::turn(), transit::transit()]);
     lines.extend([tor::tor(), iroh::iroh()]);
-    lines.extend([egress::egress(), acme::acme()]);
+    lines.extend([egress::egress(), acme::acme(), relay_serve::relay_serve()]);
     lines.extend([udf::udf(), manual::manual()]);
     lines.extend([
         extra::cover(),

@@ -1,0 +1,196 @@
+//! `podrelay serve`: the daemon from its flags.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use pod_core::entropy::OsEntropy;
+use pod_core::{Class, Event, Events, Failure, Stage};
+use pod_derp::server::feed::{ASK_WAIT, Answer, MOST, STALE};
+use pod_derp::server::feed_task::{FeedTask, Fetch};
+use pod_derp::server::{Admission, DerpServer, Feed};
+use pod_iroh::serve::{Gate, Relay};
+use pod_relay_serve::{Budget, Daemon, Limits, Roads, udp};
+use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
+use tokio::net::TcpListener;
+
+use super::args::{self, DERP_TOKEN, Flags, IROH_SECRET, TLS_KEY};
+
+fn config(why: impl Into<String>) -> Failure {
+    Failure::new(Stage::Host, Class::Config, why.into())
+}
+
+fn unavailable(why: impl Into<String>) -> Failure {
+    Failure::new(Stage::Host, Class::Unavailable, why.into())
+}
+
+/// The lines of the daemon on the error output.
+fn events() -> Arc<dyn Events> {
+    Arc::new(|event: Event| eprintln!("podrelay: {event}"))
+}
+
+/// The way out of the daemon: a direct dial, the system resolver, the
+/// compiled roots.
+fn client(provider: Arc<rustls::crypto::CryptoProvider>) -> pod_proxy::Client {
+    let words = pod_tls::Words::new("podrelay");
+    let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(words)));
+    let settings = pod_proxy::Settings::new("podrelay", pod_proxy::ProxyChoice::Direct);
+    let dial = Arc::new(pod_proxy::Dialer::new(settings, Arc::new(pod_proxy::resolve::System::new())));
+    pod_proxy::Client::new(context, dial)
+}
+
+/// Serve until a signal to stop: `Ok` at the signal.
+pub async fn serve(flags: Flags) -> Result<(), Failure> {
+    let events = events();
+    let provider = Arc::new(pod_tls::crypto::ring_hybrid());
+    let names = pod_acme::Names::new(&flags.names).map_err(|why| Failure::new(Stage::Host, Class::Usage, why))?;
+    let served = Served::new(None);
+    let mut acme = None;
+    if let Some(cert) = &flags.cert {
+        let key = args::secret_path(&flags.key, TLS_KEY).ok_or_else(|| config("--cert needs --key"))?;
+        let read = |p: &std::path::Path| std::fs::read(p).map_err(|e| config(format!("{}: {e}", p.display())));
+        let key_pem = pod_core::files::read_secret(&key, 1 << 20).map_err(config)?;
+        let pair = pod_tls::server::certified(&read(cert)?, &key_pem).map_err(|e| config(e.to_string()))?;
+        served.set(pair);
+    } else if flags.acme {
+        let http = pod_acme::client::Http {
+            client: client(provider.clone()),
+            trust: pod_tls::Trust::Default,
+            timeout: pod_acme::REQUEST,
+        };
+        let client = pod_acme::Acme::new(
+            names.clone(),
+            flags.acme_ca.as_deref(),
+            http,
+            std::slice::from_ref(&flags.acme_dir),
+            events.clone(),
+        )
+        .map_err(|e| config(e.to_string()))?;
+        let held = client.held(now_secs()).map_err(config)?;
+        let leaf = held.map(|(pair, leaf)| {
+            served.set(pair);
+            leaf
+        });
+        acme = Some(tokio::spawn(pod_acme::keep(client, served.clone(), leaf)));
+    } else {
+        return Err(Failure::new(Stage::Host, Class::Usage, "give --cert and --key, or --acme".to_string()));
+    }
+    let acceptor = pod_tls::server::acceptor_for(provider.clone(), served.clone(), &[HTTP1, ACME_TLS_1])
+        .map_err(|e| config(e.to_string()))?;
+    let roads = roads(&flags, provider.clone(), events.clone())?;
+    let budget = Budget::new(Limits { connections: flags.max_connections, memory: flags.ceiling() });
+    let daemon = Daemon::new(roads, budget, acceptor, events.clone());
+
+    let bind = |addr: std::net::SocketAddr| async move {
+        TcpListener::bind(addr).await.map_err(|e| unavailable(format!("TCP {addr}: {e}")))
+    };
+    let https = bind(flags.https).await?;
+    let plain = match flags.http.0 {
+        Some(addr) => Some(bind(addr).await?),
+        None => None,
+    };
+    let udp_bind = |addr: std::net::SocketAddr| {
+        std::net::UdpSocket::bind(addr).map_err(|e| unavailable(format!("UDP {addr}: {e}")))
+    };
+    let _stun = match flags.stun.0 {
+        Some(addr) => Some(udp::stun(udp_bind(addr)?, Default::default()).map_err(unavailable)?),
+        None => None,
+    };
+    let _qad = match flags.qad.0 {
+        Some(addr) => {
+            Some(udp::quic(udp_bind(addr)?, served.clone(), provider, Default::default()).await.map_err(unavailable)?)
+        }
+        None => None,
+    };
+    let names = flags.names.join(", ");
+    events.event(Event::info("relay.up", format!("serving {names} on {}", flags.https)));
+    let plain_task = plain.map(|listener| tokio::spawn(daemon.clone().serve_plain(listener)));
+    let tls_task = tokio::spawn(daemon.serve_tls(https));
+    let ended = tokio::select! {
+        _ = stop() => Ok(()),
+        Some(Ok(failed)) = async { match acme { Some(task) => Some(task.await), None => None } } => {
+            Err(unavailable(failed.to_string()))
+        }
+    };
+    tls_task.abort();
+    if let Some(task) = plain_task {
+        task.abort();
+    }
+    ended
+}
+
+/// The roads that the flags turn on.
+fn roads(
+    flags: &Flags,
+    provider: Arc<rustls::crypto::CryptoProvider>,
+    events: Arc<dyn Events>,
+) -> Result<Roads, Failure> {
+    let mut roads = Roads::default();
+    let iroh = args::secret_path(&flags.iroh_secret, IROH_SECRET);
+    if let Some(file) = &iroh {
+        roads.iroh = Some(Relay::new(Gate::tokens(args::read_secrets(file).map_err(config)?)));
+    } else if flags.iroh_open {
+        roads.iroh = Some(Relay::new(Gate::anyone()));
+    }
+    let admission = if let Some(file) = &flags.derp_keys {
+        Some(Admission::File(file.clone()))
+    } else if let Some(url) = &flags.derp_keys_url {
+        let token = args::secret_path(&flags.derp_keys_token, DERP_TOKEN)
+            .ok_or_else(|| config("--derp-keys-url needs --derp-keys-token"))?;
+        let host = url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or_default().to_string();
+        let feed = Arc::new(Mutex::new(Feed::new(host, STALE)));
+        let file = flags.derp_keys_copy.clone();
+        let task = FeedTask { feed: feed.clone(), file: file.clone(), token, fetch: fetch(client(provider), url) };
+        task.spawn(events.clone());
+        roads.derp_feed = Some((feed, file.clone()));
+        Some(Admission::Fetched { file, stale: STALE })
+    } else {
+        flags.derp_open.then_some(Admission::Open)
+    };
+    if let Some(admission) = admission {
+        let secret = pod_derp::Secret::random(&mut OsEntropy).map_err(|e| unavailable(e.to_string()))?;
+        roads.derp = Some(DerpServer::new(secret, admission, events, Box::new(OsEntropy)));
+    }
+    Ok(roads)
+}
+
+/// The fetch of the list of DERP keys: GET with the feed's headers, no
+/// redirect, [`MOST`] bytes at most, within [`ASK_WAIT`].
+fn fetch(client: pod_proxy::Client, url: &str) -> Fetch {
+    let url = url.to_string();
+    Arc::new(move |headers| {
+        let (client, url) = (client.clone(), url.clone());
+        Box::pin(async move {
+            let mut request = pod_proxy::client::Request::new("GET", url)
+                .timeout(ASK_WAIT)
+                .trust(pod_tls::Trust::Default)
+                .max_body(MOST)
+                .redirects(0);
+            for (name, value) in headers {
+                request = request.header(name, value);
+            }
+            let answer = client.send(request).await.map_err(|e| e.chain())?;
+            Ok(Answer { status: answer.status, reason: answer.reason, headers: answer.headers, body: answer.body })
+        })
+    })
+}
+
+fn now_secs() -> i64 {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or(Duration::ZERO);
+    i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+}
+
+/// A signal to stop: SIGTERM of systemd, or SIGINT.
+async fn stop() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut term) = signal(SignalKind::terminate()) {
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = tokio::signal::ctrl_c() => {}
+            }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}

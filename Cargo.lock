@@ -5343,6 +5343,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "pod-relay-serve"
+version = "0.90.0"
+dependencies = [
+ "clap",
+ "iroh",
+ "iroh-dns",
+ "iroh-relay",
+ "n0-future",
+ "pod-acme",
+ "pod-core",
+ "pod-derp",
+ "pod-iroh",
+ "pod-manual",
+ "pod-proxy",
+ "pod-relay-core",
+ "pod-tls",
+ "pod-turn",
+ "pod-unit",
+ "pod-ws",
+ "rcgen",
+ "rustls",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
 name = "pod-release"
 version = "0.90.0"
 dependencies = [
@@ -7480,6 +7507,7 @@ dependencies = [
  "pod-qga",
  "pod-quic",
  "pod-relay",
+ "pod-relay-serve",
  "pod-release",
  "pod-rootfs",
  "pod-services",

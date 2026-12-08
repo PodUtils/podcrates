@@ -1,0 +1,123 @@
+//! The daemon on the loopback with a self-signed certificate of two names
+//! (and of the address of the loopback, which iroh's client dials), and a
+//! client of its TLS.
+
+#![allow(dead_code)]
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use pod_core::entropy::OsEntropy;
+use pod_core::{Event, Events};
+use pod_derp::server::{Admission, DerpServer};
+use pod_iroh::serve::{Gate, Relay};
+use pod_relay_core::token::{self, Scope, Secret};
+use pod_relay_serve::{Budget, Daemon, Limits, Roads};
+use pod_tls::server::{HTTP1, Served};
+use rustls::pki_types::{CertificateDer, ServerName};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio_rustls::client::TlsStream;
+
+pub const LIMIT: Duration = Duration::from_secs(20);
+pub const NAMES: [&str; 2] = ["derp.test", "iroh.test"];
+const SECRET: &[u8] = b"test-mint-secret-0123456789abcdef";
+
+pub fn events() -> Arc<dyn Events> {
+    Arc::new(|event: Event| eprintln!("daemon: {event}"))
+}
+
+pub fn secret() -> Secret {
+    Secret::new(SECRET).unwrap()
+}
+
+/// An `iroh` token that lives one hour.
+pub fn iroh_token() -> String {
+    token::mint(&secret(), Scope::Iroh, pod_iroh::serve::now_ms(), 3_600_000).unwrap()
+}
+
+/// The certificate of [`NAMES`] and 127.0.0.1, and its key, in PEM.
+pub fn certificate() -> (String, String) {
+    let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+    let mut params = rcgen::CertificateParams::new(NAMES.map(String::from).to_vec()).unwrap();
+    params.subject_alt_names.push(rcgen::SanType::IpAddress([127, 0, 0, 1].into()));
+    let cert = params.self_signed(&key).unwrap();
+    (cert.pem(), key.serialize_pem())
+}
+
+/// A running daemon and what its tests read.
+pub struct Running {
+    pub at: SocketAddr,
+    pub daemon: Arc<Daemon>,
+    pub root: CertificateDer<'static>,
+    /// The resident memory that the budget reads.
+    pub memory: Arc<AtomicU64>,
+}
+
+/// A daemon with the DERP road of `derp` and the iroh road that admits a
+/// live `iroh` token, under a cap of `connections` and a ceiling of 1000
+/// bytes of the memory that [`Running::memory`] gives (0 at the start).
+pub async fn daemon(derp: Admission, connections: usize) -> Running {
+    let (cert, key) = certificate();
+    let pair = pod_tls::server::certified(cert.as_bytes(), key.as_bytes()).unwrap();
+    let served = Served::new(None);
+    served.set_for(&NAMES, pair.clone());
+    served.set(pair);
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
+    let acceptor = pod_tls::server::acceptor_for(provider, served, &[HTTP1]).unwrap();
+    let derp = DerpServer::new(pod_derp::Secret::random(&mut OsEntropy).unwrap(), derp, events(), Box::new(OsEntropy));
+    let roads = Roads { derp: Some(derp), derp_feed: None, iroh: Some(Relay::new(Gate::tokens(vec![secret()]))) };
+    let memory = Arc::new(AtomicU64::new(0));
+    let read = memory.clone();
+    let meter = Arc::new(move || Some(read.load(Ordering::SeqCst)));
+    let budget = Budget::with_meter(Limits { connections, memory: Some(1000) }, meter);
+    let daemon = Daemon::new(roads, budget, acceptor, events());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let at = listener.local_addr().unwrap();
+    tokio::spawn(daemon.clone().serve_tls(listener));
+    let root = rustls::pki_types::pem::PemObject::from_pem_slice(cert.as_bytes()).unwrap();
+    Running { at, daemon, root, memory }
+}
+
+impl Running {
+    /// A client configuration of TLS that trusts the daemon's certificate.
+    pub fn client_config(&self) -> rustls::ClientConfig {
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(self.root.clone()).unwrap();
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
+        rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth()
+    }
+
+    /// A TLS connection to the daemon with the server name `name`.
+    pub async fn connect(&self, name: &str) -> TlsStream<TcpStream> {
+        let tcp = TcpStream::connect(self.at).await.unwrap();
+        let connector = tokio_rustls::TlsConnector::from(Arc::new(self.client_config()));
+        let name = ServerName::try_from(name.to_string()).unwrap();
+        tokio::time::timeout(LIMIT, connector.connect(name, tcp)).await.unwrap().expect("a TLS handshake")
+    }
+
+    /// The whole answer of `request` on a connection of the name `name`.
+    pub async fn ask_bytes(&self, name: &str, request: &str) -> Vec<u8> {
+        let mut tls = self.connect(name).await;
+        tls.write_all(request.as_bytes()).await.unwrap();
+        let mut out = Vec::new();
+        let _ = tokio::time::timeout(LIMIT, tls.read_to_end(&mut out)).await.unwrap();
+        out
+    }
+
+    /// [`Running::ask_bytes`] as text.
+    pub async fn ask(&self, name: &str, request: &str) -> String {
+        String::from_utf8_lossy(&self.ask_bytes(name, request).await).into_owned()
+    }
+
+    /// `GET path` on a connection of the name `name`.
+    pub async fn get(&self, name: &str, path: &str) -> String {
+        self.ask(name, &format!("GET {path} HTTP/1.1\r\nHost: {name}\r\n\r\n")).await
+    }
+}

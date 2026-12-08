@@ -1,0 +1,108 @@
+//! The exit codes and the manual of `podrelay`, from the command tree of
+//! its parser, read by `pod_manual::clap`.
+
+use pod_core::Class;
+use pod_manual::{Example, Exit, Group, Manual, Var, VarGroup};
+
+/// The daemon stopped at a signal, or the command wrote its text.
+pub const EXIT_OK: i32 = 0;
+/// A usage error of the command line.
+pub const EXIT_USAGE: i32 = 64;
+/// A port cannot be bound, or ACME gave no certificate to serve.
+pub const EXIT_UNAVAILABLE: i32 = 69;
+/// A file of the flags cannot be read or is not valid.
+pub const EXIT_CONFIG: i32 = 78;
+
+/// The exit code of a failure of `class`.
+pub fn code(class: Class) -> i32 {
+    i32::from(class.exit_code())
+}
+
+fn facts() -> pod_manual::Facts {
+    let exits = vec![
+        Exit::new(EXIT_OK, "ok", "The daemon stopped at SIGTERM or SIGINT, or the command wrote its text."),
+        Exit::new(EXIT_USAGE, "usage", "A usage error of the command line."),
+        Exit::new(EXIT_UNAVAILABLE, "unavailable", "A port cannot be bound, or ACME gave no certificate to serve."),
+        Exit::new(EXIT_CONFIG, "config", "A file of the flags cannot be read, or it is not valid."),
+    ];
+    let var = |names: &[&str], meaning: &str| Var { used_by: "serve".to_string(), ..Var::reads(names, meaning) };
+    let secrets = VarGroup {
+        name: "The secret files".to_string(),
+        vars: vec![
+            var(&["PODRELAY_TLS_KEY_FILE"], "The file of the TLS key, when --key is not given."),
+            var(&["PODRELAY_IROH_SECRET_FILE"], "The file of the iroh secrets, when --iroh-secret is not given."),
+            var(
+                &["PODRELAY_DERP_KEYS_TOKEN_FILE"],
+                "The file of the bearer of the DERP keys, when --derp-keys-token is not given.",
+            ),
+            var(
+                &["CREDENTIALS_DIRECTORY"],
+                "The credentials of systemd. With no flag and no variable for a secret, podrelay reads the file of \
+                 its name there: tls-key, iroh-secret or derp-keys-token.",
+            ),
+        ],
+    };
+    let variables = vec![secrets, pod_manual::pager::variables()];
+    pod_manual::Facts { variables, exits, ..pod_manual::Facts::default() }
+}
+
+const DESCRIPTION: &[&str] = &[
+    "podrelay is the daemon of a middleware of the relays of PodUtils. One process serves the DERP relay and the iroh relay for each DNS name of the host.",
+    "The TLS listener (port 443) has one certificate of the names. It sends each request to a road by its path.",
+    "The DERP road has /derp and the probes of DERP. The iroh road has /relay and /ping. /health gives the health of the host and its roads.",
+    "A path of the ssh contract gets 501: this daemon does not serve the ssh contract yet.",
+    "The plain listener (port 80) answers /generate_204 and sends each other request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP 7842) answer each source at a bound rate.",
+    "A connection past --max-connections is closed at its accept. Over --memory-ceiling, each new session is refused with the close code 1013, and /health says ok: false.",
+    "Each secret is in a file: the iroh secrets, the bearer of the DERP keys and the TLS key. podrelay print-unit writes a unit of systemd that gives each file as a credential.",
+];
+
+fn s(t: &str) -> String {
+    t.to_string()
+}
+
+/// The manual of the command tree `cmd`.
+pub fn manual(cmd: clap::Command) -> Manual {
+    let mut m = pod_manual::clap::read(cmd).with_help_flags();
+    m.version = env!("CARGO_PKG_VERSION").to_string();
+    let epoch = option_env!("SOURCE_DATE_EPOCH").and_then(|s| s.trim().parse().ok());
+    m.date = epoch.map(pod_manual::model::date_of).unwrap_or_default();
+    m.description = DESCRIPTION.iter().map(|p| s(p)).collect();
+    m.facts = facts();
+    let example = |command: &str, meaning: &str| Example { command: s(command), meaning: s(meaning) };
+    m.examples = vec![
+        example(
+            "podrelay serve --name mw-1.ts.example --name mw-1.iroh.example --acme --derp-keys /etc/podrelay/derp-keys --iroh-secret /etc/podrelay/iroh-secret",
+            "Serve DERP and iroh on two names, with a certificate from Let's Encrypt.",
+        ),
+        example(
+            "podrelay print-unit --name mw-1.ts.example --acme --derp-open > /etc/systemd/system/podrelay.service",
+            "Write the unit of systemd of a daemon.",
+        ),
+        example("podrelay man --no-pager serve", "Write the section of podrelay serve, with no pager."),
+    ];
+    m.see_also = vec![s("https://github.com/PodUtils/podcrates")];
+    if let Some(root) = m.commands.iter_mut().find(|c| c.path.is_empty()) {
+        root.lead = vec![
+            example("podrelay serve --name NAME --acme --derp-open", "Serve the relays."),
+            example("podrelay man", "Read the manual."),
+        ];
+        let group =
+            |title: &str, words: &[&str]| Group { title: s(title), commands: words.iter().map(|w| s(w)).collect() };
+        root.groups = vec![group("Serve the relays", &["serve", "print-unit"]), group("Read the manual", &["man"])];
+    }
+    m
+}
+
+/// The documents of `llms.txt`. Their text is not in the binary.
+#[cfg(test)]
+pub fn docs() -> Vec<pod_manual::llms::Doc> {
+    vec![pod_manual::llms::Doc {
+        path: s("README.md"),
+        meaning: s("The daemon of a middleware: its roads, its budget and the command line of podrelay."),
+        body: String::new(),
+    }]
+}
+
+/// The base of the links of `llms.txt`.
+#[cfg(test)]
+pub const DOCS_BASE: &str = "https://github.com/PodUtils/podcrates/blob/main/crates/pod-relay-serve/";
