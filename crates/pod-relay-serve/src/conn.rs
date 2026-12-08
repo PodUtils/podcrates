@@ -68,6 +68,7 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
         }
         Road::IrohPing if daemon.roads.iroh.is_some() => answer(stream, &ping()).await,
         Road::IrohPing => answer(stream, &refusal(404, OFF, &[])).await,
+        Road::Docs => answer(stream, &crate::docs::answer(&daemon.roads, &head)).await,
         Road::NotYet(words) => answer(stream, &refusal(501, words, &[])).await,
         Road::Unknown => answer(stream, &refusal(404, UNKNOWN, &[])).await,
     }

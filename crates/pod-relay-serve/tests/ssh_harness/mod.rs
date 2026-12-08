@@ -133,6 +133,13 @@ impl Role {
     }
 }
 
+/// `/relays.json` of `role`, as JSON.
+pub async fn relays(role: &Role) -> serde_json::Value {
+    let (status, body) = role.http("GET", "/relays.json", None).await;
+    assert_eq!(status, 200, "{body}");
+    serde_json::from_str(&body).expect("JSON")
+}
+
 /// Until a line of `events` holds `text`, `LIMIT` at most.
 pub async fn until_said(events: &Mutex<Vec<String>>, text: &str) {
     let deadline = Instant::now() + LIMIT;

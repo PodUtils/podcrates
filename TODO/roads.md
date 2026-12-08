@@ -6304,6 +6304,47 @@ of podssh's QUIC road (`Resumes::with_quic`), and podssh's tests of these
 `/trace` and `/relays.json` parts of `relay_serve_contract.rs`,
 `relay_serve_ipv6.rs` and `session_relay_resume.rs`).
 
+2026-12-08, the third part (commits on the branch `w-ssh6`; calls C1800
+to C1802). Done, from podssh at `3d268a64` (no fix of these files after
+it): the documents and the probes. `/llms.txt` and `/llms-full.txt` of
+each name of the daemon are the text of `pod_relay_core::docs` for the
+relay of the `Host` (`docs::site_on`, from the facts that the crate holds,
+`contract::facts::own`), with the live state of the roads; podssh's
+`spec_doc.rs` is not ported, so there is one text. `/relays.json`
+(`pod_relay_core::ssh::relays`, `pod_relay_serve::ssh::docs`: the host,
+the target of `?host=&port=`, the policy, the IPv6 word of the egress, the
+offer of the resumable layer, the meeting points, `auth`, the limits in
+force with the cap of the listener and the probes' limits) and `/trace`
+(no token in the URL, a token of the `forward` scope in its header, the
+policy, the dial through the host's proxy with its leg by its kind, the
+first line of the target). The probes of a stream, `/v1/probe/drip` and
+`/v1/probe/anything` (`ssh::probe` of each crate: the query of
+go-httpbin, the parts of a body, 16 at once). The answers of `200` carry
+`Date`. Tests: podssh's `docs.rs` and `probe_tests.rs` (the unit tests of
+`ssh::relays`, `ssh::probe` and `ssh::docs` of each crate), and the parts
+that the second part left out: `/trace` and `/relays.json` of
+`relay_serve_contract.rs` and `relay_serve_ipv6.rs`
+(`tests/ssh_egress.rs`, `tests/ssh_forward.rs`, with the target on `::1`)
+and the offer read from `/relays.json` of `session_relay_resume.rs`
+(`tests/ssh_layer.rs`, also through the name that two processes share);
+`tests/daemon.rs` reads `/trace`, `/relays.json` and the documents of each
+name. `probe.rs` has no probe of DERP or iroh: the kept connection of
+`/derp/probe`, `/derp/latency-check`, `/generate_204` and `/ping`
+(`kept_probe` of `routes.rs`) stays T-3366.
+
+Left in this entry: the HTTP road (`http_road/`, with its links of the
+layer and the limits `limits.http` of `/relays.json`), HTTP/2 with the
+extended CONNECT (`http2/`; T-3346), the cover and its control socket
+(`cover.rs`, `control.rs`), the quick tunnel (`behind.rs`, with the
+node's limits of the probes), the published names (`published.rs`), the
+mint for keys (`keys.rs`, `keys/list.rs`), the PROXY header and the sshd
+of the listener (`listener.rs`, the rest), the offer of podssh's QUIC road
+(`Resumes::with_quic`), the signed list of `/relays.json` (podssh's
+`--deployment`, a flag of T-3370), and podssh's tests of these
+(`relay_serve_h2.rs`, `relay_serve_once.rs`, `relay_serve_usage.rs`,
+`relay_serve_backpressure.rs`, `relay_serve_rate.rs`, `http_road*.rs`).
+The ts and iroh forms of `/relays.json` and `/derpmap.json` are T-3466.
+
 # T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
 
 **Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
@@ -6593,3 +6634,47 @@ The next `nightly.yml` run passes the test on powerpc64le.
 
 2026-12-08, commit `9aff1d56`. `rates` in the test has `per_source: 0`: the bucket of a source never refills, so the burst is a count and no emulated time changes it. The test `crates/pod-iroh/tests/serve_qad.rs::an_attempt_past_the_burst_of_its_source_gets_no_answer` keeps its proof: the first attempt gets an answer and the second gets none.
 
+
+# T-3466: `pod-relay-serve`: `/relays.json` of the ts and iroh relays and `/derpmap.json` at a middleware
+
+**Source:** T-3368 (the documents of the daemon, call C1801).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The daemon answers `/relays.json` in the shape of the ssh relay on each of
+its names where the ssh road is on, and `404` where it is off. A client of
+the ts relay or of the iroh relay that asks a middleware for its
+`/relays.json` gets the wrong shape, and `/derpmap.json` gets `501`. The
+documents of the ts and iroh relays (`pod_relay_core::docs`) link both
+paths for each host.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/route.rs` (`/derpmap.json` is
+  `Road::NotYet`); `crates/pod-relay-core/src/docs/ts.rs` (the links of
+  `path::RELAYS` and `path::DERP_MAP`); `pod_relay_core::middleware`
+  (the shapes of `/relays.json` and of the DERP map of the Workers).
+- Not read: which form of `/relays.json` the clients of the ts and iroh
+  relays read from a middleware, and whether the Worker of each relay is the
+  one host that serves `/derpmap.json` (the documents of the ts relay
+  link it at the origin).
+
+## Approach
+
+1. The relay of the `Host` picks the shape (`docs::site_on`): the ssh
+   shape of `pod_relay_core::ssh::relays`, or the shape of
+   `pod_relay_core::middleware` for ts and iroh, with this host alone.
+2. `/derpmap.json` at a middleware: the DERP map of `middleware` with this
+   host, or a redirect to the origin, as the facts say.
+3. A test of each name of `tests/daemon.rs`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test daemon
+```

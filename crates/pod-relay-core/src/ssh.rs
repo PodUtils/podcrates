@@ -25,6 +25,10 @@
 //! * [`ipv6`]: the table of the host's IPv6 routes.
 //! * [`layer`]: the room of a new session of the resumable layer within its
 //!   budget, the words of a refusal, and the offer of the road.
+//! * [`relays`]: `/relays.json` and `/trace` as documents, and the leg of a
+//!   trace's dial.
+//! * [`probe`]: the probes of a stream: the query of a drip, the parts of a
+//!   body, the turns that run, and their limits.
 //!
 //! The clock, the randomness, the files and the sockets are the caller's:
 //! each function that needs the time takes it, a table that draws takes a
@@ -38,8 +42,10 @@ pub mod mailbox;
 pub mod once;
 pub mod pairs;
 pub mod policy;
+pub mod probe;
 pub mod proxy_header;
 pub mod ranges;
+pub mod relays;
 pub mod routes;
 pub mod said;
 pub mod slots;

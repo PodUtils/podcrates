@@ -8,9 +8,9 @@ repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # the router of the ssh paths, /connect/ and its pump, the mint, the policy
 # with the host's resolver and its IPv6 route, and the dial with
 # TCP_NODELAY; the egress through the host's proxy, the resumable layer,
-# the cleartext road at the listener, and the flags of the layer in
-# podrelay. The pure parts are pod-relay-core's (phases 1 and 2). The HTTP
-# road, HTTP/2, the documents, the probes, the cover, the published names
+# the cleartext road at the listener, the flags of the layer in podrelay,
+# and the documents and the probes. The pure parts are pod-relay-core's
+# (phases 1 and 2). The HTTP road, HTTP/2, the cover, the published names
 # and the PROXY header of the listener stay in podssh until T-3368 takes
 # them.
 file 9050d93ae4a9f126d275803a22b363b052e02fba crates/podssh-relay/src/serve/mod.rs -> crates/pod-relay-serve/src/ssh.rs crates/pod-relay-serve/src/ssh/request.rs
@@ -36,6 +36,9 @@ file 9be0b705a887397fc98e6f6588e860789e58fa4b crates/podssh-relay/tests/role_har
 file 8ae6da7d37422060c6f1f1c48573e1c88b1b0763 crates/podssh-relay/tests/session_relay_resume.rs -> crates/pod-relay-serve/tests/ssh_layer.rs
 file 49c70cd417951e9dc59acf7a118b91c956581b8e crates/podssh-relay/tests/relay_resume_harness/mod.rs -> crates/pod-relay-serve/tests/layer_harness/mod.rs
 file 4a6c8261efea28b55866c241a6fc2d623e2cca3d crates/podssh-relay/tests/relay_serve_cleartext.rs -> crates/pod-relay-serve/tests/ssh_cleartext.rs
+file b18f90285e5921eab49a574e0b5423135df041e5 crates/podssh-relay/src/serve/docs.rs -> crates/pod-relay-serve/src/ssh/docs.rs
+file 517b90ffa5b2a336cd231636f7fd185da47a46e2 crates/podssh-relay/src/serve/probe.rs -> crates/pod-relay-serve/src/ssh/probe.rs
+file b210f3653e60b578406171f0990b2233399b063c crates/podssh-relay/src/serve/probe_tests.rs -> crates/pod-relay-serve/src/ssh/probe_tests.rs
 # The reverse road and the mailbox of podssh's relay role on tokio (T-036,
 # phase 4; T-3369): the pairs' sockets, the node's and the operators'
 # sockets, the writer, the lost node, the dialect, the halt, the spares and

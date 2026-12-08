@@ -71,8 +71,12 @@ pub async fn daemon(derp: Admission, connections: usize) -> Running {
     // The forward road dials the test's targets on the loopback.
     let mut ssh = pod_relay_serve::ssh::Ssh::new(vec![secret()], events()).unwrap();
     ssh.policy.private = true;
+    // A mint at the name of the iroh relay gives its scope, and
+    // `/relays.json` names the two meeting points.
+    ssh.iroh = vec![secret()];
+    ssh.meet = pod_relay_serve::ssh::Meet { iroh: true, derp: Some(derp.clone()) };
     let iroh = Some(Relay::new(Gate::tokens(vec![secret()])));
-    let roads = Roads { derp: Some(derp), derp_feed: None, iroh, ssh: Some(Arc::new(ssh)) };
+    let roads = Roads { derp: Some(derp), iroh, ssh: Some(Arc::new(ssh)), qad_port: Some(7842), ..Roads::default() };
     let memory = Arc::new(AtomicU64::new(0));
     let read = memory.clone();
     let meter = Arc::new(move || Some(read.load(Ordering::SeqCst)));

@@ -15,7 +15,7 @@ use pod_relay_core::ssh::target::{TOKEN_HEADER, path_token, token_of};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use super::mint::{BODY_MOST, mint};
-use super::{Ssh, forward, layer, mailbox, reverse};
+use super::{Ssh, docs, forward, layer, mailbox, probe, reverse};
 
 /// How long a client has to send the body of its request.
 const BODY_WAIT: Duration = Duration::from_secs(30);
@@ -83,6 +83,20 @@ pub async fn serve<S>(
         Some(Id::Layer) => layer::connect(stream, head, pending, ssh, from).await,
         Some(Id::Reverse) => reverse::request(stream, head, pending, ssh, from).await,
         Some(Id::Mailbox) => mailbox::request(stream, head, pending, ssh).await,
+        Some(Id::Relays) => {
+            ssh.event_of(&Ssh::client(from), "relays.json");
+            answer(&mut stream, docs::json(&docs::relays(&ssh, &head))).await
+        }
+        Some(Id::Trace) => {
+            let reply = docs::trace(&ssh, &head).await;
+            answer(&mut stream, reply).await
+        }
+        // The documents of the ssh relay, where no other road is on.
+        Some(Id::Spec | Id::Llms) => {
+            let roads = crate::Roads { ssh: Some(ssh.clone()), ..crate::Roads::default() };
+            answer(&mut stream, crate::docs::answer(&roads, &head)).await
+        }
+        Some(Id::Probe) => probe::request(stream, head, pending).await,
         Some(_) => answer(&mut stream, refusal(501, NOT_YET, &[])).await,
         None => answer(&mut stream, refusal(404, &format!("{path}: not found"), &[])).await,
     }

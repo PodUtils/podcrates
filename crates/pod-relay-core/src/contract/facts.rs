@@ -133,6 +133,15 @@ pub fn deployments(doc: &Value) -> Result<Vec<Deployment>, String> {
     Ok(out)
 }
 
+/// The facts of each own deployment, as `vectors/relay-facts.json` held
+/// them when this crate was built: a host that has no copy of its own (the
+/// daemon of a middleware) writes its documents from them. A document that
+/// does not read gives none.
+pub fn own() -> Vec<Deployment> {
+    let doc = serde_json::from_str(include_str!("../../vectors/relay-facts.json")).unwrap_or(Value::Null);
+    deployments(&doc).unwrap_or_default()
+}
+
 /// The text of the document: JSON with two spaces and a last new line.
 pub fn text(deployments: &[Deployment]) -> String {
     let mut out = serde_json::to_string_pretty(&document(deployments)).expect("a JSON value writes");

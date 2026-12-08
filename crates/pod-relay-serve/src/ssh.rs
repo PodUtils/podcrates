@@ -22,18 +22,23 @@
 //! * [`cleartext`]: the cleartext road at the TLS listener, by the first
 //!   byte of a connection: the mint of a token of one session, and
 //!   `/connect/` with it.
+//! * [`docs`]: `/relays.json` and `/trace`, with the dial of a trace.
+//! * [`probe`]: the probes of a stream, `/v1/probe/drip` and
+//!   `/v1/probe/anything`.
 //!
-//! The other roads of the contract (the HTTP road, HTTP/2, the leg, the
-//! documents) answer `501` until they are in this crate.
+//! The other roads of the contract (the HTTP road, HTTP/2, the leg) answer
+//! `501` until they are in this crate.
 
 pub mod cleartext;
 pub mod dial;
+pub mod docs;
 pub mod egress;
 pub mod forward;
 pub mod ipv6;
 pub mod layer;
 pub mod mailbox;
 pub mod mint;
+pub mod probe;
 mod pump;
 pub mod request;
 pub mod reverse;
@@ -134,7 +139,28 @@ pub struct Ssh {
     pub usage: Usage,
     /// The pairs of the reverse road, their sockets, and the mailbox.
     pub pairs: Arc<reverse::Pairs>,
+    /// The meeting points of the host that `/relays.json` names.
+    pub meet: Meet,
+    /// The cap of the open connections of the host, 0 for none, that
+    /// `/relays.json` names.
+    pub connections: u64,
     events: Arc<dyn Events>,
+}
+
+/// The meeting points of a member of a net on the host of the road: iroh's
+/// relay where it is on, and DERP while its list admits.
+#[derive(Clone, Default)]
+pub struct Meet {
+    pub iroh: bool,
+    pub derp: Option<Arc<pod_derp::server::DerpServer>>,
+}
+
+impl Meet {
+    /// The meeting points that serve now.
+    pub fn now(&self) -> pod_relay_core::ssh::relays::Meet {
+        let derp = self.derp.as_ref().is_some_and(|d| d.ready());
+        pod_relay_core::ssh::relays::Meet { iroh: self.iroh, derp }
+    }
 }
 
 impl Ssh {
@@ -161,6 +187,8 @@ impl Ssh {
             brake: Brake::standard(monotonic),
             usage: Usage::in_memory(Arc::new(now_ms)),
             pairs: Arc::new(reverse::Pairs::in_memory()),
+            meet: Meet::default(),
+            connections: 0,
             events,
         })
     }

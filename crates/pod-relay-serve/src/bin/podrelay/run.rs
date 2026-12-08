@@ -10,7 +10,7 @@ use pod_derp::server::feed_task::{FeedTask, Fetch};
 use pod_derp::server::{Admission, DerpServer, Feed};
 use pod_iroh::serve::{Gate, Relay};
 use pod_relay_core::ssh::ranges::Range;
-use pod_relay_serve::ssh::{Egress, Mint, Ssh};
+use pod_relay_serve::ssh::{Egress, Meet, Mint, Ssh};
 use pod_relay_serve::{Budget, Daemon, Limits, Roads, udp};
 use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
 use tokio::net::TcpListener;
@@ -131,7 +131,12 @@ fn roads(
     provider: Arc<rustls::crypto::CryptoProvider>,
     events: Arc<dyn Events>,
 ) -> Result<Roads, Failure> {
-    let mut roads = Roads::default();
+    // The documents name the UDP ports that the start binds.
+    let mut roads = Roads {
+        stun_port: flags.stun.0.map(|at| at.port()),
+        qad_port: flags.qad.0.map(|at| at.port()),
+        ..Roads::default()
+    };
     let iroh = args::secret_path(&flags.iroh_secret, IROH_SECRET);
     let iroh_secrets = match &iroh {
         Some(file) => args::read_secrets(file).map_err(config)?,
@@ -141,6 +146,25 @@ fn roads(
         roads.iroh = Some(Relay::new(Gate::tokens(iroh_secrets.clone())));
     } else if flags.iroh_open {
         roads.iroh = Some(Relay::new(Gate::anyone()));
+    }
+    let admission = if let Some(file) = &flags.derp_keys {
+        Some(Admission::File(file.clone()))
+    } else if let Some(url) = &flags.derp_keys_url {
+        let token = args::secret_path(&flags.derp_keys_token, DERP_TOKEN)
+            .ok_or_else(|| config("--derp-keys-url needs --derp-keys-token"))?;
+        let host = url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or_default().to_string();
+        let feed = Arc::new(Mutex::new(Feed::new(host, STALE)));
+        let file = flags.derp_keys_copy.clone();
+        let task = FeedTask { feed: feed.clone(), file: file.clone(), token, fetch: fetch(client(provider), url) };
+        task.spawn(events.clone());
+        roads.derp_feed = Some((feed, file.clone()));
+        Some(Admission::Fetched { file, stale: STALE })
+    } else {
+        flags.derp_open.then_some(Admission::Open)
+    };
+    if let Some(admission) = admission {
+        let secret = pod_derp::Secret::random(&mut OsEntropy).map_err(|e| unavailable(e.to_string()))?;
+        roads.derp = Some(DerpServer::new(secret, admission, events.clone(), Box::new(OsEntropy)));
     }
     if let Some(file) = args::secret_path(&flags.forward_secret, FORWARD_SECRET) {
         let forward = args::read_secrets(&file).map_err(config)?;
@@ -162,6 +186,9 @@ fn roads(
             (flags.resume_deadline.as_deref(), flags.resume_budget.as_deref(), flags.resume_host.as_deref());
         let (resumes, resumed) = resumes::of(deadline, budget, host).map_err(usage)?;
         ssh.resumes = resumes.told(events.clone());
+        // What `/relays.json` names: the meeting points and the cap.
+        ssh.meet = Meet { iroh: roads.iroh.is_some(), derp: roads.derp.clone() };
+        ssh.connections = flags.max_connections as u64;
         let through = ssh.egress.shown().map(|words| format!(", {words}")).unwrap_or_default();
         // The words of the egress and of the sessions, where a variable or a
         // flag gave them.
@@ -169,25 +196,6 @@ fn roads(
             events.event(Event::info("relay.up", format!("the forward road{through}{resumed}")));
         }
         roads.ssh = Some(Arc::new(ssh));
-    }
-    let admission = if let Some(file) = &flags.derp_keys {
-        Some(Admission::File(file.clone()))
-    } else if let Some(url) = &flags.derp_keys_url {
-        let token = args::secret_path(&flags.derp_keys_token, DERP_TOKEN)
-            .ok_or_else(|| config("--derp-keys-url needs --derp-keys-token"))?;
-        let host = url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or_default().to_string();
-        let feed = Arc::new(Mutex::new(Feed::new(host, STALE)));
-        let file = flags.derp_keys_copy.clone();
-        let task = FeedTask { feed: feed.clone(), file: file.clone(), token, fetch: fetch(client(provider), url) };
-        task.spawn(events.clone());
-        roads.derp_feed = Some((feed, file.clone()));
-        Some(Admission::Fetched { file, stale: STALE })
-    } else {
-        flags.derp_open.then_some(Admission::Open)
-    };
-    if let Some(admission) = admission {
-        let secret = pod_derp::Secret::random(&mut OsEntropy).map_err(|e| unavailable(e.to_string()))?;
-        roads.derp = Some(DerpServer::new(secret, admission, events, Box::new(OsEntropy)));
     }
     Ok(roads)
 }

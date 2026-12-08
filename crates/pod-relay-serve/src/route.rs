@@ -20,6 +20,8 @@ pub enum Road {
     /// the path form of a token, `/v1/mint`, the resumable layer, the
     /// reverse road and the mailbox.
     Ssh,
+    /// `/llms.txt` and `/llms-full.txt` of the relay of the name asked for.
+    Docs,
     /// A path of the ssh contract, or a document of a relay, that this
     /// daemon does not serve yet.
     NotYet(&'static str),
@@ -27,9 +29,8 @@ pub enum Road {
     Unknown,
 }
 
-/// The words of `501` for a path of the ssh contract (T-036).
-pub const SSH_NOT_YET: &str = "this middleware does not serve the ssh contract yet";
-/// The words of `501` for the documents of a relay (T-3104).
+/// The words of `501` for a document of a relay that this daemon does not
+/// write yet.
 pub const DOCS_NOT_YET: &str = "this middleware does not serve the documents of the relays yet";
 
 /// The road of the path of `target` (its query cut off).
@@ -43,8 +44,10 @@ pub fn road(target: &str) -> Road {
         ssh::path::MINT => Road::Ssh,
         _ if path.starts_with(CONNECT) || path.starts_with(TOKEN_FORM) => Road::Ssh,
         _ if routes::layer_serves(path) || routes::reverse_serves(path) || routes::mailbox_serves(path) => Road::Ssh,
-        ssh::path::LLMS | ssh::path::LLMS_FULL | ssh::path::RELAYS | ts::path::DERP_MAP => Road::NotYet(DOCS_NOT_YET),
-        ssh::path::TRACE => Road::NotYet(SSH_NOT_YET),
+        ssh::path::RELAYS | ssh::path::TRACE => Road::Ssh,
+        _ if routes::probe_serves(path) => Road::Ssh,
+        ssh::path::LLMS | ssh::path::LLMS_FULL => Road::Docs,
+        ts::path::DERP_MAP => Road::NotYet(DOCS_NOT_YET),
         _ => Road::Unknown,
     }
 }
@@ -95,12 +98,16 @@ mod tests {
             "/v1/pair",
             "/v1/mailbox",
             "/v1/layer/example.com/22",
+            "/relays.json?host=example.com&port=22",
+            "/trace",
+            "/v1/probe/drip",
+            "/v1/probe/anything",
         ] {
             assert_eq!(road(target), Road::Ssh, "{target}");
         }
-        assert_eq!(road("/trace"), Road::NotYet(SSH_NOT_YET));
-        for target in ["/llms.txt", "/llms-full.txt", "/relays.json", "/derpmap.json"] {
-            assert_eq!(road(target), Road::NotYet(DOCS_NOT_YET), "{target}");
+        for target in ["/llms.txt", "/llms-full.txt?x=1"] {
+            assert_eq!(road(target), Road::Docs, "{target}");
         }
+        assert_eq!(road("/derpmap.json"), Road::NotYet(DOCS_NOT_YET));
     }
 }

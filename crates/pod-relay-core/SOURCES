@@ -67,3 +67,12 @@ file c2eff2df20ed032daf71726db09de829a6f7c34e crates/podssh-relay/src/serve/ipv6
 # words of its refusal and the offer of the road (T-3368): the pure part of
 # serve/layer.rs; its sessions and their links are pod-relay-serve's.
 file 4cbee4c2334ca7b7956494e2b3eecc30ecce2b04 crates/podssh-relay/src/serve/layer.rs -> crates/pod-relay-core/src/ssh/layer.rs
+# The documents and the probes as pure values (T-3368): /relays.json, the
+# request and the leg of /trace, and the meeting points of serve/docs.rs
+# and serve/meet.rs; the query of a drip, the parts of a body, the turns and
+# the limits of serve/probe.rs, with its pure tests. The answers on a socket
+# are pod-relay-serve's; the text of /llms.txt is pod_relay_core::docs.
+file b18f90285e5921eab49a574e0b5423135df041e5 crates/podssh-relay/src/serve/docs.rs -> crates/pod-relay-core/src/ssh/relays.rs crates/pod-relay-core/src/ssh/relays_tests.rs
+file 8bdcf20c2d89fd7155f0e2ca6f3be49a06a4df28 crates/podssh-relay/src/serve/meet.rs -> crates/pod-relay-core/src/ssh/relays.rs
+file 517b90ffa5b2a336cd231636f7fd185da47a46e2 crates/podssh-relay/src/serve/probe.rs -> crates/pod-relay-core/src/ssh/probe.rs
+file b210f3653e60b578406171f0990b2233399b063c crates/podssh-relay/src/serve/probe_tests.rs -> crates/pod-relay-core/src/ssh/probe_tests.rs
