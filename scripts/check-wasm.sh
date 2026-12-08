@@ -25,8 +25,8 @@ WASMTIME_VERSION=51.0.1
 plant=
 case "${1:-}" in
     "") ;;
-    --plant-import) plant=plant-import ;;
-    --plant-clock) plant=plant-clock ;;
+    --plant-import) plant="plant-import" ;;
+    --plant-clock) plant="plant-clock" ;;
     *) echo "usage: sh scripts/check-wasm.sh [--plant-import | --plant-clock]" >&2; exit 64 ;;
 esac
 if [ -z "${WASMTIME:-}" ]; then

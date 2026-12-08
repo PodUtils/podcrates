@@ -18,7 +18,8 @@
 # (scripts/plant-each.sh --apply), shellcheck of the installer and of the
 # start scripts when it is there, and the static probes and the binary
 # pod-release of x86_64 musl when zig is there (scripts/check-static.sh,
-# scripts/check-strings.py). Print each exit code and the first faults; exit 1 on a fault. It also prints what the
+# scripts/check-strings.py), and the Worker class when the targets
+# wasm32-unknown-unknown and wasm32-wasip1 are there (scripts/check-wasm.sh). Print each exit code and the first faults; exit 1 on a fault. It also prints what the
 # change against origin/main looks like (scripts/codegraph.py new), as a
 # hint. With the argument notest, the tests are skipped.
 #
@@ -105,6 +106,7 @@ echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/siz
     python3 -I scripts/check-wire-vectors.py && python3 -I scripts/check-wire-vectors.py --plant &&
     python3 -I scripts/check-history.py && python3 -I scripts/check-history.py --self-test &&
     python3 -I scripts/check-schemas.py && python3 -I scripts/release-index.py --self-test &&
+    python3 -I scripts/check-wasm.py --self-test &&
     python3 -I scripts/agent/watch.py --self-test && python3 -I scripts/agent/runs.py --self-test &&
     python3 -I scripts/agent/stale_target.py --self-test && python3 -I scripts/agent/merge_todo.py --self-test &&
     python3 -I scripts/issue-sync.py --self-test && python3 -I scripts/check-api-fields.py --self-test &&
@@ -127,7 +129,7 @@ python3 -I scripts/codegraph.py new --base origin/main 2>&1 | grep -v "^codegrap
 if command -v shellcheck > /dev/null 2>&1; then
     shellcheck -x --shell=sh scripts/install/core.sh scripts/install/core-net.sh scripts/install/podlab.sh \
         scripts/install/test.sh scripts/install/test-cases.sh scripts/session-start.sh scripts/cloud-setup.sh \
-        scripts/cloud-env.sh scripts/cloud-ready.sh scripts/agent/check.sh .claude/session-start.sh scripts/test-machine.sh scripts/test-machine-test.sh > "$log/shellcheck.log" 2>&1; sc=$?
+        scripts/cloud-env.sh scripts/cloud-ready.sh scripts/agent/check.sh .claude/session-start.sh scripts/test-machine.sh scripts/test-machine-test.sh scripts/check-wasm.sh > "$log/shellcheck.log" 2>&1; sc=$?
     echo "shellcheck $sc"; [ "$sc" -eq 0 ] || { rc=1; head -20 "$log/shellcheck.log"; }
 fi
 if [ -f examples/static-probe/Cargo.toml ] && command -v zig > /dev/null 2>&1; then
@@ -143,6 +145,13 @@ if [ -f examples/static-probe/Cargo.toml ] && command -v zig > /dev/null 2>&1; t
     echo "static $st"; [ "$st" -eq 0 ] || { rc=1; tail -20 "$log/static.log"; }
 else
     echo "static skipped (no examples/static-probe, or no zig: sh scripts/cloud-setup.sh)"
+fi
+wasm_targets=$(rustup target list --installed 2> /dev/null | grep -cx 'wasm32-unknown-unknown\|wasm32-wasip1')
+if [ "$wasm_targets" -eq 2 ]; then
+    sh scripts/check-wasm.sh > "$log/wasm.log" 2>&1; w=$?
+    echo "wasm $w"; [ "$w" -eq 0 ] || { rc=1; tail -20 "$log/wasm.log"; }
+else
+    echo "wasm skipped (no target wasm32-unknown-unknown or wasm32-wasip1: sh scripts/cloud-setup.sh)"
 fi
 if [ "${1:-}" != notest ]; then
     timeout 1800 cargo test --workspace --all-features --no-fail-fast > "$log/test.log" 2>&1; t=$?
