@@ -6585,3 +6585,47 @@ The next `nightly.yml` run passes the test on powerpc64le.
 
 2026-12-08, commit `9aff1d56`. `rates` in the test has `per_source: 0`: the bucket of a source never refills, so the burst is a count and no emulated time changes it. The test `crates/pod-iroh/tests/serve_qad.rs::an_attempt_past_the_burst_of_its_source_gets_no_answer` keeps its proof: the first attempt gets an answer and the second gets none.
 
+
+# T-3466: `pod-relay-serve`: `/relays.json` of the ts and iroh relays and `/derpmap.json` at a middleware
+
+**Source:** T-3368 (the documents of the daemon, call C1801).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The daemon answers `/relays.json` in the shape of the ssh relay on each of
+its names where the ssh road is on, and `404` where it is off. A client of
+the ts relay or of the iroh relay that asks a middleware for its
+`/relays.json` gets the wrong shape, and `/derpmap.json` gets `501`. The
+documents of the ts and iroh relays (`pod_relay_core::docs`) link both
+paths for each host.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/route.rs` (`/derpmap.json` is
+  `Road::NotYet`); `crates/pod-relay-core/src/docs/ts.rs` (the links of
+  `path::RELAYS` and `path::DERP_MAP`); `pod_relay_core::middleware`
+  (the shapes of `/relays.json` and of the DERP map of the Workers).
+- Not read: which form of `/relays.json` the clients of the ts and iroh
+  relays read from a middleware, and whether the Worker of each relay is the
+  one host that serves `/derpmap.json` (`docs/ts.rs` links it at the
+  origin).
+
+## Approach
+
+1. The relay of the `Host` picks the shape (`docs::site_on`): the ssh
+   shape of `pod_relay_core::ssh::relays`, or the shape of
+   `pod_relay_core::middleware` for ts and iroh, with this host alone.
+2. `/derpmap.json` at a middleware: the DERP map of `middleware` with this
+   host, or a redirect to the origin, as the facts say.
+3. A test of each name of `tests/daemon.rs`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test daemon
+```
