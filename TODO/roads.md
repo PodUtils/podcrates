@@ -4571,7 +4571,7 @@ and `a_flood_from_one_source_gets_its_burst_alone`.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4604,12 +4604,57 @@ on the server side".
 ## Prove
 
 ```sh
-cargo test -p pod-iroh --all-features server
+cargo test -p pod-iroh --all-features --lib serve::
+cargo test -p pod-iroh --all-features --test serve_relay --test serve_qad
 ```
 
 ## Start condition
 
 T-3100 is done and T-3106 has its listener.
+
+## Done
+
+2026-12-08, commits `d30f60747` and the commit before it on the branch of
+the worker. `pod-iroh` has the feature `server` with the module `serve`:
+
+- `Relay::serve(stream, head, pending)`: `/relay` on a stream whose head
+  the caller read, ported from podssh's `serve/meet_iroh.rs` (crate `podssh-relay`)
+  at `f88aedc9` (`SOURCES`): iroh-relay's handshake, hook of access and
+  registry of clients over a `pod-ws` session; v3 where the relay holds
+  its URLs (`set_urls`), else v2 and v1. `ping()` answers `/ping`.
+- `Gate`: a live `ephm1` token of the scope `iroh`
+  (`pod_relay_core::token::verify` with a list of secrets), read with
+  `token::plain::from_request` from `Authorization: Bearer` or `?token=`
+  (decoded); else 401 with `WWW-Authenticate: Bearer` before the upgrade.
+  No refusal and no `Outcome` holds the token or the query. The `Gate` is
+  also iroh-relay's `AccessControl` (call C1752).
+- `qad::spawn(socket, tls, rates)`: iroh-relay's own QUIC server of
+  address discovery on the caller's UDP socket, each attempt under
+  `pod_turn::stun::Limit` of its source (call C1753), by the patch
+  `vendor/patches/iroh-relay/0004-qad-socket-and-admit.patch`
+  (`QuicConfig::from_socket`, `QuicAdmit`; `scripts/check-vendor.py`
+  passes; the reproduce command is in `crates/pod-iroh/README.md`).
+
+Tests: `crates/pod-iroh/tests/serve_relay.rs::two_clients_with_live_iroh_tokens_meet_through_the_road`,
+`crates/pod-iroh/tests/serve_relay.rs::a_client_with_no_token_or_a_refused_token_gets_401`
+(no token, an ended one, one of `forward`, one of another secret: each
+401), `the_401_asks_for_a_bearer_and_never_echoes_the_token`,
+`a_live_token_in_the_query_opens_the_upgrade`,
+`a_v3_client_meets_where_the_road_holds_its_url_and_not_where_it_does_not`,
+`the_gate_as_iroh_relay_s_hook_denies_a_client_with_no_token`;
+`crates/pod-iroh/tests/serve_qad.rs::a_client_learns_its_own_address_from_the_server_on_the_caller_s_socket`,
+`crates/pod-iroh/tests/serve_qad.rs::an_attempt_past_the_burst_of_its_source_gets_no_answer`;
+the unit tests `serve::tests` (the version table and the head of
+podssh's `meet_iroh_tests.rs`, the gate). The plants
+`iroh-serve-gate-open` and `iroh-qad-no-bound` are caught.
+`cargo test -p pod-iroh --all-features` passes.
+
+Left to other entries: the listener of the middleware that routes
+`/relay`, `/ping` and `/generate_204` and binds 7842/udp (T-3106); the
+Worker's `proto.rs` and `route.rs` in `pod_relay_core::iroh` (T-3112; the
+source is private). Hand-off to podssh: `relay serve` takes
+`pod_iroh::serve::{Relay, Gate, qad}` in place of `serve/meet_iroh.rs`
+and `serve/qad.rs` (its QAD then gets a bound of each source).
 
 # T-3110: `podrelay conform`: one conformance harness for the three relays, against any `https://HOST` (GitHub #312)
 
