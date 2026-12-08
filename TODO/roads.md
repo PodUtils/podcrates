@@ -6323,3 +6323,100 @@ OPEN, SESSION, ONE, OPEN_LAYER, ONE_LAYER}` and
 copy stays. `cargo test -p pod-relay --all-features http_road` passes
 (21 tests), with
 `crates/pod-relay-core/src/ssh/routes_tests.rs::each_road_knows_its_paths`.
+
+# T-3402: `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times
+
+**Source:** the nightly runs of `nightly.yml` at `fb4ed0d` (2026-12-08): aarch64, armv7, riscv64, Windows ARM and macOS (for example the job `test (windows-2025)` of 48083184022).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test `crates/pod-derp/src/server/keys_tests.rs::a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails with:
+
+```
+the list of node keys was fetched 30 days ago, past its 30 days
+```
+
+The test expects `fetched 31 days ago`.
+
+## Premise
+
+- Read: the test. It takes `now` before it writes the file. The file gets a mtime after `now`. At `now + 31 * DAY` the age of the copy is 31 days less the time between the two. A file system with fine mtimes gives an age just under 31 days, and the text says 30. A file system with coarse mtimes rounds it up, so Linux x86_64 passes.
+- Not measured: the failure on each target. The logs show the same text on all of them.
+
+## Approach
+
+Set the mtime of the copy to `now` with `set_modified` after the write, as the later part of the test does for `old`. The age is then exact on each file system.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features keys
+```
+
+# T-3406: `pod-relay-serve`: the unit text of `podrelay print-unit` has the credential path of the host (`unit.rs:90`, `tests.rs:133`)
+
+**Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Two tests of `pod-relay-serve` fail on both Windows jobs:
+
+- `crates/pod-relay-serve/src/unit.rs:90` `unit::tests::the_unit_keeps_each_secret_as_a_credential_and_out_of_exec_start`: the line `Environment="PODRELAY_IROH_SECRET_FILE=/run/credentials/podrelay.service/iroh-secret"` is not in the text.
+- `crates/pod-relay-serve/src/bin/podrelay/tests.rs:133` `tests::print_unit_keeps_each_secret_file_out_of_exec_start`: `text.contains("Environment=\"PODRELAY_IROH_SECRET_FILE=/run/credentials/podrelay.service/iroh-secret\"\n")` is false.
+
+## Premise
+
+- Read: the unit comes from `pod-unit`, whose credential path is made with `Path::join` (T-3405). The cause is the same: a backslash in the path on Windows.
+- Not measured: a local run on Windows.
+
+## Approach
+
+Fix T-3405 first. Then run both tests; where the text still differs, build the path in `unit.rs` as a string.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features unit
+```
+
+The next `nightly.yml` run passes both tests on both Windows jobs.
+
+# T-3409: `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation
+
+**Source:** the job of powerpc64le of the nightly 147536460215 (run of 2026-12-08).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-iroh/tests/serve_qad.rs:73` fails: `the next attempt gets no answer`, left `Some(127.0.0.1:60577)`, right `None`. The second client gets an answer after the burst of one.
+
+## Premise
+
+- Read: the test. It gives the server a rate of 1 and expects no answer to the second attempt within 1 s. Under QEMU the first attempt takes long, so the bucket of the source refills before the second attempt.
+- Not measured: the refill rate of `rates(1)`.
+
+## Approach
+
+Make the bound a count, not a time: give the rate a refill of zero (or a very long period) in the test, so that no time under emulation refills the bucket. Where the server cannot take that, skip the test under QEMU with one skip line (`pod_testkit::host::skip_line`).
+
+## Prove
+
+```sh
+cargo test -p pod-iroh --all-features --test serve_qad
+```
+
+The next `nightly.yml` run passes the test on powerpc64le.

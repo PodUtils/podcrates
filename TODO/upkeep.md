@@ -3426,6 +3426,8 @@ cargo test -p pod-iroh --all-features --test road --test share --test tickets
 - `cross (loongarch64-unknown-linux-musl)` (job 144788724001) and `cross (powerpc64le-unknown-linux-musl, 2 of 2)` (job 144788724249): `pod-iroh` `road.rs` (`Elapsed` at the bound, `road.rs:94`, 311 s and 312 s).
 - The other failed jobs of the run (Windows and macOS) are T-2372.
 
+2026-12-08: the nightly at `fb4ed0d` on riscv64 and armv7: `pod-cloudflare` `edge_h2::tests::small_frames_of_slow_visitors_do_not_end_the_connection` (`crates/pod-cloudflare/src/edge_h2/tests.rs:165`) ends with `an answer: Elapsed(())` under emulation. It is one more time bound of this entry: give it the bound of the emulation (`pod_testkit`), as the other seven.
+
 # T-917: The copies of product code that `codegraph.py dups` finds: one place for each
 
 **Source:** the first run of `python3 -I scripts/codegraph.py dups` (the ruling "Shared code").
@@ -9920,3 +9922,40 @@ The proof on macOS and Windows is the next `nightly.yml` run.
 has the gate of the other test files of the crate. Linux runs its test as
 before. The next `nightly.yml` run proves the build on macOS and Windows.
 
+# T-3400: `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm
+
+**Source:** the scheduled run 48099123924 of `upstream.yml` at `fb4ed0d` (2026-12-08), job `sources`, step "Each source against its default branch". The form is that of T-2370.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/check-sources.py` reports changes after the pin of six blocks:
+
+- `pod-derp`, Azathothas/podssh at `1b25777`: `derp.rs`, `derp_hub.rs` and `derp_tests.rs` moved.
+- `pod-iroh`, at `f88aedc`: `meet_iroh.rs` and `relay_meet.rs` moved.
+- `pod-link`, PodUtils/podnet at `07efd7f`: two files moved.
+- `pod-relay`, at `a14161bd` (T-1144): the vectors, `tests/wire/common.rs`, `docs/wire.md` and `check-wire-vectors.py` moved.
+- `pod-relay-core`, podssh at `3d268a64` (T-1151): `derp.rs` moved to `src/ssh/routes.rs`.
+- `pod-services`, PodUtils/podvm at `ec5c9c9` (PodUtils/podvm@T-2262): `kvm-guest-base.sh` moved to `services/microsoft-validationos.toml`; it holds an exit-125 rule.
+
+## Premise
+
+- Read: the log of the job `sources` of 48099123924 (`r-48099123924.log` of the recon at `fb4ed0d`).
+- Not read yet: the diff of each moved file. The first step reads each one.
+
+## Approach
+
+For each block: read each diff after the pin in a local clone of the source. Port a change that a crate needs, or reject it with the reason, as T-2370 did. Then advance the pin in the SOURCES of the crate to the commit that was read. A move of a file that a consumer took into its own crate (`derp.rs` to `src/ssh/routes.rs`) updates the path in the SOURCES, not the code. For the exit-125 rule of `kvm-guest-base.sh`, check that `pod-services` holds the value.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py
+cargo test -p pod-derp -p pod-iroh -p pod-link -p pod-relay -p pod-relay-core -p pod-services --all-features
+```
+
+The first command prints no moved source.

@@ -16516,3 +16516,104 @@ was not kept.
 for i in $(seq 50); do cargo test -p pod-link --all-features --test quic refuses -- --test-threads 4 || break; done
 ```
 
+# T-3403: `pod-link`: three tests of the closed port and of the preface fail on Windows (os error 10053, a QUIC handshake over 10 s, a reset of the UDP carrier)
+
+**Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+Three tests of `pod-link` fail on both Windows jobs:
+
+- `crates/pod-link/tests/preface.rs:93` `a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface`: `run 0: the carrier of the link failed: An established connection was aborted by the software in your host machine. (os error 10053)`.
+- `crates/pod-link/tests/quic.rs:296` `a_quic_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`: `10.0134968s: the quic carrier: the QUIC handshake with 127.0.0.1:63120 took more than 10s`.
+- `crates/pod-link/tests/udp_loss.rs:351` `a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`: `the udp carrier: the TLS handshake with 127.0.0.1:63191: the datagrams of KCP: An existing connection was forcibly closed by the remote host.` with left `Io(ConnectionReset)` and right `NotFound`.
+
+## Premise
+
+- Read: the logs of both Windows jobs. The same three tests fail on x64 and on ARM.
+- Read: T-2056 gave the fault of a failed write of the preface on Linux. Windows reports an abort of the connection (10053) where Linux reports a broken pipe.
+- Windows gives an ICMP port unreachable on a UDP socket as `WSAECONNRESET` on the next receive. QUIC (quinn) and KCP see it as an error or ignore it. The two UDP tests differ in what the carrier does with it.
+- Not measured: a local run on Windows.
+
+## Approach
+
+- Preface: map os error 10053 and 10054 as the peer that closed the connection, where the carrier reads the fault of the preface, as T-2056 did for the broken pipe.
+- UDP: read `WSAECONNRESET` of a connected UDP socket as the refusal of the host (`NotFound`), and end the QUIC handshake at it, not at the limit of 10 s. Where the QUIC endpoint hides the error, set `SIO_UDP_CONNRESET` off and end the dial by a limit of its own.
+- Where a defect is only in a test, write the Windows words in `pod_testkit::os`, as T-1600 did.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --test preface --test quic --test udp_loss
+```
+
+The next `nightly.yml` run passes these tests on `windows-2025` and `windows-11-arm`.
+
+# T-3404: `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows
+
+**Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08); the second test fails on ARM only.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+- `crates/pod-relay/tests/pair.rs:262` `a_pair_file_that_cannot_be_used_holds_its_path_apart`: left `"Access is denied."`, right `"it is not a regular file: name one (a process substitution, <(...), gives a pipe)"`. `pair::read_file` of a directory fails at the open on Windows, before the check of the file type.
+- `crates/pod-relay/tests/forward_plain.rs:241` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
+
+## Premise
+
+- Read: the two test lines and the log lines.
+- Not read yet: why only one attempt ran on ARM. The cause can be the timing of the first dead address (a refusal that takes long on Windows).
+- Not measured: a local run on Windows.
+
+## Approach
+
+- `read_file`: check the metadata of the path before the open, so that a directory gives the same text on each system. A shipped message that differs by host is a defect of the text, not of the test.
+- `forward_plain.rs`: read why the first attempt ends the run on ARM; give the dead address a closed port that refuses at once on Windows, or write the expected count from the host.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test pair --test forward_plain
+```
+
+The next `nightly.yml` run passes these tests on both Windows jobs.
+
+# T-3408: `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows
+
+**Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-session/tests/held_idle.rs:172` `an_idle_websocket_link_holds_through_a_connect_proxy`: `called Result::unwrap() on an Err value: Elapsed(())`.
+
+## Premise
+
+- Read: the log lines of both jobs; the same line on x64 and ARM.
+- Not read yet: which await of line 172 times out, and whether the CONNECT proxy of the test holds an idle link on Windows.
+- Not measured: a local run on Windows.
+
+## Approach
+
+Read the line 172 and the proxy of the test. Find what the Windows socket does with the idle link (a reset or a close that Linux does not give). Fix the code when a user meets it; else fix the test or write a skip line for the host with the reason (T-1600 form).
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features --test held_idle
+```
+
+The next `nightly.yml` run passes the test on both Windows jobs.
