@@ -109,7 +109,8 @@ pub fn first(hosts: Vec<Relay>, preferred: &[String]) -> Vec<Relay> {
 
 /// `hosts` with the names of `preferred` first, in that order, each once.
 pub fn names_first(hosts: Vec<String>, preferred: &[String]) -> Vec<String> {
-    let mut out: Vec<String> = preferred.iter().filter(|p| hosts.iter().any(|h| h.eq_ignore_ascii_case(p))).cloned().collect();
+    let mut out: Vec<String> =
+        preferred.iter().filter(|p| hosts.iter().any(|h| h.eq_ignore_ascii_case(p))).cloned().collect();
     out.extend(hosts.into_iter().filter(|h| !preferred.iter().any(|p| p.eq_ignore_ascii_case(h))));
     out
 }

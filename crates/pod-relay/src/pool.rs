@@ -352,7 +352,12 @@ mod tests {
         let kept = Cache::in_dirs(vec![dir.clone()]);
         let keep = |primary: &str, hosts: &[&str]| {
             let hosts = hosts.iter().map(|h| h.to_string()).collect();
-            let body = serde_json::to_vec(&CachedPool { fetched_ms: now_ms(), hosts, limits: Limits::default(), preferred: vec![] });
+            let body = serde_json::to_vec(&CachedPool {
+                fetched_ms: now_ms(),
+                hosts,
+                limits: Limits::default(),
+                preferred: vec![],
+            });
             kept.store_file(&file_name(primary), &body.unwrap()).unwrap();
         };
         keep(default_relay_host(), &["tcp-x.ssh.relay.ajam.dev"]);
@@ -401,14 +406,20 @@ mod tests {
         assert!(forms.has(crate::http_road::Form::One) && forms.has(crate::http_road::Form::Split));
         let older = br#"{"limits":{"http":{"forms":["split","serial"]}}}"#;
         assert!(!parse_limits(older).http_forms.unwrap().has(crate::http_road::Form::One));
-        let kept = serde_json::to_string(&CachedPool { fetched_ms: 1, hosts: vec![], limits: parse_limits(http), preferred: vec![] });
+        let kept = serde_json::to_string(&CachedPool {
+            fetched_ms: 1,
+            hosts: vec![],
+            limits: parse_limits(http),
+            preferred: vec![],
+        });
         assert_eq!(serde_json::from_str::<CachedPool>(&kept.unwrap()).unwrap().limits.http_forms, Some(forms));
         let odd = br#"{"limits":{"idle_timeout_ms":0,"max_session_bytes":"64 MiB","max_frame_bytes":-1}}"#;
         assert_eq!(parse_limits(odd), Limits::default(), "0, a string and a negative are left out");
         assert_eq!(parse_limits(b"not json"), Limits::default());
         let old: CachedPool = serde_json::from_str(r#"{"fetched_ms":1,"hosts":["a"]}"#).unwrap();
         assert_eq!(old.limits, Limits::default());
-        let kept = serde_json::to_string(&CachedPool { fetched_ms: 1, hosts: vec![], limits, preferred: vec![] }).unwrap();
+        let kept =
+            serde_json::to_string(&CachedPool { fetched_ms: 1, hosts: vec![], limits, preferred: vec![] }).unwrap();
         assert_eq!(serde_json::from_str::<CachedPool>(&kept).unwrap().limits, limits);
     }
 

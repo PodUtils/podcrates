@@ -79,7 +79,8 @@ fn the_dial_tries_the_preferred_middlewares_first_and_demotes_one_that_failed() 
     assert_eq!(list.primary().host, primary, "the default host keys the caches");
     let ctx = crate::context::Context::new(crate::testing::way(), cache.clone());
     let placed = crate::rank_list::placed_now(&ctx, &list);
-    let want = ["mw-lax-1.ssh.relay.ajam.dev", "mw-fra-1.ssh.relay.ajam.dev", primary, "tcp-us-east-1.ssh.relay.ajam.dev"];
+    let want =
+        ["mw-lax-1.ssh.relay.ajam.dev", "mw-fra-1.ssh.relay.ajam.dev", primary, "tcp-us-east-1.ssh.relay.ajam.dev"];
     assert_eq!(hosts(&placed), want);
     let mut records = Records::default();
     let failed = [("mw-lax-1.ssh.relay.ajam.dev".to_string(), "no answer".to_string())];
