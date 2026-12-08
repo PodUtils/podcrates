@@ -51,8 +51,14 @@ The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint.
 \-\-forward\-secret turns it on. A token comes in the X\-Relay\-Token header,
 in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public
 targets alone, port 25 never; \-\-allow\-private and \-\-route add other
-targets. Another path of the ssh contract gets 501: this daemon does not serve
-it yet.
+targets.
+.PP
+The reverse road of the ssh relay has /v1/pair, /v1/node/NAME,
+/v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME, with /v1/renew,
+/v1/rotate, /v1/halt and /v1/resume. /v1/mailbox is the mailbox of the pairing
+by a code. The pairs are in memory: a restart of podrelay ends them. With
+\-\-no\-mint, /v1/pair makes no pair, and /health says reverse: false. Another
+path of the ssh contract gets 501: this daemon does not serve it yet.
 .PP
 The plain listener (port 80) answers /generate_204 and sends each other
 request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP
