@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1437 entries: 230 open, 36 partial, 8 blocked, 1163 done.**
+**1437 entries: 229 open, 36 partial, 8 blocked, 1164 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 16 | 13 | 0 | 319 | 348 |
+| P1 | 15 | 13 | 0 | 320 | 348 |
 | P2 | 106 | 11 | 5 | 615 | 737 |
 | P3 | 108 | 12 | 3 | 227 | 350 |
-| **All** | 230 | 36 | 8 | 1163 | 1437 |
+| **All** | 229 | 36 | 8 | 1164 | 1437 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1458,7 +1458,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3105](roads.md) | P1 | M | M4 | feature | done | `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312) |
 | [T-3106](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the daemon of a middleware: one listener for several names, ports 443, 80, 3478 and 7842, `/health` with `roads`, budgets for a host of 1 GB, and the binary `podrelay` (GitHub #312) |
 | [T-3107](roads.md) | P1 | M | M4 | feature | open | `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312) |
-| [T-3108](roads.md) | P1 | S | M4 | feature | open | `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312) |
+| [T-3108](roads.md) | P1 | S | M4 | feature | done | `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312) |
 | [T-3109](roads.md) | P1 | M | M4 | feature | open | `pod-iroh`: the server road over `vendor/iroh-relay` with the gate of an `iroh` token and QUIC address discovery on 7842/udp (GitHub #312) |
 | [T-3110](roads.md) | P1 | M | M4 | feature | open | `podrelay conform`: one conformance harness for the three relays, against any `https://HOST` (GitHub #312) |
 | [T-3111](roads.md) | P2 | M | M4 | feature | open | The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312) |
