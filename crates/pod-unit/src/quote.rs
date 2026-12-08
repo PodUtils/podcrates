@@ -26,12 +26,6 @@ pub fn systemd_env(key: &str, value: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// One assignment of `Environment=` whose value holds a specifier of
-/// systemd (`%d`, the directory of the credentials), which stays as it is.
-pub(crate) fn systemd_env_spec(key: &str, value_with_spec: &str) -> String {
-    format!("\"{key}={}\"", value_with_spec.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
 /// A word for a POSIX shell: as it is when plain, else in single quotes.
 pub fn sh_word(word: &str) -> String {
     if plain(word) {
@@ -108,7 +102,6 @@ mod tests {
     fn an_assignment_of_the_environment_doubles_a_specifier_and_keeps_a_dollar() {
         assert_eq!(systemd_env("A", "x y"), "\"A=x y\"");
         assert_eq!(systemd_env("P", "100%$HOME\"\\"), "\"P=100%%$HOME\\\"\\\\\"");
-        assert_eq!(systemd_env_spec("T_FILE", "%d/t"), "\"T_FILE=%d/t\"");
     }
 
     #[test]
