@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1490 entries: 245 open, 40 partial, 8 blocked, 1197 done.**
+**1491 entries: 246 open, 40 partial, 8 blocked, 1197 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 13 | 17 | 0 | 330 | 360 |
-| P2 | 124 | 11 | 5 | 633 | 773 |
+| P2 | 125 | 11 | 5 | 633 | 774 |
 | P3 | 108 | 12 | 3 | 231 | 354 |
-| **All** | 245 | 40 | 8 | 1197 | 1490 |
+| **All** | 246 | 40 | 8 | 1197 | 1491 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1537,3 +1537,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3461](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5) |
 | [T-3462](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4) |
 | [T-3463](foundation.md) | P1 | S | M5 | defect | done | `cargo test -p pod-tls --lib` does not compile with the default features: four test modules call `crate::crypto::ring_classical()`, which needs the feature `ring` |
+| [T-3481](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4) |

@@ -22446,3 +22446,74 @@ different sources.
 ```sh
 cargo test -p pod-hostprobe --all-features isolation
 ```
+
+# T-3481: `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4)
+
+**Source:** PodUtils/podvm#806, ask 4 (COORD-323); T-806, T-3453, T-3454.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The rule "no bind of the host's `/proc` in a PID namespace" is not a check
+of the code. `ns_pid.rs` and `ns_proc_bind.rs` state it in their module
+documents. In the code, `ns_optional::mount_each` binds after `EPERM` in a
+user namespace (`user && e == sys::EPERM`) and does not know the PID
+namespace of the entry. The rule holds only because `host_proc` in
+`ns_proc_bind.rs` compares the link `/proc/self` of the host with the pid
+of the entry, and a kernel that refuses a fresh proc in a PID namespace
+gives the same refusal there. When T-3453 widens the bind to `EACCES`,
+and T-3454 adds a plan that drops the PID namespace, the rule must not
+depend on the kernel or on that comparison: a bind in a PID namespace
+shows the processes of another namespace, and `/proc/self` is wrong.
+
+## Premise
+
+- Read: `crates/pod-enter/src/ns_optional.rs` (`mount_each`, the
+  fallback comes from `optional_mounts`), `crates/pod-enter/src/ns_proc_bind.rs`
+  (`host_proc`, `fallback`, `bind`), `crates/pod-enter/src/ns_pid.rs` (the
+  clone with `CLONE_NEWPID`, `Plan::pid_namespace`), `NsMount` in
+  `crates/pod-enter/src/entry.rs` (it has no field for the PID namespace).
+- `ns_optional/tests.rs` has a test of `devpts_instance` only; `mount_each`
+  has no unit test. The call of `sys::mount` cannot be stubbed, so the test
+  takes the choice out of `mount_each` as a pure function.
+- T-3453 adds `calls_for_bind(e, user, caller_root)`. This entry adds the
+  PID-namespace argument to the same choice. Do T-3453 first, or do both in
+  one change.
+- Not measured: what a kernel gives for a bind of `/proc` in a PID
+  namespace with `ns_pid` and no check. The test needs no kernel.
+
+## Approach
+
+1. A field `NsMount::pid: bool`: the entry makes a PID namespace for the
+   child (`Plan::pid_namespace`, set in `ns_pid.rs`). A join of a run in
+   a PID namespace (`ns_join`) counts as a PID namespace.
+2. A pure function `binds_host_proc(e, user, pid)` in `ns_optional.rs`,
+   or the extra argument of `calls_for_bind` of T-3453: true only where
+   `pid` is false, and the errno and the namespace pass the rule of T-3453.
+3. `mount_each` calls it with `ns.pid`. In a PID namespace the line of the
+   refusal is written, and no bind runs. The text of the line says that the
+   PID namespace is the reason.
+4. `ns_proc_bind::fallback` keeps `host_proc` as a second check: the
+   kernel check stays, and the code check comes first.
+5. Update the module documents of `ns_optional.rs`, `ns_pid.rs` and
+   `ns_proc_bind.rs`: the rule is a check of `mount_each`.
+6. T-3454 (`Auto` and `Bind`) drops the PID namespace before the call, so
+   it sets `pid` to false for the entry that it changes.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features ns_optional::tests::a_pid_namespace_never_binds_the_host_proc
+```
+
+The unit test: for each errno of the table (`EPERM`, `EACCES`, `ENOENT`)
+and for `user` true and false, `binds_host_proc` with `pid` true gives
+false, and with `pid` false gives the result of T-3453. A second test builds
+an `NsMount` with `pid` true and a `Fallback::Bind`, and calls `mount_each`
+with a `tmpfs` target that the stub of the mount refuses: no bind is made
+where the host cannot stub, the test of the choice stands alone. A plant
+that drops the `pid` check makes the first test fail.
