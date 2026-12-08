@@ -6369,7 +6369,7 @@ cargo test -p pod-derp --all-features keys
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6394,6 +6394,10 @@ cargo test -p pod-relay-serve --all-features unit
 ```
 
 The next `nightly.yml` run passes both tests on both Windows jobs.
+
+## Done
+
+2026-12-08, commit `7bf12ed0b`. `Unit::credential_path` builds the path as a string with `/`; the other paths of the unit text are not joined with `Path::join`. Proof: `a_unit_of_the_system_has_no_backslash_in_a_path_on_any_host` (`pod-unit`; the unit of `pod-relay-serve` comes from `Unit::credential_path`), `unit::tests::the_unit_keeps_each_secret_as_a_credential_and_out_of_exec_start` and `tests::print_unit_keeps_each_secret_file_out_of_exec_start` pass on Linux. The Windows run is not measured here.
 
 # T-3409: `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation
 

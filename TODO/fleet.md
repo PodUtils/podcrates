@@ -12230,7 +12230,7 @@ and `a_fetched_tool_is_cached`.
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12258,6 +12258,10 @@ cargo test -p pod-unit --all-features
 ```
 
 The next `nightly.yml` run passes both tests on both Windows jobs.
+
+## Done
+
+2026-12-08, commit `7bf12ed0b`. `Unit::credential_path` builds the path as a string with `/`; the other paths of the unit text are not joined with `Path::join`. Proof: `crates/pod-unit/tests/systemd.rs::a_unit_of_the_system_has_no_backslash_in_a_path_on_any_host`, `crates/pod-unit/tests/systemd.rs::a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd` and `crates/pod-unit/tests/systemd.rs::a_unit_of_the_system_is_its_golden_text` pass on Linux. The Windows run is not measured here.
 
 # T-3407: `pod-release`: `a_tool_of_two_files_lands_both_in_one_directory` fails on Windows ("/initrd has SHA-256" is not in the text)
 

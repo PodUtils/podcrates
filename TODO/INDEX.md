@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1472 entries: 245 open, 38 partial, 8 blocked, 1181 done.**
+**1472 entries: 243 open, 38 partial, 8 blocked, 1183 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 18 | 15 | 0 | 326 | 359 |
+| P1 | 16 | 15 | 0 | 328 | 359 |
 | P2 | 119 | 11 | 5 | 624 | 759 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 245 | 38 | 8 | 1181 | 1472 |
+| **All** | 243 | 38 | 8 | 1183 | 1472 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1513,8 +1513,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3402](roads.md) | P2 | S | M5 | defect | done | `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times |
 | [T-3403](relay.md) | P2 | M | M2 | defect | open | `pod-link`: three tests of the closed port and of the preface fail on Windows (os error 10053, a QUIC handshake over 10 s, a reset of the UDP carrier) |
 | [T-3404](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows |
-| [T-3405](fleet.md) | P1 | S | M6 | defect | open | `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`) |
-| [T-3406](roads.md) | P1 | S | M4 | defect | open | `pod-relay-serve`: the unit text of `podrelay print-unit` has the credential path of the host (`unit.rs:90`, `tests.rs:133`) |
+| [T-3405](fleet.md) | P1 | S | M6 | defect | done | `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`) |
+| [T-3406](roads.md) | P1 | S | M4 | defect | done | `pod-relay-serve`: the unit text of `podrelay print-unit` has the credential path of the host (`unit.rs:90`, `tests.rs:133`) |
 | [T-3407](fleet.md) | P2 | S | M6 | defect | open | `pod-release`: `a_tool_of_two_files_lands_both_in_one_directory` fails on Windows ("/initrd has SHA-256" is not in the text) |
 | [T-3408](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows |
 | [T-3409](roads.md) | P2 | S | M4 | defect | open | `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation |
