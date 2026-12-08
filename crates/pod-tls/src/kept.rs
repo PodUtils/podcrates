@@ -96,7 +96,7 @@ mod tests {
     fn the_trusts_kept_are_bounded_and_a_failure_is_not_kept() {
         let configs = Configs::default();
         let made = || -> Result<Arc<ClientConfig>, Error> {
-            let provider = Arc::new(crate::crypto::ring_classical());
+            let provider = Arc::new(crate::classical::ring_classical());
             let config = ClientConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()
                 .map_err(|e| Error::Config(e.to_string()))?

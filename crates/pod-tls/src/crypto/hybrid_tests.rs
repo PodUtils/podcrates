@@ -143,7 +143,7 @@ fn two_hybrid_exchanges_draw_different_keys() {
 /// suites stay. A provider that has the group already keeps its own, once.
 #[test]
 fn hybrid_first_puts_the_hybrid_group_first_and_keeps_the_rest() {
-    let ring = crate::crypto::ring_classical();
+    let ring = crate::classical::ring_classical();
     let suites = ring.cipher_suites.len();
     let names = |p: &CryptoProvider| p.kx_groups.iter().map(|g| g.name()).collect::<Vec<_>>();
     let mut expected = vec![NamedGroup::X25519MLKEM768];
@@ -153,7 +153,7 @@ fn hybrid_first_puts_the_hybrid_group_first_and_keeps_the_rest() {
     assert_eq!(first.cipher_suites.len(), suites);
     let again = hybrid_first(first);
     assert_eq!(names(&again), expected, "no second hybrid group");
-    let mut later = crate::crypto::ring_classical();
+    let mut later = crate::classical::ring_classical();
     later.kx_groups.push(X25519MLKEM768);
     assert_eq!(names(&hybrid_first(later)), expected);
 }

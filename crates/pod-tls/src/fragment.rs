@@ -19,7 +19,7 @@ use std::task::{Context, Poll};
 
 #[cfg(feature = "async")]
 use pod_core::BoxedIo;
-#[cfg(feature = "async")]
+#[cfg(any(feature = "async", test))]
 use pod_core::entropy::{Entropy, OsEntropy};
 #[cfg(feature = "async")]
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -119,7 +119,7 @@ pub fn wrap(io: BoxedIo, split: Option<Split>) -> BoxedIo {
 }
 
 /// A random number in `min..=max`, from the random source of the system.
-#[cfg(feature = "async")]
+#[cfg(any(feature = "async", test))]
 fn random_in(min: usize, max: usize) -> usize {
     if max <= min {
         return min;
@@ -331,7 +331,7 @@ mod tests {
 
     /// A ClientHello of rustls for `name`, as the first record.
     fn client_hello(name: &str) -> Vec<u8> {
-        let provider = Arc::new(crate::crypto::ring_classical());
+        let provider = Arc::new(crate::classical::ring_classical());
         let config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .unwrap()

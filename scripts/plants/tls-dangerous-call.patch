@@ -5,7 +5,7 @@ index 8629dd6..c3a4259 100644
 @@ -97,10 +97,17 @@ mod tests {
          let configs = Configs::default();
          let made = || -> Result<Arc<ClientConfig>, Error> {
-             let provider = Arc::new(crate::crypto::ring_classical());
+             let provider = Arc::new(crate::classical::ring_classical());
 +            let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(
 +                Arc::new(rustls::RootCertStore::empty()),
 +                provider.clone(),
