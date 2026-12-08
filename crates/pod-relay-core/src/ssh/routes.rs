@@ -10,14 +10,10 @@
 //! The roads that a role serves only when its owner turns them on (DERP,
 //! iroh) are a [`Served`] that the caller gives, not a global.
 
-/// The path of each road and document of the role.
+/// The path of each road and document of the role: the contract's
+/// (`contract::ssh::path`), and the role's own roads beside it.
 pub mod path {
-    pub const MINT: &str = "/v1/mint";
-    pub const HEALTH: &str = "/health";
-    pub const RELAYS: &str = "/relays.json";
-    pub const TRACE: &str = "/trace";
-    pub const LLMS_FULL: &str = "/llms-full.txt";
-    pub const LLMS: &str = "/llms.txt";
+    pub use crate::contract::ssh::path::{HEALTH, LLMS, LLMS_FULL, MINT, PAIR, RELAYS, TRACE};
     /// The probes of a stream: what a path does to it.
     pub const PROBES: [&str; 2] = ["/v1/probe/drip", "/v1/probe/anything"];
     /// The application-layer credential of a cover name.
@@ -36,19 +32,15 @@ pub mod path {
     pub const MAILBOX: &str = "/v1/mailbox";
     /// A leg for a member of a net, by the node's key.
     pub const LEG: &str = "/v1/leg/";
-    /// The reverse road: the pair, and the prefixes of its sockets and
-    /// requests.
-    pub const PAIR: &str = "/v1/pair";
+    /// The reverse road: the prefixes of its sockets and requests.
     pub const REVERSE: [&str; 6] =
         ["/v1/node/", "/v1/connect/", "/v1/status/", "/v1/stop/", "/v1/renew/", "/v1/rotate/"];
     pub const HALTING: [&str; 2] = ["/v1/halt/", "/v1/resume/"];
     /// DERP and its two probes.
-    pub const DERP: &str = "/derp";
-    pub const DERP_PROBES: [&str; 2] = ["/derp/probe", "/derp/latency-check"];
+    pub use crate::contract::ts::path::DERP;
+    pub const DERP_PROBES: [&str; 2] = [crate::contract::ts::path::PROBE, crate::contract::ts::path::LATENCY_CHECK];
     /// iroh's relay, its ping, and the captive-portal probe of iroh and DERP.
-    pub const IROH_RELAY: &str = "/relay";
-    pub const IROH_PING: &str = "/ping";
-    pub const NO_CONTENT: &str = "/generate_204";
+    pub use crate::contract::iroh::path::{GENERATE_204 as NO_CONTENT, PING as IROH_PING, RELAY as IROH_RELAY};
 }
 
 /// The roads that the owner turned on.
