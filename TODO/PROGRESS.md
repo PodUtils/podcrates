@@ -1,18 +1,16 @@
 # Progress
 
-`TODO/INDEX.md` holds 1350 entries: 192 open, 34 partial, 10 blocked, 1114 done.
+`TODO/INDEX.md` holds 1350 entries: 192 open, 34 partial, 9 blocked, 1115 done.
 
 ## State
 
-- Last release: `v0.89.0` at `8d47a4c` (`docs/releases/v0.89.0.md`): the
+- Last release: `v0.90.0` at `5b8b2fd` (`docs/releases/v0.90.0.md`): the
   GitHub release, the signed `SHA256SUMS`, 17 assets and the images of
-  `ghcr.io/podutils` (release run 47297254795, `publish` 47297847744).
-  Its hand-off is COORD-166 (#297); it replaces COORD-164 (#295) and
-  COORD-162 (#286). The hand-off of the test machines is COORD-161 (#287).
-- `main` after the tag holds the work of `v0.90.0` (`docs/HANDOFF.md`,
-  "Draft lines"). No run of GitHub Actions starts now, not for a push
-  and not for a schedule (T-2411, blocked; the request
-  GitHub #299). Cut `v0.90.0` only after a green `ci` of its head.
+  `ghcr.io/podutils` (release run 47513487717). Its hand-off is COORD-174
+  (#310); it replaces COORD-166 (#297). The hand-off of the test machines
+  is COORD-161 (#287).
+- The runs of GitHub Actions start on a push and on a schedule, and the
+  dispatch probe passes (T-2411 done): dispatch each workflow directly.
 - Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
   T-1654, T-1655; the cross tests of riscv64, loongarch64 and ppc64le:
   T-916, T-938). Fixed on `main`, each waiting for its next run:
@@ -223,8 +221,6 @@ takes the number after the last row of that table.
   `POD_DEVTUNNEL_ACCESS_TOKEN` for a tunnel with no anonymous access), host
   the tunnel (`devtunnel host -p 22 --allow-anonymous`), and tell the
   session: it dispatches `live.yml` with `measure=devtunnel`.
-- Run the block of GitHub #299 (`[gh action] requested`, T-2411): no run of
-  GitHub Actions starts in this repository; enable Actions when it is off.
 - Run the block of a `[gh action] requested` issue, which a session opens
   only when its probe of the rights to dispatch fails (the ruling
   "Dispatch probe").

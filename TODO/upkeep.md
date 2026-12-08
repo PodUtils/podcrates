@@ -9136,7 +9136,7 @@ hand-off of the next release (step 4).
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** blocked
+**Status:** done
 
 ## Problem
 
@@ -9172,10 +9172,14 @@ proof of each push, and a release cannot run: `release.yml` needs a green
 gh api 'repos/PodUtils/podcrates/actions/runs?branch=main&per_page=5' --jq '.workflow_runs[].created_at'
 ```
 
-## Blocker
+## Done
 
-The block of GitHub #299 (the owner's local agent), or the setting of
-Actions of the repository (the owner).
+2026-12-08. The runs start again: the push of `91a5a066` started `ci`,
+`deny`, `secrets` and `issue-sync` (2026-12-06), and `ci` is green. The
+schedules run (`deny`, `nightly`, `services`, `upstream`). The dispatch
+probe passes (`.github/workflows/record-issues.yml`, run 47971309014; `scripts/agent/runs.py` reads each run). `v0.90.0` is out
+(release run 47513487717); its hand-off is COORD-174 (GitHub #310).
+GitHub #299 and #300 are closed.
 
 # T-2981: Hosted session setup and build limits
 

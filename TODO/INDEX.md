@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1350 entries: 192 open, 34 partial, 10 blocked, 1114 done.**
+**1350 entries: 192 open, 34 partial, 9 blocked, 1115 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 9 | 12 | 1 | 304 | 326 |
+| P1 | 9 | 12 | 0 | 305 | 326 |
 | P2 | 84 | 10 | 6 | 593 | 693 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 192 | 34 | 10 | 1114 | 1350 |
+| **All** | 192 | 34 | 9 | 1115 | 1350 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1388,7 +1388,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2374](upkeep.md) | P1 | S | M5 | defect | done | `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899) |
 | [T-2400](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a join of a run whose payload changed to the ids of its plan with no nested namespace runs as uid 0 of the namespace of the caller |
 | [T-2410](relay.md) | P2 | M | M2 | feature | open | `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile |
-| [T-2411](upkeep.md) | P1 | S | M5 | defect | blocked | No run of GitHub Actions starts after 2026-12-04 15:19 UTC: the pushes and the schedules of `main` have no run (GitHub #298) |
+| [T-2411](upkeep.md) | P1 | S | M5 | defect | done | No run of GitHub Actions starts after 2026-12-04 15:19 UTC: the pushes and the schedules of `main` have no run (GitHub #298) |
 | [T-2760](services.md) | P3 | S | M5 | feature | open | `pod-services-watch`: a watch kind that sends one DNS query over TLS (port 853) to a DoT endpoint |
 | [T-2761](podvm.md) | P1 | S | M6 | defect | done | `ci` and `plants.yml` are red at `01d026c0`: a join and the payload of the user-namespace rung under a PID namespace say "setns(pidfd, CLONE_NEWNS) (EPERM)" on the runner |
 | [T-2762](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: a join finds the payload of a PID namespace by its pid 2, which a refused write of `ns_last_pid` makes false |
