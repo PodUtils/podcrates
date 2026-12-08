@@ -21709,3 +21709,153 @@ cargo test -p pod-enter --all-features ns_pid
 ```
 
 The next `nightly.yml` run passes the test on loongarch64.
+
+# T-3393: `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1)
+
+**Source:** PodUtils/podvm#797, ask 1 (COORD-322); the entry T-2278 of podvm.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`nohup` sets SIGHUP to ignored, and an ignored signal stays ignored over
+`execve`. The child of `pod-enter` that starts the payload on a new
+session (`Ctty::take`: `setsid`, then `TIOCSCTTY`) does not reset SIGHUP.
+So a payload of a terminal that runs under `nohup` gets no hangup, and it
+keeps the terminal when the caller leaves. podvm resets SIGHUP in its own
+code (T-2278), so it is not blocked.
+
+## Premise
+
+- Read: `crates/pod-enter/src/ctty.rs` (`take`) and the child of
+  `crates/pod-enter/src/launch.rs`. The child clears the signal mask
+  (`sys::sigrestore(0)`) before each `execve`. No code in `pod-enter`
+  sets a disposition (`rt_sigaction`) for the payload.
+- Read: the tests `child/tests.rs` and `ns_lock/tests.rs` set a
+  disposition with `SYS_RT_SIGACTION` in the test process. A helper
+  exists for the test, not for the child.
+- Not read: the `userland` rung and the join rung; each must go through
+  the same child code (`launch.rs`). Verify before the change.
+
+## Approach
+
+1. Add `sys::sigdfl(sig)` to `pod-hostprobe` (`rt_sigaction` with
+   `SIG_DFL`; async-signal-safe, no allocation).
+2. In the child, before `Ctty::take` and the `execve` (each path of
+   `launch.rs` that starts the payload), reset SIGHUP to `SIG_DFL` where
+   the plan has `Fds::ctty` (a new session). Other ignored signals keep
+   the choice of the caller.
+3. A test: ignore SIGHUP in the test process, start a payload with
+   `Fds::ctty`, and read `SigIgn` of `/proc/PID/status` of the payload:
+   SIGHUP is not set.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features ctty
+```
+
+The test fails when step 2 is removed (a plant).
+
+# T-3394: `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1)
+
+**Source:** PodUtils/podvm#794, ask 1 (COORD-319); the entries T-2279 and T-2220 of podvm.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+Where the user namespace of the caller maps the ids of the plan
+(`maps_ids`), `ns_lock::nested_for` sets `drop` to the ids and the child
+calls `setgroups`, `setresgid` and `setresuid` in the namespace of the
+caller. The kernel does not lock the mounts of the run
+(`MNT_LOCK_READONLY`) in that namespace. A setuid-root file of the image
+gives euid 0 in the namespace that owns the mounts: podvm QA printed
+`uid=1234 euid=0` for `--read-only -u 1234`, where the nested map of one
+id (`ns_lock`) printed `euid=1234`.
+
+## Premise
+
+- Read: `ns_lock::nested_for` (the branch `nested_ids` with `drop`,
+  `ids: true`, `mount: own`), `ns_user::maps_ids`, and the entries T-2277,
+  T-2400, T-2761 and T-2997 of `TODO/podvm.md`.
+- The rung with its own user namespace and the subordinate range
+  (`ns_subid`, `of_range`) already nests with `mount: true` for each id
+  and then changes to the ids. Read, not run: no test with a setuid-root
+  probe proves it.
+- Not measured: the setuid-root case in the three paths. podvm names a
+  caller outside the range where `ns_subid` maps it as the case it cannot
+  see (`PODVM_USERNS_RANGE=0`).
+
+## Approach
+
+1. Where the ids of the plan are not 0 and the caller is in a user
+   namespace that maps a range (more than one id), nest a user namespace
+   with the identity of the lines of the range (`of_range` form: a fork of
+   the child writes the identity) and a mount namespace, then change to
+   the ids in it. Keep the plain change where the map is one id.
+2. Where the caller cannot write the map (no `CAP_SETUID` in its
+   namespace, or `maps_ids` false), keep the present route and name the
+   step in the error.
+3. A test with a setuid-root probe file: euid equals the plan id in the
+   range case of `ns_subid` and in the caller case. Add a plant.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns
+```
+
+The test fails on a plant that sets `mount: false` and no nested
+namespace.
+
+# T-3395: `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1)
+
+**Source:** PodUtils/podvm#794, ask 1 (COORD-319); the entry T-2400 of podcrates.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A join of a run (`NsEntry::Join`) enters the namespaces of the run. When
+the plan names ids that the namespace of the run maps, `nested_for`
+builds a `Nested` with `mount: false`, no child maps and `drop` to the
+ids (`ns_join::joined_ids`, T-2400). The payload changes to the ids in
+the user namespace that owns the mounts, so a setuid-root file can give
+euid 0 there. A run that took the lock at its start does not have this
+defect; a run whose start took no lock has it for each later join.
+
+## Premise
+
+- Read: `ns_lock::nested_for` (the `Join` branch), `ns_join::joined_ids`,
+  `ns_join.rs` (the writer of the maps of a forked child).
+- The join cannot change the mounts of the run: they belong to the mount
+  namespace of the run. A new user namespace on top of it locks mounts
+  only if a new mount namespace copies them (`unshare` of both).
+- Not measured: whether the kernel locks the copy in a join of a run
+  (`setns` to the mount namespace, then `unshare` of user and mount).
+
+## Approach
+
+1. Measure: in a join, `unshare(CLONE_NEWUSER | CLONE_NEWNS)` after
+   `setns`, map the range identity, and run a setuid-root probe.
+2. Where it locks, make `joined_ids` return the nested form (as T-3394)
+   for ids that are not 0 and a range map; otherwise record the case in
+   `docs/decisions.md` as a question for the owner, with the
+   recommendation that the starting run refuses a plan that needs it.
+3. A test with a setuid-root probe in a join.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns join
+```

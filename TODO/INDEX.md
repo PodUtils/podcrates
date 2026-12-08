@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1472 entries: 243 open, 38 partial, 8 blocked, 1183 done.**
+**1475 entries: 246 open, 38 partial, 8 blocked, 1183 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 16 | 15 | 0 | 328 | 359 |
-| P2 | 119 | 11 | 5 | 624 | 759 |
+| P2 | 122 | 11 | 5 | 624 | 762 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 243 | 38 | 8 | 1183 | 1472 |
+| **All** | 246 | 38 | 8 | 1183 | 1475 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1508,6 +1508,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3369](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
 | [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
+| [T-3393](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1) |
+| [T-3394](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1) |
+| [T-3395](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1) |
 | [T-3400](upkeep.md) | P1 | S | M5 | chore | open | `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm |
 | [T-3401](services.md) | P2 | S | M5 | chore | open | `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28` |
 | [T-3402](roads.md) | P2 | S | M5 | defect | done | `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times |
