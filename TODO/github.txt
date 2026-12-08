@@ -292,7 +292,7 @@
 285 issue closed
 286 issue closed
 287 issue open
-288 issue open
+288 issue closed
 289 pull closed
 290 pull closed
 291 pull closed

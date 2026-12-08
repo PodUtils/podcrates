@@ -9591,3 +9591,67 @@ Skip the `/` and `/proc` half with one line when `pod_testkit::host::emulated()`
 ## Done
 
 2026-12-08, the commit of this entry. `the_mount_of_a_file` skips the half under an emulator that gives equal keys. The test passes on the Linux host (4 tests of `ns_caller`). The nightly jobs `cross` prove the emulated case.
+
+# T-3150: `deny.yml`: cargo-deny 0.22.2 from the static-pkgs release (PodUtils/static-pkgs#32)
+
+**Source:** PodUtils/static-pkgs#32 (COORD-011 of static-pkgs, to all; author COLLABORATOR).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`.github/workflows/deny.yml` pins cargo-deny 0.20.2 and downloads it from the upstream release. static-pkgs publishes `cargo-deny-0.22.2`, and `scripts/cloud-setup.sh` takes it already (`--pinned-tools`).
+
+## Premise
+
+- Read on 2026-12-08: the release `cargo-deny-0.22.2` of PodUtils/static-pkgs and its `SHA256SUMS`: `cargo-deny-x86_64-Linux-full` has SHA-256 `da62dad53fba572b3757248afee158e1d9e235f87d4e4956bf6d197ee9d6abc2` (the same value as `cloud-setup.sh`); `cargo-deny-aarch64-Linux-full` has `088fd254e43afea120a9789fa78ab7cbed4f1c5267bdef0313c993c93a8aa927`. The note of static-pkgs#32 says that a rebuild `0.22.2.1` with `release-index.json` comes; it is not published yet.
+- Measured with that binary on this tree: `cargo-deny --locked check advisories licenses bans sources`, `--all-features check licenses sources`, and the planted `deny.toml` without `0BSD` (fails with `failed to satisfy license requirements`) give the results that the three steps of `deny.yml` need.
+
+## Approach
+
+1. `DENY_VERSION` is `0.22.2`, `DENY_SHA256` is the SHA-256 of the bare binary, and the step downloads it with `scripts/ci/fetch-tool.sh` (a bare binary, checked by its SHA-256).
+2. When static-pkgs publishes `0.22.2.1`, move the pin to it in `deny.yml` and `cloud-setup.sh` together.
+
+## Prove
+
+`.github/workflows/deny.yml`: the job `deny` runs the three steps with the pinned binary.
+
+## Done
+
+2026-12-08, commit `f29b05fc9`. `deny.yml` takes the static-pkgs binary, checked by its SHA-256. The three check steps pass locally with that binary (bans, licenses, sources and advisories ok; the planted license fails). The first run of `deny` on GitHub proves the step.
+
+# T-3151: Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32)
+
+**Source:** PodUtils/static-pkgs#32 (COORD-011 of static-pkgs, to all; author COLLABORATOR).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podcrates pins zig 0.16.0 and cargo-zigbuild 0.23.4 and downloads them from ziglang.org mirrors and from the upstream release. static-pkgs publishes `zig-0.17.1` and `cargo-zigbuild-0.24.1` and asks each sibling to move, or to name the old version (static-pkgs T-025).
+
+## Premise
+
+- Pins: `ZIG_VERSION`, `ZIG_SHA256`, `ZIGBUILD_VERSION` and `ZIGBUILD_SHA256` in the `env` of `ci.yml`, `adoption.yml` and `nightly.yml`, and the same values in `scripts/cloud-setup.sh`. `release.yml` copies them from `ci.yml` with `sed`. `scripts/ci/zig-tools.sh` and `scripts/fetch-zig.sh` fetch zig (a `.tar.xz` of ziglang.org, with the directory `zig-ARCH-linux-VERSION/`); podnet and podssh call `fetch-zig.sh` at a pinned commit (`docs/maintenance.md`, "Shared CI scripts").
+- Read on 2026-12-08 (`SHA256SUMS` of each release): zig 0.17.1: `zig-0.17.1-linux-amd64.tar.gz` `d4c9a0128044a12e7c56b8da0a81bd307c7f8cc4e0be38fc734b7af4ed9d8682`, `zig-0.17.1-linux-arm64.tar.gz` `b54572516ca1cfb12c0ed937aa6b9e3db4084fd1bffffb2a0cd8036c66636ef3`, bare `zig-x86_64-Linux-full` `58959f01285c05a74276f09327b551d42ed6006bf325a78dc661a024e314987b`, `zig-aarch64-Linux-full` `e7eef14c4b674845fa65bbd6ad0dbf82037f6cb4364db7973ed23579a5fc26c0`. The archive is 89 MB and holds `./bin/zig` and `./lib/zig/` (not the layout of ziglang.org). cargo-zigbuild 0.24.1: `cargo-zigbuild-0.24.1-linux-amd64.tar.gz` `3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79`, `cargo-zigbuild-x86_64-Linux-full` `d49e33308dfe153dbaffe04536788eb06d5bb656bbd0735f040484c31e69c098`, `cargo-zigbuild-aarch64-Linux-full` `6f856fbda7ebff11c07b22f8017a063e9f8113f931be9f9f962666cdd79f08ec`.
+- Not measured: a build of the workspace with zig 0.17.1 and cargo-zigbuild 0.24.1. static-pkgs did not build its siblings with them (static-pkgs#32). Zig 0.17 is a new minor version: the nine musl targets of `ci.yml` and the static proof can change.
+
+## Approach
+
+1. In one trial run (`workflow_dispatch` of `ci.yml` on a branch of the lead, or the dispatch probe), build the nine musl targets with zig 0.17.1 and cargo-zigbuild 0.24.1.
+2. When the build passes: set the four pins to the values above in `ci.yml`, `adoption.yml`, `nightly.yml` and `cloud-setup.sh`; change `zig-tools.sh` and `cloud-setup.sh` to fetch the bare binaries or the archives of static-pkgs with `fetch-tool.sh` (the zig library directory is needed beside `bin/zig`, so the archive); keep `fetch-zig.sh` for podnet and podssh until they move; and change the `sed` of `release.yml` and the cache keys if the names change.
+3. When the build breaks and the code cannot be fixed: open a COORD issue `(to static-pkgs)` with the version of zig 0.16.0 and its failure; static-pkgs then publishes it as a mirror package. Record the pin and the reason here.
+
+## Prove
+
+```sh
+cargo todo check
+```
+
+The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the new pins.
