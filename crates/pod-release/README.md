@@ -45,8 +45,11 @@ let checked = verify_dir(dir, &who, &Roots::sigstore())?;
 ```
 
 A release of podos (podvm, podinit): the release workflow of podos signs
-`SHA256SUMS` on the branch `main`, not on a tag, and the release has no
-`release-index.json`. Use the branch identity:
+`SHA256SUMS` on the branch `main`, not on a tag. Use the branch identity
+with the commit of the tag. A `release-index.json` of a branch signer is
+refused without the commit: its `commit` must start with the commit of the
+identity, and the `SHORT` of its version `NAME-DATE-SHORT` must be a
+prefix of the commit of the identity.
 
 ```rust
 // The tag podos-20261204-30d303b ends with the start of its commit.

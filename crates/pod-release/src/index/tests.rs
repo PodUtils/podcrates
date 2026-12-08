@@ -158,3 +158,5 @@ fn an_index_of_a_tag_of_static_pkgs_is_read() {
         assert!(schemas.validate(&doc, at).is_err(), "{bad}: the schema takes it");
     }
 }
+
+mod branch;

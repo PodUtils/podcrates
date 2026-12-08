@@ -184,7 +184,9 @@ impl Index {
 
     /// The index names the signature of `who`: `SHA256SUMS`, its bundle,
     /// the identity and the issuer. For the identity of a workflow of
-    /// GitHub, the project and the version are its repository and its tag.
+    /// GitHub, the project is its repository. At `refs/tags/TAG`, the
+    /// version is the tag. At `refs/heads/BRANCH` ([`Index::of_commit`]),
+    /// the index is bound to the commit of `who`. Each other ref is refused.
     pub fn signed_as(&self, who: &crate::Identity) -> Result<(), String> {
         let s = &self.signature;
         if s.sums != crate::verify::SUMS || s.bundle != crate::verify::BUNDLE {
@@ -196,15 +198,56 @@ impl Index {
                 s.identity, s.issuer, who.uri
             ));
         }
-        if let Some(rest) = who.uri.strip_prefix("https://github.com/") {
-            let repo = rest.split("/.github/workflows/").next().unwrap_or_default();
-            let tag = rest.rsplit_once("@refs/tags/").map(|(_, tag)| tag).unwrap_or_default();
-            if repo != self.project || tag != self.version {
+        let Some(rest) = who.uri.strip_prefix("https://github.com/") else { return Ok(()) };
+        let repo = rest.split("/.github/workflows/").next().unwrap_or_default();
+        let git_ref = rest.rsplit_once('@').map(|(_, r)| r).unwrap_or_default();
+        if repo != self.project {
+            return Err(format!("the release index is of {}, and the signer is a workflow of {repo:?}", self.project));
+        }
+        if let Some(tag) = git_ref.strip_prefix("refs/tags/") {
+            if tag != self.version {
                 return Err(format!(
                     "the release index is of {} {}, and the signer is the workflow of {repo:?} at {tag:?}",
                     self.project, self.version
                 ));
             }
+            return Ok(());
+        }
+        if git_ref.starts_with("refs/heads/") {
+            return self.of_commit(who.commit.as_deref());
+        }
+        Err(format!("the signer {} is at the ref {git_ref:?}, not at a tag or a branch", who.uri))
+    }
+
+    /// The index of a release that a branch signer signed, bound to
+    /// `prefix`, the start of the commit that the certificate names. The
+    /// commit of the index starts with `prefix`, and the version
+    /// `NAME-SHORT` (as `podos-20261203-ac8389b`) ends with a `SHORT` that
+    /// is a prefix of `prefix`: so `SHORT` is the start of the commit of the
+    /// certificate. A branch signer signs each release of the branch: with
+    /// no `prefix`, nothing binds the index to its version.
+    pub fn of_commit(&self, prefix: Option<&str>) -> Result<(), String> {
+        let Some(prefix) = prefix else {
+            return Err(format!(
+                "the release index of {} {} is signed on a branch: give the commit of its tag (--commit)",
+                self.project, self.version
+            ));
+        };
+        let Some(commit) = &self.commit else {
+            return Err(format!(
+                "the release index of {} names no commit, and the signer is at {prefix}",
+                self.version
+            ));
+        };
+        if !commit.starts_with(prefix) {
+            return Err(format!("the release index names the commit {commit}, not one that starts with {prefix}"));
+        }
+        let short = self.version.rsplit_once('-').map(|(_, short)| short).unwrap_or_default();
+        if !crate::sigstore::commit_prefix(short) || !prefix.starts_with(short) {
+            return Err(format!(
+                "the version {} ends with {short:?}, not with the start of the commit {prefix} of the signer",
+                self.version
+            ));
         }
         Ok(())
     }
