@@ -1,0 +1,7 @@
+# relay-facts.json holds another idle limit than the model; the test of
+# drift must fail.
+ENTRY=T-3102
+GROUP=services
+EXPECT='test relay_facts_json_equals_the_model \.\.\. FAILED'
+RUN='cargo test -p pod-services --all-features --test relay_facts -- relay_facts_json_equals_the_model --exact'
+LIMIT=1800

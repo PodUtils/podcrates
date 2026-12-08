@@ -4010,7 +4010,7 @@ a dependency of the class for wasm32 alone: T-3190.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4048,7 +4048,6 @@ come from one model in podcrates, with a check that fails on drift."
 ```sh
 cargo test -p pod-relay-core --all-features contract
 cargo test -p pod-services --all-features
-python3 -I scripts/check-relay-facts.py
 ```
 
 ## Correction
@@ -4057,6 +4056,60 @@ python3 -I scripts/check-relay-facts.py
 `ajam-iroh-relay.toml` and the middleware `mw-lax-1` of
 `ajam-ts-relay.toml` are T-3207. The model, the generator and the check of
 drift stay here.
+
+2026-12-08, the worker brief of T-3102: the generator is the ignored test
+`write_the_generated_files` of `crates/pod-services/tests/relay_facts.rs`
+(the form of `pod-release`), not a command of `podrelay` or an example. It
+writes one file, `crates/pod-relay-core/vectors/relay-facts.json`; podssh
+and a Worker read their parts of it (the table of
+`crates/pod-relay-core/README.md`, "contract"), so podcrates writes no TOML
+of podssh. The check of drift is the tests `relay_facts_json_equals_the_model`
+of `pod-services` and `the_contract_of_each_relay_is_in_relay_facts_json` of
+`pod-relay-core`, not a new script of Python: `cargo test` in CI
+runs them. The Prove of the entry is these commands.
+
+```sh
+cargo test -p pod-relay-core --all-features contract
+cargo test -p pod-services --all-features --test relay_facts
+cargo test -p pod-relay --all-features --test contract
+sh scripts/check-wasm.sh
+```
+
+## Done
+
+2026-12-08, the commits `8430a6c82`, `071a2aa31` and the commit of this
+section. `pod_relay_core::contract::{ssh, ts, iroh}` give the version, the
+paths, the limits, the close codes with their reasons and sides, and the
+token use of each relay, from the live `llms-full.txt` of each (ssh and
+ts `2026-12-08-r8`, iroh `2026-12-08-r6`); `contract::token_json` gives
+the token form from the constants of `token` (`MAC_HEX` and `TEXT_MAX` are
+public now). `contract::facts::document` makes `relay-facts.json`
+(schema `relay-facts.v1`) from the constants and the deployments that the
+caller gives. `pod-services`: `ajam-relay.toml` has the middleware
+`mw-lax-1.ssh.relay.ajam.dev`; each of the three own relays has the facts
+`mw-lax-1-region` and `mw-lax-1-colo`, and `ajam-ts-relay.toml` and
+`ajam-iroh-relay.toml` have `measured-version` with a watch of `/health`.
+Each release attaches `pod-relay-core-relay-facts.json`. The plants
+`services-relay-limit-not-the-contract` and
+`services-relay-facts-json-drifts` change one idle limit, and their tests
+fail.
+
+- `cargo test -p pod-relay-core -p pod-relay -p pod-services --all-features`:
+  each test passes, with
+  `crates/pod-services/tests/relay_facts.rs::relay_facts_json_equals_the_model`,
+  `crates/pod-services/tests/relay_facts.rs::each_limit_of_the_ssh_relay_is_the_contract_constant`,
+  `crates/pod-services/tests/relay_facts.rs::the_version_of_each_own_relay_is_the_contract_version`,
+  `crates/pod-relay-core/tests/contract.rs::the_contract_of_each_relay_is_in_relay_facts_json`
+  and `crates/pod-relay/tests/contract.rs::the_table_of_closes_is_the_contract_table`.
+- `sh scripts/check-wasm.sh`: the module has no import and 232374 bytes
+  (budget 327680); the tests pass on `wasm32-wasip1`.
+
+The copies in other repositories change there: podssh moves
+`relay-facts.toml` and `relay-limits.toml` to the asset, and each Worker
+checks its limits and `MIDDLEWARES` against it (the hand-off lines of
+`docs/HANDOFF.md`, by the lead). pod-relay keeps its own copy of the caps
+and closes of the reverse road under a test of equality: T-3315. The ts
+and iroh deployments have no pin of their contract documents: T-3316.
 
 # T-3103: `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312)
 
@@ -5224,4 +5277,89 @@ root workspace, so each binary needs its own lines.
 ```sh
 python3 -I scripts/check-release-profile.py
 cargo todo check
+```
+
+# T-3315: `pod-relay`: take the caps and the closes of the reverse road from `pod_relay_core::contract::ssh`, not from a copy
+
+**Source:** T-3102 (the review of the copies of the contract).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-relay/src/reverse/framing.rs` holds the caps of the reverse
+road (`NODE_FRAME_MAX_WIRE`, `NODE_PAYLOAD_MAX`, `CONTROL_FRAME_MAX`, the
+cap of a Close reason) and `crates/pod-relay/src/reverse/closes.rs` holds
+`CLOSE_ROWS`, the codes and reasons of the table of closes. The same
+numbers and words are constants of `pod_relay_core::contract::ssh`. Only
+the test `crates/pod-relay/tests/contract.rs` holds the two copies equal.
+
+## Premise
+
+- Read: `crates/pod-relay/Cargo.toml`: `pod-relay-core` is a
+  dev-dependency only. Each dependency of `pod-relay-core` (`hmac`,
+  `serde`, `serde_json`, `sha2`, `zeroize`) is a dependency of `pod-relay`
+  already.
+
+## Approach
+
+1. Move `pod-relay-core` to the dependencies of `pod-relay`.
+2. Set each cap of `framing.rs` to its constant of
+   `contract::ssh::reverse`, and take the code and the reason of each row
+   of `CLOSE_ROWS` from `contract::ssh::REVERSE_CLOSES` (the action and
+   the line of the spec stay in `pod-relay`).
+3. Keep `crates/pod-relay/tests/contract.rs`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test contract
+cargo test -p pod-relay --all-features reverse
+```
+
+# T-3316: `pod-services`: the pin of the contract documents of the ts and iroh relays
+
+**Source:** T-3102 (`relay-facts.json` has `pin: null` for `ts` and `iroh`).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`ajam-relay.toml` pins the contract document of the ssh relay
+(`contract-sha256`, `contract-bytes`, a watch `http-sha256`), so a change
+of the contract is a finding of `services.yml`. `ajam-ts-relay.toml` and
+`ajam-iroh-relay.toml` pin only `measured-version`: a change of their
+`llms-full.txt` (a limit, a close, a path) with no new version is not
+found, and the constants of `pod_relay_core::contract::{ts, iroh}` can
+drift from the deployments.
+
+## Premise
+
+- Read (2026-12-08, through the proxy of the session):
+  `https://tcp.ts.relay.ajam.dev/llms-full.txt` (9915 bytes) and
+  `https://iroh.relay.ajam.dev/llms-full.txt` (5165 bytes). Each holds the
+  live state of the middlewares (state, probe time), so its bytes change
+  with each probe.
+
+## Approach
+
+1. Measure whether two reads of each document give the same bytes. If the
+   middleware lines change them, pin a part of the document (the sections
+   "Limits" and "Protocol") or ask the operator for a stable path of the
+   contract (the question goes to the reply to GitHub #312).
+2. Add `contract` endpoints, the facts `contract-sha256` and
+   `contract-bytes`, and a watch `http-sha256` to the two files; the pin
+   then goes into `relays.ts.deployment.pin` and
+   `relays.iroh.deployment.pin` of `relay-facts.json`.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features --test relay_facts
 ```

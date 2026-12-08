@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/vectors/relay-facts.json b/crates/pod-relay-core/vectors/relay-facts.json
+index f86704bd5..06c3fddb6 100644
+--- a/crates/pod-relay-core/vectors/relay-facts.json
++++ b/crates/pod-relay-core/vectors/relay-facts.json
+@@ -291,7 +291,7 @@
+         },
+         "limits": {
+           "connect_timeout_ms": 10000,
+-          "idle_timeout_ms": 180000,
++          "idle_timeout_ms": 120000,
+           "max_frame_bytes": 262144,
+           "max_session_bytes": 67108864,
+           "max_session_ms": 43200000

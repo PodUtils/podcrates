@@ -1,0 +1,7 @@
+# The contract of the ssh relay gives another idle limit than the fact of
+# ajam-relay; the test that ties the two must fail.
+ENTRY=T-3102
+GROUP=services
+EXPECT='test each_limit_of_the_ssh_relay_is_the_contract_constant \.\.\. FAILED'
+RUN='cargo test -p pod-services --all-features --test relay_facts -- each_limit_of_the_ssh_relay_is_the_contract_constant --exact'
+LIMIT=1800

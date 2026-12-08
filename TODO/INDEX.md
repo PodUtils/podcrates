@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1436 entries: 233 open, 36 partial, 8 blocked, 1159 done.**
+**1438 entries: 234 open, 36 partial, 8 blocked, 1160 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 16 | 13 | 0 | 319 | 348 |
-| P2 | 109 | 11 | 5 | 611 | 736 |
+| P1 | 15 | 13 | 0 | 320 | 348 |
+| P2 | 111 | 11 | 5 | 611 | 738 |
 | P3 | 108 | 12 | 3 | 227 | 350 |
-| **All** | 233 | 36 | 8 | 1159 | 1436 |
+| **All** | 234 | 36 | 8 | 1160 | 1438 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1452,7 +1452,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3072](foundation.md) | P3 | S | M5 | docs | done | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |
 | [T-3100](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312) |
 | [T-3101](roads.md) | P1 | S | M4 | feature | done | The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312) |
-| [T-3102](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |
+| [T-3102](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |
 | [T-3103](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312) |
 | [T-3104](roads.md) | P2 | M | M4 | feature | open | `pod-relay-core::docs`: the contract, `llms.txt` and `llms-full.txt` of each relay and each host, made from the model (GitHub #312) |
 | [T-3105](roads.md) | P1 | M | M4 | feature | done | `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312) |
@@ -1483,3 +1483,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3300](roads.md) | P2 | S | M4 | defect | open | `pod-ws`: a frame past the receive cap closes the session with `1009` and its words, not `1002` (PodUtils/podssh#405) |
 | [T-3301](roads.md) | P2 | S | M4 | defect | open | `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405) |
 | [T-3302](roads.md) | P2 | S | M4 | defect | open | The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405) |
+| [T-3315](roads.md) | P2 | S | M4 | chore | open | `pod-relay`: take the caps and the closes of the reverse road from `pod_relay_core::contract::ssh`, not from a copy |
+| [T-3316](roads.md) | P2 | S | M4 | feature | open | `pod-services`: the pin of the contract documents of the ts and iroh relays |
