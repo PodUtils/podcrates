@@ -28,7 +28,28 @@ pub extern "C" fn probe_pod_relay_core(now_ms: u64) -> u32 {
     };
     let taken = verify(std::slice::from_ref(&secret), Scope::Forward, &token, now_ms).is_ok();
     let other = verify(std::slice::from_ref(&secret), Scope::Iroh, &token, now_ms).is_err();
-    u32::from(taken && other)
+    u32::from(taken && other && middlewares(now_ms))
+}
+
+/// Read a list, judge two answers of `/health`, and give the order and the
+/// DERP map, as a Worker does for one request.
+#[cfg(feature = "pod-relay-core")]
+fn middlewares(now_ms: u64) -> bool {
+    use pod_relay_core::middleware::{Relay, Settings, Table, list, plan, probe, shape};
+    const LIST: &str = r#"[{"name":"mw-a","host":"mw-a.ts.example","roads":["derp"]},
+        {"name":"mw-b","host":"mw-b.ts.example","roads":["derp"]}]"#;
+    let (Ok(list), settings) = (list(LIST), Settings::default()) else {
+        return false;
+    };
+    let mut table = Table::default();
+    let fast = probe(200, br#"{"ok":true,"roads":{"derp":true}}"#, 40, Relay::Ts, &settings);
+    let off = probe(200, br#"{"ok":true,"roads":{"derp":false}}"#, 40, Relay::Ts, &settings);
+    table.observe("mw-a", now_ms, fast, &settings);
+    table.observe("mw-b", now_ms, off, &settings);
+    let plan = plan(&list, &table, Relay::Ts, now_ms);
+    let map = shape::derp_map(&plan, "probe", "the probe");
+    let nodes = map["Regions"]["900"]["Nodes"].as_array().map_or(0, Vec::len);
+    plan.preferred.len() == 1 && plan.left_out().count() == 1 && nodes == 1
 }
 
 /// The planted defects. Each one is for wasm32 only: a host build of the

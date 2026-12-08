@@ -1,6 +1,6 @@
 [package]
 name = "pod-relay-core"
-description = "The sans-IO core of the relays of PodUtils: the ephm1 token of each deployment and middleware (mint and verify, a list of secrets for each scope), with its vectors. No tokio, no clock, no randomness of its own."
+description = "The sans-IO core of the relays of PodUtils: the ephm1 token of each deployment and middleware (mint and verify, a list of secrets for each scope), with its vectors; the list, the health judgement and the order of the middlewares, and the shapes of /relays.json and of the DERP map. No tokio, no clock, no randomness of its own."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,8 +12,8 @@ repository.workspace = true
 # getrandom.
 [dependencies]
 hmac = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 sha2 = { workspace = true }
 zeroize = { workspace = true }
 
-[dev-dependencies]
-serde_json = { workspace = true }

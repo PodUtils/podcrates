@@ -1,0 +1,215 @@
+{
+  "part": "middlewares",
+  "version": 1,
+  "about": "The vectors of pod_relay_core::middleware: the MIDDLEWARES list, the health judgement of one GET of /health, the state of a middleware after each probe, the order, and the shapes of /relays.json, /health and /derpmap.json. A time is milliseconds since the epoch. A probe is {at_ms, ms} (healthy, its time) or {at_ms, reason} (down). Key order in an object has no meaning.",
+  "settings": { "timeout_ms": 2500, "retry_ms": 30000, "slow_ms": 150, "leave_slow_ms": 200, "samples": 5, "window_ms": 600000 },
+  "lists": [
+    { "name": "two middlewares; a host in upper case is put in lower case",
+      "text": "[{\"name\":\"mw-lax-1\",\"host\":\"MW-LAX-1.ssh.relay.ajam.dev\",\"region\":\"us-west\",\"colo\":\"LAX\",\"roads\":[\"forward\"]},{\"name\":\"mw-fra-1\",\"host\":\"mw-fra-1.ssh.relay.ajam.dev\"}]",
+      "hosts": ["mw-lax-1.ssh.relay.ajam.dev", "mw-fra-1.ssh.relay.ajam.dev"] },
+    { "name": "an empty text is an empty list", "text": "", "hosts": [] },
+    { "name": "not JSON", "text": "[{", "error": "json" },
+    { "name": "no host", "text": "[{\"name\":\"mw-a\"}]", "error": "json" },
+    { "name": "an empty name", "text": "[{\"name\":\" \",\"host\":\"mw-a.example\"}]", "error": "name" },
+    { "name": "a host with a path", "text": "[{\"name\":\"mw-a\",\"host\":\"mw-a.example/health\"}]", "error": "host" },
+    { "name": "a host with a port", "text": "[{\"name\":\"mw-a\",\"host\":\"mw-a.example:443\"}]", "error": "host" },
+    { "name": "one name two times", "text": "[{\"name\":\"mw-a\",\"host\":\"a.example\"},{\"name\":\"mw-a\",\"host\":\"b.example\"}]", "error": "twice" }
+  ],
+  "judge": [
+    { "name": "the /health of a middleware", "relay": "ssh", "status": 200, "elapsed_ms": 210,
+      "body": "{\"contract\":\"2026-10-03-r2\",\"ok\":true,\"relay\":{\"name\":\"podssh\"},\"roads\":{\"derp\":true,\"forward\":true,\"iroh\":true,\"qad\":true,\"reverse\":true,\"stun\":true},\"service\":\"tcp-ssh-relay\"}",
+      "ms": 210 },
+    { "name": "an object with no ok", "relay": "ssh", "status": 200, "elapsed_ms": 40, "body": "{}", "ms": 40 },
+    { "name": "ok is the text false, not false", "relay": "ssh", "status": 200, "elapsed_ms": 40, "body": "{\"ok\":\"false\"}", "ms": 40 },
+    { "name": "ok is false", "relay": "ssh", "status": 200, "elapsed_ms": 40, "body": "{\"ok\":false}", "reason": "ok is false" },
+    { "name": "paused", "relay": "iroh", "status": 200, "elapsed_ms": 40, "body": "{\"ok\":true,\"paused\":true}", "reason": "paused" },
+    { "name": "paused is false", "relay": "iroh", "status": 200, "elapsed_ms": 40, "body": "{\"ok\":true,\"paused\":false}", "ms": 40 },
+    { "name": "the road of the relay is false", "relay": "ssh", "status": 200, "elapsed_ms": 40, "body": "{\"ok\":true,\"roads\":{\"forward\":false}}", "reason": "road forward is false" },
+    { "name": "the road of the DERP relay is false", "relay": "ts", "status": 200, "elapsed_ms": 40, "body": "{\"roads\":{\"forward\":true,\"derp\":false}}", "reason": "road derp is false" },
+    { "name": "another road is false", "relay": "ssh", "status": 200, "elapsed_ms": 40, "body": "{\"ok\":true,\"roads\":{\"derp\":false}}", "ms": 40 },
+    { "name": "no roads", "relay": "iroh", "status": 200, "elapsed_ms": 40, "body": "{\"ok\":true}", "ms": 40 },
+    { "name": "a status that is not 200", "relay": "ssh", "status": 503, "elapsed_ms": 40, "body": "{\"ok\":true}", "reason": "status 503" },
+    { "name": "a JSON list", "relay": "ssh", "status": 200, "elapsed_ms": 40, "body": "[]", "reason": "not a JSON object" },
+    { "name": "not JSON", "relay": "ssh", "status": 200, "elapsed_ms": 40, "body": "ok", "reason": "not a JSON object" },
+    { "name": "at the timeout", "relay": "ssh", "status": 200, "elapsed_ms": 2500, "body": "{}", "ms": 2500 },
+    { "name": "over the timeout", "relay": "ssh", "status": 200, "elapsed_ms": 2501, "body": "{}", "reason": "timeout" }
+  ],
+  "faster": [
+    { "name": "two healthy GETs give the faster", "first": { "ms": 120 }, "second": { "ms": 70 }, "ms": 70 },
+    { "name": "a failed second GET makes the probe down", "first": { "ms": 120 }, "second": { "reason": "timeout" }, "reason": "timeout" },
+    { "name": "the first reason wins", "first": { "reason": "status 502" }, "second": { "reason": "timeout" }, "reason": "status 502" }
+  ],
+  "states": [
+    { "name": "under slow_ms is preferred", "probes": [{ "at_ms": 0, "ms": 149 }], "states": ["preferred"],
+      "probe_ms": 149, "probe_median_ms": 149, "samples": 1 },
+    { "name": "at slow_ms is slow", "probes": [{ "at_ms": 0, "ms": 150 }], "states": ["slow"],
+      "probe_ms": 150, "probe_median_ms": 150, "samples": 1 },
+    { "name": "preferred stays to leave_slow_ms, and slow goes back under slow_ms alone",
+      "probes": [
+        { "at_ms": 0, "ms": 100 },
+        { "at_ms": 700000, "ms": 190 },
+        { "at_ms": 730000, "ms": 200 },
+        { "at_ms": 1400000, "ms": 250 },
+        { "at_ms": 1430000, "ms": 160 },
+        { "at_ms": 1460000, "ms": 140 }
+      ],
+      "states": ["preferred", "preferred", "preferred", "slow", "slow", "preferred"],
+      "probe_ms": 140, "probe_median_ms": 160, "samples": 3 },
+    { "name": "a failed probe is down at once and clears the samples",
+      "probes": [
+        { "at_ms": 0, "ms": 100 },
+        { "at_ms": 30000, "reason": "timeout" },
+        { "at_ms": 60000, "ms": 180 }
+      ],
+      "states": ["preferred", "down", "slow"],
+      "probe_ms": 180, "probe_median_ms": 180, "samples": 1 },
+    { "name": "the state keeps the last 5 samples",
+      "probes": [
+        { "at_ms": 0, "ms": 300 },
+        { "at_ms": 30000, "ms": 290 },
+        { "at_ms": 60000, "ms": 280 },
+        { "at_ms": 90000, "ms": 270 },
+        { "at_ms": 120000, "ms": 260 },
+        { "at_ms": 150000, "ms": 250 },
+        { "at_ms": 180000, "ms": 100 }
+      ],
+      "states": ["slow", "slow", "slow", "slow", "slow", "slow", "preferred"],
+      "probe_ms": 100, "probe_median_ms": 260, "samples": 5 },
+    { "name": "an even number of samples has the mean of the two middle ones, rounded down",
+      "probes": [{ "at_ms": 0, "ms": 160 }, { "at_ms": 30000, "ms": 171 }],
+      "states": ["slow", "slow"],
+      "probe_ms": 160, "probe_median_ms": 165, "samples": 2 }
+  ],
+  "due": [
+    { "name": "no probe yet", "checked_ms": null, "now_ms": 0, "due": true },
+    { "name": "under retry_ms", "checked_ms": 1000, "now_ms": 30999, "due": false },
+    { "name": "at retry_ms", "checked_ms": 1000, "now_ms": 31000, "due": true }
+  ],
+  "orders": [
+    { "name": "ssh: preferred, own hosts, slow; down and other roads out",
+      "relay": "ssh", "now_ms": 1767225600000,
+      "list": [
+        { "name": "mw-lax-1", "host": "mw-lax-1.ssh.relay.ajam.dev", "region": "us-west", "colo": "LAX", "roads": ["forward"] },
+        { "name": "mw-fra-1", "host": "mw-fra-1.ssh.relay.ajam.dev", "region": "eu-central", "colo": "FRA", "roads": ["forward"] },
+        { "name": "mw-sin-1", "host": "mw-sin-1.ssh.relay.ajam.dev", "region": "ap-southeast", "colo": "SIN", "roads": ["forward"] },
+        { "name": "mw-ts-1", "host": "mw-ts-1.ts.relay.ajam.dev", "region": "us-west", "colo": "LAX", "roads": ["derp"] }
+      ],
+      "probes": {
+        "mw-lax-1": [{ "at_ms": 1767225599000, "ms": 210 }],
+        "mw-fra-1": [{ "at_ms": 1767225600100, "ms": 40 }],
+        "mw-sin-1": [{ "at_ms": 1767225600050, "reason": "timeout" }],
+        "mw-ts-1": [{ "at_ms": 1767225600050, "ms": 10 }]
+      },
+      "own": [
+        { "name": "default", "host": "tcp.ssh.relay.ajam.dev" },
+        { "name": "us-east-1", "host": "tcp-us-east-1.ssh.relay.ajam.dev", "kind": "cloudflare" }
+      ],
+      "order": ["mw-fra-1", "default", "us-east-1", "mw-lax-1"],
+      "left_out": ["mw-sin-1"],
+      "middlewares": [
+        { "name": "mw-lax-1", "host": "mw-lax-1.ssh.relay.ajam.dev", "region": "us-west", "colo": "LAX", "roads": ["forward"],
+          "state": "slow", "probe_ms": 210, "probe_median_ms": 210, "samples": 1, "reason": null,
+          "checked": "2025-12-31T23:59:59.000Z", "cached": true },
+        { "name": "mw-fra-1", "host": "mw-fra-1.ssh.relay.ajam.dev", "region": "eu-central", "colo": "FRA", "roads": ["forward"],
+          "state": "preferred", "probe_ms": 40, "probe_median_ms": 40, "samples": 1, "reason": null,
+          "checked": "2026-01-01T00:00:00.100Z", "cached": false },
+        { "name": "mw-sin-1", "host": "mw-sin-1.ssh.relay.ajam.dev", "region": "ap-southeast", "colo": "SIN", "roads": ["forward"],
+          "state": "down", "probe_ms": null, "probe_median_ms": null, "samples": 0, "reason": "timeout",
+          "checked": "2026-01-01T00:00:00.050Z", "cached": false }
+      ],
+      "pool": [
+        { "rank": 0, "name": "mw-fra-1", "host": "mw-fra-1.ssh.relay.ajam.dev", "region": "eu-central", "colo": "FRA", "url": null,
+          "health": "https://mw-fra-1.ssh.relay.ajam.dev/health", "trace": "https://mw-fra-1.ssh.relay.ajam.dev/trace",
+          "kind": "middleware", "state": "preferred", "probe_ms": 40 },
+        { "rank": 1, "name": "default", "host": "tcp.ssh.relay.ajam.dev", "kind": "cloudflare" },
+        { "rank": 2, "name": "us-east-1", "host": "tcp-us-east-1.ssh.relay.ajam.dev", "kind": "cloudflare" },
+        { "rank": 3, "name": "mw-lax-1", "host": "mw-lax-1.ssh.relay.ajam.dev", "region": "us-west", "colo": "LAX", "url": null,
+          "health": "https://mw-lax-1.ssh.relay.ajam.dev/health", "trace": "https://mw-lax-1.ssh.relay.ajam.dev/trace",
+          "kind": "middleware", "state": "slow", "probe_ms": 210 }
+      ],
+      "pinned": { "relay": "mw-lax-1", "order": ["mw-lax-1", "mw-fra-1", "default", "us-east-1"] },
+      "without_middlewares": ["default", "us-east-1"] },
+    { "name": "ssh: equal times keep the order of the list; no probe is unknown",
+      "relay": "ssh", "now_ms": 1767225600000,
+      "list": [
+        { "name": "mw-a", "host": "mw-a.example", "roads": [] },
+        { "name": "mw-b", "host": "mw-b.example" },
+        { "name": "mw-c", "host": "mw-c.example" },
+        { "name": "mw-d", "host": "mw-d.example" },
+        { "name": "mw-e", "host": "mw-e.example" },
+        { "name": "mw-f", "host": "mw-f.example" }
+      ],
+      "probes": {
+        "mw-a": [{ "at_ms": 1767225600000, "ms": 90 }],
+        "mw-b": [{ "at_ms": 1767225600000, "ms": 30 }],
+        "mw-c": [{ "at_ms": 1767225600000, "ms": 30 }],
+        "mw-d": [{ "at_ms": 1767225600000, "ms": 400 }],
+        "mw-e": [{ "at_ms": 1767225600000, "ms": 300 }]
+      },
+      "own": [{ "name": "default", "host": "relay.example" }],
+      "order": ["mw-b", "mw-c", "mw-a", "default", "mw-e", "mw-d"],
+      "left_out": ["mw-f"] },
+    { "name": "ts: hosts and region 900; an unknown middleware stays in the map",
+      "relay": "ts", "now_ms": 1767225600000,
+      "list": [
+        { "name": "mw-lax-1", "host": "mw-lax-1.ts.relay.ajam.dev", "region": "us-west", "colo": "LAX", "roads": ["derp"], "ipv4": "192.0.2.10", "ipv6": "none" },
+        { "name": "mw-fra-1", "host": "mw-fra-1.ts.relay.ajam.dev", "region": "eu-central", "colo": "FRA", "roads": ["derp"] },
+        { "name": "mw-nrt-1", "host": "mw-nrt-1.ts.relay.ajam.dev", "region": "ap-northeast", "colo": "NRT", "roads": ["derp"] },
+        { "name": "mw-sin-1", "host": "mw-sin-1.ts.relay.ajam.dev", "region": "ap-southeast", "colo": "SIN", "roads": ["derp"] }
+      ],
+      "probes": {
+        "mw-lax-1": [{ "at_ms": 1767225600000, "ms": 70 }],
+        "mw-fra-1": [{ "at_ms": 1767225600000, "ms": 300 }],
+        "mw-sin-1": [{ "at_ms": 1767225600000, "reason": "status 503" }]
+      },
+      "own": [{ "name": "cloudflare", "host": "tcp.ts.relay.ajam.dev", "region": "default" }],
+      "order": ["mw-lax-1", "cloudflare", "mw-fra-1"],
+      "left_out": ["mw-nrt-1", "mw-sin-1"],
+      "hosts": [
+        { "rank": 0, "name": "mw-lax-1", "host": "mw-lax-1.ts.relay.ajam.dev", "region": "us-west", "colo": "LAX",
+          "kind": "middleware", "state": "preferred", "probe_ms": 70, "url": "wss://mw-lax-1.ts.relay.ajam.dev/derp" },
+        { "rank": 1, "name": "cloudflare", "host": "tcp.ts.relay.ajam.dev", "region": "default", "colo": null,
+          "kind": "cloudflare", "url": "wss://tcp.ts.relay.ajam.dev/derp" },
+        { "rank": 2, "name": "mw-fra-1", "host": "mw-fra-1.ts.relay.ajam.dev", "region": "eu-central", "colo": "FRA",
+          "kind": "middleware", "state": "slow", "probe_ms": 300, "url": "wss://mw-fra-1.ts.relay.ajam.dev/derp" }
+      ],
+      "derp_region": { "code": "ajam", "name": "ajam.dev relay-middlewares" },
+      "derp_map": {
+        "Regions": {
+          "900": {
+            "RegionID": 900, "RegionCode": "ajam", "RegionName": "ajam.dev relay-middlewares",
+            "Nodes": [
+              { "Name": "mw-lax-1", "RegionID": 900, "HostName": "mw-lax-1.ts.relay.ajam.dev", "IPv4": "192.0.2.10", "IPv6": "none",
+                "STUNPort": 3478, "DERPPort": 443, "CanPort80": true },
+              { "Name": "mw-fra-1", "RegionID": 900, "HostName": "mw-fra-1.ts.relay.ajam.dev",
+                "STUNPort": 3478, "DERPPort": 443, "CanPort80": true },
+              { "Name": "mw-nrt-1", "RegionID": 900, "HostName": "mw-nrt-1.ts.relay.ajam.dev",
+                "STUNPort": 3478, "DERPPort": 443, "CanPort80": true }
+            ]
+          }
+        }
+      } },
+    { "name": "ts: each middleware down gives a map with no region",
+      "relay": "ts", "now_ms": 1767225600000,
+      "list": [{ "name": "mw-lax-1", "host": "mw-lax-1.ts.relay.ajam.dev", "roads": ["derp"] }],
+      "probes": { "mw-lax-1": [{ "at_ms": 1767225600000, "reason": "road derp is false" }] },
+      "own": [{ "name": "cloudflare", "host": "tcp.ts.relay.ajam.dev", "region": "default" }],
+      "order": ["cloudflare"],
+      "left_out": ["mw-lax-1"],
+      "derp_region": { "code": "ajam", "name": "ajam.dev relay-middlewares" },
+      "derp_map": { "Regions": {} } },
+    { "name": "iroh: a slow middleware after the Worker",
+      "relay": "iroh", "now_ms": 1767225600000,
+      "list": [{ "name": "mw-lax-1", "host": "mw-lax-1.iroh.relay.ajam.dev", "region": "us-west", "colo": "LAX", "roads": ["iroh"] }],
+      "probes": { "mw-lax-1": [{ "at_ms": 1767225600000, "ms": 208 }] },
+      "own": [{ "name": "cloudflare", "host": "iroh.relay.ajam.dev", "region": "global" }],
+      "order": ["cloudflare", "mw-lax-1"],
+      "left_out": [],
+      "hosts": [
+        { "rank": 0, "name": "cloudflare", "host": "iroh.relay.ajam.dev", "region": "global", "colo": null,
+          "kind": "cloudflare", "url": "https://iroh.relay.ajam.dev" },
+        { "rank": 1, "name": "mw-lax-1", "host": "mw-lax-1.iroh.relay.ajam.dev", "region": "us-west", "colo": "LAX",
+          "kind": "middleware", "state": "slow", "probe_ms": 208, "url": "https://mw-lax-1.iroh.relay.ajam.dev" }
+      ] }
+  ]
+}

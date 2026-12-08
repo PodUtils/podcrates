@@ -14,8 +14,8 @@ GitHub #312.
 * No tokio, no clock and no randomness of its own. The caller gives the
   time (`now_ms`, milliseconds since the epoch) and each secret.
 * No variable of the environment, no global, no output.
-* `#![forbid(unsafe_code)]`. The dependencies are `hmac`, `sha2` and
-  `zeroize`, pure Rust.
+* `#![forbid(unsafe_code)]`. The dependencies are `hmac`, `serde`,
+  `serde_json`, `sha2` and `zeroize`, pure Rust.
 * The crate builds for each native target and for
   `wasm32-unknown-unknown` (call C1684; the CI class is T-3101).
 
@@ -128,7 +128,70 @@ Each release of podcrates attaches the file as the asset
 `pod-relay-core-tokens.json`, with its line in `SHA256SUMS` and in the
 release index. The CI of a Worker fetches it by tag.
 
-### wasm32
+## `middleware`: the middlewares of a deployment
+
+A Worker has a `MIDDLEWARES` list. From the colo that answers, it probes
+`https://HOST/health` of each middleware of its road, keeps the state in
+the cache of the colo, and publishes the order. The module does no I/O and
+reads no clock: the caller does each GET and gives the status, the body,
+the time of the GET and `now_ms`.
+
+```rust
+use pod_relay_core::middleware::{self, Relay, Settings, Table, plan, probe, shape};
+
+let list = middleware::list(env_middlewares)?;
+let settings = Settings::default();
+for m in table.due(&list, Relay::Ssh, now_ms, &settings) {
+    // The caller gets https://HOST/health with a timeout of settings.timeout_ms.
+    let result = probe(status, &body, elapsed_ms, Relay::Ssh, &settings);
+    table.observe(&m.name, end_ms, result, &settings);
+}
+let plan = plan(&list, &table, Relay::Ssh, now_ms);
+let pool = shape::ssh_pool(&plan, own_entries);
+let listed = shape::middlewares(&plan);
+```
+
+* `list(json)`: a JSON array of `{name, host, region, colo, roads, ipv4,
+  ipv6}`; `name` and `host` are necessary. An empty `roads` serves each
+  road. The errors: `json`, `name`, `host`, `twice`.
+* `judge(status, body, relay)`: healthy is a 200 JSON object whose `ok` is
+  not `false`, whose `paused` is not `true`, and whose `roads.ROAD` is not
+  `false` (ROAD: `forward` for ssh, `derp` for ts, `iroh` for iroh).
+  `probe` adds the timeout; `faster` joins two GETs back to back.
+* The state of a middleware (`Table`, serde data for the cache):
+
+| Setting | Default | Rule |
+| --- | --- | --- |
+| `timeout_ms` | 2500 | a longer GET is `timeout` |
+| `retry_ms` | 30000 | the time between two probes of one middleware |
+| `slow_ms` | 150 | `preferred` when the time is under this value (`MIDDLEWARE_SLOW_MS`) |
+| `leave_slow_ms` | 200 | a `preferred` one becomes `slow` only over this value |
+| `samples` | 5 | the healthy samples that the state keeps |
+| `window_ms` | 600000 | the age after which a sample is dropped |
+
+  The time of a middleware is the minimum of its samples. A failed probe
+  makes it `down` at once and clears its samples. A middleware with no
+  probe is `unknown`.
+* `plan`: the `preferred` middlewares (fastest first), the own hosts, the
+  `slow` middlewares (fastest first). A `down` or `unknown` middleware is
+  out of the order (`Plan::left_out`). `Plan::without_middlewares` gives
+  the knob `?middlewares=0`; `shape::pin` gives `?relay=NAME`.
+* The shapes: `shape::middlewares` (the `middlewares` list of
+  `/relays.json` and `/health`, with `state`, `probe_ms`,
+  `probe_median_ms`, `samples`, `reason`, `checked` and `cached`);
+  `shape::ssh_pool` (`pool` entries with `"kind": "middleware"`, `state`
+  and `probe_ms`); `shape::ts_hosts` (`wss://HOST/derp`);
+  `shape::iroh_hosts` (`https://HOST`); `shape::derp_map` (region 900
+  with each middleware that is not `down`, never a host of the Worker).
+
+`vectors/middlewares.json` holds the lists, the judgements, the states
+after each probe, the probes that are due, and one order with its shapes
+for each relay. `tests/middleware_vectors.rs` reads it, and the test
+`middleware_core` of `pod-relay` reads the `pool` that this module writes.
+Each release attaches the file as the asset
+`pod-relay-core-middlewares.json`.
+
+## wasm32
 
 The crate is in the Worker class (`docs/design.md`, section 7): the job
 `wasm` of `ci.yml` builds it for `wasm32-unknown-unknown` into a module
@@ -141,3 +204,4 @@ probe under wasmtime, and runs its tests on `wasm32-wasip1`.
 | --- | --- | --- |
 | podssh | `crates/podssh-relay/src/serve/tokens.rs`: the forward token (base64url MAC over `ephm1.EXPIRY.forward` under a key of each run) | `pod_relay_core::token::{mint, verify}` with one secret file for each scope; `once1` and `c1` stay in podssh until question 3 of the reply to GitHub #312 has an answer |
 | The Workers (JavaScript, TypeScript, Rust) | their own token code (the iroh Worker's `token.rs`) | a Rust Worker: `pod_relay_core::token::plain::{mac_hex, issue, verify, from_request}`; another Worker: a check of its code against the asset `pod-relay-core-tokens.json` of a release (`vectors/tokens.json` of the tag); later the Wasm build of this crate (T-3112) |
+| The Workers | `shared/middlewares.js` (the ssh Worker; the ts Worker vendors it; the iroh Worker ports it) | a Rust Worker: `pod_relay_core::middleware`; another Worker: a check of its code against the asset `pod-relay-core-middlewares.json` of a release |
