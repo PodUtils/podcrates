@@ -6253,6 +6253,49 @@ tests of these roads (`relay_serve_h2.rs`, `relay_serve_cleartext.rs`,
 and the parts of `relay_serve_contract.rs` and `relay_serve_ipv6.rs` that
 go through a proxy or read `/trace` and `/relays.json`).
 
+2026-12-08, the second part (commits on the branch `w-ssh5`; calls C1795
+to C1799). Done, from podssh at `3d268a64` (no fix of these files after
+it): the resumable layer at `/v1/layer/HOST/PORT` (`ssh::layer`: the far
+end of `pod-session`'s layer, the target dialed once after a new
+session's handshake, the budget of replay buffers with the sessions let in
+before their dial, the refusal in the handshake, the offer;
+`pod_relay_core::ssh::layer`: `Admission`, `refusal`, `offer`), its route
+through the TLS listener, and `podrelay serve --resume-deadline`,
+`--resume-budget`, `--resume-host`; the egress through the host's proxy
+(`ssh::egress`: `Egress::from_vars`, the checked address to the proxy, the
+name where nothing is checked, the loopback and `NO_PROXY` directly, the
+proxy's refusal as the `502`, the IPv6 route that the proxy decides;
+`podrelay` reads the variables at its start); the cleartext road at the TLS
+listener (`ssh::cleartext`, `conn.rs`: the first byte peeked, `/health`,
+`POST /v1/mint?once=1`, `/connect/` with a token of one session,
+`--no-cleartext`); `/health` names `service`, `version` and `contract`
+with the ssh road, as `pod_relay::health` reads them. Tests: podssh's
+`session_relay_resume.rs` (`tests/ssh_layer.rs`, OpenSSH included),
+`relay_serve_cleartext.rs` (`tests/ssh_cleartext.rs`), the proxy parts of
+`relay_serve_contract.rs` and `relay_serve_ipv6.rs` (`tests/ssh_egress.rs`),
+`reverse_restart.rs` of T-3369 (`tests/ssh_reverse_restart.rs`, with the
+pairs that the road kept), and the unit tests of `egress.rs` and
+`layer.rs`. The task that forgets the sessions past their deadline is one
+(`pod_session::keep::sweep`), for the node's `Layered` of `pod-relay` and
+the road's layer. Fixed on the way: two public documents of
+`pod-relay-core` and `pod-relay-serve` that linked a private item
+(`RUSTDOCFLAGS="-D warnings" cargo doc` failed).
+
+Left in this entry: the HTTP road (`http_road/`, and its links of the
+layer at `/v1/http/open-layer/` and `/v1/http/one-layer/`), HTTP/2 with
+the extended CONNECT (`http2/`; T-3346), the documents (`docs.rs`,
+`/relays.json` with the offer of the layer and the word of IPv6 of the
+egress, `/trace` with the leg of a dial, `/llms.txt`, `/llms-full.txt`),
+the probes (`probe.rs`), the cover and its control socket (`cover.rs`,
+`control.rs`), the quick tunnel (`behind.rs`), the published names
+(`published.rs`), the mint for keys (`keys.rs`, `keys/list.rs`), the PROXY
+header and the sshd of the listener (`listener.rs`, the rest), the offer
+of podssh's QUIC road (`Resumes::with_quic`), and podssh's tests of these
+(`relay_serve_h2.rs`, `relay_serve_once.rs`, `relay_serve_usage.rs`,
+`relay_serve_backpressure.rs`, `relay_serve_rate.rs`, `http_road*.rs`, the
+`/trace` and `/relays.json` parts of `relay_serve_contract.rs`,
+`relay_serve_ipv6.rs` and `session_relay_resume.rs`).
+
 # T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
 
 **Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
@@ -6336,6 +6379,11 @@ test of the mint for keys of `relay_serve_reverse.rs` (its share of the
 table), `relay_serve_once.rs` and `relay_serve_usage.rs`, and a file of
 the pairs (podssh's `--pairs FILE`, `Pairs::open` with a keep; the flag is
 T-3370's).
+
+2026-12-08, from T-3368 (branch `w-ssh5`, call C1799): podssh's
+`reverse_restart.rs` is `tests/ssh_reverse_restart.rs`, with the pairs kept
+by `Pairs::open` and read again by the next run; `session_relay_resume.rs`
+is T-3368's `tests/ssh_layer.rs`.
 
 # T-3370: `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5)
 

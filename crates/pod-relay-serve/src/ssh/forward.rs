@@ -1,6 +1,6 @@
 //! `GET /connect/<host>/<port>`: the token, the target and its policy, the
 //! dial before the upgrade, then binary frames both ways with the
-//! contract's limits and close codes ([`super::pump`]). The token, the
+//! contract's limits and close codes (the module `pump`). The token, the
 //! target, its policy and its route come before the `426` of a GET with no
 //! upgrade, as the default relay checks them; a bad target by its form is a
 //! `400` before any resolver. A client frame past `max_frame_bytes` gets the

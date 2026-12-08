@@ -276,7 +276,7 @@ async fn a_token_of_one_session_works_once_and_no_other_token_goes_in_cleartext(
     }
     // The daemon's `/health`, as over TLS.
     let (status, body) = http(role.port, "GET", "/health").await;
-    assert!(status == 200 && body.contains("\"roads\""), "{status}: {body}");
+    assert!(status == 200 && body.contains("tcp-ssh-relay"), "{status}: {body}");
     assert!(role.said("cleartext GET /health"), "{:?}", role.events());
 }
 

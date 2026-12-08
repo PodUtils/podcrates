@@ -57,8 +57,6 @@ use super::request::answer;
 
 /// Each direction of the pipe between a link's WebSocket and the layer.
 const PIPE: usize = 256 * 1024;
-/// How often the sessions whose link is lost are checked for the deadline.
-const SWEEP_EVERY: Duration = Duration::from_secs(10);
 
 /// The sessions of the road, kept across links, with their targets.
 pub struct Resumes {
@@ -137,17 +135,7 @@ impl Resumes {
     /// One task forgets the sessions whose deadline passed, and shuts their
     /// targets; started with the first link, inside the daemon's runtime.
     fn sweep(&self) {
-        if self.sweeping.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let keeper = Arc::downgrade(&self.keeper);
-        tokio::spawn(async move {
-            loop {
-                tokio::time::sleep(SWEEP_EVERY).await;
-                let Some(keeper) = keeper.upgrade() else { return };
-                keeper.expire().await;
-            }
-        });
+        pod_session::keep::sweep(&self.keeper, &self.sweeping);
     }
 
     /// Room for one more new session within the budget, counted until the

@@ -93,7 +93,7 @@ pub struct Flags {
     #[arg(long, value_name = "MIB")]
     pub resume_budget: Option<String>,
     /// The name of this process in the offer of the resumable layer,
-    /// HOST[:PORT], where several processes share one name.
+    /// HOST or HOST:PORT, where several processes share one name.
     #[arg(long, value_name = "HOST")]
     pub resume_host: Option<String>,
     /// The file of the DERP node keys that the relay admits, one key on each

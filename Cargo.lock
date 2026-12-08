@@ -5347,6 +5347,7 @@ dependencies = [
 name = "pod-relay-serve"
 version = "0.91.0"
 dependencies = [
+ "base64 0.23.1",
  "clap",
  "iroh",
  "iroh-dns",

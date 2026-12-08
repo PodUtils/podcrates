@@ -7,7 +7,9 @@
 //! relay role says it; `connections`, `memory` and `derp_list` tell an
 //! operator why.
 //! `derp` and `iroh` count what each road carried and dropped since the
-//! start, `null` where the road is off.
+//! start, `null` where the road is off. With the ssh road, `service` and
+//! `contract` say so as the relay role says them, which the health check of
+//! `pod_relay::health` reads, over TLS and on the cleartext road.
 
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -53,6 +55,11 @@ pub fn document(roads: &Roads, budget: &Budget) -> Value {
             "refused": budget.over_refused(),
         },
     });
+    if roads.ssh.is_some() {
+        doc["service"] = json!(pod_relay::health::SERVICE);
+        doc["version"] = json!(concat!("podrelay ", env!("CARGO_PKG_VERSION")));
+        doc["contract"] = json!(ssh::VERSION);
+    }
     if let Some(server) = &roads.derp {
         doc["derp_clients"] = json!(server.connected());
     }
@@ -138,6 +145,18 @@ mod tests {
         }
         assert_eq!(doc["versions"]["ts"], ts::VERSION);
         assert_eq!(doc["connections"]["cap"], 8);
+    }
+
+    /// The health check of a client of the ssh relay takes a document that
+    /// names its service.
+    #[test]
+    fn with_the_ssh_road_the_document_names_the_service_of_the_relay() {
+        let ssh = crate::ssh::Ssh::new(Vec::new(), Arc::new(pod_core::NoEvents)).unwrap();
+        let roads = Roads { ssh: Some(Arc::new(ssh)), ..Roads::default() };
+        let doc = document(&roads, &budget(1));
+        assert_eq!((&doc["service"], &doc["contract"]), (&json!("tcp-ssh-relay"), &json!(ssh::VERSION)));
+        assert!(doc["version"].as_str().is_some_and(|v| v.starts_with("podrelay ")), "{doc}");
+        assert_eq!(document(&Roads::default(), &budget(1))["service"], Value::Null, "no ssh road, no service");
     }
 
     #[test]

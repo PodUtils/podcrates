@@ -1,6 +1,6 @@
 [package]
 name = "pod-relay-serve"
-description = "The daemon of a middleware of the relays of PodUtils: one TLS listener for several names that routes by path to the DERP road, the iroh road and the forward road of the ssh contract with its mint, and answers /health with its roads, the plain listener of port 80, STUN and QUIC address discovery on the caller's UDP sockets, a cap of connections and a memory ceiling; and the binary podrelay with serve and print-unit."
+description = "The daemon of a middleware of the relays of PodUtils: one TLS listener for several names that routes by path to the DERP road, the iroh road and the forward road of the ssh contract with its mint, its resumable layer, the host's proxy and the cleartext road, its reverse road and its mailbox, and answers /health with its roads, the plain listener of port 80, STUN and QUIC address discovery on the caller's UDP sockets, a cap of connections and a memory ceiling; and the binary podrelay with serve and print-unit."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

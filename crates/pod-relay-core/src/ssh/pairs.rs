@@ -9,8 +9,8 @@
 //! so that each operator's file keeps working. A pair made with `once` takes
 //! its connect token at one upgrade alone: a token that leaks after it is
 //! worth nothing, also after a restart. Its node registers tokens of one leg,
-//! and rotates its stop token ([`legs`]). A key that the role mints for has a
-//! share of the table ([`share`]).
+//! and rotates its stop token ([`Leg`], [`Pairs::rotate`]). A key that the
+//! role mints for has a share of the table ([`Asker`], [`reserve`]).
 //!
 //! The sockets of a pair are the caller's ([`Sockets`]): this table holds
 //! them under the pair's lock, and ends them when the pair ends. The clock
