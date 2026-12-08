@@ -36,6 +36,11 @@ pod-iroh = { workspace = true, features = ["server"] }
 pod-turn = { workspace = true, features = ["stun-serve"] }
 # The paths, the versions and the road names of `/health`; the tokens.
 pod-relay-core = { workspace = true }
+# The codecs of the reverse road's frames, its dialect and its fair queue:
+# the client's own, so that the two sides cannot drift apart.
+pod-relay = { workspace = true, features = ["pair"] }
+# The offer of the tokens of one leg in the node's `hello`.
+pod-e2e = { workspace = true }
 # One certificate of several names from an ACME CA, renewed.
 pod-acme = { workspace = true }
 # The unit of systemd of `podrelay print-unit`.
@@ -65,3 +70,7 @@ n0-future = "0.3"
 serde_json = { workspace = true }
 # The plain WebSocket client of the tests of the forward road on the loopback.
 pod-ws = { workspace = true, features = ["plain-ws"] }
+# The node, the operator and the pairing by a code of the tests of the
+# reverse road and the mailbox: the client's own, on plain ws://.
+pod-relay = { workspace = true, features = ["pair", "plain-ws", "code"] }
+sha2 = { workspace = true }

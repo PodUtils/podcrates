@@ -3,7 +3,9 @@
 //! and `roads` with each road by its name of the contract, `true` when the
 //! daemon serves it now. A Worker of a relay takes the middleware only when
 //! its road is not false. `versions` gives the contract version of each
-//! relay; `connections`, `memory` and `derp_list` tell an operator why.
+//! relay; `reverse.enabled` says whether `/v1/pair` makes a pair, as the
+//! relay role says it; `connections`, `memory` and `derp_list` tell an
+//! operator why.
 //! `derp` and `iroh` count what each road carried and dropped since the
 //! start, `null` where the road is off.
 
@@ -25,12 +27,20 @@ pub fn document(roads: &Roads, budget: &Budget) -> Value {
     let over = budget.over_ceiling();
     let derp = roads.derp.as_ref().is_some_and(|d| d.ready());
     let on = [(Relay::Ssh, roads.ssh.is_some()), (Relay::Ts, derp), (Relay::Iroh, roads.iroh.is_some())];
-    let named: serde_json::Map<String, Value> = on.iter().map(|(r, on)| (r.road().to_string(), json!(on))).collect();
+    let mut named: serde_json::Map<String, Value> =
+        on.iter().map(|(r, on)| (r.road().to_string(), json!(on))).collect();
+    // The reverse road and the mailbox of the ssh contract, beside its
+    // forward road: a node goes to a host that serves them.
+    let reverse = roads.ssh.as_ref().is_some_and(|ssh| ssh.reverse_on());
+    named.insert("reverse".into(), json!(reverse));
+    named.insert("mailbox".into(), json!(roads.ssh.is_some()));
     let mut doc = json!({
         "ok": !over,
         "paused": false,
         "roads": named,
         "versions": { "ssh": ssh::VERSION, "ts": ts::VERSION, "iroh": iroh::VERSION },
+        // As the relay role says it, which `pod_relay::health` reads.
+        "reverse": { "enabled": reverse },
         "connections": {
             "open": budget.open(),
             "cap": budget.limits().connections,

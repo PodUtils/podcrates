@@ -11,16 +11,22 @@
 //!   policy before the `426`, the dial, then the frames both ways.
 //! * [`dial`]: the policy with the host's resolver and its IPv6 route, and
 //!   the dial of a target with `TCP_NODELAY`.
+//! * [`reverse`]: the reverse road (T-036, phase 4): `/v1/pair`, the node's
+//!   and the operators' sockets, the status, the stop, the renewal, the
+//!   rotation, the halt and the spares.
+//! * [`mailbox`]: `/v1/mailbox`, the meeting point of the pairing by a code.
 //!
-//! The other roads of the contract (the reverse road, the resumable layer,
-//! the HTTP road, the documents) answer `501` until they are in this crate.
+//! The other roads of the contract (the resumable layer, the HTTP road, the
+//! leg, the documents) answer `501` until they are in this crate.
 
 pub mod dial;
 pub mod forward;
 pub mod ipv6;
+pub mod mailbox;
 pub mod mint;
 mod pump;
 pub mod request;
+pub mod reverse;
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -106,6 +112,8 @@ pub struct Ssh {
     pub brake: Brake,
     /// What each key carried.
     pub usage: Usage,
+    /// The pairs of the reverse road, their sockets, and the mailbox.
+    pub pairs: Arc<reverse::Pairs>,
     events: Arc<dyn Events>,
 }
 
@@ -129,8 +137,15 @@ impl Ssh {
             limits: Limits::default(),
             brake: Brake::standard(monotonic),
             usage: Usage::in_memory(Arc::new(now_ms)),
+            pairs: Arc::new(reverse::Pairs::in_memory()),
             events,
         })
+    }
+
+    /// Whether the reverse road makes a pair at `/v1/pair`: `/health` says
+    /// so, so that a node goes to a host that serves it.
+    pub fn reverse_on(&self) -> bool {
+        self.mint != Mint::Nobody
     }
 
     /// Whether `token` is good for the forward road now, without spending a

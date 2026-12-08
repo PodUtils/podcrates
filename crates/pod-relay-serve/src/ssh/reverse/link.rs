@@ -1,0 +1,231 @@
+//! The sockets of the reverse road's pairs. The table of the pairs, their
+//! tokens and their file are `pod_relay_core::ssh::pairs`; this module gives
+//! it the daemon's sockets ([`Link`], its `Sockets`): the node's writer, the
+//! sessions of its operators with their writers, the ids closed in the last
+//! seconds, the owner's halt and the spares. [`Pairs`] adds the counts of the
+//! writers and of the sockets for a planned stop, the times of the spares and
+//! the mailbox of the pairing by a code.
+
+use std::collections::HashMap;
+use std::ops::Deref;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use pod_relay::reverse::SessionId;
+use pod_relay_core::ssh::mailbox::Table;
+use pod_relay_core::ssh::pairs::{self, Random, Sockets};
+use tokio::sync::oneshot;
+
+use super::halt::Halt;
+use super::outbox::{Outbox, Writers};
+use super::spares::{Spacing, Spares};
+
+/// How long after a session's close a frame of the node for it is one that
+/// was on its way: dropped, where an id never given closes the node's socket
+/// with `1003`.
+pub const IN_FLIGHT: Duration = Duration::from_secs(2);
+
+/// One pair of the daemon.
+pub type Pair = pairs::Pair<Link>;
+/// A pair's state under its lock.
+pub type State = pairs::State<Link>;
+
+/// The node's socket, while one is joined.
+pub struct NodeLink {
+    pub serial: u64,
+    /// `None` while its upgrade is answered: a second node meets `409`.
+    pub outbox: Option<Outbox>,
+    /// When it took the name, for the age in a `409`.
+    pub since: Instant,
+}
+
+/// What the node answered to an `open`.
+#[derive(Debug)]
+pub enum Answer {
+    Ready,
+}
+
+/// One session between an operator and the node.
+pub struct Session {
+    pub operator: Outbox,
+    pub ready: bool,
+    /// Told when the node readies the session; dropped when it refuses it.
+    pub answer: Option<oneshot::Sender<Answer>>,
+    /// Payload both ways, for the contract's cap of 64 MiB a session.
+    pub bytes: u64,
+}
+
+/// The sockets of one pair.
+#[derive(Default)]
+pub struct Link {
+    pub node: Option<NodeLink>,
+    pub sessions: HashMap<SessionId, Session>,
+    /// Sessions closed in the last [`IN_FLIGHT`], with when, and whether a
+    /// frame of theirs was said to be dropped.
+    pub closed: HashMap<SessionId, (Instant, bool)>,
+    /// Its owner keeps its operators out, in memory alone.
+    pub halted: Option<Halt>,
+    /// The sessions readied ahead, which its node's socket asked for.
+    pub spares: Spares,
+}
+
+impl Link {
+    /// Forget `id`, and keep it for the grace of a frame in flight.
+    pub fn forget(&mut self, id: &SessionId) -> Option<Session> {
+        let now = Instant::now();
+        self.closed.retain(|_, (at, _)| now.duration_since(*at) < IN_FLIGHT);
+        let session = self.sessions.remove(id);
+        if session.is_some() {
+            self.closed.insert(*id, (now, false));
+        }
+        session
+    }
+
+    /// Whether `id` closed within [`IN_FLIGHT`]; `Some(true)` the first time,
+    /// for a line that says so once.
+    pub fn in_flight(&mut self, id: &SessionId) -> Option<bool> {
+        let (at, said) = self.closed.get_mut(id)?;
+        if at.elapsed() >= IN_FLIGHT {
+            return None;
+        }
+        Some(!std::mem::replace(said, true))
+    }
+
+    /// The node's writer, when a node is joined.
+    pub fn node_outbox(&self) -> Option<Outbox> {
+        self.node.as_ref().and_then(|n| n.outbox.clone())
+    }
+}
+
+impl Sockets for Link {
+    type Taken = (Option<Outbox>, Vec<Session>);
+
+    fn joined(&self) -> bool {
+        self.node_outbox().is_some()
+    }
+
+    fn room(&self) -> bool {
+        self.joined() && self.sessions.len() < super::MAX_SESSIONS
+    }
+
+    fn take(&mut self) -> Self::Taken {
+        let node = self.node.take().and_then(|n| n.outbox);
+        (node, self.sessions.drain().map(|(_, s)| s).collect())
+    }
+
+    /// Each operator first, so that none hears `node disconnected` before
+    /// the pair's own end.
+    fn close((node, sessions): Self::Taken, code: u16, why: &str) -> (bool, usize) {
+        for session in &sessions {
+            session.operator.close(code, why);
+        }
+        if let Some(node) = &node {
+            node.close(code, why);
+        }
+        (node.is_some(), sessions.len())
+    }
+}
+
+/// The pairs of the daemon, with what their sockets share.
+pub struct Pairs {
+    table: pairs::Pairs<Link>,
+    /// The writers of the sockets, which a planned stop waits for.
+    pub writers: Arc<Writers>,
+    /// The sockets' own tasks, each until its peer answered the role's
+    /// Close: a planned stop ends no socket before that, as a reset can lose
+    /// the Close on its way.
+    pub live: Arc<Writers>,
+    /// The mailbox of the pairing by a code: one table for each role.
+    pub mailbox: Table,
+    /// The times of the nodes' spares, or a test's.
+    spacing: Spacing,
+}
+
+impl Deref for Pairs {
+    type Target = pairs::Pairs<Link>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.table
+    }
+}
+
+impl Pairs {
+    /// The pairs of `table`, and a mailbox, drawn from `random`.
+    pub fn of(table: pairs::Pairs<Link>, random: Random) -> Pairs {
+        let (writers, live, spacing) = Default::default();
+        Pairs { table, writers, live, mailbox: Table::new(random), spacing }
+    }
+
+    /// No pairs, in memory alone, drawn from the system's randomness.
+    pub fn in_memory() -> Pairs {
+        let random = system();
+        Pairs::of(pairs::Pairs::new(random.clone()), random)
+    }
+
+    /// The same pairs with the times of a test's spares.
+    pub fn with_spacing(mut self, spacing: Spacing) -> Pairs {
+        let least = Duration::from_millis(1);
+        self.spacing = Spacing { check: spacing.check.max(least), ..spacing };
+        self
+    }
+
+    /// The same pairs in a table of `room` places: a test's.
+    pub fn with_room(mut self, room: usize) -> Pairs {
+        self.table = self.table.with_room(room);
+        self
+    }
+
+    /// The times of the role's spares.
+    pub fn spacing(&self) -> Spacing {
+        self.spacing
+    }
+
+    /// A planned stop: each socket of each pair gets `1012`, which its
+    /// client tells from a lost link, after the frames that wait for it, the
+    /// sessions' last bytes, for [`super::STOP_GRACE`]; a socket that has not
+    /// taken them by then gets it before them. Then each socket ends at its
+    /// peer's answer, so that the role's end is no reset, which can lose the
+    /// Close at the peer (RFC 6455, section 7.1.1). No socket joins
+    /// meanwhile, and the pairs stay, in the file too. Whether each Close
+    /// went out and each socket ended within `limit`, the whole wait.
+    pub async fn restart(&self, limit: Duration) -> bool {
+        self.restart_with(super::STOP_GRACE.min(limit), limit).await
+    }
+
+    pub(super) async fn restart_with(&self, grace: Duration, limit: Duration) -> bool {
+        let until = tokio::time::Instant::now() + limit;
+        let _held = self.hold_joins();
+        for socket in self.sockets() {
+            socket.close(super::RESTART, super::RESTARTING);
+        }
+        if !self.writers.settled(grace).await {
+            // Each socket again, so that one that joined as the stop began
+            // hears it too.
+            for socket in self.sockets() {
+                socket.abort(super::RESTART, super::RESTARTING);
+            }
+        }
+        let left = || until.saturating_duration_since(tokio::time::Instant::now());
+        self.writers.settled(left()).await && self.live.settled(left()).await
+    }
+
+    /// The writer of each socket of each pair: each operator's before its
+    /// node's, so that no operator hears `node disconnected` first.
+    fn sockets(&self) -> Vec<Outbox> {
+        let mut sockets = Vec::new();
+        for pair in self.each() {
+            let state = pair.lock();
+            sockets.extend(state.sockets.sessions.values().map(|session| session.operator.clone()));
+            sockets.extend(state.sockets.node_outbox());
+        }
+        sockets
+    }
+}
+
+/// The system's randomness, for the names and tokens of the pairs and the
+/// ids of the mailboxes.
+pub fn system() -> Random {
+    Arc::new(|buf: &mut [u8]| {
+        pod_core::entropy::Entropy::fill(&mut pod_core::entropy::OsEntropy, buf).map_err(|_| "the system gave no random bytes".to_string())
+    })
+}
