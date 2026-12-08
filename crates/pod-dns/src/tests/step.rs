@@ -14,7 +14,7 @@ use pod_tls::{Context, Words};
 use tokio::net::TcpListener;
 use tokio::time::Instant;
 
-use crate::{Doh, Kind, Resolver, STEP, Settings, Source};
+use crate::{Doh, Kind, Resolver, STAGGER, STEP, Settings, Source};
 
 /// The hosts file of the tests.
 fn hosts() -> PathBuf {
@@ -99,14 +99,16 @@ async fn a_name_in_the_hosts_file_resolves_before_the_network() {
 }
 
 /// Six resolvers that a network drops: the step of DNS over HTTPS ends in
-/// its one bound, not in a bound for each resolver; two operators race in
-/// it, and the error names each cause once.
+/// its one bound, not in a bound for each resolver; the second operator
+/// starts after the head start of the first ([`STAGGER`]), inside the bound,
+/// and the error names each cause once.
 #[tokio::test]
 async fn a_step_of_silent_resolvers_ends_in_its_one_bound() {
     pod_testkit::need_loopback!();
     assert_eq!(Settings::default().step, Some(STEP));
     let (resolvers, counts) = six_silent().await;
     let step = Duration::from_millis(400);
+    assert!(Settings::default().stagger == STAGGER && STAGGER < step, "the second operator starts in the bound");
     let settings = Settings { resolvers, step: Some(step), memory: false, ..Settings::default() };
     let resolver = with_doh(settings);
     let start = Instant::now();
@@ -116,7 +118,7 @@ async fn a_step_of_silent_resolvers_ends_in_its_one_bound() {
     let took = start.elapsed();
     assert!(took >= step && took < step + Duration::from_millis(600), "{took:?}: {unresolved}");
     let asked: Vec<usize> = counts.iter().map(|c| c.load(Ordering::SeqCst)).collect();
-    assert_eq!(asked, [1, 0, 1, 0, 0, 0], "the first two operators race, once each");
+    assert_eq!(asked, [1, 0, 1, 0, 0, 0], "the first two operators race, once each, after the head start");
     assert_eq!(unresolved.causes.len(), 1, "{unresolved}");
     let doh = unresolved.cause(Source::Doh).expect("DNS over HTTPS was asked");
     assert_eq!(doh.kind, Kind::Timeout, "{unresolved}");

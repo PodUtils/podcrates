@@ -8,6 +8,7 @@ use std::future::Future;
 use std::net::IpAddr;
 use std::pin::Pin;
 use std::task::Poll;
+use std::time::Duration;
 
 use pod_proxy::{Cut, Missed};
 use tokio::time::Instant;
@@ -25,14 +26,18 @@ pub(crate) const RACE: usize = 2;
 
 /// The lookup over the hosts of `order` (each the index of its resolver in
 /// `resolvers`, and its address or its name), with `ask` asking one of them,
-/// [`RACE`] at a time, each of another operator. The first
-/// answer with addresses wins; `deadline` bounds the whole lookup. The
-/// failure keeps its parts for the line of the dialer ([`fold`]).
+/// [`RACE`] at a time, each of another operator. A host starts beside one in
+/// flight `stagger` after the last start, or at once when a host fails, as
+/// happy eyeballs does (RFC 8305): an answer of the first host in its head
+/// start sends the name to no other operator. The first answer with
+/// addresses wins; `deadline` bounds the whole lookup. The failure keeps its
+/// parts for the line of the dialer ([`fold`]).
 pub(crate) async fn over<F, Fut>(
     resolvers: &[Doh],
     order: Vec<(usize, String)>,
     rule: Nxdomain,
     host: &str,
+    stagger: Duration,
     deadline: Instant,
     ask: F,
 ) -> Result<Vec<IpAddr>, Why>
@@ -48,15 +53,21 @@ where
     let mut kinds = Vec::new();
     // The operators that said that the name does not exist.
     let mut said: Vec<&str> = Vec::new();
+    // The time from which a host may start beside one in flight.
+    let mut next = Instant::now();
     loop {
         queue.retain(|(i, _)| !said.contains(&operator(*i)));
         // The hosts of one operator take their turns: a race of two of them
         // is a race of one way.
-        while flight.len() < RACE && Instant::now() < deadline {
-            let other = queue.iter().position(|(i, _)| flight.iter().all(|f| operator(f.0) != operator(*i)));
-            let Some((i, at)) = other.and_then(|k| queue.remove(k)) else { break };
+        let other = |flight: &[(usize, String, _)], queue: &VecDeque<(usize, String)>| {
+            queue.iter().position(|(i, _)| flight.iter().all(|f| operator(f.0) != operator(*i)))
+        };
+        let now = Instant::now();
+        while flight.len() < RACE && now < deadline && (flight.is_empty() || now >= next) {
+            let Some((i, at)) = other(&flight, &queue).and_then(|k| queue.remove(k)) else { break };
             let asked = Box::pin(ask(i, at.clone()));
             flight.push((i, at, asked));
+            next = now + stagger;
         }
         if flight.is_empty() {
             if !queue.is_empty() {
@@ -65,7 +76,10 @@ where
             }
             break;
         }
-        for (i, at, answer) in landed(&mut flight, deadline).await {
+        let waits = flight.len() < RACE && other(&flight, &queue).is_some();
+        for (i, at, answer) in landed(&mut flight, deadline, waits.then_some(next)).await {
+            // A host that gave no addresses lets the next one start at once.
+            next = Instant::now();
             match answer {
                 Ok((ips, _)) => return Ok(ips),
                 Err(e) if e.missed.why.ends_with(NXDOMAIN) && rule == Nxdomain::End => {
@@ -94,10 +108,12 @@ where
 }
 
 /// Each host of `flight` that has its answer, in the order asked, taken out
-/// of `flight`: at least one, or at `deadline` each host left, timed out.
+/// of `flight`: at least one; none at `wake`, when it comes before
+/// `deadline`; or at `deadline` each host left, timed out.
 async fn landed<Fut>(
     flight: &mut Vec<(usize, String, Pin<Box<Fut>>)>,
     deadline: Instant,
+    wake: Option<Instant>,
 ) -> Vec<(usize, String, Result<(Vec<IpAddr>, Form), Fault>)>
 where
     Fut: Future<Output = Result<(Vec<IpAddr>, Form), Fault>>,
@@ -116,8 +132,10 @@ where
         }
         if ready.is_empty() { Poll::Pending } else { Poll::Ready(ready) }
     });
-    match tokio::time::timeout_at(deadline, ready).await {
+    let bound = wake.map_or(deadline, |wake| wake.min(deadline));
+    match tokio::time::timeout_at(bound, ready).await {
         Ok(ready) => ready,
+        Err(_) if bound < deadline => Vec::new(),
         Err(_) => flight
             .drain(..)
             .map(|(i, at, _)| {
@@ -237,7 +255,6 @@ pub(crate) fn fold(reasons: &[(String, String)]) -> Phrase {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
-    use std::time::Duration;
 
     use super::*;
 
@@ -374,7 +391,7 @@ mod tests {
         let servers = servers();
         let asked = Mutex::new(Vec::new());
         let rule = Nxdomain::NextOperator;
-        let found = over(&servers, by_address(&servers), rule, "new.example", deadline(), |i, at| {
+        let found = over(&servers, by_address(&servers), rule, "new.example", Duration::ZERO, deadline(), |i, at| {
             asked.lock().unwrap().push(at.clone());
             let operator = servers[i].operator.clone();
             async move {
@@ -391,7 +408,7 @@ mod tests {
         let asked = asked.into_inner().unwrap();
         assert_eq!(asked, ["1.1.1.1", "8.8.8.8"], "{asked:?}");
         // podssh's rule ends the lookup at the first NXDOMAIN.
-        let found = over(&servers, by_address(&servers), Nxdomain::End, "new.example", deadline(), |i, at| {
+        let found = over(&servers, by_address(&servers), Nxdomain::End, "new.example", Duration::ZERO, deadline(), |i, at| {
             let operator = servers[i].operator.clone();
             async move { if operator == "Cloudflare" { Err(nx(&at)) } else { Ok((ips(&["192.0.2.9"]), Form::Json)) } }
         })
@@ -400,14 +417,59 @@ mod tests {
         assert_eq!((why.kind, why.phrase.to_string()), (Kind::NoAddress, format!("1.1.1.1: {NXDOMAIN}")));
     }
 
+    /// The head start of the first operator (RFC 8305): its fast NXDOMAIN
+    /// sends the name to no other operator; a silent first lets the second
+    /// start after the stagger; a failure of the first starts it at once.
+    #[tokio::test]
+    async fn the_second_operator_starts_after_the_head_start_of_the_first() {
+        let (servers, stagger) = (servers(), Duration::from_millis(250));
+        let asked = Mutex::new(Vec::new());
+        let gone = over(&servers, by_address(&servers), Nxdomain::End, "gone.example", stagger, deadline(), |_, at| {
+            asked.lock().unwrap().push(at.clone());
+            async move { Err(nx(&at)) }
+        })
+        .await;
+        assert_eq!(gone.unwrap_err().kind, Kind::NoAddress);
+        assert_eq!(asked.into_inner().unwrap(), ["1.1.1.1"], "the second operator got the name");
+        // A failed host lets the next host of the order start at once.
+        let orders: [(&str, &[&str], bool); 2] =
+            [("silent", &["1.1.1.1", "8.8.8.8"], true), ("failed", &["1.1.1.1", "1.0.0.1", "8.8.8.8"], false)];
+        for (first, order, late) in orders {
+            let (start, asked) = (Instant::now(), Mutex::new(Vec::new()));
+            let rule = Nxdomain::End;
+            let found = over(&servers, by_address(&servers), rule, "x.example", stagger, deadline(), |i, at| {
+                asked.lock().unwrap().push((at.clone(), start.elapsed()));
+                let operator = servers[i].operator.clone();
+                async move {
+                    match (operator.as_str(), first) {
+                        ("Cloudflare", "silent") => std::future::pending().await,
+                        ("Cloudflare", _) => {
+                            Err(Fault::new(Kind::Unreachable, Missed::words(format!("{at}: refused"))))
+                        }
+                        _ => Ok((ips(&["192.0.2.9"]), Form::Json)),
+                    }
+                }
+            })
+            .await;
+            assert_eq!(found.unwrap(), ips(&["192.0.2.9"]), "{first}");
+            let asked = asked.into_inner().unwrap();
+            let at: Vec<&str> = asked.iter().map(|(at, _)| at.as_str()).collect();
+            assert_eq!(at, order, "{first}");
+            let google = asked.last().unwrap().1;
+            assert_eq!(google >= stagger, late, "{first}: the second operator started at {google:?}");
+        }
+    }
+
     #[tokio::test]
     async fn nxdomain_at_each_operator_is_an_error_that_names_them() {
         let servers = servers();
         let rule = Nxdomain::NextOperator;
         let err =
-            over(&servers, by_address(&servers), rule, "no.example", deadline(), |_, at| async move { Err(nx(&at)) })
-                .await
-                .unwrap_err();
+            over(&servers, by_address(&servers), rule, "no.example", Duration::ZERO, deadline(), |_, at| async move {
+                Err(nx(&at))
+            })
+            .await
+            .unwrap_err();
         assert_eq!(err.phrase.to_string(), "Cloudflare and Google say that no.example does not exist");
         assert_eq!(err.kind, Kind::NoAddress);
     }
@@ -416,13 +478,14 @@ mod tests {
     async fn a_server_that_fails_is_skipped() {
         let servers = servers();
         let rule = Nxdomain::NextOperator;
-        let found = over(&servers, by_address(&servers), rule, "x.example", deadline(), |_, at| async move {
-            if at == "1.1.1.1" {
-                return Err(Fault::new(Kind::Timeout, Missed::words(format!("{at}: timed out"))));
-            }
-            Ok((ips(&["2001:db8::1"]), Form::Json))
-        })
-        .await;
+        let found =
+            over(&servers, by_address(&servers), rule, "x.example", Duration::ZERO, deadline(), |_, at| async move {
+                if at == "1.1.1.1" {
+                    return Err(Fault::new(Kind::Timeout, Missed::words(format!("{at}: timed out"))));
+                }
+                Ok((ips(&["2001:db8::1"]), Form::Json))
+            })
+            .await;
         assert_eq!(found.unwrap(), ips(&["2001:db8::1"]));
     }
 }

@@ -59,7 +59,8 @@ impl Way<'_> {
     /// the dialer ([`crate::line::fit`]) and its kind.
     pub(crate) async fn lookup_in(&self, resolvers: &[Doh], host: &str, deadline: Instant) -> Result<Vec<IpAddr>, Why> {
         let order = doh::order(resolvers, self.settings.names, self.dial.names_inside());
-        lookup::over(resolvers, order, self.settings.nxdomain, host, deadline, |i, at| {
+        let (rule, stagger) = (self.settings.nxdomain, self.settings.stagger);
+        lookup::over(resolvers, order, rule, host, stagger, deadline, |i, at| {
             let resolver = &resolvers[i];
             async move {
                 let answer = ask::ask_kept(self, resolver, &at, host, deadline).await;

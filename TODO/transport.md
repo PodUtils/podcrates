@@ -9879,6 +9879,71 @@ plant `dns-quoted-address-in-the-name` caught.
 `cargo test -p pod-dns --all-features without_address`: 1 passed.
 
 
+# T-2999: `pod-dns`: the race of two operators asks the second operator after an NXDOMAIN of the first
+
+**Source:** ci run 48083187023 (job `test` 147536459393, commit `fb4ed0d`).
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-dns/tests/doh_coredns.rs::coredns_nxdomain_ends_the_lookup_at_the_first_answer`
+failed in CI: "the second was asked". `lookup::over` (T-3015, C1748) starts
+two hosts of two operators at once. The second operator gets a connection
+and the name also when the first answers NXDOMAIN at once. The rule of the
+test and of the plant `dns-nxdomain-ends-the-lookup`: an NXDOMAIN of the
+zone ends the lookup at the first answer, and the name goes to no other
+operator without need.
+
+## Premise
+
+- Read: `crates/pod-dns/src/lookup.rs` (`over`, `landed`), `way.rs`
+  (`lookup_in`), `settings.rs`, the tests of T-3015
+  (`crates/pod-dns/src/tests/step.rs`), C1746 to C1748.
+- `scripts/ci/coredns-tests.sh` fetches CoreDNS 1.15.0 by its SHA-256; the
+  test runs on this host with it.
+
+## Approach
+
+1. A head start of the first host, as happy eyeballs (RFC 8305):
+   `Settings::stagger`, default `STAGGER` (250 ms; C1777). A host starts
+   beside one in flight only after the head start, or at once when a host
+   fails. An answer in the head start ends the step with no connection to
+   the second operator. The bound `Settings::step` holds.
+2. Tests: a fast NXDOMAIN of the first gives the second no connection; a
+   silent first lets the second start after the head start; a failure of
+   the first starts the next at once. The test of six silent resolvers
+   keeps two connections inside its bound.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features
+sh scripts/ci/coredns-tests.sh
+```
+
+## Done
+
+2026-12-08, commit `30c93029a`. `lookup::over` starts a host beside one in
+flight only after the head start `Settings::stagger` (default `STAGGER`,
+250 ms; C1777), or at once when a host fails. A fast answer of the first
+operator ends the step with no connection to the second; the bound
+`Settings::step` holds. Tests:
+`crates/pod-dns/tests/doh_coredns.rs::coredns_nxdomain_ends_the_lookup_at_the_first_answer`
+(CoreDNS 1.15.0 by `scripts/ci/coredns-tests.sh`: passes; with no head
+start, "the second was asked");
+`crates/pod-dns/tests/doh_json.rs::a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection`
+(TLS stand-ins: a fast NXDOMAIN gives the second no connection; a silent
+first lets the second start after `STAGGER`);
+`crates/pod-dns/src/lookup.rs::the_second_operator_starts_after_the_head_start_of_the_first`
+(a failure of the first starts the next at once);
+`crates/pod-dns/src/tests/step.rs::a_step_of_silent_resolvers_ends_in_its_one_bound`
+(two connections inside the bound of 400 ms). The plant
+`dns-nxdomain-ends-the-lookup` is refreshed and caught.
+
 # T-3015: `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1)
 
 **Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 1; author COLLABORATOR).
@@ -9982,3 +10047,55 @@ acceptance of the ask); podssh sets `hosts: Some("/etc/hosts")`.
 cargo test -p pod-proxy --all-features screen
 cargo test -p pod-egress --all-features screen
 ```
+
+# T-3390: `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994)
+
+**Source:** PodUtils/podnet#994 (COORD-190 of podnet; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The release gate of podnet (`gate.yml` 48057186592, row `connect-no-name`)
+gave a line that names one part two times: `TCP to nowhere.invalid:
+opening the connection: could not resolve nowhere.invalid: ...; DNS over
+HTTPS: each of 8 resolvers failed: opening the connection: could not
+connect: Network unreachable`. `get::open` writes the reason of a resolver
+as `failure.chain()` of its dial. The dialer of `pod-proxy` gives a
+`Failure` with the lead "opening the connection" and the `DialError` as
+its cause; the resolve failure of the target has the same lead.
+
+## Premise
+
+- Read: the ask; `crates/pod-dns/src/get.rs` (`open`);
+  `crates/pod-proxy/src/error.rs` (`From<DialError> for Failure`);
+  `pod_core::failure::chain_of`.
+- Not read: podnet's `network::Worded` (T-820), which podnet removes after
+  the take.
+
+## Approach
+
+1. `get::dial_words`: when the direct cause of the failure of the dial is a
+   `DialError`, the reason is the words of that error, with no lead; else
+   the chain as before.
+2. A test of the line: each part of 12 bytes or more comes once (the rule of
+   the lab script of the errors of podnet).
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features --test doh_json the_line
+```
+
+## Done
+
+2026-12-08, commit `3ab841af2`. `get::dial_words` gives the words of the
+`DialError` of a failed dial of a resolver, with no lead; another failure
+keeps its chain. Test
+`crates/pod-dns/tests/doh_json.rs::the_line_of_a_failed_dial_of_each_resolver_says_each_part_once`
+(the line of the dial of the target says each part of 12 bytes or more
+once; with the old `failure.chain()` it said "opening the connection" two
+times). podnet can remove `network::Worded` after the take.
