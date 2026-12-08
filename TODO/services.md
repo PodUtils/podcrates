@@ -1052,6 +1052,13 @@ Each binary is a static ELF with no `PT_INTERP` (checked by podvm).
 cargo test -p pod-services --all-features
 ```
 
+## Done
+
+2026-12-08, the commit of this entry. The service `podos-emulators` pins the three archives of `podos-20261204-30d303b` (`arm64emu-user-amd64`, `arm64emu-user-arm64`, `r64m-arm64`) by SHA-256 and length; each sum equals its line in the `SHA256SUMS` of the release. Each archive was fetched: the member (`./bin/arm64chroot`, `./bin/r64m`), the SHA-256 and length of each binary are facts, and each binary has no `PT_INTERP` and no `DT_NEEDED`. The test: `crates/pod-services/tests/podos.rs::the_emulators_arm64emu_user_and_r64m_hold_their_pins`.
+
+
+
+
 # T-3230: `services.yml` 47983676783: `ajam-relay` moved to the version 2026-12-08-r8 and a new contract of 25434 bytes
 
 **Source:** the scheduled run 47983676783 of `services.yml` (2026-12-08): `MOVED ajam-relay http-json` (`measured-version`) and two `MOVED ajam-relay http-sha256` lines (`contract-sha256`, `contract-bytes`). The operator changed the relay contract on 2026-12-08 (GitHub #312, the ruling "Relays": tokens with a 5-minute skew, middlewares).
@@ -1087,9 +1094,3 @@ cargo run -q -p pod-services-watch -- --service ajam-relay
 ## Done
 
 2026-12-08, the commit of this entry. The three facts are current. `cargo test -p pod-services --all-features` passes. The local `pod-services-watch` run for `ajam-relay`: 8 hold, 0 moved. Test: `crates/pod-services/tests/` (the schema and the facts of each file), and the watch `ajam-relay http-sha256`.
-## Done
-
-2026-12-08, the commit of this entry. The service `podos-emulators` pins the three archives of `podos-20261204-30d303b` (`arm64emu-user-amd64`, `arm64emu-user-arm64`, `r64m-arm64`) by SHA-256 and length; each sum equals its line in the `SHA256SUMS` of the release. Each archive was fetched: the member (`./bin/arm64chroot`, `./bin/r64m`), the SHA-256 and length of each binary are facts, and each binary has no `PT_INTERP` and no `DT_NEEDED`. The test: `crates/pod-services/tests/podos.rs::the_emulators_arm64emu_user_and_r64m_hold_their_pins`.
-
-
-
