@@ -137,11 +137,20 @@ pub fn placed(list: &RelayList, kept: Option<&Rank>, egress: &str, now_ms: i64) 
 }
 
 /// The list of a run, read from the cache: [`placed`] with the rank kept
-/// when the rank is on, else the list as it is.
+/// when the rank is on, else the list as it is; then the preferred
+/// middlewares of the cached pool first (PodUtils/podssh#404,
+/// [`crate::pool::middleware::first`]). A list that the user named stays as
+/// it is.
 pub fn placed_now(ctx: &Context, list: &RelayList) -> Vec<Relay> {
-    if !enabled(&ctx.settings) || list.explicit {
+    if list.explicit {
         return list.hosts.clone();
     }
+    let order = if enabled(&ctx.settings) { ranked(ctx, list) } else { list.hosts.clone() };
+    crate::pool::middleware::first(order, &crate::pool::preferred(&ctx.cache, &list.primary().host))
+}
+
+/// [`placed`] with the rank kept, and the order by measured rate in shadow.
+fn ranked(ctx: &Context, list: &RelayList) -> Vec<Relay> {
     let egress = egress_for(ctx, &list.primary().host);
     let now = crate::pool::now_ms();
     let order = placed(list, rank::load(&ctx.cache).as_ref(), &egress, now);

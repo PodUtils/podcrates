@@ -6,6 +6,17 @@ party = "ajam.dev, the owner of PodUtils"
 own = true
 about = "The DERP relay over WebSocket that podssh's Tailscale road uses with no setup"
 
+# A middleware of the owner goes before the Worker: each middleware is the
+# default route, and the Worker the fallback (PodUtils/podssh#404). The
+# middleware gets no live watch: its answer is not stable.
+[[endpoint]]
+name = "mw-lax-1"
+role = "middleware"
+scheme = "https"
+host = "mw-lax-1.ts.relay.ajam.dev"
+port = 443
+source = { ruling = "the operator's ruling of 2026-12-08, as PodUtils/podssh#404 ask 4 gives it (podssh_ts::config::MIDDLEWARES)", read = 2026-12-08 }
+
 [[endpoint]]
 name = "default"
 scheme = "https"

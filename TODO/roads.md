@@ -3879,6 +3879,13 @@ cargo test -p pod-services --all-features
 python3 -I scripts/check-relay-facts.py
 ```
 
+## Correction
+
+2026-12-08, PodUtils/podssh#404 ask 4 (COORD-168): the new
+`ajam-iroh-relay.toml` and the middleware `mw-lax-1` of
+`ajam-ts-relay.toml` are T-3207. The model, the generator and the check of
+drift stay here.
+
 # T-3103: `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312)
 
 **Source:** GitHub #312 (the ruling "Relays", scope item 5 and "Discovery and failover"; author MEMBER).
@@ -4408,6 +4415,15 @@ cargo test -p pod-iroh --all-features relays
 
 T-3103 is done.
 
+## Correction
+
+2026-12-08, PodUtils/podssh#404 (COORD-168): the client half of item 1
+(a `preferred` middleware before the default host) is T-3205, with no wait
+for T-3103: the Worker already sends `kind`, `state` and `probe_ms`. The
+token of each iroh relay is T-3206; the facts of the operator's iroh
+relays and of the middleware of the DERP relay are T-3207. Item 2 (the
+default relay list of `pod-iroh`) and item 3 stay here.
+
 # T-3114: The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312)
 
 **Source:** GitHub #312 (the ruling "Relays": "Siblings ... never hand-roll a relay implementation, a token format, a relay list, a relay document or a relay test"; author MEMBER).
@@ -4549,3 +4565,150 @@ python3 -I scripts/check-wire-vectors.py
 ## Start condition
 
 The operator answers question 3 of the reply to GitHub #312.
+
+# T-3205: `pod-relay`: a `preferred` middleware of `/relays.json` goes before the default host at the dial (PodUtils/podssh#404 ask 2)
+
+**Source:** PodUtils/podssh#404 ask 2 (COORD-168, to podcrates; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`/relays.json`'s `pool` of the ssh relay carries `{"host", "kind":
+"middleware"|"cloudflare", "state": "preferred"|"slow", "probe_ms"}` in
+order. `parse_pool` reads `host` alone and `select_relays` puts the
+default host first. Ask: read `kind`, `state`, `probe_ms`; keep the
+preferred middlewares in `CachedPool` (`#[serde(default)]`); place them
+before the default host at the dial (`rank_list::placed_now`, so that
+`failures::order` still demotes one that failed), leaving
+`RelayList::primary()` the default host as the key of the pool's cache and
+of the token cache." podssh's T-1135 waits for a tag with it.
+
+## Premise
+
+- Read: `crates/pod-relay/src/pool.rs` (`parse_pool`, `CachedPool`,
+  `alternates`, `same_deployment`), `rank_list.rs` (`placed_now`),
+  `relay.rs` (`select_relays`, `MAX_ALTERNATES`), `token.rs`
+  (`token_key`) and `open.rs` (the order of a race).
+- `same_deployment("tcp.ssh.relay.ajam.dev", "mw-lax-1.ssh.relay.ajam.dev")`
+  is true: a middleware gets the deployment's token.
+- Not read: the live `/relays.json` with middlewares (the Worker of the
+  ssh relay lists none as `preferred` while `mw-lax-1` is down).
+
+## Approach
+
+1. `pool::middleware`: `entries` reads `kind`, `state` and `probe_ms` of
+   each `pool` entry; a value of a wrong type reads as none.
+   `preferred(body, primary)` gives the preferred middlewares of the
+   deployment, in order.
+2. `CachedPool.preferred` (`#[serde(default)]`), written by `refresh`;
+   `pool::preferred(cache, primary)` reads it; `pool::alternates` puts them
+   first, so that `MAX_ALTERNATES` keeps them.
+3. `rank_list::placed_now` puts them first after the rank
+   (`middleware::first`), also with the rank off; a list that the user
+   named stays as it is. `failures::order` runs after it.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib pool::middleware
+```
+
+# T-3206: `pod-iroh`: a token for each relay URL, sent as `Authorization: Bearer` (PodUtils/podssh#404 ask 3)
+
+**Source:** PodUtils/podssh#404 ask 3 (COORD-168, to podcrates; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"The operator's iroh relays (`https://mw-lax-1.iroh.relay.ajam.dev`,
+`https://iroh.relay.ajam.dev`) take a client with a live `iroh` token
+(`POST https://HOST/v1/mint` answers `{token, expires, scope: "iroh"}`).
+Ask: `Options` gets a token for each relay URL, set as
+`RelayConfig::auth_token` in `relay_mode` (iroh-relay's
+`ClientBuilder::auth_token` sends `Authorization: Bearer`). podssh mints
+the tokens and lists the operator's relays before n0's
+(`iroh_way::relays`). Mind `pkarr::n0_relays`/`server_for`: with mixed
+relays nothing goes to n0's pkarr, which is a choice for the owner."
+
+## Premise
+
+- Read: `crates/pod-iroh/src/endpoint.rs` (`Options`, `relay_mode`).
+- Read: `vendor/iroh-relay` 1.6.0: `RelayConfig::auth_token` and
+  `RelayConfig::with_auth_token` (`src/relay_map.rs`); `ClientBuilder`
+  sends `Authorization: Bearer TOKEN` at the upgrade (`src/client.rs`).
+  iroh 1.6.0 gives the token of each `RelayConfig` to the relay's client
+  (`socket/transports/relay/actor.rs`).
+- Not read: `pkarr::n0_relays` and `server_for` against a list with the
+  operator's relays first.
+
+## Approach
+
+1. `Options::tokens: Vec<(RelayUrl, String)>`; `relay_mode` sets each
+   relay's token by its URL. A relay with no token gets none. `Debug`
+   shows the count, not a token.
+2. The consumer mints each token and renews it; the crate does not mint.
+
+Question for the owner: with the operator's relays first and n0's after
+them, `pkarr::n0_relays` and `server_for` find no relay of n0 as the home
+relay, so no record goes to n0's pkarr. Keep it so (the operator's
+relays carry no pkarr), or publish to n0's pkarr whatever the home relay
+is? Recommendation: publish to n0's pkarr whatever the home relay is,
+because a peer that dials by its key alone reads n0's pkarr.
+
+## Prove
+
+```sh
+cargo test -p pod-iroh --all-features --lib endpoint::token_tests
+```
+
+# T-3207: `pod-services`: the service `ajam-iroh-relay` and the middleware `mw-lax-1` of `ajam-ts-relay` (PodUtils/podssh#404 ask 4)
+
+**Source:** PodUtils/podssh#404 ask 4 (COORD-168, to podcrates; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"A service `ajam-iroh-relay` (the two relays above, role `relay`), and
+the middleware `mw-lax-1.ts.relay.ajam.dev:443` in `ajam-ts-relay` before
+`default` (podssh holds it in `podssh_ts::config::MIDDLEWARES` until then,
+T-1134)." The two relays: `https://mw-lax-1.iroh.relay.ajam.dev` and
+`https://iroh.relay.ajam.dev`.
+
+## Premise
+
+- Read: `crates/pod-services/services/ajam-ts-relay.toml`,
+  `n0-iroh-relay.toml`, `ajam-relay.toml`, the README table, and
+  `docs/maintenance.md`, "A red run of `services.yml`".
+- Measured on 2026-12-08 through the proxy of the session:
+  `curl -sS -m 10 https://iroh.relay.ajam.dev/health` answers 200 with
+  `"service": "iroh-relay"` and lists `mw-lax-1` as `down`;
+  `mw-lax-1.iroh.relay.ajam.dev` and `mw-lax-1.ts.relay.ajam.dev` give no
+  answer in 10 s.
+
+## Approach
+
+1. `ajam-iroh-relay.toml`: kind `iroh-relay`, own, the endpoints
+   `mw-lax-1` and `worker` (role `relay`, in order). The watches read the
+   Worker alone (`http-status` of `/health`, `tls-name`): a middleware
+   gives no stable answer.
+2. `ajam-ts-relay.toml`: the endpoint `mw-lax-1` (role `middleware`)
+   before `default`; no live watch.
+3. The README table; a test of the order.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features --test own_relays
+```

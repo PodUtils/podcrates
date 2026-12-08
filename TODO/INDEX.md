@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1420 entries: 247 open, 36 partial, 8 blocked, 1129 done.**
+**1423 entries: 250 open, 36 partial, 8 blocked, 1129 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 19 | 13 | 0 | 311 | 343 |
+| P1 | 22 | 13 | 0 | 311 | 346 |
 | P2 | 113 | 11 | 5 | 597 | 726 |
 | P3 | 115 | 12 | 3 | 219 | 349 |
-| **All** | 247 | 36 | 8 | 1129 | 1420 |
+| **All** | 250 | 36 | 8 | 1129 | 1423 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1467,3 +1467,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3151](upkeep.md) | P3 | M | M5 | chore | open | Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32) |
 | [T-3170](roads.md) | P2 | S | M4 | release | open | The names `pod-relay-core` and `pod-trial` on crates.io before the release |
 | [T-3171](roads.md) | P2 | S | M4 | feature | open | `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors |
+| [T-3205](roads.md) | P1 | S | M2 | feature | open | `pod-relay`: a `preferred` middleware of `/relays.json` goes before the default host at the dial (PodUtils/podssh#404 ask 2) |
+| [T-3206](roads.md) | P1 | S | M2 | feature | open | `pod-iroh`: a token for each relay URL, sent as `Authorization: Bearer` (PodUtils/podssh#404 ask 3) |
+| [T-3207](roads.md) | P1 | S | M4 | feature | open | `pod-services`: the service `ajam-iroh-relay` and the middleware `mw-lax-1` of `ajam-ts-relay` (PodUtils/podssh#404 ask 4) |

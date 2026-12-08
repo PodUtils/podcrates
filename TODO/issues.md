@@ -332,4 +332,5 @@ podcrates does not read the row.
 | PodUtils/podvm#764 | COORD-312: a directory of `PATH` that refuses the search | open | T-3069 |
 | PodUtils/podvm#767 | COORD-313: the emulators arm64emu-user and r64m in `pod-services` | open | T-3070 |
 | PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | open | T-3071 |
+| PodUtils/podssh#404 | COORD-168: ask 2, a `preferred` middleware before the default host (`pod-relay`); ask 3, a token for each iroh relay URL (`pod-iroh`); ask 4, `ajam-iroh-relay` and the middleware of `ajam-ts-relay` (`pod-services`) | open | T-3205, T-3206, T-3207 |
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |

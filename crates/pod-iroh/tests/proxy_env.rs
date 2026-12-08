@@ -42,6 +42,7 @@ fn from_environment(relay: &iroh::RelayUrl, environment: ProxyChoice) -> Options
         relay_tls: Some(CaTlsConfig::insecure_skip_verify()),
         qad_port: None,
         quic: None,
+        tokens: Vec::new(),
     }
 }
 

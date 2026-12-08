@@ -1,0 +1,14 @@
+{
+  "service": "tcp-ssh-relay",
+  "pool": [
+    { "host": "mw-lax-1.ssh.relay.ajam.dev", "kind": "middleware", "state": "preferred", "probe_ms": 42 },
+    { "host": "mw-fra-1.ssh.relay.ajam.dev", "kind": "middleware", "state": "preferred", "probe_ms": 180.6 },
+    { "host": "mw-other.attacker.example", "kind": "middleware", "state": "preferred", "probe_ms": 1 },
+    { "host": "tcp.ssh.relay.ajam.dev", "kind": "cloudflare" },
+    { "host": "tcp-us-east-1.ssh.relay.ajam.dev", "kind": "cloudflare" },
+    { "host": "tcp-eu-west-3.ssh.relay.ajam.dev" },
+    { "host": "mw-sin-1.ssh.relay.ajam.dev", "kind": "middleware", "state": "slow", "probe_ms": 910 },
+    { "host": "mw-new-1.ssh.relay.ajam.dev", "kind": "middleware", "state": "warming", "probe_ms": "fast" }
+  ],
+  "limits": { "max_frame_bytes": 262144 }
+}

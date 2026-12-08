@@ -58,6 +58,7 @@ pub fn options(relay: &RelayUrl, proxy: SocketAddr, accepts: bool) -> Options {
         relay_tls: Some(CaTlsConfig::insecure_skip_verify()),
         qad_port: None,
         quic: None,
+        tokens: Vec::new(),
     }
 }
 

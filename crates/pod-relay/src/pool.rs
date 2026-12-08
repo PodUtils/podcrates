@@ -10,6 +10,7 @@
 
 pub mod kept;
 pub mod members;
+pub mod middleware;
 pub mod signed;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -45,6 +46,10 @@ struct CachedPool {
     /// an older podssh.
     #[serde(default)]
     limits: Limits,
+    /// The middlewares in the state `preferred`, in order
+    /// ([`middleware::preferred`]); none in a cache of an older client.
+    #[serde(default)]
+    preferred: Vec<String>,
 }
 
 /// The relay's `limits`, as its `/relays.json` gives them (podssh T-342): each
@@ -102,13 +107,13 @@ pub fn file_name(primary: &str) -> String {
     format!("relay-pool-{}.json", pod_core::files::exact_name(primary))
 }
 
-/// The alternates for `primary`, best first: the cached pool, else (for the
-/// default relay only) [`seed`].
+/// The alternates for `primary`, best first: the cached pool with its
+/// preferred middlewares first, else (for the default relay only) [`seed`].
 pub fn alternates(cache: &Cache, primary: &str) -> Vec<String> {
     let cached: Vec<String> = cache
         .load_file(&file_name(primary))
         .and_then(|text| serde_json::from_str::<CachedPool>(&text).ok())
-        .map(|c| c.hosts)
+        .map(|c| middleware::names_first(c.hosts, &c.preferred))
         .unwrap_or_default();
     let hosts: Vec<String> = if !cached.is_empty() {
         cached
@@ -118,6 +123,16 @@ pub fn alternates(cache: &Cache, primary: &str) -> Vec<String> {
         Vec::new()
     };
     hosts.into_iter().filter(|h| same_deployment(primary, h)).collect()
+}
+
+/// The preferred middlewares cached with `primary`'s pool, in order; none
+/// when nothing is cached.
+pub fn preferred(cache: &Cache, primary: &str) -> Vec<String> {
+    cache
+        .load_file(&file_name(primary))
+        .and_then(|text| serde_json::from_str::<CachedPool>(&text).ok())
+        .map(|c| c.preferred.into_iter().filter(|h| same_deployment(primary, h)).collect())
+        .unwrap_or_default()
 }
 
 /// The pool cached for `primary`: when it was fetched, and how many hosts
@@ -211,7 +226,8 @@ pub async fn refresh(
     // (podssh T-173): kept, a run takes it with no read of its own.
     crate::forward_layer::kept::keep(&ctx.cache, relay, &crate::forward_layer::offer::of(&body, relay), now_ms());
     let (hosts, limits) = (parse_pool(&body, primary)?, parse_limits(&body));
-    let body = serde_json::to_vec(&CachedPool { fetched_ms: now_ms(), hosts: hosts.clone(), limits })
+    let preferred = middleware::preferred(&body, primary);
+    let body = serde_json::to_vec(&CachedPool { fetched_ms: now_ms(), hosts: hosts.clone(), limits, preferred })
         .map_err(|e| e.to_string())?;
     ctx.cache.store_file(&file_name(primary), &body)?;
     Ok(hosts.len())
@@ -336,7 +352,7 @@ mod tests {
         let kept = Cache::in_dirs(vec![dir.clone()]);
         let keep = |primary: &str, hosts: &[&str]| {
             let hosts = hosts.iter().map(|h| h.to_string()).collect();
-            let body = serde_json::to_vec(&CachedPool { fetched_ms: now_ms(), hosts, limits: Limits::default() });
+            let body = serde_json::to_vec(&CachedPool { fetched_ms: now_ms(), hosts, limits: Limits::default(), preferred: vec![] });
             kept.store_file(&file_name(primary), &body.unwrap()).unwrap();
         };
         keep(default_relay_host(), &["tcp-x.ssh.relay.ajam.dev"]);
@@ -385,14 +401,14 @@ mod tests {
         assert!(forms.has(crate::http_road::Form::One) && forms.has(crate::http_road::Form::Split));
         let older = br#"{"limits":{"http":{"forms":["split","serial"]}}}"#;
         assert!(!parse_limits(older).http_forms.unwrap().has(crate::http_road::Form::One));
-        let kept = serde_json::to_string(&CachedPool { fetched_ms: 1, hosts: vec![], limits: parse_limits(http) });
+        let kept = serde_json::to_string(&CachedPool { fetched_ms: 1, hosts: vec![], limits: parse_limits(http), preferred: vec![] });
         assert_eq!(serde_json::from_str::<CachedPool>(&kept.unwrap()).unwrap().limits.http_forms, Some(forms));
         let odd = br#"{"limits":{"idle_timeout_ms":0,"max_session_bytes":"64 MiB","max_frame_bytes":-1}}"#;
         assert_eq!(parse_limits(odd), Limits::default(), "0, a string and a negative are left out");
         assert_eq!(parse_limits(b"not json"), Limits::default());
         let old: CachedPool = serde_json::from_str(r#"{"fetched_ms":1,"hosts":["a"]}"#).unwrap();
         assert_eq!(old.limits, Limits::default());
-        let kept = serde_json::to_string(&CachedPool { fetched_ms: 1, hosts: vec![], limits }).unwrap();
+        let kept = serde_json::to_string(&CachedPool { fetched_ms: 1, hosts: vec![], limits, preferred: vec![] }).unwrap();
         assert_eq!(serde_json::from_str::<CachedPool>(&kept).unwrap().limits, limits);
     }
 

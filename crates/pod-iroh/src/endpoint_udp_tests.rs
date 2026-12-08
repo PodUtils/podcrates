@@ -33,6 +33,7 @@ fn options(relay: &RelayUrl, qad_port: u16, udp: Udp) -> Options {
         relay_tls: Some(CaTlsConfig::insecure_skip_verify()),
         qad_port: Some(qad_port),
         quic: None,
+        tokens: Vec::new(),
     }
 }
 
