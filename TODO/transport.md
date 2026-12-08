@@ -9873,3 +9873,33 @@ quotes. Test `lookup::tests::without_address_takes_a_quoted_name_as_a_whole`;
 plant `dns-quoted-address-in-the-name` caught.
 `cargo test -p pod-dns --all-features without_address`: 1 passed.
 
+# T-3051: `pod-proxy`: a screen for one dial, so that each guest flow of podnet has its own policy and a server of a road is not screened (PodUtils/podnet#908)
+
+**Source:** PodUtils/podnet#908 (COORD-179 of podnet, from #816 ask 2 and podnet@T-747; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`Dialer::with_screen` (T-2042) sets one screen for each dialer. podnet has one process dialer. In the task of a guest flow of `podnet route`, the same dialer also dials the servers of a network (the relay, TURN, the hosts of a road). The policy of a guest differs for each guest. A screen on the process dialer refuses a server of a network on a private net, and it cannot hold the policy of each guest. The ask: a screen for one dial (for example `Dialer::tcp_screened(host, port, timeout, &dyn Screen)`), or a task-scoped screen that applies only to the target of that dial and never to a server that a layered dial reaches first. Then podnet removes its guard of podnet@T-654, which resolves and checks the addresses itself.
+
+## Premise
+
+- Read: the ask; `crates/pod-proxy/src/dial.rs` (`with_screen`, `leg`, `open`: the screen is a field of the `Dialer`, and `Leg::screen` carries it to the race and to `socks5://`); `crates/pod-proxy/src/screen.rs`.
+- Not read: how a road of `pod-egress` dials its servers through the dialer of the caller; the guard of podnet.
+
+## Approach
+
+1. `Dialer::stream_screened(host, port, timeout, &dyn Screen)` and `tcp_screened`: the screen of the call replaces the screen of the dialer for that dial alone (the same checks as `with_screen`).
+2. A layered dial: a road of `pod-egress` that reaches its own server first takes no screen for that server, and gives the screen of the call to the dial of the target where the road resolves the target. Write which roads can apply it (a road whose far end resolves the name cannot).
+3. Tests: one dialer, two calls with two screens; a denied target, and a server of a road on a private address that the screen of the call does not refuse.
+
+## Prove
+
+```sh
+cargo test -p pod-proxy --all-features screen
+cargo test -p pod-egress --all-features screen
+```

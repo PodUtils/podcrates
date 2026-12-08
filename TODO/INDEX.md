@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1350 entries: 192 open, 34 partial, 9 blocked, 1115 done.**
+**1373 entries: 215 open, 34 partial, 9 blocked, 1115 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 12 | 0 | 305 | 326 |
-| P2 | 84 | 10 | 6 | 593 | 693 |
-| P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 192 | 34 | 9 | 1115 | 1350 |
+| P2 | 93 | 10 | 6 | 593 | 702 |
+| P3 | 113 | 12 | 3 | 215 | 343 |
+| **All** | 215 | 34 | 9 | 1115 | 1373 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1397,3 +1397,26 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2981](upkeep.md) | P2 | S | M5 | chore | done | Hosted session setup and build limits |
 | [T-2982](upkeep.md) | P2 | M | M5 | defect | open | Run the full hosted check on the podos agent-box with podvm |
 | [T-2983](upkeep.md) | P2 | S | M5 | defect | open | Diagnose the long-poll plant miss on Actions |
+| [T-3050](relay.md) | P3 | S | M2 | feature | open | `pod-relay`: `Settings::session_budget_from` takes bytes only and gives no reason for a bad value, so podnet keeps its own parser of KiB, MiB and GiB (PodUtils/podnet#907) |
+| [T-3051](transport.md) | P2 | M | M1 | feature | open | `pod-proxy`: a screen for one dial, so that each guest flow of podnet has its own policy and a server of a road is not screened (PodUtils/podnet#908) |
+| [T-3052](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a refused key on quic keeps the Debug text of rustls as its source, and the line of a `CarrierError` keeps "(os error N)" (PodUtils/podnet#909) |
+| [T-3053](relay.md) | P3 | S | M2 | feature | open | `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1) |
+| [T-3054](relay.md) | P3 | S | M2 | defect | open | `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2) |
+| [T-3055](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3) |
+| [T-3056](relay.md) | P3 | M | M2 | feature | open | `pod-link`: `available` of the TCP and UDP carriers makes no socket, so it is true on a host that refuses each socket (PodUtils/podnet#950, ask 4) |
+| [T-3057](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: `pair::read_file` says "is not readable" for a file whose content does not parse (PodUtils/podnet#951, ask 1) |
+| [T-3058](relay.md) | P3 | S | M2 | chore | open | `pod-relay`: the field `minted_at` of a cache entry, `Cached` and `Peek` holds the host that minted the token, not a time (PodUtils/podnet#951, ask 2) |
+| [T-3059](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: `config::parse_token` gives the text of the parser for a bad tunnel token, not the part that is wrong (PodUtils/podnet#952) |
+| [T-3060](relay.md) | P3 | S | M2 | feature | open | `pod-offline`: `Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies (PodUtils/podnet#953, ask 1) |
+| [T-3061](relay.md) | P3 | S | M2 | defect | open | `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2) |
+| [T-3062](podvm.md) | P2 | S | M6 | defect | open | `pod-oci`: `Manifest::stored_bytes` counts a layer blob once for each entry of `layers`, so a manifest that names one blob twice gives too many bytes (PodUtils/podvm#744) |
+| [T-3063](services.md) | P2 | M | M5 | feature | open | `pod-services`: a consumer that calls `get` links each of the 98 services, so podvm carries 569 344 bytes of services that it does not read (PodUtils/podvm#745) |
+| [T-3064](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: the waiter forwards a terminal SIGINT, SIGQUIT or SIGTSTP to the payload, not to the foreground group of its terminal, so a payload with `-t` and no `-i` misses Ctrl-C (PodUtils/podvm#746, ask 1) |
+| [T-3065](fleet.md) | P3 | M | M8 | feature | open | `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2) |
+| [T-3066](podvm.md) | P3 | S | M6 | feature | open | `pod-guest`: no public parse of the QEMU version, so podvm parses `--version` itself (PodUtils/podvm#748, ask 2) |
+| [T-3067](services.md) | P2 | M | M5 | feature | open | `pod-services`: the firmware of the static QEMU is pinned as one archive, so `pod_release::tool` cannot take it by member (PodUtils/podvm#748, ask 3) |
+| [T-3068](podvm.md) | P2 | M | M6 | defect | open | `pod-hostprobe`: the census makes its device nodes under the shared `/tmp` and ignores a failed unlink, so a host where the unlink fails fills `/tmp` (PodUtils/podvm#762) |
+| [T-3069](podvm.md) | P2 | S | M6 | defect | open | `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764) |
+| [T-3070](services.md) | P2 | S | M5 | feature | open | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
+| [T-3071](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |
+| [T-3072](foundation.md) | P3 | S | M5 | docs | open | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |

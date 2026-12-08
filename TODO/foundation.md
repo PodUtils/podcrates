@@ -5547,3 +5547,31 @@ of `check_named` in `pod-relay` `pair.rs`, and the test
 `cargo test -p pod-core -p pod-dns -p pod-relay --all-features`: 844 passed, 0 failed.
 `cargo check --workspace --all-targets --all-features`: passed.
 
+# T-3072: `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6)
+
+**Source:** PodUtils/podos#6 (COORD-005 of podos, the note of 2026-12-05; author COLLABORATOR).
+**Category:** docs
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podos took the client of COORD-161 (#287) at `5def3ef` in its `9d404cd`. "The header comment of `scripts/test-machine.sh` cites `docs/session-protocol.md, item 7`, a file that podos does not have. podos keeps the bytes of podcrates `5def3ef`; podcrates can correct the comment in its next copy of the client."
+
+## Premise
+
+- Read: the ask; the header of `scripts/test-machine.sh`; T-1940 (the SHA-256 of both files, which the body of COORD-161 names for each consumer).
+
+## Approach
+
+1. The header cites the protocol by its place in podcrates: "PodUtils/podcrates docs/session-protocol.md, item 7".
+2. The new SHA-256 of `scripts/test-machine.sh` goes into the next COORD issue on the test machines (with the commit), so that each consumer takes the copy at its next update. The self-test and shellcheck stay green.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh --self-test
+sha256sum scripts/test-machine.sh
+```

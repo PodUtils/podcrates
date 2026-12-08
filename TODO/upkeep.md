@@ -8818,6 +8818,7 @@ The next `ci` run on `main`: the jobs `test` and `fuzz-test` pass in their limit
 # T-2370: `upstream.yml` is red: the sources of `pod-core`, `pod-gotmpl`, `pod-guest` and `pod-services` changed in podssh and podvm
 
 **Source:** the scheduled run 47274674266 of `upstream.yml` at `8d47a4ce` (2026-12-04), job `sources`, step "Each source against its default branch".
+The port of `a99eacb` answers PodUtils/podvm#743 (COORD-296 of podvm: the qcow2 writer of a disk of parts).
 **Category:** chore
 **Milestone:** M5
 **Priority:** P1
