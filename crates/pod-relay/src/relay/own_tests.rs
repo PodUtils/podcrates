@@ -78,6 +78,27 @@ fn the_variable_comes_before_the_field() {
     }
 }
 
+/// The budget takes a unit, as podnet's flag does (PodUtils/podnet#907),
+/// and a refusal is one line that names the flag of the consumer.
+#[test]
+fn the_session_budget_takes_units_and_names_the_flag_of_a_refusal() {
+    for (text, want) in
+        [("1MiB", MIB), ("64m", 64 * MIB), (" 2g ", 2048 * MIB), ("1024KiB", MIB), ("4194304b", 4 * MIB)]
+    {
+        assert_eq!(Settings::session_budget_check("--relay-budget", text), Ok(want), "{text:?}");
+        assert_eq!(Settings::session_budget_from(text), Some(want), "{text:?}");
+    }
+    let low = Settings::session_budget_check("--relay-budget", "512k").unwrap_err();
+    assert!(low.starts_with("--relay-budget takes a size in bytes"), "{low}");
+    assert!(low.ends_with("not \"512k\": a session needs at least 1 MiB"), "{low}");
+    let bad = Settings::session_budget_check("PODNET_RELAY_SESSION_BUDGET", "ten MiB").unwrap_err();
+    assert!(bad.starts_with("PODNET_RELAY_SESSION_BUDGET takes"), "{bad}");
+    assert!(bad.ends_with("not \"ten MiB\""), "{bad}");
+    let high = Settings::session_budget_check("--relay-budget", "99999999t").unwrap_err();
+    assert!(high.contains("is too large"), "{high}");
+    assert!(!bad.contains('\n') && !low.contains('\n'));
+}
+
 /// Each budget stays under its cap, and a larger cap never gets a smaller
 /// budget, at the user's own relay as at another.
 #[test]

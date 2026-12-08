@@ -315,8 +315,10 @@ impl CarrierError {
 impl fmt::Display for CarrierError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "the {} carrier: {}", self.carrier, self.text)?;
+        // The source stays typed for a walk of the chain; the line drops
+        // the " (os error N)" of Rust.
         if let Some(e) = &self.source {
-            write!(f, ": {e}")?;
+            write!(f, ": {}", pod_core::text::plain(&e.to_string()))?;
         }
         Ok(())
     }
@@ -388,5 +390,19 @@ mod tests {
         let e =
             CarrierError::bind("tcp", "0.0.0.0:1".parse().unwrap(), io::Error::from(io::ErrorKind::PermissionDenied));
         assert_eq!(e.class().exit_code(), 69);
+    }
+
+    /// The line of an error of the system has its words, not the
+    /// " (os error N)" of Rust (PodUtils/podnet#909, ask 2); the source keeps
+    /// the errno.
+    #[test]
+    fn the_line_of_a_carrier_error_says_no_os_error() {
+        let e = CarrierError::io("tcp", "connect 127.0.0.1:9", io::Error::from_raw_os_error(111));
+        let line = e.to_string();
+        assert!(line.starts_with("the tcp carrier: connect 127.0.0.1:9: "), "{line}");
+        assert!(!line.contains("os error"), "{line}");
+        let source = std::error::Error::source(&e).expect("the error of the system");
+        let errno = source.downcast_ref::<io::Error>().and_then(io::Error::raw_os_error);
+        assert_eq!(errno, Some(111));
     }
 }

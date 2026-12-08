@@ -20959,3 +20959,185 @@ cargo test -p pod-hostprobe --all-features report
 ## Start condition
 
 T-3007 is done.
+
+# T-3062: `pod-oci`: `Manifest::stored_bytes` counts a layer blob once for each entry of `layers`, so a manifest that names one blob twice gives too many bytes (PodUtils/podvm#744)
+
+**Source:** PodUtils/podvm#744 (COORD-297 of podvm, podvm@T-2100, OR-B41-09; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`pod_oci::Manifest::stored_bytes` adds the size of the config and the size of each entry of `layers`. A manifest can name one layer blob more than once (two empty layers of a `RUN` that changed nothing). The store keeps such a blob once, but `stored_bytes` counts it once for each entry. podvm's `images` then shows a `.Size` larger than the bytes on disk; docker counts each blob once. The ask: count the config and each distinct digest of `layers` once, with a test of a manifest that names one layer twice.
+
+## Premise
+
+- Read: the ask; `crates/pod-oci/src/spec.rs` (`stored_bytes` is `config.size` plus the sum of `layers`).
+- Not read: the other callers in the workspace (the check of free space before a pull also over-counts, which is safe).
+
+## Approach
+
+1. `stored_bytes` adds the size of each distinct digest of the config and the layers once.
+2. Test: a manifest with one layer twice gives the sum with that layer once.
+
+## Prove
+
+```sh
+cargo test -p pod-oci --all-features --test manifest
+```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3062` (branch `w-triage2`). `Manifest::stored_bytes` adds the size of each distinct digest of the config and the layers once. Test: `crates/pod-oci/tests/manifest.rs::stored_bytes_counts_each_blob_once_by_its_digest` (a manifest that names one layer two times; the code before the fix gives 1164, not 1132). `cargo test -p pod-oci --all-features --test manifest`: 1 passed. `cargo test -p pod-oci --all-features`: 129 passed, 0 failed; clippy with `-D warnings` is clean. The hand-off line (draft): to podvm (PodUtils/podvm#744): "podcrates vTAG: `pod_oci::Manifest::stored_bytes` counts each blob once by its digest."
+
+# T-3064: `pod-enter`: the waiter forwards a terminal SIGINT, SIGQUIT or SIGTSTP to the payload, not to the foreground group of its terminal, so a payload with `-t` and no `-i` misses Ctrl-C (PodUtils/podvm#746, ask 1)
+
+**Source:** PodUtils/podvm#746 (COORD-299 of podvm, ask 1, podvm@T-2205; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+"With `-t` and no `-i`, podvm cannot give `Fds::ctty`: the waiter of pod-enter forwards a SIGINT or SIGQUIT that podvm gets to the payload's process, not to the foreground process group of the payload's terminal. A payload that leads its own session then misses Ctrl-C of the caller (docker sends it to the foreground group). Please make the waiter (or the init) give a SIGINT, SIGQUIT or SIGTSTP from a terminal (`si_code` above 0, or a flag of the plan) to the foreground group of the payload's terminal (`tcgetpgrp` of `Fds::ctty`) when `Fds::ctty` is set, or give a hook for it. podvm then sets `Fds::ctty` also for `-t` with no `-i`."
+
+## Premise
+
+- Read: the ask; `crates/pod-enter/src/ctty.rs` (the payload calls `setsid` and `TIOCSCTTY`); `crates/pod-enter/src/child.rs` (`wait_forwarding`; the rule `sys::proxied_forwards`: SIGINT and SIGQUIT only from a process).
+- Not read: the relay of a PID namespace, which also forwards.
+
+## Approach
+
+1. With `Fds::ctty` set, the waiter sends a forwarded SIGINT, SIGQUIT or SIGTSTP to the group `tcgetpgrp(ctty)` (`kill(-pgrp, sig)`), and to the payload when the group is not known. The relay of a PID namespace does the same.
+2. SIGTSTP is added to the forwarded set only with `Fds::ctty`.
+3. Tests: a payload under a pty that starts a foreground child group gets SIGINT in that group; a plant that sends to the payload alone.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features ctty
+```
+
+# T-3066: `pod-guest`: no public parse of the QEMU version, so podvm parses `--version` itself (PodUtils/podvm#748, ask 2)
+
+**Source:** PodUtils/podvm#748 (COORD-301 of podvm, ask 2; author COLLABORATOR). Ask 1 is T-2349.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"podvm checks that QEMU is 7.1 or later before it gives the arm64 CPU line (`-cpu max,pauth-impdef=on`). It parses `qemu-system-* --version` itself. `pod-hostprobe` reads the same output. Please give a public `fn qemu_version(text: &str) -> Option<(u32, u32, u32)>` (or a `Version` type) in the crate that probes QEMU, so that podvm and pod-guest share one parse."
+
+## Premise
+
+- Read: the ask; `crates/pod-guest/src/warm.rs` (`qemu_version(emulator)` runs `--version` and gives its first line as text, with no number); `crates/pod-hostprobe/src/probes/machine.rs` (`m_qemu_version` shows the line).
+
+## Approach
+
+1. `pod_guest::warm::QemuVersion { major, minor, micro }` with `parse(text) -> Option<QemuVersion>` (the first `QEMU emulator version X.Y.Z` line; a missing micro is 0) and `Ord`.
+2. Tests: the line of Debian, of the static build, a two-part version, and text with no version.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features --lib warm
+```
+
+# T-3068: `pod-hostprobe`: the census makes its device nodes under the shared `/tmp` and ignores a failed unlink, so a host where the unlink fails fills `/tmp` (PodUtils/podvm#762)
+
+**Source:** PodUtils/podvm#762 (COORD-310 of podvm, asks 1 to 3, podvm@T-2250, QA-B43-02 of PodUtils/podvm#761; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The outside pass of podvm found 34 character devices `/tmp/nodprobe-HEX16` (1:3, mode 0600) on a test host after one session as uid 1000. The census makes `mknod_at("/tmp/nodprobe", DEV_1_3)` and `mknod_at("/tmp/wprobe", 0)` under the shared `/tmp`, and `unscratch` ignores the result of the unlink. On that host the kernel let uid 1000 make the node and then refused the unlink (EBUSY or EPERM), also for root. Each probe then made one more node, and nothing names the fault. Asks: 1. a scratch directory as a setting of the probe (podvm gives a private directory of its store); 2. `unscratch` reports a failed unlink in the result of the probe; 3. when a node of an earlier probe of the same caller stays, the census does not make a new one (it takes the stale node as the answer, or names it). podvm then removes its PodUtils/podvm:crates/podvm-probe/src/scratch.rs.
+
+## Premise
+
+- Read: the ask; `crates/pod-hostprobe/src/probes/census.rs` (the two `mknod_at` calls); `crates/pod-hostprobe/src/probes/scratch.rs` (`unscratch` drops the result of `sys::unlink`); `crates/pod-hostprobe/src/select.rs` (the name of the probe `mknod(chr 1:3 /tmp/nodprobe)` is a key of the selection).
+- Not measured: the host of the finding.
+
+## Approach
+
+1. A setting of the probe: the scratch directory (default `/tmp`). The name of the probe keeps its key for `select.rs`, or both change together.
+2. `unscratch` returns the errno of a failed unlink; the outcome of the probe names the path that stays.
+3. Before `mknod`, the census looks for a node of its own euid with the prefix in the scratch directory: a node that stays is the answer (with its name in the reason), and no new node is made.
+4. Tests: a scratch directory of the test; an unlink that fails (a directory with no write right after the mknod, or a fake) is named; a second census makes no second node.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features census
+```
+
+# T-3069: `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764)
+
+**Source:** PodUtils/podvm#764 (COORD-312 of podvm, podvm@T-2255, QA-B43-12; author COLLABORATOR). podvm@T-2255 is blocked on this entry.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The probe of the emulator (`probes/machine.rs`, `Emu::output`) reads an `EACCES` of the spawn as an emulator that cannot run. To reproduce, as uid 1000: make a directory DIR of mode 0700 that root owns, and run `PATH=DIR podvm doctor` on a host with no `qemu-system-x86_64` on `PATH`. The row says `fail qemu-system-x86_64 --version: qemu-system-x86_64 --version=EACCES`. There is no emulator: `execvp` gives `EACCES` when one directory of `PATH` refused the search and no directory held the program. The ask: the probe searches `PATH` itself before the spawn. 1. No file of the name in a directory that the search reaches: an absent emulator; the line names each directory that refused the search. 2. A found file whose spawn gives `EACCES`: a denial, as now. 3. A test pins both rows.
+
+## Premise
+
+- Read: the ask; `crates/pod-hostprobe/src/probes/machine.rs` (`m_qemu_version` and `Emu::output`).
+- Not read: whether `pod-hostprobe` has a search of `PATH` already (search with `python3 -I scripts/codegraph.py similar search PATH program`).
+
+## Approach
+
+1. A search of `PATH` (one shared helper): each directory, the file of the name, and each directory that refused the search (`EACCES` of `stat`).
+2. No file: the outcome is a skip "no NAME on PATH", plus "; DIR of PATH refused the search" for each refused directory. A file: the spawn of its path, and its `EACCES` is a denial.
+3. Tests: a `PATH` of a directory of mode 0 (as a user that is not root) and no emulator gives an absent emulator; a file of mode 0644 on `PATH` gives a denial.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features --test emulator
+```
+
+# T-3071: `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768)
+
+**Source:** PodUtils/podvm#768 (COORD-314 of podvm, podvm@T-2126; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_enter::binfmt::arch::Arch` has one emulator name for each row (`qemu`). podvm keeps a stopgap table (`Emulator::serves`, `Emulator::registers`): `r64m` serves amd64 guests on aarch64 hosts and registers as an interpreter whose file name must be `r64m-binfmt` (flags `PF` or `POF`), because r64m reads its `argv[0]` to enter its binfmt mode. `arm64emu-user` (`arm64chroot`) serves arm64 guests on x86_64 hosts (also arm32 and i686 guests); it runs the root itself (`ROOT PROGRAM ARGS`, `-b`, `-E`, `-w`, `--fake-id`), so a run never registers it. The ask: a list of emulators for each row, with `name`, `program`, `hosts` and `kind` (`Binfmt { argv0_name }` or `OwnRoot`). podvm then keeps only its selection (`choose`).
+
+## Premise
+
+- Read: the ask; `crates/pod-enter/src/binfmt/arch.rs` (`Arch` with `qemu: &'static str`).
+- Not read: the table of podvm; the arguments of `arm64chroot`.
+
+## Approach
+
+1. `Emulator { name, program, hosts: &'static [&'static str], kind: EmuKind }` with `EmuKind::Binfmt { argv0_name: Option<&'static str> }` and `EmuKind::OwnRoot`; `Arch::emulators: &'static [Emulator]`, qemu-user first, then r64m (on the amd64 row, hosts `aarch64`, `Binfmt { argv0_name: Some("r64m-binfmt") }`) and arm64emu-user (on the arm64, arm and 386 rows, hosts `x86_64`, `OwnRoot`).
+2. The register path takes the `argv0_name` (the name of the file of the interpreter).
+3. Tests: the rows of the table; a registration line of r64m.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features binfmt
+```

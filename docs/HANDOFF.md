@@ -72,6 +72,10 @@ one line here, by consumer.
 - podvm (T-2987): `pod-services` `podos-kernels` is `podos-20261205-1ba8863`. `unkernel.wasm`, `distros.json`, the TCG, PVM and UML kernels and their manifests changed; the images, `abi` 5 and the kernel versions stay. The QEMU services stay at `podos-20261204-30d303b`.
 - podssh (T-2987): `syncthing-relay` has 56 relays; 53SMKMZ, EB4PHUB, WMYMARB and UNZFMB6 left the set.
 - podssh (T-2057, T-2988): the `free-max-*` facts of `hostc` have the new values of `limits.ts` (for example `duration-ms` 43200000, `streams` 128). `free-max-bytes` is gone: `Service::int("free-max-bytes")` gives `None`. `create-rate-limit` and `create-rate-period-seconds` do not change.
+- podvm (PodUtils/podvm#744, T-3062): `pod_oci::Manifest::stored_bytes` counts each blob once by its digest.
+- podnet (PodUtils/podnet#907, T-3050): `pod_relay::settings::Settings::session_budget_check(flag, text)` takes KiB, MiB and GiB and gives one refusal line that names your flag; `session_budget_from` takes the same units. Remove your own parser.
+- podnet, podssh (PodUtils/podnet#909, T-3052): `pod-link`: a quic `KeyRefused` has a plain source with no Debug text of rustls, and the line of each `CarrierError` of each carrier drops " (os error N)" (the source keeps the errno). podnet: remove the stopgaps of `words::Stepped` and `plain` for these lines.
+- Each consumer of `pod-link` (T-2989, T-2990; no action): a udp or quic dial works on macOS again; `pod-hold` `spawn::start` refuses a program of another ABI of the family of the build with class `Unsupported`.
 
 ## Test machines
 

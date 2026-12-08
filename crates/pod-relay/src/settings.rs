@@ -112,11 +112,29 @@ impl Settings {
         given(&self.token) || given(&self.lease)
     }
 
-    /// The session budget of `text`: a whole number of bytes, at least
+    /// The session budget of `text`: a size in bytes, with an optional unit
+    /// (`k`, `m`, `g` or `t`, powers of 1024, as `64MiB` or `1g`), at least
     /// [`MIN_SESSION_BUDGET`]. Any other text gives `None`, and the budget
     /// of the relay stays.
     pub fn session_budget_from(text: &str) -> Option<u64> {
-        text.trim().parse::<u64>().ok().filter(|n| *n >= MIN_SESSION_BUDGET)
+        Settings::session_budget_check("the session budget", text).ok()
+    }
+
+    /// [`Settings::session_budget_from`] with the one line of a refusal,
+    /// which names `flag` (the flag or the variable of the consumer), for
+    /// example `--relay-budget takes a size in bytes, with k, m, g or t
+    /// from 1048576 to 18446744073709551615, not "abc"`. The caller adds
+    /// its own lead.
+    pub fn session_budget_check(flag: &'static str, text: &str) -> Result<u64, String> {
+        let rule = pod_core::number::Rule::new(
+            flag,
+            pod_core::number::SIZE,
+            pod_core::number::Kind::Bytes,
+            MIN_SESSION_BUDGET,
+            u64::MAX,
+        )
+        .needs("a session");
+        pod_core::number::check(&rule, text.trim())
     }
 }
 

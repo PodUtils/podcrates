@@ -12161,3 +12161,32 @@ Meltdown state, and `nokaslr`.
 ```sh
 cargo test -p pod-hostprobe --all-features
 ```
+# T-3065: `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2)
+
+**Source:** PodUtils/podvm#746 (COORD-299 of podvm, ask 2; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+"`fetch` hashes each member at each call (`check_dir`, step 1). For `bin/node` of static-pkgs `node-26.14.0` that is 124 MB at each `podvm run` of the unkernel tier: about 0.1 to 0.3 s on a warm run of 0.8 s (an estimate). podvm now checks the pinned length and the mode first and calls `fetch` only when they differ. Proposal: `Tool::cached(store, arch) -> Option<Installed>` (or a field of `Limits`) that takes a member by its pinned length and mode 0755, with `Installed::verify` kept for the full check. The member pin then needs a length (`Member::bytes`, from the `NAME-bin-bytes` fact of pod-services)."
+
+## Premise
+
+- Read: the ask; `crates/pod-release/src/tool.rs` (`Member` has `path` and `sha256`; `check_dir` hashes each member; `Installed::verify`).
+- Not read: which services have a `NAME-bin-bytes` fact; whether a directory of the store is written only after its check (the premise of a check by length and mode).
+
+## Approach
+
+1. `Member::bytes: Option<u64>`. `Tool::cached(store, arch) -> Option<Installed>`: each member is a regular file of its pinned length and mode 0755, in a directory that `fetch` writes only after a full check, and the store is not writable by another user. Else `None`, and the caller calls `fetch`.
+2. The facts of pod-services give the length where they have it.
+3. Tests: a fetched tool is cached; a member of another length, of another mode, or a missing member gives `None`.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features tool
+```

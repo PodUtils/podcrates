@@ -3587,3 +3587,32 @@ cargo test -p pod-cloudflare --all-features events
   discovery, the WARP session, each leg and its edge address); podnet can
   drop its own text that shows the start plan and the last event for
   these steps. No call changes.
+
+# T-3059: `pod-cloudflare`: `config::parse_token` gives the text of the parser for a bad tunnel token, not the part that is wrong (PodUtils/podnet#952)
+
+**Source:** PodUtils/podnet#952 (COORD-183 of podnet, podnet@T-777, PodUtils/podnet#932; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`config::parse_token`: a bad tunnel token gives the text of the parser (base64, JSON). Give a typed error that names the part of the token that is wrong (not base64, not JSON, a missing field `a`, `t` or `s`)." podnet now names the source of the token and the step, and keeps the text of the parser as the cause.
+
+## Premise
+
+- Read: the ask; `crates/pod-cloudflare/src/config.rs` (`parse_token`: "token is not valid base64" by `context`, the JSON error of serde as "the token payload", then `decode_b64` of `s` with no context, and "token tunnel id is not a UUID").
+- Not read: the error types of the crate past `config.rs`.
+
+## Approach
+
+1. `TokenError` (enum): `NotBase64`, `NotJson`, `MissingField(&'static str)` (`a`, `t` or `s`), `SecretNotBase64`, `TunnelIdNotUuid`. `parse_token` gives it as the source of its `Failure` (the class `Config`), with one line for each.
+2. Tests: one bad token for each variant.
+
+## Prove
+
+```sh
+cargo test -p pod-cloudflare --all-features parse_token
+```

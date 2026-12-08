@@ -377,7 +377,7 @@ default names are neutral).
 | `PODSSH_RELAY_RANK_PACE` | `rank_pace` |
 | `PODSSH_H2`, `PODSSH_QUIC`, `PODSSH_CLEARTEXT` | `h2`, `quic`, `cleartext` |
 | `PODSSH_CACHE_DIR` | `Context::cache` (`Cache::new(places, chosen)`) |
-| `PODSSH_SESSION_BUDGET` (podnet: `PODNET_RELAY_SESSION_BUDGET`, `--relay-budget`) | `session_budget`, parsed by `Settings::session_budget_from(text)`: a whole number of bytes, 1 MiB at least. `relay::byte_budget(ctx, None)`, `RelayBudget::meter_for` and the edge leg of `pod-cloudflare` read it; it lowers the budget and never raises it. A text that `byte_budget(ctx, env)` takes as `env` comes before the field |
+| `PODSSH_SESSION_BUDGET` (podnet: `PODNET_RELAY_SESSION_BUDGET`, `--relay-budget`) | `session_budget`, parsed by `Settings::session_budget_from(text)`: a size in bytes with an optional unit (`k`, `m`, `g`, `t`, powers of 1024: `64MiB`), 1 MiB at least; `Settings::session_budget_check(flag, text)` gives the one line of a refusal, which names the flag. `relay::byte_budget(ctx, None)`, `RelayBudget::meter_for` and the edge leg of `pod-cloudflare` read it; it lowers the budget and never raises it. A text that `byte_budget(ctx, env)` takes as `env` comes before the field |
 | `PODSSH_RELAY`, `PODSSH_RELAY_FAILOVER` | the caller's own: `select_relays(flag, env, pool)` and `failover::Mode::from_setting(value, &names.failover)` take their text |
 | `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` | the caller's dialer in `Context::way`, and `Context::proxy_of` |
 | `PODSSH_RELAY_ADDR` | the pins of the caller's resolver |

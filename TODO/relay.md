@@ -16140,3 +16140,306 @@ fix in place: `filter::tests::call` has a clippy allow for the cast that
 is the same type on a 32-bit target (clippy of i686 failed). Tests:
 `crates/pod-hold/src/spawn/native.rs::a_program_of_another_abi_of_this_family_is_refused`,
 `crates/pod-hold/src/spawn/tests.rs::spawn_answers_each_stopped_call_of_the_child_before_its_execve`.
+
+# T-3050: `pod-relay`: `Settings::session_budget_from` takes bytes only and gives no reason for a bad value, so podnet keeps its own parser of KiB, MiB and GiB (PodUtils/podnet#907)
+
+**Source:** PodUtils/podnet#907 (COORD-178 of podnet, the take of `v0.89.0`, the item of #821; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podnet sets `Settings::session_budget` from `--relay-budget` and `PODNET_RELAY_SESSION_BUDGET`. "`Settings::session_budget_from` takes bytes only and gives no error for a bad value, and podnet takes KiB, MiB and GiB with a one-line error (exit 64). A `session_budget_from` with units and an error would let podnet drop its parser."
+
+## Premise
+
+- Read: the ask; `crates/pod-relay/src/settings.rs` (`session_budget_from`: a whole number of bytes, at least `MIN_SESSION_BUDGET`, else `None`); `crates/pod-core/src/number.rs` (`Kind::Bytes` takes `k`, `m`, `g`, `t` with an optional `i` and `b`, and `line` gives one refusal line).
+- Not read: the parser of podnet.
+
+## Approach
+
+1. `Settings::session_budget_check(flag, text) -> Result<u64, String>`: the value by `pod_core::number` (`Kind::Bytes`, from `MIN_SESSION_BUDGET` to `u64::MAX`), or the one line of the refusal, which names the flag.
+2. `session_budget_from` is the same parse with no line: it takes the units too.
+3. Tests: units, a refused text, a value under 1 MiB, and the line that names the flag.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features session_budget
+```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3050` (branch `w-triage2`). `Settings::session_budget_check(flag, text) -> Result<u64, String>` in `crates/pod-relay/src/settings.rs` parses the budget by `pod_core::number` (`Kind::Bytes`: an optional unit `k`, `m`, `g` or `t`, powers of 1024, as `64MiB`; from 1 MiB), and a refusal is the one line of `pod_core::number::line`, which names the flag ("--relay-budget takes a size in bytes, with k, m, g or t from 1048576 to 18446744073709551615, not "512k": a session needs at least 1 MiB"). `session_budget_from` is the same parse with no line, so the variable of `byte_budget` takes the units too. The README row names both. Test: `the_session_budget_takes_units_and_names_the_flag_of_a_refusal` (`crates/pod-relay/src/relay/own_tests.rs`; it does not build on the code before the change). `cargo test -p pod-relay --all-features session_budget`: 2 passed. `cargo test -p pod-relay --all-features`: 589 passed, 0 failed; clippy with `-D warnings` is clean. The hand-off line (draft): to podnet (PodUtils/podnet#907): "podcrates vTAG: `pod_relay::settings::Settings::session_budget_check(flag, text)` takes KiB, MiB and GiB (`k`, `m`, `g`, `t`, with an optional `i` and `b`) and gives one refusal line that names your flag; `session_budget_from` takes the same units. Drop your own parser."
+
+# T-3052: `pod-link`: a refused key on quic keeps the Debug text of rustls as its source, and the line of a `CarrierError` keeps "(os error N)" (PodUtils/podnet#909)
+
+**Source:** PodUtils/podnet#909 (COORD-180 of podnet, asks 1 and 2, podnet@T-754; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+On `quic`, a `KeyRefused` at the listener keeps the `CONNECTION_CLOSE` reason of the dialer as its source: "aborted by peer: the cryptographic handshake failed: error 46: invalid peer certificate: Other(OtherError(Unpinned(PublicKey(SHA256:...))))". The line names the key a second time and shows Rust type names. Ask 1: a `KeyRefused` with no source, or with a plain reason. Ask 2: the `Display` of `CarrierError` keeps " (os error N)"; give the plain cause of the io error. podnet stopgaps: `words::Stepped` names no source for `KeyRefused`, and podnet removes " (os error N)" with `pod_core::text::plain`.
+
+## Premise
+
+- Read: the ask; `crates/pod-link/src/quic/io.rs` (`connection_error`: a close with the refused code becomes `KeyRefused` with the `ConnectionError` in an `io::Error` as its source); `crates/pod-link/src/carrier.rs` (`Display` writes the source with its own `Display`); `crates/pod-core/src/text.rs` (`plain`).
+- Not measured: the line of podnet.
+
+## Approach
+
+1. The `KeyRefused` of a close keeps a plain source: an `io::Error` of the kind `PermissionDenied` with the words "the peer closed the connection with the code of a refused key", not the `ConnectionError`.
+2. `Display` of `CarrierError` writes the source through `pod_core::text::plain`. The source stays the typed error for a walk of the chain.
+3. Tests: the line of a quic `KeyRefused` names the key one time and has no `Other(`; the line of a refused connect has no "os error".
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --lib carrier
+cargo test -p pod-link --all-features --test quic refuses_a_listener_of_another_key
+```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3052` (branch `w-triage2`). Ask 1: the `KeyRefused` of a quic close (`connection_error` in `crates/pod-link/src/quic/io.rs`) has the source "the peer closed the connection with a certificate alert" (an `io::Error` of the kind `PermissionDenied`), not the `ConnectionError` with the Debug text of rustls. Ask 2: `Display` of `CarrierError` writes its source through `pod_core::text::plain`, so no line says "(os error N)"; the source keeps the errno for a walk of the chain. Tests: `carrier::tests::the_line_of_a_carrier_error_says_no_os_error` and `the_dialer_refuses_a_listener_of_another_key_and_names_it` (`crates/pod-link/tests/quic.rs`: the line of the listener names its key one time and has no `Other(` and no `PublicKey(`). `cargo test -p pod-link --all-features --lib carrier` and `--test quic refuses_a_listener_of_another_key`: 1 passed each. `cargo test -p pod-link --all-features`: 363 passed, 0 failed; clippy with `-D warnings` is clean. Not run: the two tests on the code before the fix (the old line comes from the text of the ask). The hand-off line (draft): to podnet (PodUtils/podnet#909): "podcrates vTAG: `pod-link`: a quic `KeyRefused` has a plain source with no Debug text of rustls, and the line of each `CarrierError` drops ' (os error N)' (the source keeps the errno). Drop the stopgaps of `words::Stepped` and `plain` for these lines."
+
+# T-3053: `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1)
+
+**Source:** PodUtils/podnet#950 (COORD-181 of podnet, ask 1, podnet@T-760, PodUtils/podnet#915; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`FrameError::Preface`: keep the first bytes that came from the far end, so that a consumer can say what answered (another protocol, a `--resume` listener, a sealed service). podnet now names `--resume` from the kind alone."
+
+## Premise
+
+- Read: the ask; `crates/pod-link/src/frame.rs` (`FrameError::Preface` is a unit variant; the `Decoder` compares the first bytes with `PREFACE`).
+- Not read: each match of `FrameError::Preface` in the other crates.
+
+## Approach
+
+1. `FrameError::Preface(Vec<u8>)`: the first bytes that came, at most the length of `PREFACE`. `Display` shows them as escaped ASCII (`b"HTTP/1.1"`), with no control byte.
+2. Change each match in the workspace.
+3. Tests: a decoder fed `HTTP/1.1 400` gives the bytes; a short input gives the bytes that came.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --lib frame
+```
+
+# T-3054: `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2)
+
+**Source:** PodUtils/podnet#950 (COORD-181 of podnet, ask 2, podnet@T-790, PodUtils/podnet#945; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`Dns::connect`: the target of the dial and its lines name `ZONE:53`, not the server that gets the queries (`--dns-server`). A timeout then names a host that was not queried. Name the server in the target or in the lines." podnet stopgap: `link_dns::named` rewrites the timeout line.
+
+## Premise
+
+- Read: the ask.
+- Not read: the target and the lines of the dns carrier in `crates/pod-link/src/dns/`.
+
+## Approach
+
+1. The lines of a dial of the dns carrier name the zone and the server: "the dns carrier: ZONE through SERVER:53". The `Target` keeps the zone as its name.
+2. Tests: a timeout against a server that does not answer names that server.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --features dns dns
+```
+
+# T-3055: `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3)
+
+**Source:** PodUtils/podnet#950 (COORD-181 of podnet, ask 3, optional, podnet@T-792, PodUtils/podnet#947; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"A connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused key. Give it its own kind (for example `Unavailable`, 'this host refuses the socket'). podnet now tells the two apart by a search of the chain."
+
+## Premise
+
+- Read: the ask; `crates/pod-link/src/carrier.rs` (`CarrierError::io` maps `PermissionDenied` to `Refused`; `CarrierError::bind` already maps a refused bind to `Unavailable`).
+- Not read: each carrier that calls `CarrierError::io` for a connect.
+
+## Approach
+
+1. `CarrierError::connect(carrier, target, e)`: as `bind`, a `PermissionDenied` of the host is `Unavailable` (69), with the words "this host refuses the socket". Each carrier calls it for the connect of its socket.
+2. A refused peer (a pin, a user) stays `Refused`.
+3. Tests: a connect error of `PermissionDenied` is `Unavailable`; the class is 69.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --lib carrier
+```
+
+# T-3056: `pod-link`: `available` of the TCP and UDP carriers makes no socket, so it is true on a host that refuses each socket (PodUtils/podnet#950, ask 4)
+
+**Source:** PodUtils/podnet#950 (COORD-181 of podnet, ask 4, optional, podnet@T-791, PodUtils/podnet#946, T-1973; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+"The probe of the TCP and UDP carriers makes no socket (T-1973), so `available` is true on a host that refuses each socket. podnet probes the host itself (a bind of port 0, a connect to a closed local port, a UDP bind). An optional `available_with_probe` in the crate would let podnet drop its probe."
+
+## Premise
+
+- Read: the ask; T-1973 (the probe makes no socket by design).
+- Not read: the probe of podnet (PodUtils/podnet:src/carriers/host.rs).
+
+## Approach
+
+1. `pod_link::probe_host()`: a bind of TCP port 0 on the loopback, a connect to a closed local port, and a UDP bind; each step gives its errno. `available_with_probe(carrier)` is `available` and the steps of that carrier.
+2. Search with `python3 -I scripts/codegraph.py similar probe socket bind` first: `pod-hostprobe` can hold the steps.
+3. Tests: the probe on this host passes; a step that the test makes fail (a seccomp filter in a child, or a fake) gives `Unavailable` with its errno.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features probe
+```
+
+# T-3057: `pod-relay`: `pair::read_file` says "is not readable" for a file whose content does not parse (PodUtils/podnet#951, ask 1)
+
+**Source:** PodUtils/podnet#951 (COORD-182 of podnet, ask 1, podnet@T-772, PodUtils/podnet#927; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`pair::read_file`: a file whose content does not parse gives 'is not readable', and the advice of a mode. Say 'does not parse as a pair' for bad content, and keep the advice of a mode for a mode fault. podnet now writes its own line."
+
+## Premise
+
+- Read: the ask; `crates/pod-relay/src/pair.rs` (`parse_stored` gives "is not readable" for each text that is not the JSON of a pair, and "is the operator's part of a pair" for that case; the store's `load_from` uses the same words).
+- Not read: where the advice of a mode comes from (podnet or `pod_core::files`).
+
+## Approach
+
+1. `parse_stored` gives "does not parse as a pair" for content that is not the JSON of a pair. A fault of the mode or the owner stays the line of `cache::read_private`.
+2. Tests: a file of mode 0600 with bad JSON gives "does not parse as a pair" and no word of a mode; a file of mode 0644 keeps the mode line.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features pair_file
+```
+
+# T-3058: `pod-relay`: the field `minted_at` of a cache entry, `Cached` and `Peek` holds the host that minted the token, not a time (PodUtils/podnet#951, ask 2)
+
+**Source:** PodUtils/podnet#951 (COORD-182 of podnet, ask 2, podnet@T-773, PodUtils/podnet#928; author COLLABORATOR).
+**Category:** chore
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"The field `minted_at` of the cache entry, `Cached` and `Peek` holds the host of the deployment that minted the token, not a time. Rename it `minted_by`. podnet now gives the key `minted_by` in `podnet status`."
+
+## Premise
+
+- Read: the ask; `minted_at` is in `crates/pod-relay/src/cache.rs`, `crates/pod-relay/src/token.rs`, `crates/pod-relay/src/token_tests.rs` and `crates/pod-relay/tests/cache.rs` (40 uses).
+- Not read: whether the JSON of the cache file has the key `minted_at`, and the readers of podssh.
+
+## Approach
+
+1. Rename the field to `minted_by` in each type. The cache file reads the old key too (`#[serde(alias = "minted_at")]`) and writes the new key, so a cache of an earlier binary stays valid.
+2. Tests: an entry with the old key reads; a written entry has `minted_by`.
+3. The hand-off names the rename (podssh and podnet read the field).
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features cache
+```
+
+# T-3060: `pod-offline`: `Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies (PodUtils/podnet#953, ask 1)
+
+**Source:** PodUtils/podnet#953 (COORD-184 of podnet, ask 1, podnet@T-782, PodUtils/podnet#937; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies. Give a way to tell the two apart (for example the count of the entries that do not verify), so that `spool take` does not run `Spool::check` again."
+
+## Premise
+
+- Read: the ask; `crates/pod-offline/src/spool.rs` (`entries` drops each file that does not verify; `receive` is the first entry; `check` reads each file again).
+
+## Approach
+
+1. `Spool::scan() -> Scan { entries: Vec<Entry>, faults: Vec<Fault> }`: one read of each file. `entries` and `check` use it. `Spool::receive_counted() -> (Option<Entry>, usize)` gives the count of the faults.
+2. Tests: an empty spool gives `(None, 0)`; a spool with one bad entry gives `(None, 1)`.
+
+## Prove
+
+```sh
+cargo test -p pod-offline --all-features spool
+```
+
+# T-3061: `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2)
+
+**Source:** PodUtils/podnet#953 (COORD-184 of podnet, ask 2, podnet@T-783, PodUtils/podnet#938; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"The `Error::Log` text of `Record::decode`, 'a bad actor', does not give the form of a line. Give the form `ACTOR STAMP KEY CLOCK VALUE` in the error." podnet now adds the form, the file and the line number.
+
+## Premise
+
+- Read: the ask; `crates/pod-offline/src/replication.rs` (`Record::decode` gives "a bad actor", "a bad stamp", "a bad key", "a bad clock", "the value is not hex").
+
+## Approach
+
+1. Each `Error::Log` of `Record::decode` ends with "; a line is ACTOR STAMP KEY CLOCK VALUE" and names the field by its position.
+2. Tests: a line with a bad actor and a line with four fields give the form.
+
+## Prove
+
+```sh
+cargo test -p pod-offline --all-features --lib replication
+```

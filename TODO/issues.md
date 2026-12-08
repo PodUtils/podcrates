@@ -303,3 +303,30 @@ kinds and the rules.
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
 
 Messages of other repositories to podcrates are not rows of this table; each maps to entries here. PodUtils/static-pkgs#30 (COORD-009: `erofs-utils-1.9.4.2` answers #288) maps to T-1391. PodUtils/static-pkgs#32 (COORD-011: the pins of zig, cargo-zigbuild and cargo-deny, to all) maps to T-3150 and T-3151. PodUtils/podos#26 (COORD-012: the signer of podos and the schema of the sets, answers #308) maps to T-3000, T-3001 and T-3002.
+
+## The asks of the sibling repositories
+
+Each ask of an issue of another repository of PodUtils, with its entries.
+The session of that repository closes its issue; the sync does not touch
+it. The first cell names the issue in full, so the map of the numbers of
+podcrates does not read the row.
+
+| Issue | Ask | State | Entries |
+| --- | --- | --- | --- |
+| PodUtils/podnet#907 | COORD-178: the take of `v0.89.0`; `Settings::session_budget_from` with units and an error | open | T-3050 |
+| PodUtils/podnet#908 | COORD-179: a screen of `pod-proxy` for one dial | open | T-3051 |
+| PodUtils/podnet#909 | COORD-180: asks 1 and 2: a quic `KeyRefused` with no Debug text; no "(os error N)" in a `CarrierError` | open | T-3052 |
+| PodUtils/podnet#950 | COORD-181: ask 1, the bytes of a bad preface; ask 2, the DNS server in the target; ask 3, a kind for EACCES; ask 4, `available_with_probe` | open | T-3053, T-3054, T-3055, T-3056 |
+| PodUtils/podnet#951 | COORD-182: ask 1, a pair file that does not parse; ask 2, `minted_at` to `minted_by` | open | T-3057, T-3058 |
+| PodUtils/podnet#952 | COORD-183: a typed error for a bad tunnel token | open | T-3059 |
+| PodUtils/podnet#953 | COORD-184: ask 1, an empty spool against a spool with no valid entry; ask 2, the form of a record line | open | T-3060, T-3061 |
+| PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
+| PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | open | T-3062 |
+| PodUtils/podvm#745 | COORD-298: link only the services that a consumer reads | open | T-3063 |
+| PodUtils/podvm#746 | COORD-299: ask 1, a terminal signal to the foreground group; ask 2, a cached check of `pod_release::tool` | open | T-3064, T-3065 |
+| PodUtils/podvm#748 | COORD-301: ask 1, the TCG lines of a Windows plan; ask 2, a public QEMU version parse; ask 3, a SHA-256 for each firmware member | open | T-2349, T-3066, T-3067 |
+| PodUtils/podvm#762 | COORD-310: asks 1 to 3: the scratch directory of the census, a failed unlink, a stale node | open | T-3068 |
+| PodUtils/podvm#764 | COORD-312: a directory of `PATH` that refuses the search | open | T-3069 |
+| PodUtils/podvm#767 | COORD-313: the emulators arm64emu-user and r64m in `pod-services` | open | T-3070 |
+| PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | open | T-3071 |
+| PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |
