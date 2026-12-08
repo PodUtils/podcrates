@@ -14,6 +14,9 @@ fn is_sha256(hex: &str) -> bool {
 /// The release of podos that holds the hypervisors and the kernels.
 const PODOS: &str = "podos-20261204-30d303b";
 
+/// The release of podos that holds the kernels and the images.
+const KERNELS: &str = "podos-20261205-1ba8863";
+
 /// The static QEMU of podvm's store (PodUtils/podvm#389, PodUtils/podvm#618,
 /// PodUtils/podvm#720, PodUtils/podos#8): QEMU 11.1.3 of a release of
 /// PodUtils/podos, which migrates an NVMe device (the warm save of the plan
@@ -214,9 +217,9 @@ fn the_static_node_is_26_14_0_for_each_host() {
 #[test]
 fn the_kernels_of_podos_are_of_one_release() {
     let k = service("podos-kernels");
-    let release = PODOS;
+    let release = KERNELS;
     assert_eq!(k.text("release"), Some(release));
-    assert_eq!(k.text("commit"), Some("30d303b7eaf84dac8164c7b1f0c62965ae2fccd8"));
+    assert_eq!(k.text("commit"), Some("1ba88630e615f4457f312420e313d907a2c28544"));
     let kernels = ["tcg-arm64-Image", "tcg-riscv64-Image", "tcg-loongarch64-vmlinux", "tcg-ppc64le-vmlinux"];
     let kernels = [&kernels[..], &["tcg-s390x-bzImage", "pvm-guest-bzImage", "uml-linux", "uml-smp-linux"]].concat();
     let kernels = [&kernels[..], &["uml-smp-bbr3-linux"]].concat();
@@ -238,17 +241,17 @@ fn the_kernels_of_podos_are_of_one_release() {
     // podvm's local table of the unkernel bundle (PodUtils/podvm#742).
     assert_eq!(
         k.text("unkernel-wasm-sha256"),
-        Some("fd5d8756e24d4cefb052221e18088bb0837e98b0b85929e56ada6c9e2647ce75")
+        Some("a051f408d7803f2278b9582e9e8049bc22b40c330fec3201f5b9301d1a2104b5")
     );
     assert_eq!(k.int("unkernel-wasm-bytes"), Some(12_731_661));
-    assert_eq!(k.text("distros-json-sha256"), Some("db8afda8b82848f88a0f09478d88d7eda35cbc38bc6814a454fa3bf176af92e8"));
-    assert_eq!((k.int("abi"), k.text("distros-base")), (Some(5), Some("base-9fb98952f887fdb2")));
+    assert_eq!(k.text("distros-json-sha256"), Some("0d7d9a90c521c5e47c617caeb617764749bcf58c31747866c2992c2d1d56cdd4"));
+    assert_eq!((k.int("abi"), k.text("distros-base")), (Some(5), Some("base-e5b9347a6755bd9a")));
     assert_eq!(k.text("debian-erofs-sha256"), Some("3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450"));
     assert_eq!(
         k.text("uml-smp-linux-sha256"),
-        Some("76af2c710f02412da693a8eff577ccd6d4c37929d72e6600c7a47f3fb4baaa5c")
+        Some("552c371b1fa5086b89a6bbaa8152f3ca82ac06a1791dd69142ca1fa4b5ac32a2")
     );
-    assert_eq!(k.int("uml-linux-bytes"), Some(12_247_792));
+    assert_eq!(k.int("uml-linux-bytes"), Some(16_023_864));
     assert_eq!(
         (k.text("uml-linux-release"), k.text("artifact-schema")),
         (Some("7.3.7-podos"), Some("podos-artifact-1"))

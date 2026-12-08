@@ -9501,3 +9501,93 @@ closed is closed in `TODO/issues.md` and `TODO/github.txt`.
 python3 -I scripts/check-github-numbers.py
 cargo todo check
 ```
+
+# T-2984: `deny.yml` fails on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in `serde_json` 1.0.154
+
+**Source:** `deny.yml` run 47908295232 (the job log lists both advisories).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`cargo deny check advisories` fails: `serde_json` 1.0.154 has RUSTSEC-2026-0649 (a `RawValue` read from a `Map` can hold more than one JSON value) and RUSTSEC-2026-0650 (a `RawValue` input skips the nesting limit).
+
+## Premise
+
+- Read: the job log of the run; `Cargo.lock`.
+- Not read: the patched range of each advisory. `cargo deny` is not installed on the host of the session, so CI proves the fix.
+
+## Approach
+
+Run `cargo update -p serde_json` to 1.0.157. Run `deny.yml`.
+
+## Prove
+
+`.github/workflows/deny.yml` (`cargo deny check advisories`).
+
+## Done
+
+2026-12-08, the commit of this entry. `Cargo.lock` has `serde_json` 1.0.157. The workflow `.github/workflows/deny.yml` proves it; `cargo deny` is not installed on this host, so the run of CI is the check.
+
+# T-2985: `pod-session` `held_link.rs` does not compile on Windows (nightly, windows-2025 and windows-11-arm)
+
+**Source:** `nightly.yml` run 47811733023, the jobs `test (windows-2025)` and `test (windows-11-arm)`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-session/tests/held_link.rs` uses `std::os::unix`, `tokio::net::UnixStream` and `Permissions::from_mode`. It has no gate, so it fails to compile on Windows.
+
+## Premise
+
+- Read: every file `crates/*/tests/*.rs` that names `std::os::unix`, `UnixStream` or `from_mode`. Each other file has a gate (`unix`, or `target_os = "linux"` at file or test level). `held_link.rs` is the only file with none.
+- Not verified: a build for Windows. The target `x86_64-pc-windows-gnu` is not installed on the host.
+
+## Approach
+
+Add `#![cfg(unix)]` at the head of the file, as `T-2372` gated other tests.
+
+## Prove
+
+`crates/pod-session/tests/held_link.rs` compiles to an empty test on Windows; `cargo test -p pod-session --test held_link` still runs the tests on Linux. The nightly jobs `test (windows-2025)` and `test (windows-11-arm)` prove the Windows build.
+
+## Done
+
+2026-12-08, the commit of this entry. `crates/pod-session/tests/held_link.rs` has `#![cfg(unix)]`. `cargo clippy -p pod-session --all-targets` and `cargo test -p pod-session --test held_link` pass on Linux; the nightly Windows jobs prove the rest.
+
+# T-2986: `pod-enter` `ns_caller::tests::the_mount_of_a_file` fails under qemu-user (statx gives one mount key)
+
+**Source:** the jobs `cross` of the nightly run (ppc64le, armv7, loongarch64, aarch64): `crates/pod-enter/src/ns_caller/tests.rs:93`, `same_mount(slash, proc)` gives `Ok(true)`, expected `Ok(false)`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+Under qemu-user, `statx(2)` gives `/` and `/proc` the same mount key, so the test sees one mount. The code of the crate is right on a kernel.
+
+## Premise
+
+- Read: `crates/pod-enter/src/ns_caller.rs` (`mount_of`), the test, the five job logs, and the skip of `T-1654` in `ns_tmpfs/tests.rs` (`pod_testkit::host::emulated`).
+- Not measured: whether the emulator gives no mount id (mask) or no device number; both give an equal key.
+
+## Approach
+
+Skip the `/` and `/proc` half with one line when `pod_testkit::host::emulated()` is true and `same_mount(slash, proc)` is `Ok(true)`. A real kernel keeps each assertion.
+
+## Prove
+
+`crates/pod-enter/src/ns_caller/tests.rs::the_mount_of_a_file`: `cargo test -p pod-enter --lib ns_caller`.
+
+## Done
+
+2026-12-08, the commit of this entry. `the_mount_of_a_file` skips the half under an emulator that gives equal keys. The test passes on the Linux host (4 tests of `ns_caller`). The nightly jobs `cross` prove the emulated case.

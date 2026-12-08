@@ -90,10 +90,17 @@ fn the_mount_of_a_file() {
     assert_eq!(may_make(top, sub, 1, usize::MAX), Ok(()));
     if std::fs::metadata("/proc/self").is_ok() {
         let (slash, proc) = (open_dir(Path::new("/")), open_dir(Path::new("/proc")));
-        assert_eq!(same_mount(slash, proc), Ok(false));
-        assert_eq!(may_make(slash, proc, 1, usize::MAX), Err(sys::EXDEV));
-        assert_eq!(may_make(slash, proc, 1, 1), Ok(()), "a mount of the entry");
-        assert_eq!(may_make(slash, slash, 0, usize::MAX), Ok(()), "the root");
+        // qemu-user gives no mount id and no device number of its own to
+        // `statx(2)`: the two keys are equal. A kernel runs this half in
+        // the job `test` of ci.
+        if pod_testkit::host::emulated() && same_mount(slash, proc) == Ok(true) {
+            pod_testkit::host::skip_line("qemu-user gives one mount key to / and /proc");
+        } else {
+            assert_eq!(same_mount(slash, proc), Ok(false));
+            assert_eq!(may_make(slash, proc, 1, usize::MAX), Err(sys::EXDEV));
+            assert_eq!(may_make(slash, proc, 1, 1), Ok(()), "a mount of the entry");
+            assert_eq!(may_make(slash, slash, 0, usize::MAX), Ok(()), "the root");
+        }
         for fd in [slash, proc] {
             let _ = sys::close(fd);
         }

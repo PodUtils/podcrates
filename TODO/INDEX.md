@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1370 entries: 211 open, 35 partial, 9 blocked, 1115 done.**
+**1375 entries: 211 open, 35 partial, 9 blocked, 1120 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 10 | 12 | 0 | 305 | 327 |
-| P2 | 99 | 11 | 6 | 593 | 709 |
+| P1 | 10 | 12 | 0 | 307 | 329 |
+| P2 | 99 | 11 | 6 | 596 | 712 |
 | P3 | 102 | 12 | 3 | 215 | 332 |
-| **All** | 211 | 35 | 9 | 1115 | 1370 |
+| **All** | 211 | 35 | 9 | 1120 | 1375 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1397,6 +1397,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2981](upkeep.md) | P2 | S | M5 | chore | done | Hosted session setup and build limits |
 | [T-2982](upkeep.md) | P2 | M | M5 | defect | open | Run the full hosted check on the podos agent-box with podvm |
 | [T-2983](upkeep.md) | P2 | S | M5 | defect | open | Diagnose the long-poll plant miss on Actions |
+| [T-2984](upkeep.md) | P1 | S | M5 | defect | done | `deny.yml` fails on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in `serde_json` 1.0.154 |
+| [T-2985](upkeep.md) | P1 | S | M5 | defect | done | `pod-session` `held_link.rs` does not compile on Windows (nightly, windows-2025 and windows-11-arm) |
+| [T-2986](upkeep.md) | P2 | S | M5 | defect | done | `pod-enter` `ns_caller::tests::the_mount_of_a_file` fails under qemu-user (statx gives one mount key) |
+| [T-2987](services.md) | P2 | S | M5 | chore | done | `services.yml` 47811268483: `podos-kernels` at the release podos-20261205-1ba8863, three Syncthing relays leave the set |
+| [T-2988](services.md) | P2 | S | M5 | defect | done | `services.yml`: the free limits of `hostc` moved to other values (`limits.ts` doubled them, the byte limit is null) |
 | [T-3000](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
 | [T-3001](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |

@@ -381,25 +381,26 @@ fn hostc_has_the_limits_of_a_free_tunnel() {
     let ints = [
         ("create-rate-limit", 10),
         ("create-rate-period-seconds", 60),
-        ("free-max-duration-ms", 6 * 60 * 60 * 1000),
-        ("free-max-streams", 64),
-        ("free-max-waiting", 128),
-        ("free-max-requests", 50_000),
-        ("free-max-bytes", 5 * 1024 * 1024 * 1024),
-        ("free-max-total-frames", 250_000),
-        ("free-max-public-websockets", 8),
-        ("free-max-public-websocket-connections", 100),
-        ("free-max-public-websocket-messages", 20_000),
-        ("free-max-public-websocket-bytes", 100 * 1024 * 1024),
-        ("free-max-public-websocket-messages-per-10s", 1_500),
+        ("free-max-duration-ms", 12 * 60 * 60 * 1000),
+        ("free-max-streams", 128),
+        ("free-max-waiting", 256),
+        ("free-max-requests", 100_000),
+        ("free-max-total-frames", 500_000),
+        ("free-max-public-websockets", 16),
+        ("free-max-public-websocket-connections", 300),
+        ("free-max-public-websocket-messages", 50_000),
+        ("free-max-public-websocket-bytes", 1024 * 1024 * 1024),
+        ("free-max-public-websocket-messages-per-10s", 2_000),
     ];
     for (name, value) in ints {
         assert_eq!(hostc.int(name), Some(value), "{name}");
     }
     assert_eq!(hostc.fact("free-max-duration-ms").unwrap().unit(), Some("ms"));
+    // The free plan has no byte limit (maxBytes is null): a watch holds it, no fact.
+    assert!(hostc.fact("free-max-bytes").is_none());
     let limits = hostc.watches().iter().filter(|w| {
         w.kind() == "http-text"
             && w.arg("url").and_then(|u| u.as_text()).is_some_and(|u| u.ends_with("/apps/server/src/limits.ts"))
     });
-    assert_eq!(limits.count(), ints.len(), "one watch for each number");
+    assert_eq!(limits.count(), ints.len() + 1, "one watch for each number and one for the null byte limit");
 }
