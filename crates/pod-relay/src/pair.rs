@@ -387,14 +387,14 @@ pub fn read_file(path: &Path) -> Result<Pair, PairError> {
 }
 
 /// A pair as the store writes it, or what is wrong with it, said with no
-/// subject ("is not readable") and no token.
+/// subject ("does not parse as a pair") and no token.
 fn parse_stored(text: &str) -> Result<Pair, &'static str> {
     let stored: Stored = serde_json::from_str(text).map_err(|_| {
         // The operator's part has the connect token alone: a node needs the
         // whole pair.
         let operator_part = serde_json::from_str::<serde_json::Value>(text)
             .is_ok_and(|v| v.get("connect_token").is_some() && v.get("node_token").is_none());
-        if operator_part { "is the operator's part of a pair, with no node token" } else { "is not readable" }
+        if operator_part { "is the operator's part of a pair, with no node token" } else { "does not parse as a pair" }
     })?;
     let Stored { relay, name, node_token, connect_token, stop_token, expires, once } = stored;
     let (node_token, connect_token, stop_token) =

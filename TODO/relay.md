@@ -16350,7 +16350,7 @@ cargo test -p pod-link --all-features probe
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16371,6 +16371,10 @@ cargo test -p pod-link --all-features probe
 ```sh
 cargo test -p pod-relay --all-features pair_file
 ```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3057` (branch `w-pair`). `parse_stored` in `crates/pod-relay/src/pair.rs` says "does not parse as a pair" for content that is not the JSON of a pair (it said "is not readable"), so `read_file` gives "PATH: it does not parse as a pair" and the store gives "the pair stored under LABEL does not parse as a pair". The operator's store (`crates/pod-relay/src/pair/part.rs`) says "does not parse as an operator's part of a pair". The mode line stays the line of `cache::read_private`. Test: `a_pair_file_that_does_not_parse_says_so_and_names_no_mode` (`crates/pod-relay/tests/pair.rs`: mode 0600 with bad JSON gives the new line and no "chmod"; mode 0644 keeps "chmod 600"); `a_file_that_is_not_a_pair_is_refused_with_what_it_is` has the new words. `cargo test -p pod-relay --all-features pair_file`: 3 passed. The hand-off line (draft): to podnet (PodUtils/podnet#951): "podcrates vTAG: `pod_relay::pair::read_file` says 'it does not parse as a pair' for bad content; a mode fault keeps the line of the mode. Drop your own line."
 
 # T-3058: `pod-relay`: the field `minted_at` of a cache entry, `Cached` and `Peek` holds the host that minted the token, not a time (PodUtils/podnet#951, ask 2)
 
