@@ -16417,7 +16417,7 @@ cargo test -p pod-relay --all-features cache
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16438,6 +16438,11 @@ cargo test -p pod-relay --all-features cache
 cargo test -p pod-offline --all-features spool
 ```
 
+## Done
+
+2026-12-08, commit `c5a312cae`. `Spool::scan` reads each file once and gives `Scan { entries, faults }`; `entries`, `receive` and `check` use it. `Spool::receive_counted` gives `(Option<Entry>, usize)`: `(None, 0)` is an empty spool, `(None, n)` is a spool with no valid entry. No new `Error` variant. Test: `crates/pod-offline/src/spool.rs::an_empty_spool_and_a_spool_with_no_valid_entry_differ_in_the_count`.
+
+
 # T-3061: `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2)
 
 **Source:** PodUtils/podnet#953 (COORD-184 of podnet, ask 2, podnet@T-783, PodUtils/podnet#938; author COLLABORATOR).
@@ -16445,7 +16450,7 @@ cargo test -p pod-offline --all-features spool
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16465,6 +16470,11 @@ cargo test -p pod-offline --all-features spool
 ```sh
 cargo test -p pod-offline --all-features --lib replication
 ```
+
+## Done
+
+2026-12-08, commit `5c2a39db7`. Each `Error::Log` of `Record::decode` names the field by position and name, and ends with "a line is ACTOR STAMP KEY CLOCK VALUE"; it holds no byte of the line. `Replica::load` prefixes "line N: ". Tests: `crates/pod-offline/src/replication.rs::a_bad_actor_gives_the_form_of_a_line`, `a_line_with_four_fields_names_the_missing_value`, `a_bad_value_never_shows_in_the_error`, `a_load_names_the_line_number_of_a_bad_line`.
+
 
 # T-2991: `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree
 

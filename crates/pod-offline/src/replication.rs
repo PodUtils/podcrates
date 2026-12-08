@@ -112,25 +112,34 @@ impl Record {
         )
     }
 
-    /// Read one line of a log file.
+    /// Read one line of a log file. An error names the field by its
+    /// position and gives the form of a line. It never holds the content of
+    /// the line.
     pub fn decode(line: &str) -> Result<Record, Error> {
         let mut parts = line.splitn(5, ' ');
-        let actor = parts.next().and_then(PublicKey::parse).ok_or_else(|| Error::Log { why: "a bad actor".into() })?;
+        let actor = parts.next().and_then(PublicKey::parse).ok_or_else(|| bad(1, "ACTOR", "64 hex digits"))?;
         let stamp = parts
             .next()
             .and_then(|text| text.parse::<u64>().ok())
-            .ok_or_else(|| Error::Log { why: "a bad stamp".into() })?;
+            .ok_or_else(|| bad(2, "STAMP", "a decimal number"))?;
         let key = parts
             .next()
             .and_then(hex::decode)
             .and_then(|raw| String::from_utf8(raw).ok())
-            .ok_or_else(|| Error::Log { why: "a bad key".into() })?;
-        let clock = parts.next().and_then(Clock::decode).ok_or_else(|| Error::Log { why: "a bad clock".into() })?;
-        let value =
-            parts.next().and_then(hex::decode).ok_or_else(|| Error::Log { why: "the value is not hex".into() })?;
+            .ok_or_else(|| bad(3, "KEY", "hex of UTF-8 text"))?;
+        let clock = parts.next().and_then(Clock::decode).ok_or_else(|| bad(4, "CLOCK", "a clock"))?;
+        let value = parts.next().and_then(hex::decode).ok_or_else(|| bad(5, "VALUE", "hex"))?;
         Ok(Record { key, value, clock, actor, stamp })
     }
 }
+
+/// The error of one field of a line. It holds the position and the form,
+/// never the bytes of the field: a value can be a secret.
+fn bad(position: usize, name: &str, expected: &str) -> Error {
+    Error::Log { why: format!("field {position} ({name}) is missing or is not {expected}; {LINE_FORM}") }
+}
+
+const LINE_FORM: &str = "a line is ACTOR STAMP KEY CLOCK VALUE";
 
 /// Two records of one key that were written at the same time.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -248,8 +257,14 @@ impl Replica {
         // One open with no wait: a FIFO at the path is refused, not waited on.
         let text = pod_core::files::read_public_text(path, MAX_LOG).map_err(|e| Error::file(path, e))?;
         let mut replica = Replica::new(identity);
-        let records: Vec<Record> =
-            text.lines().filter(|line| !line.is_empty()).map(Record::decode).collect::<Result<_, _>>()?;
+        let mut records = Vec::new();
+        for (index, line) in text.lines().enumerate().filter(|(_, line)| !line.is_empty()) {
+            let record = Record::decode(line).map_err(|e| match e {
+                Error::Log { why } => Error::Log { why: format!("line {}: {why}", index + 1) },
+                other => other,
+            })?;
+            records.push(record);
+        }
         replica.merge(&records);
         Ok(replica)
     }
@@ -336,6 +351,44 @@ mod tests {
         assert_eq!(Record::decode(&record.encode()).unwrap(), record);
         assert_eq!(Clock::decode(&record.clock.encode()).unwrap(), record.clock);
         assert_eq!(Record::decode("bad").unwrap_err().name(), "log");
+    }
+
+    #[test]
+    fn a_bad_actor_gives_the_form_of_a_line() {
+        let text = Record::decode("bad").unwrap_err().to_string();
+        assert!(text.contains("field 1 (ACTOR)"), "{text}");
+        assert!(text.contains("a line is ACTOR STAMP KEY CLOCK VALUE"), "{text}");
+    }
+
+    #[test]
+    fn a_line_with_four_fields_names_the_missing_value() {
+        let mut replica = Replica::new(&seed(1));
+        let line = replica.set("k", b"secret").encode();
+        let four = line.rsplit_once(' ').unwrap().0;
+        let text = Record::decode(four).unwrap_err().to_string();
+        assert!(text.contains("field 5 (VALUE)"), "{text}");
+        assert!(text.contains("ACTOR STAMP KEY CLOCK VALUE"), "{text}");
+    }
+
+    #[test]
+    fn a_bad_value_never_shows_in_the_error() {
+        let mut replica = Replica::new(&seed(1));
+        let line = replica.set("k", b"x").encode();
+        let broken = format!("{} zz-hunter2", line.rsplit_once(' ').unwrap().0);
+        let text = Record::decode(&broken).unwrap_err().to_string();
+        assert!(!text.contains("hunter2"), "{text}");
+    }
+
+    #[test]
+    fn a_load_names_the_line_number_of_a_bad_line() {
+        let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-offline-log-line").unwrap();
+        let path = dir.join("replica.log");
+        let mut replica = Replica::new(&seed(1));
+        let good = replica.set("k", b"v").encode();
+        std::fs::write(&path, format!("{good}\n\nnot a record\n")).unwrap();
+        let text = Replica::load(&path, &seed(1)).map(drop).unwrap_err().to_string();
+        assert!(text.contains("line 3: field 1 (ACTOR)"), "{text}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
