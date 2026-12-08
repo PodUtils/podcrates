@@ -40,7 +40,10 @@ fn the_fallback_of_this_host_is_the_bind() {
     let r = String::from_utf8(remount_refused).unwrap();
     assert!(r.contains(", then remounting the bind of /proc nosuid, nodev and noexec failed with errno "), "{r}");
     let n = not_bound_tail("is not the proc of the PID namespace of the entry");
-    assert_eq!(n, ", and the host's /proc is not the proc of the PID namespace of the entry, so the entry does not bind it\n");
+    assert_eq!(
+        n,
+        ", and the host's /proc is not the proc of the PID namespace of the entry, so the entry does not bind it\n"
+    );
 }
 
 /// The new steps have bytes of their own.

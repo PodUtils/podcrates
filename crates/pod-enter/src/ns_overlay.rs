@@ -252,7 +252,17 @@ pub(crate) fn namespace_root_entry(root: Root<'_>, plan: &Plan, banner: bool, er
     let overlay = Some(OverlayMount::new(lower, upper)?);
     let optional = optional_mounts(&lower.path, &plan.names);
     let (devices, binfmt, pts) = (None, None, plan.pts);
-    let mut mount = NsMount { user: None, tmp_target, optional, overlay, devices, caller_userns: false, binfmt, pts, pid: plan.pid_namespace };
+    let mut mount = NsMount {
+        user: None,
+        tmp_target,
+        optional,
+        overlay,
+        devices,
+        caller_userns: false,
+        binfmt,
+        pts,
+        pid: plan.pid_namespace,
+    };
     match crate::ns_user::spawn_own(lower, plan, &mut mount, banner, err).result {
         Err(Error::NsSetup { step, errno }) => Err(Error::Overlay { step: overlay_step(step), errno }),
         other => other,
