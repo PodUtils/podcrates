@@ -262,7 +262,8 @@ impl Unit {
     /// path by itself uses this; `$CREDENTIALS_DIRECTORY/NAME` is the same
     /// file.
     pub fn credential_path(&self, name: &str) -> PathBuf {
-        Path::new("/run/credentials").join(crate::systemd::file_name(self)).join(name)
+        // A string: `Path::join` writes `\` on Windows, and a unit needs `/`.
+        PathBuf::from(format!("/run/credentials/{}/{name}", crate::systemd::file_name(self)))
     }
 
     /// A word that is public, and no secret, though its form is random. The

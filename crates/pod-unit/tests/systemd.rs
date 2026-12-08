@@ -264,3 +264,17 @@ fn a_named_account_keeps_its_ipc_and_an_account_of_the_service_loses_it() {
     let text = systemd::render(&relaxed).expect("a unit");
     assert!(text.contains("\n# Relaxed, as the program shares memory with its user: RemoveIPC=yes\n"), "{text}");
 }
+
+#[test]
+fn a_unit_of_the_system_has_no_backslash_in_a_path_on_any_host() {
+    let unit = node();
+    let path = unit.credential_path("tunnel").to_string_lossy().into_owned();
+    assert!(!path.contains('\\'), "{path}");
+    let text = systemd::render(&unit).expect("a unit");
+    let paths: Vec<&str> =
+        text.lines().filter(|l| l.contains("/run/credentials") || l.starts_with("ExecStart=")).collect();
+    assert!(!paths.is_empty());
+    for line in paths {
+        assert!(!line.contains('\\'), "{line}");
+    }
+}
