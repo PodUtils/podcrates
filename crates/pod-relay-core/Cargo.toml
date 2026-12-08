@@ -1,0 +1,19 @@
+[package]
+name = "pod-relay-core"
+description = "The sans-IO core of the relays of PodUtils: the ephm1 token of each deployment and middleware (mint and verify, a list of secrets for each scope), with its vectors. No tokio, no clock, no randomness of its own."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# A Worker links this crate as a module of wasm32-unknown-unknown (call
+# C1684): each dependency is pure Rust with no I/O, no clock and no
+# getrandom.
+[dependencies]
+hmac = { workspace = true }
+sha2 = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

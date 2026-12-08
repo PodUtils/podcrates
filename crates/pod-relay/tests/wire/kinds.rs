@@ -26,7 +26,7 @@ fn reader(part: &str, kind: &str) -> Option<Reader> {
             "node-frame" | "operator-frame" | "node-frame-refused" | "too-long" | "chunks" | "control-out"
             | "control-in" | "control-cut",
         ) => true,
-        ("tokens", "mint" | "check") => return Some(Reader::Skip(crate::tokens::WHY)),
+        ("tokens", "mac" | "mint" | "verify") => true,
         _ => return None,
     };
     Some(if run { Reader::Run } else { Reader::Skip("the feature grant is off") })

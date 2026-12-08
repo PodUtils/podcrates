@@ -2,13 +2,14 @@
 """The second reader of the wire vectors of PodUtils (T-120).
 
 Written from docs/wire.md alone, with no code of the codecs of pod-session,
-pod-relay and pod-ws: it reads each vector of crates/pod-relay/tests/vectors/,
-decodes its bytes and compares the fields, encodes its fields and compares
-the bytes, and checks that the vectors' digest is the one of the page's
-newest version. The test crates/pod-relay/tests/wire_vectors.rs is the first
-reader, through the codecs; a vector that both readers take is the page's,
-not one codec's. This reader also reads the vectors of tokens.json, which
-the test skips (T-856).
+pod-relay and pod-ws: it reads each vector of crates/pod-relay/tests/vectors/
+and of crates/pod-relay-core/vectors/tokens.json, decodes its bytes and
+compares the fields, encodes its fields and compares the bytes, and checks
+that the vectors' digest is the one of the page's newest version. The test
+crates/pod-relay/tests/wire_vectors.rs is the first reader, through the
+codecs and pod-relay-core; a vector that both readers take is the page's,
+not one codec's. The MACs of the tokens come from Python's hmac, a second
+implementation of the ephm1 token (T-3100).
 
 Exit codes:
 
@@ -24,7 +25,6 @@ Usage:
 
 from __future__ import annotations
 
-import base64
 import copy
 import hashlib
 import hmac
@@ -43,6 +43,9 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "wire.md"
 VECTORS = ROOT / "crates" / "pod-relay" / "tests" / "vectors"
 PARTS = ("closes", "forward", "grants", "layer", "leases", "reverse", "tokens")
+# The token is pod-relay-core's (the ruling "Relays"): its file is there.
+TOKENS = ROOT / "crates" / "pod-relay-core" / "vectors" / "tokens.json"
+PATHS = {p: (TOKENS if p == "tokens" else VECTORS / f"{p}.json") for p in PARTS}
 
 
 class Refused(Exception):
@@ -125,27 +128,63 @@ def check_forward(v: dict) -> list[str]:
 
 # --- section 3: tokens --------------------------------------------------
 
-LIFETIME_MS = 259200000
+LIFE_MAX_MS = 259200000
+EXPIRY_MAX = 2**53 - 1
+SCOPES = ("forward", "iroh")
+MAC_FORM = re.compile(r"^[0-9a-f]{64}$")
+EXPIRY_FORM = re.compile(r"^(0|[1-9][0-9]*)$")
 
 
-def b64url(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+def token_mac(secret: str, expiry: int, scope: str) -> str:
+    message = f"ephm-token-v1\n{expiry}\n{scope}".encode()
+    return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
 
-def token_mac(secret: bytes, expiry: int) -> str:
-    return b64url(hmac.new(secret, f"ephm1.{expiry}.forward".encode(), hashlib.sha256).digest())
+def token_verdict(secrets: list[str], relay: str, text: str, now: int) -> tuple[bool, str | int]:
+    """(True, the index of the secret) or (False, the kind of the refusal)."""
+    parts = text.split(".")
+    if len(text) > 128 or len(parts) != 4 or parts[0] != "ephm1" or not parts[2]:
+        return False, "form"
+    _, exp_text, scope, mac = parts
+    if not EXPIRY_FORM.match(exp_text) or int(exp_text) > EXPIRY_MAX:
+        return False, "form"
+    if scope not in SCOPES:
+        return False, "scope"
+    if scope != relay:
+        return False, "other-scope"
+    if not MAC_FORM.match(mac):
+        return False, "mac-form"
+    expiry = int(exp_text)
+    if expiry <= now:
+        return False, "expired"
+    if expiry - now > LIFE_MAX_MS:
+        return False, "too-far"
+    if not secrets:
+        return False, "no-secret"
+    taken = [i for i, s in enumerate(secrets) if hmac.compare_digest(mac, token_mac(s, expiry, scope))]
+    return (True, taken[0]) if taken else (False, "mac")
 
 
 def check_tokens(v: dict) -> list[str]:
-    secret = bytes.fromhex(v["secret"])
-    if v["kind"] == "mint":
-        expiry = v["now_ms"] + min(v["lifetime_ms"], LIFETIME_MS)
-        if (expiry, token_mac(secret, expiry)) != (v["expiry"], v["mac"]):
+    kind = v["kind"]
+    if kind == "mac":
+        return [] if token_mac(v["secret"], v["exp"], v["scope"]) == v["mac"] else ["the page gives another mac"]
+    if kind == "mint":
+        life, expiry = v["life_ms"], v["now_ms"] + v["life_ms"]
+        error = ("short-secret" if len(v["secret"].encode()) < 32 else "life" if not 0 < life <= LIFE_MAX_MS
+                 else "time" if expiry > EXPIRY_MAX else None)
+        if error or "error" in v:
+            return [] if error == v.get("error") else [f"the page gives the error {error}"]
+        if (expiry, token_mac(v["secret"], expiry, v["scope"])) != (v["exp"], v["mac"]):
             return ["the minted expiry or mac is not the page's"]
         return []
-    now, expiry = v["now_ms"], v["expiry"]
-    taken = now < expiry <= now + LIFETIME_MS and hmac.compare_digest(v["mac"], token_mac(secret, expiry))
-    return [] if taken == v["valid"] else [f"the page says valid={taken}"]
+    if kind == "verify":
+        if any(len(s.encode()) < 32 for s in v["secrets"]):
+            return ["a secret of fewer than 32 bytes in a list of a relay"]
+        valid, detail = token_verdict(v["secrets"], v["scope"], ".".join(v["parts"]), v["now_ms"])
+        want = v["secret"] if v["valid"] else v["refusal"]
+        return [] if (valid, detail) == (v["valid"], want) else [f"the page gives valid={valid} ({detail})"]
+    return [f"no reader of the kind {kind}"]
 
 
 # --- section 4: the reverse road ----------------------------------------
@@ -267,8 +306,8 @@ def main(argv: list[str]) -> int:
     problems = ed.self_test()
     try:
         page = PAGE.read_text(encoding="utf-8")
-        docs = {p: json.loads((VECTORS / f"{p}.json").read_text(encoding="utf-8")) for p in PARTS}
-        found = sorted(f.stem for f in VECTORS.glob("*.json"))
+        docs = {p: json.loads(PATHS[p].read_text(encoding="utf-8")) for p in PARTS}
+        found = sorted([f.stem for f in VECTORS.glob("*.json")] + ["tokens"])
     except (OSError, ValueError) as e:
         print(f"check-wire-vectors: cannot read: {e}", file=sys.stderr)
         return 2
@@ -299,7 +338,7 @@ def main(argv: list[str]) -> int:
         if doc.get("wire") != version or doc.get("part") != part:
             problems.append(f"{part}.json: wire {doc.get('wire')} and part {doc.get('part')!r}, not {version}")
         problems += check_part(part, doc)
-    problems += digest_problems(version, rows_of_versions, digest_of(VECTORS, PARTS))
+    problems += digest_problems(version, rows_of_versions, digest_of(PATHS))
     count = sum(len(d["vectors"]) for d in docs.values())
     for p in problems:
         print(f"check-wire-vectors: {p}")

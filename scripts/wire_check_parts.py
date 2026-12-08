@@ -467,10 +467,11 @@ def page_versions(page: str) -> tuple[int | None, list[tuple[int, str]]]:
     return (int(line.group(1)) if line else None), [(int(n), d) for n, d in rows]
 
 
-def digest_of(folder: Path, parts) -> str:
-    """SHA-256 of each file's name, a newline, and its bytes with no CR."""
+def digest_of(paths: dict) -> str:
+    """SHA-256 of each file's name, a newline, and its bytes with no CR, in
+    the order of the parts; `paths` gives the file of each part."""
     h = hashlib.sha256()
-    for part in sorted(parts):
+    for part in sorted(paths):
         name = f"{part}.json"
-        h.update(name.encode() + b"\n" + (folder / name).read_bytes().replace(b"\r", b""))
+        h.update(name.encode() + b"\n" + Path(paths[part]).read_bytes().replace(b"\r", b""))
     return h.hexdigest()

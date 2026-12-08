@@ -39,3 +39,5 @@ pod-unit = { workspace = true }
 pod-tpm = { workspace = true }
 # The trial record and its validator: std, serde_json and sha2, no tokio.
 pod-trial = { workspace = true }
+# The relay token, sans IO: hmac and sha2, no tokio.
+pod-relay-core = { workspace = true }

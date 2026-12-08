@@ -5,9 +5,10 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 /// The version of `docs/wire.md` that these vectors are of.
-pub const WIRE: u64 = 3;
+pub const WIRE: u64 = 4;
 
-/// Each file of `tests/vectors/`.
+/// Each part of the page: a file of `tests/vectors/`, or `tokens.json` of
+/// `pod-relay-core`, which owns the token.
 pub const PARTS: [&str; 7] = ["closes", "forward", "grants", "layer", "leases", "reverse", "tokens"];
 
 /// The repository's root.
@@ -17,7 +18,10 @@ pub fn root() -> PathBuf {
 
 /// The vectors of `part`, once its file names this version and this part.
 pub fn vectors(part: &str) -> Vec<Value> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/vectors").join(format!("{part}.json"));
+    let path = match part {
+        "tokens" => root().join("crates/pod-relay-core/vectors/tokens.json"),
+        _ => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/vectors").join(format!("{part}.json")),
+    };
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let doc: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(doc["wire"].as_u64(), Some(WIRE), "{part}.json: its wire version");

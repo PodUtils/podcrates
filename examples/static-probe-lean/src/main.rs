@@ -1,7 +1,7 @@
 //! A binary that links pod-core, pod-tls, pod-wg, pod-confine, the STUN
 //! codec of pod-turn, pod-udf, pod-beneath, pod-control, pod-unit,
-//! pod-tpm, pod-gzip, pod-gotmpl and pod-trial with no default feature, so
-//! that no tokio is in it.
+//! pod-tpm, pod-gzip, pod-gotmpl, pod-trial and pod-relay-core with no
+//! default feature, so that no tokio is in it.
 //! `scripts/check-static.sh` checks the binary on each target, and
 //! `scripts/check-probe.py` checks the tree (docs/design.md, section 7).
 
@@ -44,6 +44,9 @@ fn main() {
         "cases":[{"id":"a","argv":["true"]}]}"#;
     let trial = pod_trial::check(manifest, &Default::default()).map_or_else(|e| e.to_string(), |c| c.len().to_string());
     println!("pod-trial: {trial}");
+    let relay = pod_relay_core::token::Secret::new(&[7; 32])
+        .and_then(|s| pod_relay_core::token::mint(&s, pod_relay_core::token::Scope::Forward, 0, 60_000));
+    println!("pod-relay-core: {}", relay.map_or_else(|e| e.to_string(), |t| format!("a token of {} bytes", t.len())));
     confine();
 }
 

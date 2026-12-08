@@ -98,6 +98,8 @@ windows-sys = { version = "0.61", features = ["Win32_Networking_WinSock"] }
 pod-testkit = { workspace = true, features = ["echo"] }
 # The stand-in mailbox of the tests of the pairing by code.
 pod-wormhole = { workspace = true, features = ["standin"] }
+# The ephm1 token of the vectors of tokens.json (tests/wire/tokens.rs).
+pod-relay-core = { workspace = true }
 # The way of the tests: a direct dial and TLS on ring.
 rustls = { workspace = true, features = ["ring"] }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "rt-multi-thread", "macros", "test-util"] }

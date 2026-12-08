@@ -10048,13 +10048,13 @@ cargo test -p pod-relay --all-features
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
 `crates/pod-relay/tests/wire_vectors.rs` reads 109 of the 117 vectors of
 `docs/wire.md` through `pod-session`, `pod-relay` and `pod-ws`. It skips the
-8 vectors of `crates/pod-relay/tests/vectors/tokens.json` (3 `mint`, 5
+8 vectors of the old `tokens.json` of `crates/pod-relay/tests/vectors/` (3 `mint`, 5
 `check`): the relay role mints and checks a forward token
 (`PodUtils/podssh:crates/podssh-relay/src/serve/tokens.rs`), and podcrates
 has no relay role. Only `scripts/check-wire-vectors.py` reads them here.
@@ -10088,9 +10088,23 @@ T-036 is done.
 ## Correction
 
 2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The form of the tokens changes (call C1682): T-3100 replaces
-`crates/pod-relay/tests/vectors/tokens.json` and section 3 of
+the old `tokens.json` of `crates/pod-relay/tests/vectors/` and section 3 of
 `docs/wire.md` with the form of the ruling, and puts `Tokens` in
 `pod-relay-core`. The Start condition is T-3100, not T-036.
+
+## Done
+
+2026-12-08, commit `764b98b5` (with T-3100). The vectors of `tokens.json`
+have the form of the ruling "Relays" and are in
+`crates/pod-relay-core/vectors/tokens.json`. `tests/wire/common.rs` reads
+that file for the part `tokens`; `tests/wire/kinds.rs` runs the kinds
+`mac`, `mint` and `verify`; `tests/wire/tokens.rs` reads each through
+`pod_relay_core::token` (dev-dependency). Tests:
+`crates/pod-relay/tests/wire/tokens.rs::each_mac_vector_is_the_mac_of_pod_relay_core`,
+`crates/pod-relay/tests/wire/tokens.rs::each_mint_vector_gives_its_token_or_its_error`,
+`crates/pod-relay/tests/wire/tokens.rs::each_verify_vector_is_taken_or_refused_by_its_kind`.
+`cargo test -p pod-relay --all-features --test wire_vectors -- --nocapture`:
+"wire vectors: 149 in all, 149 run, 0 skipped", 21 passed.
 
 # T-860: `pod-piping`: the probe of a node's upgrade sends no header of the caller (PodUtils/podssh#306)
 

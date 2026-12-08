@@ -3686,7 +3686,7 @@ cargo test -p pod-warp --all-features forward
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3713,7 +3713,7 @@ token of one is refused by the other. The two vectors of the spec:
 - `exp` 1767225600000 is 2026-01-01 00:00 UTC, before today, so a check
   vector must give its own `now_ms`.
 - Read: `docs/wire.md`, section 3, and
-  `crates/pod-relay/tests/vectors/tokens.json` describe the role's old
+  the old `tokens.json` of `crates/pod-relay/tests/vectors/` describe the role's old
   form (base64url, a secret of 32 bytes, the message `ephm1.` EXPIRY
   `.forward`). T-856 skips those vectors because podcrates has no role.
 - Read (podssh `main`, 2026-12-08, through the mirror):
@@ -3736,7 +3736,7 @@ token of one is refused by the other. The two vectors of the spec:
 3. crates/pod-relay-core/vectors/tokens.json: the two vectors of the
    spec, and vectors for the edges (one ms before and at `exp`, 72 h
    ahead and one ms more, a wrong scope, uppercase hex, a short MAC, a
-   short secret). Replace `crates/pod-relay/tests/vectors/tokens.json` and
+   short secret). Replace the old `tokens.json` of `crates/pod-relay/tests/vectors/` and
    section 3 of `docs/wire.md`; T-856 reads them through the new crate.
 4. `scripts/check-wire-vectors.py` checks the vectors with Python's
    `hmac`, so a second implementation agrees.
@@ -3749,6 +3749,37 @@ token of one is refused by the other. The two vectors of the spec:
 cargo test -p pod-relay-core --all-features token
 python3 -I scripts/check-wire-vectors.py
 ```
+
+## Done
+
+2026-12-08, commit `764b98b5` (branch `w-relaycore`). The crate
+`crates/pod-relay-core` (`#![forbid(unsafe_code)]`; `hmac`, `sha2` and
+`zeroize` only; no tokio, no clock, no randomness) with the module `token`:
+`Secret::new` (32 bytes or more), `mint`, `verify` with a list of secrets
+for one scope (the index of the secret that takes the token), `mac`, and
+the refusals `form`, `scope`, `other-scope`, `mac-form`, `expired`,
+`too-far`, `no-secret` and `mac`, each with one line with no secret and no
+MAC (call C1696). `cargo build -p pod-relay-core --target
+wasm32-unknown-unknown` passes; `cargo tree` shows no tokio and no
+getrandom. `crates/pod-relay-core/vectors/tokens.json` holds 24 vectors:
+the two of the spec (verified first with Python's `hmac`) and the edges.
+It replaces the old `tokens.json` of `crates/pod-relay/tests/vectors/`; `docs/wire.md`
+is version 4 (section 3, section 7 and the row of section 8), and
+`crates/pod-relay/SOURCES` skips podssh's token vectors. Tests:
+`crates/pod-relay-core/tests/vectors.rs::each_vector_of_tokens_json_gives_its_result`,
+`crates/pod-relay-core/tests/vectors.rs::a_changed_mac_fails_the_reader`,
+`crates/pod-relay-core/tests/token.rs::a_minted_token_of_each_scope_is_taken_by_its_relay_alone`,
+`crates/pod-relay-core/tests/token.rs::verify_refuses_each_bad_form`,
+`crates/pod-relay-core/tests/token.rs::no_word_of_a_refusal_or_a_secret_shows_the_secret_or_the_mac`
+and `crates/pod-relay/tests/wire/tokens.rs::each_verify_vector_is_taken_or_refused_by_its_kind`
+(T-856: "149 in all, 149 run, 0 skipped"). `python3 -I
+scripts/check-wire-vectors.py`: "149 vectors of 7 files, wire version 4:
+ok"; with `--plant` the changed MAC of `tokens.json` is found. The crate
+is in `examples/static-probe-lean`, `docs/design.md` (section 4, M4, and
+section 7) and `README.md`. Step 5 (the vectors as a release asset) needs
+more than one line of `release.yml` (the copy, `SHA256SUMS`, the index):
+T-3101 takes it (its Correction). `once1` and `c1` stay in podssh (call
+C1682): T-3171. The name on crates.io: T-3170.
 
 # T-3101: The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312)
 
@@ -3792,6 +3823,13 @@ No workflow of podcrates builds for a wasm32 target, and
 ```sh
 sh scripts/check-wasm.sh
 ```
+
+## Correction
+
+2026-12-08, T-3100. Step 5 of T-3100 comes here: `release.yml` publishes
+`crates/pod-relay-core/vectors/tokens.json` as an asset of each release,
+with its line in `SHA256SUMS` and in the release index, so that the CI of a
+Worker fetches it by tag.
 
 # T-3102: `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312)
 
@@ -4410,3 +4448,94 @@ documents. Each must stop and hand over, or the copies drift.
 ```sh
 cargo todo check
 ```
+
+# T-3170: The names `pod-relay-core` and `pod-trial` on crates.io before the release
+
+**Source:** T-3100 (`python3 -I scripts/check-crates-io-names.py` on 2026-12-08).
+**Category:** release
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`docs/design.md`, section 4, names `pod-relay-core` and `pod-trial`, and
+`scripts/check-crates-io-names.py` fails for each name that is not on
+crates.io with the repository of podcrates. A publish needs the reserved
+name.
+
+## Premise
+
+- Measured (2026-12-08): `python3 -I scripts/check-crates-io-names.py`
+  gives `pod-relay-core missing` and `pod-trial missing`, "139 names, 2
+  faults".
+- Read: T-387 (the same work for `pod-devtunnel`); `docs/design.md`,
+  section 10 (the owner reserves each new name before its first publish).
+
+## Approach
+
+The main session asks the owner to reserve `pod-relay-core` and
+`pod-trial` (a 0.0.0 placeholder with the repository of podcrates) with
+the next release, and adds the names to the list of GitHub #1.
+
+## Prove
+
+```sh
+python3 -I scripts/check-crates-io-names.py
+```
+
+## Start condition
+
+The owner reserves the names on crates.io.
+
+# T-3171: `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors
+
+**Source:** T-3100 (call C1682; question 3 of the reply to GitHub #312).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The relay role of podssh makes two more forms under its secret: `once1`
+(a token of one upgrade for the cleartext road, 5 minutes) and `c1` (the
+challenge of the proof of a key). `pod_relay_core::token` holds only
+`ephm1`. The daemon (T-036, T-3106) needs both forms, and a Worker that
+serves those roads needs them with vectors.
+
+## Premise
+
+- Read: `docs/wire.md`, section 3: `once1.` EXPIRY `.` NONCE `.` MAC, the
+  NONCE 16 random bytes in base64url, the MAC over `once1.` EXPIRY `.`
+  NONCE, a life of 5 minutes.
+- Read (through the mirror, 2026-12-08):
+  `PodUtils/podssh:crates/podssh-relay/src/serve/tokens.rs` holds `once1`
+  and `c1` with no tokio.
+- Not read: the bytes of `c1`.
+- Call C1682: both keep their forms under the `forward` secret until the
+  operator answers question 3 of the reply to GitHub #312. The
+  recommendation of the reply: each one under the `forward` secret, with
+  its own domain string (`once-token-v1`, `challenge-v1`), and vectors.
+
+## Approach
+
+1. Read `serve/tokens.rs` of podssh at the commit of the COORD issue of
+   T-3114.
+2. Put `once1` and `c1` in `pod_relay_core::token` in the form that the
+   answer gives. The caller gives the random bytes of each nonce.
+3. Add their vectors to `vectors/tokens.json` (a new version of
+   `docs/wire.md`) and their reader to `scripts/check-wire-vectors.py`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features token
+python3 -I scripts/check-wire-vectors.py
+```
+
+## Start condition
+
+The operator answers question 3 of the reply to GitHub #312.

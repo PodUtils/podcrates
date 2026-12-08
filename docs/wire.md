@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 3
+Wire version: 4
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -10,13 +10,12 @@ and `PodUtils/podssh:docs/design.md` (section 5). The default relay's own contra
 `crates/pod-relay/tests/spec/relay-spec-2026-10-03-r2.txt`; where this
 page and that copy differ, the copy is what the default relay does.
 
-Test vectors are in `crates/pod-relay/tests/vectors/`. Two readers check
+Test vectors are in `crates/pod-relay/tests/vectors/`, and the vectors of
+the token in `crates/pod-relay-core/vectors/tokens.json`. Two readers check
 them: the test `crates/pod-relay/tests/wire_vectors.rs`, through the codecs
-of `pod-session`, `pod-relay` and `pod-ws`, and `scripts/check-wire-vectors.py`,
-written from this page alone. The test skips the vectors of `tokens.json`:
-the relay role makes and takes these tokens, and podcrates has no relay role
-yet (T-036, T-856). The script reads each vector. Section 7 gives the form of
-the vectors, and section 8 the versions.
+of `pod-session`, `pod-relay`, `pod-ws` and `pod-relay-core`, and
+`scripts/check-wire-vectors.py`, written from this page alone. Section 7
+gives the form of the vectors, and section 8 the versions.
 
 ## 1. Conventions
 
@@ -51,18 +50,23 @@ the vectors, and section 8 the versions.
 ## 3. Tokens: `/v1/mint`
 
 - `POST /v1/mint` with the body `{}` answers `200` and `{token, expires, scope}`.
-- `expires` is milliseconds since the epoch; `scope` is `"forward"`.
+- `expires` is milliseconds since the epoch; `scope` is the scope of the host's relay.
 - Other answers: `405` method, `400` body, `413` body too large, `429` with `Retry-After`, `503` no minting.
-- A forward token is `ephm1.` EXPIRY `.forward.` MAC.
-- EXPIRY is the decimal milliseconds since the epoch at which it ends.
-- At podssh's relay role, MAC is base64url of HMAC-SHA256 under the relay's 32-byte secret.
-- The message of the MAC is the ASCII text `ephm1.` EXPIRY `.forward`.
-- A token lives 72 hours (259200000 ms) at most; a longer life is cut to 72 hours.
-- A relay takes a token while `now < EXPIRY <= now + 259200000` and its MAC is right.
+- A token is `ephm1.` EXPIRY `.` SCOPE `.` MAC. Each deployment and each middleware makes and takes this one form.
+- EXPIRY is the decimal milliseconds since the epoch at which it ends, with no leading zero, at most 2^53 - 1.
+- SCOPE is `forward` (the ssh relay) or `iroh`. No other scope is taken.
+- MAC is the lowercase hex (64 digits) of HMAC-SHA256 under the UTF-8 bytes of the secret of the scope.
+- The message of the MAC is `ephm-token-v1`, a newline, EXPIRY, a newline, SCOPE.
+- A secret has 32 bytes or more.
+- A token lives 72 hours (259200000 ms) at most; a mint of a longer life is refused.
+- A relay takes a token while `now < EXPIRY <= now + 259200000`, its scope is the relay's, and its MAC is right.
+- A relay compares the MAC in constant time with each secret of the scope: the current one, then the one before it.
+- A relay refuses, in this order: the form (`form`), a scope out of the set (`scope`), the scope of another relay (`other-scope`), a MAC that is not 64 lowercase hex digits (`mac-form`), the expiry (`expired`, `too-far`), no secret (`no-secret`), the MAC (`mac`).
+- A refusal never holds the token, its MAC or a secret.
 - Each upgrade checks the token once; no frame is checked.
 - `POST /v1/mint?once=1` at the relay role gives a token of one upgrade, `once1.` EXPIRY `.` NONCE `.` MAC, and `"once": true`.
 - Its NONCE is 16 random bytes in base64url; its MAC is over `once1.` EXPIRY `.` NONCE; it lives 5 minutes.
-- Another relay may make its MAC another way; a client treats a token as opaque text of 8 to 4096 printable ASCII bytes.
+- A client treats a token as opaque text of 8 to 4096 printable ASCII bytes.
 - Never write a whole token in a log, a URL or a document.
 
 ### Leases
@@ -281,7 +285,7 @@ the vectors, and section 8 the versions.
 
 ## 7. The vectors
 
-Each file of `crates/pod-relay/tests/vectors/` is JSON: `wire` (this page's version), `part`, `about`, and `vectors`.
+Each vector file is JSON: `wire` (this page's version), `part`, `about`, and `vectors`.
 Each vector has a `name` and a `kind`. Integers in the vectors are under 2^53.
 
 ### `forward.json`
@@ -291,9 +295,11 @@ Each vector has a `name` and a `kind`. Integers in the vectors are under 2^53.
 
 ### `tokens.json`
 
-- `mint`: `secret`, `now_ms`, `lifetime_ms`; the token's `expiry` and `mac`.
-- `check`: `secret`, `expiry`, `mac`, `now_ms`, and `valid`, whether the relay takes it.
-- The token is `ephm1.` EXPIRY `.forward.` MAC; the files hold its parts alone.
+- The file is `crates/pod-relay-core/vectors/tokens.json`. A secret is text; its bytes are its UTF-8.
+- `mac`: `secret`, `exp`, `scope`; the `mac`.
+- `mint`: `secret`, `scope`, `now_ms`, `life_ms`; the token's `exp` and `mac`, or the `error`: `short-secret`, `life` or `time`.
+- `verify`: `secrets` (the current one first), the relay's `scope`, `parts`, `now_ms`; `valid`, and the index `secret` of the secret that takes it or the kind `refusal`.
+- The token is the `parts` joined by `.`; the files hold its parts alone.
 
 ### `leases.json`
 
@@ -342,3 +348,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | 1 | 2026-11-17 | 35d1886cabad3c2027526ac909b285cee92bdbb148d0f3655f7acb6488eb106d |
 | 2 | 2026-11-25 | 746b4c220aefa8080f5eeb61475ae02eeef87c0e57dd7ea92ddf5d6c61edd3b2 |
 | 3 | 2026-12-04 | 2e69b5f98ef4026479676685c4799f70e10c83db26f3cfcc719397e0d6c1dd97 |
+| 4 | 2026-12-08 | e8fa969d99abcd4785691959836c39942967f7c7ea0d74d7defa5f79dc5cf20b |

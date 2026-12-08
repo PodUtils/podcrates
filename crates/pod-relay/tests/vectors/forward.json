@@ -1,5 +1,5 @@
 {
-  "wire": 3,
+  "wire": 4,
   "part": "forward",
   "about": "The WebSocket frames that carry the forward road.",
   "vectors": [
