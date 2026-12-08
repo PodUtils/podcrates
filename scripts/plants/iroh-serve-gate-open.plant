@@ -1,0 +1,7 @@
+# The road of /relay opens without a live iroh token (the ruling "Relays",
+# "Admission"): the test of a client with no token, an ended one or one of
+# another scope or deployment must fail.
+ENTRY=T-3109
+GROUP=link
+EXPECT='test a_client_with_no_token_or_a_refused_token_gets_401 \.\.\. FAILED'
+RUN='cargo test -p pod-iroh --all-features --test serve_relay'

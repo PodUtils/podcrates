@@ -38,6 +38,7 @@ the pure-Rust provider of `pod-tls`.
 | `resolve` | `Chain::new(resolve)`: the caller's `pod_core::Resolve` as iroh's resolver |
 | `tuning` | `Tuning` (`IROH`, `TUNED`, `from_value`, `config`, `words`; `Default` is the arm of `DEFAULT`), `Congestion`, `WORDS`, `QUIC_ENV` |
 | `version` | `ask`, `ask_with`, `notice(relay, words, remedy)`, `refusal(relays, trust, way, remedy)`, `online(endpoint, limit, trust, way, remedy)`, `is_online`, `Answer`, `Offline`, `IROH` |
+| `serve` | feature `server`: the server road of a middleware (GitHub #312). `Relay::new(gate)`, `Relay::with(gate, urls, access)`, `serve(stream, head, pending) -> Outcome` (`Up`, `Refused`, `Failed`) for `/relay` on a stream whose head the caller read, `set_urls` (v3 where the relay holds its URLs, else v2 and v1), `clients`, `metrics`; `ping()` for `/ping`; `Gate` (`tokens(secrets)`, `anyone()`, `check`, `check_head`; also iroh-relay's `AccessControl`): a live `ephm1` token of the scope `iroh` as `Authorization: Bearer` or `?token=`, else 401 before the upgrade; `Shut`, `query_token`, `now_ms`; `qad::spawn(socket, tls, rates)`: iroh-relay's QUIC address discovery on the caller's UDP socket, each attempt under the rate bound of its source (`qad::SourceLimit`, `pod_turn::stun::Rates`) |
 | `test_relay`, `test_pkarr` | feature `test-relay`: iroh's relay server and a server of pkarr on the loopback; `tls()`, `resolver()`, `way(choice)`, `direct()`, `options()`: the way out of a test; `self_signed(name)`: a certificate and its P-256 key |
 | `lossy` | feature `test-relay`: a UDP forwarder on the loopback that drops a seeded share of datagrams and holds the others (`Forwarder`, `Link`), two endpoints with direct UDP through it (`road`, `Road::far_addr`, `Road::paths_around`), and the time from each key to its echo (`echoes`, `Summary`); Linux alone (the far end is on `127.0.0.2`) |
 
@@ -48,6 +49,7 @@ root.
 
 | Feature | What |
 | --- | --- |
+| `server` | the server road (`serve`): iroh-relay's feature `server`, `pod-relay-core` (the token), `pod-turn` with `stun` alone (the rate bound). A middleware turns it on |
 | `test-relay` | iroh's relay server (`iroh/test-utils`, `iroh-relay/server`), a server of pkarr, the way out of a test and the lossy link on the loopback, for the tests of this crate and of a consumer. A consumer turns it on in `[dev-dependencies]` only; no binary carries it |
 
 ## Settings
@@ -176,6 +178,15 @@ both, PodUtils/podssh@T-280).
   prints two `deprecated` warnings of `iroh-relay` (`src/tls.rs`,
   `src/server/testing.rs`). `-D warnings` does not apply to a crate out
   of the workspace, so the warnings stay in each log of CI.
+- **0004-qad-socket-and-admit.patch** (T-3109): iroh-relay's QUIC server of
+  address discovery binds its own address and answers each attempt. The
+  patch adds `QuicConfig::from_socket` (a socket that the caller bound, as
+  `RelayConfig::from_http_listener` is for TCP) and `QuicConfig::admit`, a
+  `QuicAdmit` hook that the accept loop asks with the source address of
+  each attempt; a refused attempt is ignored (no packet). The defect
+  without it: `cargo test -p pod-iroh --all-features --test serve_qad`
+  does not build (no `QuicConfig::from_socket`, no `QuicAdmit`), so the
+  middleware cannot bind 7842/udp itself or bound a source.
 - **What the patches do**: the relay dial (`dial_url_proxy`) spoke HTTP `CONNECT`
   only. A `socks5://` or `socks5h://` proxy gets the exchange of RFC 1928,
   with no TLS of its own: for `socks5h://` the relay's name with the

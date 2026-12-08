@@ -1,0 +1,191 @@
+diff --git a/src/quic.rs b/src/quic.rs
+index 7b326bf53..6476381ce 100644
+--- a/src/quic.rs
++++ b/src/quic.rs
+@@ -94,10 +94,24 @@ pub(crate) mod server {
+         /// If there is a panic during a connection, it will be propagated
+         /// up here. Any other errors in a connection will be logged as a
+         ///  warning.
++        #[cfg(test)]
+         pub(crate) fn spawn(
+             bind_addr: SocketAddr,
++            server_config: rustls::ServerConfig,
++            metrics: Arc<Metrics>,
++        ) -> Result<Self, QuicSpawnError> {
++            Self::spawn_with(Bind::Addr(bind_addr), server_config, metrics, None)
++        }
++
++        /// Spawns the server as `spawn` does, on `bind`: an address
++        /// to bind, or a socket that the caller bound. With `admit`, an
++        /// attempt to connect from an address that `admit` refuses gets no
++        /// packet in answer.
++        pub(crate) fn spawn_with(
++            bind: Bind,
+             mut server_config: rustls::ServerConfig,
+             metrics: Arc<Metrics>,
++            admit: Option<Arc<dyn crate::server::QuicAdmit>>,
+         ) -> Result<Self, QuicSpawnError> {
+             server_config.alpn_protocols = vec![crate::quic::ALPN_QUIC_ADDR_DISC.to_vec()];
+             let server_config = QuicServerConfig::try_from(server_config)?;
+@@ -111,8 +125,20 @@ pub(crate) mod server {
+                 // enable sending quic address discovery frames
+                 .send_observed_address_reports(true);
+ 
+-            let endpoint = noq::Endpoint::server(server_config, bind_addr)
+-                .map_err(|err| e!(QuicSpawnError::EndpointServer, err))?;
++            let endpoint = match bind {
++                Bind::Addr(bind_addr) => noq::Endpoint::server(server_config, bind_addr),
++                Bind::Socket(socket) => noq::default_runtime()
++                    .ok_or_else(|| std::io::Error::other("no async runtime found"))
++                    .and_then(|runtime| {
++                        noq::Endpoint::new(
++                            noq::EndpointConfig::default(),
++                            Some(server_config),
++                            socket,
++                            runtime,
++                        )
++                    }),
++            }
++            .map_err(|err| e!(QuicSpawnError::EndpointServer, err))?;
+             let bind_addr = endpoint
+                 .local_addr()
+                 .map_err(|err| e!(QuicSpawnError::LocalAddr, err))?;
+@@ -144,6 +170,13 @@ pub(crate) mod server {
+                             res = endpoint.accept() => match res {
+                                 Some(incoming) => {
+                                      let remote_addr = incoming.remote_address();
++                                     if let Some(admit) = admit.as_ref()
++                                         && !admit.admit(remote_addr)
++                                     {
++                                         debug!(%remote_addr, "refused by the admission hook");
++                                         incoming.ignore();
++                                         continue;
++                                     }
+                                      set.spawn(
+                                          handle_connection(incoming, metrics.clone()).instrument(info_span!("qad-conn", %remote_addr))
+                                      );                                }
+@@ -189,6 +222,14 @@ pub(crate) mod server {
+         }
+     }
+ 
++    /// Where the QUIC server listens: an address that it binds, or a socket
++    /// that the caller bound.
++    #[derive(Debug)]
++    pub(crate) enum Bind {
++        Addr(SocketAddr),
++        Socket(std::net::UdpSocket),
++    }
++
+     /// A handle for the Server side of QUIC address discovery.
+     ///
+     /// This does not allow access to the task but can communicate with it.
+diff --git a/src/server.rs b/src/server.rs
+index f1d9cd333..3bfc5ae34 100644
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -58,7 +58,7 @@ use self::http_server::{BytesBody, HyperError, HyperResult, handle_accept_error}
+ use crate::{
+     defaults::{DEFAULT_KEY_CACHE_CAPACITY, DEFAULT_LISTEN_BACKLOG},
+     http::{AUTH_TOKEN_URL_QUERY_PARAM, ProtocolVersion, RELAY_PROBE_RELATIVE_PATH},
+-    quic::server::{QuicServer, QuicSpawnError, ServerHandle as QuicServerHandle},
++    quic::server::{Bind as QuicBind, QuicServer, QuicSpawnError, ServerHandle as QuicServerHandle},
+     tls::CaTlsConfig,
+ };
+ 
+@@ -490,6 +490,15 @@ pub struct QuicConfig {
+     /// Will use the TLS config from [`RelayConfig::tls`] if unset. If neither is set the QUIC
+     /// server will fail to spawn.
+     pub server_config: Option<rustls::ServerConfig>,
++    /// Decides, by the source address, whether the QUIC server answers an
++    /// attempt to connect. A refused attempt gets no packet in answer.
++    ///
++    /// Admits each attempt if unset.
++    pub admit: Option<Arc<dyn QuicAdmit>>,
++    /// A socket that the caller bound, used in place of [`Self::bind_addr`].
++    ///
++    /// Populated via [`Self::from_socket`].
++    socket: Option<std::net::UdpSocket>,
+ }
+ 
+ impl QuicConfig {
+@@ -500,8 +509,31 @@ impl QuicConfig {
+         Self {
+             bind_addr: bind_addr.into(),
+             server_config: None,
++            admit: None,
++            socket: None,
+         }
+     }
++
++    /// Creates a new [`QuicConfig`] that serves on a pre-bound UDP `socket`.
++    ///
++    /// Initializes [`Self::bind_addr`] to `socket.local_addr()` and uses the same
++    /// defaults as [`Self::new`].
++    ///
++    /// # Errors
++    ///
++    /// Returns an error if `socket.local_addr()` fails.
++    pub fn from_socket(socket: std::net::UdpSocket) -> std::io::Result<Self> {
++        let mut config = Self::new(socket.local_addr()?);
++        config.socket = Some(socket);
++        Ok(config)
++    }
++}
++
++/// Decides whether the QUIC server answers an attempt to connect, by its
++/// source address: for example a rate limit for each source.
++pub trait QuicAdmit: std::fmt::Debug + Send + Sync + 'static {
++    /// Returns `true` to answer the attempt from `remote`, `false` to ignore it.
++    fn admit(&self, remote: SocketAddr) -> bool;
+ }
+ 
+ /// TLS configuration for Relay server.
+@@ -937,17 +969,27 @@ impl Server {
+         let relay_service = relay_server.as_ref().map(|srv| srv.service().clone());
+ 
+         let quic_server = match config.quic {
+-            Some(quic_config) => {
++            Some(mut quic_config) => {
+                 debug!("Starting QUIC server {}", quic_config.bind_addr);
+                 let server_config = quic_config
+                     .server_config
++                    .take()
+                     .or(tls_config.map(|config| (*config.config).clone()))
+                     .ok_or_else(|| {
+                         e!(SpawnError::QuicSpawn, e!(QuicSpawnError::TlsNotConfigured))
+                     })?;
++                let bind = match quic_config.socket.take() {
++                    Some(socket) => QuicBind::Socket(socket),
++                    None => QuicBind::Addr(quic_config.bind_addr),
++                };
+                 Some(
+-                    QuicServer::spawn(quic_config.bind_addr, server_config, metrics.server.clone())
+-                        .map_err(|err| e!(SpawnError::QuicSpawn, err))?,
++                    QuicServer::spawn_with(
++                        bind,
++                        server_config,
++                        metrics.server.clone(),
++                        quic_config.admit.take(),
++                    )
++                    .map_err(|err| e!(SpawnError::QuicSpawn, err))?,
+                 )
+             }
+             None => None,
+diff --git a/src/server/testing.rs b/src/server/testing.rs
+index 28d375467..9fa44378e 100644
+--- a/src/server/testing.rs
++++ b/src/server/testing.rs
+@@ -80,10 +80,9 @@ pub fn relay_config() -> RelayConfig {
+ /// - Uses [`self_signed_tls_certs_and_config`] to create tls certificates
+ pub fn quic_config() -> QuicConfig {
+     let (_, server_config) = self_signed_tls_certs_and_config();
+-    QuicConfig {
+-        bind_addr: (Ipv4Addr::UNSPECIFIED, 0).into(),
+-        server_config: Some(server_config),
+-    }
++    let mut config = QuicConfig::new((Ipv4Addr::UNSPECIFIED, 0));
++    config.server_config = Some(server_config);
++    config
+ }
+ 
+ /// Creates a [`ServerConfig`] suitable for testing.

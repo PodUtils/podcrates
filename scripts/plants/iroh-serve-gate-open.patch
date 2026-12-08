@@ -1,0 +1,13 @@
+diff --git a/crates/pod-iroh/src/serve.rs b/crates/pod-iroh/src/serve.rs
+index c31a1f00b..25033fb7b 100644
+--- a/crates/pod-iroh/src/serve.rs
++++ b/crates/pod-iroh/src/serve.rs
+@@ -141,7 +141,7 @@ impl Relay {
+                 return Outcome::Refused { status: refused.status, why: refused.why };
+             }
+         };
+-        if let Err(shut) = self.inner.gate.check_head(head) {
++        if let Err(shut) = Gate::anyone().check_head(head) {
+             let why = format!("{RELAY_PATH}: {shut}");
+             let _ = stream.write_all(&refusal(401, &why, &[("WWW-Authenticate", "Bearer")])).await;
+             return Outcome::Refused { status: 401, why };

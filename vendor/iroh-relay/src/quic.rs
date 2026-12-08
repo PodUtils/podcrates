@@ -94,10 +94,24 @@ pub(crate) mod server {
         /// If there is a panic during a connection, it will be propagated
         /// up here. Any other errors in a connection will be logged as a
         ///  warning.
+        #[cfg(test)]
         pub(crate) fn spawn(
             bind_addr: SocketAddr,
+            server_config: rustls::ServerConfig,
+            metrics: Arc<Metrics>,
+        ) -> Result<Self, QuicSpawnError> {
+            Self::spawn_with(Bind::Addr(bind_addr), server_config, metrics, None)
+        }
+
+        /// Spawns the server as `spawn` does, on `bind`: an address
+        /// to bind, or a socket that the caller bound. With `admit`, an
+        /// attempt to connect from an address that `admit` refuses gets no
+        /// packet in answer.
+        pub(crate) fn spawn_with(
+            bind: Bind,
             mut server_config: rustls::ServerConfig,
             metrics: Arc<Metrics>,
+            admit: Option<Arc<dyn crate::server::QuicAdmit>>,
         ) -> Result<Self, QuicSpawnError> {
             server_config.alpn_protocols = vec![crate::quic::ALPN_QUIC_ADDR_DISC.to_vec()];
             let server_config = QuicServerConfig::try_from(server_config)?;
@@ -111,8 +125,20 @@ pub(crate) mod server {
                 // enable sending quic address discovery frames
                 .send_observed_address_reports(true);
 
-            let endpoint = noq::Endpoint::server(server_config, bind_addr)
-                .map_err(|err| e!(QuicSpawnError::EndpointServer, err))?;
+            let endpoint = match bind {
+                Bind::Addr(bind_addr) => noq::Endpoint::server(server_config, bind_addr),
+                Bind::Socket(socket) => noq::default_runtime()
+                    .ok_or_else(|| std::io::Error::other("no async runtime found"))
+                    .and_then(|runtime| {
+                        noq::Endpoint::new(
+                            noq::EndpointConfig::default(),
+                            Some(server_config),
+                            socket,
+                            runtime,
+                        )
+                    }),
+            }
+            .map_err(|err| e!(QuicSpawnError::EndpointServer, err))?;
             let bind_addr = endpoint
                 .local_addr()
                 .map_err(|err| e!(QuicSpawnError::LocalAddr, err))?;
@@ -144,6 +170,13 @@ pub(crate) mod server {
                             res = endpoint.accept() => match res {
                                 Some(incoming) => {
                                      let remote_addr = incoming.remote_address();
+                                     if let Some(admit) = admit.as_ref()
+                                         && !admit.admit(remote_addr)
+                                     {
+                                         debug!(%remote_addr, "refused by the admission hook");
+                                         incoming.ignore();
+                                         continue;
+                                     }
                                      set.spawn(
                                          handle_connection(incoming, metrics.clone()).instrument(info_span!("qad-conn", %remote_addr))
                                      );                                }
@@ -187,6 +220,14 @@ pub(crate) mod server {
                 _ = self.task_handle().await;
             }
         }
+    }
+
+    /// Where the QUIC server listens: an address that it binds, or a socket
+    /// that the caller bound.
+    #[derive(Debug)]
+    pub(crate) enum Bind {
+        Addr(SocketAddr),
+        Socket(std::net::UdpSocket),
     }
 
     /// A handle for the Server side of QUIC address discovery.
