@@ -299,6 +299,13 @@ impl CarrierError {
         &self.text
     }
 
+    /// This error with `from` in its text as `to`: a carrier that dials through a
+    /// server names the server in the target of its handshake.
+    pub(crate) fn renamed(mut self, from: &str, to: &str) -> CarrierError {
+        self.text = self.text.replace(from, to);
+        self
+    }
+
     /// The class for the caller's exit code: a bad address 64, a held
     /// address or an unusable carrier 69, no listener 66, a refused peer 77.
     pub fn class(&self) -> Class {

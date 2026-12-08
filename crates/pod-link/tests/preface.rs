@@ -55,7 +55,7 @@ impl AsyncWrite for Closed {
 }
 
 fn is_preface_fault(e: &Error) -> bool {
-    matches!(e, Error::Frame(FrameError::Preface))
+    matches!(e, Error::Frame(FrameError::Preface(_)))
 }
 
 #[tokio::test]
