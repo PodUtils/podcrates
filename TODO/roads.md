@@ -6331,7 +6331,7 @@ copy stays. `cargo test -p pod-relay --all-features http_road` passes
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6357,6 +6357,10 @@ Set the mtime of the copy to `now` with `set_modified` after the write, as the l
 ```sh
 cargo test -p pod-derp --all-features keys
 ```
+
+## Done
+
+2026-12-08, the commit of this entry. The test sets the mtime of the copy to `now` with `set_modified` after the write, so the age is exact on each file system. `cargo test -p pod-derp --all-features` passes. The test: `crates/pod-derp/src/server/keys_tests.rs::a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace`.
 
 # T-3406: `pod-relay-serve`: the unit text of `podrelay print-unit` has the credential path of the host (`unit.rs:90`, `tests.rs:133`)
 

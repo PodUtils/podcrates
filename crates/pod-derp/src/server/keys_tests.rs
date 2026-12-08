@@ -66,6 +66,8 @@ fn a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace() {
     assert!(why.contains("no list of node keys was fetched yet"), "{why}");
     assert!(!admission.ready(now));
     std::fs::write(&file, format!("{A}\n")).unwrap();
+    // The age is exact: a fine mtime after `now` would give 31 days less a tick.
+    std::fs::OpenOptions::new().write(true).open(&file).unwrap().set_modified(now).unwrap();
     assert_eq!(admission.admits(&Key([1; 32]), now), Ok(true));
     assert_eq!(admission.admits(&Key([2; 32]), now), Ok(false));
     assert!(admission.ready(now));

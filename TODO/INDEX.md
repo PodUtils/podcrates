@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1472 entries: 246 open, 38 partial, 8 blocked, 1180 done.**
+**1472 entries: 245 open, 38 partial, 8 blocked, 1181 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 18 | 15 | 0 | 326 | 359 |
-| P2 | 120 | 11 | 5 | 623 | 759 |
+| P2 | 119 | 11 | 5 | 624 | 759 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 246 | 38 | 8 | 1180 | 1472 |
+| **All** | 245 | 38 | 8 | 1181 | 1472 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1510,7 +1510,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
 | [T-3400](upkeep.md) | P1 | S | M5 | chore | open | `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm |
 | [T-3401](services.md) | P2 | S | M5 | chore | open | `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28` |
-| [T-3402](roads.md) | P2 | S | M5 | defect | open | `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times |
+| [T-3402](roads.md) | P2 | S | M5 | defect | done | `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times |
 | [T-3403](relay.md) | P2 | M | M2 | defect | open | `pod-link`: three tests of the closed port and of the preface fail on Windows (os error 10053, a QUIC handshake over 10 s, a reset of the UDP carrier) |
 | [T-3404](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows |
 | [T-3405](fleet.md) | P1 | S | M6 | defect | open | `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`) |
