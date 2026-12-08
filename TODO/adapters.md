@@ -3595,7 +3595,7 @@ cargo test -p pod-cloudflare --all-features events
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -3616,3 +3616,15 @@ cargo test -p pod-cloudflare --all-features events
 ```sh
 cargo test -p pod-cloudflare --all-features parse_token
 ```
+
+## Done
+
+2026-12-08, commit 6495a745 (branch `w-cftoken`).
+
+- `config::TokenError` (`NotBase64`, `NotJson`, `MissingField`, `SecretNotBase64`,
+  `TunnelIdNotUuid`) is the cause of the `Config` failure of `parse_token`.
+  Each text names one part. The text of the base64 and JSON parsers is not
+  kept: it can hold a byte of the token.
+- Tests: `crates/pod-cloudflare/src/config/token.rs::parse_token_names_each_bad_part`,
+  `parse_token_errors_hold_no_part_of_the_token`, `parse_token_accepts_a_good_token`.
+  `cargo test -p pod-cloudflare --all-features`, clippy `-D warnings` and fmt pass.
