@@ -236,7 +236,7 @@ pub fn assess(f: &Findings) -> Assessment {
 /// The refusal line for one blocking leg. The leg's own detail, except
 /// where the verdict is `Ok` and the accelerator list is what blocks:
 /// an `ok` inside a refusal would read as the tier holding.
-fn refusal_detail(legs: &[Leg], leg: &Leg) -> String {
+pub(crate) fn refusal_detail(legs: &[Leg], leg: &Leg) -> String {
     if let Some(o) = &leg.outcome
         && o.verdict == Verdict::Ok
     {

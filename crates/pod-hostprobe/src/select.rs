@@ -184,6 +184,13 @@ fn mount_only(f: &Findings) -> bool {
     ns_created && (ok(f, "mount(tmpfs,/mnt)") || ok(f, "mount(tmpfs,/mnt) in clone(NEWNS)"))
 }
 
+/// The namespace rung holds: a mount namespace and a mount in the
+/// namespace of the caller, or the leg through a user namespace of its own.
+/// [`Selection::choose`] and [`crate::ladder`] read this one rule.
+pub(crate) fn namespace_holds(f: &Findings) -> bool {
+    mount_only(f) || ok(f, USERNS_LEG)
+}
+
 fn evidence_of(f: &Findings, names: &[&str]) -> String {
     names.iter().map(|n| evidence(f, n)).collect::<Vec<_>>().join(" ")
 }
@@ -201,7 +208,7 @@ impl Selection {
         // cannot use.
         // A caller with no capabilities gets the rung through a user
         // namespace of its own: the leg measures that whole sequence.
-        if mount_only(f) || ok(f, USERNS_LEG) {
+        if namespace_holds(f) {
             return Selection { rung: Rung::Namespace, rejected, ..Selection::controls(f) };
         }
         rejected.push(Rejection {
