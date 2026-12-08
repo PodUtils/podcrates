@@ -1,0 +1,471 @@
+{
+  "relays": {
+    "iroh": {
+      "contract": {
+        "challenge_bytes": 16,
+        "frame_max_bytes": 65536,
+        "no_subprotocol_status": 426,
+        "no_token_status": 401,
+        "paths": {
+          "generate_204": "/generate_204",
+          "health": "/health",
+          "llms": "/llms.txt",
+          "llms_full": "/llms-full.txt",
+          "mint": "/v1/mint",
+          "ping": "/ping",
+          "relay": "/relay",
+          "relays": "/relays.json"
+        },
+        "qad_port": 7842,
+        "subprotocols": [
+          "iroh-relay-v3",
+          "iroh-relay-v2",
+          "iroh-relay-v1"
+        ],
+        "token": {
+          "forms": [
+            "header Authorization: Bearer <t>",
+            "query ?token=<t>"
+          ],
+          "mint": "/v1/mint",
+          "scope": "iroh"
+        },
+        "version": "2026-12-08-r6"
+      },
+      "deployment": {
+        "hosts": [],
+        "middlewares": [
+          {
+            "colo": "LAX",
+            "host": "mw-lax-1.iroh.relay.ajam.dev",
+            "name": "mw-lax-1",
+            "region": "us-west",
+            "roads": [
+              "iroh"
+            ]
+          }
+        ],
+        "origin": "iroh.relay.ajam.dev",
+        "pin": null,
+        "service": "ajam-iroh-relay"
+      }
+    },
+    "ssh": {
+      "contract": {
+        "closes": {
+          "forward": [
+            {
+              "code": 1000,
+              "reason": "target closed",
+              "side": "client"
+            },
+            {
+              "code": 1000,
+              "reason": "client half-closed, target idle for 15s",
+              "side": "client"
+            },
+            {
+              "code": 1000,
+              "reason": "client closed before the target was dialed",
+              "side": "client"
+            },
+            {
+              "code": 1001,
+              "reason": "idle timeout",
+              "side": "client"
+            },
+            {
+              "code": 1001,
+              "reason": "session time cap",
+              "side": "client"
+            },
+            {
+              "code": 1003,
+              "reason": "unsupported frame type",
+              "side": "client"
+            },
+            {
+              "code": 1009,
+              "reason": "session byte cap",
+              "side": "client"
+            },
+            {
+              "code": 1009,
+              "reason": "frame larger than <n> bytes",
+              "side": "client"
+            },
+            {
+              "code": 1011,
+              "reason": "target closed before sending anything",
+              "side": "client"
+            },
+            {
+              "code": 1011,
+              "reason": "wrong target banner <ident>",
+              "side": "client"
+            },
+            {
+              "code": 1011,
+              "reason": "target sent no banner line",
+              "side": "client"
+            },
+            {
+              "code": 1011,
+              "reason": "connect failed: <error>",
+              "side": "client"
+            },
+            {
+              "code": 1011,
+              "reason": "write failed: <error>",
+              "side": "client"
+            },
+            {
+              "code": 1011,
+              "reason": "client send failed: <error>",
+              "side": "client"
+            },
+            {
+              "code": 1011,
+              "reason": "client error",
+              "side": "client"
+            },
+            {
+              "code": 1011,
+              "reason": "<read error>",
+              "side": "client"
+            },
+            {
+              "code": 1013,
+              "reason": "client receive stalled",
+              "side": "client"
+            },
+            {
+              "code": 1013,
+              "reason": "client receive backlog",
+              "side": "client"
+            },
+            {
+              "code": 1013,
+              "reason": "target write backlog",
+              "side": "client"
+            }
+          ],
+          "reverse": [
+            {
+              "code": 1001,
+              "reason": "operator stopped reverse relay",
+              "side": "either"
+            },
+            {
+              "code": 1001,
+              "reason": "pair expired",
+              "side": "either"
+            },
+            {
+              "code": 1003,
+              "reason": "unknown session id",
+              "side": "node"
+            },
+            {
+              "code": 1003,
+              "reason": "invalid control JSON",
+              "side": "node"
+            },
+            {
+              "code": 1003,
+              "reason": "invalid session id",
+              "side": "node"
+            },
+            {
+              "code": 1003,
+              "reason": "unknown control type",
+              "side": "node"
+            },
+            {
+              "code": 1003,
+              "reason": "bad multiplex id",
+              "side": "node"
+            },
+            {
+              "code": 1003,
+              "reason": "data before ready",
+              "side": "node"
+            },
+            {
+              "code": 1003,
+              "reason": "binary frames required",
+              "side": "operator"
+            },
+            {
+              "code": 1008,
+              "reason": "unknown role",
+              "side": "either"
+            },
+            {
+              "code": 1008,
+              "reason": "wait for ready",
+              "side": "operator"
+            },
+            {
+              "code": 1009,
+              "reason": "control frame byte cap",
+              "side": "node"
+            },
+            {
+              "code": 1009,
+              "reason": "bad multiplex frame",
+              "side": "node"
+            },
+            {
+              "code": 1009,
+              "reason": "session byte cap",
+              "side": "operator"
+            },
+            {
+              "code": 1009,
+              "reason": "frame byte cap",
+              "side": "operator"
+            },
+            {
+              "code": 1011,
+              "reason": "relay backpressure",
+              "side": "either"
+            },
+            {
+              "code": 1011,
+              "reason": "node unavailable",
+              "side": "operator"
+            },
+            {
+              "code": 1011,
+              "reason": "node offline",
+              "side": "operator"
+            },
+            {
+              "code": 1011,
+              "reason": "node disconnected",
+              "side": "operator"
+            },
+            {
+              "code": 1011,
+              "reason": "socket error",
+              "side": "either"
+            },
+            {
+              "code": 1013,
+              "reason": "node open timeout",
+              "side": "operator"
+            },
+            {
+              "code": 1013,
+              "reason": "reverse message rate cap",
+              "side": "either"
+            },
+            {
+              "code": 1000,
+              "reason": "node-supplied",
+              "side": "operator"
+            },
+            {
+              "code": 1011,
+              "reason": "node-supplied",
+              "side": "operator"
+            },
+            {
+              "code": 1000,
+              "reason": "session ended",
+              "side": "either"
+            }
+          ]
+        },
+        "flow": {
+          "backlog_max_bytes": 2097152,
+          "denied_port": 25,
+          "half_close_idle_ms": 15000,
+          "keepalive_ms": 25000,
+          "pause_bytes": 1048576,
+          "precheck_max_ms": 400,
+          "resume_bytes": 262144,
+          "stall_ms": 60000,
+          "target_write_max_bytes": 32768
+        },
+        "limits": {
+          "connect_timeout_ms": 10000,
+          "idle_timeout_ms": 180000,
+          "max_frame_bytes": 262144,
+          "max_session_bytes": 67108864,
+          "max_session_ms": 43200000
+        },
+        "paths": {
+          "connect": "/connect/{host}/{port}",
+          "connect_token": "/t/{token}/connect/{host}/{port}",
+          "health": "/health",
+          "llms": "/llms.txt",
+          "llms_full": "/llms-full.txt",
+          "mint": "/v1/mint",
+          "node": "/v1/node/{name}",
+          "operator": "/v1/connect/{name}",
+          "pair": "/v1/pair",
+          "relays": "/relays.json",
+          "status": "/v1/status/{name}",
+          "stop": "/v1/stop/{name}",
+          "trace": "/trace"
+        },
+        "protocol": "rfc6455-binary-raw-tcp",
+        "reverse": {
+          "backpressure_bytes": 1048576,
+          "close_reason_max_bytes": 123,
+          "close_reason_max_chars": 100,
+          "control_frame_max_bytes": 4096,
+          "node_frame_max_bytes": 65568,
+          "node_payload_max_bytes": 65536,
+          "open_timeout_s": 15,
+          "operator_payload_max_bytes": 65536,
+          "pair_life_ms": 259200000,
+          "session_bytes_max": 67108864,
+          "session_id_len": 32
+        },
+        "token": {
+          "forms": [
+            "header X-Relay-Token",
+            "query ?token=<t>",
+            "path /t/<t>/connect/..."
+          ],
+          "mint": "/v1/mint",
+          "scope": "forward"
+        },
+        "version": "2026-12-08-r8"
+      },
+      "deployment": {
+        "hosts": [
+          "tcp-us-east-1.ssh.relay.ajam.dev",
+          "tcp-eu-west-3.ssh.relay.ajam.dev",
+          "tcp-ap-southeast-1.ssh.relay.ajam.dev",
+          "tcp-azure-westeurope.ssh.relay.ajam.dev",
+          "tcp-us-central1.ssh.relay.ajam.dev",
+          "tcp-ap-south-1.ssh.relay.ajam.dev"
+        ],
+        "middlewares": [
+          {
+            "colo": "LAX",
+            "host": "mw-lax-1.ssh.relay.ajam.dev",
+            "name": "mw-lax-1",
+            "region": "us-west",
+            "roads": [
+              "forward"
+            ]
+          }
+        ],
+        "origin": "tcp.ssh.relay.ajam.dev",
+        "pin": {
+          "spec_bytes": 25434,
+          "spec_sha256": "2209af52f57f162d43882baa0bcaf0cfc6c6b42213c278877a2f5514c3f28aa4",
+          "version": "2026-12-08-r8"
+        },
+        "service": "ajam-relay"
+      }
+    },
+    "ts": {
+      "contract": {
+        "admit": {
+          "body_max_bytes": 1024,
+          "live_keys_max": 2000,
+          "ttl_max_s": 259200,
+          "ttl_min_s": 120
+        },
+        "closes": [
+          {
+            "code": 1008,
+            "reason": "not authorized",
+            "side": "client"
+          },
+          {
+            "code": 1008,
+            "reason": "bad client info",
+            "side": "client"
+          },
+          {
+            "code": 1008,
+            "reason": "duplicate login",
+            "side": "client"
+          },
+          {
+            "code": 1008,
+            "reason": "mesh not supported",
+            "side": "client"
+          },
+          {
+            "code": 1009,
+            "reason": "frame too large",
+            "side": "client"
+          },
+          {
+            "code": 1003,
+            "reason": "binary frames only",
+            "side": "client"
+          }
+        ],
+        "derp_port": 443,
+        "limits": {
+          "frame_max_bytes": 1048576,
+          "keepalive_ms": 60000,
+          "packet_max_bytes": 65536,
+          "unsent_max_bytes": 1048576
+        },
+        "paths": {
+          "admit": "/v1/admit",
+          "bootstrap_dns": "/bootstrap-dns",
+          "derp": "/derp",
+          "derp_map": "/derpmap.json",
+          "generate_204": "/generate_204",
+          "health": "/health",
+          "latency_check": "/derp/latency-check",
+          "llms": "/llms.txt",
+          "llms_full": "/llms-full.txt",
+          "middleware_keys": "/v1/middleware/derp-keys",
+          "probe": "/derp/probe",
+          "relays": "/relays.json"
+        },
+        "region_id": 900,
+        "stun_port": 3478,
+        "subprotocol": "derp",
+        "version": "2026-12-08-r8"
+      },
+      "deployment": {
+        "hosts": [],
+        "middlewares": [
+          {
+            "colo": "LAX",
+            "host": "mw-lax-1.ts.relay.ajam.dev",
+            "name": "mw-lax-1",
+            "region": "us-west",
+            "roads": [
+              "derp"
+            ]
+          }
+        ],
+        "origin": "tcp.ts.relay.ajam.dev",
+        "pin": null,
+        "service": "ajam-ts-relay"
+      }
+    }
+  },
+  "schema": "relay-facts.v1",
+  "token": {
+    "ahead_max_ms": 259500000,
+    "domain": "ephm-token-v1",
+    "expiry_max": 9007199254740991,
+    "form": "ephm1.<expMs>.<scope>.<mac>",
+    "life_max_ms": 259200000,
+    "mac": "lowercase hex of HMAC-SHA256",
+    "mac_hex_digits": 64,
+    "prefix": "ephm1",
+    "scopes": [
+      "forward",
+      "iroh"
+    ],
+    "secret_min_bytes": 32,
+    "skew_ms": 300000,
+    "text_max_bytes": 128
+  }
+}

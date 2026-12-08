@@ -69,6 +69,17 @@ host = "tcp-ap-south-1.ssh.relay.ajam.dev"
 port = 443
 source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json", read = 2026-11-06, note = "in the member pool" }
 
+# A middleware of the owner: the default route of the forward road before
+# the Worker (the ruling "Relays"). It gets no live watch: its answer is not
+# stable.
+[[endpoint]]
+name = "mw-lax-1"
+role = "middleware"
+scheme = "https"
+host = "mw-lax-1.ssh.relay.ajam.dev"
+port = 443
+source = { url = "https://tcp.ssh.relay.ajam.dev/health", read = 2026-12-08, note = "the member middlewares" }
+
 # The limits of /relays.json (podssh crates/podssh-probe/facts/relay-limits.toml).
 # The contract that pod-relay implements (the frames, the paths, the
 # limits of a session), as the relay publishes it for agents. Each edit of
@@ -118,6 +129,18 @@ source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json?host=github.com&por
 name = "measured-version"
 value = "2026-12-08-r8"
 source = { url = "https://tcp.ssh.relay.ajam.dev/health", read = 2026-12-08, note = "the member version" }
+
+# The place of each middleware: the members region and colo of the
+# MIDDLEWARES list of the Worker (pod_relay_core::middleware::Middleware).
+[[fact]]
+name = "mw-lax-1-region"
+value = "us-west"
+source = { url = "https://tcp.ssh.relay.ajam.dev/health", read = 2026-12-08, note = "the members region and colo of the middleware mw-lax-1" }
+
+[[fact]]
+name = "mw-lax-1-colo"
+value = "LAX"
+source = { url = "https://tcp.ssh.relay.ajam.dev/health", read = 2026-12-08, note = "the members region and colo of the middleware mw-lax-1" }
 
 # The keys of the signed list of deployments that a binary trusts with no
 # setting. The operator published none: the list is empty.
