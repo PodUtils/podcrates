@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1478 entries: 240 open, 39 partial, 8 blocked, 1191 done.**
+**1478 entries: 238 open, 39 partial, 8 blocked, 1193 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 14 | 16 | 0 | 329 | 359 |
-| P2 | 117 | 11 | 5 | 630 | 763 |
+| P2 | 115 | 11 | 5 | 632 | 763 |
 | P3 | 109 | 12 | 3 | 229 | 353 |
-| **All** | 240 | 39 | 8 | 1191 | 1478 |
+| **All** | 238 | 39 | 8 | 1193 | 1478 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1517,10 +1517,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3401](services.md) | P2 | S | M5 | chore | done | `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28` |
 | [T-3402](roads.md) | P2 | S | M5 | defect | done | `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times |
 | [T-3403](relay.md) | P2 | M | M2 | defect | done | `pod-link`: three tests of the closed port and of the preface fail on Windows (os error 10053, a QUIC handshake over 10 s, a reset of the UDP carrier) |
-| [T-3404](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows |
+| [T-3404](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows |
 | [T-3405](fleet.md) | P1 | S | M6 | defect | done | `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`) |
 | [T-3406](roads.md) | P1 | S | M4 | defect | done | `pod-relay-serve`: the unit text of `podrelay print-unit` has the credential path of the host (`unit.rs:90`, `tests.rs:133`) |
-| [T-3407](fleet.md) | P2 | S | M6 | defect | open | `pod-release`: `a_tool_of_two_files_lands_both_in_one_directory` fails on Windows ("/initrd has SHA-256" is not in the text) |
+| [T-3407](fleet.md) | P2 | S | M6 | defect | done | `pod-release`: `a_tool_of_two_files_lands_both_in_one_directory` fails on Windows ("/initrd has SHA-256" is not in the text) |
 | [T-3408](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows |
 | [T-3409](roads.md) | P2 | S | M4 | defect | done | `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation |
 | [T-3410](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check |

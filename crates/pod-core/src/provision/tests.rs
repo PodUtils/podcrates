@@ -1,6 +1,7 @@
 //! The steps of a provision on an error, a drop, a panic and a commit, and
 //! on each signal of the list in a child process.
 
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 

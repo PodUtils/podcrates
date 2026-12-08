@@ -224,7 +224,13 @@ async fn an_attempt_that_a_note_said_is_noted() {
         let urls: Vec<String> = ports.iter().map(|p| format!("http://127.0.0.1:{p}")).collect();
         select_relays(Some(&urls.join(",")), None, &[]).unwrap()
     };
-    let dead = [dead_port().await, dead_port().await];
+    // The stand-in is up before the dead ports are chosen, and both dead
+    // ports are held together: Windows gives a freed port again at once, and
+    // a host named twice is one host.
+    let stand_in = stand_in(echo).await;
+    let held = [TcpListener::bind("127.0.0.1:0").await.unwrap(), TcpListener::bind("127.0.0.1:0").await.unwrap()];
+    let dead = held.each_ref().map(|l| l.local_addr().unwrap().port());
+    drop(held);
     let (opened, notes) = open_noted(&with_token(Some(GOOD)), &list(&dead), echo).await;
     let failure = opened.expect_err("no host answers");
     assert_eq!(failure.attempts.len(), 2, "{failure:?}");
@@ -234,7 +240,6 @@ async fn an_attempt_that_a_note_said_is_noted() {
     assert!(lines.iter().all(|line| notes.contains(line)), "each line is a note: {lines:?} {notes:?}");
     assert!(failure.lines_unsaid(&shown).is_empty(), "{:?}", failure.lines_unsaid(&shown));
 
-    let stand_in = stand_in(echo).await;
     let (opened, notes) = open_noted(&with_token(Some(BAD)), &list(&[dead[0], stand_in]), echo).await;
     let failure = opened.expect_err("a wrong token is refused");
     let noted: Vec<bool> = failure.attempts.iter().map(|t| t.noted).collect();

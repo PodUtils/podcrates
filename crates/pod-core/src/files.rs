@@ -133,6 +133,12 @@ pub fn read_private(path: &Path) -> Result<String, String> {
 /// cache.
 pub fn read_private_up_to(path: &Path, most: u64) -> Result<String, String> {
     let shown = path.display();
+    // Windows refuses the open of a directory with "Access is denied": say
+    // what it is, as the check of the file type does on Unix.
+    #[cfg(not(unix))]
+    if std::fs::metadata(path).is_ok_and(|m| m.is_dir()) {
+        return Err(secret::not_regular(path));
+    }
     // The open does not wait: a FIFO with no writer is refused at once.
     let file = secret::open_follow(path).map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
     if secret::regular(path, &file)?.len() > most {

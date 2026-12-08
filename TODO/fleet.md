@@ -12270,7 +12270,7 @@ The next `nightly.yml` run passes both tests on both Windows jobs.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12293,3 +12293,13 @@ cargo test -p pod-release --all-features files
 ```
 
 The next `nightly.yml` run passes the test on both Windows jobs.
+
+## Done
+
+2026-12-08. Commit: the one of this entry on `w-win2`. The text of `verify`
+names the path of the file on the host, with the separator of the host (the
+same form as the other texts of the tool). The code is right; the test wrote
+`/initrd` by hand. The test now builds the expected text from
+`got.path("initrd").display()`. Test:
+`crates/pod-release/src/tool/tests/files.rs::a_tool_of_two_files_lands_both_in_one_directory`
+passes on Linux. The proof on Windows is the next `nightly.yml` run.

@@ -47,7 +47,9 @@ async fn a_tool_of_two_files_lands_both_in_one_directory() {
 
     // A changed second file is a repair of the whole directory.
     std::fs::write(got.path("initrd"), b"changed").unwrap();
-    assert!(got.verify().unwrap_err().why().contains("/initrd has SHA-256 "));
+    // The text names the path of the host: its separator is the host's.
+    let says = format!("{} has SHA-256 ", got.path("initrd").display());
+    assert!(got.verify().unwrap_err().why().contains(&says));
     let again = fetch_arch(&fetcher(), &demo, "x86_64", store.path(), &Limits::default()).await.unwrap();
     assert!(matches!(again.how, How::Repaired(_)), "{:?}", again.how);
     again.verify().expect("the new copy holds");
