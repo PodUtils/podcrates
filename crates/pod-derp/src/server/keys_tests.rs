@@ -1,7 +1,6 @@
 //! The list of node keys, from podssh's `serve/derp_tests.rs` and
 //! `relay_serve/derp_keys.rs` (PodUtils/podssh@f88aedc9).
 
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
 
@@ -10,12 +9,7 @@ const DAY: Duration = Duration::from_secs(86_400);
 
 /// A new empty directory of this test.
 fn dir() -> PathBuf {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("pod-derp-keys-{}-{n}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-derp-keys").expect("a temp dir")
 }
 
 #[test]

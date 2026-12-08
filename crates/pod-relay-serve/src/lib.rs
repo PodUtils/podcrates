@@ -19,7 +19,7 @@
 //! The caller binds each socket, gives the pair of each name, the secrets
 //! and the lines' sink. The crate reads no variable of the environment and
 //! prints nothing. The binary `podrelay` (feature `cli`) reads its flags
-//! and its secret files, and writes the unit of systemd ([`unit`]).
+//! and its secret files, and writes the unit of systemd ([`mod@unit`]).
 
 pub mod budget;
 mod conn;

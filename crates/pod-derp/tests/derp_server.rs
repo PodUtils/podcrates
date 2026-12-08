@@ -6,7 +6,6 @@
 //! after a failure, and the three probes.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -45,12 +44,7 @@ fn connect(derp: &Arc<DerpServer>) -> DuplexStream {
 
 /// A new empty directory of this test.
 fn dir() -> PathBuf {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("pod-derp-server-{}-{n}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-derp-server").expect("a temp dir")
 }
 
 /// A file that only its owner reads, as a bearer's.

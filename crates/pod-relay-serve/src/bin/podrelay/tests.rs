@@ -31,7 +31,11 @@ fn each_text_of_the_manual_keeps_the_rules() {
     let m = manual();
     assert_none(texts(&m));
     assert_none(model(&m));
-    assert_eq!(m.commands.len(), 4, "{:?}", m.commands.iter().map(|c| c.name()).collect::<Vec<_>>());
+    let names: Vec<_> = m.commands.iter().map(|c| c.name()).collect();
+    for name in ["serve", "print-unit", "man"] {
+        assert!(names.iter().any(|n| n == name), "{name} is not a command of the manual: {names:?}");
+    }
+    assert_eq!(names.len(), 4, "{names:?}");
 }
 
 #[test]
