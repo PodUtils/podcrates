@@ -9357,7 +9357,7 @@ runner type and check the shard result.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9405,6 +9405,22 @@ PID 1.
 ```sh
 cargo test -p pod-unit --all-features --test systemd
 ```
+
+## Done
+
+2026-12-08, `317105439`. The failure of the report did not reproduce on systemd 255
+as uid 65534 with an empty `/run`, with `HOME` unset and `XDG_RUNTIME_DIR`
+unreadable. The test now gives `systemd-analyze verify` a search path of
+its own (`SYSTEMD_UNIT_PATH`: the temp directory of the units, with empty
+stand-ins of `basic`, `sysinit`, `shutdown`, `sockets`, `paths`, `timers`,
+`multi-user` and `network-online`) and a private `XDG_RUNTIME_DIR`. No unit
+of the host enters, so a cycle of `tmp.mount` cannot enter. A generated
+unit is still verified in full. The tests pass as root and as uid 65534
+with `/run` an empty tmpfs. Not measured: the systemd of the agent-box.
+Proof: `crates/pod-unit/tests/systemd.rs::systemd_analyze_verify_accepts_each_unit`
+and the plant
+`crates/pod-unit/tests/systemd.rs::systemd_analyze_verify_refuses_a_unit_with_a_bad_key`.
+
 
 # T-3014: podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309)
 
