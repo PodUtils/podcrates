@@ -16383,7 +16383,7 @@ cargo test -p pod-relay --all-features pair_file
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16405,6 +16405,10 @@ cargo test -p pod-relay --all-features pair_file
 ```sh
 cargo test -p pod-relay --all-features cache
 ```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3058` (branch `w-pair`). The field is `minted_by` in `Cached`, `Peek` and `token::Token` (`crates/pod-relay/src/cache.rs`, `crates/pod-relay/src/token.rs`) and in the arguments of `store_noted` and `usable`. The cache file writes the key `minted_by`; `Entry` and `Meta` read the old key `minted_at` by `#[serde(alias = "minted_at")]`, so a cache of an earlier binary stays valid. The field is in no schema and in no wire document. The plant `scripts/plants/relay-t026-run-token-unread.patch` has the new name and applies. Test: `an_entry_with_the_old_key_reads_and_a_written_entry_has_the_new_key` (`crates/pod-relay/tests/cache.rs`). `cargo test -p pod-relay --all-features cache`: passed. The hand-off line (draft): to podnet and podssh (PodUtils/podnet#951): "podcrates vTAG: `pod_relay::cache::Cached::minted_at`, `cache::Peek::minted_at` and `token::Token::minted_at` are now `minted_by` (the host of the deployment that minted the token). The cache file writes `minted_by` and still reads `minted_at`. Rename your readers."
 
 # T-3060: `pod-offline`: `Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies (PodUtils/podnet#953, ask 1)
 
