@@ -93,8 +93,9 @@ impl Role {
         } else {
             String::new()
         };
-        let request =
-            format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n{headers}{length}\r\n{body}");
+        // The lines of `headers` may name the request's own `Host`.
+        let host = if headers.contains("Host: ") { "" } else { "Host: 127.0.0.1\r\n" };
+        let request = format!("{method} {path} HTTP/1.1\r\n{host}Connection: close\r\n{headers}{length}\r\n{body}");
         tcp.write_all(request.as_bytes()).await.unwrap();
         let mut answer = Vec::new();
         tokio::time::timeout(LIMIT, tcp.read_to_end(&mut answer)).await.expect("an answer in time").unwrap();

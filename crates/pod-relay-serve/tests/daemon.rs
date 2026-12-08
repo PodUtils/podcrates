@@ -103,7 +103,7 @@ async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
     assert!(health.starts_with("HTTP/1.1 200 OK\r\n"), "{health}");
     let body = health.split("\r\n\r\n").nth(1).unwrap();
     let doc: serde_json::Value = serde_json::from_str(body).unwrap();
-    assert_eq!(doc["roads"], serde_json::json!({"forward": false, "derp": true, "iroh": true}), "{doc}");
+    assert_eq!(doc["roads"], serde_json::json!({"forward": true, "derp": true, "iroh": true}), "{doc}");
     assert_eq!(doc["ok"], true);
     assert_eq!(doc["derp_clients"], 2);
     // What each road carried and dropped since the start.
@@ -115,7 +115,7 @@ async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
     assert!(iroh["datagrams_dropped"].is_u64() && iroh["datagrams_sent"].as_u64().is_some_and(|n| n > 0), "{iroh}");
     for relay in pod_relay_core::middleware::Relay::ALL {
         let judged = pod_relay_core::middleware::judge(200, body.as_bytes(), relay);
-        assert_eq!(judged.is_ok(), relay != pod_relay_core::middleware::Relay::Ssh, "{relay:?}: {judged:?}");
+        assert!(judged.is_ok(), "{relay:?}: {judged:?}");
     }
 }
 

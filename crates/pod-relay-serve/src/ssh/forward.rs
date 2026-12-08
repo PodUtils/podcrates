@@ -62,11 +62,10 @@ where
     // A GET with no upgrade asks no resolver, as the default relay: an IPv6
     // address with no route out is its 502, any other its 426.
     if !server::asks_upgrade(&head) {
-        if asked.host.parse::<IpAddr>().is_ok() || asked.family == Some(6) {
-            if let Err(refused) = plan(&ssh.policy, &ssh.ipv6, &asked.host, asked.port, asked.family).await {
-                let said = ssh.refused(&of, refused.status(), &refused.answer(), refused.logged());
-                return answer(&mut stream, said).await;
-            }
+        let literal = asked.host.parse::<IpAddr>().is_ok() || asked.family == Some(6);
+        if literal && let Err(refused) = plan(&ssh.policy, &ssh.ipv6, &asked.host, asked.port, asked.family).await {
+            let said = ssh.refused(&of, refused.status(), &refused.answer(), refused.logged());
+            return answer(&mut stream, said).await;
         }
         if let Err(refused) = server::check_upgrade(&head) {
             return answer(&mut stream, refused.answer()).await;
