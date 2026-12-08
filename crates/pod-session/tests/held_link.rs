@@ -7,6 +7,8 @@
 //! repeated. A refused upgrade ends the link at once with exit 77, and a
 //! header file that other users can read with exit 78.
 
+#![cfg(unix)]
+
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;

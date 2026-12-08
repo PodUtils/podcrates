@@ -9369,3 +9369,33 @@ Run `cargo update -p serde_json` to 1.0.157. Run `deny.yml`.
 ## Done
 
 2026-12-08, the commit of this entry. `Cargo.lock` has `serde_json` 1.0.157. The workflow `.github/workflows/deny.yml` proves it; `cargo deny` is not installed on this host, so the run of CI is the check.
+
+# T-2985: `pod-session` `held_link.rs` does not compile on Windows (nightly, windows-2025 and windows-11-arm)
+
+**Source:** `nightly.yml` run 47811733023, the jobs `test (windows-2025)` and `test (windows-11-arm)`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-session/tests/held_link.rs` uses `std::os::unix`, `tokio::net::UnixStream` and `Permissions::from_mode`. It has no gate, so it fails to compile on Windows.
+
+## Premise
+
+- Read: every file `crates/*/tests/*.rs` that names `std::os::unix`, `UnixStream` or `from_mode`. Each other file has a gate (`unix`, or `target_os = "linux"` at file or test level). `held_link.rs` is the only file with none.
+- Not verified: a build for Windows. The target `x86_64-pc-windows-gnu` is not installed on the host.
+
+## Approach
+
+Add `#![cfg(unix)]` at the head of the file, as `T-2372` gated other tests.
+
+## Prove
+
+`crates/pod-session/tests/held_link.rs` compiles to an empty test on Windows; `cargo test -p pod-session --test held_link` still runs the tests on Linux. The nightly jobs `test (windows-2025)` and `test (windows-11-arm)` prove the Windows build.
+
+## Done
+
+2026-12-08, the commit of this entry. `held_link.rs` has `#![cfg(unix)]`. `cargo clippy -p pod-session --all-targets` and `cargo test -p pod-session --test held_link` pass on Linux; the nightly Windows jobs prove the rest.
