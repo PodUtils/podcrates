@@ -337,3 +337,45 @@ async fn a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection() 
         }
     }
 }
+
+/// A way out whose dial fails as the dialer of `pod-proxy` fails: the lead
+/// "opening the connection" and the error of the dial as its cause.
+struct Unreachable;
+
+impl Dial for Unreachable {
+    fn label(&self) -> String {
+        "a host with no route".into()
+    }
+
+    fn dial<'a>(&'a self, target: &'a Target, _deadline: Instant) -> BoxFuture<'a, Result<Connected, Failure>> {
+        Box::pin(async move {
+            let target = target.to_string();
+            let detail = "Network is unreachable (os error 101)".to_string();
+            let kind = Some(std::io::ErrorKind::NetworkUnreachable);
+            Err(Failure::from(pod_proxy::DialError::Connect { target, detail, cut: None, kind }))
+        })
+    }
+}
+
+/// The reason of a resolver whose dial failed is the words of the dial, not
+/// its lead: the line of the dial of the target says each part once
+/// (PodUtils/podnet#994; the rule of podnet's lab: each part of 12 bytes or
+/// more comes once).
+#[tokio::test]
+async fn the_line_of_a_failed_dial_of_each_resolver_says_each_part_once() {
+    let settings = Settings { trust: Trust::Default, ..Settings::default() };
+    let context = Arc::new(Context::new(
+        Arc::new(pod_tls::crypto::ring_classical()),
+        pod_tls::Settings::new(Words::new("podnet")),
+    ));
+    let resolver = Resolver::new(settings).with_doh(context, Arc::new(Unreachable));
+    let host = "nowhere.invalid";
+    let unresolved = resolver.lookup(host, 443, Instant::now() + LIMIT, Some(Source::System)).await.unwrap_err();
+    let detail = unresolved.line().to_string();
+    let line = Failure::from(pod_proxy::DialError::Resolve { host: host.into(), detail, cause: None }).chain();
+    assert!(line.contains("could not connect: Network is unreachable"), "{line}");
+    let parts: Vec<&str> = line.split(": ").filter(|part| part.len() >= 12).collect();
+    for part in &parts {
+        assert_eq!(parts.iter().filter(|p| *p == part).count(), 1, "{part:?} more than once: {line}");
+    }
+}

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use pod_core::{Class, Target};
 use pod_proxy::http::{self, Response};
-use pod_proxy::{Cut, Missed, authority};
+use pod_proxy::{Cut, DialError, Missed, authority};
 use tokio::time::Instant;
 
 use crate::MAX_ANSWER;
@@ -72,6 +72,17 @@ async fn get_now(
     answer
 }
 
+/// The words of a failed dial of a resolver: the words of its [`DialError`]
+/// when that is its cause, with no lead ("opening the connection"). The
+/// reason sits inside a failure of the dial of the target, which says that
+/// lead itself (PodUtils/podnet#994).
+fn dial_words(failure: &pod_core::Failure) -> String {
+    match std::error::Error::source(failure).and_then(|e| e.downcast_ref::<DialError>()) {
+        Some(dial) => pod_core::failure::chain_of(dial),
+        None => failure.chain(),
+    }
+}
+
 /// A new connection to `host`: the dial within `connect`, then TLS (HTTP/2
 /// alone where the resolver serves no HTTP/1.1). With `pick`, the hello
 /// offers `h2` and `http/1.1`, and the connection speaks what the server
@@ -96,7 +107,7 @@ pub(crate) async fn open(
             let why = format!("no connection within {} s", connect.as_secs());
             return Err(Missed { why, cut: Some(Cut::TimedOut) });
         }
-        Ok(Err(failure)) => return Err(Missed { why: failure.chain(), cut: Cut::of_failure(&failure) }),
+        Ok(Err(failure)) => return Err(Missed { why: dial_words(&failure), cut: Cut::of_failure(&failure) }),
         Ok(Ok(connected)) => connected.io,
     };
     let words = way.context.words();

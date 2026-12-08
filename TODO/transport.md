@@ -10047,3 +10047,45 @@ acceptance of the ask); podssh sets `hosts: Some("/etc/hosts")`.
 cargo test -p pod-proxy --all-features screen
 cargo test -p pod-egress --all-features screen
 ```
+
+# T-3390: `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994)
+
+**Source:** PodUtils/podnet#994 (COORD-190 of podnet; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The release gate of podnet (`gate.yml` 48057186592, row `connect-no-name`)
+gave a line that names one part two times: `TCP to nowhere.invalid:
+opening the connection: could not resolve nowhere.invalid: ...; DNS over
+HTTPS: each of 8 resolvers failed: opening the connection: could not
+connect: Network unreachable`. `get::open` writes the reason of a resolver
+as `failure.chain()` of its dial. The dialer of `pod-proxy` gives a
+`Failure` with the lead "opening the connection" and the `DialError` as
+its cause; the resolve failure of the target has the same lead.
+
+## Premise
+
+- Read: the ask; `crates/pod-dns/src/get.rs` (`open`);
+  `crates/pod-proxy/src/error.rs` (`From<DialError> for Failure`);
+  `pod_core::failure::chain_of`.
+- Not read: podnet's `network::Worded` (T-820), which podnet removes after
+  the take.
+
+## Approach
+
+1. `get::dial_words`: when the direct cause of the failure of the dial is a
+   `DialError`, the reason is the words of that error, with no lead; else
+   the chain as before.
+2. A test of the line: each part of 12 bytes or more comes once (the rule of
+   the lab script of the errors of podnet).
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features --test doh_json the_line
+```
