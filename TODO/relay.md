@@ -15847,3 +15847,59 @@ T-2050 derives the heartbeat of the pump, the chunk, the resume deadline, the li
 cargo test -p pod-session --all-features profile
 cargo test -p pod-link --all-features profile
 ```
+
+# T-2989: `pod-link`: on macOS each udp and quic dial with no way out ends at its time limit, since it sends with an address on a connected socket (EISCONN)
+
+**Source:** `nightly.yml` run 47811733023 at `91a5a066`, jobs test (macos-15) 146603592545 and test (macos-15-intel) 146603592716, step Test. The first red macOS run of these tests is 47510932102 (`5b8b2fda`); run 47257594401 (`2f93a0ac`) passes them. Of the commits between, only `08877d2a` (T-2054) changes the socket of the dial.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+On macOS, eight tests of `crates/pod-link/tests/quic.rs`, seven of
+`crates/pod-link/tests/udp.rs` and
+`a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host` of
+`crates/pod-link/tests/udp_loss.rs` fail. A udp dial fails with "the
+datagrams of KCP: Socket is already connected (os error 56)"; a quic dial
+waits for its handshake limit (10 s). Linux passes each test.
+
+## Premise
+
+- Read: the log of job 146603592545 says "the datagrams of KCP: Socket is already connected (os error 56)". Error 56 on macOS is `EISCONN`.
+- Read: `crates/pod-link/src/reach.rs` (T-2054) connects the socket of the dial to its peer; `Reach::try_send` calls `SystemDatagrams::try_send`, which calls `UdpSocket::try_send_to` (`sendto(2)` with an address).
+- A BSD host refuses `sendto(2)` with an address on a connected UDP socket (`EISCONN`); Linux accepts it. The QUIC endpoint drops the error of a send, so the QUIC dial waits; KCP gives the error to the dial.
+- Excluded: `recvfrom(2)` on a connected UDP socket gives the address of the peer on BSD (UDP is a protocol with addresses), so the receive path stays. `IPV6_V6ONLY`: the socket is bound to the family of the peer. No option of Linux alone (`IP_RECVERR`) is in the path.
+
+## Approach
+
+1. `Reach` keeps its peer. A transmit to the peer goes out with `send(2)` (`UdpSocket::try_send`), one datagram for each segment. A transmit to another address keeps `sendto(2)`.
+2. The ICMP path of T-2054 stays: an error of the peer of a send, a receive or the socket ends the dial.
+3. A unit test that runs on each host: a connected `Reach` sends the segments of a transmit to its peer and receives its answer. The plants of T-2054 apply to the new lines.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --lib reach
+cargo test -p pod-link --all-features --test quic --test udp --test udp_loss
+```
+
+The proof on macOS is the next `nightly.yml` run (the lead dispatches it).
+
+## Done
+
+2026-12-08, commit 379558fa. `Reach` keeps its peer: a transmit to the
+peer goes out with `send(2)` (`UdpSocket::try_send`), one datagram for each
+segment, so a BSD host does not refuse it with `EISCONN`. A transmit to
+another address keeps `sendto(2)`. The ICMP path of T-2054 is as before.
+Test: `reach::tests::a_connected_socket_sends_the_segments_of_a_transmit_to_its_peer`
+(`crates/pod-link/src/reach.rs`). On Linux, `cargo test -p pod-link
+--all-features` passes (quic 12, udp 10, udp_loss 8 and 2 ignored); the
+plants `scripts/plants/link-t2054-quic-dial-unconnected.plant` and
+`scripts/plants/link-t2054-udp-dial-unconnected.plant` apply to the new
+lines and their tests fail. Not verified here: macOS. The proof on macOS is
+the next `nightly.yml` run, the step Test of test (macos-15) and test
+(macos-15-intel). No plant: Linux accepts `sendto(2)` on a connected socket,
+so no test on Linux can see the defect.

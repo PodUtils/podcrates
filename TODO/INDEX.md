@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1350 entries: 192 open, 34 partial, 10 blocked, 1114 done.**
+**1351 entries: 192 open, 34 partial, 10 blocked, 1115 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 9 | 12 | 1 | 304 | 326 |
+| P1 | 9 | 12 | 1 | 305 | 327 |
 | P2 | 84 | 10 | 6 | 593 | 693 |
 | P3 | 99 | 12 | 3 | 215 | 329 |
-| **All** | 192 | 34 | 10 | 1114 | 1350 |
+| **All** | 192 | 34 | 10 | 1115 | 1351 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1397,3 +1397,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2981](upkeep.md) | P2 | S | M5 | chore | done | Hosted session setup and build limits |
 | [T-2982](upkeep.md) | P2 | M | M5 | defect | open | Run the full hosted check on the podos agent-box with podvm |
 | [T-2983](upkeep.md) | P2 | S | M5 | defect | open | Diagnose the long-poll plant miss on Actions |
+| [T-2989](relay.md) | P1 | S | M2 | defect | done | `pod-link`: on macOS each udp and quic dial with no way out ends at its time limit, since it sends with an address on a connected socket (EISCONN) |
