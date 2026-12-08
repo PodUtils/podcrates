@@ -5530,7 +5530,7 @@ cargo test -p pod-testkit --all-features headscale
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5555,7 +5555,7 @@ the test `crates/pod-relay/tests/contract.rs` holds the two copies equal.
    `contract::ssh::reverse`, and take the code and the reason of each row
    of `CLOSE_ROWS` from `contract::ssh::REVERSE_CLOSES` (the action and
    the line of the spec stay in `pod-relay`).
-3. Keep `crates/pod-relay/tests/contract.rs`.
+3. Keep `crates/pod-relay/tests/contract.rs` for the side of each row.
 
 ## Prove
 
@@ -5563,6 +5563,16 @@ the test `crates/pod-relay/tests/contract.rs` holds the two copies equal.
 cargo test -p pod-relay --all-features --test contract
 cargo test -p pod-relay --all-features reverse
 ```
+
+## Done
+
+2026-12-08, commit COMMIT. `pod-relay` takes `pod-relay-core` as a normal
+dependency. The caps of `reverse/framing.rs` are the constants of
+`contract::ssh::reverse`. Each row of `CLOSE_ROWS` takes its code and its
+reason from `contract::ssh::REVERSE_CLOSES`; a match ignores the case of the
+reason. The cap test is removed. The test
+`crates/pod-relay/tests/contract.rs::the_table_of_closes_is_the_contract_table`
+still holds the order and the side of each row.
 
 # T-3316: `pod-services`: the pin of the contract documents of the ts and iroh relays
 

@@ -4,27 +4,29 @@
 //! are control on the node leg only. Each cap is the relay contract's own
 //! number (`docs/relay.md`, "The reverse path").
 
+use pod_relay_core::contract::ssh::reverse;
+
 /// The length of a session id: 32 lowercase hex characters, as the relay's
 /// own client checks them (`/^[0-9a-f]{32}$/`).
-pub const SESSION_ID_LEN: usize = 32;
+pub const SESSION_ID_LEN: usize = reverse::SESSION_ID_LEN;
 
 /// The largest node frame on the wire: the id and 65536 bytes of payload.
-pub const NODE_FRAME_MAX_WIRE: usize = 65568;
+pub const NODE_FRAME_MAX_WIRE: usize = reverse::NODE_FRAME_MAX;
 
 /// The largest payload of a node frame.
-pub const NODE_PAYLOAD_MAX: usize = 65536;
+pub const NODE_PAYLOAD_MAX: usize = reverse::NODE_PAYLOAD_MAX;
 
 /// The largest payload of an operator frame. Equal to the node's, but a cap
 /// of another leg for another reason: two names keep the legs apart.
-pub const OPERATOR_PAYLOAD_MAX: usize = 65536;
+pub const OPERATOR_PAYLOAD_MAX: usize = reverse::OPERATOR_PAYLOAD_MAX;
 
 /// The largest control frame of the node. Not the reason cap of a Close.
-pub const CONTROL_FRAME_MAX: usize = 4096;
+pub const CONTROL_FRAME_MAX: usize = reverse::CONTROL_FRAME_MAX;
 
 /// The relay cuts the reason of its own Close to 100 characters and 123
 /// bytes, without splitting a character.
-pub const CLOSE_REASON_MAX_CHARS: usize = 100;
-pub const CLOSE_REASON_MAX_BYTES: usize = 123;
+pub const CLOSE_REASON_MAX_CHARS: usize = reverse::CLOSE_REASON_MAX_CHARS;
+pub const CLOSE_REASON_MAX_BYTES: usize = reverse::CLOSE_REASON_MAX_BYTES;
 
 /// A checked session id. A frame's prefix is written from this type only, so
 /// no prefix is made of unchecked bytes.

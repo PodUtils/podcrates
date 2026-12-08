@@ -45,7 +45,7 @@ fn each_row_of_the_table_resumes_or_stops() {
     for row in CLOSE_ROWS {
         let expected = EXPECTED
             .iter()
-            .find(|(code, reason, _)| *code == row.code && *reason == row.reason)
+            .find(|(code, reason, _)| *code == row.code && reason.eq_ignore_ascii_case(row.reason))
             .unwrap_or_else(|| panic!("no expectation for {} {}", row.code, row.reason));
         assert_eq!(resumes(&close(row.code, row.reason)), expected.2, "{} {}", row.code, row.reason);
     }

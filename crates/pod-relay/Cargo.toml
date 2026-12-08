@@ -62,6 +62,8 @@ pod-session = { workspace = true }
 pod-e2e = { workspace = true }
 # The default deployment of the relay: its host, its limits, its seed.
 pod-services = { workspace = true }
+# The caps and the table of closes of the reverse road.
+pod-relay-core = { workspace = true }
 # The mailbox, SPAKE2 and the code words of a pairing by code.
 pod-wormhole = { workspace = true, optional = true }
 # The QUIC endpoint and the probe of UDP of the QUIC road.
@@ -100,8 +102,6 @@ pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true, features = ["echo"] }
 # The stand-in mailbox of the tests of the pairing by code.
 pod-wormhole = { workspace = true, features = ["standin"] }
-# The ephm1 token of the vectors of tokens.json (tests/wire/tokens.rs).
-pod-relay-core = { workspace = true }
 # The way of the tests: a direct dial and TLS on ring.
 rustls = { workspace = true, features = ["ring"] }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "rt-multi-thread", "macros", "test-util"] }

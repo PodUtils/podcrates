@@ -45,7 +45,7 @@ fn the_table_has_twenty_four_rows_and_one_per_published_line() {
             .get((row.spec_line - 1) as usize)
             .unwrap_or_else(|| panic!("spec line {} is past the document", row.spec_line));
         assert!(
-            line.to_lowercase().contains(row.reason),
+            line.to_lowercase().contains(&row.reason.to_lowercase()),
             "spec line {} does not carry {:?}: {}",
             row.spec_line,
             row.reason,
@@ -59,7 +59,7 @@ fn every_row_matches_the_operators_own_action_column() {
     // The actions are what podssh runs: each is checked, not implied.
     for row in CLOSE_ROWS {
         assert!(
-            !row.reason.is_empty() && row.reason.chars().all(|c| c.is_ascii_lowercase() || c == ' ' || c == '-'),
+            !row.reason.is_empty() && row.reason.chars().all(|c| c.is_ascii_alphabetic() || c == ' ' || c == '-'),
             "row on spec line {} has an unmatchable reason {:?}",
             row.spec_line,
             row.reason

@@ -5,6 +5,8 @@
 //! is part of each row, and the reason tells apart two rows of one code:
 //! `1011 node unavailable` and `1011 node offline` differ in their prose alone.
 
+use pod_relay_core::contract::ssh::REVERSE_CLOSES;
+
 /// How far a close lets a retry go. Retrying `1009 session byte cap` on the
 /// same session, or `1001 pair expired` on the same name, is a loop that never
 /// ends; so each class is its own decision.
@@ -121,8 +123,8 @@ pub enum Leg {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CloseRow {
     pub code: u16,
-    /// The column "Reason", lower-cased for matching: the reason, not the
-    /// code, tells two rows apart.
+    /// The column "Reason" as the contract words it; a match ignores the
+    /// case. The reason, not the code, tells two rows apart.
     pub reason: &'static str,
     pub observed_by: Leg,
     pub action: SessionAction,
@@ -131,38 +133,51 @@ pub struct CloseRow {
     pub spec_line: u16,
 }
 
+/// One row: the code and the reason are those of the entry `$at` of
+/// `contract::ssh::REVERSE_CLOSES`, so no copy of them exists here.
+macro_rules! row {
+    ($at:expr, $leg:expr, $action:expr, $line:expr) => {
+        CloseRow {
+            code: REVERSE_CLOSES[$at].code,
+            reason: REVERSE_CLOSES[$at].reason,
+            observed_by: $leg,
+            action: $action,
+            spec_line: $line,
+        }
+    };
+}
+
 /// The table, in the order of the contract; a test checks each row against
 /// its line of the pinned copy.
-// One close to a row, as the contract's table has it.
 #[rustfmt::skip]
 pub const CLOSE_ROWS: &[CloseRow] = &[
-    CloseRow { code: 1001, reason: "operator stopped reverse relay", observed_by: Leg::Either, action: SessionAction::Stop, spec_line: 170 },
-    CloseRow { code: 1001, reason: "pair expired", observed_by: Leg::Either, action: SessionAction::MintNewPair, spec_line: 171 },
-    CloseRow { code: 1003, reason: "unknown session id", observed_by: Leg::Node, action: SessionAction::ReopenSession, spec_line: 172 },
-    CloseRow { code: 1003, reason: "invalid control json", observed_by: Leg::Node, action: SessionAction::FixCodec, spec_line: 173 },
-    CloseRow { code: 1003, reason: "invalid session id", observed_by: Leg::Node, action: SessionAction::FixCodec, spec_line: 174 },
-    CloseRow { code: 1003, reason: "unknown control type", observed_by: Leg::Node, action: SessionAction::FixCodec, spec_line: 175 },
-    CloseRow { code: 1003, reason: "bad multiplex id", observed_by: Leg::Node, action: SessionAction::FixCodec, spec_line: 176 },
-    CloseRow { code: 1003, reason: "data before ready", observed_by: Leg::Node, action: SessionAction::AnswerReadyFirst, spec_line: 177 },
-    CloseRow { code: 1003, reason: "binary frames required", observed_by: Leg::Operator, action: SessionAction::DoNotSendText, spec_line: 178 },
-    CloseRow { code: 1008, reason: "unknown role", observed_by: Leg::Either, action: SessionAction::Reconnect, spec_line: 179 },
-    CloseRow { code: 1008, reason: "wait for ready", observed_by: Leg::Operator, action: SessionAction::WaitForReady, spec_line: 180 },
-    CloseRow { code: 1009, reason: "control frame byte cap", observed_by: Leg::Node, action: SessionAction::ShrinkControl, spec_line: 181 },
-    CloseRow { code: 1009, reason: "bad multiplex frame", observed_by: Leg::Node, action: SessionAction::AlwaysPrefixFullId, spec_line: 182 },
-    CloseRow { code: 1009, reason: "session byte cap", observed_by: Leg::Operator, action: SessionAction::OpenNewSession, spec_line: 183 },
-    CloseRow { code: 1009, reason: "frame byte cap", observed_by: Leg::Operator, action: SessionAction::ChunkTo64K, spec_line: 184 },
-    CloseRow { code: 1011, reason: "relay backpressure", observed_by: Leg::Either, action: SessionAction::SlowDown, spec_line: 185 },
-    CloseRow { code: 1011, reason: "node unavailable", observed_by: Leg::Operator, action: SessionAction::RetryOpen, spec_line: 186 },
-    CloseRow { code: 1011, reason: "node offline", observed_by: Leg::Operator, action: SessionAction::WaitAndRetry, spec_line: 187 },
-    CloseRow { code: 1011, reason: "node disconnected", observed_by: Leg::Operator, action: SessionAction::ReconnectNode, spec_line: 188 },
-    CloseRow { code: 1011, reason: "socket error", observed_by: Leg::Either, action: SessionAction::ReconnectSocket, spec_line: 189 },
-    CloseRow { code: 1013, reason: "node open timeout", observed_by: Leg::Operator, action: SessionAction::ReadyDeadlineMissed, spec_line: 190 },
-    CloseRow { code: 1013, reason: "reverse message rate cap", observed_by: Leg::Either, action: SessionAction::BackOff, spec_line: 191 },
+    row!(0, Leg::Either, SessionAction::Stop, 170),
+    row!(1, Leg::Either, SessionAction::MintNewPair, 171),
+    row!(2, Leg::Node, SessionAction::ReopenSession, 172),
+    row!(3, Leg::Node, SessionAction::FixCodec, 173),
+    row!(4, Leg::Node, SessionAction::FixCodec, 174),
+    row!(5, Leg::Node, SessionAction::FixCodec, 175),
+    row!(6, Leg::Node, SessionAction::FixCodec, 176),
+    row!(7, Leg::Node, SessionAction::AnswerReadyFirst, 177),
+    row!(8, Leg::Operator, SessionAction::DoNotSendText, 178),
+    row!(9, Leg::Either, SessionAction::Reconnect, 179),
+    row!(10, Leg::Operator, SessionAction::WaitForReady, 180),
+    row!(11, Leg::Node, SessionAction::ShrinkControl, 181),
+    row!(12, Leg::Node, SessionAction::AlwaysPrefixFullId, 182),
+    row!(13, Leg::Operator, SessionAction::OpenNewSession, 183),
+    row!(14, Leg::Operator, SessionAction::ChunkTo64K, 184),
+    row!(15, Leg::Either, SessionAction::SlowDown, 185),
+    row!(16, Leg::Operator, SessionAction::RetryOpen, 186),
+    row!(17, Leg::Operator, SessionAction::WaitAndRetry, 187),
+    row!(18, Leg::Operator, SessionAction::ReconnectNode, 188),
+    row!(19, Leg::Either, SessionAction::ReconnectSocket, 189),
+    row!(20, Leg::Operator, SessionAction::ReadyDeadlineMissed, 190),
+    row!(21, Leg::Either, SessionAction::BackOff, 191),
     // One row with two codes: a node's `close` arrives as 1000 and its
     // `reject` as 1011, each with the node's own reason.
-    CloseRow { code: 1000, reason: "node-supplied", observed_by: Leg::Operator, action: SessionAction::ParseReasonNotCode, spec_line: 192 },
-    CloseRow { code: 1011, reason: "node-supplied", observed_by: Leg::Operator, action: SessionAction::ParseReasonNotCode, spec_line: 192 },
-    CloseRow { code: 1000, reason: "session ended", observed_by: Leg::Either, action: SessionAction::NormalEnd, spec_line: 193 },
+    row!(22, Leg::Operator, SessionAction::ParseReasonNotCode, 192),
+    row!(23, Leg::Operator, SessionAction::ParseReasonNotCode, 192),
+    row!(24, Leg::Either, SessionAction::NormalEnd, 193),
 ];
 
 /// A close as podssh received it.
@@ -225,7 +240,7 @@ pub fn classify(close: &RelayClose) -> Classified {
     let needle = close.reason.trim().to_lowercase();
     let row = CLOSE_ROWS
         .iter()
-        .find(|row| row.code == close.code && needle == row.reason)
+        .find(|row| row.code == close.code && needle.eq_ignore_ascii_case(row.reason))
         // The node-supplied row carries the node's own words: a refusal in
         // them is still that row, for the two codes that it names.
         .or_else(|| {
