@@ -16350,7 +16350,7 @@ cargo test -p pod-link --all-features probe
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16372,6 +16372,10 @@ cargo test -p pod-link --all-features probe
 cargo test -p pod-relay --all-features pair_file
 ```
 
+## Done
+
+2026-12-08, commit: see `git log --grep T-3057` (branch `w-pair`). `parse_stored` in `crates/pod-relay/src/pair.rs` says "does not parse as a pair" for content that is not the JSON of a pair (it said "is not readable"), so `read_file` gives "PATH: it does not parse as a pair" and the store gives "the pair stored under LABEL does not parse as a pair". The operator's store (`crates/pod-relay/src/pair/part.rs`) says "does not parse as an operator's part of a pair". The mode line stays the line of `cache::read_private`. Test: `a_pair_file_that_does_not_parse_says_so_and_names_no_mode` (`crates/pod-relay/tests/pair.rs`: mode 0600 with bad JSON gives the new line and no "chmod"; mode 0644 keeps "chmod 600"); `a_file_that_is_not_a_pair_is_refused_with_what_it_is` has the new words. `cargo test -p pod-relay --all-features pair_file`: 3 passed. The hand-off line (draft): to podnet (PodUtils/podnet#951): "podcrates vTAG: `pod_relay::pair::read_file` says 'it does not parse as a pair' for bad content; a mode fault keeps the line of the mode. Drop your own line."
+
 # T-3058: `pod-relay`: the field `minted_at` of a cache entry, `Cached` and `Peek` holds the host that minted the token, not a time (PodUtils/podnet#951, ask 2)
 
 **Source:** PodUtils/podnet#951 (COORD-182 of podnet, ask 2, podnet@T-773, PodUtils/podnet#928; author COLLABORATOR).
@@ -16379,7 +16383,7 @@ cargo test -p pod-relay --all-features pair_file
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16401,6 +16405,10 @@ cargo test -p pod-relay --all-features pair_file
 ```sh
 cargo test -p pod-relay --all-features cache
 ```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3058` (branch `w-pair`). The field is `minted_by` in `Cached`, `Peek` and `token::Token` (`crates/pod-relay/src/cache.rs`, `crates/pod-relay/src/token.rs`) and in the arguments of `store_noted` and `usable`. The cache file writes the key `minted_by`; `Entry` and `Meta` read the old key `minted_at` by `#[serde(alias = "minted_at")]`, so a cache of an earlier binary stays valid. The field is in no schema and in no wire document. The plant `scripts/plants/relay-t026-run-token-unread.patch` has the new name and applies. Test: `an_entry_with_the_old_key_reads_and_a_written_entry_has_the_new_key` (`crates/pod-relay/tests/cache.rs`). `cargo test -p pod-relay --all-features cache`: passed. The hand-off line (draft): to podnet and podssh (PodUtils/podnet#951): "podcrates vTAG: `pod_relay::cache::Cached::minted_at`, `cache::Peek::minted_at` and `token::Token::minted_at` are now `minted_by` (the host of the deployment that minted the token). The cache file writes `minted_by` and still reads `minted_at`. Rename your readers."
 
 # T-3060: `pod-offline`: `Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies (PodUtils/podnet#953, ask 1)
 

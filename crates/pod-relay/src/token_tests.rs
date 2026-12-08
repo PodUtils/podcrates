@@ -33,7 +33,7 @@ async fn a_token_of_the_run_is_taken_again_with_no_file_of_the_cache() {
     remember(&ctx, &key, TOKEN, now_ms() + 3_600_000, Some(&relay_name(&relay)));
     let token = take(&ctx, &relay).await.expect("the run's token, with no mint");
     assert_eq!((token.secret(), token.origin), (TOKEN, Origin::Cache));
-    assert_eq!(token.minted_at.as_deref(), Some(relay_name(&relay).as_str()));
+    assert_eq!(token.minted_by.as_deref(), Some(relay_name(&relay).as_str()));
     let clone = ctx.clone();
     assert_eq!(take(&clone, &relay).await.expect("a clone shares the run").secret(), TOKEN);
     let other = context();

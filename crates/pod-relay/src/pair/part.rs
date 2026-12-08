@@ -112,8 +112,8 @@ pub fn load_from(dirs: &[PathBuf], label: &str) -> Result<Option<OperatorPart>, 
     let Some(text) = cache::load_file_from(dirs, &file_name(label)?) else { return Ok(None) };
     let text = Zeroizing::new(text);
     let what = format!("the operator's part stored under {label:?}");
-    let stored: PartStored =
-        serde_json::from_str(&text).map_err(|_| PairError::Store(format!("{what} is not readable")))?;
+    let stored: PartStored = serde_json::from_str(&text)
+        .map_err(|_| PairError::Store(format!("{what} does not parse as an operator's part of a pair")))?;
     let PartStored { relay, name, connect_token, expires, once } = stored;
     let connect_token = Zeroizing::new(connect_token);
     check_node_name(&name).map_err(|_| PairError::Store(format!("{what} names no pair")))?;

@@ -193,7 +193,7 @@ fn a_file_that_is_not_a_pair_is_refused_with_what_it_is() {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&junk, std::fs::Permissions::from_mode(0o600)).unwrap();
     }
-    assert!(pair::read_file(&junk).expect_err("junk").to_string().contains("not readable"));
+    assert!(pair::read_file(&junk).expect_err("junk").to_string().contains("does not parse as a pair"));
     assert!(pair::read_file(&dir.join("missing.json")).is_err());
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -278,5 +278,25 @@ fn a_pair_file_that_cannot_be_used_holds_its_path_apart() {
     }
     let class = pod_relay::failure::pair(&pair::read_file(&missing).unwrap_err());
     assert_eq!(class, (pod_core::Stage::Host, pod_core::Class::Config));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Bad content gives "does not parse as a pair" and no word of a mode; a
+/// mode fault keeps the line of the mode (T-3057).
+#[cfg(unix)]
+#[test]
+fn a_pair_file_that_does_not_parse_says_so_and_names_no_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("noparse");
+    let path = dir.join("bad.pair");
+    std::fs::write(&path, b"not json").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let error = pair::read_file(&path).expect_err("bad content");
+    assert!(error.to_string().ends_with("bad.pair: it does not parse as a pair"), "{error}");
+    assert!(!error.to_string().contains("chmod"), "{error}");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let open = pair::read_file(&path).expect_err("others can read it");
+    assert!(open.to_string().contains("chmod 600"), "{open}");
+    assert!(!open.to_string().contains("does not parse"), "{open}");
     std::fs::remove_dir_all(&dir).unwrap();
 }

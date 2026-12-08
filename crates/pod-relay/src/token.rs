@@ -41,7 +41,7 @@ pub struct Token {
     /// cache said, so the caller can say so once.
     pub cache_note: Option<String>,
     /// The relay that minted it (`host` or `host:port`), when known.
-    pub minted_at: Option<String>,
+    pub minted_by: Option<String>,
 }
 
 impl Token {
@@ -56,7 +56,7 @@ impl std::fmt::Debug for Token {
         f.debug_struct("Token")
             .field("secret", &"<redacted>")
             .field("origin", &self.origin)
-            .field("minted_at", &self.minted_at)
+            .field("minted_by", &self.minted_by)
             .finish()
     }
 }
@@ -141,8 +141,8 @@ pub fn relay_name(relay: &Relay) -> String {
 /// no minting relay was cached under the first host of a list, also when
 /// another host minted it, so it is not used: one more mint costs less than
 /// a token sent to the wrong deployment.
-pub fn usable(key: &str, minted_at: Option<&str>) -> bool {
-    minted_at.and_then(|m| parse_relay(m).ok()).is_some_and(|r| token_key(&r) == key)
+pub fn usable(key: &str, minted_by: Option<&str>) -> bool {
+    minted_by.and_then(|m| parse_relay(m).ok()).is_some_and(|r| token_key(&r) == key)
 }
 
 /// The tokens of a run, by the key of their deployment ([`token_key`]): the
@@ -157,7 +157,7 @@ pub(crate) struct RunTokens(Mutex<HashMap<String, Kept>>);
 struct Kept {
     secret: Zeroizing<String>,
     expires_ms: i64,
-    minted_at: Option<String>,
+    minted_by: Option<String>,
 }
 
 impl RunTokens {
@@ -165,11 +165,11 @@ impl RunTokens {
     fn recall(&self, key: &str, now_ms: i64) -> Option<(Zeroizing<String>, Option<String>)> {
         let kept = self.0.lock().unwrap_or_else(|e| e.into_inner());
         let token = kept.get(key).filter(|t| t.expires_ms.saturating_sub(now_ms) >= MIN_REMAINING_MS)?;
-        Some((token.secret.clone(), token.minted_at.clone()))
+        Some((token.secret.clone(), token.minted_by.clone()))
     }
 
-    fn keep(&self, key: &str, secret: &str, expires_ms: i64, minted_at: Option<String>) {
-        let token = Kept { secret: Zeroizing::new(secret.to_string()), expires_ms, minted_at };
+    fn keep(&self, key: &str, secret: &str, expires_ms: i64, minted_by: Option<String>) {
+        let token = Kept { secret: Zeroizing::new(secret.to_string()), expires_ms, minted_by };
         self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(key.to_string(), token);
     }
 
@@ -180,8 +180,8 @@ impl RunTokens {
 
 /// Keep `token` as the run's token of `key` until `expires_ms`: the next
 /// sessions of the run take it.
-pub fn remember(ctx: &Context, key: &str, token: &str, expires_ms: i64, minted_at: Option<&str>) {
-    ctx.run_tokens().keep(key, token, expires_ms, minted_at.map(str::to_string));
+pub fn remember(ctx: &Context, key: &str, token: &str, expires_ms: i64, minted_by: Option<&str>) {
+    ctx.run_tokens().keep(key, token, expires_ms, minted_by.map(str::to_string));
 }
 
 /// Forget the token of `key`, the run's and the cache's: the relay refused
@@ -200,12 +200,12 @@ pub async fn obtain(ctx: &MintContext<'_>, fresh: bool) -> Result<Token, TokenEr
     let key = token_key(ctx.relay);
     let cache = &ctx.ctx.cache;
     let (token, expires) = mint(ctx).await?;
-    let minted_at = relay_name(ctx.relay);
-    remember(ctx.ctx, &key, &token, expires, Some(&minted_at));
+    let minted_by = relay_name(ctx.relay);
+    remember(ctx.ctx, &key, &token, expires, Some(&minted_by));
     let (cache_warning, cache_note) = match cache.chosen {
         // The user keeps no file: a token is minted on each run, as asked.
         Chosen::Nothing => (None, None),
-        _ => match cache.store_noted(&key, &token, expires, &minted_at) {
+        _ => match cache.store_noted(&key, &token, expires, &minted_by) {
             Ok(stored) => (None, cache.chosen_note(&ctx.ctx.settings.names.cache_dir, &stored)),
             Err(why) => (Some(why), None),
         },
@@ -215,7 +215,7 @@ pub async fn obtain(ctx: &MintContext<'_>, fresh: bool) -> Result<Token, TokenEr
         origin: Origin::Minted,
         cache_warning,
         cache_note,
-        minted_at: Some(minted_at),
+        minted_by: Some(minted_by),
     })
 }
 
@@ -237,22 +237,22 @@ pub fn kept(ctx: &MintContext<'_>) -> Result<Option<Token>, TokenError> {
             origin: Origin::Environment,
             cache_warning: None,
             cache_note: None,
-            minted_at: None,
+            minted_by: None,
         }));
     }
-    if let Some((secret, minted_at)) = ctx.ctx.run_tokens().recall(&key, now_ms()) {
-        return Ok(Some(Token { secret, origin: Origin::Cache, cache_warning: None, cache_note: None, minted_at }));
+    if let Some((secret, minted_by)) = ctx.ctx.run_tokens().recall(&key, now_ms()) {
+        return Ok(Some(Token { secret, origin: Origin::Cache, cache_warning: None, cache_note: None, minted_by }));
     }
     let cache = &ctx.ctx.cache;
-    if let Some(cached) = cache.load(&key, now_ms()).filter(|c| usable(&key, c.minted_at.as_deref())) {
-        remember(ctx.ctx, &key, &cached.token, cached.expires_ms, cached.minted_at.as_deref());
+    if let Some(cached) = cache.load(&key, now_ms()).filter(|c| usable(&key, c.minted_by.as_deref())) {
+        remember(ctx.ctx, &key, &cached.token, cached.expires_ms, cached.minted_by.as_deref());
         let secret = Zeroizing::new(cached.token);
         return Ok(Some(Token {
             secret,
             origin: Origin::Cache,
             cache_warning: None,
             cache_note: None,
-            minted_at: cached.minted_at,
+            minted_by: cached.minted_by,
         }));
     }
     Ok(None)
@@ -275,7 +275,7 @@ fn given_lease(ctx: &MintContext<'_>) -> Result<Option<Token>, TokenError> {
         origin: Origin::Lease,
         cache_warning: None,
         cache_note: None,
-        minted_at: None,
+        minted_by: None,
     }))
 }
 

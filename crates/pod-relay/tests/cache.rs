@@ -177,8 +177,35 @@ fn an_old_entry_with_no_minting_relay_loads_but_is_not_usable() {
             .unwrap();
     }
     let cached = load_from(&[dir], default_relay_host(), NOW).expect("the old entry parses");
-    assert_eq!(cached.minted_at, None);
-    assert!(!usable(default_relay_host(), cached.minted_at.as_deref()));
+    assert_eq!(cached.minted_by, None);
+    assert!(!usable(default_relay_host(), cached.minted_by.as_deref()));
+}
+
+/// An entry of an earlier binary has the key `minted_at`; an entry that is
+/// written has the key `minted_by` and no other (T-3058).
+#[test]
+fn an_entry_with_the_old_key_reads_and_a_written_entry_has_the_new_key() {
+    let dir = scratch("minted-key");
+    let name = dir.join(file_name(default_relay_host()));
+    let old = format!(
+        r#"{{"token":"{TOKEN}","expires":{},"minted_at":"{}"}}"#,
+        NOW + MIN_REMAINING_MS * 2,
+        default_relay_host()
+    );
+    std::fs::write(&name, old).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&name, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let cached = load_from(std::slice::from_ref(&dir), default_relay_host(), NOW).expect("the old key reads");
+    assert_eq!(cached.minted_by.as_deref(), Some(default_relay_host()));
+    let peeked = peek_all_from(std::slice::from_ref(&dir));
+    assert_eq!(peeked[0].1.minted_by.as_deref(), Some(default_relay_host()));
+    std::fs::remove_file(&name).unwrap();
+    let path = store_in_first(std::slice::from_ref(&dir), "relay.example", TOKEN, NOW + 1, "relay.example").unwrap();
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.contains("\"minted_by\"") && !text.contains("minted_at"), "{text}");
 }
 
 /// PodUtils/podssh#3: with `dead.invalid,tcp.ssh.relay.ajam.dev`, the second host
@@ -201,8 +228,8 @@ fn a_failover_files_the_token_under_the_host_that_minted_it() {
         "nothing is filed under the dead host"
     );
     let cached = load_from(&[dir], &token_key(&live), NOW).unwrap();
-    assert_eq!(cached.minted_at.as_deref(), Some(default_relay_host()));
-    assert!(usable(&token_key(&live), cached.minted_at.as_deref()));
+    assert_eq!(cached.minted_by.as_deref(), Some(default_relay_host()));
+    assert!(usable(&token_key(&live), cached.minted_by.as_deref()));
 }
 
 /// Each key goes back from its file name: an escaped byte, a `_` of the key
@@ -246,7 +273,7 @@ fn peek_all_lists_each_key_with_no_token() {
     for (key, peek) in &all {
         let n = (0i64..).zip(keys).find(|(_, k)| k == key).unwrap().0;
         assert_eq!(peek.expires_ms, NOW + n, "{key}");
-        assert_eq!(peek.minted_at.as_deref(), Some(key.as_str()));
+        assert_eq!(peek.minted_by.as_deref(), Some(key.as_str()));
         assert_eq!(peek.path, dir.join(file_name(key)));
     }
     assert!(!format!("{all:?}").contains(TOKEN), "the listing holds no token");

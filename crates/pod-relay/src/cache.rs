@@ -90,8 +90,8 @@ impl Cache {
 
     /// Save a token under `key` (see `token::token_key`), with the relay
     /// that minted it, with the refusals of the directories that came first.
-    pub fn store_noted(&self, key: &str, token: &str, expires_ms: i64, minted_at: &str) -> Result<Stored, String> {
-        let body = entry_body(token, expires_ms, minted_at)?;
+    pub fn store_noted(&self, key: &str, token: &str, expires_ms: i64, minted_by: &str) -> Result<Stored, String> {
+        let body = entry_body(token, expires_ms, minted_by)?;
         store_noting(self.dirs(), &file_name(key), &body)
     }
 
@@ -117,8 +117,8 @@ struct Entry {
     expires: i64,
     /// The relay that minted the token: `host`, or `host:port`. An entry
     /// written before the minting relay was recorded has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    minted_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "minted_at")]
+    minted_by: Option<String>,
 }
 
 /// A token found in the cache. Its `Debug` never shows the token.
@@ -127,7 +127,7 @@ pub struct Cached {
     pub expires_ms: i64,
     pub path: PathBuf,
     /// The relay that minted it, when the entry says so.
-    pub minted_at: Option<String>,
+    pub minted_by: Option<String>,
 }
 
 impl std::fmt::Debug for Cached {
@@ -136,7 +136,7 @@ impl std::fmt::Debug for Cached {
             .field("token", &"<redacted>")
             .field("expires_ms", &self.expires_ms)
             .field("path", &self.path)
-            .field("minted_at", &self.minted_at)
+            .field("minted_by", &self.minted_by)
             .finish()
     }
 }
@@ -157,7 +157,7 @@ pub fn load_from(dirs: &[PathBuf], relay_host: &str, now_ms: i64) -> Option<Cach
             token: entry.token,
             expires_ms: entry.expires,
             path,
-            minted_at: entry.minted_at,
+            minted_by: entry.minted_by,
         })
     })
 }
@@ -169,15 +169,15 @@ pub fn load_from(dirs: &[PathBuf], relay_host: &str, now_ms: i64) -> Option<Cach
 pub struct Peek {
     pub expires_ms: i64,
     pub path: PathBuf,
-    pub minted_at: Option<String>,
+    pub minted_by: Option<String>,
 }
 
 /// An entry with each field but the token.
 #[derive(Deserialize)]
 struct Meta {
     expires: i64,
-    #[serde(default)]
-    minted_at: Option<String>,
+    #[serde(default, alias = "minted_at")]
+    minted_by: Option<String>,
 }
 
 /// [`Cache::peek`] over explicit directories.
@@ -189,7 +189,7 @@ pub fn peek_from(dirs: &[PathBuf], relay_host: &str) -> Option<Peek> {
 /// The [`Peek`] of the file at `path`, when the cache would read it.
 fn peek_at(path: PathBuf) -> Option<Peek> {
     let meta: Meta = serde_json::from_str(&read_trusted(&path)?).ok()?;
-    Some(Peek { expires_ms: meta.expires, path, minted_at: meta.minted_at })
+    Some(Peek { expires_ms: meta.expires, path, minted_by: meta.minted_by })
 }
 
 /// [`Cache::peek_all`] over explicit directories: the keys of the first
@@ -215,11 +215,11 @@ pub fn peek_all_from(dirs: &[PathBuf]) -> Vec<(String, Peek)> {
 }
 
 /// The body of an entry, or the refusal of what is no relay token.
-fn entry_body(token: &str, expires_ms: i64, minted_at: &str) -> Result<Vec<u8>, String> {
+fn entry_body(token: &str, expires_ms: i64, minted_by: &str) -> Result<Vec<u8>, String> {
     if !valid_token(token) {
         return Err("refusing to cache something that is not a relay token".into());
     }
-    let entry = Entry { token: token.to_string(), expires: expires_ms, minted_at: Some(minted_at.to_string()) };
+    let entry = Entry { token: token.to_string(), expires: expires_ms, minted_by: Some(minted_by.to_string()) };
     serde_json::to_vec(&entry).map_err(|e| e.to_string())
 }
 
@@ -229,9 +229,9 @@ pub fn store_in_first(
     key: &str,
     token: &str,
     expires_ms: i64,
-    minted_at: &str,
+    minted_by: &str,
 ) -> Result<PathBuf, String> {
-    store_file_in_first(dirs, &file_name(key), &entry_body(token, expires_ms, minted_at)?)
+    store_file_in_first(dirs, &file_name(key), &entry_body(token, expires_ms, minted_by)?)
 }
 
 /// [`Cache::remove`] over explicit directories.
