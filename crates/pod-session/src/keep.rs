@@ -14,18 +14,22 @@
 //! A session that ended at this side, whose client acknowledged each byte
 //! but lost the link before it answered the `CLOSE`, keeps its id alone
 //! until the deadline: its target is shut and its buffer goes, and a resume
-//! hears the `CLOSE` again. Each slot is charged against the far
-//! end's budget by what it can hold ([`super::budget`]). A session whose
+//! hears the `CLOSE` again. Each slot is charged against the far end's
+//! budget by what it can hold ([`super::budget`]). A session whose
 //! client asked it to end with its link ([`super::once`], podssh T-612) is
 //! forgotten, and its target shut, as its link ends, whatever the end. The
 //! sessions go to the binary that takes this one's place, and come from the
 //! one before, in [`crate::handover`].
 
+mod admit;
 mod handover;
 mod resumed;
+mod sweep;
 
+pub use admit::{Admitted, UNADMITTED_WAIT, admitted_at_once};
 pub use resumed::RESUME;
 use resumed::{NotTaken, Taken};
+pub use sweep::{SWEEP_EVERY, sweep};
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,24 +55,6 @@ const STOP_WAIT: Duration = Duration::from_secs(10);
 /// How often a resume looks at the session again while it waits: `done` is
 /// the signal, and this the fallback for a signal that came before the wait.
 const STOP_CHECK: Duration = Duration::from_millis(50);
-/// How long a session whose client was not let in yet waits for a resume:
-/// the channel's handshake has as long for each step, and a session kept
-/// longer would only hold a visitor's handshake.
-pub const UNADMITTED_WAIT: Duration = Duration::from_secs(30);
-
-/// Whether what runs above the layer let a session's client in: the
-/// end-to-end channel's admission of its key. A session counts
-/// against the budget once it is admitted, and waits the whole deadline for
-/// a resume only then: a visitor with no key, which can reach the layer of a
-/// public name, takes nothing from the clients with one.
-pub type Admitted = Arc<AtomicBool>;
-
-/// An admission that holds from the start: a road that checks its client
-/// before the layer, or has nothing above it that checks.
-pub fn admitted_at_once() -> Admitted {
-    Arc::new(AtomicBool::new(true))
-}
-
 enum Slot<A> {
     /// A link carries the session; its `watch` stops it, and `done` tells
     /// when it has ended. `state` is the session's, for the count of its
@@ -116,30 +102,6 @@ impl<A> Slot<A> {
 /// target. A resume could then only carry the `CLOSE` again.
 fn closed_but_unanswered(end: &End, carry: &Carry) -> bool {
     matches!(end, End::Closing) && carry.app_ended() && carry.undelivered() == 0 && lock(&carry.state).kept() == 0
-}
-
-/// How often [`sweep`] forgets the sessions whose deadline passed.
-pub const SWEEP_EVERY: Duration = Duration::from_secs(10);
-
-/// One task that forgets the sessions of `keeper` whose deadline passed,
-/// each [`SWEEP_EVERY`], and shuts their targets, until the keeper goes;
-/// none where `started` says that one runs. The caller starts it inside its
-/// runtime, with its first link.
-pub fn sweep<A>(keeper: &Arc<Keeper<A>>, started: &AtomicBool)
-where
-    A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-{
-    if started.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    let keeper = Arc::downgrade(keeper);
-    tokio::spawn(async move {
-        loop {
-            tokio::time::sleep(SWEEP_EVERY).await;
-            let Some(keeper) = keeper.upgrade() else { return };
-            keeper.expire().await;
-        }
-    });
 }
 
 /// The sessions of a far end, with their targets, across links.
