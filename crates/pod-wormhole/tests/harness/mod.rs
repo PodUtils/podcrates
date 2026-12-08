@@ -120,7 +120,7 @@ pub const APPID: &str = "example.org/pod-wormhole/test";
 pub fn way() -> pod_ws::Way {
     use std::sync::Arc;
 
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-wormhole"))));
     let settings = pod_proxy::Settings::new("pod-wormhole", pod_proxy::ProxyChoice::Direct);
     let dial = pod_proxy::Dialer::new(settings, Arc::new(pod_proxy::resolve::System::new()));
@@ -132,7 +132,7 @@ pub fn way() -> pod_ws::Way {
 pub fn live_way() -> pod_ws::Way {
     use std::sync::Arc;
 
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-wormhole"))));
     let var = |name: &str| std::env::var_os(name);
     let choice = pod_proxy::ProxyChoice::FromEnvironment(pod_proxy::Environment::read(&var));

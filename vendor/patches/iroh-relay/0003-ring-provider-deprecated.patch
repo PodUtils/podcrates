@@ -1,0 +1,34 @@
+diff --git a/src/server/testing.rs b/src/server/testing.rs
+index 43136f2ea..28d375467 100644
+--- a/src/server/testing.rs
++++ b/src/server/testing.rs
+@@ -20,9 +20,10 @@ pub fn self_signed_tls_certs_and_config() -> (
+     let private_key = rustls::pki_types::PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der());
+     let private_key = rustls::pki_types::PrivateKeyDer::from(private_key);
+     let certs = vec![rustls_cert.clone()];
+-    let server_config = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(
+-        rustls::crypto::ring::default_provider(),
+-    ))
++    // rustls 0.23.48 deprecates the ring provider: it has no hybrid group.
++    #[allow(deprecated)]
++    let provider = rustls::crypto::ring::default_provider();
++    let server_config = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(provider))
+     .with_safe_default_protocol_versions()
+     .expect("protocols supported by ring")
+     .with_no_client_auth();
+diff --git a/src/tls.rs b/src/tls.rs
+index 2b3f25497..9790503bb 100644
+--- a/src/tls.rs
++++ b/src/tls.rs
+@@ -227,7 +227,10 @@ pub type ServerCertVerifierBuilder = Arc<
+ /// Prefers `ring` over `aws-lc-rs` if both are enabled.
+ #[cfg(feature = "tls-ring")]
+ pub fn default_provider() -> Arc<CryptoProvider> {
+-    Arc::new(rustls::crypto::ring::default_provider())
++    // rustls 0.23.48 deprecates the ring provider: it has no hybrid group.
++    #[allow(deprecated)]
++    let provider = rustls::crypto::ring::default_provider();
++    Arc::new(provider)
+ }
+ 
+ /// Returns the default crypto provider, if enabled via a feature flag.

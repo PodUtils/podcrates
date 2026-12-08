@@ -62,6 +62,8 @@ pod-egress = { workspace = true, features = ["meek", "webtunnel"] }
 toml = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }
 # The way of the tests: a dialer of pod-proxy, TLS on ring.
 pod-proxy = { workspace = true }

@@ -52,7 +52,7 @@ fn to(status: u16, location: &str) -> String {
 
 fn client(resolve: System) -> Client {
     let dialer = Dialer::new(Settings::new("podvm", ProxyChoice::Direct), Arc::new(resolve));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podvm"))));
     Client::new(context, Arc::new(dialer)).with_user_agent("podvm/1.2.3")
 }

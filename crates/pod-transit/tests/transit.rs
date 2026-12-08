@@ -48,7 +48,7 @@ fn say(who: &'static str) -> Arc<dyn pod_core::Events> {
 /// The way of the tests: a dial of `proxy` over the system's resolver, and
 /// TLS on ring.
 fn way(proxy: ProxyChoice) -> pod_ws::Way {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-transit"))));
     let settings = pod_proxy::Settings::new("pod-transit", proxy);
     let dial = pod_proxy::Dialer::new(settings, Arc::new(pod_proxy::resolve::System::new()));

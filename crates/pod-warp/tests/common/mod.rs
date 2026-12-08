@@ -21,7 +21,7 @@ use pod_warp::{Api, Settings, Way};
 
 /// The TLS provider of the tests.
 pub fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// The HTTP client of a caller: a direct dial, ring.

@@ -136,7 +136,7 @@ mod tests {
 
     /// The first TLS bytes of a client that offers `alpn`.
     fn client_hello(alpn: &[u8]) -> Vec<u8> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let mut config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .unwrap()

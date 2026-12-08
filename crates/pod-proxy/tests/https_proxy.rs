@@ -44,7 +44,7 @@ async fn proxy() -> (Stand, Arc<Context>, Trust) {
     let credentials = Some((USER.to_string(), password()));
     let plan = Plan { alpn: vec![b"http/1.1".to_vec()], mode: Mode::Carry, credentials, ..Plan::new() };
     let stand = pod_egress::standin::via::start(acceptor.config().clone(), plan).await.expect("a stand-in");
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podnet"))));
     let config = context
         .client_config(&TlsRoots { count: roots.len(), roots, source: "the test's own CA".into() })

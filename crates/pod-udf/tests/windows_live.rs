@@ -66,7 +66,7 @@ impl ReadAt for Ranged {
 /// (the runner of `live.yml` has none) and the default roots.
 fn client() -> Client {
     let env = Environment::read(&|name| std::env::var_os(name));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-udf"))));
     let resolve = Arc::new(pod_proxy::resolve::System::new());
     let dialer = Dialer::new(Settings::new("pod-udf", ProxyChoice::FromEnvironment(env)), resolve)

@@ -94,6 +94,8 @@ tracing = { workspace = true }
 windows-sys = { version = "0.61", features = ["Win32_Networking_WinSock"] }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 # The guards of a test host; the check of a banner, then an echo.
 pod-testkit = { workspace = true, features = ["echo"] }
 # The stand-in mailbox of the tests of the pairing by code.

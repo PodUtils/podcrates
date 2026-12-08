@@ -38,7 +38,7 @@ the pure-Rust provider of `pod-tls`.
 | `resolve` | `Chain::new(resolve)`: the caller's `pod_core::Resolve` as iroh's resolver |
 | `tuning` | `Tuning` (`IROH`, `TUNED`, `from_value`, `config`, `words`; `Default` is the arm of `DEFAULT`), `Congestion`, `WORDS`, `QUIC_ENV` |
 | `version` | `ask`, `ask_with`, `notice(relay, words, remedy)`, `refusal(relays, trust, way, remedy)`, `online(endpoint, limit, trust, way, remedy)`, `is_online`, `Answer`, `Offline`, `IROH` |
-| `test_relay`, `test_pkarr` | feature `test-relay`: iroh's relay server and a server of pkarr on the loopback; `tls()`, `resolver()`, `way(choice)`, `direct()`, `options()`: the way out of a test |
+| `test_relay`, `test_pkarr` | feature `test-relay`: iroh's relay server and a server of pkarr on the loopback; `tls()`, `resolver()`, `way(choice)`, `direct()`, `options()`: the way out of a test; `self_signed(name)`: a certificate and its P-256 key |
 | `lossy` | feature `test-relay`: a UDP forwarder on the loopback that drops a seeded share of datagrams and holds the others (`Forwarder`, `Link`), two endpoints with direct UDP through it (`road`, `Road::far_addr`, `Road::paths_around`), and the time from each key to its echo (`echoes`, `Summary`); Linux alone (the far end is on `127.0.0.2`) |
 
 `ALPN` (`podssh/1`), `ALPN_LANES` (`podssh/2`) and `FEATURES` are at the
@@ -168,6 +168,14 @@ both, PodUtils/podssh@T-280).
   `cargo test -p pod-iroh --all-features --test proxy_env
   a_socks5_proxy_without_h_gets_the_relay_s_address` fails (plant
   `iroh-socks5-sends-the-name`).
+- **0003-ring-provider-deprecated.patch** (T-3232): an `allow(deprecated)`
+  on the two calls of `rustls::crypto::ring::default_provider` that the
+  library builds (`src/tls.rs`, `src/server/testing.rs`). rustls 0.23.48
+  deprecates that function. The defect without it: with rustls 0.23.48,
+  `cargo clippy -p pod-iroh --all-targets --all-features -- -D warnings`
+  prints two `deprecated` warnings of `iroh-relay` (`src/tls.rs`,
+  `src/server/testing.rs`). `-D warnings` does not apply to a crate out
+  of the workspace, so the warnings stay in each log of CI.
 - **What the patches do**: the relay dial (`dial_url_proxy`) spoke HTTP `CONNECT`
   only. A `socks5://` or `socks5h://` proxy gets the exchange of RFC 1928,
   with no TLS of its own: for `socks5h://` the relay's name with the

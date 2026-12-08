@@ -33,7 +33,7 @@ zeroize = { workspace = true }
 pod-testkit = { workspace = true }
 # The way of the tests: a direct dial and TLS on ring.
 pod-proxy = { workspace = true }
-pod-tls = { workspace = true }
+pod-tls = { workspace = true, features = ["ring"] }
 rustls = { workspace = true, features = ["ring"] }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "rt-multi-thread", "macros", "test-util"] }
 # The digests of the bytes that the tests carry.

@@ -68,7 +68,7 @@ pub async fn start(offer: Offer, script: Script) -> Ntfy {
 /// The settings of the tests with the way that finds [`NAME`] on the
 /// loopback and the trust of the root of its certificate.
 pub fn config() -> Config {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-wormhole"))));
     let lo: IpAddr = "127.0.0.1".parse().unwrap();
     let resolve = Arc::new(pod_proxy::resolve::System::with_pins(vec![(NAME.to_string(), lo)]));

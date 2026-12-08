@@ -396,7 +396,7 @@ async fn the_carrier_says_what_it_gives_and_why_it_cannot_run() {
     if pod_testkit::host::loopback().is_ok() {
         assert!(dns.available().is_ok(), "{:?}", dns.available());
     }
-    let mut old = rustls::crypto::ring::default_provider();
+    let mut old = pod_tls::crypto::ring_classical();
     old.cipher_suites.retain(|s| s.version() != &rustls::version::TLS13);
     let e = Dns::new(Arc::new(old), id(1)).zone("z.test").available().expect_err("a provider with no TLS 1.3");
     assert_eq!(e.kind, CarrierErrorKind::Unavailable, "{e}");

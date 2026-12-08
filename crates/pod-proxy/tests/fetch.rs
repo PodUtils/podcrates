@@ -130,7 +130,7 @@ fn pinned() -> Dialer {
 
 /// A client over `dialer`.
 fn client(dialer: Dialer) -> Client {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podnet"))));
     Client::new(context, Arc::new(dialer)).with_user_agent("podnet/1.2.3")
 }

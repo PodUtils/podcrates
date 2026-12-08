@@ -68,14 +68,13 @@ impl TestPkarr {
 
 /// A server on the loopback, with its certificate written into `dir`.
 pub async fn spawn(dir: &Path) -> io::Result<TestPkarr> {
-    let made = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).map_err(io::Error::other)?;
-    let der = made.cert.der().to_vec();
-    let key = rustls::pki_types::PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
-    let config = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    let (cert, key) = crate::test_relay::self_signed("localhost")?;
+    let der = cert.to_vec();
+    let config = rustls::ServerConfig::builder_with_provider(Arc::new(pod_tls::crypto::ring_classical()))
         .with_safe_default_protocol_versions()
         .map_err(io::Error::other)?
         .with_no_client_auth()
-        .with_single_cert(vec![made.cert.der().clone()], key.into())
+        .with_single_cert(vec![cert], key.into())
         .map_err(io::Error::other)?;
     let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;

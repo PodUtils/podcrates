@@ -60,6 +60,8 @@ zeroize = { workspace = true }
 libc = "0.2"
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true, features = ["refused"] }
 # The identities of the tests of `serve`.
 pod-identity = { workspace = true }

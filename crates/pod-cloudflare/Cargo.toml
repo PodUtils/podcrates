@@ -12,7 +12,7 @@ repository.workspace = true
 fuzzing = []
 # The stand-in of the quick-tunnel service and of the edge (src/standin.rs),
 # for the tests of the crate and of a consumer. No binary needs it.
-standin = ["dep:rcgen", "dep:tempfile", "uuid/v4", "rustls/ring", "tokio/rt-multi-thread"]
+standin = ["dep:rcgen", "dep:tempfile", "uuid/v4", "pod-tls/ring", "tokio/rt-multi-thread"]
 
 [dependencies]
 # The dial, the failure, the observer, the meter, the clock, the text of a
@@ -56,6 +56,8 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "rin
 tempfile = { version = "3", optional = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true, features = ["refused"] }
 tokio = { workspace = true, features = ["net", "time", "sync", "rt", "rt-multi-thread", "io-util", "macros", "test-util"] }
 # The tests run TLS on ring (docs/design.md, section 1, rule 4).

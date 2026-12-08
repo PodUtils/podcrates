@@ -96,7 +96,7 @@ pub fn udp_settings(coturn: &Coturn, socket: &Arc<pod_core::SystemDatagrams>, us
 /// The settings of a client over TLS: the loopback dial, and the root of
 /// the script alone, or the default roots.
 pub fn tls_settings(coturn: &Coturn, own_root: bool) -> Settings {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-turn-test")));
     let target = pod_core::Target::Addr(coturn.tls);
     let mut settings = Settings::tls(target, Credentials::new(USER, PASSWORD), Arc::new(Loopback), Arc::new(context));

@@ -1,0 +1,9 @@
+# The settings of clippy for each crate of the workspace.
+
+# rcgen chooses the curve of its default key, and a release can change it.
+# pod_tls::server takes P-256 keys only, so each key names its curve.
+# `allow-invalid`: a crate with no rcgen does not resolve these paths.
+disallowed-methods = [
+    { path = "rcgen::KeyPair::generate", reason = "name the curve: KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)", allow-invalid = true },
+    { path = "rcgen::generate_simple_self_signed", reason = "name the curve: KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256), then CertificateParams::self_signed", allow-invalid = true },
+]

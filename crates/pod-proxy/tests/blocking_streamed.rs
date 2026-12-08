@@ -197,7 +197,7 @@ fn a_request_of_http_takes_the_proxy_of_http_proxy() {
     let http = dialer.proxy_for_scheme(pod_proxy::Scheme::Http, NAME, Some(port)).expect("usable");
     assert_eq!(http.map(|p| p.port), Some(proxy.port));
     let context = Arc::new(pod_tls::Context::new(
-        Arc::new(rustls::crypto::ring::default_provider()),
+        Arc::new(pod_tls::crypto::ring_classical()),
         pod_tls::Settings::new(pod_tls::Words::new("podvm")),
     ));
     let client = Client::new(context, &dialer);

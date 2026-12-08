@@ -166,7 +166,7 @@ impl Drop for CoreDns {
 
 /// The TLS context of the tests, on ring.
 fn context() -> Context {
-    Context::new(Arc::new(rustls::crypto::ring::default_provider()), pod_tls::Settings::new(Words::new("podssh")))
+    Context::new(Arc::new(pod_tls::crypto::ring_classical()), pod_tls::Settings::new(Words::new("podssh")))
 }
 
 /// The settings with `resolvers`, the trust of `roots` alone and no cache.

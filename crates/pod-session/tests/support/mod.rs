@@ -11,7 +11,7 @@ use pod_tls::{Context, Words};
 
 /// The way out through `proxy`.
 pub fn way_via(proxy: ProxyChoice) -> pod_ws::Way {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("pod-session"))));
     let settings = pod_proxy::Settings::new("pod-session", proxy);
     let dial: Arc<dyn pod_core::Dial> = Arc::new(Dialer::new(settings, Arc::new(System::new())));

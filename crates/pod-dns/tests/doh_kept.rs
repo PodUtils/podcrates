@@ -72,7 +72,7 @@ async fn stand_in(after: After) -> (u16, Trust, Arc<AtomicUsize>, Arc<AtomicUsiz
             });
         }
     });
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Context::new(provider, pod_tls::Settings::new(Words::new("podnet")));
     let roots = TlsRoots { count: roots.len(), roots, source: "the test's own CA".into() };
     (port, Trust::caller(context.client_config(&roots).unwrap()).unwrap(), accepted, requests)
@@ -115,7 +115,7 @@ fn settings(trust: Trust) -> Settings {
 }
 
 fn context() -> Context {
-    Context::new(Arc::new(rustls::crypto::ring::default_provider()), pod_tls::Settings::new(Words::new("podnet")))
+    Context::new(Arc::new(pod_tls::crypto::ring_classical()), pod_tls::Settings::new(Words::new("podnet")))
 }
 
 /// Four questions (A and AAAA, twice), one connection.

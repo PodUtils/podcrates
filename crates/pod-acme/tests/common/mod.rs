@@ -16,7 +16,7 @@ use rustls::crypto::CryptoProvider;
 pub const NAME: &str = "files.podacme.test";
 
 pub fn provider() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// A TLS listener on the loopback that presents what `served` holds,

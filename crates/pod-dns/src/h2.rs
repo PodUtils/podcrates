@@ -187,7 +187,7 @@ mod tests {
     /// caller's is unchanged.
     #[test]
     fn h2_alone_or_h2_then_http_1_1_is_offered() {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let context = pod_tls::Context::new(provider, pod_tls::Settings::new(Words::new("podssh")));
         let config = context.config_for(&pod_tls::Trust::Default).unwrap();
         let h2 = config_h2(&config);

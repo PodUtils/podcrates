@@ -17,7 +17,7 @@ use pod_ws::Way;
 pub const USER_AGENT: &str = "pod-ws/test";
 
 fn tls() -> Arc<Context> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("pod-ws"))))
 }
 

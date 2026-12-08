@@ -9761,7 +9761,7 @@ of the release) goes with the next tag.
 **Milestone:** M5
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9793,6 +9793,29 @@ grep -rn "ring::default_provider" crates | grep -v "allow(deprecated)"
 
 The grep finds only the bodies of the functions of T-3231 and of the one helper.
 
+## Done
+
+2026-12-08, commits 3ab9dba46 and 3a42788d1. `Cargo.lock` holds rustls
+0.23.48. Each of the 87 calls of `rustls::crypto::ring::default_provider`
+out of `pod-tls/src` is a test, a helper of the tests or a stand-in, so
+each takes `pod_tls::crypto::ring_classical()`: the groups X25519, P-256,
+P-384, as rustls 0.23.46 gave them (call C1731). The 24 crates take
+`pod-tls` with the feature `ring` in `[dev-dependencies]`; the features
+`standin` (`pod-cloudflare`) and `test-relay` (`pod-iroh`) take
+`pod-tls/ring` in place of `rustls/ring`; `pod-quic` takes `pod-tls` as a
+dev-dependency. `pod-tls/tests/common/cert_server.rs` calls
+`ring_classical()` too. `vendor/iroh-relay` patch 0003 puts an
+`allow(deprecated)` on its two calls (`crates/pod-iroh/README.md`, "The
+fork of iroh-relay"); `scripts/check-vendor.py` passes. `grep -rn
+"ring::default_provider" --include=*.rs crates examples` finds only
+`crates/pod-tls/src/crypto/ring.rs`. `cargo clippy --workspace
+--all-targets --all-features -- -D warnings`: no warning. `cargo test -p
+CRATE --all-features` for each changed crate (with rcgen 0.14.11 of
+T-3240): no failure; `pod-tls` 216 passed, 7 ignored. Tests:
+`crates/pod-tls/src/crypto/ring.rs::ring_hybrid_and_ring_classical_have_one_fixed_group_order`,
+`crates/pod-tls/tests/tls_group.rs::a_server_that_takes_p384_alone_completes_after_a_retry`
+(the server of `cert_server.rs`).
+
 # T-3240: Each test key of rcgen is P-256 by name, so rcgen 0.14.11 (a P-384 default key) does not break the stand-ins (PodUtils/podnet#975)
 
 **Source:** PodUtils/podnet#975, ask 4 (COORD-187, amended 2026-12-08 08:10 UTC, from a collaborator): rcgen 0.14.11 makes P-384 the default key of `KeyPair::generate()`. `pod_tls::server` takes P-256 keys only, so a stand-in that makes its key with `KeyPair::generate()` and serves through `pod_tls::server` fails.
@@ -9800,7 +9823,7 @@ The grep finds only the bodies of the functions of T-3231 and of the one helper.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9829,6 +9852,30 @@ grep -rn "KeyPair::generate()" crates
 ```
 
 The tests pass on rcgen 0.14.11, and the grep finds nothing.
+
+## Done
+
+2026-12-08, the commit of this section. `Cargo.lock` holds rcgen 0.14.11.
+The 9 calls of `KeyPair::generate()` take
+`KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)`. The 2 calls of
+`rcgen::generate_simple_self_signed` (also the default key) in
+`pod-iroh` go to the new `pod_iroh::test_relay::self_signed`, with a P-256
+key. The root `clippy.toml` refuses `rcgen::KeyPair::generate` and
+`rcgen::generate_simple_self_signed` (call C1732): a planted
+`KeyPair::generate()` in `pod-testkit` fails `cargo clippy -p pod-testkit
+--all-targets --all-features -- -D warnings` ("use of a disallowed
+method"). Premise, read: the 2 calls of `pod-link` `tests/common/cert.rs` serve
+through `pod_tls::server::acceptor`; the other stand-ins build a
+`rustls::ServerConfig` on ring, which takes P-384 too, and headscale reads
+its key in Go. Measured on rcgen 0.14.11: with `KeyPair::generate()` in
+`pod-link` `tests/common/cert.rs`, `cargo test -p pod-link --all-features
+--test mail` fails 7 of 8 ("the key's curve is not P-256"); with the fix
+all 8 pass. The tests of `pod-cloudflare`, `pod-egress`, `pod-link`,
+`pod-testkit` and `pod-iroh` pass on rcgen 0.14.11, and the grep finds
+nothing. Tests:
+`crates/pod-link/tests/mail.rs::three_hundred_bytes_each_way_with_implicit_tls`,
+`crates/pod-testkit/src/headscale/config.rs::the_certificates_are_pem_and_the_key_is_private_and_p256`.
+crates.io has rcgen 0.14.12 (ML-DSA keys from PKCS #8): not taken here.
 
 # T-2996: `pod-oci` `tests/manifest.rs` does not compile on macOS and Windows (nightly)
 

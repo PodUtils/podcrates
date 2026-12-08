@@ -48,6 +48,8 @@ tar = { workspace = true }
 russh = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true, features = ["stand", "refused"] }
 pod-ws = { workspace = true }
 # The stand-ins serve TLS on ring, with the certificates of the tests of

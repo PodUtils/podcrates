@@ -11,7 +11,7 @@ use crate::{Doh, Settings, Way};
 
 #[tokio::test]
 async fn refuses_a_name_that_changes_the_question() {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Context::new(provider, pod_tls::Settings::new(Words::new("podssh")));
     let dial = Dialer::new(
         pod_proxy::Settings::new("podssh", ProxyChoice::Direct),

@@ -41,6 +41,8 @@ sha2 = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 # A key that ring wrote, as podssh kept its keys (aws-lc-rs writes the same
 # form).
 ring = { workspace = true }

@@ -47,7 +47,7 @@ zeroize = { workspace = true }
 [dev-dependencies]
 pod-testkit = { workspace = true }
 # The way of the tests: a direct dial and TLS on ring.
-pod-tls = { workspace = true }
+pod-tls = { workspace = true, features = ["ring"] }
 rustls = { workspace = true, features = ["ring"] }
 # The certificates of the stand-in ntfy server behind TLS
 # (pod-tls tests/common/cert_for_test.rs), minted in pure Rust.

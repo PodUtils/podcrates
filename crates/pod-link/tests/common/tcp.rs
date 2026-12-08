@@ -18,7 +18,7 @@ pub fn id(n: u8) -> Arc<Identity> {
 }
 
 pub fn ring() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// A way out that connects to an address of the loopback and counts its

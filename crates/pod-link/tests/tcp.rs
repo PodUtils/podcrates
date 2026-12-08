@@ -108,7 +108,7 @@ async fn the_carrier_says_why_a_host_or_a_provider_cannot_use_it() {
     if pod_testkit::host::loopback().is_ok() {
         assert!(tcp.available().is_ok(), "{:?}", tcp.available());
     }
-    let mut provider = rustls::crypto::ring::default_provider();
+    let mut provider = pod_tls::crypto::ring_classical();
     let all = provider.signature_verification_algorithms;
     let mapping: Vec<_> = all.mapping.iter().filter(|(s, _)| *s != rustls::SignatureScheme::ED25519).copied().collect();
     provider.signature_verification_algorithms =

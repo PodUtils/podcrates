@@ -152,7 +152,7 @@ impl Standin {
     /// stand-in in place of the discovery, and no UDP. The events of the
     /// tunnel go to the list that it gives.
     pub fn host(&self, with_ca: bool, dial: Option<Arc<dyn pod_core::Dial>>) -> (Host, Events) {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let mut settings = pod_tls::Settings::new(pod_tls::Words::new("pod-cloudflare"));
         if with_ca {
             settings.ca_file = Some(pod_tls::CaFile::new("the test", &self.ca_file));

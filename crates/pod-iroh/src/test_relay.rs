@@ -21,7 +21,7 @@ pub const USER_AGENT: &str = "pod-iroh/0.0.0-test";
 
 /// The TLS context of the tests: ring.
 pub fn tls() -> Arc<Context> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("pod-iroh"))))
 }
 
@@ -65,17 +65,27 @@ pub async fn spawn(dir: &Path) -> std::io::Result<TestRelay> {
 /// resolver knows: a stand-in proxy names it, so that each byte of the
 /// relay's connections passes the proxy (PodUtils/podssh@T-156).
 pub async fn spawn_named(dir: &Path, name: &str) -> std::io::Result<TestRelay> {
-    let made = rcgen::generate_simple_self_signed(vec![name.to_string()]).map_err(std::io::Error::other)?;
-    let certs = vec![made.cert.der().clone()];
-    let key = rustls::pki_types::PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
+    let (cert, key) = self_signed(name)?;
+    let certs = vec![cert];
     let server_config =
-        rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+        rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(pod_tls::crypto::ring_classical()))
             .with_safe_default_protocol_versions()
             .map_err(std::io::Error::other)?
             .with_no_client_auth()
             .with_single_cert(certs.clone(), key.into())
             .map_err(std::io::Error::other)?;
     run(dir, name, certs, server_config).await
+}
+
+/// A self-signed certificate for `name` and its P-256 key. The curve is
+/// named: the default key of rcgen changes between versions.
+pub fn self_signed(
+    name: &str,
+) -> std::io::Result<(rustls::pki_types::CertificateDer<'static>, rustls::pki_types::PrivatePkcs8KeyDer<'static>)> {
+    let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).map_err(std::io::Error::other)?;
+    let params = rcgen::CertificateParams::new(vec![name.to_string()]).map_err(std::io::Error::other)?;
+    let cert = params.self_signed(&key).map_err(std::io::Error::other)?;
+    Ok((cert.der().clone(), rustls::pki_types::PrivatePkcs8KeyDer::from(key.serialize_der())))
 }
 
 async fn run(

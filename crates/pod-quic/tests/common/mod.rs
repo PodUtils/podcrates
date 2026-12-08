@@ -25,7 +25,7 @@ pub const LIMIT: Duration = Duration::from_secs(30);
 
 /// The provider of the tests.
 pub fn ring() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// The stand-in on `ip`, its address, and the roots that trust it. It must

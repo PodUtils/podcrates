@@ -15,7 +15,7 @@ pub struct Ca {
 
 impl Ca {
     pub fn new() -> Ca {
-        let key = KeyPair::generate().expect("a CA key");
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).expect("a CA key");
         let mut params = CertificateParams::new(Vec::<String>::new()).expect("CA parameters");
         params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         params.distinguished_name.push(DnType::CommonName, "pod-cloudflare stand-in edge CA");
@@ -32,12 +32,12 @@ impl Ca {
     /// The TLS server configuration for `names` with the ALPN `alpn`: the
     /// QUIC leg of the edge takes `argotunnel`.
     pub fn server_config_alpn(&self, names: &[&str], alpn: &[&[u8]]) -> Arc<rustls::ServerConfig> {
-        let key = KeyPair::generate().expect("a leaf key");
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).expect("a leaf key");
         let leaf = CertificateParams::new(names.iter().map(|n| n.to_string()).collect::<Vec<_>>())
             .expect("leaf parameters")
             .signed_by(&key, &self.issuer)
             .expect("a leaf certificate");
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
         let mut config = rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .expect("TLS versions")

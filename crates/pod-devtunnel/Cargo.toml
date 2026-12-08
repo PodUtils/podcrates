@@ -35,6 +35,8 @@ zeroize = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true, features = ["refused"] }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "rt-multi-thread", "macros"] }
 rustls = { workspace = true, features = ["ring"] }

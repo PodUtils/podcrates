@@ -17,7 +17,7 @@ pub const USER_AGENT: &str = "podssh/0.0.0-test";
 
 /// A way through `proxy`, with each name of `pins` at its address.
 pub fn through(proxy: ProxyChoice, pins: &[(&str, IpAddr)]) -> Way {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podssh"))));
     let pins = pins.iter().map(|(name, ip)| (name.to_string(), *ip)).collect();
     let resolve = Arc::new(pod_proxy::resolve::System::with_pins(pins));
@@ -69,7 +69,7 @@ impl pod_core::Dial for Aimed {
 /// A way whose dialer takes each target to `port` of the loopback, and what
 /// it was asked to dial.
 pub fn aimed(port: u16) -> (Way, Asked) {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podssh"))));
     let asked = Asked::default();
     let dial = Aimed { port, asked: asked.clone() };

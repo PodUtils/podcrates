@@ -46,6 +46,8 @@ sha2 = { workspace = true }
 hmac = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true }
 # The way of the tests: TLS on ring.
 rustls = { workspace = true, features = ["ring"] }

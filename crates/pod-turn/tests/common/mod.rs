@@ -225,7 +225,7 @@ pub fn tcp_settings(addr: SocketAddr, user: &str, password: &str) -> Settings {
 /// The settings of a client of the TLS mock: the loopback dial of
 /// pod-proxy, and a context that trusts the mock's root alone.
 pub fn tls_settings(running: &Running, user: &str, password: &str) -> Settings {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-turn-test")));
     let roots = running.roots.clone().unwrap();
     let config = context

@@ -70,7 +70,7 @@ const AGENT: &str = "pod-opentunnel/test";
 
 /// The provider of each TLS of the test: ring.
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// The way through the proxy of the run: TLS on ring.

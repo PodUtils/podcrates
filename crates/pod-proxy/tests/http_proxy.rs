@@ -71,7 +71,7 @@ fn client(pairs: Vec<(&'static str, String)>) -> Client {
     let proxy = ProxyChoice::FromEnvironment(Environment::read_with(&var, rules));
     let pins = vec![("name.test".into(), IpAddr::from([127, 0, 0, 1]))];
     let dialer = Dialer::new(Settings::new("podvm", proxy), Arc::new(System::with_pins(pins)));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podvm"))));
     Client::new(context, Arc::new(dialer))
 }

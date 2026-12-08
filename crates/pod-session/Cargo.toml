@@ -31,7 +31,7 @@ pod-testkit = { workspace = true }
 # way out of the held link's tests (tests/support).
 pod-proxy = { workspace = true }
 # The TLS context of the way out of the held link's tests, on ring.
-pod-tls = { workspace = true }
+pod-tls = { workspace = true, features = ["ring"] }
 rustls = { workspace = true, features = ["ring"] }
 # `test-util` gives the tests a paused clock: the heartbeat's idle time
 # passes at once.

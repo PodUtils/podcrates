@@ -33,7 +33,7 @@ pub fn id(n: u8) -> Arc<Identity> {
 }
 
 pub fn ring() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(pod_tls::crypto::ring_classical())
 }
 
 /// The TLS of a server of the identity 1 that takes the clients of

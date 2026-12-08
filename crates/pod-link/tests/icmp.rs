@@ -245,7 +245,7 @@ async fn the_carrier_says_what_it_gives() {
         (pod_link::icmp::NAME, pod_link::icmp::ALPN, pod_link::icmp::PAYLOAD),
         ("icmp", &b"podlink/1"[..], 1400)
     );
-    let mut old = rustls::crypto::ring::default_provider();
+    let mut old = pod_tls::crypto::ring_classical();
     old.cipher_suites.retain(|s| s.version() != &rustls::version::TLS13);
     let e = Icmp::new(Arc::new(old), id(1)).available().expect_err("a provider with no TLS 1.3");
     assert_eq!(e.kind, CarrierErrorKind::Unavailable, "{e}");

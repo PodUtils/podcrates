@@ -47,6 +47,8 @@ tracing = { workspace = true }
 libc = "0.2"
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true, features = ["refused", "echo"] }
 # The stand-in of a forward proxy over TLS (tests/https_proxy.rs). A path
 # alone: pod-egress depends on this crate, and a version here would make a

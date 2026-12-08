@@ -28,6 +28,8 @@ serde_json = { workspace = true }
 base64 = { workspace = true }
 
 [dev-dependencies]
+# The ring provider of the tests: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true }
 # The data file of Docker Hub, against the constants of the reference.
 pod-services = { workspace = true }
