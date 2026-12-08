@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1453 entries: 232 open, 37 partial, 8 blocked, 1176 done.**
+**1453 entries: 231 open, 37 partial, 8 blocked, 1177 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 11 | 14 | 0 | 325 | 350 |
-| P2 | 113 | 11 | 5 | 621 | 750 |
+| P2 | 112 | 11 | 5 | 622 | 750 |
 | P3 | 108 | 12 | 3 | 228 | 351 |
-| **All** | 232 | 37 | 8 | 1176 | 1453 |
+| **All** | 231 | 37 | 8 | 1177 | 1453 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1484,7 +1484,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3300](roads.md) | P2 | S | M4 | defect | done | `pod-ws`: a frame past the receive cap closes the session with `1009` and its words, not `1002` (PodUtils/podssh#405) |
 | [T-3301](roads.md) | P2 | S | M4 | defect | done | `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405) |
 | [T-3302](roads.md) | P2 | S | M4 | defect | done | The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405) |
-| [T-3315](roads.md) | P2 | S | M4 | chore | open | `pod-relay`: take the caps and the closes of the reverse road from `pod_relay_core::contract::ssh`, not from a copy |
+| [T-3315](roads.md) | P2 | S | M4 | chore | done | `pod-relay`: take the caps and the closes of the reverse road from `pod_relay_core::contract::ssh`, not from a copy |
 | [T-3316](roads.md) | P2 | S | M4 | feature | open | `pod-services`: the pin of the contract documents of the ts and iroh relays |
 | [T-3320](roads.md) | P2 | S | M1 | defect | done | `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977) |
 | [T-3335](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features |
