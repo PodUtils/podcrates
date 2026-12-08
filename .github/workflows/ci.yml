@@ -15,6 +15,10 @@ name: ci
 #   scripts/check-static.sh; the strings of each by scripts/check-strings.py,
 #   and the man pages of podlab, pod-release and pod-trial by
 #   scripts/check-man.sh.
+# * wasm: the crates of the Worker class (scripts/wasm-class.txt) for
+#   wasm32-unknown-unknown, checked by scripts/check-wasm.sh: no import, a
+#   size budget, a run of the probe and the tests on wasm32-wasip1 under a
+#   pinned wasmtime.
 # * install: the installer core (scripts/install/test.sh) with the
 #   installer of podlab as a release stamps it, against a mirror on the
 #   loopback, under dash, busybox sh and bash --posix, and in the labs of
@@ -578,6 +582,49 @@ jobs:
             sh scripts/check-man.sh "$exe"
           done
 
+  # The Worker class (call C1684): each crate of scripts/wasm-class.txt
+  # builds for wasm32-unknown-unknown into a module with no import, under
+  # its budget, runs its probe under wasmtime, and passes its tests on
+  # wasm32-wasip1.
+  wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WASMTIME_DIR: ${{ runner.temp }}/wasmtime
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain and targets
+        run: |
+          sh scripts/retry.sh rustup toolchain install
+          sh scripts/retry.sh rustup target add wasm32-unknown-unknown wasm32-wasip1
+      - name: The cache of the registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+      # The archive of wasmtime, checked by its SHA-256 on each run, also
+      # from the cache. scripts/check-wasm.sh pins it.
+      - name: The cache of wasmtime
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/wasmtime/*.tar.xz
+          key: wasmtime-${{ hashFiles('scripts/check-wasm.sh') }}
+      - name: The self-test of the import check
+        run: python3 -I scripts/check-wasm.py --self-test
+      - name: The crates of the Worker class
+        run: |
+          set -eu
+          sh scripts/check-wasm.sh
+          for f in target/wasm-class/*.wasm; do
+            echo "| wasm32-unknown-unknown $(basename "$f" .wasm) | $(wc -c < "$f") bytes |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
   install:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -616,11 +663,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     if: always()
-    needs: [lint, test, fuzz-test, record, static, install]
+    needs: [lint, test, fuzz-test, record, static, wasm, install]
     steps:
       - name: Each job passed
         run: |
           set -eu
-          for r in "${{ needs.lint.result }}" "${{ needs.test.result }}" "${{ needs.fuzz-test.result }}" "${{ needs.record.result }}" "${{ needs.static.result }}" "${{ needs.install.result }}"; do
+          for r in "${{ needs.lint.result }}" "${{ needs.test.result }}" "${{ needs.fuzz-test.result }}" "${{ needs.record.result }}" "${{ needs.static.result }}" "${{ needs.wasm.result }}" "${{ needs.install.result }}"; do
             [ "$r" = success ] || { echo "a job ended: $r"; exit 1; }
           done

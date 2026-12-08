@@ -9548,6 +9548,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasm-probe"
+version = "0.90.0"
+dependencies = [
+ "pod-relay-core",
+]
+
+[[package]]
 name = "wasm-streams"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

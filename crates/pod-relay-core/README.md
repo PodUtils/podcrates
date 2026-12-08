@@ -92,9 +92,20 @@ the file: `tests/vectors.rs` here, the test `wire_vectors` of `pod-relay`,
 and `scripts/check-wire-vectors.py` with Python's `hmac`. The file is part
 of `docs/wire.md` (section 3, and the digest of section 8).
 
+Each release of podcrates attaches the file as the asset
+`pod-relay-core-tokens.json`, with its line in `SHA256SUMS` and in the
+release index. The CI of a Worker fetches it by tag.
+
+### wasm32
+
+The crate is in the Worker class (`docs/design.md`, section 7): the job
+`wasm` of `ci.yml` builds it for `wasm32-unknown-unknown` into a module
+with no import and under its budget (`scripts/wasm-class.txt`), runs its
+probe under wasmtime, and runs its tests on `wasm32-wasip1`.
+
 ## Adoption map
 
 | Consumer | Old | New |
 | --- | --- | --- |
 | podssh | `crates/podssh-relay/src/serve/tokens.rs`: the forward token (base64url MAC over `ephm1.EXPIRY.forward` under a key of each run) | `pod_relay_core::token::{mint, verify}` with one secret file for each scope; `once1` and `c1` stay in podssh until question 3 of the reply to GitHub #312 has an answer |
-| The Workers (JavaScript, TypeScript, Rust) | their own token code | a check of their code against `vectors/tokens.json` of a tag; later the Wasm build of this crate (T-3112) |
+| The Workers (JavaScript, TypeScript, Rust) | their own token code | a check of their code against the asset `pod-relay-core-tokens.json` of a release; later the Wasm build of this crate (T-3112) |

@@ -15,6 +15,7 @@ on:
       - "crates/pod-services-watch/**"
       - "crates/pod-testkit/src/stand.rs"
       - "examples/static-probe*/**"
+      - "examples/wasm-probe/**"
       - "TODO/todo.toml"
       - ".github/workflows/plants.yml"
   workflow_dispatch:

@@ -6,7 +6,8 @@
 #
 #   sh scripts/cloud-setup.sh [--pinned-tools] [--dev-tools] [--test-machine] [TARGET...]
 #
-# With no TARGET, it adds x86_64-unknown-linux-musl. A new shell finds
+# With no TARGET, it adds x86_64-unknown-linux-musl, and wasm32-unknown-unknown
+# and wasm32-wasip1 for the Worker class (scripts/check-wasm.sh). A new shell finds
 # cargo, rustup, zig and cargo-zigbuild with `. ./scripts/cloud-env.sh`.
 # --pinned-tools adds podvm, QEMU, Python, ShellCheck and cargo-deny
 # from pinned PodUtils releases on Linux x86_64.
@@ -111,7 +112,7 @@ if ! RUSTUP_AUTO_INSTALL=0 rustup which cargo > /dev/null 2>&1; then
     bounded 900 rustup toolchain install --no-self-update < /dev/null
 fi
 
-[ "$#" -gt 0 ] || set -- x86_64-unknown-linux-musl
+[ "$#" -gt 0 ] || set -- x86_64-unknown-linux-musl wasm32-unknown-unknown wasm32-wasip1
 bounded 600 rustup target add "$@" < /dev/null
 
 if ! command -v zig > /dev/null 2>&1; then

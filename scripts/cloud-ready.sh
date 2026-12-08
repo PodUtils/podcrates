@@ -76,4 +76,12 @@ if [ "$static" = 1 ]; then
     echo "Static coverage is unavailable; check.sh skips it without Zig."
     echo "Run sh scripts/cloud-setup.sh to prepare the static builds."
 fi
+# The Worker class of scripts/check-wasm.sh needs both wasm32 targets.
+for target in wasm32-unknown-unknown wasm32-wasip1; do
+    if rustup target list --installed 2>/dev/null | grep -qx "$target"; then
+        echo "$target: installed"
+    else
+        echo "$target: missing; check.sh skips the Worker class. Run sh scripts/cloud-setup.sh."
+    fi
+done
 exit "$missing"
