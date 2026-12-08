@@ -15,7 +15,7 @@ fn is_sha256(hex: &str) -> bool {
 const PODOS: &str = "podos-20261204-30d303b";
 
 /// The release of podos that holds the kernels and the images.
-const KERNELS: &str = "podos-20261205-1ba8863";
+const KERNELS: &str = "podos-20261208-766fa28";
 
 /// The static QEMU of podvm's store (PodUtils/podvm#389, PodUtils/podvm#618,
 /// PodUtils/podvm#720, PodUtils/podos#8): QEMU 11.1.3 of a release of
@@ -219,7 +219,7 @@ fn the_kernels_of_podos_are_of_one_release() {
     let k = service("podos-kernels");
     let release = KERNELS;
     assert_eq!(k.text("release"), Some(release));
-    assert_eq!(k.text("commit"), Some("1ba88630e615f4457f312420e313d907a2c28544"));
+    assert_eq!(k.text("commit"), Some("766fa28e6d79ab17a659a7dd2c5c17f4d9a80471"));
     let kernels = ["tcg-arm64-Image", "tcg-riscv64-Image", "tcg-loongarch64-vmlinux", "tcg-ppc64le-vmlinux"];
     let kernels = [&kernels[..], &["tcg-s390x-bzImage", "pvm-guest-bzImage", "uml-linux", "uml-smp-linux"]].concat();
     let kernels = [&kernels[..], &["uml-smp-bbr3-linux"]].concat();
@@ -238,7 +238,7 @@ fn the_kernels_of_podos_are_of_one_release() {
         assert!(k.int(&format!("{name}-bytes")).is_some_and(|b| b > 0), "{name}");
     }
     // The native kernels and the agent-box images: native_kernels_and_agent_box_are_pinned.
-    assert_eq!(k.endpoints().len(), files.len() + 18);
+    assert_eq!(k.endpoints().len(), files.len() + 29);
     // podvm's local table of the unkernel bundle (PodUtils/podvm#742).
     assert_eq!(
         k.text("unkernel-wasm-sha256"),
@@ -250,9 +250,9 @@ fn the_kernels_of_podos_are_of_one_release() {
     assert_eq!(k.text("debian-erofs-sha256"), Some("3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450"));
     assert_eq!(
         k.text("uml-smp-linux-sha256"),
-        Some("552c371b1fa5086b89a6bbaa8152f3ca82ac06a1791dd69142ca1fa4b5ac32a2")
+        Some("8c0d6fd11631307578a857e1b2402c84a5b1527873cdacb75c05be87cb8a5b83")
     );
-    assert_eq!(k.int("uml-linux-bytes"), Some(16_023_864));
+    assert_eq!(k.int("uml-linux-bytes"), Some(16_024_760));
     assert_eq!(
         (k.text("uml-linux-release"), k.text("artifact-schema")),
         (Some("7.3.7-podos"), Some("podos-artifact-1"))
@@ -283,12 +283,14 @@ fn native_kernels_and_agent_box_are_pinned() {
         files.push(config);
     }
     let images = ["oci.tar", "erofs", "ext4.zst"];
-    for (arch, rungs) in [("amd64", &["container", "kvm", "tcg", "uml"][..]), ("arm64", &["tcg"][..])] {
-        files.extend(images.iter().map(|i| format!("agent-box-{arch}.{i}")));
-        files.extend(rungs.iter().map(|r| format!("agent-box-{arch}-{r}.json")));
+    for profile in ["agent-box", "agent-box-dev"] {
+        for (arch, rungs) in [("amd64", &["container", "kvm", "tcg", "uml"][..]), ("arm64", &["tcg"][..])] {
+            files.extend(images.iter().map(|i| format!("{profile}-{arch}.{i}")));
+            files.extend(rungs.iter().map(|r| format!("{profile}-{arch}-{r}.json")));
+        }
     }
     files.push("SHA256SUMS".to_string());
-    assert_eq!(files.len(), 18);
+    assert_eq!(files.len(), 29);
     for file in &files {
         let n = name(file);
         let path = format!("{base}{file}");
@@ -316,14 +318,16 @@ fn native_kernels_and_agent_box_are_pinned() {
     );
     assert_eq!(
         k.text("native-x86-64-bzimage-sha256"),
-        Some("65f204bf4fa53eb44a14ec0965b6cc51023d454041f8aba51c510241cc34e108")
+        Some("afe844acb6cfb818b2b6d470926bb371dfbadf094075d1887e2417b0f0b4d162")
     );
-    assert_eq!(k.int("native-arm64-image-bytes"), Some(56_535_552));
+    assert_eq!(k.int("native-arm64-image-bytes"), Some(56_936_960));
     assert_eq!(
         k.text("agent-box-amd64-erofs-sha256"),
-        Some("205254af9ebab8c7d1c012064fe2af29c6debcb6da7ff3a8ff86ca537907d7f7")
+        Some("285d030f638d62d832fdae84ae8b606ad94414ec96be76a2d9ce367744427c63")
     );
-    assert_eq!(k.int("agent-box-arm64-oci-tar-bytes"), Some(537_681_920));
+    assert_eq!(k.int("agent-box-arm64-oci-tar-bytes"), Some(537_937_920));
+    assert_eq!(k.text("agent-box-dev-profile"), Some("dev"));
+    assert_eq!(k.int("agent-box-dev-arm64-oci-tar-bytes"), Some(1_102_540_800));
 }
 
 /// The aarch64 netboot of Alpine for podvm's arm64 guest

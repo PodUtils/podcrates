@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1477 entries: 245 open, 39 partial, 8 blocked, 1185 done.**
+**1477 entries: 244 open, 39 partial, 8 blocked, 1186 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 15 | 16 | 0 | 328 | 359 |
-| P2 | 122 | 11 | 5 | 625 | 763 |
+| P2 | 121 | 11 | 5 | 626 | 763 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 245 | 39 | 8 | 1185 | 1477 |
+| **All** | 244 | 39 | 8 | 1186 | 1477 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1514,7 +1514,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3394](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1) |
 | [T-3395](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1) |
 | [T-3400](upkeep.md) | P1 | S | M5 | chore | open | `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm |
-| [T-3401](services.md) | P2 | S | M5 | chore | open | `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28` |
+| [T-3401](services.md) | P2 | S | M5 | chore | done | `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28` |
 | [T-3402](roads.md) | P2 | S | M5 | defect | done | `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times |
 | [T-3403](relay.md) | P2 | M | M2 | defect | open | `pod-link`: three tests of the closed port and of the preface fail on Windows (os error 10053, a QUIC handshake over 10 s, a reset of the UDP carrier) |
 | [T-3404](relay.md) | P2 | S | M2 | defect | open | `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows |
