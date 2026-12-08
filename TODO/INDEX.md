@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1370 entries: 211 open, 35 partial, 9 blocked, 1115 done.**
+**1385 entries: 226 open, 35 partial, 9 blocked, 1115 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 10 | 12 | 0 | 305 | 327 |
-| P2 | 99 | 11 | 6 | 593 | 709 |
+| P1 | 22 | 12 | 0 | 305 | 339 |
+| P2 | 102 | 11 | 6 | 593 | 712 |
 | P3 | 102 | 12 | 3 | 215 | 332 |
-| **All** | 211 | 35 | 9 | 1115 | 1370 |
+| **All** | 226 | 35 | 9 | 1115 | 1385 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -82,7 +82,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-033](roads.md) | P3 | S | M4 | feature | done | `pod-opentunnel`: the OpenTunnel carrier |
 | [T-034](roads.md) | P2 | S | M4 | feature | done | `pod-acme`: the ACME client |
 | [T-035](roads.md) | P2 | L | M4 | feature | done | `pod-egress`: the other roads out (via, VLESS, wstunnel, Wisp, Shadowsocks and more) |
-| [T-036](roads.md) | P2 | L | M4 | feature | open | `pod-relay-serve`: the relay role and its mailbox |
+| [T-036](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the relay role and its mailbox |
 | [T-037](roads.md) | P2 | M | M4 | feature | done | `pod-iroh`: the iroh road |
 | [T-038](roads.md) | P3 | S | M4 | feature | done | `pod-tor`: the Tor road through arti |
 | [T-039](roads.md) | P2 | L | M4 | feature | open | `pod-ts`: a Tailscale node in the process |
@@ -1417,3 +1417,18 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3017](relay.md) | P2 | M | M2 | feature | open | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
 | [T-3018](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5) |
 | [T-3019](upkeep.md) | P2 | M | M5 | chore | partial | Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311) |
+| [T-3100](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312) |
+| [T-3101](roads.md) | P1 | S | M4 | feature | open | The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312) |
+| [T-3102](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |
+| [T-3103](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312) |
+| [T-3104](roads.md) | P2 | M | M4 | feature | open | `pod-relay-core::docs`: the contract, `llms.txt` and `llms-full.txt` of each relay and each host, made from the model (GitHub #312) |
+| [T-3105](roads.md) | P1 | M | M4 | feature | open | `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312) |
+| [T-3106](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the daemon of a middleware: one listener for several names, ports 443, 80, 3478 and 7842, `/health` with `roads`, budgets for a host of 1 GB, and the binary `podrelay` (GitHub #312) |
+| [T-3107](roads.md) | P1 | M | M4 | feature | open | `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312) |
+| [T-3108](roads.md) | P1 | S | M4 | feature | open | `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312) |
+| [T-3109](roads.md) | P1 | M | M4 | feature | open | `pod-iroh`: the server road over `vendor/iroh-relay` with the gate of an `iroh` token and QUIC address discovery on 7842/udp (GitHub #312) |
+| [T-3110](roads.md) | P1 | M | M4 | feature | open | `podrelay conform`: one conformance harness for the three relays, against any `https://HOST` (GitHub #312) |
+| [T-3111](roads.md) | P2 | M | M4 | feature | open | The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312) |
+| [T-3112](roads.md) | P2 | L | M4 | feature | open | The Worker cores: the Wasm builds that the three Workers run, with the rules of the platform (writes of 32 KiB, a bound on queued bytes, IPv6, `1012`), and a run in workerd (GitHub #312) |
+| [T-3113](roads.md) | P2 | M | M2 | feature | open | The clients: `pod-relay` puts a `preferred` middleware before the default host, `pod-iroh` takes the operator's relays then n0's, and the DERP host list comes from `pod-services` (GitHub #312) |
+| [T-3114](roads.md) | P1 | S | M4 | chore | open | The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312) |

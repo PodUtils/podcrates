@@ -10085,6 +10085,13 @@ cargo test -p pod-relay --all-features --test wire_vectors -- --nocapture
 
 T-036 is done.
 
+## Correction
+
+2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The form of the tokens changes (call C1682): T-3100 replaces
+`crates/pod-relay/tests/vectors/tokens.json` and section 3 of
+`docs/wire.md` with the form of the ruling, and puts `Tokens` in
+`pod-relay-core`. The Start condition is T-3100, not T-036.
+
 # T-860: `pod-piping`: the probe of a node's upgrade sends no header of the caller (PodUtils/podssh#306)
 
 **Source:** PodUtils/podssh#306 (COORD-109 of podssh, PodUtils/podssh@T-718); a road that T-847 left out.
@@ -15896,6 +15903,13 @@ extends T-124."
 cargo test -p pod-relay --all-features health
 ```
 
+## Correction
+
+2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The server of the pool is podcrates' now: the Worker cores (T-3112)
+and the middleware daemon (T-3106). The rule "each host of the pool
+serves `/v1/pair`, or says `reverse: false`" is a case of `podrelay
+conform` (T-3110).
+
 # T-3017: `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3)
 
 **Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 3; author COLLABORATOR).
@@ -15999,3 +16013,11 @@ the node can report 'held by my own previous socket, 6 min'."
 ```sh
 cargo test -p pod-relay --all-features reverse
 ```
+
+## Correction
+
+2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The server half (step 3) goes into the pure state of the ssh
+contract in `pod-relay-core` (T-036, call C1681), which the middleware and
+the Workers both run (T-3106, T-3112); step 4 is a case of T-3110 and the
+vectors of the core, not a hand-off alone.
+
