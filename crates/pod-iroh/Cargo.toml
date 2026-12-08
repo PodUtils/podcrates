@@ -23,6 +23,22 @@ test-relay = [
   "dep:tokio-rustls",
 ]
 
+# The server road of the middleware (GitHub #312, T-3109): `/relay` and
+# `/ping` on a stream that the caller accepted and whose head it read, with
+# iroh-relay's own handshake and registry of clients; the gate of a live
+# `iroh` token; QUIC address discovery on a UDP socket that the caller
+# bound, with a rate bound for each source.
+server = [
+  "tokio/net",
+  "tokio/io-util",
+  "iroh-relay/server",
+  "dep:pod-relay-core",
+  "dep:pod-turn",
+  "dep:futures-channel",
+  "dep:bytes",
+  "dep:http",
+]
+
 [dependencies]
 # 1.1 or later: three advisories of 2026-10-05 affect each release up to
 # 1.0.3. No default features: no port mapping (UPnP and NAT-PMP need UDP and
@@ -91,6 +107,19 @@ simple-dns = "0.13"
 # version offers, and, with the feature `test-relay` only, iroh's relay
 # server: the iroh-relay that iroh builds, so no crate is added.
 iroh-relay = { version = "1.6.0", default-features = false }
+# The `ephm1` token of the scope `iroh` and its reading from a request, for
+# the feature `server` only.
+pod-relay-core = { workspace = true, optional = true }
+# The rate bound of each source of QUIC address discovery (`Limit`, `Rates`),
+# the codec alone: no tokio and no TLS of its own, for the feature `server`
+# only.
+pod-turn = { workspace = true, features = ["stun"], optional = true }
+# The queues between a WebSocket session and iroh-relay's client, as a sink;
+# the messages; the head of a request as iroh-relay's hook reads it. The
+# versions that iroh-relay builds, for the feature `server` only.
+futures-channel = { version = "0.3", features = ["sink"], optional = true }
+bytes = { workspace = true, optional = true }
+http = { workspace = true, optional = true }
 # A certificate under any name, for the feature `test-relay` only.
 rcgen = { version = "0.14", optional = true }
 # The TLS of the stand-in server of pkarr, for the feature `test-relay`
@@ -103,7 +132,12 @@ pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 # The bound of a hang, scaled under an emulator.
 pod-testkit = { workspace = true }
 # This crate with its test relay, for its own tests.
-pod-iroh = { path = ".", features = ["test-relay"] }
+pod-iroh = { path = ".", features = ["test-relay", "server"] }
+# The tokens of the tests of the server road.
+pod-relay-core = { workspace = true }
+# The client endpoint of the test of QUIC address discovery: the noq that
+# iroh builds, so no crate is added.
+noq = { version = "1.6.0", default-features = false }
 rustls = { workspace = true, features = ["ring"] }
 sha2 = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }

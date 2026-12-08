@@ -46,6 +46,10 @@ pub mod pkarr;
 pub mod probe;
 pub mod relays;
 pub mod resolve;
+// The server road of a middleware: `/relay`, `/ping` and QUIC address
+// discovery.
+#[cfg(feature = "server")]
+pub mod serve;
 // One connection to a node for the sessions of a process.
 pub mod share;
 pub mod stream;

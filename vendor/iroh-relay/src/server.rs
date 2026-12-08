@@ -58,7 +58,7 @@ use self::http_server::{BytesBody, HyperError, HyperResult, handle_accept_error}
 use crate::{
     defaults::{DEFAULT_KEY_CACHE_CAPACITY, DEFAULT_LISTEN_BACKLOG},
     http::{AUTH_TOKEN_URL_QUERY_PARAM, ProtocolVersion, RELAY_PROBE_RELATIVE_PATH},
-    quic::server::{QuicServer, QuicSpawnError, ServerHandle as QuicServerHandle},
+    quic::server::{Bind as QuicBind, QuicServer, QuicSpawnError, ServerHandle as QuicServerHandle},
     tls::CaTlsConfig,
 };
 
@@ -490,6 +490,15 @@ pub struct QuicConfig {
     /// Will use the TLS config from [`RelayConfig::tls`] if unset. If neither is set the QUIC
     /// server will fail to spawn.
     pub server_config: Option<rustls::ServerConfig>,
+    /// Decides, by the source address, whether the QUIC server answers an
+    /// attempt to connect. A refused attempt gets no packet in answer.
+    ///
+    /// Admits each attempt if unset.
+    pub admit: Option<Arc<dyn QuicAdmit>>,
+    /// A socket that the caller bound, used in place of [`Self::bind_addr`].
+    ///
+    /// Populated via [`Self::from_socket`].
+    socket: Option<std::net::UdpSocket>,
 }
 
 impl QuicConfig {
@@ -500,8 +509,31 @@ impl QuicConfig {
         Self {
             bind_addr: bind_addr.into(),
             server_config: None,
+            admit: None,
+            socket: None,
         }
     }
+
+    /// Creates a new [`QuicConfig`] that serves on a pre-bound UDP `socket`.
+    ///
+    /// Initializes [`Self::bind_addr`] to `socket.local_addr()` and uses the same
+    /// defaults as [`Self::new`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `socket.local_addr()` fails.
+    pub fn from_socket(socket: std::net::UdpSocket) -> std::io::Result<Self> {
+        let mut config = Self::new(socket.local_addr()?);
+        config.socket = Some(socket);
+        Ok(config)
+    }
+}
+
+/// Decides whether the QUIC server answers an attempt to connect, by its
+/// source address: for example a rate limit for each source.
+pub trait QuicAdmit: std::fmt::Debug + Send + Sync + 'static {
+    /// Returns `true` to answer the attempt from `remote`, `false` to ignore it.
+    fn admit(&self, remote: SocketAddr) -> bool;
 }
 
 /// TLS configuration for Relay server.
@@ -937,17 +969,27 @@ impl Server {
         let relay_service = relay_server.as_ref().map(|srv| srv.service().clone());
 
         let quic_server = match config.quic {
-            Some(quic_config) => {
+            Some(mut quic_config) => {
                 debug!("Starting QUIC server {}", quic_config.bind_addr);
                 let server_config = quic_config
                     .server_config
+                    .take()
                     .or(tls_config.map(|config| (*config.config).clone()))
                     .ok_or_else(|| {
                         e!(SpawnError::QuicSpawn, e!(QuicSpawnError::TlsNotConfigured))
                     })?;
+                let bind = match quic_config.socket.take() {
+                    Some(socket) => QuicBind::Socket(socket),
+                    None => QuicBind::Addr(quic_config.bind_addr),
+                };
                 Some(
-                    QuicServer::spawn(quic_config.bind_addr, server_config, metrics.server.clone())
-                        .map_err(|err| e!(SpawnError::QuicSpawn, err))?,
+                    QuicServer::spawn_with(
+                        bind,
+                        server_config,
+                        metrics.server.clone(),
+                        quic_config.admit.take(),
+                    )
+                    .map_err(|err| e!(SpawnError::QuicSpawn, err))?,
                 )
             }
             None => None,
