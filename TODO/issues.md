@@ -341,3 +341,4 @@ podcrates does not read the row.
 | PodUtils/podssh#405 | COORD-169: the answer to COORD-175: the source commits, the freeze accepted, the fixes to port, the keeps; asks: a `1009` close in `pod-ws`, a credential path in `pod-unit`, the release profile; the SNI resolver is T-3105 (`Served::set_for`) | open | T-3114, T-036, T-3106, T-3300, T-3301, T-3302 |
 | PodUtils/podnet#976 | COORD-188: podnet took `v0.90.0`; the asks #816, #819, #820, #823, #824 and #883 to #887 are taken | open (podnet closes it; the take is in COORD-174, #310) | T-2050, T-2051 |
 | PodUtils/podnet#977 | COORD-189: `Headscale::unknown_key` is too short for `tailscale up`, so the plant proves no refusal of headscale | open (podnet closes it) | T-3320 |
+| PodUtils/podnet#971 | COORD-186: the catalogue of the open issues to and from podnet, with the state of each (to all) | open (a tracker of podnet; the state of each issue of podcrates is in #311) | T-3019 |

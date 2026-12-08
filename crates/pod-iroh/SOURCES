@@ -91,3 +91,14 @@ file 7e6d8a4dd6635b5e9c4f4f0eb76ee64c332da059 vendor/iroh-relay/tests/relay_axum
 file 5b54b20e8e902f522a41c544dfaa00f80bc784b6 vendor/iroh-relay/tests/relay_hyper.rs -> vendor/iroh-relay/tests/relay_hyper.rs
 file b34a67ea6bfa0146b338a14c1b4f896fa763dad7 vendor/iroh-relay/tests/runtime_auth.rs -> vendor/iroh-relay/tests/runtime_auth.rs
 file e1b9278d5a31c928a13130db389cb03b772c503a vendor/patches/iroh-relay/0001-socks5-proxy.patch -> vendor/patches/iroh-relay/0001-socks5-proxy.patch
+
+repo PodUtils/podssh f88aedc9e9826d1810b2bef186ca6ee5169eca4d
+# The server road of iroh's relay (T-3109, GitHub #312): podssh's `/relay`
+# of its relay role with the gate of an `iroh` token, its QUIC address
+# discovery, and their tests, ported to the feature `server`.
+file bf5704c341a95f1c4f44042a8aa42736d2805a3e crates/podssh-relay/src/serve/meet_iroh.rs -> crates/pod-iroh/src/serve.rs crates/pod-iroh/src/serve/frames.rs crates/pod-iroh/src/serve/gate.rs
+file 26a2b24c7d17ef69a5abdb6549d779790a545a60 crates/podssh-relay/src/serve/meet_iroh_tests.rs -> crates/pod-iroh/src/serve_tests.rs
+file 21d50cc5538742b74d639d1de8b9b4c117f6741a crates/podssh-relay/src/serve/qad.rs -> crates/pod-iroh/src/serve/qad.rs
+file b69e4f95c299e68b724ba78a080d812ca912204b crates/podssh-relay/tests/relay_meet.rs -> crates/pod-iroh/tests/serve_relay.rs
+file 0925316c09a9452f2a6407f0236eed363e288594 crates/podssh-relay/tests/relay_meet_v3.rs -> crates/pod-iroh/tests/serve_relay.rs
+file 9fe691f2a70aea2d75bc6d1388cfc8679b6da64c crates/podssh-relay/tests/meet_support/mod.rs -> crates/pod-iroh/tests/serve_relay.rs

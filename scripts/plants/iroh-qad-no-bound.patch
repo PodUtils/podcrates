@@ -1,0 +1,13 @@
+diff --git a/crates/pod-iroh/src/serve/qad.rs b/crates/pod-iroh/src/serve/qad.rs
+index 4abcf46d8..3f0033cd7 100644
+--- a/crates/pod-iroh/src/serve/qad.rs
++++ b/crates/pod-iroh/src/serve/qad.rs
+@@ -63,7 +63,7 @@ pub async fn spawn(socket: UdpSocket, tls: rustls::ServerConfig, rates: Rates) -
+     socket.set_nonblocking(true).map_err(|e| format!("QUIC address discovery at {at}: {e}"))?;
+     let mut quic = QuicConfig::from_socket(socket).map_err(|e| format!("QUIC address discovery at {at}: {e}"))?;
+     quic.server_config = Some(tls);
+-    quic.admit = Some(Arc::new(SourceLimit::new(rates)));
++    let _ = (Arc::new(SourceLimit::new(rates)),);
+     let mut config = ServerConfig::default();
+     config.quic = Some(quic);
+     let server = Server::spawn(config).await.map_err(|e| format!("QUIC address discovery at {at}: {e}"))?;

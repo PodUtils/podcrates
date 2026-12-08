@@ -1,0 +1,7 @@
+# QUIC address discovery answers each attempt with no bound of its source,
+# so one source drives the server at any rate: the test of an attempt past
+# the burst must fail.
+ENTRY=T-3109
+GROUP=link
+EXPECT='test an_attempt_past_the_burst_of_its_source_gets_no_answer \.\.\. FAILED'
+RUN='cargo test -p pod-iroh --all-features --test serve_qad'
