@@ -41,6 +41,9 @@ pod-relay-core = { workspace = true }
 pod-relay = { workspace = true, features = ["pair"] }
 # The offer of the tokens of one leg in the node's `hello`.
 pod-e2e = { workspace = true }
+# The far end of the resumable layer at `/v1/layer/`: the handshake, the
+# sessions kept across links, and their budget.
+pod-session = { workspace = true }
 # One certificate of several names from an ACME CA, renewed.
 pod-acme = { workspace = true }
 # The unit of systemd of `podrelay print-unit`.
@@ -77,3 +80,6 @@ pod-wormhole = { workspace = true }
 pod-identity = { workspace = true }
 zeroize = { workspace = true }
 sha2 = { workspace = true }
+# The HTTP Basic of a proxy's credentials and the forms of the layer's
+# secret that the tests look for.
+base64 = { workspace = true }

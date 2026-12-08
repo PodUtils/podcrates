@@ -5362,6 +5362,7 @@ dependencies = [
  "pod-proxy",
  "pod-relay",
  "pod-relay-core",
+ "pod-session",
  "pod-tls",
  "pod-turn",
  "pod-unit",

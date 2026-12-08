@@ -23,6 +23,8 @@
 //! * [`sni`]: the name and the ALPN of a ClientHello, before any handshake.
 //! * [`proxy_header`]: the PROXY header of a balancer of the owner's.
 //! * [`ipv6`]: the table of the host's IPv6 routes.
+//! * [`layer`]: the room of a new session of the resumable layer within its
+//!   budget, the words of a refusal, and the offer of the road.
 //!
 //! The clock, the randomness, the files and the sockets are the caller's:
 //! each function that needs the time takes it, a table that draws takes a
@@ -31,6 +33,7 @@
 pub mod asked;
 pub mod brake;
 pub mod ipv6;
+pub mod layer;
 pub mod mailbox;
 pub mod once;
 pub mod pairs;

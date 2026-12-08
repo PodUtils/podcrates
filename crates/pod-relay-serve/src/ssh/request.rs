@@ -15,7 +15,7 @@ use pod_relay_core::ssh::target::{TOKEN_HEADER, path_token, token_of};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use super::mint::{BODY_MOST, mint};
-use super::{Ssh, forward, mailbox, reverse};
+use super::{Ssh, forward, layer, mailbox, reverse};
 
 /// How long a client has to send the body of its request.
 const BODY_WAIT: Duration = Duration::from_secs(30);
@@ -80,6 +80,7 @@ pub async fn serve<S>(
     match routes::classify(&head.method, &path, Served::default()).map(|route| route.id) {
         Some(Id::Mint) => mint(&mut stream, &head, pending, &ssh, sni.as_deref(), from).await,
         Some(Id::Connect) => forward::connect(stream, head, pending, ssh, from).await,
+        Some(Id::Layer) => layer::connect(stream, head, pending, ssh, from).await,
         Some(Id::Reverse) => reverse::request(stream, head, pending, ssh, from).await,
         Some(Id::Mailbox) => mailbox::request(stream, head, pending, ssh).await,
         Some(_) => answer(&mut stream, refusal(501, NOT_YET, &[])).await,
