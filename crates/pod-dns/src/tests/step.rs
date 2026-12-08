@@ -54,7 +54,7 @@ async fn six_silent() -> (Vec<Doh>, Vec<Arc<AtomicUsize>>) {
 /// A resolver of `settings` that asks DNS over HTTPS straight at each
 /// address.
 fn with_doh(settings: Settings) -> Resolver {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(pod_tls::crypto::ring_classical());
     let context = Arc::new(Context::new(provider, pod_tls::Settings::new(Words::new("podssh"))));
     let dial = Dialer::new(
         pod_proxy::Settings::new("podssh", ProxyChoice::Direct),
