@@ -486,7 +486,7 @@ done.
 **Source:** `docs/design.md`, section 4 (M4).
 **Category:** feature
 **Milestone:** M4
-**Priority:** P2
+**Priority:** P1
 **Effort:** L
 **Status:** open
 
@@ -552,6 +552,19 @@ sh scripts/agent/check.sh
 ## Start condition
 
 T-026 and T-030 are done.
+
+## Correction
+
+2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). podcrates owns the relay role and the middleware daemon. The priority
+is P1. The pure state of the ssh contract (pairs, mailbox table, brake,
+slots) goes into `pod-relay-core` (T-3100, call C1681), so that a Worker
+runs it; this crate keeps the I/O. The source is podssh's `main` at the
+commit of the hand-over (T-3114, call C1686), with the work in flight;
+podssh's `serve/` imports `podssh_ws`, so the import ports it to `pod-ws`.
+The tokens are T-3100's, not the role's key of each run. The daemon of a
+middleware is T-3106; its DERP road is T-3107, its iroh road T-3109, its
+STUN T-3108. The Start condition holds for `behind` (the quick tunnel of
+`pod-cloudflare`) alone: the other parts start without T-030.
 
 # T-037: `pod-iroh`: the iroh road
 
@@ -1483,6 +1496,12 @@ cargo test -p pod-relay --all-features --test e2e_layered
 ## Start condition
 
 T-036 is done.
+
+## Correction
+
+2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The role of step 1 is the daemon of T-3106, and the cases are those of
+`podrelay conform` (T-3110). Step 2 runs the Worker cores of T-3112 in
+workerd, not a release of `podrelay-worker` alone.
 
 # T-636: `pod-derp`: the tests of the DERP link against Tailscale's derper on the loopback in CI
 
@@ -3357,6 +3376,12 @@ cargo test -p pod-relay-serve --all-features state
 
 T-036 is done.
 
+## Correction
+
+2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The relay role is podcrates' (T-036, T-3106). The state of the pairs
+is pure state of `pod-relay-core` (call C1681), so a Worker and a
+middleware can keep the same state.
+
 # T-2049: `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4)
 
 **Source:** PodUtils/podnet#822 (COORD-154 of podnet, asks 3 and 4, podnet@T-161 and podnet@T-684, rules MOVE-1, TOKEN-2 and TOKEN-3; author COLLABORATOR).
@@ -3395,6 +3420,12 @@ cargo test -p pod-relay --all-features renew
 ## Start condition
 
 T-036 is done.
+
+## Correction
+
+2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The tokens and their expiry are T-3100's (`pod_relay_core::token`):
+each token carries its `expMs`, and a token past it is refused. The
+renewal goes with T-036 and T-3106.
 
 # T-2106: `pod-wormhole` and the code pairing of `pod-relay`: an ML-KEM-768 exchange under the SPAKE2 key, so a recorded mailbox gives no secret (GitHub #294)
 
@@ -3647,3 +3678,735 @@ cargo test -p pod-warp --all-features forward
   `Display`) for `ProxyListen` and drops its dependency on
   `pod_warp::forward` for it; `pod_warp::forward::Listen` stays the same
   type. A refusal of a bad form now has the stage `host`, not `warp`.
+
+# T-3100: `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", the operator's spec, "Tokens"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The operator's spec: "`ephm1.<expMs>.<scope>.<mac>` with `mac =
+hex(HMAC-SHA256(key = UTF-8 bytes of the deployment's MINT_SECRET, message
+= "ephm-token-v1\n<expMs>\n<scope>"))`. Lifetime: 72 h at most, compared in
+constant time, and refused when expired or more than 72 h ahead. Scopes:
+`forward` (ssh) and `iroh`. A middleware holds each deployment's secret,
+one per scope. A token minted by a Worker works on the middleware, and the
+reverse. The ssh relay's `MINT_SECRET` is being rotated today so that the
+middleware can hold it." The relay role of podssh makes another form: a
+base64url MAC over `ephm1.<exp>.forward` under a key of each run, so a
+token of one is refused by the other. The two vectors of the spec:
+
+```json
+{"secret":"test-mint-secret-0123456789abcdef","exp":1767225600000,"scope":"forward","mac":"1975cc64d7ab91d4190b25869c0b8b8ffe59e737f1303b24803a427635fcdad5"}
+{"secret":"test-mint-secret-0123456789abcdef","exp":1767225600000,"scope":"iroh","mac":"ae328c25728feca2fe734b368429e8ff1addb8deafb9d97722503aa288e403aa"}
+```
+
+## Premise
+
+- Measured (2026-12-08, Python `hmac` and `hashlib`): both vectors agree
+  with the stated form.
+- `exp` 1767225600000 is 2026-01-01 00:00 UTC, before today, so a check
+  vector must give its own `now_ms`.
+- Read: `docs/wire.md`, section 3, and
+  `crates/pod-relay/tests/vectors/tokens.json` describe the role's old
+  form (base64url, a secret of 32 bytes, the message `ephm1.` EXPIRY
+  `.forward`). T-856 skips those vectors because podcrates has no role.
+- Read (podssh `main`, 2026-12-08, through the mirror):
+  `PodUtils/podssh:crates/podssh-relay/src/serve/tokens.rs` has no tokio; it holds the
+  forward token, `once1` (one upgrade, 5 minutes) and `c1` (a challenge
+  for a key).
+- Read: `crates/pod-relay/src/token.rs` is the client: it treats a token
+  as opaque text, so it needs no change for the form.
+- Not read: the Worker's token code (its repository is private).
+
+## Approach
+
+1. Make crates/pod-relay-core (calls C1681, C1682): no tokio, no clock,
+   no randomness of its own; a row in `docs/design.md`, section 4.
+2. `token`: `mint(secret, scope, now_ms, life_ms)`, `verify(secrets,
+   token, now_ms)` with a list of secrets for each scope (current and
+   previous), lowercase hex only, constant-time compare (`subtle`), the
+   window `now < exp <= now + 259200000`, a closed set of scopes, a secret
+   of 32 bytes or more. `once1` and `c1` move with their forms (C1682).
+3. crates/pod-relay-core/vectors/tokens.json: the two vectors of the
+   spec, and vectors for the edges (one ms before and at `exp`, 72 h
+   ahead and one ms more, a wrong scope, uppercase hex, a short MAC, a
+   short secret). Replace `crates/pod-relay/tests/vectors/tokens.json` and
+   section 3 of `docs/wire.md`; T-856 reads them through the new crate.
+4. `scripts/check-wire-vectors.py` checks the vectors with Python's
+   `hmac`, so a second implementation agrees.
+5. The vectors file is a release asset, so that the Workers' JavaScript
+   and TypeScript check against it before they take the Wasm build.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features token
+python3 -I scripts/check-wire-vectors.py
+```
+
+# T-3101: The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays": "a Wasm build of it for the Workers"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The Workers of the three relays are to run cores that podcrates builds.
+No workflow of podcrates builds for a wasm32 target, and
+`docs/design.md`, section 7, has no such class. The static rule of
+`AGENTS.md`, section 2, has no form for a module that a Worker loads.
+
+## Premise
+
+- Read: `.github/workflows/` and `docs/design.md`, section 7: no wasm32
+  target.
+- Read: the ruling "The relay Worker (Q-A7)": the Worker is Rust on
+  wasm32 with a thin TypeScript shell.
+- Not measured: the size of a release build of `pod-relay-core` for
+  wasm32, and the Worker's size limit for the operator's plan.
+
+## Approach
+
+1. A row of section 7 (call C1684): `wasm32-unknown-unknown` for the
+   crates that a Worker links.
+2. scripts/check-wasm.sh: build each such crate in release for
+   `wasm32-unknown-unknown`, list the imports of the module (a pinned
+   `wasm-tools`), and fail on an import or a WASI name; fail over the size
+   budget. A plant adds a call of `SystemTime::now` and must fail.
+3. Run the tests of each such crate on `wasm32-wasip1` under a pinned
+   wasmtime.
+4. A job of `ci.yml` runs both on each push.
+
+## Prove
+
+```sh
+sh scripts/check-wasm.sh
+```
+
+# T-3102: `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", "Relay facts" and ask 1; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+"Facts about the relays (hosts, limits, close codes, versions) are copied
+by hand in at least three places: pod-services, podssh's
+`relay-facts.toml` and `relay-limits.toml`, and the Workers' configs."
+Ask 1: "pod-services relay facts, podssh's `relay-facts.toml` and
+`relay-limits.toml`, and the Workers' `/relays.json` limits should all
+come from one model in podcrates, with a check that fails on drift."
+
+## Premise
+
+- Read: `crates/pod-services/services/ajam-relay.toml`,
+  `crates/pod-services/services/ajam-ts-relay.toml` and
+  `crates/pod-services/services/n0-iroh-relay.toml`. No file holds the
+  iroh relay of the operator or a middleware.
+- Read (podssh tree, 2026-12-08): `PodUtils/podssh:crates/podssh-probe/facts/relay-facts.toml`
+  (5.3 KB), `relay-limits.toml` and `PodUtils/podssh:scripts/check-relay-limits.py`.
+- Not read: the Workers' configs (private repositories).
+
+## Approach
+
+1. `pod_relay_core::contract` (call C1683): the paths, limits, close codes,
+   versions and token form of each relay, as constants.
+2. `pod-services`: the facts of each deployment (hosts, middlewares with
+   `colo`, `region` and `roads`); a new `ajam-iroh-relay.toml`.
+3. A generator (a command of `podrelay`, T-3106, or an example until it
+   exists) makes the JSON that a Worker reads and podssh's two facts
+   files; the outputs are release assets.
+4. scripts/check-relay-facts.py in CI fails on a drift between a made
+   copy in the repository and its source; a plant changes one limit.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features contract
+cargo test -p pod-services --all-features
+python3 -I scripts/check-relay-facts.py
+```
+
+# T-3103: `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope item 5 and "Discovery and failover"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The spec: each Worker has a `MIDDLEWARES` list; from the colo of a request
+it probes `https://HOST/health` with a 2.5 s timeout and keeps the result
+30 s. "Healthy means a 200 JSON object whose `ok` is not false, which is
+not `paused`, and where none of the roads it needs is false." The order:
+healthy middlewares under `MIDDLEWARE_SLOW_MS` (750 ms), fastest first, as
+`preferred`; the deployment's own hosts; healthy middlewares at or over the
+limit, as `slow`. Down middlewares are left out and named in `/health`.
+ssh: `pool` entries with `"kind": "middleware"`, `state` and `probe_ms`.
+ts: `/relays.json` (`hosts`, each `wss://HOST/derp`) and `/derpmap.json`
+with region 900 of the middlewares only. iroh: `/relays.json`, the
+middlewares, then the Worker. Today this is
+`tcp.ssh.relay.ajam.dev/shared/middlewares.js`; the TS Worker vendors it
+and the Rust Worker ports it.
+
+## Premise
+
+- Not read: `shared/middlewares.js` (the repository is private). The port
+  needs read access.
+- Read: `crates/pod-relay/src/health.rs` (the client's reading of
+  `/health`) and `crates/pod-relay/src/rank_list.rs`.
+
+## Approach
+
+1. Pure functions: `judge(status, body, elapsed, needs) -> State`,
+   `order(list, states, own_hosts, slow_ms) -> Vec<Entry>`, and the three
+   shapes of `/relays.json` and the DERP map, with no I/O and no clock.
+   The Worker and the daemon do the probes and the cache.
+2. Vectors (`vectors/middlewares.json`): bodies of `/health` and their
+   states; lists and their orders; taken from the outputs of
+   `middlewares.js` when the access is given, so that the JavaScript and
+   the crate agree before the Worker takes the Wasm build.
+3. The client half of the order is T-3113.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features middleware
+sh scripts/check-wasm.sh
+```
+
+## Start condition
+
+T-3100 and T-3101 are done. The read of `middlewares.js` needs read access
+to the operator's Worker repository (question of the reply to GitHub #312).
+
+# T-3104: `pod-relay-core::docs`: the contract, `llms.txt` and `llms-full.txt` of each relay and each host, made from the model (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope item 6 and "Documents"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+"Every Cloudflare host and every middleware host serves `/llms.txt` and
+`/llms-full.txt`, generated from its live configuration and the `Host`
+asked for." Today each is written by hand: `PodUtils/podssh:docs/relay.md`,
+`PodUtils/podssh:docs/relay-operator.md` and `serve/spec_doc.rs`, and each Worker's own
+files.
+
+## Premise
+
+- Read (podssh `main`): `serve/spec_doc.rs` (264 lines, no tokio) makes the
+  role's `/llms-full.txt` from the role's constants, with the lines that
+  `podssh relay spec` checks; `PodUtils/podssh:docs/relay.md` is 135 KB.
+- Read: `crates/pod-manual/src/llms.rs` gives the form of the two files
+  for a command line (`index`, `full`).
+- Not measured: whether `pod-manual` builds for wasm32 with no default
+  feature.
+
+## Approach
+
+1. `docs::render(relay, host, live) -> Files`: from `contract` (T-3102),
+   the deployment facts and the live configuration of the server (the
+   roads that are on, the middlewares). The same function serves the
+   daemon and, by the Wasm build, the Workers.
+2. Take the form of `pod_manual::llms` where it builds for wasm32;
+   otherwise move its text helpers into a part that does.
+3. Golden tests for each relay and each kind of host; `podssh relay spec`
+   moves to `podrelay conform` (T-3110).
+4. The contract part of `PodUtils/podssh:docs/relay.md` is made from the model;
+   podssh keeps its user guide.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features docs
+```
+
+## Start condition
+
+T-3102 is done.
+
+# T-3105: `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope item 3 and the table "In flight today"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A middleware serves `mw-<colo>-<n>.{ssh,ts,iroh}.relay.ajam.dev` on 443
+with "one certificate with the three names as SANs, ACME TLS-ALPN-01". The
+work is in flight in podssh `relay_serve/certs.rs` and `pod-acme`; under
+the ruling it lands in `pod-acme` and `pod-tls`.
+
+## Premise
+
+- Read: `crates/pod-acme/src/lib.rs` (a `Leaf` with `names`; an order
+  for one name).
+- Read (podssh `main`): `PodUtils/podssh:crates/podssh-cli/src/relay_serve/certs.rs` (367
+  lines) reads the pair again on SIGHUP and on a change of the files.
+- Not read: podssh's change in flight.
+
+## Approach
+
+1. `pod-acme`: an order with a list of identifiers; one TLS-ALPN-01
+   challenge for each, served at once through `pod-tls`'s `Served`; one
+   CSR with each name; the renewal of the whole set.
+2. `pod-tls`: a server that picks the certificate by the SNI name, and
+   one certificate for several names.
+3. Port podssh's change in flight when it is handed over (T-3114).
+4. Tests against the ACME stand-in of the crate with three identifiers;
+   a plant that drops one SAN.
+
+## Prove
+
+```sh
+cargo test -p pod-acme --all-features
+cargo test -p pod-tls --all-features
+```
+
+# T-3106: `pod-relay-serve`: the daemon of a middleware: one listener for several names, ports 443, 80, 3478 and 7842, `/health` with `roads`, budgets for a host of 1 GB, and the binary `podrelay` (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope item 3, "Hosts and roads" and ask 6; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** L
+**Status:** open
+
+## Problem
+
+A middleware (1 vCPU, 1 GB, Debian 13 x86_64, IPv4 only) serves the three
+relays from one process: 443/tcp TLS with HTTP/1.1 and HTTP/2 (the ssh
+contract, DERP, iroh, `/health`, `/llms.txt`, `/llms-full.txt`); 80/tcp
+`/generate_204` and a redirect to 443; 3478/udp STUN; 7842/udp iroh QUIC
+address discovery. It needs "`/health` with `roads`, a hardened unit, and
+budgets that fit a 1 GB host" and ask 6: "resume buffers, connection caps,
+and a memory ceiling the daemon enforces itself". Today it runs `podssh
+relay serve`.
+
+## Premise
+
+- Read: T-036 (the import of the role, open) and calls C1681, C1685,
+  C1686.
+- Read (podssh tree): `PodUtils/podssh:crates/podssh-cli/src/relay_serve.rs` and
+  `relay_serve/` (about 130 KB: args, certs, cover, derp, keys_url,
+  limits, quic, quota, resumes, roads, sshd).
+- Read: `crates/pod-unit` renders a hardened unit (`--print-unit`).
+- Not measured: the memory of the role under load on 1 GB.
+
+## Approach
+
+1. After T-036: the daemon over the library: one listener, the server
+   names of T-3105, the routes of the three roads by path, the port 80
+   answer, the two UDP loops (T-3108, T-3109).
+2. `/health` with `ok`, `paused`, `roads` (each road on or off) and the
+   contract version of each relay, in the shape that T-3103 judges.
+3. Budgets: a cap of connections in all and for each address, a bound of
+   all resume buffers, and a ceiling of memory that the daemon counts
+   itself and that refuses new sessions with a close code before the
+   kernel stops it; the unit adds `MemoryMax`.
+4. The binary `podrelay` (C1685): `serve`, `mint`, `docs`, `print-unit`,
+   `conform` (T-3110), its manual from `pod-manual`, static Linux musl
+   x86_64 and aarch64 in the release.
+5. A planned stop sends `1012` on each WebSocket before it ends.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features
+sh scripts/agent/check.sh
+```
+
+## Start condition
+
+T-036 is done (the first part, the listener and `/health`, can start with
+T-3100 and T-3105).
+
+# T-3107: `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope item 2 and "Admission"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+DERP on a middleware: `Upgrade: DERP` and the WebSocket subprotocol `derp`
+at `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`.
+Admission: "the Worker's node-key allowlist (KV) is the one source. The
+middleware fetches it from `GET
+https://tcp.ts.relay.ajam.dev/v1/middleware/derp-keys` with a bearer token
+and refreshes it every 60 s. The answer is in the `--derp-keys` file
+format. The middleware keeps the last good copy on disk and refuses every
+key until its first fetch. It keeps a stale copy up to 30 days."
+
+## Premise
+
+- Read (podssh `main`): `serve/derp.rs` (256 lines) and
+  `serve/derp_hub.rs` (233 lines) on tokio, with derper's frames (v1.104.4)
+  from podssh's own `derp::frame`; `relay_serve/keys_url.rs` (309 lines)
+  fetches a key list of `--mint keys:URL` with a TTL and a stale bound.
+- Read: `crates/pod-derp/src/frame.rs`, `key.rs` and `standin.rs` (the
+  stand-in server of the tests, 328 lines).
+- Not read: the change in flight of podssh (`--derp-keys-url`).
+
+## Approach
+
+1. Split `pod-derp`: the frames, the keys and a sans-IO hub (which key is
+   up, where a packet goes) with no default feature, so that it builds for
+   wasm32; `client` (today's code) and `server` (the road on tokio) as
+   features.
+2. The server road takes both upgrade forms and the three probe paths.
+3. The admission: a list from a file or a URL, the bearer from a file,
+   a refresh each 60 s, the last good copy on disk (written whole), no key
+   before the first good copy, a stale copy kept 30 days.
+4. The stand-in moves on the server road. Tests: a stock frame exchange,
+   a refused key (`1008`), a fetch that fails after a good one, a start
+   with no copy.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features server
+```
+
+## Start condition
+
+T-3106 has its listener.
+
+# T-3108: `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", the table "In flight today": "STUN responder: none (`pod-turn` codec)"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+DERP's net check asks a STUN server on the DERP host (3478/udp). No server
+of PodUtils answers STUN; `pod-turn` has the codec only.
+
+## Premise
+
+- Read: `crates/pod-turn/src/stun.rs` (`binding_request`,
+  `binding_success`, the constants of the Binding methods).
+- Read: T-829 (done): the dig study gave the STUN responder as an idea to
+  podssh.
+
+## Approach
+
+1. `pod_turn::stun::answer(request, from) -> Option<Vec<u8>>`: a Binding
+   success with XOR-MAPPED-ADDRESS for a valid Binding request; no answer
+   to each other packet. Pure; it builds for wasm32 with the `stun`
+   feature.
+2. The loop of `pod-relay-serve` on 3478/udp: a token bucket for each
+   source address, and an answer never larger than the request plus the
+   address attribute, so the port does not amplify.
+3. Tests: Tailscale's request bytes and RFC 5769's vectors; a flood from
+   one source is cut.
+
+## Prove
+
+```sh
+cargo test -p pod-turn --all-features stun
+```
+
+# T-3109: `pod-iroh`: the server road over `vendor/iroh-relay` with the gate of an `iroh` token and QUIC address discovery on 7842/udp (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope item 2 and "Admission"; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+"iroh: public with no rate limit, but self-minted like the ssh relay. A
+live `iroh` token on `/relay`, sent as `Authorization: Bearer` (native iroh
+1.6, `ClientBuilder::auth_token`) or `?token=` (Wasm)." The middleware
+serves `/relay` and `/ping` on 443 and QAD on 7842/udp; QAD "exists nowhere
+on the server side".
+
+## Premise
+
+- Read (podssh `main`): `serve/meet_iroh.rs` (317 lines) serves `/relay`
+  with iroh-relay's server code (`Clients`, `AccessControl`) behind the
+  role's listener; `meet_iroh_urls.rs` gives protocol version 3.
+- Read: `vendor/iroh-relay/Cargo.toml` has the feature `server`;
+  `crates/pod-iroh/src/test_relay.rs` runs iroh's own server for tests.
+- Not measured: a build of the iroh-relay protos for wasm32 (T-3112).
+
+## Approach
+
+1. `pod-iroh` feature `server`: the route of `/relay` and `/ping` on a
+   caller's stream (podssh's code, ported to `pod-ws`), the access hook
+   that takes a live `iroh` token (T-3100) from the header or the query,
+   and never writes the query in a log.
+2. QAD on 7842/udp with iroh-relay's server; the bound of T-3108 for each
+   source.
+3. Tests: a pair of iroh 1.6 endpoints, relay-only, through the road with
+   a token and refused with none or an expired one; a QAD answer.
+
+## Prove
+
+```sh
+cargo test -p pod-iroh --all-features server
+```
+
+## Start condition
+
+T-3100 is done and T-3106 has its listener.
+
+# T-3110: `podrelay conform`: one conformance harness for the three relays, against any `https://HOST` (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope item 7 and ask 4; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+Ask 4: "A relay conformance tool in podcrates, for the three relays,
+runnable against `https://HOST`. Its first job: a token minted by a Worker
+opens a session on the middleware, and the reverse."
+
+## Premise
+
+- Read: `crates/pod-relay/tests/e2e_harness` and `tests/stand_in` (the
+  client against stand-ins); T-361 (the end-to-end tests against the role
+  and workerd).
+- Read (podssh): `podssh relay spec` checks the lines of a relay's
+  `/llms-full.txt` against `PodUtils/podssh:crates/podssh-probe/facts`.
+
+## Approach
+
+1. A module `conform` of `pod-relay-serve` with the clients of
+   `pod-relay`, `pod-derp` and `pod-iroh`; the command `podrelay conform
+   HOST...` gives one line for each case and an exit code.
+2. The cases: the shape of `/health`, `/relays.json`, `/llms.txt`; a mint
+   on host A and a session on host B for each pair of hosts (the first
+   job); a token of the wrong scope refused; the close codes; a DERP
+   exchange between two keys; an iroh exchange; STUN and QAD where the
+   host has them.
+3. The same cases run on each push against the daemon on the loopback,
+   and by hand or in `live.yml` against the deployments.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features conform
+```
+
+## Start condition
+
+T-3106 is done.
+
+# T-3111: The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", ask 5; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+Ask 5: "A test bed: a stock `tailscaled` pair forced through region 900,
+an iroh 1.6 endpoint pair relay-only, and a TCP target. This becomes a
+podcrates integration test that siblings never copy."
+
+## Premise
+
+- Read: `crates/pod-testkit` has a headscale harness (call C1073).
+- Not read: whether static-pkgs publishes a static `tailscaled`.
+
+## Approach
+
+1. A workflow job (Linux) that starts the daemon of T-3106 on the
+   loopback with a test certificate, a headscale and two `tailscaled` with
+   a DERP map of region 900 alone, two iroh endpoints with the relay alone,
+   and a TCP echo target.
+2. The checks: a ping between the two `tailscaled` through DERP, a stream
+   between the iroh endpoints, an ssh contract session to the target.
+3. Each binary is pinned by SHA-256 (static-pkgs or the release of its
+   project).
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test bed -- --ignored
+```
+
+## Start condition
+
+T-3107 and T-3109 are done.
+
+# T-3112: The Worker cores: the Wasm builds that the three Workers run, with the rules of the platform (writes of 32 KiB, a bound on queued bytes, IPv6, `1012`), and a run in workerd (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope items 1 and 5, and asks 2 and 3; author MEMBER).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The Workers become "thin shells over podcrates builds". Ask 2: "workerd#7074
+(one write over 64 KiB breaks the next read) is still open, so a core write
+must go out in pieces of 32 KiB or less. `WebSocket.bufferedAmount` is now
+real in workerd, and queued bytes count toward the 128 MB isolate limit, so
+a core should bound its queues on it. Refuse an IPv6 target before the
+upgrade when the egress has no route. Send `1012` before a planned stop."
+Ask 3: workers-rs 0.9 has the hibernation API; workerd can host Durable
+Objects itself (experimental).
+
+## Premise
+
+- Read: the ruling "The relay Worker (Q-A7)" and call C1681.
+- Read: `PodUtils/podrelay-worker` holds a design only (its tree on
+  2026-12-08: `README.md`, `TODO/`, `docs/`).
+- Not read: the three Worker repositories (private).
+- Not measured: the build of iroh-relay's protos and of `pod-derp`'s hub
+  for wasm32.
+
+## Approach
+
+1. The rules of ask 2 as code of `pod-relay-core` that both the daemon and
+   the Workers use: a writer that cuts at 32 KiB, a queue bound that the
+   shell feeds with `bufferedAmount`, the IPv6 refusal, the `1012` stop.
+2. A study: which parts of `pod-derp` (T-3107) and of iroh-relay build for
+   wasm32; each part that builds joins the check of T-3101.
+3. The ssh contract core as a state machine of one Durable Object, with a
+   thin shell in `PodUtils/podrelay-worker` (or the operator's repository,
+   question of the reply); its run in workerd on the loopback with the
+   cases of T-3110 (step 2 of T-361).
+4. A later study: the daemon runs the same core in workerd's own Durable
+   Objects.
+
+## Prove
+
+```sh
+sh scripts/check-wasm.sh
+cargo test -p pod-relay-core --all-features worker
+```
+
+## Start condition
+
+T-3103 and T-3110 are done.
+
+# T-3113: The clients: `pod-relay` puts a `preferred` middleware before the default host, `pod-iroh` takes the operator's relays then n0's, and the DERP host list comes from `pod-services` (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays", scope item 5 and the table "In flight today"; author MEMBER).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The table of work in flight: "middleware ordering in the client, iroh
+defaults (operator's relays, then n0), `podssh ts` host list: podssh
+client, `pod-services` -> `pod-relay`, `pod-iroh`, `pod-services`."
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank_list.rs`, `pool.rs` and `health.rs`;
+  `crates/pod-iroh/src/relays.rs`; `crates/pod-services/services/n0-iroh-relay.toml`.
+- Not read: podssh's client change in flight.
+
+## Approach
+
+1. `pod-relay`: a `/relays.json` entry of `"kind": "middleware"` with
+   `state` `preferred` goes before the default host in the rank; `slow`
+   after the deployment's hosts (the order of T-3103).
+2. `pod-iroh`: the default relay list is the operator's middlewares, then
+   `iroh.relay.ajam.dev`, then n0's, from `pod-services`.
+3. `pod-derp`: the host list of the operator's DERP relay from
+   `pod-services`, for `podssh ts`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features rank
+cargo test -p pod-iroh --all-features relays
+```
+
+## Start condition
+
+T-3103 is done.
+
+# T-3114: The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312)
+
+**Source:** GitHub #312 (the ruling "Relays": "Siblings ... never hand-roll a relay implementation, a token format, a relay list, a relay document or a relay test"; author MEMBER).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podssh holds the relay role and its work in flight (the table of the
+spec); `PodUtils/podrelay-worker` plans its Worker on a crate that does not
+exist; the Workers hold their own token code, `middlewares.js` and their
+documents. Each must stop and hand over, or the copies drift.
+
+## Premise
+
+- Read: the rulings "Who edits", "The move of podssh" and "COORD only".
+- Read: call C1686 (the source and the freeze).
+
+## Approach
+
+1. COORD to podssh: freeze `PodUtils/podssh:crates/podssh-relay/src/serve/` and
+   `PodUtils/podssh:crates/podssh-cli/src/relay_serve/` for fixes alone; name the commit
+   with the changes in flight; stop `relay-facts.toml`,
+   `relay-limits.toml`, `check-relay-limits.py` and `spec_doc.rs` as
+   sources; take `pod-relay-core` at T-3100's tag, and `pod-relay-serve`
+   at T-036's.
+2. COORD to podrelay-worker: its core is `pod-relay-core` (Wasm), not a
+   crate of its own; its plan follows T-3112.
+3. COORD to all: the ruling, and the rule that no sibling writes relay
+   code, tokens, relay lists, relay documents or relay tests.
+4. The answer to GitHub #312 (the lead posts it).
+
+## Prove
+
+```sh
+cargo todo check
+```
