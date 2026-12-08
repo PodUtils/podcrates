@@ -864,3 +864,38 @@ cargo run -q -p pod-services-watch -- --service syncthing-relay --service podos-
 ## Done
 
 2026-12-08, the commit of this entry. `podos-kernels` is at `podos-20261205-1ba8863` (commit `1ba88630e615`); the pins of 20 files change. Four relays leave `syncthing-relay` (56 remain). `cargo test -p pod-services --all-features` passes. The local `pod-services-watch` run for `syncthing-relay` was read before the last removal (one `MOVED`: UNZFMB6, now removed). The test: `crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.
+
+# T-2988: `services.yml`: the free limits of `hostc` moved to other values (`limits.ts` doubled them, the byte limit is null)
+
+**Source:** the scheduled run 47811268483 of `services.yml`: 11 `FAILED hostc http-text` lines on `apps/server/src/limits.ts`.
+The hand-off line (draft): to podssh (PodUtils/podssh#380, T-2057): "podcrates vTAG: the facts `free-max-*` of `hostc` changed with the server: `duration-ms` 43200000 (12 hours), `streams` 128, `waiting` 256, `requests` 100000, `total-frames` 500000, `public-websockets` 16, `public-websocket-connections` 300, `public-websocket-messages` 50000, `public-websocket-bytes` 1073741824, `public-websocket-messages-per-10s` 2000. `free-max-bytes` is gone: the free plan has no byte limit, so `Service::int(\"free-max-bytes\")` gives `None`. `create-rate-limit` (10) and `create-rate-period-seconds` (60) stay."
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The 11 watches of `FREE_LIMITS` failed: the numbers did not move to another file. The values of `FREE_LIMITS` changed, and `maxBytes` is `null` now (no limit). The file imports only `MAX_STREAMS` (256, `packages/protocol/src/constants.ts`) for `PRO_LIMITS`.
+
+## Premise
+
+- Read: `limits.ts` at `HEAD` (commit `355312960ddd`) through `raw.githubusercontent.com`; `packages/protocol/src/constants.ts` (`PROTOCOL_VERSION = 6`, unchanged).
+- Not read: any user of `free-max-*` in this repository: `grep` finds only the facts, the test and the README. The user is podssh (T-2057), which has no tag of podcrates with them yet.
+
+## Approach
+
+Set the 10 facts to the new numbers with the new note and the commit in the source URL. Remove the fact `free-max-bytes` (an integer cannot hold `null`), and make its watch hold the two-line statement `maxBytes: null,` then `maxTotalFrames: 500_000,`, so it does not match `PRO_LIMITS`. Change each other watch to the new line. Update the test and the README row.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```
+
+`crates/pod-services/tests/api.rs::hostc_has_the_limits_of_a_free_tunnel`. Each of the 13 `contains` strings of the watches was checked as a substring of the live `limits.ts` (read 2026-12-08).
+
+## Done
+
+2026-12-08, the commit of this entry. Values changed, not only moved (see the hand-off line); no code of this repository reads them. `cargo test -p pod-services --all-features` passes; the 13 watch strings hold on the live file. The test: `crates/pod-services/tests/api.rs::hostc_has_the_limits_of_a_free_tunnel`.

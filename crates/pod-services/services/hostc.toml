@@ -42,76 +42,72 @@ contains = "export const PROTOCOL_VERSION = 6;"
 # The limits of a free tunnel (FREE_LIMITS of the server). The numbers
 # are the values of the file at the commit; the free plan is the only
 # plan that a client with no account gets (PRO_LIMITS is for paid
-# tunnels). A deployment can override them with TUNNEL_LIMITS.
+# tunnels). A deployment can override them with TUNNEL_LIMITS. The free
+# plan has no limit of payload bytes (maxBytes is null): no fact holds it,
+# and a watch holds the statement.
 
 [[fact]]
 name = "create-rate-limit"
 value = 10
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "CREATE_RATE_LIMIT = { limit: 10, period: 60 }: tunnels a minute from one client address (an edge rate limit on POST /api/tunnels)" }
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "CREATE_RATE_LIMIT = { limit: 10, period: 60 }: tunnels a minute from one client address (an edge rate limit on POST /api/tunnels)" }
 
 [[fact]]
 name = "create-rate-period-seconds"
 value = 60
 unit = "seconds"
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "CREATE_RATE_LIMIT = { limit: 10, period: 60 }: the period of create-rate-limit" }
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "CREATE_RATE_LIMIT = { limit: 10, period: 60 }: the period of create-rate-limit" }
 
 [[fact]]
 name = "free-max-duration-ms"
-value = 21600000
+value = 43200000
 unit = "ms"
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxDurationMs: 6 * HOUR_MS (the life of a tunnel from its creation)" }
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxDurationMs: 12 * HOUR_MS (the life of a tunnel from its creation)" }
 
 [[fact]]
 name = "free-max-streams"
-value = 64
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxStreams: 64 (concurrent HTTP requests plus open and pending public WebSockets)" }
+value = 128
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxStreams: 128 (concurrent HTTP requests plus open and pending public WebSockets)" }
 
 [[fact]]
 name = "free-max-waiting"
-value = 128
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxWaiting: 128 (requests queued for a free stream)" }
+value = 256
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxWaiting: 256 (requests queued for a free stream)" }
 
 [[fact]]
 name = "free-max-requests"
-value = 50000
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxRequests: 50_000 (streams over the life of a tunnel)" }
-
-[[fact]]
-name = "free-max-bytes"
-value = 5368709120
-unit = "bytes"
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxBytes: 5 * GIB (payload bytes over the life of a tunnel, both directions)" }
+value = 100000
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxRequests: 100_000 (streams over the life of a tunnel)" }
 
 [[fact]]
 name = "free-max-total-frames"
-value = 250000
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxTotalFrames: 250_000 (WebSocket frames, client and public)" }
+value = 500000
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxTotalFrames: 500_000 (WebSocket frames, client and public)" }
 
 [[fact]]
 name = "free-max-public-websockets"
-value = 8
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxPublicWebSockets: 8 (concurrent open and pending public WebSockets)" }
+value = 16
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxPublicWebSockets: 16 (concurrent open and pending public WebSockets)" }
 
 [[fact]]
 name = "free-max-public-websocket-connections"
-value = 100
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxPublicWebSocketConnections: 100 (public WebSockets over the life of a tunnel)" }
+value = 300
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxPublicWebSocketConnections: 300 (public WebSockets over the life of a tunnel)" }
 
 [[fact]]
 name = "free-max-public-websocket-messages"
-value = 20000
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxPublicWebSocketMessages: 20_000 (both directions)" }
+value = 50000
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxPublicWebSocketMessages: 50_000 (both directions)" }
 
 [[fact]]
 name = "free-max-public-websocket-bytes"
-value = 104857600
+value = 1073741824
 unit = "bytes"
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxPublicWebSocketBytes: 100 * MIB (both directions)" }
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxPublicWebSocketBytes: 1 * GIB (both directions)" }
 
 [[fact]]
 name = "free-max-public-websocket-messages-per-10s"
-value = 1500
-source = { url = "https://github.com/akazwz/hostc/blob/7ea9401d5469d46eb5736b4e8b0bff91b3a7f42c/apps/server/src/limits.ts", read = 2026-12-04, note = "FREE_LIMITS.maxPublicWebSocketMessagesPer10s: 1_500 (a sliding window of 10 seconds, both directions)" }
+value = 2000
+source = { url = "https://github.com/akazwz/hostc/blob/355312960ddd402a2b6c7cefe5bfdf1a6a3624dd/apps/server/src/limits.ts", read = 2026-12-08, note = "FREE_LIMITS.maxPublicWebSocketMessagesPer10s: 2_000 (a sliding window of 10 seconds, both directions)" }
 
 # The values of the free limits, as whole statements: a change of one
 # number is a MOVED line.
@@ -128,57 +124,57 @@ contains = "period: 60,"
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxDurationMs: 6 * HOUR_MS,"
+contains = "maxDurationMs: 12 * HOUR_MS,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxStreams: 64,"
+contains = "maxStreams: 128,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxWaiting: 128,"
+contains = "maxWaiting: 256,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxRequests: 50_000,"
+contains = "maxRequests: 100_000,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxBytes: 5 * GIB,"
+contains = "maxBytes: null,\n\tmaxTotalFrames: 500_000,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxTotalFrames: 250_000,"
+contains = "maxTotalFrames: 500_000,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxPublicWebSockets: 8,"
+contains = "maxPublicWebSockets: 16,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxPublicWebSocketConnections: 100,"
+contains = "maxPublicWebSocketConnections: 300,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxPublicWebSocketMessages: 20_000,"
+contains = "maxPublicWebSocketMessages: 50_000,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxPublicWebSocketBytes: 100 * MIB,"
+contains = "maxPublicWebSocketBytes: 1 * GIB,"
 
 [[watch]]
 kind = "http-text"
 url = "https://raw.githubusercontent.com/akazwz/hostc/HEAD/apps/server/src/limits.ts"
-contains = "maxPublicWebSocketMessagesPer10s: 1_500,"
+contains = "maxPublicWebSocketMessagesPer10s: 2_000,"
 
 [[watch]]
 kind = "rdap"
