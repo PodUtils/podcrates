@@ -11923,7 +11923,7 @@ cargo test -p pod-release --all-features manifest
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11986,6 +11986,24 @@ waits for.
 cargo test -p pod-release --all-features index
 cargo test -p pod-release --all-features podos
 ```
+
+## Done
+
+2026-12-08, commit `83e669cac`. `Index::signed_as` takes an identity at
+`refs/heads/BRANCH` with the commit of `Identity::at_commit`
+(`Index::of_commit`): the commit of the index starts with the commit of
+the identity, and the `SHORT` of the version is a prefix of it. The
+refusal names the expected and the found commit, or the version and the
+commit. A tag identity keeps its rule; each other ref is refused. The
+`--branch` help names the need of `--commit`. Tests:
+`crates/pod-release/src/index/tests/branch.rs::the_index_of_podos_with_the_commit_of_its_tag_is_signed_as_the_branch`,
+`an_index_of_a_branch_signer_with_another_commit_fails`,
+`an_index_of_a_branch_signer_with_no_commit_fails`,
+`a_version_with_another_short_fails`,
+`a_tag_identity_with_another_version_fails`. No signed release of podos
+with an index exists: the test of the full path is the bundle of the
+fixture `podos-20261203-ac8389b` and the index with the same identity
+(`the_identity_of_the_index_verifies_the_podos_fixture`).
 
 # T-3001: `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308)
 

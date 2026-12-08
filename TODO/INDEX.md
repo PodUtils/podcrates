@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1421 entries: 246 open, 36 partial, 8 blocked, 1131 done.**
+**1421 entries: 245 open, 36 partial, 8 blocked, 1132 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 18 | 13 | 0 | 312 | 343 |
-| P2 | 113 | 11 | 5 | 598 | 727 |
+| P2 | 112 | 11 | 5 | 599 | 727 |
 | P3 | 115 | 12 | 3 | 219 | 349 |
-| **All** | 246 | 36 | 8 | 1131 | 1421 |
+| **All** | 245 | 36 | 8 | 1132 | 1421 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1405,7 +1405,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2989](relay.md) | P1 | S | M2 | defect | done | `pod-link`: on macOS each udp and quic dial with no way out ends at its time limit, since it sends with an address on a connected socket (EISCONN) |
 | [T-2990](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: under an i686 build, `spawn::start` of an x86_64 program gives a program that dies with SIGSEGV (nightly cross i686) |
 | [T-2991](relay.md) | P3 | S | M2 | defect | open | `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree |
-| [T-3000](fleet.md) | P2 | S | M8 | feature | open | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
+| [T-3000](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
 | [T-3001](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
 | [T-3003](services.md) | P2 | S | M5 | feature | open | `pod-services`: `podos-kernels` gives the native kernels, their configs and the agent-box images of podos (GitHub #308) |
