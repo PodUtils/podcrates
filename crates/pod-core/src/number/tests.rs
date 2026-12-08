@@ -15,27 +15,37 @@ static RULES: &[Rule] = &[
     Rule::new("--memory", SIZE, Kind::Bytes, 6 << 20, I64_MAX),
     Rule::new("--tmpfs size", SIZE, Kind::Bytes, 0, I64_MAX),
     Rule::new("--mem", SIZE, Kind::Bytes, 256 << 20, I64_MAX).needs("the machine tier"),
+    Rule::new("--memory", SIZE_FRACTION, Kind::Grained(MIB), 64 << 20, 1 << 40),
+    Rule::new("--ttl", SPAN, Kind::Span, 60, 30 * 86_400),
 ];
+
+const MIB: u64 = 1 << 20;
 
 /// The texts that are values of `r`, and the texts that are not.
 fn values(r: &Rule) -> (Vec<String>, Vec<String>) {
     let spell = |n: u64| show(r.kind, n);
-    let mut inside = vec![spell(r.lo), spell(r.hi), spell(r.lo + (r.hi - r.lo) / 2)];
+    let mid = match r.kind {
+        Kind::Grained(g) => (r.lo + (r.hi - r.lo) / 2) / g * g,
+        _ => r.lo + (r.hi - r.lo) / 2,
+    };
+    let mut inside = vec![spell(r.lo), spell(r.hi), spell(mid)];
     let mut outside: Vec<String> = Vec::new();
     if r.lo > 0 {
         outside.push(match r.kind {
             Kind::Milli => format!("0.{:03}", r.lo - 1),
+            Kind::Span => format!("{}s", r.lo - 1),
             _ => (r.lo - 1).to_string(),
         });
     }
     if r.hi < u64::MAX {
         outside.push(match r.kind {
             Kind::Milli => format!("{}.001", r.hi / 1000),
+            Kind::Span => format!("{}s", r.hi + 1),
             _ => (r.hi + 1).to_string(),
         });
     }
     outside.extend(["99999999999999999999999", "18446744073709551616"].map(String::from));
-    if r.kind == Kind::Bytes {
+    if matches!(r.kind, Kind::Bytes | Kind::Grained(_)) {
         outside.extend(["99999999999999999999g", "17179869184g", "1x", "g", "1ib", "1kk"].map(String::from));
     }
     let bad = [
@@ -59,6 +69,10 @@ fn values(r: &Rule) -> (Vec<String>, Vec<String>) {
     ];
     outside.extend(bad.map(String::from));
     outside.push(if r.kind == Kind::Milli { "1." } else { "1.5" }.to_string());
+    outside.extend(["1.g", ".5g", "1..5g", "1.5.g", "30ms", "1.5h", "s"].map(String::from));
+    if !matches!(r.kind, Kind::Bytes | Kind::Grained(_)) {
+        outside.push("30M".to_string());
+    }
     inside.retain(|t| parse(r, t).is_ok());
     (inside, outside)
 }
@@ -154,4 +168,63 @@ fn the_lines_of_each_edge() {
     assert!(check(&odd, "1").unwrap_err().ends_with("the x needs at least 1000 bytes"));
     let whole = Rule::new("--n", "a count", Kind::Whole, 5, 9).needs("the n");
     assert!(check(&whole, "1").unwrap_err().ends_with("the n needs at least 5"));
+}
+
+#[test]
+fn a_size_with_a_fraction_is_whole_in_its_granule() {
+    let memory = &RULES[9];
+    for (text, want) in [
+        ("0.5G", 512 * MIB),
+        ("1.5g", 1536 * MIB),
+        ("1.25GiB", 1280 * MIB),
+        ("0.0625g", 64 * MIB),
+        ("64m", 64 * MIB),
+        ("64.000M", 64 * MIB),
+        ("1T", 1 << 40),
+        ("67108864", 64 * MIB),
+    ] {
+        assert_eq!(parse(memory, text), Ok(want), "{text}");
+    }
+    for text in ["1.9M", "100.5m", "1.3K", "0.3g", "67108865"] {
+        assert_eq!(parse(memory, text), Err(Edge::Grain), "{text}");
+    }
+    assert_eq!(parse(memory, "0.5m"), Err(Edge::Grain));
+    assert_eq!(parse(memory, "32m"), Err(Edge::Low));
+    assert_eq!(parse(memory, "1.5t"), Err(Edge::High));
+    assert_eq!(parse(memory, "1.00000000000000000001g"), Err(Edge::Bad), "a fraction past 19 digits");
+    assert_eq!(value(Kind::Grained(1), "1.5k"), Ok(1536));
+    assert_eq!(value(Kind::Grained(1), "1.3k"), Err(Edge::Grain), "1.3 KiB is not whole bytes");
+    assert_eq!(value(Kind::Grained(0), "0.5"), Err(Edge::Grain), "a granule of 0 is 1");
+    assert_eq!(value(Kind::Grained(1), "16777216.5t"), Err(Edge::High));
+    assert_eq!(
+        check(memory, "1.9M"),
+        Err(format!(
+            r#"--memory takes {SIZE_FRACTION} from 67108864 to 1099511627776, not "1.9M": the size is not a whole number of 1 MiB"#
+        ))
+    );
+    let bytes = Rule::new("--b", SIZE_FRACTION, Kind::Grained(1), 0, 10);
+    assert!(check(&bytes, "0.5").unwrap_err().ends_with("not a whole number of 1 byte"));
+}
+
+#[test]
+fn a_span_takes_one_unit_and_gives_seconds() {
+    let ttl = &RULES[10];
+    for (text, want) in [("30m", 1800u64), ("8h", 28_800), ("2d", 172_800), ("90s", 90), ("1m", 60)] {
+        assert_eq!(parse(ttl, text), Ok(want), "{text}");
+    }
+    for text in ["30", "30M", "1.5h", "h", "30 m", "1h30m", "-1h", "1w", "30mm"] {
+        assert_eq!(parse(ttl, text), Err(Edge::Bad), "{text}");
+    }
+    assert_eq!(value(Kind::Span, "0s"), Ok(0));
+    assert_eq!(value(Kind::Span, "213503982334602d"), Err(Edge::High), "a product past 64 bits");
+    assert_eq!(parse(ttl, "59s"), Err(Edge::Low));
+    assert_eq!(parse(ttl, "31d"), Err(Edge::High));
+    assert_eq!(show(Kind::Span, 0), "0s");
+    assert_eq!(show(Kind::Span, 5400), "90m");
+    assert_eq!(show(Kind::Span, 86_401), "86401s");
+    assert_eq!(check(ttl, "1.5h"), Err(format!(r#"--ttl takes {SPAN} from 1m to 30d, not "1.5h""#)));
+    assert_eq!(
+        check(ttl, "31d"),
+        Err(format!(r#"--ttl takes {SPAN} from 1m to 30d, "31d" is too large (the bound is 30d)"#))
+    );
 }

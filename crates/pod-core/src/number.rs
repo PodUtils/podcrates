@@ -5,7 +5,9 @@
 //! [`Kind`] and its inclusive range. [`parse`] reads the text with no sign,
 //! no space and no exponent, and gives [`Edge::Bad`] for a text that is not
 //! a number of the kind, [`Edge::Low`] under the range and [`Edge::High`]
-//! over it (a value past 64 bits, or a product that overflows, included).
+//! over it (a value past 64 bits, or a product that overflows, included),
+//! and [`Edge::Grain`] for a size that is not whole in the granule of its
+//! kind ([`Kind::Grained`]: `0.5G` is 512 MiB, `1.9M` is not whole MiB).
 //! It never wraps, clamps or panics. [`line()`] gives the one line of each
 //! refusal, for example `-t takes whole seconds from 0 to
 //! 18446744073709551, not "abc"`, and [`check`] is [`parse`] and [`line()`].
@@ -24,6 +26,14 @@ pub enum Kind {
     /// Digits, and a point with digits after it. The value is thousandths;
     /// the digits after the third are cut.
     Milli,
+    /// A size as [`Kind::Bytes`] that can have a fraction (`0.5G`, `1.5g`),
+    /// at most 19 digits after the point. The value is bytes, and it must be
+    /// a whole count of the granule in the field (`1 << 20`: `1.9M` is
+    /// refused, not cut). A granule of 0 is 1.
+    Grained(u64),
+    /// Digits and one unit of `s`, `m`, `h` or `d`, in lower case. The value
+    /// is seconds. A text with no unit or with a fraction is refused.
+    Span,
 }
 
 /// Why a text is not a value of its rule.
@@ -36,6 +46,8 @@ pub enum Edge {
     Low,
     /// A number over the range, or one that does not fit 64 bits.
     High,
+    /// A size of [`Kind::Grained`] that is not a whole count of its granule.
+    Grain,
 }
 
 /// The rule of one number.
@@ -73,6 +85,12 @@ pub const I64_MAX: u64 = i64::MAX as u64;
 pub const SECONDS_MAX: u64 = u64::MAX / 1000;
 /// What a rule of [`Kind::Bytes`] takes, for its line.
 pub const SIZE: &str = "a size in bytes, with k, m, g or t";
+/// What a rule of [`Kind::Grained`] takes, for its line.
+pub const SIZE_FRACTION: &str = "a size in bytes, with k, m, g or t and an optional fraction";
+/// What a rule of [`Kind::Span`] takes, for its line.
+pub const SPAN: &str = "a span of time, with s, m, h or d";
+/// The units of [`Kind::Span`] in seconds, largest first.
+const SPAN_UNITS: [(char, u64); 4] = [('d', 86_400), ('h', 3_600), ('m', 60), ('s', 1)];
 
 /// The digits of `raw` as a number: `Bad` for each other text, `High` for
 /// digits that do not fit 64 bits.
@@ -101,6 +119,43 @@ fn unit(text: &str) -> Option<u64> {
     }
 }
 
+/// The bytes of a size with an optional fraction (`0.5G`), exact, or why
+/// not: `Grain` for a value that is not a whole count of `granule` bytes.
+fn grained(raw: &str, granule: u64) -> Result<u64, Edge> {
+    let cut = raw.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(raw.len());
+    let (number, text) = raw.split_at(cut);
+    let mult = unit(text).ok_or(Edge::Bad)?;
+    let (whole, fraction) = number.split_once('.').unwrap_or((number, ""));
+    let w = digits(whole)?;
+    if number.contains('.') && (fraction.is_empty() || fraction.contains('.')) {
+        return Err(Edge::Bad);
+    }
+    let fraction = fraction.trim_end_matches('0');
+    // 10^19 still fits a u64; a longer fraction is not a size that a user writes.
+    if fraction.len() > 19 {
+        return Err(Edge::Bad);
+    }
+    let part = if fraction.is_empty() { 0 } else { digits(fraction)? };
+    let scale = 10u128.pow(fraction.len() as u32);
+    let part_bytes = u128::from(part) * u128::from(mult);
+    if part_bytes % scale != 0 {
+        return Err(Edge::Grain);
+    }
+    let bytes = w
+        .checked_mul(mult)
+        .and_then(|n| u64::try_from(part_bytes / scale).ok().and_then(|p| n.checked_add(p)))
+        .ok_or(Edge::High)?;
+    if bytes.is_multiple_of(granule.max(1)) { Ok(bytes) } else { Err(Edge::Grain) }
+}
+
+/// The seconds of a span (`30m`): digits and one unit.
+fn span(raw: &str) -> Result<u64, Edge> {
+    let mut chars = raw.chars();
+    let last = chars.next_back().ok_or(Edge::Bad)?;
+    let (_, secs) = SPAN_UNITS.iter().find(|(c, _)| *c == last).ok_or(Edge::Bad)?;
+    digits(chars.as_str())?.checked_mul(*secs).ok_or(Edge::High)
+}
+
 /// The value of `raw` in the unit of `kind`, with no range.
 pub fn value(kind: Kind, raw: &str) -> Result<u64, Edge> {
     match kind {
@@ -123,6 +178,8 @@ pub fn value(kind: Kind, raw: &str) -> Result<u64, Edge> {
                 fraction.bytes().chain(std::iter::repeat(b'0')).take(3).fold(0, |n, b| n * 10 + u64::from(b - b'0'));
             w.checked_mul(1000).and_then(|n| n.checked_add(milli)).ok_or(Edge::High)
         }
+        Kind::Grained(granule) => grained(raw, granule),
+        Kind::Span => span(raw),
     }
 }
 
@@ -138,9 +195,14 @@ pub fn parse(rule: &Rule, raw: &str) -> Result<u64, Edge> {
     }
 }
 
-/// A value as a line writes it: thousandths as a decimal.
+/// A value as a line writes it: thousandths as a decimal, and a span in
+/// the largest unit that holds it whole (`30m`).
 pub fn show(kind: Kind, n: u64) -> String {
     match kind {
+        Kind::Span => {
+            let (c, secs) = SPAN_UNITS.iter().find(|(_, secs)| n > 0 && n.is_multiple_of(*secs)).unwrap_or(&('s', 1));
+            format!("{}{c}", n / secs)
+        }
         Kind::Milli if !n.is_multiple_of(1000) => {
             format!("{}.{:03}", n / 1000, n % 1000).trim_end_matches('0').to_string()
         }
@@ -152,12 +214,13 @@ pub fn show(kind: Kind, n: u64) -> String {
 /// The least value of a rule in its clause: a size in the largest binary
 /// unit that holds it whole (`256 MiB`).
 fn least_value(kind: Kind, n: u64) -> String {
-    if kind != Kind::Bytes {
+    if !matches!(kind, Kind::Bytes | Kind::Grained(_)) {
         return show(kind, n);
     }
     let units = [(40, "TiB"), (30, "GiB"), (20, "MiB"), (10, "KiB")];
     match units.iter().find(|(shift, _)| n >= 1 << shift && n.trailing_zeros() >= *shift) {
         Some((shift, name)) => format!("{} {name}", n >> shift),
+        None if n == 1 => "1 byte".to_string(),
         None => format!("{n} bytes"),
     }
 }
@@ -171,6 +234,13 @@ pub fn line(rule: &Rule, raw: &str, why: Edge) -> String {
         Edge::High => format!("{head}, {raw:?} is too large (the bound is {hi})"),
         Edge::Low if !rule.least.is_empty() => {
             format!("{head}, not {raw:?}: {} needs at least {}", rule.least, least_value(rule.kind, rule.lo))
+        }
+        Edge::Grain => {
+            let granule = match rule.kind {
+                Kind::Grained(g) => g.max(1),
+                _ => 1,
+            };
+            format!("{head}, not {raw:?}: the size is not a whole number of {}", least_value(rule.kind, granule))
         }
         Edge::Bad | Edge::Low => format!("{head}, not {raw:?}"),
     }
