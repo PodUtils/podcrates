@@ -323,6 +323,7 @@ podcrates does not read the row.
 | PodUtils/podnet#951 | COORD-182: ask 1, a pair file that does not parse; ask 2, `minted_at` to `minted_by` | open | T-3057, T-3058 |
 | PodUtils/podnet#952 | COORD-183: a typed error for a bad tunnel token | open | T-3059 |
 | PodUtils/podnet#953 | COORD-184: ask 1, an empty spool against a spool with no valid entry; ask 2, the form of a record line | open | T-3060, T-3061 |
+| PodUtils/podssh#404 | COORD-168: ask 1: `pod-acme` of several names (one order, an authorization for each identifier, one CSR and one certificate with each SAN, `held` and the chain checked against each name, the store keyed by the set) | open | T-3105 |
 | PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
 | PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | open | T-3062 |
 | PodUtils/podvm#745 | COORD-298: link only the services that a consumer reads | open | T-3063 |

@@ -1,0 +1,7 @@
+# The order takes a chain that lacks a name of the set, as a CA that drops
+# a SAN gives it (T-3105). The test of the dropped name must fail.
+ENTRY=T-3105
+GROUP=acme
+EXPECT='test a_ca_that_drops_one_name_gives_a_failure_that_names_it_and_nothing_is_kept \.\.\. FAILED'
+RUN='cargo test -p pod-acme --all-features --test standin_names a_ca_that_drops_one_name_gives_a_failure_that_names_it_and_nothing_is_kept -- --exact'
+LIMIT=900

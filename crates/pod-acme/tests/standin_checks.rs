@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use base64::Engine as _;
 use common::{NAME, listener, listener_with, provider};
+use pod_acme::Names;
 use pod_acme::certs::{self, Key};
 use pod_acme::client::{Client, Http, json_of};
 use pod_acme::jws::Account;
@@ -252,8 +253,8 @@ async fn the_stand_in_issues_for_a_csr_of_the_names_of_the_order_and_a_key_of_it
     let b64 = |der: Vec<u8>| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(der);
     let own = Key::generate().unwrap();
     let bad_csrs = [
-        (b64(certs::csr("other.podacme.test", &own).unwrap()), "names"),
-        (b64(certs::csr(NAME, &account_key).unwrap()), "the key of the account"),
+        (b64(certs::csr(&Names::one("other.podacme.test").unwrap(), &own).unwrap()), "names"),
+        (b64(certs::csr(&Names::one(NAME).unwrap(), &account_key).unwrap()), "the key of the account"),
         (b64(certs::tunnel_csr(NAME, &own).unwrap()), "names"),
     ];
     for (csr, why) in bad_csrs {
@@ -265,14 +266,18 @@ async fn the_stand_in_issues_for_a_csr_of_the_names_of_the_order_and_a_key_of_it
             String::from_utf8_lossy(&answer.body)
         );
     }
-    let mut forged = certs::csr(NAME, &own).unwrap();
+    let mut forged = certs::csr(&Names::one(NAME).unwrap(), &own).unwrap();
     let last = forged.len() - 1;
     forged[last] ^= 1;
     let answer = client.post(&finalize, Some(&json!({ "csr": b64(forged) })), "application/json").await.unwrap();
     assert_eq!(problem(&answer), (400, "badCSR".into()), "a CSR whose signature does not verify");
 
     let answer = client
-        .post(&finalize, Some(&json!({ "csr": b64(certs::csr(NAME, &own).unwrap()) })), "application/json")
+        .post(
+            &finalize,
+            Some(&json!({ "csr": b64(certs::csr(&Names::one(NAME).unwrap(), &own).unwrap()) })),
+            "application/json",
+        )
         .await
         .unwrap();
     let valid = json_of(&answer).unwrap();

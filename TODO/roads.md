@@ -4105,12 +4105,12 @@ T-3102 is done.
 
 # T-3105: `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312)
 
-**Source:** GitHub #312 (the ruling "Relays", scope item 3 and the table "In flight today"; author MEMBER).
+**Source:** GitHub #312 (the ruling "Relays", scope item 3 and the table "In flight today"; author MEMBER); PodUtils/podssh#404, ask 1 (COORD-168 of podssh; author COLLABORATOR).
 **Category:** feature
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -4144,6 +4144,33 @@ the ruling it lands in `pod-acme` and `pod-tls`.
 cargo test -p pod-acme --all-features
 cargo test -p pod-tls --all-features
 ```
+
+## Done
+
+2026-12-08, `15640b011` and the commit after it. `pod-acme` takes a
+`Names` (one or more DNS names, sorted and lower case; an empty list, a
+name given twice, a wildcard and a name that is not a DNS name are
+refused by name). `Acme::new(names, ...)`; `order::order` sends an
+identifier for each name, answers the TLS-ALPN-01 challenge of each
+authorization for its own identifier (`authz.identifier.value`, which
+must be one of the set) before it polls them, and finalizes with a CSR of
+each name; the chain and `held` are checked against each name, and each
+error names the identifier. The store keeps `KEY.pem` (`Names::key`: the
+one name, or the sorted names joined by `+`, a digest past 200 bytes), so
+a renewal is keyed by the set. The stand-in has the plant
+`Plan::drop_name` (a CA that drops a SAN). `pod-tls`'s `Served` gives a
+pair for each server name (`set_for`, `clear_for`, `for_name`; SNI), else
+the pair served now. Item 3 (the port of podssh's change in flight) is
+T-3114. Proof:
+`crates/pod-acme/tests/standin_names.rs::one_order_of_three_names_proves_each_by_its_own_challenge_and_gives_one_certificate_of_three_sans`,
+`crates/pod-acme/tests/standin_names.rs::a_ca_that_drops_one_name_gives_a_failure_that_names_it_and_nothing_is_kept`,
+`crates/pod-acme/tests/standin_names.rs::a_kept_chain_that_lacks_one_name_of_the_set_is_not_held`,
+the unit tests of `crates/pod-acme/src/names.rs`
+(`a_set_is_sorted_and_lower_case_so_each_order_gives_one_key`),
+`a_csr_of_a_set_names_each_name_and_no_other`, and
+`a_hello_for_a_name_gets_the_pair_of_that_name_and_another_the_pair_served_now`
+of `crates/pod-tls/src/server/served.rs`; the plants
+`acme-held-one-name` and `acme-order-san-dropped` are caught.
 
 # T-3106: `pod-relay-serve`: the daemon of a middleware: one listener for several names, ports 443, 80, 3478 and 7842, `/health` with `roads`, budgets for a host of 1 GB, and the binary `podrelay` (GitHub #312)
 

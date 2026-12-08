@@ -1,0 +1,11 @@
+--- a/crates/pod-acme/src/order.rs
++++ b/crates/pod-acme/src/order.rs
+@@ -67,7 +67,7 @@ pub async fn order(client: &mut Client, names: &Names, served: &Served) -> Resul
+     let chain = String::from_utf8(answer.body).map_err(|_| "the certificate's chain is not text")?;
+     // The chain must load with the key made for it, and name each name.
+     let (_, leaf) = certs::load(chain.as_bytes(), key.pem().as_bytes()).map_err(|why| format!("the chain: {why}"))?;
+-    let missing = names.missing(&leaf.names);
++    let missing = names.missing(names.as_slice());
+     if !missing.is_empty() {
+         return Err(format!("the CA's certificate names {:?}, not {}", leaf.names, missing.join(", ")));
+     }

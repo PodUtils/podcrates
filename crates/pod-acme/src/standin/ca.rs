@@ -73,8 +73,15 @@ impl Ca {
     /// `days`: the leaf, then the CA. A CSR whose signature does not
     /// verify, whose key is not P-256 or is `account` (the point of the
     /// account's key), or whose names are not `names`, is refused with the
-    /// words of a `badCSR`.
-    pub fn issue(&self, der: &[u8], names: &[String], account: &[u8], days: i64) -> Result<String, String> {
+    /// words of a `badCSR`. The certificate does not hold `dropped`.
+    pub fn issue(
+        &self,
+        der: &[u8],
+        names: &[String],
+        account: &[u8],
+        days: i64,
+        dropped: Option<&str>,
+    ) -> Result<String, String> {
         let (rest, csr) =
             X509CertificationRequest::from_der(der).map_err(|e| format!("the CSR cannot be read: {e}"))?;
         if !rest.is_empty() {
@@ -104,6 +111,7 @@ impl Ca {
         if asked != want {
             return Err(format!("the CSR names {asked:?}, and the order names {want:?}"));
         }
+        want.retain(|n| Some(n.as_str()) != dropped);
         let mut params = rcgen::CertificateParams::new(want).map_err(|e| e.to_string())?;
         params.distinguished_name = rcgen::DistinguishedName::new();
         params.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ServerAuth];

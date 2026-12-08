@@ -144,7 +144,7 @@ fn new_order(state: &mut State, account: usize, payload: Option<Value>) -> Resul
                 "the stand-in takes identifiers of the type dns alone",
             ));
         }
-        if let Err(why) = dns_name(&value) {
+        if let Err(why) = crate::names::dns_name(&value) {
             return Err(Problem::new("rejectedIdentifier", 400, format!("{value:?}: {why}")));
         }
         if !names.contains(&value) {
@@ -160,28 +160,6 @@ fn new_order(state: &mut State, account: usize, payload: Option<Value>) -> Resul
     }
     state.orders.orders.push(Order { account, names, authzs, chain: None });
     Ok(order_answer(state, state.orders.orders.len() - 1, 201))
-}
-
-/// A name that TLS-ALPN-01 can prove: DNS labels, two or more, no
-/// wildcard, not an address.
-fn dns_name(name: &str) -> Result<(), &'static str> {
-    if name.starts_with("*.") {
-        return Err("TLS-ALPN-01 cannot prove a wildcard name");
-    }
-    let labels: Vec<&str> = name.split('.').collect();
-    let label_ok = |l: &&str| {
-        (1..=63).contains(&l.len())
-            && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-            && !l.starts_with('-')
-            && !l.ends_with('-')
-    };
-    if name.len() > 253 || labels.len() < 2 || !labels.iter().all(label_ok) {
-        return Err("not a DNS name");
-    }
-    if labels.last().is_some_and(|l| l.bytes().all(|b| b.is_ascii_digit())) {
-        return Err("an IP address is not a DNS name");
-    }
-    Ok(())
 }
 
 /// The status of order `index`, from its authorizations.
@@ -331,9 +309,12 @@ fn finalize(state: &mut State, index: usize, payload: Option<Value>) -> Result<A
         .map_err(|_| Problem::malformed("the csr is not base64url with no padding"))?;
     let order = &state.orders.orders[index];
     let point = state.point(order.account);
-    let chain =
-        state.ca.issue(&der, &order.names, &point, state.plan.days).map_err(|why| Problem::new("badCSR", 400, why))?;
-    state.seen.issued.push(order.names.clone());
+    let dropped = state.plan.drop_name.as_deref();
+    let chain = state
+        .ca
+        .issue(&der, &order.names, &point, state.plan.days, dropped)
+        .map_err(|why| Problem::new("badCSR", 400, why))?;
+    state.seen.issued.push(order.names.iter().filter(|n| Some(n.as_str()) != dropped).cloned().collect());
     state.orders.chains.push(chain);
     state.orders.orders[index].chain = Some(state.orders.chains.len());
     Ok(order_answer(state, index, 200))

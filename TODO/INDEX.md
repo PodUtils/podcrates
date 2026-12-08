@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1422 entries: 243 open, 36 partial, 8 blocked, 1135 done.**
+**1422 entries: 242 open, 36 partial, 8 blocked, 1136 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 18 | 13 | 0 | 313 | 344 |
+| P1 | 17 | 13 | 0 | 314 | 344 |
 | P2 | 111 | 11 | 5 | 600 | 727 |
 | P3 | 114 | 12 | 3 | 220 | 349 |
-| **All** | 243 | 36 | 8 | 1135 | 1422 |
+| **All** | 242 | 36 | 8 | 1136 | 1422 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1454,7 +1454,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3102](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |
 | [T-3103](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312) |
 | [T-3104](roads.md) | P2 | M | M4 | feature | open | `pod-relay-core::docs`: the contract, `llms.txt` and `llms-full.txt` of each relay and each host, made from the model (GitHub #312) |
-| [T-3105](roads.md) | P1 | M | M4 | feature | open | `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312) |
+| [T-3105](roads.md) | P1 | M | M4 | feature | done | `pod-acme` and `pod-tls`: one order with several identifiers (one certificate with several SANs) and the certificate chosen by the server name (GitHub #312) |
 | [T-3106](roads.md) | P1 | L | M4 | feature | open | `pod-relay-serve`: the daemon of a middleware: one listener for several names, ports 443, 80, 3478 and 7842, `/health` with `roads`, budgets for a host of 1 GB, and the binary `podrelay` (GitHub #312) |
 | [T-3107](roads.md) | P1 | M | M4 | feature | open | `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312) |
 | [T-3108](roads.md) | P1 | S | M4 | feature | open | `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312) |

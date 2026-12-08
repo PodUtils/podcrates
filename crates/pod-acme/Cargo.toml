@@ -58,3 +58,7 @@ required-features = ["standin"]
 [[test]]
 name = "standin_checks"
 required-features = ["standin"]
+
+[[test]]
+name = "standin_names"
+required-features = ["standin"]
