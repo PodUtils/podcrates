@@ -30,12 +30,15 @@ struct Fault {
 }
 
 impl Fault {
-    fn keep(&self, e: &io::Error) {
+    /// Keep `e` when it is an error of the peer; else tell the caller.
+    fn keep(&self, e: &io::Error) -> bool {
+        let Some(fault) = of_the_peer(e, cfg!(windows)) else { return false };
         let mut first = self.first.lock().unwrap_or_else(|e| e.into_inner());
         if first.is_none() {
-            *first = Some((e.kind(), e.raw_os_error()));
+            *first = Some(fault);
             self.told.notify_waiters();
         }
+        true
     }
 
     fn get(&self) -> Option<io::Error> {
@@ -56,12 +59,18 @@ impl Fault {
     }
 }
 
-/// An error that tells that the peer cannot be reached: the dial ends.
-fn of_the_peer(e: &io::Error) -> bool {
-    matches!(
-        e.kind(),
-        io::ErrorKind::ConnectionRefused | io::ErrorKind::NetworkUnreachable | io::ErrorKind::HostUnreachable
-    )
+/// The kind and errno of an error that tells that the peer cannot be
+/// reached (the dial ends), or `None`. Windows gives the ICMP port
+/// unreachable of a UDP socket as `WSAECONNRESET` on the next call
+/// (`SIO_UDP_CONNRESET` is on): that is the refusal of the port.
+fn of_the_peer(e: &io::Error, windows: bool) -> Option<(io::ErrorKind, Option<i32>)> {
+    match e.kind() {
+        io::ErrorKind::ConnectionRefused | io::ErrorKind::NetworkUnreachable | io::ErrorKind::HostUnreachable => {
+            Some((e.kind(), e.raw_os_error()))
+        }
+        io::ErrorKind::ConnectionReset if windows => Some((io::ErrorKind::ConnectionRefused, None)),
+        _ => None,
+    }
 }
 
 /// A connected socket. An error of the peer goes to its [`Fault`], and the
@@ -81,16 +90,15 @@ impl Reach {
     async fn refused(&self) -> io::Error {
         let socket = self.inner.socket();
         let pending = socket.async_io(Interest::ERROR, || match socket.take_error() {
-            Ok(Some(e)) if of_the_peer(&e) => Ok(e),
+            Ok(Some(e)) if self.fault.keep(&e) => Ok(()),
             _ => Err(io::ErrorKind::WouldBlock.into()),
         });
         tokio::select! {
             e = self.fault.wait() => e,
-            e = pending => {
-                let e = e.unwrap_or_else(|e| e);
-                self.fault.keep(&e);
-                e
-            }
+            r = pending => match r {
+                Ok(()) => self.fault.wait().await,
+                Err(e) => e,
+            },
         }
     }
 }
@@ -117,10 +125,7 @@ impl Datagrams for Reach {
 
     fn try_send(&self, transmit: &Transmit<'_>) -> io::Result<()> {
         match self.send(transmit) {
-            Err(e) if of_the_peer(&e) => {
-                self.fault.keep(&e);
-                Ok(())
-            }
+            Err(e) if self.fault.keep(&e) => Ok(()),
             other => other,
         }
     }
@@ -135,7 +140,7 @@ impl Datagrams for Reach {
         // for a datagram again.
         loop {
             match self.inner.poll_recv(cx, bufs, meta) {
-                Poll::Ready(Err(e)) if of_the_peer(&e) => self.fault.keep(&e),
+                Poll::Ready(Err(e)) if self.fault.keep(&e) => {}
                 other => return other,
             }
         }
@@ -202,5 +207,23 @@ mod tests {
         far.send_to(b"back", own).await.unwrap();
         let (n, from) = pod_core::datagrams::recv_from(&*reach, &mut [0u8; 16]).await.unwrap();
         assert_eq!((n, from), (4, peer));
+    }
+
+    /// Windows gives the refusal of a UDP port as a reset: the dial ends
+    /// with the refusal of the port there, and only there.
+    #[test]
+    fn a_reset_of_a_udp_socket_on_windows_is_the_refusal_of_the_port() {
+        let reset = io::Error::from(io::ErrorKind::ConnectionReset);
+        assert_eq!(of_the_peer(&reset, false), None);
+        assert_eq!(of_the_peer(&reset, true), Some((io::ErrorKind::ConnectionRefused, None)));
+        let refused = io::Error::from(io::ErrorKind::ConnectionRefused);
+        assert_eq!(of_the_peer(&refused, false), Some((io::ErrorKind::ConnectionRefused, None)));
+        let fault = Fault::default();
+        assert!(!fault.keep(&io::Error::from(io::ErrorKind::TimedOut)));
+        assert_eq!(fault.keep(&reset), cfg!(windows));
+        *fault.first.lock().unwrap() = of_the_peer(&reset, true);
+        let e = CarrierError::io("udp", "the dial of a peer", fault.get().unwrap());
+        assert_eq!(e.kind, crate::CarrierErrorKind::NotFound, "{e}");
+        assert!(e.to_string().contains("refused"), "{e}");
     }
 }

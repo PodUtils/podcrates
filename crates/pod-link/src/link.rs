@@ -1,10 +1,11 @@
 //! A link: the handle of the caller, and the task that drives the carrier
 //! (the reader, the writer and the keepalive).
 
-use std::future::pending;
+use std::future::{Future, pending, poll_fn};
 use std::pin::pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::task::Poll;
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
@@ -168,11 +169,22 @@ where
         keepalive(&shared).await;
         pending::<()>().await
     };
-    tokio::select! {
-        () = write_loop(&shared, writer, &start) => {}
-        () = read => {}
-        () = keep => {}
-    }
+    let (mut write, mut read, mut keep) = (pin!(write_loop(&shared, writer, &start)), pin!(read), pin!(keep));
+    let mut turn = false;
+    poll_fn(|cx| {
+        // Before the preface of the peer, the reader goes first. A peer of
+        // another protocol can greet and close: a write to it resets the
+        // carrier, and Windows drops the bytes that wait at a reset. After
+        // the preface, the reader and the writer take turns.
+        turn = !turn;
+        let read_first = turn || !start.heard.load(Ordering::Relaxed);
+        let done = (read_first && read.as_mut().poll(cx).is_ready())
+            || write.as_mut().poll(cx).is_ready()
+            || (!read_first && read.as_mut().poll(cx).is_ready())
+            || keep.as_mut().poll(cx).is_ready();
+        if done { Poll::Ready(()) } else { Poll::Pending }
+    })
+    .await;
 }
 
 async fn read_loop<C: AsyncRead>(shared: &Shared, mut reader: ReadHalf<C>, start: &Start) {
