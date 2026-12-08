@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 4
+Wire version: 5
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -59,8 +59,11 @@ gives the form of the vectors, and section 8 the versions.
 - The message of the MAC is `ephm-token-v1`, a newline, EXPIRY, a newline, SCOPE.
 - A secret has 32 bytes or more.
 - A token lives 72 hours (259200000 ms) at most; a mint of a longer life is refused.
-- A relay takes a token while `now < EXPIRY <= now + 259200000`, its scope is the relay's, and its MAC is right.
+- A relay takes a token while `now < EXPIRY <= now + 259500000` (72 hours and 5 minutes), its scope is the relay's, and its MAC is right.
+- The 5 minutes (300000 ms) let a relay take a token of a minter whose clock is ahead of the relay's clock.
 - A relay compares the MAC in constant time with each secret of the scope: the current one, then the one before it.
+- A relay that reads `Authorization` takes the token of `Bearer TOKEN` (the scheme in each case), else the query parameter `token`.
+- It trims spaces and tabs from each value; an empty value is no token.
 - A relay refuses, in this order: the form (`form`), a scope out of the set (`scope`), the scope of another relay (`other-scope`), a MAC that is not 64 lowercase hex digits (`mac-form`), the expiry (`expired`, `too-far`), no secret (`no-secret`), the MAC (`mac`).
 - A refusal never holds the token, its MAC or a secret.
 - Each upgrade checks the token once; no frame is checked.
@@ -299,6 +302,8 @@ Each vector has a `name` and a `kind`. Integers in the vectors are under 2^53.
 - `mac`: `secret`, `exp`, `scope`; the `mac`.
 - `mint`: `secret`, `scope`, `now_ms`, `life_ms`; the token's `exp` and `mac`, or the `error`: `short-secret`, `life` or `time`.
 - `verify`: `secrets` (the current one first), the relay's `scope`, `parts`, `now_ms`; `valid`, and the index `secret` of the secret that takes it or the kind `refusal`.
+- `issue`: `secret`, `scope`, `now_ms`, `ttl_ms`; the token's `exp` and `mac`, or `refused`. A `ttl_ms` of more than 259200000 is cut to 259200000; a short secret, a scope out of the set, a `ttl_ms` of 0 or an expiry after 2^53 - 1 is refused.
+- `request`: `authorization` (the value of the header, or null) and `query` (the query parameter `token`, or null); the `token` that a relay reads, or null.
 - The token is the `parts` joined by `.`; the files hold its parts alone.
 
 ### `leases.json`
@@ -349,3 +354,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | 2 | 2026-11-25 | 746b4c220aefa8080f5eeb61475ae02eeef87c0e57dd7ea92ddf5d6c61edd3b2 |
 | 3 | 2026-12-04 | 2e69b5f98ef4026479676685c4799f70e10c83db26f3cfcc719397e0d6c1dd97 |
 | 4 | 2026-12-08 | e8fa969d99abcd4785691959836c39942967f7c7ea0d74d7defa5f79dc5cf20b |
+| 5 | 2026-12-08 | 854a8a140e3f9231786639e663f803f205af69b8448065cf49b9a378e89331f0 |

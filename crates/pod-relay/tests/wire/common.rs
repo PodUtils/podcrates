@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 /// The version of `docs/wire.md` that these vectors are of.
-pub const WIRE: u64 = 4;
+pub const WIRE: u64 = 5;
 
 /// Each part of the page: a file of `tests/vectors/`, or `tokens.json` of
 /// `pod-relay-core`, which owns the token.

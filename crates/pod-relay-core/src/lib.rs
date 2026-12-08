@@ -3,7 +3,8 @@
 //! middleware and each Worker share.
 //!
 //! * [`token`]: the `ephm1` token of each deployment and middleware: mint,
-//!   verify with a list of secrets for each scope, and the refusals.
+//!   verify with a list of secrets for each scope, and the refusals;
+//!   [`token::plain`] gives the same token in the form of a Worker.
 //!
 //! **No I/O, no clock, no randomness.** The caller gives the time (`now_ms`)
 //! and each secret. The crate reads no variable of the environment, keeps no
