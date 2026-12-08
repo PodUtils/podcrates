@@ -34,18 +34,10 @@ fn status(socket: &Path) -> String {
 /// release; before it `hw/nvme/ctrl.c` marks the device `unmigratable`.
 const NVME_SAVES: (u32, u32) = (11, 1);
 
-/// The major and the minor version of the emulator, from `QEMU emulator
-/// version X.Y.Z`; `(0, 0)` where the line has no version.
-fn version(qemu: &str) -> (u32, u32) {
-    let text = qemu.split("version ").nth(1).unwrap_or_default();
-    let mut part = text.split(|c: char| !c.is_ascii_digit()).map(|v| v.parse().unwrap_or(0));
-    (part.next().unwrap_or(0), part.next().unwrap_or(0))
-}
-
 /// True where the emulator of the version line saves the NVMe root disk of
 /// the plan.
 fn saves_nvme(qemu: &str) -> bool {
-    version(qemu) >= NVME_SAVES
+    QemuVersion::parse(qemu).is_some_and(|v| v.at_least(NVME_SAVES.0, NVME_SAVES.1))
 }
 
 #[test]

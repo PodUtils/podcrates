@@ -21052,7 +21052,7 @@ cargo test -p pod-enter --all-features ctty
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21072,6 +21072,19 @@ cargo test -p pod-enter --all-features ctty
 ```sh
 cargo test -p pod-guest --all-features --lib warm
 ```
+
+## Done
+
+2026-12-08. Commit: the one with `T-3066` in its subject.
+`pod_guest::warm::QemuVersion { major, minor, micro }` with `parse(text)`,
+`at_least(major, minor)`, `Ord` and `Display` in
+`crates/pod-guest/src/warm/version.rs`. It reads the first line that has
+`QEMU emulator version X.Y.Z`; a missing or unreadable micro is 0, and a
+build string (Debian, podos, a release candidate) is not read. Text with no
+major and minor number gives `None`. The test of the NVMe save in
+`warm/live.rs` uses it in place of its private parse. Proof:
+`crates/pod-guest/src/warm/version.rs::a_build_string_is_not_read` and
+`a_text_with_no_version_gives_none`.
 
 # T-3068: `pod-hostprobe`: the census makes its device nodes under the shared `/tmp` and ignores a failed unlink, so a host where the unlink fails fills `/tmp` (PodUtils/podvm#762)
 
