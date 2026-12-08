@@ -94,6 +94,11 @@ one line here, by consumer.
 - podvm (PodUtils/podvm#767, T-3070): the service `podos-emulators` has `arm64emu-user-amd64`, `arm64emu-user-arm64` and `r64m-arm64` (`podos-20261204-30d303b`), each with `NAME-sha256`, `NAME-bytes`, `NAME-member`, `NAME-bin-sha256`, `NAME-bin-bytes`.
 - podvm (PodUtils/podvm#768, T-3071): each `binfmt::Arch` has `emulators` (`Emulator { name, program, hosts, kind }`, `EmuKind::Binfmt { argv0_name }` or `OwnRoot`); use `runs_on(host)` and `registers()`; give `Prepared::for_emulator` an interpreter file named `r64m-binfmt` for r64m.
 - podvm (PodUtils/podvm#789, T-3260, T-3261): the two changes that `v0.90.0` did not list are in "Breaking changes" of the next tag; `pod_supervise::table::reconcile_removed` gives `Reconciled { table, removed }`: drop `reap_gone` and discard `c.of.rootfs` of each record in `removed`.
+- podvm, podinit (GitHub #309, T-3008): `pod_hostprobe::ladder::Ladder::of(&Facts { findings, backend: kvm::backend(), pvm: &pvm::route_of(..), pvm_names, incus, runsc, uml }, minimum)` gives each rung (available, grade, reason, fix) and the selected one; print `ladder::wire::write(&ladder)` for `podvm doctor --json` (schema `hostprobe-ladder.v1`); give incus, runsc and uml as `ladder::Found`.
+- podnet (PodUtils/podnet#951, T-3057): `pod_relay::pair::read_file` says "it does not parse as a pair" for bad content; a mode fault keeps the line of the mode. Remove your own line.
+- podnet, podssh (PodUtils/podnet#951, T-3058): `pod_relay::cache::Cached::minted_at`, `cache::Peek::minted_at` and `token::Token::minted_at` are now `minted_by`; the cache file writes `minted_by` and still reads `minted_at`. Rename your readers.
+- podnet (PodUtils/podnet#952, T-3059): `pod_cloudflare::config::parse_token` fails with class `Config` and a `config::TokenError` cause (`NotBase64`, `NotJson`, `MissingField`, `SecretNotBase64`, `TunnelIdNotUuid`); find it with `pod_cloudflare::fail::find::<TokenError>`; its line holds no byte of the token.
+- podnet (PodUtils/podnet#953, T-3060, T-3061): `Spool::receive_counted() -> (Option<Entry>, usize)` tells an empty spool (`(None, 0)`) from a spool with no valid entry (`(None, n)`); `Spool::scan` reads each file once. `Error::Log` of `Record::decode` gives the form of a line and holds no byte of it; `Replica::load` adds "line N: ". No new `Error` variant.
 
 ## Test machines
 
