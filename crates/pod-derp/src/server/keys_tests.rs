@@ -1,7 +1,6 @@
 //! The list of node keys, from podssh's `serve/derp_tests.rs` and
 //! `relay_serve/derp_keys.rs` (PodUtils/podssh@f88aedc9).
 
-
 use super::*;
 
 const A: &str = "nodekey:0101010101010101010101010101010101010101010101010101010101010101";

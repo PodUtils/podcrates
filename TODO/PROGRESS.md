@@ -87,8 +87,8 @@ and "Discipline".
 First the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
-T-3111, T-3113, T-3112. Beside it: T-3315 and T-3316 (the
-findings of the relay facts); the rest of the daemon: T-3345, T-3346,
+T-3111, T-3113, T-3112. Beside it: T-3316 (a
+finding of the relay facts); the rest of the daemon: T-3345, T-3346,
 T-3347, T-3348, T-3349; the documents: T-3355, T-3356; then T-3004, T-3006, T-3017, T-1391 (the
 static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3001, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-08:
