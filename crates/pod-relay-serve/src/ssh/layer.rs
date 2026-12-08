@@ -49,11 +49,11 @@ use pod_ws::server;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpStream;
 
+use super::Ssh;
 use super::dial::{plan, target};
 use super::egress::Plan;
 use super::pump::{AfterClose, pump};
 use super::request::answer;
-use super::Ssh;
 
 /// Each direction of the pipe between a link's WebSocket and the layer.
 const PIPE: usize = 256 * 1024;

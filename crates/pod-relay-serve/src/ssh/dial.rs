@@ -107,7 +107,8 @@ mod tests {
         let at = listener.local_addr().unwrap();
         let addresses = Plan::Addresses(vec![at]);
         let limit = Duration::from_secs(5);
-        let (tcp, leg) = egress::dial("127.0.0.1", &addresses, &Egress::Direct, &Ipv6Out::default(), limit).await.unwrap();
+        let (tcp, leg) =
+            egress::dial("127.0.0.1", &addresses, &Egress::Direct, &Ipv6Out::default(), limit).await.unwrap();
         bound(&tcp);
         assert!(tcp.nodelay().unwrap(), "TCP_NODELAY on the dialed target");
         assert_eq!((leg.dialed.as_str(), leg.family, leg.proxy), ("127.0.0.1", Some(4), None));

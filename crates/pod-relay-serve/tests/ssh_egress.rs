@@ -49,7 +49,8 @@ async fn a_target_goes_through_the_hosts_proxy_by_its_checked_address_or_by_its_
     let lazy = role.socket("/connect/2001:db8::7/22?dial=lazy", &token).await.expect("a lazy dial");
     lazy.send_binary(b"first").await.unwrap();
     assert_eq!(next(&lazy).await, Some((OPCODE_BINARY, GREETING.to_vec())));
-    let asked = ["CONNECT target.invalid:22 HTTP/1.1", "CONNECT 10.255.255.1:22 HTTP/1.1", "CONNECT [2001:db8::7]:22 HTTP/1.1"];
+    let asked =
+        ["CONNECT target.invalid:22 HTTP/1.1", "CONNECT 10.255.255.1:22 HTTP/1.1", "CONNECT [2001:db8::7]:22 HTTP/1.1"];
     assert_eq!(stand_in.asked(), asked);
     // The loopback goes directly: no proxy reaches this host's.
     let local = role.socket(&format!("/connect/127.0.0.1/{target}"), &token).await.expect("the loopback");

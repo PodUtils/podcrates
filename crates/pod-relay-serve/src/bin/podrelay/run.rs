@@ -10,15 +10,20 @@ use pod_derp::server::feed_task::{FeedTask, Fetch};
 use pod_derp::server::{Admission, DerpServer, Feed};
 use pod_iroh::serve::{Gate, Relay};
 use pod_relay_core::ssh::ranges::Range;
-use pod_relay_serve::ssh::{Mint, Ssh};
+use pod_relay_serve::ssh::{Egress, Mint, Ssh};
 use pod_relay_serve::{Budget, Daemon, Limits, Roads, udp};
 use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
 use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
+use super::resumes;
 
 fn config(why: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Config, why.into())
+}
+
+fn usage(why: impl Into<String>) -> Failure {
+    Failure::new(Stage::Host, Class::Usage, why.into())
 }
 
 fn unavailable(why: impl Into<String>) -> Failure {
@@ -147,6 +152,20 @@ fn roads(
         ssh.policy.private = flags.allow_private;
         for word in &flags.routes {
             ssh.policy.ranges.push(Range::strict(word).map_err(|why| config(format!("--route {word}: {why}")))?);
+        }
+        // The targets through the proxy that this host's variables name, as
+        // each client of PodUtils reaches its relay.
+        let proxy = Egress::from_vars(|name| std::env::var(name).ok());
+        ssh.egress = proxy.map_err(|why| config(format!("the proxy of this host: {why}")))?;
+        let (deadline, budget, host) =
+            (flags.resume_deadline.as_deref(), flags.resume_budget.as_deref(), flags.resume_host.as_deref());
+        let (resumes, resumed) = resumes::of(deadline, budget, host).map_err(usage)?;
+        ssh.resumes = resumes.told(events.clone());
+        let through = ssh.egress.shown().map(|words| format!(", {words}")).unwrap_or_default();
+        // The words of the egress and of the sessions, where a variable or a
+        // flag gave them.
+        if !through.is_empty() || !resumed.is_empty() {
+            events.event(Event::info("relay.up", format!("the forward road{through}{resumed}")));
         }
         roads.ssh = Some(Arc::new(ssh));
     }
