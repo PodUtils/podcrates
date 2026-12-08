@@ -9929,7 +9929,7 @@ before. The next `nightly.yml` run proves the build on macOS and Windows.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9959,3 +9959,46 @@ cargo test -p pod-derp -p pod-iroh -p pod-link -p pod-relay -p pod-relay-core -p
 ```
 
 The first command prints no moved source.
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3400` (branch `w-sources`).
+Read with local clones: podssh `main` at `3d268a64`, podnet `main` at
+`34ac51e`, podvm `main` at `38a4697`.
+
+- `pod-derp`: ported `3d268a64` (PodUtils/podssh@T-1151). `hub::QUEUE` is
+  512 packets and `hub::QUEUE_BYTES` 256 KiB for each client; the writer
+  sends each frame that waits in one write (64 KiB at most); the raw form
+  reads into spare room, not a zeroed buffer; `DerpServer::counts` gives
+  `hub::Counts` (accepted, refused, forwarded and its bytes, dropped for
+  no peer, a full queue, a failed write). `Hub::route` gives `Err(Unrouted)`
+  with the reason. The read cursor of `3d268a64` (`Inbox`) is in
+  `frame::Decoder` already. Tests:
+  `crates/pod-derp/src/server/serve_tests.rs::a_queue_holds_512_packets_and_256_kib_and_each_drop_is_counted`,
+  `crates/pod-derp/src/server/serve_tests.rs::the_writer_sends_the_frames_that_wait_in_one_write`.
+- `pod-iroh`: `f0a968fb` (PodUtils/podssh@T-1143, iroh's counts in
+  `/health`) is ported to `iroh` of `/health` in `pod-relay-serve`, from
+  `Relay::metrics`. The test of `78629a0a` (PodUtils/podssh@T-1147, a probe
+  keeps its connection) is the daemon's: T-3366.
+- `pod-relay-serve` (no SOURCES of its own): `/health` has `derp` and
+  `iroh`, `null` for a road that is off. Tests:
+  `crates/pod-relay-serve/tests/daemon.rs::a_derp_client_and_two_iroh_clients_pass_through_one_listener`,
+  `crates/pod-relay-serve/src/health.rs::a_road_that_is_off_has_no_counts`.
+- `pod-link`: rejected, no change to port. podnet took the two carriers of
+  v0.90.0 at `6a752e5` and removed its files; the block has `taken
+  6a752e5`.
+- `pod-relay`: rejected. `a14161bd` (PodUtils/podssh@T-1144, its wire 2)
+  changes the token to the hex MAC over `ephm-token-v1` with 5 minutes of
+  skew, and the wire number of each vector file. The wire of podcrates has
+  that token already (T-3100, wire 4 and 5) and keeps its own numbers.
+- `pod-relay-core`: rejected. `3d268a64` changes the I/O of `derp.rs`, not
+  its `serves`; `pod-derp` takes it.
+- `pod-services`: rejected. podvm's `ec5c9c9` (PodUtils/podvm@T-2262) copies
+  the serial logs before the scratch removal in `kvm-guest-base.sh`; no
+  value of the crate changes. The exit 125 is podvm's run, not a value of
+  `microsoft-validationos.toml`.
+- `python3 -I scripts/check-sources.py --clone PodUtils/podssh=DIR --clone
+  PodUtils/podnet=DIR --clone PodUtils/podvm=DIR` on the six crates: 0
+  changes in each of 15 blocks, exit 0. `cargo test -p pod-derp -p
+  pod-relay-serve --all-features`: pass. Clippy `-D warnings` on both:
+  clean. `check-probe.py`: 0 faults. `plant-each.sh --apply`: 0 stale.
