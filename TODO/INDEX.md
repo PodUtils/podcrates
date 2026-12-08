@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1373 entries: 215 open, 34 partial, 9 blocked, 1115 done.**
+**1373 entries: 214 open, 34 partial, 9 blocked, 1116 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 9 | 12 | 0 | 305 | 326 |
-| P2 | 93 | 10 | 6 | 593 | 702 |
+| P2 | 92 | 10 | 6 | 594 | 702 |
 | P3 | 113 | 12 | 3 | 215 | 343 |
-| **All** | 215 | 34 | 9 | 1115 | 1373 |
+| **All** | 214 | 34 | 9 | 1116 | 1373 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1409,7 +1409,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3059](adapters.md) | P3 | S | M4 | feature | open | `pod-cloudflare`: `config::parse_token` gives the text of the parser for a bad tunnel token, not the part that is wrong (PodUtils/podnet#952) |
 | [T-3060](relay.md) | P3 | S | M2 | feature | open | `pod-offline`: `Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies (PodUtils/podnet#953, ask 1) |
 | [T-3061](relay.md) | P3 | S | M2 | defect | open | `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2) |
-| [T-3062](podvm.md) | P2 | S | M6 | defect | open | `pod-oci`: `Manifest::stored_bytes` counts a layer blob once for each entry of `layers`, so a manifest that names one blob twice gives too many bytes (PodUtils/podvm#744) |
+| [T-3062](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Manifest::stored_bytes` counts a layer blob once for each entry of `layers`, so a manifest that names one blob twice gives too many bytes (PodUtils/podvm#744) |
 | [T-3063](services.md) | P2 | M | M5 | feature | open | `pod-services`: a consumer that calls `get` links each of the 98 services, so podvm carries 569 344 bytes of services that it does not read (PodUtils/podvm#745) |
 | [T-3064](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: the waiter forwards a terminal SIGINT, SIGQUIT or SIGTSTP to the payload, not to the foreground group of its terminal, so a payload with `-t` and no `-i` misses Ctrl-C (PodUtils/podvm#746, ask 1) |
 | [T-3065](fleet.md) | P3 | M | M8 | feature | open | `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2) |

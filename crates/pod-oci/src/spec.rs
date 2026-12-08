@@ -126,9 +126,12 @@ pub struct Manifest {
 
 impl Manifest {
     /// The bytes of the configuration and the layers as fetched (compressed):
-    /// the check of the free space before a pull.
+    /// the check of the free space before a pull. The store keeps a blob
+    /// once, so a digest that two entries name counts once.
     pub fn stored_bytes(&self) -> u64 {
-        self.config.size + self.layers.iter().map(|l| l.size).sum::<u64>()
+        let mut seen = std::collections::HashSet::new();
+        let blobs = std::iter::once(&self.config).chain(&self.layers);
+        blobs.filter(|d| seen.insert(d.digest.as_str())).map(|d| d.size).sum()
     }
 }
 

@@ -20681,7 +20681,7 @@ section.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20700,8 +20700,12 @@ section.
 ## Prove
 
 ```sh
-cargo test -p pod-oci --all-features --lib stored_bytes
+cargo test -p pod-oci --all-features --test manifest
 ```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3062` (branch `w-triage2`). `Manifest::stored_bytes` adds the size of each distinct digest of the config and the layers once. Test: `crates/pod-oci/tests/manifest.rs::stored_bytes_counts_each_blob_once_by_its_digest` (a manifest that names one layer two times; the code before the fix gives 1164, not 1132). `cargo test -p pod-oci --all-features --test manifest`: 1 passed. `cargo test -p pod-oci --all-features`: 129 passed, 0 failed; clippy with `-D warnings` is clean. The hand-off line (draft): to podvm (PodUtils/podvm#744): "podcrates vTAG: `pod_oci::Manifest::stored_bytes` counts each blob once by its digest."
 
 # T-3064: `pod-enter`: the waiter forwards a terminal SIGINT, SIGQUIT or SIGTSTP to the payload, not to the foreground group of its terminal, so a payload with `-t` and no `-i` misses Ctrl-C (PodUtils/podvm#746, ask 1)
 
