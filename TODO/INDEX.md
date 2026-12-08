@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1420 entries: 247 open, 36 partial, 8 blocked, 1129 done.**
+**1421 entries: 248 open, 36 partial, 8 blocked, 1129 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 19 | 13 | 0 | 311 | 343 |
-| P2 | 113 | 11 | 5 | 597 | 726 |
+| P2 | 114 | 11 | 5 | 597 | 727 |
 | P3 | 115 | 12 | 3 | 219 | 349 |
-| **All** | 247 | 36 | 8 | 1129 | 1420 |
+| **All** | 248 | 36 | 8 | 1129 | 1421 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1467,3 +1467,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3151](upkeep.md) | P3 | M | M5 | chore | open | Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32) |
 | [T-3170](roads.md) | P2 | S | M4 | release | open | The names `pod-relay-core` and `pod-trial` on crates.io before the release |
 | [T-3171](roads.md) | P2 | S | M4 | feature | open | `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors |
+| [T-3190](roads.md) | P2 | S | M4 | chore | open | cargo-deny checks no dependency that only the Worker class `wasm32-unknown-unknown` links |

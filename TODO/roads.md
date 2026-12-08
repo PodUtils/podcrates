@@ -4549,3 +4549,52 @@ python3 -I scripts/check-wire-vectors.py
 ## Start condition
 
 The operator answers question 3 of the reply to GitHub #312.
+
+# T-3190: cargo-deny checks no dependency that only the Worker class `wasm32-unknown-unknown` links
+
+**Source:** T-3101 (a trial of `deny.toml` with the target `wasm32-unknown-unknown`, 2026-12-08).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`deny.toml` checks the dependencies of the release targets of the
+consumers (`docs/design.md`, section 7). The Worker class
+`wasm32-unknown-unknown` is not in its list. A dependency that a crate of
+the class takes for wasm32 alone (for example the `wasm_js` backend of
+getrandom, and wasm-bindgen) then goes into a Worker with no check of its
+licence, its advisories or its source.
+
+## Premise
+
+- Measured (2026-12-08, cargo-deny 0.22.2 of static-pkgs): with
+  `wasm32-unknown-unknown` in the `targets` of `deny.toml`, `cargo deny
+  --locked check licenses` fails on `async_io_stream`, `pharos` and
+  `ws_stream_wasm` (licence `Unlicense`), which the wasm32 road of iroh
+  takes, not a crate of the class.
+- Read: `scripts/wasm-class.txt` has `pod-relay-core` alone; its tree for
+  wasm32 is `hmac`, `sha2` and `zeroize`, each in the native tree too. So
+  no dependency is out of the check today.
+
+## Approach
+
+1. A step of `deny.yml` that runs cargo-deny for each crate of
+   `scripts/wasm-class.txt` alone, with the target `wasm32-unknown-unknown`
+   (a second config file, or `--exclude` of each other member), so that the
+   wasm32 road of iroh stays out.
+2. A plant: a crate of the class that takes a dependency with a refused
+   licence for wasm32 alone must fail the step.
+
+## Prove
+
+```sh
+cargo deny --locked check licenses advisories bans sources
+```
+
+## Start condition
+
+A crate of `scripts/wasm-class.txt` takes a dependency for wasm32 alone,
+or T-3112 adds the cores of `pod-derp` and `pod-iroh` to the class.
