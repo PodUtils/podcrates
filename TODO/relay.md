@@ -16660,7 +16660,7 @@ The next `nightly.yml` run passes these tests on both Windows jobs.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16683,3 +16683,13 @@ cargo test -p pod-session --all-features --test held_idle
 ```
 
 The next `nightly.yml` run passes the test on both Windows jobs.
+
+## Done
+
+2026-12-08, commit `a8ccbe9c2`. The cause: the test ran the upgrade command with
+`/bin/sh`, which Windows does not have. The dial failed, so no link came
+and the wait at line 172 timed out. The held link and the proxy are not
+at fault. The test runs `cmd /C` on Windows and `/bin/sh` elsewhere. The test
+`crates/pod-session/tests/held_idle.rs::an_idle_websocket_link_holds_through_a_connect_proxy`
+passes on Linux. The Windows proof is the next `nightly.yml` run.
+

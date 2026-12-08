@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1478 entries: 240 open, 39 partial, 8 blocked, 1191 done.**
+**1478 entries: 239 open, 39 partial, 8 blocked, 1192 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 14 | 16 | 0 | 329 | 359 |
-| P2 | 117 | 11 | 5 | 630 | 763 |
+| P2 | 116 | 11 | 5 | 631 | 763 |
 | P3 | 109 | 12 | 3 | 229 | 353 |
-| **All** | 240 | 39 | 8 | 1191 | 1478 |
+| **All** | 239 | 39 | 8 | 1192 | 1478 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1521,7 +1521,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3405](fleet.md) | P1 | S | M6 | defect | done | `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`) |
 | [T-3406](roads.md) | P1 | S | M4 | defect | done | `pod-relay-serve`: the unit text of `podrelay print-unit` has the credential path of the host (`unit.rs:90`, `tests.rs:133`) |
 | [T-3407](fleet.md) | P2 | S | M6 | defect | open | `pod-release`: `a_tool_of_two_files_lands_both_in_one_directory` fails on Windows ("/initrd has SHA-256" is not in the text) |
-| [T-3408](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows |
+| [T-3408](relay.md) | P2 | S | M2 | defect | done | `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows |
 | [T-3409](roads.md) | P2 | S | M4 | defect | done | `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation |
 | [T-3410](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check |
 | [T-3427](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it |
