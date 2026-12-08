@@ -834,7 +834,7 @@ cargo test -p pod-services-watch --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -873,6 +873,10 @@ files only.
 cargo test -p pod-services --all-features
 cargo test -p pod-services-watch --all-features
 ```
+
+## Done
+
+2026-12-08, commit 86715f7f9. `podos-kernels` stays at `podos-20261205-1ba8863`, the newest release; `podos-20261202-3faa81e` is the first release with `native-*` and agent-box, and `podos-20261203-ac8389b` the first with `native-*-artifact.json`. The service adds 18 endpoints: the native kernels of x86_64 and arm64, their configs (role `kconfig`) and manifests, the OCI, EROFS and zstd ext4 images of agent-box for amd64 and arm64, the JSON result of each rung (amd64: container, kvm, tcg, uml; arm64: tcg) and `SHA256SUMS`, each with `NAME-sha256` and `NAME-bytes` (call C1725). No existing pin changes. Not done: the profile `dev` and the sets of each architecture (PodUtils/podos#21, #22): T-3001 takes them when a release has them. `cargo test -p pod-services --all-features` and `cargo test -p pod-services-watch --all-features` pass. A local `pod-services-watch --service podos-kernels` gave 41 `holds` (each new file, the six images by a range read and their length); the watch `github-release` failed with HTTP 403 of `api.github.com` through the proxy of the host. The test: `crates/pod-services/tests/podos.rs::native_kernels_and_agent_box_are_pinned`.
 
 # T-2987: `services.yml` 47811268483: `podos-kernels` at the release podos-20261205-1ba8863, three Syncthing relays leave the set
 
