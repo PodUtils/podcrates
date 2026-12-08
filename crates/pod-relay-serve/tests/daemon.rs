@@ -3,9 +3,8 @@
 //! each with a token) pass through the one TLS listener; `/health` names
 //! each road and counts what each carried; the forward road of the ssh
 //! contract mints a token and carries a target, its reverse road refuses a
-//! node with no token, and a document of the contract gets 501; STUN
-//! answers on its
-//! socket; the cap closes a connection past it; over the memory ceiling, a
+//! node with no token; `/relays.json` and `/derpmap.json` have the shape of
+//! the relay of each name; STUN answers on its socket; the cap closes a connection past it; over the memory ceiling, a
 //! new session gets the close 1013.
 
 mod common;
@@ -143,8 +142,26 @@ async fn each_name_serves_each_road_and_the_documents_of_its_relay() {
     assert!(iroh.contains("7842"), "the port of QUIC address discovery: {iroh}");
     let ssh = running.get(NAMES[0], "/llms.txt").await;
     assert!(ssh.contains("# derp.test documentation index") && ssh.contains("ssh relay"), "{ssh}");
+    // `/relays.json` of the iroh relay at its name; `/derpmap.json` sends
+    // a name of the ts relay to the Worker's map, and another name gets 404.
+    let relays = running.get(NAMES[1], "/relays.json").await;
+    let doc: serde_json::Value = serde_json::from_str(relays.split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(
+        (doc["service"].as_str(), doc["hosts"][0]["url"].as_str()),
+        (Some("iroh-relay"), Some("https://iroh.test"))
+    );
+    assert_eq!(doc["token"]["mint"], "https://iroh.test/v1/mint", "the ssh road mints the iroh scope here");
+    let ts = "mw-lax-1.ts.relay.ajam.dev";
+    let asked = |path: &str| format!("GET {path} HTTP/1.1\r\nHost: {ts}\r\n\r\n");
+    let relays = running.ask(NAMES[0], &asked("/relays.json")).await;
+    let doc: serde_json::Value = serde_json::from_str(relays.split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(doc["service"], "tailscale-relay", "{doc}");
+    assert_eq!(doc["hosts"][0]["url"], format!("wss://{ts}/derp"));
+    let map = running.ask(NAMES[0], &asked("/derpmap.json")).await;
+    assert!(map.starts_with("HTTP/1.1 302 Found\r\n"), "{map}");
+    assert!(map.contains("\r\nLocation: https://tcp.ts.relay.ajam.dev/derpmap.json\r\n"), "{map}");
     let map = running.get(NAMES[0], "/derpmap.json").await;
-    assert!(map.starts_with("HTTP/1.1 501 "), "{map}");
+    assert!(map.starts_with("HTTP/1.1 404 ") && map.contains("the ts relay's"), "{map}");
     let node = running.get(NAMES[0], "/v1/node/p-a").await;
     assert!(node.starts_with("HTTP/1.1 403 ") && node.contains("reverse: forbidden"), "{node}");
     let health = running.get(NAMES[0], "/health").await;

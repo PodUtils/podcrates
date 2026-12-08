@@ -14,6 +14,11 @@ pub const VERSION: &str = "2026-12-08-r6";
 /// that a client offers.
 pub const SUBPROTOCOLS: [&str; 3] = ["iroh-relay-v3", "iroh-relay-v2", "iroh-relay-v1"];
 
+/// The `service` of the relay's `/relays.json`.
+pub const SERVICE: &str = "iroh-relay";
+/// The `protocol` of the relay's `/relays.json`.
+pub const PROTOCOL: &str = "iroh-relay";
+
 /// The paths of a host.
 pub mod path {
     /// The relay, as a WebSocket.

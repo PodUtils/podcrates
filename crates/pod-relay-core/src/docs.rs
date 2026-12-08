@@ -7,15 +7,21 @@
 //!
 //! The Worker of each relay, each middleware and the daemon serve the same
 //! text for the same facts: each one calls [`site`] with the `Host` of the
-//! request and [`files`] with its live state.
+//! request and [`files`] with its live state. A host with no plan of the
+//! middlewares (the daemon) serves `/relays.json` of the ts and iroh relays
+//! from the same order ([`relays_json`]), and sends a client of
+//! `/derpmap.json` to the Worker's map ([`derp_map_url`]).
 //!
 //! The text is ASCII. A sentence states a fact of the model or of the live
 //! state; a fact that the model does not hold is not in the text.
 
 mod iroh;
+mod json;
 mod ssh;
 mod text;
 mod ts;
+
+pub use json::{derp_map_url, relays_json};
 
 use crate::contract::facts::Deployment;
 use crate::middleware::{Plan, Relay};

@@ -13,6 +13,12 @@ pub const VERSION: &str = "2026-12-08-r8";
 /// The WebSocket subprotocol of DERP.
 pub const SUBPROTOCOL: &str = "derp";
 
+/// The `service` of the relay's `/relays.json`.
+pub const SERVICE: &str = "tailscale-relay";
+/// The `protocol` of the relay's `/relays.json`: DERP frames in binary
+/// WebSocket messages.
+pub const PROTOCOL: &str = "derp-over-websocket";
+
 /// The paths of a host.
 pub mod path {
     /// DERP over WebSocket.
