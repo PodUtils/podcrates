@@ -21431,6 +21431,89 @@ warnings` passes on the three crates. Step 3 of the Approach (a job of
 CI in the class) is T-3352.
 
 
+# T-2998: In an unprivileged Incus container, more tests fail as root: a device node, an id above 65535, the inode check and a lab
+
+**Source:** the check of the session on the test machine (GitHub #316: an Incus system container, Debian 13, Linux 6.12, `uid_map` `0 1262144 65536`, each capability, a root file system that counts no inodes), tree `9a0929b`, 2026-12-08.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+The class of T-2997. In the container these fail, and pass on this host:
+
+- `crates/pod-rootfs/src/devices/tests.rs::a_node_that_does_not_open_is_replaced_by_a_shim`:
+  the row of `dev/null` is a shim with "mknod(2) refused with EPERM", not
+  with "nodev".
+- `crates/pod-hostprobe/tests/space_precheck.rs::require_refuses_short_bytes_and_short_inodes_naming_the_destination`:
+  the inode ask passes: `inodes_are_counted` is false.
+- `crates/pod-hostprobe/src/sys/tests.rs::an_id_above_65535_reads_whole`:
+  the change to id 100000 fails; the map has 65536 ids.
+- `crates/pod-lab/tests/lab.rs`: the lab `seccomp-nonewprivs` does not
+  hold: in its part `no-caps`, `mknod(chr 1:3 /tmp/nodprobe)` succeeds
+  with `CapEff` 0.
+
+## Premise
+
+- Read: the log of the check on the machine; its `uid_map` and the
+  seccomp state of its processes (`Seccomp: 2`, one filter of Incus).
+- Measured on the machine: `mknod c 1 3` in a `nodev` tmpfs gives
+  `EPERM`, and in a tmpfs with no `nodev` it makes the node; `mknod c 4
+  1` gives `EPERM` (C1759).
+- Not measured: whether LXD gives the same results.
+
+## Approach
+
+1. For each, find whether the code or the test is wrong for that host.
+2. Fix the code where a user of podvm gets a wrong result; else make the
+   test read the host (`pod_testkit::host::initial_userns`, the size of
+   the map, `inodes_are_counted`) and assert the result of that class,
+   with a skip line only where the kernel cannot give the case.
+
+## Prove
+
+```sh
+cargo test -p pod-rootfs -p pod-hostprobe -p pod-lab --all-features
+```
+
+Run it as root in the Incus container of the test machine and on this
+host; each test passes.
+
+## Done
+
+2026-12-08, commit `3fe70ce2b`. One defect of the code (the lab) and
+three tests that assumed the initial user namespace or a file system that
+counts inodes; no code of `pod-rootfs` or `space` changes.
+
+- `crates/pod-lab/tests/lab.rs`: Incus makes `c 1 3` for a process with
+  `CapEff` 0 (C1759), so the part `no-caps` of `seccomp-nonewprivs` and of
+  `nonroot-nocaps` failed on a host where the capabilities are dropped. A
+  new row of the census, `mknod(chr 4:1 /tmp/ttyprobe)`
+  (`pod_hostprobe::sys::DEV_4_1`), is the `mknod` of the part. The row
+  `mknod(chr 1:3 /tmp/nodprobe)` stays: it tells whether the payload gets
+  a real `/dev/null`. `schemas/hostprobe-report.v1.schema.json` names the
+  new row (`schemas/CHANGES.md`).
+- `crates/pod-rootfs/src/devices/tests.rs::a_node_that_does_not_open_is_replaced_by_a_shim`:
+  Incus refuses `mknod c 1 3` in a `nodev` tmpfs with `EPERM`, and the
+  crate makes the shim of that refusal. That is the right result; the test
+  takes it outside the initial user namespace.
+- `crates/pod-hostprobe/tests/space_precheck.rs::require_refuses_short_bytes_and_short_inodes_naming_the_destination`:
+  on a file system that counts no inodes the inode ask passes (the check
+  does not apply); the test asserts that and prints a skip line.
+- `crates/pod-hostprobe/src/sys/tests.rs::an_id_above_65535_reads_whole`:
+  `pod_testkit::host::maps_id` (on `pod_hostprobe::userns::maps_id`, test
+  `an_id_is_mapped_only_inside_a_line_of_the_map`) tells whether the map
+  holds id 100000; where it does not, the kernel cannot give the case and
+  the test prints a skip line.
+
+Result: `cargo test -p pod-rootfs -p pod-hostprobe -p pod-lab
+--all-features` passes as root in the Incus container of the test machine
+(Linux 6.12, `uid_map` `0 1262144 65536`; the lab `seccomp-nonewprivs`
+holds) and on this host, with `pod-testkit` too. Clippy with `-D
+warnings` passes on the four crates. T-3352 holds the rule of the class.
+
 # T-3350: In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener
 
 **Source:** the run of `cargo test -p pod-enter --all-features` as root in an Incus system container (Debian 13, Linux 6.12, `uid_map` `0 1262144 65536`), 2026-12-08, during T-2997.
@@ -21555,8 +21638,16 @@ passes on this host.
 The class of an Incus or LXD system container (root of a user namespace
 that maps a range of ids, with each capability in that namespace, and a
 seccomp filter of the host with a listener) is the host of podvm's users.
-No job of CI runs the tests there. T-2997, T-3350 and T-3351 came from a
-run on a test machine, not from CI.
+No job of CI runs the tests there. T-2997, T-2998, T-3350 and T-3351
+came from a run on a test machine, not from CI.
+
+The rule of the class (T-2997, T-2998): a test that runs as root reads
+the host and asserts the result of its class. It reads whether the
+namespace is the initial one (`pod_testkit::host::initial_userns`),
+whether the map holds an id (`pod_testkit::host::maps_id`), whether the
+file system counts inodes (`space::Have::inodes_are_counted`), and it
+makes `c 4 1` for a refused `mknod` (C1759). It prints a skip line only
+where the kernel cannot give the case.
 
 ## Premise
 
@@ -21582,7 +21673,7 @@ run on a test machine, not from CI.
 ## Prove
 
 ```sh
-cargo test -p pod-confine -p pod-enter --all-features
+cargo test -p pod-confine -p pod-enter -p pod-rootfs -p pod-hostprobe -p pod-lab --all-features
 ```
 
 The job runs that command (or its test binaries) as root in the class,

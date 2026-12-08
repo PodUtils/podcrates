@@ -149,6 +149,10 @@ pub(super) fn p_mknod_real() -> Outcome {
     mknod_at("/tmp/nodprobe", sys::DEV_1_3)
 }
 
+pub(super) fn p_mknod_tty() -> Outcome {
+    mknod_at("/tmp/ttyprobe", sys::DEV_4_1)
+}
+
 pub(super) fn p_mknod_whiteout() -> Outcome {
     // makedev(0,0) is WHITEOUT_DEV and `vfs_mknod` exempts it from the
     // capability check, which is why it tests nothing on its own and why

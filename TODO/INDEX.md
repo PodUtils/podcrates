@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1460 entries: 235 open, 38 partial, 8 blocked, 1179 done.**
+**1461 entries: 235 open, 38 partial, 8 blocked, 1180 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 15 | 15 | 0 | 326 | 356 |
-| P2 | 112 | 11 | 5 | 622 | 750 |
+| P2 | 112 | 11 | 5 | 623 | 751 |
 | P3 | 108 | 12 | 3 | 229 | 352 |
-| **All** | 235 | 38 | 8 | 1179 | 1460 |
+| **All** | 235 | 38 | 8 | 1180 | 1461 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1408,6 +1408,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2992](roads.md) | P1 | S | M4 | defect | done | `pod_relay_core::token`: verify allows 5 minutes of clock skew, and `token::plain` gives the API of the operator's Worker (GitHub #312) |
 | [T-2996](upkeep.md) | P1 | S | M5 | defect | done | `pod-oci` `tests/manifest.rs` does not compile on macOS and Windows (nightly) |
 | [T-2997](podvm.md) | P1 | M | M6 | defect | done | In an unprivileged Incus container, three tests of `pod-confine` and `pod-enter` fail as root in a user namespace of a range |
+| [T-2998](podvm.md) | P2 | M | M6 | defect | done | In an unprivileged Incus container, more tests fail as root: a device node, an id above 65535, the inode check and a lab |
 | [T-3000](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
 | [T-3001](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |

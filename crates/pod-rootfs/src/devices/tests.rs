@@ -318,6 +318,9 @@ fn a_dev_that_links_out_of_the_root_changes_nothing_on_the_host() {
 /// open of it gives `EACCES`, so `cmd >/dev/null` fails in the payload.
 /// podvm's code reported such a node as a real device. The test mounts a
 /// `nodev` tmpfs in a mount namespace of its own thread, so it needs root.
+/// In a user namespace that is not the initial one, the kernel or the
+/// runtime (Incus) can refuse the `mknod` there with `EPERM`: each row is
+/// then the shim of that refusal.
 #[test]
 fn a_node_that_does_not_open_is_replaced_by_a_shim() {
     use pod_hostprobe::sys;
@@ -353,6 +356,7 @@ fn a_node_that_does_not_open_is_replaced_by_a_shim() {
         let f = fs.iter().find(|f| f.path == *path).unwrap();
         assert_eq!(f.id, "dev-shim", "{f:?}");
         assert!(f.degraded, "{f:?}");
-        assert!(f.detail.contains("nodev"), "{f:?}");
+        let refused = !pod_testkit::host::initial_userns() && f.detail.contains("mknod(2) refused with EPERM");
+        assert!(f.detail.contains("nodev") || refused, "{f:?}");
     }
 }

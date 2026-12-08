@@ -388,6 +388,11 @@ pub const S_IFIFO: u64 = 0o0010000;
 /// `makedev(0, 0)`, which is `WHITEOUT_DEV` and is exempt from the capability
 /// check. The census probes that pair.
 pub const DEV_1_3: u64 = 0x103;
+/// `makedev(4, 1)`, that is `/dev/tty1`. A container runtime (Incus, LXD)
+/// makes `/dev/null` and the other usual nodes for a process with no
+/// `CAP_MKNOD`, and refuses this one: the census probes it for a refusal by
+/// capability alone.
+pub const DEV_4_1: u64 = 0x401;
 
 /// `openat2(2)`'s `struct open_how`: the one of `pod-beneath`. Three `u64`s,
 /// in this order, and the kernel is told the size so it can reject a struct

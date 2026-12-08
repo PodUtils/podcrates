@@ -230,7 +230,7 @@ lab with no root:
 | `proxy-only` | `direct-refused`, `proxy-variable`, `proxy-reaches`, `proxy-credential`, `port-refused`, `udp-refused` | `read(/proc/net/route)` and `read(/proc/net/ipv6_route)` show no default route (inside the lab also: `connect(192.0.2.1:443)` ENETUNREACH); `getenv(HTTPS_PROXY)` set, scheme `http`; inside the lab: `CONNECT listed.test:443` 200 and TLS to the CA of the server; 407 with no credential; 403 for port 22; as `udp-denied` | a network lab with the stand-in proxy; seccomp |
 | `small-tmp` | `tmpdir-small` | inside the lab: `statfs` of `/tmp`, at most 1 GiB | tmpfs |
 | `root-unreadable` | `root-list-refused`, `open-by-name` | `readdir(/)` EACCES; `open(/bin, O_RDONLY) by name` allowed | Landlock; the host |
-| `nonroot-nocaps` | `not-root`, `no-caps`, `no-new-privs`, `seccomp-filter` | the identity; `setuid(0)`, `mknod(chr 1:3 /tmp/nodprobe)`, `ptrace(PTRACE_TRACEME)` EPERM | a caller that is not root; `no_new_privs`; the default list of `pod-confine` |
+| `nonroot-nocaps` | `not-root`, `no-caps`, `no-new-privs`, `seccomp-filter` | the identity; `setuid(0)`, `mknod(chr 4:1 /tmp/ttyprobe)`, `ptrace(PTRACE_TRACEME)` EPERM | a caller that is not root; `no_new_privs`; the default list of `pod-confine` |
 | `no-kvm` | `kvm-absent` | `open(/dev/kvm, O_RDWR)` ENOENT or EACCES | Landlock |
 | `arm64-tcg` | `arm64`, `kvm-absent` | no row (T-695); as `no-kvm` | the machine tier of podvm (part 2); Landlock |
 | `inherited-fds` | `fds-open` | inside the lab: 3 to 9 open, not close-on-exec | the lab process |
@@ -247,7 +247,7 @@ lab with no root:
 | `no-passwd-entry` | `no-id-lines` | `line of getuid() in /etc/passwd` and `line of getgid() in /etc/group` `lines 0` | binds of the two files |
 | `noexec-home` | `home-noexec`, `tmp-exec` | `creat($HOME/.pod-hostprobe)` allowed with `noexec 1`; `exec(/tmp/execprobe)` allowed | a bind of `HOME` with `noexec`; the host |
 | `no-proc` | `proc-absent` | `readlink(/proc/self/exe)` ENOENT, in the probe process | an empty tmpfs on `/proc` |
-| `seccomp-nonewprivs` | `no-new-privs`, `no-caps`, `calls-refused` | the identity; `mknod(chr 1:3 /tmp/nodprobe)`, `unshare(CLONE_NEWUSER)`, `unshare(CLONE_NEWNS)`, `mount(2) bogus target`, `chroot(/tmp)`, `ptrace(PTRACE_TRACEME)` EPERM | `no_new_privs`; the drop of the capabilities (also for root); seccomp |
+| `seccomp-nonewprivs` | `no-new-privs`, `no-caps`, `calls-refused` | the identity; `mknod(chr 4:1 /tmp/ttyprobe)`, `unshare(CLONE_NEWUSER)`, `unshare(CLONE_NEWNS)`, `mount(2) bogus target`, `chroot(/tmp)`, `ptrace(PTRACE_TRACEME)` EPERM | `no_new_privs`; the drop of the capabilities (also for root); seccomp |
 | `no-tun` | `tun-absent` | `open(/dev/net/tun, O_RDWR)` ENOENT or EACCES | Landlock |
 | `no-net-admin` | `no-net-admin`, `tun-absent` | the identity (`CapEff` with no bit 12); as `no-tun` | the drop of the capabilities; Landlock |
 | `ro-etc-ssl` | `etc-ssl-read-only` | `statfs(/etc/ssl)` `rdonly 1` | a read-only bind |

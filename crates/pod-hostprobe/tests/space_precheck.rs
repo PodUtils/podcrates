@@ -4,7 +4,8 @@
 //! Two halves. The first always runs: `space::require` refuses an
 //! impossible byte ask and an impossible inode ask on an ordinary temp
 //! directory, each naming the destination. That half proves the refusal
-//! logic, both arms, on a real filesystem. The second stages true inode
+//! logic, both arms, on a real filesystem; on a filesystem that counts no
+//! inodes the inode ask passes, and a skip line names it. The second stages true inode
 //! pressure on a fresh tmpfs inside a forked child (user and mount
 //! namespaces, so the test process never mounts anything itself) and
 //! refuses a modest ask there. Where pressure is unreachable under the
@@ -51,11 +52,18 @@ fn require_refuses_short_bytes_and_short_inodes_naming_the_destination() {
     let text = format!("{e}");
     assert!(text.contains(&at), "{text}");
     assert!(text.contains("free"), "{text}");
-    let e = space::require(&settings, &at, "test-image", 1, u64::MAX / 2, 0).unwrap_err();
-    let text = format!("{e}");
+    // A file system that counts no inodes (btrfs, a ZFS dataset) gives
+    // `f_files` 0: the check of inodes does not apply, and the ask passes.
+    let inode_ask = space::require(&settings, &at, "test-image", 1, u64::MAX / 2, 0);
+    let counted = space::read(&at).expect("the space of a temp directory reads").inodes_are_counted;
+    let _ = std::fs::remove_dir_all(&dir);
+    if !counted {
+        assert!(inode_ask.is_ok(), "{inode_ask:?}");
+        return pod_testkit::host::skip_line(&format!("the file system of {at} counts no inodes"));
+    }
+    let text = format!("{}", inode_ask.unwrap_err());
     assert!(text.contains(&at), "{text}");
     assert!(text.contains("inodes"), "{text}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The true drive: a tmpfs filled to inode pressure refuses a
