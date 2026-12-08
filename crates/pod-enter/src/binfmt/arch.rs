@@ -19,6 +19,8 @@ pub struct Arch {
     pub aliases: &'static [&'static str],
     /// The name of qemu-user: `qemu-NAME-static`.
     pub qemu: &'static str,
+    /// The emulators of the row: qemu-user first, then the others.
+    pub emulators: &'static [Emulator],
     /// The ELF `e_machine`.
     pub machine: u16,
     /// `ELFCLASS64` (else `ELFCLASS32`).
@@ -30,6 +32,63 @@ pub struct Arch {
     /// The mask of the registration.
     pub mask: [u8; 20],
 }
+
+/// How an emulator runs a foreign program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmuKind {
+    /// A `binfmt_misc` interpreter. `argv0_name` is the file name that the
+    /// interpreter must have, where it reads its own `argv[0]`.
+    Binfmt { argv0_name: Option<&'static str> },
+    /// The emulator runs the root itself (`ROOT PROGRAM ARGS`): a run never
+    /// registers it.
+    OwnRoot,
+}
+
+/// An emulator that serves the programs of one row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Emulator {
+    /// The name of the emulator.
+    pub name: &'static str,
+    /// The file name of its program.
+    pub program: &'static str,
+    /// The hosts (`uname -m`) that it runs on. No host: each host.
+    pub hosts: &'static [&'static str],
+    /// How it runs a program.
+    pub kind: EmuKind,
+}
+
+impl Emulator {
+    /// Does the emulator run on `host` (`uname -m`)?
+    pub fn runs_on(&self, host: &str) -> bool {
+        self.hosts.is_empty() || self.hosts.contains(&host)
+    }
+
+    /// Does a `binfmt_misc` registration take the emulator?
+    pub fn registers(&self) -> bool {
+        matches!(self.kind, EmuKind::Binfmt { .. })
+    }
+
+    /// The file name that the interpreter must have, if the kind fixes it.
+    pub fn argv0_name(&self) -> Option<&'static str> {
+        match self.kind {
+            EmuKind::Binfmt { argv0_name } => argv0_name,
+            EmuKind::OwnRoot => None,
+        }
+    }
+}
+
+/// r64m: amd64 programs on an aarch64 host. It reads its `argv[0]` to enter
+/// its binfmt mode.
+const R64M: Emulator = Emulator {
+    name: "r64m",
+    program: "r64m",
+    hosts: &["aarch64"],
+    kind: EmuKind::Binfmt { argv0_name: Some("r64m-binfmt") },
+};
+
+/// arm64emu-user: arm64, arm and i686 programs on an x86_64 host.
+const ARM64EMU: Emulator =
+    Emulator { name: "arm64emu-user", program: "arm64chroot", hosts: &["x86_64"], kind: EmuKind::OwnRoot };
 
 /// The most bytes of a registration line (`MAX_REGISTER_LENGTH` of the
 /// kernel).
@@ -62,27 +121,42 @@ const MASK_PPC64LE: [u8; 20] = [
     0x00,
 ];
 
-const fn row(
-    oci: &'static str,
-    aliases: &'static [&'static str],
-    qemu: &'static str,
-    (machine, class64, big_endian): (u16, bool, bool),
-    mask: [u8; 20],
-) -> Arch {
-    Arch { oci, aliases, qemu, machine, class64, big_endian, magic: elf_header(machine, class64, big_endian), mask }
+/// One row: qemu-user first, then `$extra` emulators.
+macro_rules! row {
+    ($oci:expr, $aliases:expr, $qemu:literal, ($machine:expr, $class64:expr, $big:expr), $mask:expr $(, $extra:expr)*) => {
+        Arch {
+            oci: $oci,
+            aliases: $aliases,
+            qemu: $qemu,
+            emulators: &[
+                Emulator {
+                    name: "qemu-user",
+                    program: concat!("qemu-", $qemu),
+                    hosts: &[],
+                    kind: EmuKind::Binfmt { argv0_name: None },
+                }
+                $(, $extra)*
+            ],
+            machine: $machine,
+            class64: $class64,
+            big_endian: $big,
+            magic: elf_header($machine, $class64, $big),
+            mask: $mask,
+        }
+    };
 }
 
 /// Each architecture that the entry can give to qemu-user.
 pub const ARCHES: [Arch; 9] = [
-    row("amd64", &["x86_64"], "x86_64", (62, true, false), MASK_X86),
-    row("386", &["i386", "i686"], "i386", (3, false, false), MASK_X86),
-    row("arm64", &["aarch64"], "aarch64", (183, true, false), MASK_LE),
-    row("arm", &["armv7l", "armhf"], "arm", (40, false, false), MASK_LE),
-    row("riscv64", &[], "riscv64", (243, true, false), MASK_LE),
-    row("loong64", &["loongarch64"], "loongarch64", (258, true, false), MASK_LOONG),
-    row("ppc64le", &["ppc64el"], "ppc64le", (21, true, false), MASK_PPC64LE),
-    row("ppc64", &[], "ppc64", (21, true, true), MASK_BE),
-    row("s390x", &[], "s390x", (22, true, true), MASK_BE),
+    row!("amd64", &["x86_64"], "x86_64", (62, true, false), MASK_X86, R64M),
+    row!("386", &["i386", "i686"], "i386", (3, false, false), MASK_X86, ARM64EMU),
+    row!("arm64", &["aarch64"], "aarch64", (183, true, false), MASK_LE, ARM64EMU),
+    row!("arm", &["armv7l", "armhf"], "arm", (40, false, false), MASK_LE, ARM64EMU),
+    row!("riscv64", &[], "riscv64", (243, true, false), MASK_LE),
+    row!("loong64", &["loongarch64"], "loongarch64", (258, true, false), MASK_LOONG),
+    row!("ppc64le", &["ppc64el"], "ppc64le", (21, true, false), MASK_PPC64LE),
+    row!("ppc64", &[], "ppc64", (21, true, true), MASK_BE),
+    row!("s390x", &[], "s390x", (22, true, true), MASK_BE),
 ];
 
 /// The row of an OCI name or of an alias.

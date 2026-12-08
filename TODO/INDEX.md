@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1429 entries: 240 open, 36 partial, 8 blocked, 1145 done.**
+**1429 entries: 238 open, 36 partial, 8 blocked, 1147 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 17 | 13 | 0 | 317 | 347 |
-| P2 | 108 | 11 | 5 | 606 | 730 |
+| P2 | 106 | 11 | 5 | 608 | 730 |
 | P3 | 115 | 12 | 3 | 220 | 350 |
-| **All** | 240 | 36 | 8 | 1145 | 1429 |
+| **All** | 238 | 36 | 8 | 1147 | 1429 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1446,8 +1446,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3067](services.md) | P2 | M | M5 | feature | open | `pod-services`: the firmware of the static QEMU is pinned as one archive, so `pod_release::tool` cannot take it by member (PodUtils/podvm#748, ask 3) |
 | [T-3068](podvm.md) | P2 | M | M6 | defect | open | `pod-hostprobe`: the census makes its device nodes under the shared `/tmp` and ignores a failed unlink, so a host where the unlink fails fills `/tmp` (PodUtils/podvm#762) |
 | [T-3069](podvm.md) | P2 | S | M6 | defect | done | `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764) |
-| [T-3070](services.md) | P2 | S | M5 | feature | open | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
-| [T-3071](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |
+| [T-3070](services.md) | P2 | S | M5 | feature | done | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
+| [T-3071](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |
 | [T-3072](foundation.md) | P3 | S | M5 | docs | done | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |
 | [T-3100](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312) |
 | [T-3101](roads.md) | P1 | S | M4 | feature | done | The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312) |

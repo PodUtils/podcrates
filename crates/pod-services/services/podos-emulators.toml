@@ -1,0 +1,152 @@
+# The static emulators arm64emu-user (the program arm64chroot, version
+# 1.6.0-178-g90fe88c; for an x86_64 and an arm64 Linux host) and r64m
+# (version 0.2.0-alpha.1; for an arm64 host) in the release podos-20261204-30d303b of
+# PodUtils/podos. arm64chroot runs a root of arm64, arm or i686 programs
+# itself; r64m serves amd64 programs as a binfmt interpreter named
+# r64m-binfmt. Each pin is its line in the SHA256SUMS of the release. Each
+# archive holds ./bin/NAME and the licenses in ./share/licenses. podvm's
+# store checks the size and the sha256 of each archive before it uses a byte
+# (PodUtils/podvm#767).
+id = "podos-emulators"
+kind = "tool"
+party = "PodUtils"
+own = true
+about = "The static emulators arm64emu-user and r64m for an x86_64 or an arm64 Linux host in the release podos-20261204-30d303b of PodUtils/podos"
+
+[[endpoint]]
+name = "arm64emu-user-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/arm64emu-user-1.6.0-178-g90fe88c-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-08, note = "the arm64emu-user emulator (arm64chroot) of arm64, arm and i686 guest programs on an x86_64 host (PodUtils/podvm#767)" }
+
+[[endpoint]]
+name = "arm64emu-user-arm64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/arm64emu-user-1.6.0-178-g90fe88c-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-08, note = "the arm64emu-user emulator (arm64chroot) on an arm64 host (PodUtils/podvm#767)" }
+
+[[endpoint]]
+name = "r64m-arm64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/r64m-0.2.0-alpha.1-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-08, note = "the r64m emulator of amd64 programs on an arm64 host (PodUtils/podvm#767)" }
+
+[[fact]]
+name = "release"
+value = "podos-20261204-30d303b"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-08, note = "a prerelease of GitHub, published 2026-12-04 from main of PodUtils/podos at 30d303b7" }
+
+[[fact]]
+name = "arm64emu-user-version"
+value = "1.6.0-178-g90fe88c"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-08, note = "the version in the name of each arm64emu-user asset" }
+
+[[fact]]
+name = "r64m-version"
+value = "0.2.0-alpha.1"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-08, note = "the version in the name of the r64m asset" }
+
+[[fact]]
+name = "arm64emu-user-amd64-sha256"
+value = "8f2f8ad931eb7f2a8f8e7e57c3c13ef8b116016ea336ab9f756b6ad44f32e05a"
+source = { measured = "the SHA-256 of the archive at the endpoint arm64emu-user-amd64", read = 2026-12-08, note = "its line in the SHA256SUMS of the release is the same" }
+
+[[fact]]
+name = "arm64emu-user-amd64-bytes"
+value = 472973
+unit = "bytes"
+source = { measured = "the length of the archive at the endpoint arm64emu-user-amd64", read = 2026-12-08 }
+
+[[fact]]
+name = "arm64emu-user-amd64-member"
+value = "./bin/arm64chroot"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-08 }
+
+[[fact]]
+name = "arm64emu-user-amd64-bin-sha256"
+value = "eb500a21040190c766c1c0ad28bf8275d636266cba577fbc0dcfb90b060f63e3"
+source = { measured = "the SHA-256 of the member ./bin/arm64chroot", read = 2026-12-08, note = "an ELF with no PT_INTERP and no DT_NEEDED" }
+
+[[fact]]
+name = "arm64emu-user-amd64-bin-bytes"
+value = 983512
+unit = "bytes"
+source = { measured = "the length of the member ./bin/arm64chroot", read = 2026-12-08 }
+
+[[fact]]
+name = "arm64emu-user-arm64-sha256"
+value = "96eff0ba3c2f4fa4f461ac1776924d97404aec52964f8506db04f7c4854712a7"
+source = { measured = "the SHA-256 of the archive at the endpoint arm64emu-user-arm64", read = 2026-12-08, note = "its line in the SHA256SUMS of the release is the same" }
+
+[[fact]]
+name = "arm64emu-user-arm64-bytes"
+value = 431312
+unit = "bytes"
+source = { measured = "the length of the archive at the endpoint arm64emu-user-arm64", read = 2026-12-08 }
+
+[[fact]]
+name = "arm64emu-user-arm64-member"
+value = "./bin/arm64chroot"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-08 }
+
+[[fact]]
+name = "arm64emu-user-arm64-bin-sha256"
+value = "da0d09fbe3363be8ab859df6d6cd6d00acdc87c365f7df8e0ac07d05a6a1c8f6"
+source = { measured = "the SHA-256 of the member ./bin/arm64chroot", read = 2026-12-08, note = "an ELF with no PT_INTERP and no DT_NEEDED" }
+
+[[fact]]
+name = "arm64emu-user-arm64-bin-bytes"
+value = 832088
+unit = "bytes"
+source = { measured = "the length of the member ./bin/arm64chroot", read = 2026-12-08 }
+
+[[fact]]
+name = "r64m-arm64-sha256"
+value = "056128bfe1670c877f6431ff625865c9622bd86abbed60cc5c660cab84c23326"
+source = { measured = "the SHA-256 of the archive at the endpoint r64m-arm64", read = 2026-12-08, note = "its line in the SHA256SUMS of the release is the same" }
+
+[[fact]]
+name = "r64m-arm64-bytes"
+value = 588229
+unit = "bytes"
+source = { measured = "the length of the archive at the endpoint r64m-arm64", read = 2026-12-08 }
+
+[[fact]]
+name = "r64m-arm64-member"
+value = "./bin/r64m"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-08 }
+
+[[fact]]
+name = "r64m-arm64-bin-sha256"
+value = "8eeaa4cd46fb684dd2f087ac8ba5ef0235afef8eac7a965d7539cfd1f0890715"
+source = { measured = "the SHA-256 of the member ./bin/r64m", read = 2026-12-08, note = "an ELF with no PT_INTERP and no DT_NEEDED" }
+
+[[fact]]
+name = "r64m-arm64-bin-bytes"
+value = 1163936
+unit = "bytes"
+source = { measured = "the length of the member ./bin/r64m", read = 2026-12-08 }
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "arm64emu-user-amd64"
+fact = "arm64emu-user-amd64-sha256"
+length = "arm64emu-user-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "arm64emu-user-arm64"
+fact = "arm64emu-user-arm64-sha256"
+length = "arm64emu-user-arm64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "r64m-arm64"
+fact = "r64m-arm64-sha256"
+length = "r64m-arm64-bytes"

@@ -32,7 +32,7 @@ use std::path::Path;
 use pod_hostprobe::sys::{self, CBuf, Errno};
 
 use super::BINFMT_DIR;
-use super::arch::Arch;
+use super::arch::{Arch, Emulator};
 
 /// The flags of a registration: `P` keeps `argv[0]` (qemu reads
 /// `AT_FLAGS`), `O` gives qemu the file as a descriptor, `F` opens the
@@ -96,6 +96,31 @@ impl Prepared {
             interpreter: interp.to_string(),
             line: line.into_bytes(),
         })
+    }
+
+    /// The registration of `emulator` for `arch`: as [`Prepared::new`], where
+    /// the emulator registers, and its `argv0_name` is the file name of
+    /// `interpreter`. Err where the emulator runs the root itself or the file
+    /// name differs.
+    pub fn for_emulator(
+        arch: &Arch,
+        emulator: &Emulator,
+        interpreter: &Path,
+        prefix: &str,
+    ) -> Result<Prepared, String> {
+        if !emulator.registers() {
+            return Err(format!("the emulator {} runs the root itself: it has no registration", emulator.name));
+        }
+        if let Some(want) = emulator.argv0_name()
+            && interpreter.file_name().and_then(|n| n.to_str()) != Some(want)
+        {
+            return Err(format!(
+                "the emulator {} reads its argv[0]: the file of the interpreter {} must be named {want}",
+                emulator.name,
+                interpreter.display()
+            ));
+        }
+        Prepared::new(arch, interpreter, prefix)
     }
 
     /// The name of the registration.
