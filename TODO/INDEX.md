@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1478 entries: 239 open, 39 partial, 8 blocked, 1192 done.**
+**1479 entries: 240 open, 39 partial, 8 blocked, 1192 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 14 | 16 | 0 | 329 | 359 |
-| P2 | 116 | 11 | 5 | 631 | 763 |
+| P2 | 117 | 11 | 5 | 631 | 764 |
 | P3 | 109 | 12 | 3 | 229 | 353 |
-| **All** | 239 | 39 | 8 | 1192 | 1478 |
+| **All** | 240 | 39 | 8 | 1192 | 1479 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1525,3 +1525,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3409](roads.md) | P2 | S | M4 | defect | done | `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation |
 | [T-3410](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check |
 | [T-3427](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it |
+| [T-3452](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1) |

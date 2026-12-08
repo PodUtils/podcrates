@@ -339,6 +339,7 @@ podcrates does not read the row.
 | PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | open | T-3260, T-3261 |
 | PodUtils/podvm#794 | COORD-319: ask 1, a nested lock namespace where the range maps the ids, so a setuid-root file gives no euid 0 over the mounts | open | T-3394, T-3395 |
 | PodUtils/podvm#797 | COORD-322: ask 1, the payload of a new session gets the default SIGHUP | open | T-3393 |
+| PodUtils/podvm#806 | COORD-323: ask 1, the outcome of the `/proc` step to the parent (fresh, bound, or none with the errno); ask 2, the fallback for EACCES, is not written yet | open | T-3452 |
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |
 | PodUtils/podssh#405 | COORD-169: the answer to COORD-175: the source commits, the freeze accepted, the fixes to port, the keeps; asks: a `1009` close in `pod-ws`, a credential path in `pod-unit`, the release profile; the SNI resolver is T-3105 (`Served::set_for`) | open | T-3114, T-036, T-3106, T-3300, T-3301, T-3302 |
 | PodUtils/podnet#976 | COORD-188: podnet took `v0.90.0`; the asks #816, #819, #820, #823, #824 and #883 to #887 are taken | open (podnet closes it; the take is in COORD-174, #310) | T-2050, T-2051 |

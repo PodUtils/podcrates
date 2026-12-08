@@ -21874,3 +21874,71 @@ defect; a run whose start took no lock has it for each later join.
 ```sh
 cargo test -p pod-enter --all-features --test userns join
 ```
+
+# T-3452: `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1)
+
+**Source:** PodUtils/podvm#806, ask 1 (COORD-323)
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The child of the namespace rung mounts `/proc` in `ns_optional::mount_each`.
+The outcome has three forms: a fresh procfs, a bind of the host's `/proc`
+(`ns_proc_bind::bind`, after `EPERM` in a user namespace), or no `/proc`
+(a refused mount, with an errno). The child writes the last form as one
+line on the standard error of the payload (`refused_line`). Nothing goes
+to the parent: the readiness pipe carries only a failure before the exec,
+and `NS_PROC_STEP` is not a failure of the rung. So the parent cannot tell
+the three forms apart. A host whose LSM refuses a fresh procfs with
+`EACCES` (AppArmor on Google Colab) gives no `/proc`, and the run exits 0.
+The banner, `--report`, `inspect` and `--strict=all` of podvm cannot state
+the outcome (PodUtils/podvm#798, #800).
+
+## Premise
+
+- Read: `ns_optional::mount_each` (the proc mount is the first of
+  `ns.optional`), `ns_proc_bind::bind` (the three results are known
+  there: `Bind` done, `Bind` refused, `Refused`), `ns_own.rs` (the call of
+  `mount_each`), `launch.rs` (the readiness pipe: the parent reads one
+  message of at most 6 bytes, and the end of the file means a good exec),
+  `Child` in `lib.rs` (`pid`, `entered`).
+- The pipe protocol takes failures only. A success note on the same pipe
+  needs a reader that loops over messages of different lengths (4 bytes
+  for a step, 6 for the confinement). A second `O_CLOEXEC` pipe for the
+  outcome keeps the failure parsing as it is.
+- The child cannot allocate: the outcome is a few bytes.
+- Not measured: whether a write to a pipe in the child, before the
+  `pivot_root` of a later step that fails, leaves the parent a stale
+  outcome. The parent must drop the outcome when the run fails.
+
+## Approach
+
+1. A type `ProcOutcome` in `pod-enter`: `Fresh`, `Bound`,
+   `None(Errno)`, and `NotMade` for a rung with no proc mount (the image
+   has no `/proc`, or the rung is not the namespace rung).
+2. `mount_each` and `ns_proc_bind::bind` return the outcome of the proc
+   mount. `ns_own` gives it to `launch`, which writes 4 bytes (a tag, the
+   errno, the form) to the outcome pipe before the exec.
+3. The parent reads the outcome pipe to its end after the readiness pipe,
+   and puts the value in a new field `Child::proc: Option<ProcOutcome>`
+   (`None` for a rung that made no mount). A failed run gives no outcome.
+4. Keep the line on the standard error as it is.
+5. Update the `Child` literals (`Child::of` and the tests) and the
+   documents of `pod-enter`.
+6. Ask 2 of the issue (the fallback for `EACCES`) is not written yet:
+   podvm amends the issue. Make an entry when it comes.
+7. Hand-off for podvm: set `isolation::Proc` from `Child::proc`.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns proc_outcome
+```
+
+A test for each form: a fresh procfs, a bind of the host's `/proc` in a
+user namespace, and a refused mount (an image whose `/proc` the mount
+cannot reach, or a plant of the errno).
