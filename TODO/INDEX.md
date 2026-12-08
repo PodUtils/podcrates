@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1439 entries: 228 open, 36 partial, 8 blocked, 1167 done.**
+**1439 entries: 227 open, 36 partial, 8 blocked, 1168 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 14 | 13 | 0 | 321 | 348 |
-| P2 | 107 | 11 | 5 | 616 | 739 |
+| P2 | 106 | 11 | 5 | 617 | 739 |
 | P3 | 107 | 12 | 3 | 228 | 350 |
-| **All** | 228 | 36 | 8 | 1167 | 1439 |
+| **All** | 227 | 36 | 8 | 1168 | 1439 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1422,7 +1422,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3012](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309) |
 | [T-3013](upkeep.md) | P2 | S | M5 | defect | done | `pod-unit`: `systemd_analyze_verify_accepts_each_unit` reads the units of the host and needs `/run/systemd` (GitHub #309) |
 | [T-3014](upkeep.md) | P2 | S | M5 | chore | open | podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309) |
-| [T-3015](transport.md) | P2 | M | M1 | feature | open | `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1) |
+| [T-3015](transport.md) | P2 | M | M1 | feature | done | `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1) |
 | [T-3016](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: the reverse road goes to a host whose `/health` says that its reverse road is on (PodUtils/podssh#403, ask 2) |
 | [T-3017](relay.md) | P2 | M | M2 | feature | open | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
 | [T-3018](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5) |

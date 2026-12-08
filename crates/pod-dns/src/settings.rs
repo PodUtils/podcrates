@@ -4,6 +4,7 @@
 //! value by default; the README gives podnet's.
 
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use pod_tls::Trust;
@@ -18,6 +19,11 @@ pub const EACH: Duration = Duration::from_secs(5);
 /// address that a firewall drops costs this, not [`EACH`], before the next
 /// resolver is asked.
 pub const CONNECT: Duration = Duration::from_secs(3);
+
+/// The bound of the whole step of DNS over HTTPS in a lookup (podssh's ask
+/// of PodUtils/podssh#403: about 1 s): a network that drops each resolver
+/// costs this once, not [`CONNECT`] for each resolver.
+pub const STEP: Duration = Duration::from_secs(1);
 
 /// What an answer that a name does not exist (NXDOMAIN) does to a lookup of
 /// addresses.
@@ -46,6 +52,13 @@ pub struct Settings {
     /// asked of the system. The first table of a [`crate::Resolver`], which
     /// the caller replaces at run time ([`crate::Resolver::set_pins`]).
     pub pins: Vec<(String, IpAddr)>,
+    /// The hosts file to read before the system resolver (`/etc/hosts`);
+    /// `None`: no file is read. The file is read for each lookup that gets
+    /// to it, at most [`crate::HOSTS_MAX`] bytes.
+    pub hosts: Option<PathBuf>,
+    /// The bound of the whole step of DNS over HTTPS in a lookup of a
+    /// [`crate::Resolver`]; `None`: the deadline of the lookup.
+    pub step: Option<Duration>,
     /// The bound of one resolver's answers.
     pub each: Duration,
     /// The bound of the connection to one resolver asked for addresses.
@@ -68,7 +81,8 @@ pub struct Settings {
 
 impl Default for Settings {
     /// podssh's settings: the [`doh::defaults`] resolvers, the names first,
-    /// no pin, [`EACH`] and [`CONNECT`], the deadline for the system
+    /// no pin, no hosts file, [`STEP`] for the step of DNS over HTTPS,
+    /// [`EACH`] and [`CONNECT`], the deadline for the system
     /// resolver, AAAA only when A gave none, NXDOMAIN ends the lookup, the
     /// cache on, the default trust and no user agent.
     fn default() -> Settings {
@@ -76,6 +90,8 @@ impl Default for Settings {
             resolvers: doh::defaults(),
             names: Names::First,
             pins: Vec::new(),
+            hosts: None,
+            step: Some(STEP),
             each: EACH,
             connect: CONNECT,
             system: None,

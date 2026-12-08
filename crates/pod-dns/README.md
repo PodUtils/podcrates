@@ -2,9 +2,11 @@
 
 The resolver of the crates of podcrates and their binaries: a name to
 its addresses without trust in the resolver of the host. In order: an IP
-literal, the pins of the user, the system resolver, the addresses that
-carried a session (a cache that the consumer keeps), DNS over HTTPS, and
-the old addresses of the cache last. DNS over HTTPS goes to resolvers by
+literal, the pins of the user, the hosts file that the caller names, the
+system resolver, the addresses that carried a session (a cache that the
+consumer keeps), DNS over HTTPS, and the old addresses of the cache last.
+The step of DNS over HTTPS has one bound for all its resolvers, and two
+operators race in it. DNS over HTTPS goes to resolvers by
 their address (a resolver needs no resolver), or by their name through a
 proxy that resolves names, in the JSON form or in RFC 8484's wire form,
 over HTTP/1.1 or over HTTP/2, through the caller's dial and TLS. The same
@@ -14,7 +16,7 @@ for `pod-tls`) and an answer of the JSON form with its status.
 The resolvers are data: the crate holds no host. The default list comes
 from the services of the kind `doh` of `pod-services`; a consumer gives
 its own. The crate reads no variable and no file unless the caller asks
-(`route::has_default_route`), keeps no process state and prints nothing.
+(`route::has_default_route`, `Settings::hosts`), keeps no process state and prints nothing.
 The consumer makes one `Resolver` from its `Settings`, gives it the way
 to DNS over HTTPS, and gives it to its `pod_proxy::Dialer` as the
 `Arc<dyn pod_core::Resolve>`.
@@ -45,7 +47,7 @@ proxy.
 | --- | --- |
 | `Resolver::new(settings)` | a resolver with no DNS over HTTPS: an IP literal, the pins, the system, the cache; a failure says `DNS over HTTPS: not asked for this name` |
 | `Resolver::with_doh(context, dial)`, `with_observer(observer)` | DNS over HTTPS through `dial` with the TLS of `context`; one decision `dns` for each lookup, with the outcome `literal`, `pin`, `system`, `cache`, `doh`, `old-cache` or `fail` |
-| `Resolve for Resolver` (`resolve_from`, `resolve`, `pinned`, `note_dialed`, `label`) | the resolver as `pod-proxy`'s dial asks it: a `pod_core::Found` with its source (the place in the order: `literal` 0, `pin` 1, `system` 2, `cache` 3, `doh` 4, `old-cache` 5) and `more` (the cache and DNS over HTTPS hand the dial to the next source when no address connects); a failure is a `pod_core::Failure` at `Stage::Dns` |
+| `Resolve for Resolver` (`resolve_from`, `resolve`, `pinned`, `note_dialed`, `label`) | the resolver as `pod-proxy`'s dial asks it: a `pod_core::Found` with its source (its rank: `literal` 0, `pin` 1, `system` 2, `cache` 3, `doh` 4, `old-cache` 5, `hosts` 6; the order asks `hosts` after `pin`) and `more` (the cache and DNS over HTTPS hand the dial to the next source when no address connects); a failure is a `pod_core::Failure` at `Stage::Dns` |
 | `Resolver::find(host, port, deadline, after)`, `Found`, `Source` (`ORDER`, `words`, `name`, `falls_back`, `core`, `of`), `SOURCE_WAIT` | the order with the source of the crate; the failure names each source that was tried, in one line: `system resolver: CAUSE; DNS over HTTPS: 8 resolvers failed: 4 with CAUSE; 4 with CAUSE` (each group of resolvers with one cause once, the largest first). With the words of the dialer (`could not resolve HOST: `), the line has at most 206 bytes; the failures of a name longer than 74 bytes keep 112 bytes. To fit the bound, a cause loses whole parts: what follows its first `; `, then its middle parts (`TLS: UnknownIssuer`), then its head (`Network is unreachable` stays), then all but its class (`TLS`); a source and a count stay. The whole line goes to the log at debug |
 | `Resolver::lookup(host, port, deadline, after)`, `Unresolved` (`causes`, `cause(source)`, `line`), `Cause` (`source`, `kind`, `words`), `Kind` (`NoAddress`, `Said`, `Unreachable`, `Timeout`, `Unreadable`, `NotAsked`; `name`) | `Resolver::find` with the failure of each source that was asked as a kind and its whole words, beside the line of `find`. DNS over HTTPS takes the kind of its resolvers: an answer (no address, then an error of the resolver, then an answer not of the form) comes before a way that failed; all out of time is `Timeout`. The failure of `Resolve::resolve_from` has the `Unresolved` as its cause (`Failure::into_root` and a downcast read it), and its chain says the line once |
 | `Resolver::ips(host, deadline)` | the addresses with no port |
@@ -64,7 +66,7 @@ proxy.
 | `Doh` (`operator`, `ip`, `name`, `port`, `json`, `wire`, `http2`; `new`, the builders, `of_service`, `forms`, `target`, `hosts`), `Form` (`Json`, `Wire`; `words`, `accept`) | one resolver as data |
 | `doh::{defaults, of_services, turns, order}`, `Names` (`First`, `Last`) | the resolvers of the services of `pod-services`; podssh's order; the hosts to ask in order |
 | `route::{has_default_route, default_route_in, by_family, ROUTES_V4, ROUTES_V6}` | the family of this host's default route (Linux), and the resolvers of that family first |
-| `Settings`, `parse_pins`, `Nxdomain` (`End`, `NextOperator`), `EACH`, `CONNECT` | the settings (below) |
+| `Settings`, `parse_pins`, `Nxdomain` (`End`, `NextOperator`), `EACH`, `CONNECT`, `STEP`, `HOSTS_MAX`, `in_hosts` | the settings (below) |
 | `wire` (`query`, `query_param`, `addrs`, `srv`, `read_name`, `code`, `A`, `AAAA`, `SRV`, `HTTPS`) | RFC 1035's messages as RFC 8484 carries them; by hand, fuzzed |
 | `txt` (`query(id, name, kind, edns)`, `read(msg, id, name, kind)`, `question(msg)`, `asked_size(msg)`, `answer(id, name, kind, records, edns)`, `Answer` (`id`, `truncated`, `rcode`, `edns`, `records`; `txt`, `cnames`), `Record` (`Txt`, `Cname`), `TXT`, `CNAME`, `OPT`, `PLAIN_SIZE`, `EDNS_SIZE`) | a query with an ID and an EDNS0 size, and the TXT and CNAME records, the TC bit, the full RCODE and the server's size of its answer, for a carrier of bytes over DNS (PodUtils/podnet#479); the server halves: the ID, the name and the type of a question, the EDNS0 size of a query (T-543), and an answer of TXT or CNAME records with an OPT record (T-493, for the dns carrier of `pod-link`); the transport is the caller's; by hand, fuzzed |
 | `json` (`parse_answer`, `parse_srv`, `srv_of`) | the JSON form |
@@ -86,6 +88,8 @@ proxy.
 | `resolvers` | the resolvers of DNS over HTTPS, in order | `doh::defaults()` (the default): the role `v4` of each service of the kind `doh`, in podssh's turns (`1.1.1.1`, `8.8.8.8`, `1.0.0.1`, `8.8.4.4`, `9.9.9.9`, `149.112.112.112`) | `route::by_family(&doh::of_services(pod_services::of_kind("doh").filter(\|s\| s.text("json-path").is_some()), &["v4", "v6"]), route::has_default_route(false))`: Cloudflare's and Google's addresses of both families, the family of the host first |
 | `names` | through a dial whose far end resolves names (`Dial::names_inside`), each resolver by its name first, then its address (`First`); or the addresses first and each name after (`Last`) | `Names::First` | `Names::Last` |
 | `pins` | the pins of the user | `parse_pins` of `--relay-addr`, `PODSSH_RELAY_ADDR` and the settings file's `RelayAddr` | `parse_pins` of `--resolve`, and of `PODNET_RESOLVE` added to them |
+| `hosts` | the hosts file read before the system resolver, at most `HOSTS_MAX` (1 MiB) for each lookup that gets to it; a name in it ends the order as a pin does (`Source::Hosts`); `in_hosts(text, host)` parses the text | `Some("/etc/hosts")` | `Some("/etc/hosts")` |
+| `step` | the bound of the whole step of DNS over HTTPS in a lookup of a `Resolver`: two operators race (the hosts of one operator take turns), and the next host starts when one fails | `Some(STEP)` (1 s, the default) | `None` (the deadline of the lookup) |
 | `each` | the bound of one resolver's answers | `EACH` (5 s) | `EACH` (podnet: 5 s for each request) |
 | `connect` | the bound of the connection to a resolver asked for addresses | `CONNECT` (3 s) | 5 s (podnet's step) |
 | `system` | the bound of the system resolver | `None` (the deadline) | `Some(5 s)` |

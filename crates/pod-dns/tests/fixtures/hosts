@@ -1,0 +1,5 @@
+# The hosts file of the tests of pod-dns (Settings::hosts).
+127.0.0.1	localhost
+::1		localhost ip6-localhost
+192.0.2.44	relay.example relay-alias
+2001:db8::44	relay.example

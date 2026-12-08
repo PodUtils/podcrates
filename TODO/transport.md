@@ -9886,7 +9886,7 @@ plant `dns-quoted-address-in-the-name` caught.
 **Milestone:** M1
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -9931,6 +9931,27 @@ resolver and no pin."
 ```sh
 cargo test -p pod-dns --all-features
 ```
+
+## Done
+
+2026-12-08, commit `4499d6d4b`. `Settings::hosts` names a hosts file; the
+source `Source::Hosts` reads it after the pins and before the system
+resolver, and a name in it ends the order (C1746). `Settings::step` bounds
+the whole step of DNS over HTTPS of a `Resolver` (default `STEP`, 1 s;
+C1747). Two operators race in the step, and the hosts of one operator take
+turns (`lookup::over`, `RACE`; C1748). `pod-relay` keeps no address of the
+hosts file in its record (`addresses::worth_keeping`). Tests:
+`crates/pod-dns/src/tests/step.rs::a_name_in_the_hosts_file_resolves_before_the_network`
+(a name of `tests/fixtures/hosts` with six resolvers that never answer: no
+connection, the file wins, a pin wins over the file);
+`crates/pod-dns/src/tests/step.rs::a_step_of_silent_resolvers_ends_in_its_one_bound`
+(six silent resolvers of three operators: the step ends in its bound of
+400 ms, two connections, one cause `Timeout`, each cause once);
+`crates/pod-dns/src/hosts.rs::a_hosts_file_gives_each_address_of_a_name_once`;
+`crates/pod-relay/src/addresses.rs::an_address_of_the_user_s_own_sources_is_not_kept`.
+Not measured: the first connect of podssh with no resolver (the
+acceptance of the ask); podssh sets `hosts: Some("/etc/hosts")`.
+
 # T-3051: `pod-proxy`: a screen for one dial, so that each guest flow of podnet has its own policy and a server of a road is not screened (PodUtils/podnet#908)
 
 **Source:** PodUtils/podnet#908 (COORD-179 of podnet, from #816 ask 2 and podnet@T-747; author COLLABORATOR).

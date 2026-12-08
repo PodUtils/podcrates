@@ -15,6 +15,8 @@ pub enum Source {
     Literal,
     /// An address pinned for the name ([`crate::Settings::pins`]).
     Pin,
+    /// An address of the name in the hosts file ([`crate::Settings::hosts`]).
+    Hosts,
     /// The system resolver.
     System,
     /// An address that carried a session, younger than [`crate::FRESH`].
@@ -27,14 +29,21 @@ pub enum Source {
 
 impl Source {
     /// The sources, in the order asked.
-    pub const ORDER: [Source; 6] =
-        [Source::Literal, Source::Pin, Source::System, Source::Cache, Source::Doh, Source::OldCache];
+    pub const ORDER: [Source; 7] =
+        [Source::Literal, Source::Pin, Source::Hosts, Source::System, Source::Cache, Source::Doh, Source::OldCache];
+
+    /// The sources by their rank in `pod-core` ([`Source::core`]): the
+    /// first three are those of `pod-proxy`'s system resolver, and a source
+    /// added to the order takes the next free rank.
+    const RANKS: [Source; 7] =
+        [Source::Literal, Source::Pin, Source::System, Source::Cache, Source::Doh, Source::OldCache, Source::Hosts];
 
     /// The source in a few words, as a doctor names it.
     pub fn words(self) -> &'static str {
         match self {
             Source::Literal => "an IP address in place of the name",
             Source::Pin => "a pinned address",
+            Source::Hosts => "the hosts file",
             Source::System => "the system resolver",
             Source::Cache => "the cache of addresses that carried a session",
             Source::Doh => "DNS over HTTPS",
@@ -48,6 +57,7 @@ impl Source {
         match self {
             Source::Literal => "literal",
             Source::Pin => "pin",
+            Source::Hosts => "hosts",
             Source::System => "system",
             Source::Cache => "cache",
             Source::Doh => "doh",
@@ -58,22 +68,24 @@ impl Source {
     /// Whether a dial asks the sources after this one when none of its
     /// addresses connects: the cache's may be stale, and DNS over HTTPS
     /// leaves the old addresses their turn. The system resolver's answer is
-    /// the system's, and a pin or an IP address is the user's.
+    /// the system's, and a pin, an IP address or a line of the hosts file is
+    /// the user's.
     pub fn falls_back(self) -> bool {
         matches!(self, Source::Cache | Source::Doh)
     }
 
-    /// The source as `pod-core` names it: its place in [`Source::ORDER`],
-    /// and its [`Source::name`]. The first three are those of `pod-proxy`'s
-    /// system resolver.
+    /// The source as `pod-core` names it: its rank, and its
+    /// [`Source::name`]. The ranks of the first three are those of
+    /// `pod-proxy`'s system resolver (literal 0, pin 1, system 2); the
+    /// hosts file is 6.
     pub fn core(self) -> pod_core::Source {
-        let rank = Source::ORDER.iter().position(|s| *s == self).unwrap_or_default() as u8;
+        let rank = Source::RANKS.iter().position(|s| *s == self).unwrap_or_default() as u8;
         pod_core::Source { rank, name: self.name() }
     }
 
-    /// The source of a `pod-core` source, by its place in the order.
+    /// The source of a `pod-core` source, by its rank.
     pub fn of(source: pod_core::Source) -> Option<Source> {
-        Source::ORDER.get(usize::from(source.rank)).copied()
+        Source::RANKS.get(usize::from(source.rank)).copied()
     }
 }
 
@@ -91,6 +103,8 @@ pub struct Found {
 pub(crate) struct Known {
     pub literal: Option<IpAddr>,
     pub pins: Vec<IpAddr>,
+    /// The addresses of the name in the hosts file.
+    pub hosts: Vec<IpAddr>,
     pub fresh: Vec<IpAddr>,
     pub old: Vec<IpAddr>,
     /// Whether DNS over HTTPS may be asked: the name is safe in a query.
@@ -102,6 +116,7 @@ impl Known {
         match source {
             Source::Literal => self.literal.is_some(),
             Source::Pin => !self.pins.is_empty(),
+            Source::Hosts => !self.hosts.is_empty(),
             Source::System => true,
             Source::Cache => !self.fresh.is_empty(),
             Source::Doh => self.asks,
@@ -111,10 +126,10 @@ impl Known {
 }
 
 /// The first source after `after` (from the start with none) that has
-/// something to give. An IP address and a pin end the order: nothing is
-/// asked after them.
+/// something to give. An IP address, a pin and the hosts file end the
+/// order: nothing is asked after them.
 pub(crate) fn next(after: Option<Source>, known: &Known) -> Option<Source> {
-    if matches!(after, Some(Source::Literal | Source::Pin)) {
+    if matches!(after, Some(Source::Literal | Source::Pin | Source::Hosts)) {
         return None;
     }
     let start = after.and_then(|s| Source::ORDER.iter().position(|o| *o == s)).map_or(0, |i| i + 1);
@@ -149,6 +164,7 @@ where
         let got = match asked {
             Source::Literal => Ok(at(known.literal.as_slice())),
             Source::Pin => Ok(at(&known.pins)),
+            Source::Hosts => Ok(at(&known.hosts)),
             Source::Cache => Ok(at(&known.fresh)),
             Source::OldCache => Ok(at(&known.old)),
             Source::System => match system.take() {
@@ -248,7 +264,7 @@ mod tests {
         for source in Source::ORDER {
             assert_eq!(Source::of(source.core()), Some(source), "{source:?}");
         }
-        assert_eq!(Source::of(pod_core::Source { rank: 6, name: "other" }), None);
+        assert_eq!(Source::of(pod_core::Source { rank: 7, name: "other" }), None);
         // The first three are those of pod-proxy's system resolver.
         assert_eq!(Source::Literal.core(), pod_proxy::resolve::LITERAL);
         assert_eq!(Source::Pin.core(), pod_proxy::resolve::PIN);
@@ -296,7 +312,7 @@ mod tests {
         assert!(unresolved.causes.is_empty());
     }
 
-    /// An IP address and a pin ask nothing; a failure names each source in
+    /// An IP address, a pin and the hosts file ask nothing; a failure names each source in
     /// turn, as the dialer's error did before the cache; a name unsafe in a
     /// query asks no resolver of DNS over HTTPS.
     #[tokio::test]
@@ -318,6 +334,13 @@ mod tests {
             kinds,
             [(Source::System, Kind::Said, "Name or service not known"), (Source::Doh, Kind::Unreachable, "no answer")]
         );
+        // A line of the hosts file comes before the system and DNS over
+        // HTTPS, which are not asked, and ends the order.
+        let hosts = Known { hosts: ips(&["192.0.2.5"]), fresh: ips(&["192.0.2.7"]), asks: true, ..Known::default() };
+        let (found, asked) = run(&hosts, None, Ok(at(&["198.51.100.1"])), Ok(ips(&["203.0.113.1"]))).await;
+        let found = found.unwrap();
+        assert_eq!((found.source, found.addrs, found.more, asked.len()), (Source::Hosts, at(&["192.0.2.5"]), false, 0));
+        assert_eq!(next(Some(Source::Hosts), &hosts), None);
         let unsafe_name = Known::default();
         let (found, asked) = run(&unsafe_name, None, Err("bad name".into()), Ok(ips(&["203.0.113.1"]))).await;
         assert_eq!((found.unwrap_err().to_string(), asked), ("system resolver: bad name".to_string(), vec!["system"]));

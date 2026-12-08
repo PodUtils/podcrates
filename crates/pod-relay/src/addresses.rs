@@ -159,9 +159,9 @@ pub fn failed(ctx: &Context, host: &str) {
 }
 
 /// Whether `peer`, which carried a session to `host`, is worth a run whose
-/// resolver fails: through a proxy it is the proxy's, a pin or an address in
-/// place of the name is the user's own, and a relay on this host needs no
-/// DNS.
+/// resolver fails: through a proxy it is the proxy's, a pin, a line of the
+/// hosts file or an address in place of the name is the user's own, and a
+/// relay on this host needs no DNS.
 pub fn worth_keeping(ctx: &Context, host: &str, peer: SocketAddr) -> bool {
     let bare = host.trim_start_matches('[').trim_end_matches(']');
     // With no resolver of the caller's, no pin holds a name and no source of
@@ -172,7 +172,7 @@ pub fn worth_keeping(ctx: &Context, host: &str, peer: SocketAddr) -> bool {
         && elsewhere(peer.ip())
         && !pinned
         && ctx.direct_to(host)
-        && !matches!(dialed, Some(Source::Pin | Source::Literal))
+        && !matches!(dialed, Some(Source::Pin | Source::Literal | Source::Hosts))
 }
 
 /// Whether `ip` is another host's: not the loopback, not unspecified, not a
@@ -262,6 +262,19 @@ mod tests {
         }
         for there in ["104.21.39.2", "10.1.2.3", "2606:4700:3037::6815:2702"] {
             assert!(elsewhere(ip(there)), "{there}");
+        }
+    }
+
+    /// An address that a pin or the hosts file gave is the user's: the
+    /// record does not keep it. One of the system resolver is kept.
+    #[test]
+    fn an_address_of_the_user_s_own_sources_is_not_kept() {
+        let resolver = std::sync::Arc::new(pod_dns::Resolver::new(pod_dns::Settings::default()));
+        let ctx = crate::testing::context().with_resolver(resolver.clone());
+        let peer = SocketAddr::new(ip("104.21.39.2"), 443);
+        for (source, kept) in [(Source::System, true), (Source::Pin, false), (Source::Hosts, false)] {
+            resolver.memory().note_dialed("relay.example", peer, source);
+            assert_eq!(worth_keeping(&ctx, "relay.example", peer), kept, "{source:?}");
         }
     }
 }

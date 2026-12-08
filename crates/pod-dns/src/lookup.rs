@@ -3,9 +3,13 @@
 //! ends the lookup ([`Nxdomain::End`]), or passes over the other addresses
 //! of its operator ([`Nxdomain::NextOperator`]).
 
+use std::collections::VecDeque;
 use std::future::Future;
 use std::net::IpAddr;
+use std::pin::Pin;
+use std::task::Poll;
 
+use pod_proxy::{Cut, Missed};
 use tokio::time::Instant;
 
 use crate::NXDOMAIN;
@@ -14,9 +18,16 @@ use crate::doh::{Doh, Form};
 use crate::line::Phrase;
 use crate::settings::Nxdomain;
 
+/// The resolvers in flight at one time: the first two operators race, and
+/// the next host starts when one of them fails. A resolver that a hostile
+/// network drops then costs no other resolver its turn.
+pub(crate) const RACE: usize = 2;
+
 /// The lookup over the hosts of `order` (each the index of its resolver in
-/// `resolvers`, and its address or its name), with `ask` asking one of them.
-/// The failure keeps its parts for the line of the dialer ([`fold`]).
+/// `resolvers`, and its address or its name), with `ask` asking one of them,
+/// [`RACE`] at a time, each of another operator. The first
+/// answer with addresses wins; `deadline` bounds the whole lookup. The
+/// failure keeps its parts for the line of the dialer ([`fold`]).
 pub(crate) async fn over<F, Fut>(
     resolvers: &[Doh],
     order: Vec<(usize, String)>,
@@ -29,33 +40,45 @@ where
     F: Fn(usize, String) -> Fut,
     Fut: Future<Output = Result<(Vec<IpAddr>, Form), Fault>>,
 {
+    let operator = |i: usize| resolvers[i].operator.as_str();
+    let mut queue: VecDeque<(usize, String)> = order.into();
+    let mut flight: Vec<(usize, String, Pin<Box<Fut>>)> = Vec::new();
     let mut reasons = Vec::new();
     // The kind of each failure, for the kind of the source.
     let mut kinds = Vec::new();
     // The operators that said that the name does not exist.
     let mut said: Vec<&str> = Vec::new();
-    for (i, at) in order {
-        let operator = resolvers[i].operator.as_str();
-        if said.contains(&operator) {
-            continue;
+    loop {
+        queue.retain(|(i, _)| !said.contains(&operator(*i)));
+        // The hosts of one operator take their turns: a race of two of them
+        // is a race of one way.
+        while flight.len() < RACE && Instant::now() < deadline {
+            let other = queue.iter().position(|(i, _)| flight.iter().all(|f| operator(f.0) != operator(*i)));
+            let Some((i, at)) = other.and_then(|k| queue.remove(k)) else { break };
+            let asked = Box::pin(ask(i, at.clone()));
+            flight.push((i, at, asked));
         }
-        if Instant::now() >= deadline {
-            reasons.push((String::new(), "out of time".to_string()));
-            kinds.push(Kind::Timeout);
+        if flight.is_empty() {
+            if !queue.is_empty() {
+                reasons.push((String::new(), "out of time".to_string()));
+                kinds.push(Kind::Timeout);
+            }
             break;
         }
-        match ask(i, at.clone()).await {
-            Ok((ips, _)) => return Ok(ips),
-            Err(e) if e.missed.why.ends_with(NXDOMAIN) && rule == Nxdomain::End => {
-                return Err(Why::new(Kind::NoAddress, e.missed.why));
-            }
-            Err(e) if e.missed.why.ends_with(NXDOMAIN) => {
-                said.push(operator);
-                reasons.push((at, e.missed.why));
-            }
-            Err(e) => {
-                kinds.push(e.kind);
-                reasons.push((at, e.missed.why));
+        for (i, at, answer) in landed(&mut flight, deadline).await {
+            match answer {
+                Ok((ips, _)) => return Ok(ips),
+                Err(e) if e.missed.why.ends_with(NXDOMAIN) && rule == Nxdomain::End => {
+                    return Err(Why::new(Kind::NoAddress, e.missed.why));
+                }
+                Err(e) if e.missed.why.ends_with(NXDOMAIN) => {
+                    said.push(operator(i));
+                    reasons.push((at, e.missed.why));
+                }
+                Err(e) => {
+                    kinds.push(e.kind);
+                    reasons.push((at, e.missed.why));
+                }
             }
         }
     }
@@ -68,6 +91,41 @@ where
     }
     tracing::debug!(%host, failures = %each(&reasons), "each resolver of DNS over HTTPS failed");
     Err(Why { kind: Kind::over(&kinds), phrase: fold(&reasons) })
+}
+
+/// Each host of `flight` that has its answer, in the order asked, taken out
+/// of `flight`: at least one, or at `deadline` each host left, timed out.
+async fn landed<Fut>(
+    flight: &mut Vec<(usize, String, Pin<Box<Fut>>)>,
+    deadline: Instant,
+) -> Vec<(usize, String, Result<(Vec<IpAddr>, Form), Fault>)>
+where
+    Fut: Future<Output = Result<(Vec<IpAddr>, Form), Fault>>,
+{
+    let ready = std::future::poll_fn(|cx| {
+        let mut ready = Vec::new();
+        let mut k = 0;
+        while k < flight.len() {
+            match flight[k].2.as_mut().poll(cx) {
+                Poll::Ready(answer) => {
+                    let (i, at, _) = flight.remove(k);
+                    ready.push((i, at, answer));
+                }
+                Poll::Pending => k += 1,
+            }
+        }
+        if ready.is_empty() { Poll::Pending } else { Poll::Ready(ready) }
+    });
+    match tokio::time::timeout_at(deadline, ready).await {
+        Ok(ready) => ready,
+        Err(_) => flight
+            .drain(..)
+            .map(|(i, at, _)| {
+                let missed = Missed { why: format!("{at}: timed out"), cut: Some(Cut::TimedOut) };
+                (i, at, Err(Fault::new(Kind::Timeout, missed)))
+            })
+            .collect(),
+    }
 }
 
 /// The failures of the resolvers, each `(address, why)`, in groups of the
@@ -179,8 +237,6 @@ pub(crate) fn fold(reasons: &[(String, String)]) -> Phrase {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
-
-    use pod_proxy::Missed;
     use std::time::Duration;
 
     use super::*;
