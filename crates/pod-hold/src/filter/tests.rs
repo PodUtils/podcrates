@@ -30,6 +30,7 @@ fn run(filter: &[libc::sock_filter], data: &SeccompData) -> u32 {
     }
 }
 
+#[allow(clippy::unnecessary_cast, reason = "c_long is i32 on a 32-bit target")]
 fn call(nr: libc::c_long, args: [u64; 6]) -> SeccompData {
     SeccompData { nr: nr as i32, arch: AUDIT_ARCH_NATIVE, instruction_pointer: 0, args }
 }

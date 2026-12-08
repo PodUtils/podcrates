@@ -64,7 +64,15 @@ fn spawn_answers_each_stopped_call_of_the_child_before_its_execve() {
     let (report_read, report_write) = cloexec_pipe().unwrap();
     PROBE.store(probe.as_raw_fd(), Ordering::Relaxed);
     REPORT.store(report_write.as_raw_fd(), Ordering::Relaxed);
-    let program = Program::new(Path::new("/bin/true"), &["true"], &[] as &[&str]).unwrap();
+    let mut program = Program::new(Path::new("/bin/true"), &["true"], &[] as &[&str]).unwrap();
+    if native::check(Path::new("/bin/true")).is_err() {
+        // A build of another ABI (i686 on x86_64): `start` refuses the
+        // program of the host, and the test binary is the program.
+        let refused = start(program, &Calls::sockets()).unwrap_err();
+        assert_eq!(refused.class, Class::Unsupported, "{}", refused.chain());
+        let me = std::env::current_exe().unwrap();
+        program = Program::new(&me, &["me", "--list", "--exact", "no-such-test"], &[] as &[&str]).unwrap();
+    }
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         let _ = tx.send(launch(program, &Calls::sockets(), Some(emulator)));
