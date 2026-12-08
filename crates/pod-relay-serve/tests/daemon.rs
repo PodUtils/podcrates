@@ -226,6 +226,11 @@ async fn the_forward_road_mints_a_token_and_carries_a_target() {
     let token = doc["token"].as_str().expect("a token");
     let refused = running.get(NAMES[0], &format!("/connect/127.0.0.1/{port}")).await;
     assert!(refused.starts_with("HTTP/1.1 403 "), "{refused}");
+    // The resumable layer is the same road's: a GET with a token and no
+    // upgrade gets its `426`.
+    let layer = format!("GET /v1/layer/127.0.0.1/{port} HTTP/1.1\r\nHost: derp.test\r\nX-Relay-Token: {token}\r\n\r\n");
+    let asked = running.ask(NAMES[0], &layer).await;
+    assert!(asked.starts_with("HTTP/1.1 426 "), "{asked}");
     let upgrade = format!(
         "GET /connect/127.0.0.1/{port} HTTP/1.1\r\nHost: derp.test\r\nX-Relay-Token: {token}\r\n\
          Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\

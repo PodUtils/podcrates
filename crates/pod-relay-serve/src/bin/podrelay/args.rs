@@ -74,6 +74,9 @@ pub struct Flags {
     /// Mint no token at /v1/mint: the owner gives the tokens.
     #[arg(long)]
     pub no_mint: bool,
+    /// Serve TLS alone on the HTTPS port: no cleartext road beside it.
+    #[arg(long)]
+    pub no_cleartext: bool,
     /// Dial private, loopback and link-local targets too.
     #[arg(long)]
     pub allow_private: bool,
@@ -194,6 +197,7 @@ impl Flags {
             (self.iroh_open, "--iroh-open"),
             (self.derp_open, "--derp-open"),
             (self.no_mint, "--no-mint"),
+            (self.no_cleartext, "--no-cleartext"),
             (self.allow_private, "--allow-private"),
         ];
         for (on, name) in switches {

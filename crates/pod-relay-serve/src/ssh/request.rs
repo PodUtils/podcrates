@@ -92,7 +92,7 @@ pub async fn serve<S>(
 /// once the address of `from` filled its minute; a token missing or wrong
 /// counts a strike against that address. A good token that a later check
 /// refuses (its policy, its road) is none.
-fn strike(ssh: &Ssh, head: &Request, path: &str, from: Option<IpAddr>) -> Result<(), Braked> {
+pub(super) fn strike(ssh: &Ssh, head: &Request, path: &str, from: Option<IpAddr>) -> Result<(), Braked> {
     if !brake::needs_token(&head.method, path) {
         return Ok(());
     }
@@ -106,8 +106,14 @@ fn strike(ssh: &Ssh, head: &Request, path: &str, from: Option<IpAddr>) -> Result
 
 /// The brake's `429`, with the seconds to wait in `Retry-After`. The body
 /// is read first, as for each answer.
-async fn slow_down<S>(stream: &mut S, head: &Request, pending: Vec<u8>, path: &str, braked: Braked, ssh: &Ssh)
-where
+pub(super) async fn slow_down<S>(
+    stream: &mut S,
+    head: &Request,
+    pending: Vec<u8>,
+    path: &str,
+    braked: Braked,
+    ssh: &Ssh,
+) where
     S: AsyncRead + AsyncWrite + Unpin,
 {
     let _ = body(stream, head, pending, BODY_MOST, path).await;

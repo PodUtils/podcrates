@@ -150,6 +150,7 @@ fn roads(
         ssh.iroh = iroh_secrets;
         ssh.mint = if flags.no_mint { Mint::Nobody } else { Mint::Anyone };
         ssh.policy.private = flags.allow_private;
+        ssh.cleartext = !flags.no_cleartext;
         for word in &flags.routes {
             ssh.policy.ranges.push(Range::strict(word).map_err(|why| config(format!("--route {word}: {why}")))?);
         }

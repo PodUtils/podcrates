@@ -1,6 +1,9 @@
 //! One connection of the TLS listener: the handshake, the head of one
-//! request, and its road.
+//! request, and its road; or, where the ssh road serves it, the cleartext
+//! road, when the first byte of the connection begins no TLS handshake. The
+//! byte is peeked, so TLS reads its ClientHello whole.
 
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use pod_core::Event;
@@ -21,6 +24,14 @@ const UNKNOWN: &str = "no road of this middleware has this path";
 
 pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
     let from = tcp.peer_addr().ok().map(|at| at.ip().to_canonical());
+    if let Some(ssh) = daemon.roads.ssh.clone().filter(|ssh| ssh.cleartext) {
+        match ssh::cleartext::first_byte(&tcp, HANDSHAKE).await {
+            Some(first) if ssh::cleartext::is_tls(first) => {}
+            Some(_) => return cleartext(daemon, ssh, Held::new(tcp, ticket), from).await,
+            // Nothing came, or the client went: no TLS to wait for either.
+            None => return,
+        }
+    }
     let Ok(Ok(tls)) = tokio::time::timeout(HANDSHAKE, daemon.acceptor.accept(tcp)).await else { return };
     let sni = tls.get_ref().1.server_name().map(str::to_string);
     let mut stream = Held::new(tls, ticket);
@@ -60,6 +71,24 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
         Road::NotYet(words) => answer(stream, &refusal(501, words, &[])).await,
         Road::Unknown => answer(stream, &refusal(404, UNKNOWN, &[])).await,
     }
+}
+
+/// One request of the cleartext road: `/health` as over TLS, a new
+/// session over the memory ceiling refused, each other request the ssh
+/// road's ([`ssh::cleartext`]).
+async fn cleartext(daemon: Arc<Daemon>, ssh: Arc<ssh::Ssh>, mut stream: Held<TcpStream>, from: Option<IpAddr>) {
+    let Ok(Ok((mut head, pending))) = tokio::time::timeout(HEAD, read_request(&mut stream, Vec::new())).await else {
+        return;
+    };
+    ssh::request::origin_form(&mut head);
+    if head.method == "GET" && route::road(&head.target) == Road::Health {
+        ssh.event("cleartext GET /health");
+        return answer(stream, &health::answer(&daemon.health())).await;
+    }
+    if pod_ws::server::asks_upgrade(&head) && daemon.budget.over_ceiling() {
+        return over(&daemon, stream, &head).await;
+    }
+    ssh::cleartext::serve(stream, head, pending, ssh, from).await;
 }
 
 /// Write `bytes`, then end the connection.

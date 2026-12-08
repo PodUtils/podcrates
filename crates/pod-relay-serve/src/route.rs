@@ -17,8 +17,8 @@ pub enum Road {
     /// `/ping`.
     IrohPing,
     /// A road of the ssh contract that this daemon serves: `/connect/`,
-    /// the path form of a token, `/v1/mint`, the reverse road and the
-    /// mailbox.
+    /// the path form of a token, `/v1/mint`, the resumable layer, the
+    /// reverse road and the mailbox.
     Ssh,
     /// A path of the ssh contract, or a document of a relay, that this
     /// daemon does not serve yet.
@@ -42,7 +42,7 @@ pub fn road(target: &str) -> Road {
         _ if pod_derp::server::serves(path) => Road::Derp,
         ssh::path::MINT => Road::Ssh,
         _ if path.starts_with(CONNECT) || path.starts_with(TOKEN_FORM) => Road::Ssh,
-        _ if routes::reverse_serves(path) || routes::mailbox_serves(path) => Road::Ssh,
+        _ if routes::layer_serves(path) || routes::reverse_serves(path) || routes::mailbox_serves(path) => Road::Ssh,
         ssh::path::LLMS | ssh::path::LLMS_FULL | ssh::path::RELAYS | ts::path::DERP_MAP => Road::NotYet(DOCS_NOT_YET),
         ssh::path::TRACE => Road::NotYet(SSH_NOT_YET),
         _ => Road::Unknown,
@@ -94,6 +94,7 @@ mod tests {
             "/v1/resume/a",
             "/v1/pair",
             "/v1/mailbox",
+            "/v1/layer/example.com/22",
         ] {
             assert_eq!(road(target), Road::Ssh, "{target}");
         }

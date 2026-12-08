@@ -58,6 +58,12 @@ outlives its link, and the target stays open while the client connects again.
 \-\-resume\-deadline sets how long a session with no link is kept, and
 \-\-resume\-budget sets the replay buffers of all sessions.
 .PP
+The cleartext road is on the HTTPS port beside TLS, for a client whose proxy
+cuts TLS: a connection whose first byte begins no TLS handshake. It has
+/health, POST /v1/mint?once=1, which mints a token of one session, and
+/connect/HOST/PORT with such a token, which the upgrade spends. Each other
+request gets 403 there. \-\-no\-cleartext turns it off.
+.PP
 The forward road dials its targets through the proxy of HTTPS_PROXY or
 ALL_PROXY, where one is set. The loopback and the targets of NO_PROXY go
 directly. A refusal of the proxy is a 502 with the status of the proxy.
@@ -138,6 +144,9 @@ and its mint. Variable: PODRELAY_FORWARD_SECRET_FILE.
 .TP
 \fB\-\-no\-mint\fR
 Mint no token at /v1/mint: the owner gives the tokens.
+.TP
+\fB\-\-no\-cleartext\fR
+Serve TLS alone on the HTTPS port: no cleartext road beside it.
 .TP
 \fB\-\-allow\-private\fR
 Dial private, loopback and link\-local targets too.
@@ -267,6 +276,9 @@ and its mint. Variable: PODRELAY_FORWARD_SECRET_FILE.
 .TP
 \fB\-\-no\-mint\fR
 Mint no token at /v1/mint: the owner gives the tokens.
+.TP
+\fB\-\-no\-cleartext\fR
+Serve TLS alone on the HTTPS port: no cleartext road beside it.
 .TP
 \fB\-\-allow\-private\fR
 Dial private, loopback and link\-local targets too.

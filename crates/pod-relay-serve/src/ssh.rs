@@ -19,10 +19,14 @@
 //!   and the operators' sockets, the status, the stop, the renewal, the
 //!   rotation, the halt and the spares.
 //! * [`mailbox`]: `/v1/mailbox`, the meeting point of the pairing by a code.
+//! * [`cleartext`]: the cleartext road at the TLS listener, by the first
+//!   byte of a connection: the mint of a token of one session, and
+//!   `/connect/` with it.
 //!
-//! The other roads of the contract (the HTTP road, the cleartext road, the
-//! leg, the documents) answer `501` until they are in this crate.
+//! The other roads of the contract (the HTTP road, HTTP/2, the leg, the
+//! documents) answer `501` until they are in this crate.
 
+pub mod cleartext;
 pub mod dial;
 pub mod egress;
 pub mod forward;
@@ -112,6 +116,9 @@ pub struct Ssh {
     /// The tokens of one session and the challenges of this run.
     pub once: Once,
     pub mint: Mint,
+    /// Whether the TLS listener serves the cleartext road beside TLS, by
+    /// the first byte of a connection.
+    pub cleartext: bool,
     pub policy: Policy,
     /// What the host's way out to IPv6 is known to be.
     pub ipv6: Ipv6Out,
@@ -145,6 +152,7 @@ impl Ssh {
             iroh: Vec::new(),
             once: Once::new(secret),
             mint: Mint::Anyone,
+            cleartext: true,
             policy: Policy::default(),
             ipv6: Ipv6Out::default(),
             egress: Egress::Direct,
