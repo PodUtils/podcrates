@@ -23,10 +23,12 @@ pub mod child;
 pub mod exec;
 pub mod identity;
 pub mod interp;
+pub mod kvm;
 pub mod machine;
 pub mod mounts;
 pub mod net;
 pub mod probes;
+pub mod pvm;
 #[cfg(feature = "report")]
 pub mod report;
 pub mod select;

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1417 entries: 248 open, 35 partial, 8 blocked, 1126 done.**
+**1417 entries: 247 open, 35 partial, 8 blocked, 1127 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 22 | 12 | 0 | 309 | 343 |
+| P1 | 21 | 12 | 0 | 310 | 343 |
 | P2 | 111 | 11 | 5 | 597 | 724 |
 | P3 | 115 | 12 | 3 | 218 | 348 |
-| **All** | 248 | 35 | 8 | 1126 | 1417 |
+| **All** | 247 | 35 | 8 | 1127 | 1417 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1411,7 +1411,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3004](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
 | [T-3005](podvm.md) | P3 | S | M6 | feature | open | `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308) |
 | [T-3006](podvm.md) | P2 | M | M6 | feature | open | `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308) |
-| [T-3007](podvm.md) | P1 | M | M6 | feature | open | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |
+| [T-3007](podvm.md) | P1 | M | M6 | feature | done | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |
 | [T-3008](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |
 | [T-3009](fleet.md) | P3 | M | M8 | feature | open | `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309) |
 | [T-3010](foundation.md) | P2 | S | M5 | feature | open | `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309) |

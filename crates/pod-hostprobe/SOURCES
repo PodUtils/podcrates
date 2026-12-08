@@ -17,6 +17,12 @@ skip crates/podvm-probe/src/json.rs
 skip crates/podvm-probe/src/report.rs
 skip crates/podvm-probe/src/report
 skip crates/podvm-probe/src/nongoals.rs
+# kvm.rs, pvm_host.rs, leaf.rs and leaf/ came later: the third block of
+# podvm names them.
+skip crates/podvm-probe/src/kvm.rs
+skip crates/podvm-probe/src/pvm_host.rs
+skip crates/podvm-probe/src/leaf.rs
+skip crates/podvm-probe/src/leaf
 file 2aa9bc7d7c2e3628b1dabf00dca08ec5056a124a crates/podvm-image/src/exec_probe.rs -> crates/pod-hostprobe/src/exec.rs
 file 4c35b9a04e8caa5f55c23f26a05af69c6c781415 crates/podvm-image/src/space.rs -> crates/pod-hostprobe/src/space.rs
 file cb02b4b99908d29c6cb1e95b655bd2053bdca4b3 crates/podvm-image/tests/space_precheck.rs -> crates/pod-hostprobe/tests/space_precheck.rs
@@ -58,3 +64,14 @@ file 8a4dca69bc006f91945bb828aa7ea4e2fcc50e23 crates/podvm-supervise/src/report.
 # usage/mounts.rs and its tests are written from the ask of
 # PodUtils/podvm#659, not copied. podvm uses usage::Mounts since a39f4c4f;
 # its own crates/podvm/src/incus/usage/mounts.rs is gone.
+
+# The backend of /dev/kvm, the route of the PVM tier and the cgroup leaf of
+# a run (T-3007, GitHub #309). pvm_host.rs takes the names of the two
+# variables from the caller (pvm::Names), and route() that reads them stays
+# in podvm. Of leaf/tests.rs the test of the key `cgroup` of podvm's report
+# stays in podvm.
+repo PodUtils/podvm 068db24218de04e659650342612dfe9ec384afc2
+file 1d6e80f5ffd79bac249450f0c0e8a4d00710690b crates/podvm-probe/src/kvm.rs -> crates/pod-hostprobe/src/kvm.rs
+file 19213bec7fcc98a30f19039913b4504cca08f2a3 crates/podvm-probe/src/pvm_host.rs -> crates/pod-hostprobe/src/pvm.rs
+file d1af1b852db0f380941ed06babf79fada04964c2 crates/podvm-probe/src/leaf.rs -> crates/pod-hostprobe/src/cgroup/leaf.rs
+file 32f3a66a60185594911d5f3092a97255013dd1a5 crates/podvm-probe/src/leaf/tests.rs -> crates/pod-hostprobe/src/cgroup/leaf/tests.rs
