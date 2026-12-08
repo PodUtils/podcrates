@@ -15710,7 +15710,7 @@ the plants and this record.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** blocked
+**Status:** open
 
 ## Problem
 
@@ -15760,21 +15760,38 @@ build flags and the needs of scratch files or of the file system.
 cargo test -p pod-services --all-features
 ```
 
-## Blocker
+## Correction
 
-PodUtils/static-pkgs must build and publish a static erofs-utils
-(`mkfs.erofs`, `fsck.erofs`, `dump.erofs`) for x86_64 and aarch64 Linux;
-podcrates asks it by a COORD issue to static-pkgs (the lead posts it).
-The release of static-pkgs with its `SHA256SUMS` unblocks steps 2 to 4.
-On 2026-12-02 no static `mkfs.erofs` of a trusted publisher was found:
-the releases of PodUtils/static-pkgs hold none (12 releases: tmux, socat,
-ripgrep, qemu, node, jq, git, fd, busybox, bubblewrap, age), and its tree
-has no recipe of erofs-utils; erofs/erofs-utils on GitHub publishes tags
-with no release asset (the newest tag `v1.9.4`), and kernel.org gives
-source snapshots alone; the indexes `bincache` and `pkgcache` of pkgforge
-hold no erofs-utils. The packages of Debian, Ubuntu and Alpine link
-dynamically. The fetch side exists: `pod_release::tool` (T-977) takes a
-`tar.gz` of static-pkgs with `Pack::TarGz` and each member by its SHA-256.
+PodUtils/static-pkgs#30 (COORD-009, author COLLABORATOR) says that the
+static-pkgs part of GitHub #288 is done. Read on 2026-12-08: the release
+`erofs-utils-1.9.4.2` of PodUtils/static-pkgs (erofs-utils 1.9.4, musl,
+static, with lz4, zstd, lzma and deflate, no selinux) holds `mkfs.erofs`,
+`fsck.erofs` and `dump.erofs` as bare assets `NAME-ARCH-Linux-full` and in
+the archives `erofs-utils-1.9.4.2-linux-amd64.tar.gz` and `-arm64.tar.gz`,
+with `SHA256SUMS`, `SHA256SUMS.sigstore.json` and `release-index.json`.
+The older releases `erofs-utils-1.9.4` and `erofs-utils-1.9.4.1` have no
+`release-index.json`: pin `.2` only. The `x86_64` `mkfs.erofs` was
+downloaded, its SHA-256 matched `SHA256SUMS`, `file` says static-pie,
+`--tar=X` is in its help, and `mkfs.erofs --tar=f IMAGE < TAR` built an
+image from a tar stream on stdin with no privileges. The premise "not
+read: whether erofs-utils publishes static release assets" and the
+earlier blocker no longer hold. The SHA-256 values of
+`erofs-utils-1.9.4.2` (from `SHA256SUMS`):
+
+| Asset | SHA-256 |
+| --- | --- |
+| `mkfs.erofs-x86_64-Linux-full` | `42a0ac1c6293809e027451765ae62689a2a80eaffba45a7777e1e83b19398610` |
+| `mkfs.erofs-aarch64-Linux-full` | `f87733a352e2a1fab0734ce26efc4cd40521fd4de7946357fe213e5b92ca79e2` |
+| `fsck.erofs-x86_64-Linux-full` | `e8a8bcb22728a64fe47d08867ff112d1e9242d3a2d261634366ea20046548ba2` |
+| `fsck.erofs-aarch64-Linux-full` | `3edfac7feb782af932f1d88bb3ed1675bfd0ed8e2079fb6b56dd6e393e9f0661` |
+| `dump.erofs-x86_64-Linux-full` | `1bd48c9e2da324f70d8b4313d9bdb0990b988d7314b9876f9d155c56d69e9606` |
+| `dump.erofs-aarch64-Linux-full` | `60ee5f298ebc00735829e4010a7e01dacee5a7d8c076f7cc0f03f5831e28a1e4` |
+| `erofs-utils-1.9.4.2-linux-amd64.tar.gz` | `e0f1a79cf0adc59d3c6bb6493927d37695971bba665a50b8fe4e884f4fea1e52` |
+| `erofs-utils-1.9.4.2-linux-arm64.tar.gz` | `3e94b7d71556668f7ea41e6f35f7482dd4ba031d49ba8740dbe35f3641799ea2` |
+
+Steps 2 to 4 of the Approach are open: the service file takes the tag
+`erofs-utils-1.9.4.2`. The test on the fixture of experiment 478 and the
+refusal of a record that the format cannot keep are not run yet.
 
 # T-1424: `pod-hostprobe`: `Settings::emulator`, the path of the emulator that the machine legs run (PodUtils/podvm#675)
 

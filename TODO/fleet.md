@@ -11954,11 +11954,31 @@ takes the tag from `@refs/tags/` of the identity and compares it with
 1. In `Index::signed_as`: an identity at `@refs/tags/TAG` keeps its rule
    (the tag is `Index::version`). An identity at `@refs/heads/BRANCH`
    needs `Identity::commit` and `Index::commit`, and the commit of the
-   index must start with the commit of the identity. Each other ref is
-   refused with one line.
+   index must start with the commit of the identity, and `Index::version`
+   (`podos-YYYYMMDD-SHORT`) must end with a prefix of that commit. Each
+   other ref is refused with one line.
 2. Tests: the index of the fixture `podos-20261203-ac8389b` with its
-   commit passes; another commit, no commit and a tag identity with
-   another version each fail.
+   commit passes; another commit, no commit, a version with another
+   `SHORT` and a tag identity with another version each fail.
+
+## Decision
+
+PodUtils/podos#26 (COORD-012, author COLLABORATOR; read 2026-12-08)
+answers the ask: podos keeps the signer
+the workflow `release.yml` at `refs/heads/main`, and does not move to
+`@refs/tags/TAG`. The release workflow of podos signs only from a run of
+`refs/heads/main` whose commit is the commit of the tag, and the
+certificate names that commit (Fulcio OID `1.3.6.1.4.1.57264.1.13`). The
+release notes give `pod-release verify --repo PodUtils/podos --branch
+main --commit SHA DIR`. The tag of podos is `podos-YYYYMMDD-SHORT`, and
+`SHORT` is the start of the commit. So the check of the index in step 1
+also needs: for a branch identity, the part of `Index::version` after the
+last `-` is a prefix of the commit of the certificate. The verifier
+`verify_release` takes this form already
+(`Identity::github_branch(...).at_commit(...)`, `verify/tests/podos.rs`).
+podos publishes no `release-index.json` (podos T-044) until a tagged
+release of `pod-release` accepts it: the tag of this entry is what podos
+waits for.
 
 ## Prove
 
@@ -12013,6 +12033,16 @@ refuse a set digest that was changed.
 4. Fixtures from a real release of podos, and a changed byte for each
    refusal.
 
+## Decision
+
+PodUtils/podos#26 asks for the tag of `pod-release` that fixes the schema
+of the image manifests and the per-arch sets; podos then emits them
+(podos T-044). PodUtils/podos#22 has published no set manifest. Call C1691:
+this entry does not wait for podos. It writes the schema from the asset
+list of the real release (Premise) and podos conforms to it. Steps 1 and 2
+of the Approach read: define the set and the image kinds in
+`pod-release`, and give podos the tag.
+
 ## Prove
 
 ```sh
@@ -12022,8 +12052,8 @@ cargo test -p pod-release --all-features index
 
 ## Start condition
 
-PodUtils/podos#22 publishes a release with the set manifest and the image
-manifests.
+T-3000 is done, so that one tag of `pod-release` holds the signer and the
+schema. No wait for PodUtils/podos#22.
 
 # T-3002: `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308)
 
@@ -12063,6 +12093,14 @@ commit.
 3. Tests with a stand-in server: a good pointer, a pointer to an unsigned
    tag, a set digest that does not agree, and a pointer that is too large.
 
+## Decision
+
+PodUtils/podos#26 (read 2026-12-08): the `latest` pointer is podos T-046
+and waits for the tag of `pod-release` of T-3000 and T-3001 (items 1 and
+2 of that issue). The form and the URL of the pointer are not yet fixed
+by podos: this entry fixes the form of the resolver, and podos emits the
+pointer that it reads.
+
 ## Prove
 
 ```sh
@@ -12071,7 +12109,8 @@ cargo test -p pod-release --all-features latest
 
 ## Start condition
 
-T-3000 and T-3001 are done, and PodUtils/podos#22 publishes the pointer.
+T-3000 and T-3001 are done, and podos has emitted a pointer (podos T-046)
+for a test fixture.
 
 # T-3009: `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309)
 

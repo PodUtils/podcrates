@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1376 entries: 211 open, 35 partial, 9 blocked, 1121 done.**
+**1378 entries: 213 open, 35 partial, 8 blocked, 1122 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
 | P1 | 10 | 12 | 0 | 308 | 330 |
-| P2 | 99 | 11 | 6 | 596 | 712 |
-| P3 | 102 | 12 | 3 | 215 | 332 |
-| **All** | 211 | 35 | 9 | 1121 | 1376 |
+| P2 | 100 | 11 | 5 | 596 | 712 |
+| P3 | 103 | 12 | 3 | 216 | 334 |
+| **All** | 213 | 35 | 8 | 1122 | 1378 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1064,7 +1064,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1388](upkeep.md) | P3 | S | M5 | chore | open | The debug info of the dev and test profiles, measured for the size of the target |
 | [T-1389](podvm.md) | P1 | M | M6 | feature | done | `pod-enter`: a required tmpfs with a byte limit at a guest path of the namespace rung (PodUtils/podvm#667) |
 | [T-1390](transport.md) | P2 | M | M1 | feature | done | `pod-term`: the transfer codec keeps each frame within the rows of the pane, with a floor of the chunk under 1 KiB and a resend at the floor (PodUtils/podssh#358) |
-| [T-1391](podvm.md) | P2 | M | M6 | feature | blocked | A pinned static `mkfs.erofs` for a rootless disk image from a streamed OCI tar (PodUtils/podvm#668) |
+| [T-1391](podvm.md) | P2 | M | M6 | feature | open | A pinned static `mkfs.erofs` for a rootless disk image from a streamed OCI tar (PodUtils/podvm#668) |
 | [T-1392](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: the line of a name that does not resolve is cut inside the text of a cause, and it names the cause of one group of resolvers only (PodUtils/podnet#753) |
 | [T-1393](transport.md) | P2 | M | M1 | defect | done | `pod-proxy`: a proxy at a command that does not exist floods the stderr of the process, gives a wrong cause and is started again for each dial (PodUtils/podnet#754) |
 | [T-1394](adapters.md) | P2 | S | M3 | defect | done | `pod-cloudflare`: the DNS over HTTPS of the edge discovery waits about 35 s behind a proxy with no line, and with no cause at `-v` (PodUtils/podnet#755) |
@@ -1423,3 +1423,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3017](relay.md) | P2 | M | M2 | feature | open | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
 | [T-3018](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5) |
 | [T-3019](upkeep.md) | P2 | M | M5 | chore | partial | Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311) |
+| [T-3150](upkeep.md) | P3 | S | M5 | chore | done | `deny.yml`: cargo-deny 0.22.2 from the static-pkgs release (PodUtils/static-pkgs#32) |
+| [T-3151](upkeep.md) | P3 | M | M5 | chore | open | Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32) |

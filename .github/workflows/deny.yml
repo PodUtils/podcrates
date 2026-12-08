@@ -17,8 +17,8 @@ permissions:
   contents: read
 
 env:
-  DENY_VERSION: "0.20.2"
-  DENY_SHA256: "9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f"
+  DENY_VERSION: "0.22.2"
+  DENY_SHA256: "da62dad53fba572b3757248afee158e1d9e235f87d4e4956bf6d197ee9d6abc2"
 
 jobs:
   deny:
@@ -28,15 +28,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: cargo-deny, from its release, checked by its SHA-256
+      - name: cargo-deny, the static build of static-pkgs, checked by its SHA-256
         run: |
           set -eu
-          name="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl"
-          sh scripts/retry.sh curl -qfsSL -o "$RUNNER_TEMP/deny.tgz" \
-            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY_VERSION/$name.tar.gz"
-          echo "$DENY_SHA256  $RUNNER_TEMP/deny.tgz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/deny.tgz" -C "$RUNNER_TEMP"
-          install -m 0755 "$RUNNER_TEMP/$name/cargo-deny" "$HOME/.cargo/bin/cargo-deny"
+          name="cargo-deny-x86_64-Linux-full"
+          sh scripts/ci/fetch-tool.sh \
+            "https://github.com/PodUtils/static-pkgs/releases/download/cargo-deny-$DENY_VERSION/$name" \
+            "$DENY_SHA256" "$name" "$RUNNER_TEMP/deny"
+          install -m 0755 "$RUNNER_TEMP/deny/$name" "$HOME/.cargo/bin/cargo-deny"
           cargo deny --version
       - name: Advisories, licenses, bans and sources
         run: cargo deny --locked check advisories licenses bans sources
