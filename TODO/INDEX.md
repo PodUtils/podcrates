@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1417 entries: 248 open, 35 partial, 8 blocked, 1126 done.**
+**1419 entries: 248 open, 35 partial, 8 blocked, 1128 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 2 | 2 |
-| P1 | 22 | 12 | 0 | 309 | 343 |
-| P2 | 111 | 11 | 5 | 597 | 724 |
-| P3 | 115 | 12 | 3 | 218 | 348 |
-| **All** | 248 | 35 | 8 | 1126 | 1417 |
+| P1 | 21 | 12 | 0 | 310 | 343 |
+| P2 | 113 | 11 | 5 | 597 | 726 |
+| P3 | 114 | 12 | 3 | 219 | 348 |
+| **All** | 248 | 35 | 8 | 1128 | 1419 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -735,7 +735,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-853](adapters.md) | P3 | S | M3 | chore | done | `pod-cloudflare`: two `Protocol` types, one of them with no user in the crate |
 | [T-854](upkeep.md) | P2 | S | M1 | chore | done | `pod-services`: GitHub Actions has two more hosts (the watch of 2026-11-17) |
 | [T-855](upkeep.md) | P3 | S | M1 | chore | done | `pod-services`: the node `node-trojan-167-88-61-175` fails the TLS handshake |
-| [T-856](relay.md) | P3 | S | M4 | feature | open | The wire vectors of `tokens.json` through the relay role's tokens |
+| [T-856](relay.md) | P3 | S | M4 | feature | done | The wire vectors of `tokens.json` through the relay role's tokens |
 | [T-857](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a copy of a tree refuses the device nodes of the fixups, so a run of root on `rundir` or `tmpfs` never stages (PodUtils/podvm#467) |
 | [T-858](transport.md) | P1 | S | M1 | defect | done | `pod-tls`: `Trust::Default` does not read the CA file of the settings (PodUtils/podnet#608) |
 | [T-859](fleet.md) | P2 | S | M5 | defect | done | `pod-actions-workflow`: the error of an unknown need gives the place of the job, not of the need (PodUtils/podrunner#214) |
@@ -1447,7 +1447,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3070](services.md) | P2 | S | M5 | feature | open | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
 | [T-3071](podvm.md) | P2 | S | M6 | feature | open | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |
 | [T-3072](foundation.md) | P3 | S | M5 | docs | open | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |
-| [T-3100](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312) |
+| [T-3100](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312) |
 | [T-3101](roads.md) | P1 | S | M4 | feature | open | The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312) |
 | [T-3102](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |
 | [T-3103](roads.md) | P1 | M | M4 | feature | open | `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312) |
@@ -1464,3 +1464,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3114](roads.md) | P1 | S | M4 | chore | open | The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312) |
 | [T-3150](upkeep.md) | P3 | S | M5 | chore | done | `deny.yml`: cargo-deny 0.22.2 from the static-pkgs release (PodUtils/static-pkgs#32) |
 | [T-3151](upkeep.md) | P3 | M | M5 | chore | open | Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32) |
+| [T-3170](roads.md) | P2 | S | M4 | release | open | The names `pod-relay-core` and `pod-trial` on crates.io before the release |
+| [T-3171](roads.md) | P2 | S | M4 | feature | open | `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors |
