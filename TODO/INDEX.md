@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1479 entries: 235 open, 40 partial, 8 blocked, 1196 done.**
+**1489 entries: 245 open, 40 partial, 8 blocked, 1196 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 13 | 17 | 0 | 329 | 359 |
-| P2 | 115 | 11 | 5 | 633 | 764 |
-| P3 | 107 | 12 | 3 | 231 | 353 |
-| **All** | 235 | 40 | 8 | 1196 | 1479 |
+| P2 | 124 | 11 | 5 | 633 | 773 |
+| P3 | 108 | 12 | 3 | 231 | 354 |
+| **All** | 245 | 40 | 8 | 1196 | 1489 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1526,3 +1526,13 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3410](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check |
 | [T-3427](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it |
 | [T-3452](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1) |
+| [T-3453](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1) |
+| [T-3454](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2) |
+| [T-3455](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3) |
+| [T-3456](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a mapped range for a host-root caller, with the identity as the default (PodUtils/podcrates#318, asks 1, 3 and 4) |
+| [T-3457](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2) |
+| [T-3458](podvm.md) | P2 | M | M6 | feature | open | `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1) |
+| [T-3459](podvm.md) | P2 | M | M6 | feature | open | `pod-hold`: make only the net namespace and its wire inside a user namespace that the caller owns (PodUtils/podcrates#319, ask 2) |
+| [T-3460](podvm.md) | P3 | M | M6 | feature | open | `pod-hold`, `pod-hostprobe`: return the wire of a netns (`tun` or `veth`), document why, and add the row `netns wire` (PodUtils/podcrates#319, ask 3; PodUtils/podcrates#320, ask 3) |
+| [T-3461](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5) |
+| [T-3462](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4) |

@@ -21929,8 +21929,9 @@ the outcome (PodUtils/podvm#798, #800).
 4. Keep the line on the standard error as it is.
 5. Update the `Child` literals (`Child::of` and the tests) and the
    documents of `pod-enter`.
-6. Ask 2 of the issue (the fallback for `EACCES`) is not written yet:
-   podvm amends the issue. Make an entry when it comes.
+6. Ask 2 of the issue (the fallback for `EACCES`) is T-3453 (the errno
+   of the bind) and T-3454 (the plan option `proc`, which uses the
+   outcome of this entry; PodUtils/podcrates#317).
 7. Hand-off for podvm: set `isolation::Proc` from `Child::proc`.
 
 ## Prove
@@ -21942,3 +21943,506 @@ cargo test -p pod-enter --all-features --test userns proc_outcome
 A test for each form: a fresh procfs, a bind of the host's `/proc` in a
 user namespace, and a refused mount (an image whose `/proc` the mount
 cannot reach, or a plant of the errno).
+
+# T-3453: `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1)
+
+**Source:** PodUtils/podcrates#317, ask 1 (author MEMBER); PodUtils/podvm#798, #800, #457.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`ns_optional::mount_each` takes the fallback of a refused mount only for
+`user && e == sys::EPERM`. A host whose LSM denies a fresh procfs
+(AppArmor on Google Colab, a Container-Optimized OS VM) answers `EACCES`.
+The bind of `ns_proc_bind` never runs, and the line "mounting proc on
+/proc failed with errno 13" shows that the payload has no `/proc`. Two
+cases are open: a rung with its own user namespace (`user` is true), and a
+caller that is uid 0 of the initial namespace (`user` is false, so no
+fallback at all, although `ns_proc_bind` needs only `CAP_SYS_ADMIN` over
+the mount namespace of the rung).
+
+## Premise
+
+- Read: `ns_optional::mount_each`, `ns_proc_bind::bind`, `ns_pid.rs`
+  (with a PID namespace of the plan the bind is never the fallback).
+- The kernel and the LSM order is not measured: the issue asks whether
+  AppArmor's `EACCES` comes before the `EPERM` of a proc mount in a user
+  namespace with no new PID namespace. The test uses a stub that returns
+  each errno.
+- Entry T-3452 gives the outcome of the proc step to the parent; this
+  entry changes only when the bind runs and what the line says.
+
+## Approach
+
+1. Add a pure function `calls_for_bind(e, user, caller_root)` in
+   `ns_optional`: `EPERM` and `EACCES` call for the fallback where the
+   mount namespace is the rung's own, for a rung with a user namespace and
+   for a caller with `CAP_SYS_ADMIN`. Any other errno writes the line.
+2. The line of a bound `/proc` names the errno that led to the bind
+   (`EPERM` or `EACCES`), on the standard error of the payload.
+3. Keep the PID-namespace rule: no bind where `Plan::pid_namespace` is set.
+4. Tests of `calls_for_bind` on a table (EPERM, EACCES, ENOENT, each with
+   a user namespace and none); a test that a refused `proc` mount with
+   `EACCES` gives a bound `/proc` (a seccomp stub; where the host cannot
+   stub, a unit test of the choice). A plant that keeps `== EPERM`.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features ns_optional
+cargo test -p pod-enter --all-features --test userns proc_bind
+```
+
+The tests fail on the plant that tests `EPERM` only.
+
+# T-3454: `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2)
+
+**Source:** PodUtils/podcrates#317, ask 2 (author MEMBER); PodUtils/podvm#798, #714.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+No plan option lets the namespace rung choose a bound `/proc` instead of a
+PID namespace. With `Plan::pid_namespace` set, a refused fresh proc gives
+no `/proc` and no bind, because the host's `/proc/self` is wrong in a PID
+namespace. A host that denies a fresh procfs in each namespace (Google
+Colab: AppArmor, `EACCES`) cannot give the payload both a PID namespace
+and a `/proc`. Apptainer runs there because it binds `/proc` and makes no
+PID namespace.
+
+## Premise
+
+- Read: `Plan::pid_namespace` (`plan.rs`), `ns_pid.rs`, `ns_proc_bind.rs`,
+  `ns_user::spawn_own`, `launch.rs` (the readiness pipe: failures only).
+- Entry T-3452 adds `ProcOutcome` (`Fresh`, `Bound`, `None(errno)`) and the
+  outcome pipe to the parent. This entry takes the type from it and adds
+  the choice; do T-3452 first.
+- The entry opens the PID namespace in the `clone` of the child, before
+  the proc mount, so `Auto` must try the fresh mount in a child that the
+  entry can replace: the probe is a short-lived child (as `pod-hostprobe`
+  legs are), not the payload's own namespace.
+- A bound host `/proc` shows the processes of the host. The payload must
+  have mapped ids (not host uid 0), so that it cannot signal them.
+
+## Approach
+
+1. `Plan::proc: ProcMode` with `Fresh` (default, unchanged), `Bind` and
+   `Auto`. Write the doc of each value.
+2. `Auto`: a probe child tries `mount("proc")` in the user and PID
+   namespaces of the plan. On success the entry goes on as today
+   (`Fresh`). On `EPERM` or `EACCES`, where the ids of the payload are
+   mapped (`maps_ids` or a range, not host uid 0), the entry drops the PID
+   namespace, binds `/proc` with `nosuid,nodev,noexec` (`ns_proc_bind`) and
+   reports `Bound`. Where the payload is host uid 0 with no range, the PID
+   namespace stays, the outcome is `None` and the report gives the reason.
+3. `Bind`: no fresh try; the same rules for the ids.
+4. The outcome (`fresh | bound | none`) goes through the outcome pipe of
+   T-3452 (`Child::proc`).
+5. Tests: with a stub that refuses `mount("proc")` with `EACCES` (or an
+   AppArmor profile `deny mount fstype=proc,` where CI has one,
+   PodUtils/podvm#801): `bound`, `/proc/self/status` reads, `kill(1, 0)`
+   of the payload gives `EPERM` with a mapped range; `Auto` as host uid 0
+   with no range keeps the PID namespace and gives `none` with the reason;
+   an ordinary host gives `fresh`. Plants: `Auto` that binds for host uid
+   0; `Auto` that keeps the PID namespace and binds.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns proc_mode
+```
+
+# T-3455: `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3)
+
+**Source:** PodUtils/podcrates#317, ask 3 (author MEMBER); PodUtils/podvm#798.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The end of the init of a PID namespace ends each process in it. With the
+bound `/proc` of T-3454 there is no PID namespace, so a payload that
+forks and daemonises leaves processes behind when the caller kills the
+child. The caller has no way to end the whole payload.
+
+## Premise
+
+- Read: `launch.rs` (`setsid`, `Ctty::take`), `ns_pid.rs` (the init that
+  reaps and forwards signals), `crates/pod-supervise`, and the cgroup
+  leaf code of `pod-hostprobe` (`cgroup.rs`).
+- A payload can leave its session and process group (`setsid`,
+  `setpgid`), so a group kill is a best effort. A child cgroup kills the
+  whole payload (`cgroup.kill`, or a `SIGKILL` loop over `cgroup.procs`)
+  but needs a writable cgroup, which a Docker-style host may not give.
+- Not measured: whether the Colab cgroup tree is writable for the rung.
+
+## Approach
+
+1. With no PID namespace, the entry makes the payload the leader of its
+   own session (one `setsid`, already in `Ctty::take`) and reports the
+   process group in `Child`, so `pod-supervise` can signal the group.
+2. Where a cgroup leaf is writable (`pod-hostprobe` `cgroup`), move the
+   child there before the exec, and give `Child::cgroup` to the caller;
+   `kill` writes `cgroup.kill`, else kills each pid of `cgroup.procs`
+   until it is empty.
+3. Where neither works, the report says that a double-forked process can
+   stay.
+4. Tests: a payload that forks a grandchild in the same group, and one that
+   calls `setsid` in the grandchild; the kill ends the first with the
+   group, and the second with the cgroup where it is writable (skip with
+   a message where it is not). A plant that signals the child only.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns kill_all
+```
+
+# T-3456: `pod-enter`: a mapped range for a host-root caller, with the identity as the default (PodUtils/podcrates#318, asks 1, 3 and 4)
+
+**Source:** PodUtils/podcrates#318, asks 1, 3 and 4 (author MEMBER); PodUtils/podvm#799, #754, #794, #452.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A caller that is uid 0 of the initial user namespace gets no mapped user
+namespace. The entry makes its own user namespace only after `EPERM`,
+which a caller with `CAP_SYS_ADMIN` never gets. Where it makes one for a
+host root (a qemu plan), `ns_user::rung_maps` gives `Maps::identity()` when
+`euid == 0 && plan.userns_ids.is_none()`. `ns_lock` drops capabilities
+only. The payload of a root caller is host uid 0 without capabilities, and
+the podvm banner says the run has no user isolation. `ns_subid`
+(T-2277) gives a range to a caller that is not root only.
+
+## Premise
+
+- Read: `ns_user::rung_maps`, `ns_user::spawn_own`, `ns_subid::rung_maps`
+  and `write` (`newuidmap` and `newgidmap`), `ns_lock` and T-3394 (the
+  nested lock namespace inside a mapped one, PodUtils/podvm#794), and
+  `Plan::userns_ids` (`plan.rs`).
+- Root can write `uid_map` and `gid_map` directly with `setgroups` allowed;
+  `newuidmap` also works for root and the lines of `/etc/subuid` for
+  `root` bound the range.
+- The reader of the range for root is T-3457.
+- Not measured: a multi-id package install in the mapped namespace.
+
+## Approach
+
+1. `Plan::userns_range: Option<Range>` (the type of `pod_hostprobe::subid`).
+   `None` (default) keeps the identity for a host root.
+2. With `Some(range)` and a root caller, the entry makes the user
+   namespace on purpose, although it holds `CAP_SYS_ADMIN`. The parent
+   writes `0 START COUNT` (`newuidmap` and `newgidmap`, or directly as
+   root), with `setgroups` allowed.
+3. `ns_lock`'s nested namespace keeps working inside the mapped one
+   (T-3394).
+4. Tests: as root with `root:1000000:1000000000`, the child's
+   `/proc/self/uid_map` is `0 1000000 1000000000`; a file created on a
+   bind mount is owned by 1000000; `kill(host_pid, 0)` gives `EPERM`; a
+   multi-id `chown` works; with no range, the map is as before. Plants:
+   the range that is ignored for root; the map written with `setgroups`
+   denied.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns root_range
+```
+
+# T-3457: `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2)
+
+**Source:** PodUtils/podcrates#318, ask 2 and #320, ask 2 (author MEMBER); PodUtils/podvm#799, #784.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`subid::read` and `subid::find` (T-2277) parse `/etc/subuid` and
+`/etc/subgid` and are used by `pod-enter` for a caller that is not root.
+podvm refuses uid 0 before it asks. No row of the probe reports the
+usable range of the caller or of root, or whether `newuidmap` and
+`newgidmap` are present and setuid.
+
+## Premise
+
+- Read: `crates/pod-hostprobe/src/subid.rs` (`find`, `read`, `user_name`,
+  `tool`), `probes.rs` (the table of rows) and `report.rs`.
+- `find` takes a name or a uid, so uid 0 and the name `root` already
+  parse; the change is the callers and the rows. Verify with a test
+  before any code change.
+- A setuid check reads the mode and owner of the tool (`st_mode & 04000`,
+  uid 0), with no run.
+
+## Approach
+
+1. A test that `find` returns the line `root:START:COUNT` for uid 0.
+2. Rows `subid(caller)` and `subid(root)` with the range and the file, or
+   the reason (`no line`, `unreadable`, `bad line`), and `newuidmap` and
+   `newgidmap` (`present+setuid`, `present`, `missing`). The rows read
+   files only: cheap, with no child.
+3. Add the rows to the schema of the report and its test; keep the
+   documents of the probe in step.
+4. Tests on fixtures (a line for root, none, a bad line, a tool without
+   the setuid bit).
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features subid
+```
+
+# T-3458: `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1)
+
+**Source:** PodUtils/podcrates#319, ask 1 (author MEMBER); PodUtils/podvm#714, #799.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`pod_hold::netns::write_id_maps` writes `setgroups deny` and one-id maps
+(`uid uid 1`, `gid gid 1`). A payload that needs a range (the subordinate
+range of the caller, or the range of a host root) and calls `setgroups`
+fails in that namespace: Tailscale SSH sessions gave "operation not
+permitted" in a one-id namespace and worked in `unshare --map-auto
+--map-root-user`.
+
+## Premise
+
+- Read: `crates/pod-hold/src/netns.rs` (`enter`, `announce`, `answer`,
+  `write_id_maps`), `crates/pod-hostprobe/src/userns.rs` (`Maps`,
+  `of_range`, `of_lines`) and `pod-enter`'s `ns_subid::write`.
+- A task with no privilege can write a gid map with a range only through
+  `newgidmap`; `setgroups` may be `allow` only then.
+- `Maps` is in `pod-hostprobe`; check that `pod-hold` may depend on it
+  (the crate graph, `docs/design.md`), or move the shared writer.
+
+## Approach
+
+1. `netns::enter` and `answer` take a `MapsWriter`: a `Maps` or a callback
+   that writes the maps of the pid of the child. The default writer is the
+   one-id map with `setgroups deny`, as now.
+2. A writer for a `Maps` with lines: `newuidmap`/`newgidmap` (or a direct
+   write as root), `setgroups` allowed.
+3. Search first with `codegraph.py similar newuidmap setgroups` and reuse
+   the writer of `pod-enter` instead of a second copy.
+4. Tests: a netns with the map `0 UID 1; 1 START COUNT` and `setgroups`
+   allowed: `setgroups(0, NULL)` succeeds, and the wire carries a frame.
+   The default test stays. A plant that writes `deny` for a caller map.
+
+## Prove
+
+```sh
+cargo test -p pod-hold --all-features netns
+```
+
+# T-3459: `pod-hold`: make only the net namespace and its wire inside a user namespace that the caller owns (PodUtils/podcrates#319, ask 2)
+
+**Source:** PodUtils/podcrates#319, ask 2 (author MEMBER); PodUtils/podvm#714.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`pod-hold::netns` makes a new user namespace and a new net namespace
+together. The namespace rung of podvm already has a user namespace (of
+`pod-enter` or of podvm). podvm needs `CLONE_NEWNET` inside that
+namespace, and then the wire, with no second user namespace.
+
+## Premise
+
+- Read: `netns.rs` (`enter` makes both; the socketpair handshake of
+  `announce` and `answer`), `netns/wire.rs` (`open_wire`, `WireChoice`),
+  `netns/fdpass.rs` and `netns/veth.rs`.
+- The caller gives the user namespace as an fd or a pid. A join of it
+  (`setns(CLONE_NEWUSER)`) needs `CAP_SYS_ADMIN` in the target and
+  gives the caps of that namespace; `unshare(CLONE_NEWNET)` then works.
+- Not measured: a Docker-style seccomp filter (Colab has one) that may
+  stop `setns` or the veth ioctls. T-3460 reports which wire works.
+
+## Approach
+
+1. A function `netns::enter_in(userns: UsernsRef)` (`Fd` or `Pid`): join
+   the user namespace, `unshare(CLONE_NEWNET)`, and run the wire
+   handshake as `enter` does, with no map step.
+2. Share the code with `enter` (no copy: the handshake and the wire stay
+   in one place).
+3. Tests: a test that makes a user namespace, joins it, and makes only
+   the netns, with the wire carrying a frame; a test as an unprivileged
+   account and as root. A plant that makes a second user namespace.
+
+## Prove
+
+```sh
+cargo test -p pod-hold --all-features netns
+```
+
+# T-3460: `pod-hold`, `pod-hostprobe`: return the wire of a netns (`tun` or `veth`), document why, and add the row `netns wire` (PodUtils/podcrates#319, ask 3; PodUtils/podcrates#320, ask 3)
+
+**Source:** PodUtils/podcrates#319, ask 3 and #320, ask 3 (author MEMBER); PodUtils/podvm#784, #801.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`netns/wire.rs` falls back from a TUN to a veth pair, but the caller does
+not get the choice and the module does not say why. The probe has
+`clone(CLONE_NEWUSER|NEWNET)` and `open(/dev/net/tun)` rows and no row for
+a netns with a wire, so podvm cannot say that a private network is possible
+on a host with no `/dev/net/tun` and no `CAP_NET_ADMIN` in the root
+namespace (Google Colab).
+
+## Premise
+
+- Read: `netns/wire.rs` (`Wire`, `WireChoice`, `open_wire`, `Wire::word`),
+  `netns/veth.rs`, `probes.rs` (the legs of `Group::Census`).
+- A probe leg is a short-lived child. The row must make the same attempt
+  as `pod-hold`, in a child: new user and net namespaces, then the wire.
+- `pod-hostprobe` must not depend on `pod-hold` (check the crate graph);
+  if it cannot, move the attempt to a shared place or keep one function
+  that both call.
+- T-3458 and T-3459 change `enter`; the wire word is independent of them.
+
+## Approach
+
+1. `netns::enter` and `enter_in` return the `Wire` that they chose
+   (`Wire::word` gives `tun` or `veth`); the doc says when each is chosen
+   and why.
+2. A row `netns wire` with `tun | veth | none` and the errno of the last
+   refusal, from the same attempt (`codegraph.py similar` before a new
+   copy).
+3. The row enters the report and the schema.
+4. Tests: the word of each wire, and a row test with a fixture (`veth`
+   where `/dev/net/tun` is missing).
+
+## Prove
+
+```sh
+cargo test -p pod-hold --all-features netns
+cargo test -p pod-hostprobe --all-features netns
+```
+
+# T-3461: `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5)
+
+**Source:** PodUtils/podcrates#320, ask 1 and ask 5 (author MEMBER); PodUtils/podvm#798, #801.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+No row of the probe mounts proc. On Google Colab, AppArmor denies a fresh
+procfs with `EACCES`, and the first sign is a line during `run`. The
+Colab `probe --json` has 99 rows and none about proc.
+
+## Premise
+
+- Read: `probes.rs` (the `USERNS_LEG` and `Kind::Clone` legs), `child.rs`,
+  `sys.rs`, `select.rs` (`Selection::choose` returns `Namespace` at
+  `mount_only(f) || ok(f, USERNS_LEG)`).
+- `ns_proc_bind` and `ns_optional` run the same mounts in `pod-enter`; the
+  probe must use the same flags and the same sequence, in a short-lived
+  child, as the other legs.
+- Rows add to the schema and to a count of rows that a test may check.
+
+## Approach
+
+1. Three rows, each with a verdict and an errno:
+   `mount(proc) in NEWUSER+NEWPID`, `mount(proc) in NEWUSER+NEWNS` and
+   `bind(/proc) in NEWUSER+NEWNS`.
+2. Each row runs in one child that makes the namespaces and the mount
+   point (a tmpfs), then the mount; the cost stays low.
+3. The rows enter the report and `schemas/hostprobe-report.v1.schema.json`;
+   keep a test that holds them to the types.
+4. Tests: a verdict and errno with a stub of the mount call; on the host,
+   the rows exist and give `ok` or a named errno.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features proc
+```
+
+# T-3462: `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4)
+
+**Source:** PodUtils/podcrates#320, ask 4 (author MEMBER); PodUtils/podvm#784, #714, #800.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`Selection::choose` gives the namespace rung when the mount leg or the
+user-namespace leg passes, and `must_never_claim_with(Opened)` has only
+booleans (`user`, `pid`, `proc`). The ladder has no answer of what the
+rung gives on this host: the kind of user isolation (none, identity or
+range), the PID namespace, the `/proc` (fresh, bound or none) and the
+network (shared or private). podvm's banner claims a `/proc` where the
+image has a `/proc` directory (PodUtils/podvm#800), and `doctor --json`
+(PodUtils/podvm#784) and the floor of the ladder (PodUtils/podvm#714) read
+different sources.
+
+## Premise
+
+- Read: `select.rs` (`Opened`, `must_never_claim_with`, `Selection`),
+  the assessment of T-3008 (`machine.rs`, the rungs table) and T-3457,
+  T-3460, T-3461, whose rows this answer reads.
+- T-3008 is done: its per-rung assessment (available, grade, reason, fix)
+  has no isolation fields. Add the answer to it, not a second report.
+- `Opened` is the answer of an entry (what it opened); the new answer is
+  the answer of a host (what it can open). Keep the two apart.
+
+## Approach
+
+1. Do T-3457, T-3460 and T-3461 first.
+2. A type `Isolation { user: User, pid: bool, proc: ProcForm, net: Net }`
+   with `User::{None, Identity, Range}`, `ProcForm::{Fresh, Bound, None}`
+   and `Net::{Shared, Private}`.
+3. `Findings::isolation(rung)` reads the rows: `proc` is `Fresh` where a
+   fresh mount works in the PID namespace, `Bound` where only the bind
+   works, else `None`; `user` is `Range` where a usable range exists,
+   `Identity` where only the identity of the caller is available; `net` is
+   `Private` where a wire is `tun` or `veth`.
+4. `Selection` carries the answer for the rung it selects, and the report
+   and the schema gain it.
+5. Test: the Colab findings as a fixture (as root: fresh proc denied with
+   errno 13, bind ok, subid(root) present, wire veth): the answer of the
+   namespace rung is `proc: none, net: shared` (the entry does not use
+   the wire yet); an ordinary host as uid 1000:
+   `proc: fresh`, `user: range`. A plant that reads the wrong row.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features isolation
+```
