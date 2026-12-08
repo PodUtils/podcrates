@@ -1,4 +1,5 @@
 use super::*;
+use std::path::PathBuf;
 
 // ------------------------------------------------------------ machine
 
@@ -40,8 +41,12 @@ impl Emu {
     }
 
     /// The words for an emulator that is not there.
-    fn absent(&self, then: &str) -> Outcome {
-        let what = if self.given { format!("no emulator at {}", self.prog) } else { format!("no {QEMU} on PATH") };
+    fn absent(&self, refused: &[PathBuf], then: &str) -> Outcome {
+        let mut what = if self.given { format!("no emulator at {}", self.prog) } else { format!("no {QEMU} on PATH") };
+        // A directory that refused the search could hold the emulator.
+        for dir in refused {
+            what.push_str(&format!("; {} of PATH refused the search", dir.display()));
+        }
         Outcome::skip(Some(sys::ENOENT), format!("{what}, so {then}"))
     }
 
@@ -51,7 +56,18 @@ impl Emu {
     /// inside `output()`, and without the hook every lock another thread
     /// holds is duplicated into the child at the fork.
     fn output(&self, args: &[&str]) -> EmuAnswer {
-        let mut cmd = std::process::Command::new(&self.prog);
+        // The search of `PATH` is ours: `execvp` gives EACCES when a directory
+        // refused the search and none held the program, which is an absence.
+        let prog = if self.given {
+            PathBuf::from(&self.prog)
+        } else {
+            let path = std::env::var_os("PATH");
+            match path_search::search(&self.prog, path.as_deref()) {
+                path_search::Search::Found(p) => p,
+                path_search::Search::Absent { refused } => return EmuAnswer::Absent(refused),
+            }
+        };
+        let mut cmd = std::process::Command::new(&prog);
         cmd.args(args);
         cmd.stdout(std::process::Stdio::piped());
         cmd.stderr(std::process::Stdio::null());
@@ -60,9 +76,9 @@ impl Emu {
             Err(e) => match e.raw_os_error() {
                 // The lookup is `execvp`'s, so ENOENT is the binary's absence
                 // and not a statement about the machine's acceleration.
-                Some(n) if n == sys::ENOENT.0 => return EmuAnswer::Absent,
+                Some(n) if n == sys::ENOENT.0 => return EmuAnswer::Absent(Vec::new()),
                 Some(n) => return EmuAnswer::Unusable(Errno(n)),
-                None => return EmuAnswer::Failed(format!("spawning {} failed: {e}", self.prog)),
+                None => return EmuAnswer::Failed(format!("spawning {} failed: {e}", prog.display())),
             },
         };
         if !out.status.success() {
@@ -75,7 +91,7 @@ impl Emu {
 /// What running the emulator answered: its stdout, or why there is none.
 enum EmuAnswer {
     Said(String),
-    Absent,
+    Absent(Vec<PathBuf>),
     Unusable(Errno),
     Exited(i32),
     Failed(String),
@@ -95,7 +111,7 @@ pub(super) fn m_qemu_version() -> Outcome {
             }
             None => Outcome::skip(None, format!("{} --version ran and answered nothing", emu.prog)),
         },
-        EmuAnswer::Absent => emu.absent("the emulator leg could not run"),
+        EmuAnswer::Absent(refused) => emu.absent(&refused, "the emulator leg could not run"),
         EmuAnswer::Unusable(e) => Outcome::denied(e),
         EmuAnswer::Exited(code) => Outcome::skip(
             None,
@@ -192,7 +208,7 @@ pub(super) fn m_accel() -> Outcome {
                 Outcome::ok_with(format!("accelerators: {}", accels.join(" ")))
             }
         }
-        EmuAnswer::Absent => emu.absent("the accelerator list could not be read"),
+        EmuAnswer::Absent(refused) => emu.absent(&refused, "the accelerator list could not be read"),
         EmuAnswer::Unusable(e) => Outcome::denied(e),
         EmuAnswer::Exited(code) => {
             Outcome::skip(None, format!("{} -accel help ran and exited {code}; the list is unread", emu.prog))

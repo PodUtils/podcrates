@@ -12,6 +12,7 @@ fn main() {
     use std::os::unix::fs::PermissionsExt;
 
     const VERSION: &str = "qemu-system-x86_64 --version";
+    const QEMU_NAME: &str = "qemu-system-x86_64";
     const ACCEL: &str = "qemu-system-x86_64 -accel help";
 
     let settings = Settings::default();
@@ -65,6 +66,58 @@ fn main() {
     let o = leg(&gone, VERSION);
     assert_eq!(o.verdict, Verdict::Skip, "{}", o.reason);
     assert!(o.reason.starts_with(&format!("no emulator at {}/absent", dir.display())), "{}", o.reason);
+
+    // A directory of PATH that refuses the search and holds no file: an
+    // absent emulator, and the words name the directory. Root is never
+    // refused, so the leg runs only where the directory does refuse; the
+    // unit tests of `path_search` pin the logic with an injected `stat`.
+    let closed = dir.join("closed");
+    std::fs::create_dir_all(&closed).expect("a closed dir");
+    std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o000)).expect("mode");
+    if std::fs::metadata(closed.join(QEMU_NAME)).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
+        let closed_text = closed.to_str().expect("a UTF-8 path").to_string();
+        // SAFETY: this binary has one thread here.
+        unsafe {
+            std::env::remove_var(EMULATOR_VARIABLE);
+            std::env::set_var("PATH", &closed_text);
+        }
+        for (row, tail) in
+            [(VERSION, "the emulator leg could not run"), (ACCEL, "the accelerator list could not be read")]
+        {
+            let o = leg(&Settings::default(), row);
+            assert_eq!(o.verdict, Verdict::Skip, "{row}: {}", o.reason);
+            let want = format!("no {QEMU_NAME} on PATH; {closed_text} of PATH refused the search, so {tail}");
+            assert_eq!(o.reason, want, "{row}");
+        }
+    } else {
+        println!("emulator: the directory of mode 0 does not refuse this user, so that leg is skipped");
+    }
+    std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o755)).expect("mode");
+
+    // A file of mode 0644 on PATH is found, and its spawn is a denial.
+    let plain = dir.join("plain");
+    std::fs::create_dir_all(&plain).expect("a plain dir");
+    let file = plain.join(QEMU_NAME);
+    std::fs::write(&file, "#!/bin/sh\n").expect("a file");
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("mode");
+    // SAFETY: this binary has one thread here.
+    unsafe {
+        std::env::remove_var(EMULATOR_VARIABLE);
+        std::env::set_var("PATH", &plain);
+    }
+    for row in [VERSION, ACCEL] {
+        let o = leg(&Settings::default(), row);
+        assert_eq!(o.verdict, Verdict::Denied, "{row}: {}", o.reason);
+        assert_eq!(o.errno.map(|e| e.0), Some(13), "{row}: not EACCES");
+    }
+
+    // The same file with the execute bit runs from PATH.
+    std::fs::write(&file, "#!/bin/sh\ncase \"$1\" in\n--version) echo 'QEMU emulator version 8.8.8 (path)';;\nesac\n")
+        .expect("the emulator");
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    let o = leg(&Settings::default(), VERSION);
+    assert_eq!(o.verdict, Verdict::Ok, "{}", o.reason);
+    assert!(o.reason.contains("8.8.8"), "{}", o.reason);
 
     let _ = std::fs::remove_dir_all(&dir);
     println!("emulator: the legs run the path of the settings, name it, and keep the PATH words by default");
