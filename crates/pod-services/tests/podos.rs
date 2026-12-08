@@ -237,7 +237,8 @@ fn the_kernels_of_podos_are_of_one_release() {
         assert!(k.text(&format!("{name}-sha256")).is_some_and(is_sha256), "{name}");
         assert!(k.int(&format!("{name}-bytes")).is_some_and(|b| b > 0), "{name}");
     }
-    assert_eq!(k.endpoints().len(), files.len());
+    // The native kernels and the agent-box images: native_kernels_and_agent_box_are_pinned.
+    assert_eq!(k.endpoints().len(), files.len() + 18);
     // podvm's local table of the unkernel bundle (PodUtils/podvm#742).
     assert_eq!(
         k.text("unkernel-wasm-sha256"),
@@ -261,6 +262,68 @@ fn the_kernels_of_podos_are_of_one_release() {
     let arg = |name| watch.arg(name).and_then(|v| v.as_text());
     assert_eq!((arg("repo"), arg("fact"), arg("prefix")), (Some("PodUtils/podos"), Some("release"), Some("podos-")));
     assert_eq!(watch.arg("max-age-days").and_then(|v| v.as_int()), Some(0));
+}
+
+/// GitHub #308: the native kernels of podos with their configs (the role
+/// `kconfig` of `pod_release::manifest::Role`) and manifests, and the
+/// agent-box images of amd64 and arm64 with the result of each rung, each
+/// by its SHA-256 and its length; a watch for each file, and a range watch
+/// of the start of each large image.
+#[test]
+fn native_kernels_and_agent_box_are_pinned() {
+    let k = service("podos-kernels");
+    let base = format!("/PodUtils/podos/releases/download/{KERNELS}/");
+    let name = |file: &str| file.replace(['.', '_'], "-").to_lowercase();
+    let mut files = Vec::new();
+    for (target, kernel) in [("native-x86_64", "bzImage"), ("native-arm64", "Image")] {
+        files.extend([format!("{target}-{kernel}"), format!("{target}-artifact.json")]);
+        let config = format!("{target}-config");
+        let e = k.endpoint(&name(&config)).unwrap_or_else(|| panic!("no endpoint of {config}"));
+        assert_eq!(e.role(), Some("kconfig"), "{config}");
+        files.push(config);
+    }
+    let images = ["oci.tar", "erofs", "ext4.zst"];
+    for (arch, rungs) in [("amd64", &["container", "kvm", "tcg", "uml"][..]), ("arm64", &["tcg"][..])] {
+        files.extend(images.iter().map(|i| format!("agent-box-{arch}.{i}")));
+        files.extend(rungs.iter().map(|r| format!("agent-box-{arch}-{r}.json")));
+    }
+    files.push("SHA256SUMS".to_string());
+    assert_eq!(files.len(), 18);
+    for file in &files {
+        let n = name(file);
+        let path = format!("{base}{file}");
+        assert_eq!(k.endpoint(&n).map(|e| e.path()), Some(Some(path.as_str())), "{n}");
+        assert!(k.text(&format!("{n}-sha256")).is_some_and(is_sha256), "{n}");
+        assert!(k.int(&format!("{n}-bytes")).is_some_and(|b| b > 0), "{n}");
+        let watch = k.watches().iter().find(|w| w.arg("endpoint").and_then(|v| v.as_text()) == Some(n.as_str()));
+        let watch = watch.unwrap_or_else(|| panic!("no watch of {n}"));
+        let fact = watch.arg("fact").and_then(|v| v.as_text());
+        if file.starts_with("agent-box-") && images.iter().any(|i| file.ends_with(i)) {
+            // A range read of the start: the full image is too large for each run.
+            assert_eq!(fact, Some(format!("{n}-head-sha256").as_str()), "{n}");
+            assert!(k.text(&format!("{n}-head-sha256")).is_some_and(is_sha256), "{n}");
+            assert_eq!(watch.arg("bytes").and_then(|v| v.as_text()), Some("head-bytes"), "{n}");
+        } else {
+            assert_eq!(fact, Some(format!("{n}-sha256").as_str()), "{n}");
+        }
+        assert_eq!(watch.arg("length").and_then(|v| v.as_text()), Some(format!("{n}-bytes").as_str()), "{n}");
+    }
+    assert_eq!((k.int("head-start"), k.int("head-bytes")), (Some(0), Some(65_536)));
+    assert_eq!(k.text("native-linux-release"), Some("7.3.7-podos"));
+    assert_eq!(
+        (k.text("agent-box-profile"), k.text("agent-box-snapshot")),
+        (Some("default"), Some("20261201T000000Z"))
+    );
+    assert_eq!(
+        k.text("native-x86-64-bzimage-sha256"),
+        Some("65f204bf4fa53eb44a14ec0965b6cc51023d454041f8aba51c510241cc34e108")
+    );
+    assert_eq!(k.int("native-arm64-image-bytes"), Some(56_535_552));
+    assert_eq!(
+        k.text("agent-box-amd64-erofs-sha256"),
+        Some("205254af9ebab8c7d1c012064fe2af29c6debcb6da7ff3a8ff86ca537907d7f7")
+    );
+    assert_eq!(k.int("agent-box-arm64-oci-tar-bytes"), Some(537_681_920));
 }
 
 /// The aarch64 netboot of Alpine for podvm's arm64 guest
