@@ -99,7 +99,8 @@ cargo run -q -p pod-todo -- check > "$log/record.log" 2>&1; r=$?
 echo "record $r"; [ "$r" -eq 0 ] || { rc=1; head -20 "$log/record.log"; }
 { python3 -I scripts/check-size.py && python3 -I scripts/check-size.py --self-test; } > "$log/size.log" 2>&1; s=$?
 echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/size.log" | head -20; }
-{ python3 -I scripts/check-design-paths.py && python3 -I scripts/check-publish-order.py && "$yaml_py" -I scripts/check-workflows.py &&
+{ python3 -I scripts/check-design-paths.py && python3 -I scripts/check-publish-order.py &&
+    python3 -I scripts/check-release-profile.py && python3 -I scripts/check-release-profile.py --self-test && "$yaml_py" -I scripts/check-workflows.py &&
     python3 -I scripts/check-probe.py && python3 -I scripts/check-loopback.py &&
     python3 -I scripts/check-vendor.py && python3 -I scripts/check-vendor.py --self-test &&
     python3 -I scripts/check-private-replace.py && python3 -I scripts/check-results.py &&
