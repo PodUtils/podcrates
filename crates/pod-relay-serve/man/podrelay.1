@@ -78,9 +78,10 @@ does not serve it yet.
 .PP
 Each name has /llms.txt and /llms\-full.txt: the documents of the relay of the
 name, made from the facts of the relays and the roads that are on. The ssh
-relay also has /relays.json (the host, the limits and the offer of the
-resumable layer), /trace (the leg of a dial, with a token in the
-X\-Relay\-Token header), and the probes /v1/probe/drip and /v1/probe/anything.
+relay also has /relays.json: the host, the limits and the offer of the
+resumable layer. /trace gives the leg of a dial, with a token in the
+X\-Relay\-Token header. /v1/probe/drip and /v1/probe/anything show what a path
+does to a stream.
 .PP
 The plain listener (port 80) answers /generate_204 and sends each other
 request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP
