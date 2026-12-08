@@ -38,8 +38,10 @@ use crate::{Fat16, Plan, Request, Result, Settings, agent, emulator, failure, io
 
 pub mod line;
 mod state;
+mod version;
 
 pub use state::{idle, incoming_argv, restore, save};
+pub use version::QemuVersion;
 
 /// The migration stream in a saved directory.
 pub const STATE: &str = "state.bin";
@@ -122,7 +124,8 @@ pub fn fingerprint(plan: &Plan, base_digest: &str, agent_cmd: &str) -> Result<Fi
 }
 
 /// The first line of `EMULATOR --version`, with the build of the package
-/// (`QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1)`).
+/// (`QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1)`). [`QemuVersion::parse`]
+/// reads its number.
 pub fn qemu_version(emulator: &Path) -> Result<String> {
     let out = Command::new(emulator)
         .arg("--version")
