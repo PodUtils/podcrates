@@ -16,5 +16,9 @@ pub fn schema() -> serde_json::Value {
     let mut s = schemars::schema_for!(Manifest);
     s.insert("$id".into(), SCHEMA_ID.into());
     s.insert("title".into(), format!("The manifest {SCHEMA} of a target of podos").into());
-    s.to_value()
+    let mut v = s.to_value();
+    // podos owns the format and names its version in `schema`; the schema
+    // holds that word as a constant, as each schema of `schemas/` does.
+    v["properties"]["schema"]["const"] = SCHEMA.into();
+    v
 }

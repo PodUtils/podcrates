@@ -7,6 +7,10 @@ use serde_json::{Value, json};
 use super::{ID, RECORDS, Validator, examples, root, validate};
 use crate::{JobId, JobOffer, PublicReport, RunReport, SCHEMA};
 
+/// The schemas of a format that another project owns, with the word of its
+/// version: podos writes `"schema": "podos-artifact-1"` (T-3001).
+const FOREIGN: [(&str, &str); 1] = [("podos-artifact.v1.schema.json", "podos-artifact-1")];
+
 /// An example as a JSON value.
 fn example(key: &str) -> Value {
     let text = std::fs::read_to_string(examples().join(key)).unwrap_or_else(|e| panic!("{key}: {e}"));
@@ -258,7 +262,16 @@ fn each_schema_names_its_version_one_way() {
         compiler.compile(&format!("{ID}{file}"), &mut boon::Schemas::new()).unwrap_or_else(|e| panic!("{file}: {e}"));
         for object in &objects {
             assert_eq!(object["additionalProperties"], json!(false), "{file}");
-            assert_eq!(object["properties"]["schema"]["const"], json!(n), "{file}: schema is not the constant {n}");
+            // A format that another project owns names its version in its own
+            // word: the schema holds that word as the constant.
+            let version = match FOREIGN.iter().find(|(f, _)| *f == file.as_str()) {
+                Some((_, word)) => json!(word),
+                None => json!(n),
+            };
+            assert_eq!(
+                object["properties"]["schema"]["const"], version,
+                "{file}: schema is not the constant {version}"
+            );
             assert_eq!(object["required"][0], json!("schema"), "{file}: schema is not the first required key");
         }
         names.push(name.to_string());

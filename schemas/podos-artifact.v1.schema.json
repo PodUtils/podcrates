@@ -647,6 +647,7 @@
       ]
     },
     "schema": {
+      "const": "podos-artifact-1",
       "description": "[`SCHEMA`].",
       "type": "string"
     },
