@@ -252,6 +252,18 @@ impl Installed {
 }
 
 impl Tool {
+    /// The directory of this tool for `arch` in `store`: `store/NAME/` and
+    /// the name that a fetch gives to the directory of the assets of `arch`.
+    /// It is a path only: the directory can be absent or incomplete. `None`
+    /// when no asset is pinned for `arch`.
+    pub fn dir_in(&self, store: &Path, arch: &str) -> Option<PathBuf> {
+        let assets = self.of_arch(arch);
+        if assets.is_empty() {
+            return None;
+        }
+        Some(store.join(&self.name).join(dir_of(&assets, &self.version)))
+    }
+
     pub fn new(name: &str, version: &str) -> Tool {
         Tool { name: name.to_string(), version: version.to_string(), assets: Vec::new() }
     }

@@ -251,7 +251,9 @@ let program = installed.path("runsc");
 ```
 
 - `Tool { name, version, assets }`, `Tool::of_arch(arch)` (the assets
-  of an architecture, in their order), `Tool::check()` (the form of each
+  of an architecture, in their order), `Tool::dir_in(store, arch)` (the
+  path `store/NAME/VERSION-SHA16` that a fetch makes for the architecture,
+  `None` with no asset for it; a path only), `Tool::check()` (the form of each
   pin, before a request); `Asset { arch, urls, sha256, bytes, pack,
   members }`, `Asset::file(arch, url, sha256, bytes)` (the asset is its
   one member, named by the last part of the URL), `Asset::archive(..,
