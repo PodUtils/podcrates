@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pod_core::{Class, Failure, Stage};
-use pod_cover::{Site, wire};
+use pod_cover::{Script, Site, wire};
 use pod_relay_serve::ssh::control::Control;
 use pod_relay_serve::ssh::cover::{Cover, Issuer};
 
@@ -33,6 +33,9 @@ pub fn check(flags: &Flags, ssh_on: bool, other_roads: bool) -> Result<(), Failu
         }
         if flags.control_socket.is_some() {
             return Err(usage("--control-socket goes with --cover DIR, whose documents it serves"));
+        }
+        if flags.cover_script.is_some() {
+            return Err(usage("--cover-script goes with --cover DIR"));
         }
         if flags.cover_issuer_key.is_some() || flags.cover_issuer_public.is_some() {
             return Err(usage("--cover-issuer-key and --cover-issuer-public go with --cover DIR"));
@@ -59,6 +62,13 @@ pub fn check(flags: &Flags, ssh_on: bool, other_roads: bool) -> Result<(), Failu
         ));
     }
     Ok(())
+}
+
+/// The script at `path`, read now: a missing script, one with no date, one
+/// with no cover version and one with no split policy are each a refusal
+/// (78), as podnet#491's SCRIPT-2 and SCRIPT-3 say.
+pub fn script(path: &Path) -> Result<Script, Failure> {
+    Script::load(path).map_err(|why| config(format!("--cover-script {}: {why}", path.display())))
 }
 
 /// The operator key of the cover: the secret in `key`, the public key that
@@ -106,7 +116,8 @@ pub fn open(flags: &Flags) -> Result<Option<(Arc<Cover>, Control)>, Failure> {
     let key = super::args::secret_path(&flags.cover_issuer_key, super::args::COVER_KEY);
     let issuer = issuer(key.as_deref(), flags.cover_issuer_public.as_deref())?;
     let (name, owned) = flags.names.split_first().ok_or_else(|| usage("--cover needs a --name"))?;
-    let cover = Cover::new(site, name, owned, issuer, flags.cover_server.as_deref())
+    let script = flags.cover_script.as_deref().map(script).transpose()?;
+    let cover = Cover::new(site, name, owned, issuer, flags.cover_server.as_deref(), script)
         .map_err(|why| usage(format!("--cover {shown}: {why}")))?;
     let path = socket.to_str().ok_or_else(|| usage("--control-socket: the path is not UTF-8"))?;
     let control = Control::bind(path).map_err(|why| config(format!("--control-socket {why}")))?;
@@ -157,5 +168,52 @@ mod tests {
         assert!(issuer(None, Some("zz")).unwrap_err().to_string().contains("--cover-issuer-public: "));
         assert!(issuer(None, None).unwrap().signs(), "a key of this run");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_missing_or_undated_cover_script_is_refused_at_the_start() {
+        let dir = std::env::temp_dir().join(format!("podrelay-cover-script-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let missing = script(&dir.join("no-such-script.toml")).unwrap_err();
+        assert_eq!(missing.class, Class::Config);
+        assert!(missing.to_string().contains("is not there"), "{missing}");
+        let undated = dir.join("undated.toml");
+        std::fs::write(&undated, "cover_version = \"pod-cover test\"\n[split]\nmin = 16\nmax = 4096\n").unwrap();
+        let refused = script(&undated).unwrap_err();
+        assert_eq!(refused.class, Class::Config);
+        assert!(refused.to_string().contains("has no date"), "{refused}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The flags of a cover go with `--cover`, which goes with the ssh road
+    /// and the control socket alone, each refusal in its own words (64).
+    #[test]
+    fn the_flags_of_a_cover_go_with_it() {
+        use clap::Parser as _;
+        let flags = |more: &[&str]| {
+            let mut words = vec!["podrelay", "serve", "--name", "relay.test", "--cert", "c.pem"];
+            words.extend(more);
+            match crate::Cli::try_parse_from(words).unwrap().command {
+                crate::Cmd::Serve { flags } => flags,
+                _ => unreachable!("serve"),
+            }
+        };
+        let cover = ["--cover", "site", "--control-socket", "c.sock"];
+        for (more, ssh, others, says) in [
+            (&["--cover-server", "nginx"][..], true, false, "--cover-server goes with --cover DIR"),
+            (&["--control-socket", "c.sock"], true, false, "--control-socket goes with --cover DIR"),
+            (&["--cover-script", "s.toml"], true, false, "--cover-script goes with --cover DIR"),
+            (&["--cover-issuer-public", "00"], true, false, "--cover-issuer-key and --cover-issuer-public go"),
+            (&["--cover", "site"], true, false, "--cover needs --control-socket PATH"),
+            (&[&cover[..], &["--sshd", "127.0.0.1:22"]].concat(), true, false, "--sshd does not go with --cover"),
+            (&cover, false, false, "--cover goes with --forward-secret"),
+            (&cover, true, true, "a DERP or iroh client carries no credential"),
+        ] {
+            let refused = check(&flags(more), ssh, others).unwrap_err();
+            assert_eq!(refused.class, Class::Usage, "{more:?}");
+            assert!(refused.to_string().contains(says), "{more:?}: {refused}");
+        }
+        assert!(check(&flags(&cover), true, false).is_ok());
+        assert!(check(&flags(&[]), false, true).is_ok(), "no cover, no rule");
     }
 }

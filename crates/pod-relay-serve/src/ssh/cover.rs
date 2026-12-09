@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use ed25519_dalek::{SigningKey, VerifyingKey};
 use pod_core::entropy::{Entropy, OsEntropy};
-use pod_cover::{Credential, CredentialError, Site, Sites, wire};
+use pod_cover::{Credential, CredentialError, Record, Script, Site, Sites, wire};
 use pod_proxy::http::request::Request;
 
 /// How long a credential lives, in seconds.
@@ -121,8 +121,10 @@ pub struct Cover {
     /// The `Server` value of the site.
     pub server: String,
     /// Each name that this road terminates, in lower case: `name` first,
-    /// then each `--cover-name`.
+    /// then each other name of the certificate.
     owned: Vec<String>,
+    /// The cover script that the road was given, if any (podnet#491).
+    pub script: Option<Script>,
 }
 
 impl fmt::Debug for Cover {
@@ -139,13 +141,14 @@ impl Cover {
     /// A cover that serves `site` for `name` and each name of `owned`, with
     /// the operator `issuer` and `server` as its `Server` value when one is
     /// named. The same site is the default, so a name that is none of these
-    /// gets the site's own 404 page.
+    /// gets the site's own 404 page. `script` is the cover script, if one.
     pub fn new(
         mut site: Site,
         name: &str,
         owned: &[String],
         issuer: Issuer,
         server: Option<&str>,
+        script: Option<Script>,
     ) -> Result<Arc<Cover>, String> {
         if let Some(value) = server {
             site.set_server(value).map_err(|e| e.to_string())?;
@@ -168,7 +171,14 @@ impl Cover {
             spent: Mutex::new(HashMap::new()),
             server: shown,
             owned: names,
+            script,
         }))
+    }
+
+    /// The first `len` records of the script, as a replay: the same script
+    /// and length give the same sizes and delays. `None` without a script.
+    pub fn first_records(&self, len: usize) -> Option<Vec<Record>> {
+        self.script.as_ref().map(|script| script.replay(len))
     }
 
     /// Each name that this road terminates, in lower case.
@@ -308,7 +318,8 @@ mod tests {
         std::fs::write(dir.join("index.html"), "<html>a site</html>").unwrap();
         let site = Site::load(&dir).unwrap();
         let issuer = Issuer::from_signing(wire::issuer_signing_key(&[3; 32]));
-        let cover = Cover::new(site.clone(), "Relay.Test", &["www.relay.test".into()], issuer.clone(), None).unwrap();
+        let cover =
+            Cover::new(site.clone(), "Relay.Test", &["www.relay.test".into()], issuer.clone(), None, None).unwrap();
         assert_eq!(cover.owned_names(), ["relay.test", "www.relay.test"]);
         let made = cover.issue([5; 32], 1_000, b"exporter", Some("WWW.relay.test")).unwrap();
         assert_eq!((made.name.as_str(), made.not_before, made.not_after), ("www.relay.test", 995, 1_300));
@@ -319,11 +330,45 @@ mod tests {
         assert_eq!(cover.admit(&made, b"exporter", 1_001, Some("www.relay.test")), Ok(()));
         let again = cover.admit(&made, b"exporter", 1_002, Some("www.relay.test")).unwrap_err();
         assert_eq!((again, again.to_string().as_str()), (VerifyError::Replayed, "the credential was replayed"));
-        let pinned = Cover::new(site, "relay.test", &[], Issuer::verify_only(issuer.pinned()), None).unwrap();
+        let pinned = Cover::new(site, "relay.test", &[], Issuer::verify_only(issuer.pinned()), None, None).unwrap();
         let why = pinned.issue([5; 32], 1_000, b"exporter", None).unwrap_err();
         assert!(why.contains("holds no secret half"), "{why}");
         assert!(!pinned.issuer().signs() && issuer.signs());
         assert_eq!(issuer.fingerprint().len(), 16);
+        assert_eq!(pinned.first_records(64), None, "no script");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The cover script of the road: its replay is the first records, the
+    /// sizes add up to the payload and each is within the measurement's
+    /// range.
+    #[test]
+    fn the_cover_script_replays_the_first_record_sizes() {
+        let script = Script::parse(
+            "date = \"2026-11-20\"\ncover_version = \"pod-cover test\"\nseed = 7\n\
+             [[record_size]]\nmin = 16\nmax = 256\ncount = 8\n\
+             [[record_size]]\nmin = 1024\nmax = 4096\ncount = 2\n\
+             [[timing]]\nmicros = 1000\njitter_micros = 10\ncount = 100\n\
+             [split]\nmin = 16\nmax = 4096\n",
+        )
+        .unwrap();
+        let dir = std::env::temp_dir().join(format!("pod-relay-serve-cover-script-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("index.html"), "<html>a site</html>").unwrap();
+        let site = Site::load(&dir).unwrap();
+        let issuer = Issuer::from_signing(wire::issuer_signing_key(&[0x33; 32]));
+        let cover = Cover::new(site, "relay.test", &[], issuer, None, Some(script.clone())).unwrap();
+        let records = cover.first_records(8192).expect("the script's replay");
+        assert_eq!(records.iter().map(|r| r.size).sum::<usize>(), 8192);
+        assert!(records.iter().all(|r| (16..=4096).contains(&r.size)), "{records:?}");
+        assert_eq!(records, script.replay(8192), "the same script and length give the same records");
+        let payload = vec![0u8; 4096];
+        let split = script.split_payload(&payload);
+        assert_eq!(split.concat(), payload);
+        for part in &split[..split.len() - 1] {
+            assert!((16..=4096).contains(&part.len()), "{split:?}");
+        }
+        assert!(split.last().is_some_and(|part| !part.is_empty() && part.len() <= 4096), "{split:?}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

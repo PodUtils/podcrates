@@ -81,8 +81,9 @@ page of the site. A road of a token needs the credential of the cover in the
 X\-Cover\-Credential header. POST /v1/delegate with a token gives that
 credential, bound to the TLS connection. The mint takes a POST with a body
 alone. \-\-control\-socket PATH serves the documents and the probes on a Unix
-socket of mode 0600. \-\-cover goes with the ssh road alone: DERP and iroh
-clients carry no credential.
+socket of mode 0600. \-\-cover\-script FILE reads the cover script, the
+measured record sizes and timing of the site. \-\-cover goes with the ssh road
+alone: DERP and iroh clients carry no credential.
 .PP
 \-\-proxy\-protocol RANGES names the TCP balancers of the owner. A connection
 from one must begin with a PROXY header of version 1 or 2, which names the
@@ -265,6 +266,10 @@ credential, in place of the ssh relay.
 .TP
 \fB\-\-cover\-server\fR \fIVALUE\fR
 The Server value of the cover site, else nginx.
+.TP
+\fB\-\-cover\-script\fR \fIFILE\fR
+The cover script, a TOML file of the measured record sizes and timing of the
+site.
 .TP
 \fB\-\-cover\-issuer\-key\fR \fIFILE\fR
 The file of the seed of the Ed25519 key that signs the credentials of the
@@ -455,6 +460,10 @@ credential, in place of the ssh relay.
 .TP
 \fB\-\-cover\-server\fR \fIVALUE\fR
 The Server value of the cover site, else nginx.
+.TP
+\fB\-\-cover\-script\fR \fIFILE\fR
+The cover script, a TOML file of the measured record sizes and timing of the
+site.
 .TP
 \fB\-\-cover\-issuer\-key\fR \fIFILE\fR
 The file of the seed of the Ed25519 key that signs the credentials of the

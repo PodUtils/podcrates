@@ -97,7 +97,7 @@ pub async fn start(tag: &str, tree: Tree) -> Rig {
     let said = events.clone();
     let sink = Arc::new(move |event: Event| said.lock().unwrap().push(event.text));
     let issuer = Issuer::from_signing(wire::issuer_signing_key(&SEED));
-    let cover = Cover::new(Site::load(tree.path()).unwrap(), ROLE, &[], issuer, Some(SERVER)).unwrap();
+    let cover = Cover::new(Site::load(tree.path()).unwrap(), ROLE, &[], issuer, Some(SERVER), None).unwrap();
     let mut road = Ssh::new(vec![secret()], sink.clone()).expect("random bytes");
     road.policy.private = true;
     road.cover = Some(cover.clone());

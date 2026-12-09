@@ -97,7 +97,10 @@ request before any road (`covered.rs`, over the table of
 `--cover-issuer-key FILE` (a credential of the unit) holds the seed of the
 issuer's Ed25519 key in hexadecimal; `--cover-issuer-public HEX` pins a
 key, with no secret where the operator signs elsewhere; with neither, each
-start makes a key. `--cover` goes with the ssh road alone: DERP and iroh
+start makes a key. `--cover-script FILE` reads the cover script of
+`pod-cover` (its record sizes and timing, `Cover::first_records`); one with
+no date, cover version or split policy stops the start (78). `--cover` goes
+with the ssh road alone: DERP and iroh
 clients carry no credential, and `--sshd` would name the relay (64).
 
 ## The mint for keys

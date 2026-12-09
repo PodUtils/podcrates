@@ -6508,6 +6508,45 @@ a batch of the HTTP road), the PROXY header and the sshd of the listener
 the file of the pairs, call C1878) and `--quota` of a key's budget are
 T-3370's.
 
+2026-12-09, the sixth part (commits on the branch `w-ssh12`; calls C1925 to
+C1928). Done, from podssh at `3d268a64` (no fix of these files after it):
+the PROXY header of the owner's TCP balancers at the TLS listener
+(`ssh::proxy_header` over `pod_relay_core::ssh::proxy_header`;
+`Roads::proxy_protocol`, `podrelay serve --proxy-protocol RANGES`): a
+balancer's connection takes its ticket of the caps for the client that its
+header names, which the brake and the lines count, and another peer's
+header closes its connection (`relay.proxy`); the owner's sshd on the TLS
+port (`ssh::sshd`, `pod_relay_core::ssh::sshd`, `podrelay serve --sshd`);
+a head that is no request of HTTP/1 hears its status; the cover of the
+public listener (`ssh::cover`, `covered.rs`, `pod_cover::wire`; `podrelay
+serve --cover`, `--cover-server`, `--cover-script`, `--cover-issuer-key`,
+`--cover-issuer-public`): the site and its own 404, the documents and the
+probes on the owner's control socket (`ssh::control`, `--control-socket`,
+`Daemon::serve_local`), the credential of `POST /v1/delegate` bound to the
+TLS exporter and taken once on each road of a token, the mint under a
+cover, the cleartext road as the site. The daemon's own fetches go through
+the host's proxy (T-3585), and the mint takes `--mint net` (T-3586).
+Tests: podssh's `serve_proxy_header.rs` (`tests/ssh_proxy_header.rs`),
+`relay_serve_sshd.rs` (`tests/ssh_sshd.rs`), `relay_serve_cover.rs` and
+`relay_serve_cover_credential.rs` (`tests/ssh_cover.rs`,
+`tests/ssh_cover_credential.rs`, with `tests/cover_rig/`), podssh-ws's
+`delegated_tests.rs` (`pod-cover` `wire_tests.rs`), and the unit tests of
+`sshd.rs`, `cover.rs`, `control.rs` and of the flags
+(`bin/podrelay/door.rs`, `bin/podrelay/cover.rs`).
+
+Left in this entry: HTTP/2 with the extended CONNECT (`http2/`; T-3346),
+the quick tunnel (`behind.rs`, with the node's limits of the probes and its
+bound on a batch of the HTTP road), the offer of podssh's QUIC road
+(`Resumes::with_quic`), the client's side of the cover's credential
+(`request_and_verify` of podssh-ws `delegated.rs`, for `pod-relay`), the
+hygiene of the certificate of a cover (podssh's `cover_refusal.rs`: a
+wildcard leaf, a leaf that does not hold the `--acme` name), podssh's cover
+tests of two names of one certificate and of two deployments
+(`a_role_owns_a_name_locally_and_forwards_another_on_one_certificate`,
+`two_deployments_present_two_chains_and_two_names`), and podssh's tests
+`relay_serve_h2.rs`, `relay_serve_once.rs`, `relay_serve_backpressure.rs`,
+`relay_serve_rate.rs` and `http_road_quick.rs`.
+
 # T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
 
 **Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).

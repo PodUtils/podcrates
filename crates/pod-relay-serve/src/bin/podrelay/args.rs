@@ -122,6 +122,10 @@ pub struct Flags {
     /// The Server value of the cover site, else nginx.
     #[arg(long, value_name = "VALUE")]
     pub cover_server: Option<String>,
+    /// The cover script, a TOML file of the measured record sizes and
+    /// timing of the site.
+    #[arg(long, value_name = "FILE")]
+    pub cover_script: Option<PathBuf>,
     /// The file of the seed of the Ed25519 key that signs the credentials of
     /// the cover, in hexadecimal. With none, each start makes a key.
     #[arg(long, value_name = "FILE", env = COVER_KEY_VAR)]
@@ -272,7 +276,9 @@ impl Flags {
                 flag(name, value.clone());
             }
         }
-        for (name, value) in [("cover", &self.cover), ("control-socket", &self.control_socket)] {
+        let paths =
+            [("cover", &self.cover), ("cover-script", &self.cover_script), ("control-socket", &self.control_socket)];
+        for (name, value) in paths {
             if let Some(value) = value {
                 flag(name, value.display().to_string());
             }
