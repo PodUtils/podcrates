@@ -10940,13 +10940,16 @@ State at the stop of the session (branch `w-sock`):
   T-3081, four plants and a new patch of `broker-load-lower-tier`.
   `tests/boxes.rs` (5), `tests/box_peer.rs` (1, as root) and the library
   tests of `pod-control` (24) pass; clippy of both crates is clean.
-- Left: one run of `cargo test -p pod-broker --all-features` (each test
-  file), `cargo fmt --all --check`, `cargo todo check`, and the run of the
-  five plants (`sh scripts/plant-each.sh control-gid-row-any
-  broker-box-remove-any-uid broker-box-all-host-secrets
-  broker-box-path-unchecked broker-load-lower-tier`).
-- Next step: run these, fix what fails, then set the entry to `done` (the
-  Done section below is the draft).
+- Checked on the test machine, as root: `cargo test -p pod-broker
+  --all-features` and `cargo test -p pod-control --all-features` pass
+  (`tests/box_peer.rs` ran), clippy of both crates and `cargo fmt --all
+  --check` are clean, `pod-todo check` agrees, and the five plants
+  (`control-gid-row-any`, `broker-box-remove-any-uid`,
+  `broker-box-all-host-secrets`, `broker-box-path-unchecked`,
+  `broker-load-lower-tier`) are caught.
+- Left: the gateway socket of each box (T-3080) and the `pod-unit` keys with
+  a lab run of the broker under `DynamicUser=yes` (T-3081). The entry stays
+  `partial` until both are `done`.
 
 ## Prove
 
