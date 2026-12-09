@@ -283,6 +283,7 @@ let relay = services.of_kind("relay").next();
 | `podos-qemu-pcache` | `tool` | `qemu-ARCH-amd64` (the 9 of `podos-qemu-user`), `qemu-img-amd64`, `data-amd64`, `qemu-pcache-amd64-artifact-json` (`github.com`, the release `podos-20261204-30d303b`) | `version`, `release`, `commit`; for each endpoint `NAME-sha256`, `NAME-bytes`; `NAME-member` of each binary archive (the variant of QEMU with the persistent translation cache of the qemu-user emulators, an x86_64 host alone, PodUtils/podvm#742) |
 | `podos-qemu-pcid` | `tool` | `qemu-system-x86-64-HOST`, `qemu-img-HOST`, `data-HOST`, `qemu-pcid-HOST-artifact-json` (`HOST` is `amd64` or `arm64`; `github.com`, the release `podos-20261204-30d303b`) | `version`, `release`, `commit`; for each endpoint `NAME-sha256`, `NAME-bytes`; `NAME-member` of each binary archive (the variant of QEMU with the PCID patch of TCG, PodUtils/podvm#742) |
 | `static-pkgs-node` | `tool` | `node-amd64`, `node-arm64` (`github.com`, the release `node-26.14.0` of PodUtils/static-pkgs) | `version`, `release`, `v8`, `jspi`, `memory64`; for each endpoint `NAME-sha256`, `NAME-bytes`, `NAME-member`, `NAME-bin-sha256`, `NAME-bin-bytes` (the static Node.js of podvm's unkernel tier, PodUtils/podvm#720) |
+| `static-pkgs-erofs-utils` | `tool` | `mkfs-erofs-HOST`, `fsck-erofs-HOST`, `dump-erofs-HOST` (bare assets; `HOST` is `x86-64` or `aarch64`), `erofs-utils-amd64`, `erofs-utils-arm64` (archives with `./bin/NAME` of the three tools; `github.com`, the release `erofs-utils-1.9.4.2` of PodUtils/static-pkgs) | `version`, `release`, `signer`; for each endpoint `NAME-sha256`, `NAME-bytes` (the static `mkfs.erofs` of podvm's rootless disk image, PodUtils/podvm#668) |
 | `gvisor-release` | `tool` | `archive-amd64`, `archive-arm64` (`storage.googleapis.com`, the release `release-20261102.0` of gVisor); `mirror-amd64`, `mirror-arm64` (the same archives as assets of the release `v0.88.0` of podcrates, C1076); `licence-file` (gVisor's `LICENSE` at the tag) | `version`, `licence`, `licence-file-sha256`, `licence-file-bytes`, `members` (`runsc` and the 6 files of `gvisor-bin/`); for each endpoint `NAME-sha256`, `NAME-sha512` (gVisor's sum), `NAME-bytes`; for each host and member `HOST-MEMBER-sha256`, `HOST-MEMBER-bytes` (`/` and `_` of the path as `-`) (podvm's runsc tier through `pod_release::tool`, PodUtils/podvm#604) |
 | `podos-kernels` | `guest-image` | `unkernel-wasm`, `alpine-erofs`, `debian-erofs`, `distros-json`, `tcg-arm64-image`, `tcg-riscv64-image`, `tcg-loongarch64-vmlinux`, `tcg-ppc64le-vmlinux`, `tcg-s390x-bzimage`, `pvm-guest-vmlinux`, `pvm-guest-bzimage`, `uml-linux`, `uml-smp-linux`, `uml-smp-bbr3-linux`, `native-x86-64-bzimage`, `native-arm64-image`, `native-x86-64-config` and `native-arm64-config` (role `kconfig`), `agent-box-ARCH-oci-tar`, `agent-box-ARCH-erofs`, `agent-box-ARCH-ext4-zst` (`amd64`, `arm64`), `agent-box-amd64-RUNG-json` (`container`, `kvm`, `tcg`, `uml`), `agent-box-arm64-tcg-json`, and the same files of the profile dev as `agent-box-dev-ARCH-...`, `sha256sums`, and `TARGET-artifact-json` of each kernel target (`github.com`, the release `podos-20261208-22f8048` of PodUtils/podos; plain files) | `release`, `commit`, `abi`, `distros-base`, `tcg-linux`, `pvm-guest-linux`, `uml-linux-release`, `artifact-schema`, `native-linux-release`, `agent-box-profile`, `agent-box-dev-profile`, `agent-box-snapshot`, `head-start`, `head-bytes`; for each endpoint `NAME-sha256`, `NAME-bytes`; for each agent-box image `NAME-head-sha256`, the SHA-256 of its first `head-bytes` bytes (the unkernel bundle, the TCG, PVM, UML and native kernels and the agent-box images of podvm, PodUtils/podvm#720, PodUtils/podvm#742, GitHub #308; a watch `github-release` with `prefix = "podos-"`, call C1190; a range watch of each agent-box image, call C1725) |
 | `podos-emulators` | `tool` | `arm64emu-user-amd64`, `arm64emu-user-arm64`, `r64m-arm64` (`github.com`, the release `podos-20261204-30d303b` of PodUtils/podos) | `release`, `arm64emu-user-version`, `r64m-version`; for each endpoint `NAME-sha256`, `NAME-bytes`, `NAME-member`, `NAME-bin-sha256`, `NAME-bin-bytes` (the emulators `arm64chroot` and `r64m` of podvm, PodUtils/podvm#767) |
@@ -706,6 +707,15 @@ podvm's own rows in `docs/research/services/podvm-inventory.md`), at
   kernels of podos hold
   the pins of PodUtils/podvm#720; the archives of gVisor and the members
   of the runsc tier of each host hold the pins of PodUtils/podvm#604.
+* `tests/erofs.rs` (2): each asset of `static-pkgs-erofs-utils` by its
+  path, SHA-256, length and watch; with `POD_EROFS_DIR` (the three bare
+  assets of the host), the SHA-256 of each file against the pin, then
+  `mkfs.erofs --tar=f` on a tar stream with late directory metadata,
+  numeric ids, a setuid mode, a hard link, a symbolic link and the exact
+  bytes of `system.posix_acl_access`, `security.capability` and
+  `user.marker`, read back with `dump.erofs` and `fsck.erofs --extract`;
+  a hard link with no target and a stream that is not a tar fail; an id
+  above 32 bits wraps with no error.
 * The plant `scripts/plants/services-no-source` (group `services`): a
   service file whose fact names no source; the build must fail with the
   file and the field.
@@ -719,6 +729,46 @@ podvm's own rows in `docs/research/services/podvm-inventory.md`), at
 * The watches of the files: `crates/pod-services-watch` (T-050) checks
   each one against the live service; its tests and one plant for each
   watch kind (`scripts/plants/services-*`) are there.
+
+## The static mkfs.erofs
+
+Adoption note for PodUtils/podvm#668. The service `static-pkgs-erofs-utils`
+pins erofs-utils 1.9.4 (musl, static-pie, lz4, zstd, lzma and deflate, no
+selinux) of the release `erofs-utils-1.9.4.2` of PodUtils/static-pkgs.
+Fetch the bare asset `mkfs.erofs-ARCH-Linux-full` (`ARCH` is `x86_64` or
+`aarch64`), check its length and SHA-256 against the facts, and run it
+with no root and no library.
+
+* Command: `mkfs.erofs --tar=f IMAGE < TAR`. The tool reads the stream on
+  stdin and writes the file IMAGE. It does not write the image to stdout.
+  The stream can be a pipe of any length. `--ungzip` and `--unxz` filter a
+  compressed stream.
+* Flags: `-zlz4hc` or `-zzstd` compress the data (`lz4`, `lz4hc`,
+  `lzma`, `deflate` and `zstd` are built in). `-T SECONDS` fixes the build
+  time. `--force-uid=N` and `--force-gid=N` set the owner of all files.
+  Do not give `-x-1`: it drops the xattrs.
+* Kept (the fixture of `tests/erofs.rs`): the last record of a directory
+  (its mode and its time), numeric ids, the setuid mode, a hard link, a
+  symbolic link, and the exact bytes of `system.posix_acl_access`,
+  `security.capability` and `user.marker`. An xattr value of 70000 bytes
+  stays whole.
+* Scratch needs: none beyond IMAGE. IMAGE must be a seekable regular file
+  on a file system that takes a sparse file (the tool sets its length to
+  2 TiB at the start and cuts it to the true size at the end), and the
+  limit of file size of the process must be at least the image size. A
+  run on a 50 MB file used 11 MB of memory with no compression and 71 MB
+  with `-zlz4hc` or `-zzstd`.
+* Failure: exit status 1 and a line `<E>` on stderr, for a header with a
+  bad checksum and for a hard link whose target is not in the stream.
+  Check the status and remove IMAGE when it is not 0.
+* Limits that give no error (bound them before the pipe): an id above 32
+  bits wraps (uid `4294967301` gives `5`); a stream that ends inside an
+  entry gives a line `<W> unexpected end of file`, exit status 0 and an
+  image of the entries before the cut. A caller that must get the whole
+  stream reads stderr for `<W>` or checks the two end blocks of zeros.
+* Not verified here: a run on aarch64, `fsck.erofs --extract --xattrs`
+  (on the test host it failed to set `security.capability`), and a mount
+  of the image.
 
 ## Adoption map
 

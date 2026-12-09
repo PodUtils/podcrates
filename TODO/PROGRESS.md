@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1522 entries: 227 open, 41 partial, 9 blocked, 1245 done.
+`TODO/INDEX.md` holds 1522 entries: 226 open, 41 partial, 9 blocked, 1246 done.
 
 ## State
 
@@ -89,8 +89,7 @@ First the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345, T-3346,
-T-3348; the documents: T-3355, T-3356; then T-3006, T-3017, T-1391 (the
-static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3002,
+T-3348; the documents: T-3355, T-3356; then T-3006, T-3017; then T-3005, T-3011, T-3009, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-08:
 T-3612 (a test of the terminal that failed under load); then T-3552 (the userns tests on a nested
 container); then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
@@ -120,8 +119,7 @@ from #278). Then the open asks of the consumers, podvm's first, then
 podnet's, then podssh's:
 
 - podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
-  for the parity of PodUtils/podrunner#316); T-1391 (blocked: a static
-  `mkfs.erofs` of static-pkgs, COORD-163, #288); T-1321 (a C backend of
+  for the parity of PodUtils/podrunner#316); T-1321 (a C backend of
   `pod-gzip`, measured); T-1945 (a hard limit of a host root with a qemu
   and a PID namespace); T-1935 (blocked:
   the watches of the mirror of gVisor wait for the tag).
