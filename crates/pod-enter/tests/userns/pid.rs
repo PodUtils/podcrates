@@ -53,15 +53,20 @@ fn descendants(pid: i64) -> Option<Vec<i64>> {
     Some(out)
 }
 
-/// Wait until the payload of `run` has the name `comm`.
+/// Wait until the payload of `run` has the name `comm`. After 30 s the
+/// run gets SIGKILL and the test fails.
 pub fn wait_for(run: &Child, comm: &str) {
-    for _ in 0..200 {
+    for _ in 0..600 {
         let kids = descendants(run.pid).unwrap_or_default();
         if kids.iter().any(|k| fs::read_to_string(format!("/proc/{k}/comm")).is_ok_and(|c| c.trim_end() == comm)) {
             return;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
+    let kids = descendants(run.pid);
+    let _ = sys::kill(run.pid, 9);
+    let _ = run.wait();
+    panic!("no process named `{comm}` under pid {} in 30 s: {kids:?}", run.pid);
 }
 
 /// The payload in its PID namespace: pid 2, a fresh proc, no host pid.
