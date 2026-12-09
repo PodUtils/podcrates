@@ -74,17 +74,23 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
 
 ## The cover
 
-`podrelay serve --cover DIR` (podssh #225) shows a static site of
+`podrelay serve` with the ssh road alone shows a static site of
 `pod-cover` on port 443 in place of the ssh relay, for each name of
-`--name` (`ssh::cover::Cover`, `Ssh::cover`). The cover decides each
-request before any road (`covered.rs`, over the table of
+`--name` (`ssh::cover::Cover`, `Ssh::cover`), with no flag (T-3693, call
+C2000). With no `--cover`, the site is the built-in `Site::neutral()`: its
+`Server` is `web` and no text of it names a protocol. `--cover DIR` (podssh
+#225) shows a tree instead. `--no-cover` turns the cover off. A DERP or
+iroh road, `--sshd` or no ssh road also turn the default cover off: `GET /`
+then gives the page of the roads, and the daemon says so in its first line.
+The cover decides each request before any road (`covered.rs`, over the table of
 `pod_relay_core::ssh::routes`):
 
 * A path of no road gets the site: its page, an asset, `robots.txt`, or
-  its own 404, with the `Server` of `--cover-server` (default `nginx`).
+  its own 404, with the `Server` of `--cover-server` (default `web`).
 * A document or a probe gets the site's 404: they move to the owner's
   socket of `--control-socket PATH` (`ssh::control`, mode 0600, which the
-  daemon serves with no cover, `Daemon::serve_local`).
+  daemon serves with no cover, `Daemon::serve_local`). With no socket,
+  they stay off the public listener.
 * A road of a token gets the site's 404 unless its request carries
   `X-Cover-Credential`: a credential that the pinned issuer key signed for
   this name, its window and this TLS connection's exporter, once

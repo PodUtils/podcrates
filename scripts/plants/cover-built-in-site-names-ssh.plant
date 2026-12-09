@@ -1,0 +1,7 @@
+# The page of the built-in cover site names a protocol (T-3693): a prober
+# that reads GET / sees it. The test of the words that the site refuses must
+# fail.
+ENTRY=T-3693
+GROUP=relay
+EXPECT='test the_built_in_site_names_no_protocol \.\.\. FAILED'
+RUN='cargo test -p pod-cover --test site -- the_built_in_site_names_no_protocol'

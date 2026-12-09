@@ -75,15 +75,20 @@ whose first four bytes are SSH\- goes to it, each byte untouched. The sshd
 authenticates the client: podrelay asks for no token. A client of an sshd that
 does not answer gets one line that says so.
 .PP
-\-\-cover DIR shows a static site on the HTTPS port in place of the ssh relay.
-Each path of no road gets the site, and each document and probe gets the 404
-page of the site. A road of a token needs the credential of the cover in the
+With the ssh road alone, the HTTPS port shows a built\-in static site at / and
+in each path of no road. The site has a plain Server header and no word that
+names a protocol. A client with a token still reaches the roads. \-\-cover DIR
+shows the site of a tree in its place. \-\-cover\-server VALUE sets its Server
+header. \-\-no\-cover turns the cover off: GET / then gives the page of the
+roads. A DERP or iroh road, \-\-sshd or no ssh road turns the default cover
+off too, and GET / gives the page of the roads. Under a cover, each document
+and probe gets the 404 page of the site. \-\-control\-socket PATH serves them
+on a Unix socket of mode 0600. With no socket, they stay off the public
+listener. A road of a token needs the credential of the cover in the
 X\-Cover\-Credential header. POST /v1/delegate with a token gives that
 credential, bound to the TLS connection. The mint takes a POST with a body
-alone. \-\-control\-socket PATH serves the documents and the probes on a Unix
-socket of mode 0600. \-\-cover\-script FILE reads the cover script, the
-measured record sizes and timing of the site. \-\-cover goes with the ssh road
-alone: DERP and iroh clients carry no credential.
+alone. The cleartext road is the site too. \-\-cover\-script FILE reads the
+cover script, the measured record sizes and timing of the site.
 .PP
 \-\-proxy\-protocol RANGES names the TCP balancers of the owner. A connection
 from one must begin with a PROXY header of version 1 or 2, which names the
@@ -262,10 +267,13 @@ from one begins with a PROXY header that names the client.
 .TP
 \fB\-\-cover\fR \fIDIR\fR
 The tree of a static site that the HTTPS port shows to each client with no
-credential, in place of the ssh relay.
+credential, in place of the built\-in site.
+.TP
+\fB\-\-no\-cover\fR
+Turn off the cover: the HTTPS port answers its own page at /.
 .TP
 \fB\-\-cover\-server\fR \fIVALUE\fR
-The Server value of the cover site, else nginx.
+The Server value of the cover site, else web.
 .TP
 \fB\-\-cover\-script\fR \fIFILE\fR
 The cover script, a TOML file of the measured record sizes and timing of the
@@ -281,8 +289,8 @@ The Ed25519 public key, in hexadecimal, that checks each credential of the
 cover.
 .TP
 \fB\-\-control\-socket\fR \fIPATH\fR
-The Unix socket of mode 0600 that serves the documents and the probes under
-\-\-cover.
+The Unix socket of mode 0600 that serves the documents and the probes under a
+cover.
 .TP
 \fB\-\-allow\-private\fR
 Dial private, loopback and link\-local targets too.
@@ -341,6 +349,8 @@ Print the help of this command.
 Give only one of \-\-acme, \-\-cert.
 .PP
 Give only one of \-\-iroh\-open, \-\-iroh\-secret.
+.PP
+Give only one of \-\-cover, \-\-no\-cover.
 .PP
 Give only one of \-\-derp\-keys, \-\-derp\-keys\-url.
 .PP
@@ -456,10 +466,13 @@ from one begins with a PROXY header that names the client.
 .TP
 \fB\-\-cover\fR \fIDIR\fR
 The tree of a static site that the HTTPS port shows to each client with no
-credential, in place of the ssh relay.
+credential, in place of the built\-in site.
+.TP
+\fB\-\-no\-cover\fR
+Turn off the cover: the HTTPS port answers its own page at /.
 .TP
 \fB\-\-cover\-server\fR \fIVALUE\fR
-The Server value of the cover site, else nginx.
+The Server value of the cover site, else web.
 .TP
 \fB\-\-cover\-script\fR \fIFILE\fR
 The cover script, a TOML file of the measured record sizes and timing of the
@@ -475,8 +488,8 @@ The Ed25519 public key, in hexadecimal, that checks each credential of the
 cover.
 .TP
 \fB\-\-control\-socket\fR \fIPATH\fR
-The Unix socket of mode 0600 that serves the documents and the probes under
-\-\-cover.
+The Unix socket of mode 0600 that serves the documents and the probes under a
+cover.
 .TP
 \fB\-\-allow\-private\fR
 Dial private, loopback and link\-local targets too.
@@ -535,6 +548,8 @@ Print the help of this command.
 Give only one of \-\-acme, \-\-cert.
 .PP
 Give only one of \-\-iroh\-open, \-\-iroh\-secret.
+.PP
+Give only one of \-\-cover, \-\-no\-cover.
 .PP
 Give only one of \-\-derp\-keys, \-\-derp\-keys\-url.
 .PP
