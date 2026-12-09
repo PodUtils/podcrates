@@ -71,7 +71,8 @@ fn leads(what: &str, start: impl FnOnce(Plan) -> pod_enter::Result<i32>) {
     assert_eq!(f.get(5), Some(&pid), "{what}: the group of the payload is not in the foreground: {line}");
 }
 
-/// The run, then a join of a run that waits.
+/// The run, then a join of a run that waits, then the signals of the
+/// terminal to its group.
 pub fn leads_its_session(root: &Path) {
     if !nobody::is_root() && !no_capabilities() {
         return;
@@ -89,13 +90,14 @@ pub fn leads_its_session(root: &Path) {
     let _ = run.wait();
     let err = String::from_utf8_lossy(&err);
     assert!(!err.contains("entered chroot instead"), "the run fell back: {err}");
+    relays_a_job_signal_to_the_group(root);
 }
 
 /// A payload that starts a child, in the PID namespace of a run with a
 /// terminal: a SIGINT to the init (the forward of the waiter) reaches the
 /// foreground group of the terminal, so the child and the payload both get
 /// it (PodUtils/podvm#746).
-pub fn relays_a_job_signal_to_the_group(root: &Path) {
+fn relays_a_job_signal_to_the_group(root: &Path) {
     if !nobody::is_root() && !no_capabilities() {
         return;
     }

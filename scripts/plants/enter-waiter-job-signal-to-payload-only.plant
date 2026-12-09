@@ -1,0 +1,6 @@
+# pod-enter: the waiter gives the SIGINT of a terminal to the payload alone, not to the foreground group of its terminal, so a child of the payload misses it; its test must fail.
+ENTRY=T-3064
+GROUP=enter
+EXPECT='test child::terminal::a_terminal_sigint_reaches_the_payload_and_its_child \.\.\. FAILED'
+RUN='cargo test -p pod-enter --lib -- child::terminal::a_terminal_sigint_reaches_the_payload_and_its_child --exact'
+LIMIT=1800

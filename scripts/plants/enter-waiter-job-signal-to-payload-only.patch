@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/child.rs b/crates/pod-enter/src/child.rs
+index c98d574be..f5dac65a7 100644
+--- a/crates/pod-enter/src/child.rs
++++ b/crates/pod-enter/src/child.rs
+@@ -46,7 +46,7 @@ pub(crate) fn waiter_mask(terminal: Terminal) -> u64 {
+ /// follows the rule of [`waiter_forwards`].
+ pub(crate) fn waiter_route(signo: u32, code: i32, terminal: Terminal) -> Route {
+     match terminal {
+-        Terminal::Direct if is_job_signal(signo) => Route::Group,
++        Terminal::Direct if is_job_signal(signo) => Route::Pid,
+         Terminal::Relayed if is_job_signal(signo) => Route::Pid,
+         _ if waiter_forwards(signo, code) => Route::Pid,
+         _ => Route::Skip,
