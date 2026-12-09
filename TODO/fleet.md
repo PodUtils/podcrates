@@ -12336,7 +12336,7 @@ set manifest and a set whose file has another sum.
 **Milestone:** M8
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12378,6 +12378,11 @@ Meltdown state, and `nokaslr`.
 ```sh
 cargo test -p pod-hostprobe --all-features
 ```
+
+## Done
+
+2026-12-09, this commit, call C2390. New module `pod_hostprobe::hostfacts` (`read`, `read_at(&Roots)`, `HostFacts::rows`, `HostFacts::pvm`): each fact is a `Row` (name, value, source file) read with no privilege and no side effect from the roots of `/proc` and `/sys`. Rows: `cpu.level` (x86-64-v1 to v4 from `/proc/cpuinfo`, `not x86-64` where the flag `lm` is missing), `cpu.flag.*` (`hypervisor`, `avx2`, `fsgsbase`, `rdtscp`, `cx16`, `cpuid_fault`, `fred`), `disk.NAME.rotational` (`/sys/block/NAME/queue/rotational`; a virtio disk with the flag set is marked as a possible QEMU setting, `Disk::rota_override`), `cmdline.*` (`pti`, `fred`, `nokaslr`, `mitigations`, `audit`, `zswap.*`), `vuln.NAME` (each file of `devices/system/cpu/vulnerabilities`, so `meltdown`, `spec_rstack_overflow` and `tsa` for SRSO and TSA), `zswap.enabled`, `zswap.compressor`, `zswap.zpool`, `audit.compiled`, `audit.cmdline`, `audit.rules` (always `not read`: the count needs the audit netlink and `CAP_AUDIT_CONTROL`; T-4340) and `pvm.ready` (`Readiness`: the flags `fsgsbase`, `rdtscp` and `cx16`, `fred=off` where the CPU has FRED, `pti=off` where `meltdown` reads `Mitigation: PTI`; the missing items are in the reason; a loaded `kvm_pvm` is ready). `nokaslr` is not a requirement, as in `host_notes` of `pvm-host-artifact.json`. Six tests on made-up trees of `/proc` and `/sys` in `crates/pod-hostprobe/src/hostfacts/tests.rs`; `cargo test -p pod-hostprobe --all-features` and clippy on the test machine. The census facts that are not a rung stay here until `pod-sysinfo` exists (T-1663).
+
 
 # T-3065: `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2)
 
@@ -13154,3 +13159,31 @@ cargo fmt --all --check
 
 2026-12-09, commit `59c6f4b9`: `show_with` writes one line on `err` when the pager does not start (`not_started_words`: "The pager X was not found. The text follows with no pager." for `NotFound`, else the cause), then the whole text unpaged, as for a pager that fails (T-1412); one helper `unpaged` serves both. Tests `a_pager_that_is_not_found_writes_one_line_and_the_text` and `a_pager_that_cannot_start_for_another_cause_gives_the_cause` in `crates/pod-manual/src/pager/tests.rs`; `cargo test -p pod-manual --all-features --lib pager` (23 passed) and clippy on the test machine.
 
+# T-4340: `pod-hostprobe`: `hostfacts` gives `audit.rules` as `not read`; read the count of audit rules through the audit netlink
+
+**Source:** T-3009 (GitHub #309, requirement 1, `auditd` active rule presence).
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`hostfacts::HostFacts::rows` reports `audit.rules` as `not read`. `/proc` and `/sys` give no count of audit rules, and the audit netlink (`NETLINK_AUDIT`, `AUDIT_LIST_RULES`) needs `CAP_AUDIT_CONTROL`.
+
+## Premise
+
+- Read: T-3009, `crates/pod-hostprobe/src/hostfacts/kernel.rs` (`Audit`).
+- Not measured: the answer of `AUDIT_LIST_RULES` as a user with no capabilities (an error is expected), and a host with rules.
+
+## Approach
+
+1. Add a reader that sends `AUDIT_LIST_RULES` on a raw netlink socket (the `sys` module has the raw calls) and counts the replies. `Audit::rules` is `Option<usize>`: `None` on `EPERM`, and the row keeps `not read` with the errno.
+2. Tests: a made-up reply buffer for the count; the `EPERM` case on a host with no capability.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features --lib hostfacts
+```

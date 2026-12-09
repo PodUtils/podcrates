@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1586 entries: 224 open, 48 partial, 10 blocked, 1304 done.**
+**1587 entries: 224 open, 48 partial, 10 blocked, 1305 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 341 | 372 |
 | P2 | 103 | 16 | 7 | 702 | 828 |
-| P3 | 109 | 13 | 3 | 258 | 383 |
-| **All** | 224 | 48 | 10 | 1304 | 1586 |
+| P3 | 109 | 13 | 3 | 259 | 384 |
+| **All** | 224 | 48 | 10 | 1305 | 1587 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1419,7 +1419,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3006](podvm.md) | P2 | M | M6 | feature | done | `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308) |
 | [T-3007](podvm.md) | P1 | M | M6 | feature | done | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |
 | [T-3008](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |
-| [T-3009](fleet.md) | P3 | M | M8 | feature | open | `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309) |
+| [T-3009](fleet.md) | P3 | M | M8 | feature | done | `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309) |
 | [T-3010](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309) |
 | [T-3011](foundation.md) | P3 | S | M5 | feature | done | `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309) |
 | [T-3012](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309) |
@@ -1633,3 +1633,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |
 | [T-4320](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc` (`guest.yml` run 48373934325) |
 | [T-4330](fleet.md) | P2 | S | M8 | defect | done | `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425) |
+| [T-4340](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: `hostfacts` gives `audit.rules` as `not read`; read the count of audit rules through the audit netlink |
