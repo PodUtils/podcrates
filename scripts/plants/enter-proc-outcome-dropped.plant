@@ -1,0 +1,6 @@
+# pod-enter: the child sends the outcome of the proc step to no pipe, so the parent reads none; the live test of Child::proc must fail (T-3452).
+ENTRY=T-3452
+GROUP=enter
+EXPECT='proc_outcome_reaches_the_parent_for_each_form \.\.\. FAILED'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800
