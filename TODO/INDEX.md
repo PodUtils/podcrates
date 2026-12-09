@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.**
+**1555 entries: 234 open, 44 partial, 9 blocked, 1268 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
 | P2 | 112 | 13 | 6 | 678 | 809 |
-| P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 234 | 44 | 9 | 1267 | 1554 |
+| P3 | 110 | 13 | 3 | 249 | 375 |
+| **All** | 234 | 44 | 9 | 1268 | 1555 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1548,7 +1548,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3517](roads.md) | P3 | S | M4 | feature | done | `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart |
 | [T-3526](fleet.md) | P3 | S | M8 | defect | done | `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses |
 | [T-3551](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a leg of the userns tests that runs 0 tests passes |
-| [T-3552](upkeep.md) | P3 | M | M5 | chore | open | `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared) |
+| [T-3552](upkeep.md) | P3 | M | M5 | chore | done | `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared) |
 | [T-3568](fleet.md) | P2 | S | M8 | defect | done | `pod-release`: `tool` refuses a member path with a leading `./`, the form that the facts of `podos-qemu` have |
 | [T-3576](services.md) | P2 | S | M5 | chore | done | `services.yml` 48222721244: `podos-kernels` at the release `podos-20261208-22f8048`, eleven Syncthing relays leave the set |
 | [T-3581](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1) |
@@ -1601,3 +1601,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3993](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
+| [T-4145](upkeep.md) | P3 | S | M5 | defect | open | A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace |
