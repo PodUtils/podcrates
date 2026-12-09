@@ -1,12 +1,14 @@
 //! A rank that the client makes unasked, in the background of a session
 //! (podssh T-608): only when the user asks for it, with the settings file's
 //! `auto` or the word `auto` of the setting of the rank, and within the
-//! bounds of podssh's ruling Q89: once a day for each egress, [`MOST`]
+//! bounds of podssh's ruling Q89: once for each target and egress while its
+//! figures hold ([`rank::HOLDS`], hours), [`MOST`]
 //! hosts, one probe each [`GAP`] at most, after the session ran [`DELAY`],
 //! and never while a race of relay hosts runs. Each probe names a target
 //! with `?dial=lazy` and sends no byte, so the relay dials no target (the
-//! client leg); one probe a run sends a first byte (the total), and the
-//! target leg is the difference ([`rank::Figures::target_leg_ms`]). This
+//! client leg); then a probe for each host that opened sends a first byte
+//! (the total, [`TOTALS`]), and the target leg is the difference
+//! ([`rank::Figures::target_leg_ms`]). This
 //! module holds the setting, the count of races ([`Races`]), the plan and
 //! the rank that each probe adds to; the probes are the binary's, one at a
 //! time.
@@ -19,7 +21,7 @@ use std::time::Duration;
 use tokio::sync::Notify;
 
 use crate::cache::Cache;
-use crate::rank::{self, BACKGROUND, Probe, Rank};
+use crate::rank::{self, BACKGROUND, Entry, Probe, Rank};
 use crate::relay::default_relay_host;
 use crate::settings::Settings;
 
@@ -28,7 +30,7 @@ use crate::settings::Settings;
 pub const DELAY: Duration = Duration::from_secs(60);
 /// The least time from one probe's start to the next one's.
 pub const GAP: Duration = Duration::from_secs(10);
-/// The most hosts of a day's rank, over each session that adds to it.
+/// The most hosts of the rank of a target, over each session that adds to it.
 pub const MOST: usize = 8;
 /// The WebSocket pings of each probe: a few KiB in all.
 pub const PINGS: usize = 3;
@@ -145,7 +147,7 @@ fn same(a: &str, b: &str) -> bool {
     bare(a).eq_ignore_ascii_case(bare(b))
 }
 
-/// The hosts of a day's rank, in order: the default host, then its pool as
+/// The hosts of a rank, in order: the default host, then its pool as
 /// `/relays.json` gave it, [`MOST`] at most.
 pub fn hosts(cache: &Cache) -> Vec<String> {
     let pool = crate::pool::alternates(cache, default_relay_host());
@@ -163,82 +165,99 @@ fn first_hosts(names: impl IntoIterator<Item = String>) -> Vec<String> {
     out
 }
 
-/// Whether `kept` is a background rank that a run of `egress` goes on with:
-/// partial, and still holding.
-fn goes_on(kept: &Rank, egress: &str, now_ms: i64) -> bool {
-    kept.holds(now_ms, egress) && kept.background() && kept.partial && !kept.named
+/// Whether `entry` is a background rank that a run goes on with: partial,
+/// and still holding.
+fn goes_on(entry: &Entry, now_ms: i64) -> bool {
+    entry.holds(now_ms) && entry.background() && entry.partial && !entry.named
 }
 
-/// The hosts that a background run probes now, in order, or `None` when no
-/// run is due: a rank that holds for `egress` blocks one, `relay rank`'s or
-/// a whole background rank, but a partial background rank, which a run goes
-/// on with, probing only the hosts that it lacks, so a day's rank never
-/// holds more than [`MOST`].
-pub fn plan(kept: Option<&Rank>, hosts: &[String], egress: &str, now_ms: i64) -> Option<Vec<String>> {
+/// The hosts that a background run probes now for `target`, in order, or
+/// `None` when no run is due: a rank of the target that holds for `egress`
+/// blocks one, `relay rank`'s or a whole background rank, but a partial
+/// background rank, which a run goes on with, probing only the hosts that
+/// it lacks, so a rank of a target never holds more than [`MOST`].
+pub fn plan(kept: Option<&Rank>, hosts: &[String], egress: &str, target: &str, now_ms: i64) -> Option<Vec<String>> {
     let first = first_hosts(hosts.iter().cloned());
-    let Some(kept) = kept.filter(|k| k.holds(now_ms, egress)) else { return Some(first) };
-    if !goes_on(kept, egress, now_ms) {
+    let Some(entry) = kept.and_then(|k| k.entry(target, now_ms, egress)) else { return Some(first) };
+    if !goes_on(entry, now_ms) {
         return None;
     }
-    let room = MOST.saturating_sub(kept.hosts.len());
-    let lacks = |h: &String| !kept.hosts.iter().any(|f| same(&f.host, h));
+    let room = MOST.saturating_sub(entry.hosts.len());
+    let lacks = |h: &String| !entry.hosts.iter().any(|f| same(&f.host, h));
     Some(first.into_iter().filter(lacks).take(room).collect())
 }
 
 /// What a background run adds a probe to.
 pub struct Run<'a> {
     pub egress: &'a str,
-    /// `HOST:PORT` of the target that the probes name and never dial.
+    /// `HOST:PORT` of the target of the session: the probes name it, and
+    /// only a total probe dials it.
     pub target: &'a str,
     pub now_ms: i64,
 }
 
-/// The rank after one background probe of `host`: the partial background
-/// rank that holds for the run's egress, with the host's figures in it, or
-/// a new one, which keeps the samples of the file; the hosts in order, and
-/// `partial` while `more` hosts of the plan wait.
+/// The rank after one background probe of `host`: the rank of the file for
+/// the run's egress (the samples of another file stay), with the host's
+/// figures in the entry of the run's target; a partial background entry that
+/// holds is the one that gains them, else the entry is new. The hosts are in
+/// order, and the entry is `partial` while `more` hosts of the plan wait.
 pub fn with_probe(kept: Option<Rank>, run: &Run, host: &str, probe: Probe, more: bool) -> Rank {
     let mut made = match kept {
-        Some(k) if goes_on(&k, run.egress, run.now_ms) => k,
+        Some(k) if k.is_for(run.egress) => k,
         old => Rank {
             schema: rank::SCHEMA,
-            made_ms: run.now_ms,
             egress: run.egress.to_string(),
-            target: run.target.to_string(),
-            rounds: 1,
-            source: BACKGROUND.to_string(),
-            background_ms: run.now_ms,
             samples: old.map(|o| o.samples).unwrap_or_default(),
             ..Rank::default()
         },
     };
+    let mut entry = match made.by_target.remove(run.target) {
+        Some(e) if goes_on(&e, run.now_ms) => e,
+        _ => Entry { made_ms: run.now_ms, rounds: 1, source: BACKGROUND.to_string(), ..Entry::default() },
+    };
     let name = if host.contains(':') { host.to_string() } else { format!("{host}:443") };
-    let total = made.hosts.iter().find(|f| same(&f.host, &name)).and_then(|f| f.total_p50_ms);
-    made.hosts.retain(|f| !same(&f.host, &name));
+    let total = entry.hosts.iter().find(|f| same(&f.host, &name)).and_then(|f| f.total_p50_ms);
+    entry.hosts.retain(|f| !same(&f.host, &name));
     let mut figures = rank::figures(&name, &[probe]);
     figures.total_p50_ms = figures.total_p50_ms.or(total);
-    made.hosts.push(figures);
-    made.hosts = rank::order(std::mem::take(&mut made.hosts));
-    made.partial = more;
+    entry.hosts.push(figures);
+    entry.hosts = rank::order(std::mem::take(&mut entry.hosts));
+    entry.partial = more;
+    made.background_ms = run.now_ms;
+    made.put(run.target, entry, run.now_ms);
     made
 }
 
-/// The host of `rank` that gets the total probe of a run: the first in
-/// order that opened and has no total. One host for each run, so that the
-/// target sees one connection at most ([`GAP`] and [`MOST`] still bound the
-/// run). `None` when each host that opened has a total.
-pub fn total_due(rank: &Rank) -> Option<&str> {
-    rank.hosts.iter().find(|f| f.opened > 0 && f.total_p50_ms.is_none()).map(|f| f.host.as_str())
+/// The total probes of one run: each host of the plan that opened, so that
+/// the rank of a target reaches [`rank::Basis::Total`] in the run that made
+/// it (the figures of a target expire together).
+pub const TOTALS: usize = MOST;
+
+/// The host of `target` that gets the next total probe: the first in order
+/// that opened, has no total, and is not in `tried` (the hosts that this run
+/// probed for a total, with a failure too). `None` when each host that opened
+/// has a total, or when [`TOTALS`] hosts were tried. A total probe dials the
+/// target, and [`GAP`] spaces them, so the target sees [`TOTALS`]
+/// connections at most for each rank.
+pub fn total_due<'a>(rank: &'a Rank, target: &str, tried: &[String]) -> Option<&'a str> {
+    if tried.len() >= TOTALS {
+        return None;
+    }
+    let entry = rank.by_target.get(target)?;
+    let untried = |f: &&rank::Figures| !tried.iter().any(|t| same(t, &f.host));
+    entry.hosts.iter().filter(untried).find(|f| f.opened > 0 && f.total_p50_ms.is_none()).map(|f| f.host.as_str())
 }
 
-/// `rank` with the total of `host`, in ms, from an open that sent a first
-/// byte; the hosts go in order again, by the total once each host has one. A
-/// host that the rank lacks changes nothing.
-pub fn with_total(mut rank: Rank, host: &str, total_ms: f64) -> Rank {
-    if let Some(f) = rank.hosts.iter_mut().find(|f| same(&f.host, host)) {
-        f.total_p50_ms = Some(total_ms);
+/// `rank` with the total of `host` for `target`, in ms, from an open that
+/// sent a first byte; the hosts go in order again, by the total once each
+/// host has one. A host or a target that the rank lacks changes nothing.
+pub fn with_total(mut rank: Rank, target: &str, host: &str, total_ms: f64) -> Rank {
+    if let Some(entry) = rank.by_target.get_mut(target) {
+        if let Some(f) = entry.hosts.iter_mut().find(|f| same(&f.host, host)) {
+            f.total_p50_ms = Some(total_ms);
+        }
+        entry.hosts = rank::order(std::mem::take(&mut entry.hosts));
     }
-    rank.hosts = rank::order(std::mem::take(&mut rank.hosts));
     rank
 }
 

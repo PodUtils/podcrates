@@ -208,7 +208,10 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
     let mut records = Records::load(&ctx.cache);
     // The lists of the net's relay members, asked first (podssh T-617), join the list that the rank places (podssh T-607).
     let refreshed = crate::pool::members::refreshed(ctx, req.relays, req.trust).await;
-    let listed = crate::rank_list::placed_now(ctx, &refreshed);
+    let (listed, which) = crate::rank_list::placed_now(ctx, &refreshed, req.target);
+    if which == Some(crate::rank::Order::Other) {
+        notes(crate::rank::Order::Other.word());
+    }
     let (order, moved) = failures::order(failures::WEBSOCKET, &listed, &records, crate::pool::now_ms());
     for note in moved {
         notes(&note);

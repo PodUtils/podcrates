@@ -78,7 +78,7 @@ fn the_dial_tries_the_preferred_middlewares_first_and_demotes_one_that_failed() 
     let list: RelayList = select_relays(None, None, &alternates(&cache, primary)).unwrap();
     assert_eq!(list.primary().host, primary, "the default host keys the caches");
     let ctx = crate::context::Context::new(crate::testing::way(), cache.clone());
-    let placed = crate::rank_list::placed_now(&ctx, &list);
+    let placed = crate::rank_list::placed_now(&ctx, &list, "github.com:22").0;
     let want =
         ["mw-lax-1.ssh.relay.ajam.dev", "mw-fra-1.ssh.relay.ajam.dev", primary, "tcp-us-east-1.ssh.relay.ajam.dev"];
     assert_eq!(hosts(&placed), want);
@@ -90,6 +90,6 @@ fn the_dial_tries_the_preferred_middlewares_first_and_demotes_one_that_failed() 
     assert_eq!(tried, [want[1], want[2], want[3], want[0]], "the failed middleware goes last");
     // A list that the user named keeps its order.
     let named = select_relays(Some(primary), None, &[]).unwrap();
-    assert_eq!(hosts(&crate::rank_list::placed_now(&ctx, &named)), [primary]);
+    assert_eq!(hosts(&crate::rank_list::placed_now(&ctx, &named, "github.com:22").0), [primary]);
     let _ = std::fs::remove_dir_all(&dir);
 }
