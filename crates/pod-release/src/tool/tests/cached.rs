@@ -25,6 +25,7 @@ fn stored(sized: bool) -> (Tool, tempfile::TempDir, PathBuf) {
     let demo = Tool::new("demo", "1.0").asset(asset);
     let store = tempfile::tempdir().unwrap();
     let dir = store.path().join("demo").join(dir_of(&demo.of_arch("x86_64"), "1.0"));
+    assert_eq!(demo.dir_in(store.path(), "x86_64"), Some(dir.clone()));
     std::fs::create_dir_all(dir.join("sub")).unwrap();
     for (name, bytes) in [("tool", TOOL), ("sub/helper", HELPER)] {
         std::fs::write(dir.join(name), bytes).unwrap();

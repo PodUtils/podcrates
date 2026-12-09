@@ -40,6 +40,8 @@ async fn a_tool_of_two_files_lands_both_in_one_directory() {
     assert!(dir.starts_with("1.0-") && demo.assets.iter().all(|a| !dir.contains(&a.sha256[..16])), "{dir}");
     assert_eq!(names(&store.path().join("demo")), [".lock".to_string(), dir]);
     got.verify().expect("the files hold");
+    assert_eq!(demo.dir_in(store.path(), "x86_64"), Some(got.dir.clone()));
+    assert_eq!(demo.dir_in(store.path(), "aarch64"), None);
 
     let again = fetch_arch(&fetcher(), &demo, "x86_64", store.path(), &Limits::default()).await.unwrap();
     assert_eq!((again.how, again.dir), (How::Cached, got.dir.clone()));

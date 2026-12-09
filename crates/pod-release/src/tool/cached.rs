@@ -4,7 +4,7 @@
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 
-use super::{How, Installed, Member, Tool, dir_of};
+use super::{How, Installed, Member, Tool};
 
 /// A directory that another user can change (or that is not a directory)
 /// cannot vouch for its files.
@@ -53,7 +53,7 @@ impl Tool {
         }
         let members: Vec<Member> = assets.iter().flat_map(|a| a.members.iter().cloned()).collect();
         let home = store.join(&self.name);
-        let dir = home.join(dir_of(&assets, &self.version));
+        let dir = self.dir_in(store, arch)?;
         if !(closed(&home) && closed(&dir) && members.iter().all(|m| holds(&dir, m))) {
             return None;
         }

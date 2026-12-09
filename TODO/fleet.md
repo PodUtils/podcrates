@@ -12318,7 +12318,7 @@ The next `nightly.yml` run passes both tests on both Windows jobs.
 
 ## Problem
 
-`crates/pod-release/src/tool/tests/files.rs:50` `tool::tests::files::a_tool_of_two_files_lands_both_in_one_directory`: `assertion failed: got.verify().unwrap_err().why().contains("/initrd has SHA-256 ")`.
+`crates/pod-release/src/tool/tests/files.rs:52` `tool::tests::files::a_tool_of_two_files_lands_both_in_one_directory`: `assertion failed: got.verify().unwrap_err().why().contains("/initrd has SHA-256 ")`.
 
 ## Premise
 
@@ -12458,7 +12458,7 @@ refusals that stay) and
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12479,3 +12479,7 @@ The name of the store directory of a tool of several assets is the private `dir_
 ```sh
 cargo test -p pod-release --all-features cached
 ```
+
+## Done
+
+2026-12-09, this commit (call C2085). `Tool::dir_in(&self, store, arch) -> Option<PathBuf>` in `pod-release`: `store/NAME/` and the name of `dir_of` for the assets of `arch`; `None` with no asset for `arch` (the formula takes the assets of one architecture and the version, so `arch` selects them). `Tool::cached` calls it, so there is one formula. Tests: `cached.rs` and `files.rs` compare it with the directory that a store write and a fetch make. The README of `pod-release` lists it; `docs/HANDOFF.md` has the line for podvm.
