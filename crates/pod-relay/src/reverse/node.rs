@@ -131,6 +131,12 @@ pub enum Exit {
     /// its `hello` or its `426` (podssh T-643): the sentence says whom to update.
     /// So would a stream that ended for good (`ConnectError::Ended`).
     Unusable(String),
+    /// `503` with `reverse: unavailable`: the relay has its reverse road off
+    /// (`/health` says `reverse.enabled: false`). A new socket to this host
+    /// gets the same; the caller names another relay. The string is the line
+    /// of [`no_road_line`]. A `503` with other words is an overload and gets
+    /// the reconnection.
+    NoReverseRoad(String),
 }
 
 /// What to do after a socket ended.
@@ -228,6 +234,18 @@ pub fn refused_upgrade(body: &str) -> String {
         said if said.is_empty() => UNSAID_426.to_string(),
         said => format!("the relay refused this node's upgrade (426): {said}"),
     }
+}
+
+/// Whether a `503` says that the relay's reverse road is off.
+pub fn is_no_road(status: u16, body: &str) -> bool {
+    status == 503 && body.to_ascii_lowercase().contains("reverse: unavailable")
+}
+
+/// The line of a node that ends with [`Exit::NoReverseRoad`].
+pub fn no_road_line() -> String {
+    "the relay answered 503 (reverse: unavailable): it has no reverse road; use another relay whose /health says \
+     reverse is on"
+        .to_string()
 }
 
 /// The line of a node that ends with [`Exit::NameInUse`] at
@@ -391,6 +409,14 @@ where
             // The relay reads another dialect of the reverse road, or takes
             // no upgrade of this node's: the same request gets the same.
             Err(ConnectError::Refused { status: 426, body }) => return Exit::Unusable(refused_upgrade(&body)),
+            // The relay's reverse road is off: the same request gets the same.
+            Err(ConnectError::Refused { status, body }) if is_no_road(status, &body) => {
+                let line = no_road_line();
+                if let Some(say) = config.say {
+                    say(line.clone());
+                }
+                return Exit::NoReverseRoad(line);
+            }
             // A stream that ended for good: a new socket meets the same end.
             Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
             Err(e) => {
