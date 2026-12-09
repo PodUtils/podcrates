@@ -11,9 +11,10 @@
 //!    the host.
 //!
 //! No other program is tried. A program that does not start falls back to
-//! the built-in pager. A program that ends with a failure before it read
-//! all of the text (`PAGER=false`) gets one line on stderr, and the text
-//! follows on stdout with no pager. A pager program gets the text on its
+//! the built-in pager. A program that does not start (`PAGER=nonexistent`),
+//! and a program that ends with a failure before it read all of the text
+//! (`PAGER=false`), get one line on stderr, and the text follows on stdout
+//! with no pager. A pager program gets the text on its
 //! stdin and writes to the terminal itself; the built-in pager writes the
 //! text to stdout and its prompt to stderr.
 
@@ -157,23 +158,33 @@ pub fn show_with(text: &str, env: &PagerEnv, keys: &mut dyn BufRead, out: &mut d
             let _ = out.flush();
         }
         Choice::Program(cmd) => match run_program(&cmd, text) {
-            Err(_) => {
-                let _ = page(text, rows - 1, keys, out, err);
-            }
-            Ok(end) if end.failed() => {
-                // A pager that a setting names wrongly must not hide the
-                // text: say so, then write the text as with no pager.
-                let _ = writeln!(err, "{}", end.words(&cmd[0]));
-                let _ = err.flush();
-                let _ = out.write_all(text.as_bytes());
-                let _ = out.flush();
-            }
+            // A pager that a setting names wrongly must not hide the text:
+            // say so, then write the text as with no pager.
+            Err(e) => unpaged(&not_started_words(&cmd[0], &e), text, out, err),
+            Ok(end) if end.failed() => unpaged(&end.words(&cmd[0]), text, out, err),
             Ok(_) => {}
         },
         Choice::BuiltIn => {
             let _ = page(text, rows - 1, keys, out, err);
         }
     }
+}
+
+/// One line on `err`, then the text on `out`, with no pager.
+fn unpaged(line: &str, text: &str, out: &mut dyn Write, err: &mut dyn Write) {
+    let _ = writeln!(err, "{line}");
+    let _ = err.flush();
+    let _ = out.write_all(text.as_bytes());
+    let _ = out.flush();
+}
+
+/// The line that tells the user that the pager `program` did not start.
+pub fn not_started_words(program: &std::ffi::OsStr, error: &std::io::Error) -> String {
+    let name = program.to_string_lossy();
+    if error.kind() == std::io::ErrorKind::NotFound {
+        return format!("The pager {name} was not found. The text follows with no pager.");
+    }
+    format!("The pager {name} did not start ({error}). The text follows with no pager.")
 }
 
 /// The lines of the terminal on stdout.

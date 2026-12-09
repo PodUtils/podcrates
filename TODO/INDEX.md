@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1585 entries: 225 open, 48 partial, 10 blocked, 1302 done.**
+**1586 entries: 225 open, 48 partial, 10 blocked, 1303 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 341 | 372 |
-| P2 | 103 | 16 | 7 | 701 | 827 |
+| P2 | 103 | 16 | 7 | 702 | 828 |
 | P3 | 110 | 13 | 3 | 257 | 383 |
-| **All** | 225 | 48 | 10 | 1302 | 1585 |
+| **All** | 225 | 48 | 10 | 1303 | 1586 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1632,3 +1632,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4250](podvm.md) | P2 | S | M6 | feature | done | `pod-rootfs`: `net::write_hosts` and `net::write_hostname` write `/etc/hosts` and `/etc/hostname` of a root with no completion (PodUtils/podvm#815) |
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |
 | [T-4320](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc` (`guest.yml` run 48373934325) |
+| [T-4330](fleet.md) | P2 | S | M8 | defect | done | `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425) |

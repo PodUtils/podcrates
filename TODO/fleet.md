@@ -11001,7 +11001,6 @@ C1692). README: "The sockets of the boxes (Unix)". No change of
   secrets come from `Secrets::read_dir($CREDENTIALS_DIRECTORY)`, never from
   the caller."
 
-
 # T-1666: An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276)
 
 **Source:** GitHub #276 (the owner, 2026-11-28), part 3.
@@ -12330,7 +12329,6 @@ a good pointer, a tag with no release, another signed tag, another commit, a cha
 that is too large, another project, no commit, another bundle, changed sums, another branch, a changed
 set manifest and a set whose file has another sum.
 
-
 # T-3009: `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309)
 
 **Source:** GitHub #309, requirement 1 (the probes of the fleet trials; author COLLABORATOR; GitHub #275).
@@ -12523,6 +12521,7 @@ cargo test -p pod-unit --all-features
 None.
 
 Depends on T-1665.
+
 # T-3405: `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`)
 
 **Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
@@ -12827,6 +12826,7 @@ table with the parser. Tests:
 `hostprobe-listen-bound-not-flagged`.
 
 The EXPECT of both plants ended in two dots instead of three, so no run could catch them (`plants` 48315894944); fixed on 2026-12-09 with the check of `--apply` (T-4195).
+
 # T-3708: `pod-hold` has its own `parse_socket_link`, a copy of the one in `pod_hostprobe::net::listen::host`
 
 **Source:** the rule "Shared code" (`docs/decisions.md`).
@@ -13117,3 +13117,40 @@ cargo test -p pod-release --all-features manifest::tests::roles
 (six names, each refused with `unknown variant` and the name);
 `::the_pvm_guest_kernel_has_the_roles_that_podos_emits` holds the roles of
 `pvm-guest`. No change of the reader.
+
+# T-4330: `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425)
+
+**Source:** PodUtils/podssh#425 (COORD-186 of podssh), COLLABORATOR; from the seventh outside pass of podssh.
+**Category:** defect
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-manual/src/pager.rs`, `show_with`, the `Err(_)` arm of `run_program`: a program that does not start goes to the built-in pager with no line. A program that starts and fails (T-1412) gets `end.words(..)` and the text with no pager. The setting is wrong in both cases, and only one says so.
+
+## Premise
+
+- Read: `crates/pod-manual/src/pager.rs` (`show_with`), T-1412, the copy of podssh#425.
+- Not measured: a real terminal; the tests use the seam `show_with` with buffers.
+
+## Approach
+
+1. In the `Err(e)` arm, write one line on `err`, then the text on `out`, as the `failed()` arm does (the helper `unpaged`). For `NotFound`: "The pager X was not found. The text follows with no pager." Else: "The pager X did not start (CAUSE). The text follows with no pager." (`not_started_words`).
+2. Tests: `PAGER=nonexistent` writes the line and the whole text; a cause other than `NotFound` gives the cause.
+3. README of `pod-manual` and the module text tell the new rule. HANDOFF: draft lines for podssh (drops its own check in `PodUtils/podssh:crates/podssh-cli/src/pager.rs`), podnet, podvm and podrunner.
+
+## Prove
+
+```sh
+cargo test -p pod-manual --all-features --lib pager
+cargo clippy -p pod-manual --all-targets --all-features -- -D warnings
+cargo fmt --all --check
+```
+
+## Done
+
+2026-12-09, commit `59c6f4b9`: `show_with` writes one line on `err` when the pager does not start (`not_started_words`: "The pager X was not found. The text follows with no pager." for `NotFound`, else the cause), then the whole text unpaged, as for a pager that fails (T-1412); one helper `unpaged` serves both. Tests `a_pager_that_is_not_found_writes_one_line_and_the_text` and `a_pager_that_cannot_start_for_another_cause_gives_the_cause` in `crates/pod-manual/src/pager/tests.rs`; `cargo test -p pod-manual --all-features --lib pager` (23 passed) and clippy on the test machine.
+
