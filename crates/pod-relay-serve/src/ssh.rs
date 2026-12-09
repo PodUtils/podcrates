@@ -37,6 +37,10 @@
 //!   link of the layer, over plain requests of HTTP/1.1.
 //! * [`stop`]: the planned stop: `1012` to each WebSocket of the road
 //!   ([`Ssh::restart`]).
+//! * [`sshd`]: the owner's sshd on the TLS listener's port, for a
+//!   connection whose first bytes are `SSH-`.
+//! * [`proxy_header`]: the PROXY header of the owner's TCP balancers, which
+//!   names the client of a connection.
 //!
 //! The other roads of the contract (HTTP/2) answer `501` until they are in
 //! this crate.
@@ -54,10 +58,12 @@ pub mod leg;
 pub mod mailbox;
 pub mod mint;
 pub mod probe;
+pub mod proxy_header;
 pub mod published;
 mod pump;
 pub mod request;
 pub mod reverse;
+pub mod sshd;
 pub mod stop;
 
 use std::net::IpAddr;
@@ -180,6 +186,9 @@ pub struct Ssh {
     /// Whether the TLS listener serves the cleartext road beside TLS, by
     /// the first byte of a connection.
     pub cleartext: bool,
+    /// The owner's sshd, for a connection of the TLS listener whose first
+    /// bytes are `SSH-`: none by default.
+    pub sshd: Option<std::net::SocketAddr>,
     pub policy: Policy,
     /// What the host's way out to IPv6 is known to be.
     pub ipv6: Ipv6Out,
@@ -247,6 +256,7 @@ impl Ssh {
             mint: Mint::Anyone,
             answered: keys::Answered::default(),
             cleartext: true,
+            sshd: None,
             policy: Policy::default(),
             ipv6: Ipv6Out::default(),
             egress: Egress::Direct,

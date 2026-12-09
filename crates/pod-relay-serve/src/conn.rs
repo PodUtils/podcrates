@@ -6,7 +6,9 @@
 //! router: a probe of DERP or of iroh keeps its connection, as derper's does
 //! (`pod_relay_core::ssh::routes::keeps_probe`). A ClientHello of a name
 //! that the owner publishes goes to the node of its pair before any TLS of
-//! the daemon's (`ssh::published`).
+//! the daemon's (`ssh::published`). Where the owner names an sshd, a
+//! connection whose first four bytes are `SSH-` goes to it, peeked too
+//! (`ssh::sshd`).
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -31,8 +33,10 @@ const OFF: &str = "this middleware does not serve this road";
 /// The words of `404` for a path of no road.
 const UNKNOWN: &str = "no road of this middleware has this path";
 
-pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
-    let from = tcp.peer_addr().ok().map(|at| at.ip().to_canonical());
+/// Serve `tcp` of the client at `client`: the TCP peer, or the client that
+/// an owner's balancer named in its PROXY header.
+pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket, client: IpAddr) {
+    let from = Some(client);
     // A name that the owner publishes goes to its pair's node before any TLS
     // of the daemon's, each byte untouched.
     if let Some(ssh) = daemon.roads.ssh.clone().filter(|ssh| !ssh.published.is_empty())
@@ -41,10 +45,25 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
         let _held = ticket;
         return ssh::published::carry(tcp, routed, ssh).await;
     }
-    if let Some(ssh) = daemon.roads.ssh.clone().filter(|ssh| ssh.cleartext) {
+    if let Some(ssh) = daemon.roads.ssh.clone().filter(|ssh| ssh.cleartext || ssh.sshd.is_some()) {
+        // One bound for the first byte and for the start of SSH after it.
+        let deadline = tokio::time::Instant::now() + HANDSHAKE;
         match ssh::cleartext::first_byte(&tcp, HANDSHAKE).await {
             Some(first) if ssh::cleartext::is_tls(first) => {}
-            Some(_) => return cleartext(daemon, ssh, Held::new(tcp, ticket), from).await,
+            Some(_) => {
+                // An SSH client's version line goes to the owner's sshd; a
+                // start that is no SSH goes on as before.
+                if let Some(sshd) = ssh.sshd
+                    && ssh::sshd::opens(&tcp, deadline).await
+                {
+                    let _held = ticket;
+                    // Boxed: a session's future stays off the caller's.
+                    return Box::pin(ssh::sshd::serve(tcp, sshd, ssh)).await;
+                }
+                if ssh.cleartext {
+                    return cleartext(daemon, ssh, Held::new(tcp, ticket), from).await;
+                }
+            }
             // Nothing came, or the client went: no TLS to wait for either.
             None => return,
         }
@@ -54,9 +73,7 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
     let mut stream = Held::new(tls, ticket);
     // A connection of the challenge of TLS-ALPN-01 ends here, with no
     // request.
-    let Ok(Ok((mut head, pending))) = tokio::time::timeout(HEAD, read_request(&mut stream, Vec::new())).await else {
-        return;
-    };
+    let Some((mut head, pending)) = head_of(&mut stream).await else { return };
     ssh::request::origin_form(&mut head);
     // A connection that the HTTP road kept brings its next request back here.
     let mut next = Some((stream, head, pending));
@@ -179,9 +196,7 @@ async fn off<S: AsyncWrite + Unpin, T>(stream: S) -> Option<T> {
 /// session over the memory ceiling refused, each other request the ssh
 /// road's ([`ssh::cleartext`]).
 async fn cleartext(daemon: Arc<Daemon>, ssh: Arc<ssh::Ssh>, mut stream: Held<TcpStream>, from: Option<IpAddr>) {
-    let Ok(Ok((mut head, pending))) = tokio::time::timeout(HEAD, read_request(&mut stream, Vec::new())).await else {
-        return;
-    };
+    let Some((mut head, pending)) = head_of(&mut stream).await else { return };
     ssh::request::origin_form(&mut head);
     if head.method == "GET" && route::road(&head.target) == Road::Health {
         ssh.event("cleartext GET /health");
@@ -191,6 +206,23 @@ async fn cleartext(daemon: Arc<Daemon>, ssh: Arc<ssh::Ssh>, mut stream: Held<Tcp
         return over(&daemon, stream, &head).await;
     }
     ssh::cleartext::serve(stream, head, pending, ssh, from).await;
+}
+
+/// The head of the first request of `stream` within [`HEAD`], and the bytes
+/// read past it; none for a client that left or took too long. A head that
+/// is no request of HTTP/1 hears its status (`400`, `431` or `505`) with
+/// why, as podssh's role answers it.
+async fn head_of<S: AsyncRead + AsyncWrite + Unpin>(stream: &mut S) -> Option<(Request, Vec<u8>)> {
+    match tokio::time::timeout(HEAD, read_request(&mut *stream, Vec::new())).await {
+        Ok(Ok(read)) => Some(read),
+        Ok(Err(e)) => {
+            if let Some(status) = e.status() {
+                answer(stream, &refusal(status, &e.to_string(), &[])).await;
+            }
+            None
+        }
+        Err(_) => None,
+    }
 }
 
 /// Write `bytes`, then end the connection.

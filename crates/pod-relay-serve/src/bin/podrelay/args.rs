@@ -104,6 +104,14 @@ pub struct Flags {
     /// Serve TLS alone on the HTTPS port: no cleartext road beside it.
     #[arg(long)]
     pub no_cleartext: bool,
+    /// The owner's sshd, ADDR:PORT, for a connection of the HTTPS port whose
+    /// first bytes are SSH-: a shell on the port of the relays.
+    #[arg(long, value_name = "ADDR:PORT")]
+    pub sshd: Option<String>,
+    /// The owner's TCP balancers, ADDR/BITS or ADDR apart by commas. A
+    /// connection from one begins with a PROXY header that names the client.
+    #[arg(long, value_name = "RANGES")]
+    pub proxy_protocol: Option<String>,
     /// Dial private, loopback and link-local targets too.
     #[arg(long)]
     pub allow_private: bool,
@@ -231,6 +239,11 @@ impl Flags {
         }
         for range in &self.routes {
             flag("route", range.clone());
+        }
+        for (name, value) in [("sshd", &self.sshd), ("proxy-protocol", &self.proxy_protocol)] {
+            if let Some(value) = value {
+                flag(name, value.clone());
+            }
         }
         let resumes = [
             ("resume-deadline", &self.resume_deadline),

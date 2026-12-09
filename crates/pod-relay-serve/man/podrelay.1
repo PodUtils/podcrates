@@ -70,6 +70,16 @@ cuts TLS: a connection whose first byte begins no TLS handshake. It has
 /connect/HOST/PORT with such a token, which the upgrade spends. Each other
 request gets 403 there. \-\-no\-cleartext turns it off.
 .PP
+\-\-sshd ADDR:PORT names the sshd of the owner. A connection of the HTTPS port
+whose first four bytes are SSH\- goes to it, each byte untouched. The sshd
+authenticates the client: podrelay asks for no token. A client of an sshd that
+does not answer gets one line that says so.
+.PP
+\-\-proxy\-protocol RANGES names the TCP balancers of the owner. A connection
+from one must begin with a PROXY header of version 1 or 2, which names the
+client. The caps, the brake and the lines then count that client. A connection
+from another peer that begins with a PROXY header is closed.
+.PP
 The HTTP road carries a session of the forward road in plain requests, for a
 client whose proxy refuses the WebSocket upgrade. POST /v1/http/open/HOST/PORT
 opens a session with a token; the requests of /v1/http/s/ID carry its bytes
@@ -232,6 +242,14 @@ missing. Default: /var/lib/podrelay/relay\-list.key.
 \fB\-\-no\-cleartext\fR
 Serve TLS alone on the HTTPS port: no cleartext road beside it.
 .TP
+\fB\-\-sshd\fR \fIADDR:PORT\fR
+The owner's sshd, ADDR:PORT, for a connection of the HTTPS port whose first
+bytes are SSH\-: a shell on the port of the relays.
+.TP
+\fB\-\-proxy\-protocol\fR \fIRANGES\fR
+The owner's TCP balancers, ADDR/BITS or ADDR apart by commas. A connection
+from one begins with a PROXY header that names the client.
+.TP
 \fB\-\-allow\-private\fR
 Dial private, loopback and link\-local targets too.
 .TP
@@ -393,6 +411,14 @@ missing. Default: /var/lib/podrelay/relay\-list.key.
 .TP
 \fB\-\-no\-cleartext\fR
 Serve TLS alone on the HTTPS port: no cleartext road beside it.
+.TP
+\fB\-\-sshd\fR \fIADDR:PORT\fR
+The owner's sshd, ADDR:PORT, for a connection of the HTTPS port whose first
+bytes are SSH\-: a shell on the port of the relays.
+.TP
+\fB\-\-proxy\-protocol\fR \fIRANGES\fR
+The owner's TCP balancers, ADDR/BITS or ADDR apart by commas. A connection
+from one begins with a PROXY header that names the client.
 .TP
 \fB\-\-allow\-private\fR
 Dial private, loopback and link\-local targets too.

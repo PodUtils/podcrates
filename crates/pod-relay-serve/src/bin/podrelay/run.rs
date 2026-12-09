@@ -17,7 +17,7 @@ use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
 use super::way::{Vars, Way};
-use super::{list, mint, resumes};
+use super::{door, list, mint, resumes};
 
 /// The whole wait of a planned stop for the sockets to end.
 const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
@@ -185,9 +185,14 @@ fn roads(flags: &Flags, way: &Way, vars: &Vars, events: Arc<dyn Events>) -> Resu
         let secret = pod_derp::Secret::random(&mut OsEntropy).map_err(|e| unavailable(e.to_string()))?;
         roads.derp = Some(DerpServer::new(secret, admission, events.clone(), Box::new(OsEntropy)));
     }
+    // The owner's balancers, whose PROXY header names each client.
+    roads.proxy_protocol = door::balancers_of(flags.proxy_protocol.as_deref()).map_err(usage)?;
     let ssh_on = args::secret_path(&flags.forward_secret, FORWARD_SECRET);
     if ssh_on.is_none() && !flags.deployments.is_empty() {
         return Err(usage("--deployment goes with --forward-secret: the ssh road signs the list"));
+    }
+    if ssh_on.is_none() && flags.sshd.is_some() {
+        return Err(usage("--sshd goes with --forward-secret: the ssh road takes an SSH client"));
     }
     if let Some(file) = ssh_on {
         let forward = args::read_secrets(&file).map_err(config)?;
@@ -199,6 +204,7 @@ fn roads(flags: &Flags, way: &Way, vars: &Vars, events: Arc<dyn Events>) -> Resu
         ssh.mint = mint::mint_of(&flags.mint, lists, flags.net.as_deref(), way)?;
         ssh.policy.private = flags.allow_private;
         ssh.cleartext = !flags.no_cleartext;
+        ssh.sshd = door::sshd_of(flags.sshd.as_deref()).map_err(usage)?;
         for word in &flags.routes {
             ssh.policy.ranges.push(Range::strict(word).map_err(|why| config(format!("--route {word}: {why}")))?);
         }
@@ -219,10 +225,11 @@ fn roads(flags: &Flags, way: &Way, vars: &Vars, events: Arc<dyn Events>) -> Resu
             events.event(Event::info("relay.up", format!("the ssh road{words}")));
         }
         let through = ssh.egress.shown().map(|words| format!(", {words}")).unwrap_or_default();
-        // The words of the egress and of the sessions, where a variable or a
-        // flag gave them.
-        if !through.is_empty() || !resumed.is_empty() {
-            events.event(Event::info("relay.up", format!("the forward road{through}{resumed}")));
+        let sshd = door::sshd_shown(ssh.sshd, &ssh.egress);
+        // The words of the egress, of the sessions and of the sshd, where a
+        // variable or a flag gave them.
+        if !through.is_empty() || !resumed.is_empty() || !sshd.is_empty() {
+            events.event(Event::info("relay.up", format!("the forward road{through}{resumed}{sshd}")));
         }
         roads.ssh = Some(Arc::new(ssh));
     }

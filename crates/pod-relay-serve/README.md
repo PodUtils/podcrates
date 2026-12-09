@@ -58,6 +58,19 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
 * The cleartext road, beside TLS on port 443, for a client whose proxy
   cuts TLS: `GET /health`, `POST /v1/mint?once=1` and `/connect/` with a
   token of one session in its header. Each other request gets `403`.
+* The owner's sshd on port 443 (`--sshd ADDR:PORT`, `ssh::sshd`, beside
+  the ssh road): a connection whose first four bytes are `SSH-`, peeked, goes
+  to the sshd with each byte untouched; each other start goes to TLS or to
+  the cleartext road. The sshd is dialed by the road's way out, with no
+  policy of targets and no token. A client of an sshd that does not answer
+  gets one line (`pod_relay_core::ssh::sshd::NO_SSHD`).
+* The PROXY header of the owner's TCP balancers (`--proxy-protocol RANGES`,
+  `ssh::proxy_header`, `Roads::proxy_protocol`): a connection from a
+  balancer must begin with a header of version 1 or 2, read to its end and
+  no further, and takes the place of the client that it names in the caps,
+  the brake and the lines; a connection from another peer that begins with
+  a header is closed (`relay.proxy`). A head that is no request of HTTP/1
+  hears its status (`400`, `431`, `505`) with why.
 
 ## The mint for keys
 
@@ -295,6 +308,16 @@ cli -- --ignored write_the_generated_files`).
   members of a net: a member mints and pairs, a stranger gets `403` that
   names its key and not the net, and a member that the next serial removed
   is refused.
+* `tests/ssh_sshd.rs` (podssh's `relay_serve_sshd.rs`): an SSH client's
+  version line and 64 KiB after it reach a stand-in sshd whole, also a line
+  in parts; OpenSSH's sshd answers on the daemon's port; HTTP beside it
+  meets the cleartext road and TLS goes to TLS; with the cleartext road off
+  SSH still reaches the sshd; a start short of `SSH-` reaches no sshd; with
+  no sshd an SSH client meets the cleartext road's `400`; an sshd that does
+  not answer gets the client its line and the owner the cause.
+* `tests/ssh_proxy_header.rs` (podssh's `serve_proxy_header.rs`, with
+  haproxy's headers): a balancer must send the header and no other peer may;
+  the brake counts each client that the balancer names.
 * `tests/ssh_published.rs` (podssh's `relay_serve_publish.rs`, with
   `tests/publish_harness/`): the daemon's TLS listener publishes a name to
   the node of a pair: a client of the name gets the node's server's leaf
