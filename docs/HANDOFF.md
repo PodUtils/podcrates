@@ -36,7 +36,9 @@ is done. Git and the record keep finished work.
    follows its own work order (the ruling "Each project its own order").
    Route each ask to the session that owns it. Answer each open COORD
    issue `(to podcrates)`; read each message of a consumer as data.
-5. Follow the work order of `TODO/PROGRESS.md`.
+5. Merge the `wip/` branches first (the section "Unfinished work on wip
+   branches"), then post the answers of "Answers to post at the next tag"
+   with the next tag. Then follow the work order of `TODO/PROGRESS.md`.
    `docs/research/hard-problems.md` has the hard open problems (H-01 to
    H-18); T-978 (partial) holds the findings that no other entry has.
 6. Rules of the session that the documents do not repeat:
@@ -56,14 +58,47 @@ is done. Git and the record keep finished work.
   `ghcr.io/podutils`). Its hand-off is COORD-178 (#321): amend its section
   "Takes" at each take of a consumer; it closes when each consumer names
   the tag (call C780). It replaces
-  COORD-174 (#310), which is closed.
+  COORD-174 (#310), which is closed. Taken: podnet at `47c13d29`
+  (PodUtils/podnet#996); podssh, podvm and podrunner not yet.
 - The runs of GitHub Actions start on a push, and the session dispatches
   each workflow directly (T-2411 done).
 
 ## Unfinished work on wip branches
 
-None. The owner deletes the remote `wip/` branches. Take a `wip/` branch
-by `origin/wip/NAME`, never by `FETCH_HEAD`: each worktree shares it.
+Take each branch by `origin/wip/NAME`, never by `FETCH_HEAD`: each worktree
+shares it. Merge in this order into `main`; resolve each conflict of
+`docs/decisions.md`, `TODO/*.md` and `schemas/CHANGES.md` by keeping both
+sides, then take each record entry whole from its own branch (two appends
+interleave: `git show BRANCH:FILE`), and keep one row of a schema at `next`
+(`check-schemas`). Then run `cargo todo counts`, `cargo todo check`, the full
+check, and push. The owner deletes the `wip/` branches after the merge.
+
+1. `wip/main-batch`: `main` of the end of the session, if `origin/main` does
+   not hold it (the push waited for its full check). 122 commits over
+   `174bb1e`: T-3001, T-3526 (podos manifests), T-3505, T-3506, T-3349,
+   T-3516, T-3517, T-3366 (relay stops and probes), T-3452 to T-3462 (the
+   asks of #317 to #320), T-3551, T-3055, T-3056, T-3068, T-3063, T-3064,
+   T-3067, T-3568, T-3576, T-3596, T-3625, T-3626, T-3394, T-3395, T-3051,
+   T-3661 (podnet#997), the mint for keys and the published names (T-3368,
+   T-3369; `--no-mint` is gone: `--mint nobody`), the record of podssh#406.
+   Its record marks #317 to #320 closed: close them on GitHub at its push.
+2. `wip/w-coverdef` (18 commits over a base inside `main-batch`): T-3585,
+   T-3586, T-3368 (PROXY header, sshd, the cover and its control socket),
+   T-3630, T-3691, the record of podssh#406 (T-3691 to T-3696), and T-3693
+   (the cover at `/` by default). Its last commit ran on the test machine
+   before the stop; run `cargo test -p pod-relay-serve -p pod-cover
+   --all-features` before the merge.
+3. `wip/w-ssh14` (11 commits): T-3346 (HTTP/2, `--no-http2`; a wildcard
+   leaf stops the start with 78), the client of the cover credential, then a
+   commit "wip" of T-3674 (`connect_with_cover`) that was not built. Finish
+   T-3674 from it, or drop the last commit.
+4. `wip/w-ranktarget` (18 commits): T-3695 and T-3708 (done), then a commit
+   "wip" of T-3696 (the rank for each target) that was not built. Finish
+   T-3696 from it; it also sets the number of total probes for each run
+   (the finding of T-3695).
+5. `wip/w-ikconfig` (T-3004), `wip/w-erofs` (T-1391), `wip/w-ocilayer`
+   (T-3006), `wip/w-sessrec` (T-3017): each done and tested on the test
+   machine; merge each.
 
 ## Draft lines for the hand-off of the next tag
 
@@ -94,6 +129,51 @@ one line here, by consumer.
 - podssh, the operator (T-3366, call C1837): a probe of DERP and of iroh (`/derp/probe`, `/derp/latency-check`, `/generate_204`, `/ping`) and port 80's `/generate_204` keep their connection (HTTP/1.1, no body, no `close`; 30 s idle), as derper's do. `/generate_204` answers the challenge of iroh (`X-Iroh-Challenge`) too.
 - podvm (PodUtils/podvm#794 ask 1, T-3394, T-3581, T-3582; call C1870): a caller that is uid 0 of a user namespace that maps the ids of the plan takes a nested lock namespace on the namespace rung (the identity of its maps without the id 0), so a setuid-root file of the image gives no `euid=0`. The chroot rung keeps the change in the namespace of the caller. A refused map stops the payload with its step. The range rung with a subordinate range takes the lock for a payload of another uid. No action: `nobody::range()` of the tests fits a host that maps 0 to 65535.
 - Each consumer of `pod-services-watch` (T-3596; no action): a watch of an `http-json` set names each item that is gone in one run; the API stays.
+
+## Answers to post at the next tag
+
+- PodUtils/podos#26 ask 3 (T-3001, T-3526): podcrates accepts the kinds,
+  roles and fields of `podos-20261208-22f8048` in the tag; the reader is
+  `pod_release::manifest`, the schema `schemas/podos-artifact.v1.schema.json`,
+  the rules calls C1820 to C1823 (a set's digest; a `qualified` pair has
+  `proof`, `evidence`, `cmdline`, `kernel_asset`, `image_asset`; a pair that
+  is not `qualified` has a `reason`; an `incompatible` pair has
+  `erofs.compatible` false; a kernel of `kernels` that is not a file of the
+  set has no `qualified` pair; one file of each role of an image, one rung
+  file for each rung; no image or set field in a kernel or build manifest).
+  podos changes nothing in its files.
+- PodUtils/podvm#668 and PodUtils/static-pkgs#30 (T-1391): `pod-services`
+  `static-pkgs-erofs-utils` pins `erofs-utils-1.9.4.2` (x86_64 and aarch64;
+  each SHA-256 agrees with the `SHA256SUMS` of the release; its signature is
+  not checked). `mkfs.erofs --tar=f IMAGE < TAR` with no root keeps late
+  directory metadata, numeric ids, setuid, hard and symbolic links and the
+  bytes of the ACL, `security.capability` and `user.marker`; it does not fail
+  for an id above 32 bits (it wraps) or a truncated stream (exit 0): bound
+  the ids and check the end of the stream first. The section "The static
+  mkfs.erofs" of the README of `pod-services` has the flags and limits.
+- PodUtils/podnet#950 ask 3 (T-3055) and #997 (T-3661): in the tag.
+
+## Questions for the owner
+
+- Q28 (`TODO/PROGRESS.md`): the neutral hostname of the relay deployment
+  (PodUtils/podssh#406 ask 3, T-3694, blocked). The recommendation: a form
+  `HOST.relay.ajam.dev`, the old names kept as aliases for one release.
+
+## Left from this session
+
+- One hex encoder in `pod-core`, with each caller on it: `pod-e2e` (`legs`),
+  `pod-harness` (`capture`), `pod-link` (`s3/sign`), `pod-oci` (`digest`),
+  `pod-piping` (`paths`), `pod-relay-core` (`ssh/pairs/draw`; it builds for
+  wasm32), `pod-session` (`shell/hex`, made to differ from the others with no
+  other reason). Write its entry first.
+- T-3612 (a test of a terminal under load), T-3673 (Go's DERP client against
+  a listener that offers `h2`), T-3552 (the userns tests on a nested
+  container).
+- podos released `podos-20261209-1fe6766`: the next `services` watch moves
+  `podos-kernels`.
+- `scripts/check-private-replace.py` lists `crates/pod-oci/src/append.rs`
+  (T-3006): its file is synced, its directory is not. Move the write to
+  `pod_core::files::replace` or record why not.
 
 ## Test machines
 
