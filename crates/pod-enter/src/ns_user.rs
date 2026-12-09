@@ -30,7 +30,8 @@
 //! with no user namespace of the rung. Where its plan names ids, the child
 //! opens a nested user namespace (`ns_lock`) after each mount: the maps
 //! are `<uid> 0 1` and `<gid> 0 1` ([`nested_ids`]). A host root (the
-//! initial namespace) keeps the ids of the caller (T-791). With no ids,
+//! initial namespace) keeps the ids of the caller (T-791), or gets the
+//! range of its plan (`ns_range`). With no ids,
 //! the payload of uid 0 of the rung gets a nested namespace too, with the
 //! identity of the maps, which locks the mounts of the rung (`ns_lock`).
 
