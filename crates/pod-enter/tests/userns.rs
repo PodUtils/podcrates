@@ -15,20 +15,19 @@
 //! gets them through a nested one (T-787, `userns/nested.rs`). With a PID
 //! namespace, the payload sees the processes of its run alone (T-806,
 //! `userns/pid.rs`); with a terminal of the plan it leads its own session
-//! (PodUtils/podvm#584, `userns/ctty.rs`). The unit gets a devpts instance of its own and a
-//! `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs
-//! of the plan holds its byte limit, and a join finds it (PodUtils/podvm#667,
-//! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance
-//! of a user namespace of the caller and not in the host's, and the
-//! namespace rung registers the qemu of its plan (PodUtils/podvm#719,
-//! `userns/binfmt.rs`); for a host root its user namespace is the
-//! identity of each id (T-1925). The entry makes no file in a `/dev` that
-//! a caller in a user namespace bound on the tree (PodUtils/podvm#737,
-//! `userns/dev_caller.rs`). The payload holds the capability sets of its
-//! plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the plan
-//! with no nested namespace where the namespace of the caller maps them
-//! (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps
-//! the subordinate range of the caller (`userns/subid.rs`).
+//! (PodUtils/podvm#584, `userns/ctty.rs`). The unit gets a devpts instance and a
+//! `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs of the
+//! plan holds its byte limit, and a join finds it (PodUtils/podvm#667,
+//! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance of a
+//! user namespace of the caller and not in the host's, and the namespace rung
+//! registers the qemu of its plan (PodUtils/podvm#719, `userns/binfmt.rs`); for a
+//! host root its user namespace is the identity of each id (T-1925). The entry
+//! makes no file in a `/dev` that a caller in a user namespace bound on the tree
+//! (PodUtils/podvm#737, `userns/dev_caller.rs`). The payload holds the capability
+//! sets of its plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the
+//! plan with no nested namespace where the namespace of the caller maps them
+//! (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps the
+//! subordinate range of the caller (`userns/subid.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of the

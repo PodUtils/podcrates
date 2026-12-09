@@ -1,8 +1,8 @@
-diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
-index 6e189e785..438bf537a 100644
---- a/crates/pod-enter/src/ns_lock.rs
-+++ b/crates/pod-enter/src/ns_lock.rs
-@@ -273,7 +273,7 @@ fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
+diff --git a/crates/pod-enter/src/ns_lock/forms.rs b/crates/pod-enter/src/ns_lock/forms.rs
+index fa6fa02e2..2e7ec34ea 100644
+--- a/crates/pod-enter/src/ns_lock/forms.rs
++++ b/crates/pod-enter/src/ns_lock/forms.rs
+@@ -74,6 +74,6 @@ pub(super) fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
      // A payload of another uid maps no uid 0 (as `of_caller`).
      let ranged = ids.0 != 0;
      let child = Maps::of_lines(ident(user.uid_line(), ranged), ident(user.gid_line(), ranged && ids.1 != 0));
@@ -10,7 +10,6 @@ index 6e189e785..438bf537a 100644
 +    let drop = ranged.then_some(ids).filter(|_| false);
      Nested { child: Some(child), fork: true, parent_lines: None, mount: true, host_root: false, ids: false, drop }
  }
- 
 diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
 index 56ab9144..9e44d5b0 100644
 --- a/crates/pod-enter/src/ns_user.rs
