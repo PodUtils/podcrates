@@ -39,5 +39,5 @@ fn each_manifest_of_the_fixtures_is_valid_and_an_unknown_field_is_not() {
             seen += 1;
         }
     }
-    assert!(seen >= 8 + 12 + 1, "{seen}");
+    assert!(seen > 8 + 12, "{seen}");
 }

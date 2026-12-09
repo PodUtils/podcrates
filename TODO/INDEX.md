@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1497 entries: 244 open, 41 partial, 8 blocked, 1204 done.**
+**1498 entries: 244 open, 41 partial, 8 blocked, 1205 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 331 | 361 |
-| P2 | 123 | 11 | 5 | 637 | 776 |
-| P3 | 109 | 12 | 3 | 233 | 357 |
-| **All** | 244 | 41 | 8 | 1204 | 1497 |
+| P2 | 122 | 11 | 5 | 638 | 776 |
+| P3 | 110 | 12 | 3 | 233 | 358 |
+| **All** | 244 | 41 | 8 | 1205 | 1498 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1411,7 +1411,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2998](podvm.md) | P2 | M | M6 | defect | done | In an unprivileged Incus container, more tests fail as root: a device node, an id above 65535, the inode check and a lab |
 | [T-2999](transport.md) | P0 | S | M1 | defect | done | `pod-dns`: the race of two operators asks the second operator after an NXDOMAIN of the first |
 | [T-3000](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
-| [T-3001](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
+| [T-3001](fleet.md) | P2 | M | M8 | feature | done | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
 | [T-3003](services.md) | P2 | S | M5 | feature | done | `pod-services`: `podos-kernels` gives the native kernels, their configs and the agent-box images of podos (GitHub #308) |
 | [T-3004](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
@@ -1544,3 +1544,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3505](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: the DERP road, the iroh road and the HTTP road end their sessions at a planned stop with no word of a restart |
 | [T-3506](roads.md) | P3 | S | M4 | docs | open | `pod-relay-core`: the documents of the ssh relay at a middleware name no close `1012` of a planned stop |
 | [T-3507](roads.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: `/relays.json` takes the caps of connections from fields of `Ssh`, not from the daemon's budget |
+| [T-3526](fleet.md) | P3 | S | M8 | defect | open | `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses |

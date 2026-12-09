@@ -194,10 +194,10 @@ impl Manifest {
         if !kernels.values().any(|k| k.target == t.kernel) {
             return Err(format!("the kernel of the pair {at} is not in `kernels`"));
         }
-        if let Some(fit) = &t.erofs {
-            if fit.compatible != fit.missing.is_empty() {
-                return Err(format!("the erofs fit of the pair {at} has `compatible` that disagrees with `missing`"));
-            }
+        if let Some(fit) = &t.erofs
+            && fit.compatible != fit.missing.is_empty()
+        {
+            return Err(format!("the erofs fit of the pair {at} has `compatible` that disagrees with `missing`"));
         }
         let fits = t.erofs.as_ref().map(|f| f.compatible);
         match t.status {

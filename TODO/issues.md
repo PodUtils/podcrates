@@ -311,7 +311,7 @@ kinds and the rules.
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
 
-Messages of other repositories to podcrates are not rows of this table; each maps to entries here. PodUtils/static-pkgs#30 (COORD-009: `erofs-utils-1.9.4.2` answers #288) maps to T-1391 (open: steps 2 to 4). PodUtils/static-pkgs#32 (COORD-011: the pins of zig, cargo-zigbuild and cargo-deny, to all) maps to T-3150 and T-3151. PodUtils/podos#26 (COORD-012: the signer of podos and the schema of the sets, answers #308) maps to T-3000, T-3001 and T-3002.
+Messages of other repositories to podcrates are not rows of this table; each maps to entries here. PodUtils/static-pkgs#30 (COORD-009: `erofs-utils-1.9.4.2` answers #288) maps to T-1391 (open: steps 2 to 4). PodUtils/static-pkgs#32 (COORD-011: the pins of zig, cargo-zigbuild and cargo-deny, to all) maps to T-3150 and T-3151. PodUtils/podos#26 (COORD-012: the signer of podos and the schema of the sets, answers #308) maps to T-3000, T-3001 and T-3002. Ask 3 (the kinds, roles and fields of the images and the sets of `podos-20261208-22f8048`) maps to T-3001 (done; calls C1820 to C1822) and T-3526.
 
 ## The asks of the sibling repositories
 

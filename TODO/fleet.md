@@ -12012,7 +12012,7 @@ fixture `podos-20261203-ac8389b` and the index with the same identity
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12072,6 +12072,50 @@ cargo test -p pod-release --all-features index
 
 T-3000 is done, so that one tag of `pod-release` holds the signer and the
 schema. No wait for PodUtils/podos#22.
+
+## Correction
+
+PodUtils/podos#26 (COORD-012, ask 3, amended 2026-12-09): podos released
+`podos-20261208-22f8048` with `IMAGE-ARCH-artifact.json` (agent-box,
+agent-box-dev and host, amd64 and arm64) and `set-ARCH-artifact.json`, all
+in the signed `SHA256SUMS`. The Premise ("Not read") and step 1 are now
+met: this entry reads the real files, and the schema follows podos, with the
+refusals of the Approach (calls C1820 to C1822). The set is a manifest of
+`podos-artifact-1` with `"kind": "set"`, not a table of the index: a
+release index lists `set-ARCH-artifact.json` as one of its `files`, so
+`schemas/release-index.v1.schema.json` does not change. The new schema is
+`schemas/podos-artifact.v1.schema.json`, the schema of the manifest
+(row `new` in `schemas/CHANGES.md`). The key of a pair is `(profile, rung,
+kernel, format, init)`, not `(profile, rung, arch)`: the arch is the arch
+of the set.
+
+## Done
+
+2026-12-09, commit `88de00cb3`. `pod_release::manifest` reads the kind
+`image` and the kind `set` (modules `manifest/image.rs`, `manifest/set.rs`):
+the roles `oci_archive`, `erofs`, `ext4_zst`, `packages` and `rung`, the
+fields `kind`, `trust`, `oci`, `erofs_algorithms`, `rungs`, `kernels`,
+`set_digest` and `tuples`. `manifest::set_digest` computes the digest of the
+files of a set; the check refuses a `set_digest` that differs, and
+`Manifest::set_pinned` compares it with the pin of the caller.
+`Manifest::agrees_with` checks a set against an image manifest (the file,
+the trust and the evidence of each qualified pair). Fixtures: the 8 files of
+the release and its signed `SHA256SUMS` in
+`crates/pod-release/tests/fixtures/podos-20261208-22f8048`. Tests, all in
+`crates/pod-release/src/manifest/tests/`:
+`set.rs::the_images_and_sets_of_a_podos_release_read_with_the_pin_of_its_sums`
+(the bundle verifies; each manifest reads with its pin; the digests are the
+measured `b4f06a6d...` and `fbe9e10f...`, with 12 and 3 qualified pairs),
+`set.rs::the_tuples_of_the_sets_are_read`,
+`set.rs::a_set_manifest_or_a_set_digest_that_was_changed_is_refused`,
+`set.rs::an_image_manifest_that_breaks_a_rule_is_refused` (20 refusals),
+`set.rs::a_set_manifest_that_breaks_a_rule_is_refused` (25 refusals),
+`set.rs::a_kernel_or_a_build_manifest_takes_no_field_of_an_image_or_a_set`,
+`set.rs::a_set_that_does_not_agree_with_its_image_is_refused`,
+`schema.rs::the_schema_file_is_generated_from_the_types` and
+`schema.rs::each_manifest_of_the_fixtures_is_valid_and_an_unknown_field_is_not`.
+Not done here: `pvm-host-artifact.json` of the same release has the field
+`host_notes`, which the reader refuses (T-3526); the pointer is T-3002.
 
 # T-3002: `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308)
 
@@ -12303,3 +12347,42 @@ same form as the other texts of the tool). The code is right; the test wrote
 `got.path("initrd").display()`. Test:
 `crates/pod-release/src/tool/tests/files.rs::a_tool_of_two_files_lands_both_in_one_directory`
 passes on Linux. The proof on Windows is the next `nightly.yml` run.
+
+# T-3526: `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses
+
+**Source:** the release `podos-20261208-22f8048` of podos (T-3001, PodUtils/podos#26).
+**Category:** defect
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pvm-host-artifact.json` of `podos-20261208-22f8048` (a kernel manifest,
+arch `x86`) has the field `host_notes`. `manifest::read` refuses an unknown
+field (call C1195), so podvm cannot read the manifest of the PVM host
+kernel.
+
+## Premise
+
+- Read: the file and its line in the signed `SHA256SUMS`. `host_notes` has
+  `about`, `cmdline` (a list of `option`, `when`, `why`), `cmdline_not_needed`
+  (`option`, `why`), `cpu_features`, `grade`, `kvm_sub_modules`, `module`,
+  `module_conflicts` and `security`.
+- Not read: the rule of podos for which kernels have the field.
+
+## Approach
+
+1. Add `host_notes` to `Manifest` as an optional struct with
+   `deny_unknown_fields`, for the kind kernel only (the other kinds refuse it).
+2. Keep the file as a fixture, and add the field to
+   `schemas/podos-artifact.v1.schema.json` with a row `added` in
+   `schemas/CHANGES.md`.
+3. A test reads the manifest with its pin and refuses a changed value.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
+```

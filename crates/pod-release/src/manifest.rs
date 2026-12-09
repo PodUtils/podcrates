@@ -6,9 +6,9 @@
 //! podos, `NAME-ARCH-artifact.json` (`hypervisors/README.md` of podos,
 //! "Manifests"), has the same schema with the fields of a build
 //! ([`Kind::Build`]). The manifest of an image (`IMAGE-ARCH-artifact.json`,
-//! `"kind": "image"`, [`image`]) and the manifest of a set of kernels and
-//! images of one architecture (`set-ARCH-artifact.json`, `"kind": "set"`,
-//! [`set`]) have the same schema too, with a digest of the set.
+//! `"kind": "image"`) and the manifest of a set of kernels and
+//! images of one architecture (`set-ARCH-artifact.json`, `"kind": "set"`)
+//! have the same schema too, with a digest of the set.
 //!
 //! The caller pins the manifest: [`read`] takes the SHA-256 of the manifest
 //! from the caller (from `SHA256SUMS` after its bundle verified, or from the
