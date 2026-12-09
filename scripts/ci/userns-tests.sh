@@ -48,7 +48,12 @@ for spec in "pod-enter userns" "pod-enter exec_refused" "pod-enter locked" "pod-
     [ -n "$bin" ] && [ -x "$bin" ] || { echo "userns-tests: no test binary of $crate tests/$t.rs" >&2; exit 1; }
     cp "$bin" "$bins/$t"
     chmod 755 "$bins/$t"
-    if ! out=$("$bins/$t" 2>&1); then
+    # A file, not $(...): a process that a failed test leaks holds a pipe and
+    # would keep the capture open until it ends.
+    status=0
+    "$bins/$t" > "$bins/out.txt" 2>&1 || status=$?
+    out=$(cat "$bins/out.txt")
+    if [ "$status" -ne 0 ]; then
         printf '%s\n' "$out"
         echo "userns-tests: $crate tests/$t.rs failed" >&2
         rc=1
