@@ -20,13 +20,16 @@
 //! * the owner halts a pair and resumes it with its stop token ([`halt`]);
 //! * an upgrade of a dialect that the road does not read gets `426`
 //!   ([`proto`]);
-//! * a node that asks gets sessions readied ahead ([`spares`]).
+//! * a node that asks gets sessions readied ahead ([`spares`]);
+//! * a carrier: the node's socket on a byte stream of the user's, with the
+//!   road's side in the client's process ([`carrier`]).
 //!
 //! The frames are read and written with the codecs of `pod-relay`'s own
 //! node (`pod_relay::reverse::framing`, `pod_relay::reverse::control`), so
 //! that the two sides cannot drift apart. The table of the pairs is
 //! `pod_relay_core::ssh::pairs`; its sockets are [`link::Link`].
 
+pub mod carrier;
 pub mod halt;
 pub mod link;
 pub mod lost;

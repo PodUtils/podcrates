@@ -6720,6 +6720,30 @@ with its admission by the keys of the mint, `meet_iroh_urls.rs`,
 pairs (podssh's `--pairs FILE`,
 `Pairs::open` with a keep; the flag is T-3370's).
 
+2026-12-09, the third part (commits on the branch `w-relay4`; calls C2340
+to C2342). Done, from podssh at `3d268a64` (no fix of these files after
+it): the meeting point of iroh with its admission by the keys of the mint
+(`ssh::meet`: `admits` and the hook of access over the mint's list and net,
+`pod_iroh::serve::Door`; `podrelay serve` gives it to the iroh road where
+the ssh road mints for keys); the carrier (`ssh::reverse::carrier`, the
+node's socket that comes with no upgrade, `node::carried`, with the
+client's watch and a `hello` that offers nothing). The DERP hub
+(`derp.rs`, `derp_hub.rs`) is `pod-derp`'s feature `server` (T-3107) and
+the daemon routes it; `meet.rs`, `meet_iroh_urls.rs`, `qad.rs`,
+`relay_meet_v3.rs` and the iroh part of `relay_meet_token.rs` are
+`pod-iroh`'s (T-3109, T-3349); `stun.rs` is `udp::stun` over `pod-turn`
+(T-3106); `sshd.rs` is `ssh::sshd` (T-3368). Tests:
+`src/ssh/meet.rs::tests::whom_it_admits_follows_the_mint`,
+`tests/meet_iroh.rs::iroh_admits_the_endpoints_of_the_keys_that_the_mint_admits`,
+`pod-iroh` `serve::door::tests::the_door_asks_the_caller_s_rule`, and the
+eight tests of `tests/ssh_reverse_carrier.rs` (podssh's
+`reverse_carrier.rs`, and the fair line of `relay_serve_reverse.rs`:
+`an_operators_bytes_reach_a_slow_node_before_anothers_backlog`).
+
+Left in this entry: `quic.rs` (the ssh road over QUIC, `--quic`; its
+`TokenKey` is `pod-quic`'s), `relay_serve_once.rs`, and a file of the pairs
+(podssh's `--pairs FILE`, `Pairs::open` with a keep; the flag is T-3370's).
+
 # T-3370: `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5)
 
 **Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
@@ -7930,6 +7954,7 @@ the plants `relay-rank-target-own-entry-ignored` and
 (`sh scripts/agent/check.sh` at tree `8f4a2c44`): each step passed, and
 each test passed but three tests of `pod-enter` `tests/userns` that fail on
 that machine with no change of `pod-enter` (T-3552); EXIT 1.
+
 # T-4150: `pod-derp`: `Dialer::link` takes one bound for the whole attempt across its servers (PodUtils/podssh#420, ask 1)
 
 **Source:** PodUtils/podssh#420 (COORD-182 of podssh, ask 1; author COLLABORATOR)
@@ -8076,6 +8101,7 @@ cargo test -p pod-derp --all-features --test derp_bound
 ## Done
 
 2026-12-09, commit `T-4150: pod-derp: a bound, an event per missed server, NOT_HERE at the home` of branch w-derplink. `StandIn::not_here` in `crates/pod-derp/src/standin.rs`; used by the tests of T-4151 and T-4152. `cargo test -p pod-derp --all-features`: passed.
+
 # T-3673: `podrelay`: Go's DERP client (tailscaled, derpprobe) against a TLS listener that offers `h2`
 
 **Source:** T-3346 (its Premise: "not measured: whether derper's clients and iroh's clients dial HTTP/2").

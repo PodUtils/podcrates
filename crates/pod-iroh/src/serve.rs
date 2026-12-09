@@ -12,10 +12,13 @@
 //! go to iroh-relay as its embedders hand them. Before the upgrade, the
 //! [`Gate`] asks for a live `iroh` token: no token or a refused one gets
 //! 401. Version 3, whose client signs the URL that it dialed, is offered
-//! where the caller gives the relay's URLs; v2 and v1 beside it. A planned
+//! where the caller gives the relay's URLs; v2 and v1 beside it. After the
+//! handshake, the hook of access sees the proven key: the caller's [`Door`]
+//! admits the keys of its rule (a relay that mints for keys). A planned
 //! stop ([`Relay::stop`]) closes each session with `1012 relay
 //! restarting`.
 
+mod door;
 mod frames;
 mod gate;
 pub mod qad;
@@ -37,6 +40,7 @@ use pod_relay_core::stop::{CODE as RESTART_CODE, REASON as RESTART_REASON};
 use pod_ws::server;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
+pub use door::{DENIED, Door, Rule};
 pub use frames::{Frames, bridge};
 pub use gate::{Gate, Shut, now_ms, query_token};
 

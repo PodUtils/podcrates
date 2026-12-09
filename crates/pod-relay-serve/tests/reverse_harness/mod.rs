@@ -177,3 +177,16 @@ pub async fn closed(socket: &RelaySession<TcpStream>) -> (Option<u16>, String) {
         }
     }
 }
+
+/// Bytes from a fixed xorshift, so that a byte out of place shows.
+pub fn pattern(len: usize, seed: u32) -> Vec<u8> {
+    let mut x = seed | 1;
+    (0..len)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x as u8
+        })
+        .collect()
+}

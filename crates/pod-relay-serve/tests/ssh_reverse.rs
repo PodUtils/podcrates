@@ -16,7 +16,7 @@ use pod_relay::pair::Pair;
 use pod_relay::reverse::{self, Exit, Handler, NodeConfig, Opening, OperatorConfig, OperatorLimits, operator};
 use pod_relay::reverse::{Outcome, SessionId, Settings, Wire};
 use pod_tls::Trust;
-use reverse_harness::{LIMIT, Role, context, next_text};
+use reverse_harness::{LIMIT, Role, context, next_text, pattern};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::oneshot;
@@ -28,19 +28,6 @@ const MIB: usize = 1 << 20;
 /// keeps a session under them, so that a slow host meets none of them; each
 /// bound has its own test.
 const WINDOW: usize = 256 * 1024;
-
-/// Bytes from a fixed xorshift, so that a byte out of place shows.
-fn pattern(len: usize, seed: u32) -> Vec<u8> {
-    let mut x = seed | 1;
-    (0..len)
-        .map(|_| {
-            x ^= x << 13;
-            x ^= x >> 17;
-            x ^= x << 5;
-            x as u8
-        })
-        .collect()
-}
 
 /// Each session echoes what it takes; with `flood`, the first one opened
 /// sends `flood` bytes as fast as the node takes them, and reads nothing.

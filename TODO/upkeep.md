@@ -10952,7 +10952,6 @@ Two runs in a row pass in an Incus container as root, and `ls /proc/sys/fs/binfm
 
 2026-12-09, call C2375. `ns_user::rung_maps` takes the flag of a caller in a user namespace that is not the initial one: such a root gets the map of its effective ids to the ids of the plan (it cannot map each id), and `spawn_own` makes the user namespace of the rung for each plan with a qemu, not only for a caller in the initial one. The registration goes to an instance of `binfmt_misc` that ends with the run. The skip of the root leg in `userns/binfmt.rs` (`rung`) is gone. New test `the_rung_leaves_the_binfmt_entry_of_a_caller_in_a_user_namespace`: an entry of the same name in the instance of the caller stays, and the run passes. Proof on `eph-12090950-c58e` (Incus container): `--test userns` twice as root, 44 passed each time, and no `pod-enter-*` entry after each run; `cargo test -p pod-enter --lib` 397 passed; clippy of pod-enter clean.
 
-
 # T-4160: The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS
 
 **Source:** the nightly run 48307651737 of `PodUtils/podcrates` at `be224b6d`: `test (windows-2025)` (job 148316190689), `test (windows-11-arm)`, `test (macos-15)` (job 148316191049) and `test (macos-15-intel)`.
@@ -10988,7 +10987,6 @@ cargo test -p pod-testkit --all-features
 ```
 
 Both checks and clippy of the Windows target pass on the test machine (C compiler for `ring`: `zig cc`). The run on the host OS waits for the next nightly on Windows and macOS.
-
 
 # T-4350: The dry run of `publish.yml` fails: the package of `pod-iroh` with the feature `server` does not build against the iroh-relay of crates.io
 
@@ -11033,3 +11031,83 @@ cargo publish --workspace --locked --dry-run
 ```
 
 The run is green. `cargo package -p pod-iroh --allow-dirty --no-verify` alone does not prove it, because it skips the verify build. Then `cargo todo check` passes.
+
+# T-4280: `upstream.yml` job 148550225130 is red: two pinned files of `pod-relay-serve` moved in podssh after `3d268a64`
+
+**Source:** the scheduled run of `upstream.yml`, job 148550225130, step "Each source against its default branch": `check-sources: pod-relay-serve: PodUtils/podssh at 3d268a6: 91 files, 1 changes`. The form is that of T-3400.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podssh's `serve/` changes for fixes only, and podcrates ports each fix.
+Two files that `crates/pod-relay-serve/SOURCES` pins moved after
+`3d268a64`: `serve/reverse/pairs.rs` (`9f2d6ef5`) and
+`tests/relay_serve_h2.rs` (`a03427a9`, on the branch of T-3369 only).
+
+## Premise
+
+- `crates/pod-relay-serve/SOURCES` and `scripts/check-sources.py`.
+- A clone of PodUtils/podssh at its default branch.
+
+## Approach
+
+Read each commit. Port a fix; record a take. Move the pin to the head
+that was read.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py --clone PodUtils/podssh=PATH pod-relay-serve
+```
+
+The command prints 0 changes.
+
+## Done
+
+2026-12-09, branch `w-relay4`. `9f2d6ef5` turns the NameError of
+`Kept::digests` into a String: a take with no port, as `pod-relay-core`
+checks the name (call C2065). `a03427a9` (podssh T-1205) gives each call
+of the rig of `relay_serve_h2.rs` a directory of its own: ported to
+`tests/ssh_h2/rig.rs`. The two pins moved to podssh `35dd5a6d`. The check
+against a clone at `a9ba6a73` prints 0 changes for each block.
+
+# T-4281: `pod-wormhole`'s test of ntfy fails at random: each test writes the root file that another test reads
+
+**Source:** the full check of the branch `w-relay4` on a test machine (2026-12-09): `a_server_with_http1_alone_behind_tls_is_polled` failed with "CA bundle .../root.pem: parsed as PEM but held no CERTIFICATE block".
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`tests/harness/ntfy_tls.rs` writes the root of the test's certificate to
+one file of the process at each `config()`. A write truncates the file
+while another test of the binary reads it, so that test reads no
+certificate.
+
+## Premise
+
+- `crates/pod-wormhole/tests/harness/ntfy_tls.rs`, `root()`.
+
+## Approach
+
+Write the file once for each process (`OnceLock`); each test reads the
+same path.
+
+## Prove
+
+```sh
+cargo test -p pod-wormhole --all-features --test ntfy
+```
+
+## Done
+
+2026-12-09, branch `w-relay4`. `root()` writes the file once for each
+process. Test: `tests/ntfy.rs::a_server_with_http1_alone_behind_tls_is_polled`,
+which the full check of the branch passes.

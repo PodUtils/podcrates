@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1588 entries: 223 open, 48 partial, 10 blocked, 1307 done.**
+**1590 entries: 223 open, 48 partial, 10 blocked, 1309 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 11 | 19 | 0 | 342 | 372 |
-| P2 | 104 | 16 | 7 | 702 | 829 |
+| P1 | 11 | 19 | 0 | 343 | 373 |
+| P2 | 104 | 16 | 7 | 703 | 830 |
 | P3 | 108 | 13 | 3 | 260 | 384 |
-| **All** | 223 | 48 | 10 | 1307 | 1588 |
+| **All** | 223 | 48 | 10 | 1309 | 1590 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1631,6 +1631,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4240](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the move of the root mount of T-3864 leaves the sysfs and proc of the host fully visible and checks only the uid map |
 | [T-4250](podvm.md) | P2 | S | M6 | feature | done | `pod-rootfs`: `net::write_hosts` and `net::write_hostname` write `/etc/hosts` and `/etc/hostname` of a root with no completion (PodUtils/podvm#815) |
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |
+| [T-4280](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` job 148550225130 is red: two pinned files of `pod-relay-serve` moved in podssh after `3d268a64` |
+| [T-4281](upkeep.md) | P2 | S | M5 | defect | done | `pod-wormhole`'s test of ntfy fails at random: each test writes the root file that another test reads |
 | [T-4320](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc` (`guest.yml` run 48373934325) |
 | [T-4330](fleet.md) | P2 | S | M8 | defect | done | `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425) |
 | [T-4340](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: `hostfacts` gives `audit.rules` as `not read`; read the count of audit rules through the audit netlink |

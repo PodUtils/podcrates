@@ -9,11 +9,17 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use iroh::{EndpointId, RelayUrl, SecretKey};
+use iroh_relay::client::{Client, ClientBuilder};
+use iroh_relay::http::ProtocolVersion;
+use iroh_relay::protos::relay::{ClientToRelayMsg, Datagrams, RelayToClientMsg};
+use n0_future::{SinkExt, StreamExt};
 use pod_core::entropy::OsEntropy;
 use pod_core::{Event, Events};
 use pod_derp::server::{Admission, DerpServer};
 use pod_iroh::serve::{Gate, Relay};
 use pod_relay_core::token::{self, Scope, Secret};
+use pod_relay_serve::ssh::Mint;
 use pod_relay_serve::{Budget, Daemon, Limits, Roads};
 use pod_tls::server::{HTTP1, Served};
 use rustls::pki_types::{CertificateDer, ServerName};
@@ -87,6 +93,13 @@ pub struct Running {
 /// live `iroh` token and the forward road that dials private targets, under a cap of `connections` and a ceiling of 1000
 /// bytes of the memory that [`Running::memory`] gives (0 at the start).
 pub async fn daemon(derp: Admission, connections: usize) -> Running {
+    daemon_with(derp, connections, Mint::Anyone).await
+}
+
+/// [`daemon`] whose ssh road mints for `mint`: where it mints for keys, the
+/// iroh road admits the endpoints of those keys alone, as `podrelay serve`
+/// builds it.
+pub async fn daemon_with(derp: Admission, connections: usize, mint: Mint) -> Running {
     let (cert, key) = certificate();
     let pair = pod_tls::server::certified(cert.as_bytes(), key.as_bytes()).unwrap();
     let served = Served::new(None);
@@ -105,7 +118,12 @@ pub async fn daemon(derp: Admission, connections: usize) -> Running {
     // `/relays.json` names the two meeting points.
     ssh.iroh = vec![secret()];
     ssh.meet = pod_relay_serve::ssh::Meet { iroh: true, derp: Some(derp.clone()) };
-    let iroh = Some(Relay::new(Gate::tokens(vec![secret()])));
+    let gate = Gate::tokens(vec![secret()]);
+    let iroh = Some(match pod_relay_serve::ssh::meet::door(mint.clone(), events()) {
+        Some(door) => Relay::with(gate, None, Arc::new(door)),
+        None => Relay::new(gate),
+    });
+    ssh.mint = mint;
     let roads = Roads { derp: Some(derp), iroh, ssh: Some(Arc::new(ssh)), qad_port: Some(7842), ..Roads::default() };
     let memory = Arc::new(AtomicU64::new(0));
     let read = memory.clone();
@@ -180,4 +198,45 @@ pub async fn one_answer<S: tokio::io::AsyncRead + Unpin>(tls: &mut S) -> (String
     let mut body = vec![0u8; length.and_then(|l| l.trim().parse().ok()).unwrap_or(0)];
     tokio::time::timeout(LIMIT, tls.read_exact(&mut body)).await.unwrap().unwrap();
     (head, body)
+}
+
+/// An iroh client of the key of `seed` through the daemon, with `token`.
+pub async fn iroh_client(running: &Running, seed: u8, token: &str) -> Result<Client, String> {
+    iroh_client_at(running, "127.0.0.1", seed, token, ProtocolVersion::OLDEST).await
+}
+
+/// An iroh client that dials `host` on the daemon's port, with the versions
+/// from `min` on.
+pub async fn iroh_client_at(
+    running: &Running,
+    host: &str,
+    seed: u8,
+    token: &str,
+    min: ProtocolVersion,
+) -> Result<Client, String> {
+    let url: RelayUrl = format!("https://{host}:{}", running.at.port()).parse().unwrap();
+    let dns = iroh_dns::dns::DnsResolver::custom(Loopback);
+    let builder = ClientBuilder::new(url, SecretKey::from_bytes(&[seed; 32]), dns).min_protocol_version(min);
+    let builder = builder.tls_client_config(running.client_config()).auth_token(token);
+    tokio::time::timeout(LIMIT, builder.connect()).await.unwrap().map_err(|e| format!("{e:#}"))
+}
+
+/// Send from `from` to `to` each 50 ms until `to` reads a datagram of
+/// `from`: a client may not be in the registry when its handshake ends.
+pub async fn reach(from: &mut Client, to: &mut Client, to_id: EndpointId, from_id: EndpointId) {
+    let deadline = tokio::time::Instant::now() + LIMIT;
+    loop {
+        let datagram = ClientToRelayMsg::Datagrams { dst_endpoint_id: to_id, datagrams: Datagrams::from(&b"hi"[..]) };
+        from.send(datagram).await.expect("the relay takes a datagram");
+        if let Ok(got) = tokio::time::timeout(std::time::Duration::from_millis(50), to.next()).await {
+            match got {
+                Some(Ok(RelayToClientMsg::Datagrams { remote_endpoint_id, .. })) if remote_endpoint_id == from_id => {
+                    return;
+                }
+                Some(Ok(_)) => {}
+                other => panic!("the relay ended the client: {other:?}"),
+            }
+        }
+        assert!(tokio::time::Instant::now() < deadline, "the datagram never came through the daemon");
+    }
 }
