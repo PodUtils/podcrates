@@ -12569,3 +12569,5 @@ table with the parser. Tests:
 `::the_owner_is_the_lowest_process_that_holds_the_inode`; the plants
 `hostprobe-listen-table-keeps-each-state` and
 `hostprobe-listen-bound-not-flagged`.
+
+The EXPECT of both plants ended in two dots instead of three, so no run could catch them (`plants` 48315894944); fixed on 2026-12-09 with the check of `--apply` (T-4195).

@@ -8285,6 +8285,8 @@ python3 -I scripts/check-workflows.py
 
 The next run of `plants.yml` passes each shard.
 
+Facts of `plants` 48315894944: the limit of 90 minutes is in `plants.yml`. Shard 2 ran 89 minutes and was cancelled at the limit, with 75 plants caught. Two plants of it (`enter-pid-init-keeps-fds`, `enter-proc-outcome-dropped`) ran 30 minutes each to their own `LIMIT` (T-4196). The other plants of the shard took 122 s at most. The shard needs T-4196, and not a longer limit.
+
 # T-1963: Tests of `pod-core` and `pod-enter` fail when `TMPDIR` is a long path
 
 **Source:** the check of a worktree (the QUIC leg of the stand-in of `pod-cloudflare`) with `TMPDIR` in the scratch directory of the session (2026-12-03): six tests failed; with the default `TMPDIR` they pass.
@@ -10665,3 +10667,71 @@ sed -i '/^ "rcgen",$/d' Cargo.lock && sh scripts/agent/check.sh notest; git chec
 ```
 
 The step `clippy` fails and names `Cargo.lock`.
+
+# T-4195: `plant-each.sh --apply` does not see a test EXPECT with two dots
+
+**Source:** `plants` 48315894944 at `d9840456` (2026-12-09): shard 6 MISSED `hostprobe-listen-bound-not-flagged` and `hostprobe-listen-table-keeps-each-state` (T-3691); the tests failed as planned, and EXPECT ended in `\.\. FAILED` where libtest prints `... FAILED` (call C2275).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`expect_fn` reads only an EXPECT that ends in `\.\.\. FAILED`. An EXPECT with two dots gave no test name, so `--apply` skipped the check of the `fn`, and `check.sh` passed a plant that no run can catch.
+
+## Premise
+
+- Read: `scripts/plant-each.sh` (`expect_fn`, the `--apply` loop); the two `.plant` files of T-3691.
+- Seen: shard 6 of `plants` 48315894944 printed the failed tests `net::listen::tests::a_file_over_the_bounds_is_cut_and_says_so` and `net::listen::tests::a_real_file_of_v4_gives_only_the_listening_sockets` and MISSED both.
+
+## Approach
+
+1. `--apply` fails a plant whose EXPECT starts with `test ` and ends in `\.\. FAILED`.
+2. Fix the two plants of T-3691.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh --apply
+```
+
+It prints `0 stale`. With two dots in one EXPECT it prints `STALE ID: EXPECT has two dots; libtest prints three`.
+
+## Done
+
+2026-12-09, commits `5c3fe953` and `816ba9a8` on `w-plants` (call C2275). Tests: the plants `hostprobe-listen-bound-not-flagged` and `hostprobe-listen-table-keeps-each-state` print `caught` on the test machine; `--apply` prints `0 stale`. `scripts/agent/check.sh` did not catch the defect because `--apply` of `scripts/plant-each.sh` read only a three-dot EXPECT.
+
+# T-4196: Two plants of the group `enter` run `userns-tests.sh` to its limit of 30 minutes
+
+**Source:** `plants` 48315894944 (shard 2 was cancelled at its 90-minute limit) and 47020293964 (call C2276).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`enter-pid-init-keeps-fds` (T-811) and `enter-proc-outcome-dropped` (T-3452) each run `sh scripts/ci/userns-tests.sh` to the `LIMIT` of 1800 s and exit 124. The output of the run is only the line "the options of the host's /dev", because `userns-tests.sh` prints the output of a test binary when the binary ends. So EXPECT never matches, and each plant is MISSED. In run 48151013670 the first plant ended with 124 as well and counted as caught. The two plants take 60 of the 89 minutes of shard 2, and the shard is cancelled before it ends.
+
+## Premise
+
+- Seen: on the test machine, the plant `enter-pid-init-keeps-fds` ran the binary `userns` for more than 10 minutes. Its test thread `reap::the_end_of_a_run_with_no_pid_namespace_ends_each_process_of_the_payload` waited in `pipe_read`, three `root_range` tests waited on a lock, and the supervisor `pod-enter` of the sleepers 6100 to 6102 waited in `signalfd_read`. The processes of the run then held the sleepers 6100 to 6102, so a second run of the `reap` test failed at once.
+- Seen: a capture of the test binary in a file instead of `$(...)` did not help: the binary itself does not end.
+- Not known: why only these two plants stop the `reap` test. The other plants of the group run the same script and end in 42 s.
+
+## Approach
+
+1. Run the plant on the test machine with the binary `userns` and `--nocapture`, and find the call that waits on the pipe.
+2. Make each plant run only the live test that it needs (`sh scripts/ci/userns-tests.sh` takes a filter), with a `LIMIT` of 300.
+3. Make `userns-tests.sh` print the output of a binary that a limit stops, so that EXPECT can match.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh enter-pid-init-keeps-fds enter-proc-outcome-dropped
+```
+
+Each plant prints `caught` in less than 5 minutes.
