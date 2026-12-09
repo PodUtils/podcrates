@@ -11120,3 +11120,43 @@ cargo test -p pod-wormhole --all-features --test ntfy
 2026-12-09, branch `w-relay4`. `root()` writes the file once for each
 process. Test: `tests/ntfy.rs::a_server_with_http1_alone_behind_tls_is_polled`,
 which the full check of the branch passes.
+
+# T-4358: `deny` fails: the lock file holds `ecdsa` 0.17.0, a yanked release
+
+**Source:** the `deny` run 48433656302 on `main` (8ea4a775) and the scheduled run 48411728714 (7af2aed0)
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`cargo deny --locked check advisories` fails with `error[yanked]: detected
+yanked crate (try cargo update -p ecdsa)`. The release `ecdsa` 0.17.0 was
+yanked after the lock file took it. `Cargo.lock` and `fuzz/Cargo.lock` hold
+it. The older line `ecdsa` 0.16.9 is not yanked.
+
+## Premise
+
+- A yanked release stays in a lock file until an update moves it; `deny`
+  refuses each yanked release of the lock.
+
+## Approach
+
+Move `ecdsa` 0.17.0 to 0.17.1 in both lock files with
+`cargo update -p ecdsa@0.17.0` and
+`cargo update --manifest-path fuzz/Cargo.toml -p ecdsa`. Change no other
+crate by hand.
+
+## Prove
+
+```sh
+cargo deny --locked check advisories
+```
+
+## Done
+
+2026-12-09. Both lock files hold `ecdsa` 0.17.1; it takes `getrandom` 0.3.4
+in place of 0.4.3. The proof is the `deny` run of the push of the commit
+that holds this entry.
