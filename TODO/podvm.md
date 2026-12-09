@@ -22126,7 +22126,7 @@ plants).
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22179,6 +22179,41 @@ PID namespace.
 ```sh
 cargo test -p pod-enter --all-features --test userns proc_mode
 ```
+
+## Done
+
+2026-12-09. Commits on `w-procplan`: the code and tests (`T-3454: pod-enter plan option proc`), the live test, the plants and the README.
+
+- `pod_enter::ProcMode` (`Fresh` default, `Bind`, `Auto`) and `Plan::proc`.
+  `ns_proc_mode::arm` runs before each try of `ns_user::spawn_own` and sets
+  `NsMount::pid` and `NsMount::bind_only`; `ns_pid::Pid::of` reads
+  `NsMount::pid`, so the clone makes no PID namespace after a trade.
+- `Auto` probes in the parent: a short-lived child makes the PID namespace
+  (and the user namespace of the try) and mounts a fresh proc over its own
+  `/proc` (`fresh_proc_refused`). `EPERM` or `EACCES` drops the PID
+  namespace and the child binds the host's `/proc` (`Bound`). It does not
+  use the rows of T-3461 (call C1910).
+- `Bind` makes no fresh try (`ns_proc_bind::bind` with no fresh errno, with
+  its own lines). Both act only for a payload in a user namespace whose host
+  uid is not 0; else the plan stays and the refused proc gives the line and
+  `None` (call C1910).
+- T-3455 is not a precondition: `Auto` is opt-in, and the payload with no
+  PID namespace has no init, so a double-forked process outlives the child
+  until T-3455 ends it.
+- Tests: `ns_proc_mode::tests::the_choice_follows_the_mode_the_ids_and_the_probe`,
+  `a_payload_of_host_uid_0_keeps_its_pid_namespace`,
+  `the_host_uid_comes_from_the_map_of_the_caller`,
+  `the_arm_sets_the_pid_namespace_of_the_mount`, `the_probe_leaves_no_mount`,
+  `ns_pid::tests::an_entry_that_traded_its_pid_namespace_clones_with_none`;
+  live: `crates/pod-enter/tests/userns/proc_mode.rs::proc_mode_trades_the_pid_namespace_for_a_bound_proc`
+  (a seccomp filter on the thread of the entry gives `EACCES` to the mount
+  with exactly the proc flags; as caller with no capabilities: `Bound`,
+  `/proc/self` right, `kill(1, 0)` refused; as host root: PID namespace
+  kept, `None(EACCES)` and its line).
+- Plants: `enter-proc-auto-binds-host-uid-0` and `enter-proc-auto-keeps-pid-namespace`.
+- Not proved: a real AppArmor profile (`deny mount fstype=proc,`).
+- Hand-off for podvm: set `Plan::proc` (`Auto` for a host that refuses a
+  fresh proc); read `Child::proc`.
 
 # T-3455: `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3)
 
@@ -22803,3 +22838,63 @@ sh scripts/ci/userns-tests.sh
 the host maps only 0 to 65535, 1000 and 60000; `range.rs` reads the count
 from its own `uid_map`. Test: `crates/pod-enter/tests/userns/range.rs::the_userns_ids_of_a_range_need_no_nested_namespace`
 ran as root on an LXC machine, which the old range refused with `EINVAL`.
+
+# T-3612: `pod-enter`: `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal` failed under load in two runs
+
+**Source:** two runs on a test machine of the session (8 CPUs, shared with another build); T-3454 work.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-enter/tests/userns.rs` `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal`
+(`tests/userns/ctty.rs`) failed in two runs of `cargo test -p pod-enter` while
+another build ran on the machine. It passed in 4 of 4 runs alone. A check that
+fails by chance hides a real defect behind a retry.
+
+## Premise
+
+- Read: `tests/userns/ctty.rs` (`leads`, `leads_its_session`,
+  `relays_a_job_signal_to_the_group`) and `tests/userns/pid.rs` (`wait_for`).
+- Not reproduced: 10 runs of the test alone and 2 runs of the whole `userns`
+  binary, at a load average of about 3 on 8 CPUs (a `cargo build` of two other
+  crates), all passed. The text of the two failures was not kept, so the cause
+  is not known.
+- Places that wait with a fixed time or a race:
+  1. `pid::wait_for` polls 200 times at 50 ms and returns with no error when
+     the payload never gets the name `sleep`. The join that follows then
+     starts against a run that may not have run its `exec`.
+  2. `relays_a_job_signal_to_the_group` sends SIGINT after the line `ready`,
+     and the init reads the foreground group of the terminal at that time. The
+     two later reads (`child\n` and `payload\n`) have no time limit, and the
+     payload loop runs 30 s, so a missed signal shows as a failed assertion
+     after a long wait, or as a stall.
+  3. The pipe of `leads` (`w`, close-on-exec) is copied by each `clone` of
+     another test thread between `pipe2` and `close(w)`; an init made by
+     such a test holds `w` until it ends, so the read to end of file waits for
+     that test. Tests that take no `ONE` lock can make such an init.
+
+## Approach
+
+1. Keep the text of each failure: run the test in a loop under load with
+   `--nocapture` and keep the log of the failed run.
+2. Make `wait_for` return a `bool` and fail the test with a message when
+   the time ends; read the state of the payload by the `comm` and the
+   `status` of the process, with a limit of 30 s, not 10 s.
+3. In `relays_a_job_signal_to_the_group`, bound each read with a limit and
+   name the missing line in the message.
+4. Make the pipe of `leads` with the close of `w` in the same call as the
+   start of the run, or run the test under the `ONE` lock of every test that
+   spawns (a check that each test of the file that calls `spawn_namespace`
+   takes it).
+
+## Prove
+
+```sh
+for i in 1 2 3 4 5 6 7 8 9 10; do cargo test -p pod-enter --all-features --test userns -- --exact the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal || break; done
+```
+
+Run it with a `cargo build` of another crate at the same time: 10 of 10 pass.

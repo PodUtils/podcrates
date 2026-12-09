@@ -1,0 +1,6 @@
+# pod-enter: the choice of a bound /proc ignores the host user id of the payload, so a payload of host uid 0 gets the processes of the host; the unit test of the choice must fail (T-3454).
+ENTRY=T-3454
+GROUP=enter
+EXPECT='a_payload_of_host_uid_0_keeps_its_pid_namespace \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib ns_proc_mode'
+LIMIT=1800

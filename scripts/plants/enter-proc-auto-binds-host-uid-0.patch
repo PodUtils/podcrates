@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_proc_mode.rs b/crates/pod-enter/src/ns_proc_mode.rs
+index 2f84af628..711b07c3a 100644
+--- a/crates/pod-enter/src/ns_proc_mode.rs
++++ b/crates/pod-enter/src/ns_proc_mode.rs
+@@ -48,7 +48,7 @@ pub(crate) fn choose(
+     host_uid: Option<u32>,
+     probe: impl FnOnce() -> Option<Errno>,
+ ) -> Choice {
+-    if !userns || host_uid.is_none_or(|uid| uid == 0) {
++    if !userns {
+         return Choice::AsPlan;
+     }
+     match mode {
