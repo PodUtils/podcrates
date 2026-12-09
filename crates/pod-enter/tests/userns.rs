@@ -27,19 +27,19 @@
 //! `userns/dev_caller.rs`). The payload holds the capability sets of its
 //! plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the plan
 //! with no nested namespace where the namespace of the caller maps them
-//! (PodUtils/podvm#754, `userns/range.rs`); the user namespace of the rung
-//! maps the subordinate range of the caller (`userns/subid.rs`).
+//! (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps
+//! the subordinate range of the caller (`userns/subid.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
-//! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of
-//! the run starts again also as another user, in namespaces of its own
+//! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of the
+//! run starts again also as another user, in namespaces of its own
 //! over a fresh proc with no `nosuid`, `nodev` or `noexec`: the check of
 //! the remount of the bind then does not depend on the host's proc. As
 //! root, the test of the devices starts again in a private mount namespace
-//! whose `/dev` has no `nosuid` and no `noexec`, so that its check of the
-//! remount of each bind does not depend on the host's `/dev`; as another
-//! user over such a `/dev`, it says that the check is not seen here
-//! (`scripts/ci/userns-tests.sh` runs it again with root). The image is
+//! whose `/dev` has no `nosuid` and no `noexec`, so that its check does not
+//! depend on the host's `/dev`; as another user over such a `/dev`, it says
+//! that the check is not seen here (`scripts/ci/userns-tests.sh` runs it
+//! again with root). The image is
 //! a static `busybox` of the host (`PODVM_T486_BUSYBOX`, or `/bin/busybox`
 //! where it is static). Where the host has none, where the kernel gives
 //! such a caller no user namespace that takes a mount, or where uid 65534

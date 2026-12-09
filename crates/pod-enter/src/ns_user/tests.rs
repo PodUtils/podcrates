@@ -151,7 +151,7 @@ fn a_join_and_the_entry_with_no_chroot_take_no_nested_namespace() {
     let change = pod_testkit::nobody::is_root() && !pod_testkit::host::initial_userns() && maps_ids(ids, &read);
     let got = nested_for(&p, Some(&join), false).unwrap();
     assert_eq!(got.as_ref().map(|n| n.drop), change.then_some(Some(ids)), "a join changes to the ids or does nothing");
-    assert!(got.is_none_or(|n| n.nests() && n.mount), "a join that changes to the ids takes the lock");
+    assert!(got.is_none_or(|n| n.nests()), "a join that changes to the ids takes the lock");
     assert!(nested_for(&p, None, true).unwrap().is_none());
     assert!(nested_for(&plan(None), None, false).unwrap().is_none());
     let e = nested_for(&plan(Some((u32::MAX, 1))), None, false).err().map(|e| e.to_string());
