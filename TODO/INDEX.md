@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1536 entries: 234 open, 44 partial, 8 blocked, 1250 done.**
+**1541 entries: 239 open, 44 partial, 8 blocked, 1250 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 337 | 367 |
-| P2 | 112 | 13 | 5 | 667 | 797 |
-| P3 | 110 | 13 | 3 | 243 | 369 |
-| **All** | 234 | 44 | 8 | 1250 | 1536 |
+| P2 | 116 | 13 | 5 | 667 | 801 |
+| P3 | 111 | 13 | 3 | 243 | 370 |
+| **All** | 239 | 44 | 8 | 1250 | 1541 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1583,3 +1583,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3981](transport.md) | P3 | S | M1 | feature | open | `pod-dns`: a typed hint in `Unresolved` (PodUtils/podssh#415, ask 2) |
 | [T-3982](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3) |
 | [T-3985](upkeep.md) | P2 | S | M5 | defect | done | No git conflict marker in a tracked file passes the checks |
+| [T-3990](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: `Settings::h2_shape` gives the shape of the HTTP/2 connections of the forward road (PodUtils/podssh#416, ask 1) |
+| [T-3991](transport.md) | P2 | S | M1 | feature | open | `pod-ws`: a connection that a server ends under a shape other than `existing` gets one `existing` connection before HTTP/1.1 (PodUtils/podssh#416, ask 2) |
+| [T-3992](transport.md) | P3 | S | M1 | feature | open | `pod-tls`: a store hook on the ECH `Cache` loads and saves the hits and the misses with their time to live (PodUtils/podssh#416, ask 3) |
+| [T-3993](foundation.md) | P2 | S | M0 | feature | open | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
+| [T-3994](foundation.md) | P2 | S | M0 | defect | open | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
