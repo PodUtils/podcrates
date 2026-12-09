@@ -1,0 +1,13 @@
+diff --git a/crates/pod-cover/src/site.rs b/crates/pod-cover/src/site.rs
+index 826872524..7661e8165 100644
+--- a/crates/pod-cover/src/site.rs
++++ b/crates/pod-cover/src/site.rs
+@@ -35,7 +35,7 @@ pub const DEFAULT_SERVER: &str = "nginx";
+ pub const NEUTRAL_SERVER: &str = "web";
+ 
+ /// The page of the built-in site.
+-const NEUTRAL_INDEX: &[u8] = b"<!doctype html>\n<html><head><title>Welcome</title></head>\n<body><h1>Welcome</h1><p>This site is not open yet. Please come back later.</p></body></html>\n";
++const NEUTRAL_INDEX: &[u8] = b"<!doctype html>\n<html><head><title>Welcome</title></head>\n<body><h1>Welcome</h1><p>This SSH site is not open yet. Please come back later.</p></body></html>\n";
+ 
+ /// The `robots.txt` of the built-in site.
+ const NEUTRAL_ROBOTS: &[u8] = b"User-agent: *\nDisallow:\n";

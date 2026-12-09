@@ -1,0 +1,7 @@
+# The parser of /proc/net/tcp keeps a socket that does not listen (an
+# established connection, a time-wait socket): a caller then forwards a port
+# that nobody listens on (T-3691, PodUtils/podssh#406).
+ENTRY=T-3691
+GROUP=hostprobe
+EXPECT='test net::listen::tests::a_real_file_of_v4_gives_only_the_listening_sockets \.\. FAILED'
+RUN='cargo test -p pod-hostprobe --all-features --lib -- net::listen::tests::a_real_file_of_v4_gives_only_the_listening_sockets --exact'

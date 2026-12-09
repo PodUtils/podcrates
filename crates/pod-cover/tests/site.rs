@@ -223,3 +223,32 @@ fn a_link_outside_the_root_is_refused() {
     assert!(matches!(error, SiteError::Escape(_)), "{error}");
     assert!(error.to_string().contains("outside the site root"), "{error}");
 }
+
+/// The words that the built-in site never holds in a body or a header.
+const PROTOCOL_WORDS: [&str; 12] =
+    ["ssh", "relay", "derp", "iroh", "websocket", "token", "tunnel", "proxy", "podssh", "podutils", "contract", "wss"];
+
+#[test]
+fn the_built_in_site_names_no_protocol() {
+    let site = Site::neutral();
+    for target in ["/", "/index.html", "/robots.txt", "/no-such-page", "/health", "/v1/mint", "/connect/a/22"] {
+        for request in [get(target), format!("HEAD {target} HTTP/1.1\r\nHost: x\r\n\r\n").into_bytes()] {
+            let response = site.respond(&request);
+            let mut text = body_text(&response);
+            for (name, value) in &response.headers {
+                text.push_str(&format!("\n{name}: {value}"));
+            }
+            let text = text.to_ascii_lowercase();
+            for word in PROTOCOL_WORDS {
+                assert!(!text.contains(word), "{target} holds {word}: {text}");
+            }
+            let server = response.headers.iter().find(|(n, _)| n == "Server").map(|(_, v)| v.as_str());
+            assert_eq!(server, Some(pod_cover::NEUTRAL_SERVER), "{target}");
+        }
+    }
+    assert_eq!(site.respond(&get("/")).status, 200);
+    assert_eq!(site.respond(&get("/robots.txt")).status, 200);
+    assert_eq!(site.respond(&get("/no-such-page")).status, 404);
+    assert_eq!(site.respond(b"POST / HTTP/1.1\r\nHost: x\r\n\r\n").status, 405);
+    assert_eq!(site.server(), "web");
+}

@@ -72,24 +72,19 @@ pub fn own_listener(child: &mut Child, at: SocketAddr, limit: Duration) -> Resul
 }
 
 /// Whether the process `pid` holds each socket that listens at `at`: the
-/// inodes of the listeners at `at` in `/proc/net/tcp` against the files of
-/// the process. `None`: the process holds none of them; `Some(false)`:
-/// another process holds one of them too.
+/// inodes of the listeners at `at` (the parser of `pod-hostprobe` on
+/// `/proc/net/tcp`) against the files of the process. `None`: the process
+/// holds none of them; `Some(false)`: another process holds one of them too.
 #[cfg(target_os = "linux")]
 fn holds_listener(pid: u32, at: SocketAddr) -> Option<bool> {
+    use pod_hostprobe::net::listen::{Family, TCP_V4, parse};
     let SocketAddr::V4(v4) = at else { return None };
-    // The kernel writes the address as the u32 of its bytes in the host's
-    // order, and the port in the host's order, both in hex.
-    let local = format!("{:08X}:{:04X}", u32::from_ne_bytes(v4.ip().octets()), v4.port());
-    let table = std::fs::read_to_string("/proc/net/tcp").ok()?;
-    // The columns: sl, local, remote, state (0A: listen), queues, timer,
-    // retransmits, uid, timeout, inode.
-    let sockets: Vec<String> = table
-        .lines()
-        .skip(1)
-        .map(|line| line.split_whitespace().collect::<Vec<_>>())
-        .filter(|cols| cols.len() > 9 && cols[1] == local && cols[3] == "0A")
-        .map(|cols| format!("socket:[{}]", cols[9]))
+    let table = std::fs::read(TCP_V4).ok()?;
+    let sockets: Vec<String> = parse(&table, Family::V4, usize::MAX)
+        .rows
+        .iter()
+        .filter(|r| r.addr == *v4.ip() && r.port == v4.port())
+        .map(|r| format!("socket:[{}]", r.inode))
         .collect();
     let fds = std::fs::read_dir(format!("/proc/{pid}/fd")).ok()?;
     let own: Vec<String> = fds

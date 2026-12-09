@@ -16,11 +16,14 @@ pub const DERP_TOKEN_VAR: &str = "PODRELAY_DERP_KEYS_TOKEN_FILE";
 pub const FORWARD_SECRET_VAR: &str = "PODRELAY_FORWARD_SECRET_FILE";
 /// The variable of the file of the TLS key.
 pub const TLS_KEY_VAR: &str = "PODRELAY_TLS_KEY_FILE";
+/// The variable of the file of the issuer key of the cover.
+pub const COVER_KEY_VAR: &str = "PODRELAY_COVER_ISSUER_KEY_FILE";
 /// The names of the credentials of the unit.
 pub const IROH_SECRET: &str = "iroh-secret";
 pub const FORWARD_SECRET: &str = "forward-secret";
 pub const DERP_TOKEN: &str = "derp-keys-token";
 pub const TLS_KEY: &str = "tls-key";
+pub const COVER_KEY: &str = "cover-issuer-key";
 /// The most bytes of a file of secrets.
 const SECRETS_MOST: u64 = 64 << 10;
 
@@ -47,6 +50,10 @@ pub struct Flags {
     /// The directory URL of the ACME CA.
     #[arg(long, value_name = "URL")]
     pub acme_ca: Option<String>,
+    /// Trust only the CA certificates in this PEM file for the fetches of
+    /// the daemon: ACME, the list of keys of a URL and the DERP keys.
+    #[arg(long, value_name = "FILE")]
+    pub ca_file: Option<PathBuf>,
     /// The address of the TLS listener.
     #[arg(long, value_name = "ADDR", default_value = "0.0.0.0:443")]
     pub https: SocketAddr,
@@ -72,10 +79,15 @@ pub struct Flags {
     #[arg(long, value_name = "FILE", env = FORWARD_SECRET_VAR)]
     pub forward_secret: Option<PathBuf>,
     /// Whom /v1/mint and /v1/pair serve: anyone; nobody, as the owner
-    /// gives the tokens; or the keys of a list, keys:FILE or
-    /// keys:https://URL, each key by its signature of a challenge.
+    /// gives the tokens; the keys of a list, keys:FILE or keys:https://URL;
+    /// the members of a net, net; or both, net,keys:FILE. Each key signs a
+    /// challenge.
     #[arg(long, value_name = "WHOM", default_value = "anyone")]
     pub mint: String,
+    /// The signed document of the net of --mint net, read again for each
+    /// request. The default is /var/lib/podrelay/net.doc.
+    #[arg(long, value_name = "FILE")]
+    pub net: Option<PathBuf>,
     /// How often the list of keys of a URL is fetched again, in seconds.
     #[arg(long, value_name = "SECS", value_parser = clap::value_parser!(u64).range(1..=86_400))]
     pub list_ttl: Option<u64>,
@@ -95,6 +107,40 @@ pub struct Flags {
     /// Serve TLS alone on the HTTPS port: no cleartext road beside it.
     #[arg(long)]
     pub no_cleartext: bool,
+    /// The owner's sshd, ADDR:PORT, for a connection of the HTTPS port whose
+    /// first bytes are SSH-: a shell on the port of the relays.
+    #[arg(long, value_name = "ADDR:PORT")]
+    pub sshd: Option<String>,
+    /// The owner's TCP balancers, ADDR/BITS or ADDR apart by commas. A
+    /// connection from one begins with a PROXY header that names the client.
+    #[arg(long, value_name = "RANGES")]
+    pub proxy_protocol: Option<String>,
+    /// The tree of a static site that the HTTPS port shows to each client
+    /// with no credential, in place of the built-in site.
+    #[arg(long, value_name = "DIR", conflicts_with = "no_cover")]
+    pub cover: Option<PathBuf>,
+    /// Turn off the cover: the HTTPS port answers its own page at /.
+    #[arg(long)]
+    pub no_cover: bool,
+    /// The Server value of the cover site, else web.
+    #[arg(long, value_name = "VALUE")]
+    pub cover_server: Option<String>,
+    /// The cover script, a TOML file of the measured record sizes and
+    /// timing of the site.
+    #[arg(long, value_name = "FILE")]
+    pub cover_script: Option<PathBuf>,
+    /// The file of the seed of the Ed25519 key that signs the credentials of
+    /// the cover, in hexadecimal. With none, each start makes a key.
+    #[arg(long, value_name = "FILE", env = COVER_KEY_VAR)]
+    pub cover_issuer_key: Option<PathBuf>,
+    /// The Ed25519 public key, in hexadecimal, that checks each credential
+    /// of the cover.
+    #[arg(long, value_name = "HEX")]
+    pub cover_issuer_public: Option<String>,
+    /// The Unix socket of mode 0600 that serves the documents and the
+    /// probes under a cover.
+    #[arg(long, value_name = "PATH")]
+    pub control_socket: Option<PathBuf>,
     /// Dial private, loopback and link-local targets too.
     #[arg(long)]
     pub allow_private: bool,
@@ -189,6 +235,9 @@ impl Flags {
             }
         }
         let mut flag = |name: &str, value: String| out.extend([format!("--{name}"), value]);
+        if let Some(ca) = &self.ca_file {
+            flag("ca-file", ca.display().to_string());
+        }
         flag("https", self.https.to_string());
         flag("http", self.http.to_string());
         flag("stun", self.stun.to_string());
@@ -203,6 +252,9 @@ impl Flags {
         if self.mint != "anyone" {
             flag("mint", self.mint.clone());
         }
+        if let Some(net) = &self.net {
+            flag("net", net.display().to_string());
+        }
         for (name, value) in [("list-ttl", self.list_ttl), ("list-stale", self.list_stale)] {
             if let Some(value) = value {
                 flag(name, value.to_string());
@@ -216,6 +268,23 @@ impl Flags {
         }
         for range in &self.routes {
             flag("route", range.clone());
+        }
+        for (name, value) in [
+            ("sshd", &self.sshd),
+            ("proxy-protocol", &self.proxy_protocol),
+            ("cover-server", &self.cover_server),
+            ("cover-issuer-public", &self.cover_issuer_public),
+        ] {
+            if let Some(value) = value {
+                flag(name, value.clone());
+            }
+        }
+        let paths =
+            [("cover", &self.cover), ("cover-script", &self.cover_script), ("control-socket", &self.control_socket)];
+        for (name, value) in paths {
+            if let Some(value) = value {
+                flag(name, value.display().to_string());
+            }
         }
         let resumes = [
             ("resume-deadline", &self.resume_deadline),
@@ -234,6 +303,7 @@ impl Flags {
             (self.iroh_open, "--iroh-open"),
             (self.derp_open, "--derp-open"),
             (self.no_cleartext, "--no-cleartext"),
+            (self.no_cover, "--no-cover"),
             (self.allow_private, "--allow-private"),
         ];
         for (on, name) in switches {
@@ -254,6 +324,7 @@ impl Flags {
             file(IROH_SECRET, &self.iroh_secret, IROH_SECRET_VAR),
             file(FORWARD_SECRET, &self.forward_secret, FORWARD_SECRET_VAR),
             file(DERP_TOKEN, &self.derp_keys_token, DERP_TOKEN_VAR),
+            file(COVER_KEY, &self.cover_issuer_key, COVER_KEY_VAR),
         ]
         .into_iter()
         .flatten()

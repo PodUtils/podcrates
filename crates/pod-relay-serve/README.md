@@ -49,15 +49,72 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
   name goes as it came. The loopback and the hosts of `NO_PROXY` go
   directly. A refusal of the proxy is the road's `502` with its status; the
   client's words never name the proxy.
+* The daemon's own fetches (ACME, the feed of DERP keys, the list of keys
+  of `--mint keys:https://URL`) take one client of `podrelay`
+  (`bin/podrelay/way.rs`): the same proxy variables, read once at the start
+  (`https://` proxies too), the loopback and `NO_PROXY` directly, and the
+  trust of `--ca-file FILE` in place of the default roots. `--ca-file`
+  goes with `--acme`, `--mint keys:https://URL` or `--derp-keys-url` alone.
 * The cleartext road, beside TLS on port 443, for a client whose proxy
   cuts TLS: `GET /health`, `POST /v1/mint?once=1` and `/connect/` with a
   token of one session in its header. Each other request gets `403`.
+* The owner's sshd on port 443 (`--sshd ADDR:PORT`, `ssh::sshd`, beside
+  the ssh road): a connection whose first four bytes are `SSH-`, peeked, goes
+  to the sshd with each byte untouched; each other start goes to TLS or to
+  the cleartext road. The sshd is dialed by the road's way out, with no
+  policy of targets and no token. A client of an sshd that does not answer
+  gets one line (`pod_relay_core::ssh::sshd::NO_SSHD`).
+* The PROXY header of the owner's TCP balancers (`--proxy-protocol RANGES`,
+  `ssh::proxy_header`, `Roads::proxy_protocol`): a connection from a
+  balancer must begin with a header of version 1 or 2, read to its end and
+  no further, and takes the place of the client that it names in the caps,
+  the brake and the lines; a connection from another peer that begins with
+  a header is closed (`relay.proxy`). A head that is no request of HTTP/1
+  hears its status (`400`, `431`, `505`) with why.
+
+## The cover
+
+`podrelay serve` with the ssh road alone shows a static site of
+`pod-cover` on port 443 in place of the ssh relay, for each name of
+`--name` (`ssh::cover::Cover`, `Ssh::cover`), with no flag (T-3693, call
+C2000). With no `--cover`, the site is the built-in `Site::neutral()`: its
+`Server` is `web` and no text of it names a protocol. `--cover DIR` (podssh
+#225) shows a tree instead. `--no-cover` turns the cover off. A DERP or
+iroh road, `--sshd` or no ssh road also turn the default cover off: `GET /`
+then gives the page of the roads, and the daemon says so in its first line.
+The cover decides each request before any road (`covered.rs`, over the table of
+`pod_relay_core::ssh::routes`):
+
+* A path of no road gets the site: its page, an asset, `robots.txt`, or
+  its own 404, with the `Server` of `--cover-server` (default `web`).
+* A document or a probe gets the site's 404: they move to the owner's
+  socket of `--control-socket PATH` (`ssh::control`, mode 0600, which the
+  daemon serves with no cover, `Daemon::serve_local`). With no socket,
+  they stay off the public listener.
+* A road of a token gets the site's 404 unless its request carries
+  `X-Cover-Credential`: a credential that the pinned issuer key signed for
+  this name, its window and this TLS connection's exporter, once
+  (`pod_cover::wire`). `POST /v1/delegate` with a token gives one, bound
+  to the connection, which goes on for the upgrade with `Connection:
+  keep-alive`.
+* The mint takes a POST with a body alone (`405`, `400`).
+* The cleartext road is the site: each road there gets its 404.
+
+`--cover-issuer-key FILE` (a credential of the unit) holds the seed of the
+issuer's Ed25519 key in hexadecimal; `--cover-issuer-public HEX` pins a
+key, with no secret where the operator signs elsewhere; with neither, each
+start makes a key. `--cover-script FILE` reads the cover script of
+`pod-cover` (its record sizes and timing, `Cover::first_records`); one with
+no date, cover version or split policy stops the start (78). `--cover` goes
+with the ssh road alone: DERP and iroh
+clients carry no credential, and `--sshd` would name the relay (64).
 
 ## The mint for keys
 
 `podrelay serve --mint WHOM` (podssh's flag) sets whom `/v1/mint` and
 `/v1/pair` serve: `anyone` (the default), `nobody` (`503`: the owner gives
-the tokens), or the keys of a list (`ssh::Mint::Keys`):
+the tokens), the keys of a list (`ssh::Mint::Keys`), or the members of a
+net (`ssh::Mint::Net`):
 
 * `keys:FILE`: a file in the format of a node's allowlist
   (`pod_identity::allow`), read again for each request.
@@ -67,6 +124,17 @@ the tokens), or the keys of a list (`ssh::Mint::Keys`):
   redirects to `https://` alone. A copy older than its TTL and
   `--list-stale` (3600 s) lets no key in. A line names the host of the URL
   alone.
+* `net`: the members of the net's document of `--net FILE` (default
+  `/var/lib/podrelay/net.doc`), the signed form that `podssh net` writes
+  (`ssh::keys::NetFile`). The daemon reads the file and checks its owner's
+  SSHSIG for each request (`pod_identity::net`), so that a member that a
+  newer serial removed is refused at once. A member mints where the net's
+  policy lets it reach `relay:*` (`pod_relay_core::ssh::keys::net`). A key
+  that is no member hears neither the net's name nor its members. A host
+  with no document that it can trust, or one that ended, does not start
+  (78).
+* `net,keys:FILE`: the members of the net and the keys of a list (a file
+  or an `https://` URL).
 
 A request of the contract's `{}` gets `401` with a challenge
 (`WWW-Authenticate: podssh-key`); the client sends it again with its
@@ -79,8 +147,8 @@ that key (`pod_relay_core::ssh::usage`), and each key has a share of the
 table of pairs (`pod_relay_core::ssh::pairs::reserve`). `POST
 /v1/leg/KEY` gives a member of the list a token of one leg to the pair
 that the node's key KEY made, while that node is joined (`ssh::leg`).
-`/health` says `mint`. A library caller can also give the members of a net
-(`ssh::Mint::Net`, `ssh::keys::Members`).
+`/health` says `mint`. A library caller can give the members of a net of
+its own (`ssh::Mint::Net`, `ssh::keys::Members`).
 
 ## The published names
 
@@ -273,6 +341,29 @@ cli -- --ignored write_the_generated_files`).
   road, a proof taken once, a key off the list, a key past its share of the
   table of pairs, and a member's leg to the pair of a node's key, which one
   upgrade takes.
+* `tests/ssh_net.rs` (podssh's `serve_net`): a road that mints for the
+  members of a net: a member mints and pairs, a stranger gets `403` that
+  names its key and not the net, and a member that the next serial removed
+  is refused.
+* `tests/ssh_cover.rs` and `tests/ssh_cover_credential.rs` (podssh's
+  `relay_serve_cover.rs` and `relay_serve_cover_credential.rs`, with
+  `tests/cover_rig/`): the site, an asset, `robots.txt` and its own 404,
+  with no word of the relay in a body; the documents and the probes on the
+  owner's socket; the mint under a cover; every row of the table of the
+  routes; the cleartext road; a token's credential, bound to its connection;
+  the pair's mint with a credential; the live upgrade with a good
+  credential, and the site's 404 for another key, another name, a lapsed
+  window, none, a replay and a credential already spent.
+* `tests/ssh_sshd.rs` (podssh's `relay_serve_sshd.rs`): an SSH client's
+  version line and 64 KiB after it reach a stand-in sshd whole, also a line
+  in parts; OpenSSH's sshd answers on the daemon's port; HTTP beside it
+  meets the cleartext road and TLS goes to TLS; with the cleartext road off
+  SSH still reaches the sshd; a start short of `SSH-` reaches no sshd; with
+  no sshd an SSH client meets the cleartext road's `400`; an sshd that does
+  not answer gets the client its line and the owner the cause.
+* `tests/ssh_proxy_header.rs` (podssh's `serve_proxy_header.rs`, with
+  haproxy's headers): a balancer must send the header and no other peer may;
+  the brake counts each client that the balancer names.
 * `tests/ssh_published.rs` (podssh's `relay_serve_publish.rs`, with
   `tests/publish_harness/`): the daemon's TLS listener publishes a name to
   the node of a pair: a client of the name gets the node's server's leaf
@@ -333,6 +424,11 @@ cli -- --ignored write_the_generated_files`).
   unit, `/relays.json`, `/trace`, `/llms.txt` of each relay, and the
   probes on a clock that tokio holds (podssh's `probe_tests.rs`); the
   binary's checks of its manual and of `print-unit`.
+* `bin/podrelay/way_tests.rs`: the daemon's own fetches through a
+  stand-in proxy of the host: the list of keys of a URL asks the proxy for
+  its name, with the trust of `--ca-file`; the default roots refuse the
+  server's own CA; the loopback and `NO_PROXY` go directly; a proxy that
+  cannot be read and a CA file with no root stop the start.
 
 ## Sources
 

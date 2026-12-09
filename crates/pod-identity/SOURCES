@@ -13,3 +13,19 @@ file 116361d0f83463d0e3d41d1370d5d5bfe114f326 crates/podssh-relay/src/identity/p
 file fb55dbc85d0000a9822a25782db0ce2347aaaf16 crates/podssh-relay/tests/cache_owner/mod.rs -> crates/pod-identity/tests/cache_owner/mod.rs
 file b0a5a1028c9d7898a216294da40f284556403f62 crates/podssh-relay/tests/identity.rs -> crates/pod-identity/tests/identity.rs
 file 392655c8499c3612e3b5989a051575efb9816be3 crates/podssh-relay/tests/identity_file.rs -> crates/pod-identity/tests/identity_file.rs
+
+# The reader of the net's document (T-3586, feature `net`): its form, the
+# rules of a relay's mint and the owner's signature, with podssh's vectors
+# of OpenSSH. The owner's writes and the wants of a node stay in podssh.
+repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
+file 5b8aaaba0b2a7ae6e452716c238bc5857bb7b642 crates/podssh-cli/src/net/doc.rs -> crates/pod-identity/src/net.rs
+file 032229c258dbc20c53a0e8c540daa42715c21100 crates/podssh-cli/src/net/policy.rs -> crates/pod-identity/src/net/policy.rs
+file 17e784f5217f8e6a10bc39be1e281121085f1cb7 crates/podssh-cli/src/net/policy_words.rs -> crates/pod-identity/src/net/policy.rs
+file 3f1f4834bbbda7c4be98a8059ad0b40af37319eb crates/podssh-cli/src/net/sign.rs -> crates/pod-identity/src/net/sign.rs
+file 6635dbf32072db0508b27145aadcb46c989535fb crates/podssh-cli/src/net/tests.rs -> crates/pod-identity/src/net/tests.rs
+file 3b01d30305c2fe2ec676a09934ad7dfee2fc7032 crates/podssh-cli/src/net/testdata/by-other.sig -> crates/pod-identity/src/net/testdata/by-other.sig
+file b28fb6b9ac1942f000005b34e79236ddf4ac3630 crates/podssh-cli/src/net/testdata/net.json -> crates/pod-identity/src/net/testdata/net.json
+file 9f49e83b60417995303f52025129d42bc444da1b crates/podssh-cli/src/net/testdata/net.json.sig -> crates/pod-identity/src/net/testdata/net.json.sig
+file 99e50d092d1ad9e4fbbafb833adf4236dc206149 crates/podssh-cli/src/net/testdata/other.pub -> crates/pod-identity/src/net/testdata/other.pub
+file fbc373fdebfa6d05b26fe34fe223b5aae5758e0d crates/podssh-cli/src/net/testdata/owner.pub -> crates/pod-identity/src/net/testdata/owner.pub
+file 79ddee13a097037cbf26f73edca39c48ba39073b crates/podssh-cli/src/net/testdata/wrong-namespace.sig -> crates/pod-identity/src/net/testdata/wrong-namespace.sig

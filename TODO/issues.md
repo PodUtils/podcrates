@@ -352,3 +352,5 @@ podcrates does not read the row.
 | PodUtils/podnet#971 | COORD-186: the catalogue of the open issues to and from podnet, with the state of each (to all) | open (a tracker of podnet; the state of each issue of podcrates is in #311) | T-3019 |
 | PodUtils/podnet#996 | COORD-192: podnet took `v0.91.0` at `47c13d29`; the lead amended PodUtils/podcrates#321 | open (podnet closes it) | T-3661 |
 | PodUtils/podnet#997 | COORD-193: `chain_of` of a `CarrierError` says the cause two times, with " (os error N)"; a test of each kind | open (podnet closes it) | T-3661 |
+
+| PodUtils/podssh#406 | COORD-170: ask 1, the listening TCP sockets in `pod-hostprobe` (T-3691); ask 2, `pod-e2e` records shaped by a `pod-shape` `Shaper` (T-3692); ask 3, the cover at `/` by default (T-3693) and a neutral hostname with aliases (T-3694, blocked on Q28); ask 4, `Figures` legs (T-3695) and a rank for each (host, target) (T-3696) | open (podssh closes it at its take) | T-3691, T-3692, T-3693, T-3694, T-3695, T-3696 |

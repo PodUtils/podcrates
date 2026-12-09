@@ -40,21 +40,26 @@ fn facts() -> pod_manual::Facts {
                 "The file of the bearer of the DERP keys, when --derp-keys-token is not given.",
             ),
             var(
+                &["PODRELAY_COVER_ISSUER_KEY_FILE"],
+                "The file of the issuer key of the cover, when --cover-issuer-key is not given.",
+            ),
+            var(
                 &["CREDENTIALS_DIRECTORY"],
                 "The credentials of systemd. With no flag and no variable for a secret, podrelay reads the file of \
-                 its name there: tls-key, iroh-secret, forward-secret or derp-keys-token.",
+                 its name there: tls-key, iroh-secret, forward-secret, derp-keys-token or cover-issuer-key.",
             ),
         ],
     };
     let proxy = VarGroup {
-        name: "The proxy of the targets".to_string(),
+        name: "The proxy of the targets and of the fetches".to_string(),
         vars: vec![
             var(
                 &["https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"],
-                "The proxy of the targets of the forward road, http:// or socks5h://, the first that is set. The \
-                 loopback goes directly. A proxy that cannot be read stops the start.",
+                "The proxy of the targets of the forward road and of the fetches of podrelay, the first that is \
+                 set. The forward road takes http:// or socks5h:// alone. The loopback goes directly. A proxy that \
+                 cannot be read stops the start.",
             ),
-            var(&["no_proxy", "NO_PROXY"], "The targets that go directly, not through the proxy."),
+            var(&["no_proxy", "NO_PROXY"], "The targets and the hosts that go directly, not through the proxy."),
         ],
     };
     let variables = vec![secrets, proxy, pod_manual::pager::variables()];
@@ -69,10 +74,15 @@ const DESCRIPTION: &[&str] = &[
     "The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint. --forward-secret turns it on. A token comes in the X-Relay-Token header, in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public targets alone, port 25 never; --allow-private and --route add other targets.",
     "/v1/layer/HOST/PORT is the forward road in the resumable layer: a session outlives its link, and the target stays open while the client connects again. --resume-deadline sets how long a session with no link is kept, and --resume-budget sets the replay buffers of all sessions.",
     "The cleartext road is on the HTTPS port beside TLS, for a client whose proxy cuts TLS: a connection whose first byte begins no TLS handshake. It has /health, POST /v1/mint?once=1, which mints a token of one session, and /connect/HOST/PORT with such a token, which the upgrade spends. Each other request gets 403 there. --no-cleartext turns it off.",
+    "--sshd ADDR:PORT names the sshd of the owner. A connection of the HTTPS port whose first four bytes are SSH- goes to it, each byte untouched. The sshd authenticates the client: podrelay asks for no token. A client of an sshd that does not answer gets one line that says so.",
+    "With the ssh road alone, the HTTPS port shows a built-in static site at / and in each path of no road. The site has a plain Server header and no word that names a protocol. A client with a token still reaches the roads. --cover DIR shows the site of a tree in its place. --cover-server VALUE sets its Server header. --no-cover turns the cover off: GET / then gives the page of the roads. A DERP or iroh road, --sshd or no ssh road turns the default cover off too, and GET / gives the page of the roads. Under a cover, each document and probe gets the 404 page of the site. --control-socket PATH serves them on a Unix socket of mode 0600. With no socket, they stay off the public listener. A road of a token needs the credential of the cover in the X-Cover-Credential header. POST /v1/delegate with a token gives that credential, bound to the TLS connection. The mint takes a POST with a body alone. The cleartext road is the site too. --cover-script FILE reads the cover script, the measured record sizes and timing of the site.",
+    "--proxy-protocol RANGES names the TCP balancers of the owner. A connection from one must begin with a PROXY header of version 1 or 2, which names the client. The caps, the brake and the lines then count that client. A connection from another peer that begins with a PROXY header is closed.",
     "The HTTP road carries a session of the forward road in plain requests, for a client whose proxy refuses the WebSocket upgrade. POST /v1/http/open/HOST/PORT opens a session with a token; the requests of /v1/http/s/ID carry its bytes with the key of the session. POST /v1/http/one/HOST/PORT carries the session in one request whose body goes in chunks. /v1/http/open-layer/ and /v1/http/one-layer/ carry a link of the resumable layer.",
-    "--mint sets whom /v1/mint and /v1/pair serve: anyone, nobody, or the keys of a list. keys:FILE names a file in the format of a node's allowlist. keys:https://URL names a list that podrelay fetches each --list-ttl seconds. A copy older than --list-ttl and --list-stale lets no key in. A request with no key gets 401 with a challenge. The client signs the challenge with its key and sends it again. A key off the list gets 403. Each key has a share of the table of pairs.",
+    "--mint sets whom /v1/mint and /v1/pair serve: anyone, nobody, the keys of a list, or the members of a net. keys:FILE names a file in the format of a node's allowlist. keys:https://URL names a list that podrelay fetches each --list-ttl seconds. A copy older than --list-ttl and --list-stale lets no key in. A request with no key gets 401 with a challenge. The client signs the challenge with its key and sends it again. A key off the list gets 403. Each key has a share of the table of pairs.",
+    "--mint net mints for the members of a net. Its owner signs the document of the net with podssh net. --net names its file, by default /var/lib/podrelay/net.doc. podrelay reads the file and checks the signature of the owner for each request. A member mints where the policy of the net lets it reach relay:*. net,keys:FILE also lets in the keys of a list. A host with no document that it can trust does not start.",
     "--deployment NAME=HOSTS adds a deployment to a list that the ssh road signs in /relays.json. The key of --list-key signs it, and podrelay makes the key when it is missing. A client that trusts the key adds the deployments of the list to its own list.",
     "The forward road dials its targets through the proxy of HTTPS_PROXY or ALL_PROXY, where one is set. The loopback and the targets of NO_PROXY go directly. A refusal of the proxy is a 502 with the status of the proxy.",
+    "The fetches of podrelay go through the same proxy: ACME, the list of keys of a URL and the DERP keys. They trust the default roots. --ca-file sets a CA file in their place.",
     "The reverse road of the ssh relay comes on with the forward road. It has /v1/pair, /v1/node/NAME, /v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME, with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. /v1/mailbox is the mailbox of the pairing by a code. The pairs are in memory: a restart of podrelay ends them. With --mint nobody, /v1/pair makes no pair, and /health says reverse: false. Another path of the ssh contract gets 501: this daemon does not serve it yet.",
     "Each name has /llms.txt and /llms-full.txt: the documents of the relay of the name, made from the facts of the relays and the roads that are on. Each name also has /relays.json in the shape of its relay: for the ssh relay, the host, the limits and the offer of the resumable layer; for the ts and iroh relays, the hosts in order. /derpmap.json at a name of the ts relay sends the client to the DERP map of the Worker. /trace gives the leg of a dial, with a token in the X-Relay-Token header. /v1/probe/drip and /v1/probe/anything show what a path does to a stream.",
     "The plain listener (port 80) answers /generate_204 and the challenges of Tailscale and iroh in it. It keeps that connection as the TLS listener does. It sends each other request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP 7842) answer each source at a bound rate.",
