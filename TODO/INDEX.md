@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1504 entries: 228 open, 41 partial, 8 blocked, 1227 done.**
+**1507 entries: 226 open, 41 partial, 8 blocked, 1232 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 111 | 11 | 5 | 651 | 778 |
-| P3 | 106 | 12 | 3 | 240 | 361 |
-| **All** | 228 | 41 | 8 | 1227 | 1504 |
+| P2 | 109 | 11 | 5 | 655 | 780 |
+| P3 | 106 | 12 | 3 | 241 | 362 |
+| **All** | 226 | 41 | 8 | 1232 | 1507 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1511,8 +1511,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
 | [T-3390](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994) |
 | [T-3393](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1) |
-| [T-3394](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1) |
-| [T-3395](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1) |
+| [T-3394](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1) |
+| [T-3395](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1) |
 | [T-3400](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm |
 | [T-3401](services.md) | P2 | S | M5 | chore | done | `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28` |
 | [T-3402](roads.md) | P2 | S | M5 | defect | done | `pod-derp`: `a_fetched_copy_admits_nobody_before_its_first_answer_and_past_its_grace` fails where the file system keeps fine times |
@@ -1527,7 +1527,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3427](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it |
 | [T-3452](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1) |
 | [T-3453](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1) |
-| [T-3454](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2) |
+| [T-3454](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2) |
 | [T-3455](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3) |
 | [T-3456](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a mapped range for a host-root caller, with the identity as the default (PodUtils/podcrates#318, asks 1, 3 and 4) |
 | [T-3457](podvm.md) | P2 | S | M6 | feature | done | `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2) |
@@ -1551,3 +1551,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3552](upkeep.md) | P3 | M | M5 | chore | open | `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared) |
 | [T-3568](fleet.md) | P2 | S | M8 | defect | done | `pod-release`: `tool` refuses a member path with a leading `./`, the form that the facts of `podos-qemu` have |
 | [T-3576](services.md) | P2 | S | M5 | chore | done | `services.yml` 48222721244: `podos-kernels` at the release `podos-20261208-22f8048`, eleven Syncthing relays leave the set |
+| [T-3581](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1) |
+| [T-3582](podvm.md) | P3 | S | M6 | defect | done | `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552) |
+| [T-3612](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal` failed under load in two runs |

@@ -238,6 +238,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
     if mount.caller_userns {
         mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
     }
+    crate::ns_proc_mode::arm(plan, mount);
     match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), banner, err) {
         Err(Error::NsSetup { step, errno }) if calls_for_user_namespace(step, errno) => {
             if mount.devices.is_none() {
@@ -250,6 +251,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
             let subid = ns_setup_step(crate::ns_subid::NS_SUBID_STEP);
             let tried = ranged.and_then(|maps| {
                 mount.user = Some(maps);
+                crate::ns_proc_mode::arm(plan, mount);
                 match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err) {
                     Err(Error::NsSetup { step: s, errno: e }) if Some(s) == subid => {
                         Err(format!("{s} failed ({} ({}))", e.name(), e.0))
@@ -260,6 +262,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
             let result = tried.unwrap_or_else(|why| {
                 let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(plan.names.product, &why));
                 mount.user = Some(Maps::of_caller_inside(ids));
+                crate::ns_proc_mode::arm(plan, mount);
                 spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err)
             });
             Own { result, first: Some((step, errno)) }

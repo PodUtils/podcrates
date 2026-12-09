@@ -1,9 +1,9 @@
 diff --git a/crates/pod-enter/src/ns_overlay.rs b/crates/pod-enter/src/ns_overlay.rs
-index e0c319d55..8c418e4c7 100644
+index 07e475fc5..3b906e4f5 100644
 --- a/crates/pod-enter/src/ns_overlay.rs
 +++ b/crates/pod-enter/src/ns_overlay.rs
-@@ -264,7 +264,7 @@ pub(crate) fn namespace_root_entry(root: Root<'_>, plan: &Plan, banner: bool, er
-         pid: plan.pid_namespace,
+@@ -265,7 +265,7 @@ pub(crate) fn namespace_root_entry(root: Root<'_>, plan: &Plan, banner: bool, er
+         bind_only: false,
      };
      match crate::ns_user::spawn_own(lower, plan, &mut mount, banner, err).result {
 -        Err(Error::NsSetup { step, errno }) => Err(Error::Overlay { step: overlay_step(step), errno }),

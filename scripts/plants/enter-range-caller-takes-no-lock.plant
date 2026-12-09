@@ -1,0 +1,5 @@
+# pod-enter: a caller in a user namespace that maps the ids changes to them with no nested lock namespace; the unit test of the nested namespace must fail (T-3394).
+ENTRY=T-3394
+GROUP=enter
+EXPECT='test ns_lock::tests::a_caller_that_maps_the_ids_takes_the_nested_lock_before_the_change \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- ns_lock::tests::a_caller_that_maps_the_ids_takes_the_nested_lock_before_the_change --exact'

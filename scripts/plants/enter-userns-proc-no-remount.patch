@@ -1,13 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_proc_bind.rs b/crates/pod-enter/src/ns_proc_bind.rs
-index 33b1e216a..67e90e01f 100644
+index 2857919aa..362eee8de 100644
 --- a/crates/pod-enter/src/ns_proc_bind.rs
 +++ b/crates/pod-enter/src/ns_proc_bind.rs
-@@ -152,7 +152,7 @@ pub(crate) fn bind(f: &Fallback, target: &CBuf, e: sys::Errno) -> ProcOutcome {
-                 then_refused(head, e, bind_refused, e2);
+@@ -183,7 +183,7 @@ pub(crate) fn bind(f: &Fallback, target: &CBuf, fresh: Option<sys::Errno>) -> Pr
+                 then_refused(head, direct, fresh, bind_refused, e2);
                  return ProcOutcome::None(e2);
              }
 -            if let Err(e2) = sys::mount(empty, target, empty, *remount) {
 +            if let Err(e2) = Ok::<(), sys::Errno>(()).map(|()| (empty, remount)).map(drop) {
                  let _ = sys::umount_detach(target);
-                 then_refused(head, e, remount_refused, e2);
+                 then_refused(head, direct, fresh, remount_refused, e2);
                  return ProcOutcome::None(e2);

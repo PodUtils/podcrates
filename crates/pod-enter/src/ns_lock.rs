@@ -43,6 +43,7 @@ use crate::ns_user::{
     userns_ids,
 };
 use crate::{Error, Plan, Result};
+use forms::{joined, of_caller, of_range};
 
 /// `unshare(CLONE_NEWUSER)` of the nested namespace of host root: a setup
 /// step of the rung. A host that gives root no user namespace keeps the
@@ -107,6 +108,27 @@ pub(crate) fn identity(lines: &[(u32, u32, u32)]) -> Vec<u8> {
     lines.iter().map(|(a, _, c)| format!("{a} {a} {c}\n")).collect::<String>().into_bytes()
 }
 
+/// The lines of `lines` with the id `id` taken out of the range of its line:
+/// the nested namespace of a payload that is not that id maps no id 0, so a
+/// setuid-root file of the image gives no euid 0 there (T-3394).
+pub(crate) fn without_id(lines: &[(u32, u32, u32)], id: u32) -> Vec<(u32, u32, u32)> {
+    let mut out = Vec::new();
+    for &(a, b, c) in lines {
+        let end = u64::from(a) + u64::from(c);
+        if id < a || u64::from(id) >= end {
+            out.push((a, b, c));
+            continue;
+        }
+        if id > a {
+            out.push((a, b, id - a));
+        }
+        if u64::from(id) + 1 < end {
+            out.push((id + 1, b.wrapping_add(id + 1 - a), (end - u64::from(id) - 1) as u32));
+        }
+    }
+    out
+}
+
 /// The ids inside of a map of one line of one id, or `None`.
 fn one_id(lines: &[(u32, u32, u32)]) -> Option<u32> {
     match lines {
@@ -137,29 +159,19 @@ pub(crate) fn lock(ids: (u32, u32), uid_map: &str, gid_map: &str) -> Result<Nest
 }
 
 /// The nested namespace of `plan` on an entry, built before the fork, or
-/// `None`. A join takes none (the namespaces of the run hold), only the
-/// change to the ids of a run with no nested namespace
-/// (`ns_join::joined_ids`), nor the entry with no chroot. The namespace rung takes the lock where its
+/// `None`. A join takes the lock of the caller where it changes to the ids
+/// of its plan in the user namespace of the caller (`ns_join::joined_ids`,
+/// [`joined`]); the entry with no chroot takes none. The namespace rung takes the lock where its
 /// payload is uid 0; a chroot rung of uid 0 of a user namespace that is
 /// not the initial one takes the ids of the plan, with no mount namespace.
 pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) -> Result<Option<Nested>> {
     if userland {
         return Ok(None);
     }
-    if let Some(NsEntry::Join(j, _)) = ns {
-        let drop = crate::ns_join::joined_ids(plan, j)?;
-        let nested = |ids| Nested {
-            child: None,
-            fork: false,
-            parent_lines: None,
-            mount: false,
-            host_root: false,
-            ids: true,
-            drop: Some(ids),
-        };
-        return Ok(drop.map(nested));
-    }
     let read = |name: &str| std::fs::read_to_string(format!("/proc/self/{name}"));
+    if let Some(NsEntry::Join(j, _)) = ns {
+        return joined(crate::ns_join::joined_ids(plan, j)?, j.user, &read);
+    }
     let own = matches!(ns, Some(NsEntry::Own(_)));
     // The user namespace of the rung maps the caller to the ids of the
     // plan: a payload of uid 0 there takes the lock with a map of one id.
@@ -196,19 +208,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     // The ids of the plan for uid 0 of a user namespace that is not the
     // initial one; host root keeps its ids (T-791).
     if let Some(ids) = nested_ids(ids, euid, || read("uid_map"))? {
-        // The namespace of the caller maps the ids: no nested namespace.
-        let drop = crate::ns_user::maps_ids(ids, &read).then_some(ids);
-        let maps = Maps::of_caller_inside(ids);
-        let nested = Nested {
-            child: Some(maps),
-            fork: false,
-            parent_lines: None,
-            mount: own,
-            host_root: false,
-            ids: true,
-            drop,
-        };
-        return Ok(Some(nested));
+        return of_caller(ids, own, &read).map(Some);
     }
     if !own {
         return Ok(None);
@@ -221,18 +221,6 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     let uid_map = read("uid_map").map_err(unread)?;
     let gid_map = read("gid_map").map_err(unread)?;
     lock((0, egid), &uid_map, &gid_map).map(Some)
-}
-
-/// The nested namespace where the user namespace of the rung maps the
-/// subordinate range of the caller (`ns_subid`): the lock with the
-/// identity of the lines of the range, which a fork of the child writes,
-/// for a payload of uid 0; else no namespace, and the child changes to the
-/// ids, which the range holds.
-fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
-    let ident = |line: &[u8]| map_lines(&String::from_utf8_lossy(line)).map(|l| identity(&l)).unwrap_or_default();
-    let child = Maps::of_lines(ident(user.uid_line()), ident(user.gid_line()));
-    let drop = (ids.0 != 0).then_some(ids);
-    Nested { child: Some(child), fork: true, parent_lines: None, mount: true, host_root: false, ids: false, drop }
 }
 
 /// Is the payload of the chroot rung for `plan` uid 0: the effective uid
@@ -250,6 +238,12 @@ pub(crate) fn chroot_payload_is_root(plan: &Plan) -> Result<bool> {
 }
 
 impl Nested {
+    /// Does the child make a nested user namespace? Not where it only
+    /// changes to the ids of the plan in the namespace that it has.
+    pub(crate) fn nests(&self) -> bool {
+        self.drop.is_none() || self.child.is_some() || self.parent_lines.is_some()
+    }
+
     /// The byte after the step and the errno of a refusal: 0 for the ids
     /// of the plan, 1 for the lock ([`failure`]).
     pub(crate) fn at(&self) -> u8 {
@@ -262,7 +256,7 @@ impl Nested {
     /// of root; `pipes` go to the parent where it writes the maps.
     /// Async-signal-safe.
     pub(crate) fn enter(&self, proc_self: i64, pipes: &Pipes) -> std::result::Result<(), (u8, Errno)> {
-        if self.drop.is_some() {
+        if !self.nests() {
             return Ok(());
         }
         let unshare = if self.host_root { NS_LOCK_USER_STEP } else { NS_NESTED_USER_STEP };
@@ -442,6 +436,7 @@ pub(crate) fn failure(plan: &Plan, byte: u8, errno: Errno, at: u8) -> Option<Err
 }
 
 mod by_fork;
+mod forms;
 mod serve;
 
 #[cfg(test)]

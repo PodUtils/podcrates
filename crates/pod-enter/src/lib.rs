@@ -79,6 +79,7 @@ mod ns_overlay;
 mod ns_own;
 mod ns_pid;
 mod ns_proc_bind;
+mod ns_proc_mode;
 mod ns_pts;
 mod ns_root;
 mod ns_subid;
@@ -144,7 +145,7 @@ pub use ns_volume::{
     MOST as VOLUMES_MOST, NS_VOLUME_BIND_STEP, NS_VOLUME_CALLER_STEP, NS_VOLUME_LINK_STEP, NS_VOLUME_POINT_STEP,
     NS_VOLUME_REMOUNT_STEP, guest_parts as volume_guest_parts, remount_flags as volume_remount_flags, volume_label,
 };
-pub use plan::{OverlayLayers, Plan, Program, PtsSource, TmpfsMount, VolumeBind};
+pub use plan::{OverlayLayers, Plan, ProcMode, Program, PtsSource, TmpfsMount, VolumeBind};
 /// Block [`WAIT_FORWARDED`] in the calling thread, and report the earlier
 /// mask for `sys::sigrestore`: the call for each other thread of a process
 /// that waits with [`Child::wait_forwarding`].

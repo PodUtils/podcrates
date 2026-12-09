@@ -95,6 +95,9 @@ impl Pid {
     pub(crate) fn of(plan: &Plan, ns: Option<&NsEntry<'_>>, entry: Option<&str>) -> Result<Pid> {
         match ns {
             Some(NsEntry::Join(j, _)) => Ok(Pid { relay: j.pid, ..Pid::default() }),
+            // `m.pid` is the plan's flag, or false where the entry traded the
+            // PID namespace for a bound `/proc` (`ns_proc_mode`).
+            Some(NsEntry::Own(m)) if plan.pid_namespace && !m.pid => Ok(Pid::default()),
             Some(NsEntry::Own(m)) if plan.pid_namespace => {
                 let user = if m.user.is_some() { sys::CLONE_NEWUSER } else { 0 };
                 Ok(Pid { flags: sys::CLONE_NEWPID | user, own: true, relay: true, parent: None })

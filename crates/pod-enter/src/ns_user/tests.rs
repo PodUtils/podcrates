@@ -68,6 +68,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         volumes: Vec::new(),
         userns_ids: ids,
         pid_namespace: false,
+        proc: Default::default(),
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
@@ -135,10 +136,10 @@ fn only_uid_0_of_a_user_namespace_takes_a_nested_one() {
     assert!(e.contains("the ids 1001:1002 of the plan: /proc/self/uid_map cannot be read"), "{e}");
 }
 
-/// A join and the entry with no chroot take no nested namespace, whatever
-/// the ids; a plan with no ids takes none on each entry. Uid 0 of a user
-/// namespace that is not the initial one (an Incus container) and that
-/// maps the ids joins with a change to them, not with a namespace.
+/// The entry with no chroot takes no nested namespace, whatever the ids; a
+/// plan with no ids takes none on each entry. Uid 0 of a user namespace
+/// that is not the initial one (an Incus container) and that maps the ids
+/// joins with the change to them and the nested lock (T-3395).
 #[test]
 fn a_join_and_the_entry_with_no_chroot_take_no_nested_namespace() {
     let join = NsEntry::Join(
@@ -149,8 +150,9 @@ fn a_join_and_the_entry_with_no_chroot_take_no_nested_namespace() {
     let p = plan(Some(ids));
     let read = |name: &str| std::fs::read_to_string(format!("/proc/self/{name}"));
     let change = pod_testkit::nobody::is_root() && !pod_testkit::host::initial_userns() && maps_ids(ids, &read);
-    let got = nested_for(&p, Some(&join), false).unwrap().map(|n| n.drop);
-    assert_eq!(got, change.then_some(Some(ids)), "a join takes no namespace: a change of ids or nothing");
+    let got = nested_for(&p, Some(&join), false).unwrap();
+    assert_eq!(got.as_ref().map(|n| n.drop), change.then_some(Some(ids)), "a join changes to the ids or does nothing");
+    assert!(got.is_none_or(|n| n.nests()), "a join that changes to the ids takes the lock");
     assert!(nested_for(&p, None, true).unwrap().is_none());
     assert!(nested_for(&plan(None), None, false).unwrap().is_none());
     let e = nested_for(&plan(Some((u32::MAX, 1))), None, false).err().map(|e| e.to_string());
@@ -196,6 +198,7 @@ pub(crate) fn own_mount(user: Maps) -> NsMount {
         binfmt: None,
         pts: crate::PtsSource::New,
         pid: false,
+        bind_only: false,
     }
 }
 
