@@ -11,6 +11,9 @@
   is COORD-161 (#287).
 - The runs of GitHub Actions start on a push and on a schedule, and the
   dispatch probe passes (T-2411 done): dispatch each workflow directly.
+- `ci.yml` run 48315894834 at `d9840456` is red: the static probe does not
+  build on Windows (`pod-relay-serve` used Unix sockets with no `cfg(unix)`),
+  and the nightly at `be224b6d` also found `pod-testkit` on macOS: T-4160.
 - Red runs, each with its entry: `nightly.yml` run 48222717836 at
   `174bb1ea`: the qemu-user cross jobs (`pod-dns` `doh_json`: T-3890; the
   time bounds of `pod-iroh`: T-916, T-938), macOS (`ssh_mint`: T-3891),
