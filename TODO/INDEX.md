@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1587 entries: 224 open, 48 partial, 10 blocked, 1305 done.**
+**1587 entries: 223 open, 48 partial, 10 blocked, 1306 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 19 | 0 | 342 | 372 |
 | P2 | 104 | 16 | 7 | 702 | 829 |
-| P3 | 109 | 13 | 3 | 258 | 383 |
-| **All** | 224 | 48 | 10 | 1305 | 1587 |
+| P3 | 108 | 13 | 3 | 259 | 383 |
+| **All** | 223 | 48 | 10 | 1306 | 1587 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1606,7 +1606,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3993](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
-| [T-4075](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them |
+| [T-4075](podvm.md) | P3 | S | M6 | defect | done | `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them |
 | [T-4120](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `rank::order` is not transitive: a chain of ties puts a fast host behind a slow one (PodUtils/podssh#419, ask 1) |
 | [T-4140](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a host that a won race cut is not recorded as failed, so the next session does not try it last (PodUtils/podssh#419, ask 2) |
 | [T-4145](upkeep.md) | P3 | S | M5 | defect | done | A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace |

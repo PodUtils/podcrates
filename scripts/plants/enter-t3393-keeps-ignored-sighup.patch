@@ -1,12 +1,13 @@
 diff --git a/crates/pod-enter/src/ctty.rs b/crates/pod-enter/src/ctty.rs
-index 0063204da..6cc9dca32 100644
+index 46c38727..5e0fb06b 100644
 --- a/crates/pod-enter/src/ctty.rs
 +++ b/crates/pod-enter/src/ctty.rs
-@@ -45,7 +45,6 @@ impl Ctty {
-         // `nohup` ignores SIGHUP, and `execve` keeps that. The payload of a
-         // terminal needs the hangup of the terminal. The call fails only on
-         // a bad signal number.
--        let _ = sys::sigdfl(sys::SIGHUP);
-         if let Err(e) = sys::setsid() {
-             return say(&self.setsid, e);
+@@ -46,7 +46,7 @@ impl Ctty {
+         // ignores SIGINT and SIGQUIT; `execve` keeps each of them. The payload
+         // of a terminal needs the hangup, the interrupt and the quit of its
+         // terminal. The call fails only on a bad signal number.
+-        for sig in [sys::SIGHUP, sys::SIGINT, sys::SIGQUIT] {
++        for sig in [sys::SIGINT, sys::SIGQUIT] {
+             let _ = sys::sigdfl(sig);
          }
+         if let Err(e) = sys::setsid() {
