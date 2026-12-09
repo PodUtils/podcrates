@@ -202,7 +202,7 @@ where
     let mut first: Vec<usize> = Vec::with_capacity(jobs.len());
     let mut unique: Vec<Job> = Vec::new();
     let mut at: std::collections::HashMap<&Digest, usize> = std::collections::HashMap::new();
-    for (i, job) in jobs.iter().enumerate() {
+    for job in jobs {
         let k = *at.entry(&job.digest).or_insert_with(|| {
             unique.push(job.clone());
             unique.len() - 1

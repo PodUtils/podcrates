@@ -100,6 +100,7 @@ full check. The owner deletes the `wip/` branches after the merge.
 Each change of `main` after `v0.91.0` (`f688116c7`) that a consumer must act on gets
 one line here, by consumer.
 
+- podvm (GitHub #308, T-3005): `pod_oci::pull::fetch_parallel` fetches a digest that two jobs name once; the later job gets an empty line buffer in `Report::notes` (`Some`, not `None`). Two jobs with one digest and two sizes fail before a fetch. The list of jobs can keep one job for each layer entry. Your `Manifest::stored_bytes` count (podvm#744) agrees: a digest counts once.
 - podvm (PodUtils/podvm#789 ask 3, T-3859): `Tool::dir_in(&store, arch) -> Option<PathBuf>` gives the store directory of a tool for an architecture, with the one formula of the fetch and of `Tool::cached`. Drop your copy `dir_in` of `unkernel/bundle.rs`.
 - podssh (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
 - podnet (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.

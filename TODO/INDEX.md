@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.**
+**1554 entries: 233 open, 44 partial, 9 blocked, 1268 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
 | P2 | 112 | 13 | 6 | 678 | 809 |
-| P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 234 | 44 | 9 | 1267 | 1554 |
+| P3 | 109 | 13 | 3 | 249 | 374 |
+| **All** | 233 | 44 | 9 | 1268 | 1554 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1415,7 +1415,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
 | [T-3003](services.md) | P2 | S | M5 | feature | done | `pod-services`: `podos-kernels` gives the native kernels, their configs and the agent-box images of podos (GitHub #308) |
 | [T-3004](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
-| [T-3005](podvm.md) | P3 | S | M6 | feature | open | `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308) |
+| [T-3005](podvm.md) | P3 | S | M6 | feature | done | `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308) |
 | [T-3006](podvm.md) | P2 | M | M6 | feature | done | `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308) |
 | [T-3007](podvm.md) | P1 | M | M6 | feature | done | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |
 | [T-3008](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |

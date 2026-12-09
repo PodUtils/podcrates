@@ -171,11 +171,7 @@ fn staged_left(store: &Dir) -> Vec<String> {
 }
 
 /// A fetch that writes `body` through the check of the registry client.
-fn checked_write(
-    job: &Job,
-    mut file: std::fs::File,
-    body: &[u8],
-) -> std::result::Result<Step<std::fs::File>, Failure> {
+fn checked_write(job: &Job, mut file: std::fs::File, body: &[u8]) -> std::result::Result<Step<std::fs::File>, Failure> {
     let mut v = crate::digest::Verifier::new(&mut file);
     v.write_all(body).map_err(|e| crate::error::io("probe", e))?;
     v.finish(&format!("blob {}", job.digest), &job.digest, Some(job.size))?;
