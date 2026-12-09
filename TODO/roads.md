@@ -7358,7 +7358,7 @@ test -p pod-relay-serve --all-features --bin podrelay` passes.
 **Milestone:** M4
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7388,4 +7388,65 @@ to `podrelay`.
 
 ```sh
 cargo test -p pod-relay-serve --all-features
+```
+
+## Done
+
+2026-12-09, commit `f1b0ba85` on the branch `w-ssh12` (call C1926). No
+crate of podcrates read a net's document, so podssh's reader is ported:
+`pod_identity::net` (feature `net`: `Doc`, `net::policy` for a relay's
+mint, `net::sign`, the owner's SSHSIG over ssh-key),
+`pod_relay_core::ssh::keys::net` (feature `net`: `verdict`, `shown`,
+`count`, `ended`, podssh's words) and `pod_relay_serve::ssh::keys::NetFile`
+(the file read and checked for each request). `podrelay serve --mint net`
+and `net,keys:FILE` take podssh's words, with `--net FILE` (default
+`/var/lib/podrelay/net.doc`); a host with no document that it can trust
+does not start (78). Tests:
+`crates/pod-relay-serve/tests/ssh_net.rs::a_relay_that_mints_for_the_net_takes_its_members_and_a_member_removed_is_refused`
+(podssh's `serve_net`),
+`a_mint_for_a_net_that_this_host_does_not_hold_does_not_start`
+(`bin/podrelay/mint.rs`), `the_file_of_the_net_is_read_and_checked_for_each_request`
+(`ssh/keys/net.rs`), podssh's `net/mint.rs` tests in
+`pod-relay-core` `ssh/keys/net.rs`, and podssh's `net/tests.rs` with its
+vectors of OpenSSH in `pod-identity` `net/tests.rs`. Run on the test
+machine: `cargo test --all-features` of the three crates passes, with
+clippy and `cargo doc` clean. Left: the owner's writes and a node's
+wants stay podssh's (call C1926).
+
+# T-3630: one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name`
+
+**Source:** T-3586 (a finding of `codegraph.py new`: the rule of a name in two crates).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_relay::pool::signed::check_name` (the name of a deployment of
+`--deployment`) says that it names a deployment "as a member of the net is
+named", and `pod_identity::net::check_name` holds the same rule with the
+cause of each refusal. A change of one copy does not change the other, and
+no test compares them.
+
+## Premise
+
+- Read: `crates/pod-relay/src/pool/signed.rs` (`check_name`),
+  `crates/pod-identity/src/net.rs` (`check_name`, feature `net`).
+- Not read: podssh's words of a refusal of `--deployment`, which a test of
+  podssh may hold.
+
+## Approach
+
+1. `pod_identity` holds the rule with no feature (`pod_identity::name`), and
+   `pod_identity::net` and `pod_relay::pool::signed` call it.
+2. The words of a refusal of a deployment's name keep podssh's form, with
+   the cause of the rule.
+
+## Prove
+
+```sh
+cargo test -p pod-identity --all-features
+cargo test -p pod-relay --all-features pool
 ```
