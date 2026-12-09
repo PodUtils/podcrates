@@ -23,6 +23,9 @@ name: ci
 #   installer of podlab as a release stamps it, against a mirror on the
 #   loopback, under dash, busybox sh and bash --posix, and in the labs of
 #   pod-lab that hold with no root; a skip fails.
+# * check-os: `cargo check` of the workspace (each target, each feature, no
+#   test) on macOS and Windows, so that a compile break there fails the push
+#   and not the nightly.
 # * all: the one status to require. It fails when a job failed or was
 #   skipped.
 #
@@ -675,15 +678,51 @@ jobs:
           if [ -f "$restrict" ]; then sudo sh -c "echo 0 > $restrict"; fi
           sh scripts/install/test.sh --strict
 
+  # A compile break on Windows or macOS reaches main in a push that
+  # builds on Linux alone; the nightly finds it hours later (T-4170). The
+  # check builds each target of each crate and each test, and runs no test.
+  check-os:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, windows-2025]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: sh scripts/retry.sh rustup toolchain install
+      - name: The cache of the registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+      # The OpenSSL of pod-gsr builds from source: its Configure needs a
+      # perl of Windows, not the perl of Git Bash.
+      - name: A perl for OpenSSL
+        if: runner.os == 'Windows'
+        run: sh scripts/openssl-perl.sh
+      - name: Check
+        run: cargo check --locked --workspace --all-targets --all-features
+
   all:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     if: always()
-    needs: [lint, test, fuzz-test, record, static, wasm, install]
+    needs: [lint, test, fuzz-test, record, static, wasm, install, check-os]
     steps:
       - name: Each job passed
         run: |
           set -eu
-          for r in "${{ needs.lint.result }}" "${{ needs.test.result }}" "${{ needs.fuzz-test.result }}" "${{ needs.record.result }}" "${{ needs.static.result }}" "${{ needs.wasm.result }}" "${{ needs.install.result }}"; do
+          for r in "${{ needs.lint.result }}" "${{ needs.test.result }}" "${{ needs.fuzz-test.result }}" "${{ needs.record.result }}" "${{ needs.static.result }}" "${{ needs.wasm.result }}" "${{ needs.install.result }}" "${{ needs.check-os.result }}"; do
             [ "$r" = success ] || { echo "a job ended: $r"; exit 1; }
           done
