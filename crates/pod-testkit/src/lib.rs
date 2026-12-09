@@ -28,6 +28,8 @@
 //!   writes a banner, then echoes.
 //! * `fifo` (Unix only): a FIFO with no writer, and a time limit on its
 //!   read, for the test of a reader that must not wait on it.
+//! * [`watchdog`]: a guard that ends the test binary with a message when a
+//!   call that a leaked descriptor blocks does not return in time.
 //! * [`tamper`]: one changed bit of a file, for the test of a check that
 //!   must refuse it.
 //! * [`schema`] (feature `schema`): the file of a JSON Schema of `schemas/`
@@ -93,3 +95,4 @@ pub mod stand;
 pub mod switches;
 pub mod tamper;
 pub mod vectors;
+pub mod watchdog;

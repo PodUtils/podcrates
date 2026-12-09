@@ -9,7 +9,9 @@
 
 use pod_enter::{ProcMode, ProcOutcome, Reap};
 
-use super::pid::{as_root_then_nobody, watchdog};
+use pod_testkit::watchdog::watchdog;
+
+use super::pid::as_root_then_nobody;
 use super::*;
 
 /// Each pid with the command line `sleep TAG`.

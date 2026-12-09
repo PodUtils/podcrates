@@ -8,6 +8,7 @@
 //! namespace; an exec that joins the run lands in its namespace.
 
 use pod_enter::{Bounded, Child};
+use pod_testkit::watchdog::watchdog;
 
 use super::*;
 
@@ -31,30 +32,6 @@ pub fn as_root_then_nobody(test: &str, tag: &str, body: fn(&Path)) {
         let _ = fs::remove_dir_all(&root);
     }
     as_nobody(test, tag, body);
-}
-
-/// A guard for a call that a planted descriptor leak blocks: the start of a
-/// run waits for the end of file of its readiness pipe, so an init that
-/// keeps the pipe holds the start for the life of the payload. The guard
-/// ends the test binary with `what` after `secs` s, so that the defect
-/// fails the run at once instead of holding it to the limit of the job.
-pub struct Watchdog(std::sync::mpsc::Sender<()>);
-
-pub fn watchdog(what: &'static str, secs: u64) -> Watchdog {
-    let (tx, rx) = std::sync::mpsc::channel::<()>();
-    std::thread::spawn(move || {
-        if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(std::time::Duration::from_secs(secs)) {
-            eprintln!("{what}: no end in {secs} s: the init held a pipe of the caller");
-            std::process::exit(101);
-        }
-    });
-    Watchdog(tx)
-}
-
-impl Drop for Watchdog {
-    fn drop(&mut self) {
-        let _ = self.0.send(());
-    }
 }
 
 /// The caller as root, or with no capabilities and a user namespace.

@@ -158,7 +158,9 @@ pub fn start(plan: &mut Plan, spawn: impl FnOnce(&Plan) -> pod_enter::Result<Chi
     let (hold_r, hold) = pipe();
     let (out, out_w) = pipe();
     plan.fds.pass = vec![(0, hold_r), (1, out_w)];
+    let guard = pod_testkit::watchdog::watchdog("the start of a payload", 60);
     let spawned = spawn(plan);
+    drop(guard);
     let _ = (k::close(hold_r), k::close(out_w));
     let child = spawned.map_err(|e| {
         let _ = (k::close(hold), k::close(out));
