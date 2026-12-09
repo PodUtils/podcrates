@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1514 entries: 225 open, 41 partial, 8 blocked, 1240 done.**
+**1514 entries: 224 open, 41 partial, 8 blocked, 1241 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 106 | 11 | 5 | 662 | 784 |
+| P2 | 105 | 11 | 5 | 663 | 784 |
 | P3 | 108 | 12 | 3 | 242 | 365 |
-| **All** | 225 | 41 | 8 | 1240 | 1514 |
+| **All** | 224 | 41 | 8 | 1241 | 1514 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1414,7 +1414,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3001](fleet.md) | P2 | M | M8 | feature | done | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
 | [T-3003](services.md) | P2 | S | M5 | feature | done | `pod-services`: `podos-kernels` gives the native kernels, their configs and the agent-box images of podos (GitHub #308) |
-| [T-3004](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
+| [T-3004](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
 | [T-3005](podvm.md) | P3 | S | M6 | feature | open | `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308) |
 | [T-3006](podvm.md) | P2 | M | M6 | feature | open | `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308) |
 | [T-3007](podvm.md) | P1 | M | M6 | feature | done | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |

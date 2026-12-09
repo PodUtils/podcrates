@@ -20698,7 +20698,7 @@ section.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20729,8 +20729,11 @@ podos with `CONFIG_IKCONFIG=y`, and `None` for a kernel with no IKCONFIG.
   role `kconfig` (`pod_release::manifest::Role::Kconfig`). So for a kernel
   of podos, podvm can read the published config today, with the pin of
   the manifest.
-- Not measured: whether the native kernels have `CONFIG_IKCONFIG=y`
-  (PodUtils/podos#22 asks for it), and the compression of their payload.
+- Measured (podos-20261208-22f8048): both native kernels have
+  `CONFIG_IKCONFIG=y`. The x86_64 bzImage has a gzip payload (setup header
+  protocol 2.15, `CONFIG_KERNEL_GZIP=y`), and its blob equals the published
+  `native-x86_64-config`. The arm64 Image is not compressed: the blob is in
+  clear text.
 
 ## Approach
 
@@ -20754,6 +20757,28 @@ podos with `CONFIG_IKCONFIG=y`, and `None` for a kernel with no IKCONFIG.
 ```sh
 cargo test -p pod-guest --all-features modloop
 ```
+
+## Done
+
+2026-12-09. Commit `3c04e3c52`. `modloop::kernel_config(bytes)` and
+`kernel_config_file(path)` give the config text of a bzImage (payload by the
+setup header: gzip, xz, zstd), of an arm64 Image, of a compressed kernel or
+of an ELF kernel, and `None` with no `IKCONFIG`. A blob cut short, a blob
+that is not gzip, a payload that does not decode, a bzImage before protocol
+2.08, and a payload of lzma, lz4, bzip2 or lzo are `Fault::Kernel` (class
+`Protocol`); a kernel or a config over `MAX_KERNEL` (256 MiB) or `MAX_CONFIG`
+(16 MiB) is `Fault::KernelTooLarge` (class `Policy`). `Tree::from_config`
+and `Tree::guest_drivers` give the eleven drivers of the ask from a config
+alone (`erofs` and `vsock` have symbols now); `=m` is not built in.
+Tests: `crates/pod-guest/src/modloop/tests_ikconfig.rs::the_native_kernel_blob_gives_the_symbols_of_the_ask`
+(the real blob of the native x86_64 kernel), `a_bzimage_of_each_payload_gives_its_config`,
+`a_blob_cut_short_is_refused`, `a_blob_that_is_not_gzip_is_refused`,
+`a_kernel_with_no_ikconfig_gives_none`; the ignored
+`a_native_kernel_of_podos_gives_its_config` (`POD_GUEST_KERNEL`) passed on
+the native x86_64 bzImage and the native arm64 Image of podos-20261208-22f8048.
+Plant: `scripts/plants/guest-ikconfig-first-mark.plant`. Hand-off to podvm
+(C1664): the published `kconfig` file of a podos kernel first, the
+`IKCONFIG` of the kernel file second.
 
 # T-3005: `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308)
 
