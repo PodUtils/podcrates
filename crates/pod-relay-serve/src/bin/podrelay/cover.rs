@@ -121,12 +121,15 @@ pub fn issuer(key: Option<&Path>, public: Option<&str>) -> Result<Issuer, Failur
     Ok(issuer)
 }
 
+/// The cover and the owner's control socket, if `--control-socket` names one.
+pub type Opened = (Arc<Cover>, Option<Control>);
+
 /// The cover of the flags where it is on: the tree of `--cover`, else the
 /// built-in site. The owner's control socket is bound now when `--control-socket`
 /// names one; with none, the documents and the probes stay off the public
 /// listener. A tree that is missing or unread, and a socket that cannot be
 /// bound, stop the start (78).
-pub fn open(flags: &Flags, on: bool) -> Result<Option<(Arc<Cover>, Option<Control>)>, Failure> {
+pub fn open(flags: &Flags, on: bool) -> Result<Option<Opened>, Failure> {
     if !on {
         return Ok(None);
     }
