@@ -93,8 +93,7 @@ mod volumes;
 const NAME: &str = "unit2";
 /// The image that the root parent made for the child of uid 65534.
 const IMAGE: &str = "POD_ENTER_USERNS_IMAGE";
-/// Set where the root parent gave the child a `/dev` with no `nosuid` and
-/// no `noexec`.
+/// Set where the child has a `/dev` with no `nosuid` and no `noexec`.
 const BARE_DEV: &str = "POD_ENTER_USERNS_BARE_DEV";
 
 /// One test at a time: a test that forks while another test writes its
