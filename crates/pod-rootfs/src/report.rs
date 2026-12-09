@@ -10,6 +10,7 @@ pub const IDS: &[&str] = &[
     "dev-fd-link",
     "resolv.conf",
     "hosts",
+    "hostname",
     "identity",
     "nsswitch",
     "mtab",

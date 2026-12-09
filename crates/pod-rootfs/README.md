@@ -92,6 +92,7 @@ under an emulator.
 | `dev-fd-link` | `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `/dev/fd` as links into `/proc/self/fd` where absent; a link of the image stays |
 | `resolv.conf` | the resolver of the host, each time (`Settings::host_resolv_conf`) |
 | `hosts` | `localhost`, the container name, the added hosts (`name:address`, split at the first colon; each part one word) |
+| `hostname` | `net::write_hostname` only, not the completion: `/etc/hostname` with the name and a line end (one word) |
 | `identity` | a minimal `/etc/passwd` and `/etc/group` where absent; the owner write bit on a read-only file of the image; a file behind a link inside the root stays; a degraded row where the image closed `/etc` for its owner, as `useradd` makes its new file and its lock there |
 | `nsswitch` | on glibc, a minimal `nsswitch.conf` where absent, or `files` first on the `passwd` and `group` lines; musl is left alone |
 | `mtab` | where `/etc/mtab` is absent or a link: one line for the file system of the root, from the mount table of the host (`Settings::mounts`), and each mount under the root |
@@ -119,7 +120,8 @@ multiarch directory of them (`*-linux-gnu*`), a `ld-musl-*.so.1` or
 | `reach::{Probe, Answer, Fixed, is_name}` | the question of the caller (a `FnMut(&str) -> Answer` is a `Probe`), asked one time for each host; `Fixed` answers with no request |
 | `write::{Root, Kind, Wrote, Reach, READ_LIMIT}` | the door: `open`, `layers`, `path`, `upper`, `written`, `kind`, `read`, `read_text`, `write`, `reach`, `mknod_char`, `char_opens`, `dir_following`, `dir_mode`, `read_following`, `write_following`, `mkdirs`, `list`, `unlink`, `symlink` |
 | `write::{LayerRefusal, layer_refusal}` | what two layers refuse (`Remove`, `Opaque`), the cause of a `Class::Unsupported` failure, and its read from a `Failure` |
-| `devices::{DEVICES, FD_LINKS, FILLED_BYTES, SHIM_HEADROOM_BYTES}`, `pkg::{BUNDLE_PATHS, CAPATH_DIRS, ZYPP_SERVICE_DIRS}`, `sources::{SOURCE_FILES, SOURCE_DIRS}`, `identity::{probe_libc, prepend_files}`, `net::topology` | the tables and the pure parts |
+| `devices::{DEVICES, FD_LINKS, FILLED_BYTES, SHIM_HEADROOM_BYTES}`, `pkg::{BUNDLE_PATHS, CAPATH_DIRS, ZYPP_SERVICE_DIRS}`, `sources::{SOURCE_FILES, SOURCE_DIRS}`, `identity::{probe_libc, prepend_files}`, `net::topology` |
+| `net::{write_hosts, write_hostname}` | `/etc/hosts` and `/etc/hostname` of a root alone, with no completion: `write_hosts(root, name, added, keep_image_lines)` keeps the lines of a regular image file or regenerates them; each name one word; the symlink rule of `Root::write` | the tables and the pure parts |
 
 Each failure is a `pod_core::Failure` at `Stage::Host`: `Policy` (a path
 that leaves the root, a file over the read limit), `Usage` (a malformed

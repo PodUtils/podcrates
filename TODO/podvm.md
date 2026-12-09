@@ -23323,3 +23323,73 @@ warnings` and the tests of `pod-enter` other than three live tests that need
 an overlay mount, `binfmt_misc` and a volume owner (they fail on the Incus
 container of the machine, also before the change) pass. Not verified: the CI
 run itself.
+
+# T-4250: `pod-rootfs`: `net::write_hosts` and `net::write_hostname` write `/etc/hosts` and `/etc/hostname` of a root with no completion (PodUtils/podvm#815)
+
+**Source:** PodUtils/podvm#815 (COORD-329 of podvm, to podcrates).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podvm writes `/etc/hosts` (the lines of the image, the host name, `--add-host`)
+and `/etc/hostname` in the tree of a runsc or an unkernel run
+(`applied.rs` of podvm). It cannot call `pod_rootfs::complete`:
+that rewrites each file of the tree (devices, resolv.conf, passwd,
+nsswitch, mtab, packages). `net::hosts` and `run_hosts`
+(`crates/pod-rootfs/src/net.rs:61`, `:73`) are `pub(crate)`, so podvm keeps a copy
+of the line text. podnet and podrunner can need the same for a lab or a unit.
+
+## Premise
+
+- podvm writes through `Root` already (one safe writer of the bytes). Only the
+  line text is a copy of `run_hosts`.
+- podvm keeps the lines of the image `/etc/hosts`; `run_hosts` regenerates
+  them. A flag selects.
+- `Settings::keep_existing_hosts` keeps the whole file and adds nothing. The
+  new flag keeps the lines and adds the name and the added hosts.
+
+## Approach
+
+1. Split `run_hosts` into the checks (`head`, `tail`, `one_name`) and one
+   text function `hosts_text`. `complete` and the new entries call the same
+   code: one copy of the line text.
+2. `net::write_hosts(root, name, added, keep_image_lines) -> Result<Fixup>`.
+   With `keep_image_lines` and a regular UTF-8 file in the image, the lines stay
+   and the name (`127.0.0.1 NAME`) and the added hosts follow when the file
+   has not the same line yet. A second call changes nothing. Else the crate
+   generates the file.
+3. `net::write_hostname(root, name) -> Result<Fixup>`: `NAME` and a line end.
+   New fixup id `hostname` in `IDS`.
+4. Both refuse a name that is not one word (`Class::Usage`), and write through
+   `Root::write` (a symlink is replaced, never followed).
+5. README rows. Draft line for the hand-off.
+
+## Prove
+
+```sh
+cargo test -p pod-rootfs --all-features net::
+cargo clippy -p pod-rootfs --all-targets --all-features -- -D warnings
+cargo fmt --all --check
+```
+
+Tests: the lines of the image stay or are regenerated; an `--add-host` line;
+a name that is not one word is refused and nothing is written; a symlinked
+`etc/hosts` and `etc/hostname` follow the rule of `Root::write`.
+
+## Done
+
+2026-12-09. `net::write_hosts` and `net::write_hostname` are public in
+`crates/pod-rootfs/src/net.rs`; `run_hosts` (the completion) calls the same
+text code (`hosts_text`), so there is one copy of the line text. Id `hostname`
+is in `IDS`. Tests (`net/tests.rs`): lines kept or regenerated, an `--add-host`
+line, a name that is not one word refused with nothing written, a symlink at
+`etc/hosts` and `etc/hostname` replaced with the canary untouched. Call C2310:
+a kept file gets the name as `127.0.0.1 NAME` and the added hosts as lines
+that it lacks, so a second call changes nothing. On the test machine:
+`cargo test -p pod-rootfs --all-features` (92 + 3 pass), `cargo clippy -p
+pod-rootfs --all-targets --all-features -- -D warnings` and `cargo fmt --all
+--check` pass. Commit: the log of `w-hosts`.
