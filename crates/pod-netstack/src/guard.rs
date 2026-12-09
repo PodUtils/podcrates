@@ -34,7 +34,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 mod packet;
 pub mod stream;
 
-use packet::{L4, Packet};
+use packet::L4;
 
 /// The protocol of a forward or of an allowed address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
