@@ -49,7 +49,8 @@ file 80bdb9c8014551ece3b066bd368edaba053a9170 crates/podssh-relay/tests/relay_me
 # phase 4; T-3369): the pairs' sockets, the node's and the operators'
 # sockets, the writer, the lost node, the dialect, the halt, the spares and
 # the mailbox. The table of the pairs and of the mailbox is pod-relay-core's
-# (phase 2). The carrier stays in podssh.
+# (phase 2). The carrier: the node's socket on a byte stream of the user's,
+# with the road's side in the client's process, and its tests.
 file 24ee4a26fdf6fb8f245232d7b80ef4813e95fc58 crates/podssh-relay/src/serve/reverse/mod.rs -> crates/pod-relay-serve/src/ssh/reverse.rs
 file 69cc46dc4309e692a5df99d5402fa0b0b92765ee crates/podssh-relay/src/serve/reverse/mod_tests.rs -> crates/pod-relay-serve/src/ssh/reverse/mod_tests.rs
 file 130cca10426d80d8d71a3a47e5d76f943ec873a4 crates/podssh-relay/src/serve/reverse/pairs.rs -> crates/pod-relay-serve/src/ssh/reverse/link.rs
@@ -66,7 +67,9 @@ file 8b033f0aef15c2ee779c6a03181a3a24c001e889 crates/podssh-relay/src/serve/reve
 file 882f54cf934906b7db5aaa1b7d45cc51afeecb11 crates/podssh-relay/src/serve/reverse/spares.rs -> crates/pod-relay-serve/src/ssh/reverse/spares.rs
 file 6da4f7b51d27bb37100e3decdd1db4b5f58c082c crates/podssh-relay/src/serve/reverse/spares_tests.rs -> crates/pod-relay-serve/src/ssh/reverse/spares_tests.rs
 file 80a0d6f95582c42c810574f6d73c0fb9453a89b5 crates/podssh-relay/src/serve/mailbox/mod.rs -> crates/pod-relay-serve/src/ssh/mailbox.rs
-file 3dc357fb450712c8fe10744358a4f4c415f46231 crates/podssh-relay/tests/relay_serve_reverse.rs -> crates/pod-relay-serve/tests/ssh_reverse.rs
+file 3dc357fb450712c8fe10744358a4f4c415f46231 crates/podssh-relay/tests/relay_serve_reverse.rs -> crates/pod-relay-serve/tests/ssh_reverse.rs crates/pod-relay-serve/tests/ssh_reverse_carrier.rs
+file 2db16748c0ae5edd728425b2f8982186e1f884b4 crates/podssh-relay/src/serve/reverse/carrier.rs -> crates/pod-relay-serve/src/ssh/reverse/carrier.rs
+file 82f24d6524372acd66e5eafe59222e8d075d1db8 crates/podssh-relay/tests/reverse_carrier.rs -> crates/pod-relay-serve/tests/ssh_reverse_carrier.rs
 file b471fed80bb61d4aa1f9c5b0e47f6f036235f072 crates/podssh-relay/tests/relay_serve_reverse_cap.rs -> crates/pod-relay-serve/tests/ssh_reverse_cap.rs
 file 505da55561352eb5f889bcbb2735fad0c6a21611 crates/podssh-relay/tests/relay_serve_halt.rs -> crates/pod-relay-serve/tests/ssh_reverse_halt.rs
 file 36945b502a4d178b36e483d7d3e0ac7e468da021 crates/podssh-relay/tests/relay_serve_lost.rs -> crates/pod-relay-serve/tests/ssh_reverse_lost.rs

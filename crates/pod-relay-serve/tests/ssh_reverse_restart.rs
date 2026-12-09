@@ -27,7 +27,7 @@ use pod_session::client::{self, Outcome};
 use pod_session::resume::{self, Next, Note};
 use pod_session::{Ask, End, Ended, OsEntropy, Settings};
 use pod_ws::Trust;
-use reverse_harness::context;
+use reverse_harness::{context, pattern};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::{oneshot, watch};
@@ -48,19 +48,6 @@ const NODE_ENDS: Duration = Duration::from_secs(35);
 /// What a node that connects again at once takes, at most, to be online
 /// again: the backoff of a try that is not at once is 500 ms at least.
 const AT_ONCE: Duration = Duration::from_secs(1);
-
-/// Bytes from a fixed xorshift, so that a byte out of place shows.
-fn pattern(len: usize, seed: u32) -> Vec<u8> {
-    let mut x = seed | 1;
-    (0..len)
-        .map(|_| {
-            x ^= x << 13;
-            x ^= x >> 17;
-            x ^= x << 5;
-            x as u8
-        })
-        .collect()
-}
 
 /// The layer's settings on the pair's road, as the node and the client run.
 fn layer() -> Settings {

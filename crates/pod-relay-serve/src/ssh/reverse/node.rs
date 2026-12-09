@@ -12,6 +12,8 @@
 //! A socket whose read reset, whose write failed, or that answers nothing
 //! ([`super::lost`]) is let go at once: the node that comes back finds its
 //! name free, and each operator of it hears `1011 node disconnected`.
+//! A carrier's node ([`carried`]) comes with no upgrade, on a stream of the
+//! user's: its `hello` offers nothing, and its silence is the client's watch.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,16 +28,29 @@ use pod_ws::server;
 use pod_ws::session::RelaySession;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
+use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use super::link::{Answer, NodeLink, Pair};
 use super::outbox::{Outbox, frames_of};
-use super::{CLOSE_WAIT, close, hello};
+use super::{CLOSE_WAIT, PING_EVERY, PINGS_ALLOWED, close, hello};
 use crate::ssh::request::answer;
 use crate::ssh::{Ssh, now_ms};
 
 /// A fault of the node's bytes: the code and the reason of the table's row.
 type Fault = (u16, &'static str);
+
+/// How the node's socket came to the role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Came {
+    /// By an upgrade of the road's: its `hello` offers the tokens of one leg,
+    /// the rotation, the halt and the spares, and its silence is watched as a
+    /// node's ([`super::lost`]).
+    Upgraded,
+    /// A carrier's, on a stream of the user's, which may be slow: it keeps
+    /// the client's watch, which waits for a first Pong.
+    Carried,
+}
 
 /// Join the node of `pair` on `stream`, and serve its socket until it ends.
 pub async fn join<S>(mut stream: S, head: Request, pending: Vec<u8>, pair: Arc<Pair>, ssh: Arc<Ssh>, of: Of)
@@ -73,7 +88,33 @@ where
         outbox.close(1001, "pair expired");
         return;
     }
-    socket(session, outbox, pair, ssh, serial, of).await
+    socket(session, outbox, pair, ssh, serial, Came::Upgraded, of).await
+}
+
+/// Serve the node's socket on `session`, which came with no upgrade before
+/// it: a carrier's, in the process of the carrier's client. It holds `pair`
+/// at once, or is refused while a node holds it; then a task serves it as
+/// [`join`] serves one.
+pub fn carried<S>(session: Arc<RelaySession<S>>, pair: Arc<Pair>, ssh: Arc<Ssh>) -> Result<JoinHandle<()>, String>
+where
+    S: AsyncRead + AsyncWrite + Send + 'static,
+{
+    let serial = ssh.pairs.serial();
+    {
+        let mut state = pair.lock();
+        if state.ended || state.sockets.node.is_some() {
+            return Err("a node holds the carrier's role".into());
+        }
+        state.sockets.node = Some(NodeLink { serial, outbox: None, since: std::time::Instant::now() });
+    }
+    let outbox = Outbox::start(session.clone(), ssh.pairs.writers.clone());
+    if !joined(&pair, serial, &outbox) {
+        outbox.close(1001, "the carrier's role ended");
+        return Err("the carrier's role ended".into());
+    }
+    // A carrier's legs take no token: its `hello` offers none.
+    let of = Of::client(None).with_pair(&pair.name);
+    Ok(tokio::spawn(socket(session, outbox, pair, ssh, serial, Came::Carried, of)))
 }
 
 /// Give the node's socket under `serial` its writer, unless the pair ended,
@@ -91,14 +132,21 @@ fn joined(pair: &Pair, serial: u64, outbox: &Outbox) -> bool {
 }
 
 /// Serve the node's socket of `pair`, joined under `serial` with its writer
-/// `outbox`, until it ends.
-async fn socket<S>(session: Arc<RelaySession<S>>, outbox: Outbox, pair: Arc<Pair>, ssh: Arc<Ssh>, serial: u64, of: Of)
-where
+/// `outbox`, until it ends; `came` says how it came.
+async fn socket<S>(
+    session: Arc<RelaySession<S>>,
+    outbox: Outbox,
+    pair: Arc<Pair>,
+    ssh: Arc<Ssh>,
+    serial: u64,
+    came: Came,
+    of: Of,
+) where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     // Until the node answered a Close: a planned stop waits for it.
     let _live = ssh.pairs.live.counted();
-    outbox.text(hello(true));
+    outbox.text(hello(came == Came::Upgraded));
     // A node that joins a halted pair hears so at once.
     if let Some(halt) = super::halt::halted(&pair) {
         outbox.text(halt.frame());
@@ -107,7 +155,12 @@ where
 
     let (mut frames, reader) = frames_of(session.clone());
     let watched = session.clone();
-    let liveness = async move { super::lost::silent(&watched, super::lost::EVERY, super::lost::ALLOWED).await };
+    let liveness = async move {
+        match came {
+            Came::Upgraded => super::lost::silent(&watched, super::lost::EVERY, super::lost::ALLOWED).await,
+            Came::Carried => watched.watch_liveness(PING_EVERY, PINGS_ALLOWED).await.to_string(),
+        }
+    };
     tokio::pin!(liveness);
     // Why the link was lost, when it was: the role's line says it.
     let mut lost: Option<String> = None;
