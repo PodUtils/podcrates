@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1519 entries: 230 open, 41 partial, 8 blocked, 1240 done.**
+**1520 entries: 231 open, 41 partial, 8 blocked, 1240 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 13 | 18 | 0 | 333 | 364 |
 | P2 | 109 | 11 | 5 | 662 | 787 |
-| P3 | 108 | 12 | 3 | 242 | 365 |
-| **All** | 230 | 41 | 8 | 1240 | 1519 |
+| P3 | 109 | 12 | 3 | 242 | 366 |
+| **All** | 231 | 41 | 8 | 1240 | 1520 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1566,3 +1566,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3892](upkeep.md) | P2 | S | M1 | defect | open | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |
 | [T-3893](upkeep.md) | P2 | S | M2 | defect | open | `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64 |
 | [T-3894](upkeep.md) | P1 | S | M5 | chore | open | `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins |
+| [T-3895](upkeep.md) | P3 | S | M5 | chore | open | A test machine for the builds and the full check of the lead session (GitHub #322) |

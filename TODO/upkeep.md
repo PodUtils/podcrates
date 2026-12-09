@@ -10323,3 +10323,36 @@ python3 -I scripts/check-sources.py PATH_OF_EACH_CLONE
 ```
 
 The command prints no change for the six blocks, and the next `upstream.yml` run is green.
+
+
+# T-3895: A test machine for the builds and the full check of the lead session (GitHub #322)
+
+**Source:** GitHub #322, the request `[test machine] requested` of the housekeeper of the lead session.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The lead checkout runs builds and the full check on a host with a small CPU and memory budget. One build at a time is the rule (`AGENTS.md`, section 7).
+
+## Premise
+
+- Read: `docs/session-protocol.md`, item 7; `scripts/test-machine.sh`; <https://eph.ajam.dev/llms.txt>.
+- The request is size `xl`, setup `full`, ttl `8h`, repository `PodUtils/podcrates@main`.
+
+## Approach
+
+- Run `sh scripts/test-machine.sh wait PodUtils/podcrates#322` and verify the machine with `sh scripts/test-machine.sh ssh NAME 'nproc; free -g; df -h /; cargo --version'`.
+- Use the machine for the builds and the full check of the lead. Extend it with `send ... extend 2h` when the work needs more time.
+- Release it (`sh scripts/test-machine.sh release PodUtils/podcrates#322`) when the work ends.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh ssh NAME 'nproc; df -h /; cargo --version'
+```
+
+The command prints at least 4 CPUs, 60 GiB of disk and a cargo version.
