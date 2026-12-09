@@ -65,7 +65,7 @@ fn a_real_file_of_v6_gives_the_four_words_in_the_order_of_the_host() {
 fn a_line_that_does_not_parse_is_counted_and_the_others_stay() {
     let ok = "   0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 777 1 ffff 100 0 0 10 0\n";
     let cases: &[(&str, &str)] = &[
-        ("a cut line", "   1: 0100007F:1F90 00000000:0000 0A 00000000:00"),
+        ("a cut line", "   1: 0100007F:1F90 00000000:0000 0A 00000000:00\n"),
         ("a short address", "   1: 0100007:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000 0 0 5 1\n"),
         ("a sign in the port", "   1: 0100007F:+F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000 0 0 5 1\n"),
         (
@@ -162,11 +162,12 @@ fn the_owner_is_the_lowest_process_that_holds_the_inode() {
     // A process with no readable fd directory, and a link that is no socket.
     put(&root, "proc/500/comm", "x\n");
     std::os::unix::fs::symlink("/dev/null", root.join("proc/400/fd/4")).unwrap();
-    let mut rows = listening_at(&root, 10).unwrap().rows;
+    let rows = listening_at(&root, 10).unwrap().rows;
     let owned: Vec<_> = rows.iter().map(|r| r.owner.as_ref().map(|o| (o.pid, o.comm.as_str()))).collect();
     assert_eq!(owned, [Some((200, "init")), None, Some((400, "pg"))]);
     // An empty slice and a missing /proc are no fault.
     owners(&root, &mut []);
+    let mut rows = parse(real_v4().as_bytes(), Family::V4, 10).rows;
     owners(&root.join("none"), &mut rows);
     assert!(rows.iter().all(|r| r.owner.is_none()));
     std::fs::remove_dir_all(&root).unwrap();
@@ -181,12 +182,12 @@ fn a_listener_of_the_test_is_in_the_rows_with_its_inode_and_this_process() {
     let fd = std::os::fd::AsRawFd::as_raw_fd(&listener);
     let link = match std::fs::read_link(format!("/proc/self/fd/{fd}")) {
         Ok(l) => l.to_string_lossy().into_owned(),
-        Err(e) => return eprintln!("skip: no /proc/self/fd: {e}"),
+        Err(e) => return eprintln!("skipping, no /proc/self/fd: {e}"),
     };
     let inode: u64 = link.strip_prefix("socket:[").and_then(|s| s.strip_suffix(']')).unwrap().parse().unwrap();
     let got = match listening() {
         Ok(got) => got,
-        Err(Reason::NoProc) => return eprintln!("skip: no /proc"),
+        Err(Reason::NoProc) => return eprintln!("skipping, no /proc"),
         Err(e) => panic!("{e}"),
     };
     let mine = got.rows.iter().find(|r| r.port == port && r.addr.is_loopback()).expect("the listener");
