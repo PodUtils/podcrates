@@ -20807,7 +20807,7 @@ cargo test -p pod-oci --all-features pull
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20854,7 +20854,7 @@ cargo test -p pod-oci --all-features append
 ## Done
 
 2026-12-09. `crates/pod-oci/src/append.rs` and `src/append/{tarw,archive}.rs`
-(commit COMMIT). `append_layer` appends a layer to the image of a layout
+(commit 6c82069f2). `append_layer` appends a layer to the image of a layout
 directory and writes a layout; `unpack_archive` and `pack_layout` move an
 archive to and from a directory; C1980 has the calls. The tar writer is new
 (`pod-extract` reads tar only), and `pod-gzip` compresses. Proof:
