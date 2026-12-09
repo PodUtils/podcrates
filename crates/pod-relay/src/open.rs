@@ -270,9 +270,8 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
                 let _ = session.send_close(1000, "").await;
             });
         }
-        let reasons = raced.failed.iter().filter_map(|(i, e)| failures::reason(e).map(|r| (hosts[*i].host.clone(), r)));
-        let silent = raced.silent.iter().map(|i| (hosts[*i].host.clone(), failures::SILENT.to_string()));
-        let failed: Vec<(String, String)> = reasons.chain(silent).collect();
+        // A host cut while another opened (`raced.silent`) did not fail: no record.
+        let failed = failures::failed_hosts(hosts, &raced.failed);
         let opened_host = raced.kept.as_ref().map(|(i, _)| hosts[*i].host.as_str());
         crate::rank_list::keep(ctx, &shared.samples);
         if records.update(failures::WEBSOCKET, &failed, opened_host, crate::pool::now_ms()) {

@@ -92,7 +92,7 @@ pub struct Raced<T, E> {
     /// Attempts that opened and were not kept, for the caller to close.
     pub dismissed: Vec<(usize, T)>,
     /// Attempts before the one kept that had neither opened nor failed when
-    /// it was kept: hosts that said nothing while a later one opened (podssh T-059).
+    /// it was kept: hosts that said nothing while a later one opened; the caller does not record them as failed.
     pub silent: Vec<usize>,
     /// An error that every host would give ended the round.
     pub stopped: bool,

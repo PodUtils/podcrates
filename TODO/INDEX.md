@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1566 entries: 231 open, 47 partial, 9 blocked, 1279 done.**
+**1567 entries: 231 open, 47 partial, 9 blocked, 1280 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 338 | 369 |
-| P2 | 107 | 15 | 6 | 687 | 815 |
+| P2 | 107 | 15 | 6 | 688 | 816 |
 | P3 | 112 | 13 | 3 | 251 | 379 |
-| **All** | 231 | 47 | 9 | 1279 | 1566 |
+| **All** | 231 | 47 | 9 | 1280 | 1567 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1606,6 +1606,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
 | [T-4075](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them |
+| [T-4140](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a host that a won race cut is not recorded as failed, so the next session does not try it last (PodUtils/podssh#419, ask 2) |
 | [T-4145](upkeep.md) | P3 | S | M5 | defect | open | A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace |
 | [T-4150](roads.md) | P2 | M | M4 | feature | done | `pod-derp`: `Dialer::link` takes one bound for the whole attempt across its servers (PodUtils/podssh#420, ask 1) |
 | [T-4151](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: an `Event` for each server that an attempt of `Dialer::link` missed, with its reason (PodUtils/podssh#420, ask 2) |

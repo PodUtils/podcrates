@@ -1,7 +1,6 @@
 //! The relay hosts as the runs found them lately (podssh T-059, podssh T-563), kept across
 //! runs, for each road apart. A host that failed with an error that another
-//! host could repair, or that said nothing while a host after it opened, is
-//! tried last for [`WINDOW`]; so is a host whose last [`STRIKES`] sessions
+//! host could repair is tried last for [`WINDOW`]; so is a host whose last [`STRIKES`] sessions
 //! were cut on its side within [`SHORT`] of their open, for [`REST`]. A host
 //! that opened within [`WINDOW`], with no failure since and its last session
 //! not cut, is tried before the hosts that merely did not fail. This holds
@@ -301,8 +300,12 @@ pub fn reason(e: &OpenError) -> Option<String> {
     })
 }
 
-/// The words of a host that said nothing while a host after it opened.
-pub const SILENT: &str = "it said nothing while another host opened";
+/// The hosts of one round that failed with their own error, each with its
+/// reason. A host that was only silent while another opened is not one: the
+/// race cut it, and it did not fail.
+pub fn failed_hosts(hosts: &[Relay], failed: &[(usize, OpenError)]) -> Vec<(String, String)> {
+    failed.iter().filter_map(|(i, e)| reason(e).map(|r| (hosts[*i].host.clone(), r))).collect()
+}
 
 #[cfg(test)]
 #[path = "failures_tests.rs"]
