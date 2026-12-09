@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1502 entries: 239 open, 41 partial, 8 blocked, 1214 done.
+`TODO/INDEX.md` holds 1502 entries: 238 open, 41 partial, 8 blocked, 1215 done.
 
 ## State
 
@@ -93,7 +93,7 @@ T-3348, T-3516, T-3517; the documents: T-3355, T-3356; then T-3004, T-3006, T-30
 static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-08:
 T-3395, T-3394 (PodUtils/podvm#794); the asks of #317 to #320:
-T-3454, T-3455, T-3456, T-3457, T-3458, T-3459, T-3460, T-3461, T-3462; T-3063, T-3051, T-3064, T-3067; then T-3552 (the userns tests on a nested
+T-3454, T-3455, T-3456, T-3457, T-3458, T-3459, T-3460, T-3461, T-3462; T-3063, T-3051, T-3064; then T-3552 (the userns tests on a nested
 container); then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
 container that maps a range of ids).
 
