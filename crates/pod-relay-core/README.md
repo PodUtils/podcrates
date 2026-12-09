@@ -267,7 +267,9 @@ tokio call them; a Worker can call them too.
 * `routes`: the table of the routes (`ROUTES`, `classify`), the reach of
   each under a cover (`Reach`), the path of each road (`path`), and the
   `serves` of each road. DERP and iroh answer only where the caller's
-  `Served` turns them on.
+  `Served` turns them on. A probe of DERP or iroh keeps its connection
+  where `keeps_probe` says so (HTTP/1.1, GET or HEAD, no body, no
+  `Connection: close`), with `kept_answer` and `KEPT_PROBE_IDLE_MS`.
 * `target`: the path form of a token (`/t/<token>/...`, `path_token`), the
   token of a request (`token_of`: the header `X-Relay-Token` wins over
   `?token=`), and the absolute form of a request-target (`origin_form`).

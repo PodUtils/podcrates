@@ -211,8 +211,10 @@ connection: `POST /v1/http/one/HOST/PORT` of HTTP/1.1 with
 `Transfer-Encoding: chunked` both ways. Each write of the caller goes up
 as a chunk; the caller's end is the last chunk, TCP's half-close to the
 target. The answer's first bytes are the mark `podssh-http-one 1`; its
-last chunk is the target's end (`1000 target closed`), and an answer that
-ends with no last chunk fails the session. With no form asked, the client
+last chunk is the target's end (`1000 target closed`), or with the
+trailer `X-Close: CODE REASON` the end that it names (a planned stop of a
+middleware: `1012 relay restarting`; `answer::Body::trailer`), and an
+answer that ends with no last chunk fails the session. With no form asked, the client
 takes the form first where `Road::forms` names `one` or is not known, and
 the run did not learn that the host's way holds it. When no mark comes
 within `MARK_WAIT` (2 s) after the request's head, or the host serves no

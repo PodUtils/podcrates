@@ -105,3 +105,30 @@ fn each_road_knows_its_paths() {
     assert!(leg_serves("/v1/leg/p/0") && layer_serves("/v1/layer/h/22"));
     assert!(derp_probe("/derp/probe") && !derp_probe("/derp"));
 }
+
+#[test]
+fn a_probe_of_http_1_1_keeps_its_connection_and_a_close_a_body_or_http_1_0_ends_it() {
+    for path in ["/derp/probe", "/derp/latency-check", "/generate_204", "/ping"] {
+        for method in ["GET", "HEAD"] {
+            assert!(keeps_probe(path, method, 1, None, false), "{method} {path}");
+            assert!(keeps_probe(path, method, 1, Some("keep-alive"), false), "{method} {path}");
+        }
+        assert!(!keeps_probe(path, "GET", 1, Some("keep-alive, Close"), false), "{path}: a close asked");
+        assert!(!keeps_probe(path, "GET", 0, None, false), "{path}: HTTP/1.0");
+        assert!(!keeps_probe(path, "GET", 1, None, true), "{path}: a body");
+        assert!(!keeps_probe(path, "POST", 1, None, false), "{path}: a POST");
+    }
+    for path in ["/derp", "/relay", "/health", "/v1/probe/drip", "/generate_204/x"] {
+        assert!(!keeps_probe(path, "GET", 1, None, false), "{path} is no probe");
+    }
+}
+
+#[test]
+fn the_answer_of_a_kept_probe_has_no_close_and_keeps_each_other_byte() {
+    let answer = b"HTTP/1.1 204 No Content\r\nX-A: Connection: close\r\nConnection: close\r\n\r\nConnection: close\r\n";
+    let kept = kept_answer(answer);
+    let want = b"HTTP/1.1 204 No Content\r\nX-A: Connection: close\r\n\r\nConnection: close\r\n";
+    assert_eq!(String::from_utf8_lossy(&kept), String::from_utf8_lossy(want));
+    let open = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+    assert_eq!(kept_answer(open), open.to_vec());
+}

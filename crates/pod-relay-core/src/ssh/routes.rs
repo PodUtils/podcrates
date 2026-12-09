@@ -99,6 +99,45 @@ pub fn meet_serves(path: &str, served: Served) -> bool {
         || ((served.iroh || served.derp) && path == path::NO_CONTENT)
 }
 
+/// How long a probe's kept connection waits for its next request: the idle
+/// limit of derper's server, its read timeout of 30 s.
+pub const KEPT_PROBE_IDLE_MS: u64 = 30_000;
+
+/// Whether `path` is a probe of latency or of a captive portal: DERP's two
+/// probes, `/generate_204` and iroh's `/ping`.
+pub fn kept_probe_path(path: &str) -> bool {
+    derp_probe(path) || matches!(path, path::NO_CONTENT | path::IROH_PING)
+}
+
+/// Whether the connection of a probe at `path` stays for the next request,
+/// as derper keeps it: a GET or a HEAD of HTTP/1.1 with no body (`body`)
+/// and no `close` in its `Connection` header (`connection`). The fork of
+/// tailscale-rs measures DERP's latency with several GETs on one
+/// connection, and fails the region at a close.
+pub fn keeps_probe(path: &str, method: &str, minor: u8, connection: Option<&str>, body: bool) -> bool {
+    let closes = connection.is_some_and(|c| c.split(',').any(|w| w.trim().eq_ignore_ascii_case("close")));
+    kept_probe_path(path) && minor == 1 && matches!(method, "GET" | "HEAD") && !closes && !body
+}
+
+/// The answer of a probe that keeps its connection: `answer` with no
+/// `Connection: close` in its head.
+pub fn kept_answer(answer: &[u8]) -> Vec<u8> {
+    const CLOSE: &[u8] = b"Connection: close\r\n";
+    let head = answer.windows(4).position(|w| w == b"\r\n\r\n").map_or(answer.len(), |at| at + 4);
+    let mut out = Vec::with_capacity(answer.len());
+    let mut at = 0;
+    while at < head {
+        if answer[at..head].starts_with(CLOSE) && (at == 0 || answer[at - 1] == b'\n') {
+            at += CLOSE.len();
+            continue;
+        }
+        out.push(answer[at]);
+        at += 1;
+    }
+    out.extend_from_slice(&answer[head..]);
+    out
+}
+
 /// Where a request arrived: the public listener, or the owner's socket.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Surface {

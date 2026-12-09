@@ -38,6 +38,14 @@ file 4a6c8261efea28b55866c241a6fc2d623e2cca3d crates/podssh-relay/tests/relay_se
 file b18f90285e5921eab49a574e0b5423135df041e5 crates/podssh-relay/src/serve/docs.rs -> crates/pod-relay-serve/src/ssh/docs.rs
 file 517b90ffa5b2a336cd231636f7fd185da47a46e2 crates/podssh-relay/src/serve/probe.rs -> crates/pod-relay-serve/src/ssh/probe.rs
 file b210f3653e60b578406171f0990b2233399b063c crates/podssh-relay/src/serve/probe_tests.rs -> crates/pod-relay-serve/src/ssh/probe_tests.rs
+# The probes that keep their connection (T-3366): `kept_probe` of
+# serve/routes.rs (78629a0a, podssh T-1147) at the TLS listener, port 80's
+# loop of 3a7306b9 (podssh T-1148), with the answer to iroh's challenge of
+# serve/meet.rs, and the test of relay_meet.rs.
+file 7c5fef4d6dfa91940e20251303958b7573fa7cdb crates/podssh-relay/src/serve/routes.rs -> crates/pod-relay-serve/src/conn.rs
+file 40a72765a56d23f78d238400618c52686044b7b0 crates/podssh-cli/src/relay_serve/plain.rs -> crates/pod-relay-serve/src/plain.rs
+file 8bdcf20c2d89fd7155f0e2ca6f3be49a06a4df28 crates/podssh-relay/src/serve/meet.rs -> crates/pod-relay-serve/src/plain.rs
+file 80bdb9c8014551ece3b066bd368edaba053a9170 crates/podssh-relay/tests/relay_meet.rs -> crates/pod-relay-serve/tests/probes.rs
 # The reverse road and the mailbox of podssh's relay role on tokio (T-036,
 # phase 4; T-3369): the pairs' sockets, the node's and the operators'
 # sockets, the writer, the lost node, the dialect, the halt, the spares and

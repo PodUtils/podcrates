@@ -10,7 +10,10 @@
 //! limits are a session's of the road: idle, time and bytes, each of which
 //! ends the answer with no last chunk, so that the client reads a cut, not
 //! an end. The target's end is the answer's last chunk; the body's last
-//! chunk is TCP's half-close to the target.
+//! chunk is TCP's half-close to the target. A planned stop of the daemon
+//! ends the answer, after the write that runs, with the last chunk and the
+//! trailer `X-Close: 1012 relay restarting` (`pod_relay_core::stop`), and
+//! the stop waits for it.
 //!
 //! `POST /v1/http/one-layer/HOST/PORT` is the same form for a link of the
 //! resumable layer: the open's checks, then the bytes go to a new link of
@@ -29,8 +32,10 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWrite
 use tokio::time::Instant;
 
 use super::super::Ssh;
+use super::super::stop::Socket;
 use super::answers::{refuse, write};
 
+use pod_relay::http_road::{CLOSE, last_chunk_closed};
 /// The answer's first bytes, at once, which tell the client that no hop
 /// holds the answer nor the request's body: the wire's, in `pod-relay`,
 /// which its client reads too.
@@ -84,10 +89,14 @@ where
         return;
     };
     let _counted = ssh.http.one();
+    // Taken before the head goes: a stop that begins after it ends this answer.
+    let socket = ssh.stop.socket();
     meter.start();
-    let answer = "HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nContent-Type: application/octet-stream\r\n\
-                  Transfer-Encoding: chunked\r\nX-Accel-Buffering: no\r\nConnection: close\r\n\r\n";
-    let mut first = answer.as_bytes().to_vec();
+    let answer = format!(
+        "HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nContent-Type: application/octet-stream\r\n\
+         Transfer-Encoding: chunked\r\nTrailer: {CLOSE}\r\nX-Accel-Buffering: no\r\nConnection: close\r\n\r\n"
+    );
+    let mut first = answer.into_bytes();
     first.extend_from_slice(&chunk(MARK));
     if stream.write_all(&first).await.is_err() || stream.flush().await.is_err() {
         meter.settle();
@@ -100,7 +109,7 @@ where
     let reader = BufReader::new(std::io::Cursor::new(pending).chain(from_client));
     let cap = ssh.limits.bytes;
     let mut up = tokio::spawn(up(reader, to_target, meter.clone(), moved.clone(), cap));
-    let down = down(from_target, to_client, meter.clone(), moved.clone(), cap);
+    let down = down(from_target, to_client, (meter.clone(), moved.clone(), cap), socket);
     let ended = tokio::select! {
         why = down => why,
         why = limits(&moved, &ssh) => why,
@@ -157,20 +166,31 @@ where
     }
 }
 
+/// The meter of a session, what it moved, and its cap of bytes.
+type Count = (Arc<Meter>, Arc<Moved>, u64);
+
 /// The target's bytes to the client in chunks as they come, each flushed;
-/// the target's end is the last chunk. Ends with why the session ended.
-async fn down<R, W>(mut from: R, mut to: W, meter: Arc<Meter>, moved: Arc<Moved>, cap: u64) -> String
+/// the target's end is the last chunk, and a planned stop that `stop` tells
+/// is the last chunk with its trailer `X-Close`. Ends with why the session
+/// ended.
+async fn down<R, W>(mut from: R, mut to: W, (meter, moved, cap): Count, mut stop: Socket) -> String
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
+    use pod_relay_core::stop::{CODE, REASON};
     let mut buf = vec![0u8; READ];
     loop {
-        let n = match from.read(&mut buf).await {
+        let read = tokio::select! {
+            read = from.read(&mut buf) => read,
+            () = stop.stopped() => {
+                last(&mut to, &last_chunk_closed(CODE, REASON)).await;
+                return format!("{CODE} {REASON}");
+            }
+        };
+        let n = match read {
             Ok(0) => {
-                let _ = to.write_all(b"0\r\n\r\n").await;
-                let _ = to.flush().await;
-                let _ = to.shutdown().await;
+                last(&mut to, b"0\r\n\r\n").await;
                 return "the target ended".into();
             }
             Ok(n) => n,
@@ -185,6 +205,13 @@ where
             return "session byte cap".into();
         }
     }
+}
+
+/// The answer's last chunk `bytes`, then the end of its connection.
+async fn last<W: AsyncWrite + Unpin>(to: &mut W, bytes: &[u8]) {
+    let _ = to.write_all(bytes).await;
+    let _ = to.flush().await;
+    let _ = to.shutdown().await;
 }
 
 /// The session's limits, as a session of the split form has them; ends
@@ -221,6 +248,7 @@ async fn line<R: AsyncRead + Unpin>(body: &mut BufReader<R>) -> Result<String, S
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::stop::Stop;
     use super::*;
 
     fn meter() -> Arc<Meter> {
@@ -257,12 +285,27 @@ mod tests {
         assert_eq!(err, "session byte cap");
     }
 
+    fn count() -> Count {
+        (meter(), Moved::new(), u64::MAX)
+    }
+
     #[tokio::test]
     async fn the_target_s_bytes_go_down_in_chunks_and_its_end_is_the_last_chunk() {
-        let mut out = Vec::new();
-        let why = down(&b"abc"[..], &mut out, meter(), Moved::new(), u64::MAX).await;
+        let (mut out, stop) = (Vec::new(), Stop::default());
+        let why = down(&b"abc"[..], &mut out, count(), stop.socket()).await;
         assert_eq!(why, "the target ended");
         assert_eq!(out, b"3\r\nabc\r\n0\r\n\r\n");
+    }
+
+    #[tokio::test]
+    async fn a_planned_stop_ends_the_answer_with_the_last_chunk_and_its_trailer() {
+        let stop = Stop::default();
+        let socket = stop.socket();
+        let (mut out, (_held, target)) = (Vec::new(), tokio::io::duplex(64));
+        let (why, told) = tokio::join!(down(target, &mut out, count(), socket), stop.run(Duration::from_secs(5)));
+        assert_eq!(why, "1012 relay restarting");
+        assert!(told, "the stop waited for the answer's end");
+        assert_eq!(out, b"0\r\nX-Close: 1012 relay restarting\r\n\r\n");
     }
 
     #[test]

@@ -49,8 +49,10 @@
 //!   at once, in chunks, whose first bytes are [`MARK`]; then each chunk up
 //!   goes to the target as it comes, and the target's bytes come down in
 //!   chunks as they come. The body's last chunk is TCP's half-close to the
-//!   target; the answer's last chunk is the target's end; an answer with no
-//!   last chunk is a cut. A hop that holds a body to its end holds the mark
+//!   target; the answer's last chunk is the target's end, or with the
+//!   trailer `X-Close: CODE REASON` the end that it names (a planned stop
+//!   of the host: `1012 relay restarting`); an answer with no last chunk is
+//!   a cut. A hop that holds a body to its end holds the mark
 //!   too, and the client then takes the split form ([`one`]). Where TLS
 //!   chose `h2`, the form is one stream of HTTP/2: the same request with
 //!   no `Transfer-Encoding`, its DATA up and the answer's DATA down with no
@@ -260,6 +262,12 @@ pub fn query(target: &str) -> Query {
 /// `X-Close`'s value: the code, then the reason on one line.
 pub fn close_value(code: u16, reason: &str) -> String {
     format!("{code} {}", pod_core::text::one_line(reason))
+}
+
+/// The last chunk of the one-POST form's answer at an end that is not the
+/// target's: the trailer `X-Close` names its code and reason.
+pub fn last_chunk_closed(code: u16, reason: &str) -> Vec<u8> {
+    format!("0\r\n{CLOSE}: {}\r\n\r\n", close_value(code, reason)).into_bytes()
 }
 
 /// The code and the reason of an `X-Close`.

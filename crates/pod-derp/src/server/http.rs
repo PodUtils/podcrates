@@ -11,6 +11,10 @@ use pod_relay_core::contract::ts::SUBPROTOCOL;
 /// The header of the challenge of `/generate_204`, and of its answer.
 pub const CHALLENGE: &str = "X-Tailscale-Challenge";
 pub const RESPONSE: &str = "X-Tailscale-Response";
+/// iroh's challenge of the same probe, and its answer (iroh-relay's
+/// `serve_no_content_handler`).
+pub const IROH_CHALLENGE: &str = "X-Iroh-Challenge";
+pub const IROH_RESPONSE: &str = "X-Iroh-Response";
 
 /// What a request asks of the server road.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,7 +33,7 @@ pub fn asked(head: &Request) -> Asked {
     let path = head.target.split('?').next().unwrap_or_default();
     match path {
         path::PROBE | path::LATENCY_CHECK => Asked::Answer(probe(&head.method)),
-        path::GENERATE_204 => Asked::Answer(no_content(head.header(CHALLENGE))),
+        path::GENERATE_204 => Asked::Answer(no_content(head)),
         path::DERP => connection(head),
         _ => Asked::Answer(refusal(404, "not a path of DERP", &[])),
     }
@@ -46,13 +50,19 @@ pub fn probe(method: &str) -> Vec<u8> {
     }
 }
 
-/// derper's `/generate_204` (`CanPort80`, the check of a captive portal):
-/// a 204, which answers a challenge of 64 bytes at most of its own
-/// characters.
-pub fn no_content(challenge: Option<&str>) -> Vec<u8> {
+/// derper's `/generate_204` (`CanPort80`, the check of a captive portal),
+/// which iroh's clients ask too: a 204, which answers Tailscale's challenge
+/// of 64 bytes at most of its own characters, and iroh's of 63 at most with
+/// no `:`. A client checks the answer, so that a captive portal that answers
+/// 204 to each URL is told apart.
+pub fn no_content(head: &Request) -> Vec<u8> {
     let mut out = String::from("HTTP/1.1 204 No Content\r\n");
-    if let Some(challenge) = challenge.filter(|c| is_challenge(c)) {
+    if let Some(challenge) = head.header(CHALLENGE).filter(|c| is_challenge(c)) {
         out.push_str(&format!("{RESPONSE}: response {challenge}\r\n"));
+    }
+    if let Some(challenge) = head.header(IROH_CHALLENGE).filter(|c| c.len() < 64 && !c.contains(':') && is_challenge(c))
+    {
+        out.push_str(&format!("{IROH_RESPONSE}: response {challenge}\r\n"));
     }
     out.push_str("Cache-Control: no-cache, no-store, must-revalidate, no-transform, max-age=0\r\n");
     out.push_str("Connection: close\r\n\r\n");
@@ -143,8 +153,27 @@ mod tests {
             text(asked(&head("GET /generate_204 HTTP/1.1\r\nHost: h\r\nX-Tailscale-Challenge: ab.C-1_:z\r\n")));
         assert!(asked_for.contains("\r\nX-Tailscale-Response: response ab.C-1_:z\r\n"), "{asked_for}");
         for bad in ["a b", "a/b", &"x".repeat(65)] {
-            assert!(!String::from_utf8(no_content(Some(bad))).unwrap().contains(RESPONSE), "{bad}");
+            let asked = head(&format!("GET /generate_204 HTTP/1.1\r\nHost: h\r\nX-Tailscale-Challenge: {bad}\r\n"));
+            assert!(!String::from_utf8(no_content(&asked)).unwrap().contains(RESPONSE), "{bad}");
         }
+    }
+
+    #[test]
+    fn generate_204_answers_iroh_s_challenge_of_63_characters_with_no_colon() {
+        let asked = |challenge: &str| {
+            let text = format!("GET /generate_204 HTTP/1.1\r\nHost: h\r\nX-Iroh-Challenge: {challenge}\r\n");
+            String::from_utf8(no_content(&head(&text))).unwrap()
+        };
+        let good = "a".repeat(63);
+        assert!(asked(&good).contains(&format!("\r\nX-Iroh-Response: response {good}\r\n")));
+        for bad in ["a:b", "a b", &"a".repeat(64)] {
+            assert!(!asked(bad).contains(IROH_RESPONSE), "{bad}");
+        }
+        let both = head("GET /generate_204 HTTP/1.1\r\nHost: h\r\nX-Tailscale-Challenge: t\r\nX-Iroh-Challenge: i\r\n");
+        let both = String::from_utf8(no_content(&both)).unwrap();
+        assert!(
+            both.contains("X-Tailscale-Response: response t\r\n") && both.contains("X-Iroh-Response: response i\r\n")
+        );
     }
 
     #[test]

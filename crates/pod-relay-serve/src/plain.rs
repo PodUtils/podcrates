@@ -1,28 +1,43 @@
 //! The plain listener of port 80: DERP's `/generate_204` (`CanPort80`, the
 //! check of a captive portal, which must not go through TLS), and a
-//! permanent redirect to HTTPS for each other request.
+//! permanent redirect to HTTPS for each other request. The probe keeps its
+//! connection for the next request, as derper's port 80 does; each other
+//! answer ends it.
 
 use pod_core::http1::{Request, refusal};
-use pod_derp::server::http::{CHALLENGE, no_content};
+use pod_derp::server::http::no_content;
 use pod_proxy::http::request::read_request;
 use pod_relay_core::contract::ts::path::GENERATE_204;
+use pod_relay_core::ssh::routes::kept_answer;
 use tokio::net::TcpStream;
 
 use crate::HEAD;
 use crate::budget::{Held, Ticket};
-use crate::conn::answer as send;
+use crate::conn::{answer as send, keep, kept};
 
 pub(crate) async fn serve(tcp: TcpStream, ticket: Ticket) {
     let mut stream = Held::new(tcp, ticket);
-    let Ok(Ok((head, _))) = tokio::time::timeout(HEAD, read_request(&mut stream, Vec::new())).await else { return };
-    send(stream, &answer(&head)).await;
+    let Ok(Ok((mut head, mut pending))) = tokio::time::timeout(HEAD, read_request(&mut stream, Vec::new())).await
+    else {
+        return;
+    };
+    loop {
+        // `GET http://host/generate_204`, as hyper's client sends it.
+        crate::ssh::request::origin_form(&mut head);
+        let path = head.target.split('?').next().unwrap_or_default();
+        if path != GENERATE_204 || !kept(&head) {
+            return send(stream, &answer(&head)).await;
+        }
+        let Some((_, next, after)) = keep(&mut stream, &kept_answer(&answer(&head)), pending).await else { return };
+        (head, pending) = (next, after);
+    }
 }
 
 /// The answer of `head` on port 80.
 pub fn answer(head: &Request) -> Vec<u8> {
     let path = head.target.split('?').next().unwrap_or_default();
     if path == GENERATE_204 {
-        return no_content(head.header(CHALLENGE));
+        return no_content(head);
     }
     match redirect(head) {
         Some(location) => format!(

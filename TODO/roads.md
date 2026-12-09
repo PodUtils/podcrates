@@ -6116,7 +6116,7 @@ Not ported here: `kept_probe` of `routes.rs` (T-3366), the I/O of
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6154,6 +6154,42 @@ at `78629a0a` (it adds `is_probe`, which `pod_relay_core::ssh::routes::derp_prob
 cargo test -p pod-relay-serve --all-features probe
 python3 -I scripts/check-sources.py pod-derp
 ```
+
+## Done
+
+2026-12-09, commit `7ada80aa` on the branch `w-ssh10` (call C1837). The
+rule is `pod_relay_core::ssh::routes::keeps_probe` (HTTP/1.1, GET or HEAD,
+no body, no `close` in `Connection`, at `/derp/probe`,
+`/derp/latency-check`, `/generate_204` or `/ping`), with `kept_answer`
+(the answer with no `Connection: close`) and `KEPT_PROBE_IDLE_MS` (30 s,
+derper's read timeout). `conn.rs` of `pod-relay-serve` answers such a
+probe where its road is on and gives the next request of the connection,
+read after the bytes that came with the probe, to the router again
+(`conn::keep`); port 80 (`plain.rs`) keeps `/generate_204` the same way,
+takes the absolute form of a request-target, and ends the connection at
+each other answer. `pod-derp`'s `SOURCES` held the blob of `serve/derp.rs`
+after `78629a0a` already (`b2cb6632`, at `3d268a64`); `kept_probe` of
+`serve/routes.rs`, port 80's `plain.rs` and the test of `relay_meet.rs`
+are recorded in the `SOURCES` of `pod-relay-serve` and `pod-relay-core`.
+A finding, fixed in place: `/generate_204` of the daemon answered
+Tailscale's challenge alone, where podssh's `meet::no_content` answers
+iroh's (`X-Iroh-Challenge`) too, which iroh's client checks;
+`pod_derp::server::http::no_content` takes the request and answers both.
+Tests: `crates/pod-relay-serve/tests/probes.rs::a_probe_keeps_its_connection_for_the_next_request`
+(three GETs of `/derp/latency-check`, the other probes and the absolute
+form on one connection, then `/health`; a close asked and HTTP/1.0 end
+it), `crates/pod-relay-serve/tests/probes.rs::port_80_keeps_the_connection_of_generate_204_and_a_redirect_ends_it`,
+and the unit tests
+`a_probe_of_http_1_1_keeps_its_connection_and_a_close_a_body_or_http_1_0_ends_it`,
+`the_answer_of_a_kept_probe_has_no_close_and_keeps_each_other_byte`
+(`pod-relay-core` `routes_tests.rs`) and
+`generate_204_answers_iroh_s_challenge_of_63_characters_with_no_colon`
+(`pod-derp` `server/http.rs`). With the defect planted (no probe kept, on
+443 and on 80), both tests of `probes.rs` fail.
+`tests/daemon.rs` and `tests/common/mod.rs` ask the close where they read
+an answer to its end. Run on the test machine: `cargo test --all-features`
+of `pod-derp`, `pod-relay-core` and `pod-relay-serve` passes; the check of
+the sources gives 0 changes.
 
 # T-3367: `pod-relay-core`: the pure state of podssh's relay role in `ssh`: the pairs, the mailbox table, the spares, the usage counts and the window of the HTTP road (T-036, phase 2)
 
@@ -7071,7 +7107,7 @@ crates pass.
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7106,6 +7142,28 @@ The frame's two values (connect again after, try for) are not used.
 cargo test -p pod-derp --all-features
 ```
 
+## Done
+
+2026-12-09, commit `beb670c5` on the branch `w-ssh10` (call C1835).
+`Conn::restarting` gives the values of the restart frame
+(`conn::Restart`, set before the end). The count of the tries is sans-IO,
+`pod_derp::far::tries::Tries`: after the frame, the node waits the time to
+connect again, then tries its home each 250 ms (`RESTART_STEP`), and no
+failed try counts toward a move and no line is said until the time to try
+ends; past it, the backoff and the count run as after a lost link. Each
+value is taken up to 30 s (`RESTART_MOST`). Go's derphttp client and
+magicsock parse the frame and ignore it; the node follows the comment of
+`ServerRestartingMessage`. Test:
+`crates/pod-derp/tests/derp_server.rs::a_node_whose_home_restarts_connects_again_to_it_and_does_not_move`
+(a home of `DerpServer` stops with the frame; its next process takes no
+connection for 4 tries, more than `MOVE_AFTER`; the node connects again to
+it and does not try the next server of its list); with the defect planted
+(the frame not taken), the node moves and the test fails. Unit tests
+`a_lost_link_counts_each_failed_try_and_backs_off`,
+`after_the_restart_frame_no_try_counts_until_the_server_s_time_to_try_ends`
+and `a_server_s_values_are_taken_up_to_their_limit` (`far/tries.rs`). Run
+on the test machine: `cargo test -p pod-derp --all-features` passes.
+
 # T-3517: `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart
 
 **Source:** T-3505 (a finding: the split and serial forms say `1012 relay restarting` in a `410`; call C1811).
@@ -7113,7 +7171,7 @@ cargo test -p pod-derp --all-features
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7147,3 +7205,26 @@ and cannot tell a planned stop.
 cargo test -p pod-relay-serve --all-features --test http_road_one
 cargo test -p pod-relay --all-features
 ```
+
+## Done
+
+2026-12-09, commit `f316da22` on the branch `w-ssh10` (call C1836). At a
+planned stop, `down` of the one-POST form (`pod-relay-serve`
+`ssh/http_road/one.rs`) ends the answer after the write that runs with the
+last chunk and the trailer `X-Close: 1012 relay restarting`
+(`pod_relay::http_road::last_chunk_closed`), and the stop waits for it
+(the session holds a socket of `Ssh::stop`); the head names `Trailer:
+X-Close`. `pod-relay`'s `answer::Body` keeps the trailers of a body in
+chunks (16 KiB at most; `Body::trailer`), and the client of the form reads
+`X-Close` as the end `Closed { 1012, "relay restarting" }`; a last chunk
+with no trailer stays `1000 target closed`. Tests:
+`crates/pod-relay-serve/tests/http_road.rs::a_planned_stop_ends_a_session_with_1012_and_waits_until_its_client_was_told`
+(now with the one-POST form; with the defect planted, the stop does not
+end its answer and the test fails), and the unit tests
+`a_planned_stop_ends_the_answer_with_the_last_chunk_and_its_trailer`
+(`pod-relay-serve` `ssh/http_road/one.rs`),
+`the_trailers_of_a_body_in_chunks_are_kept_within_their_limit`
+(`pod-relay` `http_road/answer.rs`) and
+`the_trailer_of_the_last_chunk_names_the_end_and_none_is_the_target_s`
+(`pod-relay` `http_road/one.rs`). Run on the test machine: `cargo test
+--all-features -p pod-relay -p pod-relay-serve` passes.

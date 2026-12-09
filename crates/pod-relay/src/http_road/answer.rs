@@ -1,6 +1,7 @@
 //! An answer of HTTP/1.1 as the client of the road reads it: its head, then
 //! a body of its length, in chunks, or to the end of its connection, read as
-//! it comes, so that the bytes down go on at once. The bytes read past an
+//! it comes, so that the bytes down go on at once. The trailers of a body in
+//! chunks are kept, [`HEAD_LIMIT`] bytes at most. The bytes read past an
 //! answer stay with its connection, for the next answer's head.
 
 use pod_core::http1::find;
@@ -71,6 +72,9 @@ pub struct Body<'a, R> {
     io: &'a mut R,
     buf: &'a mut Vec<u8>,
     state: State,
+    /// The trailers, names in lower case, values trimmed; and their bytes.
+    trailers: Vec<(String, String)>,
+    trailer_bytes: usize,
 }
 
 impl<'a, R: AsyncRead + Unpin> Body<'a, R> {
@@ -80,7 +84,14 @@ impl<'a, R: AsyncRead + Unpin> Body<'a, R> {
             Framing::Chunked => State::Size,
             Framing::UntilClose => State::UntilClose,
         };
-        Body { io, buf, state }
+        Body { io, buf, state, trailers: Vec::new(), trailer_bytes: 0 }
+    }
+
+    /// The first value of a trailer of the body, by its name in any case,
+    /// once the body ended.
+    pub fn trailer(&self, name: &str) -> Option<&str> {
+        let name = name.to_ascii_lowercase();
+        self.trailers.iter().find(|(n, _)| *n == name).map(|(_, v)| v.as_str())
     }
 
     /// The next bytes of the body; `None` at its end. A body that its framing
@@ -125,7 +136,10 @@ impl<'a, R: AsyncRead + Unpin> Body<'a, R> {
                     let line: Vec<u8> = self.buf.drain(..end + 2).take(end).collect();
                     self.state = match self.state {
                         State::Trailers if line.is_empty() => State::Done,
-                        State::Trailers => State::Trailers,
+                        State::Trailers => {
+                            self.keep_trailer(&line)?;
+                            State::Trailers
+                        }
                         _ => match size(&line)? {
                             0 => State::Trailers,
                             n => State::Data(n),
@@ -159,6 +173,19 @@ impl<'a, R: AsyncRead + Unpin> Body<'a, R> {
             out.extend_from_slice(&bytes);
         }
         Ok(out)
+    }
+
+    /// Keep a trailer's line; past [`HEAD_LIMIT`] bytes of them, an error.
+    fn keep_trailer(&mut self, line: &[u8]) -> Result<(), String> {
+        self.trailer_bytes += line.len() + 2;
+        if self.trailer_bytes > HEAD_LIMIT {
+            return Err("the trailers of a body longer than 16 KiB".into());
+        }
+        let line = String::from_utf8_lossy(line);
+        if let Some((name, value)) = line.split_once(':') {
+            self.trailers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
+        }
+        Ok(())
     }
 
     /// Whether the body ended as its framing says.
@@ -211,6 +238,21 @@ mod tests {
         let last = read_head(&mut ours, &mut buf).await.unwrap();
         assert_eq!((last.framing, last.keep), (Framing::UntilClose, false));
         assert_eq!(Body::new(&mut ours, &mut buf, last.framing).all(64).await.unwrap(), b"to the end");
+    }
+
+    #[tokio::test]
+    async fn the_trailers_of_a_body_in_chunks_are_kept_within_their_limit() {
+        let (mut ours, mut theirs) = tokio::io::duplex(64 * 1024);
+        theirs.write_all(b"2\r\nhi\r\n0\r\nX-Close: 1012 relay restarting\r\nX-Other:  a \r\n\r\n").await.unwrap();
+        let mut buf = Vec::new();
+        let mut body = Body::new(&mut ours, &mut buf, Framing::Chunked);
+        assert_eq!(body.trailer("x-close"), None, "no trailer before the end");
+        assert_eq!(body.all(64).await.unwrap(), b"hi");
+        assert_eq!((body.trailer("X-Close"), body.trailer("x-other")), (Some("1012 relay restarting"), Some("a")));
+        let long = format!("0\r\n{}\r\n", format!("X-Pad: {}\r\n", "a".repeat(1000)).repeat(20));
+        theirs.write_all(long.as_bytes()).await.unwrap();
+        let mut body = Body::new(&mut ours, &mut buf, Framing::Chunked);
+        assert!(body.all(64).await.unwrap_err().contains("trailers"));
     }
 
     #[tokio::test]

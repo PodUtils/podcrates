@@ -6,7 +6,10 @@
 //! new session reaches its target only after its handshake. A node of a list
 //! moves home when its home goes away: after a few failed connections in a
 //! row, the first other server of the list that takes one, in the list's
-//! order, which a client of the list tries after the ticket's.
+//! order, which a client of the list tries after the ticket's. A home that
+//! sends DERP's restart frame is not gone: the node waits the time that the
+//! frame names, then tries it again, and no failed try counts within the
+//! frame's time to try ([`tries`]).
 //!
 //! The node's lines go to the caller's sink as events: [`ONLINE`],
 //! [`ENDED`], [`UNREACHABLE`], [`RETRY`] and [`MOVED`].
@@ -27,6 +30,10 @@ use super::dial::Dial;
 use super::key::Secret;
 use super::servers::{Misses, Server, Unanswered, without_server};
 use crate::Names;
+
+// The count of a node's tries and its waits, with no I/O.
+pub mod tries;
+use tries::Tries;
 
 /// The kind of the event of a node online at a server.
 pub const ONLINE: &str = "derp.online";
@@ -207,7 +214,8 @@ pub async fn serve_from<A, O, F>(
 /// [`MOVE_AFTER`] failed connections in a row, the first other server of
 /// `roam.servers` that takes a connection is the home, and `roam.moved`
 /// hears of it. The node stays there: a home that flaps would move each
-/// client again.
+/// client again. A try within the time to try of the home's restart frame
+/// does not count ([`Tries`]).
 pub async fn serve_roaming<A, O, F>(
     mut node: Node,
     roam: Roam,
@@ -232,16 +240,17 @@ pub async fn serve_roaming<A, O, F>(
             }
         });
     }
-    let (mut retry, mut failed): (u32, u32) = (0, 0);
+    let mut tries = Tries::default();
     let mut next = first;
     loop {
+        let at = tokio::time::Instant::now();
         let conn = match next.take() {
             Some(conn) => Ok(conn),
             None => connect(&node).await,
         };
         match conn {
             Ok(conn) => {
-                (retry, failed) = (0, 0);
+                tries.online();
                 node.say(Event::info(ONLINE, format!("online at the DERP server {} as {}", node.server, conn.key())));
                 while let Some(link) = conn.accept().await {
                     let (keeper, open) = (keeper.clone(), open.clone());
@@ -251,23 +260,30 @@ pub async fn serve_roaming<A, O, F>(
                 }
                 let why = conn.why_ended().unwrap_or_else(|| "it closed".to_string());
                 node.say(Event::warn(ENDED, format!("the connection to the DERP server {} ended: {why}", node.server)));
+                if let Some(wait) = tries.ended(conn.restarting(), tokio::time::Instant::now()) {
+                    node.say(Event::info(RETRY, format!("connecting again in {} ms", wait.as_millis())));
+                    tokio::time::sleep(wait).await;
+                    continue;
+                }
             }
-            Err(why) => {
-                failed = failed.saturating_add(1);
-                let text = format!("no connection to the DERP server {}: {why}", node.server);
-                node.say(Event::warn(UNREACHABLE, text));
+            // Within the time to try of a restart, a failure is the home's
+            // start: no line.
+            Err(why) if tries.failed(at) => {
+                node.say(Event::warn(UNREACHABLE, format!("no connection to the DERP server {}: {why}", node.server)));
             }
+            Err(_) => {}
         }
-        if failed >= MOVE_AFTER
+        if tries.must_move()
             && let Some(conn) = move_home(&mut node, &roam).await
         {
-            (retry, failed) = (0, 0);
             next = Some(conn);
             continue;
         }
-        retry = retry.saturating_add(1);
-        let wait = pod_core::backoff::backoff(retry);
-        node.say(Event::info(RETRY, format!("connecting again in {} ms", wait.as_millis())));
+        let now = tokio::time::Instant::now();
+        let wait = tries.wait(now);
+        if !tries.restarting(now) {
+            node.say(Event::info(RETRY, format!("connecting again in {} ms", wait.as_millis())));
+        }
         tokio::time::sleep(wait).await;
     }
 }

@@ -2,15 +2,20 @@
 //! request, and its road; or, where the ssh road serves it, the cleartext
 //! road, when the first byte of the connection begins no TLS handshake. The
 //! byte is peeked, so TLS reads its ClientHello whole. A request that comes
-//! on a connection that the HTTP road kept goes through the same router.
+//! on a connection that the HTTP road or a probe kept goes through the same
+//! router: a probe of DERP or of iroh keeps its connection, as derper's does
+//! (`pod_relay_core::ssh::routes::keeps_probe`).
 
 use std::net::IpAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use pod_core::Event;
 use pod_core::http1::{Request, refusal};
+use pod_derp::server::http::Asked;
 use pod_iroh::serve::{Outcome, ping};
 use pod_proxy::http::request::read_request;
+use pod_relay_core::ssh::routes;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -63,7 +68,11 @@ async fn request<S>(
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    match route::road(&head.target) {
+    let road = route::road(&head.target);
+    if let Some(reply) = kept_probe(daemon, road, &head) {
+        return keep(stream, &reply, pending).await;
+    }
+    match road {
         Road::Health => answer(stream, &health::answer(&daemon.health())).await,
         Road::Derp => {
             let Some(derp) = daemon.roads.derp.clone() else { return off(stream).await };
@@ -106,6 +115,48 @@ where
         Road::Unknown => answer(stream, &refusal(404, UNKNOWN, &[])).await,
     }
     None
+}
+
+/// The answer of a probe that keeps its connection, where its road is on:
+/// DERP's two probes and `/generate_204`, iroh's `/ping`.
+fn kept_probe(daemon: &Daemon, road: Road, head: &Request) -> Option<Vec<u8>> {
+    if !kept(head) {
+        return None;
+    }
+    let answer = match road {
+        Road::Derp if daemon.roads.derp.is_some() => match pod_derp::server::http::asked(head) {
+            Asked::Answer(bytes) => bytes,
+            _ => return None,
+        },
+        Road::IrohPing if daemon.roads.iroh.is_some() => ping(),
+        _ => return None,
+    };
+    Some(routes::kept_answer(&answer))
+}
+
+/// Whether the connection of `head` stays after its answer: a probe of
+/// HTTP/1.1 with no body, which asks no close.
+pub(crate) fn kept(head: &Request) -> bool {
+    let body = head.header("content-length").is_some_and(|n| n.trim() != "0") || head.has("transfer-encoding");
+    routes::keeps_probe(path(head), &head.method, head.minor, head.header("connection"), body)
+}
+
+/// Write `reply` and keep the connection: its next request, read after the
+/// bytes of `pending` within [`routes::KEPT_PROBE_IDLE_MS`], for the router.
+pub(crate) async fn keep<S>(mut stream: S, reply: &[u8], pending: Vec<u8>) -> Option<Kept<S>>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    if stream.write_all(reply).await.is_err() || stream.flush().await.is_err() {
+        return None;
+    }
+    let idle = Duration::from_millis(routes::KEPT_PROBE_IDLE_MS);
+    let Ok(Ok((mut next, after))) = tokio::time::timeout(idle, read_request(&mut stream, pending)).await else {
+        let _ = stream.shutdown().await;
+        return None;
+    };
+    ssh::request::origin_form(&mut next);
+    Some((stream, next, after))
 }
 
 /// The `404` of a path of a road that is off.
