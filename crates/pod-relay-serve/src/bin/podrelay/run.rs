@@ -159,6 +159,11 @@ fn roads(
     } else if flags.iroh_open {
         roads.iroh = Some(Relay::new(Gate::anyone()));
     }
+    // Version 3 binds the URL that a client dialed: the names of the
+    // certificate on the TLS port.
+    if let Some(iroh) = &roads.iroh {
+        iroh.set_urls(pod_iroh::serve::urls_of(&flags.names, flags.https.port()));
+    }
     let admission = if let Some(file) = &flags.derp_keys {
         Some(Admission::File(file.clone()))
     } else if let Some(url) = &flags.derp_keys_url {

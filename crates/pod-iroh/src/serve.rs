@@ -196,6 +196,23 @@ impl Relay {
     }
 }
 
+/// The relay's URLs for v3 from the names of its certificate, `names`, on
+/// the TLS port `port`: `https://NAME/`, and `https://NAME:PORT/` where the
+/// port is not 443, as a client names the URL that it dialed. A name that a
+/// URL cannot hold (a wildcard, an empty one) gives none; with no URL, the
+/// road offers v2 and v1 alone.
+pub fn urls_of(names: &[String], port: u16) -> Option<RelayUrls> {
+    let mut urls = Vec::new();
+    for name in names.iter().map(|name| name.trim().trim_end_matches('.')).filter(|name| !name.contains('*')) {
+        urls.push(format!("https://{name}/"));
+        if port != 443 && port != 0 {
+            urls.push(format!("https://{name}:{port}/"));
+        }
+    }
+    let parsed = urls.iter().filter_map(|url| url.parse::<iroh::RelayUrl>().ok());
+    RelayUrls::new(parsed.filter(|url| url.signature_canonical().is_some())).ok()
+}
+
 /// The answer of `GET /ping`, as iroh-relay's server gives it: 200, no body.
 pub fn ping() -> Vec<u8> {
     b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()

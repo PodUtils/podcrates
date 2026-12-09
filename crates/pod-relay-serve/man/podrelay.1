@@ -47,6 +47,10 @@ request to a road by its path.
 The DERP road has /derp and the probes of DERP. The iroh road has /relay and
 /ping. /health gives the health of the host and its roads.
 .PP
+The iroh road offers the versions 3, 2 and 1 of the relay protocol of iroh. A
+client of version 3 signs the URL that it dialed: https://NAME of each
+\-\-name, with the port of \-\-https when it is not 443.
+.PP
 The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint.
 \-\-forward\-secret turns it on. A token comes in the X\-Relay\-Token header,
 in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public
