@@ -43,9 +43,40 @@ pub fn symbol(name: &str) -> Option<&'static str> {
         "9pnet" => "NET_9P",
         "9pnet_virtio" => "NET_9P_VIRTIO",
         "9p" => "9P_FS",
+        "erofs" => "EROFS_FS",
+        "vsock" => "VSOCKETS",
         "8250" => "SERIAL_8250",
         _ => return None,
     })
+}
+
+/// The drivers that a guest of podvm needs from its kernel, by the names of
+/// [`symbol`].
+pub const GUEST_DRIVERS: [&str; 11] = [
+    "9p",
+    "9pnet_virtio",
+    "virtiofs",
+    "overlay",
+    "fuse",
+    "ext4",
+    "erofs",
+    "virtio_blk",
+    "virtio_net",
+    "virtio_console",
+    "vsock",
+];
+
+/// `CONFIG_X=V` as `X` to `V`, and `# CONFIG_X is not set` as `X` to `n`.
+fn parse_config(text: &str) -> HashMap<String, String> {
+    let mut m = HashMap::new();
+    for l in text.lines().map(str::trim) {
+        if let Some((k, v)) = l.strip_prefix("CONFIG_").and_then(|l| l.split_once('=')) {
+            m.insert(k.to_string(), v.to_string());
+        } else if let Some(k) = l.strip_prefix("# CONFIG_").and_then(|l| l.strip_suffix(" is not set")) {
+            m.insert(k.to_string(), "n".to_string());
+        }
+    }
+    m
 }
 
 /// One driver of a list: its name, what needs it, and whether the list
@@ -163,18 +194,21 @@ impl Tree {
         let builtin = builtin
             .map(|t| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(name_of).collect())
             .unwrap_or_default();
-        let config = config.map(|c| {
-            let mut m = HashMap::new();
-            for l in c.lines().map(str::trim) {
-                if let Some((k, v)) = l.strip_prefix("CONFIG_").and_then(|l| l.split_once('=')) {
-                    m.insert(k.to_string(), v.to_string());
-                } else if let Some(k) = l.strip_prefix("# CONFIG_").and_then(|l| l.strip_suffix(" is not set")) {
-                    m.insert(k.to_string(), "n".to_string());
-                }
-            }
-            m
-        });
-        Ok(Tree { table, builtin, config })
+        Ok(Tree { table, builtin, config: config.map(parse_config) })
+    }
+
+    /// The tree of a kernel config alone, for a kernel with no
+    /// `modules.dep` (the `IKCONFIG` of [`super::kernel_config`]). A
+    /// symbol set to `y` is [`Have::Builtin`]. A symbol set to `m` needs
+    /// the module tree of the release: here it is [`Have::Missing`], and
+    /// [`Tree::config`] gives `m`.
+    pub fn from_config(config: &str) -> Tree {
+        Tree { table: Table::default(), builtin: HashSet::new(), config: Some(parse_config(config)) }
+    }
+
+    /// Where each driver of [`GUEST_DRIVERS`] is.
+    pub fn guest_drivers(&self) -> Vec<(&'static str, Have)> {
+        GUEST_DRIVERS.iter().map(|&n| (n, self.have(n))).collect()
     }
 
     /// The value of `CONFIG_<symbol>`: `n` when the config does not set
