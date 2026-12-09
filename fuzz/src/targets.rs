@@ -246,6 +246,8 @@ pub fn dns_wire(data: &[u8]) {
                 match r {
                     txt::Record::Txt(strings) => assert!(strings.iter().all(|s| s.len() <= 255), "{r:?}"),
                     txt::Record::Cname(n) => assert!(!n.is_empty() && n.len() <= 253, "{r:?}"),
+                    // The reader decodes each TXT and CNAME record of the answer.
+                    txt::Record::Other(t) => assert!(*t != txt::TXT && *t != txt::CNAME, "{r:?}"),
                 }
             }
         }
