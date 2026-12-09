@@ -2,5 +2,5 @@
 # takes a cut table for the whole table (T-3691, PodUtils/podssh#406).
 ENTRY=T-3691
 GROUP=hostprobe
-EXPECT='test net::listen::tests::a_file_over_the_bounds_is_cut_and_says_so \.\. FAILED'
+EXPECT='test net::listen::tests::a_file_over_the_bounds_is_cut_and_says_so \.\.\. FAILED'
 RUN='cargo test -p pod-hostprobe --all-features --lib -- net::listen::tests::a_file_over_the_bounds_is_cut_and_says_so --exact'
