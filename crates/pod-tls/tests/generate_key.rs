@@ -62,6 +62,6 @@ fn a_p384_key_is_refused_with_a_line_that_names_the_helper() {
     assert!(why.contains("not P-256"), "{why}");
     assert!(why.contains("pod_tls::server::generate_key()"), "{why}");
     let cert = CertificateParams::new(vec!["localhost".to_string()]).unwrap().self_signed(&pair).unwrap();
-    let why = certified(cert.pem().as_bytes(), pair.serialize_pem().as_bytes()).err().expect("refused").to_string();
+    let why = certified(cert.pem().as_bytes(), pair.serialize_pem().as_bytes()).expect_err("refused").to_string();
     assert!(why.contains("pod_tls::server::generate_key()"), "{why}");
 }
