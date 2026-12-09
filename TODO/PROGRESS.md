@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1582 entries: 233 open, 48 partial, 10 blocked, 1291 done.
+`TODO/INDEX.md` holds 1582 entries: 232 open, 48 partial, 10 blocked, 1292 done.
 
 ## State
 
@@ -97,7 +97,7 @@ and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
-(and T-2048, T-2049, T-3016, T-3018, T-4217), T-3110,
+(and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345,
 T-3348; the documents: T-3355, T-3356; then T-3005, T-3011, T-3009, T-3002,

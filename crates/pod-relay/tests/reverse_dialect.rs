@@ -48,6 +48,8 @@ enum Answer {
     Hello(&'static str),
     /// [`REFUSED`], as podssh's relay role writes a refusal.
     Refuse,
+    /// A `503` with these words, as a relay with its reverse road off writes it.
+    Unavailable(&'static str),
 }
 
 /// The head of each upgrade that reached the stand-in, in order.
@@ -87,6 +89,11 @@ async fn stand_in(answer: Answer) -> (Relay, Heads) {
                         let _ = tcp.write_all(&frame::encode(&text, Role::Server, [0; 4])).await;
                         let mut rest = [0u8; 1024];
                         while matches!(tcp.read(&mut rest).await, Ok(n) if n > 0) {}
+                    }
+                    Answer::Unavailable(words) => {
+                        let refusal = pod_proxy::http::request::refusal(503, words, &[]);
+                        let _ = tcp.write_all(&refusal).await;
+                        let _ = tcp.shutdown().await;
                     }
                     Answer::Refuse => {
                         let refusal = pod_proxy::http::request::refusal(426, REFUSED, &[("X-Podssh-Proto", "2")]);
@@ -186,4 +193,42 @@ async fn a_hello_of_the_dialect_of_before_keeps_the_node_on_its_socket() {
         assert!(matches!(exit, Exit::Stopped), "{hello}: {exit:?}");
         assert_eq!(heads.lock().unwrap().len(), 1, "{hello}: the node kept its socket");
     }
+}
+
+#[tokio::test]
+async fn a_503_reverse_unavailable_ends_the_node_with_its_own_exit() {
+    let (relay, heads) = stand_in(Answer::Unavailable("reverse: unavailable")).await;
+    let exit = node_on(&relay).await.expect("the node ended at the first 503");
+    match exit {
+        Exit::NoReverseRoad(line) => {
+            assert!(
+                line.starts_with("the relay answered 503 (reverse: unavailable): it has no reverse road"),
+                "{line}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(heads.lock().unwrap().len(), 1, "this 503 is never asked again");
+}
+
+#[tokio::test]
+async fn a_503_with_other_words_keeps_the_reconnection() {
+    let (relay, heads) = stand_in(Answer::Unavailable("overloaded")).await;
+    let (trust, ctx) = (Trust::Default, support::context());
+    let mut config = NodeConfig {
+        pair: pair_on(&relay),
+        label: None,
+        trust: &trust,
+        ctx: &ctx,
+        timeout: LIMIT,
+        settings: Settings::default(),
+        repair: None,
+        wire: Wire::PlainLoopback,
+        say: None,
+    };
+    let ran = reverse::run(&mut config, Arc::new(Nobody), tokio::time::sleep(Duration::from_secs(3)));
+    let exit = tokio::time::timeout(LIMIT, ran).await.expect("the stop ends the node");
+    assert!(matches!(exit, Exit::Stopped), "{exit:?}");
+    assert!(heads.lock().unwrap().len() >= 2, "the node connected again");
 }

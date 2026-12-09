@@ -17524,7 +17524,7 @@ cargo test -p pod-link --all-features dns
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17570,7 +17570,15 @@ pairing call to one line and exit 69. Required: an `Exit` variant (or a
 cargo test -p pod-relay --all-features reverse::node
 ```
 
+## Done
 
+2026-12-09, the commit of this entry. The call (C2320): the new variant
+`Exit::NoReverseRoad(String)`, not `Unusable`, so that a caller can tell
+"choose another relay" from "this node is set up wrong". `run` ends with it
+at the first `503` whose body holds `reverse: unavailable`, and says the line
+of `no_road_line` through `say`. A `503` with other words (an overload) keeps
+the reconnection. T-3016 keeps the choice of a host whose `/health` says that
+reverse is on. Tests: `reverse_dialect.rs`, a stand-in relay for each case.
 # T-4255: `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424)
 
 **Source:** PodUtils/podssh#424 (COORD-185 of podssh; PodUtils/podssh@T-1228; author COLLABORATOR)
