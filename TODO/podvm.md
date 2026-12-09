@@ -20846,7 +20846,6 @@ The size check was in `Verifier::finish` already. Tests in
 sizes, and a blob one byte over and one byte under its descriptor (the
 line names the digest and both sizes; no blob and no staged file stays).
 
-
 # T-3006: `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308)
 
 **Source:** GitHub #308, requirement 4 (the layer appender; author COLLABORATOR).
@@ -21237,7 +21236,6 @@ cargo test -p pod-hostprobe --all-features census
   base leave nothing, a stale directory gives a skip that names it with no
   new node, and a relative base is a skip.
 
-
 # T-3069: `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764)
 
 **Source:** PodUtils/podvm#764 (COORD-312 of podvm, podvm@T-2255, QA-B43-12; author COLLABORATOR). podvm@T-2255 is blocked on this entry.
@@ -21288,7 +21286,6 @@ cargo test -p pod-hostprobe --all-features --test emulator
   mode 0 runs only where the directory refuses the user: as root it is
   skipped with a printed line, as uid 65534 it ran and passed.
 
-
 # T-3071: `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768)
 
 **Source:** PodUtils/podvm#768 (COORD-314 of podvm, podvm@T-2126; author COLLABORATOR).
@@ -21322,8 +21319,6 @@ cargo test -p pod-enter --all-features binfmt
 ## Done
 
 2026-12-08, the commit of this entry. `Arch::emulators` lists the emulators of each row (`Emulator { name, program, hosts, kind }`, `EmuKind::Binfmt { argv0_name }` or `OwnRoot`): qemu-user first on each host, r64m on the amd64 row (host `aarch64`, `argv0_name` `r64m-binfmt`), arm64emu-user (`arm64chroot`) on the arm64, arm and 386 rows (host `x86_64`, `OwnRoot`). `Prepared::for_emulator` registers an emulator that registers, refuses an `OwnRoot` emulator, and checks the file name of the interpreter against `argv0_name`. The tests: `crates/pod-enter/src/binfmt/arch/tests.rs::each_row_lists_its_emulators`, `the_registration_line_of_r64m_names_its_interpreter` and `crates/pod-enter/src/binfmt/register/tests.rs::an_emulator_registers_with_its_file_name`.
-
-
 
 # T-3260: The notes of `v0.90.0` do not give two changes, and `scripts/check-api-fields.py` does not compare functions (PodUtils/podvm#789, ask 1)
 
@@ -21521,7 +21516,6 @@ the initial namespace, Linux 6.18) and in `unshare --user
 0 failed, with T-3350 and T-3351) and on this host. Clippy with `-D
 warnings` passes on the three crates. Step 3 of the Approach (a job of
 CI in the class) is T-3352.
-
 
 # T-2998: In an unprivileged Incus container, more tests fail as root: a device node, an id above 65535, the inode check and a lab
 
@@ -21805,7 +21799,6 @@ The next `nightly.yml` run passes the test on loongarch64.
 ## Done
 
 2026-12-08, commit `9aff1d56`. `with_parent` keeps the pidfd in `parent` and `parent_ended` closes it. The second `close` of the test could succeed on any host, when another test thread took the free number. The test now reads `/proc/self/fd/N` and asserts that the number names no pidfd. Test: `crates/pod-enter/src/ns_pid/tests.rs::the_parent_check_of_pid_1_reads_a_pidfd`.
-
 
 # T-3393: `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1)
 
@@ -22520,7 +22513,6 @@ cargo test -p pod-hostprobe --all-features subid
   `tests/host_rows.rs` (`subids`: each row against the files and the modes
   of the host).
 
-
 # T-3458: `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1)
 
 **Source:** PodUtils/podcrates#319, ask 1 (author MEMBER); PodUtils/podvm#714, #799.
@@ -22723,7 +22715,6 @@ Tests: `crates/pod-hostprobe/src/probes/tests.rs::the_wire_row_names_the_wire_an
 Plant: `hostprobe-wire-reads-the-tun-row`. Not measured: a Docker-style
 seccomp filter that stops `RTM_NEWLINK` (Colab): the row then gives
 `wire none` with its errno.
-
 
 # T-3461: `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5)
 
@@ -22971,7 +22962,6 @@ plants), in one change with T-3453.
   is not made: `sys::mount` cannot be stubbed, so the test of the pure
   function stands alone, as the entry allows.
 
-
 # T-3551: `pod-enter`: a leg of the userns tests that runs 0 tests passes
 
 **Source:** the work of T-3452 (the second leg of `as_nobody` selects its test with `--exact NAME`).
@@ -23206,7 +23196,6 @@ Races of the entry that are fixed:
 With the fix, 10 of 10 runs of the whole `userns` binary as root and as `u1000`
 in the background with 4 `yes` processes on 4 CPUs, besides the three known
 failures of T-3552. Clippy of `pod-enter` is clean.
-
 
 # T-4075: `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them
 
@@ -23756,3 +23745,51 @@ that it lacks, so a second call changes nothing. On the test machine:
 `cargo test -p pod-rootfs --all-features` (92 + 3 pass), `cargo clippy -p
 pod-rootfs --all-targets --all-features -- -D warnings` and `cargo fmt --all
 --check` pass. Commit: the log of `w-hosts`.
+
+# T-4320: `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc` (`guest.yml` run 48373934325)
+
+**Source:** `guest.yml` run 48373934325 at `d9840456`, job 148553415009,
+step "Test pod-guest".
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`plan::windows_tests::windows_a_spawn_with_vnc_needs_an_emulator_that_lists_it`
+fails at `crates/pod-guest/src/plan/windows_tests.rs:99`:
+`vnc::check(&p).unwrap_err()` gets `Ok(())`. The test sets `options.vnc` and
+expects the default emulator of the plan (`/usr/bin/qemu-system-x86_64`, the
+QEMU of the host) to list no `-vnc`. The QEMU of the runner now lists it.
+
+## Premise
+
+- The QEMU of the host is not a fixed build: a test must not read it.
+
+## Approach
+
+Give the case "no `-vnc`" its own stand-in script that prints a help with no
+`-vnc`, as `fake-emulator` does for the case "lists `-vnc`". Keep both
+assertions. The other tests of `windows_tests.rs` give `fit_vnc_to` a bool or
+read no emulator, so they do not depend on the host.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features --lib windows_
+```
+
+Run it also with a fake `qemu-system-x86_64` on `PATH` that lists `-vnc`.
+
+## Done
+
+2026-12-09. Cause: the test `windows_a_spawn_with_vnc_needs_an_emulator_that_lists_it` used the QEMU of the host as the build that lists
+no `-vnc`; the QEMU of the runner lists it. Fix: `windows_tests.rs` gives that
+case the stand-in `fake-emulator-no-vnc` (a help with `-spice` and no `-vnc`);
+both assertions stay. The other tests of the file do not read the host
+emulator. Result on the test machine: `cargo test -p pod-guest --all-features
+--lib` passes (259 passed, 2 ignored); the fixed test passes also with a fake
+`qemu-system-x86_64` on `PATH` that lists `-vnc`; clippy and `cargo fmt --all
+--check` pass. Call C2370. Not verified: the CI run itself.

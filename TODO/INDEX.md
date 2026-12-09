@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1584 entries: 225 open, 48 partial, 10 blocked, 1301 done.**
+**1585 entries: 225 open, 48 partial, 10 blocked, 1302 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 341 | 372 |
-| P2 | 103 | 16 | 7 | 700 | 826 |
+| P2 | 103 | 16 | 7 | 701 | 827 |
 | P3 | 110 | 13 | 3 | 257 | 383 |
-| **All** | 225 | 48 | 10 | 1301 | 1584 |
+| **All** | 225 | 48 | 10 | 1302 | 1585 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1631,3 +1631,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4240](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the move of the root mount of T-3864 leaves the sysfs and proc of the host fully visible and checks only the uid map |
 | [T-4250](podvm.md) | P2 | S | M6 | feature | done | `pod-rootfs`: `net::write_hosts` and `net::write_hostname` write `/etc/hosts` and `/etc/hostname` of a root with no completion (PodUtils/podvm#815) |
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |
+| [T-4320](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc` (`guest.yml` run 48373934325) |
