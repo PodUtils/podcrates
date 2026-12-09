@@ -3,6 +3,8 @@
 //!
 //! - `resolver`, for `/etc/resolv.conf`;
 //! - `hosts`, for `/etc/hosts`, with docker's `--add-host`;
+//! - `write_hosts` and `write_hostname`, `/etc/hosts` and `/etc/hostname` for a caller that
+//!   writes them alone, with no completion;
 //! - `mtab`, for `/etc/mtab`, a symlink through which a write leaves the root.
 //!
 //! The content of each is a property of the host, not of the image, so the
@@ -70,22 +72,36 @@ fn one_word(s: &str) -> bool {
     !s.is_empty() && !s.chars().any(|c| c.is_whitespace() || c.is_control() || c == '#')
 }
 
-fn run_hosts(root: &Root, settings: &Settings) -> Result<Vec<Fixup>> {
+/// The lines that name the host: `localhost`, the name, and the loopback
+/// of IPv6.
+fn head(name: Option<&str>) -> Result<String> {
     let mut s = String::from("127.0.0.1\tlocalhost");
-    if let Some(n) = &settings.container_name {
-        if !one_word(n) {
-            return Err(crate::error::usage(format!("the container name {n:?} is not one word of /etc/hosts")));
-        }
+    if let Some(n) = name {
         s.push('\t');
-        s.push_str(n);
+        s.push_str(one_name(n)?);
     }
     s.push_str("\n::1\tlocalhost ip6-localhost ip6-loopback\n");
+    Ok(s)
+}
+
+fn one_name(n: &str) -> Result<&str> {
+    if one_word(n) {
+        Ok(n)
+    } else {
+        Err(crate::error::usage(format!("the container name {n:?} is not one word of /etc/hosts")))
+    }
+}
+
+/// The lines of the added hosts, each `name:address` as docker's
+/// `--add-host` gives it.
+fn tail(added: &[String]) -> Result<Vec<String>> {
+    let mut lines = Vec::new();
     let mut bad = Vec::new();
-    for e in &settings.add_hosts {
+    for e in added {
         // docker writes `name:address`, and an IPv6 address holds colons:
         // the split is at the FIRST colon.
         match e.split_once(':') {
-            Some((name, ip)) if one_word(name) && one_word(ip) => s.push_str(&format!("{ip}\t{name}\n")),
+            Some((name, ip)) if one_word(name) && one_word(ip) => lines.push(format!("{ip}\t{name}\n")),
             _ => bad.push(format!("{e:?}")),
         }
     }
@@ -95,24 +111,78 @@ fn run_hosts(root: &Root, settings: &Settings) -> Result<Vec<Fixup>> {
             bad.join(", ")
         )));
     }
+    Ok(lines)
+}
+
+/// The text of `/etc/hosts` and whether it keeps the lines of the image.
+/// With `keep`, a regular file of the image gives its lines, and the name
+/// and the added hosts follow as lines that it does not have yet: a second
+/// call adds nothing.
+fn hosts_text(root: &Root, name: Option<&str>, added: &[String], keep: bool) -> Result<(String, bool)> {
+    let generated = head(name)?;
+    let extra = tail(added)?;
     // A symlink is not kept: its target can be outside the root, or not
     // resolve in it. The write replaces the link and never follows it.
+    let image = if keep { root.read_text("etc/hosts")? } else { None };
+    let Some(mut s) = image else {
+        return Ok((generated + &extra.concat(), false));
+    };
+    if !s.is_empty() && !s.ends_with('\n') {
+        s.push('\n');
+    }
+    let mut more = extra;
+    if let Some(n) = name {
+        more.insert(0, format!("127.0.0.1\t{n}\n"));
+    }
+    for l in more {
+        if !s.lines().any(|x| x == l.trim_end()) {
+            s.push_str(&l);
+        }
+    }
+    Ok((s, true))
+}
+
+/// Write `/etc/hosts` of the root: `localhost`, the host `name`, and the
+/// `added` hosts (`name:address`, split at the first colon, each part one
+/// word). A name or an added host that is not one word is a
+/// [`Class::Usage`](pod_core::Class::Usage) failure, and nothing is written.
+///
+/// With `keep_image_lines`, the lines of a regular `/etc/hosts` of the image
+/// stay, and the name and the added hosts follow as lines that the file does
+/// not have yet. Without it, or where the file is absent, a symlink or not
+/// UTF-8, the crate generates the file. The write follows the rule of
+/// [`Root::write`]: a symlink is replaced and never followed.
+pub fn write_hosts(root: &Root, name: Option<&str>, added: &[String], keep_image_lines: bool) -> Result<Fixup> {
+    let (text, kept) = hosts_text(root, name, added, keep_image_lines)?;
+    let w = root.write("etc/hosts", text.as_bytes(), 0o644)?;
+    Ok(Fixup::new("hosts", "etc/hosts", crate::act(w)).why(format!(
+        "{}{}{}",
+        if kept { "the lines of the image" } else { "localhost" },
+        name.map(|n| format!(", the container name {n}")).unwrap_or_default(),
+        if added.is_empty() { String::new() } else { format!(", and {} added host(s)", added.len()) }
+    )))
+}
+
+/// Write `/etc/hostname` of the root: `name` and a line end. The name must
+/// be one word, as for [`write_hosts`]. The write follows the rule of
+/// [`Root::write`].
+pub fn write_hostname(root: &Root, name: &str) -> Result<Fixup> {
+    let name = one_name(name)?;
+    let w = root.write("etc/hostname", format!("{name}\n").as_bytes(), 0o644)?;
+    Ok(Fixup::new("hostname", "etc/hostname", crate::act(w)).why(format!("the host name {name}")))
+}
+
+fn run_hosts(root: &Root, settings: &Settings) -> Result<Vec<Fixup>> {
+    let (name, added) = (settings.container_name.as_deref(), &settings.add_hosts);
+    // The checks apply when the file stays, too.
+    hosts_text(root, name, added, false)?;
     if settings.keep_existing_hosts && matches!(root.kind("etc/hosts")?, Kind::Regular { .. }) {
         return Ok(vec![
             Fixup::new("hosts", "etc/hosts", Action::Unchanged)
                 .why("a regular file is here, and keep_existing_hosts keeps it as it is"),
         ]);
     }
-    let w = root.write("etc/hosts", s.as_bytes(), 0o644)?;
-    Ok(vec![Fixup::new("hosts", "etc/hosts", crate::act(w)).why(format!(
-        "localhost{}{}",
-        settings.container_name.as_ref().map(|n| format!(", the container name {n}")).unwrap_or_default(),
-        if settings.add_hosts.is_empty() {
-            String::new()
-        } else {
-            format!(", and {} added host(s)", settings.add_hosts.len())
-        }
-    ))])
+    Ok(vec![write_hosts(root, name, added, false)?])
 }
 
 // `/etc/mtab`: `crate::write` is the mechanism. `printf ... > "$R/etc/mtab"`

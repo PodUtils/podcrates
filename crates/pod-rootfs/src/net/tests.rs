@@ -196,3 +196,89 @@ fn a_mount_point_with_a_space_holds_the_root() {
     let got = topology(table, "/my store/r");
     assert_eq!(got, "/dev/sdc1 / xfs rw 0 0\nproc /my\\040proc proc rw 0 0\n");
 }
+
+fn added() -> Vec<String> {
+    vec!["six:2001:db8::1".into(), "four:10.0.0.1".into()]
+}
+
+/// `keep_image_lines` keeps the lines of the image and adds the name and
+/// the added hosts once; without it the crate regenerates the file.
+#[test]
+fn write_hosts_keeps_the_lines_of_the_image_or_regenerates_them() {
+    if no_in_root() {
+        return;
+    }
+    let d = Scratch::new("net-wh-keep");
+    let image = "127.0.0.1\tlocalhost\n10.9.9.9\tfrom-image";
+    std::fs::write(d.at("etc/hosts"), image).unwrap();
+    let f = write_hosts(&d.root(), Some("c1"), &added(), true).unwrap();
+    assert_eq!(f.action, Action::Rewrote, "{f:?}");
+    let got = std::fs::read_to_string(d.at("etc/hosts")).unwrap();
+    assert_eq!(got, "127.0.0.1\tlocalhost\n10.9.9.9\tfrom-image\n127.0.0.1\tc1\n2001:db8::1\tsix\n10.0.0.1\tfour\n");
+    let again = write_hosts(&d.root(), Some("c1"), &added(), true).unwrap();
+    assert_eq!(again.action, Action::Unchanged, "{again:?}");
+
+    let f = write_hosts(&d.root(), Some("c1"), &added(), false).unwrap();
+    assert_eq!(f.action, Action::Rewrote, "{f:?}");
+    let got = std::fs::read_to_string(d.at("etc/hosts")).unwrap();
+    assert!(!got.contains("from-image"), "{got}");
+    assert!(got.starts_with("127.0.0.1\tlocalhost\tc1\n::1\t"), "{got}");
+    assert!(got.contains("2001:db8::1\tsix\n"), "{got}");
+}
+
+/// With no file in the image, `keep_image_lines` generates the file.
+#[test]
+fn write_hosts_with_no_image_file_generates_it() {
+    if no_in_root() {
+        return;
+    }
+    let d = Scratch::new("net-wh-none");
+    let f = write_hosts(&d.root(), Some("c1"), &[], true).unwrap();
+    assert_eq!(f.action, Action::Created, "{f:?}");
+    let got = std::fs::read_to_string(d.at("etc/hosts")).unwrap();
+    assert_eq!(got, "127.0.0.1\tlocalhost\tc1\n::1\tlocalhost ip6-localhost ip6-loopback\n");
+}
+
+/// A name or an added host that is not one word is refused, and nothing is
+/// written.
+#[test]
+fn write_hosts_and_write_hostname_refuse_a_name_that_is_not_one_word() {
+    if no_in_root() {
+        return;
+    }
+    let d = Scratch::new("net-wh-bad");
+    let root = d.root();
+    for name in ["a b", "a\nb", "a#b", ""] {
+        let e = write_hosts(&root, Some(name), &[], false).unwrap_err();
+        assert_eq!(e.class, pod_core::Class::Usage, "{e}");
+        let e = write_hostname(&root, name).unwrap_err();
+        assert_eq!(e.class, pod_core::Class::Usage, "{e}");
+    }
+    let e = write_hosts(&root, None, &["nocolon".into()], true).unwrap_err();
+    assert_eq!(e.class, pod_core::Class::Usage, "{e}");
+    assert!(!d.at("etc/hosts").exists());
+    assert!(!d.at("etc/hostname").exists());
+}
+
+/// A symlink at `etc/hosts` or `etc/hostname` is replaced, and the write
+/// does not reach its target.
+#[test]
+fn write_hosts_and_write_hostname_replace_a_symlink() {
+    if no_in_root() {
+        return;
+    }
+    let d = Scratch::new("net-wh-link");
+    let outside = Scratch::new("net-wh-canary");
+    let canary = outside.at("canary");
+    std::fs::write(&canary, b"host\n").unwrap();
+    std::os::unix::fs::symlink(&canary, d.at("etc/hosts")).unwrap();
+    std::os::unix::fs::symlink(&canary, d.at("etc/hostname")).unwrap();
+    let f = write_hosts(&d.root(), Some("c1"), &[], true).unwrap();
+    assert_eq!(f.action, Action::Rewrote, "{f:?}");
+    let f = write_hostname(&d.root(), "c1").unwrap();
+    assert_eq!(f.action, Action::Rewrote, "{f:?}");
+    assert_eq!(std::fs::read(&canary).unwrap(), b"host\n");
+    assert!(!std::fs::symlink_metadata(d.at("etc/hosts")).unwrap().file_type().is_symlink());
+    assert_eq!(std::fs::read(d.at("etc/hostname")).unwrap(), b"c1\n");
+    assert!(std::fs::read_to_string(d.at("etc/hosts")).unwrap().contains("localhost\tc1"));
+}

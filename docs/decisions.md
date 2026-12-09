@@ -1138,6 +1138,7 @@ has the detail.
 | 2026-12-09 | C2273 | A role that is not in `Role` is an error of `manifest::read` that names the role (`unknown variant`), not a skipped file; a test holds it (T-4193, PodUtils/podvm#814 ask 2). Why: the kit of podvm lost its kernel when it skipped `l2_guest_kernel`. |
 | 2026-12-09 | C2295 | The table of the asks of the sibling repositories in `TODO/issues.md` holds each open issue of another repository of PodUtils, and each issue closed from 2026-11-29 on, whose title says `(to podcrates)` or `(to all)`. A take of a tag, a release hand-off and an answer have `none` in the Entries cell. |
 | 2026-12-09 | C2296 | PodUtils/podssh#349, asks 7 and 9 and PodUtils/podssh#403, ask 6 had no entry: T-4215, T-4216 and T-4217 hold them. Ask 8 of #349 (the addresses of `resolv.conf`) is answered by the parser `pod_hostprobe::net::resolv` of T-2043. |
+| 2026-12-09 | C2310 | `pod_rootfs::net::write_hosts` (T-4250, PodUtils/podvm#815) appends the name of the host as its own `127.0.0.1\tNAME` line. It does not edit the `localhost` line of the image. A kept file gets the name and the added hosts as lines that it lacks, so a second call changes nothing. |
 
 ## Questions for the owner
 

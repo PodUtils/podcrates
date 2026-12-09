@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1582 entries: 229 open, 48 partial, 10 blocked, 1295 done.**
+**1583 entries: 229 open, 48 partial, 10 blocked, 1296 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 340 | 371 |
-| P2 | 105 | 16 | 7 | 697 | 825 |
+| P2 | 105 | 16 | 7 | 698 | 826 |
 | P3 | 112 | 13 | 3 | 255 | 383 |
-| **All** | 229 | 48 | 10 | 1295 | 1582 |
+| **All** | 229 | 48 | 10 | 1296 | 1583 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1628,4 +1628,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4215](relay.md) | P3 | S | M2 | defect | done | `pod-link`: a zone of the DNS carrier that holds a character outside letters, digits, `-` and `_` is refused (PodUtils/podssh#349, ask 7) |
 | [T-4216](transport.md) | P3 | S | M1 | feature | done | `pod-dns`: `txt::Answer` keeps the type of each record that it does not read (PodUtils/podssh#349, ask 9) |
 | [T-4217](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a node that gets `503 reverse: unavailable` ends with a final `Exit` (PodUtils/podssh#403, ask 6) |
+| [T-4250](podvm.md) | P2 | S | M6 | feature | done | `pod-rootfs`: `net::write_hosts` and `net::write_hostname` write `/etc/hosts` and `/etc/hostname` of a root with no completion (PodUtils/podvm#815) |
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |
