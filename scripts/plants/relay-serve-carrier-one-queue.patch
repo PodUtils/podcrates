@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/ssh/reverse/outbox.rs b/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
+index 306641b4..5b1395f6 100644
+--- a/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
++++ b/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
+@@ -231,7 +231,7 @@ impl Outbox {
+     /// for: the node, whose one socket carries each session, a turn each.
+     pub async fn binary_waiting(&self, id: SessionId, frame: Vec<u8>) -> Result<(), Gone> {
+         let cost = cost(frame.len());
+-        self.lines.push(Some(id), Piece::Binary(frame), cost).await.map_err(|_| Gone)
++        self.lines.push(None, Piece::Binary(frame), cost).await.map_err(|_| Gone)
+     }
+ 
+     /// A binary frame, or [`Full`] when it would put more than [`BOUND`] in

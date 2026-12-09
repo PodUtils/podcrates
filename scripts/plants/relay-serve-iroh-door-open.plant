@@ -1,0 +1,7 @@
+# iroh's relay at the host of the ssh road admits each endpoint where the
+# road mints for keys: the test of an endpoint of a key off the mint's list
+# must fail.
+ENTRY=T-3369
+GROUP=relay
+EXPECT='test iroh_admits_the_endpoints_of_the_keys_that_the_mint_admits \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test meet_iroh'
