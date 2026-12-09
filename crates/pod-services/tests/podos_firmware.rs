@@ -47,8 +47,6 @@ fn firmware() -> Tool {
         let path = q.text(&format!("{name}-member")).unwrap_or_else(|| panic!("no {name}-member"));
         let sha = q.text(&format!("{name}-sha256")).unwrap_or_else(|| panic!("no {name}-sha256"));
         let len = q.int(&format!("{name}-bytes")).unwrap_or_else(|| panic!("no {name}-bytes"));
-        // The store names a member without the leading `./` of the archive.
-        let path = path.strip_prefix("./").unwrap_or(path);
         asset = asset.member_sized(path, sha, u64::try_from(len).unwrap());
     }
     Tool::new("podos-qemu-firmware", q.text("version").expect("no version")).asset(asset)
@@ -82,5 +80,6 @@ fn pod_release_builds_the_firmware_tool_by_member_from_the_facts() {
     assert_eq!(assets.len(), 1);
     assert_eq!(assets[0].members.len(), FIRMWARE.len());
     assert!(assets[0].members.iter().any(|m| m.path == "share/qemu/s390-ccw.img"));
+    assert!(assets[0].members.iter().all(|m| !m.path.starts_with("./")));
     assert!(assets[0].members.iter().all(|m| m.bytes.is_some()));
 }

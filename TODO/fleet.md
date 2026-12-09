@@ -12403,3 +12403,50 @@ one that the reader refused. Tests, in
 `host.rs::only_a_kernel_has_host_notes`,
 `schema.rs::the_schema_file_is_generated_from_the_types` and
 `schema.rs::each_manifest_of_the_fixtures_is_valid_and_an_unknown_field_is_not`.
+
+# T-3568: `pod-release`: `tool` refuses a member path with a leading `./`, the form that the facts of `podos-qemu` have
+
+**Source:** the finding of T-3067 (call C1850): the facts `NAME-member` of `podos-qemu` in `pod-services` have `./share/qemu/FILE`, as the tar archive holds it, and `pod_release::tool` refused `./`.
+**Category:** defect
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`Tool::check` refuses a member path with a leading `./` (`plain_path`). The
+facts of `podos-qemu` and `qboot` have that form. A consumer had to strip
+the `./` (the test `crates/pod-services/tests/podos_firmware.rs` did). A fact
+that the reader of the same project refuses is a trap.
+
+## Premise
+
+- Read: `Asset::member`, `Asset::member_sized` and `unpack::plain` in
+  `crates/pod-release/src/tool/`. The reader of the archive drops each
+  leading `./` from the entry path before it compares with the pin, so a tar
+  with `./x` or with `x` matches the pin `x`.
+
+## Approach
+
+`Asset::member` and `Asset::member_sized` drop each leading `./` from the
+path, once. `Tool::check` keeps its refusal of `..`, of an absolute path, of
+an empty part, of a `.` part inside the path and of an empty path. The test
+of `podos_firmware.rs` passes the fact as it stands. Call C1855.
+
+## Prove
+
+```sh
+cargo test -p pod-release -p pod-services --all-features
+```
+
+## Done
+
+2026-12-09, commit: the one of this entry on `w-dotpath`. `Asset::member` and
+`Asset::member_sized` drop each leading `./` (call C1855). The facts of
+`podos-qemu` pass as they stand: `podos_firmware.rs` no longer strips the
+prefix and asserts that no member path starts with `./`. Tests:
+`crates/pod-release/src/tool/tests.rs::a_member_with_a_leading_dot_slash_is_the_same_member`
+(the same member with and without `./`, a repeat after the drop, and the
+refusals that stay) and
+`crates/pod-services/tests/podos_firmware.rs::pod_release_builds_the_firmware_tool_by_member_from_the_facts`.

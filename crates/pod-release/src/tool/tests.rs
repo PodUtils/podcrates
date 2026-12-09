@@ -86,6 +86,27 @@ fn mode(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
 }
 
+/// A tar holds a member as `./x` or as `x`: a pin takes both as the same
+/// member, and the refusals of `..`, of an empty part and of an absolute
+/// path stay.
+#[test]
+fn a_member_with_a_leading_dot_slash_is_the_same_member() {
+    let sum = hex(&sha256(TOOL));
+    let base = Asset::archive("x86_64", "https://example.org/a.tar.gz", &sum, 1, Pack::TarGz);
+    for form in ["./share/a", "././share/a", "share/a"] {
+        let asset = base.clone().member(form, &sum).member_sized(&format!("{form}2"), &sum, 3);
+        assert_eq!(asset.members[0].path, "share/a", "{form}");
+        assert_eq!(asset.members[1].path, "share/a2", "{form}");
+        assert_eq!(Tool::new("a", "1").asset(asset).check(), Ok(()), "{form}");
+    }
+    let twice = Tool::new("a", "1").asset(base.clone().member("./share/a", &sum).member("share/a", &sum));
+    assert!(twice.check().unwrap_err().why().contains("named twice"));
+    for bad in ["./", "./../x", ".//x", "./a/", "/x", "./.", "./a//b"] {
+        let err = Tool::new("a", "1").asset(base.clone().member(bad, &sum)).check().unwrap_err();
+        assert!(err.why().contains("not a plain relative path"), "{bad}: {err:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_tool_is_fetched_once_and_then_comes_from_the_store() {
     pod_testkit::need_loopback!();
@@ -287,6 +308,11 @@ fn the_pins_of_a_tool_are_checked_before_a_request() {
     bad(Tool::new("a", "1").asset(Asset { members: vec![], ..good.clone() }), "no member");
     bad(Tool::new("a", "1").asset(good.clone().member("../x", &sum)), "not a plain relative path");
     bad(Tool::new("a", "1").asset(good.clone().member("bin/./b", &sum)), "not a plain relative path");
+    bad(Tool::new("a", "1").asset(good.clone().member("./", &sum)), "not a plain relative path");
+    bad(Tool::new("a", "1").asset(good.clone().member("./../x", &sum)), "not a plain relative path");
+    bad(Tool::new("a", "1").asset(good.clone().member(".//x", &sum)), "not a plain relative path");
+    bad(Tool::new("a", "1").asset(good.clone().member("./a/", &sum)), "not a plain relative path");
+    bad(Tool::new("a", "1").asset(good.clone().member_sized("./", &sum, 1)), "not a plain relative path");
     bad(Tool::new("a", "1").asset(good.clone().member("bin", &sum)), "named twice or holds another");
     bad(Tool::new("a", "1").asset(good.clone().member("bin/a/b", &sum)), "named twice or holds another");
     bad(Tool::new("a", "1").asset(good.clone().member("bin/b", "0")), "the SHA-256 of bin/b");

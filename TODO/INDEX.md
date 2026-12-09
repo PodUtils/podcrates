@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1502 entries: 235 open, 41 partial, 8 blocked, 1218 done.**
+**1503 entries: 235 open, 41 partial, 8 blocked, 1219 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 117 | 11 | 5 | 643 | 776 |
+| P2 | 117 | 11 | 5 | 644 | 777 |
 | P3 | 107 | 12 | 3 | 239 | 361 |
-| **All** | 235 | 41 | 8 | 1218 | 1502 |
+| **All** | 235 | 41 | 8 | 1219 | 1503 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1549,3 +1549,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3526](fleet.md) | P3 | S | M8 | defect | done | `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses |
 | [T-3551](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a leg of the userns tests that runs 0 tests passes |
 | [T-3552](upkeep.md) | P3 | M | M5 | chore | open | `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared) |
+| [T-3568](fleet.md) | P2 | S | M8 | defect | done | `pod-release`: `tool` refuses a member path with a leading `./`, the form that the facts of `podos-qemu` have |

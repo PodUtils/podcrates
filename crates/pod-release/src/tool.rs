@@ -78,6 +78,15 @@ pub struct Member {
     pub bytes: Option<u64>,
 }
 
+/// `path` without the `./` before it. The reader of the archive drops
+/// the same prefix from each entry.
+fn no_dot(mut path: &str) -> &str {
+    while let Some(rest) = path.strip_prefix("./") {
+        path = rest;
+    }
+    path
+}
+
 /// The asset of one architecture.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Asset {
@@ -115,15 +124,17 @@ impl Asset {
         }
     }
 
-    /// A member of the archive and its SHA-256.
+    /// A member of the archive and its SHA-256. A leading `./` of `path`
+    /// is dropped: a tar writes a member with it or without it.
     pub fn member(mut self, path: &str, sha256: &str) -> Asset {
-        self.members.push(Member { path: path.to_string(), sha256: sha256.to_string(), bytes: None });
+        self.members.push(Member { path: no_dot(path).to_string(), sha256: sha256.to_string(), bytes: None });
         self
     }
 
-    /// A member of the archive with its SHA-256 and its length.
+    /// A member of the archive with its SHA-256 and its length; `path`
+    /// has the form of [`Asset::member`].
     pub fn member_sized(mut self, path: &str, sha256: &str, bytes: u64) -> Asset {
-        self.members.push(Member { path: path.to_string(), sha256: sha256.to_string(), bytes: Some(bytes) });
+        self.members.push(Member { path: no_dot(path).to_string(), sha256: sha256.to_string(), bytes: Some(bytes) });
         self
     }
 
