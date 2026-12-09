@@ -54,6 +54,7 @@ EXCEPTIONS: dict[str, str] = {
     "crates/pod-release/src/tool/unpack.rs": "an asset that is its one member, checked by SHA-256, moves into the new directory of the tool before that directory moves",
     "crates/pod-release/src/manifest.rs": "a checked asset streamed to its part file in the private directory of the caller, synced, then moved, then the directory synced: too large for a body in memory",
     "crates/pod-release/src/replace.rs": "a new binary over the running one: written, synced and tried before the rename; Windows moves the running file aside",
+    "crates/pod-oci/src/append.rs": "a blob of a layout streamed to its part file, synced, then moved: too large for a body in memory; each blob is named by its digest, so a cut file is never read as a blob",
     "crates/pod-supervise/src/table.rs": "its temporary file is in the staging directory that its sweep cleans; it syncs the file and the directory",
 }
 
