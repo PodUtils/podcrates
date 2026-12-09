@@ -125,6 +125,16 @@ pub fn verified(
     Ok((credential, issuer))
 }
 
+/// Refused where `credential` names a subject key other than `subject`, the
+/// key that the client asked for (podssh-ws `connect_with_cover`): an
+/// upgrade carries only a credential of its own key.
+pub fn for_subject(credential: &Credential, subject: [u8; 32]) -> Result<(), DelegatedError> {
+    if credential.subject_key == subject {
+        return Ok(());
+    }
+    Err(DelegatedError::Decode("the credential's subject key is not the one asked for".into()))
+}
+
 #[cfg(test)]
 #[path = "delegate_tests.rs"]
 mod tests;

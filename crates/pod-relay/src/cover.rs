@@ -3,16 +3,91 @@
 //! authenticated TLS connection to the cover name, `POST /v1/delegate`
 //! for a subject key, and the credential of its answer, verified against
 //! the issuer key that the answer carries, the name, the time and the
-//! exporter of this connection. The upgrade that carries the credential
-//! (`pod_cover::wire::CREDENTIAL_HEADER`) must follow on the same
-//! connection. The forms and the checks are `pod_cover::delegate`.
+//! exporter of this connection; and [`connect`] (podssh-ws
+//! `connect_with_cover`), the upgrade that carries that credential
+//! (`pod_cover::wire::CREDENTIAL_HEADER`) on the same connection. The forms
+//! and the checks are `pod_cover::delegate`.
 
 use ed25519_dalek::VerifyingKey;
 use pod_cover::delegate::{self, DelegatedError};
 use pod_cover::{Credential, wire};
+use pod_ws::client::{ConnectError, WRITE_TIMEOUT, upgrade_carrying};
+use pod_ws::headers::{Extra, Header, Zeroizing};
+use pod_ws::{RelaySession, WsClientConfig};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio_rustls::client::TlsStream;
 use tokio_rustls::rustls::ClientConnection;
+
+/// Why a covered connection did not open: the handshake or the upgrade
+/// ([`ConnectError`]), or the credential that the server issued.
+#[derive(Debug)]
+pub enum CoverError {
+    Connect(ConnectError),
+    Credential(DelegatedError),
+}
+
+impl std::fmt::Display for CoverError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            CoverError::Connect(error) => error.fmt(f),
+            CoverError::Credential(error) => write!(f, "the cover credential: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for CoverError {}
+
+impl From<ConnectError> for CoverError {
+    fn from(error: ConnectError) -> Self {
+        CoverError::Connect(error)
+    }
+}
+
+impl From<DelegatedError> for CoverError {
+    fn from(error: DelegatedError) -> Self {
+        CoverError::Credential(error)
+    }
+}
+
+/// `pod_ws::connect` to a covered relay: after the handshake, a credential
+/// of `subject` by [`request_and_verify`] on this connection, which must
+/// name that key, and then the upgrade on the same connection with the
+/// credential in its own header after the caller's. A server that refuses
+/// the credential, or whose credential names another issuer, window,
+/// exporter or key, opens no session. The token goes in `X-Relay-Token`
+/// alone, as in `pod_ws::connect`.
+pub async fn connect(config: &WsClientConfig, token: &str, subject: [u8; 32]) -> Result<RelaySession, CoverError> {
+    config.validate().map_err(ConnectError::Config)?;
+    if token.contains(['\r', '\n']) {
+        return Err(ConnectError::Config("the relay token contains a line break".into()).into());
+    }
+    let at = &config.endpoint;
+    let way = &config.way;
+    // Checked before anything connects.
+    let extra = way.extra(&at.host)?;
+    let (mut tls, peer) =
+        way.open_tls(&at.host, at.port, &config.server_name, &config.trust, config.timeout, &[]).await?;
+    let (credential, _) = request_and_verify(&mut tls, token, subject, &config.server_name, unix_now()).await?;
+    delegate::for_subject(&credential, subject)?;
+    let mut carried: Vec<Header> =
+        extra.iter().map(|(name, value)| (name, Zeroizing::new(value.to_string()))).collect();
+    carried.push((wire::CREDENTIAL_HEADER, Zeroizing::new(wire::encode_wire(&credential))));
+    let extra = Extra::checked(carried)?;
+    let host_header = pod_proxy::authority(&at.host, at.port);
+    let upgraded = upgrade_carrying(tls, &host_header, &at.path, token, &extra);
+    let (tls, pending) = tokio::time::timeout(config.timeout, upgraded)
+        .await
+        .map_err(|_| ConnectError::Timeout { step: "the WebSocket upgrade", after: config.timeout })??;
+    Ok(RelaySession::over_tls(tls, peer, pending, config.idle_timeout, WRITE_TIMEOUT).with_limits(config.limits))
+}
+
+/// The seconds of the Unix epoch now, which a credential's window reads.
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
 
 /// The exporter of a client's TLS connection that a credential binds: the
 /// same bytes as the server's.

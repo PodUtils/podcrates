@@ -73,3 +73,14 @@ fn a_refusal_never_quotes_the_token() {
     assert!(matches!(&refused, DelegatedError::Refused { status: 403, body } if body == "no: <redacted>"));
     assert_eq!(refused.to_string(), "the delegate request was refused with 403: no: <redacted>");
 }
+
+/// An upgrade carries a credential of the key that the client asked for
+/// alone (podssh-ws `connect_with_cover`).
+#[test]
+fn a_credential_of_another_subject_key_is_refused() {
+    let body = issued(SEED, NAME, &EXPORTER);
+    let (credential, _) = verified(200, &body, "t", NAME, &EXPORTER, NOW).expect("a credential");
+    assert!(for_subject(&credential, [9; 32]).is_ok());
+    let refused = for_subject(&credential, [8; 32]).unwrap_err();
+    assert_eq!(refused.to_string(), "the credential's subject key is not the one asked for");
+}
