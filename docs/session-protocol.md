@@ -244,6 +244,10 @@ watches them.
      (Debian 13, x86_64), for a build or a test that this host cannot do:
      runner parity as a user with no root, a kernel feature, KVM, root,
      Docker, more CPUs or memory.
+     A host for a full check installs `busybox-static` (Debian) or sets
+     `PODVM_T486_BUSYBOX`. Without it, most tests of `pod-enter`
+     (`--test userns`) print `skipping` and pass. `check.sh` prints the
+     line `skips N` for such a run.
    - The source. https://eph.ajam.dev/llms.txt is the latest source of the
      fleet's side (the fields, the sizes, the setup levels, the replies,
      the commands, the lane and the limits); `llms-full.txt`, `status`,

@@ -185,6 +185,13 @@ if [ "${1:-}" != notest ]; then
     timeout 1800 cargo test --locked --workspace --all-features --no-fail-fast > "$log/test.log" 2>&1; t=$?
     # Not "failed": each summary line has "0 failed" and would hide the cause.
     echo "test $t"; [ "$t" -eq 0 ] || { rc=1; grep -E "FAILED|panicked|^error|^failures:|^---- " "$log/test.log" | head -30; }
+    # A test that cannot run on this host prints "skipping, WHY" and passes
+    # (pod_testkit::host::skip_line). Say so: a green run can skip a suite.
+    skips=$(grep -c '^skipping, ' "$log/test.log")
+    if [ "$skips" -gt 0 ]; then
+        echo "skips $skips (the tests that the host cannot run: see $log/test.log)"
+        grep '^skipping, ' "$log/test.log" | sort | uniq -c | sort -rn | head -3 | sed 's/^ */  /'
+    fi
 fi
 if [ "$(cksum Cargo.lock fuzz/Cargo.lock 2> /dev/null)" != "$locks_before" ]; then
     rc=1
