@@ -7719,6 +7719,17 @@ is not measured, and `Figures` has no field for it.
 - Not read: whether a probe that dials the target costs the target a
   connection that its owner sees (the plan must keep the number of such
   probes small).
+- Read: podssh's correction of ask 4 (PodUtils/podssh#406, 2026-12-09
+  12:15 UTC): the target leg is not the difference of two upgrades. Some
+  relays answer the upgrade before their dial of the target ends, and a
+  second connection to one host is 60 to 200 ms faster on a warm path.
+  Time the first byte of the target, and compare only what follows the
+  TLS of each session, round by round: the target leg is the median of
+  (first byte - connect and TLS - the upgrade of the lazy session); the
+  client leg is the median of (connect and TLS + the upgrade of the lazy
+  session). podssh does this in `PodUtils/podssh:crates/podssh-cli/src/relay_rank_legs.rs`
+  (`two`). Approach steps 1 and 2 follow this method, not the difference
+  of the two totals.
 
 ## Approach
 
