@@ -10665,3 +10665,38 @@ sed -i '/^ "rcgen",$/d' Cargo.lock && sh scripts/agent/check.sh notest; git chec
 ```
 
 The step `clippy` fails and names `Cargo.lock`.
+
+# T-4155: `scripts/agent/check.sh` passes a run in which the `userns` suite skipped its tests
+
+**Source:** the full check on a test machine (Debian, no `busybox-static`) missed two `pod-enter` userns tests that were red in CI (T-4005).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+On a host with no static busybox (`/bin/busybox` not static and no `PODVM_T486_BUSYBOX`), most tests of `cargo test -p pod-enter --test userns` print `skipping, WHY` and pass. `check.sh` prints only `test 0`, so a green check can hide a suite that did not run. CI fails on such a line (`scripts/ci/userns-tests.sh`).
+
+## Premise
+
+- Read: `scripts/agent/check.sh` (the test step, `$log/test.log`); `pod_testkit::host::skip_line` (writes `skipping, WHY` to stderr); `scripts/ci/userns-tests.sh`.
+- Seen: the full run on the test machine passed while two userns tests were red in CI.
+
+## Approach
+
+1. After the test step, `check.sh` counts the lines `skipping, ` of `$log/test.log`. When the count is not 0, it prints `skips N (the tests that the host cannot run: see LOG)` and the three most frequent reasons. It does not fail: a development host can lack a fact.
+2. `docs/session-protocol.md` (item 7) and `docs/hosted-sessions.md` ("Checks and hooks") say that a host for a full check installs `busybox-static` or sets `PODVM_T486_BUSYBOX`.
+
+## Prove
+
+```sh
+sh -n scripts/agent/check.sh
+```
+
+A sample log with two `skipping, ` lines run through the counting lines prints `skips 2 (...)`.
+
+## Done
+
+2026-12-09, the commit of this entry (call C2235). `scripts/agent/check.sh` prints `skips N` after the test step; the two documents name `busybox-static` and `PODVM_T486_BUSYBOX`. The proof passes: `sh -n`, shellcheck on the test machine, the sample log, `pod-todo check` and `check-history.py`.

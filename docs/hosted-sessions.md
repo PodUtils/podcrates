@@ -323,6 +323,11 @@ ruling "Watchers"). The logs are `.work/watch.log` and `.work/runs.log`.
   tests. On a host where PID 1 leaves exited children in the process
   table, run it under a subreaper: `docker-init -sg -- sh
   scripts/agent/check.sh`, when `docker-init` is there.
+* After the tests, check.sh counts the lines `skipping, WHY` of the test
+  log and prints `skips N (the tests that the host cannot run: see LOG)`
+  with the first names. It does not fail on them. A host for a full check
+  installs `busybox-static` (Debian) or sets `PODVM_T486_BUSYBOX`: then
+  the suite `userns` of `pod-enter` runs and does not skip.
 * First, check.sh makes the cargo target fit the checkout
   (`scripts/agent/stale_target.py`). It removes each unit whose dep-info
   names another checkout (the lead checkout or a worktree, also a removed
