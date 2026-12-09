@@ -10210,3 +10210,73 @@ cargo test -p pod-netstack --all-features
 ```sh
 cargo test -p pod-tls --all-features server
 ```
+
+# T-3991: `pod-ws`: a connection that a server ends under a shape other than `existing` gets one `existing` connection before HTTP/1.1 (PodUtils/podssh#416, ask 2)
+
+**Source:** PodUtils/podssh#416 (COORD-178 of podssh, ask 2; PodUtils/podssh@T-1173; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-ws/src/h2_road/mod.rs`, `connect_link_with`: the loop `for _ in 0..2` takes the same `shape` in both turns. When `open_on` returns `Carry::Connection` (a GOAWAY, an I/O end, or a refused stream; `Carry::of` at `crates/pod-ws/src/h2_road/mod.rs:154`), the arm retires the connection and the second turn calls `pool.place(config, after, shape)` with the same shape. After two ends the road falls back to HTTP/1.1 with the words "two connections of HTTP/2 ended under the CONNECT, the last: ...". A relay that refuses the browser shape (it ends the connection on the browser SETTINGS) so loses HTTP/2 for a session that `existing` would have carried.
+
+Ask of the source: the second turn uses `Shape::existing()` when the first used another shape, and the words of the road say so (for example "the server ended the browser shape; existing carried it"), so that a client's `-v` line can show it. Acceptance: a stand-in h2 server that sends GOAWAY on the browser SETTINGS gets one `existing` connection, then a session on h2.
+
+## Premise
+
+- Read: `crates/pod-ws/src/h2_road/mod.rs:211` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:140` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:60` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
+- The pool keys its connections by host and shape or not: read `Pool::place` before the change. A connection that the pool made under `browser` must not serve the `existing` turn.
+- Not measured: a real relay that ends the browser shape.
+
+## Approach
+
+1. In the loop, keep `turn_shape`: the first turn takes `*shape`; after a `Carry::Connection` under a shape that is not `Shape::existing()`, the second turn takes `Shape::existing()`. A first turn under `existing` keeps the present behaviour (same shape twice).
+2. Say it in the words: a success on the second turn under a changed shape gives a `Road::Stream` whose `words()` names "the server ended the shape X; existing carried it". Add the field or the variant that `Road` needs, and keep the line short (ASD-STE100).
+3. When both turns end, the fallback words name both shapes.
+4. A test in `crates/pod-ws/tests/h2_road.rs`: a stand-in h2 server that sends GOAWAY on a connection whose SETTINGS equal the browser's, and serves a connection with the settings of `existing`. `connect_with(.., &Shape::browser())` gives a session on h2, the server counts one connection of each shape, and `road.words()` has the sentence of step 2. A second test: the shape `existing` that the server ends twice falls back to HTTP/1.1 as before.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features --test h2_road
+cargo test -p pod-relay --all-features h2
+```
+
+# T-3992: `pod-tls`: a store hook on the ECH `Cache` loads and saves the hits and the misses with their time to live (PodUtils/podssh#416, ask 3)
+
+**Source:** PodUtils/podssh#416 (COORD-178 of podssh, ask 3, optional; PodUtils/podssh@T-1173; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M1
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ECH `Cache` of `crates/pod-tls/src/ech/cache.rs` (the struct at `crates/pod-tls/src/ech/cache.rs:74`) keeps its names in memory only (`State::names`, with `Entry { found, until }`, and the cooled names). `Cache::lookup` reads the DNS HTTPS record once for a name and keeps the result for `kept_for(ttl)`, or `MISS` (30 s, `crates/pod-tls/src/ech/cache.rs:28`) for a name with no list. A new process starts with an empty cache. podssh's ECH `auto` (PodUtils/podssh@T-1173) reads the record of each relay host once for each process, bounded by podssh at 1.5 s, so each process pays the read again for a host that publishes no list.
+
+Ask of the source: a store hook on `Cache` (load and save of hits and misses with their time to live), so that a consumer can keep them in its own cache directory.
+
+## Premise
+
+- Read: `crates/pod-tls/src/ech/cache.rs` (`Cache`, `State`, `Entry`, `lookup`, `kept_for`, `MISS`, `Lookup`, `Why`) and `Published` in `crates/pod-tls/src/ech/mod.rs:92`.
+- The cache uses a `Clock` (`Cache::with_clock`) with `Instant`; a stored entry needs a wall-clock expiry. The hook must convert, and must not trust a stored time that is in the future by more than the ceiling.
+- A stored list is data that a local user can change: a consumer that stores it keeps it in a private file (`pod_core::files`), and the hook gives a refused file the same result as no entry. Decide whether a miss that lasts `MISS` (30 s) is worth a store; the entry may store hits and `NoRecord` misses with a longer floor.
+- Not measured: the cost of the read for a host with no list, on a real network.
+
+## Approach
+
+1. A trait `Store` (or two closures) with `load(&self, name) -> Option<(Lookup, Duration)>` and `save(&self, name, &Lookup, Duration)`, given to `Cache::with_store`. With no store the behaviour stays.
+2. `lookup` asks the store after the memory and before `ask`; `keep` saves what it keeps. A failed load or save is not an error of the lookup.
+3. A text form of `Lookup` for a consumer, in a function of the crate, so that each consumer does not write its own (search with `codegraph.py similar` first).
+4. Tests with a fake store and a fake clock: a hit survives a new `Cache`; an entry past its time to live is not used; a miss is stored with its time.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features ech::cache
+```

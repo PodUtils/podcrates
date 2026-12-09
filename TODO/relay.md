@@ -16874,3 +16874,38 @@ In `crates/pod-relay/src/reverse/node.rs`, a `409` sets `left`, the time that th
 ```sh
 cargo test -p pod-relay --all-features reverse
 ```
+
+# T-3990: `pod-relay`: `Settings::h2_shape` gives the shape of the HTTP/2 connections of the forward road (PodUtils/podssh#416, ask 1)
+
+**Source:** PodUtils/podssh#416 (COORD-178 of podssh, ask 1; PodUtils/podssh@T-1173 and GitHub #400; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The forward road of `pod-relay` has no setting for the shape of its HTTP/2 connections. `crates/pod-relay/src/h2_road.rs` calls `pod_ws::h2_road::connect_link` (the `Some(links)` arm) and `pod_ws::h2_road::connect` (the other arm). In `crates/pod-ws/src/h2_road/mod.rs` these two call `connect_link_with` with `Shape::existing()` (`connect_link`, `crates/pod-ws/src/h2_road/mod.rs:207`). So each HTTP/2 connection of the road sends the shape `existing`. `pod_ws::h2_road::connect_with` and `connect_link_with` take a shape, but `pod-relay` does not call them. A consumer that wants the shape `browser` (PodUtils/podssh@T-1173, the operator's GitHub #400) can choose it only on its own road (`--h2-shape`), which gives up failover, the resumable layer and QUIC.
+
+Ask of the source: `Settings::h2_shape: Option<pod_ws::h2_road::Shape>`, which `h2_road::connect` passes to `connect_with` and `connect_link_with`; `existing` when it is unset. podssh sets `browser`. Acceptance: a test that the shape of the setting reaches the server's SETTINGS frame.
+
+## Premise
+
+- Read: `crates/pod-relay/src/h2_road.rs` (`connect`), `crates/pod-relay/src/settings.rs` (`Settings`, which has no `h2_shape`), `crates/pod-ws/src/h2_road/mod.rs:185` (`connect_with`, `connect_link`, `connect_link_with`, to 215), and `crates/pod-ws/tests/h2_road.rs` (the test `a_session_opens_on_the_browser_shape_when_a_caller_asks_for_it` shows how a stand-in server reads the SETTINGS frame).
+- `Shape` is `Copy`, `Debug` and `PartialEq` (`crates/pod-ws/src/h2_road/shape.rs`), so a `Settings` field of it needs no new bound. Check that `Settings` keeps its `Debug` and its `Clone`.
+- Not measured: a run against a relay that refuses the browser shape (T-3991 covers that).
+
+## Approach
+
+1. Add `pub h2_shape: Option<pod_ws::h2_road::Shape>` to `Settings` with its doc line, and to each place that builds a `Settings` (the `Default` and the tests).
+2. In `h2_road::connect`, take `ctx.settings.h2_shape.unwrap_or_else(Shape::existing)`; call `connect_link_with` and `connect_with` with it.
+3. A test in `crates/pod-relay/tests`: a stand-in h2 server reads the SETTINGS frame of the first connection. With `h2_shape: Some(Shape::browser())` the frame equals `Shape::browser().settings_frame()` values; with `None` it equals the values of `Shape::existing()`.
+4. Note the setting in the hand-off line for podssh: set `browser` where the user asks for it.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features h2_shape
+cargo test -p pod-ws --all-features --test h2_road
+```

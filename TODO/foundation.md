@@ -5795,3 +5795,75 @@ sh scripts/plant-each.sh tls-group-file-open tls-groups-half-read
 ## Done
 
 2026-12-08. Commit: see the branch `w-tlstest`. Each command of Prove passes, and the two plants are caught. The guard is the step "The unit tests of pod-tls build with each feature set" of `ci.yml`. The test that proves it is `crypto::ring::tests::ring_hybrid_and_ring_classical_have_one_fixed_group_order` (it runs under the default features through `classical::ring_classical`) and `fragment::tests` under `--no-default-features`.
+
+# T-3993: `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4)
+
+**Source:** PodUtils/podssh#416 (COORD-178 of podssh, ask 4; PodUtils/podssh@T-1199; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M0
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-core/src/files/own.rs:66`, `open_own` (the arm for a symbolic link) refuses a link with a text that ends "(a process substitution, <(...), gives a link)". `read_own` and `read_own_bytes` return this text as a `String`, and each of the two calls `open_own`. `crates/pod-core/src/files/secret.rs:88` (`not_regular`) and `crates/pod-core/src/files/public.rs:34` say the same for a pipe. podssh's `share` file is read again for each session of a node, so a process substitution is no way out there, and the hint is not true for it. podssh cuts the hint from the text in `PodUtils/podssh:crates/podssh-cli/src/share/file.rs` (`plain`), which breaks when the words change.
+
+Ask of the source: an option of `read_own` (or a second function) whose refusal has no such hint, or the hint as a separate field of the error.
+
+## Premise
+
+- Read: `own.rs` lines 20 to 80 (`Others`, `read_own`, `read_own_bytes`, `open_own`), `secret.rs` lines 85 to 101 (`not_regular`, `regular`), and `public.rs` line 34. The refusal is a `String`, so a consumer cannot tell the hint from the cause.
+- A changed signature of `read_own` touches its callers: `pod-devtunnel` (`store.rs`), `pod-identity` (`pins.rs`, `file.rs`, `allow.rs`), `pod-acme` (`store.rs`) and `pod-relay` (`grant/door.rs`). The owner's ruling allows a change of a public API in any version, but a field of the option with a default keeps each caller as it is.
+- Not measured: whether the pipe refusal of `regular` (a FIFO, through `not_regular`) is reachable from `read_own`; read it and cover it too.
+
+## Approach
+
+1. Add a field to `Others` or a new type `Hint { ProcessSubstitution, None }` (choose the smaller change: a second pair `read_own_plain` and `read_own_bytes_plain`, or a parameter struct `ReadOptions`). The default keeps the hint.
+2. `open_own` and `not_regular` take the hint choice and write the text with or without the clause; the text with no hint has the same first part ("is a symbolic link, which is not followed here: name a regular file").
+3. A test in `crates/pod-core/tests/files.rs`: a link refused with the hint by default and with no "process substitution" in the text under the option; the same for a FIFO.
+4. Tell podssh in the hand-off line to drop `plain` in `PodUtils/podssh:crates/podssh-cli/src/share/file.rs`.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features --test files
+cargo test -p pod-core --all-features files
+```
+
+# T-3994: `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5)
+
+**Source:** PodUtils/podssh#416 (COORD-178 of podssh, ask 5; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M0
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`cargo todo remap docs/cli.md` of podssh (pod-todo at `v0.88.0`) reported many citations of that file as "names a line that this change removed or changed" where the cited lines had not changed, after a change of several hunks. Example: the citation `PodUtils/podssh:docs/cli.md:7917` of `PodUtils/podssh:TODO/cli.md:192` should move to `7932`.
+
+The cause is in `crates/pod-todo/src/diff.rs`, `line_map`. It sets aside the common head and tail, then compares the middle with a table of the longest common subsequence. When `a.len() * b.len() > MAX_CELLS` (16 Mi cells; `crates/pod-todo/src/diff.rs:10`), it returns after `slide_up` with no alignment: each line of the middle is `None`, so changed. For podssh docs/cli.md at `b36131b4~1` (9217 lines) and `b36131b4` (9232 lines), the first changed line is 584 and the last is 8386 (`diff` hunks 584 to 8386 of 7 hunks). The head is 583 lines and the tail about 830 lines, so the middle is about 7800 by 7800 lines, 61 Mi cells, past the cap. The cited 7917 is in the middle, so it is reported as changed, though the same text (`- **A one-time code after the key (T-115).** ...`) stands at 7932 after the change. A file with the first and the last hunk far apart has this result whatever the size of the hunks between them. I checked the pair with `diff`; I did not run `remap` on it.
+
+## Premise
+
+- Read: `crates/pod-todo/src/diff.rs` (the whole file), and its callers `crates/pod-todo/src/remap.rs:122` and `crates/pod-todo/src/remap.rs:170`.
+- Measured: the two blobs from `PodUtils/podssh` (a blobless clone and `git show b36131b4~1:docs/cli.md` and `git show b36131b4:docs/cli.md`): 9217 and 9232 lines, seven `diff` hunks, the first at 584 and the last at 8386 of the old file, and the old 7917 has the text of the new 7932.
+- The claim of the source that "a mapping by `difflib` moved each one" agrees: a diff that anchors on unchanged lines does not need a table of the middle.
+- The anchoring defect is the cap, not the table: the middle is not split at the unchanged runs between hunks. Not measured: the time of the table at 16 Mi cells, or a fix by a patience or Myers diff (both are possible, with no dependency).
+
+## Approach
+
+1. Split the middle in pieces before the table: anchor on the lines that occur once in the old middle and once in the new middle (the patience method), take their longest increasing subsequence as the anchors, and align each piece between two anchors with the table (or a recursion). The cap applies to each piece. With seven hunks over 9000 lines, each piece is small.
+2. Where a piece is still above the cap, keep the present result for the piece alone (changed), not for the whole file; `slide_up` stays.
+3. Tests in `crates/pod-todo/src/diff.rs`: (a) a synthetic pair of 9000 lines with changes at the positions 584, 3573 and 8386 (more than the cap in the middle): each unchanged line between the hunks maps to its shifted number (build the lines in the test, so no fixture of podssh is needed; unique lines `line N`, with a few repeated blank lines and `---` lines); (b) a case with repeated lines between two anchors; (c) the existing tests stay. If the owner wants the real pair, keep it as a fixture of at most a few hundred KB under crates/pod-todo/tests/fixtures/ with the licence of its source (podssh, 0BSD).
+4. Run `cargo todo remap` on a scratch copy of the record with a big document, and check `cargo todo check` stays green.
+
+## Prove
+
+```sh
+cargo test -p pod-todo --all-features diff
+cargo test -p pod-todo --all-features
+cargo todo check
+```
