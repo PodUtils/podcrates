@@ -361,6 +361,8 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
         }
         // Nor a qemu: the chroot rung has no user namespace for it.
         crate::ns_binfmt::refuse_fallback(plan, cause)?;
+        // Nor a range of the plan: the chroot rung has no user namespace.
+        crate::ns_range::refuse_fallback(plan, cause)?;
         // A volume or a tmpfs has no place on the chroot rung either.
         if let Some(mount) = crate::ns_volume::first_mount(plan) {
             return Err(Error::runtime(Class::Unsupported, format!("{mount} needs the namespace rung, and {cause}")));

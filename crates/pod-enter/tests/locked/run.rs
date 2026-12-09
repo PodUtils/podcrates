@@ -89,6 +89,7 @@ pub fn bare(ops: &[String], pid: bool, read_only_root: bool) -> Plan {
         hostname: None,
         volumes: Vec::new(),
         userns_ids: None,
+        userns_range: None,
         pid_namespace: pid,
         proc: Default::default(),
         tmpfs: Vec::new(),

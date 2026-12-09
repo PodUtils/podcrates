@@ -116,6 +116,17 @@ pub struct Plan {
     /// (`ns_lock`). `u32::MAX` is refused
     /// before the fork: the kernel maps no such id.
     pub userns_ids: Option<(u32, u32)>,
+    /// A mapped range for a caller that is uid 0 (`ns_range`): the namespace
+    /// rung makes a user namespace although the caller holds
+    /// `CAP_SYS_ADMIN`, and the parent writes `0 START COUNT` into its
+    /// `uid_map` and `gid_map`. The payload is uid 0 inside and holds no id
+    /// of the caller; a file of the caller shows as owned by 65534. The
+    /// range must lie in the map of the caller, and [`Plan::userns_ids`]
+    /// must lie in `0..COUNT`. A nested user namespace of the identity of
+    /// the range locks the mounts (`ns_lock`). `None` keeps the ids of the
+    /// caller. A caller that is not uid 0, a join and the entry with no
+    /// chroot ignore it, and the rung does not fall back to chroot with it.
+    pub userns_range: Option<pod_hostprobe::subid::Range>,
     /// A PID namespace of the payload on the namespace rung (`ns_pid`): a
     /// fresh `proc` of it on `/proc`, the payload as pid 2 under an init
     /// of the entry, and a join of the run lands in it. Each other entry

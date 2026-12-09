@@ -143,6 +143,7 @@ fn a_name_with_a_slash_is_a_path_and_never_searched_on_path() {
         hostname: None,
         volumes: Vec::new(),
         userns_ids: None,
+        userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
         tmpfs: Vec::new(),

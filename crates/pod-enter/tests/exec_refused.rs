@@ -37,6 +37,7 @@ fn plan(argv: &[&str], env: Vec<String>, path_dirs: &[&str]) -> Plan {
         hostname: None,
         volumes: Vec::new(),
         userns_ids: None,
+        userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
         tmpfs: Vec::new(),

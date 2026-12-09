@@ -20,7 +20,7 @@
 //! `userns/dev_caller.rs`). The payload holds the capability sets of its plan (PodUtils/podvm#751,
 //! `userns/caps.rs`), and the ids of the plan with no nested namespace where the namespace of the
 //! caller maps them (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps the
-//! subordinate range of the caller (`userns/subid.rs`). The plan option `proc` trades the PID
+//! subordinate range of the caller (`userns/subid.rs`); for a caller that is uid 0, `Plan::userns_range` gives it a mapped range (PodUtils/podcrates#318, `userns/root_range.rs`). The plan option `proc` trades the PID
 //! namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
@@ -75,6 +75,8 @@ mod proc_outcome;
 mod pts;
 #[path = "userns/range.rs"]
 mod range;
+#[path = "userns/root_range.rs"]
+mod root_range;
 #[path = "userns/subid.rs"]
 mod subid;
 #[path = "userns/tmpfs.rs"]
@@ -146,6 +148,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         hostname: hostname.map(str::to_string),
         volumes: Vec::new(),
         userns_ids: None,
+        userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
         tmpfs: Vec::new(),

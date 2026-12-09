@@ -31,6 +31,7 @@ pub(crate) fn plan_with(limits: Vec<Limit>, no_new_privs: bool, die_with_parent:
         hostname: None,
         volumes: Vec::new(),
         userns_ids: None,
+        userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
         tmpfs: Vec::new(),

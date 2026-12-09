@@ -19,6 +19,7 @@ fn plan(pass: Vec<(i64, i64)>) -> Plan {
         hostname: None,
         volumes: Vec::new(),
         userns_ids: None,
+        userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
         tmpfs: Vec::new(),

@@ -81,6 +81,7 @@ mod ns_pid;
 mod ns_proc_bind;
 mod ns_proc_mode;
 mod ns_pts;
+mod ns_range;
 mod ns_root;
 mod ns_subid;
 mod ns_tmpfs;

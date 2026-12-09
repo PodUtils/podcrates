@@ -225,8 +225,18 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
         Ok(p) => p,
         Err(e) => return Own { result: Err(e), first: None },
     };
-    if mount.binfmt.is_some() && !crate::ns_overlay::caller_in_user_namespace() {
-        let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    // A caller that is uid 0 gets the range of its plan: a user namespace
+    // although it holds `CAP_SYS_ADMIN` (`ns_range`).
+    match crate::ns_range::rung_maps(plan, ids, euid) {
+        Ok(Some(maps)) => {
+            mount.user = Some(maps);
+            mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
+        }
+        Ok(None) => {}
+        Err(e) => return Own { result: Err(e), first: None },
+    }
+    if mount.binfmt.is_some() && mount.user.is_none() && !crate::ns_overlay::caller_in_user_namespace() {
         mount.user = Some(rung_maps(plan, ids, euid));
         mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
     }

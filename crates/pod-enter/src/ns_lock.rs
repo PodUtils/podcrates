@@ -180,7 +180,8 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
         && let Some(user) = &m.user
     {
         let ids = userns_ids(plan)?;
-        if user.tools().is_some() {
+        let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+        if user.tools().is_some() || crate::ns_range::applies(plan, euid) {
             return Ok(Some(of_range(user, ids)));
         }
         let (child, fork) = match user.needs_privilege() {

@@ -23,6 +23,7 @@ pub(crate) fn plan(volumes: Vec<VolumeBind>) -> Plan {
         hostname: None,
         volumes,
         userns_ids: None,
+        userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
         tmpfs: Vec::new(),

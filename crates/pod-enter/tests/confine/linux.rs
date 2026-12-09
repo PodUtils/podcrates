@@ -129,6 +129,7 @@ fn plan(argv: Vec<String>, confine: Option<Spec>) -> Plan {
         hostname: None,
         volumes: Vec::new(),
         userns_ids: None,
+        userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
         tmpfs: Vec::new(),

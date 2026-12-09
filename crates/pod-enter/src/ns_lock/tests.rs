@@ -129,6 +129,37 @@ fn the_subid_range_of_the_rung_takes_the_lock_or_the_ids() {
     assert!(ids.nests(), "the change to the ids runs in the lock namespace of the range");
 }
 
+/// The range of a caller that is uid 0 (`ns_range`): the lock maps the
+/// identity of the range again, which a fork writes, and the parent writes
+/// the range itself with no tool.
+#[test]
+fn the_root_range_takes_the_lock_of_its_identity() {
+    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    if euid != 0 {
+        return;
+    }
+    let mut plan = crate::ns_user::tests::plan(None);
+    plan.userns_range = Some(pod_hostprobe::subid::Range { start: 1_000_000, count: 5000 });
+    let maps = crate::ns_range::rung_maps(&plan, (0, 0), 0).unwrap().unwrap();
+    let ranged = crate::ns_user::tests::own_mount(maps);
+    let own = NsEntry::Own(&ranged);
+    let lock = nested_for(&plan, Some(&own), false).unwrap().expect("the lock of uid 0");
+    assert!(lock.fork && lock.mount && lock.drop.is_none());
+    let child = lock.child.as_ref().expect("the maps of the fork");
+    assert_eq!((child.uid_line(), child.gid_line()), (&b"0 0 5000\n"[..], &b"0 0 5000\n"[..]));
+    let served = Served::of(Some(&own), Some(&lock)).expect("the parent writes the range");
+    assert!(served.rung && served.tools.is_none());
+    assert_eq!(served.lines.0, b"0 1000000 5000\n");
+    plan.userns_ids = Some((1001, 1002));
+    let maps = crate::ns_range::rung_maps(&plan, (1001, 1002), 0).unwrap().unwrap();
+    let ranged = crate::ns_user::tests::own_mount(maps);
+    let own = NsEntry::Own(&ranged);
+    let lock = nested_for(&plan, Some(&own), false).unwrap().unwrap();
+    assert_eq!(lock.drop, Some((1001, 1002)));
+    let child = lock.child.as_ref().unwrap();
+    assert_eq!((child.uid_line(), child.gid_line()), (&b"1 1 4999\n"[..], &b"1 1 4999\n"[..]));
+}
+
 /// The id 0 leaves the lines of a map; a line that does not hold it stays.
 #[test]
 fn a_map_loses_the_id_0_only() {
