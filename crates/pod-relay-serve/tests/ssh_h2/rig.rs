@@ -74,7 +74,13 @@ impl Tls {
                 });
             }
         });
-        let dir = std::env::temp_dir().join(format!("pod-relay-serve-h2-{}-{tag}", std::process::id()));
+        // A directory of each call, not of each tag: two tests of one tag
+        // would write their roots over each other's, and a pid alone is not
+        // unique across PID namespaces.
+        static CALLS: AtomicUsize = AtomicUsize::new(0);
+        let call = CALLS.fetch_add(1, Ordering::SeqCst);
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        let dir = std::env::temp_dir().join(format!("pod-relay-serve-h2-{}-{tag}-{call}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let root = dir.join("root.pem");
         std::fs::write(&root, &cert).unwrap();

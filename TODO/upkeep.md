@@ -10970,3 +10970,41 @@ cargo test -p pod-testkit --all-features
 ```
 
 Both checks and clippy of the Windows target pass on the test machine (C compiler for `ring`: `zig cc`). The run on the host OS waits for the next nightly on Windows and macOS.
+
+# T-4280: `upstream.yml` job 148550225130 is red: two pinned files of `pod-relay-serve` moved in podssh after `3d268a64`
+
+**Source:** the scheduled run of `upstream.yml`, job 148550225130, step "Each source against its default branch": `check-sources: pod-relay-serve: PodUtils/podssh at 3d268a6: 91 files, 1 changes`. The form is that of T-3400.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podssh's `serve/` changes for fixes only, and podcrates ports each fix.
+Two files that `crates/pod-relay-serve/SOURCES` pins moved after
+`3d268a64`: `serve/reverse/pairs.rs` (`9f2d6ef5`) and
+`tests/relay_serve_h2.rs` (`a03427a9`, on the branch of T-3369 only).
+
+## Approach
+
+Read each commit. Port a fix; record a take. Move the pin to the head
+that was read.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py --clone PodUtils/podssh=PATH pod-relay-serve
+```
+
+The command prints 0 changes.
+
+## Done
+
+2026-12-09, branch `w-relay4`. `9f2d6ef5` turns the NameError of
+`Kept::digests` into a String: a take with no port, as `pod-relay-core`
+checks the name (call C2065). `a03427a9` (podssh T-1205) gives each call
+of the rig of `relay_serve_h2.rs` a directory of its own: ported to
+`tests/ssh_h2/rig.rs`. The two pins moved to podssh `35dd5a6d`. The check
+against a clone at `a9ba6a73` prints 0 changes for each block.
