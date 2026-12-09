@@ -93,7 +93,10 @@ pub async fn daemon(derp: Admission, connections: usize) -> Running {
     served.set_for(&NAMES, pair.clone());
     served.set(pair);
     let provider = Arc::new(pod_tls::crypto::ring_classical());
-    let acceptor = pod_tls::server::acceptor_for(provider, served, &[HTTP1]).unwrap();
+    // HTTP/2 first, as `podrelay serve` offers it: the clients of DERP and
+    // iroh choose by ALPN.
+    let alpn = [pod_relay_core::http2::ALPN, HTTP1];
+    let acceptor = pod_tls::server::acceptor_for(provider, served, &alpn).unwrap();
     let derp = DerpServer::new(pod_derp::Secret::random(&mut OsEntropy).unwrap(), derp, events(), Box::new(OsEntropy));
     // The forward road dials the test's targets on the loopback.
     let mut ssh = pod_relay_serve::ssh::Ssh::new(vec![secret()], events()).unwrap();

@@ -38,6 +38,8 @@
 //!   `pod-session`, whose far end is the relay role;
 //! - [`keyed`]: a mint or a pair that the relay asks this client's key to
 //!   sign;
+//! - `cover` (feature `cover`): the credential of a covered relay,
+//!   `POST /v1/delegate` on an authenticated connection and its check;
 //! - `pair` (feature `pair`): the pairs of the reverse road, made, asked
 //!   about and stopped on the relay's control host;
 //! - `reverse` (feature `pair`): the node and the operator of the reverse
@@ -71,6 +73,8 @@ pub mod cleartext;
 #[cfg(feature = "code")]
 pub mod code;
 pub mod context;
+#[cfg(feature = "cover")]
+pub mod cover;
 pub mod failover;
 pub mod failure;
 pub mod failures;

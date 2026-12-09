@@ -107,6 +107,9 @@ pub struct Flags {
     /// Serve TLS alone on the HTTPS port: no cleartext road beside it.
     #[arg(long)]
     pub no_cleartext: bool,
+    /// Offer HTTP/1.1 alone on the HTTPS port: no HTTP/2 by ALPN.
+    #[arg(long)]
+    pub no_http2: bool,
     /// The owner's sshd, ADDR:PORT, for a connection of the HTTPS port whose
     /// first bytes are SSH-: a shell on the port of the relays.
     #[arg(long, value_name = "ADDR:PORT")]
@@ -300,6 +303,7 @@ impl Flags {
             (self.iroh_open, "--iroh-open"),
             (self.derp_open, "--derp-open"),
             (self.no_cleartext, "--no-cleartext"),
+            (self.no_http2, "--no-http2"),
             (self.allow_private, "--allow-private"),
         ];
         for (on, name) in switches {

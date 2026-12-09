@@ -120,3 +120,31 @@ async fn the_live_upgrade_refuses_each_wrong_credential() {
     let (status, head) = upgrade_on(tls, &token(), Some(&once), &path).await;
     assert_eq!(status, 404, "a spent credential: {head}");
 }
+
+/// The client's side of the credential (`pod_relay::cover`, podssh's
+/// `request_and_verify`): a token gets a credential on the authenticated
+/// connection, which the client checks, and the upgrade on that same
+/// connection opens the tunnel with it. A wrong token is the site's 404,
+/// with no word of the token.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_client_s_credential_opens_the_upgrade_on_its_own_connection() {
+    let rig = start("client", Tree::new("client")).await;
+    let path = format!("/connect/127.0.0.1/{}", target().await);
+    let mut tls = rig.visit().await;
+    let token = token();
+    let (credential, issuer) = pod_relay::cover::request_and_verify(&mut tls, &token, [9; 32], ROLE, now())
+        .await
+        .expect("the credential over the same chain");
+    assert_eq!(issuer, rig.cover.issuer().pinned(), "the issuer key of the answer is the pinned one");
+    assert_eq!((credential.name.as_str(), credential.subject_key), (ROLE, [9; 32]));
+    let (status, head) = upgrade_on(tls, &token, Some(&wire::encode_wire(&credential)), &path).await;
+    assert_eq!(status, 101, "{head}");
+    let mut tls = rig.visit().await;
+    let refused = pod_relay::cover::request_and_verify(&mut tls, "wrong-token-of-the-test", [9; 32], ROLE, now()).await;
+    match refused {
+        Err(pod_cover::delegate::DelegatedError::Refused { status: 404, body }) => {
+            assert!(body.contains("<h1>Not here</h1>") && !body.contains("wrong-token"), "{body}");
+        }
+        other => panic!("{other:?}"),
+    }
+}

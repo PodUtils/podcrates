@@ -48,6 +48,11 @@ pod-e2e = { workspace = true }
 # The far end of the resumable layer at `/v1/layer/`: the handshake, the
 # sessions kept across links, and their budget.
 pod-session = { workspace = true }
+# HTTP/2 at the TLS listener, with the extended CONNECT of RFC 8441: the
+# fork pod-h2 of vendor/h2 and its types, as pod-ws's road takes them.
+h2 = { workspace = true }
+http = { workspace = true }
+bytes = { workspace = true }
 # The cover site of the relay's names and its delegated credential.
 pod-cover = { workspace = true }
 ed25519-dalek = { workspace = true }
@@ -86,7 +91,7 @@ serde_json = { workspace = true }
 pod-ws = { workspace = true, features = ["plain-ws"] }
 # The node, the operator and the pairing by a code of the tests of the
 # reverse road and the mailbox: the client's own, on plain ws://.
-pod-relay = { workspace = true, features = ["pair", "plain-ws", "code"] }
+pod-relay = { workspace = true, features = ["pair", "plain-ws", "code", "cover"] }
 pod-wormhole = { workspace = true }
 zeroize = { workspace = true }
 sha2 = { workspace = true }

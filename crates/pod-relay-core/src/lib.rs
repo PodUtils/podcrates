@@ -15,6 +15,8 @@
 //!   request and the live state of the host.
 //! * [`ssh`]: the pure state and decisions of the ssh contract's relay
 //!   role: the routes, the target and its policy, the brake, the slots.
+//! * [`http2`]: HTTP/2 at a middleware's TLS listener: the settings, what
+//!   each stream asks for, and the head of HTTP/1.1 that carries it.
 //! * [`stop`]: the words of a planned stop of a middleware on each road,
 //!   and its wait.
 //!
@@ -32,6 +34,7 @@
 
 pub mod contract;
 pub mod docs;
+pub mod http2;
 pub mod middleware;
 pub mod ssh;
 pub mod stop;

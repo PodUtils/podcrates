@@ -58,7 +58,9 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         let key = args::secret_path(&flags.key, TLS_KEY).ok_or_else(|| config("--cert needs --key"))?;
         let read = |p: &std::path::Path| std::fs::read(p).map_err(|e| config(format!("{}: {e}", p.display())));
         let key_pem = pod_core::files::read_secret(&key, 1 << 20).map_err(config)?;
-        let pair = pod_tls::server::certified(&read(cert)?, &key_pem).map_err(|e| config(e.to_string()))?;
+        let (pair, leaf) = pod_acme::certs::load(&read(cert)?, &key_pem).map_err(config)?;
+        let given = format!("--cert {}", cert.display());
+        cover::hygiene(&given, Some(&leaf), &flags.names, flags.cover.is_some())?;
         served.set(pair);
     } else if flags.acme {
         let http =
@@ -76,12 +78,16 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
             served.set(pair);
             leaf
         });
+        cover::hygiene("--acme", leaf.as_ref(), &flags.names, flags.cover.is_some())?;
         acme = Some(tokio::spawn(pod_acme::keep(client, served.clone(), leaf)));
     } else {
         return Err(Failure::new(Stage::Host, Class::Usage, "give --cert and --key, or --acme".to_string()));
     }
-    let acceptor = pod_tls::server::acceptor_for(provider.clone(), served.clone(), &[HTTP1, ACME_TLS_1])
-        .map_err(|e| config(e.to_string()))?;
+    // HTTP/2 first, where it is on: a client that offers it takes it.
+    let alpn: &[&[u8]] =
+        if flags.no_http2 { &[HTTP1, ACME_TLS_1] } else { &[pod_relay_core::http2::ALPN, HTTP1, ACME_TLS_1] };
+    let acceptor =
+        pod_tls::server::acceptor_for(provider.clone(), served.clone(), alpn).map_err(|e| config(e.to_string()))?;
     // The cover of the ssh road, and the owner's socket of its documents.
     let ssh_on = args::secret_path(&flags.forward_secret, FORWARD_SECRET).is_some();
     let iroh_on = flags.iroh_open || args::secret_path(&flags.iroh_secret, IROH_SECRET).is_some();
