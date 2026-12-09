@@ -10546,7 +10546,7 @@ python3 -I scripts/check-markers.py --self-test
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10558,17 +10558,21 @@ A merge of two branches that both change one row of `docs/decisions.md` can keep
 
 ## Approach
 
-1. Add a check to `cargo todo check`: each call id (`| CNNNN |`) of `docs/decisions.md` has one row.
-2. Add a test with a fixture that has two rows of one id.
+1. Add `scripts/check-callids.py`: each call id (`| DATE | CNNNN |`) of `docs/decisions.md` has one row. The ids are not in order in the table, so the check does not test the order.
+2. Give it a `--self-test` with a fixture that has two rows of one id. Run both in `check.sh` and `ci.yml`.
 
 ## Prove
 
 ```sh
-cargo test -p pod-todo
-cargo todo check
+python3 -I scripts/check-callids.py
+python3 -I scripts/check-callids.py --self-test
 ```
 
-The test finds the second row; `cargo todo check` passes on `main`.
+The check passes on `main`; the self-test finds the second row.
+
+## Done
+
+2026-12-09. Commit: see `git log --grep T-3800`. `scripts/check-callids.py` finds a call id of `docs/decisions.md` on two rows. `check.sh` and `ci.yml` run it with its self-test. A scratch copy with a second row of C1910 makes it exit 1.
 
 # T-3801: The hand-off draft lines miss the entries of the merged wip branches
 

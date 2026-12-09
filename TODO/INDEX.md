@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 242 open, 44 partial, 9 blocked, 1259 done.**
+**1554 entries: 241 open, 44 partial, 9 blocked, 1260 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
 | P2 | 118 | 13 | 6 | 672 | 809 |
-| P3 | 112 | 13 | 3 | 246 | 374 |
-| **All** | 242 | 44 | 9 | 1259 | 1554 |
+| P3 | 111 | 13 | 3 | 247 | 374 |
+| **All** | 241 | 44 | 9 | 1260 | 1554 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1569,7 +1569,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3695](roads.md) | P2 | M | M4 | feature | open | `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1) |
 | [T-3696](roads.md) | P2 | L | M4 | feature | open | `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2) |
 | [T-3712](roads.md) | P3 | S | M4 | defect | open | Under a cover the open mint answers a GET and an empty POST in its own words, with no `Server` header |
-| [T-3800](upkeep.md) | P3 | S | M5 | chore | open | No check finds two rows of one call id in docs/decisions.md |
+| [T-3800](upkeep.md) | P3 | S | M5 | chore | done | No check finds two rows of one call id in docs/decisions.md |
 | [T-3801](upkeep.md) | P3 | S | M5 | chore | open | The hand-off draft lines miss the entries of the merged wip branches |
 | [T-3802](upkeep.md) | P2 | S | M5 | defect | open | Two runs of `scripts/agent/check.sh` on one shared target break the build of each other |
 | [T-3830](upkeep.md) | P2 | S | M5 | defect | open | `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests |
