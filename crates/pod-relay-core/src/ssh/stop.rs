@@ -17,6 +17,10 @@ pub const GRACE_MS: u64 = 1_000;
 /// The whole wait of a planned stop for its sockets to end.
 pub const WAIT_MS: u64 = 3_000;
 
+// The grace is a part of the wait, and the reason fits a Close.
+const _: () = assert!(GRACE_MS < WAIT_MS);
+const _: () = assert!(REASON.len() <= crate::contract::ssh::reverse::CLOSE_REASON_MAX_BYTES);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -24,7 +28,5 @@ mod tests {
     #[test]
     fn a_planned_stop_closes_with_the_service_restart_of_rfc_6455() {
         assert_eq!((CODE, REASON), (1012, "relay restarting"));
-        assert!(GRACE_MS < WAIT_MS, "the grace is a part of the wait");
-        assert!(REASON.len() <= crate::contract::ssh::reverse::CLOSE_REASON_MAX_BYTES);
     }
 }

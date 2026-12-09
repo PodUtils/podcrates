@@ -109,7 +109,15 @@ pub struct Daemon {
 impl Daemon {
     /// A daemon of `roads` under `budget`, whose TLS is `acceptor`, which
     /// says its lines to `events`.
+    /// The ssh road names the caps of `budget` in `/relays.json`.
     pub fn new(roads: Roads, budget: Arc<Budget>, acceptor: TlsAcceptor, events: Arc<dyn Events>) -> Arc<Daemon> {
+        if let Some(ssh) = &roads.ssh {
+            let limits = budget.limits();
+            ssh.set_caps(pod_relay_core::ssh::slots::Caps {
+                per_address: limits.per_address,
+                total: limits.connections,
+            });
+        }
         Arc::new(Daemon { roads, budget, acceptor, events })
     }
 

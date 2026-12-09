@@ -135,6 +135,9 @@ async fn each_name_serves_each_road_and_the_documents_of_its_relay() {
     let relays = running.get(NAMES[0], "/relays.json").await;
     let doc: serde_json::Value = serde_json::from_str(relays.split_once("\r\n\r\n").unwrap().1).unwrap();
     assert_eq!((doc["pool"][0]["host"].as_str(), doc["meet"]["derp"].as_str()), (Some(NAMES[0]), Some(NAMES[0])));
+    // The caps of the daemon's budget: 64 in all, none of an address.
+    let limits = &doc["limits"];
+    assert_eq!((&limits["max_connections"], &limits["max_connections_per_address"]), (&64.into(), &0.into()));
     // The documents of the relay of each name: a label `iroh` names the
     // iroh relay, a name of no relay the first one on, the ssh relay.
     let iroh = running.get(NAMES[1], "/llms-full.txt").await;

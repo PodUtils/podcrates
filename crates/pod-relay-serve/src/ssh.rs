@@ -50,7 +50,7 @@ pub mod reverse;
 pub mod stop;
 
 use std::net::IpAddr;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use pod_core::{Event, Events};
@@ -60,6 +60,7 @@ use pod_relay_core::ssh::brake::{Brake, Clock};
 use pod_relay_core::ssh::once::Once;
 use pod_relay_core::ssh::policy::Policy;
 use pod_relay_core::ssh::said::Of;
+use pod_relay_core::ssh::slots::Caps;
 use pod_relay_core::ssh::usage::Usage;
 use pod_relay_core::token::{self, Scope, Secret};
 
@@ -149,12 +150,10 @@ pub struct Ssh {
     pub http: Arc<http_road::Sessions>,
     /// The meeting points of the host that `/relays.json` names.
     pub meet: Meet,
-    /// The cap of the open connections of the host, 0 for none, that
-    /// `/relays.json` names.
-    pub connections: u64,
-    /// The cap of the open connections of one address (a /64 of IPv6), 0
-    /// for none, that `/relays.json` names.
-    pub per_address: u64,
+    /// The caps of the open connections of the daemon's budget, in all and
+    /// of one address, that `/relays.json` names: set once by
+    /// [`crate::Daemon::new`]; none with no daemon.
+    caps: OnceLock<Caps>,
     /// The planned stop of the road's WebSockets.
     pub stop: stop::Stop,
     events: Arc<dyn Events>,
@@ -202,8 +201,7 @@ impl Ssh {
             pairs: Arc::new(reverse::Pairs::in_memory()),
             http: Arc::default(),
             meet: Meet::default(),
-            connections: 0,
-            per_address: 0,
+            caps: OnceLock::new(),
             stop: stop::Stop::default(),
             events,
         })
@@ -213,6 +211,17 @@ impl Ssh {
     /// so, so that a node goes to a host that serves it.
     pub fn reverse_on(&self) -> bool {
         self.mint != Mint::Nobody
+    }
+
+    /// The caps of the daemon's budget, which `/relays.json` names; the
+    /// first call alone sets them.
+    pub fn set_caps(&self, caps: Caps) {
+        let _ = self.caps.set(caps);
+    }
+
+    /// The caps that `/relays.json` names: 0 for no cap.
+    pub fn caps(&self) -> Caps {
+        self.caps.get().copied().unwrap_or_default()
     }
 
     /// A planned stop: each WebSocket of the road gets `1012 relay

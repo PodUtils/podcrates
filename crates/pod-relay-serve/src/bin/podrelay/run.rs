@@ -198,10 +198,9 @@ fn roads(
             (flags.resume_deadline.as_deref(), flags.resume_budget.as_deref(), flags.resume_host.as_deref());
         let (resumes, resumed) = resumes::of(deadline, budget, host).map_err(usage)?;
         ssh.resumes = resumes.told(events.clone());
-        // What `/relays.json` names: the meeting points and the cap.
+        // What `/relays.json` names: the meeting points; the daemon gives
+        // the caps of its budget.
         ssh.meet = Meet { iroh: roads.iroh.is_some(), derp: roads.derp.clone() };
-        ssh.connections = flags.max_connections as u64;
-        ssh.per_address = flags.max_connections_per_address as u64;
         let through = ssh.egress.shown().map(|words| format!(", {words}")).unwrap_or_default();
         // The words of the egress and of the sessions, where a variable or a
         // flag gave them.
