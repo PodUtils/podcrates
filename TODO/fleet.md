@@ -383,7 +383,7 @@ podrunner (a project that runs CI jobs, GitHub #47) holds each unit's egress on 
 ## Premise
 
 - Read, at `5cedb23`: `crates/pod-broker/src/serve.rs:180` is `lease`. It takes the job from `Proxy-Authorization` (`Bearer`, or Basic with the token as the password) and refuses with 407 when the header is missing. The issue cites lines 155 to 175. The function runs from line 158 to line 182. The call is at `crates/pod-broker/src/serve.rs:119`.
-- Read: `crates/pod-broker/src/broker.rs:190` (`serve_tcp`) and `crates/pod-broker/src/broker.rs:206` (`serve_unix`) each serve every job. No call binds one listener to one job. `Broker::drop_job` (`crates/pod-broker/src/broker.rs:167`) ends the connections of a job.
+- Read: `crates/pod-broker/src/broker.rs:200` (`serve_tcp`) and `crates/pod-broker/src/broker.rs:216` (`serve_unix`) each serve every job. No call binds one listener to one job. `Broker::drop_job` (`crates/pod-broker/src/broker.rs:177`) ends the connections of a job.
 - Read: `crates/pod-broker/README.md` writes the unix upstream as `http+unix:PATH` at line 47. `PodUtils/podnet:crates/podnet-netns/src/upstream/tests.rs` parses `http://unix:/PATH` and `socks5://unix:///PATH`. The README form does not parse in `podnet pod -x`: podnet's `Proxy::parse` in `PodUtils/podnet:crates/podnet-netns/src/upstream.rs` has no `http+unix:` prefix. The documentation defect is fixed in the commit that adds this entry (see the Done line of the COORD issue).
 - Read: section 0 item 4 of the issue says that SPEC section 9.5 of the design review writes `socks5://unix:PATH`. `pod-broker` speaks HTTP CONNECT and absolute-form HTTP only, not SOCKS5. podnet parses a SOCKS5 unix proxy, so the text parses but the broker does not answer SOCKS5. This is a note for the spec, not for podcrates. The working form is `http://unix:/PATH`.
 - Not measured: the listener. Not read: the design review (the owner holds the zip).
@@ -454,7 +454,7 @@ A proxy-only host can have an upstream CONNECT proxy that takes names only. Two 
 
 ## Premise
 
-- Read: `crates/pod-broker/src/broker.rs:313` (`upstream` takes one `Option<pod_proxy::Proxy>` and dials the checked address) and `crates/pod-broker/src/serve.rs:312` (`connect` dials `Target::Addr`). The issue cites `serve.rs:273-287` and `broker.rs:183-191`. The code agrees to within a few lines.
+- Read: `crates/pod-broker/src/broker.rs:323` (`upstream` takes one `Option<pod_proxy::Proxy>` and dials the checked address) and `crates/pod-broker/src/serve.rs:312` (`connect` dials `Target::Addr`). The issue cites `serve.rs:273-287` and `broker.rs:183-191`. The code agrees to within a few lines.
 - Read: call C28 says that through an upstream proxy the broker sends the checked address and never the name. This entry changes C28 for an upstream that takes names only. The default stays the checked address. Write the change as a new call when the work starts.
 - Not read: `APPENDIX-DEFERRED.md` of the design review (the owner holds the zip). Not run: the two sandbox hosts.
 
@@ -990,15 +990,15 @@ path of `/tmp`, with mode 0600 set after the bind.
 
 - Read (this tree): `crates/pod-broker/src/target.rs:92-94`:
   `parse_absolute` refuses a target in origin form ("a proxy takes a
-  request-target in absolute form"). `crates/pod-broker/README.md:291`
+  request-target in absolute form"). `crates/pod-broker/README.md:330`
   lists that 400. They agree with the review.
 - The code moved since `63348de`, the commit of the review (T-161 and
   others). Today `serve_one` is at `crates/pod-broker/src/serve.rs:104`,
   `next` at `:223`, `check` at `:255` and `connect` at `:312`; `exchange`
   is at `crates/pod-broker/src/forward.rs:71`; `Broker::serve_unix_job` is
-  at `crates/pod-broker/src/broker.rs:227` and `serve_tcp_job` at `:251`;
+  at `crates/pod-broker/src/broker.rs:237` and `serve_tcp_job` at `:261`;
   the advice of `bind_unix` (a directory of mode 0700) is at
-  `crates/pod-broker/src/control.rs:137-140`. The steps agree with the
+  `crates/pod-broker/src/control.rs:191-194`. The steps agree with the
   review.
 - Read: `crates/pod-broker/Cargo.toml` has no `pod-tls`. But `pod-proxy`
   depends on `pod-tls` (`crates/pod-proxy/Cargo.toml:27`) with its default
@@ -1134,16 +1134,16 @@ or in spaces get one hash; each change of meaning gets another.
 ## Premise
 
 - Read (this tree; the code moved since `63348de`, the commit of the
-  review): `crates/pod-broker/src/broker.rs:122-163`. `load` writes
+  review): `crates/pod-broker/src/broker.rs:132-173`. `load` writes
   `broker.job.load` with `job`, `mode`, `rules`, `ttl_s` (and `flagged`,
   T-161), and no identity of the policy.
 - Read: `crates/pod-broker/src/jobs.rs:68-75` (`Load` holds a `Policy`)
   and `:88-103` (`JobInfo`: `job`, `mode`, `rules`, `flagged`,
   `expires_in`, `open`).
-- Read: `crates/pod-broker/src/control.rs:98-112`: `info`, the JSON of a
-  job. The `load` answer is `info` with more keys (`:99-108`), and `list`
-  maps `info` (`:117-120`). One new field of `JobInfo` thus reaches both
-  answers. The control socket checks the user of its peer (`:179-186`).
+- Read: `crates/pod-broker/src/control.rs:125-139`: `info`, the JSON of a
+  job. The `load` answer is `info` with more keys (`:126-135`), and `list`
+  maps `info` (`:144-147`). One new field of `JobInfo` thus reaches both
+  answers. The control socket checks the user of its peer (`:233-240`).
 - Read: `crates/pod-broker/src/serve.rs:62-73`: `Note::line` starts both
   connection lines. The deny line sets `decision` and `rule` at `:350`,
   the allow line at `:367`. A refusal before the lease (408 or 407,
@@ -10718,14 +10718,6 @@ static musl build for x86_64 and aarch64 with no external program.
 - Read: PodUtils/podstat#4 (COORD-001 of podstat): podstat has `PodUtils/podstat:crates/podstat-sysinfo` (Netlink `RTM_GETLINK`, `RTM_GETADDR`, `RTM_GETROUTE`; `/proc/stat`, `/proc/schedstat` v15 to v17, PSI, `/proc/diskstats`, `statvfs`, the unmounted block devices, zswap, a `/dev/kmsg` watchdog). It is a candidate source of this crate: read it before the design. Not read: its code.
 - Not read: what `pod-hostprobe` already reads of the host (a part of the
   census can go there, the ruling "Shared code").
-- The work of branch `wip/w-sys` (commit 3cdee3f8) is not on `main`. It
-  adds one hunk to this entry: the section "The state of the work" (the
-  reading of `pod-hostprobe` and `podstat-sysinfo`, the plan of the crate,
-  the next step). It has no product code. A trial merge has no conflict.
-  Plan: cherry-pick as is (`git cherry-pick 3cdee3f8`). The text names the
-  call C1720 as a future call: C1720 is free in `docs/decisions.md`, but
-  when the crate starts, take the next free call. Then read the section
-  and write the first code from "Next step".
 
 ## Approach
 
@@ -10733,6 +10725,39 @@ static musl build for x86_64 and aarch64 with no external program.
    holds its kind of fact; write the rest in `docs/design.md`, section 4.
 2. Build the guard of a blank disk first (it stops a loss of data), then
    the listeners, the cgroup walk and the detectors.
+
+### The state of the work
+
+- Done (reading only, no code): `pod-hostprobe` reads the cgroup
+  mounts of `mountinfo` (`usage::mounts`, with a private `unescape`),
+  the resolver, the routes and the DMI cloud (`net`); it has no census of
+  the OS, the CPU, the RAM, the GPU, the disks or the listeners.
+  `pod-testkit::listener` reads `/proc/net/tcp` for one test only.
+  `PodUtils/podstat:crates/podstat-sysinfo/src/hostinfo.rs` has pure
+  parsers of `/etc/os-release` and `/proc/cpuinfo` (x86_64 and aarch64,
+  with the table of the ARM implementers) and a detector of the
+  virtualization (0BSD; a candidate source).
+- The plan of the crate: a new crate `pod-sysinfo` (the name is held in
+  `docs/design.md`, section 4), Linux only for the host readers, with
+  pure parsers on each target; deps `pod-core` (typed failures) and
+  `linux-raw-sys` (`O_EXCL` of each architecture); no unsafe code (std
+  `custom_flags`, `FileTypeExt::is_block_device`, `/sys/block/DEV/size`
+  for the size). The guard of a blank disk returns the open `File` with
+  the `O_EXCL` claim, so that the caller writes through the same claim.
+  It refuses: not a block device, an `O_EXCL` open that fails, a
+  `MAJ:MIN` of the disk or of a partition in `mountinfo` or in
+  `/proc/swaps`, an entry in a `holders` directory of the disk or of a
+  partition, a named signature (MBR, GPT, ext, XFS, btrfs, LUKS, swap,
+  LVM, ISO 9660), a non-zero byte in the first 16 MiB or in the last
+  1 MiB. The loop test runs as root with `losetup`, else prints `skip:`.
+- Left: all the code; the call in `docs/decisions.md` (the next free call: a new
+  crate, not a module of `pod-hostprobe`); the row of `docs/design.md`,
+  M8; `Cargo.toml`, `README.md`, `LICENSE`, the static probes and
+  `scripts/check-probe.py`; one copy of the `mountinfo` unescape
+  (`pod-hostprobe::usage::mounts` and the new crate); the merge of the
+  parsers of `podstat-sysinfo` (a COORD issue to podstat).
+- Next step: write the guard of a blank disk with its pure judge and its
+  fixtures, then the OS, the hardware and `mountinfo`.
 
 ## Prove
 
@@ -10875,7 +10900,7 @@ python3 -I scripts/check-schemas.py
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -10895,27 +10920,13 @@ different CAs, tokens and sockets, and no read of the credentials of
 ## Premise
 
 - Read: the body of GitHub #276.
-- Not read: the control face of `pod-broker` (`crates/pod-broker/src/control.rs`)
-  and its credentials (`crates/pod-broker/src/credentials.rs`).
-- The work of branch `wip/w-sock` (commits 7b0fa055 and 19db2d6e) is not
-  on `main`; its status there is `partial`. It adds the module `boxes` of `pod-broker`
-  (the egress socket of each box, `box-add`, `box-remove`), changes
-  `control.rs`, `credentials.rs`, `broker.rs`, `lib.rs`, and in
-  `pod-control` `host.rs`, `server.rs`, `unix.rs` (a row of the primary
-  gid), with `tests/boxes.rs`, `tests/box_peer.rs`, five plants, the
-  README, the calls C1690 to C1692 and two entries of its own (their ids are free
-  on `main`). About 800 lines changed in total. No file of
-  the code changed on `main` since the branch point. The branch ran
-  `tests/boxes.rs` (5), `tests/box_peer.rs` (1, as root), the `pod-control`
-  tests (24) and clippy of both crates; it did not run the whole
-  `cargo test -p pod-broker`, `cargo fmt`, `cargo todo check` or the five
-  plants. Plan: cherry-pick as is, in the order 7b0fa055, 19db2d6e (or
-  `git merge --no-ff origin/wip/w-sock`: only `TODO/fleet.md` and
-  `docs/decisions.md` conflict; keep both sides). Renumber the call C1691
-  (a call of the relays on `main`) to the next free call, in the
-  decisions row and in the two places of `TODO/fleet.md` that name it.
-  Then run the "Left" list of the state section of this entry, and set
-  the entry to `done`.
+- Read: `crates/pod-broker/src/control.rs` serves the control on
+  `pod_control::unix`, which checks the uid of each peer by `SO_PEERCRED`
+  (`pod_core::files::peer_ids`) and has no row of a gid.
+- Read: `crates/pod-broker/src/credentials.rs` takes the secrets from the
+  caller of `load`; `crates/pod-unit/src/systemd.rs` writes
+  `DynamicUser=yes` and `LoadCredential=`, but no `Group=` and no
+  `RuntimeDirectory=`.
 
 ## Approach
 
@@ -10923,11 +10934,73 @@ different CAs, tokens and sockets, and no read of the credentials of
 2. Add the check of `SO_PEERCRED` and the sockets of each box, with tests
    that run as two users where the host allows it.
 
+State at the stop of the session (branch `w-sock`):
+
+- Done: the code, the README, calls C1690, C1692 and C2185, the entries T-3080 and
+  T-3081, four plants and a new patch of `broker-load-lower-tier`.
+  `tests/boxes.rs` (5), `tests/box_peer.rs` (1, as root) and the library
+  tests of `pod-control` (24) pass; clippy of both crates is clean.
+- Checked on the test machine, as root: `cargo test -p pod-broker
+  --all-features` and `cargo test -p pod-control --all-features` pass
+  (`tests/box_peer.rs` ran), clippy of both crates and `cargo fmt --all
+  --check` are clean, `pod-todo check` agrees, and the five plants
+  (`control-gid-row-any`, `broker-box-remove-any-uid`,
+  `broker-box-all-host-secrets`, `broker-box-path-unchecked`,
+  `broker-load-lower-tier`) are caught.
+- Left: the gateway socket of each box (T-3080) and the `pod-unit` keys with
+  a lab run of the broker under `DynamicUser=yes` (T-3081). The entry stays
+  `partial` until both are `done`.
+
 ## Prove
 
 ```sh
 cargo test -p pod-broker --all-features
 ```
+
+## Done
+
+2026-12-05, the commits of the branch `w-sock` (T-1665). `pod-control`:
+`Settings::gids` admits a peer by its primary gid of `SO_PEERCRED` when no
+row of its uid names it (`Peer::gid`; call C1690). `pod-broker`:
+`pod_broker::boxes` (Unix) with `BoxSettings` (root, sockets 0660,
+directories 0750, the secrets of the host), `Broker::with_boxes`,
+`Broker::add_box`, `Broker::remove_box`; the control rows `box-add` (master,
+outlives) and `box-remove` (operate); `Broker::control` takes the uid of
+the caller. A box is the job `box:ID` with a minted token (32 random bytes)
+and its own CA when its policy has a credential; `ROOT/ID/egress.sock` is a
+listener bound to the job; a path is at most 100 bytes; the uid of the
+caller owns the box (call C2185). `Secrets::read_dir` reads the
+credential files of the host (`LoadCredential=`); a box gets only the
+secrets that its policy names, and `box-add` takes no secret value (call
+C1692). README: "The sockets of the boxes (Unix)". No change of
+`broker-policy.v1`.
+
+- Tests: `tests/boxes.rs` (5): `two_boxes_get_their_own_token_ca_and_socket`
+  (two tokens, two CAs, two sockets of 0660, the secret of the host at the
+  far end and in no answer, the CA of one box refused for the other),
+  `a_remove_a_drop_and_the_ttl_end_the_socket_and_its_directory`,
+  `a_box_of_another_uid_is_refused_at_its_remove`,
+  `a_bad_id_a_long_path_and_a_secret_in_the_params_are_refused`,
+  `the_secrets_of_a_directory_are_read_without_their_line_end`;
+  `tests/box_peer.rs`: `a_peer_is_checked_by_its_uid_and_its_primary_gid`
+  (as root, a thread with another uid: no row is refused, a row of the gid
+  adds a box, another uid of the group cannot remove it; else `skip:`);
+  `pod-control` `a_peer_of_another_user_is_refused_unless_granted` takes the
+  rows of the gid; `tests/control.rs` lists the two new rows by tier.
+- Plants: `control-gid-row-any`, `broker-box-remove-any-uid`,
+  `broker-box-all-host-secrets`, `broker-box-path-unchecked`.
+- Not done here: `gateway.sock` waits for the translator (T-3080, after
+  T-1666); `Group=` and `RuntimeDirectory=` in `pod-unit` and a lab run under
+  a real `DynamicUser=yes` unit (T-3081).
+- Hand-off (podrunner, draft): "pod-broker vX.Y.Z: a host that runs the
+  broker as its own service adds `Broker::with_boxes(BoxSettings)` and rows
+  of `pod_control::Settings::{uids,gids}` of the master tier for the users
+  that start boxes; `box-add {box, ttl_s, policy}` gives the job `box:ID`,
+  a token, `ROOT/ID/egress.sock` and the CA; `box-remove {box}` ends it.
+  `Broker::control` takes the uid of the caller as a third argument. The
+  secrets come from `Secrets::read_dir($CREDENTIALS_DIRECTORY)`, never from
+  the caller."
+
 
 # T-1666: An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276)
 
@@ -12337,6 +12410,104 @@ link to `pod-release`: a caller passes its `NAME-bin-bytes` fact to
 `crates/pod-release/src/tool/tests/cached.rs::a_member_that_changed_is_not_cached`
 and `a_fetched_tool_is_cached`.
 
+# T-3080: `pod-broker`: the gateway socket of each box serves the inference translator (GitHub #276)
+
+**Source:** GitHub #276 (the owner, 2026-11-28), part 2; the rest of T-1665.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask names two sockets of each box: `ROOT/ID/egress.sock` and
+`ROOT/ID/gateway.sock`. T-1665 binds the egress socket only
+(`pod_broker::boxes`, call C2185). The gateway socket is the endpoint of the
+inference translator of T-1666, which needs the bearer token of the box.
+That translator is not there, so no code serves the gateway socket.
+
+## Premise
+
+- Read: `crates/pod-broker/src/boxes.rs` keeps `GATEWAY` for the path
+  check and removes the file at the end of a box; nothing binds it.
+- Read: T-1666 is open.
+
+## Approach
+
+1. When T-1666 gives its server, bind `ROOT/ID/gateway.sock` at
+   `box-add` with the mode of `BoxSettings::mode`, and serve the translator
+   there for the box alone.
+2. The translator refuses a request with no bearer token of the box, and
+   a token of another box.
+3. Tests: two boxes with two gateway sockets; the token of box A on the
+   socket of box B is refused; a remove ends both sockets.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features --test boxes
+```
+
+## Start condition
+
+T-1666 is done.
+
+Depends on T-1665 and T-1666.
+
+# T-3081: `pod-unit`: `Group=`, `RuntimeDirectory=` and `RuntimeDirectoryMode=` for a service of its own, and a lab run of the box broker under `DynamicUser=yes` (GitHub #276)
+
+**Source:** GitHub #276 (the owner, 2026-11-28), part 2; found in T-1665.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The ask runs `pod-broker` under systemd `DynamicUser=yes` with
+`Group=pod-egress`, `RuntimeDirectory=pod-gateway` and
+`RuntimeDirectoryMode=0750`. `pod-unit` writes `DynamicUser=yes` and
+`LoadCredential=`, but no `Group=`, `RuntimeDirectory=` or
+`RuntimeDirectoryMode=` (`crates/pod-unit/src/systemd.rs`). Also, no test
+runs the box broker under a real unit: `Secrets::read_dir` reads each file
+by `pod_core::files::read_secret`, which refuses a file of another owner.
+systemd gives the credential files to the user of the service by an ACL
+or by a change of owner; with an ACL the owner can stay root (call C1692).
+This is not measured.
+
+## Premise
+
+- Read: `crates/pod-unit/src/systemd.rs` (the lines of `DynamicUser=yes`
+  and `LoadCredential=`), `crates/pod-unit/src/model.rs` (no group and no
+  runtime directory in `Unit`).
+- Not run: a unit of systemd with `DynamicUser=yes` and `LoadCredential=`.
+
+## Approach
+
+1. Add `Unit::group` and `Unit::runtime_dir` (a name and a mode) to
+   `pod-unit`, with the checks of a name of an account and of a mode, and
+   their lines in the unit of systemd.
+2. In a lab of `pod-lab` with systemd: run a small host of the box broker
+   as such a unit, read `$CREDENTIALS_DIRECTORY` with
+   `Secrets::read_dir`, add two boxes from a user of the group, and check
+   that this user cannot read the credential directory.
+3. When systemd keeps root as the owner of a credential file, read the
+   credential files with a reader that takes an owner of root too, and
+   record the call.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features
+```
+
+## Start condition
+
+None.
+
+Depends on T-1665.
 # T-3405: `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`)
 
 **Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).

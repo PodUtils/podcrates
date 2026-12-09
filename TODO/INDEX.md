@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1555 entries: 230 open, 45 partial, 9 blocked, 1271 done.**
+**1557 entries: 231 open, 46 partial, 9 blocked, 1271 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 108 | 14 | 6 | 681 | 809 |
-| P3 | 110 | 13 | 3 | 249 | 375 |
-| **All** | 230 | 45 | 9 | 1271 | 1555 |
+| P2 | 108 | 15 | 6 | 681 | 810 |
+| P3 | 111 | 13 | 3 | 249 | 376 |
+| **All** | 231 | 46 | 9 | 1271 | 1557 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1179,7 +1179,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1662](fleet.md) | P2 | L | M8 | feature | open | `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275) |
 | [T-1663](fleet.md) | P2 | L | M8 | feature | open | `pod-sysinfo`: the census of the OS, the hardware, the disks, cgroup `memory.low` and the listeners, in Rust alone (GitHub #275) |
 | [T-1664](fleet.md) | P2 | M | M8 | feature | done | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
-| [T-1665](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
+| [T-1665](fleet.md) | P2 | M | M8 | feature | partial | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
 | [T-1666](fleet.md) | P2 | L | M8 | feature | open | An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276) |
 | [T-1667](fleet.md) | P2 | M | M8 | feature | open | `pod-unit`: OpenRC, runit and s6 services; systemd `.mount`, `.swap` and drop-ins; an nftables unit with no cycle; an fstab block; a `restorecon` hook (GitHub #277) |
 | [T-1668](fleet.md) | P2 | S | M8 | feature | open | The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277) |
@@ -1453,6 +1453,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3070](services.md) | P2 | S | M5 | feature | done | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
 | [T-3071](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |
 | [T-3072](foundation.md) | P3 | S | M5 | docs | done | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |
+| [T-3080](fleet.md) | P2 | S | M8 | feature | open | `pod-broker`: the gateway socket of each box serves the inference translator (GitHub #276) |
+| [T-3081](fleet.md) | P3 | M | M8 | feature | open | `pod-unit`: `Group=`, `RuntimeDirectory=` and `RuntimeDirectoryMode=` for a service of its own, and a lab run of the box broker under `DynamicUser=yes` (GitHub #276) |
 | [T-3100](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312) |
 | [T-3101](roads.md) | P1 | S | M4 | feature | done | The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312) |
 | [T-3102](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |

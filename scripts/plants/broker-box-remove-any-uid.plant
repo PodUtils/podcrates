@@ -1,0 +1,6 @@
+# box-remove takes a box of another uid: the owner check is gone (T-1665).
+ENTRY=T-1665
+GROUP=control
+EXPECT='a_box_of_another_uid_is_refused_at_its_remove'
+RUN='cargo test -p pod-broker --all-features --test boxes a_box_of_another_uid_is_refused_at_its_remove'
+LIMIT=1800

@@ -137,7 +137,11 @@ mod socket {
             c.raw(line.as_bytes()).unwrap().unwrap()["error"].clone()
         };
         let listed = |c: &mut Client| -> Vec<(String, String)> {
-            let rows = c.methods().unwrap().into_iter().filter(|m| ["load", "drop", "list"].contains(&m.name.as_str()));
+            let rows = c
+                .methods()
+                .unwrap()
+                .into_iter()
+                .filter(|m| ["load", "drop", "list", "box-add", "box-remove"].contains(&m.name.as_str()));
             rows.map(|m| (m.name, m.tier)).collect()
         };
         let row = |n: &str, t: &str| (n.to_string(), t.to_string());
@@ -153,17 +157,27 @@ mod socket {
         let s = serve("tier-operate", Tier::Operate);
         let mut c = s.client();
         assert_eq!(unknown(&mut c, "load"), none);
-        assert_eq!(listed(&mut c), [row("drop", "operate"), row("list", "read")]);
+        assert_eq!(listed(&mut c), [row("drop", "operate"), row("list", "read"), row("box-remove", "operate")]);
+        assert_eq!(unknown(&mut c, "box-add"), none);
         assert_eq!(c.call("drop", json!({"job": "job1"})).unwrap()["dropped"], false);
         assert_eq!(remote(c.call("load", load_params("job1", TOKEN, 60)).unwrap_err()).code, Code::UnknownMethod);
         assert!(s.broker.list().is_empty());
         c.auth(&pod_control::Token::new(MASTER)).unwrap();
-        assert_eq!(listed(&mut c), [row("load", "master"), row("drop", "operate"), row("list", "read")]);
+        let all = [
+            row("load", "master"),
+            row("drop", "operate"),
+            row("list", "read"),
+            row("box-add", "master"),
+            row("box-remove", "operate"),
+        ];
+        assert_eq!(listed(&mut c), all);
         assert_eq!(c.call("load", load_params("job1", TOKEN, 60)).unwrap()["job"], "job1");
 
         let rows = pod_broker::control::extras();
-        let load = rows.iter().find(|e| e.name == "load").unwrap();
-        assert_eq!((load.tier, load.outlives), (Tier::Master, true));
+        for name in ["load", "box-add"] {
+            let row = rows.iter().find(|e| e.name == name).unwrap();
+            assert_eq!((row.tier, row.outlives), (Tier::Master, true), "{name}");
+        }
     }
 
     /// `pod_control::conformance::check` finds no fault in the control of the
@@ -241,11 +255,11 @@ mod socket {
 #[tokio::test]
 async fn a_token_of_another_job_is_refused_and_a_reload_replaces_the_job() {
     let (broker, _) = broker(Far::new(Kind::Echo), Answers::public());
-    assert!(broker.control("load", &load_params("job1", TOKEN, 600)).is_ok());
-    let taken = broker.control("load", &load_params("job2", TOKEN, 600)).unwrap_err();
+    assert!(broker.control("load", &load_params("job1", TOKEN, 600), None).is_ok());
+    let taken = broker.control("load", &load_params("job2", TOKEN, 600), None).unwrap_err();
     assert_eq!(taken.code, pod_control::Code::BadParams);
     // A new load of job1 with a new token: the old token is gone.
-    assert!(broker.control("load", &load_params("job1", TOKEN_TWO, 600)).is_ok());
+    assert!(broker.control("load", &load_params("job1", TOKEN_TWO, 600), None).is_ok());
     assert_eq!(status(&broker, &connect("a.example:443")).await, 407);
     let bearer = format!("CONNECT a.example:443 HTTP/1.1\r\nProxy-Authorization: Bearer {TOKEN_TWO}\r\n\r\n");
     assert_eq!(status(&broker, &bearer).await, 200);
@@ -260,7 +274,7 @@ async fn a_dropped_job_ends_its_open_connection() {
     assert_eq!(status_of(&head), 200);
     assert_eq!(round_trip(&mut tunnel, b"before").await, b"before");
     assert_eq!(broker.list()[0].open, 1);
-    assert_eq!(broker.control("drop", &json!({"job": "job1"})).unwrap()["dropped"], true);
+    assert_eq!(broker.control("drop", &json!({"job": "job1"}), None).unwrap()["dropped"], true);
     let mut rest = Vec::new();
     let read =
         tokio::time::timeout(pod_testkit::host::scaled(Duration::from_secs(10)), tunnel.read_to_end(&mut rest)).await;
@@ -278,7 +292,7 @@ async fn a_dropped_job_ends_its_open_connection() {
 #[tokio::test(start_paused = true)]
 async fn a_job_ends_at_its_ttl_with_its_open_connection() {
     let (broker, audit) = broker(Far::new(Kind::Echo), Answers::public());
-    assert_eq!(broker.control("load", &load_params("job1", TOKEN, 5)).unwrap()["expires_in_s"], 5);
+    assert_eq!(broker.control("load", &load_params("job1", TOKEN, 5), None).unwrap()["expires_in_s"], 5);
     let (head, mut tunnel) = ask(&broker, &connect("a.example:443")).await;
     assert_eq!(status_of(&head), 200);
     let started = tokio::time::Instant::now();
@@ -296,7 +310,7 @@ async fn a_job_ends_at_its_ttl_with_its_open_connection() {
 fn a_job_expires_at_a_lookup_with_no_runtime_timer() {
     let (broker, _) = broker(Far::new(Kind::Echo), Answers::public());
     // No runtime yet: the load starts no timer.
-    assert!(broker.control("load", &load_params("job1", TOKEN, 2)).is_ok());
+    assert!(broker.control("load", &load_params("job1", TOKEN, 2), None).is_ok());
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build().unwrap();
     runtime.block_on(async {
         assert_eq!(broker.list().len(), 1);

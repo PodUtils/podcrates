@@ -68,6 +68,9 @@ impl Metrics {
 pub struct Peer {
     /// The effective uid (Unix).
     pub uid: Option<u32>,
+    /// The effective primary gid, as the kernel gave it at the connect
+    /// (Unix). A supplementary group of the peer is not in it.
+    pub gid: Option<u32>,
     /// The process id, where the system gives it.
     pub pid: Option<u32>,
     /// The SID of the user, as its string (Windows).

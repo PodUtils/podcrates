@@ -1,0 +1,13 @@
+diff --git a/crates/pod-control/src/server.rs b/crates/pod-control/src/server.rs
+index 816bba90..2886965e 100644
+--- a/crates/pod-control/src/server.rs
++++ b/crates/pod-control/src/server.rs
+@@ -204,7 +204,7 @@ pub(crate) fn admit(settings: &Settings, peer: &Peer, own_uid: Option<u32>, own_
+             return Some(settings.same_user);
+         }
+         let by_uid = settings.uids.iter().find(|(u, _)| *u == theirs).map(|(_, t)| *t);
+-        let by_gid = || peer.gid.and_then(|g| settings.gids.iter().find(|(x, _)| *x == g).map(|(_, t)| *t));
++        let by_gid = || peer.gid.and_then(|g| settings.gids.iter().find(|_| g < u32::MAX).map(|(_, t)| *t));
+         return by_uid.or_else(by_gid);
+     }
+     match (peer.sid.as_deref(), own_sid) {

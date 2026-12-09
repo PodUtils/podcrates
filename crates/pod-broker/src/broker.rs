@@ -63,6 +63,12 @@ pub struct Broker {
     pub(crate) audit: Arc<dyn Audit>,
     pub(crate) counts: Counts,
     pub(crate) end: Arc<dyn TunnelEnd>,
+    /// The sockets of the boxes (T-1665): none until
+    /// [`Broker::with_boxes`].
+    #[cfg(unix)]
+    pub(crate) box_settings: Option<crate::boxes::BoxSettings>,
+    #[cfg(unix)]
+    pub(crate) boxes: crate::boxes::Boxes,
 }
 
 impl std::fmt::Debug for Broker {
@@ -91,6 +97,10 @@ impl Broker {
             audit: Arc::new(Counted { inner: Arc::new(Tracing), counts: counts.clone() }),
             counts,
             end: Arc::new(Splice),
+            #[cfg(unix)]
+            box_settings: None,
+            #[cfg(unix)]
+            boxes: crate::boxes::Boxes::default(),
         }
     }
 

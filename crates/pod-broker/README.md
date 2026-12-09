@@ -61,6 +61,45 @@ reload of the job keeps the listener with the new policy; a drop or the
 TTL ends it with each of its connections (the audit line
 `broker.listener.end`). The host binds and removes the socket file.
 
+### The sockets of the boxes (Unix)
+
+A host that runs the broker as a service of its own (systemd
+`DynamicUser=yes`, `Group=pod-egress`, `RuntimeDirectory=pod-gateway`,
+`RuntimeDirectoryMode=0750`) gives the control to the users that start
+boxes, and the broker makes the socket of each box:
+
+```rust
+// The secrets of the host: the files of LoadCredential=, private to the
+// user of the service. The caller of the control never sees a value.
+let secrets = pod_broker::Secrets::read_dir(credentials_directory.as_ref())?;
+let mut boxes = pod_broker::BoxSettings::new("/run/pod-gateway/boxes"); // sockets 0660, directories 0750
+boxes.secrets = secrets;
+let broker = Arc::new(broker.with_boxes(boxes));
+let mut control = pod_broker::control::settings("pod-gateway", env!("CARGO_PKG_VERSION"));
+control.mode = 0o660;                                  // the group of the service connects
+control.gids.push((pod_egress_gid, pod_control::Tier::Master)); // the primary gid of a caller
+control.uids.push((podbox_uid, pod_control::Tier::Master));
+let control = pod_broker::control::serve_control(broker.clone(), "/run/pod-gateway/control.sock".as_ref(), control)?;
+```
+
+The control checks the uid and the primary gid of each peer with
+`SO_PEERCRED` at the accept; a peer with no row is refused (`refused`).
+The kernel gives the primary gid only: a user that is in `pod-egress` as a
+supplementary group needs a row of its uid. `box-add` (master tier)
+takes `{"box": ID, "ttl_s": N, "policy": {...}}`, with no secret value.
+The broker mints a token of 32 random bytes, loads the job `box:ID`
+(with its own CA when the policy has a credential or a path rule), and
+serves `ROOT/ID/egress.sock`: each connection there is the job of the box,
+with no token. The answer holds the job, the token, the path of the
+socket and the PEM of the CA. A box gets each secret of the host that a
+credential of its policy names. A socket path is at most 100 bytes
+(`boxes::SOCKET_PATH_MOST`), and a box id is 1 to 32 of `A-Z a-z 0-9 _
+-`. `box-remove` (operate tier) ends the job, each connection and the
+directory; it refuses a box of another uid, unless the caller is the
+user of the broker. A `drop` of `box:ID` or the TTL also removes the
+directory. `ROOT/ID/gateway.sock` is kept for the inference gateway
+(T-3080), which binds it after the translator of T-1666.
+
 ### Placeholder credentials
 
 The policy names a placeholder, the name of a secret and its hosts; the

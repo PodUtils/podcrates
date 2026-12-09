@@ -160,7 +160,7 @@ async fn a_planted_secret_is_in_no_log_line_no_audit_line_no_answer_and_no_error
     ];
     let mut control = String::new();
     for (id, (method, params)) in calls.into_iter().enumerate() {
-        let outcome = broker.control(method, &serde_json::from_str(params).unwrap());
+        let outcome = broker.control(method, &serde_json::from_str(params).unwrap(), None);
         control.push_str(&pod_control::wire::answer_line(Some(id as u64), &outcome));
     }
     assert!(control.contains(r#""ok":true"#) && control.contains("ca_pem"), "{control}");
