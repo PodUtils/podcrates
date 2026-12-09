@@ -5,8 +5,10 @@
 //! request, and so the mark, and the client then takes the split form
 //! ([`super::client::open`]). Each write of the caller goes up as a chunk;
 //! the caller's end is the last chunk, which the role makes TCP's half-close
-//! to the target. The answer's last chunk is the target's end; an answer
-//! that ends with no last chunk is a cut, never a clean end. The drop of the
+//! to the target. The answer's last chunk is the target's end, or with the
+//! trailer `X-Close` the end that it names, as a planned stop of the host
+//! (`1012 relay restarting`); an answer that ends with no last chunk is a
+//! cut, never a clean end. The drop of the
 //! connection ends the session at the role, so the form needs no `close`.
 //!
 //! Where the road's dial offers ALPN ([`super::client::Road::dial_alpn`])
@@ -28,7 +30,7 @@ use tokio::sync::oneshot;
 use super::answer::{self, Body, Framing};
 use super::client::{End, Ended, LIMIT, Opened, Road, gather};
 use super::conn::{BoxIo, H2, request};
-use super::{Form, MARK, one_h2};
+use super::{CLOSE, Form, MARK, one_h2, parse_close};
 
 /// How long the mark may take after the request's head went. The role
 /// sends it before it reads the body, so only a hop that holds the request
@@ -223,7 +225,8 @@ async fn down(
 }
 
 /// The answer's bytes to the caller, `first` first: its last chunk is the
-/// target's end, and an answer that ends with none is a cut.
+/// target's end, or the end that its trailer `X-Close` names; an answer
+/// that ends with no last chunk is a cut.
 async fn pump(body: &mut Body<'_, ReadHalf<BoxIo>>, to_app: &mut WriteHalf<DuplexStream>, first: Vec<u8>) -> End {
     let mut bytes = first;
     loop {
@@ -232,11 +235,20 @@ async fn pump(body: &mut Body<'_, ReadHalf<BoxIo>>, to_app: &mut WriteHalf<Duple
         }
         bytes = match body.next().await {
             Ok(Some(bytes)) => bytes,
-            Ok(None) => return End::Closed { code: 1000, reason: "target closed".into() },
+            Ok(None) => return last(body.trailer(CLOSE)),
             Err(why) => {
                 return End::Failed(format!("the relay cut the answer of the HTTP road's one-POST form: {why}"));
             }
         };
+    }
+}
+
+/// The end that the last chunk says: its trailer `X-Close`, `close`, else
+/// the target's end.
+fn last(close: Option<&str>) -> End {
+    match close.and_then(parse_close) {
+        Some((code, reason)) => End::Closed { code, reason },
+        None => End::Closed { code: 1000, reason: "target closed".into() },
     }
 }
 
@@ -295,6 +307,14 @@ mod tests {
         assert_eq!(chunk(MARK), b"12\r\npodssh-http-one 1\n\r\n");
         assert_eq!(chunk(&[7u8; 255])[..4], *b"ff\r\n");
         assert_eq!(LAST, b"0\r\n\r\n");
+    }
+
+    #[test]
+    fn the_trailer_of_the_last_chunk_names_the_end_and_none_is_the_target_s() {
+        let restart = End::Closed { code: 1012, reason: "relay restarting".into() };
+        assert_eq!(last(Some("1012 relay restarting")), restart);
+        let target = End::Closed { code: 1000, reason: "target closed".into() };
+        assert_eq!((last(None), last(Some("soon"))), (target.clone(), target));
     }
 
     #[test]

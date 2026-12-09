@@ -11,7 +11,7 @@
 //! this host has one, says its version line through the road. A wrong key and
 //! an unknown session get the same 404, the open takes the forward token and
 //! the forward road's policy, and an ended session says why. A planned stop
-//! ends a session with `1012 relay restarting`. podssh's
+//! ends a session of each form with `1012 relay restarting`. podssh's
 //! `tests/http_road.rs`.
 //!
 //!     cargo test -p pod-relay-serve --test http_road
@@ -213,12 +213,13 @@ async fn the_byte_cap_stops_the_target_s_bytes_at_the_cap() {
 }
 
 /// A planned stop ends a session of each form with `1012 relay restarting`,
-/// which its client reads in the `410` of its next request; the stop waits
-/// until the client was told.
+/// which its client reads in the `410` of its next request (the split and
+/// serial forms) or in the trailer of the answer's last chunk (the one-POST
+/// form); the stop waits until the client was told.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_planned_stop_ends_a_session_with_1012_and_waits_until_its_client_was_told() {
     use http_road_harness::LIMIT;
-    for form in [Form::Split, Form::Serial] {
+    for form in [Form::Split, Form::Serial, Form::One] {
         let (role, token) = role().await;
         let target = echo_target(b"").await;
         let opened = open(&road(role.port, "127.0.0.1"), target, &token, Some(form)).await;
