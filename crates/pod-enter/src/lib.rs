@@ -90,6 +90,7 @@ mod ns_user;
 mod ns_volume;
 mod pass_clear;
 mod proc_outcome;
+mod reap;
 mod workdir;
 
 use std::io::Write;
@@ -152,6 +153,7 @@ pub use plan::{OverlayLayers, Plan, ProcMode, Program, PtsSource, TmpfsMount, Vo
 /// that waits with [`Child::wait_forwarding`].
 pub use pod_hostprobe::sys::sigblock_proxied as block_forwarded;
 pub use proc_outcome::ProcOutcome;
+pub use reap::Reap;
 pub use status::exit_status;
 pub use workdir::{WorkdirMade, check_workdir, check_workdir_as};
 
@@ -420,12 +422,15 @@ pub struct Child {
     pub proc: Option<ProcOutcome>,
     /// Where the payload gets a signal of its terminal ([`Terminal`]).
     pub terminal: Terminal,
+    /// How [`Child::end`] ends each process of the payload.
+    pub reap: Reap,
 }
 
 impl Child {
     /// A child that no entry of a rung made: a payload to wait for.
     pub fn of(pid: i64) -> Child {
-        Child { pid, entered: None, proc: None, terminal: Terminal::None }
+        let reap = Reap::ChildOnly("no entry made this child".into());
+        Child { pid, entered: None, proc: None, terminal: Terminal::None, reap }
     }
 }
 

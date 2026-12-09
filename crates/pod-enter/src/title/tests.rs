@@ -104,7 +104,7 @@ fn a_hidden_process_shows_its_title_and_no_environment() {
 #[test]
 fn the_title_and_the_dump_flag_follow_the_fork() {
     let mut plan = crate::tests::plain_plan();
-    let own = Pid { flags: sys::CLONE_NEWPID, own: true, relay: true, parent: None };
+    let own = Pid { flags: sys::CLONE_NEWPID, own: true, relay: true, reap: false, parent: None };
     let user = Pid { flags: sys::CLONE_NEWPID | sys::CLONE_NEWUSER, ..own };
     let relay = Pid { relay: true, ..Pid::default() };
     assert!(Shown::of(&plan, &Pid::default()).unwrap().is_none());

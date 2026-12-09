@@ -1,11 +1,13 @@
---- a/crates/pod-enter/src/launch.rs
-+++ b/crates/pod-enter/src/launch.rs
-@@ -53,7 +53,7 @@
+diff --git a/crates/pod-enter/src/limits.rs b/crates/pod-enter/src/limits.rs
+index c144870c4..1b3ca2adb 100644
+--- a/crates/pod-enter/src/limits.rs
++++ b/crates/pod-enter/src/limits.rs
+@@ -138,7 +138,7 @@ pub(crate) fn check(limits: &[Limit]) -> crate::Result<()> {
+             format!("{} resource limits; a payload takes at most {MOST}", limits.len()),
+         ));
      }
-     // A limit given two times: the second could fail in the child with
-     // `EPERM` after the first lowered the hard value.
--    if let Some(r) = crate::limits::repeated(&plan.limits) {
-+    if let Some(r) = crate::limits::repeated(&plan.limits[..0]) {
-         return Err(Error::LimitTwice(r));
+-    match repeated(limits) {
++    match repeated(&limits[..0]) {
+         Some(r) => Err(crate::Error::LimitTwice(r)),
+         None => Ok(()),
      }
-     let nul = |what: String| Error::runtime(Class::Usage, what);

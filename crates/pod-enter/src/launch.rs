@@ -52,18 +52,7 @@ pub(crate) fn spawn_with(
     // Before the fork. Each allocation of the child happens here: between
     // `clone` and `execve` only async-signal-safe work is permitted, so
     // nothing after the fork allocates, formats or takes a lock.
-    // The child names a refused limit by its index in one byte.
-    if plan.limits.len() > crate::limits::MOST {
-        return Err(Error::runtime(
-            Class::Usage,
-            format!("{} resource limits; a payload takes at most {}", plan.limits.len(), crate::limits::MOST),
-        ));
-    }
-    // A limit given two times: the second could fail in the child with
-    // `EPERM` after the first lowered the hard value.
-    if let Some(r) = crate::limits::repeated(&plan.limits) {
-        return Err(Error::LimitTwice(r));
-    }
+    crate::limits::check(&plan.limits)?;
     let nul = |what: String| Error::runtime(Class::Usage, what);
     let argv_owned = c_words(&plan.argv, "the argument")?;
     // The request variable never crosses the exec, whatever built the
@@ -207,6 +196,7 @@ pub(crate) fn spawn_with(
     // them.
     let limits: Vec<(u64, u64, u64)> = plan.limits.iter().map(|l| (l.resource.number(), l.soft, l.hard)).collect();
     let ctty = crate::ctty::Ctty::of(plan);
+    let reap = crate::reap::Setup::of(&pid_ns);
 
     // The parent of the child, for its check after `PR_SET_PDEATHSIG`.
     let parent = sys::getpid();
@@ -383,7 +373,7 @@ pub(crate) fn spawn_with(
             }
 
             // The payload of a PID namespace forks here (`ns_pid`).
-            if let Err((step, e)) = pid_ns.split(ctty.is_some()) {
+            if let Err((step, e)) = pid_ns.split(ctty.is_some(), reap.children()) {
                 report(step, e);
             }
             // The terminal of the plan, in the payload alone (`ctty`).
@@ -428,6 +418,7 @@ pub(crate) fn spawn_with(
         Err(e) => {
             crate::proc_outcome::close(&[read_end, write_end, out_read, out_write]);
             pid_ns.close();
+            reap.discard();
             maps_pipes.close_parent_ends();
             maps_pipes.close_child_ends();
             // A refused PID namespace is a refusal of the rung.
@@ -438,6 +429,7 @@ pub(crate) fn spawn_with(
         }
     };
     pid_ns.close();
+    let reap = reap.finish(&pid_ns, pid);
     // The maps of the nested namespace that the parent writes (`ns_lock`).
     maps_pipes.close_child_ends();
     maps_pipes.serve(served.as_ref(), pid);
@@ -461,12 +453,13 @@ pub(crate) fn spawn_with(
     let proc = crate::proc_outcome::receive(out_read, got == 0);
     if got == 0 {
         let terminal = Terminal::of(ctty.is_some(), pid_ns.relay);
-        return Ok(Child { pid, entered: crate::rung_of(active), proc, terminal });
+        return Ok(Child { pid, entered: crate::rung_of(active), proc, terminal, reap });
     }
     // The child failed before its exec and said where. It has exited, so
     // the parent reaps it here and leaves no zombie.
     let mut st = 0i32;
     let _ = sys::wait4(pid, &mut st);
+    reap.release();
     if buf[0] == crate::confine::STEP {
         return Err(crate::confine::failure(confined.as_ref(), &buf));
     }

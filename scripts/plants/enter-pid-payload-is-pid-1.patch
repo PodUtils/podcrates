@@ -1,12 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_pid.rs b/crates/pod-enter/src/ns_pid.rs
+index b6e74e869..e6981836b 100644
 --- a/crates/pod-enter/src/ns_pid.rs
 +++ b/crates/pod-enter/src/ns_pid.rs
-@@ -150,7 +150,7 @@ impl Pid {
+@@ -159,7 +159,7 @@ impl Pid {
      /// `pod-supervise`, PodUtils/podvm#460), a lock, a socket. They close
      /// each one, the standard ones too: they read and write none.
-     pub(crate) fn split(&self, terminal: bool) -> std::result::Result<(), (u8, Errno)> {
+     pub(crate) fn split(&self, terminal: bool, children: Option<&CBuf>) -> std::result::Result<(), (u8, Errno)> {
 -        if !self.relay {
 +        if !self.relay || self.own {
              return Ok(());
          }
-         match unsafe { sys::clone_fork(sys::SIGCHLD) } {
+         // Each orphan of the payload comes to the relay, not to init.

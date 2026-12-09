@@ -20,8 +20,9 @@
 //! `userns/dev_caller.rs`). The payload holds the capability sets of its plan (PodUtils/podvm#751,
 //! `userns/caps.rs`), and the ids of the plan with no nested namespace where the namespace of the
 //! caller maps them (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps the
-//! subordinate range of the caller (`userns/subid.rs`); for a caller that is uid 0, `Plan::userns_range` gives it a mapped range (PodUtils/podcrates#318, `userns/root_range.rs`). The plan option `proc` trades the PID
-//! namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`).
+//! subordinate range of the caller (`userns/subid.rs`, and `Plan::userns_range` for uid 0: `userns/root_range.rs`).
+//! The plan option `proc` trades the PID namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`), and the
+//! end of the run kills each process of such a payload (T-3455, `userns/reap.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of the
@@ -75,6 +76,8 @@ mod proc_outcome;
 mod pts;
 #[path = "userns/range.rs"]
 mod range;
+#[path = "userns/reap.rs"]
+mod reap;
 #[path = "userns/root_range.rs"]
 mod root_range;
 #[path = "userns/subid.rs"]
@@ -125,7 +128,7 @@ fn image(bb: &Path, tag: &str) -> PathBuf {
     fs::create_dir_all(root.join("tmp/wd/deep")).unwrap();
     fs::copy(bb, root.join("bin/busybox")).unwrap();
     fs::set_permissions(root.join("bin/busybox"), fs::Permissions::from_mode(0o755)).unwrap();
-    for applet in ["sh", "id", "uname", "test", "touch", "grep", "sleep", "head", "wc", "cat", "ls", "tr"] {
+    for applet in ["sh", "id", "uname", "test", "touch", "grep", "sleep", "head", "wc", "cat", "ls", "tr", "setsid"] {
         std::os::unix::fs::symlink("busybox", root.join("bin").join(applet)).unwrap();
     }
     root
@@ -173,7 +176,7 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
         Err(why) => return skip_line(&format!("no static busybox: {why}")),
     };
     let root = image(&bb, tag);
-    if tag == "dev" {
+    if tag == "dev" || tag == "reap" {
         dev_of_the_image(&root);
     }
     if tag == "pts" || tag == "pts-caller" {

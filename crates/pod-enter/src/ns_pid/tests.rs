@@ -28,7 +28,7 @@ fn each_step_of_the_pid_namespace_has_a_name() {
     assert_eq!(ns_setup_step(NS_PID_STEP), Some("clone(CLONE_NEWPID)"));
     assert_eq!(ns_setup_step(NS_PID_USER_STEP), Some("clone(CLONE_NEWUSER | CLONE_NEWPID)"));
     assert_eq!(ns_setup_step(NS_PID_FORK_STEP), Some("forking the payload under the init of the PID namespace"));
-    let own = Pid { flags: sys::CLONE_NEWPID, own: true, relay: true, parent: None };
+    let own = Pid { flags: sys::CLONE_NEWPID, own: true, relay: true, reap: false, parent: None };
     assert_eq!(own.clone_step(), NS_PID_STEP);
     let user = Pid { flags: sys::CLONE_NEWPID | sys::CLONE_NEWUSER, ..own };
     assert_eq!(user.clone_step(), NS_PID_USER_STEP);
@@ -75,6 +75,11 @@ fn an_entry_that_traded_its_pid_namespace_clones_with_none() {
     assert_eq!(with.flags, sys::CLONE_NEWPID | sys::CLONE_NEWUSER);
     assert!(with.own && with.relay);
     m.pid = false;
+    // No namespace, and a relay that is the subreaper of the payload.
+    let traded = Pid::of(&plan, Some(&NsEntry::Own(&m)), None).unwrap();
+    assert_eq!(traded, Pid { relay: true, reap: true, ..Pid::default() });
+    // A plan with no PID namespace gets no relay.
+    plan.pid_namespace = false;
     assert_eq!(Pid::of(&plan, Some(&NsEntry::Own(&m)), None).unwrap(), Pid::default());
 }
 
@@ -83,7 +88,7 @@ fn an_entry_that_traded_its_pid_namespace_clones_with_none() {
 /// ended.
 #[test]
 fn the_parent_check_of_pid_1_reads_a_pidfd() {
-    let own = Pid { flags: sys::CLONE_NEWPID, own: true, relay: true, parent: None };
+    let own = Pid { flags: sys::CLONE_NEWPID, own: true, relay: true, reap: false, parent: None };
     assert_eq!(own.with_parent(false).unwrap(), own);
     assert_eq!(Pid::default().with_parent(true).unwrap(), Pid::default());
     let with = match own.with_parent(true) {

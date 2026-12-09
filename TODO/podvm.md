@@ -22222,7 +22222,7 @@ cargo test -p pod-enter --all-features --test userns proc_mode
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22261,8 +22261,48 @@ child. The caller has no way to end the whole payload.
 ## Prove
 
 ```sh
-cargo test -p pod-enter --all-features --test userns kill_all
+cargo test -p pod-enter --all-features --test userns reap::
 ```
+
+## Done
+
+2026-12-09. Commits on `w-reap`: the code (`T-3455: pod-enter reap`), the live test and the plants.
+
+- `pod_enter::Reap` (`PidNamespace`, `ChildOnly(why)`, `Subreaper`,
+  `Cgroup(path)`), `Child::reap` and `Child::end` (`src/reap.rs`). An entry
+  that traded its PID namespace (T-3454) keeps the child as the relay of the
+  payload and as its child subreaper (`ns_pid::Pid::reap`,
+  `PR_SET_CHILD_SUBREAPER`). A process that the payload forks twice, also
+  one with `setsid`, comes to the relay. When the payload ends, the relay
+  kills and reaps each child that is left, read from
+  `/proc/thread-self/children` (`reap::sweep`, async-signal-safe).
+  `Child::end` kills each child of the relay by a pidfd, checked against a
+  second read of the list (a pid that the kernel used again gets nothing).
+- Where the caller can write a cgroup (`pod_hostprobe::cgroup::probe`), the
+  parent also makes a leaf `pod-enter-PID-N` there and moves the relay into
+  it; `Child::end` writes `cgroup.kill` (else it kills each pid of
+  `cgroup.procs`), and each wait removes the leaf. Call C1935: the cgroup
+  where it is delegated, then the subreaper; the subreaper stays the base.
+  Where neither works (no children file, no writable cgroup), `Reap::ChildOnly`
+  says that a double-forked process can stay.
+- Not done, by C1935: no `setsid` and no group kill for a plan with no PID
+  namespace of its own (a payload leaves its group and session at will, and
+  the entry does not change the pid layout of a plan that did not ask for
+  a relay).
+- Tests: live
+  `crates/pod-enter/tests/userns/reap.rs::the_end_of_a_run_with_no_pid_namespace_ends_each_process_of_the_payload`
+  (the payload forks sleepers twice, one with `setsid`; no sleeper stays after
+  `Child::end` and after the exit of the payload; as root with the cgroup leaf,
+  as uid 65534 with the subreaper); unit `reap::tests::a_run_with_no_relay_has_no_setup`,
+  `a_relay_that_reaps_gets_the_children_file`,
+  `the_end_of_a_child_with_no_relay_kills_it`,
+  `the_end_kills_each_child_of_the_relay`,
+  `ns_pid::tests::an_entry_that_traded_its_pid_namespace_clones_with_none`.
+- Plants: `enter-reap-end-kills-child-only` and `enter-reap-no-sweep`.
+- Not proved: a host where the caller cannot write a cgroup and has no
+  children file (`ChildOnly`) has no live test.
+- Hand-off for podvm: end a run by `Child::end` (a SIGKILL to `Child::pid`
+  leaves the processes of a `Subreaper` run); read `Child::reap`.
 
 # T-3456: `pod-enter`: a mapped range for a host-root caller, with the identity as the default (PodUtils/podcrates#318, asks 1, 3 and 4)
 
