@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1524 entries: 235 open, 41 partial, 8 blocked, 1240 done.**
+**1529 entries: 239 open, 41 partial, 8 blocked, 1241 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 13 | 18 | 0 | 333 | 364 |
-| P2 | 112 | 11 | 5 | 662 | 790 |
+| P2 | 116 | 11 | 5 | 663 | 795 |
 | P3 | 110 | 12 | 3 | 242 | 367 |
-| **All** | 235 | 41 | 8 | 1240 | 1524 |
+| **All** | 239 | 41 | 8 | 1241 | 1529 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1571,3 +1571,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3857](transport.md) | P2 | L | M2 | feature | open | `pod-netstack`: a filter of the frames of a guest that drops the packets to the loopback and to the addresses of the host on a user-mode network (PodUtils/podvm#796) |
 | [T-3858](upkeep.md) | P1 | M | M5 | release | open | The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808) |
 | [T-3859](fleet.md) | P3 | S | M8 | feature | open | `pod-release`: `Tool::dir_in(store, arch)`, the name of the store directory of a tool of several assets (PodUtils/podvm#789, ask 3) |
+| [T-3860](upkeep.md) | P2 | S | M5 | docs | done | The notes of `v0.90.0` and `v0.91.0` leave out `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease` (PodUtils/podssh#413, finding 1) |
+| [T-3861](upkeep.md) | P2 | S | M5 | defect | open | `scripts/check-api-fields.py` sees a new, a lost or a retyped variant of a public enum (PodUtils/podssh#413, finding 1) |
+| [T-3862](transport.md) | P2 | S | M1 | feature | open | `pod-tls`: `server` takes a P-384 key, or a helper makes a key that it takes (PodUtils/podssh#413, finding 2) |
+| [T-3863](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1) |
+| [T-3864](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |

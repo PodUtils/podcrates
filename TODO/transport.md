@@ -10179,3 +10179,34 @@ A guest of a podvm machine on the user-mode network of QEMU (libslirp) reaches t
 ```sh
 cargo test -p pod-netstack --all-features
 ```
+
+# T-3862: `pod-tls`: `server` takes a P-384 key, or a helper makes a key that it takes (PodUtils/podssh#413, finding 2)
+
+**Source:** PodUtils/podssh#413 (COORD-175 of podssh, finding 2; podcrates T-3231, T-3232; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_tls::server` takes a P-256 key only. `crates/pod-tls/src/server.rs` refuses any other curve: "the key's curve is not P-256 (prime256v1), the one that the server takes" (the PKCS #8 check in `server.rs`), and `P256Key` signs `ECDSA_NISTP256_SHA256` only. With rcgen 0.14.11 (T-3232) `rcgen::KeyPair::generate()` makes a P-384 key. A consumer test that makes its own leaf with rcgen's default then fails at the handshake. podssh found it by reading the code. The ask: make `pod_tls::server` take P-384, or give a helper that makes a key it takes (`PKCS_ECDSA_P256_SHA256`).
+
+## Premise
+
+- Read: the issue; `crates/pod-tls/src/server.rs` (the curve check and `P256Key`); the claim is true at this tree.
+- Not read: whether a P-384 signer from the `p384` crate is already in the lock; the cost in binary size; T-3231 and T-3232 (they set rcgen's default).
+
+## Approach
+
+1. Prefer the helper: `pod_tls::server::generate_key()` (and a leaf maker) that returns a P-256 key and its PKCS #8 DER. It adds no code to the binary.
+2. The error line of the curve check names the helper.
+3. Decide whether P-384 is worth its size (ECDSA P-384 signer, `ECDSA_NISTP384_SHA384`); record the call in `docs/decisions.md`.
+4. Tests: the helper's key passes the check and a handshake; a P-384 key gives the new line.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features server
+```

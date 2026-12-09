@@ -358,3 +358,5 @@ podcrates does not read the row.
 | PodUtils/podvm#796 | COORD-321: a filter of the frames of a guest that drops the loopback and the addresses of the host on a user-mode network | open | T-3857 |
 | PodUtils/podvm#808 | COORD-324: ask 1, the tag `v0.92.0` for eight done entries; ask 2, an entry for podvm#796; ask 3, entries or answers for podvm#789 asks 3 and 4 | open | T-3858, T-3857, T-3859 |
 | PodUtils/podvm#789 | COORD-316: ask 3, `Tool::dir_in`; ask 4, the pin of native arm64 in `podos-kernels` (answered: `podos-kernels` at `podos-20261208-22f8048` pins `native-arm64-Image`, its config and its `artifact.json`, T-3003) | open | T-3859, T-3003 |
+| PodUtils/podssh#413 | COORD-175: podssh took `v0.91.0`; finding 1, the notes leave out `Settings::session_budget` and `Origin::Lease` and the check sees no new variant; finding 2, `pod_tls::server` refuses the P-384 key of rcgen | open | T-3860, T-3861, T-3862 |
+| PodUtils/podvm#809 | COORD-325: ask 1, the line of a refused optional mount once; ask 2, a payload of uid 0 where `pivot_root` gives EPERM | open | T-3863, T-3864 |

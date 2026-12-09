@@ -23146,3 +23146,65 @@ Run it with a `cargo build` of another crate at the same time: 10 of 10 pass.
 ```sh
 cargo test -p pod-hostprobe --all-features listen
 ```
+
+# T-3863: `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1)
+
+**Source:** PodUtils/podvm#809 (COORD-325 of podvm, ask 1; podvm#798, podvm@T-2285; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`ns_optional.rs::mount_each` (`crates/pod-enter/src/ns_optional.rs`) in the child writes "the namespace rung runs with no /proc: mounting proc on /proc failed with errno 13" to fd 2 before the pivot. Then `pivot_root` fails and the fallback to chroot refuses (the PID namespace, or uid 0). A caller that enters again (podvm does, with `Plan::pid_namespace` false) gets the line a second time. podvm enters twice only where the second entry can change the result (`9fcb5706`), but a payload that is not uid 0 still enters twice, so its user sees the line twice. To reproduce: a host where AppArmor refuses a fresh procfs with EACCES and `pivot_root` gives EPERM (the `colab.yml` run 48264520563 of podvm). The ask: the child holds each line of an optional mount and writes it only after the last setup step passed (by a pipe to the parent, or a buffer that the parent writes once), so a refused entry writes no such line and the refusal names its cause. Or: `spawn_namespace` takes a flag for a second entry with no lines of optional mounts.
+
+## Premise
+
+- Read: the issue; the head of `mount_each` in `ns_optional.rs`.
+- Not read: how the child reports the outcome of the `/proc` step to the parent (T-3452 added `ProcOutcome`); the order of the steps up to the pivot.
+- The lines are a user's text: ASD-STE100 and no id of an entry.
+
+## Approach
+
+1. The child keeps the lines of the optional mounts in the outcome that T-3452 gives to the parent (`ProcOutcome`), not on fd 2.
+2. The parent writes them once, when the entry passed its last step. A refused entry writes none, and the error names the cause.
+3. Tests: a plan whose pivot fails writes no `no /proc` line; a plan that passes writes it once; two entries in a row write it once for the one that passed.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features optional
+```
+
+# T-3864: `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2)
+
+**Source:** PodUtils/podvm#809 (COORD-325 of podvm, ask 2; PodUtils/podvm@T-2286 (podvm#799), PodUtils/podvm@T-2105 and PodUtils/podvm@T-2106; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The fallback of the namespace rung to chroot refuses a payload of uid 0 (T-1637), so on a host where AppArmor makes `pivot_root` give EPERM each uid-0 run exits 125: "a payload of uid 0 needs the pivot and the lock of the namespace rung, and the namespace rung refused at pivot_root into the root (EPERM (1))". This is safe. The ask: where `pivot_root` gives EPERM and the payload is uid 0 of the host, enter a nested user namespace (map 0 to a subordinate id or to the caller) and try again, so the payload is not uid 0 of the host and the rule of T-1637 does not apply. The security question: is that sound on an AppArmor host, or what is the alternative? podvm's PodUtils/podvm@T-2286 (a mapped user namespace for a caller of host root, podvm#799) is related.
+
+## Premise
+
+- Read: the issue; T-1637 (the rule: a uid-0 payload with no pivot and no lock can reach the mounts of the host).
+- Not read: the code of the rung order (`ns_user.rs`, `ns_lock.rs`, T-3394 and T-3395, which already build a nested lock namespace); the AppArmor policy of a Colab-like host (`apparmor_restrict_unprivileged_userns`, the profile that refuses `pivot_root`). Not measured: whether a nested user namespace gets the same refusal.
+
+## Approach
+
+1. Soundness first, written in the entry before any code: (a) what makes `pivot_root` give EPERM on the host (a profile of the unprivileged user namespace, or a mount propagation fact); (b) whether a nested user namespace is under the same profile, so the retry gives the same EPERM; (c) whether a payload of nested uid 0 (mapped to a non-zero host id) holds the rule of T-1637: no capability over the mounts of the host, a lock of the mounts that it cannot undo; (d) the alternatives: refuse as now, or a `chroot` inside the lock with the id mapped.
+2. Reuse the nested lock namespace of T-3394 and T-3395 for the retry; do not add a second path.
+3. Tests where the host allows them: a stand-in that makes `pivot_root` fail with EPERM, and a payload of uid 0 that gets a mapped id on the retry and no host id 0; a host that refuses the retry exits 125 with the old line.
+4. Answer podvm#809 with the result of step 1.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features ns_lock
+```

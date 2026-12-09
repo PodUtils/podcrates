@@ -10160,3 +10160,68 @@ Eight entries that podvm waits for are done on `main`, but no tag holds them, an
 python3 -I scripts/check-api-fields.py
 cargo todo check
 ```
+
+# T-3860: The notes of `v0.90.0` and `v0.91.0` leave out `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease` (PodUtils/podssh#413, finding 1)
+
+**Source:** PodUtils/podssh#413 (COORD-175 of podssh, finding 1; author COLLABORATOR)
+**Category:** docs
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The "Breaking changes" of the notes of `v0.90.0` and `v0.91.0` do not give the field `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease`. podssh found both when it built the take of `v0.91.0`: a `Settings` literal and three exhaustive matches on `Origin` failed to compile.
+
+## Premise
+
+- Read: the issue; `crates/pod-relay/src/token.rs` (`Origin::Lease`); `docs/releases/v0.91.0.md`.
+- The notes of `v0.90.0` are a reading at the time of the tag; the correction goes into the notes of `v0.91.0`, as for T-3260.
+
+## Approach
+
+1. Add both items to "Breaking changes" of `docs/releases/v0.91.0.md`, with the fix for each.
+2. T-3861 makes the check see a new variant, so the next release finds it.
+
+## Prove
+
+```sh
+grep -n 'Origin' docs/releases/v0.91.0.md
+```
+
+## Done
+
+2026-12-09. Commit: see `git log --grep T-3860`. `docs/releases/v0.91.0.md`, "Breaking changes", gives the field `Settings::session_budget` and the variant `Origin::Lease` with the fix for each. `grep -n Origin docs/releases/v0.91.0.md` finds the item.
+
+# T-3861: `scripts/check-api-fields.py` sees a new, a lost or a retyped variant of a public enum (PodUtils/podssh#413, finding 1)
+
+**Source:** PodUtils/podssh#413 (COORD-175 of podssh, finding 1; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/check-api-fields.py` compares the public fields of structs and the signatures of `pub fn` (`structs`, `fns`). It does not compare the variants of a public enum, so the new variant `pod_relay::token::Origin::Lease` was not in its output, and the notes of `v0.90.0` and `v0.91.0` missed it (T-3860). A consumer with an exhaustive `match` on the enum fails to compile. To reproduce: add a variant to a public enum and run `python3 -I scripts/check-api-fields.py` against the last tag: it prints no line.
+
+## Premise
+
+- Read: the issue; the function names of `scripts/check-api-fields.py` (`structs`, `fns`, `compare`, `self_test`).
+- Not read: how `blank` and `split_fields` can parse an enum body.
+
+## Approach
+
+1. `enums(src)`: each braced `pub enum`: name -> its variants (with the type of a payload) and `non_exhaustive`.
+2. `compare` prints a line for a gained, lost or retyped variant. A gained variant of a `non_exhaustive` enum is not a break: say so in the line.
+3. `self_test` has a case for each kind.
+4. `docs/maintenance.md`, "A release", names the enums beside the structs.
+
+## Prove
+
+```sh
+python3 -I scripts/check-api-fields.py --self-test
+python3 -I scripts/check-api-fields.py v0.90.0
+```
