@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1520 entries: 231 open, 41 partial, 8 blocked, 1240 done.**
+**1531 entries: 241 open, 41 partial, 8 blocked, 1241 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 13 | 18 | 0 | 333 | 364 |
-| P2 | 109 | 11 | 5 | 662 | 787 |
-| P3 | 109 | 12 | 3 | 242 | 366 |
-| **All** | 231 | 41 | 8 | 1240 | 1520 |
+| P1 | 15 | 18 | 0 | 333 | 366 |
+| P2 | 115 | 11 | 5 | 663 | 794 |
+| P3 | 111 | 12 | 3 | 242 | 368 |
+| **All** | 241 | 41 | 8 | 1241 | 1531 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1561,6 +1561,17 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3626](relay.md) | P2 | S | M2 | defect | done | The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052) |
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
 | [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |
+| [T-3854](transport.md) | P3 | S | M1 | defect | open | `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408) |
+| [T-3855](relay.md) | P1 | S | M2 | defect | open | `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1) |
+| [T-3856](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |
+| [T-3857](transport.md) | P2 | L | M2 | feature | open | `pod-netstack`: a filter of the frames of a guest that drops the packets to the loopback and to the addresses of the host on a user-mode network (PodUtils/podvm#796) |
+| [T-3858](upkeep.md) | P1 | M | M5 | release | open | The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808) |
+| [T-3859](fleet.md) | P3 | S | M8 | feature | open | `pod-release`: `Tool::dir_in(store, arch)`, the name of the store directory of a tool of several assets (PodUtils/podvm#789, ask 3) |
+| [T-3860](upkeep.md) | P2 | S | M5 | docs | done | The notes of `v0.90.0` and `v0.91.0` leave out `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease` (PodUtils/podssh#413, finding 1) |
+| [T-3861](upkeep.md) | P2 | S | M5 | defect | open | `scripts/check-api-fields.py` sees a new, a lost or a retyped variant of a public enum (PodUtils/podssh#413, finding 1) |
+| [T-3862](transport.md) | P2 | S | M1 | feature | open | `pod-tls`: `server` takes a P-384 key, or a helper makes a key that it takes (PodUtils/podssh#413, finding 2) |
+| [T-3863](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1) |
+| [T-3864](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |
 | [T-3890](upkeep.md) | P1 | S | M1 | defect | open | `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999 |
 | [T-3891](upkeep.md) | P2 | S | M4 | defect | open | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
 | [T-3892](upkeep.md) | P2 | S | M1 | defect | open | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |

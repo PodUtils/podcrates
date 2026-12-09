@@ -10356,3 +10356,100 @@ sh scripts/test-machine.sh ssh NAME 'nproc; df -h /; cargo --version'
 ```
 
 The command prints at least 4 CPUs, 60 GiB of disk and a cargo version.
+
+
+# T-3858: The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808)
+
+**Source:** PodUtils/podvm#808 (COORD-324 of podvm, ask 1; author COLLABORATOR)
+**Category:** release
+**Milestone:** M5
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+Eight entries that podvm waits for are done on `main`, but no tag holds them, and podvm takes crates by a tag only. T-3063: the `pod_services::id::NAME` handles (podvm#745). T-3068: the private scratch directory of the census (podvm#762). T-3394 and T-3395: the nested lock namespace and the join (podvm#794). T-3452, T-3453, T-3454 and T-3481: the outcome of the `/proc` step and its bind (podvm#806, asks 1 to 4). Two questions of the issue need an answer in the hand-off: (1) T-3394 and T-3395 cover the path of `ns_subid` with no range of the launcher: `ns_user.rs` takes `ns_subid::rung_maps` where the caller has a subordinate range and one id otherwise, and `ns_lock.rs` `without_id` builds the nested namespace for the ids of the plan; the test `a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` (`crates/pod-enter/src/ns_user/tests.rs`) pins the join. (2) The row of `pod-hostprobe` for a fresh proc: `PROC_USER_PID` and `PROC_USER_NS` (fresh proc with and with no PID namespace), and `PROC_BIND` for the bind of the host's `/proc` (`crates/pod-hostprobe/src/probes.rs`, `probes/proc_rows.rs`); T-3462 gives the per-rung answer in `Findings` and `Selection`.
+
+## Premise
+
+- Read: the issue; `docs/maintenance.md`, "A release"; the code at the places named above.
+- Not done: a check that the eight entries are all in the commit that the tag takes; the notes of the tag. No entry of the record names `v0.92.0` yet (searched `TODO/INDEX.md`). podvm#808 also asks for a tag of `v0.92.0` or later: the tag number is the lead's call.
+
+## Approach
+
+1. Write the notes of the tag (`docs/releases/`) and do the steps of "A release" (`check-api-fields.py`, plants, the CI run, `release.yml` dry run and run).
+2. The notes name the eight entries, with the line of each change that a consumer sees.
+3. The hand-off to podvm (PodUtils/podvm#808, #806, #794, #762, #745) names the tag, the answer to question (1) and the row names of question (2). The answers to the other asks of podvm#808 are in T-3857 (podvm#796) and T-3859 (podvm#789, ask 3), and ask 4 of podvm#789 is answered by the pins of `podos-kernels` (T-3003).
+
+## Prove
+
+```sh
+python3 -I scripts/check-api-fields.py
+cargo todo check
+```
+
+# T-3860: The notes of `v0.90.0` and `v0.91.0` leave out `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease` (PodUtils/podssh#413, finding 1)
+
+**Source:** PodUtils/podssh#413 (COORD-175 of podssh, finding 1; author COLLABORATOR)
+**Category:** docs
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The "Breaking changes" of the notes of `v0.90.0` and `v0.91.0` do not give the field `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease`. podssh found both when it built the take of `v0.91.0`: a `Settings` literal and three exhaustive matches on `Origin` failed to compile.
+
+## Premise
+
+- Read: the issue; `crates/pod-relay/src/token.rs` (`Origin::Lease`); `docs/releases/v0.91.0.md`.
+- The notes of `v0.90.0` are a reading at the time of the tag; the correction goes into the notes of `v0.91.0`, as for T-3260.
+
+## Approach
+
+1. Add both items to "Breaking changes" of `docs/releases/v0.91.0.md`, with the fix for each.
+2. T-3861 makes the check see a new variant, so the next release finds it.
+
+## Prove
+
+```sh
+grep -n 'Origin' docs/releases/v0.91.0.md
+```
+
+## Done
+
+2026-12-09. Commit: see `git log --grep T-3860`. `docs/releases/v0.91.0.md`, "Breaking changes", gives the field `Settings::session_budget` and the variant `Origin::Lease` with the fix for each. `grep -n Origin docs/releases/v0.91.0.md` finds the item.
+
+# T-3861: `scripts/check-api-fields.py` sees a new, a lost or a retyped variant of a public enum (PodUtils/podssh#413, finding 1)
+
+**Source:** PodUtils/podssh#413 (COORD-175 of podssh, finding 1; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/check-api-fields.py` compares the public fields of structs and the signatures of `pub fn` (`structs`, `fns`). It does not compare the variants of a public enum, so the new variant `pod_relay::token::Origin::Lease` was not in its output, and the notes of `v0.90.0` and `v0.91.0` missed it (T-3860). A consumer with an exhaustive `match` on the enum fails to compile. To reproduce: add a variant to a public enum and run `python3 -I scripts/check-api-fields.py` against the last tag: it prints no line.
+
+## Premise
+
+- Read: the issue; the function names of `scripts/check-api-fields.py` (`structs`, `fns`, `compare`, `self_test`).
+- Not read: how `blank` and `split_fields` can parse an enum body.
+
+## Approach
+
+1. `enums(src)`: each braced `pub enum`: name -> its variants (with the type of a payload) and `non_exhaustive`.
+2. `compare` prints a line for a gained, lost or retyped variant. A gained variant of a `non_exhaustive` enum is not a break: say so in the line.
+3. `self_test` has a case for each kind.
+4. `docs/maintenance.md`, "A release", names the enums beside the structs.
+
+## Prove
+
+```sh
+python3 -I scripts/check-api-fields.py --self-test
+python3 -I scripts/check-api-fields.py v0.90.0
+```

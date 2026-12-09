@@ -7369,3 +7369,34 @@ to `podrelay`.
 ```sh
 cargo test -p pod-relay-serve --all-features
 ```
+
+# T-3856: `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2)
+
+**Source:** PodUtils/podssh#409 (COORD-172 of podssh, ask 2; PodUtils/podssh@T-1188; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`podssh ssh NAME` finds no DERP road to a member of the net whose entry has no `--derp-ticket`. A `Ticket` (`crates/pod-derp/src/ticket.rs`) is the node's key, its DERP key and a server. `Secret::of_node` (`key.rs`) makes the DERP key by HKDF of the secret seed of the identity, so a client that has only the member's public key in the signed net document cannot compute it. podssh prints one line on the node for the owner (`podssh net add NAME KEY --derp-ticket TICKET`). The bar of one command on the node needs one of two things: a DERP key that a client computes from the node's Ed25519 public key (for example the Ed25519 to X25519 map of `crypto_sign_ed25519_pk_to_curve25519`), so that a client tries the default DERP servers for a member with no ticket; or the node's DERP key (or whole ticket) in the signed join request that the owner's `net add` takes. podcrates decides which, and when. podssh takes it at the next tag.
+
+## Premise
+
+- Read: the ask; `Secret::of_node` in `crates/pod-derp/src/key.rs` (HKDF of the seed).
+- Not read: how the node publishes its DERP public key today; whether the X25519 map keeps the key unlinked from the signing key in the way the node needs.
+
+## Approach
+
+1. Decide with the code in hand: the map from the Ed25519 public key (no change of the join request) or the ticket in the join request. Recommendation: the ticket (DERP public key) in the signed join request. The Ed25519 to X25519 map would tie the DERP key to the signing key, which the HKDF key of `Secret::of_node` avoids on purpose, and it needs no change of the ticket format only for default servers. Write the call in `docs/decisions.md`.
+2. Implement it in `pod-derp` (and `pod-identity` or the net document if the join request carries the ticket).
+3. Tests: a client with only the public key reaches a node through a stand-in DERP server; a vector of the derived key.
+4. A hand-off line to podssh (PodUtils/podssh#409) with the API.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features
+```

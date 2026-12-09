@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1520 entries: 231 open, 41 partial, 8 blocked, 1240 done.
+`TODO/INDEX.md` holds 1531 entries: 241 open, 41 partial, 8 blocked, 1241 done.
 
 ## State
 
@@ -83,14 +83,22 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
+First the merge of the `wip/` branches (`docs/HANDOFF.md`), then the release
+`v0.92.0` (T-3858, PodUtils/podvm#808) with T-3855 (the wait after a
+`409`, PodUtils/podssh#409 ask 1) and T-3861 (the check of the variants of
+an enum) in it. Then the red runs of the State: T-3890, T-3891, T-3892,
+T-3893, T-3894. Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345, T-3346,
 T-3348; the documents: T-3355, T-3356; then T-3004, T-3006, T-3017, T-1391 (the
 static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3002,
-T-3014, T-3151. Then the sibling asks of the triage of 2026-12-08:
+T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3862 (a key that
+`pod_tls::server` takes, PodUtils/podssh#413), T-3863 and T-3864 (PodUtils/podvm#809;
+T-3864 first gives its analysis of an AppArmor host), T-3856 (the DERP key of a
+member, PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3859.
+Then the sibling asks of the triage of 2026-12-08:
 T-3612 (a test of the terminal that failed under load); then T-3552 (the userns tests on a nested
 container); then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
 container that maps a range of ids).
