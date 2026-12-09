@@ -9,6 +9,7 @@
 //! `nosuid`, `nodev`, `noexec` and `noatime`.
 
 use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, ExitStatus, Stdio};
 
 /// The uid and the gid of the caller with no capabilities.
 pub const NOBODY: u32 = 65534;
@@ -26,18 +27,42 @@ pub fn effective_caps() -> Option<u64> {
     u64::from_str_radix(hex.trim(), 16).ok()
 }
 
+/// Does the output of a leg show that `args` ran exactly one test? A leg
+/// that selects a test with `--exact` and a name that no test has runs
+/// nothing and exits 0: the name of a test in a module needs its full path.
+/// `Err` has the reason.
+pub fn ran_one(args: &[&str], stdout: &str) -> Result<(), String> {
+    if !args.contains(&"--exact") || stdout.lines().any(|l| l.trim_end() == "running 1 test") {
+        return Ok(());
+    }
+    let ran = stdout.lines().find(|l| l.starts_with("running ")).unwrap_or("no \"running\" line");
+    Err(format!("the leg {args:?} ran 0 tests: `--exact` needs the full path of the test (module::name); got: {ran}"))
+}
+
+/// Wait for `child` (its stdout is a pipe), print its output, and give its
+/// status. Panics where [`ran_one`] refuses the output of the leg.
+pub(crate) fn finish(child: Child, args: &[&str]) -> std::io::Result<ExitStatus> {
+    let out = child.wait_with_output()?;
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    print!("{stdout}");
+    if let Err(why) = ran_one(args, &stdout) {
+        panic!("{why}");
+    }
+    Ok(out.status)
+}
+
+/// Run `command` as a leg of a test: [`finish`] with its stdout piped.
+pub(crate) fn leg(command: &mut Command, args: &[&str]) -> std::io::Result<ExitStatus> {
+    finish(command.stdout(Stdio::piped()).spawn()?, args)
+}
+
 /// Start this test binary again with `args` and `env` as [`NOBODY`], with
 /// no supplementary groups (std calls `setgroups(0)` before `setuid` as
 /// root), and give its exit code. `Err` where it cannot start: [`NOBODY`]
 /// must be able to execute the binary through each directory of its path.
 pub fn again(args: &[&str], env: &[(&str, &str)]) -> Result<i32, String> {
     let exe = std::env::current_exe().map_err(|e| format!("the path of this test binary: {e}"))?;
-    let status = std::process::Command::new(&exe)
-        .args(args)
-        .envs(env.iter().copied())
-        .uid(NOBODY)
-        .gid(NOBODY)
-        .status()
+    let status = leg(Command::new(&exe).args(args).envs(env.iter().copied()).uid(NOBODY).gid(NOBODY), args)
         .map_err(|e| format!("{} could not start as uid {NOBODY}: {e}", exe.display()))?;
     Ok(status.code().unwrap_or(128))
 }
@@ -77,7 +102,8 @@ fn again_in_a_user_namespace(args: &[&str], env: &[(&str, &str)], as_zero: bool)
     // SAFETY: the closure runs in the child between the fork and the exec,
     // and makes only calls of the C library with no allocation.
     unsafe { command.pre_exec(move || bare_proc(uid_map.as_bytes(), gid_map.as_bytes())) };
-    let status = command.status().map_err(|e| format!("{} over a fresh proc as uid {uid}: {e}", exe.display()))?;
+    let status =
+        leg(&mut command, args).map_err(|e| format!("{} over a fresh proc as uid {uid}: {e}", exe.display()))?;
     Ok(status.code().unwrap_or(128))
 }
 
@@ -107,7 +133,8 @@ pub fn again_over_a_bare_dev(args: &[&str], env: &[(&str, &str)]) -> Result<i32,
     // SAFETY: the closure runs in the child between the fork and the exec,
     // and makes only calls of the C library with no allocation.
     unsafe { command.pre_exec(bare_dev) };
-    let status = command.status().map_err(|e| format!("{} over a bare /dev as uid {NOBODY}: {e}", exe.display()))?;
+    let status =
+        leg(&mut command, args).map_err(|e| format!("{} over a bare /dev as uid {NOBODY}: {e}", exe.display()))?;
     Ok(status.code().unwrap_or(128))
 }
 
@@ -170,7 +197,7 @@ pub fn again_over_a_flagged_tmpfs(
             flagged_tmpfs(&target, maps, to_nobody)
         })
     };
-    let status = command.status().map_err(|e| format!("{} over a flagged tmpfs: {e}", exe.display()))?;
+    let status = leg(&mut command, args).map_err(|e| format!("{} over a flagged tmpfs: {e}", exe.display()))?;
     Ok(status.code().unwrap_or(128))
 }
 
@@ -257,3 +284,38 @@ fn exit_with(pid: libc::pid_t) -> ! {
 #[path = "nobody/special.rs"]
 mod special;
 pub use special::{RANGE_COUNT, RANGE_START, again_as_root_of_a_range, again_in_a_pid_namespace, again_with_ambient};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_leg_target() {}
+
+    fn this_binary() -> Command {
+        Command::new(std::env::current_exe().unwrap())
+    }
+
+    #[test]
+    fn the_output_of_a_leg_shows_one_test() {
+        let args = ["x", "--exact"];
+        assert!(ran_one(&args, "\nrunning 1 test\ntest x ... ok\n").is_ok());
+        assert!(ran_one(&args, "\nrunning 0 tests\n").is_err());
+        assert!(ran_one(&args, "").is_err());
+        assert!(ran_one(&["x"], "running 0 tests\n").is_ok(), "a filter has no check");
+    }
+
+    #[test]
+    fn a_leg_that_runs_one_test_passes() {
+        let args = ["nobody::tests::a_leg_target", "--exact"];
+        let status = leg(this_binary().args(args), &args).unwrap();
+        assert!(status.success());
+    }
+
+    #[test]
+    fn a_leg_with_a_name_that_matches_no_test_is_refused() {
+        let args = ["a_leg_target", "--exact"];
+        let refused = std::panic::catch_unwind(|| leg(this_binary().args(args), &args));
+        assert!(refused.is_err(), "a leg that ran 0 tests passed");
+    }
+}

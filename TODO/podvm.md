@@ -22585,3 +22585,52 @@ plants), in one change with T-3453.
   is not made: `sys::mount` cannot be stubbed, so the test of the pure
   function stands alone, as the entry allows.
 
+
+# T-3551: `pod-enter`: a leg of the userns tests that runs 0 tests passes
+
+**Source:** the work of T-3452 (the second leg of `as_nobody` selects its test with `--exact NAME`).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The tests of `crates/pod-enter/tests/userns.rs` and of its modules
+(`tests/userns/`) start the test binary again with `--exact NAME`:
+`as_nobody`, `as_root_then_nobody`, `volumes::as_root_and_nobody`,
+`binfmt::run`, `binfmt::rung`, `range::in_a_range` and `mount_ns`. A test in
+a module has the name `module::name`. A leg that gets `name` alone matches
+no test: libtest prints "running 0 tests" and exits 0. The leg then
+proves nothing, and the test passes. The helpers of `pod-testkit`
+(`nobody::again*`) did not check the output of the leg.
+
+## Premise
+
+- Read: each caller of those helpers (30 tests in `tests/userns.rs`).
+  Each name that a caller passes is in the list of
+  `userns --list` with its full path, so no caller is wrong now.
+- Not read: the legs of the live tests (a static busybox is not on the host
+  of this change: the tests skip there).
+
+## Approach
+
+1. `pod_testkit::nobody::ran_one(args, stdout)` is `Ok` unless `args`
+   hold `--exact` and the output has no line `running 1 test`.
+2. Each helper of `nobody` and `nobody/special` pipes the stdout of the
+   leg, prints it, and panics when `ran_one` refuses it (`leg`, `finish`).
+3. Unit tests in `nobody.rs`: the check on four outputs, a leg with a
+   full path that passes, and a leg with a name that matches no test that
+   the guard refuses.
+4. Plant `testkit-leg-runs-no-test` drops the check.
+
+## Prove
+
+```sh
+cargo test -p pod-testkit --all-features --lib -- nobody::tests
+cargo test -p pod-enter --all-features --test userns -- --list | grep -c ': test'
+```
+
+The first command runs the guard on a wrong name. The second lists 30 tests;
+each name that a caller passes appears once in the list, with its path.
