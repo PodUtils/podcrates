@@ -9,6 +9,7 @@
 //! gives each new link a connection that no link of the session rode
 //! (`pod_ws::h2_road::Links`).
 
+use pod_ws::h2_road::Shape;
 use pod_ws::{ConnectError, RelaySession, WsClientConfig};
 
 use crate::context::Context;
@@ -66,9 +67,10 @@ pub async fn connect(
     if !Choice::of(ctx).is_ok_and(|choice| choice.offers(explicit)) {
         return pod_ws::connect(config, token).await;
     }
+    let shape = ctx.settings.h2_shape.unwrap_or_else(Shape::existing);
     let (session, road) = match ctx.links() {
-        Some(links) => pod_ws::h2_road::connect_link(ctx.h2_pool(), links, config, token).await?,
-        None => pod_ws::h2_road::connect(ctx.h2_pool(), config, token).await?,
+        Some(links) => pod_ws::h2_road::connect_link_with(ctx.h2_pool(), links, config, token, &shape).await?,
+        None => pod_ws::h2_road::connect_with(ctx.h2_pool(), config, token, &shape).await?,
     };
     Ok(match road.words() {
         Some(words) => session.with_road(words),
