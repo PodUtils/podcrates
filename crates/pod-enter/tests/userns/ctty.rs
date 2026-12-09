@@ -90,3 +90,41 @@ pub fn leads_its_session(root: &Path) {
     let err = String::from_utf8_lossy(&err);
     assert!(!err.contains("entered chroot instead"), "the run fell back: {err}");
 }
+
+/// A payload that starts a child, in the PID namespace of a run with a
+/// terminal: a SIGINT to the init (the forward of the waiter) reaches the
+/// foreground group of the terminal, so the child and the payload both get
+/// it (PodUtils/podvm#746).
+pub fn relays_a_job_signal_to_the_group(root: &Path) {
+    if !nobody::is_root() && !no_capabilities() {
+        return;
+    }
+    let Some((_master, slave)) = pod_testkit::pty::pair() else { return };
+    let script = r#"trap 'echo payload >&3' INT; sh -c 'trap "echo child >&3; exit 0" INT; echo ready >&3; i=0; while [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done'; echo done >&3"#;
+    let mut p = pid::with_pid(script);
+    let mut fds = [0i32; 2];
+    sys::pipe2(&mut fds, sys::O_CLOEXEC).unwrap();
+    let (r, w) = (i64::from(fds[0]), i64::from(fds[1]));
+    p.fds = Fds { pass: vec![(0, i64::from(slave.as_raw_fd())), (3, w)], ctty: Some(0) };
+    let dir = RootDir::open(root.to_str().unwrap()).unwrap();
+    let mut err = Vec::new();
+    let run = spawn_namespace(&dir, &p, &mut err).unwrap();
+    let _ = sys::close(w);
+    assert_eq!(run.terminal, pod_enter::Terminal::Relayed);
+    let (mut out, mut buf) = (Vec::new(), [0u8; 256]);
+    while !out.ends_with(b"ready\n") {
+        match sys::read(r, &mut buf) {
+            Ok(n @ 1..) => out.extend_from_slice(&buf[..n as usize]),
+            _ => break,
+        }
+    }
+    let _ = sys::kill(run.pid, sys::SIGINT as i64);
+    let code = run.wait();
+    while let Ok(n @ 1..) = sys::read(r, &mut buf) {
+        out.extend_from_slice(&buf[..n as usize]);
+    }
+    let _ = sys::close(r);
+    let out = String::from_utf8_lossy(&out);
+    assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "{out}");
+    assert!(out.contains("child\n") && out.contains("payload\n"), "a job signal missed a process: {out:?}");
+}

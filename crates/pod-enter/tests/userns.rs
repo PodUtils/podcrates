@@ -15,7 +15,8 @@
 //! gets them through a nested one (T-787, `userns/nested.rs`). With a PID
 //! namespace, the payload sees the processes of its run alone (T-806,
 //! `userns/pid.rs`); with a terminal of the plan it leads its own session
-//! (PodUtils/podvm#584, `userns/ctty.rs`). The unit gets a devpts instance of its own and a
+//! (PodUtils/podvm#584, `userns/ctty.rs`), and the init gives a SIGINT to the
+//! foreground group of that terminal (PodUtils/podvm#746). The unit gets a devpts instance of its own and a
 //! `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs
 //! of the plan holds its byte limit, and a join finds it (PodUtils/podvm#667,
 //! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance
@@ -346,6 +347,15 @@ fn the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal() {
         "the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal",
         "pid-ctty",
         ctty::leads_its_session,
+    );
+}
+
+#[test]
+fn the_init_gives_a_job_signal_to_the_foreground_group_of_the_terminal() {
+    pid::as_root_then_nobody(
+        "the_init_gives_a_job_signal_to_the_foreground_group_of_the_terminal",
+        "pid-ctty-sig",
+        ctty::relays_a_job_signal_to_the_group,
     );
 }
 

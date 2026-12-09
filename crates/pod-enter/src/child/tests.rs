@@ -12,7 +12,7 @@ use super::waiter_forwards;
 use crate::{Child, WAIT_FORWARDED};
 
 /// `si_code` of a signal of the kernel, as a terminal sends SIGINT.
-const SI_KERNEL: i32 = 0x80;
+pub(super) const SI_KERNEL: i32 = 0x80;
 /// `si_code` of `sigqueue`.
 const SI_QUEUE: i32 = -1;
 
@@ -32,7 +32,7 @@ fn trapping_payload() -> Option<std::process::Child> {
 /// process that ignores a signal (`nohup`, or a list with `&` of a shell
 /// with no job control) gives that to the payload with `execve`, and `sh`
 /// cannot trap a signal that it ignored at its start.
-fn with_default_actions(cmd: &mut Command) -> &mut Command {
+pub(super) fn with_default_actions(cmd: &mut Command) -> &mut Command {
     use std::os::unix::process::CommandExt;
     // SAFETY: after the fork the closure makes system calls only.
     unsafe {
@@ -52,13 +52,22 @@ fn with_default_actions(cmd: &mut Command) -> &mut Command {
 /// Wait on `pid` with the forward, in a thread that blocks `mask` and then
 /// calls `send` with its thread id. Gives the code and the text on `err`.
 fn wait_on(pid: i64, mask: u64, send: impl FnOnce(i64) + Send + 'static) -> (Result<i32, String>, String) {
+    wait_child(Child::of(pid), mask, send)
+}
+
+/// [`wait_on`] for a `child` with its own terminal.
+pub(super) fn wait_child(
+    child: Child,
+    mask: u64,
+    send: impl FnOnce(i64) + Send + 'static,
+) -> (Result<i32, String>, String) {
     std::thread::spawn(move || {
         let mut old = 0u64;
         sys::sigblock(mask, &mut old).expect("the mask of the test signals");
         let tid = unsafe { sys::sys(sys::SYS_GETTID, [0; 6]) }.expect("gettid");
         send(tid);
         let mut err = Vec::new();
-        let code = Child::of(pid).wait_forwarding(&mut err).map_err(|e| e.to_string());
+        let code = child.wait_forwarding(&mut err).map_err(|e| e.to_string());
         (code, String::from_utf8_lossy(&err).into_owned())
     })
     .join()
@@ -73,7 +82,7 @@ fn tgkill(tid: i64, sig: u64) {
 
 /// `rt_tgsigqueueinfo` to the calling thread `tid` with `code`. The kernel
 /// takes a code of the kernel only from the thread to itself.
-fn queue(tid: i64, sig: u64, code: i32) {
+pub(super) fn queue(tid: i64, sig: u64, code: i32) {
     let me = i64::from(std::process::id());
     // `siginfo_t`: `si_signo`, then `si_errno` and `si_code`, which mips
     // keeps in the other order.
@@ -120,6 +129,44 @@ fn a_sigint_of_the_terminal_is_not_forwarded_by_the_waiter() {
     assert_eq!(code, Ok(5), "{err}");
     assert!(err.contains("forwarded SIGQUIT"), "{err}");
     assert!(!err.contains("SIGINT"), "{err}");
+}
+
+/// The route of the waiter for a payload with a terminal: a SIGINT, a
+/// SIGQUIT and a SIGTSTP go to the foreground group of the terminal
+/// whoever sent them, or to the init of a PID namespace, which finds that
+/// group; each other signal follows the rule of `waiter_forwards`.
+#[test]
+fn the_waiter_routes_a_job_signal_to_the_group_of_the_terminal() {
+    use super::{Route, waiter_route};
+    use crate::Terminal::{Direct, None as Bare, Relayed};
+    let job = [sys::SIGINT, sys::SIGQUIT, sys::SIGTSTP];
+    for code in [0, -6, SI_KERNEL] {
+        for s in job {
+            assert_eq!(waiter_route(s as u32, code, Direct), Route::Group, "signal {s} code {code}");
+            assert_eq!(waiter_route(s as u32, code, Relayed), Route::Pid, "signal {s} code {code}");
+        }
+        for s in [sys::SIGHUP, sys::SIGTERM, sys::SIGUSR1] {
+            for t in [Direct, Relayed, Bare] {
+                assert_eq!(waiter_route(s as u32, code, t), Route::Pid, "signal {s} code {code} {t:?}");
+            }
+        }
+        assert_eq!(waiter_route(sys::SIGWINCH as u32, code, Direct), Route::Skip);
+    }
+    // No terminal: the rule of `waiter_forwards`, and no SIGTSTP.
+    assert_eq!(waiter_route(sys::SIGINT as u32, SI_KERNEL, Bare), Route::Skip);
+    assert_eq!(waiter_route(sys::SIGINT as u32, 0, Bare), Route::Pid);
+    assert_eq!(waiter_route(sys::SIGTSTP as u32, 0, Bare), Route::Skip);
+}
+
+/// The waiter reads SIGTSTP only for a payload with a terminal.
+#[test]
+fn the_waiter_reads_sigtstp_only_with_a_terminal() {
+    use super::waiter_mask;
+    let stop = sys::sigbit(sys::SIGTSTP);
+    assert_eq!(waiter_mask(crate::Terminal::None), sys::PROXIED_SIGNALS);
+    for t in [crate::Terminal::Direct, crate::Terminal::Relayed] {
+        assert_eq!(waiter_mask(t), sys::PROXIED_SIGNALS | stop);
+    }
 }
 
 /// The rule of the waiter: each signal of the list from a process; SIGINT
