@@ -415,7 +415,16 @@ The entries:
   user namespace (`Plan::userns_ids` where the namespace of a caller of
   uid 0 maps them) has no user namespace to join: the child of the join
   changes to the ids of its plan, else to the effective ids of the process
-  of the run (`/proc/PID/status`), before the exec. A refused join (a kernel before 5.8, `EPERM`, a process
+  of the run (`/proc/PID/status`), before the exec. Where such a join
+  stays in the user namespace of the caller (`NsEntry::Join` with no user
+  namespace to join) and changes to ids that are not 0, it makes the
+  nested lock first (T-3395): a user namespace with the identity of the map
+  of the caller without the id 0, and a copy of the mounts of the run in a
+  new mount namespace, which the kernel locks. A setuid-root file of the
+  image then gives no euid 0 over the mounts. The payload of the join sees
+  the mounts of the run as they were at its join. A join of the user
+  namespace of the run keeps that namespace: its mounts took the lock at
+  the start of the run. A refused join (a kernel before 5.8, `EPERM`, a process
   that ended) writes `ns_join_fallback_line` and enters
   `spawn_namespace`. `spawn_joined_root` takes a `Root`: for an overlay
   root the chroot must land on an overlay that is not the lower

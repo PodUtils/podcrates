@@ -16,7 +16,7 @@
 use super::*;
 
 /// The file of uid 0 of the namespace of the range, mode 0644.
-const OF_ROOT: &str = "of-the-root-of-the-range";
+pub(super) const OF_ROOT: &str = "of-the-root-of-the-range";
 
 #[test]
 fn the_userns_ids_of_a_range_need_no_nested_namespace() {
@@ -33,7 +33,7 @@ const PROBE: &str = "probe";
 
 /// The probe as an ELF file for this machine, or `None` where the test has
 /// no code for it: the exit status is the euid, as `geteuid` and `exit`.
-fn probe_elf() -> Option<Vec<u8>> {
+pub(super) fn probe_elf() -> Option<Vec<u8>> {
     let (machine, code): (u16, Vec<u8>) = if cfg!(target_arch = "x86_64") {
         // mov eax,107; syscall; mov edi,eax; mov eax,60; syscall
         (62, vec![0xb8, 107, 0, 0, 0, 0x0f, 0x05, 0x89, 0xc7, 0xb8, 60, 0, 0, 0, 0x0f, 0x05])
@@ -84,7 +84,7 @@ fn setuid_root(root: &Path) {
 
 /// As root: the image with a file of uid 0 of the range, then the test
 /// again as uid 0 of the range.
-fn in_a_range(test: &str, body: fn(&Path)) {
+pub(super) fn in_a_range(test: &str, body: fn(&Path)) {
     if std::env::var_os(IMAGE).is_some() {
         return body(Path::new(&std::env::var_os(IMAGE).unwrap()));
     }

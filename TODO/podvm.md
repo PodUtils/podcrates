@@ -21891,7 +21891,7 @@ caller outside the range of `ns_subid` was not run: the test host has no
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21928,6 +21928,26 @@ defect; a run whose start took no lock has it for each later join.
 ```sh
 cargo test -p pod-enter --all-features --test userns join
 ```
+
+## Done
+
+2026-12-09. `ns_lock::nested_for` gives a join that stays in the user
+namespace of the caller and changes to ids that are not 0 the nested lock
+of T-3394 (`ns_lock::joined` calls `of_caller`): after the `setns` of the
+join, a nested user namespace with the identity of the map of the caller
+without the id 0, then a new mount namespace, then the change to the ids
+(call C1900). A join that enters the user namespace of the run keeps its
+change with no second lock: the run took the lock at its start. The
+measure of step 1 is the live test: the new mount namespace copies the
+mounts of the run with the lock flags, and a setuid-root probe of the image
+gives its own euid. Tests: the live test
+`crates/pod-enter/tests/userns/join.rs::a_join_of_a_run_in_the_caller_namespace_takes_the_lock`
+(a run with no lock in a mount namespace of the caller; the join with ids
+1001:1002 runs the probe and gets the euid 1001) and the unit test
+`ns_lock::tests::a_join_in_the_caller_namespace_takes_the_nested_lock_before_the_change`.
+Plants: `enter-join-takes-no-lock` (unit) and
+`enter-join-setuid-root-euid` (live), each caught. Not run: a join with a
+PID namespace of the run in this case.
 
 # T-3452: `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1)
 

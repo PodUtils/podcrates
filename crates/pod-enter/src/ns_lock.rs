@@ -158,29 +158,19 @@ pub(crate) fn lock(ids: (u32, u32), uid_map: &str, gid_map: &str) -> Result<Nest
 }
 
 /// The nested namespace of `plan` on an entry, built before the fork, or
-/// `None`. A join takes none (the namespaces of the run hold), only the
-/// change to the ids of a run with no nested namespace
-/// (`ns_join::joined_ids`), nor the entry with no chroot. The namespace rung takes the lock where its
+/// `None`. A join takes the lock of the caller where it changes to the ids
+/// of its plan in the user namespace of the caller (`ns_join::joined_ids`,
+/// [`joined`]); the entry with no chroot takes none. The namespace rung takes the lock where its
 /// payload is uid 0; a chroot rung of uid 0 of a user namespace that is
 /// not the initial one takes the ids of the plan, with no mount namespace.
 pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) -> Result<Option<Nested>> {
     if userland {
         return Ok(None);
     }
-    if let Some(NsEntry::Join(j, _)) = ns {
-        let drop = crate::ns_join::joined_ids(plan, j)?;
-        let nested = |ids| Nested {
-            child: None,
-            fork: false,
-            parent_lines: None,
-            mount: false,
-            host_root: false,
-            ids: true,
-            drop: Some(ids),
-        };
-        return Ok(drop.map(nested));
-    }
     let read = |name: &str| std::fs::read_to_string(format!("/proc/self/{name}"));
+    if let Some(NsEntry::Join(j, _)) = ns {
+        return joined(crate::ns_join::joined_ids(plan, j)?, j.user, &read);
+    }
     let own = matches!(ns, Some(NsEntry::Own(_)));
     // The user namespace of the rung maps the caller to the ids of the
     // plan: a payload of uid 0 there takes the lock with a map of one id.
@@ -230,6 +220,32 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     let uid_map = read("uid_map").map_err(unread)?;
     let gid_map = read("gid_map").map_err(unread)?;
     lock((0, egid), &uid_map, &gid_map).map(Some)
+}
+
+/// The nested namespace of a join that changes to the ids `ids` (T-3395). A
+/// join of the user namespace of the run (`entered`) changes in the
+/// namespace that owns the mounts of the run, which took its own lock. A
+/// join in the user namespace of the caller takes the lock of the caller
+/// ([`of_caller`]): the copy of the mounts that a new mount namespace makes
+/// is locked, so a setuid-root file gives no euid 0 over them.
+fn joined(
+    ids: Option<(u32, u32)>,
+    entered: bool,
+    read: &dyn Fn(&str) -> std::io::Result<String>,
+) -> Result<Option<Nested>> {
+    let Some(ids) = ids else { return Ok(None) };
+    if !entered {
+        return of_caller(ids, true, read).map(Some);
+    }
+    Ok(Some(Nested {
+        child: None,
+        fork: false,
+        parent_lines: None,
+        mount: false,
+        host_root: false,
+        ids: true,
+        drop: Some(ids),
+    }))
 }
 
 /// The nested namespace for a caller that is uid 0 of a user namespace that

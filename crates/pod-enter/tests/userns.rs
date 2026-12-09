@@ -66,6 +66,8 @@ mod ctty;
 mod dev_caller;
 #[path = "userns/ids.rs"]
 mod ids;
+#[path = "userns/join.rs"]
+mod join;
 #[path = "userns/mount_ns.rs"]
 mod mount_ns;
 #[path = "userns/nested.rs"]

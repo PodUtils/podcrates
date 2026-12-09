@@ -169,6 +169,23 @@ fn a_caller_that_maps_the_ids_takes_the_nested_lock_before_the_change() {
     assert!(of_caller((1001, 1002), true, &unread).unwrap().drop.is_none());
 }
 
+/// A join in the user namespace of the caller takes the nested lock before
+/// the change to the ids (T-3395); a join of the user namespace of the run
+/// only changes, and a join with no ids takes none.
+#[test]
+fn a_join_in_the_caller_namespace_takes_the_nested_lock_before_the_change() {
+    let files = |name: &str| match name {
+        "uid_map" | "gid_map" => Ok("0 100000 65536\n".to_string()),
+        _ => Ok("allow\n".to_string()),
+    };
+    let join = joined(Some((1001, 1002)), false, &files).unwrap().expect("the join takes the lock");
+    assert_eq!(join.drop, Some((1001, 1002)));
+    assert!(join.nests() && join.mount && join.ids && join.parent_lines.is_some());
+    let entered = joined(Some((1001, 1002)), true, &files).unwrap().expect("the join changes to the ids");
+    assert!(entered.drop.is_some() && !entered.nests() && !entered.mount);
+    assert!(joined(None, false, &files).unwrap().is_none());
+}
+
 /// The fork writes the maps of its parent after the unshare: here a map
 /// of one id with `deny`, as a process with no privilege can write it.
 /// The child of the test sends its `uid_map` back through a pipe.
