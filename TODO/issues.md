@@ -295,7 +295,7 @@ kinds and the rules.
 | #307 | coord | COORD-173: one digest for a kernel and image set, a latest index, and built-in 9p and virtiofs (to podos) | closed (moved to PodUtils/podos#22; the part of podcrates is #308) | T-2982 |
 | #308 | report | pod-release, pod-services, pod-guest, and pod-oci: per-arch podos set digests, latest index, IKCONFIG probe, and Docker-free OCI overlay (author COLLABORATOR) | open | T-3000, T-3001, T-3002, T-3003, T-3004, T-3005, T-3006 |
 | #309 | report | pod-hostprobe, pod-unit, and podcrates .podvm.toml: structured rung diagnostics/fixes, shared box primitives, and unprivileged systemd-analyze verify (author COLLABORATOR) | open | T-3007, T-3008, T-3009, T-3010, T-3011, T-3012, T-3013, T-3014 |
-| #310 | coord | COORD-174: v0.90.0: pod-trial, capability sets and ids of a plan in pod-enter, podos manifests in pod-release, the asks of podnet, podssh and podvm (to all) | open (the hand-off of `v0.90.0` at `5b8b2fd`; it closes when each consumer names the tag, call C780) | |
+| #310 | coord | COORD-174: v0.90.0: pod-trial, capability sets and ids of a plan in pod-enter, podos manifests in pod-release, the asks of podnet, podssh and podvm (to all) | closed (the hand-off of `v0.90.0` at `5b8b2fd`; COORD-178, #321, replaces it) | |
 | #311 | report | Meta: the open issues of PodUtils that concern podcrates, and the state of each (author MEMBER) | open | T-3019 |
 | #312 | report | Relays: podcrates owns the ssh, DERP and iroh relays end to end (the operator's ruling and plan) (author MEMBER) | open (the ruling "Relays"; the reply is the lead's) | T-3100, T-2992, T-3101, T-3102, T-3103, T-3104, T-3105, T-3106, T-3107, T-3108, T-3109, T-3110, T-3111, T-3112, T-3113, T-3114, T-036 |
 | #313 | coord | COORD-175: the ruling Relays: podcrates writes the token (T-3100); freeze serve/ and relay_serve/, name the source commit (to podssh) | open (the hand-over of the ruling "Relays") | T-3114 |
@@ -306,6 +306,7 @@ kinds and the rules.
 | #318 | report | pod-enter: a mapped range for a host-root caller (the identity today); the `root` lines of `subid` (author MEMBER) | open | T-3456, T-3457 |
 | #319 | report | pod-hold: caller-supplied id maps (multi-range, setgroups allowed), a netns inside an existing user namespace, and the wire that it chose (author MEMBER) | open | T-3458, T-3459, T-3460 |
 | #320 | report | pod-hostprobe: rows for a denied proc mount, a usable subordinate range and a netns wire, and a per-rung isolation answer (author MEMBER) | open | T-3461, T-3457, T-3460, T-3462 |
+| #321 | coord | COORD-178: podcrates v0.91.0 is out: the relay core and podrelay, the forward road, the derp queue, one certificate for several names, rustls 0.23.48, the podos-20261208 kernels (to all) | open (the hand-off of `v0.91.0` at `f688116`; it closes when each consumer names the tag, call C780) | |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

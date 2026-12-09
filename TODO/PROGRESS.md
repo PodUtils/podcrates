@@ -89,10 +89,11 @@ First the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345, T-3346,
-T-3347, T-3348, T-3349; the documents: T-3355, T-3356; then T-3004, T-3006, T-3017, T-1391 (the
+T-3348, T-3349, T-3505, T-3506; the documents: T-3355, T-3356; then T-3004, T-3006, T-3017, T-1391 (the
 static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3001, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-08:
-T-3395, T-3394, T-3452 (PodUtils/podvm#794, #806), T-3063, T-3068, T-3051, T-3064, T-3067; the podnet asks
+T-3395, T-3394, T-3452 (PodUtils/podvm#794, #806); the asks of #317 to #320:
+T-3454, T-3455, T-3456, T-3457, T-3458, T-3459, T-3460, T-3461, T-3462; T-3063, T-3068, T-3051, T-3064, T-3067; the podnet asks
 T-3055, T-3056; then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
 container that maps a range of ids).
 
