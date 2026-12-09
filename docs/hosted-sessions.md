@@ -227,9 +227,20 @@ check. Even after this setup, the systemd verifier did not pass. See
 and [COORD-168](https://github.com/PodUtils/podcrates/issues/302) for the image.
 Use the pinned host tools and the host check above for the push gate.
 
-The proposed one-command check is `podvm box -- sh scripts/agent/check.sh`
+The one-command check is:
+
+```sh
+podvm box -- sh scripts/agent/check.sh
+```
+
+`.podvm.toml` at the repository root gives the box its set, the sibling
+checkouts and the persistent caches (`~/.cargo` and `target/`). The command
+needs a podvm release with `podvm box` and with the reader of `.podvm.toml`
+(PodUtils/podvm#783 and PodUtils/podvm#785), and a podos release of the
+`agent-box:dev` set with its digest (PodUtils/podos#22). The pinned podvm
+release has not these yet: use the recipe above until T-3014 is done. Set
+`digest` in `.podvm.toml` to the digest of the set when podos releases it
 ([COORD-169](https://github.com/PodUtils/podcrates/issues/303)).
-This command is not available in the pinned podvm release.
 
 ### Sibling source checkouts
 

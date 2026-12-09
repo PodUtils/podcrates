@@ -9457,7 +9457,7 @@ and the plant
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -9497,6 +9497,29 @@ podvm box -- sh scripts/agent/check.sh
 
 podvm releases `podvm box` and `.podvm.toml`, and podos releases the
 `dev` profile of agent-box with its set digest.
+
+## Done
+
+2026-12-09, commit `7bd571a0`. Done: `.podvm.toml` at the repository root (15
+lines, parsed by `tomllib`) by the schema that PodUtils/podvm#785 proposes
+(`schema`, `name`, `[os]`, `[box]` with `siblings` and `persist`). The
+section "Check with podvm" of `docs/hosted-sessions.md` names
+`podvm box -- sh scripts/agent/check.sh` and keeps the manual recipe beside
+it.
+
+Missing, so the entry stays partial:
+
+- podvm: PodUtils/podvm#785 is open. The `podvm box` of the main branch
+  of podvm has no reader of `.podvm.toml`, and `podvm box` is not in a
+  release (PodUtils/podvm#783 is open). The keys of the file can change
+  before the release: podvm refuses an unknown key.
+- podos: the set digest of `agent-box:dev` does not exist
+  (PodUtils/podos#22), so `digest` is `"latest"`, not a pin. Set the pin
+  when podos releases the set (T-3002).
+- The proof (`test 0` on a host with KVM and on one with no KVM) was not
+  run: no podvm release has the verbs. Not tested live. Then remove the
+  manual recipe and write the rung and the result in T-2982.
+
 
 # T-3019: Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311)
 

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1594 entries: 217 open, 48 partial, 11 blocked, 1318 done.**
+**1594 entries: 216 open, 49 partial, 11 blocked, 1318 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 19 | 0 | 344 | 374 |
-| P2 | 102 | 16 | 7 | 706 | 831 |
+| P2 | 101 | 17 | 7 | 706 | 831 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 217 | 48 | 11 | 1318 | 1594 |
+| **All** | 216 | 49 | 11 | 1318 | 1594 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1424,7 +1424,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3011](foundation.md) | P3 | S | M5 | feature | done | `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309) |
 | [T-3012](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309) |
 | [T-3013](upkeep.md) | P2 | S | M5 | defect | done | `pod-unit`: `systemd_analyze_verify_accepts_each_unit` reads the units of the host and needs `/run/systemd` (GitHub #309) |
-| [T-3014](upkeep.md) | P2 | S | M5 | chore | open | podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309) |
+| [T-3014](upkeep.md) | P2 | S | M5 | chore | partial | podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309) |
 | [T-3015](transport.md) | P2 | M | M1 | feature | done | `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1) |
 | [T-3016](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: the reverse road goes to a host whose `/health` says that its reverse road is on (PodUtils/podssh#403, ask 2) |
 | [T-3017](relay.md) | P2 | M | M2 | feature | done | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
