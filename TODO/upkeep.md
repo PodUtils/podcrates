@@ -10513,3 +10513,39 @@ python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0
 ## Done
 
 2026-12-09. Commit: see `git log --grep T-3861`. `enums` and `compare_enums` in `scripts/check-api-fields.py` give one line for each gained, lost or retyped variant of a braced `pub enum`; a gained variant of an enum that is `#[non_exhaustive]` in both revisions says "not a break". `--self-test` has a case for each kind. `docs/maintenance.md`, "A release", names the enums. `python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0` prints `enum Origin: gained variant `Lease``: the variant is in `v0.90.0`, so a range from `v0.90.0` does not show it.
+
+
+# T-3985: No git conflict marker in a tracked file passes the checks
+
+**Source:** the lead session (a merge commit with markers in `TODO/relay.md` and `TODO/transport.md`)
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`git commit -a` during a merge with conflicts commits the lines `<<<<<<< HEAD` and `>>>>>>> BRANCH`. No check refuses them: `pod-todo check` printed "the record agrees", and neither `scripts/agent/check.sh` nor `ci.yml` reads for markers. To reproduce: add the line `<<<<<<< HEAD` to a tracked file and run `sh scripts/agent/check.sh notest`: it passes.
+
+## Premise
+
+- Read: `scripts/agent/check.sh` (the `paths` group), the `scripts/check-*.py` pattern, and the job of `ci.yml` that runs them.
+- Not read: how `git diff --check` treats a marker in a commit that already exists.
+
+## Approach
+
+1. `scripts/check-markers.py` reads each file of `git ls-files`, skips binary files, and refuses a line that starts with `<<<<<<< ` or `>>>>>>> `. A lone `=======` is a markdown underline and is allowed. No file of `vendor/` has such a line.
+2. `--self-test` has a case for a marker, for a lone underline and for a binary file.
+3. `check.sh` runs it in the `paths` group and `ci.yml` runs it with the other text checks.
+
+## Prove
+
+```sh
+python3 -I scripts/check-markers.py
+python3 -I scripts/check-markers.py --self-test
+```
+
+## Done
+
+2026-12-09. Commit: see `git log --grep T-3985`. `scripts/check-markers.py` refuses a conflict marker in a tracked file. `check.sh` and `ci.yml` run it with its self-test. A scratch file with `<<<<<<< HEAD` makes it exit 1.

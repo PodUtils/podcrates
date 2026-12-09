@@ -117,6 +117,10 @@ jobs:
         run: |
           python3 -I scripts/check-loopback.py
           python3 -I scripts/check-loopback.py --self-test
+      - name: No git conflict marker in a tracked file
+        run: |
+          python3 -I scripts/check-markers.py
+          python3 -I scripts/check-markers.py --self-test
       - name: No narrative history in the documents
         run: |
           python3 -I scripts/check-history.py

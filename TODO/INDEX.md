@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1535 entries: 234 open, 44 partial, 8 blocked, 1249 done.**
+**1536 entries: 234 open, 44 partial, 8 blocked, 1250 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 337 | 367 |
-| P2 | 112 | 13 | 5 | 666 | 796 |
+| P2 | 112 | 13 | 5 | 667 | 797 |
 | P3 | 110 | 13 | 3 | 243 | 369 |
-| **All** | 234 | 44 | 8 | 1249 | 1535 |
+| **All** | 234 | 44 | 8 | 1250 | 1536 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1582,3 +1582,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3980](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cache of fresh addresses before the system resolver, or beside it (PodUtils/podssh#415, ask 1) |
 | [T-3981](transport.md) | P3 | S | M1 | feature | open | `pod-dns`: a typed hint in `Unresolved` (PodUtils/podssh#415, ask 2) |
 | [T-3982](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3) |
+| [T-3985](upkeep.md) | P2 | S | M5 | defect | done | No git conflict marker in a tracked file passes the checks |
