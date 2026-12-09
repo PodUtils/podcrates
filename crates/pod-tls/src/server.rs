@@ -6,7 +6,10 @@
 //! and an ACME client make by default; another key is refused by name. The
 //! pair served can change while the server runs ([`served`]).
 
+mod keygen;
 pub mod served;
+
+pub use keygen::generate_key;
 
 use std::sync::Arc;
 
@@ -151,6 +154,11 @@ fn element(der: &[u8]) -> Result<(u8, &[u8], &[u8]), String> {
     Ok((tag, &rest[..len], &rest[len..]))
 }
 
+/// The refusal of another curve; it names the helper that makes a key the
+/// server takes.
+const CURVE: &str = "the key's curve is not P-256 (prime256v1), the one that the server takes; make a key with \
+                     pod_tls::server::generate_key()";
+
 /// The OID of id-ecPublicKey and of prime256v1, as DER contents.
 const EC_PUBLIC_KEY: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
 const PRIME256V1: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
@@ -166,7 +174,7 @@ fn pkcs8_inner(der: &[u8]) -> Result<Vec<u8>, String> {
     }
     let (_, curve, _) = element(params)?;
     if curve != PRIME256V1 {
-        return Err("the key's curve is not P-256 (prime256v1), the one that the server takes".into());
+        return Err(CURVE.into());
     }
     let (tag, key, _) = element(rest)?;
     if tag != 0x04 {
@@ -190,7 +198,7 @@ fn sec1_scalar(der: &[u8]) -> Result<[u8; 32], String> {
     if let Ok((0xa0, params, _)) = element(rest) {
         let (_, curve, _) = element(params)?;
         if curve != PRIME256V1 {
-            return Err("the key's curve is not P-256 (prime256v1), the one that the server takes".into());
+            return Err(CURVE.into());
         }
     }
     <[u8; 32]>::try_from(scalar).map_err(|_| "the EC key is not 32 bytes: not a P-256 key".to_string())

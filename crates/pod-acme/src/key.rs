@@ -6,23 +6,10 @@
 
 use p256::ecdsa::signature::Signer as _;
 use p256::ecdsa::{Signature, SigningKey};
-use pod_core::entropy::{Entropy, OsEntropy};
 use zeroize::Zeroizing;
 
-/// The PKCS #8 of a P-256 key with its public point, before the scalar
-/// (RFC 5915 inside RFC 5208), as ring and OpenSSL write it.
-const PKCS8_HEAD: [u8; 36] = [
-    0x30, 0x81, 0x87, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08,
-    0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x04, 0x6d, 0x30, 0x6b, 0x02, 0x01, 0x01, 0x04, 0x20,
-];
-/// Between the scalar and the uncompressed point.
-const PKCS8_POINT: [u8; 5] = [0xa1, 0x44, 0x03, 0x42, 0x00];
 /// The bytes of an uncompressed P-256 point: 0x04, then x and y.
 pub const POINT: usize = 65;
-/// Draws of a scalar before the source is taken as broken: a draw of 32
-/// bytes is no valid scalar about once in 2^32 draws.
-const DRAWS: usize = 8;
-
 /// A P-256 key: its PKCS #8, its signing half, and its public point.
 pub struct Key {
     pkcs8: Zeroizing<Vec<u8>>,
@@ -34,19 +21,7 @@ pub struct Key {
 impl Key {
     /// A new key, from the system's source of randomness.
     pub fn generate() -> Result<Key, String> {
-        let mut scalar = Zeroizing::new([0u8; 32]);
-        for _ in 0..DRAWS {
-            OsEntropy.fill(&mut scalar[..]).map_err(|e| format!("no P-256 key could be made: {e}"))?;
-            let Ok(secret) = SigningKey::from_slice(&scalar[..]) else { continue };
-            let point = secret.verifying_key().to_sec1_point(false);
-            let mut der = Zeroizing::new(Vec::with_capacity(PKCS8_HEAD.len() + 32 + PKCS8_POINT.len() + POINT));
-            der.extend_from_slice(&PKCS8_HEAD);
-            der.extend_from_slice(&scalar[..]);
-            der.extend_from_slice(&PKCS8_POINT);
-            der.extend_from_slice(point.as_bytes());
-            return Key::from_pkcs8(&der);
-        }
-        Err("no P-256 key could be made: the system's random bytes gave no valid scalar".into())
+        Key::from_pkcs8(&pod_tls::server::generate_key()?)
     }
 
     /// The key of `der`, a P-256 key in PKCS #8, read as the server of

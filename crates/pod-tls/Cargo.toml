@@ -19,7 +19,7 @@ async = ["dep:tokio", "dep:tokio-rustls", "pod-core/async"]
 # The hybrid group X25519MLKEM768 alone (`pod_tls::crypto::hybrid`), for a
 # binary that keeps the suites of its own provider (ring):
 # `pod_tls::crypto::hybrid_first`. Pure Rust.
-hybrid = ["dep:ml-kem", "dep:x25519-dalek", "dep:rand", "dep:zeroize"]
+hybrid = ["dep:ml-kem", "dep:x25519-dalek", "dep:rand"]
 # The `ring` provider of rustls (`pod_tls::crypto::ring_hybrid`, with the
 # hybrid group first, and `ring_classical`). rustls 0.23.48 deprecates its
 # own function for this provider; these two are the calls of PodUtils.
@@ -71,7 +71,8 @@ ml-kem = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 p384 = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
-zeroize = { workspace = true, optional = true }
+# The scalar of a key that `server::generate_key` makes; already in the tree.
+zeroize = { workspace = true }
 rsa = { workspace = true, optional = true }
 
 # The stores of trust that are not files: crypt32 on Windows and the
@@ -96,3 +97,6 @@ p384 = { workspace = true }
 sha2 = { workspace = true }
 ed25519-dalek = { workspace = true }
 rand = { workspace = true }
+# The leaf of the key test is made as a consumer makes one: rcgen on ring,
+# which the tests of this crate build already.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }

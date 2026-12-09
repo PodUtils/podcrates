@@ -10187,7 +10187,7 @@ cargo test -p pod-netstack --all-features
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10210,3 +10210,15 @@ cargo test -p pod-netstack --all-features
 ```sh
 cargo test -p pod-tls --all-features server
 ```
+
+## Done
+
+2026-12-09, the commit of this entry. `pod_tls::server::generate_key()`
+makes a P-256 key as PKCS #8 DER (`Zeroizing<Vec<u8>>`) from the entropy of
+`pod-core`. It adds no crate that the server lacks, except that `zeroize` is
+no longer optional (it is in the tree of rustls). A binary that does not call
+it drops the function. The line of the curve check ends with "make a key with
+pod_tls::server::generate_key()". `pod_acme::key::Key::generate` calls it, so
+one copy of the PKCS #8 head stays. No P-384 signer: call C2075. Tests:
+`crates/pod-tls/tests/generate_key.rs` (the key passes the check, a
+handshake, a P-384 key gives the new line).
