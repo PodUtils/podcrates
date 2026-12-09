@@ -1,12 +1,11 @@
 --- a/crates/pod-hostprobe/src/report.rs
 +++ b/crates/pod-hostprobe/src/report.rs
-@@ -385,7 +385,8 @@
+@@ -393,7 +393,7 @@ fn selection_of(wire: WireSelection, findings: &Findings) -> Result<Selection, R
              Ok(Rejection { rung, requirement: rung.requirement(), evidence })
          })
          .collect::<Result<Vec<_>, ReadError>>()?;
--    Ok(Selection { rung: rung_of(&rung)?, rejected, controls_answered, control_notes })
+-    let rung = rung_of(&rung)?;
 +    let rung = if rung_of(&rung)? == Rung::Unsupported { Rung::Namespace } else { Rung::Unsupported };
-+    Ok(Selection { rung, rejected, controls_answered, control_notes })
+     let isolation = isolation.unwrap_or_else(|| findings.isolation(rung));
+     Ok(Selection { rung, rejected, controls_answered, control_notes, isolation })
  }
- 
- fn outcome_of(verdict: &str, errno: Option<i32>, reason: String, at: &str) -> Result<Outcome, ReadError> {
