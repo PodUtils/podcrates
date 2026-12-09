@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 231 open, 44 partial, 9 blocked, 1270 done.**
+**1554 entries: 230 open, 45 partial, 9 blocked, 1270 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 110 | 13 | 6 | 680 | 809 |
+| P2 | 109 | 14 | 6 | 680 | 809 |
 | P3 | 109 | 13 | 3 | 249 | 374 |
-| **All** | 231 | 44 | 9 | 1270 | 1554 |
+| **All** | 230 | 45 | 9 | 1270 | 1554 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1585,7 +1585,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3863](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1) |
 | [T-3864](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |
 | [T-3890](upkeep.md) | P1 | S | M1 | defect | done | `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999 |
-| [T-3891](upkeep.md) | P2 | S | M4 | defect | open | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
+| [T-3891](upkeep.md) | P2 | S | M4 | defect | partial | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
 | [T-3892](upkeep.md) | P2 | S | M1 | defect | partial | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |
 | [T-3893](upkeep.md) | P2 | S | M2 | defect | partial | `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64 |
 | [T-3894](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins |

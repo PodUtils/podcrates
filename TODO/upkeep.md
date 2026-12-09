@@ -10196,7 +10196,7 @@ pod-dns --all-features` passes, and clippy is clean.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -10226,6 +10226,18 @@ cargo test -p pod-relay-serve --test ssh_mint --all-features
 ```
 
 The test passes on Linux here and in the next nightly on both macOS runners.
+
+## Done
+
+2026-12-09, partial. Cause: the failing call is the last one of the test, `POST /v1/mint` with a body of
+5000 bytes (`ssh_harness/mod.rs:99`, the `read_to_end` of `Role::raw`). `body` in
+`crates/pod-relay-serve/src/ssh/request.rs` answers `413` at once, from the length alone, and
+`answer` shut the write half and dropped the socket with the 5000 body bytes unread. On macOS a close
+with unread data sends a reset, and the client got `ECONNRESET` (os error 54) in place of the
+answer. Linux delivers the buffered answer first. `answer` now reads the rest of the client's data
+(64 KiB at most, 1 s at most) after the shutdown, so the close has no unread data. The test is
+unchanged. Linux: `cargo test -p pod-relay-serve --all-features` passes. Waits for the next nightly
+on macOS.
 
 # T-3892: `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows
 
