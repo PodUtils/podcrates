@@ -67,6 +67,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         hostname: None,
         volumes: Vec::new(),
         userns_ids: ids,
+        userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
         tmpfs: Vec::new(),
