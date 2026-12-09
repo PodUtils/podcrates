@@ -1,0 +1,6 @@
+# The form key of http-json stops at the first item that is gone: its test must fail.
+ENTRY=T-3596
+GROUP=services
+EXPECT='test http::http_json_items_name_each_item_that_is_gone \.\.\. FAILED'
+RUN='cargo test -p pod-services-watch --test watches -- http::http_json_items_name_each_item_that_is_gone --exact'
+LIMIT=1800

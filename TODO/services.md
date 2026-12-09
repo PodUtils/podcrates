@@ -1219,6 +1219,11 @@ cargo run -q -p pod-services-watch -- --service podos-kernels
 
 **Source:** the run 48222721244 of `services.yml` (workflow_dispatch at `174bb1e`, job `watch`, 2026-12-09): `MOVED podos-kernels github-release`, `MOVED syncthing-relay http-json` (the relay WPWNWTU) and `FAILED freedos-image http-sha256` (T-1096 opens again). The form is that of T-2987 and T-3401.
 **Category:** chore
+
+# T-3596: `pod-services-watch`: the form `key` of `http-json` must name each item of a set that is gone in one run
+
+**Source:** a finding of the lead: a watch of `syncthing-relay` (56 relay ids) is said to stop at the first item that is gone and to give one `MOVED` line, so that a maintainer fixes one item and runs again to find the next (run 48222721244).
+**Category:** defect
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
@@ -1240,6 +1245,20 @@ cargo run -q -p pod-services-watch -- --service podos-kernels
 - `podos-kernels`: move each endpoint, fact and note to the new tag; set the commit; set `read` to 2026-12-09; set the SHA-256 and the length of each pin that changed. The own constant `KERNELS` of `crates/pod-services/tests/podos.rs` and the README move too. The QEMU services keep their tag: the watch did not report them.
 - `syncthing-relay`: a relay that the pool does not give leaves the set (C104, T-1093, T-2987). Remove the endpoint and the fact of each of the eleven; the count in the README goes from 56 to 45. The set takes no new relay in this entry.
 
+A maintainer needs each gone item in one run. When the watch gave one line for a set with many gone items, each run would show one fix.
+
+## Premise
+
+- Read: `items` in `crates/pod-services-watch/src/http.rs`: for an item that the list does not hold, it adds a `Finding::Moved` and goes on (`continue`) with the next endpoint, and an item that is present keeps its checks of host, port and flags. `Report::lines` in `crates/pod-services-watch/src/report.rs` gives one `MOVED` line for each finding; `main.rs` prints each line. The log of run 48222721244 has one `MOVED syncthing-relay http-json` line (`device-id-relay-wpwnwtu`), so that run found one gone item.
+- The code did not stop at the first item. No test held the case of more than one gone item, so a change that stops at the first item passed each test.
+- Not read: a run with eleven gone items (the log of run 48222721244 has one).
+
+## Approach
+
+1. Keep the loop: one `MOVED` line for each gone item, each with its `source`.
+2. Add the test `http_json_items_name_each_item_that_is_gone`: three items are gone, one present item has another port; the report names the three and the port.
+3. Add the plant `services-items-stop-at-first-gone`, which returns at the first gone item.
+
 ## Prove
 
 ```sh
@@ -1253,3 +1272,11 @@ cargo test -p pod-services --all-features
 2026-12-09, the commit of this entry. `podos-kernels` is at `podos-20261208-22f8048` (commit `22f80486970272f07b0aacd924b87015aaf5bd4b`). Changed pins (SHA-256; the length too where it is named): `native-arm64-artifact-json`, `agent-box-amd64-container-json` (length 636), `agent-box-dev-amd64-container-json` (length 640), `agent-box-amd64-tcg-json`, `agent-box-dev-amd64-tcg-json`, `agent-box-dev-arm64-tcg-json`, and `sha256sums` (length 24830). Each kernel, config, image, `unkernel.wasm` and `distros.json` stays; the head sums stay. No asset left the pins. The release adds assets that the service does not pin: `agent-box-*-artifact.json`, `host-*-artifact.json`, `set-*-artifact.json`, `incus-agent-box-*` (`.erofs`, `.manifest`, `.kvm.txt`), `agent-box-amd64-erofs-uml*.txt` and `0002-net-slirp-add-the-host-loopback-option.patch`. The QEMU archives and the `qemu-*-artifact.json` manifests changed in the release; the QEMU services stay at `podos-20261204-30d303b`. Eleven relays leave `syncthing-relay` (45 remain): 3CYNAEV, APWVEYE, DUNI3AI, TS7ZNKH, UUFZSVU, VUZBK4M, WFLRRQP, WPWNWTU, XFB6CS3, YIRRKOD and ZE6KEEO. Each other relay is in the pool at its address and port. `cargo test -p pod-services --all-features` passes. No local run of `pod-services-watch` (the host cannot read `api.github.com`). The test: `crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.
 The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261208-22f8048` (commit `22f80486970272f07b0aacd924b87015aaf5bd4b`): only these pins change: `native-arm64-artifact-json`, the `container` and `tcg` rung results of agent-box (`agent-box-amd64-container-json`, `agent-box-dev-amd64-container-json`, `agent-box-amd64-tcg-json`, `agent-box-dev-amd64-tcg-json`, `agent-box-dev-arm64-tcg-json`) and `sha256sums`. Each kernel, config and image keeps its SHA-256 and length."
 The hand-off line (draft), to podssh (PodUtils/podssh@T-571): "`syncthing-relay` has 45 relays: 3CYNAEV, APWVEYE, DUNI3AI, TS7ZNKH, UUFZSVU, VUZBK4M, WFLRRQP, WPWNWTU, XFB6CS3, YIRRKOD and ZE6KEEO left the set."
+
+cargo test -p pod-services-watch --all-features --test watches -- http::http_json_items_name_each_item_that_is_gone
+sh scripts/plant-each.sh --apply services-items-stop-at-first-gone
+```
+
+## Done
+
+2026-12-09, commit cfcb78328. The watch gave one line for each gone item already; the entry adds the missing proof. The test `crates/pod-services-watch/tests/watches/http.rs::http_json_items_name_each_item_that_is_gone` has a fake answer in which three items are gone and one present item has another port: the report has four `MOVED` lines. The plant `services-items-stop-at-first-gone` (`return Ok(())` in place of `continue`) fails that test.

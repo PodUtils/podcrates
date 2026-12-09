@@ -1,0 +1,13 @@
+diff --git a/crates/pod-services-watch/src/http.rs b/crates/pod-services-watch/src/http.rs
+index 6b98e2d6f..37b5c26f0 100644
+--- a/crates/pod-services-watch/src/http.rs
++++ b/crates/pod-services-watch/src/http.rs
+@@ -92,7 +92,7 @@ fn items(out: &mut Outcome, args: &Args, value: &Json, url: &str, pointer: &str)
+         keys.insert(want);
+         let Some(item) = list.iter().find(|i| member_str(i, key) == Some(want)) else {
+             out.found(Finding::moved(named(fact), want, format!("no item with the {key} {want} at {pointer}")));
+-            continue;
++            return Ok(());
+         };
+         // A moved host, port or flag names the endpoint, so that its line
+         // shows the endpoint's source.
