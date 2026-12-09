@@ -16845,68 +16845,6 @@ cargo test -p pod-link --all-features --test chain
 
 2026-12-08, commit: see `git log --grep T-3661` (branch `w-chain`). `chain_of` (`crates/pod-core/src/failure.rs`) skips a cause when the line has its text with no " (os error N)"; a cause that the line lacks keeps its text, mark included, so the chains of other error types stay as they were. `Display` of `CarrierError` (`crates/pod-link/src/carrier.rs`) writes the whole chain of its source with no mark, so a `Failure` source has its deeper cause in the line. Tests: `crates/pod-link/tests/chain.rs::the_chain_of_a_carrier_error_with_an_io_source_has_each_cause_once` (connect, bind, io, `with_source` and a refused connect), `crates/pod-link/tests/chain.rs::the_chain_of_a_carrier_error_with_a_failure_source_has_each_cause_once`, and `a_cause_that_the_line_says_with_no_os_error_comes_once` (`crates/pod-core/src/failure_tests.rs`). Plant `scripts/plants/link-chain-once.plant` writes the raw source text and the test fails. `cargo test -p pod-core -p pod-link --all-features`: 0 failed; clippy with `-D warnings` is clean. The hand-off line (draft): to podnet (PodUtils/podnet#997): "podcrates vTAG: `chain_of` of a `CarrierError` gives each cause once and with no ' (os error N)', for an I/O source and for a `Failure` source (test: `crates/pod-link/tests/chain.rs`). Drop `plain` and `exit::tidy` in `link::words::Stepped`."
 
-# T-3851: `pod-e2e`: records shaped by a `pod-shape` `Shaper`, offered by a flag of the hello (PodUtils/podssh#406, ask 2)
-
-**Source:** PodUtils/podssh#406 (COORD-170 of podssh, ask 2; PodUtils/podssh@T-1174, GitHub #400; author MEMBER)
-**Category:** feature
-**Milestone:** M2
-**Priority:** P2
-**Effort:** M
-**Status:** open
-
-## Problem
-
-Padding is on by default in podssh. `pod-shape` has the `Shaper` (`select_bucket`, `shape`, `padded_fraction`) and `Profile`, but no crate depends on it: `crates/pod-e2e/Cargo.toml` has no `pod-shape`, and `record::Settings::pad` pads to the fixed buckets only. The ask: the record layer of `pod-e2e` takes a `Shaper` for each end. The handshake offers shaping as a flag of the hello, so an end that does not know it still works and neither end pads then. `Settings::pad: bool` keeps its meaning. A session gives its counts of padded bytes and body bytes.
-
-## Premise
-
-- Read: the ask; `crates/pod-e2e/Cargo.toml`.
-- Not read: `record.rs` and the hello of `pod-e2e`; the API of `pod-shape`.
-
-## Approach
-
-1. `pod-e2e` depends on `pod-shape`. The record layer takes a `Shaper` for each end.
-2. A flag of the hello offers shaping. An end with no flag gets the old record and neither end pads.
-3. A session gives the counts of padded bytes and body bytes.
-4. Tests: the offer; a peer with no flag; a vector of a shaped record that a second reader decodes.
-
-## Prove
-
-```sh
-cargo test -p pod-e2e --all-features
-```
-
-# T-3853: `pod-relay`: `rank::Rank` keeps figures for each (relay host, target), a short TTL, and the client leg apart from the total (PodUtils/podssh#406, ask 4)
-
-**Source:** PodUtils/podssh#406 (COORD-170 of podssh, ask 4; PodUtils/podssh@T-1176, GitHub #401; author MEMBER)
-**Category:** feature
-**Milestone:** M2
-**Priority:** P2
-**Effort:** M
-**Status:** open
-
-## Problem
-
-The target leg dominates the session (about 2.8 times between the best and the worst relay host), but `Rank` has one `target` (`crates/pod-relay/src/rank.rs`), so a session to another target uses the order of the first. The ask: `Rank` keeps figures for each (host, target) with a short TTL (hours, not 24 h) and a bound on the number of targets. A session reads the rank of its own target, else the order of the last rank, and says so. `Figures` gives the client leg (a `?dial=lazy` open) and the total, so the target leg is their difference.
-
-## Premise
-
-- Read: the ask; the struct `Rank` of `rank.rs`.
-- Not read: the probe and the file format of the rank; who reads `Figures`.
-
-## Approach
-
-1. The rank file holds a bounded map of target to figures, each with its own time. The old single-target file is read as one entry.
-2. A session reads its own target's order, else the last order with a line that says so.
-3. `Figures` has the client leg and the total.
-4. Tests: a case where the client leg and the target leg disagree in order; two targets get two orders; the bound and the TTL.
-
-## Prove
-
-```sh
-cargo test -p pod-relay --all-features rank
-```
-
 # T-3855: `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1)
 
 **Source:** PodUtils/podssh#409 (COORD-172 of podssh, ask 1; PodUtils/podssh@T-1191; author COLLABORATOR)

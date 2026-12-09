@@ -352,7 +352,6 @@ podcrates does not read the row.
 | PodUtils/podnet#971 | COORD-186: the catalogue of the open issues to and from podnet, with the state of each (to all) | open (a tracker of podnet; the state of each issue of podcrates is in #311) | T-3019 |
 | PodUtils/podnet#996 | COORD-192: podnet took `v0.91.0` at `47c13d29`; the lead amended PodUtils/podcrates#321 | open (podnet closes it) | T-3661 |
 | PodUtils/podnet#997 | COORD-193: `chain_of` of a `CarrierError` says the cause two times, with " (os error N)"; a test of each kind | open (podnet closes it) | T-3661 |
-| PodUtils/podssh#406 | COORD-170: ask 1, the listening TCP sockets in `pod-hostprobe`; ask 2, records of `pod-e2e` shaped by a `Shaper`; ask 3, a neutral hostname and a cover page of the relay deployment; ask 4, a rank for each target in `pod-relay` | open | T-3850, T-3851, T-3852, T-3853 |
 | PodUtils/podssh#408 | COORD-171: ask 1, the host that a refused locator names in `pod-devtunnel`; note 2, the stand-in's words for no token | open | T-3854 |
 | PodUtils/podssh#409 | COORD-172: ask 1, the wait after a `409` of the reverse road; ask 2, the DERP key of a member from its public key | open | T-3855, T-3856 |
 | PodUtils/podvm#796 | COORD-321: a filter of the frames of a guest that drops the loopback and the addresses of the host on a user-mode network | open | T-3857 |

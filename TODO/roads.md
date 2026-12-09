@@ -7370,37 +7370,6 @@ to `podrelay`.
 cargo test -p pod-relay-serve --all-features
 ```
 
-# T-3852: `pod-relay-serve`: a neutral hostname for the default deployment with the current names as aliases, and a cover page at `/` by default (PodUtils/podssh#406, ask 3)
-
-**Source:** PodUtils/podssh#406 (COORD-170 of podssh, ask 3; PodUtils/podssh@T-1175, GitHub #400; author MEMBER)
-**Category:** feature
-**Milestone:** M4
-**Priority:** P2
-**Effort:** M
-**Status:** open
-
-## Problem
-
-The default relay deployment has a name with `ssh` in it, and its `/` answers a markdown protocol page. The ruling "Relays" makes the deployment podcrates'. The ask: a neutral hostname, with the current names kept as aliases, and a cover page at `/` by default. `pod-cover` has `Site`; `pod-relay-serve` has no `--cover` flag (`args.rs` has none). Acceptance: `GET /` at the new name answers a static site with a plain `Server` header and no word that names a protocol; a client with a token still reaches the roads.
-
-## Premise
-
-- Read: the ask; `crates/pod-relay-serve/src/bin/podrelay/args.rs` (no cover option).
-- Not read: how `Site` of `pod-cover` serves; the facts of the default hosts in `pod-relay-core::contract` and `pod-services`. The name of the new host is a call of the operator: the entry records the call (`docs/decisions.md`).
-
-## Approach
-
-1. `podrelay serve --cover SITE` (and a default site) mounts `pod_cover::Site` at `/` of each name, with a plain `Server` header.
-2. The facts of the default deployment (`pod-services`, `pod-relay-core::contract`) get the neutral name, and keep the current names as aliases.
-3. A road with a token still answers on the same name.
-4. Tests: `GET /` has no protocol word; a token client reaches each road; an alias answers as the new name does.
-
-## Prove
-
-```sh
-cargo test -p pod-relay-serve --all-features cover
-```
-
 # T-3856: `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2)
 
 **Source:** PodUtils/podssh#409 (COORD-172 of podssh, ask 2; PodUtils/podssh@T-1188; author COLLABORATOR)
