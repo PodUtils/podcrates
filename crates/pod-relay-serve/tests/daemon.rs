@@ -14,12 +14,10 @@ mod common;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use common::{LIMIT, NAMES, Running, daemon, events, iroh_token, one_answer};
-use iroh::{EndpointId, RelayUrl, SecretKey};
-use iroh_relay::client::{Client, ClientBuilder};
+use common::{LIMIT, NAMES, Running, daemon, events, iroh_client, iroh_client_at, iroh_token, one_answer, reach};
+use iroh::SecretKey;
 use iroh_relay::http::ProtocolVersion;
-use iroh_relay::protos::relay::{ClientToRelayMsg, Datagrams, RelayToClientMsg};
-use n0_future::{SinkExt, StreamExt};
+use n0_future::StreamExt;
 use pod_core::entropy::OsEntropy;
 use pod_derp::conn::Setup;
 use pod_derp::server::Admission;
@@ -47,47 +45,6 @@ async fn derp_client(running: &Running, secret: Secret, serves: bool) -> Conn {
     let setup = Setup { secret: Arc::new(secret), serves, events: events(), names: Names::default() };
     let server = Server::new(NAMES[0], running.at.port()).unwrap();
     tokio::time::timeout(LIMIT, Conn::start(server, Box::new(tls), setup)).await.unwrap().expect("a DERP login")
-}
-
-/// An iroh client of the key of `seed` through the daemon, with `token`.
-async fn iroh_client(running: &Running, seed: u8, token: &str) -> Result<Client, String> {
-    iroh_client_at(running, "127.0.0.1", seed, token, ProtocolVersion::OLDEST).await
-}
-
-/// An iroh client that dials `host` on the daemon's port, with the versions
-/// from `min` on.
-async fn iroh_client_at(
-    running: &Running,
-    host: &str,
-    seed: u8,
-    token: &str,
-    min: ProtocolVersion,
-) -> Result<Client, String> {
-    let url: RelayUrl = format!("https://{host}:{}", running.at.port()).parse().unwrap();
-    let dns = iroh_dns::dns::DnsResolver::custom(common::Loopback);
-    let builder = ClientBuilder::new(url, SecretKey::from_bytes(&[seed; 32]), dns).min_protocol_version(min);
-    let builder = builder.tls_client_config(running.client_config()).auth_token(token);
-    tokio::time::timeout(LIMIT, builder.connect()).await.unwrap().map_err(|e| format!("{e:#}"))
-}
-
-/// Send from `from` to `to` each 50 ms until `to` reads a datagram of
-/// `from`: a client may not be in the registry when its handshake ends.
-async fn reach(from: &mut Client, to: &mut Client, to_id: EndpointId, from_id: EndpointId) {
-    let deadline = tokio::time::Instant::now() + LIMIT;
-    loop {
-        let datagram = ClientToRelayMsg::Datagrams { dst_endpoint_id: to_id, datagrams: Datagrams::from(&b"hi"[..]) };
-        from.send(datagram).await.expect("the relay takes a datagram");
-        if let Ok(got) = tokio::time::timeout(std::time::Duration::from_millis(50), to.next()).await {
-            match got {
-                Some(Ok(RelayToClientMsg::Datagrams { remote_endpoint_id, .. })) if remote_endpoint_id == from_id => {
-                    return;
-                }
-                Some(Ok(_)) => {}
-                other => panic!("the relay ended the client: {other:?}"),
-            }
-        }
-        assert!(tokio::time::Instant::now() < deadline, "the datagram never came through the daemon");
-    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

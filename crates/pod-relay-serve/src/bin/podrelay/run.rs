@@ -10,7 +10,7 @@ use pod_derp::server::feed_task::{FeedTask, Fetch};
 use pod_derp::server::{Admission, DerpServer, Feed};
 use pod_iroh::serve::{Gate, Relay};
 use pod_relay_core::ssh::ranges::Range;
-use pod_relay_serve::ssh::{Egress, Meet, Ssh};
+use pod_relay_serve::ssh::{Egress, Meet, Ssh, meet};
 use pod_relay_serve::{Budget, Daemon, Limits, Roads, udp};
 use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
 use tokio::net::TcpListener;
@@ -192,16 +192,11 @@ fn roads(
         Some(file) => args::read_secrets(file).map_err(config)?,
         None => Vec::new(),
     };
-    if !iroh_secrets.is_empty() {
-        roads.iroh = Some(Relay::new(Gate::tokens(iroh_secrets.clone())));
-    } else if flags.iroh_open {
-        roads.iroh = Some(Relay::new(Gate::anyone()));
-    }
-    // Version 3 binds the URL that a client dialed: the names of the
-    // certificate on the TLS port.
-    if let Some(iroh) = &roads.iroh {
-        iroh.set_urls(pod_iroh::serve::urls_of(&flags.names, flags.https.port()));
-    }
+    let iroh_gate = if !iroh_secrets.is_empty() {
+        Some(Gate::tokens(iroh_secrets.clone()))
+    } else {
+        flags.iroh_open.then(Gate::anyone)
+    };
     let admission = if let Some(file) = &flags.derp_keys {
         Some(Admission::File(file.clone()))
     } else if let Some(url) = &flags.derp_keys_url {
@@ -225,6 +220,8 @@ fn roads(
     // The owner's balancers, whose PROXY header names each client.
     roads.proxy_protocol = door::balancers_of(flags.proxy_protocol.as_deref()).map_err(usage)?;
     let ssh_on = args::secret_path(&flags.forward_secret, FORWARD_SECRET);
+    // The hook of access of iroh's relay, where the ssh road mints for keys.
+    let mut door = None;
     if ssh_on.is_none() && !flags.deployments.is_empty() {
         return Err(usage("--deployment goes with --forward-secret: the ssh road signs the list"));
     }
@@ -256,7 +253,13 @@ fn roads(
         ssh.resumes = resumes.told(events.clone());
         // What `/relays.json` names: the meeting points; the daemon gives
         // the caps of its budget.
-        ssh.meet = Meet { iroh: roads.iroh.is_some(), derp: roads.derp.clone() };
+        ssh.meet = Meet { iroh: iroh_gate.is_some(), derp: roads.derp.clone() };
+        // iroh's relay admits the endpoints whose keys the mint admits.
+        door = meet::door(ssh.mint.clone(), events.clone());
+        if door.is_some() && iroh_gate.is_some() {
+            let whom = ssh.mint.word();
+            events.event(Event::info("relay.up", format!("the iroh road admits the endpoints of --mint {whom}")));
+        }
         // The list of deployments that `/relays.json` carries, signed.
         if let Some((signer, words)) = list::install(&flags.deployments, &flags.list_key)? {
             ssh.signed = Some(signer);
@@ -270,6 +273,16 @@ fn roads(
             events.event(Event::info("relay.up", format!("the forward road{through}{resumed}{sshd}")));
         }
         roads.ssh = Some(Arc::new(ssh));
+    }
+    // Version 3 binds the URL that a client dialed: the names of the
+    // certificate on the TLS port.
+    if let Some(gate) = iroh_gate {
+        let relay = match door {
+            Some(door) => Relay::with(gate, None, Arc::new(door)),
+            None => Relay::new(gate),
+        };
+        relay.set_urls(pod_iroh::serve::urls_of(&flags.names, flags.https.port()));
+        roads.iroh = Some(relay);
     }
     Ok(roads)
 }

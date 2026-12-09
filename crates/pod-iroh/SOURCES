@@ -100,7 +100,7 @@ repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # `iroh` of `/health` in pod-relay-serve (health.rs, from `Relay::metrics`).
 # 78629a0a (podssh T-1147) adds a test of a probe that keeps its
 # connection: that is the daemon's, T-3366.
-file 84d2c8659e033931840fc395d22376a2988a4d9e crates/podssh-relay/src/serve/meet_iroh.rs -> crates/pod-iroh/src/serve.rs crates/pod-iroh/src/serve/frames.rs crates/pod-iroh/src/serve/gate.rs
+file 84d2c8659e033931840fc395d22376a2988a4d9e crates/podssh-relay/src/serve/meet_iroh.rs -> crates/pod-iroh/src/serve.rs crates/pod-iroh/src/serve/frames.rs crates/pod-iroh/src/serve/gate.rs crates/pod-iroh/src/serve/door.rs
 file 26a2b24c7d17ef69a5abdb6549d779790a545a60 crates/podssh-relay/src/serve/meet_iroh_tests.rs -> crates/pod-iroh/src/serve_tests.rs
 file 21d50cc5538742b74d639d1de8b9b4c117f6741a crates/podssh-relay/src/serve/qad.rs -> crates/pod-iroh/src/serve/qad.rs
 file 80bdb9c8014551ece3b066bd368edaba053a9170 crates/podssh-relay/tests/relay_meet.rs -> crates/pod-iroh/tests/serve_relay.rs

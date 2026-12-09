@@ -21,6 +21,8 @@
 //!   and the operators' sockets, the status, the stop, the renewal, the
 //!   rotation, the halt and the spares.
 //! * [`mailbox`]: `/v1/mailbox`, the meeting point of the pairing by a code.
+//! * [`meet`]: whom iroh's relay at the road's host admits where the road
+//!   mints for keys: the hook of access by an endpoint's proven key.
 //! * [`leg`]: `POST /v1/leg/<KEY>`, a token of one leg for a member of a
 //!   net to the pair that the node's key made, where the road mints for
 //!   keys.
@@ -62,6 +64,7 @@ pub mod keys;
 pub mod layer;
 pub mod leg;
 pub mod mailbox;
+pub mod meet;
 pub mod mint;
 pub mod probe;
 pub mod proxy_header;

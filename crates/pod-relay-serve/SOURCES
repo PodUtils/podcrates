@@ -150,3 +150,11 @@ file f59399d1cb29a51781ef79760243cfd03c75ef7a crates/podssh-relay/src/serve/http
 file 3aacdb84c92cafb5cdc6d23875d90ccd79a2f27e crates/podssh-relay/src/serve/http2/one.rs -> crates/pod-relay-serve/src/http2/one.rs
 file 63888ac4c3d91e995b8547106dd292fdd904aa12 crates/podssh-relay/tests/relay_serve_h2.rs -> crates/pod-relay-serve/tests/ssh_h2.rs crates/pod-relay-serve/tests/ssh_h2/rig.rs
 file fc56351d81e370100f5a7a3966b24d099d16cfd0 crates/podssh-cli/tests/cover_refusal.rs -> crates/pod-relay-serve/src/bin/podrelay/cover.rs
+# The meeting point of iroh at the host of the ssh road (T-3369): whom
+# iroh's relay admits where the road mints for keys, the hook of access by
+# an endpoint's proven key over the mint's list and net (podssh's `admits`
+# and `Door`), its unit test, and podssh's test of two endpoints that meet
+# with the keys of the mint. The road of `/relay` is pod-iroh's (T-3109).
+file 84d2c8659e033931840fc395d22376a2988a4d9e crates/podssh-relay/src/serve/meet_iroh.rs -> crates/pod-relay-serve/src/ssh/meet.rs
+file 26a2b24c7d17ef69a5abdb6549d779790a545a60 crates/podssh-relay/src/serve/meet_iroh_tests.rs -> crates/pod-relay-serve/src/ssh/meet.rs
+file 80bdb9c8014551ece3b066bd368edaba053a9170 crates/podssh-relay/tests/relay_meet.rs -> crates/pod-relay-serve/tests/meet_iroh.rs
