@@ -23,6 +23,10 @@
 //!   the old one stays as `NAME.prev`, and a rollback puts it back.
 //! * `fetch` and `update` (feature `fetch`): the files of a release over
 //!   HTTPS through the caller's client, and the steps of an update.
+//! * `latest` (feature `fetch`): the latest release of a product that
+//!   signs on a branch (podos) as a pin: the pointer is the index at a fixed
+//!   URL, and the signed `SHA256SUMS` of the release that it names gives the
+//!   tag, the commit and the digest of each set.
 //! * `tool` (feature `fetch`): the pinned fetch of a static tool that a
 //!   project runs, into the caller's store under a lock, each SHA-256
 //!   checked before a file becomes executable.
@@ -48,6 +52,8 @@ pub mod version;
 pub mod cli;
 #[cfg(feature = "fetch")]
 pub mod fetch;
+#[cfg(feature = "fetch")]
+pub mod latest;
 #[cfg(feature = "fetch")]
 pub mod tool;
 #[cfg(feature = "fetch")]

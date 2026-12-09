@@ -1,0 +1,532 @@
+{
+ "arch": "amd64",
+ "description": "the kernel and image pairs of amd64 that the checks of the release prove",
+ "files": [
+  {
+   "asset": "agent-box-amd64.erofs",
+   "role": "erofs",
+   "sha256": "202868da16db54962ae70a60cdc2eb7f8b87e7230d9f07d920f885c785d2e333",
+   "size": 908034048
+  },
+  {
+   "asset": "agent-box-amd64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "94b2ced3630b830e15b6b4c3e30aa4bf4605820f0201df5fef8e38898b5952d6",
+   "size": 511330483
+  },
+  {
+   "asset": "agent-box-dev-amd64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "08669f14fced3dd5c3d52b2e8cc9dfe9d237e410c695482e36a33049c5812ee2",
+   "size": 840691291
+  },
+  {
+   "asset": "host-amd64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "d5742c8e8a42fad37c45e6423c27cfc3af7492e2ee33b0142dd42e1d5556bce3",
+   "size": 519109741
+  },
+  {
+   "asset": "native-x86_64-bzImage",
+   "role": "kernel",
+   "sha256": "afe844acb6cfb818b2b6d470926bb371dfbadf094075d1887e2417b0f0b4d162",
+   "size": 19473408
+  },
+  {
+   "asset": "uml-linux",
+   "role": "kernel",
+   "sha256": "6b05b55000b39cd885813196a3d1810de941f9f76d2c0615726ae57ec2e01241",
+   "size": 16041200
+  },
+  {
+   "asset": "uml-smp-bbr3-linux",
+   "role": "kernel",
+   "sha256": "26674b6b244f247b5e86da4a7cc478b2f1ae5cd27e28984f664439f6308a9ebb",
+   "size": 16684472
+  },
+  {
+   "asset": "uml-smp-linux",
+   "role": "kernel",
+   "sha256": "bb51387d6c882c9746a9a8050f4dc4b2a1433e90eb9ceba012531574a69bbada",
+   "size": 16663936
+  }
+ ],
+ "kernels": {
+  "native-x86_64-bzImage": {
+   "erofs_decoders": [
+    "lz4",
+    "lzma",
+    "zstd"
+   ],
+   "ikconfig": "proc",
+   "target": "native-x86_64"
+  },
+  "pvm-guest-bzImage": {
+   "erofs_decoders": [
+    "lz4",
+    "lzma",
+    "zstd"
+   ],
+   "ikconfig": "proc",
+   "target": "pvm-guest"
+  },
+  "uml-linux": {
+   "erofs_decoders": [
+    "lz4",
+    "lzma",
+    "zstd"
+   ],
+   "ikconfig": "proc",
+   "target": "uml"
+  },
+  "uml-smp-bbr3-linux": {
+   "erofs_decoders": [
+    "lz4",
+    "lzma",
+    "zstd"
+   ],
+   "ikconfig": "proc",
+   "target": "uml-smp-bbr3"
+  },
+  "uml-smp-linux": {
+   "erofs_decoders": [
+    "lz4",
+    "lzma",
+    "zstd"
+   ],
+   "ikconfig": "proc",
+   "target": "uml-smp"
+  }
+ },
+ "kind": "set",
+ "linking": "none",
+ "release": "podos-20261209-1fe6766",
+ "schema": "podos-artifact-1",
+ "set_digest": "90d4cb3b0fb8a3d58893784f2e94a9d156e1d8fc80947ea7f81591e57a8e5e89",
+ "target": "set-amd64",
+ "tuples": [
+  {
+   "cmdline": "root=/dev/vda rw console=ttyS0 podos.verify panic=-1",
+   "console": "ttyS0",
+   "evidence": "agent-box-amd64-kvm.json",
+   "format": "ext4.zst",
+   "image_asset": "agent-box-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "native-x86_64",
+   "kernel_asset": "native-x86_64-bzImage",
+   "profile": "agent-box",
+   "proof": "boot",
+   "rung": "kvm",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "cmdline": "root=/dev/vda rw console=ttyS0 podos.verify panic=-1",
+   "console": "ttyS0",
+   "evidence": "agent-box-dev-amd64-kvm.json",
+   "format": "ext4.zst",
+   "image_asset": "agent-box-dev-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "native-x86_64",
+   "kernel_asset": "native-x86_64-bzImage",
+   "profile": "agent-box-dev",
+   "proof": "boot",
+   "rung": "kvm",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "cmdline": "root=/dev/vda rw console=ttyS0 podos.verify panic=-1",
+   "console": "ttyS0",
+   "evidence": "host-amd64-kvm.json",
+   "format": "ext4.zst",
+   "image_asset": "host-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "native-x86_64",
+   "kernel_asset": "native-x86_64-bzImage",
+   "profile": "host",
+   "proof": "boot",
+   "rung": "kvm",
+   "status": "qualified",
+   "trust": "trusted_host"
+  },
+  {
+   "cmdline": "root=/dev/vda rw console=ttyS0 podos.verify panic=-1",
+   "console": "ttyS0",
+   "evidence": "agent-box-amd64-tcg.json",
+   "format": "ext4.zst",
+   "image_asset": "agent-box-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "native-x86_64",
+   "kernel_asset": "native-x86_64-bzImage",
+   "profile": "agent-box",
+   "proof": "boot",
+   "rung": "tcg",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "cmdline": "root=/dev/vda rw console=ttyS0 podos.verify panic=-1",
+   "console": "ttyS0",
+   "evidence": "agent-box-dev-amd64-tcg.json",
+   "format": "ext4.zst",
+   "image_asset": "agent-box-dev-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "native-x86_64",
+   "kernel_asset": "native-x86_64-bzImage",
+   "profile": "agent-box-dev",
+   "proof": "boot",
+   "rung": "tcg",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "cmdline": "root=/dev/vda rw console=ttyS0 podos.verify panic=-1",
+   "console": "ttyS0",
+   "evidence": "host-amd64-tcg.json",
+   "format": "ext4.zst",
+   "image_asset": "host-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "native-x86_64",
+   "kernel_asset": "native-x86_64-bzImage",
+   "profile": "host",
+   "proof": "boot",
+   "rung": "tcg",
+   "status": "qualified",
+   "trust": "trusted_host"
+  },
+  {
+   "cmdline": "mem=2G ubd0=DISK root=/dev/ubda rw con0=fd:0,fd:1 con=null podos.verify panic=-1",
+   "console": "con0",
+   "evidence": "agent-box-amd64-uml.json",
+   "format": "ext4.zst",
+   "image_asset": "agent-box-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "uml",
+   "kernel_asset": "uml-linux",
+   "profile": "agent-box",
+   "proof": "boot",
+   "rung": "uml",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "cmdline": "mem=2G ubd0=DISK root=/dev/ubda rw con0=fd:0,fd:1 con=null podos.verify panic=-1",
+   "console": "con0",
+   "evidence": "agent-box-dev-amd64-uml.json",
+   "format": "ext4.zst",
+   "image_asset": "agent-box-dev-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "uml",
+   "kernel_asset": "uml-linux",
+   "profile": "agent-box-dev",
+   "proof": "boot",
+   "rung": "uml",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "cmdline": "mem=2G ubd0=DISK root=/dev/ubda rw con0=fd:0,fd:1 con=null podos.verify panic=-1",
+   "console": "con0",
+   "evidence": "host-amd64-uml.json",
+   "format": "ext4.zst",
+   "image_asset": "host-amd64.ext4.zst",
+   "init": "image",
+   "kernel": "uml",
+   "kernel_asset": "uml-linux",
+   "profile": "host",
+   "proof": "boot",
+   "rung": "uml",
+   "status": "qualified",
+   "trust": "trusted_host"
+  },
+  {
+   "cmdline": "mem=512M ubd0r=IMAGE initrd=INITRAMFS con0=fd:0,fd:1 con=null panic=-1",
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "evidence": "agent-box-amd64-erofs-uml.txt",
+   "format": "erofs",
+   "image_asset": "agent-box-amd64.erofs",
+   "init": "podvm",
+   "kernel": "uml",
+   "kernel_asset": "uml-linux",
+   "profile": "agent-box",
+   "proof": "erofs-mount",
+   "rung": "uml",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "uml",
+   "profile": "agent-box-dev",
+   "reason": "no rung line agent-box-dev-amd64-erofs-uml.txt in the release",
+   "rung": "uml",
+   "status": "unqualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "uml",
+   "profile": "host",
+   "reason": "no rung line host-amd64-erofs-uml.txt in the release",
+   "rung": "uml",
+   "status": "unqualified",
+   "trust": "trusted_host"
+  },
+  {
+   "cmdline": "mem=512M ubd0r=IMAGE initrd=INITRAMFS con0=fd:0,fd:1 con=null panic=-1",
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "evidence": "agent-box-amd64-erofs-uml-smp.txt",
+   "format": "erofs",
+   "image_asset": "agent-box-amd64.erofs",
+   "init": "podvm",
+   "kernel": "uml-smp",
+   "kernel_asset": "uml-smp-linux",
+   "profile": "agent-box",
+   "proof": "erofs-mount",
+   "rung": "uml",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "uml-smp",
+   "profile": "agent-box-dev",
+   "reason": "no rung line agent-box-dev-amd64-erofs-uml-smp.txt in the release",
+   "rung": "uml",
+   "status": "unqualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "uml-smp",
+   "profile": "host",
+   "reason": "no rung line host-amd64-erofs-uml-smp.txt in the release",
+   "rung": "uml",
+   "status": "unqualified",
+   "trust": "trusted_host"
+  },
+  {
+   "cmdline": "mem=512M ubd0r=IMAGE initrd=INITRAMFS con0=fd:0,fd:1 con=null panic=-1",
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "evidence": "agent-box-amd64-erofs-uml-smp-bbr3.txt",
+   "format": "erofs",
+   "image_asset": "agent-box-amd64.erofs",
+   "init": "podvm",
+   "kernel": "uml-smp-bbr3",
+   "kernel_asset": "uml-smp-bbr3-linux",
+   "profile": "agent-box",
+   "proof": "erofs-mount",
+   "rung": "uml",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "uml-smp-bbr3",
+   "profile": "agent-box-dev",
+   "reason": "no rung line agent-box-dev-amd64-erofs-uml-smp-bbr3.txt in the release",
+   "rung": "uml",
+   "status": "unqualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "con0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "uml-smp-bbr3",
+   "profile": "host",
+   "reason": "no rung line host-amd64-erofs-uml-smp-bbr3.txt in the release",
+   "rung": "uml",
+   "status": "unqualified",
+   "trust": "trusted_host"
+  },
+  {
+   "console": "ttyS0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "pvm-guest",
+   "profile": "agent-box",
+   "reason": "no release check boots this pair",
+   "rung": "pvm",
+   "status": "unqualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "ttyS0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "pvm-guest",
+   "profile": "agent-box-dev",
+   "reason": "no release check boots this pair",
+   "rung": "pvm",
+   "status": "unqualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "ttyS0",
+   "erofs": {
+    "algorithms": [
+     "lz4"
+    ],
+    "compatible": true,
+    "decoders": [
+     "lz4",
+     "lzma",
+     "zstd"
+    ],
+    "missing": []
+   },
+   "format": "erofs",
+   "init": "podvm",
+   "kernel": "pvm-guest",
+   "profile": "host",
+   "reason": "no release check boots this pair",
+   "rung": "pvm",
+   "status": "unqualified",
+   "trust": "trusted_host"
+  }
+ ]
+}

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1584 entries: 226 open, 48 partial, 10 blocked, 1300 done.**
+**1584 entries: 225 open, 48 partial, 10 blocked, 1301 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 341 | 372 |
-| P2 | 104 | 16 | 7 | 699 | 826 |
+| P2 | 103 | 16 | 7 | 700 | 826 |
 | P3 | 110 | 13 | 3 | 257 | 383 |
-| **All** | 226 | 48 | 10 | 1300 | 1584 |
+| **All** | 225 | 48 | 10 | 1301 | 1584 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1412,7 +1412,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2999](transport.md) | P0 | S | M1 | defect | done | `pod-dns`: the race of two operators asks the second operator after an NXDOMAIN of the first |
 | [T-3000](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308) |
 | [T-3001](fleet.md) | P2 | M | M8 | feature | done | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
-| [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
+| [T-3002](fleet.md) | P2 | M | M8 | feature | done | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
 | [T-3003](services.md) | P2 | S | M5 | feature | done | `pod-services`: `podos-kernels` gives the native kernels, their configs and the agent-box images of podos (GitHub #308) |
 | [T-3004](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
 | [T-3005](podvm.md) | P3 | S | M6 | feature | done | `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308) |

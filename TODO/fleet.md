@@ -12266,7 +12266,7 @@ Not done here: `pvm-host-artifact.json` of the same release has the field
 **Milestone:** M8
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12315,6 +12315,21 @@ cargo test -p pod-release --all-features latest
 
 T-3000 and T-3001 are done, and podos has emitted a pointer (podos T-046)
 for a test fixture.
+
+## Done
+
+2026-12-09, the commit of this entry (calls C2355, C2356). `crates/pod-release/src/latest.rs`
+(feature `fetch`): `latest::resolve(fetcher, source, branch, arches)` reads the pointer at
+`Source::latest_file("release-index.json")`, which is the index that podos serves at
+`releases/latest/download/` (podos T-046; podos has no other pointer file). It checks the bundle of the
+tag of the pointer with the branch identity at the commit of the pointer, requires the pointer bytes to be
+the index that the signed `SHA256SUMS` lists, reads `set-ARCH-artifact.json` by its signed line, and gives
+`Resolved { tag, commit, sums_sha256, sets }`, with the set digest and each file of the set for each
+architecture. The fixtures are the real files of `podos-20261209-1fe6766`. The tests (11, `latest`) cover
+a good pointer, a tag with no release, another signed tag, another commit, a changed pointer, a pointer
+that is too large, another project, no commit, another bundle, changed sums, another branch, a changed
+set manifest and a set whose file has another sum.
+
 
 # T-3009: `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309)
 
