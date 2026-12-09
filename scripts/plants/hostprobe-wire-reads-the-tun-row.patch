@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hostprobe/src/isolation.rs b/crates/pod-hostprobe/src/isolation.rs
+index 4115258..1fc8bb0 100644
+--- a/crates/pod-hostprobe/src/isolation.rs
++++ b/crates/pod-hostprobe/src/isolation.rs
+@@ -124,7 +124,7 @@ fn user_of(f: &Findings) -> User {
+ /// only the row of `/dev/net/tun`.
+ fn net_of(f: &Findings) -> Net {
+     let wire = match f.get(NETNS_WIRE) {
+-        Some(row) => row.verdict == Verdict::Ok,
++        Some(_) => ok(f, crate::machine::TUN_LEG),
+         None => ok(f, crate::machine::TUN_LEG),
+     };
+     if wire { Net::Private } else { Net::Shared }

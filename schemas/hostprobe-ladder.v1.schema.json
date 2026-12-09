@@ -35,7 +35,7 @@
         },
         {
           "const": "private",
-          "description": "A network of its own, with a wire (`tun`).",
+          "description": "A network of its own, with a wire (`tun` or `veth`).",
           "type": "string"
         }
       ]

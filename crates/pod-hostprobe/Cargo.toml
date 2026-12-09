@@ -61,6 +61,11 @@ harness = false
 name = "userns_leg"
 harness = false
 
+# The row `netns wire` as the caller and as a user with no capabilities.
+[[test]]
+name = "netns_wire"
+harness = false
+
 # The rows of the classes of podssh and podnet as this user, and as root
 # again as uid 65534: probe children of this binary, so no libtest.
 [[test]]
