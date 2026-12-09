@@ -22,9 +22,9 @@ use std::time::Duration;
 use pod_core::{BoxFuture, Event, Events};
 use pod_proxy::DialError;
 use pod_relay_core::ssh::said::Of;
+use pod_ws::SessionError;
 use pod_ws::client::{ConnectError, WRITE_TIMEOUT};
 use pod_ws::server;
-use pod_ws::SessionError;
 use pod_ws::session::RelaySession;
 use tokio::io::{AsyncRead, AsyncWrite, DuplexStream};
 use tokio::task::JoinHandle;
@@ -210,7 +210,11 @@ impl Eq for Door {}
 
 /// The door of `pod-relay`'s operator: a socket of the role at a path.
 impl pod_relay::reverse::wire::Door for Door {
-    fn open<'a>(&'a self, path: &'a str, limit: Duration) -> BoxFuture<'a, Result<RelaySession<DuplexStream>, ConnectError>> {
+    fn open<'a>(
+        &'a self,
+        path: &'a str,
+        limit: Duration,
+    ) -> BoxFuture<'a, Result<RelaySession<DuplexStream>, ConnectError>> {
         Box::pin(self.0.open(path, limit))
     }
 

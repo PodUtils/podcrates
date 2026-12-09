@@ -10987,6 +10987,11 @@ Two files that `crates/pod-relay-serve/SOURCES` pins moved after
 `3d268a64`: `serve/reverse/pairs.rs` (`9f2d6ef5`) and
 `tests/relay_serve_h2.rs` (`a03427a9`, on the branch of T-3369 only).
 
+## Premise
+
+- `crates/pod-relay-serve/SOURCES` and `scripts/check-sources.py`.
+- A clone of PodUtils/podssh at its default branch.
+
 ## Approach
 
 Read each commit. Port a fix; record a take. Move the pin to the head
