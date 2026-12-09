@@ -30,6 +30,7 @@
 #![cfg(target_os = "linux")]
 #![forbid(unsafe_code)]
 
+pub mod append;
 pub mod credentials;
 pub mod digest;
 pub mod error;

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-oci/src/append.rs b/crates/pod-oci/src/append.rs
+index b37a66213..b350ca0ab 100644
+--- a/crates/pod-oci/src/append.rs
++++ b/crates/pod-oci/src/append.rs
+@@ -127,7 +127,6 @@ fn check_path(path: &str) -> Result<()> {
+     }
+     for part in path.split('/') {
+         match part {
+-            ".." => return Err(bad("holds a `..` component")),
+             "." => return Err(bad("holds a `.` component")),
+             "" => return Err(bad("holds an empty component")),
+             _ => {}

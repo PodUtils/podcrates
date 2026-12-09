@@ -1,0 +1,7 @@
+# The layer appender takes a path with a `..` component: a file lands
+# outside the root of the image (T-3006).
+ENTRY=T-3006
+GROUP=oci
+EXPECT='test append_refuses_a_path_that_leaves_the_root_or_is_not_clean \.\.\. FAILED'
+RUN='cargo test -p pod-oci --all-features --test append append_refuses_a_path_that_leaves_the_root_or_is_not_clean'
+LIMIT=1800

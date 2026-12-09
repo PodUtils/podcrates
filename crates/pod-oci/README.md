@@ -48,6 +48,7 @@ empty. It has no `unsafe` and no C of its own.
 | `registry` | `Client` (`new(http, verified)`, `with_policy`, `with_insecure`, `with_logins`, `with_events`, `with_file_ceiling`, `tokens` and `with_tokens` (the token cache of one client given to another: the workers of one pull fetch their blobs with the token of the manifest), `manifest`, `tags`, `blob`, `ping` (`GET /v2/` with the stored login and no scope: `Ping::Authenticated` or `Ping::Anonymous`, a refused login is `Refused` with the reason of the registry), `policy`), `Ping`, `FetchedManifest`, `Restart` (for `Vec<u8>` and `File`), `redact`, `MANIFEST_CEILING`, `TAGS_CEILING` |
 | `pull` | `resolve(&mut client, &reference, &platform)` to `Resolved { top, manifest_digest, manifest_bytes, manifest }`; `Blobs` (`stage`, `commit`, `discard`), `Job`, `Step`, `Report`, `fetch_parallel(&blobs, &jobs, workers, fetch)`, `over_ceiling`, `FETCH_WORKERS` |
 | `layout` | `OCI_LAYOUT`, `REF_ANNOTATION`, `MEDIA_UNTAR`, `allowed_entry`, `index_json` |
+| `append` | `append_layer(base, out, &files, &Options)` to `Appended { manifest, config, layer, diff_id, overlay, key }`: add one layer of static files to the image of a layout directory and write the new image as a layout (`out` may be `base`); `File::{data, dir, symlink}` (`path`, `mode`, `body`), `Options { manifest, refname }`, `build_layer(&files)` to `Layer { gzip, digest, diff_id }`, `overlay_digest(&files)`, `unpack_archive(reader, dir)` and `pack_layout(dir, writer)` (a layout and a tar archive, entries of a layout only), `LEVEL`, `MEDIA_LAYER_GZIP`, `MEDIA_DOCKER_LAYER_GZIP` |
 | `error` | `Result`, `Refusal::{Digest, NoPlatform, Host}` (`failure`), `refusal(&failure)` |
 | `REDIRECTS` | the redirects of one request (5), which `pod-proxy` follows |
 
@@ -78,6 +79,35 @@ each new try to the writer of the caller. A wrong digest stops at once.
 `Client::get` tries a status of 429, 500, 502, 503 or 504 and a
 transport failure again, with the seconds of `Retry-After` under the same
 cap.
+
+## Append a layer
+
+`append::append_layer` adds the files of the caller to an image with no
+Docker and no daemon. The layer is a tar with owner 0:0, mtime 0, the paths
+in byte order, a directory (mode 0755) for each parent that no file names,
+and a PAX record only for a name or a link of more than 100 bytes. `pod-gzip`
+compresses it at level 6. The new configuration and the new manifest have
+sorted keys, no new `created`, the `diff_id` of the tar, a history entry when
+the base has a history, and each field of the base. The same base image and
+the same files give the same digests on each run, in any order of the input
+files. `Appended::key` is the digest of the base manifest and of
+`overlay_digest(files)`, so a caller can find an image that it built before.
+
+The crate refuses a path that is empty, absolute, longer than 4096 bytes, or
+that has a `..`, a `.`, an empty part or a NUL byte; a mode past `0o7777`; a
+repeated path; a file that is the parent of another path; and a base blob
+whose digest or size is wrong. A base with more than one manifest needs
+`Options::manifest`; an index in the index is refused. The base layers are
+copied with a check of their digests, and no write happens before the checks
+of the new documents.
+
+```rust
+use pod_oci::append::{File, Options, append_layer};
+
+let files = [File::data("usr/local/bin/podssh", 0o755, &bytes)];
+let done = append_layer(base_dir, out_dir, &files, &Options::default())?;
+println!("{}", done.manifest);
+```
 
 ## Parity
 
@@ -139,6 +169,13 @@ manifests names each platform one time, with its `os.version`, and no
 attestation (`spec::tests`). The plants `oci-insecure-host-any-text`,
 `oci-offered-repeats-a-platform`, `oci-offered-names-an-attestation` and
 `oci-offered-drops-the-os-version` prove them.
+
+`tests/append.rs` (T-3006): two runs and two orders of the files give the
+same digests and bytes; `pod-extract` reads the new layer back with its
+files, modes and links; each path of the refusal list is refused; a base
+blob that is changed is refused; an archive and a directory give the same
+image. The plants `oci-append-accepts-dotdot` and
+`oci-append-diff-id-of-gzip` prove two of them.
 
 `tests/distribution.rs` (T-353): the client against the CNCF
 distribution registry on 127.0.0.1, with a configuration, certificates

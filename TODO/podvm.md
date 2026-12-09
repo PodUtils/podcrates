@@ -3089,7 +3089,7 @@ the whole blob closes that gap.
   with the review.
 - Read: `crates/pod-oci/src/pull.rs:22-26` (`FETCH_WORKERS`: the limit is
   what the registry serves) and `:186-191` (`fetch_parallel` gives the jobs
-  in strides); `crates/pod-oci/README.md:114` (podvm keeps
+  in strides); `crates/pod-oci/README.md:144` (podvm keeps
   `FETCH_WORKERS`). They agree with the review.
 - Found, not in the review: `Client::blob` and `Client::get` take
   `&mut self`, because the client keeps the token cache and the endpoints
@@ -20841,7 +20841,7 @@ cargo test -p pod-oci --all-features pull
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20884,6 +20884,18 @@ archive, and two runs give the same SHA-256.
 ```sh
 cargo test -p pod-oci --all-features append
 ```
+
+## Done
+
+2026-12-09. `crates/pod-oci/src/append.rs` and `src/append/{tarw,archive}.rs`
+(commit 6c82069f2). `append_layer` appends a layer to the image of a layout
+directory and writes a layout; `unpack_archive` and `pack_layout` move an
+archive to and from a directory; C1980 has the calls. The tar writer is new
+(`pod-extract` reads tar only), and `pod-gzip` compresses. Proof:
+`crates/pod-oci/tests/append.rs::append_twice_gives_the_same_digests_and_bytes`
+(two runs, two orders), `append_layer_reads_back_by_pod_extract_with_its_files_and_modes`,
+`append_refuses_a_path_that_leaves_the_root_or_is_not_clean`, and the plants
+`oci-append-accepts-dotdot` and `oci-append-diff-id-of-gzip`.
 
 # T-3007: `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309)
 
