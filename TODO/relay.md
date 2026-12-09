@@ -16769,3 +16769,33 @@ cargo clippy -p pod-link --all-targets --all-features -- -D warnings
 ```
 
 The test is the clippy run `cargo clippy -p pod-link --no-default-features -- -D warnings`: it fails with `dead_code` before the fix.
+
+# T-3626: The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052)
+
+**Source:** the run of `plants.yml` 48213247273, shard 0.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/plants/link-udp-no-fast-resend.plant` expects the text `times the clean time, above`. On the CI runner the planted test failed with `KCP: the peer was silent for 20s` and the line `test twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time ... FAILED`. The test caught the defect, but the plant was reported MISSED.
+
+## Premise
+
+- Read: `scripts/plant-each.sh` (EXPECT is a `grep -E` regex; the form `test PATH \.\.\. FAILED` is checked against the `fn` names by `--apply`) and `crates/pod-link/tests/udp_loss.rs`.
+- Not run: the plant (it takes long in release).
+
+## Approach
+
+Set EXPECT to the `FAILED` line of the test. It names the test, and it matches each failure of that test.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh --apply
+```
+
+It prints `0 stale`.

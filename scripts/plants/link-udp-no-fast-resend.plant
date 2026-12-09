@@ -3,6 +3,6 @@
 # takes some 11 times the clean time, above its bound of 8 (T-1052).
 ENTRY=T-1052
 GROUP=link
-EXPECT='times the clean time, above'
+EXPECT='test twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time \.\.\. FAILED'
 RUN='cargo test --release -p pod-link --all-features --test udp_loss -- --include-ignored --exact twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time'
 LIMIT=1800

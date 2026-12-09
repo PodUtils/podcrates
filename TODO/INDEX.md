@@ -1552,3 +1552,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3568](fleet.md) | P2 | S | M8 | defect | done | `pod-release`: `tool` refuses a member path with a leading `./`, the form that the facts of `podos-qemu` have |
 | [T-3576](services.md) | P2 | S | M5 | chore | done | `services.yml` 48222721244: `podos-kernels` at the release `podos-20261208-22f8048`, eleven Syncthing relays leave the set |
 | [T-3625](relay.md) | P2 | S | M2 | defect | open | `pod-link` without the feature `dns` fails clippy with dead code: `CarrierError::renamed` has no caller |
+| [T-3626](relay.md) | P2 | S | M2 | defect | open | The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052) |
