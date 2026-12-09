@@ -1,8 +1,8 @@
 diff --git a/crates/pod-link/src/carrier.rs b/crates/pod-link/src/carrier.rs
-index d08f78f8..29a27fa4 100644
+index be0d036..0e3da4f 100644
 --- a/crates/pod-link/src/carrier.rs
 +++ b/crates/pod-link/src/carrier.rs
-@@ -285,11 +285,7 @@ impl CarrierError {
+@@ -294,11 +294,7 @@ impl CarrierError {
      /// source is the error of the system. A refused bind (a rule of the
      /// host, a port under 1024) is `Unavailable`: no peer refused this end.
      pub fn bind(carrier: &'static str, addr: SocketAddr, e: io::Error) -> CarrierError {
@@ -14,9 +14,9 @@ index d08f78f8..29a27fa4 100644
 +        CarrierError::io(carrier, format!("bind {addr}"), e)
      }
  
-     pub fn text(&self) -> &str {
+     /// A connect of `carrier` that failed with `e`. A connect that the host
 diff --git a/crates/pod-link/src/loopback.rs b/crates/pod-link/src/loopback.rs
-index 501d3e62..18d89179 100644
+index 501d3e6..18d8917 100644
 --- a/crates/pod-link/src/loopback.rs
 +++ b/crates/pod-link/src/loopback.rs
 @@ -4,8 +4,6 @@

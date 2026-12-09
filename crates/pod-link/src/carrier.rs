@@ -303,7 +303,7 @@ impl CarrierError {
 
     /// A connect of `carrier` that failed with `e`. A connect that the host
     /// refuses (`EACCES`, `EPERM`: a filter of system calls, a rule of the
-    /// host) is `Unavailable` (69) with the words [`HOST_REFUSES`]: no peer
+    /// host) is `Unavailable` (69) with the words "this host refuses the socket": no peer
     /// refused this end, and a refused peer is `Refused` (77).
     pub fn connect(carrier: &'static str, text: impl Into<String>, e: io::Error) -> CarrierError {
         let mut out = CarrierError::io(carrier, text, e);
