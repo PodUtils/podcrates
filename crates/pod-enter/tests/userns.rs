@@ -173,14 +173,11 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
         Err(why) => return skip_line(&format!("no static busybox: {why}")),
     };
     let root = image(&bb, tag);
-    if tag == "dev" {
+    if tag == "dev" || tag == "reap" {
         dev_of_the_image(&root);
     }
     if tag == "pts" || tag == "pts-caller" {
         pts::of_the_image(&root);
-    }
-    if tag.starts_with("reap") {
-        dev_of_the_image(&root);
     }
     if tag == "dev-caller" {
         dev_caller::of_the_image(&root);
