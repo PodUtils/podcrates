@@ -21,7 +21,7 @@ fn main() {
     }
     let spawner = Spawner::new(&settings);
     let row = spawner.run_probe(NETNS_WIRE, 0);
-    println!("netns_wire: {}", row.row(NETNS_WIRE));
+    println!("netns_wire: {} [{}]", row.row(NETNS_WIRE), row.reason);
     match row.verdict {
         Verdict::Ok => assert!(matches!(row.value("wire"), Some("tun" | "veth")), "{}", row.row(NETNS_WIRE)),
         Verdict::Denied => {
