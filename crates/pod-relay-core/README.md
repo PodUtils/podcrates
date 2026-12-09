@@ -285,6 +285,11 @@ tokio call them; a Worker can call them too.
   is a strike.
 * `slots`: the open connections of a listener, by address and in all; a
   `Slot` gives its place back when it drops. `now_ms` is the caller's.
+* `keys` (feature `keys`): the mint for keys, the proof of a key of a
+  challenge, a list of keys and the members of a net. `keys::net` (feature
+  `net`): the verdict of a net's document (`pod_identity::net`) on a key:
+  `verdict`, `shown`, `count` and `ended`, in podssh's words. The caller
+  reads the document and checks its signature.
 
 The later phases of T-036 add the pairs, the mailbox table, the usage
 counts and the server half of the window of the HTTP road (T-3367).

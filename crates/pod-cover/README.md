@@ -32,6 +32,7 @@ which a binary does once at start.
 | `Mux::push(frame)`, `Mux::next(limit)` | add a frame of the lane `Cover` or `Session`, and take the next bytes to write. A cover frame comes before a session frame (MUX-2) |
 | `Credential::issue(...)` | sign a delegated credential with the key of the name's certificate |
 | `Credential::verify(chain_name, now, exporter, chain_key)` | check the same chain, the same name, the window and the exporter binding |
+| `wire` (podssh-ws `delegated.rs`) | the wire forms of a credential: `encode`, `decode`, `encode_wire` and `decode_wire` (the header `X-Cover-Credential` in hexadecimal), `encode_with_issuer` and `decode_with_issuer` (the answer of `POST /v1/delegate` with the issuer's public key), `subject_key` and `subject_body` (its request), `parse_issuer_seed` and `parse_verifying_key` (the operator's key in hexadecimal), and `EXPORTER_LABEL` and `EXPORTER_CONTEXT`, which both ends export. Each refusal names the field |
 
 ## The cover script
 
@@ -131,14 +132,13 @@ each named refusal of a credential.
 
 `pod-core` for the HTTP/1.1 head, `serde` and `toml` for the script,
 `hmac` and `sha2` for the proof tag, `ed25519-dalek` for the credential,
-and `zeroize` for the switch key. No C, no tokio, no async runtime.
+`serde_json` and `hex` for the wire forms of the credential, and `zeroize`
+for the switch key. No C, no tokio, no async runtime.
 
 ## Not covered
 
 * The TLS acceptor, the certificate chain and the exporter are the
   caller's. A listener and its integration belong to `pod-relay-serve`
   and to podssh.
-* The credential has no wire encoding. The caller encodes it for its own
-  protocol.
 * The multiplexer schedules frames. It does not pace them on a clock and
   it does not implement a congestion controller.

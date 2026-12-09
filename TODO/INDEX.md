@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1514 entries: 225 open, 41 partial, 8 blocked, 1240 done.**
+**1521 entries: 228 open, 41 partial, 9 blocked, 1243 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 106 | 11 | 5 | 662 | 784 |
-| P3 | 108 | 12 | 3 | 242 | 365 |
-| **All** | 225 | 41 | 8 | 1240 | 1514 |
+| P2 | 111 | 11 | 6 | 662 | 790 |
+| P3 | 106 | 12 | 3 | 245 | 366 |
+| **All** | 228 | 41 | 9 | 1243 | 1521 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1553,11 +1553,18 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3576](services.md) | P2 | S | M5 | chore | done | `services.yml` 48222721244: `podos-kernels` at the release `podos-20261208-22f8048`, eleven Syncthing relays leave the set |
 | [T-3581](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1) |
 | [T-3582](podvm.md) | P3 | S | M6 | defect | done | `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552) |
-| [T-3585](roads.md) | P3 | S | M4 | defect | open | `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy |
-| [T-3586](roads.md) | P3 | M | M4 | feature | open | `podrelay serve --mint net`: the daemon mints for the members of a net |
+| [T-3585](roads.md) | P3 | S | M4 | defect | done | `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy |
+| [T-3586](roads.md) | P3 | M | M4 | feature | done | `podrelay serve --mint net`: the daemon mints for the members of a net |
 | [T-3596](services.md) | P2 | S | M5 | defect | done | `pod-services-watch`: the form `key` of `http-json` must name each item of a set that is gone in one run |
 | [T-3612](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal` failed under load in two runs |
 | [T-3625](relay.md) | P2 | S | M2 | defect | done | `pod-link` without the feature `dns` fails clippy with dead code: `CarrierError::renamed` has no caller |
 | [T-3626](relay.md) | P2 | S | M2 | defect | done | The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052) |
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
+| [T-3630](roads.md) | P3 | S | M4 | chore | done | one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name` |
 | [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |
+| [T-3691](fleet.md) | P2 | M | M2 | feature | open | `pod-hostprobe`: the listening TCP sockets of a host, and a pure parser of `/proc/net/tcp` (PodUtils/podssh#406, ask 1) |
+| [T-3692](relay.md) | P2 | L | M4 | feature | open | `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2) |
+| [T-3693](roads.md) | P2 | M | M4 | feature | open | `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1) |
+| [T-3694](roads.md) | P2 | S | M4 | feature | blocked | The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2) |
+| [T-3695](roads.md) | P2 | M | M4 | feature | open | `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1) |
+| [T-3696](roads.md) | P2 | L | M4 | feature | open | `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2) |

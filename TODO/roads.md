@@ -6508,6 +6508,45 @@ a batch of the HTTP road), the PROXY header and the sshd of the listener
 the file of the pairs, call C1878) and `--quota` of a key's budget are
 T-3370's.
 
+2026-12-09, the sixth part (commits on the branch `w-ssh12`; calls C1925 to
+C1928). Done, from podssh at `3d268a64` (no fix of these files after it):
+the PROXY header of the owner's TCP balancers at the TLS listener
+(`ssh::proxy_header` over `pod_relay_core::ssh::proxy_header`;
+`Roads::proxy_protocol`, `podrelay serve --proxy-protocol RANGES`): a
+balancer's connection takes its ticket of the caps for the client that its
+header names, which the brake and the lines count, and another peer's
+header closes its connection (`relay.proxy`); the owner's sshd on the TLS
+port (`ssh::sshd`, `pod_relay_core::ssh::sshd`, `podrelay serve --sshd`);
+a head that is no request of HTTP/1 hears its status; the cover of the
+public listener (`ssh::cover`, `covered.rs`, `pod_cover::wire`; `podrelay
+serve --cover`, `--cover-server`, `--cover-script`, `--cover-issuer-key`,
+`--cover-issuer-public`): the site and its own 404, the documents and the
+probes on the owner's control socket (`ssh::control`, `--control-socket`,
+`Daemon::serve_local`), the credential of `POST /v1/delegate` bound to the
+TLS exporter and taken once on each road of a token, the mint under a
+cover, the cleartext road as the site. The daemon's own fetches go through
+the host's proxy (T-3585), and the mint takes `--mint net` (T-3586).
+Tests: podssh's `serve_proxy_header.rs` (`tests/ssh_proxy_header.rs`),
+`relay_serve_sshd.rs` (`tests/ssh_sshd.rs`), `relay_serve_cover.rs` and
+`relay_serve_cover_credential.rs` (`tests/ssh_cover.rs`,
+`tests/ssh_cover_credential.rs`, with `tests/cover_rig/`), podssh-ws's
+`delegated_tests.rs` (`pod-cover` `wire_tests.rs`), and the unit tests of
+`sshd.rs`, `cover.rs`, `control.rs` and of the flags
+(`bin/podrelay/door.rs`, `bin/podrelay/cover.rs`).
+
+Left in this entry: HTTP/2 with the extended CONNECT (`http2/`; T-3346),
+the quick tunnel (`behind.rs`, with the node's limits of the probes and its
+bound on a batch of the HTTP road), the offer of podssh's QUIC road
+(`Resumes::with_quic`), the client's side of the cover's credential
+(`request_and_verify` of podssh-ws `delegated.rs`, for `pod-relay`), the
+hygiene of the certificate of a cover (podssh's `cover_refusal.rs`: a
+wildcard leaf, a leaf that does not hold the `--acme` name), podssh's cover
+tests of two names of one certificate and of two deployments
+(`a_role_owns_a_name_locally_and_forwards_another_on_one_certificate`,
+`two_deployments_present_two_chains_and_two_names`), and podssh's tests
+`relay_serve_h2.rs`, `relay_serve_once.rs`, `relay_serve_backpressure.rs`,
+`relay_serve_rate.rs` and `http_road_quick.rs`.
+
 # T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
 
 **Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
@@ -7296,7 +7335,7 @@ end its answer and the test fails), and the unit tests
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7331,6 +7370,26 @@ podssh's role fetched its list through the host's proxy, with the trust of
 cargo test -p pod-relay-serve --all-features --bin podrelay
 ```
 
+## Done
+
+2026-12-09, commit `4b7929a8` on the branch `w-ssh12` (call C1925). The
+start of `podrelay serve` reads the proxy variables once
+(`bin/podrelay/way.rs`, `Vars`), for the forward road's `Egress` and for
+one client of the daemon's own fetches (`Way`: `pod_proxy::ProxyChoice::FromEnvironment`,
+the loopback and `NO_PROXY` directly). ACME, the feed of DERP keys and
+the list of keys of `--mint keys:https://URL` take that client and the
+trust of `--ca-file FILE` (podssh's flag), else the default roots.
+`--ca-file` with no fetch to trust is a usage error (64); a proxy that
+cannot be read and a CA file with no root stop the start (78). The first
+line names the proxy by its host and port. Tests:
+`crates/pod-relay-serve/src/bin/podrelay/way_tests.rs::the_list_of_a_url_comes_through_the_hosts_proxy_with_the_trust_of_ca_file`
+(a stand-in proxy gets `CONNECT keys.test:PORT`; the default roots refuse
+the server's own CA),
+`the_loopback_and_what_no_proxy_names_go_directly`,
+`a_proxy_that_cannot_be_read_and_a_ca_file_with_no_root_stop_the_start`
+and `ca_file_goes_with_a_fetch_alone`. Run on the test machine: `cargo
+test -p pod-relay-serve --all-features --bin podrelay` passes.
+
 # T-3586: `podrelay serve --mint net`: the daemon mints for the members of a net
 
 **Source:** T-3368 (a finding: podssh's `--mint net` and `net,keys:FILE` are not in `podrelay`; call C1876).
@@ -7338,7 +7397,7 @@ cargo test -p pod-relay-serve --all-features --bin podrelay
 **Milestone:** M4
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7369,3 +7428,304 @@ to `podrelay`.
 ```sh
 cargo test -p pod-relay-serve --all-features
 ```
+
+## Done
+
+2026-12-09, commit `f1b0ba85` on the branch `w-ssh12` (call C1926). No
+crate of podcrates read a net's document, so podssh's reader is ported:
+`pod_identity::net` (feature `net`: `Doc`, `net::policy` for a relay's
+mint, `net::sign`, the owner's SSHSIG over ssh-key),
+`pod_relay_core::ssh::keys::net` (feature `net`: `verdict`, `shown`,
+`count`, `ended`, podssh's words) and `pod_relay_serve::ssh::keys::NetFile`
+(the file read and checked for each request). `podrelay serve --mint net`
+and `net,keys:FILE` take podssh's words, with `--net FILE` (default
+`/var/lib/podrelay/net.doc`); a host with no document that it can trust
+does not start (78). Tests:
+`crates/pod-relay-serve/tests/ssh_net.rs::a_relay_that_mints_for_the_net_takes_its_members_and_a_member_removed_is_refused`
+(podssh's `serve_net`),
+`a_mint_for_a_net_that_this_host_does_not_hold_does_not_start`
+(`bin/podrelay/mint.rs`), `the_file_of_the_net_is_read_and_checked_for_each_request`
+(`ssh/keys/net.rs`), podssh's `net/mint.rs` tests in
+`pod-relay-core` `ssh/keys/net.rs`, and podssh's `net/tests.rs` with its
+vectors of OpenSSH in `pod-identity` `net/tests.rs`. Run on the test
+machine: `cargo test --all-features` of the three crates passes, with
+clippy and `cargo doc` clean. Left: the owner's writes and a node's
+wants stay podssh's (call C1926).
+
+# T-3630: one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name`
+
+**Source:** T-3586 (a finding of `codegraph.py new`: the rule of a name in two crates).
+**Category:** chore
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`pod_relay::pool::signed::check_name` (the name of a deployment of
+`--deployment`) says that it names a deployment "as a member of the net is
+named", and `pod_identity::net::check_name` holds the same rule with the
+cause of each refusal. A change of one copy does not change the other, and
+no test compares them.
+
+## Premise
+
+- Read: `crates/pod-relay/src/pool/signed.rs` (`check_name`),
+  `crates/pod-identity/src/net.rs` (`check_name`, feature `net`).
+- Not read: podssh's words of a refusal of `--deployment`, which a test of
+  podssh may hold.
+
+## Approach
+
+1. `pod_identity` holds the rule with no feature (`pod_identity::name`), and
+   `pod_identity::net` and `pod_relay::pool::signed` call it.
+2. The words of a refusal of a deployment's name keep podssh's form, with
+   the cause of the rule.
+
+## Prove
+
+```sh
+cargo test -p pod-identity --all-features
+cargo test -p pod-relay --all-features pool
+```
+
+## Done
+
+2026-12-08, commit ef4bab411. `pod_identity::name` holds the rule (`check_name`,
+`NAME_MOST`) with no feature. `pod_identity::net` re-exports it, and
+`pod_relay::pool::signed::check_name` re-exports it. A refusal of a
+deployment's name now says its cause. Proof:
+`crates/pod-relay/src/pool/signed_tests.rs::a_deployment_s_name_follows_the_rule_of_a_net_s_member`
+and `crates/pod-identity/src/net/tests.rs::names_have_no_dot_and_each_refusal_says_its_cause`.
+
+
+# T-3693: `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 3; GitHub #400 and its comment); T-3368 (the sixth Correction).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`podrelay serve --cover DIR` serves a static site at `/` (T-3368), but only
+when the operator gives it. Without `--cover`, `GET /` of the relay
+answers the markdown page of the protocol, and `--cover-server`,
+`--control-socket`, `--cover-script` and the issuer flags are usage errors.
+The default deployment must answer `GET /` with a static site, a plain
+`Server` header and no word that names a protocol, and a client with a
+token must still reach the roads.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/bin/podrelay/cover.rs`: `check`
+  returns a usage error for each cover flag when `flags.cover` is `None`;
+  a cover needs `--control-socket`, which serves the documents and the
+  probes that the cover takes off the public listener.
+- Read: `crates/pod-relay-serve/src/ssh/cover.rs` (`Cover`) and
+  `pod_cover::{Site, Sites}`: a `Site` is read from a tree. No crate holds
+  a built-in neutral site, so a default needs one in the binary.
+- Read: T-3368's sixth Correction: `--cover`, `--cover-server`,
+  `--cover-script`, `--cover-issuer-key`, `--cover-issuer-public` exist and
+  are tested (`relay_serve_cover.rs`, `relay_serve_cover_credential.rs`).
+- Not read: where the documents (`/llms.txt`, the contract documents) go
+  when the cover is on by default and no control socket is set.
+
+## Approach
+
+1. A built-in neutral site in `pod-cover` (a small static tree, compiled
+   in, a plain 404): no word of a protocol, of a relay, of SSH or of a
+   tunnel in its text, its names or its headers.
+2. `podrelay serve` with no `--cover` serves that site at `/` on the
+   public listener; the documents and probes go to the control socket
+   when it is set, else they stay off the public listener. A flag
+   `--no-cover` returns the old page, for a deployment that wants it.
+3. `Server` header: the value of `--cover-server`, else a neutral
+   default (the name of a common static server is not copied; the
+   built-in value is one plain word).
+4. A test that `GET /` answers the site with no protocol word (a table of
+   forbidden words over the body and headers), and that a client with a
+   token still opens `/connect/` and the other roads.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features cover
+```
+
+- `GET /` with no flag answers the built-in site; the body and headers
+  hold none of the words of the table.
+- A token client reaches each road of the ssh contract with the cover
+  on by default.
+
+# T-3694: The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 3; GitHub #400 and its comment; the ruling "Relays").
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** blocked
+
+## Problem
+
+The default relay has `ssh` in its name (`tcp.ssh.relay.ajam.dev` and the
+regional names that `pod-services` holds as data), so a prober that reads
+a hostname sees a protocol. The deployment must get a neutral hostname
+and keep the current names as aliases, so a client that uses them works.
+
+## Premise
+
+- Read: `docs/decisions.md`, the ruling "Services: the own relay"
+  (2026-11-05): the defaults of the owner's relay, the host and the
+  SEED of the regional hosts, are data of `pod-services`.
+- Read: `crates/pod-services/services/` holds that data; no entry names a
+  second host. `podrelay serve --name` takes several names for one
+  listener and one certificate (T-3105), so aliases need no new code.
+- The new hostname, its DNS and its certificate belong to the operator
+  of the deployment. This tree cannot choose them.
+- Not read: the records of DNS and the CDN of the deployment.
+
+## Approach
+
+1. The owner answers Q28 (`TODO/PROGRESS.md`): the neutral hostname and
+   the regional pattern.
+2. `pod-services` gets the new host first in the list, the current names
+   after it as aliases with a note why they stay; the order of
+   `middleware` keeps both.
+3. The deployment scripts and the documents give the aliases to `--name`
+   so one certificate covers all of them (T-3105).
+4. A test in `pod-services` that the data holds the new host and each
+   old name, and that no new host holds a protocol word.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```
+
+- The data test above passes.
+- After the deployment: `GET /` at the new name answers the cover of
+  T-3693, and a client with a token reaches the roads by the new name and
+  by an old name.
+
+## Blocker
+
+Q28 (`TODO/PROGRESS.md`) and the call in `docs/decisions.md`: the owner
+or the operator chooses the neutral hostname and its DNS. Recommendation:
+the name has the form `HOST.relay.ajam.dev` with no protocol word, with
+the old names as aliases for one release.
+
+# T-3695: `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 4; GitHub #401).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The target leg dominates a session (about 2.8 times between the best and
+the worst host of a pool of relays), and a rank cannot see it. Each probe
+of `rank_auto` names its target with `?dial=lazy` and sends no byte, so it
+measures the client leg only; the total (a session that dials the target)
+is not measured, and `Figures` has no field for it.
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank.rs`: `Figures { host, tries, opened,
+  open_p50_ms, open_p95_ms, ping_p50_ms, why }`; `Probe { open_ms,
+  ping_ms, why }`. `open_ms` is the time to open the session, the token's
+  time left out.
+- Read: `crates/pod-relay/src/rank_auto.rs`: `LAZY = "?dial=lazy"`; the
+  probe sends no byte, so the relay dials no target.
+- Read: a rank orders hosts by `open_p50_ms` with the ties `TIE_MS` and
+  `TIE_SHARE`.
+- Not read: whether a probe that dials the target costs the target a
+  connection that its owner sees (the plan must keep the number of such
+  probes small).
+
+## Approach
+
+1. `Figures` gets `client_p50_ms` (the lazy open, the figure that
+   `open_p50_ms` holds today) and `total_p50_ms` (an open that sends a
+   first byte, so the relay dials the target), and a method
+   `target_leg_ms()` that is the difference, `None` when either is
+   missing. Keep the schema number and bump `SCHEMA`.
+2. `Probe` gets the total; the probes of `rank_auto` take one total
+   probe for a host in a rank that the user asked for, within `MOST` and
+   `GAP`.
+3. The order of a rank can use the total when the target leg is known
+   (`rank.hosts` order), and says which figure it used.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features rank
+```
+
+- A test where the client leg and the target leg disagree in order: host
+  A is first by client leg, host B is first by total, and `target_leg_ms`
+  is the difference.
+- A test that a probe with no total leaves `target_leg_ms` as `None`.
+
+# T-3696: `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 4; GitHub #401).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+`rank::Rank` holds one `target` (`HOST:PORT`) for all its hosts, and
+`HOLDS` is 24 hours. A session to another target uses the order that was
+made for the first one, though the target leg dominates the session. The
+rank must keep figures for each (host, target), hold for hours and not a
+day, and stay bounded in the number of targets.
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank.rs`: `Rank { schema, made_ms, egress,
+  target, rounds, named, hosts, samples, source, partial, background_ms }`;
+  `Rank::holds(now_ms, egress)` tests the schema, the egress and the age
+  against `HOLDS` (24 h). The file is `relay-rank.json` of the cache.
+- Read: `rank_auto.rs`: the plan is a day's rank for each egress, with
+  `MOST` (8) hosts; the target of the probes is `Run::target`.
+- Read: T-3695 adds the legs to `Figures`; this entry keys what T-3695
+  measures.
+- Not read: the way the binary of podssh picks a target for the rank
+  call today; it keeps working with one target.
+
+## Approach
+
+1. `Rank` keeps `by_target: BTreeMap<String, Entry>` where `Entry` holds
+   the `hosts` and `made_ms` of one target; the number of targets is
+   bounded by a constant (`MOST_TARGETS`, with the oldest dropped), and
+   `SCHEMA` goes up.
+2. The TTL of an entry is a constant of hours (`HOLDS` becomes a few
+   hours; the value is a call recorded in `docs/decisions.md`).
+3. A session reads `Rank::for_target(target, now_ms, egress)`: the entry
+   of its own target, else the order of the last rank with a flag
+   `Order::Other` so the caller can say so in its output.
+4. `rank_auto` makes the probes for the target of the session and adds
+   to that entry; `samples` stay by host.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features rank
+```
+
+- A test where two targets get two orders from one cache file.
+- A test that an entry older than the TTL does not hold and the next
+  entry does, and that the number of targets stays at the bound.
+- A test that a session with no entry for its target reads the order of
+  the last rank and the result says so.

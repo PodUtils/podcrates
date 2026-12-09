@@ -37,6 +37,8 @@
 //!   body, the turns that run, and their limits.
 //! * [`stop`]: the Close of each WebSocket at a planned stop, and the grace
 //!   of a reverse socket.
+//! * [`sshd`]: whether the first bytes of a connection open SSH, for the
+//!   owner's sshd on the relay's port.
 //!
 //! The clock, the randomness, the files and the sockets are the caller's:
 //! each function that needs the time takes it, a table that draws takes a
@@ -62,6 +64,7 @@ pub mod routes;
 pub mod said;
 pub mod slots;
 pub mod sni;
+pub mod sshd;
 pub mod stop;
 pub mod target;
 pub mod usage;

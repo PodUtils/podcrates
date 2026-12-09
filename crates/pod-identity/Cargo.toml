@@ -16,6 +16,15 @@ base64 = { version = "0.23", default-features = false, features = ["std"] }
 zeroize = "1"
 # The X25519 key of the Noise channel, derived from the seed.
 x25519-dalek = { version = "3", default-features = false, features = ["static_secrets", "zeroize"] }
+# The net's document (feature `net`): its JSON, and its owner's SSHSIG of
+# any key of OpenSSH (the version that russh brings).
+serde_json = { workspace = true, optional = true }
+ssh-key = { version = "=0.7.0-rc.12", default-features = false, features = ["std", "crypto"], optional = true }
+
+[features]
+# The reader of the net's document of podssh: its form, its policy and its
+# owner's signature.
+net = ["dep:serde_json", "dep:ssh-key"]
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

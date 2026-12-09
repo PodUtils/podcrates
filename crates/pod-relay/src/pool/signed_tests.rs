@@ -261,3 +261,13 @@ fn the_role_signs_again_each_day_with_a_higher_serial() {
     assert!(Doc::parse(&Signed::of_value(&back).unwrap().text).unwrap().serial > read(&next).serial);
     assert!(Signer::new(key(0x48), Vec::new()).is_err(), "a list of no deployment");
 }
+
+#[test]
+fn a_deployment_s_name_follows_the_rule_of_a_net_s_member() {
+    for name in ["lab", "web-01", "a_b"] {
+        assert_eq!(check_name(name), Ok(()), "{name:?}");
+    }
+    assert_eq!(check_name("a b"), pod_identity::name::check_name("a b"));
+    let why = parse_deployment("a b=relay.example.org").unwrap_err();
+    assert!(why.contains("is not a name") && why.contains("' ' is not allowed"), "{why}");
+}

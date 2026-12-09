@@ -13,6 +13,9 @@
 pub mod allow;
 pub mod display;
 pub mod file;
+pub mod name;
+#[cfg(feature = "net")]
+pub mod net;
 mod openssh;
 pub mod pins;
 pub mod rotate;
