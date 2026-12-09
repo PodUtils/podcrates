@@ -246,7 +246,7 @@ fn dump(tool: &Path, image: &Path, path: &str) -> String {
 /// The run of the pinned `mkfs.erofs` on the fixture, and its refusals.
 #[test]
 fn mkfs_erofs_keeps_the_records_of_a_tar_stream_and_refuses_what_it_cannot() {
-    let Some(dir) = std::env::var_os("POD_EROFS_DIR").map(PathBuf::from) else {
+    let Some(dir) = std::env::var_os("POD_EROFS_DIR").filter(|v| !v.is_empty()).map(PathBuf::from) else {
         eprintln!("POD_EROFS_DIR is not set: the run of mkfs.erofs is skipped");
         return;
     };
