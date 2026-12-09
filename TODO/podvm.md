@@ -22457,7 +22457,7 @@ cargo test -p pod-hostprobe --all-features netns
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22492,6 +22492,33 @@ Colab `probe --json` has 99 rows and none about proc.
 ```sh
 cargo test -p pod-hostprobe --all-features proc
 ```
+
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-procrows`.
+
+- `crates/pod-hostprobe/src/probes/proc_rows.rs`: the rows
+  `mount(proc) in NEWUSER+NEWPID`, `mount(proc) in NEWUSER+NEWNS` and
+  `bind(/proc) in NEWUSER+NEWNS`. One child makes the user namespace and
+  its maps, the mount namespace, `/` private, a tmpfs on `/tmp` and a
+  directory; then it runs the mount of `pod-enter` with the same flags
+  (`nosuid`, `nodev`, `noexec`; the bind is `MS_BIND|MS_REC` and a
+  remount). The PID row clones a child with `CLONE_NEWPID`; its exit code
+  is the errno. The call is C1905.
+- The schema `hostprobe-report.v1`, `schemas/CHANGES.md` and the README of
+  the crate have the rows. The README counted 90 rows in two places; the
+  census has 108 rows (75 listed and 33 by `census(...)`), and the test
+  `probes::tests::the_readme_counts_the_rows` holds the count.
+- Measured on the test machine (root in an unprivileged Incus container):
+  `mount(proc) in NEWUSER+NEWPID` gives `ok`; `mount(proc) in NEWUSER+NEWNS`
+  gives `denied` with `EPERM` (1); `bind(/proc) in NEWUSER+NEWNS` gives
+  `ok`. So here the fresh proc works only with a PID namespace, and the bind
+  works where the fresh mount has no PID namespace.
+- Tests: `probes::tests::the_status_of_the_pid_child_gives_a_verdict_and_an_errno`
+  (exit 0, an errno, a signal), `probes::tests::the_proc_rows_are_census_rows_of_a_child`,
+  `probes::tests::the_readme_counts_the_rows` and `tests/host_rows.rs`
+  (`proc_rows`: each row on the host gives `ok`, or a refusal with an
+  errno, or a skip with a reason).
 
 # T-3462: `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4)
 

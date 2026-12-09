@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1504 entries: 233 open, 41 partial, 8 blocked, 1222 done.**
+**1504 entries: 232 open, 41 partial, 8 blocked, 1223 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 115 | 11 | 5 | 647 | 778 |
+| P2 | 114 | 11 | 5 | 648 | 778 |
 | P3 | 107 | 12 | 3 | 239 | 361 |
-| **All** | 233 | 41 | 8 | 1222 | 1504 |
+| **All** | 232 | 41 | 8 | 1223 | 1504 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1534,7 +1534,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3458](podvm.md) | P2 | M | M6 | feature | open | `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1) |
 | [T-3459](podvm.md) | P2 | M | M6 | feature | open | `pod-hold`: make only the net namespace and its wire inside a user namespace that the caller owns (PodUtils/podcrates#319, ask 2) |
 | [T-3460](podvm.md) | P3 | M | M6 | feature | open | `pod-hold`, `pod-hostprobe`: return the wire of a netns (`tun` or `veth`), document why, and add the row `netns wire` (PodUtils/podcrates#319, ask 3; PodUtils/podcrates#320, ask 3) |
-| [T-3461](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5) |
+| [T-3461](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5) |
 | [T-3462](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4) |
 | [T-3463](foundation.md) | P1 | S | M5 | defect | done | `cargo test -p pod-tls --lib` does not compile with the default features: four test modules call `crate::crypto::ring_classical()`, which needs the feature `ring` |
 | [T-3466](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: `/relays.json` of the ts and iroh relays and `/derpmap.json` at a middleware |

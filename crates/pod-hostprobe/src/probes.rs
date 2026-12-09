@@ -145,6 +145,14 @@ pub static PROBES: &[Probe] = &[
     // then `chroot` (PodUtils/podrunner#191).
     Probe { name: USERNS_CHROOT, group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_userns_chroot } },
+    // `/proc` in a new user namespace: the mounts of the namespace rung
+    // (PodUtils/podcrates#320).
+    Probe { name: PROC_USER_PID, group: Group::Census,
+            kind: Kind::Child { ns_flags: 0, body: p_proc_user_pid } },
+    Probe { name: PROC_USER_NS, group: Group::Census,
+            kind: Kind::Child { ns_flags: 0, body: p_proc_user_ns } },
+    Probe { name: PROC_BIND, group: Group::Census,
+            kind: Kind::Child { ns_flags: 0, body: p_proc_bind } },
     Probe { name: "pivot_root(/tmp,/tmp)", group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_pivot_root } },
     Probe { name: "ptrace(PTRACE_TRACEME)", group: Group::Census,
@@ -363,6 +371,11 @@ pub static PROBES: &[Probe] = &[
             kind: Kind::Child { ns_flags: 0, body: s_waitid_child } },
 ];
 
+/// The proc rows of a new user namespace.
+pub const PROC_USER_PID: &str = "mount(proc) in NEWUSER+NEWPID";
+pub const PROC_USER_NS: &str = "mount(proc) in NEWUSER+NEWNS";
+pub const PROC_BIND: &str = "bind(/proc) in NEWUSER+NEWNS";
+
 /// The leg of the namespace rung through a user namespace: the sequence of
 /// [`crate::userns::enter`], then `unshare(CLONE_NEWNS)`, `/` private and a
 /// tmpfs on `/tmp`. [`crate::select`] reads it through this name.
@@ -433,6 +446,8 @@ mod sockets;
 use sockets::*;
 mod subid;
 use subid::*;
+mod proc_rows;
+use proc_rows::*;
 mod access;
 pub use access::*;
 mod attribution;

@@ -45,6 +45,7 @@ pub fn check(settings: &Settings, again: bool) {
     sockets(settings, &id);
     files(settings, &id);
     subids(settings, &id);
+    proc_rows(settings);
     variables(settings);
     dispatch(settings);
     println!("host_rows: as {who}: ok");
@@ -145,6 +146,21 @@ fn subids(settings: &Settings, id: &identity::Identity) {
         // A file capability gives `present+caps` where the mode shows none.
         let got = o.value("state");
         assert!(got == Some(want) || (want == "present" && got == Some("present+caps")), "{name}: {o:?} want {want}");
+    }
+}
+
+/// The three proc rows exist and give a verdict that has its errno: `ok`,
+/// or a refusal with the errno, or a skip that names the step that
+/// the namespaces did not pass.
+fn proc_rows(settings: &Settings) {
+    let s = Spawner::new(settings);
+    for name in [probes::PROC_USER_PID, probes::PROC_USER_NS, probes::PROC_BIND] {
+        let o = row(&s, name);
+        match o.verdict {
+            Verdict::Ok => assert_eq!(o.errno, None, "{name}: {o:?}"),
+            Verdict::Denied => assert!(o.errno.is_some() && o.reason.contains("failed with"), "{name}: {o:?}"),
+            Verdict::Skip => assert!(!o.reason.is_empty(), "{name}: {o:?}"),
+        }
     }
 }
 
