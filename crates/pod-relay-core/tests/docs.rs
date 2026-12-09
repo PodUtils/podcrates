@@ -1,6 +1,7 @@
 //! `pod_relay_core::docs`: the documents of each relay and each kind of
 //! host equal the files of `vectors/docs/`, each fact of the contract is in
-//! them, and the `Host` of a request picks the relay and the kind.
+//! them, a middleware names the close of its planned stop, and the `Host`
+//! of a request picks the relay and the kind.
 
 use std::path::{Path, PathBuf};
 
@@ -8,7 +9,7 @@ use pod_relay_core::contract::facts::{self, Deployment};
 use pod_relay_core::contract::{iroh, ssh, ts};
 use pod_relay_core::docs::{self, Files, Kind, Live, Site};
 use pod_relay_core::middleware::{Plan, Reason, Relay, Settings, Table, plan, probe, shape};
-use pod_relay_core::token;
+use pod_relay_core::{stop, token};
 
 const WRITE: &str = "run cargo test -p pod-relay-core --test docs -- --ignored write_the_generated_files";
 /// The time of the first vector of the token.
@@ -182,6 +183,35 @@ fn a_down_middleware_is_named_with_its_reason_and_left_out_of_the_order() {
     assert!(files.index.contains(&format!("`{host}`: `mw-lax-1` (us-west, LAX): **down** (timeout)")));
     assert!(!files.full.contains(&format!("| `wss://{host}/derp` |")), "a down middleware is out of the order");
     assert!(files.full.contains("| 0 | `wss://tcp.ts.relay.ajam.dev/derp` | cloudflare | fallback | - |"));
+}
+
+/// A middleware names the close of its planned stop in each table of
+/// closes of the ssh relay and in the text of each relay; the Worker, which
+/// has no planned stop, names it nowhere.
+#[test]
+fn a_middleware_names_the_close_of_a_planned_stop_and_the_worker_does_not() {
+    let files = generated();
+    let full = |relay: Relay, kind: Kind| {
+        let name = file_name(relay, kind, false);
+        files.iter().find(|(n, _)| *n == name).map(|(_, t)| t.clone()).expect("a file")
+    };
+    let row = format!("| {} | {} |", stop::CODE, stop::REASON);
+    let ssh_doc = full(Relay::Ssh, Kind::Middleware);
+    let forward = ssh_doc.split("## Forward close codes").nth(1).and_then(|t| t.split("\n## ").next()).unwrap();
+    assert!(forward.contains(&row) && forward.contains("Connect again once it is back."), "{forward}");
+    let ts_doc = full(Relay::Ts, Kind::Middleware);
+    let frame = format!("`FrameRestarting`: connect again after {} ms", stop::derp::RECONNECT_MS);
+    assert!(ts_doc.contains(&row) && ts_doc.contains(&frame), "{ts_doc}");
+    assert!(full(Relay::Iroh, Kind::Middleware).contains("`1012 relay restarting` at a planned stop"));
+    for relay in Relay::ALL {
+        assert!(!full(relay, Kind::Worker).contains("1012"), "{relay:?}");
+    }
+    let all = deployments();
+    let site = docs::site(&all, Some("mw-lax-1.ssh.relay.ajam.dev")).expect("site");
+    let live = Live { reverse: true, ..Live::of(Kind::Middleware, Relay::Ssh) };
+    let reverse = docs::files(&site, &live).full;
+    let reverse = reverse.split("## Reverse close codes").nth(1).and_then(|t| t.split("\n## ").next()).unwrap();
+    assert!(reverse.contains("| 1012 | relay restarting | either |"), "{reverse}");
 }
 
 #[test]

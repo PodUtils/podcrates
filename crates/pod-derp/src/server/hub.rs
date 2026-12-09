@@ -182,6 +182,13 @@ pub fn server_info_frame(secret: &Secret, to: &Key, nonce: [u8; NONCE]) -> Vec<u
     frame::encode(kind::SERVER_INFO, &[&secret.seal(to, SERVER_INFO, nonce)])
 }
 
+/// DERP's restart frame of a planned stop: when to connect again, and how
+/// long to try (`pod_relay_core::stop::derp`), each in milliseconds.
+pub fn restarting_frame() -> Vec<u8> {
+    use pod_relay_core::stop::derp::{RECONNECT_MS, TRY_MS};
+    frame::encode(kind::RESTARTING, &[&RECONNECT_MS.to_be_bytes()[..], &TRY_MS.to_be_bytes()[..]])
+}
+
 /// What a frame of a client asks of the server, after the handshake.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Asked<'a> {

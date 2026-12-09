@@ -162,6 +162,16 @@ pub(super) fn hours(ms: u64) -> String {
     if min == 0 { format!("{h} h") } else { format!("{h} h {min} min") }
 }
 
+/// The sentence of the close of a planned stop of a middleware
+/// (`crate::stop`).
+pub(super) fn planned_stop() -> String {
+    format!(
+        "A middleware closes each session with `{} {}` at a planned stop.\nConnect again once it is back.",
+        crate::stop::CODE,
+        crate::stop::REASON
+    )
+}
+
 /// The exact command that mints a token on `host`.
 pub(super) fn mint_command(host: &str, mint: &str) -> String {
     format!("curl -sS -X POST \"https://{host}{mint}\" -H \"content-type: application/json\" -d '{{}}'")

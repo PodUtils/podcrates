@@ -130,3 +130,32 @@ fn ping_answers_200_with_no_body() {
             && answer.ends_with("Content-Length: 0\r\nConnection: close\r\n\r\n")
     );
 }
+
+/// A planned stop closes a session of the bridge with `1012 relay
+/// restarting`, and waits for the client's answer; a session that comes
+/// after the stop began gets the close at once.
+#[tokio::test]
+async fn a_planned_stop_closes_each_session_with_1012_and_waits_for_its_answer() {
+    use pod_ws::frame::OPCODE_CLOSE;
+    use pod_ws::session::{RelaySession, close_code_and_reason};
+    let stop = Stop::default();
+    // The frames live as iroh-relay's client holds them: their end would
+    // close the session with 1000.
+    let client_of = |stop: &Stop| {
+        let (ours, theirs) = tokio::io::duplex(1 << 16);
+        let frames = bridge(Arc::new(server::session(theirs, Vec::new(), None)), stop);
+        (RelaySession::new(ours, Vec::new(), None, Duration::from_secs(5)), frames)
+    };
+    let close = |client: RelaySession<tokio::io::DuplexStream>| async move {
+        let frame = tokio::time::timeout(Duration::from_secs(5), client.read_frame()).await.unwrap().unwrap();
+        assert_eq!(frame.opcode, OPCODE_CLOSE);
+        close_code_and_reason(&frame.payload)
+    };
+    let (client, _frames) = client_of(&stop);
+    assert_eq!(stop.live(), 2, "the reader and the writer of the session");
+    let (ended, said) = tokio::join!(stop.run(Duration::from_secs(5)), close(client));
+    assert_eq!(said, (Some(1012), "relay restarting".to_string()));
+    assert!(ended && stop.live() == 0, "the client's answer ended the session");
+    let (late, _late_frames) = client_of(&stop);
+    assert_eq!(close(late).await, (Some(1012), "relay restarting".to_string()), "a late session");
+}

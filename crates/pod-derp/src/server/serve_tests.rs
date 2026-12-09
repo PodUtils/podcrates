@@ -55,7 +55,7 @@ async fn the_writer_sends_the_frames_that_wait_in_one_write() {
         to.tx.try_send(f.clone()).unwrap();
     }
     let counts = Arc::new(Counts::default());
-    let task = tokio::spawn(write_queue(link, waiting, counts.clone()));
+    let task = tokio::spawn(write_queue(link, waiting, counts.clone(), Stop::default().socket()));
     let mut ours = ours;
     let mut got = vec![0u8; frames.concat().len()];
     ours.read_exact(&mut got).await.unwrap();

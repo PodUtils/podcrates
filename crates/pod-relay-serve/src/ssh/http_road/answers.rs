@@ -83,6 +83,7 @@ pub fn refusal(reason: Refusal, words: &str, headers: &[(&str, String)], keep: b
 /// a clean end with the bytes down of the whole session in `X-Total`, which
 /// the client fails when they are not the bytes that came.
 fn gone(session: &Session, at: Option<u64>, keep: bool) -> Vec<u8> {
+    session.with(|st| st.flow.tell());
     let (code, why) = session.ended().unwrap_or((1000, String::new()));
     let mut headers = vec![(CLOSE, close_value(code, &why)), (ACK, session.acked().to_string())];
     headers.extend(at.map(|at| (OFFSET, at.to_string())));

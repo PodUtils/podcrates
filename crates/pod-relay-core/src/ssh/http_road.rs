@@ -164,6 +164,8 @@ pub struct Flow {
     pub target_ended: bool,
     ended: Option<(u16, String)>,
     ended_ms: Option<u64>,
+    /// An answer told the client of the end (`410`).
+    told: bool,
     /// Payload bytes, both ways together.
     moved: u64,
     /// The last payload either way, and the last request.
@@ -183,6 +185,7 @@ impl Flow {
             target_ended: false,
             ended: None,
             ended_ms: None,
+            told: false,
             moved: 0,
             heard_ms: now_ms,
             asked_ms: now_ms,
@@ -203,6 +206,17 @@ impl Flow {
 
     pub fn ended(&self) -> Option<&(u16, String)> {
         self.ended.as_ref()
+    }
+
+    /// An answer tells the client of the end, once the session ended.
+    pub fn tell(&mut self) {
+        self.told = self.ended.is_some();
+    }
+
+    /// Whether an answer told the client of the end: a planned stop waits
+    /// for it.
+    pub fn told(&self) -> bool {
+        self.told
     }
 
     /// The target's bytes that the role took for the client: `X-Total` at a

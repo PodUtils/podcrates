@@ -130,7 +130,7 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
     );
     derp_map(&mut out, origin);
     admission(&mut out, origin);
-    protocol(&mut out);
+    protocol(&mut out, site.kind == Kind::Middleware);
     out
 }
 
@@ -181,7 +181,10 @@ fn admission(out: &mut String, origin: &str) {
     );
 }
 
-fn protocol(out: &mut String) {
+/// The protocol; with `planned_stop`, the restart frame and the close of a
+/// planned stop of a middleware (`crate::stop`), which the Worker does not
+/// send.
+fn protocol(out: &mut String, planned_stop: bool) {
     out.push_str("## Protocol (DERP over WebSocket)\n\n");
     let _ = writeln!(
         out,
@@ -198,6 +201,18 @@ fn protocol(out: &mut String) {
     out.push_str("| Code | Reason |\n| --- | --- |\n");
     for c in CLOSES {
         let _ = writeln!(out, "| {} | {} |", c.code, c.reason);
+    }
+    if planned_stop {
+        use crate::stop::{CODE, REASON, derp};
+        let _ = writeln!(out, "| {CODE} | {REASON} |");
+        let _ = writeln!(
+            out,
+            "\n{}\nBefore that close, a middleware sends `FrameRestarting`: connect again after {} ms, and try\n\
+             for {} ms. The raw form (`Upgrade: DERP`) ends after the frame, with no close code.",
+            text::planned_stop(),
+            derp::RECONNECT_MS,
+            derp::TRY_MS
+        );
     }
     let _ = writeln!(
         out,

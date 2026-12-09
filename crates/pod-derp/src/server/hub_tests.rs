@@ -105,3 +105,14 @@ fn a_ping_gets_its_pong_and_other_frames_ask_nothing() {
     assert_eq!(asked(kind::NOTE_PREFERRED, &[1]), Asked::Nothing);
     assert_eq!(asked(kind::WATCH_CONNS, &[]), Asked::Nothing);
 }
+
+/// The restart frame reads back, in this crate's client, as the values of
+/// `pod_relay_core::stop::derp`.
+#[test]
+fn the_restart_frame_names_when_to_connect_again_and_for_how_long() {
+    use pod_relay_core::stop::derp::{RECONNECT_MS, TRY_MS};
+    let mut decoder = Decoder::new();
+    decoder.push(&restarting_frame());
+    let restarting = frame::Frame::Restarting { reconnect_ms: RECONNECT_MS, total_ms: TRY_MS };
+    assert_eq!(decoder.decode(), Ok(Some(restarting)));
+}

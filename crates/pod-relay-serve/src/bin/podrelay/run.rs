@@ -19,7 +19,7 @@ use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY}
 use super::resumes;
 
 /// The whole wait of a planned stop for the sockets to end.
-const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::ssh::stop::WAIT_MS);
+const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
 
 fn config(why: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Config, why.into())
@@ -126,12 +126,12 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     if let Some(task) = plain_task {
         task.abort();
     }
-    // A planned stop: each WebSocket hears 1012, which its client tells apart
+    // A planned stop: each session hears 1012, which its client tells apart
     // from a lost link.
     if !daemon.stop(STOP_WAIT).await {
         events.event(Event::warn(
             pod_relay_serve::event::STOP,
-            "a socket did not end within the wait of the stop".to_string(),
+            "a session did not end within the wait of the stop".to_string(),
         ));
     }
     ended

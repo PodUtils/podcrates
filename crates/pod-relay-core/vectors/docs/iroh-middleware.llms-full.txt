@@ -79,4 +79,6 @@ probe from this colo yet, is not in the order.
 ## Limits
 
 - The middlewares serve QUIC address discovery on UDP 7842.
+- A middleware closes each session with `1012 relay restarting` at a planned stop.
+  Connect again once it is back.
 - A token has the scope `iroh` and lives 72 h at most.

@@ -12,7 +12,9 @@
 //! go to iroh-relay as its embedders hand them. Before the upgrade, the
 //! [`Gate`] asks for a live `iroh` token: no token or a refused one gets
 //! 401. Version 3, whose client signs the URL that it dialed, is offered
-//! where the caller gives the relay's URLs; v2 and v1 beside it.
+//! where the caller gives the relay's URLs; v2 and v1 beside it. A planned
+//! stop ([`Relay::stop`]) closes each session with `1012 relay
+//! restarting`.
 
 mod frames;
 mod gate;
@@ -30,6 +32,8 @@ use iroh_relay::server::clients::Clients;
 use iroh_relay::server::streams::RelayedStream;
 use iroh_relay::server::{AllowAll, ClientRequest, DynAccessControl, Metrics, RelayUrls};
 use pod_core::http1::{Request, refusal};
+use pod_core::stop::Stop;
+use pod_relay_core::stop::{CODE as RESTART_CODE, REASON as RESTART_REASON};
 use pod_ws::server;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
@@ -84,6 +88,7 @@ struct Inner {
     gate: Gate,
     access: Arc<dyn DynAccessControl>,
     urls: RwLock<Option<RelayUrls>>,
+    stop: Stop,
 }
 
 impl Relay {
@@ -103,6 +108,7 @@ impl Relay {
             gate,
             access,
             urls: RwLock::new(urls),
+            stop: Stop::default(),
         };
         Relay { inner: Arc::new(inner) }
     }
@@ -125,6 +131,14 @@ impl Relay {
     /// iroh-relay's counters of this relay.
     pub fn metrics(&self) -> &Arc<Metrics> {
         &self.inner.metrics
+    }
+
+    /// A planned stop: each session closes with `1012 relay restarting`, as
+    /// iroh-relay's server sends no message of a restart; a client that
+    /// upgrades after the stop began gets the close at once. Whether each
+    /// session ended at its client's answer within `limit`.
+    pub async fn stop(&self, limit: Duration) -> bool {
+        self.inner.stop.run(limit).await
     }
 
     /// Serve one request of `/relay`: the gate, the upgrade, the handshake,
@@ -157,8 +171,12 @@ impl Relay {
             return Outcome::Failed(format!("the answer of the upgrade: {e}"));
         }
         let session = server::session(stream, pending, None);
+        if self.inner.stop.stopping() {
+            let _ = session.send_close(RESTART_CODE, RESTART_REASON).await;
+            return Outcome::Failed(format!("a planned stop: {RESTART_CODE} {RESTART_REASON}"));
+        }
         session.set_receive_cap(MAX_MESSAGE);
-        let mut frames = bridge(Arc::new(session));
+        let mut frames = bridge(Arc::new(session), &self.inner.stop);
         // The URLs bind the signature from v3 on; v2 and v1 bind none.
         let bound = urls.filter(|_| version >= ProtocolVersion::V3);
         let proven = match tokio::time::timeout(HANDSHAKE, authenticate(&mut frames, bound.as_ref())).await {

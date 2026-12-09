@@ -105,6 +105,12 @@ curl -sS -X POST https://tcp.ts.relay.ajam.dev/v1/admit --data "$(tailscale stat
 | 1008 | mesh not supported |
 | 1009 | frame too large |
 | 1003 | binary frames only |
+| 1012 | relay restarting |
+
+A middleware closes each session with `1012 relay restarting` at a planned stop.
+Connect again once it is back.
+Before that close, a middleware sends `FrameRestarting`: connect again after 1000 ms, and try
+for 5000 ms. The raw form (`Upgrade: DERP`) ends after the frame, with no close code.
 
 ## Limits
 

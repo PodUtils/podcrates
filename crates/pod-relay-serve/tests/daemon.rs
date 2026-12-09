@@ -4,8 +4,9 @@
 //! each road and counts what each carried; the forward road of the ssh
 //! contract mints a token and carries a target, its reverse road refuses a
 //! node with no token; `/relays.json` and `/derpmap.json` have the shape of
-//! the relay of each name; STUN answers on its socket; the cap closes a connection past it; over the memory ceiling, a
-//! new session gets the close 1013.
+//! the relay of each name; STUN answers on its socket; the cap closes a
+//! connection past it; over the memory ceiling, a new session gets the close
+//! 1013; a planned stop tells each road's client.
 
 mod common;
 
@@ -402,4 +403,21 @@ async fn a_planned_stop_closes_a_forward_session_with_1012() {
     assert!(stopped, "the session ended within the wait");
     assert_eq!(u16::from_be_bytes([frame[2], frame[3]]), 1012, "{frame:?}");
     assert_eq!(&frame[4..], b"relay restarting");
+}
+
+/// A planned stop of the daemon: a DERP client hears DERP's restart frame,
+/// an iroh client's session ends, and the stop waits for each.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_planned_stop_tells_a_derp_client_and_ends_an_iroh_client() {
+    let running = daemon(Admission::Open, 64).await;
+    let derp = derp_client(&running, Secret::from_bytes([3; 32]), false).await;
+    let mut iroh = iroh_client(&running, 10, &iroh_token()).await.expect("a client with a token");
+    let clients = async {
+        let why = tokio::time::timeout(LIMIT, derp.ended()).await.expect("the DERP end in time");
+        assert!(why.contains("restarts"), "{why}");
+        derp.close();
+        while let Some(Ok(_)) = tokio::time::timeout(LIMIT, iroh.next()).await.expect("the iroh end in time") {}
+    };
+    let (stopped, ()) = tokio::join!(running.daemon.stop(LIMIT), clients);
+    assert!(stopped, "each session ended within the wait");
 }
