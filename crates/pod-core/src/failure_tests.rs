@@ -178,3 +178,27 @@ fn a_cause_said_in_other_words_is_named_once() {
     let caused = Failure::caused(Stage::Proxy, Class::Refused, words, Refusal(None));
     assert_eq!(caused.chain(), format!("{words}: {}", Refusal(None)), "a plain cause stays named");
 }
+
+/// A line that already has the cause with no " (os error N)" has it once:
+/// the walk compares the text with no mark. A cause that the line does not
+/// have keeps its text, mark included.
+#[test]
+fn a_cause_that_the_line_says_with_no_os_error_comes_once() {
+    #[derive(Debug)]
+    struct Plain(io::Error);
+    impl fmt::Display for Plain {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "connect: {}", crate::text::plain(&self.0.to_string()))
+        }
+    }
+    impl Error for Plain {
+        fn source(&self) -> Option<&(dyn Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+    let refused = io::Error::from_raw_os_error(111);
+    let word = crate::text::plain(&refused.to_string());
+    assert_eq!(chain_of(&Plain(refused)), format!("connect: {word}"));
+    let other = Failure::caused(Stage::Connect, Class::Unavailable, "connect", io::Error::from_raw_os_error(111));
+    assert_eq!(chain_of(&other), format!("connect: {word} (os error 111)"));
+}

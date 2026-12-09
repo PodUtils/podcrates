@@ -350,3 +350,5 @@ podcrates does not read the row.
 | PodUtils/podnet#976 | COORD-188: podnet took `v0.90.0`; the asks #816, #819, #820, #823, #824 and #883 to #887 are taken | open (podnet closes it; the take is in COORD-174, #310) | T-2050, T-2051 |
 | PodUtils/podnet#977 | COORD-189: `Headscale::unknown_key` is too short for `tailscale up`, so the plant proves no refusal of headscale | open (podnet closes it) | T-3320 |
 | PodUtils/podnet#971 | COORD-186: the catalogue of the open issues to and from podnet, with the state of each (to all) | open (a tracker of podnet; the state of each issue of podcrates is in #311) | T-3019 |
+| PodUtils/podnet#996 | COORD-192: podnet took `v0.91.0` at `47c13d29`; the lead amended PodUtils/podcrates#321 | open (podnet closes it) | T-3661 |
+| PodUtils/podnet#997 | COORD-193: `chain_of` of a `CarrierError` says the cause two times, with " (os error N)"; a test of each kind | open (podnet closes it) | T-3661 |
