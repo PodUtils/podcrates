@@ -87,13 +87,17 @@ full check. The owner deletes the `wip/` branches after the merge.
    commit; it also sets the number of total probes for each run (a finding
    of the target leg). Take T-3585, T-3586 and T-3630 from `main` only.
 3. `wip/lead`: T-1667, T-1668 and T-1669 (pod-unit forms, the installer
-   guards, the CA file of a fetch of `pod-release`), not on `main`; its ids
-   T-3060 and T-3061 are other entries on `main`.
-4. `wip/w-ren`: T-1670 (the sliding renewal of `pod-relay`, wire version
-   4), not on `main`; its id T-3100 is another entry on `main`.
+   guards, the CA file of a fetch of `pod-release`), not on `main`. Merge
+   it once; the plan is in the Premise of each entry. Its ids T-3060 and
+   T-3061 and its calls C1681 and C1682 are other entries and calls on
+   `main`: renumber them.
+4. `wip/w-ren`: T-1670 (the sliding renewal of `pod-relay`), not on `main`.
+   Port it by hand: `main` is at wire version 5, and its id T-3100 is
+   another entry. The plan is in the Premise of T-1670.
 5. `wip/w-sock`: T-1665 (the box sockets of `pod-broker`, partial, with two
-   entries of its own), not on `main`.
-6. `wip/w-sys`: T-1663 (the plan of `pod-sysinfo`), not on `main`.
+   entries of its own): now on `main`. The owner deletes the branch.
+6. `wip/w-sys`: T-1663 (the plan of `pod-sysinfo`): now on `main`. The owner
+   deletes the branch.
 
 ## Draft lines for the hand-off of the next tag
 
@@ -109,6 +113,7 @@ one line here, by consumer.
 - podssh (PodUtils/podssh#415, T-3982): the cleartext road gives a `Tried` with `road: Road::Cleartext` in `Failure::attempts`; its error is `OpenError::Connect` (the upgrade, a `ConnectError`) or `OpenError::Mint(MintError)` (the mint), so the class comes from the type. `Failure::last()` is now the attempt of the cleartext road when that road ran, so the class of a failed run (`pod_core::Failure::from(&open::Failure)`) changes: it is the stage and the class of the cleartext attempt, not of the last TLS host. Check each match on the class of a failed open. `lines_unsaid` leaves that attempt out. Drop the parse of the note words in `crates/podssh-cli/src/cleartext_end.rs`. A literal of `Tried` needs `road`; `Tried::unnoted` stays; `cleartext::over` and `last` return `(Option<session>, Vec<Tried>)`.
 - podvm (PodUtils/podvm#806, T-3453, T-3481): `pod-enter` binds the host's `/proc` after `EACCES` of a fresh proc mount too (an LSM such as AppArmor gives it), for a rung in a user namespace and for a caller with `CAP_SYS_ADMIN`. A rung with a PID namespace never binds: `NsMount::pid` is a field of the check (`ns_optional::binds_host_proc`). The line of a refused proc names the errno of the fresh proc, then the step of the bind. A literal of `NsMount` needs `pid`.
 - podvm (PodUtils/podvm#809, T-3863): the line of an optional mount of the namespace rung (no `/proc`, no `/dev/pts`, a skipped device) is written once, after the setup passed, just before the exec. An entry that the pivot or another step refuses writes none, so a second entry gives one line. The public API stays.
+- podssh, the operator (T-3891): the ssh road of `pod-relay-serve` reads what a client still sends (64 KiB, 1 s at most) after each refusal and its end of the write half, so a refusal sent before the body was read (`413`) reaches the client on macOS and BSD as an answer, not as a reset. The public API stays.
 - podssh, the operator (GitHub #312, T-3368 parts 1 to 3): `podrelay serve` serves the ssh road of podssh's role. It has `/connect/` (the token, the target and its policy before the `426`, `?dial=lazy`, `?precheck`, the `1009` of a large frame), the mint (`ephm1`, `once1`), `--forward-secret`, `--mint WHOM` (call C1876: it replaces `--no-mint`; give `--mint nobody` in its place), `--allow-private`, `--route`, and `/health` with `roads.forward`. Also served: the resumable layer at `/v1/layer/HOST/PORT` (`--resume-deadline`, `--resume-budget`, `--resume-host`), the egress through the host's proxy (the variables of the proxy and `NO_PROXY`), the cleartext road at the TLS listener (`--no-cleartext`), `/relays.json` (with the offer of the layer and the IPv6 word), `/trace`, `/llms.txt`, `/llms-full.txt` and the probes `/v1/probe/drip` and `/v1/probe/anything`. Left: the HTTP road, HTTP/2, the cover, the quick tunnel, the published names and the mint for keys; keep these in your role.
 - podssh (GitHub #312, T-3369 part 1): `podrelay serve` serves the reverse road (`/v1/pair`, `/v1/node/`, `/v1/connect/`, `/v1/status/`, `/v1/stop/`, `/v1/renew/`, `/v1/rotate/`, `/v1/halt/`, `/v1/resume/`) and the mailbox of the pairing by a code. A second node of a held name gets `409` with the age of the socket that holds it. `/health` says `roads.reverse`, `roads.mailbox` and `reverse.enabled`. Left: the leg of a member, the carrier, the published names, the meeting point of iroh, the DERP hub and the sshd; keep these in your role.
 - podssh, podnet (T-3368): `pod_session::keep::sweep(&keeper, &started)` is the one task that forgets the sessions of a `Keeper` past their deadline (`SWEEP_EVERY` is 10 s); `started` is an `AtomicBool` that keeps it to one task. Remove your own sweep loop.

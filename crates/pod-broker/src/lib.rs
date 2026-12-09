@@ -19,6 +19,9 @@
 //! * [`control`]: `load` (master tier), `drop` (operate) and `list` (read)
 //!   as rows of the catalogue of `pod-control`, protocol 1, on a Unix socket
 //!   of mode 0600.
+//! * [`boxes`] (Unix): the egress socket of each box, which the control
+//!   adds and removes (`box-add`, `box-remove`), with the token and the CA
+//!   of the box and the secrets of the host.
 //! * [`audit`]: one JSON line for each connection, with no secret value.
 //!
 //! `schemas/broker-policy.v1.schema.json` and `schemas/log.v1.schema.json`
@@ -35,6 +38,8 @@
 //! writes its diagnostics to `tracing`.
 
 pub mod audit;
+#[cfg(unix)]
+pub mod boxes;
 mod broker;
 pub mod ca;
 pub mod control;
@@ -60,6 +65,8 @@ pub mod vault;
 mod words;
 
 pub use audit::{Audit, JsonLines, Line, Memory, Tracing};
+#[cfg(unix)]
+pub use boxes::{BoxAdd, BoxInfo, BoxSettings};
 #[cfg(unix)]
 pub use broker::bind_unix;
 pub use broker::{Broker, Settings, upstream};

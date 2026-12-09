@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1555 entries: 234 open, 45 partial, 9 blocked, 1267 done.
+`TODO/INDEX.md` holds 1558 entries: 231 open, 47 partial, 9 blocked, 1271 done.
 
 ## State
 
@@ -90,10 +90,9 @@ and "Discipline".
 
 First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes are
 `docs/releases/v0.92.0.md`). The `wip/` branches that are left
-(`docs/HANDOFF.md`: `wip/w-ssh14`, `wip/w-ranktarget`, `wip/lead`,
-`wip/w-ren`, `wip/w-sock` and `wip/w-sys`) are later work: each merges with
-its entry, in the place of that entry. Then T-3802 (two runs of `check.sh` on one shared target
-break each other) and T-3830 (`check.sh` with no `--locked`). Then the red runs of the State:
+(`docs/HANDOFF.md`: `wip/w-ssh14`, `wip/w-ranktarget`, `wip/lead`
+and `wip/w-ren`) are later work: each merges with
+its entry, in the place of that entry. Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
@@ -102,13 +101,12 @@ finding of the relay facts); the rest of the daemon: T-3345, T-3346,
 T-3348; the documents: T-3355, T-3356; then T-3005, T-3011, T-3009, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3864
 (PodUtils/podvm#809; T-3864 first gives its analysis of a host under the
-default seccomp profile of Docker), T-3856 (the DERP key of a member,
+default seccomp profile of Docker), T-4075 (P3), T-3856 (the DERP key of a member,
 PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue). Then the last ask of PodUtils/podssh#416:
-T-3992. Then T-3800 (a check of the call ids of
-`docs/decisions.md`).
+T-3992.
 Then the sibling asks of the triage of 2026-12-08:
-T-3612 (a test of the terminal that failed under load); then T-3552 (the userns tests on a nested
+T-3552 (the userns tests on a nested
 container); then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
 container that maps a range of ids).
 

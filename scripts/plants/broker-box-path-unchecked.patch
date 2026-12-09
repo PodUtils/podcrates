@@ -1,0 +1,13 @@
+diff --git a/crates/pod-broker/src/boxes.rs b/crates/pod-broker/src/boxes.rs
+index a0ee373d..28faf261 100644
+--- a/crates/pod-broker/src/boxes.rs
++++ b/crates/pod-broker/src/boxes.rs
+@@ -182,7 +182,7 @@ impl Broker {
+         let dir = settings.root.join(&add.id);
+         let egress = dir.join(EGRESS);
+         let longest = dir.join(GATEWAY).as_os_str().len();
+-        if longest > SOCKET_PATH_MOST {
++        if longest > usize::MAX - 1 {
+             return Err(usage(format!(
+                 "the socket path of the box is {longest} bytes, more than {SOCKET_PATH_MOST}: give a shorter root or id"
+             )));

@@ -34,6 +34,15 @@
 # .work/agent/checked-trees (a full run) or .work/agent/linted-trees
 # (notest): .githooks/pre-push refuses a push of another tree.
 #
+# The run holds an exclusive lock on TARGET/.check.lock for its whole time
+# (T-3802), TARGET being CARGO_TARGET_DIR or target/: a second run on the
+# same target waits, because its stale-target step removes the units that
+# the first run builds. Workers take the same file for their cargo commands
+# (docs/hosted-sessions.md, "Checks and hooks"). Without flock (macOS) the
+# run goes on with no lock and says so. The cargo steps use --locked as
+# ci.yml does, and the run fails when it changes Cargo.lock or
+# fuzz/Cargo.lock (T-3830).
+#
 #   sh scripts/agent/check.sh [notest | pre-push]
 set -u
 cd "$(dirname "$0")/../.." || exit 1
@@ -53,6 +62,20 @@ fi
 if ! python3 -IB -c 'import tomllib' > /dev/null 2>&1; then
     echo "check: put Python 3.11 or newer with tomllib first on PATH" >&2
     exit 1
+fi
+# One run for each target (T-3802). The shell runs again under flock; the
+# variable marks the inner run. -o closes the lock in the child, so a process
+# that a failed test leaves does not hold it.
+if [ -z "${POD_CHECK_LOCKED:-}" ]; then
+    lock=${CARGO_TARGET_DIR:-target}/.check.lock
+    if command -v flock > /dev/null 2>&1; then
+        mkdir -p "${lock%/*}" || exit 1
+        if ! flock -n -o "$lock" true 2> /dev/null; then
+            echo "check: waiting for the lock $lock (another run uses this target)"
+        fi
+        POD_CHECK_LOCKED=1 exec flock -o "$lock" sh "$0" "$@"
+    fi
+    echo "check: no flock on this host: no lock on the target, run one check at a time"
 fi
 # check-workflows.py needs PyYAML: the python3 of the system has it on
 # some hosts where the python3 of PATH does not.
@@ -81,21 +104,23 @@ tree_now() {
     return "$e"
 }
 tree=$(tree_now)
+# cargo must not change the lock files (--locked below); compare after the run.
+locks_before=$(cksum Cargo.lock fuzz/Cargo.lock 2> /dev/null)
 python3 -I scripts/agent/stale_target.py > "$log/target.log" 2>&1; g=$?
 echo "target $g"; cat "$log/target.log"; [ "$g" -eq 0 ] || rc=1
 cargo fmt --all --check > "$log/fmt.log" 2>&1; f=$?
 echo "fmt $f"; [ "$f" -eq 0 ] || { rc=1; head -20 "$log/fmt.log"; }
-cargo clippy --workspace --all-targets --all-features -- -D warnings > "$log/clippy.log" 2>&1; c=$?
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings > "$log/clippy.log" 2>&1; c=$?
 echo "clippy $c"; [ "$c" -eq 0 ] || { rc=1; grep -E "^(error|warning)" -A6 "$log/clippy.log" | head -40; }
 # The crates with no tokio and the fuzz workspace, as the lint job of
 # ci.yml checks them.
-{ cargo clippy -p pod-core -p pod-tls --no-default-features --features pod-tls/pure,pod-tls/rsa -- -D warnings &&
+{ cargo clippy --locked -p pod-core -p pod-tls --no-default-features --features pod-tls/pure,pod-tls/rsa -- -D warnings &&
     cargo fmt --manifest-path fuzz/Cargo.toml --check &&
     cargo clippy --manifest-path fuzz/Cargo.toml --all-targets -- -D warnings; } > "$log/lint.log" 2>&1; l=$?
 echo "lint $l"; [ "$l" -eq 0 ] || { rc=1; grep -E "^(error|warning|Diff)" -A6 "$log/lint.log" | head -30; }
-RUSTDOCFLAGS="-D warnings" cargo doc -q --no-deps --workspace --all-features > "$log/doc.log" 2>&1; d=$?
+RUSTDOCFLAGS="-D warnings" cargo doc --locked -q --no-deps --workspace --all-features > "$log/doc.log" 2>&1; d=$?
 echo "doc $d"; [ "$d" -eq 0 ] || { rc=1; grep -E "^(error|warning)" -A4 "$log/doc.log" | head -20; }
-cargo run -q -p pod-todo -- check > "$log/record.log" 2>&1; r=$?
+cargo run --locked -q -p pod-todo -- check > "$log/record.log" 2>&1; r=$?
 echo "record $r"; [ "$r" -eq 0 ] || { rc=1; head -20 "$log/record.log"; }
 { python3 -I scripts/check-size.py && python3 -I scripts/check-size.py --self-test; } > "$log/size.log" 2>&1; s=$?
 echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/size.log" | head -20; }
@@ -107,6 +132,7 @@ echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/siz
     python3 -I scripts/check-wire-vectors.py && python3 -I scripts/check-wire-vectors.py --plant &&
     python3 -I scripts/check-history.py && python3 -I scripts/check-history.py --self-test &&
     python3 -I scripts/check-markers.py && python3 -I scripts/check-markers.py --self-test &&
+    python3 -I scripts/check-callids.py && python3 -I scripts/check-callids.py --self-test &&
     python3 -I scripts/check-schemas.py && python3 -I scripts/release-index.py --self-test &&
     python3 -I scripts/check-wasm.py --self-test &&
     python3 -I scripts/agent/watch.py --self-test && python3 -I scripts/agent/runs.py --self-test &&
@@ -138,9 +164,9 @@ if [ -f examples/static-probe/Cargo.toml ] && command -v zig > /dev/null 2>&1; t
     t=x86_64-unknown-linux-musl
     # The binaries are in CARGO_TARGET_DIR when a worktree builds in its own.
     out=${CARGO_TARGET_DIR:-target}/$t/release
-    { cargo zigbuild -q --release --target "$t" -p static-probe &&
-        cargo zigbuild -q --release --target "$t" -p static-probe-lean &&
-        cargo zigbuild -q --release --target "$t" -p pod-release --features cli --bin pod-release &&
+    { cargo zigbuild --locked -q --release --target "$t" -p static-probe &&
+        cargo zigbuild --locked -q --release --target "$t" -p static-probe-lean &&
+        cargo zigbuild --locked -q --release --target "$t" -p pod-release --features cli --bin pod-release &&
         python3 -I scripts/check-probe.py &&
         sh scripts/check-static.sh "$out/static-probe" "$out/static-probe-lean" "$out/pod-release" &&
         python3 -I scripts/check-strings.py "$out/pod-release"; } > "$log/static.log" 2>&1; st=$?
@@ -156,9 +182,17 @@ else
     echo "wasm skipped (no target wasm32-unknown-unknown or wasm32-wasip1: sh scripts/cloud-setup.sh)"
 fi
 if [ "${1:-}" != notest ]; then
-    timeout 1800 cargo test --workspace --all-features --no-fail-fast > "$log/test.log" 2>&1; t=$?
+    timeout 1800 cargo test --locked --workspace --all-features --no-fail-fast > "$log/test.log" 2>&1; t=$?
     # Not "failed": each summary line has "0 failed" and would hide the cause.
     echo "test $t"; [ "$t" -eq 0 ] || { rc=1; grep -E "FAILED|panicked|^error|^failures:|^---- " "$log/test.log" | head -30; }
+fi
+if [ "$(cksum Cargo.lock fuzz/Cargo.lock 2> /dev/null)" != "$locks_before" ]; then
+    rc=1
+    echo "locks 1"
+    echo "the run changed Cargo.lock or fuzz/Cargo.lock: commit the new lock file"
+    git status --porcelain -- Cargo.lock fuzz/Cargo.lock
+else
+    echo "locks 0"
 fi
 if [ "$rc" -eq 0 ]; then
     stamps=.work/agent/checked-trees

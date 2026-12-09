@@ -14,12 +14,18 @@
 //! {"schema":1,"id":4,"method":"list"}
 //! {"schema":1,"id":4,"ok":true,"result":{"jobs":[{"job":"J","mode":"open","rules":0,"expires_in_s":590,"open":1}]}}
 //! {"schema":1,"id":5,"ok":false,"error":{"code":"bad-params","detail":"..."}}
+//! {"schema":1,"id":6,"method":"box-add","params":{"box":"b1","ttl_s":600,"policy":{"schema":1,"mode":"open"}}}
+//! {"schema":1,"id":6,"ok":true,"result":{"box":"b1","job":"box:b1","token":"T","egress":"ROOT/b1/egress.sock","mode":"open","rules":0,"expires_in_s":600}}
+//! {"schema":1,"id":7,"method":"box-remove","params":{"box":"b1"}}
+//! {"schema":1,"id":7,"ok":true,"result":{"box":"b1","removed":true}}
 //! ```
 //!
 //! `load` has the master tier: a job token and its secrets are a new
 //! principal, whose effect outlives the token of the caller. `drop` has the
-//! operate tier and `list` the read tier. An answer never holds a token or
-//! the value of a secret.
+//! operate tier and `list` the read tier. `box-add` has the master tier and
+//! `box-remove` the operate tier ([`crate::boxes`], Unix). An answer never
+//! holds the value of a secret, and holds a token only in the answer of
+//! `box-add`: the token that the broker minted for the caller.
 //!
 //! A host with a control socket of its own adds [`extras`] to its catalogue
 //! and answers them with [`Broker::control`]. A host with no such socket
@@ -51,6 +57,11 @@ pub fn extras() -> Vec<Extra> {
         Extra { outlives: true, ..Extra::new("load", Tier::Master, load) },
         Extra::new("drop", Tier::Operate, "End a job and each of its connections."),
         Extra::new("list", Tier::Read, "Each job with its mode, its rules, its TTL and its open connections."),
+        Extra {
+            outlives: true,
+            ..Extra::new("box-add", Tier::Master, "Add a box: its id, its TTL in seconds and its policy.")
+        },
+        Extra::new("box-remove", Tier::Operate, "Remove a box, its socket and each of its connections."),
     ]
 }
 
@@ -82,6 +93,22 @@ struct LoadParams {
 #[serde(deny_unknown_fields)]
 struct DropParams {
     job: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BoxAddParams {
+    #[serde(rename = "box")]
+    id: String,
+    ttl_s: u64,
+    policy: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BoxRemoveParams {
+    #[serde(rename = "box")]
+    id: String,
 }
 
 /// The params of `method` as `T`. The words of serde can quote a value,
@@ -123,11 +150,38 @@ fn fault(e: &pod_core::Failure) -> Fault {
 }
 
 impl Broker {
-    /// The answer to `load`, `drop` or `list` of [`extras`]. The server of
-    /// the control checks the tier of the caller before this call; another
-    /// name is `unknown-method`.
-    pub fn control(&self, method: &str, params_value: &Value) -> Outcome {
+    /// The answer to a row of [`extras`]. The server of the control checks
+    /// the tier of the caller before this call; another name is
+    /// `unknown-method`. `uid` is the uid of the caller (`SO_PEERCRED`): the
+    /// owner of a box that it adds, and the check of a box that it removes.
+    pub fn control(self: &Arc<Self>, method: &str, params_value: &Value, uid: Option<u32>) -> Outcome {
         match method {
+            #[cfg(unix)]
+            "box-add" => {
+                let p: BoxAddParams = params(method, params_value)?;
+                let policy = Policy::from_value(p.policy).map_err(|e| fault(&e))?;
+                let add = crate::boxes::BoxAdd { id: p.id, ttl: Duration::from_secs(p.ttl_s), policy, owner: uid };
+                let b = self.add_box(add).map_err(|e| fault(&e))?;
+                let mut answer = json!({
+                    "box": b.id,
+                    "job": b.job,
+                    "token": b.token.expose(),
+                    "egress": b.egress.to_string_lossy(),
+                    "mode": b.mode.word(),
+                    "rules": b.rules,
+                    "expires_in_s": b.expires_in.as_secs(),
+                });
+                if let Some(pem) = &b.ca_pem {
+                    answer["ca_pem"] = json!(pem);
+                }
+                Ok(answer)
+            }
+            #[cfg(unix)]
+            "box-remove" => {
+                let BoxRemoveParams { id } = params(method, params_value)?;
+                let removed = self.remove_box(&id, uid).map_err(|e| fault(&e))?;
+                Ok(json!({ "box": id, "removed": removed }))
+            }
             "load" => {
                 let p: LoadParams = params(method, params_value)?;
                 let policy = Policy::from_value(p.policy).map_err(|e| fault(&e))?;
@@ -233,11 +287,11 @@ impl Host for Control {
         Ok(json!({ "stopping": true, "dropped": dropped }))
     }
 
-    fn extra(&mut self, name: &str, params: &Value, _: &mut Context) -> Outcome {
-        if name == "load" && self.ending.borrow().is_some() {
+    fn extra(&mut self, name: &str, params: &Value, cx: &mut Context) -> Outcome {
+        if matches!(name, "load" | "box-add") && self.ending.borrow().is_some() {
             return Err(Fault::new(Code::Busy, "the broker is draining: it takes no new job"));
         }
-        self.broker.control(name, params)
+        self.broker.control(name, params, cx.peer.uid)
     }
 }
 

@@ -10263,6 +10263,9 @@ pin, hosts, system, cache, DoH, old cache. `resolve_in`
   `crates/pod-dns/src/lib.rs` (step 5 is the cache). A change of the order
   changes a rule of this crate: the owner decides nothing here, but podnet
   takes the same order, so ask its session (COORD) before the change.
+- podnet is asked by COORD-181 (#326): "pod-dns asks the system resolver
+  before its cache; may a setting ask the fresh cache beside it". The change
+  waits for its answer.
 - Not measured: the time of a first connect with no resolver after the
   change.
 

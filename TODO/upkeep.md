@@ -10196,7 +10196,7 @@ pod-dns --all-features` passes, and clippy is clean.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -10226,6 +10226,18 @@ cargo test -p pod-relay-serve --test ssh_mint --all-features
 ```
 
 The test passes on Linux here and in the next nightly on both macOS runners.
+
+## Done
+
+2026-12-09, partial. Cause: the failing call is the last one of the test, `POST /v1/mint` with a body of
+5000 bytes (`ssh_harness/mod.rs:99`, the `read_to_end` of `Role::raw`). `body` in
+`crates/pod-relay-serve/src/ssh/request.rs` answers `413` at once, from the length alone, and
+`answer` shut the write half and dropped the socket with the 5000 body bytes unread. On macOS a close
+with unread data sends a reset, and the client got `ECONNRESET` (os error 54) in place of the
+answer. Linux delivers the buffered answer first. `answer` now reads the rest of the client's data
+(64 KiB at most, 1 s at most) after the shutdown, so the close has no unread data. The test is
+unchanged. Linux: `cargo test -p pod-relay-serve --all-features` passes. Waits for the next nightly
+on macOS.
 
 # T-3892: `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows
 
@@ -10546,7 +10558,7 @@ python3 -I scripts/check-markers.py --self-test
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10558,17 +10570,21 @@ A merge of two branches that both change one row of `docs/decisions.md` can keep
 
 ## Approach
 
-1. Add a check to `cargo todo check`: each call id (`| CNNNN |`) of `docs/decisions.md` has one row.
-2. Add a test with a fixture that has two rows of one id.
+1. Add `scripts/check-callids.py`: each call id (`| DATE | CNNNN |`) of `docs/decisions.md` has one row. The ids are not in order in the table, so the check does not test the order.
+2. Give it a `--self-test` with a fixture that has two rows of one id. Run both in `check.sh` and `ci.yml`.
 
 ## Prove
 
 ```sh
-cargo test -p pod-todo
-cargo todo check
+python3 -I scripts/check-callids.py
+python3 -I scripts/check-callids.py --self-test
 ```
 
-The test finds the second row; `cargo todo check` passes on `main`.
+The check passes on `main`; the self-test finds the second row.
+
+## Done
+
+2026-12-09. Commit: see `git log --grep T-3800`. `scripts/check-callids.py` finds a call id of `docs/decisions.md` on two rows. `check.sh` and `ci.yml` run it with its self-test. A scratch copy with a second row of C1910 makes it exit 1.
 
 # T-3801: The hand-off draft lines miss the entries of the merged wip branches
 
@@ -10610,7 +10626,7 @@ Each id is in the draft lines; `cargo todo check` passes.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10635,6 +10651,10 @@ sh scripts/agent/check.sh notest & sh scripts/agent/check.sh notest; wait
 
 The two runs of two worktrees on one target both pass, the second after the first.
 
+## Done
+
+2026-12-09, commit of the branch `w-checklock`. `scripts/agent/check.sh` runs again under `flock -o TARGET/.check.lock` (`TARGET` is `CARGO_TARGET_DIR` or `target/`) for the whole run, the stale-target step included. A waiting run prints `check: waiting for the lock ...`. A private target has its own lock. Without `flock` the run prints a note and goes on. `docs/hosted-sessions.md` ("Checks and hooks" and brief item 4) and `docs/maintenance.md` name this one file for check.sh and for the cargo commands of workers. Proof on the test machine: two runs of `check.sh notest` on one target, the second printed the wait line and started when the first ended. There is no separate self-test script: the proof is the two runs.
+
 # T-3830: `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests
 
 **Source:** the merge of `batch` and `merge-wip`: the commit of T-3862 added `rcgen` (tests) and `zeroize` (always) to `pod-tls` and kept `Cargo.lock` and `fuzz/Cargo.lock` as they were; `check.sh` passed and changed the two lock files.
@@ -10642,7 +10662,7 @@ The two runs of two worktrees on one target both pass, the second after the firs
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10665,6 +10685,10 @@ sed -i '/^ "rcgen",$/d' Cargo.lock && sh scripts/agent/check.sh notest; git chec
 ```
 
 The step `clippy` fails and names `Cargo.lock`.
+
+## Done
+
+2026-12-09, commit of the branch `w-checklock`. `scripts/agent/check.sh` passes `--locked` to clippy, doc, `pod-todo`, zigbuild and test, as `ci.yml` does (the fuzz steps keep no `--locked`, as in `ci.yml`). The step `locks` fails when a run changes `Cargo.lock` or `fuzz/Cargo.lock`. Proof on the test machine: a copy with `zeroize` added to `pod-core` and an old `Cargo.lock` gave `clippy 101` with "cannot update the lock file ... Cargo.lock because --locked was passed"; shellcheck of check.sh passes.
 
 # T-4160: The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS
 

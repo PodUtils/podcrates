@@ -1,0 +1,7 @@
+# A row of Settings::gids admits a peer of any primary gid, not of its own
+# gid alone (T-1665).
+ENTRY=T-1665
+GROUP=control
+EXPECT='a_peer_of_another_user_is_refused_unless_granted'
+RUN='cargo test -p pod-control --all-features --lib a_peer_of_another_user_is_refused_unless_granted'
+LIMIT=900

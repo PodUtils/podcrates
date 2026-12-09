@@ -170,7 +170,7 @@ fn peer_of(file: &File) -> Peer {
     // SAFETY: a pipe handle and a place for the id.
     let ok = unsafe { GetNamedPipeClientProcessId(file.as_raw_handle() as HANDLE, &mut pid) } != 0;
     let sid = ok.then(|| pod_core::files::sid_of_process(pid).ok()).flatten();
-    Peer { uid: None, pid: ok.then_some(pid), sid }
+    Peer { uid: None, gid: None, pid: ok.then_some(pid), sid }
 }
 
 /// A running server of a named pipe. Its drop stops the accept of new

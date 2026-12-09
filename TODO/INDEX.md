@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1555 entries: 234 open, 45 partial, 9 blocked, 1267 done.**
+**1558 entries: 231 open, 47 partial, 9 blocked, 1271 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 338 | 369 |
-| P2 | 112 | 13 | 6 | 678 | 809 |
-| P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 234 | 45 | 9 | 1267 | 1555 |
+| P2 | 108 | 15 | 6 | 681 | 810 |
+| P3 | 111 | 13 | 3 | 249 | 376 |
+| **All** | 231 | 47 | 9 | 1271 | 1558 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1179,7 +1179,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1662](fleet.md) | P2 | L | M8 | feature | open | `pod-converge`: a manifest, plan and diff engine of four classes for podinit and its siblings (GitHub #275) |
 | [T-1663](fleet.md) | P2 | L | M8 | feature | open | `pod-sysinfo`: the census of the OS, the hardware, the disks, cgroup `memory.low` and the listeners, in Rust alone (GitHub #275) |
 | [T-1664](fleet.md) | P2 | M | M8 | feature | done | `pod-broker`: the swap of a secret held to its host, port, path and header; no redirect; one name across CONNECT, SNI and Host; a pinned resolve; a streamed scrub (GitHub #276) |
-| [T-1665](fleet.md) | P2 | M | M8 | feature | open | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
+| [T-1665](fleet.md) | P2 | M | M8 | feature | partial | `pod-broker`: a run under `DynamicUser=yes`, a control socket that checks `SO_PEERCRED`, and a socket of each box (GitHub #276) |
 | [T-1666](fleet.md) | P2 | L | M8 | feature | open | An inference translator in Rust for `/v1/messages`, `/v1/responses`, `/v1/chat/completions` and `/v1/models` (GitHub #276) |
 | [T-1667](fleet.md) | P2 | M | M8 | feature | open | `pod-unit`: OpenRC, runit and s6 services; systemd `.mount`, `.swap` and drop-ins; an nftables unit with no cycle; an fstab block; a `restorecon` hook (GitHub #277) |
 | [T-1668](fleet.md) | P2 | S | M8 | feature | open | The installers: a body that runs only when the stream is whole, a check of the binary before it runs, a check of a signed offline bundle, a check of secret files (GitHub #277) |
@@ -1453,6 +1453,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3070](services.md) | P2 | S | M5 | feature | done | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
 | [T-3071](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |
 | [T-3072](foundation.md) | P3 | S | M5 | docs | done | `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6) |
+| [T-3080](fleet.md) | P2 | S | M8 | feature | open | `pod-broker`: the gateway socket of each box serves the inference translator (GitHub #276) |
+| [T-3081](fleet.md) | P3 | M | M8 | feature | open | `pod-unit`: `Group=`, `RuntimeDirectory=` and `RuntimeDirectoryMode=` for a service of its own, and a lab run of the box broker under `DynamicUser=yes` (GitHub #276) |
 | [T-3100](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the new sans-IO crate, and its `ephm1` token of one form for each deployment and middleware, with the vectors (GitHub #312) |
 | [T-3101](roads.md) | P1 | S | M4 | feature | done | The target class `wasm32-unknown-unknown`: the build, the check of the imports and the tests of the crates that a Worker links (GitHub #312) |
 | [T-3102](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core::contract` and `pod-services`: the facts of the three relays from one model, the copies made from it, and a check of drift (GitHub #312) |
@@ -1556,7 +1558,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3585](roads.md) | P3 | S | M4 | defect | done | `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy |
 | [T-3586](roads.md) | P3 | M | M4 | feature | done | `podrelay serve --mint net`: the daemon mints for the members of a net |
 | [T-3596](services.md) | P2 | S | M5 | defect | done | `pod-services-watch`: the form `key` of `http-json` must name each item of a set that is gone in one run |
-| [T-3612](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal` failed under load in two runs |
+| [T-3612](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal` failed under load in two runs |
 | [T-3625](relay.md) | P2 | S | M2 | defect | done | `pod-link` without the feature `dns` fails clippy with dead code: `CarrierError::renamed` has no caller |
 | [T-3626](relay.md) | P2 | S | M2 | defect | done | The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052) |
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
@@ -1569,10 +1571,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3695](roads.md) | P2 | M | M4 | feature | open | `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1) |
 | [T-3696](roads.md) | P2 | L | M4 | feature | open | `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2) |
 | [T-3712](roads.md) | P3 | S | M4 | defect | open | Under a cover the open mint answers a GET and an empty POST in its own words, with no `Server` header |
-| [T-3800](upkeep.md) | P3 | S | M5 | chore | open | No check finds two rows of one call id in docs/decisions.md |
+| [T-3800](upkeep.md) | P3 | S | M5 | chore | done | No check finds two rows of one call id in docs/decisions.md |
 | [T-3801](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the entries of the merged wip branches |
-| [T-3802](upkeep.md) | P2 | S | M5 | defect | open | Two runs of `scripts/agent/check.sh` on one shared target break the build of each other |
-| [T-3830](upkeep.md) | P2 | S | M5 | defect | open | `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests |
+| [T-3802](upkeep.md) | P2 | S | M5 | defect | done | Two runs of `scripts/agent/check.sh` on one shared target break the build of each other |
+| [T-3830](upkeep.md) | P2 | S | M5 | defect | done | `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests |
 | [T-3854](transport.md) | P3 | S | M1 | defect | partial | `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408) |
 | [T-3855](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1) |
 | [T-3856](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |
@@ -1585,7 +1587,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3863](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1) |
 | [T-3864](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |
 | [T-3890](upkeep.md) | P1 | S | M1 | defect | done | `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999 |
-| [T-3891](upkeep.md) | P2 | S | M4 | defect | open | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
+| [T-3891](upkeep.md) | P2 | S | M4 | defect | partial | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
 | [T-3892](upkeep.md) | P2 | S | M1 | defect | partial | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |
 | [T-3893](upkeep.md) | P2 | S | M2 | defect | partial | `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64 |
 | [T-3894](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins |
@@ -1601,4 +1603,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3993](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
+| [T-4075](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them |
 | [T-4160](upkeep.md) | P1 | M | M5 | defect | partial | The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS |

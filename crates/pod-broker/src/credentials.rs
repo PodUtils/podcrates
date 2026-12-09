@@ -233,6 +233,38 @@ impl Secrets {
     pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
         self.0.keys().map(String::as_str)
     }
+
+    /// The secrets of `names` alone; a name that is not here stays out.
+    pub(crate) fn only(&self, names: &[&str]) -> Secrets {
+        Secrets(
+            self.0.iter().filter(|(k, _)| names.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect(),
+        )
+    }
+
+    /// Each file of `dir` as a secret: its name is the file name, its value
+    /// the text of the file without one line end at its end. Give the
+    /// directory of the credentials of systemd (`$CREDENTIALS_DIRECTORY` of
+    /// `LoadCredential=`). Each file must be private to this user
+    /// (`pod_core::files::read_secret`). An error names the file, never a
+    /// byte of its value.
+    pub fn read_dir(dir: &std::path::Path) -> Result<Secrets, String> {
+        let shown = dir.display();
+        let mut secrets = Secrets::new();
+        for entry in std::fs::read_dir(dir).map_err(|e| format!("{shown}: {e}"))? {
+            let entry = entry.map_err(|e| format!("{shown}: {e}"))?;
+            let Ok(name) = entry.file_name().into_string() else {
+                return Err(format!("{shown}: a file name is not UTF-8"));
+            };
+            let path = entry.path();
+            let bytes = Zeroizing::new(pod_core::files::read_secret(&path, MAX_SECRET as u64 + 2)?);
+            let Ok(text) = std::str::from_utf8(&bytes) else {
+                return Err(format!("{}: the secret is not UTF-8", path.display()));
+            };
+            let text = text.strip_suffix('\n').map_or(text, |t| t.strip_suffix('\r').unwrap_or(t));
+            secrets.0.insert(name, Zeroizing::new(text.to_string()));
+        }
+        Ok(secrets)
+    }
 }
 
 impl fmt::Debug for Secrets {

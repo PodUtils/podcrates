@@ -114,7 +114,9 @@ lower-case word with `-`, and an extra whose effect outlives its token
 
 `read` < `operate` < `master`. A peer of the user of the server gets
 `Settings::same_user` (default `operate`); another uid gets the tier of its
-row in `Settings::uids` (Unix), or is refused at the accept (`refused`).
+row in `Settings::uids` (Unix), else the tier of the row of its primary
+gid in `Settings::gids` (`SO_PEERCRED` gives the primary gid only, not a
+supplementary group), or is refused at the accept (`refused`).
 `auth` with `Settings::master` gives `master`. A method above the tier of
 the caller gets the answer of a name that is not there, word for word
 (`unknown-method`, "no such method"), before its params are read; `methods`
