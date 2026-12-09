@@ -19,8 +19,8 @@ road. The other roads of the ssh contract come with T-3368 and T-3369.
 
 | Port | What |
 | --- | --- |
-| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/layer/HOST/PORT`: the same road in the resumable layer. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/v1/http/open/HOST/PORT`, `/v1/http/s/ID/...`, `/v1/http/one/HOST/PORT`, `/v1/http/open-layer/HOST/PORT`, `/v1/http/one-layer/HOST/PORT`: its HTTP road, a session over plain requests where a proxy refuses the upgrade. `/trace`, `/v1/probe/drip`, `/v1/probe/anything`: its documents and probes. `/relays.json`: the shape of the relay of each name (the ssh road's, or the Worker's shape of the ts or iroh relay from `pod_relay_core::docs`). `/derpmap.json`: a `302` to the Worker's map at a name of the ts relay, else `404`. `/llms.txt`, `/llms-full.txt`: the documents of the relay of each name, from `pod_relay_core::docs`. `/health`. Another path of the ssh contract gets `501`. A request that comes on a connection that the HTTP road kept goes through the same router. A connection whose first byte begins no TLS handshake takes the cleartext road (`--no-cleartext` turns it off) |
-| 80/tcp | `/generate_204` (DERP's `CanPort80`), and `308` to HTTPS for each other path |
+| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/layer/HOST/PORT`: the same road in the resumable layer. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/v1/http/open/HOST/PORT`, `/v1/http/s/ID/...`, `/v1/http/one/HOST/PORT`, `/v1/http/open-layer/HOST/PORT`, `/v1/http/one-layer/HOST/PORT`: its HTTP road, a session over plain requests where a proxy refuses the upgrade. `/trace`, `/v1/probe/drip`, `/v1/probe/anything`: its documents and probes. `/relays.json`: the shape of the relay of each name (the ssh road's, or the Worker's shape of the ts or iroh relay from `pod_relay_core::docs`). `/derpmap.json`: a `302` to the Worker's map at a name of the ts relay, else `404`. `/llms.txt`, `/llms-full.txt`: the documents of the relay of each name, from `pod_relay_core::docs`. `/health`. Another path of the ssh contract gets `501`. A request that comes on a connection that the HTTP road or a probe kept goes through the same router: a GET or a HEAD of HTTP/1.1 to `/derp/probe`, `/derp/latency-check`, `/generate_204` or `/ping`, with no body and no `Connection: close`, keeps its connection for 30 s, as derper's does (`pod_relay_core::ssh::routes::keeps_probe`). A connection whose first byte begins no TLS handshake takes the cleartext road (`--no-cleartext` turns it off) |
+| 80/tcp | `/generate_204` (DERP's `CanPort80`), with the answer to the challenge of Tailscale and of iroh; it keeps its connection as on port 443. `308` to HTTPS for each other path, which ends the connection |
 | 3478/udp | STUN, with a rate bound of each source |
 | 7842/udp | the QUIC address discovery of iroh, with the same bound |
 
@@ -112,8 +112,9 @@ lost link.
   reverse socket gets the frames that wait for it first, for 1 s.
 * Each session of the split and serial forms of the HTTP road ends with
   the same close, which the `410` of its next request tells (`X-Close:
-  1012 relay restarting`). The one-POST form has no word of an end: its
-  sessions end with the process, as a cut.
+  1012 relay restarting`). A session of the one-POST form ends its answer
+  with the last chunk and the trailer `X-Close: 1012 relay restarting`,
+  after the write that runs; `pod-relay`'s client reads it as that end.
 * Each DERP client gets DERP's restart frame (`FrameRestarting`: connect
   again after 1 s, try for 5 s), then the close `1012 relay restarting`;
   the raw form (`Upgrade: DERP`) ends after the frame with no close code.
@@ -243,7 +244,13 @@ cli -- --ignored write_the_generated_files`).
   proxy that holds bodies and answers, loses answers and cuts them; OpenSSH's
   sshd says its version line; the invariants 6 to 10 request by request;
   curl carries the one-POST form; the byte cap; a session of the resumable
-  layer resumes on a second session of the road.
+  layer resumes on a second session of the road; a planned stop ends a
+  session of each form with `1012`, the one-POST form in its trailer.
+* `tests/probes.rs` (podssh's `relay_meet.rs`): three GETs of
+  `/derp/latency-check`, the other probes and one in the absolute form on
+  one TLS connection, then `/health` on it; a probe that asks the close or
+  of HTTP/1.0 ends its connection; port 80 keeps `/generate_204` with
+  iroh's challenge, and its redirect ends the connection.
 * The unit tests of the routes, `/health`, the budget with the cap of each
   address (podssh's `slots.rs`), the stop of the pairs (podssh's
   `pairs_tests.rs`), port 80 and the

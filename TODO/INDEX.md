@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1498 entries: 243 open, 41 partial, 8 blocked, 1206 done.**
+**1498 entries: 240 open, 41 partial, 8 blocked, 1209 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 18 | 0 | 330 | 360 |
+| P1 | 11 | 18 | 0 | 331 | 360 |
 | P2 | 121 | 11 | 5 | 639 | 776 |
-| P3 | 110 | 12 | 3 | 234 | 359 |
-| **All** | 243 | 41 | 8 | 1206 | 1498 |
+| P3 | 108 | 12 | 3 | 236 | 359 |
+| **All** | 240 | 41 | 8 | 1209 | 1498 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1503,7 +1503,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3360](services.md) | P2 | S | M5 | chore | done | `services.yml` 48026893449: the contract of `ajam-relay` moved again; its pin leaves out the live line of the middleware probe |
 | [T-3361](services.md) | P2 | S | M5 | defect | done | `pod-services-watch`: `http-sha256` has no way to leave out the live lines of a document |
 | [T-3365](roads.md) | P1 | M | M4 | feature | done | `pod-relay-core`: the pure decisions of podssh's relay role in `ssh`: the routes, the request-target, the target and its policy, the brake and the slots (T-036, phase 1) |
-| [T-3366](roads.md) | P1 | S | M4 | defect | open | `pod-relay-serve`: a probe of DERP and of iroh and port 80's `/generate_204` keep their connection, as derper's do (podssh `78629a0a`, `3a7306b9`) |
+| [T-3366](roads.md) | P1 | S | M4 | defect | done | `pod-relay-serve`: a probe of DERP and of iroh and port 80's `/generate_204` keep their connection, as derper's do (podssh `78629a0a`, `3a7306b9`) |
 | [T-3367](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-core`: the pure state of podssh's relay role in `ssh`: the pairs, the mailbox table, the spares, the usage counts and the window of the HTTP road (T-036, phase 2) |
 | [T-3368](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3) |
 | [T-3369](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
@@ -1543,5 +1543,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3505](roads.md) | P2 | M | M4 | feature | done | `pod-relay-serve`: the DERP road, the iroh road and the HTTP road end their sessions at a planned stop with no word of a restart |
 | [T-3506](roads.md) | P3 | S | M4 | docs | done | `pod-relay-core`: the documents of the ssh relay at a middleware name no close `1012` of a planned stop |
 | [T-3507](roads.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: `/relays.json` takes the caps of connections from fields of `Ssh`, not from the daemon's budget |
-| [T-3516](roads.md) | P3 | S | M4 | defect | open | `pod-derp`: a node takes DERP's restart frame as a lost link, and a planned stop of its home can move it to another server |
-| [T-3517](roads.md) | P3 | S | M4 | feature | open | `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart |
+| [T-3516](roads.md) | P3 | S | M4 | defect | done | `pod-derp`: a node takes DERP's restart frame as a lost link, and a planned stop of its home can move it to another server |
+| [T-3517](roads.md) | P3 | S | M4 | feature | done | `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart |

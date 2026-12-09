@@ -12,7 +12,7 @@ repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # T-036). podssh changes serve/ for fixes only, and each fix is ported.
 file 992f8ba6076ccd7cc98ce86c89a831df70812ccd crates/podssh-relay/src/serve/surface.rs -> crates/pod-relay-core/src/ssh/routes.rs crates/pod-relay-core/src/ssh/routes_tests.rs
 file 9050d93ae4a9f126d275803a22b363b052e02fba crates/podssh-relay/src/serve/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs crates/pod-relay-core/src/ssh/target.rs
-file 7c5fef4d6dfa91940e20251303958b7573fa7cdb crates/podssh-relay/src/serve/routes.rs -> crates/pod-relay-core/src/ssh/target.rs crates/pod-relay-core/src/ssh/target_tests.rs
+file 7c5fef4d6dfa91940e20251303958b7573fa7cdb crates/podssh-relay/src/serve/routes.rs -> crates/pod-relay-core/src/ssh/target.rs crates/pod-relay-core/src/ssh/target_tests.rs crates/pod-relay-core/src/ssh/routes.rs
 file 283733298cfb02df762d1c38619b244f9d0f5272 crates/podssh-relay/src/serve/absolute.rs -> crates/pod-relay-core/src/ssh/target.rs crates/pod-relay-core/src/ssh/target_tests.rs
 file 4ea078b5ccac6a42f88098a6ff9234cd6d994d88 crates/podssh-relay/src/serve/forward_asked.rs -> crates/pod-relay-core/src/ssh/asked.rs
 file d842a9c6ea9b556c5f6371e620a3c852f8b7bd37 crates/podssh-relay/src/serve/forward.rs -> crates/pod-relay-core/src/ssh/asked.rs

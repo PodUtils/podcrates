@@ -45,3 +45,7 @@ file b2cb6632e0328b1b27cdd0db48898f91c4ad97e9 crates/podssh-relay/src/serve/derp
 file 656c7ccdaad86ddb7179fe91d6d039aeec898e5b crates/podssh-relay/src/serve/derp_hub.rs -> crates/pod-derp/src/server/hub.rs crates/pod-derp/src/server/serve.rs
 file e5b3533206668f8bec1c82c98bbf31824e0f0a58 crates/podssh-relay/src/serve/derp_tests.rs -> crates/pod-derp/src/server/hub_tests.rs crates/pod-derp/src/server/keys_tests.rs crates/pod-derp/src/server/serve_tests.rs
 file 337356169ae5bbf71003ab4162c432fb989b7d80 crates/podssh-cli/src/relay_serve/derp_keys.rs -> crates/pod-derp/src/server/feed.rs crates/pod-derp/src/server/feed_task.rs crates/pod-derp/src/server/feed_tests.rs
+# The answer of `/generate_204` to the challenges of Tailscale and of iroh
+# (`meet::no_content`), and `is_probe` of serve/derp.rs (T-3366): the
+# daemon keeps the connection of a probe (`pod_relay_core::ssh::routes`).
+file 8bdcf20c2d89fd7155f0e2ca6f3be49a06a4df28 crates/podssh-relay/src/serve/meet.rs -> crates/pod-derp/src/server/http.rs
