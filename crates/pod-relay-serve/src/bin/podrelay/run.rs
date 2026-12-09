@@ -196,7 +196,7 @@ fn roads(flags: &Flags, way: &Way, vars: &Vars, events: Arc<dyn Events>) -> Resu
         // A mint at a name of the iroh relay gives its scope.
         ssh.iroh = iroh_secrets;
         let lists = mint::Lists::of(&flags.mint, flags.list_ttl, flags.list_stale)?;
-        ssh.mint = mint::mint_of(&flags.mint, lists, way)?;
+        ssh.mint = mint::mint_of(&flags.mint, lists, flags.net.as_deref(), way)?;
         ssh.policy.private = flags.allow_private;
         ssh.cleartext = !flags.no_cleartext;
         for word in &flags.routes {

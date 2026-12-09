@@ -77,13 +77,20 @@ with the key of the session. POST /v1/http/one/HOST/PORT carries the session
 in one request whose body goes in chunks. /v1/http/open\-layer/ and
 /v1/http/one\-layer/ carry a link of the resumable layer.
 .PP
-\-\-mint sets whom /v1/mint and /v1/pair serve: anyone, nobody, or the keys of
-a list. keys:FILE names a file in the format of a node's allowlist.
-keys:https://URL names a list that podrelay fetches each \-\-list\-ttl
-seconds. A copy older than \-\-list\-ttl and \-\-list\-stale lets no key in. A
-request with no key gets 401 with a challenge. The client signs the challenge
-with its key and sends it again. A key off the list gets 403. Each key has a
-share of the table of pairs.
+\-\-mint sets whom /v1/mint and /v1/pair serve: anyone, nobody, the keys of a
+list, or the members of a net. keys:FILE names a file in the format of a
+node's allowlist. keys:https://URL names a list that podrelay fetches each
+\-\-list\-ttl seconds. A copy older than \-\-list\-ttl and \-\-list\-stale
+lets no key in. A request with no key gets 401 with a challenge. The client
+signs the challenge with its key and sends it again. A key off the list gets
+403. Each key has a share of the table of pairs.
+.PP
+\-\-mint net mints for the members of a net. Its owner signs the document of
+the net with podssh net. \-\-net names its file, by default
+/var/lib/podrelay/net.doc. podrelay reads the file and checks the signature of
+the owner for each request. A member mints where the policy of the net lets it
+reach relay:*. net,keys:FILE also lets in the keys of a list. A host with no
+document that it can trust does not start.
 .PP
 \-\-deployment NAME=HOSTS adds a deployment to a list that the ssh road signs
 in /relays.json. The key of \-\-list\-key signs it, and podrelay makes the key
@@ -199,8 +206,12 @@ and its mint. Variable: PODRELAY_FORWARD_SECRET_FILE.
 .TP
 \fB\-\-mint\fR \fIWHOM\fR
 Whom /v1/mint and /v1/pair serve: anyone; nobody, as the owner gives the
-tokens; or the keys of a list, keys:FILE or keys:https://URL, each key by its
-signature of a challenge. Default: anyone.
+tokens; the keys of a list, keys:FILE or keys:https://URL; the members of a
+net, net; or both, net,keys:FILE. Each key signs a challenge. Default: anyone.
+.TP
+\fB\-\-net\fR \fIFILE\fR
+The signed document of the net of \-\-mint net, read again for each request.
+The default is /var/lib/podrelay/net.doc.
 .TP
 \fB\-\-list\-ttl\fR \fISECS\fR
 How often the list of keys of a URL is fetched again, in seconds.
@@ -357,8 +368,12 @@ and its mint. Variable: PODRELAY_FORWARD_SECRET_FILE.
 .TP
 \fB\-\-mint\fR \fIWHOM\fR
 Whom /v1/mint and /v1/pair serve: anyone; nobody, as the owner gives the
-tokens; or the keys of a list, keys:FILE or keys:https://URL, each key by its
-signature of a challenge. Default: anyone.
+tokens; the keys of a list, keys:FILE or keys:https://URL; the members of a
+net, net; or both, net,keys:FILE. Each key signs a challenge. Default: anyone.
+.TP
+\fB\-\-net\fR \fIFILE\fR
+The signed document of the net of \-\-mint net, read again for each request.
+The default is /var/lib/podrelay/net.doc.
 .TP
 \fB\-\-list\-ttl\fR \fISECS\fR
 How often the list of keys of a URL is fetched again, in seconds.

@@ -36,9 +36,10 @@ pod-iroh = { workspace = true, features = ["server"] }
 pod-turn = { workspace = true, features = ["stun-serve"] }
 # The paths, the versions and the road names of `/health`; the tokens; the
 # proof of a key of the mint for keys.
-pod-relay-core = { workspace = true, features = ["keys"] }
-# The keys of the mint for keys: a list of a file, a key and its signature.
-pod-identity = { workspace = true }
+pod-relay-core = { workspace = true, features = ["keys", "net"] }
+# The keys of the mint for keys: a list of a file, a key and its signature;
+# the net's document of the mint for the members of a net.
+pod-identity = { workspace = true, features = ["net"] }
 # The codecs of the reverse road's frames, its dialect and its fair queue:
 # the client's own, so that the two sides cannot drift apart.
 pod-relay = { workspace = true, features = ["pair"] }
@@ -82,6 +83,9 @@ pod-relay = { workspace = true, features = ["pair", "plain-ws", "code"] }
 pod-wormhole = { workspace = true }
 zeroize = { workspace = true }
 sha2 = { workspace = true }
+# The owner's OpenSSH key that signs the net's document of a test, as
+# `ssh-keygen -Y sign` does.
+ssh-key = { version = "=0.7.0-rc.12", default-features = false, features = ["std", "ed25519"] }
 # The HTTP Basic of a proxy's credentials and the forms of the layer's
 # secret that the tests look for.
 base64 = { workspace = true }

@@ -5003,7 +5003,9 @@ dependencies = [
  "libc",
  "pod-core",
  "pod-testkit",
+ "serde_json",
  "sha2 0.11.1",
+ "ssh-key",
  "x25519-dalek",
  "zeroize",
 ]
@@ -5374,6 +5376,7 @@ dependencies = [
  "rustls",
  "serde_json",
  "sha2 0.11.1",
+ "ssh-key",
  "tokio",
  "tokio-rustls",
  "zeroize",

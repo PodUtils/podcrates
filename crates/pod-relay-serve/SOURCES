@@ -122,3 +122,7 @@ file 6b518a44adb2e1d2dd48451e1fa32464e9623d6a crates/podssh-relay/tests/publish_
 file b18f90285e5921eab49a574e0b5423135df041e5 crates/podssh-relay/src/serve/docs.rs -> crates/pod-relay-serve/src/ssh/docs.rs crates/pod-relay-serve/tests/ssh_signed.rs
 file 9bd39982a7e58f6e558bb287afe5d5eaa23975e6 crates/podssh-cli/src/relay_serve/list.rs -> crates/pod-relay-serve/src/bin/podrelay/list.rs
 file dbf87b98558168a458775dec0778afd4092c1c55 crates/podssh-relay/tests/relay_serve_usage.rs -> crates/pod-relay-serve/tests/ssh_usage.rs
+# The members of the net of a file and podssh's test of a mint for a net
+# (T-3586).
+file 38602d027b675a4f2d71cc34cc929ce7a1205a22 crates/podssh-cli/src/net/mint.rs -> crates/pod-relay-serve/src/ssh/keys/net.rs
+file 151683e643e5abcdaab874ade9592ba1d141fdd1 crates/podssh-cli/tests/serve_net/mod.rs -> crates/pod-relay-serve/tests/ssh_net.rs

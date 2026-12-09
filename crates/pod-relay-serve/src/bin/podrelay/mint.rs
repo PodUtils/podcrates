@@ -1,6 +1,7 @@
 //! Whom `podrelay serve` mints for (`--mint`, podssh's flag and words):
-//! anyone, nobody, the keys of a list of a file, or the keys of a list that
-//! an `https://` URL serves. The list of a URL is fetched by the daemon's
+//! anyone, nobody, the keys of a list of a file, the keys of a list that an
+//! `https://` URL serves, the members of the net of `--net FILE`, or both
+//! (`net,keys:FILE`). The list of a URL is fetched by the daemon's
 //! way out (`super::way`: the host's proxy, the trust of `--ca-file`), 1 MiB
 //! at most, within 20 s, through three redirects to `https://` alone: once before the daemon takes a connection, which
 //! stops the start (78) when it fails, then again each `--list-ttl SECS`
@@ -8,19 +9,23 @@
 //! mint (`pod_relay_serve::ssh::keys::list`). The URL's path and query may
 //! hold a secret of its server: a line names its host alone.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use pod_core::{Class, Failure, Stage};
 use pod_identity::allow::{Allowlist, bad_lines_said};
 use pod_relay_serve::ssh::Mint;
-use pod_relay_serve::ssh::keys::List;
 use pod_relay_serve::ssh::keys::list::{self, Fetch, Fetched, Fetching};
+use pod_relay_serve::ssh::keys::{List, NetFile};
 
 use super::way::Way;
 
 /// The words of `--mint`, as a refusal names them.
-pub const WORDS: &str = "anyone, nobody, keys:FILE or keys:https://URL";
+pub const WORDS: &str = "anyone, nobody, keys:FILE, net or net,keys:FILE, where FILE may be an https:// URL";
+/// The file of the net's document with no `--net`, in the state directory
+/// of the unit.
+pub const NET: &str = "/var/lib/podrelay/net.doc";
 /// The largest list fetched.
 pub const LIST_MOST: usize = 1 << 20;
 /// Bound on a fetch, its TLS and its answer.
@@ -61,17 +66,36 @@ impl Lists {
 
 /// Whether `--mint WORD` names a list of a URL.
 pub fn named(word: &str) -> bool {
-    word.to_ascii_lowercase().starts_with("keys:https://")
+    word.to_ascii_lowercase().contains("keys:https://")
 }
 
-/// Who `--mint WORD` mints for; a list of a URL is fetched by `way`.
-pub fn mint_of(word: &str, lists: Lists, way: &Way) -> Result<Mint, Failure> {
+/// Whether `--mint WORD` names the net.
+fn net_named(word: &str) -> bool {
+    word == "net" || word.starts_with("net,")
+}
+
+/// Who `--mint WORD` mints for: a list of a URL is fetched by `way`, and
+/// the net's document is the file `net` (else [`NET`]), which goes with a
+/// mint for the net alone (64).
+pub fn mint_of(word: &str, lists: Lists, net: Option<&Path>, way: &Way) -> Result<Mint, Failure> {
+    if net.is_some() && !net_named(word) {
+        return Err(usage("--net goes with --mint net or net,keys:FILE".to_string()));
+    }
+    let list = |text: &str| {
+        let rest = text.strip_prefix("keys:").filter(|rest| !rest.is_empty())?;
+        Some(list_of(rest, lists, way))
+    };
+    let members = || -> Arc<dyn pod_relay_serve::ssh::keys::Members> {
+        Arc::new(NetFile::new(net.unwrap_or(Path::new(NET)), None))
+    };
     match word {
         "anyone" => Ok(Mint::Anyone),
         "nobody" | "none" => Ok(Mint::Nobody),
-        _ => match word.strip_prefix("keys:").filter(|rest| !rest.is_empty()) {
-            Some(rest) => Ok(Mint::Keys(list_of(rest, lists, way)?)),
-            None => Err(usage(format!("--mint {word:?}: {WORDS}"))),
+        "net" => Ok(Mint::Net(members(), None)),
+        word => match (word.strip_prefix("net,").map(list), list(word)) {
+            (Some(Some(listed)), _) => Ok(Mint::Net(members(), Some(listed?))),
+            (None, Some(listed)) => Ok(Mint::Keys(listed?)),
+            _ => Err(usage(format!("--mint {word:?}: {WORDS}"))),
         },
     }
 }
@@ -150,18 +174,34 @@ pub async fn first(mint: &Mint, say: list::Say) -> Result<String, Failure> {
     Ok(match mint {
         Mint::Anyone => "anyone".to_string(),
         Mint::Nobody => "no one".to_string(),
-        Mint::Keys(List::File(file)) => {
+        Mint::Keys(list) => listed(list, say).await?,
+        // The net's document is read now, so that a host that holds none,
+        // or one that ended, does not start (78).
+        Mint::Net(net, list) => {
+            let members = net.shown().map_err(|why| config(format!("--mint net: {why}")))?;
+            match list {
+                Some(list) => format!("{members}; and {}", listed(list, say).await?),
+                None => members,
+            }
+        }
+    })
+}
+
+/// The keys of `list`, in the words of the first line: a file's, read now;
+/// a URL's, fetched now and then each TTL.
+async fn listed(list: &List, say: list::Say) -> Result<String, Failure> {
+    Ok(match list {
+        List::File(file) => {
             let list = Allowlist::read(file).map_err(config)?;
             format!("{} of {}{}", keys(&list), file.display(), bad(&list))
         }
-        Mint::Keys(List::Fetched(copy)) => {
+        List::Fetched(copy) => {
             let list = copy.refresh().await.map_err(|why| config(format!("--mint keys:{}: {why}", copy.shown())))?;
             copy.start(Some(say));
             let (ttl, stale) = (copy.ttl().as_secs(), copy.stale().as_secs());
             let read = format!("fetched again each {ttl} s, and read {stale} s more while its server fails");
             format!("the keys of the list at {} ({} now{}; {read})", copy.shown(), list::count(list.len()), bad(&list))
         }
-        Mint::Net(..) => "the members of a net".to_string(),
     })
 }
 
@@ -197,26 +237,52 @@ mod tests {
     #[test]
     fn the_words_of_mint_are_anyone_nobody_and_a_list_of_a_file_or_of_an_https_url() {
         let way = way();
-        assert!(matches!(mint_of("anyone", lists(), &way), Ok(Mint::Anyone)));
-        assert!(matches!(mint_of("nobody", lists(), &way), Ok(Mint::Nobody)));
-        assert!(matches!(mint_of("keys:/etc/podrelay/allow", lists(), &way), Ok(Mint::Keys(List::File(_)))));
-        let url = mint_of("keys:https://keys.test:8443/list?secret=1", lists(), &way).unwrap();
+        assert!(matches!(mint_of("anyone", lists(), None, &way), Ok(Mint::Anyone)));
+        assert!(matches!(mint_of("nobody", lists(), None, &way), Ok(Mint::Nobody)));
+        assert!(matches!(mint_of("keys:/etc/podrelay/allow", lists(), None, &way), Ok(Mint::Keys(List::File(_)))));
+        let url = mint_of("keys:https://keys.test:8443/list?secret=1", lists(), None, &way).unwrap();
         let Mint::Keys(List::Fetched(copy)) = url else { panic!("{url:?}") };
         assert_eq!(copy.shown(), "https://keys.test:8443/...", "the host alone");
-        let at_443 = mint_of("keys:https://keys.test:443/a", lists(), &way).unwrap();
+        let at_443 = mint_of("keys:https://keys.test:443/a", lists(), None, &way).unwrap();
         assert_eq!(format!("{at_443:?}"), "Keys(Fetched(\"https://keys.test/...\"))");
         for (word, why) in [
             ("keys:http://keys.test/a", "over TLS alone"),
             ("keys:", "--mint \"keys:\": anyone, nobody"),
-            ("net", "--mint \"net\": anyone, nobody"),
+            ("network", "--mint \"network\": anyone, nobody"),
+            ("net,keys:", "--mint \"net,keys:\": anyone, nobody"),
             ("keys:https://user:pw@keys.test/a", "no user and no password"),
             ("keys:https:///a", "no host"),
         ] {
-            let failed = mint_of(word, lists(), &way).unwrap_err();
+            let failed = mint_of(word, lists(), None, &way).unwrap_err();
             assert!(failed.class == Class::Usage && failed.to_string().contains(why), "{word}: {failed}");
         }
+        assert!(matches!(mint_of("net", lists(), None, &way), Ok(Mint::Net(_, None))));
+        let both = mint_of("net,keys:https://keys.test/a", lists(), Some(Path::new("/n")), &way).unwrap();
+        assert!(matches!(both, Mint::Net(_, Some(List::Fetched(_)))), "{both:?}");
+        assert!(matches!(mint_of("net,keys:/allow", lists(), None, &way), Ok(Mint::Net(_, Some(List::File(_))))));
+        let failed = mint_of("anyone", lists(), Some(Path::new("/n")), &way).unwrap_err();
+        assert!(failed.class == Class::Usage && failed.to_string().contains("--net goes with --mint net"), "{failed}");
+        assert!(Lists::of("net,keys:https://keys.test/a", Some(60), None).is_ok());
         let failed = Lists::of("keys:/etc/allow", Some(60), None).unwrap_err();
+        assert!(failed.class == Class::Usage, "{failed}");
         assert!(failed.to_string().contains("go with --mint keys:https://"), "{failed}");
         assert_eq!(Lists::of("keys:https://keys.test/a", Some(60), None).unwrap().ttl, Duration::from_secs(60));
+    }
+
+    /// A host with no net's document that it can trust does not start
+    /// (78), as podssh's role.
+    #[tokio::test]
+    async fn a_mint_for_a_net_that_this_host_does_not_hold_does_not_start() {
+        let dir = std::env::temp_dir().join(format!("podrelay-mint-net-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let none = dir.join("none.doc");
+        let say: list::Say = Arc::new(|_: &str| {});
+        for word in ["net", "net,keys:allow"] {
+            let mint = mint_of(word, lists(), Some(&none), &way()).unwrap();
+            let failed = first(&mint, say.clone()).await.unwrap_err();
+            assert_eq!(failed.class, Class::Config, "{word}: {failed}");
+            assert!(failed.to_string().starts_with("--mint net: this host holds no net: "), "{word}: {failed}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

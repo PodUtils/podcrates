@@ -76,10 +76,15 @@ pub struct Flags {
     #[arg(long, value_name = "FILE", env = FORWARD_SECRET_VAR)]
     pub forward_secret: Option<PathBuf>,
     /// Whom /v1/mint and /v1/pair serve: anyone; nobody, as the owner
-    /// gives the tokens; or the keys of a list, keys:FILE or
-    /// keys:https://URL, each key by its signature of a challenge.
+    /// gives the tokens; the keys of a list, keys:FILE or keys:https://URL;
+    /// the members of a net, net; or both, net,keys:FILE. Each key signs a
+    /// challenge.
     #[arg(long, value_name = "WHOM", default_value = "anyone")]
     pub mint: String,
+    /// The signed document of the net of --mint net, read again for each
+    /// request. The default is /var/lib/podrelay/net.doc.
+    #[arg(long, value_name = "FILE")]
+    pub net: Option<PathBuf>,
     /// How often the list of keys of a URL is fetched again, in seconds.
     #[arg(long, value_name = "SECS", value_parser = clap::value_parser!(u64).range(1..=86_400))]
     pub list_ttl: Option<u64>,
@@ -209,6 +214,9 @@ impl Flags {
         }
         if self.mint != "anyone" {
             flag("mint", self.mint.clone());
+        }
+        if let Some(net) = &self.net {
+            flag("net", net.display().to_string());
         }
         for (name, value) in [("list-ttl", self.list_ttl), ("list-stale", self.list_stale)] {
             if let Some(value) = value {

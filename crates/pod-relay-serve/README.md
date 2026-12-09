@@ -63,7 +63,8 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
 
 `podrelay serve --mint WHOM` (podssh's flag) sets whom `/v1/mint` and
 `/v1/pair` serve: `anyone` (the default), `nobody` (`503`: the owner gives
-the tokens), or the keys of a list (`ssh::Mint::Keys`):
+the tokens), the keys of a list (`ssh::Mint::Keys`), or the members of a
+net (`ssh::Mint::Net`):
 
 * `keys:FILE`: a file in the format of a node's allowlist
   (`pod_identity::allow`), read again for each request.
@@ -73,6 +74,17 @@ the tokens), or the keys of a list (`ssh::Mint::Keys`):
   redirects to `https://` alone. A copy older than its TTL and
   `--list-stale` (3600 s) lets no key in. A line names the host of the URL
   alone.
+* `net`: the members of the net's document of `--net FILE` (default
+  `/var/lib/podrelay/net.doc`), the signed form that `podssh net` writes
+  (`ssh::keys::NetFile`). The daemon reads the file and checks its owner's
+  SSHSIG for each request (`pod_identity::net`), so that a member that a
+  newer serial removed is refused at once. A member mints where the net's
+  policy lets it reach `relay:*` (`pod_relay_core::ssh::keys::net`). A key
+  that is no member hears neither the net's name nor its members. A host
+  with no document that it can trust, or one that ended, does not start
+  (78).
+* `net,keys:FILE`: the members of the net and the keys of a list (a file
+  or an `https://` URL).
 
 A request of the contract's `{}` gets `401` with a challenge
 (`WWW-Authenticate: podssh-key`); the client sends it again with its
@@ -85,8 +97,8 @@ that key (`pod_relay_core::ssh::usage`), and each key has a share of the
 table of pairs (`pod_relay_core::ssh::pairs::reserve`). `POST
 /v1/leg/KEY` gives a member of the list a token of one leg to the pair
 that the node's key KEY made, while that node is joined (`ssh::leg`).
-`/health` says `mint`. A library caller can also give the members of a net
-(`ssh::Mint::Net`, `ssh::keys::Members`).
+`/health` says `mint`. A library caller can give the members of a net of
+its own (`ssh::Mint::Net`, `ssh::keys::Members`).
 
 ## The published names
 
@@ -279,6 +291,10 @@ cli -- --ignored write_the_generated_files`).
   road, a proof taken once, a key off the list, a key past its share of the
   table of pairs, and a member's leg to the pair of a node's key, which one
   upgrade takes.
+* `tests/ssh_net.rs` (podssh's `serve_net`): a road that mints for the
+  members of a net: a member mints and pairs, a stranger gets `403` that
+  names its key and not the net, and a member that the next serial removed
+  is refused.
 * `tests/ssh_published.rs` (podssh's `relay_serve_publish.rs`, with
   `tests/publish_harness/`): the daemon's TLS listener publishes a name to
   the node of a pair: a client of the name gets the node's server's leaf

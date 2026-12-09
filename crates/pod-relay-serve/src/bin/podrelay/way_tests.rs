@@ -106,7 +106,7 @@ fn dir(name: &str) -> std::path::PathBuf {
 /// start.
 async fn first(word: &str, way: &Way) -> Result<String, pod_core::Failure> {
     let lists = Lists::of(word, None, None).unwrap();
-    let mint = mint::mint_of(word, lists, way).unwrap();
+    let mint = mint::mint_of(word, lists, None, way).unwrap();
     assert!(matches!(mint, Mint::Keys(_)), "{mint:?}");
     mint::first(&mint, Arc::new(|_: &str| {})).await
 }
