@@ -42,6 +42,8 @@ pub enum OpenError {
     /// The settings forbid each connection (`Settings::offline`).
     Offline,
     Token(TokenError),
+    /// The mint of the cleartext road gave no token of one session.
+    Mint(crate::cleartext_mint::MintError),
     Connect {
         error: ConnectError,
         origin: Origin,
@@ -65,7 +67,7 @@ impl OpenError {
             OpenError::Token(
                 TokenError::BadEnvironment | TokenError::NotIssued { .. } | TokenError::BadLease { .. },
             ) => false,
-            OpenError::Token(_) => true,
+            OpenError::Token(_) | OpenError::Mint(_) => true,
             OpenError::Connect { error, .. } => match error {
                 ConnectError::Config(_) | ConnectError::Roots(_) => false,
                 ConnectError::Dial(DialError::BadProxy(_) | DialError::InvalidTarget(_)) => false,
@@ -139,11 +141,22 @@ pub struct Opened {
     pub cleartext: bool,
 }
 
-/// One attempt that failed: the host, the error, and whether a note of the
-/// run already said its line ([`Failure::lines_unsaid`]).
+/// The road of an attempt: TLS first (QUIC, HTTP/2, HTTP/1.1), the cleartext
+/// road last ([`crate::cleartext`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Road {
+    Tls,
+    Cleartext,
+}
+
+/// One attempt that failed: the host, the road, the error, and whether a
+/// note of the run already said its line ([`Failure::lines_unsaid`]).
 #[derive(Debug)]
 pub struct Tried {
     pub host: String,
+    /// The road of the attempt. [`Origin`] tells where a token came from, not
+    /// the road.
+    pub road: Road,
     pub error: OpenError,
     /// A note said `HOST: LINE` as the attempt failed: the line that
     /// [`Failure::lines`] gives for it, in the same words.
@@ -153,7 +166,12 @@ pub struct Tried {
 impl Tried {
     /// An attempt that no note said.
     pub fn unnoted(host: impl Into<String>, error: OpenError) -> Tried {
-        Tried { host: host.into(), error, noted: false }
+        Tried { host: host.into(), road: Road::Tls, error, noted: false }
+    }
+
+    /// An attempt of the cleartext road: its note said its line.
+    pub fn cleartext(host: impl Into<String>, error: OpenError) -> Tried {
+        Tried { host: host.into(), road: Road::Cleartext, error, noted: true }
     }
 }
 
@@ -270,6 +288,7 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
         }
         attempts.extend(raced.failed.into_iter().map(|(i, error)| Tried {
             host: hosts[i].host.clone(),
+            road: Road::Tls,
             noted: noted(&error, shared.several),
             error,
         }));
@@ -283,11 +302,13 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
         }
     }
     // Last, the cleartext road to a host whose TLS failed on the way (podssh T-326,
-    // podssh Q45); its lines are notes, and the failure stays the TLS road's.
-    if wire == Wire::Tls
-        && let Some((relay, session)) = crate::cleartext::last(ctx, hosts, &attempts, &shared.path, notes).await
-    {
-        return Ok(opened(ctx, session, relay, &shared.primary, true));
+    // podssh Q45); its failures join the attempts, each as a note said it.
+    if wire == Wire::Tls {
+        let (session, failed) = crate::cleartext::last(ctx, hosts, &attempts, &shared.path, notes).await;
+        if let Some((relay, session)) = session {
+            return Ok(opened(ctx, session, relay, &shared.primary, true));
+        }
+        attempts.extend(failed);
     }
     Err(Failure { attempts })
 }

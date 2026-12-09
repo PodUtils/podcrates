@@ -34,6 +34,7 @@ pub fn open(e: &OpenError) -> (Stage, Class) {
     match e {
         OpenError::Offline => (Stage::Relay, Class::Policy),
         OpenError::Token(t) => token(t),
+        OpenError::Mint(m) => m.stage_and_class(),
         OpenError::Connect { error, .. } => of_connect(error),
         OpenError::Deadline => (Stage::Relay, Class::Timeout),
         OpenError::Held { .. } => (Stage::Relay, Class::TempFail),

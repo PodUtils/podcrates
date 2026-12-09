@@ -4,12 +4,14 @@
 use pod_proxy::DialError;
 use pod_ws::ConnectError;
 
-use super::{Failure, HOST_DEADLINE, OpenError, is_policy_refusal};
+use super::{Failure, HOST_DEADLINE, OpenError, Road, is_policy_refusal};
 use crate::relay::url_host;
 use crate::token::Origin;
 
 impl Failure {
-    /// The error the run is classified by: the last one, which stopped it.
+    /// The error the run is classified by: the last one, which stopped it. An
+    /// attempt of the cleartext road, which is tried last, is the last one
+    /// when that road ran.
     pub fn last(&self) -> &OpenError {
         &self.attempts.last().expect("a failure has at least one attempt").error
     }
@@ -40,7 +42,10 @@ impl Failure {
             .attempts
             .iter()
             .filter(|t| keep(t.noted))
-            .map(|t| format!("{}: {}", url_host(&t.host), first(&t.error)))
+            .map(|t| match t.road {
+                Road::Tls => format!("{}: {}", url_host(&t.host), first(&t.error)),
+                Road::Cleartext => format!("{} in cleartext: {}", url_host(&t.host), first(&t.error)),
+            })
             .collect();
         out.extend(self.last().lines(target).into_iter().skip(1));
         out
@@ -58,6 +63,7 @@ impl OpenError {
             }
             OpenError::Held { left } => vec![format!("{}; trying the next host", crate::gate::words(*left))],
             OpenError::Token(e) => vec![e.to_string()],
+            OpenError::Mint(e) => vec![e.to_string()],
             OpenError::Connect { error, origin } => {
                 // A refusal that names its cause and its target is one line:
                 // the relay's words and a hint that says them again are one

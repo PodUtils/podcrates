@@ -16897,7 +16897,7 @@ the cap is removed. `cargo test -p pod-relay --all-features`: 607 passed,
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16919,10 +16919,10 @@ Confirmed:
   `Result<RelaySession, String>`; `opened.map_err(|e| e.to_string())`
   (`cleartext.rs:177`) drops the `pod_ws::ConnectError` that it had, and
   `mint_once` and `post` return `String` too.
-- `crates/pod-relay/src/open.rs:286` to `:292`: a comment says "its lines
+- `crates/pod-relay/src/open.rs:305` to `:313`: a comment says "its lines
   are notes, and the failure stays the TLS road's"; `Err(Failure { attempts })`
   holds the TLS attempts.
-- `crates/pod-relay/src/open.rs:145`: `Tried { host, error: OpenError,
+- `crates/pod-relay/src/open.rs:155`: `Tried { host, error: OpenError,
   noted }` has no field for the road. `OpenError::Connect { error:
   ConnectError, origin }` (`open.rs:45`) exists and has room for the
   cleartext error.
@@ -16961,6 +16961,10 @@ cargo test -p pod-relay --all-features cleartext
 ```sh
 cargo test -p pod-relay --all-features open
 ```
+
+## Done
+
+2026-12-09, commit: see `git log --grep T-3982` (branch `w-cleartried`). `Origin` tells the source of a token, not the road, so `Tried` has a new field `road: Road` (`Tls`, `Cleartext`; `crates/pod-relay/src/open.rs`). `Tried::unnoted` keeps its form and sets `Tls`; `Tried::cleartext(host, error)` sets `Cleartext` and `noted: true`. A literal of `Tried` needs `road`. The mint of the cleartext road has a type, `MintError` (`crates/pod-relay/src/cleartext_mint.rs`, with `stage_and_class`), and `OpenError::Mint` holds it; the upgrade keeps its `ConnectError` in `OpenError::Connect`. `cleartext::attempt`, `mint_once`, `post` and `once_token` return these types, and `Display` gives the words of the notes as before. `cleartext::over` and `last` return the session and the `Vec<Tried>` of the attempts that failed; `open` appends them to `Failure::attempts`, so `Failure::last` is the cleartext attempt when that road ran. `Failure::lines` says such an attempt as `HOST in cleartext: LINE`, and `lines_unsaid` leaves it out, as its note said it. Tests: `crates/pod-relay/tests/cleartext_tried.rs` (a `502` with a body, a policy `403`, a refused mint, no road). Not run: a live relay.
 
 # T-3990: `pod-relay`: `Settings::h2_shape` gives the shape of the HTTP/2 connections of the forward road (PodUtils/podssh#416, ask 1)
 

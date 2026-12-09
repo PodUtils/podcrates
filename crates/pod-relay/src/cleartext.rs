@@ -21,10 +21,11 @@ use pod_ws::{Endpoint, RelaySession, Trust, WsClientConfig};
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
+pub use crate::cleartext_mint::MintError;
 use crate::context::Context;
 use crate::open::{CONNECT_TIMEOUT, HOST_DEADLINE, OpenError, Tried};
 use crate::relay::Relay;
-use crate::token::{self, TokenError};
+use crate::token::{self, Origin, TokenError};
 
 /// The longest life of a token of one session that the client sends in
 /// cleartext: the relay role's live 5 minutes.
@@ -100,14 +101,15 @@ pub fn tls_cause(host: &str, attempts: &[Tried]) -> String {
 /// The road after the TLS road failed with `attempts`: the session of the
 /// first of [`hosts_for`] that opens, each within [`HOST_DEADLINE`], one at a
 /// time; `notes` hears each step, with the cause of the TLS failure of each
-/// host ([`tls_cause`]).
+/// host ([`tls_cause`]). The attempts that failed come with the session, as
+/// [`Tried`] of the road [`crate::open::Road::Cleartext`], for [`crate::open::Failure`].
 pub async fn last(
     ctx: &Context,
     hosts: &[Relay],
     attempts: &[Tried],
     path: &str,
     notes: &mut (dyn FnMut(&str) + Send),
-) -> Option<(Relay, RelaySession)> {
+) -> (Option<(Relay, RelaySession)>, Vec<Tried>) {
     let tried = hosts_for(hosts, attempts).into_iter().map(|r| {
         let cause = tls_cause(&r.host, attempts);
         (r, cause)
@@ -116,22 +118,24 @@ pub async fn last(
 }
 
 /// The road to `tried`, in order, each with the cause of its TLS failure,
-/// as [`last`] takes it.
+/// as [`last`] takes it: the session of the first that opens, and the
+/// attempts that failed before it, each as said by a note.
 pub async fn over(
     ctx: &Context,
     tried: Vec<(Relay, String)>,
     path: &str,
     notes: &mut (dyn FnMut(&str) + Send),
-) -> Option<(Relay, RelaySession)> {
+) -> (Option<(Relay, RelaySession)>, Vec<Tried>) {
+    let mut failed = Vec::new();
     if tried.is_empty() {
-        return None;
+        return (None, failed);
     }
     match on(ctx) {
         Ok(true) => {}
-        Ok(false) => return None,
+        Ok(false) => return (None, failed),
         Err(why) => {
             notes(&format!("{why}; the cleartext road is not tried"));
-            return None;
+            return (None, failed);
         }
     }
     let (app, name) = (&ctx.settings.names.app, &ctx.settings.names.cleartext);
@@ -142,22 +146,38 @@ pub async fn over(
              cleartext for a token of one session, and opens the session with it; each hop reads the target and \
              that token, and SSH inside stays end to end ({name}=no turns this off)"
         ));
-        match tokio::time::timeout(HOST_DEADLINE, attempt(ctx, &relay, path, CONNECT_TIMEOUT)).await {
+        let error = match tokio::time::timeout(HOST_DEADLINE, attempt(ctx, &relay, path, CONNECT_TIMEOUT)).await {
             Ok(Ok(session)) => {
                 notes(&format!("{shown} carries the session in cleartext, with a token of one session"));
-                return Some((relay, session));
+                return (Some((relay, session)), failed);
             }
-            Ok(Err(why)) => notes(&format!("{shown} in cleartext: {why}")),
-            Err(_) => notes(&format!("{shown} in cleartext: no session within {} s", HOST_DEADLINE.as_secs())),
-        }
+            Ok(Err(e)) => {
+                notes(&format!("{shown} in cleartext: {}", words(&e)));
+                e
+            }
+            Err(_) => {
+                notes(&format!("{shown} in cleartext: no session within {} s", HOST_DEADLINE.as_secs()));
+                OpenError::Deadline
+            }
+        };
+        failed.push(Tried::cleartext(relay.host, error));
     }
-    None
+    (None, failed)
+}
+
+/// The words of a note for the failure of an attempt of this road.
+fn words(e: &OpenError) -> String {
+    match e {
+        OpenError::Mint(m) => m.to_string(),
+        OpenError::Connect { error, .. } => error.to_string(),
+        other => other.lines("the target").join("; "),
+    }
 }
 
 /// One host in cleartext through the way of `ctx`: the mint of a token of
 /// one session, then the upgrade at `path` with it, each step within `step`.
-pub async fn attempt(ctx: &Context, relay: &Relay, path: &str, step: Duration) -> Result<RelaySession, String> {
-    let token = mint_once(ctx, relay, step).await?;
+pub async fn attempt(ctx: &Context, relay: &Relay, path: &str, step: Duration) -> Result<RelaySession, OpenError> {
+    let token = mint_once(ctx, relay, step).await.map_err(OpenError::Mint)?;
     let config = WsClientConfig {
         endpoint: Endpoint { host: relay.host.clone(), port: relay.port, path: path.to_string() },
         // No TLS on this road: neither is read.
@@ -170,12 +190,13 @@ pub async fn attempt(ctx: &Context, relay: &Relay, path: &str, step: Duration) -
     };
     let opened = pod_ws::cleartext::connect(&config, &token).await;
     drop(token);
-    opened.map_err(|e| e.to_string())
+    // The token of this road is minted in cleartext, and so is no cached one.
+    opened.map_err(|error| OpenError::Connect { error, origin: Origin::Minted })
 }
 
 /// A token of one session, minted at `relay` in cleartext, once more with
 /// this client's key when the relay asks for one.
-async fn mint_once(ctx: &Context, relay: &Relay, step: Duration) -> Result<Zeroizing<String>, String> {
+async fn mint_once(ctx: &Context, relay: &Relay, step: Duration) -> Result<Zeroizing<String>, MintError> {
     let (host, port) = (relay.host.as_str(), relay.port);
     // The `Host` that the request sends, and that a key's proof signs.
     let named = crate::keyed::host_header(host, port);
@@ -184,7 +205,7 @@ async fn mint_once(ctx: &Context, relay: &Relay, step: Duration) -> Result<Zeroi
         None => first,
         Some(challenge) => {
             let key = file::load(&ctx.cache.places, &file::client_place(), &mut OsEntropy)
-                .map_err(|why| format!("the relay mints for the keys of its list; this client's key: {why}"))?;
+                .map_err(|why| MintError::Key(why.to_string()))?;
             let body = crate::keyed::proof(&key.identity, &named, MINT, &challenge);
             post(ctx, host, port, &named, &body, step).await?
         }
@@ -194,9 +215,12 @@ async fn mint_once(ctx: &Context, relay: &Relay, step: Duration) -> Result<Zeroi
 
 /// The line of a mint that gave no answer: how the hop cut it, in the words of
 /// the system with no code.
-fn no_answer(e: &std::io::Error) -> String {
+fn no_answer(e: &std::io::Error) -> MintError {
     let cut = pod_proxy::Cut::of(e.kind()).words();
-    format!("the mint gave no answer ({cut}: {}): a hop may cut cleartext", pod_core::text::io_words(e))
+    MintError::NoAnswer(format!(
+        "the mint gave no answer ({cut}: {}): a hop may cut cleartext",
+        pod_core::text::io_words(e)
+    ))
 }
 
 /// `POST /v1/mint?once=1` with `body`, in cleartext, within `step`.
@@ -207,17 +231,17 @@ async fn post(
     named: &str,
     body: &[u8],
     step: Duration,
-) -> Result<Response, String> {
+) -> Result<Response, MintError> {
     // The caller's headers go in cleartext only where it allows them.
-    let extra = ctx.way.extra_in_cleartext(host).map_err(|e| e.to_string())?;
-    let mut tcp = ctx.way.tcp(host, port, step).await.map_err(|e| e.to_string())?.io;
+    let extra = ctx.way.extra_in_cleartext(host).map_err(MintError::Headers)?;
+    let mut tcp = ctx.way.tcp(host, port, step).await.map_err(MintError::Dial)?.io;
     let mut headers = vec![("Content-Type", "application/json"), ("Accept", "application/json")];
     headers.extend(extra.iter());
     let target = format!("{MINT}{ONCE}");
     let user_agent = &ctx.way.user_agent;
     let asked = pod_proxy::http::exchange(&mut tcp, user_agent, "POST", named, &target, &headers, body, MINT_BODY);
     match tokio::time::timeout(step, asked).await {
-        Err(_) => Err(format!("the mint gave no answer within {} s", step.as_secs())),
+        Err(_) => Err(MintError::Silent { secs: step.as_secs() }),
         Ok(Err(e)) => Err(no_answer(&e)),
         // A refusal may quote a value back.
         Ok(Ok(mut response)) if !(200..300).contains(&response.status) && !extra.is_empty() => {
@@ -241,28 +265,23 @@ struct Minted {
 /// the relay did not say that it is one, or when it lives longer than
 /// [`ONCE_MAX_MS`], as no other token goes in cleartext. A body of 2xx is
 /// never quoted: it may hold a token.
-pub fn once_token(response: &Response, now_ms: i64) -> Result<Zeroizing<String>, String> {
+pub fn once_token(response: &Response, now_ms: i64) -> Result<Zeroizing<String>, MintError> {
     match response.status {
         200..=299 => {}
-        429 => return Err("the mint is braked (429); ask again later".into()),
-        503 => return Err("the relay mints no token here (503)".into()),
+        429 => return Err(MintError::Braked),
+        503 => return Err(MintError::NotIssued),
         status => {
-            let body = response.body_text(200);
-            let said = if body.is_empty() { String::new() } else { format!(": {body}") };
-            return Err(format!("the mint refused a token of one session: HTTP {status}{said}"));
+            return Err(MintError::Refused { status, body: response.body_text(200) });
         }
     }
-    let minted: Minted =
-        serde_json::from_slice(&response.body).map_err(|_| "the mint's answer is not the expected JSON".to_string())?;
+    let minted: Minted = serde_json::from_slice(&response.body).map_err(|_| MintError::NotJson)?;
     let token = Zeroizing::new(minted.token);
     let lives = minted.expires.saturating_sub(now_ms);
     if !minted.once || lives <= 0 || lives > ONCE_MAX_MS {
-        return Err("the relay minted no token of one session (\"once\": true, minutes long), and podssh sends no \
-                    other token in cleartext"
-            .into());
+        return Err(MintError::NotOnce);
     }
     if !crate::cache::valid_token(&token) {
-        return Err("the mint's answer holds no usable token".into());
+        return Err(MintError::Unusable);
     }
     Ok(token)
 }
@@ -275,7 +294,7 @@ mod tests {
     #[test]
     fn a_mint_that_was_cut_shows_the_words_of_the_system_with_no_code() {
         let (code, words) = pod_testkit::os::RESET;
-        let line = no_answer(&std::io::Error::from_raw_os_error(code));
+        let line = no_answer(&std::io::Error::from_raw_os_error(code)).to_string();
         assert!(line.contains(&format!("(reset: {words})")), "{line}");
         assert!(!line.contains("os error"), "{line}");
         assert!(line.ends_with("): a hop may cut cleartext"), "{line}");
@@ -359,12 +378,13 @@ mod tests {
         let unsaid = format!(r#"{{"token":"SECRET-TOKEN","expires":{}}}"#, now + 300_000);
         let ended = format!(r#"{{"token":"SECRET-TOKEN","expires":{},"once":true}}"#, now - 1);
         for body in [long, unsaid, ended] {
-            let refused = once_token(&answer(200, &body), now).unwrap_err();
+            let refused = once_token(&answer(200, &body), now).unwrap_err().to_string();
             assert!(refused.contains("no token of one session") && !refused.contains("SECRET"), "{refused}");
         }
-        let edge = once_token(&answer(400, "The plain HTTP request was sent to HTTPS port"), now).unwrap_err();
+        let edge =
+            once_token(&answer(400, "The plain HTTP request was sent to HTTPS port"), now).unwrap_err().to_string();
         assert!(edge.ends_with("HTTP 400: The plain HTTP request was sent to HTTPS port"), "{edge}");
-        assert!(once_token(&answer(503, ""), now).unwrap_err().contains("mints no token"));
-        assert!(once_token(&answer(200, "not json"), now).unwrap_err().contains("not the expected JSON"));
+        assert!(matches!(once_token(&answer(503, ""), now), Err(MintError::NotIssued)));
+        assert!(matches!(once_token(&answer(200, "not json"), now), Err(MintError::NotJson)));
     }
 }
