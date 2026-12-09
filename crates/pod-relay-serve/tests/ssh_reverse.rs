@@ -60,9 +60,12 @@ impl Handler for Local {
             tokio::spawn(async move {
                 let (mut r, mut w) = tokio::io::split(theirs);
                 match flood {
+                    // One chunk, repeated: a pattern of `len` bytes costs
+                    // more than the bound of the test under an emulator.
                     Some(len) => {
-                        for chunk in pattern(len, 9).chunks(64 * 1024) {
-                            if w.write_all(chunk).await.is_err() {
+                        let chunk = pattern(64 * 1024, 9);
+                        for _ in 0..len / chunk.len() {
+                            if w.write_all(&chunk).await.is_err() {
                                 return;
                             }
                         }

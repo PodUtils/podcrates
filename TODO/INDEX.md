@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.**
+**1555 entries: 234 open, 45 partial, 9 blocked, 1267 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 112 | 13 | 6 | 678 | 809 |
+| P2 | 112 | 14 | 6 | 678 | 810 |
 | P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 234 | 44 | 9 | 1267 | 1554 |
+| **All** | 234 | 45 | 9 | 1267 | 1555 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1601,3 +1601,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3993](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
+| [T-4165](upkeep.md) | P2 | S | M5 | defect | partial | Under qemu-user riscv64 the flood of `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` and the linger of `the_bytes_before_a_drop_reach_the_peer` outrun their bounds |

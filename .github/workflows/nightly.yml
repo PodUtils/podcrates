@@ -214,18 +214,18 @@ jobs:
           - { target: armv7-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 2 }
           - { target: arm-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 1 }
           - { target: arm-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 2 }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 1 }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 2 }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 3 }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 4 }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 1, skip: pod-iroh }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 2, skip: pod-iroh }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 3, skip: pod-iroh }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 4, skip: pod-iroh }
           - { target: i686-unknown-linux-musl, qemu: "" }
           - { target: loongarch64-unknown-linux-musl, qemu: loong64 }
           - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le, shards: 2, shard: 1 }
           - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le, shards: 2, shard: 2 }
-          # The measure of the ruling "Emulated nightly jobs" (T-916, step 2
-          # of T-978): the tests of pod-iroh with the dependencies at
-          # opt-level 2, beside the same tests at opt-level 0 in a shard
-          # above. Their seconds and results are in the two logs.
+          # The tests of pod-iroh on riscv64 (T-916, step 2 of T-978): the
+          # dependencies at opt-level 2 pass them in 4 minutes; at opt-level
+          # 0 the crypto is so slow that a timer of the stack ends the
+          # session. The shards above skip the package.
           - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, package: pod-iroh, opt: 2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -264,6 +264,7 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package }}
           OPT: ${{ matrix.opt }}
+          SKIP: ${{ matrix.skip }}
         run: |
           set -eu
           set -- --workspace
@@ -276,6 +277,11 @@ jobs:
               m = json.loads(line) if line.startswith("{") else {}
               if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
                   print(m["manifest_path"].rsplit("/", 1)[0], m["executable"])' "$RUNNER_TEMP/build.json" > "$RUNNER_TEMP/all.txt"
+          if [ -n "$SKIP" ]; then
+            awk -v skip="$SKIP" '{ n = split($1, p, "/"); if (p[n] != skip) print }' "$RUNNER_TEMP/all.txt" \
+              > "$RUNNER_TEMP/kept.txt"
+            mv "$RUNNER_TEMP/kept.txt" "$RUNNER_TEMP/all.txt"
+          fi
           wc -l < "$RUNNER_TEMP/all.txt"
           python3 -I scripts/ci/test-shard.py --self-test
           python3 -I scripts/ci/test-shard.py "${{ matrix.shards || 1 }}" "${{ matrix.shard || 1 }}" \
