@@ -15710,7 +15710,7 @@ the plants and this record.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15792,6 +15792,15 @@ earlier blocker no longer hold. The SHA-256 values of
 Steps 2 to 4 of the Approach are open: the service file takes the tag
 `erofs-utils-1.9.4.2`. The test on the fixture of experiment 478 and the
 refusal of a record that the format cannot keep are not run yet.
+
+The answer to PodUtils/podvm#668 (step 4; the lead posts this text):
+
+> `pod-services` has the service `static-pkgs-erofs-utils`: the release `erofs-utils-1.9.4.2` of PodUtils/static-pkgs (erofs-utils 1.9.4, musl, static-pie, lz4, zstd, lzma and deflate, no selinux). The tag of podcrates is the one of the release of this change (`tag = "vX.Y.Z"`; the lead gives it). Endpoints for x86_64 and aarch64: `mkfs-erofs-x86-64`, `mkfs-erofs-aarch64` (and `fsck-erofs-*`, `dump-erofs-*`), the bare assets `NAME.erofs-ARCH-Linux-full`, and the archives `erofs-utils-amd64` and `erofs-utils-arm64` (`./bin/NAME`); each has the facts `NAME-sha256` and `NAME-bytes` and a watch. `mkfs-erofs-x86-64` is `mkfs.erofs-x86_64-Linux-full`, 1485264 bytes, SHA-256 `42a0ac1c6293809e027451765ae62689a2a80eaffba45a7777e1e83b19398610`; `mkfs-erofs-aarch64` is 1513440 bytes, SHA-256 `f87733a352e2a1fab0734ce26efc4cd40521fd4de7946357fe213e5b92ca79e2`.
+> Use: `mkfs.erofs --tar=f IMAGE < TAR` with no root. On a test host (x86_64) the image of a tar stream with late directory metadata, numeric ids, a setuid mode, a hard link, a symbolic link and the exact bytes of `system.posix_acl_access`, `security.capability` and `user.marker` kept them all (`tests/erofs.rs`). The tool needs no scratch file: IMAGE is a seekable regular file on a file system that takes a sparse file (2 TiB at the start, cut at the end); a run on 50 MB used 11 MB of memory (71 MB with `-zlz4hc` or `-zzstd`). It fails with exit status 1 and a line `<E>` for a bad header checksum and for a hard link with no target. It does not fail for an id above 32 bits (it wraps) or for a truncated stream (`<W> unexpected end of file`, exit status 0): bound the ids and check the end of the stream before the pipe. The flags and the limits are in the section "The static mkfs.erofs" of the README of `pod-services`.
+
+## Done
+
+2026-12-09. Step 2: `crates/pod-services/services/static-pkgs-erofs-utils.toml` pins the 8 assets of the release `erofs-utils-1.9.4.2` (`mkfs.erofs`, `fsck.erofs` and `dump.erofs` for x86_64 and aarch64, and the two archives) by SHA-256 and length, each with a watch `http-sha256`. Each file was downloaded into an empty directory, and its SHA-256 equals its line in `SHA256SUMS`, its line in `release-index.json` and the digest of the release API. The other arches of the release (armv6l, armv7l, i686, loongarch64, ppc64le, riscv64, s390x) stay unpinned: call C1970. Step 3: `crates/pod-services/tests/erofs.rs` (`the_static_erofs_utils_is_1_9_4_2_for_each_host`, `mkfs_erofs_keeps_the_records_of_a_tar_stream_and_refuses_what_it_cannot`) ran on the test machine (x86_64, uid 0, `POD_EROFS_DIR` set): the x86_64 files match the pin, `mkfs.erofs --version` says 1.9.4, and the image of the fixture keeps the records of experiment 478. A hard link with no target and a stream that is not a tar fail with exit status 1. Not refused: an id above 32 bits wraps, and a truncated stream gives `<W>` and exit status 0 (in the adoption note). The adoption note is the section "The static mkfs.erofs" of `crates/pod-services/README.md`. Step 4: the answer in the Correction above. Not verified: a run on aarch64, the signature of `SHA256SUMS` (`SHA256SUMS.sigstore.json` is not checked here), `fsck.erofs --extract --xattrs` of the capability, a mount of the image.
 
 # T-1424: `pod-hostprobe`: `Settings::emulator`, the path of the emulator that the machine legs run (PodUtils/podvm#675)
 
