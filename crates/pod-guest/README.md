@@ -85,7 +85,7 @@ restored at each later run in place of a boot ("The warm start", below).
 | `warm` | `fingerprint(&plan, base_digest, agent)` (`Fingerprint { qemu, cpu, firmware, base, agent, machine }`, `text()`), `qemu_version`, `host_cpu(cpuinfo)`, `machine_line(&plan)`, `stage_idle(&s, qemu_img, base, &plan, agent)`, `save(&plan, &fingerprint, dir, wait)`, `idle(&fat16)`, `restore(&s, qemu_img, &plan, agent, &request, &warm) -> (Child, Swap)`, `incoming_argv(&plan, dir)`, `start(&s, qemu_img, base, &plan, agent, &request, &warm) -> Started { child, how, swap }`, `Warm { dir, fingerprint, wait }`, `Start::{Warm, Cold(Cold)}`, `Cold::{Missing, Stale { saved, now }, Failed { why }}` (`NotFound`, `Config`, `Unavailable`), `cold(&failure)`, the file names `STATE`, `ROOT`, `MAILBOX`, `VARS`, `FINGERPRINT`, `FORMAT`, `Fingerprint::inputs()` ("The warm start") |
 | `warm::line` | the saved state of any machine line, with no `Plan`: `freeze(&Freeze { monitor, stream, transport, fallback, wait }, &mut hooks) -> Frozen { stream, goes_on }`, the trait `Stopped` (`before`, `after`; `()` does nothing), `save(&Save { monitor, stream, record, fingerprint, notes, transport, fallback, unique, wait }, &mut hooks) -> SaveEnd { saved: Result<Saved { bytes, took, transport }>, goes_on }`, `Record { transport, bytes, notes, fingerprint }` (`text`, `parse`, `note`), `RECORD`, `check(stream, record, fingerprint) -> Record`, `first_difference`, `incoming(line, transport, stream)`, `running(monitor, Option<&mut Child>, wait)`, `Transport::{File, Pipe}` (`word`, `of`, `save_uri`, `load_uri`), `Inputs` (`new`, `with`, `emulator`, `file`, `digest`, `machine`, `entries`, `text`), `cpu(accel)` ("A saved state of any machine line") |
 | `swap` | `Swap::new(&plan, token)` (`Usage` for a mailbox that is not `MailboxBus::Usb`), `Swap::restored(&plan)` (the idle mailbox of a warm restore: an empty token), `current()`, `token()`, `poll()` (the settled outcome of the current command; `None` with no command), `next(&mut monitor, &s, agent, &request)` (a new mailbox with the next volume id in the other file, then QMP `blockdev-change-medium` with `force`; `Usage` before a settled result or, after a restore, with no idle agent; `Protocol` for a refusal, and the medium stays); `settled(&fat16, token)` (the code of the token and no `WQGO.TXT`), `change_request(file)` (the device by `id`, not by the deprecated `device`; with `force`: the guest locks its medium), `mailbox_locked(query_block)` (the lock in the entry whose `qdev` is `wqmbox`), `mailbox_file(query_block)` (the file of its medium), `other_file(&plan)` (`MAILBOX.swap`) ("The next command") |
-| `modloop` | `modules(reader, kernel_release, names) -> ModuleSet` (`release`, `modules`: each `Module { path, name, bytes }` in load order, `builtin`, `dep`, `size()`), `Fault`, `fault(&failure)`, `MAX_SET`, `RELEASE_DIRS`; the module tree: `closure(dep, builtin, config, &wants) -> Closure` (`load`: each `Load { name, path }` in load order, `builtin`, `missing`: each `Missing { name, by, symbol, config }`), `Tree::parse(dep, builtin, config)` with `closure`, `have(name) -> Have`, `config(symbol)`, `Want::need(name, by)`, `Want::optional(name, by)`, `Want::with_symbol`, `symbol(name)`, `read_module(path)`, `read_module_within(path, max)`, `decompress(name, raw, max)`, `MAX_MODULE`, `name_of(path)`, `SUFFIXES` ("The module tree") |
+| `modloop` | `modules(reader, kernel_release, names) -> ModuleSet` (`release`, `modules`: each `Module { path, name, bytes }` in load order, `builtin`, `dep`, `size()`), `Fault`, `fault(&failure)`, `MAX_SET`, `RELEASE_DIRS`; the module tree: `closure(dep, builtin, config, &wants) -> Closure` (`load`: each `Load { name, path }` in load order, `builtin`, `missing`: each `Missing { name, by, symbol, config }`), `Tree::parse(dep, builtin, config)` with `closure`, `have(name) -> Have`, `config(symbol)`, `Want::need(name, by)`, `Want::optional(name, by)`, `Want::with_symbol`, `symbol(name)`, `read_module(path)`, `read_module_within(path, max)`, `decompress(name, raw, max)`, `MAX_MODULE`, `name_of(path)`, `SUFFIXES` ("The module tree"); the config of a kernel file: `kernel_config(bytes)`, `kernel_config_file(path)`, `Tree::from_config(text)`, `Tree::guest_drivers()`, `GUEST_DRIVERS`, `MAX_KERNEL`, `MAX_CONFIG` ("The config of a kernel file") |
 | `ext4` | `write_empty(&file, bytes, &names)` (an empty file gets the length `bytes` and the metadata of an empty ext4 file system; the rest stays holes), `Names { uuid, hash_seed, label }` (`Names::random(label)`, `Names::from_entropy(&mut entropy, label)`: a version 4 UUID and a hash seed), `Layout::of(bytes)` (`blocks`, `groups`, `inodes_per_group`, `gdt_blocks`, `itable_blocks`, `free_blocks()`, `inodes()`, `group_start(g)`, `group_blocks(g)`, `overhead(g)`, `block_bitmap(g)`, `inode_table(g)`), `Layout::fit(data, inodes)`, `write_heads(&file, &layout, &names, &counts, now)` with `Counts { free_blocks, free_inodes, dirs }`, `bitmap(used, valid)`, `has_super(group)`, `BLOCK`, `BLOCKS_PER_GROUP`, `INODE_SIZE`, `FIRST_INO`, `ROOT_INO`, `MIN_BYTES`, `MAX_BYTES`, `LABEL_LEN` ("The ext4 disk") |
 | `qcow2` | `write(&raw, &out) -> u64` (the bytes of the qcow2 file), `Disk::new(size, parts)` of `Part::Bytes(at, bytes)` and `Part::File(at, &file, len)`, `write_disk(&disk, &out) -> u64`, `Layout::of(size, data)` (`header()`, `tables()`, `data_offset(n)`, `total()`), `used_clusters(&raw, size)`, `CLUSTER`, `CLUSTER_BITS`, `L2_ENTRIES`, `REFS_PER_BLOCK`, `COPIED` ("The qcow2 file") |
 | `ext4::tree`, `ext4::image` | `Tree::walk(rootfs, &meant)` with `Meant { owners, unset }` (`Meant::from_sidecar(text)`: from the sidecar of `pod-extract`), `Tree::put(path, kind, perm)`, `Tree { nodes }`, `Node { kind, perm, uid, gid, mtime, xattrs, links }`, `Kind::{Dir, Reg { src, size }, Link, Fifo, Chr, Blk}`, `Attr`, `of_image(name)`; `image::plan(&tree)`, `image::plan_with(&tree, spare_blocks, spare_inodes) -> Plan` (`layout`), `image::write(&plan, &tree, &file, &names)` ("The disk of a tree") |
@@ -399,6 +399,34 @@ A guest that boots the kernel of an image takes its modules from the
   class `Policy`; bytes that do not decompress are `Fault::Module`, class
   `Protocol`. `decompress(name, raw, max)` takes bytes that the caller
   read from an archive.
+
+## The config of a kernel file
+
+A kernel with `CONFIG_IKCONFIG=y` keeps its config in its file, as a gzip
+blob between the marks `IKCFG_ST` and `IKCFG_ED`. The host reads the file as
+data and never runs it.
+
+* `modloop::kernel_config(bytes)` gives the config text, or `None` when the
+  kernel has no blob. `kernel_config_file(path)` reads the file first
+  (at most `MAX_KERNEL`, 256 MiB).
+* A bzImage holds its payload at the offset of its setup header (boot
+  protocol 2.08 or newer); the payload is gzip, xz or zstd and is decoded
+  first. An arm64 Image holds the blob in clear text; a gzip, xz or zstd
+  kernel file is decoded; an ELF kernel is searched as it is. The decoded
+  kernel is at most `MAX_KERNEL` and the config at most `MAX_CONFIG` (16
+  MiB): more is `Fault::KernelTooLarge`, class `Policy`.
+* A blob cut short, a blob that is not gzip, a payload that does not
+  decode, an old bzImage, and a payload of lzma, lz4, bzip2 or lzo are
+  `Fault::Kernel`, class `Protocol`.
+* `Tree::from_config(text)` is the tree of a config alone: a symbol set to
+  `y` is `Have::Builtin`; a symbol set to `m` needs the module tree, so it
+  is `Have::Missing` and `config(symbol)` gives `m`. `guest_drivers()` gives
+  `Have` for each of `GUEST_DRIVERS` (`9p`, `9pnet_virtio`, `virtiofs`,
+  `overlay`, `fuse`, `ext4`, `erofs`, `virtio_blk`, `virtio_net`,
+  `virtio_console`, `vsock`).
+* The native kernels of podos publish their config as a file with the role
+  `kconfig`; read it first, and read the `IKCONFIG` of the kernel file when
+  no such file exists.
 
 ## The ext4 disk
 

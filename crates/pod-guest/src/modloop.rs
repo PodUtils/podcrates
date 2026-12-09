@@ -15,9 +15,12 @@
 
 mod closure;
 mod file;
+mod ikconfig;
 mod table;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_ikconfig;
 #[cfg(test)]
 mod tests_tree;
 
@@ -27,8 +30,9 @@ use pod_core::{Class, Failure, Stage};
 
 use crate::Result;
 use crate::squashfs::{self, Image, Kind};
-pub use closure::{Closure, Have, Load, Missing, Tree, Want, closure, symbol};
+pub use closure::{Closure, GUEST_DRIVERS, Have, Load, Missing, Tree, Want, closure, symbol};
 pub use file::{MAX_MODULE, decompress, read_module, read_module_within};
+pub use ikconfig::{MAX_CONFIG, MAX_KERNEL, kernel_config, kernel_config_file};
 use table::is_part;
 pub use table::{SUFFIXES, name_of};
 
@@ -97,6 +101,10 @@ pub enum Fault {
     Module { path: String, why: String },
     /// A module file, or its bytes decompressed, over the ceiling.
     ModuleTooLarge { path: String, limit: u64 },
+    /// A kernel file whose payload or `IKCONFIG` blob cannot be read.
+    Kernel { why: String },
+    /// A kernel file, its payload decoded, or its config over the ceiling.
+    KernelTooLarge { limit: u64 },
 }
 
 impl std::fmt::Display for Fault {
@@ -113,6 +121,8 @@ impl std::fmt::Display for Fault {
             Fault::ModuleTooLarge { path, limit } => {
                 write!(f, "{path}: more than the {limit}-byte ceiling of a module")
             }
+            Fault::Kernel { why } => write!(f, "the kernel file: {why}"),
+            Fault::KernelTooLarge { limit } => write!(f, "the kernel file: more than the {limit}-byte ceiling"),
         }
     }
 }
@@ -128,10 +138,13 @@ impl Fault {
         let class = match &self {
             Fault::Release(r) if !is_part(r) => Class::Usage,
             Fault::Release(_) | Fault::Unknown(_) => Class::NotFound,
-            Fault::TooLarge { .. } | Fault::ModuleTooLarge { .. } => Class::Policy,
-            Fault::Dep { .. } | Fault::NotText(_) | Fault::Path(_) | Fault::Loop(_) | Fault::Module { .. } => {
-                Class::Protocol
-            }
+            Fault::TooLarge { .. } | Fault::ModuleTooLarge { .. } | Fault::KernelTooLarge { .. } => Class::Policy,
+            Fault::Dep { .. }
+            | Fault::NotText(_)
+            | Fault::Path(_)
+            | Fault::Loop(_)
+            | Fault::Module { .. }
+            | Fault::Kernel { .. } => Class::Protocol,
         };
         Failure::caused(Stage::Host, class, format!("modules: {self}"), self)
     }

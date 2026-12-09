@@ -1,0 +1,9 @@
+# The reader of the IKCONFIG blob takes the first IKCFG_ST that it finds,
+# not the one that the gzip magic follows: text with the mark in the kernel
+# before the real blob hides the config, so the test of the extra mark must
+# fail.
+ENTRY=T-3004
+GROUP=guest
+EXPECT='test modloop::tests_ikconfig::a_mark_in_other_data_does_not_hide_the_blob \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- modloop::tests_ikconfig::a_mark_in_other_data_does_not_hide_the_blob'
+LIMIT=1800

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-guest/src/modloop/ikconfig.rs b/crates/pod-guest/src/modloop/ikconfig.rs
+index f4bfad544..60aeded62 100644
+--- a/crates/pod-guest/src/modloop/ikconfig.rs
++++ b/crates/pod-guest/src/modloop/ikconfig.rs
+@@ -136,7 +136,7 @@ fn find_config(image: &[u8]) -> std::result::Result<Option<String>, Fault> {
+     }
+     // The text of the mark can appear in other data: the blob is the one
+     // that starts with the gzip magic.
+-    let Some(&start) = starts.iter().find(|&&s| image[s..].starts_with(&[0x1f, 0x8b])) else {
++    let Some(&start) = starts.first() else {
+         return Err(bad("the data after IKCFG_ST is not gzip"));
+     };
+     let Some(len) = find(&image[start..], END) else {
