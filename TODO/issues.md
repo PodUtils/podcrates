@@ -323,7 +323,7 @@ podcrates does not read the row.
 | Issue | Ask | State | Entries |
 | --- | --- | --- | --- |
 | PodUtils/podnet#907 | COORD-178: the take of `v0.89.0`; `Settings::session_budget_from` with units and an error | open | T-3050 |
-| PodUtils/podnet#908 | COORD-179: a screen of `pod-proxy` for one dial | open | T-3051 |
+| PodUtils/podnet#908 | COORD-179: a screen of `pod-proxy` for one dial | done | T-3051 |
 | PodUtils/podnet#909 | COORD-180: asks 1 and 2: a quic `KeyRefused` with no Debug text; no "(os error N)" in a `CarrierError` | open | T-3052 |
 | PodUtils/podnet#950 | COORD-181: ask 1, the bytes of a bad preface; ask 2, the DNS server in the target; ask 3, a kind for EACCES; ask 4, `available_with_probe` | open | T-3053, T-3054, T-3055, T-3056 |
 | PodUtils/podnet#951 | COORD-182: ask 1, a pair file that does not parse; ask 2, `minted_at` to `minted_by` | open | T-3057, T-3058 |
