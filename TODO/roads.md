@@ -7925,7 +7925,7 @@ and the lab's run of the DERP road with Go's client.
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7957,3 +7957,17 @@ replace its client with `pod-relay`'s.
 ```sh
 cargo test -p pod-relay-serve --all-features --test ssh_cover_credential
 ```
+
+## Done
+
+2026-12-09, commit: see `git log --grep T-3674`. `pod_relay::cover::connect`
+gets the credential of the caller's subject key on the TLS connection of
+`WsClientConfig`, refuses a credential of another key
+(`pod_cover::delegate::for_subject`), and sends the upgrade with
+`X-Cover-Credential` on the same connection; `config.timeout` bounds the
+credential and the upgrade each; `CoverError` keeps the connection and
+the credential apart (call C2190). Proof:
+`crates/pod-relay-serve/tests/ssh_cover_credential.rs::connect_opens_a_session_with_the_credential_of_its_own_key`
+(the SSH banner of the target through the session; a wrong token is
+`CoverError::Credential(Refused { status: 404 })`) and
+`crates/pod-cover/src/delegate_tests.rs::a_credential_of_another_subject_key_is_refused`.

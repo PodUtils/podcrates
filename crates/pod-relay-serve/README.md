@@ -140,15 +140,16 @@ no date, cover version or split policy stops the start (78). `--cover` goes
 with the ssh road alone: DERP and iroh
 clients carry no credential, and `--sshd` would name the relay (64). A
 leaf of `--cert` or of ACME that names a wildcard, or no DNS name, stops
-the start (78), with or without a cover; under a cover, so do a leaf that
-does not hold each `--name` and an ACME certificate that is not held at the start.
+the start (78), with or without a cover; under `--cover DIR`, so do a leaf
+that does not hold each `--name` and an ACME certificate that is not held
+at the start. The cover by default does not apply these two rules.
 
 The client's side of the credential is `pod_relay::cover` (feature
 `cover`): `request_and_verify` asks `POST /v1/delegate` on an
 authenticated connection, and checks the credential of the answer against
 the issuer key that it carries, the name, the time and the exporter of the
-connection (`pod_cover::delegate`). The upgrade that carries it follows on
-the same connection.
+connection (`pod_cover::delegate`). `connect` gets the credential of the
+caller's key and sends the upgrade that carries it on the same connection.
 
 ## The mint for keys
 
@@ -395,7 +396,9 @@ cli -- --ignored write_the_generated_files`).
   credential, and the site's 404 for another key, another name, a lapsed
   window, none, a replay and a credential already spent; the client's
   `pod_relay::cover::request_and_verify` gets a credential that opens the
-  upgrade on its own connection, and a wrong token gets the site's 404.
+  upgrade on its own connection, and a wrong token gets the site's 404;
+  `pod_relay::cover::connect` opens a session with the credential of its
+  own key.
 * `tests/ssh_h2.rs` (podssh's `relay_serve_h2.rs`, with `tests/ssh_h2/`):
   eight sessions of `pod_ws::h2_road` share one TLS connection, 4 MiB each
   way; each refusal is a line with its client; OpenSSH's sshd says its

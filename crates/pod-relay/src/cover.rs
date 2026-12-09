@@ -22,7 +22,9 @@ use tokio_rustls::rustls::ClientConnection;
 /// ([`ConnectError`]), or the credential that the server issued.
 #[derive(Debug)]
 pub enum CoverError {
+    /// The TCP, the TLS, the upgrade or a bound of time failed.
     Connect(ConnectError),
+    /// The server gave no credential, or one that did not verify.
     Credential(DelegatedError),
 }
 
@@ -54,7 +56,8 @@ impl From<DelegatedError> for CoverError {
 /// name that key, and then the upgrade on the same connection with the
 /// credential in its own header after the caller's. A server that refuses
 /// the credential, or whose credential names another issuer, window,
-/// exporter or key, opens no session. The token goes in `X-Relay-Token`
+/// exporter or key, opens no session. `config.timeout` bounds the
+/// credential and the upgrade each. The token goes in `X-Relay-Token`
 /// alone, as in `pod_ws::connect`.
 pub async fn connect(config: &WsClientConfig, token: &str, subject: [u8; 32]) -> Result<RelaySession, CoverError> {
     config.validate().map_err(ConnectError::Config)?;
@@ -67,7 +70,10 @@ pub async fn connect(config: &WsClientConfig, token: &str, subject: [u8; 32]) ->
     let extra = way.extra(&at.host)?;
     let (mut tls, peer) =
         way.open_tls(&at.host, at.port, &config.server_name, &config.trust, config.timeout, &[]).await?;
-    let (credential, _) = request_and_verify(&mut tls, token, subject, &config.server_name, unix_now()).await?;
+    let asked = request_and_verify(&mut tls, token, subject, &config.server_name, crate::pool::now_ms() / 1000);
+    let (credential, _) = tokio::time::timeout(config.timeout, asked)
+        .await
+        .map_err(|_| ConnectError::Timeout { step: "the cover credential", after: config.timeout })??;
     delegate::for_subject(&credential, subject)?;
     let mut carried: Vec<Header> =
         extra.iter().map(|(name, value)| (name, Zeroizing::new(value.to_string()))).collect();
@@ -79,14 +85,6 @@ pub async fn connect(config: &WsClientConfig, token: &str, subject: [u8; 32]) ->
         .await
         .map_err(|_| ConnectError::Timeout { step: "the WebSocket upgrade", after: config.timeout })??;
     Ok(RelaySession::over_tls(tls, peer, pending, config.idle_timeout, WRITE_TIMEOUT).with_limits(config.limits))
-}
-
-/// The seconds of the Unix epoch now, which a credential's window reads.
-fn unix_now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
 }
 
 /// The exporter of a client's TLS connection that a credential binds: the

@@ -136,6 +136,15 @@ async fn launch(tag: &str, site: Site, server: Option<&str>, tree: Option<Tree>)
 impl Rig {
     /// A TLS connection to the daemon for the name `ROLE`.
     pub async fn visit(&self) -> TlsStream<TcpStream> {
+        let tcp = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
+        let connector = tokio_rustls::TlsConnector::from(self.client_config());
+        let name = ServerName::try_from(ROLE.to_string()).unwrap();
+        tokio::time::timeout(LIMIT, connector.connect(name, tcp)).await.unwrap().expect("the cover's TLS")
+    }
+
+    /// A client's TLS configuration that trusts the daemon's leaf alone,
+    /// with no ALPN.
+    pub fn client_config(&self) -> Arc<rustls::ClientConfig> {
         let mut roots = rustls::RootCertStore::empty();
         roots.add(self.root.clone()).unwrap();
         let provider = Arc::new(pod_tls::crypto::ring_classical());
@@ -144,10 +153,7 @@ impl Rig {
             .unwrap()
             .with_root_certificates(roots)
             .with_no_client_auth();
-        let tcp = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
-        let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
-        let name = ServerName::try_from(ROLE.to_string()).unwrap();
-        tokio::time::timeout(LIMIT, connector.connect(name, tcp)).await.unwrap().expect("the cover's TLS")
+        Arc::new(config)
     }
 
     /// `METHOD path` with the `Host` `host` and the lines of `extra` (which

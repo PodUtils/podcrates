@@ -148,3 +148,50 @@ async fn the_client_s_credential_opens_the_upgrade_on_its_own_connection() {
         other => panic!("{other:?}"),
     }
 }
+
+/// `pod_relay::cover::connect` (podssh-ws `connect_with_cover`): the
+/// credential of the caller's key and the upgrade on one connection open a
+/// session to the target. A wrong token gets the site's 404 as a refusal of
+/// the credential, and no session.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn connect_opens_a_session_with_the_credential_of_its_own_key() {
+    let rig = start("connect", Tree::new("connect")).await;
+    let config = pod_ws::WsClientConfig {
+        endpoint: pod_ws::Endpoint {
+            host: "127.0.0.1".into(),
+            port: rig.port,
+            path: format!("/connect/127.0.0.1/{}", target().await),
+        },
+        trust: pod_tls::Trust::caller(rig.client_config()).expect("no ALPN"),
+        server_name: ROLE.into(),
+        timeout: cover_rig::LIMIT,
+        idle_timeout: Some(cover_rig::LIMIT),
+        way: way(),
+        limits: pod_ws::Limits::RELAY,
+    };
+    let session = pod_relay::cover::connect(&config, &token(), [9; 32]).await.expect("a covered session");
+    let mut said = Vec::new();
+    while !said.starts_with(b"SSH-2.0-") {
+        let frame =
+            tokio::time::timeout(cover_rig::LIMIT, session.read_frame()).await.expect("in time").expect("a frame");
+        said.extend_from_slice(&frame.payload);
+    }
+    match pod_relay::cover::connect(&config, "wrong-token-of-the-test", [9; 32]).await {
+        Err(pod_relay::cover::CoverError::Credential(pod_cover::delegate::DelegatedError::Refused {
+            status: 404,
+            body,
+        })) => assert!(!body.contains("wrong-token"), "{body}"),
+        Err(other) => panic!("{other}"),
+        Ok(_) => panic!("a session with a wrong token"),
+    }
+}
+
+/// A direct way out with the TLS context of a test.
+fn way() -> pod_ws::Way {
+    let settings = pod_proxy::Settings::new("pod-relay-serve", pod_proxy::ProxyChoice::Direct);
+    let dialer =
+        std::sync::Arc::new(pod_proxy::Dialer::new(settings, std::sync::Arc::new(pod_proxy::resolve::System::new())));
+    let provider = std::sync::Arc::new(pod_tls::crypto::ring_classical());
+    let words = pod_tls::Settings::new(pod_tls::Words::new("pod-relay"));
+    pod_ws::Way::new(std::sync::Arc::new(pod_tls::Context::new(provider, words)), dialer, "pod-relay-serve/test")
+}
