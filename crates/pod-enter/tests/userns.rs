@@ -17,12 +17,9 @@
 //! and the namespace rung registers the qemu of its plan (PodUtils/podvm#719, `userns/binfmt.rs`);
 //! for a host root its user namespace is the identity of each id (T-1925). The entry makes no file
 //! in a `/dev` that a caller in a user namespace bound on the tree (PodUtils/podvm#737,
-//! `userns/dev_caller.rs`). The payload holds the capability sets of its plan (PodUtils/podvm#751,
-//! `userns/caps.rs`), and the ids of the plan with no nested namespace where the namespace of the
+//! `userns/dev_caller.rs`). The payload holds the capability sets of its plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the plan with no nested namespace where the namespace of the
 //! caller maps them (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps the
-//! subordinate range of the caller (`userns/subid.rs`, and `Plan::userns_range` for uid 0: `userns/root_range.rs`).
-//! The plan option `proc` trades the PID namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`), and the
-//! end of the run kills each process of such a payload (T-3455, `userns/reap.rs`).
+//! subordinate range of the caller (`userns/subid.rs`; uid 0: `Plan::userns_range`, `userns/root_range.rs`). The option `proc` trades the PID namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`); the end of the run kills its payload (T-3455, `userns/reap.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of the
