@@ -1202,3 +1202,39 @@ cargo run -q -p pod-services-watch -- --service podos-kernels
 ## Done
 
 2026-12-08, the commit of this entry. `podos-kernels` is at `podos-20261208-766fa28` (commit `766fa28e6d79`; the digests of the release API agree with `SHA256SUMS`). The pins of the TCG, PVM, UML and native kernels, their configs and manifests, the `TARGET-artifact.json` of each kernel and the amd64 and arm64 agent-box images change; `unkernel.wasm`, `distros.json`, `alpine.erofs` and `debian.erofs` stay. The release adds the profile dev of agent-box (PodUtils/podos#21): the service adds 11 endpoints `agent-box-dev-*` (the OCI, EROFS and ext4.zst images and the rung results of amd64 and arm64) with their pins and watches, and the fact `agent-box-dev-profile`. The service holds the 12 head sums of the images again, each from a range read of 65536 bytes. No asset left the pins. The QEMU services and `podos-emulators` stay at `podos-20261204-30d303b` (their archives did not change). The test `crates/pod-services/tests/podos.rs` has `KERNELS` at the new tag, and `native_kernels_and_agent_box_are_pinned` checks the dev profile. A local `pod-services-watch --service podos-kernels` gave 52 `holds`; the watch `github-release` failed with HTTP 403 of `api.github.com` through the proxy of the host. The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261208-766fa28` (commit `766fa28e6d79ab17a659a7dd2c5c17f4d9a80471`): each TCG, PVM, UML and native kernel, config, manifest and agent-box image of amd64 and arm64 has a new SHA-256 and length; `unkernel.wasm`, `distros.json`, `alpine.erofs` and `debian.erofs` stay. The abi (5), `distros-base`, `tcg-linux` (7.3.7), `pvm-guest-linux` (7.3.6), `uml-linux-release` and `native-linux-release` (7.3.7-podos) stay. New: the images `agent-box-dev-ARCH.*` of the profile dev (`agent-box-dev-profile`) with the endpoints `agent-box-dev-*`." The test: `crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.
+
+# T-3596: `pod-services-watch`: the form `key` of `http-json` must name each item of a set that is gone in one run
+
+**Source:** a finding of the lead: a watch of `syncthing-relay` (56 relay ids) is said to stop at the first item that is gone and to give one `MOVED` line, so that a maintainer fixes one item and runs again to find the next (run 48222721244).
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A maintainer needs each gone item in one run. When the watch gave one line for a set with many gone items, each run would show one fix.
+
+## Premise
+
+- Read: `items` in `crates/pod-services-watch/src/http.rs`: for an item that the list does not hold, it adds a `Finding::Moved` and goes on (`continue`) with the next endpoint, and an item that is present keeps its checks of host, port and flags. `Report::lines` in `crates/pod-services-watch/src/report.rs` gives one `MOVED` line for each finding; `main.rs` prints each line. The log of run 48222721244 has one `MOVED syncthing-relay http-json` line (`device-id-relay-wpwnwtu`), so that run found one gone item.
+- The code did not stop at the first item. No test held the case of more than one gone item, so a change that stops at the first item passed each test.
+- Not read: a run with eleven gone items (the log of run 48222721244 has one).
+
+## Approach
+
+1. Keep the loop: one `MOVED` line for each gone item, each with its `source`.
+2. Add the test `http_json_items_name_each_item_that_is_gone`: three items are gone, one present item has another port; the report names the three and the port.
+3. Add the plant `services-items-stop-at-first-gone`, which returns at the first gone item.
+
+## Prove
+
+```sh
+cargo test -p pod-services-watch --all-features --test watches -- http::http_json_items_name_each_item_that_is_gone
+sh scripts/plant-each.sh --apply services-items-stop-at-first-gone
+```
+
+## Done
+
+2026-12-09, the commit of this entry. The watch gave one line for each gone item already; the entry adds the missing proof. The test `crates/pod-services-watch/tests/watches/http.rs::http_json_items_name_each_item_that_is_gone` has a fake answer in which three items are gone and one present item has another port: the report has four `MOVED` lines. The plant `services-items-stop-at-first-gone` (`return Ok(())` in place of `continue`) fails that test.

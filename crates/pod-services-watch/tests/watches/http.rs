@@ -109,6 +109,31 @@ fn relay(name: &str, host: &str, id: &str) -> String {
 }
 
 #[tokio::test]
+async fn http_json_items_name_each_item_that_is_gone() {
+    pod_testkit::need_loopback!();
+    let stand = https(answer);
+    // R7, R8 and R9 are not in the pool; R2 is, with another port.
+    let gone = relay("a", "192.0.2.1", "R1")
+        + &relay("b", "192.0.2.2", "R2")
+        + &relay("g", "192.0.2.7", "R7")
+        + &relay("h", "192.0.2.8", "R8")
+        + &relay("i", "192.0.2.9", "R9")
+        + &relays_watch(stand.port());
+    let report = one(&file("u3", &gone)).await;
+    assert_eq!(
+        report.outcome.findings,
+        vec![
+            Finding::moved("endpoint b", "port 443", "port 22067"),
+            Finding::moved("\"id-g\"", "R7", "no item with the id R7 at /relays"),
+            Finding::moved("\"id-h\"", "R8", "no item with the id R8 at /relays"),
+            Finding::moved("\"id-i\"", "R9", "no item with the id R9 at /relays"),
+        ]
+    );
+    let all = text(&report);
+    assert_eq!(all.matches("MOVED u3 http-json").count(), 4, "{all}");
+}
+
+#[tokio::test]
 async fn http_json_items_read_the_host_the_port_and_the_query_of_a_url() {
     pod_testkit::need_loopback!();
     let stand = https(answer);
