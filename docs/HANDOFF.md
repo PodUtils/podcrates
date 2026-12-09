@@ -123,6 +123,8 @@ one line here, by consumer.
 - podssh, the operator (T-3366, call C1837): a probe of DERP and of iroh (`/derp/probe`, `/derp/latency-check`, `/generate_204`, `/ping`) and port 80's `/generate_204` keep their connection (HTTP/1.1, no body, no `close`; 30 s idle), as derper's do. `/generate_204` answers the challenge of iroh (`X-Iroh-Challenge`) too.
 - podvm (PodUtils/podvm#794 ask 1, T-3394, T-3581, T-3582; call C1870): a caller that is uid 0 of a user namespace that maps the ids of the plan takes a nested lock namespace on the namespace rung (the identity of its maps without the id 0), so a setuid-root file of the image gives no `euid=0`. The chroot rung keeps the change in the namespace of the caller. A refused map stops the payload with its step. The range rung with a subordinate range takes the lock for a payload of another uid. No action: `nobody::range()` of the tests fits a host that maps 0 to 65535.
 - Each consumer of `pod-services-watch` (T-3596; no action): a watch of an `http-json` set names each item that is gone in one run; the API stays.
+- podssh, each consumer of `pod-tls` (T-3862, PodUtils/podssh#413): `pod_tls::server::generate_key()` makes a P-256 key as PKCS #8 DER (zeroized on drop). Use it, or `rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)`, for a test leaf of `pod_tls::server`: rcgen's `KeyPair::generate()` makes P-384. The refusal of another curve ends with `make a key with pod_tls::server::generate_key()`. `pod-tls` needs `zeroize` in each build; `pod_acme::key::Key::generate` calls the helper.
+
 
 ## Answers to post at the next tag
 
