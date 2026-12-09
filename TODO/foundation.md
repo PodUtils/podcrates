@@ -2592,7 +2592,7 @@ cargo test -p pod-core --all-features --test files
 
 # T-936: `pod-testkit`: `refused()` gives a timeout on macOS, not a refusal
 
-**Source:** nightly run 44275593101, `refused::tests::a_refused_address_stays_refused_while_its_guard_lives` on both macOS jobs (`crates/pod-testkit/src/refused.rs:80`: `TimedOut`, not `ConnectionRefused`).
+**Source:** nightly run 44275593101, `refused::tests::a_refused_address_stays_refused_while_its_guard_lives` on both macOS jobs (`crates/pod-testkit/src/refused.rs:115`: `TimedOut`, not `ConnectionRefused`).
 **Category:** defect
 **Milestone:** M0
 **Priority:** P1

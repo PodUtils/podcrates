@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1593 entries: 219 open, 48 partial, 11 blocked, 1315 done.**
+**1593 entries: 218 open, 48 partial, 11 blocked, 1316 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 19 | 0 | 343 | 373 |
 | P2 | 103 | 16 | 7 | 705 | 831 |
-| P3 | 105 | 13 | 4 | 264 | 386 |
-| **All** | 219 | 48 | 11 | 1315 | 1593 |
+| P3 | 104 | 13 | 4 | 265 | 386 |
+| **All** | 218 | 48 | 11 | 1316 | 1593 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1404,7 +1404,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2988](services.md) | P2 | S | M5 | defect | done | `services.yml`: the free limits of `hostc` moved to other values (`limits.ts` doubled them, the byte limit is null) |
 | [T-2989](relay.md) | P1 | S | M2 | defect | done | `pod-link`: on macOS each udp and quic dial with no way out ends at its time limit, since it sends with an address on a connected socket (EISCONN) |
 | [T-2990](relay.md) | P1 | S | M2 | defect | done | `pod-hold`: under an i686 build, `spawn::start` of an x86_64 program gives a program that dies with SIGSEGV (nightly cross i686) |
-| [T-2991](relay.md) | P3 | S | M2 | defect | open | `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree |
+| [T-2991](relay.md) | P3 | S | M2 | defect | done | `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree |
 | [T-2992](roads.md) | P1 | S | M4 | defect | done | `pod_relay_core::token`: verify allows 5 minutes of clock skew, and `token::plain` gives the API of the operator's Worker (GitHub #312) |
 | [T-2996](upkeep.md) | P1 | S | M5 | defect | done | `pod-oci` `tests/manifest.rs` does not compile on macOS and Windows (nightly) |
 | [T-2997](podvm.md) | P1 | M | M6 | defect | done | In an unprivileged Incus container, three tests of `pod-confine` and `pod-enter` fail as root in a user namespace of a range |
