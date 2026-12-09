@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1585 entries: 225 open, 48 partial, 10 blocked, 1302 done.**
+**1585 entries: 224 open, 48 partial, 10 blocked, 1303 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 341 | 372 |
 | P2 | 103 | 16 | 7 | 701 | 827 |
-| P3 | 110 | 13 | 3 | 257 | 383 |
-| **All** | 225 | 48 | 10 | 1302 | 1585 |
+| P3 | 109 | 13 | 3 | 258 | 383 |
+| **All** | 224 | 48 | 10 | 1303 | 1585 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1609,7 +1609,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4075](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them |
 | [T-4120](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `rank::order` is not transitive: a chain of ties puts a fast host behind a slow one (PodUtils/podssh#419, ask 1) |
 | [T-4140](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a host that a won race cut is not recorded as failed, so the next session does not try it last (PodUtils/podssh#419, ask 2) |
-| [T-4145](upkeep.md) | P3 | S | M5 | defect | open | A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace |
+| [T-4145](upkeep.md) | P3 | S | M5 | defect | done | A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace |
 | [T-4150](roads.md) | P2 | M | M4 | feature | done | `pod-derp`: `Dialer::link` takes one bound for the whole attempt across its servers (PodUtils/podssh#420, ask 1) |
 | [T-4151](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: an `Event` for each server that an attempt of `Dialer::link` missed, with its reason (PodUtils/podssh#420, ask 2) |
 | [T-4152](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: a `NOT_HERE` from the ticket's own server ends the attempt of `Dialer::link` at once (PodUtils/podssh#420, ask 3) |

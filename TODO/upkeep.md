@@ -10920,7 +10920,7 @@ A sample log with two `skipping, ` lines run through the counting lines prints `
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10943,6 +10943,11 @@ cargo test -p pod-enter --all-features --test userns the_namespace_rung_register
 ```
 
 Two runs in a row pass in an Incus container as root, and `ls /proc/sys/fs/binfmt_misc` shows no `pod-enter-qemu-*` after them.
+
+## Done
+
+2026-12-09, call C2375. `ns_user::rung_maps` takes the flag of a caller in a user namespace that is not the initial one: such a root gets the map of its effective ids to the ids of the plan (it cannot map each id), and `spawn_own` makes the user namespace of the rung for each plan with a qemu, not only for a caller in the initial one. The registration goes to an instance of `binfmt_misc` that ends with the run. The skip of the root leg in `userns/binfmt.rs` (`rung`) is gone. New test `the_rung_leaves_the_binfmt_entry_of_a_caller_in_a_user_namespace`: an entry of the same name in the instance of the caller stays, and the run passes. Proof on `eph-12090950-c58e` (Incus container): `--test userns` twice as root, 44 passed each time, and no `pod-enter-*` entry after each run; `cargo test -p pod-enter --lib` 397 passed; clippy of pod-enter clean.
+
 
 # T-4160: The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS
 

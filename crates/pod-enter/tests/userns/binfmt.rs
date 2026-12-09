@@ -76,7 +76,7 @@ const RUNG: &str = "POD_ENTER_USERNS_BINFMT_RUNG";
 /// flags `POF` the kernel gives busybox `/x/echo` as its first argument,
 /// and busybox runs its applet `echo`. With no registration the exec of
 /// `/x/echo` fails with `ENOEXEC`. As root, the test runs as the host root
-/// (the rung makes a user namespace for the registration), then again as
+/// (the rung makes a user namespace for the registration, also for a root in a user namespace that is not the initial one), then again as
 /// uid 65534; as another user, as this user. The host's instance gets no
 /// registration.
 pub fn rung(test: &str) {
@@ -89,13 +89,7 @@ pub fn rung(test: &str) {
         Err(why) => return skip_line(&format!("no static busybox: {why}")),
     };
     let root = foreign_image(&bb, "binfmt-rung");
-    if nobody::is_root() && !pod_testkit::host::initial_userns() {
-        // The rung makes no user namespace for such a root, so the entry stays in the instance of
-        // the namespace of the caller and a later run finds it.
-        skip_line("this root is in a user namespace that is not the initial one: its leg is not seen here");
-    } else {
-        through_the_rung(&root);
-    }
+    through_the_rung(&root);
     if nobody::is_root() {
         let args = [test, "--exact", "--nocapture", "--test-threads=1"];
         let code = nobody::again(&args, &[(RUNG, root.to_str().unwrap())]);
@@ -108,6 +102,48 @@ pub fn rung(test: &str) {
     let _ = fs::remove_dir_all(&root);
     let name = format!("{}-qemu-{}", Names::DEFAULT.product, foreign().qemu);
     assert!(!Path::new(BINFMT_DIR).join(&name).exists(), "the registration {name} is in the host's instance");
+}
+
+/// Removes an entry of the caller's instance when it drops.
+struct Remove(PathBuf);
+
+impl Drop for Remove {
+    fn drop(&mut self) {
+        let _ = fs::write(&self.0, "-1");
+    }
+}
+
+/// A root in a user namespace that is not the initial one has an instance
+/// of `binfmt_misc` of its own. The rung gives the registration of its plan
+/// a user namespace of its own, so an entry of that instance with the same
+/// name stays as it is, and the run neither fails nor leaves an entry.
+pub fn rung_keeps_the_entry_of_the_caller() {
+    if std::env::var_os(RUNG).is_some() || !nobody::is_root() || pod_testkit::host::initial_userns() {
+        return println!("not seen here: the instance of the caller is for a root in a user namespace");
+    }
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let bb = match busybox() {
+        Ok(bb) => bb,
+        Err(why) => return skip_line(&format!("no static busybox: {why}")),
+    };
+    let root = foreign_image(&bb, "binfmt-keep");
+    let prefix = format!("{}-qemu-", Names::DEFAULT.product);
+    // The interpreter of the entry is another file than the one of the run.
+    let name = match pod_enter::binfmt::register::register(foreign(), &bb, &prefix, true) {
+        Err(e) if e.starts_with("mount -t binfmt_misc") => return skip_line(&e),
+        r => r.expect("the entry of the caller"),
+    };
+    let entry = Path::new(BINFMT_DIR).join(&name);
+    let _remove = Remove(entry.clone());
+    let dir = RootDir::open(root.to_str().unwrap()).unwrap();
+    let mut p = plan("out=$(/x/echo hello) || exit 3; test \"$out\" = '/x/echo hello' || exit 4", None);
+    p.qemu = Some(pod_enter::Qemu { arch: *foreign(), interpreter: root.join("bin/busybox") });
+    let mut err = Vec::new();
+    let code = run_namespace(&dir, &p, &mut err);
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!(code.ok(), Some(0), "the run with an entry of the caller: {}", String::from_utf8_lossy(&err));
+    let text = fs::read_to_string(&entry).expect("the entry of the caller stays");
+    assert!(text.contains(&format!("interpreter {}", bb.display())), "{text}");
 }
 
 /// The image of the test of the rung: `/x/echo` holds the ELF header of a

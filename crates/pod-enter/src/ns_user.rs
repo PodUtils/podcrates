@@ -102,12 +102,19 @@ pub(crate) fn enter_with(
     pod_hostprobe::userns::write_maps(maps).map_err(|(step, e)| (step_byte(step), e))
 }
 
-/// The maps of the user namespace that the rung makes for a caller in the
-/// initial one with a qemu: the identity for a host root with no ids of
-/// the plan, so each owner of the image keeps its id (T-1925); else the
-/// effective ids of the caller to the ids of the plan.
-pub(crate) fn rung_maps(plan: &Plan, ids: (u32, u32), euid: u32) -> Maps {
-    if euid == 0 && plan.userns_ids.is_none() { Maps::identity() } else { Maps::of_caller_inside(ids) }
+/// The maps of the user namespace that the rung makes for a caller with a
+/// qemu: the identity for a host root with no ids of the plan, so each
+/// owner of the image keeps its id (T-1925); else the effective ids of the
+/// caller to the ids of the plan. A root in a user namespace that is not
+/// the initial one cannot map each id: it gets the second form. The
+/// registration then goes to an instance of `binfmt_misc` that ends with
+/// the run, not to the instance of the caller.
+pub(crate) fn rung_maps(plan: &Plan, ids: (u32, u32), euid: u32, caller_userns: bool) -> Maps {
+    if euid == 0 && plan.userns_ids.is_none() && !caller_userns {
+        Maps::identity()
+    } else {
+        Maps::of_caller_inside(ids)
+    }
 }
 
 /// Does this refusal of the rung call for the form with a user namespace?
@@ -238,8 +245,8 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
         Ok(None) => {}
         Err(e) => return Own { result: Err(e), first: None },
     }
-    if mount.binfmt.is_some() && mount.user.is_none() && !crate::ns_overlay::caller_in_user_namespace() {
-        mount.user = Some(rung_maps(plan, ids, euid));
+    if mount.binfmt.is_some() && mount.user.is_none() {
+        mount.user = Some(rung_maps(plan, ids, euid, crate::ns_overlay::caller_in_user_namespace()));
         mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
     }
     let word = Rung::Namespace.word();

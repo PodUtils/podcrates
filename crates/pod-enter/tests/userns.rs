@@ -237,6 +237,11 @@ fn the_namespace_rung_registers_the_qemu_of_a_foreign_image() {
 }
 
 #[test]
+fn the_rung_leaves_the_binfmt_entry_of_a_caller_in_a_user_namespace() {
+    binfmt::rung_keeps_the_entry_of_the_caller();
+}
+
+#[test]
 fn a_host_root_with_a_qemu_keeps_each_owner_of_the_image() {
     binfmt::owners();
 }

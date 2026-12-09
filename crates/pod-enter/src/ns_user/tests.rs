@@ -209,14 +209,16 @@ pub(crate) fn own_mount(user: Maps) -> NsMount {
 /// (T-1925).
 #[test]
 fn a_host_root_with_no_ids_gets_the_identity_for_the_rung() {
-    let m = rung_maps(&plan(None), (0, 0), 0);
+    let m = rung_maps(&plan(None), (0, 0), 0, false);
     assert!(m.needs_privilege());
     assert_eq!(m.uid_line(), b"0 0 4294967295\n");
     let ids = plan(Some((1001, 1001)));
-    let m = rung_maps(&ids, userns_ids(&ids).unwrap(), 0);
+    let m = rung_maps(&ids, userns_ids(&ids).unwrap(), 0, false);
     assert!(!m.needs_privilege());
     assert!(m.uid_line().starts_with(b"1001 "));
-    assert!(!rung_maps(&plan(None), (0, 0), 1000).needs_privilege());
+    assert!(!rung_maps(&plan(None), (0, 0), 1000, false).needs_privilege());
+    // A root in a user namespace of its caller cannot map each id.
+    assert!(!rung_maps(&plan(None), (0, 0), 0, true).needs_privilege());
 }
 
 /// The ids of the plan with no nested namespace (PodUtils/podvm#754): each
