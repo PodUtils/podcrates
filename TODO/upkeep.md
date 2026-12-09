@@ -10331,7 +10331,7 @@ The command prints no change for the six blocks, and the next `upstream.yml` run
 for them. Two changes were left, and both are takes with no port:
 podssh `9f2d6ef5` (the take of NameError; `Kept::digests` of `pairs.rs`
 turns the name error into a String, and this crate has no such call) and
-podvm `23aa6207` (T-2262, the outer bound of the seam run in
+podvm `23aa6207` (the outer bound of the seam run in
 `kvm-guest-base.sh` is 650 s; no value of `pod-services`). The `SOURCES` of
 `pod-relay-core` (podssh `35dd5a6d`) and `pod-services` (podvm `2c5fb08e`)
 moved with the new blob ids. The check against the clones prints no change
