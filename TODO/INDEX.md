@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1513 entries: 225 open, 41 partial, 8 blocked, 1239 done.**
+**1514 entries: 225 open, 41 partial, 8 blocked, 1240 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 106 | 11 | 5 | 661 | 783 |
+| P2 | 106 | 11 | 5 | 662 | 784 |
 | P3 | 108 | 12 | 3 | 242 | 365 |
-| **All** | 225 | 41 | 8 | 1239 | 1513 |
+| **All** | 225 | 41 | 8 | 1240 | 1514 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1560,3 +1560,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3625](relay.md) | P2 | S | M2 | defect | done | `pod-link` without the feature `dns` fails clippy with dead code: `CarrierError::renamed` has no caller |
 | [T-3626](relay.md) | P2 | S | M2 | defect | done | The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052) |
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
+| [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |

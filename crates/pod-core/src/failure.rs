@@ -352,7 +352,9 @@ pub fn chain_of(error: &(dyn Error + 'static)) -> String {
         let more = e.to_string();
         // The words of a cause that the failure above said in its own way.
         let quiet = std::mem::replace(&mut skip, said(e));
-        if !quiet && !out.contains(&more) {
+        // A line that says the cause with no " (os error N)" (a `Display`
+        // that plains its source) has the cause already.
+        if !quiet && !out.contains(&more) && !out.contains(&crate::text::plain(&more)) {
             out.push_str(": ");
             out.push_str(&more);
         }

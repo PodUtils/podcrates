@@ -16743,6 +16743,13 @@ passes on Linux. The Windows proof is the next `nightly.yml` run.
 **Source:** `pod-link` as a dependency of `pod-services-watch` (no `dns` feature) under `-D warnings`.
 **Category:** defect
 **Milestone:** M2
+
+
+# T-3661: `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997)
+
+**Source:** PodUtils/podnet#997 (COORD-193 of podnet, asks 1 and 2; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M1
 **Priority:** P2
 **Effort:** S
 **Status:** done
@@ -16759,6 +16766,21 @@ passes on Linux. The Windows proof is the next `nightly.yml` run.
 ## Approach
 
 Gate `renamed` with `#[cfg(feature = "dns")]`, as its caller is.
+
+`pod_core::failure::chain_of` of a `CarrierError` with an I/O source gives the cause two times: "the tcp carrier: connect 127.0.0.1:9: Connection refused: Connection refused (os error 111)". `Display` of the error writes its source with no mark (T-3052), but the walk compares each source with its raw text, so the texts differ and the walk keeps both. When the source is a `Failure`, `Display` writes its text alone, so the walk adds the deeper cause with its mark. podnet keeps `plain` and `exit::tidy` in `link::words::Stepped` until this is fixed.
+
+## Premise
+
+- Read: the ask; `chain_of` in `crates/pod-core/src/failure.rs`; `impl Display` and `source` of `CarrierError` in `crates/pod-link/src/carrier.rs`; the Done of T-3052.
+- Callers of `chain_of`: `Failure::chain`, `pod-dns` (`get.rs`), `pod-cloudflare` (`quicktunnel.rs`), `pod-warp` (`api.rs`), and `CarrierError`. The rule of the fix is a skip only: a cause that the line has with no mark. A cause that the line does not have keeps its text, mark included.
+- Not measured: the line in podnet.
+
+## Approach
+
+1. `chain_of` skips a cause when the line has its text with no " (os error N)" (`pod_core::text::plain`).
+2. `Display` of `CarrierError` writes the whole chain of its source (`chain_of`) with no mark, so a source that is a `Failure` has its deeper cause in the line.
+3. Tests: `pod-core` (the skip, and a cause that the line lacks keeps its mark) and `crates/pod-link/tests/chain.rs` (each `CarrierError` kind with an I/O source and with a `Failure` source: each cause once, no " (os error N)").
+4. A plant brings the double cause back.
 
 ## Prove
 
@@ -16807,3 +16829,11 @@ It prints `0 stale`.
 ## Done
 
 2026-12-08, commit `a1fe11313`. EXPECT of the plant is `test twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time \.\.\. FAILED`, which matches each failure of the test `crates/pod-link/tests/udp_loss.rs::twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time`. `sh scripts/plant-each.sh --apply` prints `0 stale` (it finds the `fn` of the test). Not run: the plant itself.
+
+cargo test -p pod-core --all-features a_cause_that_the_line_says_with_no_os_error_comes_once
+cargo test -p pod-link --all-features --test chain
+```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3661` (branch `w-chain`). `chain_of` (`crates/pod-core/src/failure.rs`) skips a cause when the line has its text with no " (os error N)"; a cause that the line lacks keeps its text, mark included, so the chains of other error types stay as they were. `Display` of `CarrierError` (`crates/pod-link/src/carrier.rs`) writes the whole chain of its source with no mark, so a `Failure` source has its deeper cause in the line. Tests: `crates/pod-link/tests/chain.rs::the_chain_of_a_carrier_error_with_an_io_source_has_each_cause_once` (connect, bind, io, `with_source` and a refused connect), `crates/pod-link/tests/chain.rs::the_chain_of_a_carrier_error_with_a_failure_source_has_each_cause_once`, and `a_cause_that_the_line_says_with_no_os_error_comes_once` (`crates/pod-core/src/failure_tests.rs`). Plant `scripts/plants/link-chain-once.plant` writes the raw source text and the test fails. `cargo test -p pod-core -p pod-link --all-features`: 0 failed; clippy with `-D warnings` is clean. The hand-off line (draft): to podnet (PodUtils/podnet#997): "podcrates vTAG: `chain_of` of a `CarrierError` gives each cause once and with no ' (os error N)', for an I/O source and for a `Failure` source (test: `crates/pod-link/tests/chain.rs`). Drop `plain` and `exit::tidy` in `link::words::Stepped`."

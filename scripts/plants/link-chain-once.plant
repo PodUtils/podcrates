@@ -1,0 +1,7 @@
+# The line of a CarrierError writes its source with the mark " (os error N)"
+# and with no deeper cause: the chain of the error says the cause two times;
+# the test of the chain must fail.
+ENTRY=T-3661
+GROUP=link
+EXPECT='test the_chain_of_a_carrier_error_with_an_io_source_has_each_cause_once \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --test chain'

@@ -343,9 +343,10 @@ impl fmt::Display for CarrierError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "the {} carrier: {}", self.carrier, self.text)?;
         // The source stays typed for a walk of the chain; the line drops
-        // the " (os error N)" of Rust.
+        // the " (os error N)" of Rust and has the whole chain of the source,
+        // so a walk of this error finds each cause in the line.
         if let Some(e) = &self.source {
-            write!(f, ": {}", pod_core::text::plain(&e.to_string()))?;
+            write!(f, ": {}", pod_core::text::plain(&pod_core::failure::chain_of(&**e)))?;
         }
         Ok(())
     }
