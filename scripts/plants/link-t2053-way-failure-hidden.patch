@@ -1,13 +1,16 @@
 diff --git a/crates/pod-link/src/pin.rs b/crates/pod-link/src/pin.rs
 --- a/crates/pod-link/src/pin.rs
 +++ b/crates/pod-link/src/pin.rs
-@@ -124,12 +124,12 @@
+@@ -124,7 +124,7 @@
          _ => CarrierErrorKind::Unavailable,
      };
      let text = match failure.stage {
 -        Stage::Dns => format!("resolve {target} through {label}"),
 +        Stage::Dns => format!("connect to {target} through {label}"),
          _ => format!("connect to {target} through {label}"),
+     };
+     // A connect that this host refuses is no refusal of a peer (T-3055).
+@@ -137,7 +137,7 @@
      };
      // The failure itself is the source: inside an io::Error, a walk of the
      // chain skips it and its stage.

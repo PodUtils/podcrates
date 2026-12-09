@@ -16314,7 +16314,7 @@ cargo test -p pod-link --all-features --features dns dns
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16337,6 +16337,10 @@ cargo test -p pod-link --all-features --features dns dns
 cargo test -p pod-link --all-features --lib carrier
 ```
 
+## Done
+
+2026-12-08, commit `fdf967ec1`. `CarrierError::connect(carrier, text, e)` gives `Unavailable` (69) with the words "this host refuses the socket" for `EACCES` and `EPERM`; the source keeps the errno. `tcp`, `ws`, `h2` and `poll` (the way out: `pin::of_failure`, for a failure whose I/O cause is `PermissionDenied`), `udp`, `dns`, `ntp` and the mail carriers call it. A refused peer stays `Refused` (77). A dialer whose failure has no I/O cause (the `DialError::Connect` of `pod-proxy` keeps the kind alone) gets the class that it sets, `Unavailable`. Tests: `crates/pod-link/src/carrier.rs::tests::a_connect_that_the_host_refuses_is_unavailable` (the mapping of both errnos), `crates/pod-link/tests/host.rs::a_dial_that_the_host_refuses_is_unavailable_not_refused` (a seccomp filter that refuses `connect`). Hand-off for PodUtils/podnet#950 ask 3: "podcrates `CarrierError::connect` (next tag) gives `CarrierErrorKind::Unavailable` (69, the words 'this host refuses the socket') for a connect that gets EACCES or EPERM; `Refused` is a peer alone; podnet's search of the chain can go."
+
 # T-3056: `pod-link`: `available` of the TCP and UDP carriers makes no socket, so it is true on a host that refuses each socket (PodUtils/podnet#950, ask 4)
 
 **Source:** PodUtils/podnet#950 (COORD-181 of podnet, ask 4, optional, podnet@T-791, PodUtils/podnet#946, T-1973; author COLLABORATOR).
@@ -16344,7 +16348,7 @@ cargo test -p pod-link --all-features --lib carrier
 **Milestone:** M2
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16366,6 +16370,10 @@ cargo test -p pod-link --all-features --lib carrier
 ```sh
 cargo test -p pod-link --all-features probe
 ```
+
+## Done
+
+2026-12-08, commit `fdf967ec1`. `pod_link::probe_host()` runs `Step::TcpBind`, `Step::TcpConnect` and `Step::UdpBind` (a bind of port 0 and a connect to a closed port, each on 127.0.0.1 then ::1) and gives each `io::Result` with its errno; `available_with_probe(&carrier)` is `available` and the steps of the dial of that carrier (`host::dial_steps`: `TcpConnect` for the carriers over TCP). The error is `Unavailable` (69) with the step in its text and the errno as its source. `available` stays free of a connect, so a host that lets a dial through to a proxy port alone is available (call C1830); `available` of the UDP carriers binds a socket already, and that of the TCP carriers makes a socket of each family. Tests: `crates/pod-link/tests/host.rs::a_host_that_refuses_each_connect_fails_the_probe_with_its_errno` (seccomp refuses `connect`: the probe gives EACCES and `available` passes), `crates/pod-link/tests/host.rs::a_host_that_refuses_each_bind_fails_the_bind_steps_alone`, `crates/pod-link/tests/host.rs::the_probe_of_this_host_passes_where_the_host_allows_the_calls`, `crates/pod-link/src/host.rs::tests::a_refused_step_is_unavailable_and_keeps_its_errno`. Hand-off for PodUtils/podnet#950 ask 4: "podcrates `pod_link::available_with_probe(&carrier)` and `probe_host()` (next tag) give the bind, connect and UDP bind steps with their errno; podnet's host probe can go where it dials a peer direct."
 
 # T-3057: `pod-relay`: `pair::read_file` says "is not readable" for a file whose content does not parse (PodUtils/podnet#951, ask 1)
 

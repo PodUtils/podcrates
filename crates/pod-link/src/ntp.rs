@@ -238,8 +238,8 @@ impl Carrier for Ntp {
                 if target.is_ipv6() { (Ipv6Addr::UNSPECIFIED, 0).into() } else { (Ipv4Addr::UNSPECIFIED, 0).into() };
             let socket = UdpSocket::bind(any)
                 .await
-                .map_err(|e| CarrierError::io(NAME, format!("a UDP socket toward {target}"), e))?;
-            socket.connect(target).await.map_err(|e| CarrierError::io(NAME, format!("connect to {target}"), e))?;
+                .map_err(|e| CarrierError::connect(NAME, format!("a UDP socket toward {target}"), e))?;
+            socket.connect(target).await.map_err(|e| CarrierError::connect(NAME, format!("connect to {target}"), e))?;
             let ends = Ends::new();
             let (stream, far) = pipes(PIPE, ends.clone());
             let session = self.session();

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1502 entries: 242 open, 41 partial, 8 blocked, 1211 done.**
+**1502 entries: 240 open, 41 partial, 8 blocked, 1213 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 332 | 362 |
 | P2 | 119 | 11 | 5 | 641 | 776 |
-| P3 | 111 | 12 | 3 | 235 | 361 |
-| **All** | 242 | 41 | 8 | 1211 | 1502 |
+| P3 | 109 | 12 | 3 | 237 | 361 |
+| **All** | 240 | 41 | 8 | 1213 | 1502 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1435,8 +1435,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3052](relay.md) | P3 | S | M2 | defect | done | `pod-link`: a refused key on quic keeps the Debug text of rustls as its source, and the line of a `CarrierError` keeps "(os error N)" (PodUtils/podnet#909) |
 | [T-3053](relay.md) | P3 | S | M2 | feature | done | `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1) |
 | [T-3054](relay.md) | P3 | S | M2 | defect | done | `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2) |
-| [T-3055](relay.md) | P3 | S | M2 | feature | open | `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3) |
-| [T-3056](relay.md) | P3 | M | M2 | feature | open | `pod-link`: `available` of the TCP and UDP carriers makes no socket, so it is true on a host that refuses each socket (PodUtils/podnet#950, ask 4) |
+| [T-3055](relay.md) | P3 | S | M2 | feature | done | `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3) |
+| [T-3056](relay.md) | P3 | M | M2 | feature | done | `pod-link`: `available` of the TCP and UDP carriers makes no socket, so it is true on a host that refuses each socket (PodUtils/podnet#950, ask 4) |
 | [T-3057](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: `pair::read_file` says "is not readable" for a file whose content does not parse (PodUtils/podnet#951, ask 1) |
 | [T-3058](relay.md) | P3 | S | M2 | chore | done | `pod-relay`: the field `minted_at` of a cache entry, `Cached` and `Peek` holds the host that minted the token, not a time (PodUtils/podnet#951, ask 2) |
 | [T-3059](adapters.md) | P3 | S | M4 | feature | done | `pod-cloudflare`: `config::parse_token` gives the text of the parser for a bad tunnel token, not the part that is wrong (PodUtils/podnet#952) |
