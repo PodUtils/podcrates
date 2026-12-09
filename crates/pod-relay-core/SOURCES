@@ -76,3 +76,8 @@ file b18f90285e5921eab49a574e0b5423135df041e5 crates/podssh-relay/src/serve/docs
 file 8bdcf20c2d89fd7155f0e2ca6f3be49a06a4df28 crates/podssh-relay/src/serve/meet.rs -> crates/pod-relay-core/src/ssh/relays.rs
 file 517b90ffa5b2a336cd231636f7fd185da47a46e2 crates/podssh-relay/src/serve/probe.rs -> crates/pod-relay-core/src/ssh/probe.rs
 file b210f3653e60b578406171f0990b2233399b063c crates/podssh-relay/src/serve/probe_tests.rs -> crates/pod-relay-core/src/ssh/probe_tests.rs
+# The pure state of a session of the HTTP road (T-3368): the bounds of
+# limits.http, the open's answer, the id and the key, and the state beside
+# the window up, with their unit tests.
+file 3fac6655f50ff85725cd2c3fead12226932e9baa crates/podssh-relay/src/serve/http_road/sessions.rs -> crates/pod-relay-core/src/ssh/http_road.rs crates/pod-relay-core/src/ssh/http_road_tests.rs
+file 34290e23542c2bcfee162f2457c3a5e29897ea7f crates/podssh-relay/src/serve/http_road/mod.rs -> crates/pod-relay-core/src/ssh/http_road.rs crates/pod-relay-core/src/ssh/http_road_tests.rs

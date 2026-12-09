@@ -19,7 +19,7 @@ road. The other roads of the ssh contract come with T-3368 and T-3369.
 
 | Port | What |
 | --- | --- |
-| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/layer/HOST/PORT`: the same road in the resumable layer. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/relays.json`, `/trace`, `/v1/probe/drip`, `/v1/probe/anything`: its documents and probes. `/llms.txt`, `/llms-full.txt`: the documents of the relay of each name, from `pod_relay_core::docs`. `/health`. Another path of the ssh contract and `/derpmap.json` get `501`. A connection whose first byte begins no TLS handshake takes the cleartext road (`--no-cleartext` turns it off) |
+| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/layer/HOST/PORT`: the same road in the resumable layer. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/v1/http/open/HOST/PORT`, `/v1/http/s/ID/...`, `/v1/http/one/HOST/PORT`, `/v1/http/open-layer/HOST/PORT`, `/v1/http/one-layer/HOST/PORT`: its HTTP road, a session over plain requests where a proxy refuses the upgrade. `/trace`, `/v1/probe/drip`, `/v1/probe/anything`: its documents and probes. `/relays.json`: the shape of the relay of each name (the ssh road's, or the Worker's shape of the ts or iroh relay from `pod_relay_core::docs`). `/derpmap.json`: a `302` to the Worker's map at a name of the ts relay, else `404`. `/llms.txt`, `/llms-full.txt`: the documents of the relay of each name, from `pod_relay_core::docs`. `/health`. Another path of the ssh contract gets `501`. A connection whose first byte begins no TLS handshake takes the cleartext road (`--no-cleartext` turns it off) |
 | 80/tcp | `/generate_204` (DERP's `CanPort80`), and `308` to HTTPS for each other path |
 | 3478/udp | STUN, with a rate bound of each source |
 | 7842/udp | the QUIC address discovery of iroh, with the same bound |
@@ -120,9 +120,8 @@ cli -- --ignored write_the_generated_files`).
 
 ## Later work
 
-* The HTTP road, the cover, the published names, the mint for keys and
-  the PROXY header of the ssh contract: T-3368. The ts and iroh forms of
-  `/relays.json` and `/derpmap.json`: T-3466. The
+* The cover, the published names, the mint for keys, the quick tunnel
+  and the PROXY header of the ssh contract: T-3368. The
   leg of a member, the meeting point of iroh, the DERP hub, the published
   names, the carrier and a file of the pairs: T-3369.
 * `podrelay conform`: T-3110. `podrelay mint` and `podrelay docs`: T-3345.
@@ -139,8 +138,9 @@ cli -- --ignored write_the_generated_files`).
   `/health` names each road; each name serves each road; the forward road
   mints a token and carries a target; the reverse road refuses a node
   with no token; `/trace`, `/relays.json` with the meeting points and
-  `/llms.txt` of the relay of each name answer, `/derpmap.json` gets
-  `501`; STUN answers; the
+  `/llms.txt` of the relay of each name answer; `/relays.json` of the
+  iroh and ts relays has the Worker's shape, and `/derpmap.json` of a ts
+  name is a `302` to the Worker's map; STUN answers; the
   cap closes the connection
   past it; over the ceiling a session gets `1013` and `/health` says
   `ok: false`.
@@ -190,6 +190,14 @@ cli -- --ignored write_the_generated_files`).
 * `tests/ssh_mailbox.rs` (podssh's `pair_code.rs` at the role's mailbox):
   two ends of a code agree, a wrong code, a second use, a third end, an
   AppID that the mailbox does not serve.
+* `tests/http_road.rs`, `tests/http_road_role.rs`, `tests/http_road_one.rs`
+  and `tests/http_road_layer.rs` (podssh's tests of the HTTP road, with
+  `tests/http_road_harness/`): `pod-relay`'s client carries 20 MiB each
+  way in the split and serial forms, straight and through a stand-in of a
+  proxy that holds bodies and answers, loses answers and cuts them; OpenSSH's
+  sshd says its version line; the invariants 6 to 10 request by request;
+  curl carries the one-POST form; the byte cap; a session of the resumable
+  layer resumes on a second session of the road.
 * The unit tests of the routes, `/health`, the budget, port 80 and the
   unit, `/relays.json`, `/trace`, `/llms.txt` of each relay, and the
   probes on a clock that tokio holds (podssh's `probe_tests.rs`); the
@@ -204,6 +212,8 @@ the reverse road and the mailbox (`src/ssh.rs`, `src/ssh/`) and their tests
 come from podssh's `crates/podssh-relay/src/serve/` at `3d268a64`;
 `SOURCES` names each file. The documents and the probes come from its
 `docs.rs` and `probe.rs`; the text of `/llms.txt` and `/llms-full.txt` is
-`pod_relay_core::docs`, not podssh's `spec_doc.rs`. The reverse road reads and writes its frames
+`pod_relay_core::docs`, not podssh's `spec_doc.rs`. The HTTP road keeps
+its window up in `pod-relay`'s `http_road::window`, which the client
+reads too. The reverse road reads and writes its frames
 with the codecs of `pod-relay`'s own node, and keeps its pairs in
 `pod_relay_core::ssh::pairs`.
