@@ -5578,6 +5578,7 @@ dependencies = [
  "pod-identity",
  "pod-testkit",
  "rand 0.10.4",
+ "rcgen",
  "rsa 0.10.0",
  "rustls",
  "rustls-pki-types",
