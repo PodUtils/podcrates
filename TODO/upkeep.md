@@ -10704,3 +10704,7 @@ cargo test -p pod-link --all-features --test quic
 ```
 
 Under `qemu-riscv64` (zigbuild, target `riscv64gc-unknown-linux-musl`) the two tests pass 5 of 5. The next nightly shows the jobs `1 of 4` and `2 of 4` of riscv64 green.
+
+## Done
+
+2026-12-09, commit `f0bc5270`, partial: it waits for the next nightly. On the test machine under `qemu-riscv64` (zigbuild): `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` passed 1 of 5 before and 5 of 5 after (10 to 16 s). `the_bytes_before_a_drop_reach_the_peer` passed 5 of 5 before on four cores, also with the whole binary; on one core (`taskset`) it failed 2 of 2 before, as in the nightly, and passed 5 of 5 after (60 s). Native: fmt, clippy of both crates with `-D warnings`, `cargo test -p pod-relay-serve --all-features` and `--test quic` of `pod-link` pass. `road.rs` at opt-level 0 failed 3 of 3 under qemu (323, 320 and 239 s); the nightly job at opt-level 2 passes it. Left: the nightly run of the shards `1 of 4` and `2 of 4`.
