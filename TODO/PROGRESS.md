@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1594 entries: 217 open, 48 partial, 11 blocked, 1318 done.
+`TODO/INDEX.md` holds 1595 entries: 218 open, 48 partial, 11 blocked, 1318 done.
 
 ## State
 
@@ -91,7 +91,7 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First the dry run of `publish.yml` on `main`: it must be green. Then the next tag, after round5 (the same steps of `docs/maintenance.md`,
+First the dry run of `publish.yml` on `main`: it must be green. Then T-4359, the release `v0.93.0` (the next tag, after round5; the same steps of `docs/maintenance.md`,
 "A release"). The `wip/` branches that are left
 (`docs/HANDOFF.md`: `wip/lead`
 and `wip/w-ren`) are later work: each merges with

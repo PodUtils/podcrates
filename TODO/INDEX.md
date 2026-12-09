@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1594 entries: 217 open, 48 partial, 11 blocked, 1318 done.**
+**1595 entries: 218 open, 48 partial, 11 blocked, 1318 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 11 | 19 | 0 | 344 | 374 |
+| P1 | 12 | 19 | 0 | 344 | 375 |
 | P2 | 102 | 16 | 7 | 706 | 831 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 217 | 48 | 11 | 1318 | 1594 |
+| **All** | 218 | 48 | 11 | 1318 | 1595 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1641,3 +1641,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4356](podvm.md) | P3 | S | M6 | chore | done | `pod-extract`: `flatten` keeps one body for each writer and each closure (PodUtils/podvm#817) |
 | [T-4357](podvm.md) | P3 | S | M6 | chore | blocked | `crypto_box` and `spake2` keep `curve25519-dalek` 4 in the lock file |
 | [T-4358](upkeep.md) | P1 | S | M5 | chore | done | `deny` fails: the lock file holds `ecdsa` 0.17.0, a yanked release |
+| [T-4359](upkeep.md) | P1 | M | M5 | release | open | The release `v0.93.0`: the asks of podssh, podvm and podnet that are done on `main` go into a tag |

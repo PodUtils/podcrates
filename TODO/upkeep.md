@@ -11160,3 +11160,34 @@ cargo deny --locked check advisories
 2026-12-09. Both lock files hold `ecdsa` 0.17.1; it takes `getrandom` 0.3.4
 in place of 0.4.3. The proof is the `deny` run of the push of the commit
 that holds this entry.
+
+# T-4359: The release `v0.93.0`: the asks of podssh, podvm and podnet that are done on `main` go into a tag
+
+**Source:** the work order of `TODO/PROGRESS.md` ("the next tag, after round5"); the draft lines of `docs/HANDOFF.md`
+**Category:** release
+**Milestone:** M5
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+About 146 commits of `main` are after `v0.92.0`. The asks that they answer (PodUtils/podssh#349, #403, #406, #416, #419, #420, #424, #425; PodUtils/podvm#809, #814, #815, #817; GitHub #276, #308, #309, #312) wait for a tag, and the consumers take crates by a tag only.
+
+## Premise
+
+- Read: `docs/maintenance.md`, "A release"; `docs/releases/v0.92.0.md`; `scripts/check-api-fields.py v0.92.0`; the draft lines of `docs/HANDOFF.md`.
+- Not done: the CI run of the commit, the dry run and the run of `release.yml`, the hand-off issue. PodUtils/podvm#796 (T-3857) is not in the tag.
+
+## Approach
+
+1. The notes `docs/releases/v0.93.0.md`, the version `0.93.0`, the rows `v0.93.0` of `schemas/CHANGES.md` and the plants (step 1 of "A release").
+2. Push, wait for the green `ci` run, run `release.yml` with no input and then with `version=0.93.0`, and write the hand-off (steps 2 to 4).
+
+## Prove
+
+```sh
+python3 -I scripts/check-api-fields.py v0.92.0
+sh scripts/plant-each.sh --apply
+cargo todo check
+```
