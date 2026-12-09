@@ -10715,6 +10715,43 @@ The step `clippy` fails and names `Cargo.lock`.
 
 2026-12-09, commit of the branch `w-checklock`. `scripts/agent/check.sh` passes `--locked` to clippy, doc, `pod-todo`, zigbuild and test, as `ci.yml` does (the fuzz steps keep no `--locked`, as in `ci.yml`). The step `locks` fails when a run changes `Cargo.lock` or `fuzz/Cargo.lock`. Proof on the test machine: a copy with `zeroize` added to `pod-core` and an old `Cargo.lock` gave `clippy 101` with "cannot update the lock file ... Cargo.lock because --locked was passed"; shellcheck of check.sh passes.
 
+# T-4170: `ci.yml` builds Linux only, so a compile break on Windows or macOS reaches `main`
+
+**Source:** the finding of the lead: a `tokio::net::UnixStream` with no `cfg(unix)` in `pod-relay-serve`, and `libc::ptsname_r` in `pod-testkit` on macOS, reached `main` and failed `nightly.yml` hours later.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A push to `main` runs `ci.yml`, which builds and tests on Linux only. The jobs `test (macos-*)` and `test (windows-*)` of `nightly.yml` are the first build on those systems. A compile break there stays on `main` until the next night, and the commits after it build on it.
+
+## Premise
+
+- Read: `.github/workflows/ci.yml` (jobs `lint`, `test`, `all`), `.github/workflows/nightly.yml` (the job `test`: runners `macos-15`, `macos-15-intel`, `windows-2025`, `windows-11-arm`; `--workspace --all-features`; a perl for OpenSSL on Windows), `scripts/check-workflows.py` (the pins, the read-only jobs), `docs/design.md` section 9.
+- Not measured: the run time of the job on a cold cache. The nightly job builds the same tree with the tests, so the check is the cheaper part.
+- `--all-features` builds on each OS in the nightly, so the check uses it too.
+
+## Approach
+
+1. Add the job `check-os` to `ci.yml`: a matrix of `macos-15` and `windows-2025`, the steps of the nightly (checkout, toolchain, cache, the perl for OpenSSL on Windows), then `cargo check --locked --workspace --all-targets --all-features`. No test runs.
+2. Put the job in `needs` of `all`, and its result in the loop "Each job passed".
+3. Add `check-os` to `READ_ONLY` of `scripts/check-workflows.py`.
+4. Name the job in `docs/design.md` section 9.
+
+## Prove
+
+```sh
+python3 -I scripts/check-workflows.py && python3 -I scripts/check-design-paths.py && python3 -I scripts/check-history.py && cargo todo check
+```
+
+All pass. The job `check-os` runs on the next push to `main`, and a missing `cfg(unix)` in a crate fails it.
+
+## Done
+
+2026-12-09. The job `check-os` is in `ci.yml` and in the `needs` of `all`. Test: `python3 -I scripts/check-workflows.py` passes (20 files, 0 faults). The job runs on the next push.
 # T-4155: `scripts/agent/check.sh` passes a run in which the `userns` suite skipped its tests
 
 **Source:** the full check on a test machine (Debian, no `busybox-static`) missed two `pod-enter` userns tests that were red in CI (T-4005).

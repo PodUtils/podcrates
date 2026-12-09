@@ -1126,6 +1126,7 @@ has the detail.
 | 2026-12-09 | C2191 | Under the cover by default (T-3693, C2000), the hygiene of the daemon's leaf (C1977) refuses a wildcard leaf and a leaf with no DNS name, and does not refuse a leaf that does not hold each `--name` or an ACME certificate that is not held yet: those two rules go with `--cover DIR` alone. Why: the default must start on a first run with `--acme`, before the certificate is held; a `--name` that the leaf does not hold fails at the client's TLS, not at the cover. |
 | 2026-12-09 | C2230 | A `NOT_HERE` of the ticket's own server ends the attempt of `pod_derp::Dialer::link` with class `NotFound`; the other failures keep `Unavailable` or `Timeout`, so a caller tells an offline node from a silent fleet by the class (T-4152). A node that roamed while its home still answers is ended too, as podssh asked. |
 | 2026-12-09 | C2231 | The bound of `Dialer::link` is opt in (`with_bound`, `link_within`): no bound keeps the limit of each server, so a consumer that does not ask sees no change (T-4150). |
+| 2026-12-09 | C2250 | `check-os` (T-4170): the check runs on `macos-15` and `windows-2025` only, not on the Intel and ARM runners of the nightly. Why: one runner of each OS finds a `cfg` fault; the architecture adds cost and no new fault class. |
 
 ## Questions for the owner
 

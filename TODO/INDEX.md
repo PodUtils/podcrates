@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1567 entries: 231 open, 47 partial, 9 blocked, 1280 done.**
+**1568 entries: 231 open, 47 partial, 9 blocked, 1281 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 338 | 369 |
-| P2 | 107 | 15 | 6 | 688 | 816 |
+| P2 | 107 | 15 | 6 | 689 | 817 |
 | P3 | 112 | 13 | 3 | 251 | 379 |
-| **All** | 231 | 47 | 9 | 1280 | 1567 |
+| **All** | 231 | 47 | 9 | 1281 | 1568 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1614,3 +1614,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4153](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: the stand-in server answers a packet to a key that is not connected with `PEER_GONE` and `NOT_HERE`, as derper does (PodUtils/podssh#420) |
 | [T-4155](upkeep.md) | P2 | S | M5 | defect | done | `scripts/agent/check.sh` passes a run in which the `userns` suite skipped its tests |
 | [T-4160](upkeep.md) | P1 | M | M5 | defect | partial | The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS |
+| [T-4170](upkeep.md) | P2 | S | M5 | defect | done | `ci.yml` builds Linux only, so a compile break on Windows or macOS reaches `main` |
