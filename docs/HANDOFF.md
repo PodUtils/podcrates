@@ -119,6 +119,17 @@ one line here, by consumer.
 - Each consumer of `pod-relay` (T-3315): the reverse caps and the close codes come from `pod_relay_core::contract::ssh`; `CloseRow.reason` has the case of the contract (`invalid control JSON`), and `classify` matches with no case.
 - podssh, podnet (T-3360, T-3361): the pin of the contract of `ajam-relay` leaves out the line of each middleware probe (the watch `http-sha256` takes `skip`); the versions stay ssh r8, ts r8, iroh r6.
 
+## Draft lines for the hand-off of v0.92.0
+
+Each change of `main` after the commit `f688116c7` that a consumer must act on gets one line here, by consumer. At the tag `v0.91.0`, post the lines of the section above and keep this one.
+
+- podvm (PodUtils/podvm#806, T-3453, T-3481): `pod-enter` binds the host's `/proc` after `EACCES` of a fresh proc mount too (an LSM such as AppArmor gives it), for a rung in a user namespace and for a caller with `CAP_SYS_ADMIN`. A rung with a PID namespace never binds: `NsMount::pid` is a field of the check (`ns_optional::binds_host_proc`). The line of a refused proc names the errno of the fresh proc, then the step of the bind. A literal of `NsMount` needs `pid`.
+- podssh, the operator (GitHub #312, T-3368 parts 1 to 3): `podrelay serve` serves the ssh road of podssh's role. It has `/connect/` (the token, the target and its policy before the `426`, `?dial=lazy`, `?precheck`, the `1009` of a large frame), the mint (`ephm1`, `once1`), `--forward-secret`, `--no-mint`, `--allow-private`, `--route`, and `/health` with `roads.forward`. Also served: the resumable layer at `/v1/layer/HOST/PORT` (`--resume-deadline`, `--resume-budget`, `--resume-host`), the egress through the host's proxy (the variables of the proxy and `NO_PROXY`), the cleartext road at the TLS listener (`--no-cleartext`), `/relays.json` (with the offer of the layer and the IPv6 word), `/trace`, `/llms.txt`, `/llms-full.txt` and the probes `/v1/probe/drip` and `/v1/probe/anything`. Left: the HTTP road, HTTP/2, the cover, the quick tunnel, the published names and the mint for keys; keep these in your role.
+- podssh (GitHub #312, T-3369 part 1): `podrelay serve` serves the reverse road (`/v1/pair`, `/v1/node/`, `/v1/connect/`, `/v1/status/`, `/v1/stop/`, `/v1/renew/`, `/v1/rotate/`, `/v1/halt/`, `/v1/resume/`) and the mailbox of the pairing by a code. A second node of a held name gets `409` with the age of the socket that holds it. `/health` says `roads.reverse`, `roads.mailbox` and `reverse.enabled`. Left: the leg of a member, the carrier, the published names, the meeting point of iroh, the DERP hub and the sshd; keep these in your role.
+- podssh, podnet (T-3368): `pod_session::keep::sweep(&keeper, &started)` is the one task that forgets the sessions of a `Keeper` past their deadline (`SWEEP_EVERY` is 10 s); `started` is an `AtomicBool` that keeps it to one task. Remove your own sweep loop.
+- Each consumer of `pod-relay` (T-3368): the node's `Layered` calls `pod_session::keep::sweep`; the behaviour stays.
+- Each consumer of `pod-tls` (T-3463; no action): the unit tests build with each feature set; the API stays.
+
 ## Test machines
 
 - The fleet of the operator serves throwaway machines (spec 2, #279,
