@@ -1,13 +1,19 @@
 diff --git a/crates/pod-hostprobe/src/probes/census.rs b/crates/pod-hostprobe/src/probes/census.rs
-index 20c8f06..293070b 100644
+index 2a47b9f1b..3d1f85ad1 100644
 --- a/crates/pod-hostprobe/src/probes/census.rs
 +++ b/crates/pod-hostprobe/src/probes/census.rs
-@@ -295,7 +295,7 @@ pub(super) fn p_exec_file() -> Outcome {
-     if let Err(o) = need_sh() {
-         return o;
-     }
--    let (target, fd) = match make_new(EXEC_TARGET, |path| create_exclusive(path, 0o755)) {
-+    let (target, fd) = match create_exclusive(EXEC_TARGET, 0o755).map(|fd| (EXEC_TARGET.to_string(), fd)) {
+@@ -309,10 +309,11 @@ pub(super) fn p_exec_file() -> Outcome {
+         Ok(s) => s,
+         Err(skip) => return skip,
+     };
+-    let (target, fd) = match make_new(&scratch.path(EXEC_TARGET), |path| create_exclusive(path, 0o755)) {
++    let fixed = "/tmp/execprobe";
++    let (target, fd) = match create_exclusive(fixed, 0o755).map(|fd| (fixed.to_string(), fd)) {
          Ok(made) => made,
-         Err(sys::EEXIST) => return already_there(EXEC_TARGET),
-         Err(e) => return precondition(&format!("creating {EXEC_TARGET}"), e),
+-        Err(sys::EEXIST) => return already_there(EXEC_TARGET),
+-        Err(e) => return precondition(&format!("creating {EXEC_TARGET}"), e),
++        Err(sys::EEXIST) => return already_there(fixed),
++        Err(e) => return precondition(&format!("creating {fixed}"), e),
+     };
+     let r = sys::write(fd, b"#!/bin/sh\nexit 0\n");
+     let _ = sys::close(fd);
