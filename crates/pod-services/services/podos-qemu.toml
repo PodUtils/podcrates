@@ -15,7 +15,9 @@
 # qemu-system-aarch64 (an arm64 guest) and qemu-img for an x86_64 (amd64)
 # host, and the data archive (share/qemu: SeaBIOS, the option ROMs, edk2,
 # qboot.rom), and checks the size and the sha256 of each before it uses a
-# byte. Each archive keeps the installed layout (./bin/NAME,
+# byte. The data archive has 21 more members that a machine guest reads, each
+# with the facts NAME-member, NAME-sha256 and NAME-bytes, so that
+# pod_release::tool takes them as members of one asset (PodUtils/podvm#748). Each archive keeps the installed layout (./bin/NAME,
 # ./share/qemu/...). The manifests qemu-amd64-artifact.json and
 # qemu-arm64-artifact.json (schema podos-artifact-1, read by
 # pod_release::manifest) give the role, the members, the size and the
@@ -214,6 +216,342 @@ name = "qboot-bytes"
 value = 65536
 unit = "bytes"
 source = { measured = "the length of the member ./share/qemu/qboot.rom", read = 2026-12-02 }
+
+[[fact]]
+name = "bios-256k-member"
+value = "./share/qemu/bios-256k.bin"
+source = { measured = "the member of the data archive that holds bios-256k.bin", read = 2026-12-09, note = "the SeaBIOS image of a q35 or i440fx x86_64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "bios-256k-sha256"
+value = "ae6f6aa973aaccc143f57aa960fb035fd9de4daee4ad0cd713322f8c259e7650"
+source = { measured = "the SHA-256 of the member ./share/qemu/bios-256k.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "bios-256k-bytes"
+value = 262144
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/bios-256k.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "bios-microvm-member"
+value = "./share/qemu/bios-microvm.bin"
+source = { measured = "the member of the data archive that holds bios-microvm.bin", read = 2026-12-09, note = "the SeaBIOS image of a microvm x86_64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "bios-microvm-sha256"
+value = "d226177d125aaf1b91e507738f4e9a0ade9474169b211751f78be08008cb394c"
+source = { measured = "the SHA-256 of the member ./share/qemu/bios-microvm.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "bios-microvm-bytes"
+value = 131072
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/bios-microvm.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "linuxboot-dma-member"
+value = "./share/qemu/linuxboot_dma.bin"
+source = { measured = "the member of the data archive that holds linuxboot_dma.bin", read = 2026-12-09, note = "the option ROM of a direct kernel boot on x86_64; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "linuxboot-dma-sha256"
+value = "9c49e255340c78fc12e54ed043462bca02fb7fca29b7cfab62ff88a5344b6950"
+source = { measured = "the SHA-256 of the member ./share/qemu/linuxboot_dma.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "linuxboot-dma-bytes"
+value = 1536
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/linuxboot_dma.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "kvmvapic-member"
+value = "./share/qemu/kvmvapic.bin"
+source = { measured = "the member of the data archive that holds kvmvapic.bin", read = 2026-12-09, note = "the option ROM of the APIC of an x86_64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "kvmvapic-sha256"
+value = "cdf057a71b07e3b52b19cbe210bdefa59250d01a9810b960f7fe1f98eed95a27"
+source = { measured = "the SHA-256 of the member ./share/qemu/kvmvapic.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "kvmvapic-bytes"
+value = 9216
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/kvmvapic.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "pvh-member"
+value = "./share/qemu/pvh.bin"
+source = { measured = "the member of the data archive that holds pvh.bin", read = 2026-12-09, note = "the option ROM of a PVH kernel boot on x86_64; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "pvh-sha256"
+value = "918ff03a118615c2f4611a5df2d9496aabe099b5cfaaf69e544ebf973305d59d"
+source = { measured = "the SHA-256 of the member ./share/qemu/pvh.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "pvh-bytes"
+value = 1536
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/pvh.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "vgabios-stdvga-member"
+value = "./share/qemu/vgabios-stdvga.bin"
+source = { measured = "the member of the data archive that holds vgabios-stdvga.bin", read = 2026-12-09, note = "the VGA BIOS of the device stdvga; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "vgabios-stdvga-sha256"
+value = "e8fc9e55790dbe3cb31f019a3deb57206ba6c54f5e581adb2ab2677a9d391472"
+source = { measured = "the SHA-256 of the member ./share/qemu/vgabios-stdvga.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "vgabios-stdvga-bytes"
+value = 39424
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/vgabios-stdvga.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "vgabios-virtio-member"
+value = "./share/qemu/vgabios-virtio.bin"
+source = { measured = "the member of the data archive that holds vgabios-virtio.bin", read = 2026-12-09, note = "the VGA BIOS of the device virtio-vga; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "vgabios-virtio-sha256"
+value = "02853140c262001ecb7245b151ffe47a0f0c79767a6fb2a9eb60f5f1938c5cee"
+source = { measured = "the SHA-256 of the member ./share/qemu/vgabios-virtio.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "vgabios-virtio-bytes"
+value = 39424
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/vgabios-virtio.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "efi-virtio-member"
+value = "./share/qemu/efi-virtio.rom"
+source = { measured = "the member of the data archive that holds efi-virtio.rom", read = 2026-12-09, note = "the EFI ROM of the network device virtio-net-pci; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "efi-virtio-sha256"
+value = "26be36901db7f8181c306cc62bd74891d8646528965a78e40cceadba5dd7c8e7"
+source = { measured = "the SHA-256 of the member ./share/qemu/efi-virtio.rom", read = 2026-12-09 }
+
+[[fact]]
+name = "efi-virtio-bytes"
+value = 160768
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/efi-virtio.rom", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-x86-64-code-member"
+value = "./share/qemu/edk2-x86_64-code.fd"
+source = { measured = "the member of the data archive that holds edk2-x86_64-code.fd", read = 2026-12-09, note = "the EDK2 code of an x86_64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "edk2-x86-64-code-sha256"
+value = "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+source = { measured = "the SHA-256 of the member ./share/qemu/edk2-x86_64-code.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-x86-64-code-bytes"
+value = 3653632
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/edk2-x86_64-code.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-i386-vars-member"
+value = "./share/qemu/edk2-i386-vars.fd"
+source = { measured = "the member of the data archive that holds edk2-i386-vars.fd", read = 2026-12-09, note = "the EDK2 variable store of an x86_64 guest (QEMU names it i386); a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "edk2-i386-vars-sha256"
+value = "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+source = { measured = "the SHA-256 of the member ./share/qemu/edk2-i386-vars.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-i386-vars-bytes"
+value = 540672
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/edk2-i386-vars.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-aarch64-code-member"
+value = "./share/qemu/edk2-aarch64-code.fd"
+source = { measured = "the member of the data archive that holds edk2-aarch64-code.fd", read = 2026-12-09, note = "the EDK2 code of an aarch64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "edk2-aarch64-code-sha256"
+value = "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d"
+source = { measured = "the SHA-256 of the member ./share/qemu/edk2-aarch64-code.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-aarch64-code-bytes"
+value = 67108864
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/edk2-aarch64-code.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-arm-vars-member"
+value = "./share/qemu/edk2-arm-vars.fd"
+source = { measured = "the member of the data archive that holds edk2-arm-vars.fd", read = 2026-12-09, note = "the EDK2 variable store of an aarch64 guest (QEMU names it arm); a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "edk2-arm-vars-sha256"
+value = "b3b855c5a80310168051164986855692d1bdb06e67619856177965cd87c6774f"
+source = { measured = "the SHA-256 of the member ./share/qemu/edk2-arm-vars.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-arm-vars-bytes"
+value = 67108864
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/edk2-arm-vars.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-riscv-code-member"
+value = "./share/qemu/edk2-riscv-code.fd"
+source = { measured = "the member of the data archive that holds edk2-riscv-code.fd", read = 2026-12-09, note = "the EDK2 code of a riscv64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "edk2-riscv-code-sha256"
+value = "c3b779f86671c0cadf9cbdb274917a20210aeceb6f58b42d68406cdddfa48869"
+source = { measured = "the SHA-256 of the member ./share/qemu/edk2-riscv-code.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-riscv-code-bytes"
+value = 33554432
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/edk2-riscv-code.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-riscv-vars-member"
+value = "./share/qemu/edk2-riscv-vars.fd"
+source = { measured = "the member of the data archive that holds edk2-riscv-vars.fd", read = 2026-12-09, note = "the EDK2 variable store of a riscv64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "edk2-riscv-vars-sha256"
+value = "ea8094e953b1215444bd001ee1cf22818f1f7f8abcb158e62180cbaa6c1f70af"
+source = { measured = "the SHA-256 of the member ./share/qemu/edk2-riscv-vars.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-riscv-vars-bytes"
+value = 33554432
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/edk2-riscv-vars.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-loongarch64-code-member"
+value = "./share/qemu/edk2-loongarch64-code.fd"
+source = { measured = "the member of the data archive that holds edk2-loongarch64-code.fd", read = 2026-12-09, note = "the EDK2 code of a loongarch64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "edk2-loongarch64-code-sha256"
+value = "edd5a67fe50f7597faecb2fe67c5733b9a31b0b345a2127c3c358a5737446ef7"
+source = { measured = "the SHA-256 of the member ./share/qemu/edk2-loongarch64-code.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-loongarch64-code-bytes"
+value = 16777216
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/edk2-loongarch64-code.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-loongarch64-vars-member"
+value = "./share/qemu/edk2-loongarch64-vars.fd"
+source = { measured = "the member of the data archive that holds edk2-loongarch64-vars.fd", read = 2026-12-09, note = "the EDK2 variable store of a loongarch64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "edk2-loongarch64-vars-sha256"
+value = "adbfcb31d6470ef090220baeb53559e26323b6cfb5e7614f879e89608a3ed748"
+source = { measured = "the SHA-256 of the member ./share/qemu/edk2-loongarch64-vars.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "edk2-loongarch64-vars-bytes"
+value = 16777216
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/edk2-loongarch64-vars.fd", read = 2026-12-09 }
+
+[[fact]]
+name = "opensbi-riscv64-generic-fw-dynamic-member"
+value = "./share/qemu/opensbi-riscv64-generic-fw_dynamic.bin"
+source = { measured = "the member of the data archive that holds opensbi-riscv64-generic-fw_dynamic.bin", read = 2026-12-09, note = "OpenSBI of a riscv64 guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "opensbi-riscv64-generic-fw-dynamic-sha256"
+value = "894e2aef99590fc07ec6c60ab00282b8bc5d5d5bb2a1d0c6ada0c52df24274c0"
+source = { measured = "the SHA-256 of the member ./share/qemu/opensbi-riscv64-generic-fw_dynamic.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "opensbi-riscv64-generic-fw-dynamic-bytes"
+value = 275928
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/opensbi-riscv64-generic-fw_dynamic.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "slof-member"
+value = "./share/qemu/slof.bin"
+source = { measured = "the member of the data archive that holds slof.bin", read = 2026-12-09, note = "SLOF, the firmware of a ppc64 pseries guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "slof-sha256"
+value = "c68816fe81f8eb1d7bc4413a8a15e09ecaaec7c0bea7cb084c9b8b1810abc501"
+source = { measured = "the SHA-256 of the member ./share/qemu/slof.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "slof-bytes"
+value = 997576
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/slof.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "vof-member"
+value = "./share/qemu/vof.bin"
+source = { measured = "the member of the data archive that holds vof.bin", read = 2026-12-09, note = "VOF, the firmware of a ppc64 pseries guest with no SLOF; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "vof-sha256"
+value = "8c88070f252075111468e7b2a8043209e7798c3fb136326227390ea50f168f13"
+source = { measured = "the SHA-256 of the member ./share/qemu/vof.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "vof-bytes"
+value = 3456
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/vof.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "vof-nvram-member"
+value = "./share/qemu/vof-nvram.bin"
+source = { measured = "the member of the data archive that holds vof-nvram.bin", read = 2026-12-09, note = "the NVRAM image of VOF; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "vof-nvram-sha256"
+value = "cf97201f9403212ab75287bf209bfb7710cb5f253e8fe80723cf43760a9e8a12"
+source = { measured = "the SHA-256 of the member ./share/qemu/vof-nvram.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "vof-nvram-bytes"
+value = 16384
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/vof-nvram.bin", read = 2026-12-09 }
+
+[[fact]]
+name = "s390-ccw-member"
+value = "./share/qemu/s390-ccw.img"
+source = { measured = "the member of the data archive that holds s390-ccw.img", read = 2026-12-09, note = "the boot image of an s390x guest; a guest of the machine tier of podvm (PodUtils/podvm#748)" }
+
+[[fact]]
+name = "s390-ccw-sha256"
+value = "9c2fcdee7d89d7804f5711c20af352aeb17bb5bdb67618bdbecb03666533dfc4"
+source = { measured = "the SHA-256 of the member ./share/qemu/s390-ccw.img", read = 2026-12-09 }
+
+[[fact]]
+name = "s390-ccw-bytes"
+value = 104216
+unit = "bytes"
+source = { measured = "the length of the member ./share/qemu/s390-ccw.img", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-amd64-artifact-json-sha256"
