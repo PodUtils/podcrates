@@ -87,8 +87,8 @@ and "Discipline".
 
 First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes are
 `docs/releases/v0.92.0.md`). The `wip/` branches that are left
-(`docs/HANDOFF.md`: `wip/w-ssh14`, `wip/w-ranktarget`, `wip/lead`,
-`wip/w-ren`, `wip/w-sock` and `wip/w-sys`) are later work: each merges with
+(`docs/HANDOFF.md`: `wip/w-ssh14`, `wip/w-ranktarget`, `wip/lead`
+and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106

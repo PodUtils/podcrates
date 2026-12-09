@@ -95,10 +95,9 @@ full check. The owner deletes the `wip/` branches after the merge.
    Port it by hand: `main` is at wire version 5, and its id T-3100 is
    another entry. The plan is in the Premise of T-1670.
 5. `wip/w-sock`: T-1665 (the box sockets of `pod-broker`, partial, with two
-   entries of its own), not on `main`. Merge it; renumber its call
-   C1691. The plan is in the Premise of T-1665.
-6. `wip/w-sys`: T-1663 (the plan of `pod-sysinfo`), not on `main`.
-   Cherry-pick its one commit; the plan is in the Premise of T-1663.
+   entries of its own): now on `main`. The owner deletes the branch.
+6. `wip/w-sys`: T-1663 (the plan of `pod-sysinfo`): now on `main`. The owner
+   deletes the branch.
 
 ## Draft lines for the hand-off of the next tag
 
