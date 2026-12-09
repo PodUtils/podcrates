@@ -1,8 +1,8 @@
-diff --git a/crates/pod-release/src/manifest.rs b/crates/pod-release/src/manifest.rs
-index 5c5a17c4..7f526db9 100644
---- a/crates/pod-release/src/manifest.rs
-+++ b/crates/pod-release/src/manifest.rs
-@@ -312,7 +312,7 @@ fn stream(from: &mut File, mut to: Option<&mut File>, entry: &Entry) -> Result<(
+diff --git a/crates/pod-release/src/manifest/files.rs b/crates/pod-release/src/manifest/files.rs
+index b779e38c6..1c055d4eb 100644
+--- a/crates/pod-release/src/manifest/files.rs
++++ b/crates/pod-release/src/manifest/files.rs
+@@ -82,7 +82,7 @@ pub(super) fn stream(from: &mut File, mut to: Option<&mut File>, entry: &Entry)
      let mut hash = sha2::Sha256::new();
      let mut buf = vec![0u8; 1 << 16];
      let mut seen = 0u64;
@@ -11,7 +11,7 @@ index 5c5a17c4..7f526db9 100644
      loop {
          let n = match limited.read(&mut buf) {
              Ok(0) => break,
-@@ -321,7 +321,7 @@ fn stream(from: &mut File, mut to: Option<&mut File>, entry: &Entry) -> Result<(
+@@ -91,7 +91,7 @@ pub(super) fn stream(from: &mut File, mut to: Option<&mut File>, entry: &Entry)
              Err(e) => return Err(Error::Unavailable(format!("{name}: {e}"))),
          };
          seen += n as u64;

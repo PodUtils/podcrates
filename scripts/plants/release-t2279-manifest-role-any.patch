@@ -1,11 +1,11 @@
 diff --git a/crates/pod-release/src/manifest.rs b/crates/pod-release/src/manifest.rs
-index 7fcf582b..11c0ffc2 100644
+index 221968522..67278c553 100644
 --- a/crates/pod-release/src/manifest.rs
 +++ b/crates/pod-release/src/manifest.rs
-@@ -127,6 +127,8 @@ pub enum Role {
-     Linked,
-     /// A source archive, its signature, or a patch of a variant.
-     Source,
+@@ -191,6 +191,8 @@ pub enum Role {
+     Packages,
+     /// The result of one rung that checked an image.
+     Rung,
 +    #[serde(other)]
 +    Other,
  }

@@ -1,8 +1,8 @@
-diff --git a/crates/pod-release/src/manifest.rs b/crates/pod-release/src/manifest.rs
-index 7fcf582b..f8b8e654 100644
---- a/crates/pod-release/src/manifest.rs
-+++ b/crates/pod-release/src/manifest.rs
-@@ -399,10 +399,10 @@ fn check_members(entry: &Entry) -> Result<(), String> {
+diff --git a/crates/pod-release/src/manifest/files.rs b/crates/pod-release/src/manifest/files.rs
+index b779e38c6..2f6173bf7 100644
+--- a/crates/pod-release/src/manifest/files.rs
++++ b/crates/pod-release/src/manifest/files.rs
+@@ -27,10 +27,10 @@ pub(super) fn check_members(entry: &Entry) -> Result<(), String> {
      if members.is_empty() {
          return Err(format!("the binary {name} has no members"));
      }

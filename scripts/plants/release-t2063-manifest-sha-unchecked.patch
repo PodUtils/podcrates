@@ -1,8 +1,8 @@
-diff --git a/crates/pod-release/src/manifest.rs b/crates/pod-release/src/manifest.rs
-index 5c5a17c4..f1216e1e 100644
---- a/crates/pod-release/src/manifest.rs
-+++ b/crates/pod-release/src/manifest.rs
-@@ -333,7 +333,7 @@ fn stream(from: &mut File, mut to: Option<&mut File>, entry: &Entry) -> Result<(
+diff --git a/crates/pod-release/src/manifest/files.rs b/crates/pod-release/src/manifest/files.rs
+index b779e38c6..5a39a88f6 100644
+--- a/crates/pod-release/src/manifest/files.rs
++++ b/crates/pod-release/src/manifest/files.rs
+@@ -103,7 +103,7 @@ pub(super) fn stream(from: &mut File, mut to: Option<&mut File>, entry: &Entry)
          return Err(Error::Refused(format!("{name} has {seen} bytes, not the {} of the manifest", entry.size)));
      }
      let got = hex(&hash.finalize());
