@@ -18,7 +18,7 @@ fn the_iroh_relays_of_the_owner_come_in_order_before_n0s() {
 fn the_middleware_of_the_ts_relay_comes_before_the_worker() {
     let ts = pod_services::get("ajam-ts-relay").unwrap();
     let names: Vec<&str> = ts.endpoints().iter().map(|e| e.name()).collect();
-    assert_eq!(names, ["mw-lax-1", "default"]);
+    assert_eq!(names, ["mw-lax-1", "default", "contract"]);
     let middleware = ts.endpoint("mw-lax-1").unwrap();
     assert_eq!(middleware.role(), Some("middleware"));
     assert_eq!(middleware.authority(), "mw-lax-1.ts.relay.ajam.dev:443");

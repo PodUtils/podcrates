@@ -4134,7 +4134,7 @@ The copies in other repositories change there: podssh moves
 checks its limits and `MIDDLEWARES` against it (the hand-off lines of
 `docs/HANDOFF.md`, by the lead). pod-relay keeps its own copy of the caps
 and closes of the reverse road under a test of equality: T-3315. The ts
-and iroh deployments have no pin of their contract documents: T-3316.
+and iroh deployments pin their contract documents (T-3316).
 
 # T-3103: `pod-relay-core::middleware`: the list of middlewares, the health judgement, the order (preferred, own hosts, slow) and the shapes of `/relays.json` and the DERP map, with a Wasm build (GitHub #312)
 
@@ -5613,7 +5613,7 @@ still holds the order and the side of each row.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5649,6 +5649,20 @@ drift from the deployments.
 ```sh
 cargo test -p pod-services --all-features --test relay_facts
 ```
+
+## Done
+
+2026-12-09, commit COMMIT. `ajam-ts-relay.toml` and `ajam-iroh-relay.toml`
+have a `contract` endpoint (`/llms-full.txt`), the facts `contract-sha256`,
+`contract-bytes` and `contract-live-lines`, and a watch `http-sha256` that
+skips the live lines (the line of each middleware and the rank rows of the
+host table; for iroh also the numbered list of relay URLs). Ten reads of each
+document gave one sum with the live lines left out: ts 9628 bytes, sha256
+`36201b43cd590e07fdb64cd0ff4d1ee141c0a15ee078b439ec788edc786a798a`; iroh 4793
+bytes, sha256 `154c2ca440c9e98b73012778b9e4ed3be012bcf6447e9eb7a4972aa6696d365d`.
+Two raw reads of the same document differ by the probe lines, so no stable
+path of the operator is needed. `relay-facts.json` has `pin` for `ts` and
+`iroh`. The live watch runs in `services.yml` at its next run.
 
 # T-3335: `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features
 

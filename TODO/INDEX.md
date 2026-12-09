@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1593 entries: 219 open, 48 partial, 11 blocked, 1315 done.**
+**1593 entries: 218 open, 48 partial, 11 blocked, 1316 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 19 | 0 | 343 | 373 |
-| P2 | 103 | 16 | 7 | 705 | 831 |
+| P2 | 102 | 16 | 7 | 706 | 831 |
 | P3 | 105 | 13 | 4 | 264 | 386 |
-| **All** | 219 | 48 | 11 | 1315 | 1593 |
+| **All** | 218 | 48 | 11 | 1316 | 1593 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1489,7 +1489,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3301](roads.md) | P2 | S | M4 | defect | done | `pod-unit`: `Unit::secret_file` gives the program a path that systemd 249 keeps (`/run/credentials/UNIT/NAME`) (PodUtils/podssh#405) |
 | [T-3302](roads.md) | P2 | S | M4 | defect | done | The release profile: `opt-level = 3` for `pod-tls` and the RustCrypto crates in each binary that is not built at `opt-level = "z"` by default, and the line for the consumers (PodUtils/podssh#405) |
 | [T-3315](roads.md) | P2 | S | M4 | chore | done | `pod-relay`: take the caps and the closes of the reverse road from `pod_relay_core::contract::ssh`, not from a copy |
-| [T-3316](roads.md) | P2 | S | M4 | feature | open | `pod-services`: the pin of the contract documents of the ts and iroh relays |
+| [T-3316](roads.md) | P2 | S | M4 | feature | done | `pod-services`: the pin of the contract documents of the ts and iroh relays |
 | [T-3320](roads.md) | P2 | S | M1 | defect | done | `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977) |
 | [T-3335](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features |
 | [T-3345](roads.md) | P2 | S | M4 | feature | open | `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host |

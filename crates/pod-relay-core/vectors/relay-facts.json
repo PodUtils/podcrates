@@ -46,7 +46,11 @@
           }
         ],
         "origin": "iroh.relay.ajam.dev",
-        "pin": null,
+        "pin": {
+          "spec_bytes": 4793,
+          "spec_sha256": "154c2ca440c9e98b73012778b9e4ed3be012bcf6447e9eb7a4972aa6696d365d",
+          "version": "2026-12-08-r6"
+        },
         "service": "ajam-iroh-relay"
       }
     },
@@ -445,7 +449,11 @@
           }
         ],
         "origin": "tcp.ts.relay.ajam.dev",
-        "pin": null,
+        "pin": {
+          "spec_bytes": 9628,
+          "spec_sha256": "36201b43cd590e07fdb64cd0ff4d1ee141c0a15ee078b439ec788edc786a798a",
+          "version": "2026-12-08-r8"
+        },
         "service": "ajam-ts-relay"
       }
     }

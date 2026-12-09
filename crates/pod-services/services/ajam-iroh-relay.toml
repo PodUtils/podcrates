@@ -24,6 +24,18 @@ host = "iroh.relay.ajam.dev"
 port = 443
 source = { url = "https://iroh.relay.ajam.dev/health", read = 2026-12-08, note = "service iroh-relay, roads iroh and mint" }
 
+# The contract of the Worker, as it publishes it for agents. Each edit of the
+# document is a finding of the watch below; the session reads the change
+# against pod_relay_core::contract::iroh.
+[[endpoint]]
+name = "contract"
+role = "contract"
+scheme = "https"
+host = "iroh.relay.ajam.dev"
+port = 443
+path = "/llms-full.txt"
+source = { url = "https://iroh.relay.ajam.dev/llms-full.txt", read = 2026-12-09, note = "the full raw Markdown for agents" }
+
 # The version of the contract that pod_relay_core::contract gives; a test of
 # pod-services ties the two.
 [[fact]]
@@ -58,3 +70,31 @@ kind = "http-json"
 url = "https://iroh.relay.ajam.dev/health"
 pointer = "/version"
 fact = "measured-version"
+
+# The document names the state and the probe time of each middleware, and the
+# rank of each host in a table. These lines change with the probes, so the sum
+# and the length leave them out.
+[[fact]]
+name = "contract-live-lines"
+type = "texts"
+value = ["- `https://mw-lax-1.iroh.relay.ajam.dev` \u2014 mw-lax-1, us-west (near LAX): ", "| 0 | `https://", "| 1 | `https://", "1. `https://"]
+source = { measured = "the lines of GET https://iroh.relay.ajam.dev/llms-full.txt under Middlewares, under Relays in order and in the list of relay URLs: the probe time and the rank differ with the state of the middleware", read = 2026-12-09 }
+
+[[fact]]
+name = "contract-sha256"
+value = "154c2ca440c9e98b73012778b9e4ed3be012bcf6447e9eb7a4972aa6696d365d"
+source = { measured = "the SHA-256 of GET https://iroh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines; ten reads gave the same", read = 2026-12-09 }
+
+[[fact]]
+name = "contract-bytes"
+value = 4793
+unit = "bytes"
+source = { measured = "the length of GET https://iroh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines", read = 2026-12-09 }
+
+# A change of the contract: services.yml runs it each day.
+[[watch]]
+kind = "http-sha256"
+endpoint = "contract"
+fact = "contract-sha256"
+length = "contract-bytes"
+skip = "contract-live-lines"
