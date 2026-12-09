@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1595 entries: 217 open, 49 partial, 11 blocked, 1318 done.**
+**1595 entries: 216 open, 49 partial, 11 blocked, 1319 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 344 | 375 |
-| P2 | 101 | 17 | 7 | 706 | 831 |
+| P2 | 100 | 17 | 7 | 707 | 831 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 217 | 49 | 11 | 1318 | 1595 |
+| **All** | 216 | 49 | 11 | 1319 | 1595 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1492,7 +1492,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3316](roads.md) | P2 | S | M4 | feature | done | `pod-services`: the pin of the contract documents of the ts and iroh relays |
 | [T-3320](roads.md) | P2 | S | M1 | defect | done | `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977) |
 | [T-3335](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features |
-| [T-3345](roads.md) | P2 | S | M4 | feature | open | `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host |
+| [T-3345](roads.md) | P2 | S | M4 | feature | done | `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host |
 | [T-3346](roads.md) | P2 | M | M4 | feature | done | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
 | [T-3347](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop |
 | [T-3348](roads.md) | P2 | M | M4 | release | open | `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab |

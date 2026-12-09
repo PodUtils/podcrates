@@ -89,6 +89,7 @@ const DESCRIPTION: &[&str] = &[
     "The plain listener (port 80) answers /generate_204 and the challenges of Tailscale and iroh in it. It keeps that connection as the TLS listener does. It sends each other request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP 7842) answer each source at a bound rate.",
     "A connection past --max-connections is closed at its accept. A connection from an address that holds --max-connections-per-address connections is closed at its accept too. An IPv6 address counts by its /64, and the loopback has no cap of its own. Over --memory-ceiling, each new session is refused with the close code 1013, and /health says ok: false.",
     "At SIGTERM or SIGINT, podrelay stops its listeners, and each session of each road gets the close code 1012 (relay restarting). A WebSocket of the ssh relay gets it: the forward road, the resumable layer, the reverse road and the mailbox. A session of the HTTP road gets it in the 410 of its next request. The one-POST form gets it in the trailer X-Close of its last chunk. A DERP client gets the restart frame of DERP first: connect again after 1 s, and try for 5 s. An iroh client gets the close. A client connects again after it. podrelay waits 3 s at most for the clients to answer.",
+    "podrelay mint writes one token of the scope forward or iroh, made from the first secret of the file of --secret. The file must be private: podrelay refuses a file that others can read. --life sets the life of the token in seconds. podrelay docs HOST writes the llms.txt of the relay of the host, or its llms-full.txt with --full, as the daemon serves them at that name.",
     "Each secret is in a file: the iroh secrets, the forward secrets, the bearer of the DERP keys and the TLS key. podrelay print-unit writes a unit of systemd that gives each file as a credential.",
 ];
 
@@ -114,6 +115,11 @@ pub fn manual(cmd: clap::Command) -> Manual {
             "podrelay print-unit --name mw-1.ts.example --acme --derp-open > /etc/systemd/system/podrelay.service",
             "Write the unit of systemd of a daemon.",
         ),
+        example(
+            "podrelay mint --scope forward --secret /etc/podrelay/forward-secret",
+            "Write one token of the scope forward, with the first secret of the file.",
+        ),
+        example("podrelay docs --full mw-1.ts.example", "Write the whole document of the relay of a host."),
         example("podrelay man --no-pager serve", "Write the section of podrelay serve, with no pager."),
     ];
     m.see_also = vec![s("https://github.com/PodUtils/podcrates")];
@@ -124,7 +130,11 @@ pub fn manual(cmd: clap::Command) -> Manual {
         ];
         let group =
             |title: &str, words: &[&str]| Group { title: s(title), commands: words.iter().map(|w| s(w)).collect() };
-        root.groups = vec![group("Serve the relays", &["serve", "print-unit"]), group("Read the manual", &["man"])];
+        root.groups = vec![
+            group("Serve the relays", &["serve", "print-unit"]),
+            group("Make a token and read the documents", &["mint", "docs"]),
+            group("Read the manual", &["man"]),
+        ];
     }
     m
 }

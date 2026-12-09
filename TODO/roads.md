@@ -5716,7 +5716,7 @@ cargo test -p pod-derp --all-features
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5752,6 +5752,19 @@ cargo test -p pod-relay-serve --all-features
 ## Start condition
 
 T-3104 is done for item 2 and the documents of item 3.
+
+## Done
+
+2026-12-10, commit `b9f1b619`. Items 1 and 2: `podrelay mint --scope
+SCOPE --secret FILE [--life SECONDS]` writes one token of the scope
+`forward` or `iroh` from the first secret of a private file (`read_secrets`:
+a file that others can read is refused, exit 78; a wrong scope or a life
+out of range is exit 64). `podrelay docs [--full] HOST` writes the
+`/llms.txt` or the `/llms-full.txt` of `pod_relay_core::docs` for the host,
+with the live state of its kind. Help, manual and the generated files come
+from `pod-manual`, with the drift tests. Item 3 was done before: the daemon
+serves the documents (`src/docs.rs`) and `POST /v1/mint` (`src/ssh/mint.rs`).
+Tests: `token::tests` and `site::tests` in `src/bin/podrelay/`.
 
 # T-3346: `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket
 

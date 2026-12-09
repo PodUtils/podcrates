@@ -23,6 +23,16 @@ Serve the relays until SIGTERM or SIGINT
 Write the unit of systemd that runs podrelay serve with these flags. Each
 secret file is a credential of the unit
 .PP
+\fBMake a token and read the documents:\fR
+.TP
+\fBmint\fR
+Write one token of a scope, made from the first secret of a secret file. The
+file must be private
+.TP
+\fBdocs\fR
+Write the documents of the relay of a host: its llms.txt, or its
+llms\-full.txt with \-\-full
+.PP
 \fBRead the manual:\fR
 .TP
 \fBman\fR
@@ -172,6 +182,12 @@ The one\-POST form gets it in the trailer X\-Close of its last chunk. A DERP
 client gets the restart frame of DERP first: connect again after 1 s, and try
 for 5 s. An iroh client gets the close. A client connects again after it.
 podrelay waits 3 s at most for the clients to answer.
+.PP
+podrelay mint writes one token of the scope forward or iroh, made from the
+first secret of the file of \-\-secret. The file must be private: podrelay
+refuses a file that others can read. \-\-life sets the life of the token in
+seconds. podrelay docs HOST writes the llms.txt of the relay of the host, or
+its llms\-full.txt with \-\-full, as the daemon serves them at that name.
 .PP
 Each secret is in a file: the iroh secrets, the forward secrets, the bearer of
 the DERP keys and the TLS key. podrelay print\-unit writes a unit of systemd
@@ -577,6 +593,62 @@ Write the unit of systemd of a daemon.
 $ podrelay print\-unit \-\-name mw\-1.ts.example \-\-acme \-\-derp\-open > /etc/systemd/system/podrelay.service
 .fi
 .RE
+.SS "podrelay mint"
+Write one token of a scope, made from the first secret of a secret file. The
+file must be private.
+.PP
+Usage: \fBpodrelay mint [OPTIONS]\fR
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-scope\fR \fISCOPE\fR
+The scope of the token: forward or iroh. Required.
+.TP
+\fB\-\-secret\fR \fIFILE\fR
+The file of the secrets, one on each line, the current one first. The first
+one makes the token. Required.
+.TP
+\fB\-\-life\fR \fISECONDS\fR
+The life of the token in seconds, at most 259200 (3 days). Default: 259200.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Write one token of the scope forward, with the first secret of the file.
+.RS 4
+.nf
+$ podrelay mint \-\-scope forward \-\-secret /etc/podrelay/forward\-secret
+.fi
+.RE
+.SS "podrelay docs"
+Write the documents of the relay of a host: its llms.txt, or its
+llms\-full.txt with \-\-full.
+.PP
+Usage: \fBpodrelay docs [OPTIONS] HOST\fR
+.PP
+\fBArguments:\fR
+.TP
+\fIHOST\fR
+The name of the host, with its port if it has one.
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-full\fR
+Write the whole document in place of the index.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Write the whole document of the relay of a host.
+.RS 4
+.nf
+$ podrelay docs \-\-full mw\-1.ts.example
+.fi
+.RE
 .SS "podrelay man"
 The manual: each command, exit code and variable. A pager shows it on a
 terminal.
@@ -698,6 +770,20 @@ Write the unit of systemd of a daemon.
 .RS 4
 .nf
 $ podrelay print\-unit \-\-name mw\-1.ts.example \-\-acme \-\-derp\-open > /etc/systemd/system/podrelay.service
+.fi
+.RE
+.PP
+Write one token of the scope forward, with the first secret of the file.
+.RS 4
+.nf
+$ podrelay mint \-\-scope forward \-\-secret /etc/podrelay/forward\-secret
+.fi
+.RE
+.PP
+Write the whole document of the relay of a host.
+.RS 4
+.nf
+$ podrelay docs \-\-full mw\-1.ts.example
 .fi
 .RE
 .PP

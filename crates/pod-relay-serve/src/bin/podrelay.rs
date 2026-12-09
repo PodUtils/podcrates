@@ -18,6 +18,10 @@ mod mint;
 mod resumes;
 #[path = "podrelay/run.rs"]
 mod run;
+#[path = "podrelay/site.rs"]
+mod site;
+#[path = "podrelay/token.rs"]
+mod token;
 #[path = "podrelay/way.rs"]
 mod way;
 
@@ -54,6 +58,30 @@ enum Cmd {
         program: PathBuf,
         #[command(flatten)]
         flags: args::Flags,
+    },
+    /// Write one token of a scope, made from the first secret of a secret
+    /// file. The file must be private.
+    Mint {
+        /// The scope of the token: forward or iroh.
+        #[arg(long, value_name = "SCOPE")]
+        scope: String,
+        /// The file of the secrets, one on each line, the current one first.
+        /// The first one makes the token.
+        #[arg(long, value_name = "FILE")]
+        secret: PathBuf,
+        /// The life of the token in seconds, at most 259200 (3 days).
+        #[arg(long, value_name = "SECONDS", default_value_t = token::LIFE_DEFAULT)]
+        life: u64,
+    },
+    /// Write the documents of the relay of a host: its llms.txt, or its
+    /// llms-full.txt with --full.
+    Docs {
+        /// Write the whole document in place of the index.
+        #[arg(long)]
+        full: bool,
+        /// The name of the host, with its port if it has one.
+        #[arg(value_name = "HOST")]
+        host: String,
     },
     /// The manual: each command, exit code and variable. A pager shows it
     /// on a terminal.
@@ -134,6 +162,20 @@ fn start() -> i32 {
                 }
             }
         }
+        Cmd::Mint { scope, secret, life } => match token::mint(&scope, &secret, life, pod_relay_serve::ssh::now_ms()) {
+            Ok(token) => {
+                let _ = writeln!(std::io::stdout(), "{token}");
+                EXIT_OK
+            }
+            Err(e) => failed(e),
+        },
+        Cmd::Docs { full, host } => match site::text(&host, full) {
+            Ok(text) => {
+                let _ = std::io::stdout().write_all(text.as_bytes());
+                EXIT_OK
+            }
+            Err(why) => failed(pod_core::Failure::new(pod_core::Stage::Host, Class::Internal, why)),
+        },
         Cmd::PrintUnit { program, flags } => match print_unit(program, &flags) {
             Ok(text) => {
                 let _ = std::io::stdout().write_all(text.as_bytes());
