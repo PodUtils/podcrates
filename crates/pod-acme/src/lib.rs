@@ -48,7 +48,7 @@ pub use names::Names;
 /// Let's Encrypt's directory, the default CA: the endpoint `directory` of
 /// `letsencrypt-acme` (`pod-services`).
 pub fn lets_encrypt() -> String {
-    let service = pod_services::get("letsencrypt-acme").expect("pod-services holds the service letsencrypt-acme");
+    let service = &pod_services::id::LETSENCRYPT_ACME;
     service.endpoint("directory").map(|e| e.url()).expect("letsencrypt-acme of pod-services has the endpoint directory")
 }
 
