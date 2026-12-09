@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1502 entries: 238 open, 41 partial, 8 blocked, 1215 done.**
+**1504 entries: 237 open, 41 partial, 8 blocked, 1218 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 332 | 362 |
-| P2 | 117 | 11 | 5 | 643 | 776 |
-| P3 | 109 | 12 | 3 | 237 | 361 |
-| **All** | 238 | 41 | 8 | 1215 | 1502 |
+| P2 | 116 | 11 | 5 | 645 | 777 |
+| P3 | 109 | 12 | 3 | 238 | 362 |
+| **All** | 237 | 41 | 8 | 1218 | 1504 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1511,7 +1511,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
 | [T-3390](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994) |
 | [T-3393](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1) |
-| [T-3394](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1) |
+| [T-3394](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: a caller in a namespace that maps the ids changes to them with no nested lock namespace (PodUtils/podvm#794, ask 1) |
 | [T-3395](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1) |
 | [T-3400](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm |
 | [T-3401](services.md) | P2 | S | M5 | chore | done | `services.yml`: `podos-kernels` at the release `podos-20261205-1ba8863`, the newest is `podos-20261208-766fa28` |
@@ -1549,5 +1549,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3526](fleet.md) | P3 | S | M8 | defect | done | `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses |
 | [T-3551](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a leg of the userns tests that runs 0 tests passes |
 | [T-3552](upkeep.md) | P3 | M | M5 | chore | open | `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared) |
-| [T-3581](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1) |
-| [T-3582](podvm.md) | P3 | S | M6 | defect | open | `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552) |
+| [T-3581](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1) |
+| [T-3582](podvm.md) | P3 | S | M6 | defect | done | `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552) |

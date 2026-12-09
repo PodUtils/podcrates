@@ -21815,7 +21815,7 @@ reads `SigIgn` of the payload. The plant
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21862,6 +21862,27 @@ cargo test -p pod-enter --all-features --test userns
 
 The test fails on a plant that sets `mount: false` and no nested
 namespace.
+
+## Done
+
+2026-12-09. Commit `1159df87b`. A caller that is uid 0 of a user namespace that
+maps the ids of the plan (`maps_ids`) now takes the nested lock namespace on
+the namespace rung: the parent writes the identity of the maps of the
+caller without the id 0 (call C1870), the child makes a mount namespace in
+it and then changes to the ids (`ns_lock::of_caller`, `Nested::nests`). The
+chroot rung keeps the change in the namespace of the caller. A refused map
+stops the payload with its step. Tests: the live test
+`crates/pod-enter/tests/userns/range.rs::a_setuid_root_file_gives_no_euid_0_in_a_range`
+(a setuid-root probe of the image gives the payload of 1001 its own euid;
+it ran as root on a container with the range 1000 to 60999, see T-3582),
+`range::the_userns_ids_of_a_range_need_no_nested_namespace` (the map
+`1 1 COUNT-1`), and the unit tests
+`ns_lock::tests::a_caller_that_maps_the_ids_takes_the_nested_lock_before_the_change`
+and `ns_lock::tests::a_map_loses_the_id_0_only`. Plants:
+`enter-range-caller-takes-no-lock` (unit) and
+`enter-range-caller-setuid-root-euid` (live), each caught. The payload of a
+caller outside the range of `ns_subid` was not run: the test host has no
+`newuidmap`; T-3581 covers the range rung by a unit test.
 
 # T-3395: `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1)
 
@@ -22686,7 +22707,7 @@ skip on this host (no static busybox); `ci` runs them.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22716,6 +22737,13 @@ with no lock: the case of T-3394 in the range of `ns_subid`.
 cargo test -p pod-enter --all-features --lib ns_lock
 ```
 
+## Done
+
+2026-12-09. Commit `1159df87b`. `Nested::nests` decides the entry of the nested
+namespace, and the identity of the range holds no id 0 for a payload of
+another uid. Test: `ns_lock::tests::the_subid_range_of_the_rung_takes_the_lock_or_the_ids`
+(`ids.nests()`). Not run live: the test host has no `newuidmap`.
+
 # T-3582: `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552)
 
 **Source:** the work of T-3394; T-3552 (`range.rs`: the `uid_map` of 200000 ids gives `EINVAL` in a container that maps 0 to 65535).
@@ -22723,7 +22751,7 @@ cargo test -p pod-enter --all-features --lib ns_lock
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22748,3 +22776,10 @@ it, and the live tests of a range did not run there.
 ```sh
 sh scripts/ci/userns-tests.sh
 ```
+
+## Done
+
+2026-12-09. Commit `1159df87b`. `nobody::range()` picks 200000 and 65536 or, where
+the host maps only 0 to 65535, 1000 and 60000; `range.rs` reads the count
+from its own `uid_map`. Test: `crates/pod-enter/tests/userns/range.rs::the_userns_ids_of_a_range_need_no_nested_namespace`
+ran as root on an LXC machine, which the old range refused with `EINVAL`.
