@@ -117,6 +117,13 @@ impl Source {
         Identity { issuer: self.issuer.clone(), ..Identity::github(repo, &self.workflow, tag) }
     }
 
+    /// The URL of the file `name` of the latest release of GitHub: the one
+    /// that is not a draft or a prerelease, that GitHub redirects to its
+    /// asset.
+    pub fn latest_file(&self, name: &str) -> String {
+        format!("{}/{}/releases/latest/download/{name}", self.web, self.repo)
+    }
+
     /// The URL of the file `name` of the release `tag`.
     pub fn file(&self, tag: &str, name: &str) -> String {
         format!("{}/{}/releases/download/{tag}/{name}", self.web, self.repo)
@@ -206,11 +213,24 @@ pub struct Signed {
 /// [`Error::NotFound`].
 pub async fn signed(fetcher: &Fetcher, source: &Source, version: &Version) -> Result<Signed, Error> {
     let tag = version.tag();
-    if !version::valid_tag(&tag) {
+    let (verified, identity) = signed_tag(fetcher, source, &tag, source.identities(&tag)).await?;
+    Ok(Signed { version: version.clone(), identity, verified })
+}
+
+/// `SHA256SUMS` of the release `tag` and its bundle, checked by one of
+/// `identities` (the first that fits, which is also returned). The tag of
+/// a release that is not a version (`podos-20261209-1fe6766`) comes here.
+pub async fn signed_tag(
+    fetcher: &Fetcher,
+    source: &Source,
+    tag: &str,
+    mut identities: Vec<Identity>,
+) -> Result<(Verified, Identity), Error> {
+    if !version::valid_tag(tag) {
         return Err(Error::Config(format!("not a release tag: {tag:?}")));
     }
     let small = |name: &'static str| {
-        let url = source.file(&tag, name);
+        let url = source.file(tag, name);
         async move { fetcher.get(&url, "application/octet-stream", MAX_SMALL, SMALL_LIMIT).await }
     };
     let sums = small(SUMS).await.map_err(|e| match e {
@@ -218,11 +238,10 @@ pub async fn signed(fetcher: &Fetcher, source: &Source, version: &Version) -> Re
         other => other,
     })?;
     let bundle = small(BUNDLE).await?;
-    let mut identities = source.identities(&tag);
     let (logged, place) = sigstore::verify_any(&bundle, &sums, &identities, &source.roots)
-        .map_err(|e| Error::Refused(refused(&e, source, &tag)))?;
+        .map_err(|e| Error::Refused(refused(&e, source, tag)))?;
     let verified = verify::verified(&sums, logged)?;
-    Ok(Signed { version: version.clone(), identity: identities.swap_remove(place), verified })
+    Ok((verified, identities.swap_remove(place)))
 }
 
 /// The words of a bundle of the release `tag` that did not verify. Only a
