@@ -8,7 +8,8 @@
 //! that the owner publishes goes to the node of its pair before any TLS of
 //! the daemon's (`ssh::published`). Where the owner names an sshd, a
 //! connection whose first four bytes are `SSH-` goes to it, peeked too
-//! (`ssh::sshd`).
+//! (`ssh::sshd`). A connection whose TLS chose `h2` takes HTTP/2
+//! ([`crate::http2`]): each stream goes to the same router.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -76,9 +77,22 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket, cli
     let exporter =
         tls.get_ref().1.export_keying_material([0u8; 32], wire::EXPORTER_LABEL, Some(wire::EXPORTER_CONTEXT));
     let at = At { sni, from, exporter: exporter.ok(), local: false };
-    let mut stream = Held::new(tls, ticket);
-    // A connection of the challenge of TLS-ALPN-01 ends here, with no
-    // request.
+    // HTTP/2, where the client chose it by ALPN: each stream is a request
+    // of its own to the router below.
+    let h2 = tls.get_ref().1.alpn_protocol() == Some(pod_relay_core::http2::ALPN);
+    let stream = Held::new(tls, ticket);
+    if h2 {
+        return crate::http2::serve(daemon, stream, at).await;
+    }
+    requests(daemon, stream, at).await
+}
+
+/// Serve the requests of `stream`, which came as `at` says, until it ends.
+/// A connection of the challenge of TLS-ALPN-01 ends with no request.
+pub(crate) async fn requests<S>(daemon: Arc<Daemon>, mut stream: S, at: At)
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
     let Some((mut head, pending)) = head_of(&mut stream).await else { return };
     ssh::request::origin_form(&mut head);
     // A connection that the HTTP road kept brings its next request back here.
@@ -91,23 +105,18 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket, cli
 /// Serve one connection of the owner's control socket: each road with no
 /// cover, as the documents and the probes go there under one.
 #[cfg(unix)]
-pub(crate) async fn local(daemon: Arc<Daemon>, mut stream: tokio::net::UnixStream) {
-    let at = At { sni: None, from: None, exporter: None, local: true };
-    let Some((mut head, pending)) = head_of(&mut stream).await else { return };
-    ssh::request::origin_form(&mut head);
-    let mut next = Some((stream, head, pending));
-    while let Some((stream, head, pending)) = next {
-        next = request(&daemon, stream, head, pending, &at).await;
-    }
+pub(crate) async fn local(daemon: Arc<Daemon>, stream: tokio::net::UnixStream) {
+    requests(daemon, stream, At { sni: None, from: None, exporter: None, local: true }).await
 }
 
 /// Where a request came: the name that its TLS asked for, its client, the
 /// exporter of its TLS, and whether it came on the owner's control socket.
-struct At {
-    sni: Option<String>,
-    from: Option<IpAddr>,
-    exporter: Option<[u8; 32]>,
-    local: bool,
+#[derive(Clone)]
+pub(crate) struct At {
+    pub(crate) sni: Option<String>,
+    pub(crate) from: Option<IpAddr>,
+    pub(crate) exporter: Option<[u8; 32]>,
+    pub(crate) local: bool,
 }
 
 /// Serve one request `head` of the TLS listener by its road: the next

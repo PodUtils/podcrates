@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1559 entries: 231 open, 47 partial, 9 blocked, 1272 done.
+`TODO/INDEX.md` holds 1561 entries: 231 open, 47 partial, 9 blocked, 1274 done.
 
 ## State
 
@@ -97,7 +97,7 @@ T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the 
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
-finding of the relay facts); the rest of the daemon: T-3345, T-3346,
+finding of the relay facts); the rest of the daemon: T-3345,
 T-3348; the documents: T-3355, T-3356; then T-3005, T-3011, T-3009, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3864
 (PodUtils/podvm#809; T-3864 first gives its analysis of a host under the

@@ -5311,6 +5311,7 @@ dependencies = [
  "noq",
  "p256 0.14.0",
  "pod-core",
+ "pod-cover",
  "pod-dns",
  "pod-e2e",
  "pod-h2",
@@ -5357,8 +5358,10 @@ name = "pod-relay-serve"
 version = "0.92.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "clap",
  "ed25519-dalek 2.2.0",
+ "http",
  "iroh",
  "iroh-dns",
  "iroh-relay",
@@ -5369,6 +5372,7 @@ dependencies = [
  "pod-cover",
  "pod-derp",
  "pod-e2e",
+ "pod-h2",
  "pod-identity",
  "pod-iroh",
  "pod-manual",

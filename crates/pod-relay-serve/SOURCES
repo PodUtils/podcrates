@@ -10,7 +10,7 @@ repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # TCP_NODELAY; the egress through the host's proxy, the resumable layer,
 # the cleartext road at the listener, the flags of the layer in podrelay,
 # and the documents and the probes. The pure parts are pod-relay-core's
-# (phases 1 and 2). HTTP/2 stays in podssh until T-3368 takes it.
+# (phases 1 and 2).
 file 9050d93ae4a9f126d275803a22b363b052e02fba crates/podssh-relay/src/serve/mod.rs -> crates/pod-relay-serve/src/ssh.rs crates/pod-relay-serve/src/ssh/request.rs
 file 7c5fef4d6dfa91940e20251303958b7573fa7cdb crates/podssh-relay/src/serve/routes.rs -> crates/pod-relay-serve/src/ssh/request.rs
 file d842a9c6ea9b556c5f6371e620a3c852f8b7bd37 crates/podssh-relay/src/serve/forward.rs -> crates/pod-relay-serve/src/ssh/forward.rs crates/pod-relay-serve/src/ssh/pump.rs
@@ -143,3 +143,10 @@ file b30b750582a8ca5feca5a10a23965537626732a7 crates/podssh-relay/tests/cover_ha
 file 583cd70368c4fa6e8b33291222319ef9663e90b8 crates/podssh-relay/tests/cover_rig/mod.rs -> crates/pod-relay-serve/tests/cover_rig/mod.rs
 file f6b853eaccc3bfb4d9640daca2d3e0082535f9ca crates/podssh-relay/tests/relay_serve_cover.rs -> crates/pod-relay-serve/tests/ssh_cover.rs crates/pod-relay-serve/tests/ssh_cover_credential.rs
 file c4b08e39df2ed50ffc273089dab45e2f5760b63c crates/podssh-relay/tests/relay_serve_cover_credential.rs -> crates/pod-relay-serve/tests/ssh_cover.rs crates/pod-relay-serve/tests/ssh_cover_credential.rs
+# HTTP/2 at the TLS listener, with the extended CONNECT of a WebSocket, and
+# podssh's test of it (T-3346); the hygiene of the leaf of a cover (T-3368).
+file 501897b55088f8b94de945fc82e753990a540cec crates/podssh-relay/src/serve/http2/mod.rs -> crates/pod-relay-serve/src/http2/mod.rs
+file f59399d1cb29a51781ef79760243cfd03c75ef7a crates/podssh-relay/src/serve/http2/stream.rs -> crates/pod-relay-serve/src/http2/stream.rs
+file 3aacdb84c92cafb5cdc6d23875d90ccd79a2f27e crates/podssh-relay/src/serve/http2/one.rs -> crates/pod-relay-serve/src/http2/one.rs
+file 63888ac4c3d91e995b8547106dd292fdd904aa12 crates/podssh-relay/tests/relay_serve_h2.rs -> crates/pod-relay-serve/tests/ssh_h2.rs crates/pod-relay-serve/tests/ssh_h2/rig.rs
+file fc56351d81e370100f5a7a3966b24d099d16cfd0 crates/podssh-cli/tests/cover_refusal.rs -> crates/pod-relay-serve/src/bin/podrelay/cover.rs

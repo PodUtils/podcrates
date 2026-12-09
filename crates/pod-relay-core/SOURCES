@@ -99,3 +99,8 @@ file 06ea50a66a58aeefb5cdb0137e36bd9cf0ec167e crates/podssh-relay/src/serve/publ
 file 38602d027b675a4f2d71cc34cc929ce7a1205a22 crates/podssh-cli/src/net/mint.rs -> crates/pod-relay-core/src/ssh/keys/net.rs
 # The judge of the first bytes of an SSH client for the owner's sshd (T-3368).
 file 73a6e32fe76745e45f7e14f562ea8e8fbcec8cce crates/podssh-relay/src/serve/sshd.rs -> crates/pod-relay-core/src/ssh/sshd.rs
+# What each stream of HTTP/2 asks for, the heads of HTTP/1.1 that carry it,
+# and the settings of the connection (T-3346).
+file 501897b55088f8b94de945fc82e753990a540cec crates/podssh-relay/src/serve/http2/mod.rs -> crates/pod-relay-core/src/http2.rs
+file f59399d1cb29a51781ef79760243cfd03c75ef7a crates/podssh-relay/src/serve/http2/stream.rs -> crates/pod-relay-core/src/http2.rs crates/pod-relay-core/src/http2_tests.rs
+file 3aacdb84c92cafb5cdc6d23875d90ccd79a2f27e crates/podssh-relay/src/serve/http2/one.rs -> crates/pod-relay-core/src/http2.rs

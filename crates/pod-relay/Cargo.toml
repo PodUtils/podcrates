@@ -36,6 +36,9 @@ quic = ["dep:pod-quic", "dep:noq", "dep:rustls"]
 # embedder; podnet's binary turns it on for a relay on the loopback (call
 # C101). A host off the loopback stays refused.
 plain-ws = ["pod-ws/plain-ws"]
+# The credential of a covered relay (`cover`): `POST /v1/delegate` on an
+# authenticated TLS connection, and its check by pod-cover's forms.
+cover = ["dep:pod-cover", "dep:tokio-rustls"]
 # The readers of the wire, public for the fuzz targets of fuzz/. No consumer
 # turns it on.
 fuzzing = ["pair"]
@@ -72,6 +75,10 @@ pod-quic = { workspace = true, optional = true }
 noq = { workspace = true, optional = true }
 rustls = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "macros"] }
+# The forms of a cover's credential, and the TLS stream that it binds
+# (feature `cover`).
+pod-cover = { workspace = true, optional = true }
+tokio-rustls = { workspace = true, optional = true }
 # The one-POST form of the HTTP road on one stream of HTTP/2 (http_road/one_h2.rs):
 # h2 and its types, pure Rust, which pod-ws takes already.
 h2 = { workspace = true }
