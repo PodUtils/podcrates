@@ -10397,13 +10397,13 @@ cargo test -p pod-relay --all-features h2
 
 ## Problem
 
-The ECH `Cache` of `crates/pod-tls/src/ech/cache.rs` (the struct at `crates/pod-tls/src/ech/cache.rs:74`) keeps its names in memory only (`State::names`, with `Entry { found, until }`, and the cooled names). `Cache::lookup` reads the DNS HTTPS record once for a name and keeps the result for `kept_for(ttl)`, or `MISS` (30 s, `crates/pod-tls/src/ech/cache.rs:28`) for a name with no list. A new process starts with an empty cache. podssh's ECH `auto` (PodUtils/podssh@T-1173) reads the record of each relay host once for each process, bounded by podssh at 1.5 s, so each process pays the read again for a host that publishes no list.
+The ECH `Cache` of `crates/pod-tls/src/ech/cache.rs` (the struct at `crates/pod-tls/src/ech/cache.rs:75`) keeps its names in memory only (`State::names`, with `Entry { found, until }`, and the cooled names). `Cache::lookup` reads the DNS HTTPS record once for a name and keeps the result for `kept_for(ttl)`, or `MISS` (30 s, `crates/pod-tls/src/ech/cache.rs:29`) for a name with no list. A new process starts with an empty cache. podssh's ECH `auto` (PodUtils/podssh@T-1173) reads the record of each relay host once for each process, bounded by podssh at 1.5 s, so each process pays the read again for a host that publishes no list.
 
 Ask of the source: a store hook on `Cache` (load and save of hits and misses with their time to live), so that a consumer can keep them in its own cache directory.
 
 ## Premise
 
-- Read: `crates/pod-tls/src/ech/cache.rs` (`Cache`, `State`, `Entry`, `lookup`, `kept_for`, `MISS`, `Lookup`, `Why`) and `Published` in `crates/pod-tls/src/ech/mod.rs:92`.
+- Read: `crates/pod-tls/src/ech/cache.rs` (`Cache`, `State`, `Entry`, `lookup`, `kept_for`, `MISS`, `Lookup`, `Why`) and `Published` in `crates/pod-tls/src/ech/mod.rs:94`.
 - The cache uses a `Clock` (`Cache::with_clock`) with `Instant`; a stored entry needs a wall-clock expiry. The hook must convert, and must not trust a stored time that is in the future by more than the ceiling.
 - A stored list is data that a local user can change: a consumer that stores it keeps it in a private file (`pod_core::files`), and the hook gives a refused file the same result as no entry. Decide whether a miss that lasts `MISS` (30 s) is worth a store; the entry may store hits and `NoRecord` misses with a longer floor.
 - Not measured: the cost of the read for a host with no list, on a real network.
