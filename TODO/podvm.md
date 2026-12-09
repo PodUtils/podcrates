@@ -23870,3 +23870,72 @@ machine (4 vCPU): 20 runs of the `hostname` test with `yes` on each CPU, 0
 failures; `cargo test -p pod-enter --all-features --lib` (8 runs under the same load), clippy and
 `cargo fmt --all --check` pass. Not measured: the rate of the failure before
 the fix (the race is rare). Call C2400.
+
+
+# T-4356: `pod-extract`: `flatten` keeps one body for each writer and each closure (PodUtils/podvm#817)
+
+**Source:** PodUtils/podvm#817 (COORD-330 of podvm, ask 2; author COLLABORATOR)
+**Category:** chore
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`cargo bloat` of the release binary of podvm shows two instances of `pod_extract::flatten::layers_newest_first::<W>`, 13 KiB each, one for each writer type. The whole path of `flatten` (the functions of `entry`, `links`, `links_end`, `extra` and `write`) is generic over the writer `W`, so each writer type gets a copy of the path. The ask: take the writer as `&mut dyn Write` inside, keep the generic entry as a thin wrapper, so one body stays. The output must stay byte-identical.
+
+## Premise
+
+- Read: `crates/pod-extract/src/flatten.rs` and `flatten/*.rs`. `write::Out` held `&mut W`; each function of the path took `Out<'_, W>`.
+- Not measured: the size of the binary of podvm. The copies come from the type parameter, so one instance is left by construction.
+
+## Approach
+
+`write::Out` holds `&mut dyn Write` and has no type parameter, so the path from `layers_newest_first` down has one instance. `Entries` loses its parameter `W` too (it was public; the closures of `flatten_with` take `&mut Entries<'_, '_>`). `flatten` and `flatten_with` stay generic and thin: they pass the writer as `&mut dyn Write` and the two closures as `&mut dyn FnMut` to `flatten_dyn`, which holds the body. The cost is one virtual call for each write; each write is a block or more.
+
+## Prove
+
+```sh
+cargo test -p pod-extract --all-features
+cargo clippy -p pod-extract --all-targets --all-features -- -D warnings
+```
+
+The tests of `tests/flatten.rs` and `tests/flatten_unified.rs` compare the bytes of the stream.
+
+## Done
+
+2026-12-09. Commit ae3921ac. `Out` and `Entries` have no writer type; `flatten_dyn` has the body. `cargo test -p pod-extract --all-features` passes (124 unit tests and the integration tests), clippy and `cargo fmt --all --check` pass. The tests of the existing stream bytes did not change.
+
+# T-4357: `crypto_box` and `spake2` keep `curve25519-dalek` 4 in the lock file
+
+**Source:** PodUtils/podvm#817 (COORD-330 of podvm; found while the work of T-4357)
+**Category:** chore
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** blocked
+
+## Problem
+
+After T-4357 the lock file holds `curve25519-dalek` 4.1.3 for `crypto_box` 0.9.1 (`pod-derp`) and `spake2` 0.4.0 (`pod-wormhole`), next to 5.1.0. A binary that links `pod-derp` or `pod-wormhole` has two copies of the curve code.
+
+## Premise
+
+- Read on crates.io: the pre-releases `crypto_box` 0.10.0-pre.0 and `spake2` 0.5.0-pre.0 depend on `curve25519-dalek` `=5.0.0-pre.1` and `^5.0.0-pre.5`. The first pins an exact pre-release, so it cannot share the 5.1.0 of the lock file.
+- Not measured: whether podvm links `pod-derp` or `pod-wormhole`.
+
+## Approach
+
+Move each crate to the release that accepts `curve25519-dalek` 5.1.0, and run the tests of `pod-derp` and `pod-wormhole`. Keep the wire bytes: the tests of both crates hold vectors.
+
+## Prove
+
+```sh
+cargo tree --workspace -i curve25519-dalek@4.1.3 -e normal
+cargo test -p pod-derp -p pod-wormhole --all-features
+```
+
+## Blocker
+
+Upstream: no release of `crypto_box` or `spake2` accepts `curve25519-dalek` 5.1.0. The condition: a release (a pre-release is allowed) with a range that holds 5.1.0. The call: wait; a patch of a vendored copy is not worth one copy of 20 KiB of code.

@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1591 entries: 222 open, 48 partial, 10 blocked, 1311 done.
+`TODO/INDEX.md` holds 1593 entries: 221 open, 48 partial, 11 blocked, 1313 done.
 
 ## State
 
@@ -217,7 +217,7 @@ for podnet: T-526. Then the items below, in order.
     ASD-STE100), T-1463 (a check that stops a `to_string()` of a failure),
     T-1460, T-1453; T-789, T-766, T-780 (a test that
     reads the pipes of its child after the child ends), T-781 (the findings
-    of the study of zmux for the consumers), T-779; T-312 (a code fence
+    of the study of zmux for the consumers); T-312 (a code fence
     that is not closed in the record). A "port" entry for each change that
     `scripts/check-sources.py` finds; T-199 after a release of snow on
     `chacha20poly1305` 0.11. The live calls of CI (`docs/live-calls.md`,

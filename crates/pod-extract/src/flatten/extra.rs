@@ -10,7 +10,7 @@
 //! entry before the tree is checked after the tree, when the paths of the
 //! image are known.
 
-use std::io::{Read, Write};
+use std::io::Read;
 
 use pod_core::Failure;
 
@@ -21,8 +21,8 @@ use crate::safety;
 
 /// The writer of the entries of the caller, over the stream of
 /// [`super::flatten_with`].
-pub struct Entries<'a, 'b, W: Write> {
-    pub(super) out: &'a mut Out<'b, W>,
+pub struct Entries<'a, 'b> {
+    pub(super) out: &'a mut Out<'b>,
     pub(super) caller: &'a mut Caller,
     /// The paths of the image, for the entries after the tree.
     pub(super) image: Option<&'a Trie>,
@@ -37,7 +37,7 @@ pub(super) struct Caller {
     pub(super) count: u64,
 }
 
-impl<W: Write> Entries<'_, '_, W> {
+impl Entries<'_, '_> {
     /// A directory with `mode`.
     pub fn dir(&mut self, path: &str, mode: u32) -> Result<()> {
         self.put(path, Kind::Dir, mode, None, None)
@@ -88,7 +88,7 @@ impl<W: Write> Entries<'_, '_, W> {
 
 impl Caller {
     /// The directory entry of each component of the prefix, first.
-    pub(super) fn prefix_dirs<W: Write>(&mut self, out: &mut Out<'_, W>, mode: u32) -> Result<()> {
+    pub(super) fn prefix_dirs(&mut self, out: &mut Out<'_>, mode: u32) -> Result<()> {
         for i in 1..=self.prefix.len() {
             let path = self.prefix[..i].join("/");
             let head = Head { path: &path, kind: Kind::Dir, mode, uid: 0, gid: 0, mtime: 0, size: 0, link: None };

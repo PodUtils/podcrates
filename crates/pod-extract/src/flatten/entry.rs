@@ -1,7 +1,7 @@
 //! The decision for each entry of a layer, and the check of the marks at
 //! the end of each layer.
 
-use std::io::{Read, Write};
+use std::io::Read;
 
 use super::Flattened;
 use super::links::{Ids, Links, Name};
@@ -55,9 +55,9 @@ impl State {
 
     /// One entry of the layer `layer`: a marker, or an entry that goes into
     /// the stream when no newer layer hides it.
-    pub(super) fn entry<W: Write, R: Read>(
+    pub(super) fn entry<R: Read>(
         &mut self,
-        w: &mut Out<'_, W>,
+        w: &mut Out<'_>,
         digest: &str,
         layer: u16,
         e: &mut tar::Entry<'_, R>,
@@ -191,9 +191,9 @@ impl State {
     /// the entry (module `links`). A target at or below the link is gone:
     /// the link removed it first, as `extract` does.
     #[allow(clippy::too_many_arguments)]
-    fn hard_link<W: Write>(
+    fn hard_link(
         &mut self,
-        w: &mut Out<'_, W>,
+        w: &mut Out<'_>,
         (digest, layer, index): (&str, u16, u64),
         (leaf, parts, path): (u32, &[&str], &str),
         tparts: &[&str],
@@ -287,7 +287,7 @@ impl State {
     /// layers make with no entry of their own (a file below it) and that
     /// the stream does not hold, as `extract` leaves it: mode 0755, owner
     /// 0, time 0.
-    pub(super) fn implied<W: Write>(&mut self, w: &mut Out<'_, W>) -> Result<()> {
+    pub(super) fn implied(&mut self, w: &mut Out<'_>) -> Result<()> {
         for n in 1..self.trie.nodes() {
             let node = self.trie.node(n);
             if !node.implied || node.emitted != 0 {
@@ -310,7 +310,7 @@ impl State {
     /// leaves it, and then cannot write a later child below a directory
     /// with no write or search mode. A parent goes before its children, so
     /// that each child is set while its parent is still open.
-    pub(super) fn held<W: Write>(&mut self, w: &mut Out<'_, W>) -> Result<()> {
+    pub(super) fn held(&mut self, w: &mut Out<'_>) -> Result<()> {
         let mut held = std::mem::take(&mut self.held);
         held.sort_by(|a, b| a.0.cmp(&b.0));
         for (_, bytes) in held {
@@ -347,7 +347,7 @@ impl State {
     /// The end of the layer `layer`: the kind that the layer left at each
     /// path that it set, against the marks of the newer layers, then the
     /// hard links that wait on these paths, then the marks of this layer.
-    pub(super) fn end_layer<W: Write>(&mut self, w: &mut Out<'_, W>, layer: u16) -> Result<()> {
+    pub(super) fn end_layer(&mut self, w: &mut Out<'_>, layer: u16) -> Result<()> {
         let touched = std::mem::take(&mut self.touched);
         for &n in &touched {
             let node = self.trie.node(n);
@@ -376,16 +376,16 @@ impl State {
 
     /// After the last layer: the hard links that still wait, with no older
     /// target.
-    pub(super) fn finish<W: Write>(&mut self, w: &mut Out<'_, W>) -> Result<()> {
+    pub(super) fn finish(&mut self, w: &mut Out<'_>) -> Result<()> {
         self.links.finish(w, &self.trie, &self.digests)
     }
 
     /// One member of a layer read again: a hidden file or symlink that a
     /// hard link of its layer names, under the first name of its inode,
     /// the other names as links to it.
-    pub(super) fn reread<W: Write, R: Read>(
+    pub(super) fn reread<R: Read>(
         &mut self,
-        w: &mut Out<'_, W>,
+        w: &mut Out<'_>,
         digest: &str,
         e: &mut tar::Entry<'_, R>,
         member: &pax::Member,
@@ -418,8 +418,8 @@ fn closes(mode: u32) -> bool {
 /// records, with the records of the hard links of its inode over them
 /// (`links`), then the data of a file (its holes as zero bytes). Gives the
 /// attributes written and those named and not written, and the records.
-fn put<W: Write, R: Read>(
-    w: &mut Out<'_, W>,
+fn put<R: Read>(
+    w: &mut Out<'_>,
     path: &str,
     (kind, header, member): (Kind, &tar::Header, &pax::Member),
     e: &mut tar::Entry<'_, R>,

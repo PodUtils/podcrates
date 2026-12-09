@@ -27,7 +27,6 @@
 //! stream. A layer is read again at most once.
 
 use std::collections::HashMap;
-use std::io::Write;
 
 use super::trie::{Local, Trie};
 use super::write::{Head, Kind, Out};
@@ -218,9 +217,9 @@ impl Links {
 
     /// After the file entry (`member`) of `target` went out at its own
     /// path (`visible`) or under `plan.name`: the other names as links.
-    pub(super) fn wrote<W: Write>(
+    pub(super) fn wrote(
         &mut self,
-        w: &mut Out<'_, W>,
+        w: &mut Out<'_>,
         trie: &Trie,
         plan: &Plan,
         target: u32,
@@ -250,7 +249,7 @@ impl Links {
     }
 
     /// Write each name of `g` but `lead` as a link to `lead`.
-    fn links<W: Write>(&mut self, w: &mut Out<'_, W>, trie: &Trie, g: u32, lead: u32, src: Src) -> Result<()> {
+    fn links(&mut self, w: &mut Out<'_>, trie: &Trie, g: u32, lead: u32, src: Src) -> Result<()> {
         if let Src::Hid(..) = src {
             for n in &self.groups[g as usize].names {
                 self.holds.insert(n.node, src);
@@ -287,9 +286,9 @@ impl Links {
     }
 
     /// Bind `g` to `target` at the time of its entry in `layer`.
-    pub(super) fn bind<W: Write>(
+    pub(super) fn bind(
         &mut self,
-        w: &mut Out<'_, W>,
+        w: &mut Out<'_>,
         trie: &Trie,
         digests: &[String],
         g: u32,
@@ -327,14 +326,7 @@ impl Links {
     /// name of a hidden entry holds it while no write replaced it). The
     /// names go out as links to it; with no holder the layer of the entry
     /// is read again.
-    fn settle<W: Write>(
-        &mut self,
-        w: &mut Out<'_, W>,
-        trie: &Trie,
-        g: u32,
-        src: Src,
-        holder: Option<u32>,
-    ) -> Result<()> {
+    fn settle(&mut self, w: &mut Out<'_>, trie: &Trie, g: u32, src: Src, holder: Option<u32>) -> Result<()> {
         let holds = &self.holds;
         let held = |l: &u32| match src {
             Src::Own(..) => true,
@@ -366,7 +358,7 @@ impl Links {
 
     /// `g` names the inode of the link of `h`: a group that is bound gives
     /// its inode, and the names of `g` join a group that waits.
-    fn merge<W: Write>(&mut self, w: &mut Out<'_, W>, trie: &Trie, digests: &[String], g: u32, h: u32) -> Result<()> {
+    fn merge(&mut self, w: &mut Out<'_>, trie: &Trie, digests: &[String], g: u32, h: u32) -> Result<()> {
         let h = self.find(h);
         if h == g {
             return self.missing(w, trie, digests, g, true);
@@ -395,14 +387,7 @@ impl Links {
 
     /// No older layer holds the target of `g` at the start of its layer:
     /// the end of its layer decides.
-    fn missing<W: Write>(
-        &mut self,
-        w: &mut Out<'_, W>,
-        trie: &Trie,
-        digests: &[String],
-        g: u32,
-        cycle: bool,
-    ) -> Result<()> {
+    fn missing(&mut self, w: &mut Out<'_>, trie: &Trie, digests: &[String], g: u32, cycle: bool) -> Result<()> {
         let fallback = if cycle { Fallback::Missing } else { self.groups[g as usize].fallback.clone() };
         let path = |t: u32| trie.path(t);
         match fallback {
@@ -423,7 +408,7 @@ impl Links {
 
 /// Each name but `lead` as a link entry that names `lead`, with the values
 /// of the header of its own link entry. Gives the count.
-fn put_links<W: Write>(w: &mut Out<'_, W>, trie: &Trie, names: &[Name], lead: u32) -> Result<u64> {
+fn put_links(w: &mut Out<'_>, trie: &Trie, names: &[Name], lead: u32) -> Result<u64> {
     let to = trie.path(lead);
     let mut count = 0;
     for n in names.iter().filter(|n| n.node != lead) {
