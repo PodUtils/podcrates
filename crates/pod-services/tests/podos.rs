@@ -15,7 +15,7 @@ fn is_sha256(hex: &str) -> bool {
 const PODOS: &str = "podos-20261204-30d303b";
 
 /// The release of podos that holds the kernels and the images.
-const KERNELS: &str = "podos-20261208-766fa28";
+const KERNELS: &str = "podos-20261208-22f8048";
 
 /// The static QEMU of podvm's store (PodUtils/podvm#389, PodUtils/podvm#618,
 /// PodUtils/podvm#720, PodUtils/podos#8): QEMU 11.1.3 of a release of
@@ -219,7 +219,7 @@ fn the_kernels_of_podos_are_of_one_release() {
     let k = service("podos-kernels");
     let release = KERNELS;
     assert_eq!(k.text("release"), Some(release));
-    assert_eq!(k.text("commit"), Some("766fa28e6d79ab17a659a7dd2c5c17f4d9a80471"));
+    assert_eq!(k.text("commit"), Some("22f80486970272f07b0aacd924b87015aaf5bd4b"));
     let kernels = ["tcg-arm64-Image", "tcg-riscv64-Image", "tcg-loongarch64-vmlinux", "tcg-ppc64le-vmlinux"];
     let kernels = [&kernels[..], &["tcg-s390x-bzImage", "pvm-guest-bzImage", "uml-linux", "uml-smp-linux"]].concat();
     let kernels = [&kernels[..], &["uml-smp-bbr3-linux"]].concat();
