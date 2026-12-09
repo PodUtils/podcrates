@@ -86,7 +86,7 @@ fn check(frame: &[u8], options: &Options) -> Verdict {
 #[test]
 fn the_table_of_the_ipv4_destinations() {
     let o = Options::default();
-    let drop = |r| Verdict::Drop(r);
+    let drop = Verdict::Drop;
     let table: &[(&str, u16, Verdict)] = &[
         ("1.1.1.1", 443, Verdict::Pass),
         ("192.168.1.10", 22, Verdict::Pass),
@@ -117,7 +117,7 @@ fn the_table_of_the_ipv4_destinations() {
 #[test]
 fn the_table_of_the_ipv6_destinations() {
     let o = Options::default();
-    let drop = |r| Verdict::Drop(r);
+    let drop = Verdict::Drop;
     let table: &[(&str, u16, Verdict)] = &[
         ("2606:4700::1111", 443, Verdict::Pass),
         ("::1", 8888, drop(Reason::Loopback)),
