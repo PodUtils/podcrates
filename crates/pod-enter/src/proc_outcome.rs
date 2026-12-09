@@ -106,10 +106,10 @@ pub(crate) fn send(fd: i64, outcome: ProcOutcome) {
 /// the exec or at the end of the child. A pipe of -1 gives `None`.
 pub(crate) fn receive(fd: i64, ok: bool) -> Option<ProcOutcome> {
     let mut buf = [0u8; SIZE];
-    let mut got = 0;
+    let mut got = 0usize;
     while ok && fd >= 0 {
         match sys::read(fd, &mut buf) {
-            Ok(n) => got = n,
+            Ok(n) => got = usize::try_from(n).unwrap_or(0).min(SIZE),
             Err(e) if e == sys::EINTR => continue,
             Err(_) => {}
         }

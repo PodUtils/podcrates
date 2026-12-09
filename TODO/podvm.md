@@ -21882,7 +21882,7 @@ cargo test -p pod-enter --all-features --test userns join
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21943,6 +21943,28 @@ cargo test -p pod-enter --all-features --test userns proc_outcome
 A test for each form: a fresh procfs, a bind of the host's `/proc` in a
 user namespace, and a refused mount (an image whose `/proc` the mount
 cannot reach, or a plant of the errno).
+
+## Done
+
+2026-12-09. Commit `COMMIT`.
+
+- `pod_enter::ProcOutcome` (`Fresh`, `Bound`, `None(Errno)`, `NotMade`) and
+  `Child::proc: Option<ProcOutcome>` (`None` for a rung that is not the
+  namespace rung). Source: `crates/pod-enter/src/proc_outcome.rs`.
+- `ns_optional::mount_each` and `ns_proc_bind::bind` return the outcome;
+  `ns_own` writes 4 bytes to a second `O_CLOEXEC` pipe before the pivot;
+  `launch` reads it after a good exec and drops it for a failed run. The
+  readiness pipe parser is as it was. The child does not allocate.
+- Unit tests: `each_outcome_survives_the_message`,
+  `a_bad_message_gives_no_outcome`, `the_pipe_carries_the_outcome` (also a
+  failed run gives none) and `each_fallback_gives_its_outcome`.
+- Live test: `crates/pod-enter/tests/userns.rs::proc_outcome_reaches_the_parent_for_each_form`
+  as root (`Fresh`; the chroot rung gives `None`; an image with no `/proc`
+  gives `NotMade`) and as uid 65534 (`Bound` with no PID namespace, `Fresh`
+  with one).
+- Plants: `enter-proc-outcome-dropped` (the child sends to no pipe) and
+  `enter-proc-outcome-errno-lost` (a refused bind gives `Bound`).
+- Hand-off for podvm: set `isolation::Proc` from `Child::proc`.
 
 # T-3453: `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1)
 

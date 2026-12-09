@@ -46,6 +46,14 @@ The entries:
   to the payload's standard error (`ns_refused_line`), and the payload
   runs with no `/proc` or `/dev/pts`, as on the chroot rung. With no PID
   namespace of the plan, the payload's `/proc` shows the host's processes.
+  The outcome of the `/proc` step goes to the parent as `Child::proc`, a
+  `ProcOutcome`: `Fresh` (a fresh procfs), `Bound` (a bind of the host's
+  `/proc`), `None(errno)` (no `/proc`; the errno of the last refused step)
+  or `NotMade` (the image has no `/proc` directory). The child writes four
+  bytes (a tag and the errno) to a pipe of its own with `O_CLOEXEC`, apart
+  from the readiness pipe; the parent reads it after a good exec. A failed
+  run gives no outcome, and a rung that is not the namespace rung gives
+  `None` in `Child::proc`.
 * The namespace rung for a caller with no capabilities (`ns_user`,
   PodUtils/podvm#406): at `EPERM` of `unshare(CLONE_NEWNS)`, the entry
   tries the rung again with a user namespace first, as `unshare -Ur` makes
