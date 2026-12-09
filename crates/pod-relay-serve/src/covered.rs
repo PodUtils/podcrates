@@ -143,7 +143,7 @@ where
 }
 
 /// Write `reply`, end the connection, and say that it ended.
-async fn close<S: AsyncWrite + Unpin>(stream: &mut S, reply: Vec<u8>) -> bool {
+async fn close<S: AsyncRead + AsyncWrite + Unpin>(stream: &mut S, reply: Vec<u8>) -> bool {
     crate::ssh::request::answer(stream, reply).await;
     false
 }

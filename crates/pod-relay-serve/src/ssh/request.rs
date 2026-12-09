@@ -189,8 +189,27 @@ where
     Ok(pending)
 }
 
-/// Write `reply`, then end the connection.
-pub async fn answer<S: AsyncWrite + Unpin>(stream: &mut S, reply: Vec<u8>) {
+/// The most bytes that `answer` reads after its reply.
+const DRAIN_MOST: usize = 64 * 1024;
+/// The longest wait of `answer` for the client to end its side.
+const DRAIN_END: Duration = Duration::from_secs(1);
+
+/// Write `reply`, end the write half, then read what the client still sends
+/// until it ends or `DRAIN_MOST` bytes or `DRAIN_END` pass. A socket that
+/// closes with unread data resets on BSD and macOS: the client then loses
+/// the reply.
+pub async fn answer<S: AsyncRead + AsyncWrite + Unpin>(stream: &mut S, reply: Vec<u8>) {
     let _ = stream.write_all(&reply).await;
     let _ = stream.shutdown().await;
+    let mut chunk = [0u8; 4096];
+    let mut left = DRAIN_MOST;
+    let drain = async {
+        while left > 0 {
+            match stream.read(&mut chunk).await {
+                Ok(n) if n > 0 => left = left.saturating_sub(n),
+                _ => break,
+            }
+        }
+    };
+    let _ = tokio::time::timeout(DRAIN_END, drain).await;
 }
