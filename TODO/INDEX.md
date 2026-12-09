@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1559 entries: 232 open, 46 partial, 9 blocked, 1272 done.**
+**1559 entries: 231 open, 46 partial, 9 blocked, 1273 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 13 | 18 | 0 | 338 | 369 |
+| P1 | 12 | 18 | 0 | 339 | 369 |
 | P2 | 108 | 15 | 6 | 682 | 811 |
 | P3 | 111 | 13 | 3 | 249 | 376 |
-| **All** | 232 | 46 | 9 | 1272 | 1559 |
+| **All** | 231 | 46 | 9 | 1273 | 1559 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1605,4 +1605,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
 | [T-4075](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them |
 | [T-4195](upkeep.md) | P2 | S | M5 | defect | done | `plant-each.sh --apply` does not see a test EXPECT with two dots |
-| [T-4196](upkeep.md) | P1 | M | M5 | defect | open | Two plants of the group `enter` run `userns-tests.sh` to its limit of 30 minutes |
+| [T-4196](upkeep.md) | P1 | M | M5 | defect | done | Two plants of the group `enter` run `userns-tests.sh` to its limit of 30 minutes |

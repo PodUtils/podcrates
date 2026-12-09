@@ -10735,7 +10735,7 @@ It prints `0 stale`. With two dots in one EXPECT it prints `STALE ID: EXPECT has
 **Milestone:** M5
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10760,3 +10760,8 @@ sh scripts/plant-each.sh enter-pid-init-keeps-fds enter-proc-outcome-dropped
 ```
 
 Each plant prints `caught` in less than 5 minutes.
+
+## Done
+
+2026-12-09, branch `w-planthang` (call C2290). Cause: the start of a run (`spawn_namespace`) waits for the end of file of the readiness pipe, so an init that keeps the pipe (plant T-811) holds the start for the life of the payload, and a test that fails with a run left alive (plant T-3452: `reap::start` panicked) leaves a process that holds the stdout pipe of its leg, which `pod_testkit::nobody::finish` read to the end with no bound. The test binary then did not end, and the lock `ONE` stayed held. Change: `pod-testkit` has `watchdog::watchdog`, which ends the test binary with a message after a limit; `tests/userns/pid.rs`, `tests/userns/reap.rs` and `tests/locked/run.rs` guard each start with it. `nobody::finish` drains the stdout of a leg for 10 s after the leg ended, then fails. `reap::start` ends its run before it fails. `scripts/ci/userns-tests.sh` runs each binary under `timeout` (`USERNS_TEST_LIMIT`, default 900 s) and prints its output also when the limit stops it. Both plants have `LIMIT=300`. Proof on the test machine: `sh scripts/plant-each.sh enter-pid-init-keeps-fds enter-proc-outcome-dropped` prints `caught` for both (283 s for the two, with two builds). `cargo test -p pod-enter --test userns` fails the same three tests (the qemu ones and the upper layer) as root and two as u1000 as it does on the base `round3`.
+
