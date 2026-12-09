@@ -109,13 +109,15 @@ pub(crate) fn send(fd: i64, outcome: ProcOutcome) {
 pub(crate) fn receive(fd: i64, ok: bool) -> Option<ProcOutcome> {
     let mut buf = [0u8; SIZE];
     let mut got = 0usize;
-    while ok && fd >= 0 {
-        match sys::read(fd, &mut buf) {
-            Ok(n) => got = usize::try_from(n).unwrap_or(0).min(SIZE),
-            Err(e) if e == sys::EINTR => continue,
-            Err(_) => {}
+    if ok && fd >= 0 {
+        loop {
+            match sys::read(fd, &mut buf) {
+                Ok(n) => got = usize::try_from(n).unwrap_or(0).min(SIZE),
+                Err(e) if e == sys::EINTR => continue,
+                Err(_) => {}
+            }
+            break;
         }
-        break;
     }
     let _ = sys::close(fd);
     ProcOutcome::decode(&buf[..got])
