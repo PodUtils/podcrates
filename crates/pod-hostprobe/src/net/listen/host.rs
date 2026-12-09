@@ -97,7 +97,7 @@ pub fn owners(root: &Path, rows: &mut [Listener]) {
         let Ok(fds) = std::fs::read_dir(dir.join("fd")) else { continue };
         for fd in fds.flatten().take(MAX_FDS) {
             let Ok(link) = std::fs::read_link(fd.path()) else { continue };
-            let Some(inode) = socket_inode(link.as_os_str().as_encoded_bytes()) else { continue };
+            let Some(inode) = socket_link_inode(link.as_os_str().as_encoded_bytes()) else { continue };
             if let Some(slot @ None) = want.get_mut(&inode) {
                 let comm = std::fs::read_to_string(dir.join("comm")).unwrap_or_default();
                 *slot = Some(Owner { pid, comm: comm.trim_end().to_string() });
@@ -112,8 +112,9 @@ pub fn owners(root: &Path, rows: &mut [Listener]) {
     }
 }
 
-/// The inode of a link `socket:[INODE]`.
-fn socket_inode(link: &[u8]) -> Option<u64> {
+/// The inode of a link `socket:[INODE]` of `/proc/PID/fd`; `None` for another
+/// link.
+pub fn socket_link_inode(link: &[u8]) -> Option<u64> {
     let digits = link.strip_prefix(b"socket:[")?.strip_suffix(b"]")?;
     std::str::from_utf8(digits).ok()?.parse().ok()
 }

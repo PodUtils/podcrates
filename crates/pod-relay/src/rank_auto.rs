@@ -4,7 +4,9 @@
 //! bounds of podssh's ruling Q89: once a day for each egress, [`MOST`]
 //! hosts, one probe each [`GAP`] at most, after the session ran [`DELAY`],
 //! and never while a race of relay hosts runs. Each probe names a target
-//! with `?dial=lazy` and sends no byte, so the relay dials no target. This
+//! with `?dial=lazy` and sends no byte, so the relay dials no target (the
+//! client leg); one probe a run sends a first byte (the total), and the
+//! target leg is the difference ([`rank::Figures::target_leg_ms`]). This
 //! module holds the setting, the count of races ([`Races`]), the plan and
 //! the rank that each probe adds to; the probes are the binary's, one at a
 //! time.
@@ -211,11 +213,33 @@ pub fn with_probe(kept: Option<Rank>, run: &Run, host: &str, probe: Probe, more:
         },
     };
     let name = if host.contains(':') { host.to_string() } else { format!("{host}:443") };
+    let total = made.hosts.iter().find(|f| same(&f.host, &name)).and_then(|f| f.total_p50_ms);
     made.hosts.retain(|f| !same(&f.host, &name));
-    made.hosts.push(rank::figures(&name, &[probe]));
+    let mut figures = rank::figures(&name, &[probe]);
+    figures.total_p50_ms = figures.total_p50_ms.or(total);
+    made.hosts.push(figures);
     made.hosts = rank::order(std::mem::take(&mut made.hosts));
     made.partial = more;
     made
+}
+
+/// The host of `rank` that gets the total probe of a run: the first in
+/// order that opened and has no total. One host for each run, so that the
+/// target sees one connection at most ([`GAP`] and [`MOST`] still bound the
+/// run). `None` when each host that opened has a total.
+pub fn total_due(rank: &Rank) -> Option<&str> {
+    rank.hosts.iter().find(|f| f.opened > 0 && f.total_p50_ms.is_none()).map(|f| f.host.as_str())
+}
+
+/// `rank` with the total of `host`, in ms, from an open that sent a first
+/// byte; the hosts go in order again, by the total once each host has one. A
+/// host that the rank lacks changes nothing.
+pub fn with_total(mut rank: Rank, host: &str, total_ms: f64) -> Rank {
+    if let Some(f) = rank.hosts.iter_mut().find(|f| same(&f.host, host)) {
+        f.total_p50_ms = Some(total_ms);
+    }
+    rank.hosts = rank::order(std::mem::take(&mut rank.hosts));
+    rank
 }
 
 #[cfg(test)]

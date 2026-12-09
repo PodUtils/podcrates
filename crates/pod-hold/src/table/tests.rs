@@ -29,14 +29,6 @@ fn the_ceiling_follows_rlimit_nofile() {
 }
 
 #[test]
-fn a_socket_link_gives_its_inode() {
-    assert_eq!(parse_socket_link(b"socket:[123456]"), 123456);
-    assert_eq!(parse_socket_link(b"pipe:[77]"), 0);
-    assert_eq!(parse_socket_link(b"/dev/null"), 0);
-    assert_eq!(parse_socket_link(b"socket:[x]"), 0);
-}
-
-#[test]
 fn a_copy_of_a_socket_has_the_inode_of_the_socket() {
     let (a, _b) = std::os::unix::net::UnixStream::pair().unwrap();
     let copy = a.try_clone().unwrap();

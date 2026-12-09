@@ -21,7 +21,7 @@ use crate::cache;
 /// The file of the rank, in the cache, beside the record of failures.
 pub const FILE: &str = "relay-rank.json";
 /// The form of the file.
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 /// How long a rank holds: a host's network changes sooner than a pool.
 pub const HOLDS: Duration = Duration::from_secs(24 * 3600);
 /// Two medians closer than this, in ms, are the same.
@@ -38,11 +38,15 @@ pub const BACKGROUND: &str = "background";
 
 /// One probe of one host: the time to open a session (the dial, TLS and the
 /// upgrade, the token's time left out, as a session pays it once for days),
-/// the median of its pings, or why it failed.
+/// the median of its pings, or why it failed. `open_ms` is the client leg: a
+/// lazy open sends no byte, so the relay dials no target. `total_ms` is an
+/// open that sends a first byte, so the relay dials the target; `None` for
+/// a probe that did not.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Probe {
     pub open_ms: Option<f64>,
     pub ping_ms: Option<f64>,
+    pub total_ms: Option<f64>,
     pub why: Option<String>,
 }
 
@@ -60,9 +64,13 @@ pub struct Figures {
     pub host: String,
     pub tries: u32,
     pub opened: u32,
+    /// The client leg: the median of the lazy opens.
     pub open_p50_ms: Option<f64>,
     pub open_p95_ms: Option<f64>,
     pub ping_p50_ms: Option<f64>,
+    /// The total: the median of the opens that dial the target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_p50_ms: Option<f64>,
     /// The words of its last failure, if one failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
@@ -75,6 +83,12 @@ impl Figures {
             return 1.0;
         }
         f64::from(self.tries - self.opened) / f64::from(self.tries)
+    }
+
+    /// The target leg: the total less the client leg, never below 0; `None`
+    /// when either is missing.
+    pub fn target_leg_ms(&self) -> Option<f64> {
+        Some((self.total_p50_ms? - self.open_p50_ms?).max(0.0))
     }
 }
 
@@ -92,7 +106,9 @@ pub fn nearest(sorted: &[f64], percent: f64) -> Option<f64> {
 pub fn figures(host: &str, probes: &[Probe]) -> Figures {
     let mut opens: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.open_ms).collect();
     let mut pings: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.ping_ms).collect();
+    let mut totals: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.total_ms).collect();
     opens.sort_by(f64::total_cmp);
+    totals.sort_by(f64::total_cmp);
     pings.sort_by(f64::total_cmp);
     Figures {
         host: host.to_string(),
@@ -101,7 +117,43 @@ pub fn figures(host: &str, probes: &[Probe]) -> Figures {
         open_p50_ms: nearest(&opens, 50.0),
         open_p95_ms: nearest(&opens, 95.0),
         ping_p50_ms: nearest(&pings, 50.0),
+        total_p50_ms: nearest(&totals, 50.0),
         why: probes.iter().rev().find_map(|p| if p.opened() { None } else { p.why.clone() }),
+    }
+}
+
+/// The figure that orders the hosts of a rank.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Basis {
+    /// The client leg, `open_p50_ms`: some host that opened has no total.
+    Client,
+    /// The total, `total_p50_ms`: each host that opened has one, so the
+    /// target leg counts.
+    Total,
+}
+
+impl Basis {
+    /// The word for output.
+    pub fn word(self) -> &'static str {
+        match self {
+            Basis::Client => "client leg",
+            Basis::Total => "total",
+        }
+    }
+}
+
+/// The figure that [`order`] uses for `hosts`: the total when each host that
+/// opened has one, else the client leg.
+pub fn basis(hosts: &[Figures]) -> Basis {
+    let mut opened = hosts.iter().filter(|h| h.opened > 0).peekable();
+    if opened.peek().is_some() && opened.all(|h| h.total_p50_ms.is_some()) { Basis::Total } else { Basis::Client }
+}
+
+/// The median of `f` by `basis`.
+fn median(f: &Figures, basis: Basis) -> Option<f64> {
+    match basis {
+        Basis::Client => f.open_p50_ms,
+        Basis::Total => f.total_p50_ms,
     }
 }
 
@@ -112,11 +164,16 @@ fn same(a: f64, b: f64) -> bool {
 
 /// Whether `a` goes strictly before `b`; a tie never moves `a` up.
 pub fn before(a: &Figures, b: &Figures) -> bool {
+    before_by(a, b, Basis::Client)
+}
+
+/// [`before`] by the median of `basis`; the p95 of the client leg breaks a tie.
+pub fn before_by(a: &Figures, b: &Figures, basis: Basis) -> bool {
     let (sa, sb) = (a.failed_share(), b.failed_share());
     if (sa - sb).abs() > f64::EPSILON {
         return sa < sb;
     }
-    let (Some(a50), Some(b50)) = (a.open_p50_ms, b.open_p50_ms) else { return false };
+    let (Some(a50), Some(b50)) = (median(a, basis), median(b, basis)) else { return false };
     if !same(a50, b50) {
         return a50 < b50;
     }
@@ -128,11 +185,13 @@ pub fn before(a: &Figures, b: &Figures) -> bool {
 
 /// The hosts in the order to try them: each moves up past each host that it
 /// goes strictly before, and no further; a host that never opened goes last.
+/// The figure is the one that [`basis`] names.
 pub fn order(hosts: Vec<Figures>) -> Vec<Figures> {
+    let by = basis(&hosts);
     let mut out: Vec<Figures> = Vec::with_capacity(hosts.len());
     for host in hosts {
         let mut at = out.len();
-        while at > 0 && before(&host, &out[at - 1]) {
+        while at > 0 && before_by(&host, &out[at - 1], by) {
             at -= 1;
         }
         out.insert(at, host);
@@ -200,6 +259,11 @@ impl Rank {
     /// younger than [`HOLDS`].
     pub fn holds(&self, now_ms: i64, egress: &str) -> bool {
         self.schema == SCHEMA && self.egress == egress && self.age(now_ms).is_some_and(|age| age < HOLDS)
+    }
+
+    /// The figure that ordered its hosts.
+    pub fn basis(&self) -> Basis {
+        basis(&self.hosts)
     }
 
     /// The first host that opened.

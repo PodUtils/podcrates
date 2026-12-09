@@ -1,11 +1,11 @@
 use super::*;
 
 fn opened(ms: f64) -> Probe {
-    Probe { open_ms: Some(ms), ping_ms: Some(ms / 4.0), why: None }
+    Probe { open_ms: Some(ms), ping_ms: Some(ms / 4.0), why: None, ..Probe::default() }
 }
 
 fn failed(why: &str) -> Probe {
-    Probe { open_ms: None, ping_ms: None, why: Some(why.into()) }
+    Probe { open_ms: None, ping_ms: None, why: Some(why.into()), ..Probe::default() }
 }
 
 fn names(hosts: &[Figures]) -> Vec<&str> {
@@ -79,7 +79,7 @@ fn a_rank_holds_a_day_for_its_egress() {
     assert!(!rank.holds(now, "0123456789abcdef"), "another egress");
     assert!(!rank.holds(now + HOLDS.as_millis() as i64, DIRECT), "a day later");
     assert!(!Rank { made_ms: now + 1, ..rank.clone() }.holds(now, DIRECT), "from the future");
-    assert!(!Rank { schema: 2, ..rank }.holds(now, DIRECT), "another form");
+    assert!(!Rank { schema: 1, ..rank }.holds(now, DIRECT), "another form");
 }
 
 #[test]
@@ -120,7 +120,47 @@ fn the_file_is_private_and_reads_back() {
 /// A file of before podssh T-608 names no source: a rank of `relay rank`, whole.
 #[test]
 fn a_file_of_before_the_background_rank_reads_as_one_of_relay_rank() {
-    let old: Rank = serde_json::from_str(r#"{"schema":1,"made_ms":5,"egress":"direct","hosts":[]}"#).unwrap();
+    let old: Rank = serde_json::from_str(r#"{"schema":2,"made_ms":5,"egress":"direct","hosts":[]}"#).unwrap();
     assert!(!old.background() && !old.partial && old.background_ms == 0, "{old:?}");
     assert!(old.holds(6, DIRECT));
+}
+
+fn with_total(ms: f64, total: f64) -> Probe {
+    Probe { total_ms: Some(total), ..opened(ms) }
+}
+
+/// Host A is first by the client leg and B is first by the total: the target
+/// leg of A is long.
+#[test]
+fn the_client_leg_and_the_target_leg_disagree_in_order() {
+    let a = figures("a", &[with_total(100.0, 900.0)]);
+    let b = figures("b", &[with_total(400.0, 600.0)]);
+    assert_eq!(a.target_leg_ms(), Some(800.0));
+    assert_eq!(b.target_leg_ms(), Some(200.0));
+    let by_client = |x: &Figures, y: &Figures| before_by(x, y, Basis::Client);
+    assert!(by_client(&a, &b) && !by_client(&b, &a), "A is first by the client leg");
+    assert!(before_by(&b, &a, Basis::Total), "B is first by the total");
+    assert_eq!(basis(&[a.clone(), b.clone()]), Basis::Total);
+    assert_eq!(names(&order(vec![a, b])), ["b", "a"]);
+}
+
+/// A host with no total leaves the order to the client leg.
+#[test]
+fn a_probe_with_no_total_leaves_the_target_leg_unknown() {
+    let a = figures("a", &[opened(100.0)]);
+    assert_eq!((a.total_p50_ms, a.target_leg_ms()), (None, None));
+    let b = figures("b", &[with_total(400.0, 600.0)]);
+    assert_eq!(basis(&[a.clone(), b.clone()]), Basis::Client);
+    assert_eq!(names(&order(vec![b, a])), ["a", "b"]);
+    let total_only = Figures { open_p50_ms: None, total_p50_ms: Some(5.0), ..Figures::default() };
+    assert_eq!(total_only.target_leg_ms(), None);
+    assert_eq!(Basis::Total.word(), "total");
+}
+
+#[test]
+fn the_total_is_kept_in_the_file_and_left_out_when_none() {
+    let with = serde_json::to_string(&figures("a", &[with_total(100.0, 300.0)])).unwrap();
+    assert!(with.contains("\"total_p50_ms\":300.0"), "{with}");
+    let without = serde_json::to_string(&figures("a", &[opened(100.0)])).unwrap();
+    assert!(!without.contains("total_p50_ms"), "{without}");
 }

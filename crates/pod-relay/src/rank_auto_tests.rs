@@ -10,7 +10,7 @@ fn pool() -> Vec<String> {
 }
 
 fn opened(ms: f64) -> Probe {
-    Probe { open_ms: Some(ms), ping_ms: Some(ms / 4.0), why: None }
+    Probe { open_ms: Some(ms), ping_ms: Some(ms / 4.0), why: None, ..Probe::default() }
 }
 
 fn run() -> Run<'static> {
@@ -129,4 +129,31 @@ async fn a_race_drops_a_probe_in_flight_and_holds_the_next() {
     assert!(started.elapsed() >= Duration::from_secs(3), "{:?}", started.elapsed());
     assert_eq!(races.unless_a_race(async { "measured" }).await, Some("measured"));
     racer.await.unwrap();
+}
+
+/// The probe of the total goes to the first host in order that has none, and
+/// each host that opened has a total after its turn.
+#[test]
+fn one_host_a_run_gets_the_total_probe_and_the_order_follows_the_totals() {
+    let mut rank = with_probe(None, &run(), "a.relay.test", opened(100.0), true);
+    rank = with_probe(Some(rank), &run(), "b.relay.test", opened(400.0), false);
+    assert_eq!(total_due(&rank), Some("a.relay.test:443"));
+    rank = with_total(rank, "a.relay.test", 900.0);
+    assert_eq!(total_due(&rank), Some("b.relay.test:443"));
+    assert_eq!(rank.basis(), rank::Basis::Client, "b has no total yet");
+    rank = with_total(rank, "b.relay.test:443", 600.0);
+    assert_eq!(total_due(&rank), None);
+    assert_eq!(rank.basis(), rank::Basis::Total);
+    assert_eq!(hosts_of(&rank), ["b.relay.test:443", "a.relay.test:443"]);
+    assert_eq!(rank.hosts[1].target_leg_ms(), Some(800.0));
+    let same_rank = with_total(rank.clone(), "zz.relay.test", 1.0);
+    assert_eq!(same_rank.hosts, rank.hosts, "a host that the rank lacks changes nothing");
+}
+
+#[test]
+fn a_new_probe_of_a_host_keeps_its_total() {
+    let rank = with_probe(None, &run(), "a.relay.test", opened(100.0), true);
+    let rank = with_total(rank, "a.relay.test", 900.0);
+    let again = with_probe(Some(rank), &run(), "a.relay.test", opened(120.0), false);
+    assert_eq!(again.hosts[0].total_p50_ms, Some(900.0));
 }

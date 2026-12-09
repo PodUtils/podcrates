@@ -70,7 +70,7 @@ fn sampled(host: &str, samples: &[Sample], egress: &str, now_ms: i64) -> Option<
     let probes: Vec<Probe> = samples
         .iter()
         .filter(|s| s.egress == egress && s.at_ms <= now_ms && now_ms - s.at_ms < day)
-        .map(|s| Probe { open_ms: Some(s.open_ms), ping_ms: None, why: None })
+        .map(|s| Probe { open_ms: Some(s.open_ms), ping_ms: None, why: None, ..Probe::default() })
         .collect();
     (!probes.is_empty()).then(|| rank::figures(host, &probes))
 }
