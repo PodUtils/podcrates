@@ -2345,6 +2345,7 @@ version = "0.91.0"
 dependencies = [
  "base64",
  "hmac 0.13.0",
+ "pod-identity",
  "serde",
  "serde_json",
  "sha2 0.11.1",
