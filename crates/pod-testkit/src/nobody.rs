@@ -39,16 +39,51 @@ pub fn ran_one(args: &[&str], stdout: &str) -> Result<(), String> {
     Err(format!("the leg {args:?} ran 0 tests: `--exact` needs the full path of the test (module::name); got: {ran}"))
 }
 
+/// The time that a leg gets to close its stdout after the leg itself ended.
+const DRAIN_MS: u64 = 10_000;
+
 /// Wait for `child` (its stdout is a pipe), print its output, and give its
-/// status. Panics where [`ran_one`] refuses the output of the leg.
-pub(crate) fn finish(child: Child, args: &[&str]) -> std::io::Result<ExitStatus> {
-    let out = child.wait_with_output()?;
-    let stdout = String::from_utf8_lossy(&out.stdout);
+/// status. Panics where [`ran_one`] refuses the output of the leg, and where
+/// a process that the leg left holds the pipe open for more than
+/// [`DRAIN_MS`] after the leg ended: a read to end of file would wait for
+/// that process with no bound.
+pub(crate) fn finish(mut child: Child, args: &[&str]) -> std::io::Result<ExitStatus> {
+    use std::io::Read;
+    let mut pipe = child.stdout.take();
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 4096];
+        while let Some(Ok(n @ 1..)) = pipe.as_mut().map(|p| p.read(&mut buf)) {
+            if tx.send(buf[..n].to_vec()).is_err() {
+                break;
+            }
+        }
+    });
+    let status = child.wait()?;
+    let (mut out, mut open) = (Vec::new(), false);
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(DRAIN_MS);
+    loop {
+        let left = end.saturating_duration_since(std::time::Instant::now());
+        match rx.recv_timeout(left) {
+            Ok(chunk) => out.extend_from_slice(&chunk),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                open = true;
+                break;
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    let stdout = String::from_utf8_lossy(&out);
     print!("{stdout}");
+    if open {
+        panic!(
+            "the leg {args:?} ended ({status}), but a process that it started holds its stdout open after {DRAIN_MS} ms"
+        );
+    }
     if let Err(why) = ran_one(args, &stdout) {
         panic!("{why}");
     }
-    Ok(out.status)
+    Ok(status)
 }
 
 /// Run `command` as a leg of a test: [`finish`] with its stdout piped.

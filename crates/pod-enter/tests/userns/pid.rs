@@ -8,6 +8,7 @@
 //! namespace; an exec that joins the run lands in its namespace.
 
 use pod_enter::{Bounded, Child};
+use pod_testkit::watchdog::watchdog;
 
 use super::*;
 
@@ -171,7 +172,9 @@ pub fn keeps_no_descriptor(root: &Path) {
     let mut err = Vec::new();
     let (r, w) = std::io::pipe().unwrap();
     let started = std::time::Instant::now();
+    let guard = watchdog("the start of the run", 20);
     let run = spawn_namespace(&dir, &with_pid("exec sleep 60"), &mut err).unwrap();
+    drop(guard);
     // The start returns at the exec of the payload: an init that held the
     // readiness pipe would hold it until the end of the payload.
     let start_waited = started.elapsed();
@@ -182,7 +185,9 @@ pub fn keeps_no_descriptor(root: &Path) {
     let pidfd = sys::pidfd_open(run.pid).unwrap();
     let (r, w) = std::io::pipe().unwrap();
     let mut joined = Vec::new();
+    let guard = watchdog("the start of the join", 20);
     let exec = spawn_joined(&dir, &plan("exec sleep 60", None), pidfd, &mut joined).unwrap();
+    drop(guard);
     drop(w);
     let join_ended = ends_soon(r);
     let join_alive = running(exec.pid);

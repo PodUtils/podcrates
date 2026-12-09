@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1582 entries: 230 open, 48 partial, 10 blocked, 1294 done.**
+**1582 entries: 229 open, 48 partial, 10 blocked, 1295 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 13 | 19 | 0 | 339 | 371 |
+| P1 | 12 | 19 | 0 | 340 | 371 |
 | P2 | 105 | 16 | 7 | 697 | 825 |
 | P3 | 112 | 13 | 3 | 255 | 383 |
-| **All** | 230 | 48 | 10 | 1294 | 1582 |
+| **All** | 229 | 48 | 10 | 1295 | 1582 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1624,7 +1624,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4192](fleet.md) | P2 | S | M8 | defect | done | `pod-release`: the role `bench` of `uml-artifact.json`, which the reader refused |
 | [T-4193](fleet.md) | P3 | S | M8 | feature | done | `pod-release`: a role that podos does not emit is an error with its name, and a test holds it (PodUtils/podvm#814, ask 2, unknown role) |
 | [T-4195](upkeep.md) | P2 | S | M5 | defect | done | `plant-each.sh --apply` does not see a test EXPECT with two dots |
-| [T-4196](upkeep.md) | P1 | M | M5 | defect | open | Two plants of the group `enter` run `userns-tests.sh` to its limit of 30 minutes |
+| [T-4196](upkeep.md) | P1 | M | M5 | defect | done | Two plants of the group `enter` run `userns-tests.sh` to its limit of 30 minutes |
 | [T-4215](relay.md) | P3 | S | M2 | defect | done | `pod-link`: a zone of the DNS carrier that holds a character outside letters, digits, `-` and `_` is refused (PodUtils/podssh#349, ask 7) |
 | [T-4216](transport.md) | P3 | S | M1 | feature | done | `pod-dns`: `txt::Answer` keeps the type of each record that it does not read (PodUtils/podssh#349, ask 9) |
 | [T-4217](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a node that gets `503 reverse: unavailable` ends with a final `Exit` (PodUtils/podssh#403, ask 6) |

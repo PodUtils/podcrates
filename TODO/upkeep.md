@@ -10769,7 +10769,7 @@ It prints `0 stale`. With two dots in one EXPECT it prints `STALE ID: EXPECT has
 **Milestone:** M5
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10794,6 +10794,11 @@ sh scripts/plant-each.sh enter-pid-init-keeps-fds enter-proc-outcome-dropped
 ```
 
 Each plant prints `caught` in less than 5 minutes.
+
+## Done
+
+2026-12-09, branch `w-planthang` (call C2290). Cause: the start of a run (`spawn_namespace`) waits for the end of file of the readiness pipe, so an init that keeps the pipe (plant T-811) holds the start for the life of the payload, and a test that fails with a run left alive (plant T-3452: `reap::start` panicked) leaves a process that holds the stdout pipe of its leg, which `pod_testkit::nobody::finish` read to the end with no bound. The test binary then did not end, and the lock `ONE` stayed held. Change: `pod-testkit` has `watchdog::watchdog`, which ends the test binary with a message after a limit; `tests/userns/pid.rs`, `tests/userns/reap.rs` and `tests/locked/run.rs` guard each start with it. `nobody::finish` drains the stdout of a leg for 10 s after the leg ended, then fails. `reap::start` ends its run before it fails. `scripts/ci/userns-tests.sh` runs each binary under `timeout` (`USERNS_TEST_LIMIT`, default 900 s) and prints its output also when the limit stops it. Both plants have `LIMIT=300`. Proof on the test machine: `sh scripts/plant-each.sh enter-pid-init-keeps-fds enter-proc-outcome-dropped` prints `caught` for both (283 s for the two, with two builds). `cargo test -p pod-enter --test userns` fails the same three tests (the qemu ones and the upper layer) as root and two as u1000 as it does on the base `round3`.
+
 # T-4165: Under qemu-user riscv64 the flood of `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` and the linger of `the_bytes_before_a_drop_reach_the_peer` outrun their bounds
 
 **Source:** nightly run 48307651737 at `be224b6d`, the jobs `cross (riscv64gc-unknown-linux-musl, 1 of 4)` (148316190817) and `2 of 4` (148316191294)
@@ -10834,6 +10839,7 @@ Under `qemu-riscv64` (zigbuild, target `riscv64gc-unknown-linux-musl`) the two t
 ## Done
 
 2026-12-09, commit `f0bc5270`, partial: it waits for the next nightly. On the test machine under `qemu-riscv64` (zigbuild): `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` passed 1 of 5 before and 5 of 5 after (10 to 16 s). `the_bytes_before_a_drop_reach_the_peer` passed 5 of 5 before on four cores, also with the whole binary; on one core (`taskset`) it failed 2 of 2 before, as in the nightly, and passed 5 of 5 after (60 s). Native: fmt, clippy of both crates with `-D warnings`, `cargo test -p pod-relay-serve --all-features` and `--test quic` of `pod-link` pass. `road.rs` at opt-level 0 failed 3 of 3 under qemu (323, 320 and 239 s); the nightly job at opt-level 2 passes it. Left: the nightly run of the shards `1 of 4` and `2 of 4`.
+
 # T-4170: `ci.yml` builds Linux only, so a compile break on Windows or macOS reaches `main`
 
 **Source:** the finding of the lead: a `tokio::net::UnixStream` with no `cfg(unix)` in `pod-relay-serve`, and `libc::ptsname_r` in `pod-testkit` on macOS, reached `main` and failed `nightly.yml` hours later.
@@ -10871,6 +10877,7 @@ All pass. The job `check-os` runs on the next push to `main`, and a missing `cfg
 ## Done
 
 2026-12-09. The job `check-os` is in `ci.yml` and in the `needs` of `all`. Test: `python3 -I scripts/check-workflows.py` passes (20 files, 0 faults). The job runs on the next push.
+
 # T-4155: `scripts/agent/check.sh` passes a run in which the `userns` suite skipped its tests
 
 **Source:** the full check on a test machine (Debian, no `busybox-static`) missed two `pod-enter` userns tests that were red in CI (T-4005).
@@ -10905,6 +10912,7 @@ A sample log with two `skipping, ` lines run through the counting lines prints `
 ## Done
 
 2026-12-09, the commit of this entry (call C2235). `scripts/agent/check.sh` prints `skips N` after the test step; the two documents name `busybox-static` and `PODVM_T486_BUSYBOX`. The proof passes: `sh -n`, shellcheck on the test machine, the sample log, `pod-todo check` and `check-history.py`.
+
 # T-4145: A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace
 
 **Source:** T-3552: the rung test of the qemu failed on the second run in an Incus container.
@@ -10935,6 +10943,7 @@ cargo test -p pod-enter --all-features --test userns the_namespace_rung_register
 ```
 
 Two runs in a row pass in an Incus container as root, and `ls /proc/sys/fs/binfmt_misc` shows no `pod-enter-qemu-*` after them.
+
 # T-4160: The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS
 
 **Source:** the nightly run 48307651737 of `PodUtils/podcrates` at `be224b6d`: `test (windows-2025)` (job 148316190689), `test (windows-11-arm)`, `test (macos-15)` (job 148316191049) and `test (macos-15-intel)`.
