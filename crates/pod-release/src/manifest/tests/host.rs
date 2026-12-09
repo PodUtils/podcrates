@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use super::super::*;
+use super::build::refused;
 use crate::verify::verify_dir;
 use crate::{Identity, Roots};
 
@@ -19,16 +20,6 @@ fn podos() -> PathBuf {
 
 fn real() -> Value {
     serde_json::from_slice(&std::fs::read(podos().join(FILE)).unwrap()).unwrap()
-}
-
-/// `m` with its own pin: refused, with `what` in the text.
-#[track_caller]
-fn refused(m: &Value, what: &str) {
-    let bytes = serde_json::to_vec(m).unwrap();
-    match read(&bytes, &crate::sha256(&bytes)) {
-        Err(Error::Refused(why)) => assert!(why.contains(what), "{what}: {why}"),
-        other => panic!("{what}: {other:?}"),
-    }
 }
 
 #[test]

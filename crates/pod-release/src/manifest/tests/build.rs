@@ -76,7 +76,7 @@ fn qemu() -> serde_json::Value {
 
 /// `m` with its own pin: refused, with `what` in the text.
 #[track_caller]
-fn refused(m: &serde_json::Value, what: &str) {
+pub(super) fn refused(m: &serde_json::Value, what: &str) {
     let bytes = serde_json::to_vec(m).unwrap();
     match read(&bytes, &crate::sha256(&bytes)) {
         Err(Error::Refused(why)) => assert!(why.contains(what), "{what}: {why}"),
