@@ -1,8 +1,8 @@
 --- a/crates/pod-derp/src/conn.rs
 +++ b/crates/pod-derp/src/conn.rs
-@@ -242,7 +242,7 @@ impl Inner {
+@@ -262,7 +262,7 @@ impl Inner {
                  };
-                 self.fail_peer(Key(key), why);
+                 self.fail_peer(Key(key), why, miss);
              }
 -            Frame::Health(text) if text.is_empty() => {}
 +            Frame::Health(_) => {}

@@ -1,6 +1,6 @@
 --- a/crates/pod-derp/src/client.rs
 +++ b/crates/pod-derp/src/client.rs
-@@ -121,7 +121,7 @@ impl Dialer {
+@@ -221,7 +221,7 @@ impl Dialer {
              }
          }
          let text = format!("no link to the node: {}", missed.join("; "));
@@ -8,4 +8,4 @@
 +        Err(Failure::new(Stage::Session, Class::Protocol, text))
      }
  
-     async fn connect(&self, at: usize) -> Result<Conn, Failure> {
+     /// The server at `at` is missed, for `why`.
