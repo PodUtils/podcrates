@@ -12553,6 +12553,10 @@ table with the parser. Tests:
 `pod_hostprobe::net::listen::host` both read `socket:[INODE]` from a link of
 `/proc/PID/fd`. `pod-hold` depends on `pod-hostprobe`.
 
+## Premise
+
+- Read: `crates/pod-hold/src/table/proc.rs` and `crates/pod-hostprobe/src/net/listen/host.rs`: the two functions have the same body.
+
 ## Approach
 
 Make the `pod-hostprobe` function public as `socket_link_inode`, call it from
