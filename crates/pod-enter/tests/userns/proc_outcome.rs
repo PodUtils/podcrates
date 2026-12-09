@@ -53,5 +53,5 @@ fn outcome_without_proc(dir: &RootDir) -> Option<ProcOutcome> {
 
 #[test]
 fn proc_outcome_reaches_the_parent_for_each_form() {
-    as_root_then_nobody("proc_outcome_reaches_the_parent_for_each_form", "proc-outcome", forms);
+    as_root_then_nobody("proc_outcome::proc_outcome_reaches_the_parent_for_each_form", "proc-outcome", forms);
 }
