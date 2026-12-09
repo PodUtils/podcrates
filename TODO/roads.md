@@ -6470,6 +6470,44 @@ listener (`listener.rs`, the rest), the offer of podssh's QUIC road
 `relay_serve_backpressure.rs`, `relay_serve_rate.rs`,
 `http_road_quick.rs`).
 
+2026-12-09, the fifth part (commits on the branch `w-ssh11`; calls C1875
+to C1879). Done, from podssh at `3d268a64` (no fix of these files after
+it): the mint for keys (`ssh::keys`, `ssh::keys::list`;
+`pod_relay_core::ssh::keys`, feature `keys`): the `401` with a challenge
+of `{}` at `/v1/mint` and `/v1/pair`, the key's proof of it, taken once,
+the `403` with why, a list of a file read for each request or the copy of
+a URL's list fetched each TTL, the members of a net that a caller gives
+(`Mint::Net`), the token of a key counted against it, a key's share of the
+table of pairs; `podrelay serve --mint WHOM` (podssh's words `anyone`,
+`nobody`, `keys:FILE`, `keys:https://URL`) with `--list-ttl` and
+`--list-stale`, which replaces `--no-mint`; `/health` says `mint`;
+`pod_relay::keyed` signs the message of the core. The published names
+(`ssh::published`, `pod_relay_core::ssh::published`): the peek of a
+ClientHello at the TLS listener and the carry to the pair's node. The
+signed list of `/relays.json` (`Ssh::signed`, `podrelay serve
+--deployment`, `--list-key`). Tests: podssh's `keys.rs`, `keys/list.rs`
+and `published.rs` unit tests (`pod_relay_core::ssh::keys`,
+`ssh::published`, `pod_relay_serve::ssh::keys::list`),
+`relay_serve_publish.rs` (`tests/ssh_published.rs`, with
+`tests/publish_harness/`), the test of a key's share of
+`relay_serve_reverse.rs` and a mint by a key (`tests/ssh_keys.rs`), the
+signed list read by `pod-relay`'s client (`tests/ssh_signed.rs`),
+`relay_serve_usage.rs` (`tests/ssh_usage.rs`: a key's budget on each road
+of the forward path), and the words of `--mint` and `--deployment`
+(`bin/podrelay/mint.rs`, `bin/podrelay/list.rs`). Findings: the daemon's own fetches go direct, not
+through the host's proxy (T-3585); `--mint net` (T-3586).
+
+Left in this entry: HTTP/2 with the extended CONNECT (`http2/`; T-3346),
+the cover and its control socket (`cover.rs`, `control.rs`), the quick
+tunnel (`behind.rs`, with the node's limits of the probes and its bound on
+a batch of the HTTP road), the PROXY header and the sshd of the listener
+(`listener.rs`, the rest), the offer of podssh's QUIC road
+(`Resumes::with_quic`), and podssh's tests of these (`relay_serve_h2.rs`,
+`relay_serve_once.rs`, `relay_serve_backpressure.rs`,
+`relay_serve_rate.rs`, `http_road_quick.rs`). The flags `--publish` (with
+the file of the pairs, call C1878) and `--quota` of a key's budget are
+T-3370's.
+
 # T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
 
 **Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
@@ -6558,6 +6596,28 @@ T-3370's).
 `reverse_restart.rs` is `tests/ssh_reverse_restart.rs`, with the pairs kept
 by `Pairs::open` and read again by the next run; `session_relay_resume.rs`
 is T-3368's `tests/ssh_layer.rs`.
+
+2026-12-09, the second part (commits on the branch `w-ssh11`; calls C1875,
+C1877, C1878). Done, from podssh at `3d268a64` (no fix of these files
+after it): the leg of a member (`ssh::leg`: `POST /v1/leg/KEY`, the
+asker's key proven as for a mint, a token of one leg of the pair that the
+node's key made, which one upgrade takes; `403` where the road mints for
+no key, `404` with no node of that key joined); the test of the mint for
+keys of `relay_serve_reverse.rs` (a key's share of the table,
+`tests/ssh_keys.rs`); the published names (`ssh::published`, the carry of
+`reverse/publish.rs` as an operator's leg, `operator::leg_of`;
+`relay_serve_publish.rs` as `tests/ssh_published.rs`); podssh's
+`relay_serve_usage.rs` (`tests/ssh_usage.rs`). Test of the leg:
+`tests/ssh_keys.rs::a_member_draws_a_leg_to_the_pair_of_a_nodes_key_and_one_upgrade_takes_it`.
+
+Left in this entry: the carrier (`reverse/carrier.rs`) and its tests
+(`reverse_carrier.rs`, the fair line of `relay_serve_reverse.rs` on a
+carrier's pipes), the meeting point of iroh (`meet.rs`, `meet_iroh.rs`
+with its admission by the keys of the mint, `meet_iroh_urls.rs`,
+`relay_meet*.rs`), the DERP hub (`derp.rs`, `derp_hub.rs`), `quic.rs`,
+`qad.rs`, `stun.rs`, `sshd.rs`, `relay_serve_once.rs`, and a file of the
+pairs (podssh's `--pairs FILE`,
+`Pairs::open` with a keep; the flag is T-3370's).
 
 # T-3370: `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5)
 
@@ -7228,3 +7288,84 @@ end its answer and the test fails), and the unit tests
 `the_trailer_of_the_last_chunk_names_the_end_and_none_is_the_target_s`
 (`pod-relay` `http_road/one.rs`). Run on the test machine: `cargo test
 --all-features -p pod-relay -p pod-relay-serve` passes.
+
+# T-3585: `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy
+
+**Source:** T-3368 (a finding: podssh fetched its list of keys through the host's proxy with `--ca-file`; call C1876).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podrelay serve` reads `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` for the
+targets of the forward road (C1795). Its own fetches use `run::client`,
+a direct dial with the compiled roots: the feed of DERP keys, the list of
+keys of a URL and ACME. On a host whose only way out is the owner's proxy,
+each of these fails, and the start stops (78) for a list of a URL.
+podssh's role fetched its list through the host's proxy, with the trust of
+`--ca-file`.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/bin/podrelay/run.rs` (`client`),
+  `crates/pod-relay-serve/src/bin/podrelay/mint.rs`,
+  `PodUtils/podssh:crates/podssh-cli/src/relay_serve/keys_url.rs` at
+  `3d268a64`.
+- Not measured: a middleware behind a proxy that fetches its DERP keys.
+
+## Approach
+
+1. `run::client` takes the proxy of the variables that the start read
+   (`pod_proxy::ProxyChoice` from the same words as `Egress::from_vars`),
+   with the loopback and `NO_PROXY` direct.
+2. A flag of the trust of these fetches (podssh's `--ca-file`), for an
+   owner's server of a private CA: T-3370's adoption map names it.
+3. A test: the list of keys of a URL through a stand-in proxy.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --bin podrelay
+```
+
+# T-3586: `podrelay serve --mint net`: the daemon mints for the members of a net
+
+**Source:** T-3368 (a finding: podssh's `--mint net` and `net,keys:FILE` are not in `podrelay`; call C1876).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podssh's role mints for the members of the owner's net (`--mint net`):
+the binary reads the net's document, checks its owner's
+signature and answers for each key. `pod_relay_serve::ssh::Mint::Net` and
+`pod_relay_core::ssh::keys::Members` take such a reader, but `podrelay`
+has none, so a deployment of podssh's role with `--mint net` cannot move
+to `podrelay`.
+
+## Premise
+
+- Read: `PodUtils/podssh:crates/podssh-cli/src/relay_serve/mint.rs` and
+  its use of `crate::net::mint::Members` at `3d268a64`.
+- Not read: where the document of a net and its check live in podcrates
+  (a crate of the net of podssh, if one is ported).
+
+## Approach
+
+1. Find the reader of a net's document in podcrates, or port it with its
+   signature check into the crate that owns the net.
+2. `podrelay serve --mint net` and `net,keys:FILE` over it, with podssh's
+   words of the first line and of a refusal.
+3. podssh's tests of a mint for a net (`serve_net`) against the daemon.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features
+```

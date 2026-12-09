@@ -10,7 +10,7 @@ repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # TCP_NODELAY; the egress through the host's proxy, the resumable layer,
 # the cleartext road at the listener, the flags of the layer in podrelay,
 # and the documents and the probes. The pure parts are pod-relay-core's
-# (phases 1 and 2). HTTP/2, the cover, the published names and the PROXY
+# (phases 1 and 2). HTTP/2, the cover and the PROXY
 # header of the listener stay in podssh until T-3368 takes them.
 file 9050d93ae4a9f126d275803a22b363b052e02fba crates/podssh-relay/src/serve/mod.rs -> crates/pod-relay-serve/src/ssh.rs crates/pod-relay-serve/src/ssh/request.rs
 file 7c5fef4d6dfa91940e20251303958b7573fa7cdb crates/podssh-relay/src/serve/routes.rs -> crates/pod-relay-serve/src/ssh/request.rs
@@ -50,7 +50,7 @@ file 80bdb9c8014551ece3b066bd368edaba053a9170 crates/podssh-relay/tests/relay_me
 # phase 4; T-3369): the pairs' sockets, the node's and the operators'
 # sockets, the writer, the lost node, the dialect, the halt, the spares and
 # the mailbox. The table of the pairs and of the mailbox is pod-relay-core's
-# (phase 2). The carrier, the published names and the leg stay in podssh.
+# (phase 2). The carrier stays in podssh.
 file 24ee4a26fdf6fb8f245232d7b80ef4813e95fc58 crates/podssh-relay/src/serve/reverse/mod.rs -> crates/pod-relay-serve/src/ssh/reverse.rs
 file 69cc46dc4309e692a5df99d5402fa0b0b92765ee crates/podssh-relay/src/serve/reverse/mod_tests.rs -> crates/pod-relay-serve/src/ssh/reverse/mod_tests.rs
 file 130cca10426d80d8d71a3a47e5d76f943ec873a4 crates/podssh-relay/src/serve/reverse/pairs.rs -> crates/pod-relay-serve/src/ssh/reverse/link.rs
@@ -96,3 +96,29 @@ file cac48f4e3bb67e68c4780980ca135e49a159e600 crates/podssh-relay/tests/http_roa
 file 64e3f5f283bd9bc4cd3c10677a9d3173bb3a2d9f crates/podssh-relay/src/serve/slots.rs -> crates/pod-relay-serve/src/budget.rs
 file f4f7e6333084887f3c3394baf77091f86cbb65b5 crates/podssh-cli/src/relay_serve/limits.rs -> crates/pod-relay-serve/src/bin/podrelay/args.rs
 file a902b6e9163730a9163c510894e1c62db3680c16 crates/podssh-relay/src/serve/reverse/pairs_tests.rs -> crates/pod-relay-serve/src/ssh/reverse/link_tests.rs
+# The mint for keys (T-3368) and the leg of a member (T-3369): the proof of
+# a key at the mint and the pair, the list of a file or of a URL and its
+# fetch, whom podrelay serve --mint names, the leg at /v1/leg/KEY, and the
+# test of a key's share of the table of pairs. The proof, the challenges
+# answered and the copy of a URL's list are pod-relay-core's (ssh::keys).
+file d9417c0608e6bd3b58352c6d4158dea1cf363c48 crates/podssh-relay/src/serve/keys.rs -> crates/pod-relay-serve/src/ssh/keys.rs
+file 637e51b71e77de7c9ee126cd043ac506f3ca9392 crates/podssh-relay/src/serve/keys/list.rs -> crates/pod-relay-serve/src/ssh/keys/list.rs
+file 7da1598acfb3cb80b972a39f32ecbb84f9e9a487 crates/podssh-relay/src/serve/keys/list_tests.rs -> crates/pod-relay-serve/src/ssh/keys/list_tests.rs
+file f5ab5fdf41fb95e535f42bfbc3685e9f057b5276 crates/podssh-relay/src/serve/minting.rs -> crates/pod-relay-serve/src/ssh/mint.rs
+file 960a7a3188e6dcc50c2ad9091777c3241287372b crates/podssh-relay/src/serve/leg.rs -> crates/pod-relay-serve/src/ssh/leg.rs
+file 0915809802fdd023863bfd941587a0a34b388900 crates/podssh-cli/src/relay_serve/mint.rs -> crates/pod-relay-serve/src/bin/podrelay/mint.rs
+file 0a86b9189d057da75ec7b2d07a46856c06775c8c crates/podssh-cli/src/relay_serve/keys_url.rs -> crates/pod-relay-serve/src/bin/podrelay/mint.rs
+file 3dc357fb450712c8fe10744358a4f4c415f46231 crates/podssh-relay/tests/relay_serve_reverse.rs -> crates/pod-relay-serve/tests/ssh_keys.rs
+# The published names (T-3368, T-3369): the peek of a ClientHello before the
+# listener's TLS and the carry of a published name's connection to its
+# pair's node as an operator's leg, with podssh's tests and their harness;
+# the table of the names is pod-relay-core's (ssh::published). The list of
+# deployments that the road signs in /relays.json (T-3368, podssh's
+# --deployment), over pod-relay's Signer.
+file 06ea50a66a58aeefb5cdb0137e36bd9cf0ec167e crates/podssh-relay/src/serve/published.rs -> crates/pod-relay-serve/src/ssh/published.rs
+file 01c3c150d8d3278e07b3c30dac06e0282aa9f6c1 crates/podssh-relay/src/serve/reverse/publish.rs -> crates/pod-relay-serve/src/ssh/published.rs crates/pod-relay-serve/src/ssh/reverse/operator.rs
+file 776bc12110237d7a3b12578d67edc02e5fef0011 crates/podssh-relay/tests/relay_serve_publish.rs -> crates/pod-relay-serve/tests/ssh_published.rs
+file 6b518a44adb2e1d2dd48451e1fa32464e9623d6a crates/podssh-relay/tests/publish_harness/mod.rs -> crates/pod-relay-serve/tests/publish_harness/mod.rs
+file b18f90285e5921eab49a574e0b5423135df041e5 crates/podssh-relay/src/serve/docs.rs -> crates/pod-relay-serve/src/ssh/docs.rs crates/pod-relay-serve/tests/ssh_signed.rs
+file 9bd39982a7e58f6e558bb287afe5d5eaa23975e6 crates/podssh-cli/src/relay_serve/list.rs -> crates/pod-relay-serve/src/bin/podrelay/list.rs
+file dbf87b98558168a458775dec0778afd4092c1c55 crates/podssh-relay/tests/relay_serve_usage.rs -> crates/pod-relay-serve/tests/ssh_usage.rs

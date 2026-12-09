@@ -62,6 +62,16 @@ pub async fn join<S>(
     leg_spent(Arc::new(server::session(stream, pending, None)), pair, ssh, spent, of).await
 }
 
+/// The session of an operator of the road's own, after an upgrade that took
+/// no token of one leg: a published name's leg, whose far end the road
+/// carries in its process.
+pub(crate) async fn leg_of<S>(session: Arc<RelaySession<S>>, pair: Arc<Pair>, ssh: Arc<Ssh>, of: Of)
+where
+    S: AsyncRead + AsyncWrite + Send + 'static,
+{
+    leg_spent(session, pair, ssh, None, of).await
+}
+
 /// The session of an operator after its upgrade, whose upgrade took the
 /// token of one leg of `spent`, when one: the
 /// node hears it before the session's `open`, and registers the next.

@@ -77,6 +77,19 @@ with the key of the session. POST /v1/http/one/HOST/PORT carries the session
 in one request whose body goes in chunks. /v1/http/open\-layer/ and
 /v1/http/one\-layer/ carry a link of the resumable layer.
 .PP
+\-\-mint sets whom /v1/mint and /v1/pair serve: anyone, nobody, or the keys of
+a list. keys:FILE names a file in the format of a node's allowlist.
+keys:https://URL names a list that podrelay fetches each \-\-list\-ttl
+seconds. A copy older than \-\-list\-ttl and \-\-list\-stale lets no key in. A
+request with no key gets 401 with a challenge. The client signs the challenge
+with its key and sends it again. A key off the list gets 403. Each key has a
+share of the table of pairs.
+.PP
+\-\-deployment NAME=HOSTS adds a deployment to a list that the ssh road signs
+in /relays.json. The key of \-\-list\-key signs it, and podrelay makes the key
+when it is missing. A client that trusts the key adds the deployments of the
+list to its own list.
+.PP
 The forward road dials its targets through the proxy of HTTPS_PROXY or
 ALL_PROXY, where one is set. The loopback and the targets of NO_PROXY go
 directly. A refusal of the proxy is a 502 with the status of the proxy.
@@ -85,7 +98,7 @@ The reverse road of the ssh relay comes on with the forward road. It has
 /v1/pair, /v1/node/NAME, /v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME,
 with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. /v1/mailbox is the
 mailbox of the pairing by a code. The pairs are in memory: a restart of
-podrelay ends them. With \-\-no\-mint, /v1/pair makes no pair, and /health
+podrelay ends them. With \-\-mint nobody, /v1/pair makes no pair, and /health
 says reverse: false. Another path of the ssh contract gets 501: this daemon
 does not serve it yet.
 .PP
@@ -176,8 +189,26 @@ The file of the secrets of the tokens of the forward road of the ssh contract,
 one secret on each line, the current one first. It turns on the forward road
 and its mint. Variable: PODRELAY_FORWARD_SECRET_FILE.
 .TP
-\fB\-\-no\-mint\fR
-Mint no token at /v1/mint: the owner gives the tokens.
+\fB\-\-mint\fR \fIWHOM\fR
+Whom /v1/mint and /v1/pair serve: anyone; nobody, as the owner gives the
+tokens; or the keys of a list, keys:FILE or keys:https://URL, each key by its
+signature of a challenge. Default: anyone.
+.TP
+\fB\-\-list\-ttl\fR \fISECS\fR
+How often the list of keys of a URL is fetched again, in seconds.
+.TP
+\fB\-\-list\-stale\fR \fISECS\fR
+How long past its time the copy of a list of keys of a URL is read while its
+server fails, in seconds.
+.TP
+\fB\-\-deployment\fR \fINAME=HOSTS\fR
+A deployment of the list that the ssh road signs in /relays.json: NAME=HOSTS,
+each host HOST or HOST:PORT, apart by commas. Give one flag for each
+deployment.
+.TP
+\fB\-\-list\-key\fR \fIFILE\fR
+The Ed25519 key that signs the list of \-\-deployment, made when it is
+missing. Default: /var/lib/podrelay/relay\-list.key.
 .TP
 \fB\-\-no\-cleartext\fR
 Serve TLS alone on the HTTPS port: no cleartext road beside it.
@@ -312,8 +343,26 @@ The file of the secrets of the tokens of the forward road of the ssh contract,
 one secret on each line, the current one first. It turns on the forward road
 and its mint. Variable: PODRELAY_FORWARD_SECRET_FILE.
 .TP
-\fB\-\-no\-mint\fR
-Mint no token at /v1/mint: the owner gives the tokens.
+\fB\-\-mint\fR \fIWHOM\fR
+Whom /v1/mint and /v1/pair serve: anyone; nobody, as the owner gives the
+tokens; or the keys of a list, keys:FILE or keys:https://URL, each key by its
+signature of a challenge. Default: anyone.
+.TP
+\fB\-\-list\-ttl\fR \fISECS\fR
+How often the list of keys of a URL is fetched again, in seconds.
+.TP
+\fB\-\-list\-stale\fR \fISECS\fR
+How long past its time the copy of a list of keys of a URL is read while its
+server fails, in seconds.
+.TP
+\fB\-\-deployment\fR \fINAME=HOSTS\fR
+A deployment of the list that the ssh road signs in /relays.json: NAME=HOSTS,
+each host HOST or HOST:PORT, apart by commas. Give one flag for each
+deployment.
+.TP
+\fB\-\-list\-key\fR \fIFILE\fR
+The Ed25519 key that signs the list of \-\-deployment, made when it is
+missing. Default: /var/lib/podrelay/relay\-list.key.
 .TP
 \fB\-\-no\-cleartext\fR
 Serve TLS alone on the HTTPS port: no cleartext road beside it.

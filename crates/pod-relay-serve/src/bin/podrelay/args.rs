@@ -71,9 +71,27 @@ pub struct Flags {
     /// the forward road and its mint.
     #[arg(long, value_name = "FILE", env = FORWARD_SECRET_VAR)]
     pub forward_secret: Option<PathBuf>,
-    /// Mint no token at /v1/mint: the owner gives the tokens.
-    #[arg(long)]
-    pub no_mint: bool,
+    /// Whom /v1/mint and /v1/pair serve: anyone; nobody, as the owner
+    /// gives the tokens; or the keys of a list, keys:FILE or
+    /// keys:https://URL, each key by its signature of a challenge.
+    #[arg(long, value_name = "WHOM", default_value = "anyone")]
+    pub mint: String,
+    /// How often the list of keys of a URL is fetched again, in seconds.
+    #[arg(long, value_name = "SECS", value_parser = clap::value_parser!(u64).range(1..=86_400))]
+    pub list_ttl: Option<u64>,
+    /// How long past its time the copy of a list of keys of a URL is read
+    /// while its server fails, in seconds.
+    #[arg(long, value_name = "SECS", value_parser = clap::value_parser!(u64).range(0..=604_800))]
+    pub list_stale: Option<u64>,
+    /// A deployment of the list that the ssh road signs in /relays.json:
+    /// NAME=HOSTS, each host HOST or HOST:PORT, apart by commas. Give one
+    /// flag for each deployment.
+    #[arg(long = "deployment", value_name = "NAME=HOSTS")]
+    pub deployments: Vec<String>,
+    /// The Ed25519 key that signs the list of --deployment, made when it is
+    /// missing.
+    #[arg(long, value_name = "FILE", default_value = "/var/lib/podrelay/relay-list.key")]
+    pub list_key: PathBuf,
     /// Serve TLS alone on the HTTPS port: no cleartext road beside it.
     #[arg(long)]
     pub no_cleartext: bool,
@@ -182,6 +200,20 @@ impl Flags {
             flag("derp-keys-url", url.clone());
             flag("derp-keys-copy", self.derp_keys_copy.display().to_string());
         }
+        if self.mint != "anyone" {
+            flag("mint", self.mint.clone());
+        }
+        for (name, value) in [("list-ttl", self.list_ttl), ("list-stale", self.list_stale)] {
+            if let Some(value) = value {
+                flag(name, value.to_string());
+            }
+        }
+        for deployment in &self.deployments {
+            flag("deployment", deployment.clone());
+        }
+        if !self.deployments.is_empty() {
+            flag("list-key", self.list_key.display().to_string());
+        }
         for range in &self.routes {
             flag("route", range.clone());
         }
@@ -201,7 +233,6 @@ impl Flags {
         let switches = [
             (self.iroh_open, "--iroh-open"),
             (self.derp_open, "--derp-open"),
-            (self.no_mint, "--no-mint"),
             (self.no_cleartext, "--no-cleartext"),
             (self.allow_private, "--allow-private"),
         ];
@@ -240,6 +271,7 @@ impl Flags {
         [
             self.acme.then_some(self.acme_dir.as_path()),
             self.derp_keys_url.as_ref().map(|_| self.derp_keys_copy.as_path()),
+            (!self.deployments.is_empty()).then_some(self.list_key.as_path()),
         ]
         .into_iter()
         .flatten()

@@ -16,12 +16,16 @@
 //! * [`pairs`]: the pairs of the reverse road, their tokens, the kept file,
 //!   the tokens of one leg and a key's share of the table.
 //! * [`mailbox`]: the nameplates and the mailboxes of the pairing by a code.
+//! * `keys` (feature `keys`): the mint for keys: a key's proof of a
+//!   challenge, whom a list or a net lets mint, the challenges answered.
 //! * [`once`]: the tokens of one session of the cleartext road and the
 //!   challenges of a key.
 //! * [`usage`]: what each key carried, and its budget for a day.
 //! * [`said`]: the shape of the role's event lines.
 //! * [`sni`]: the name and the ALPN of a ClientHello, before any handshake.
 //! * [`proxy_header`]: the PROXY header of a balancer of the owner's.
+//! * [`published`]: the names that the owner publishes to the nodes of its
+//!   pairs, routed by the ClientHello before the relay's own TLS.
 //! * [`ipv6`]: the table of the host's IPv6 routes.
 //! * [`layer`]: the room of a new session of the resumable layer within its
 //!   budget, the words of a refusal, and the offer of the road.
@@ -42,6 +46,8 @@ pub mod asked;
 pub mod brake;
 pub mod http_road;
 pub mod ipv6;
+#[cfg(feature = "keys")]
+pub mod keys;
 pub mod layer;
 pub mod mailbox;
 pub mod once;
@@ -49,6 +55,7 @@ pub mod pairs;
 pub mod policy;
 pub mod probe;
 pub mod proxy_header;
+pub mod published;
 pub mod ranges;
 pub mod relays;
 pub mod routes;

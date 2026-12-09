@@ -10,7 +10,7 @@
 
 // The waits and the reads of the forward road's tests.
 #[path = "../ssh_harness/mod.rs"]
-mod ssh_harness;
+pub mod ssh_harness;
 pub use ssh_harness::{LIMIT, next};
 
 use std::sync::{Arc, Mutex};

@@ -16,7 +16,7 @@ use pod_relay_core::ssh::target::{TOKEN_HEADER, path_token, token_of};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use super::mint::{BODY_MOST, mint};
-use super::{Ssh, docs, forward, http_road, layer, mailbox, probe, reverse};
+use super::{Ssh, docs, forward, http_road, layer, leg, mailbox, probe, reverse};
 
 /// How long a client has to send the body of its request.
 const BODY_WAIT: Duration = Duration::from_secs(30);
@@ -97,8 +97,9 @@ where
         Some(Id::Mint) => mint(&mut stream, &head, pending, &ssh, sni.as_deref(), from).await,
         Some(Id::Connect) => forward::connect(stream, head, pending, ssh, from).await,
         Some(Id::Layer) => layer::connect(stream, head, pending, ssh, from).await,
-        Some(Id::Reverse) => reverse::request(stream, head, pending, ssh, from).await,
+        Some(Id::Reverse) => reverse::request(stream, head, pending, ssh, sni.as_deref(), from).await,
         Some(Id::Mailbox) => mailbox::request(stream, head, pending, ssh).await,
+        Some(Id::Leg) => leg::request(&mut stream, &head, pending, &ssh, sni.as_deref()).await,
         Some(Id::Relays) => {
             ssh.event_of(&Ssh::client(from), "relays.json");
             answer(&mut stream, docs::json(&docs::relays(&ssh, &head))).await

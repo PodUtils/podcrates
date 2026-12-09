@@ -47,7 +47,7 @@ where
         return answer(&mut stream, ssh.refused(&client, 403, "forward: missing or wrong token", None)).await;
     };
     // The token's key, and its budget, before anything is dialed.
-    let meter = match ssh.usage.meter(&token, false) {
+    let meter = match ssh.usage.meter(&token, ssh.mint.keyed()) {
         Ok(meter) => meter,
         Err(why) => return answer(&mut stream, ssh.refused(&client, 403, &format!("forward: {why}"), None)).await,
     };

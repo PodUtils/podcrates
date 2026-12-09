@@ -80,6 +80,9 @@ pod-relay = { workspace = true, features = ["blocking", "code", "grant", "grant-
 # `fetch`: a fetcher over the client of pod-proxy. `schema` is out: it is for
 # the tests that generate the JSON Schema of the index, and no binary turns it on.
 pod-release = { workspace = true, features = ["fetch"] }
+# The sans-IO core of the relays; `keys`: the proof of a key of the mint for
+# keys (pod-identity).
+pod-relay-core = { workspace = true, features = ["keys"] }
 # The daemon of a middleware with its roads (pod-derp `server`, pod-iroh
 # `server`, pod-turn `stun-serve`); `cli`: the parser and the manual of the
 # binary podrelay.

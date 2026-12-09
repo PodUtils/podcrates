@@ -95,7 +95,7 @@ async fn while_a_planned_stop_runs_no_socket_joins() {
         let head = request::parse_request(text.as_bytes()).unwrap();
         let (mut near, far) = tokio::io::duplex(4096);
         // Each wait is bounded: a socket that joined would be served on.
-        let asked = request(far, head, Vec::new(), ssh.clone(), None);
+        let asked = request(far, head, Vec::new(), ssh.clone(), None, None);
         let _ = tokio::time::timeout(Duration::from_secs(5), asked).await;
         let mut answer = Vec::new();
         let _ = tokio::time::timeout(Duration::from_secs(5), near.read_to_end(&mut answer)).await;

@@ -31,7 +31,7 @@ pub mod halt;
 pub mod link;
 pub mod lost;
 mod node;
-mod operator;
+pub(crate) mod operator;
 pub mod outbox;
 pub mod proto;
 pub mod spares;
@@ -54,6 +54,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use link::Pair;
 pub use link::Pairs;
 
+use super::keys::{proven, whom};
 use super::mint::json_answer;
 use super::request::{answer, body};
 use super::{Mint, Ssh, now_ms};
@@ -83,9 +84,16 @@ const BODY_MAX: usize = 4096;
 const PAIR_BODY_MAX: usize = 1024;
 
 /// Serve one request of the reverse road on `stream`, of a client at `from`
-/// whom its lines name, with its pair once it has one.
-pub async fn request<S>(mut stream: S, head: Request, pending: Vec<u8>, ssh: Arc<Ssh>, from: Option<IpAddr>)
-where
+/// whom its lines name, with its pair once it has one; `sni` is the name
+/// that its TLS asked for, which a key's proof of a pair names.
+pub async fn request<S>(
+    mut stream: S,
+    head: Request,
+    pending: Vec<u8>,
+    ssh: Arc<Ssh>,
+    sni: Option<&str>,
+    from: Option<IpAddr>,
+) where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let path = head.target.split('?').next().unwrap_or_default().to_string();
@@ -101,7 +109,7 @@ where
         }
     };
     if path == pod_relay_core::contract::ssh::path::PAIR {
-        return pair(&mut stream, &head, &sent, &ssh, from).await;
+        return pair(&mut stream, &head, &sent, &ssh, sni, from).await;
     }
     let mut parts = path.trim_start_matches('/').splitn(3, '/');
     let (Some("v1"), Some(kind), Some(name)) = (parts.next(), parts.next(), parts.next()) else {
@@ -191,9 +199,9 @@ where
     }
 }
 
-/// `POST /v1/pair`: `{name, node_token, connect_token, stop_token, expires}`;
-/// its line names the pair made.
-async fn pair<S>(stream: &mut S, head: &Request, body: &[u8], ssh: &Ssh, from: Option<IpAddr>)
+/// `POST /v1/pair`: `{name, node_token, connect_token, stop_token, expires}`,
+/// for whom the road mints tokens; its line names the pair made.
+async fn pair<S>(stream: &mut S, head: &Request, body: &[u8], ssh: &Ssh, sni: Option<&str>, from: Option<IpAddr>)
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -201,27 +209,39 @@ where
         let why = format!("/v1/pair: not {}, but POST", head.method);
         return answer(stream, refusal(405, &why, &[("Allow", "POST")])).await;
     }
-    if ssh.mint == Mint::Nobody {
+    if matches!(ssh.mint, Mint::Nobody) {
         let why = "/v1/pair: this relay makes no pair, as it mints no token; its owner gives them";
         return answer(stream, refusal(503, why, &[])).await;
     }
-    // The size first, as the default relay caps a body.
-    if body.len() > PAIR_BODY_MAX {
-        let why = format!("/v1/pair: a body of {PAIR_BODY_MAX} bytes at most");
+    // The size first, as the default relay caps a body: 1 KiB where anyone
+    // mints, the mint's 4 KiB where a key's proof comes in it.
+    let most = if matches!(ssh.mint, Mint::Anyone) { PAIR_BODY_MAX } else { BODY_MAX };
+    if body.len() > most {
+        let why = format!("/v1/pair: a body of {most} bytes at most");
         return answer(stream, refusal(413, &why, &[])).await;
     }
-    // `{}` or nothing, as the contract.
+    // Where anyone mints, `{}` or nothing, as the contract; a key's signed
+    // proof comes in the body where the road mints for keys.
     let empty = body.iter().all(u8::is_ascii_whitespace);
-    let object = serde_json::from_slice::<serde_json::Value>(body).ok();
+    let object = serde_json::from_slice::<serde_json::Value>(body).ok().filter(|v| v.is_object());
     let bare = object.as_ref().and_then(|v| v.as_object()).is_some_and(|o| o.is_empty());
-    if !empty && !bare {
+    if (!empty && object.is_none()) || (matches!(ssh.mint, Mint::Anyone) && !empty && !bare) {
         return answer(stream, refusal(400, "/v1/pair: the body is {} or nothing", &[])).await;
     }
+    // For the keys of a list, as the mint.
+    let maker = match proven(ssh, head, sni, pod_relay_core::contract::ssh::path::PAIR, body) {
+        Ok(maker) => maker,
+        Err(reply) => return answer(stream, reply).await,
+    };
     // `?once=1`: a connect token that takes one upgrade alone; the query
-    // holds no credential.
+    // holds no credential, and the proof of a key signs the path.
     let query = head.target.split_once('?').map(|(_, q)| q).unwrap_or("");
     let once = query.split('&').any(|p| p == "once=1" || p == "once=true");
-    let made = match ssh.pairs.make_with(now_ms(), once) {
+    // Within its share of the table, among the keys that the road mints for
+    // now.
+    let keys = whom(&ssh.mint).map_or(0, |whom| whom.count());
+    let asker = maker.map(|key| pairs::Asker { key: key.fingerprint(), keys });
+    let made = match ssh.pairs.make_for(now_ms(), once, asker.as_ref()) {
         Ok(made) => made,
         Err(NotMade::NameInUse) => {
             return answer(stream, refusal(409, "/v1/pair: the name drawn is in use; pair again", &[])).await;
@@ -230,8 +250,9 @@ where
             let why = format!("/v1/pair: this relay keeps {} pairs already", ssh.pairs.room());
             return answer(stream, refusal(429, &why, &[("Retry-After", "60")])).await;
         }
-        // A share counts only the keys of a role that mints for keys.
+        // The key's own count and share, and no word of another key's.
         Err(NotMade::Share { holds, share }) => {
+            ssh.event_of(&Of::client(from), &format!("/v1/pair: a key past its share of {share} pairs"));
             let why = format!("/v1/pair: this key holds {holds} pairs, past its share of {share} while others wait");
             return answer(stream, refusal(429, &why, &[("Retry-After", "60")])).await;
         }

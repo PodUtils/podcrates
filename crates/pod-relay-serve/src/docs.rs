@@ -36,7 +36,7 @@ fn with_site<T>(roads: &Roads, asked: Option<&str>, f: impl FnOnce(&docs::Site<'
     let ssh = roads.ssh.as_deref();
     // The ssh road's mint gives the `forward` scope, and the `iroh` scope
     // at a name of the iroh relay where it holds that secret.
-    let mints = ssh.is_some_and(|ssh| ssh.mint == Mint::Anyone);
+    let mints = ssh.is_some_and(|ssh| matches!(ssh.mint, Mint::Anyone));
     let mint = match site.relay {
         Relay::Ssh => mints,
         Relay::Iroh => mints && ssh.is_some_and(|ssh| !ssh.iroh.is_empty()),

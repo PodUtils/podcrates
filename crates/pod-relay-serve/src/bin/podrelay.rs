@@ -4,8 +4,12 @@
 // directory of the binary.
 #[path = "podrelay/args.rs"]
 mod args;
+#[path = "podrelay/list.rs"]
+mod list;
 #[path = "podrelay/manual.rs"]
 mod manual;
+#[path = "podrelay/mint.rs"]
+mod mint;
 #[path = "podrelay/resumes.rs"]
 mod resumes;
 #[path = "podrelay/run.rs"]

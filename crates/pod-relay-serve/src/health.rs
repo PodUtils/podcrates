@@ -9,7 +9,8 @@
 //! `derp` and `iroh` count what each road carried and dropped since the
 //! start, `null` where the road is off. With the ssh road, `service` and
 //! `contract` say so as the relay role says them, which the health check of
-//! `pod_relay::health` reads, over TLS and on the cleartext road.
+//! `pod_relay::health` reads, over TLS and on the cleartext road; `mint`
+//! says who may mint (`anyone`, `nobody`, `keys`, `net`, `net,keys`).
 
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -56,10 +57,12 @@ pub fn document(roads: &Roads, budget: &Budget) -> Value {
             "refused": budget.over_refused(),
         },
     });
-    if roads.ssh.is_some() {
+    if let Some(road) = &roads.ssh {
         doc["service"] = json!(pod_relay::health::SERVICE);
         doc["version"] = json!(crate::SERVER);
         doc["contract"] = json!(ssh::VERSION);
+        // Who may mint: `keys` asks a key's signature.
+        doc["mint"] = json!(road.mint.word());
     }
     if let Some(server) = &roads.derp {
         doc["derp_clients"] = json!(server.connected());
@@ -160,7 +163,13 @@ mod tests {
         let doc = document(&roads, &budget(1));
         assert_eq!((&doc["service"], &doc["contract"]), (&json!("tcp-ssh-relay"), &json!(ssh::VERSION)));
         assert!(doc["version"].as_str().is_some_and(|v| v.starts_with("podrelay ")), "{doc}");
-        assert_eq!(document(&Roads::default(), &budget(1))["service"], Value::Null, "no ssh road, no service");
+        assert_eq!(doc["mint"], "anyone", "who may mint");
+        let mut keyed = crate::ssh::Ssh::new(Vec::new(), Arc::new(pod_core::NoEvents)).unwrap();
+        keyed.mint = crate::ssh::Mint::Keys(crate::ssh::keys::List::File("allow".into()));
+        let roads = Roads { ssh: Some(Arc::new(keyed)), ..Roads::default() };
+        assert_eq!(document(&roads, &budget(1))["mint"], "keys");
+        let none = document(&Roads::default(), &budget(1));
+        assert_eq!((&none["service"], &none["mint"]), (&Value::Null, &Value::Null), "no ssh road, no service");
     }
 
     #[test]

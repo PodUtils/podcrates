@@ -12,26 +12,20 @@
 
 use std::time::Duration;
 
-use base64::Engine as _;
 use pod_proxy::http::Response;
 use pod_ws::client::https_post_json;
 use pod_ws::{ConnectError, Trust};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use pod_core::entropy::OsEntropy;
 use pod_identity::file;
 
 use crate::context::Context;
 
-/// The first bytes of each signed message: its purpose and its version, so
-/// that no signature of the key serves another proof.
-pub const LABEL: &[u8] = b"podssh relay key, version 1\0";
-
-/// What the key signs: the label, the relay's name as the request's `Host`
-/// sends it, the path, and the relay's challenge, apart by a zero byte.
-pub fn message(host: &str, path: &str, challenge: &str) -> Vec<u8> {
-    [LABEL, host.as_bytes(), b"\0", path.as_bytes(), b"\0", challenge.as_bytes()].concat()
-}
+/// The first bytes of each signed message, and what the key signs: the
+/// relay's own (`pod_relay_core::ssh::keys`), so that the two sides cannot
+/// drift apart.
+pub use pod_relay_core::ssh::keys::{LABEL, message, proof};
 
 /// The `Host` of a request to `host:port`, as pod-ws writes it.
 pub fn host_header(host: &str, port: u16) -> String {
@@ -48,18 +42,6 @@ pub fn challenge_of(response: &Response) -> Option<String> {
     // Shown in no message, and sent back as it came: a bound on its size
     // and its characters is all that it needs.
     (challenge.len() <= 512 && challenge.bytes().all(|b| b.is_ascii_graphic())).then(|| challenge.to_string())
-}
-
-/// The body that proves the key `identity` for `challenge`.
-pub fn proof(identity: &pod_identity::Identity, host: &str, path: &str, challenge: &str) -> Vec<u8> {
-    let signature = identity.sign(&message(host, path, challenge));
-    json!({
-        "key": identity.public().hex(),
-        "challenge": challenge,
-        "signature": base64::engine::general_purpose::STANDARD.encode(signature),
-    })
-    .to_string()
-    .into_bytes()
 }
 
 /// `POST path` with `{}`; when the relay asks for a key, once more with this
@@ -146,6 +128,7 @@ mod tests {
 
     #[test]
     fn a_proof_verifies_under_its_key_alone() {
+        use base64::Engine as _;
         let identity = pod_identity::Identity::from_seed(&[7; 32]);
         let body: Value = serde_json::from_slice(&proof(&identity, "h", "/v1/mint", "c1.x")).unwrap();
         let key = pod_identity::PublicKey::parse(body["key"].as_str().unwrap()).unwrap();
