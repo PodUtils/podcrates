@@ -9500,7 +9500,7 @@ podvm releases `podvm box` and `.podvm.toml`, and podos releases the
 
 ## Done
 
-2026-12-09, commit `7bd571a0`. Done: `.podvm.toml` at the repository root (15
+2026-12-09, commit `8a1ccb63`. Done: `.podvm.toml` at the repository root (15
 lines, parsed by `tomllib`) by the schema that PodUtils/podvm#785 proposes
 (`schema`, `name`, `[os]`, `[box]` with `siblings` and `persist`). The
 section "Check with podvm" of `docs/hosted-sessions.md` names
