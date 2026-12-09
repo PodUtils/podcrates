@@ -22311,7 +22311,7 @@ cargo test -p pod-enter --all-features --test userns reap::
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22358,6 +22358,41 @@ the podvm banner says the run has no user isolation. `ns_subid`
 ```sh
 cargo test -p pod-enter --all-features --test userns root_range
 ```
+
+## Done
+
+2026-12-09. `Plan::userns_range: Option<pod_hostprobe::subid::Range>`
+(`crates/pod-enter/src/ns_range.rs`, call C1950). For a caller that is uid 0
+and a plan that names a range, `ns_user::spawn_own` makes the user namespace
+although the caller holds `CAP_SYS_ADMIN`; the parent writes `0 START COUNT`
+into `uid_map` and `gid_map` as uid 0 with `setgroups` allowed (no tool).
+After the pivot the child changes to uid 0 and gid 0 inside
+(`ns_range::become_root`: its own kuid is not in the range, so without this
+it shows as 65534 and the kernel refuses its nested user namespace) and sets
+the dumpable flag again, so the nested lock can write its maps. The nested
+lock (ask 3) maps the identity of the range (`ns_lock::nested_for` takes
+`of_range`), with the ids of the plan changed to as in `ns_subid`. A range
+with no id or ids outside it is refused before the fork; a range that the
+caller map does not hold stops the payload at its map step and the rung does
+not fall back to chroot. `None` keeps the identity (ask 4); a caller that is
+not uid 0, a join and the entry with no chroot ignore the field. README and
+`Plan` docs updated. Ask 2 is T-3457.
+Tests: unit `ns_range::tests::a_caller_of_uid_0_gets_the_range_from_0`,
+`ns_range::tests::no_range_or_a_caller_that_is_not_uid_0_keeps_the_ids_of_the_caller`,
+`ns_range::tests::a_range_or_ids_that_the_kernel_cannot_map_are_refused`,
+`ns_range::tests::the_fallback_to_chroot_is_refused_with_a_range`,
+`ns_lock::tests::the_root_range_takes_the_lock_of_its_identity`. Live, as
+root on a test machine (root of a user namespace that maps `0 1262144
+65536`): `crates/pod-enter/tests/userns/root_range.rs::root_range_maps_the_range_from_0_and_hides_the_root_of_the_caller`
+(payload uid 0, a file of the root of the caller shows as 65534, a file on a
+volume belongs to START, `chown 5` gives START+5, `kill -0` of the caller
+gives EPERM), `root_range_is_the_map_of_the_payload_as_its_parent_reads_it`,
+`root_range_a_payload_of_other_ids_changes_to_them_with_no_capability`,
+`root_range_none_keeps_the_map_of_the_caller`,
+`root_range_outside_the_map_of_the_caller_is_refused`. Plants:
+`enter-root-range-ignored` and `enter-root-range-setgroups-denied`.
+Not run: a root of the initial namespace with `root:1000000:1000000000`, and
+`apt-get install` in the mapped namespace.
 
 # T-3457: `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2)
 

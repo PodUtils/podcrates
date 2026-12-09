@@ -1,0 +1,14 @@
+diff --git a/crates/pod-enter/src/ns_range.rs b/crates/pod-enter/src/ns_range.rs
+index 91ef69e5e..a226e8346 100644
+--- a/crates/pod-enter/src/ns_range.rs
++++ b/crates/pod-enter/src/ns_range.rs
+@@ -42,7 +42,8 @@ pub(crate) fn rung_maps(plan: &Plan, ids: (u32, u32), euid: u32) -> Result<Optio
+         return refuse(format!("the ids {}:{} of the plan are not in it", ids.0, ids.1));
+     }
+     let line = format!("0 {} {}\n", range.start, range.count).into_bytes();
+-    Ok(Some(Maps::of_lines(line.clone(), line)))
++    let _ = line;
++    Ok(Some(Maps::with_inside(ids, 0, 0)))
+ }
+ 
+ /// In the child, after the pivot: change to the uid 0 and the gid 0 inside.
