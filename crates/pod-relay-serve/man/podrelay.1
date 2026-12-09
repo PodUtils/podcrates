@@ -46,8 +46,8 @@ request to a road by its path.
 .PP
 The DERP road has /derp and the probes of DERP. The iroh road has /relay and
 /ping. A GET or a HEAD of HTTP/1.1 to a probe of DERP, /generate_204 or /ping
-keeps its connection for the next request, as derper does, unless it asks for
-the close. /health gives the health of the host and its roads.
+keeps its connection, as derper does. A probe that asks for the close ends it.
+/health gives the health of the host and its roads.
 .PP
 The iroh road offers the versions 3, 2 and 1 of the relay protocol of iroh. A
 client of version 3 signs the URL that it dialed: https://NAME of each
@@ -98,10 +98,10 @@ to the DERP map of the Worker. /trace gives the leg of a dial, with a token in
 the X\-Relay\-Token header. /v1/probe/drip and /v1/probe/anything show what a
 path does to a stream.
 .PP
-The plain listener (port 80) answers /generate_204, with the answer to the
-challenge of Tailscale and of iroh, and keeps that connection as the TLS
-listener does. It sends each other request to HTTPS. STUN (UDP 3478) and the
-QUIC address discovery of iroh (UDP 7842) answer each source at a bound rate.
+The plain listener (port 80) answers /generate_204 and the challenges of
+Tailscale and iroh in it. It keeps that connection as the TLS listener does.
+It sends each other request to HTTPS. STUN (UDP 3478) and the QUIC address
+discovery of iroh (UDP 7842) answer each source at a bound rate.
 .PP
 A connection past \-\-max\-connections is closed at its accept. A connection
 from an address that holds \-\-max\-connections\-per\-address connections is
@@ -112,11 +112,11 @@ with the close code 1013, and /health says ok: false.
 At SIGTERM or SIGINT, podrelay stops its listeners, and each session of each
 road gets the close code 1012 (relay restarting). A WebSocket of the ssh relay
 gets it: the forward road, the resumable layer, the reverse road and the
-mailbox. A session of the HTTP road gets it in the 410 of its next request, or
-in the trailer X\-Close of the last chunk of the one\-POST form. A DERP client
-gets the restart frame of DERP first: connect again after 1 s, and try for 5
-s. An iroh client gets the close. A client connects again after it. podrelay
-waits 3 s at most for the clients to answer.
+mailbox. A session of the HTTP road gets it in the 410 of its next request.
+The one\-POST form gets it in the trailer X\-Close of its last chunk. A DERP
+client gets the restart frame of DERP first: connect again after 1 s, and try
+for 5 s. An iroh client gets the close. A client connects again after it.
+podrelay waits 3 s at most for the clients to answer.
 .PP
 Each secret is in a file: the iroh secrets, the forward secrets, the bearer of
 the DERP keys and the TLS key. podrelay print\-unit writes a unit of systemd
