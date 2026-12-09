@@ -12,6 +12,7 @@ use std::sync::Arc;
 use pod_proxy::http::request::{Request, refusal};
 use pod_relay_core::ssh::asked::{asked, oversize};
 use pod_relay_core::ssh::policy::shown;
+use pod_relay_core::ssh::stop;
 use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
 use pod_ws::frame;
 use pod_ws::server;
@@ -22,7 +23,7 @@ use tokio::net::TcpStream;
 use super::Ssh;
 use super::dial::{cannot_reach, plan, target as dial};
 use super::egress::Plan;
-use super::pump::{AfterClose, pump};
+use super::pump::{AfterClose, closing, pump};
 use super::request::answer;
 
 /// The largest client frame that the session reads, so that one past the
@@ -115,8 +116,9 @@ where
     session.set_receive_cap(OVERSIZE_READ);
     let tcp = match dialed {
         Some(tcp) => tcp,
-        // `?dial=lazy`: the target is dialed once the client's first bytes come.
-        None => match first_then_dial(&session, &asked.host, &planned, &ssh).await {
+        // `?dial=lazy`: the target is dialed once the client's first bytes
+        // come, or a planned stop ends the wait.
+        None => match lazy(&session, &asked.host, &planned, &ssh).await {
             Ok((mut tcp, first)) => {
                 if tcp.write_all(&first).await.is_err() {
                     let _ = session.send_close(1011, "write failed: the target took no bytes").await;
@@ -134,6 +136,29 @@ where
     };
     let after = AfterClose::Drains(ssh.limits.half_closed);
     pump(session, tcp.into_split(), early, ssh, after, meter, of).await;
+}
+
+/// [`first_then_dial`], or `Err(None)` once a planned stop closed the
+/// session with `1012` and its client answered.
+async fn lazy<S>(
+    session: &RelaySession<S>,
+    host: &str,
+    planned: &Plan,
+    ssh: &Ssh,
+) -> Result<(TcpStream, Vec<u8>), Option<String>>
+where
+    S: AsyncRead + AsyncWrite + Send + 'static,
+{
+    let mut socket = ssh.stop.socket();
+    tokio::select! {
+        first = first_then_dial(session, host, planned, ssh) => first,
+        () = socket.stopped() => {
+            if session.send_close(stop::CODE, stop::REASON).await.is_ok() {
+                closing(session).await;
+            }
+            Err(None)
+        }
+    }
 }
 
 /// `?dial=lazy`: wait for the client's first payload, then dial.

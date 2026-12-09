@@ -2,7 +2,8 @@
 //! (`/t/<token>/...`), the brake's strike of a missing or wrong token and its
 //! count of the mints, then the route of `pod_relay_core::ssh::routes`. The
 //! caller read the head and took a target in the absolute form to its
-//! origin form.
+//! origin form. A request that comes next on a connection that the HTTP road
+//! kept goes back to the caller's router ([`Kept`]).
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -23,9 +24,15 @@ const BODY_WAIT: Duration = Duration::from_secs(30);
 /// serve yet.
 pub const NOT_YET: &str = "this middleware does not serve this road of the ssh contract yet";
 
-/// Read the head of the one request of `stream`, within [`crate::HEAD`],
-/// and serve it as [`serve`] does: the connection of a listener with no
-/// other road (plain TCP behind a proxy of the owner's, or a test).
+/// The next request on a connection that the HTTP road kept, for the
+/// caller's router: the stream, the head of the request in its origin form,
+/// and the bytes after the head.
+pub type Kept<S> = (S, Request, Vec<u8>);
+
+/// Read the head of the first request of `stream`, within [`crate::HEAD`],
+/// and serve it as [`serve`] does, and each request after it that the HTTP
+/// road kept the connection for: the connection of a listener with no other
+/// road (plain TCP behind a proxy of the owner's, or a test).
 pub async fn serve_connection<S>(mut stream: S, ssh: Arc<Ssh>, sni: Option<String>, from: Option<IpAddr>)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -33,7 +40,10 @@ where
     let read = tokio::time::timeout(crate::HEAD, read_request(&mut stream, Vec::new())).await;
     let Ok(Ok((mut head, pending))) = read else { return };
     origin_form(&mut head);
-    serve(stream, head, pending, ssh, sni, from).await
+    let mut next = Some((stream, head, pending));
+    while let Some((stream, head, pending)) = next {
+        next = serve(stream, head, pending, ssh.clone(), sni.clone(), from).await;
+    }
 }
 
 /// A request-target in the absolute form (RFC 9112, section 3.2.2) in its
@@ -46,7 +56,9 @@ pub fn origin_form(head: &mut Request) {
 }
 
 /// Serve the request `head` of a path of the ssh contract on `stream`, of a
-/// client at `from`, whose TLS asked for the name `sni`.
+/// client at `from`, whose TLS asked for the name `sni`. The next request,
+/// when the HTTP road kept the connection and one of another path came on
+/// it: the caller routes it, as it can be of any road of the listener.
 pub async fn serve<S>(
     mut stream: S,
     mut head: Request,
@@ -54,7 +66,8 @@ pub async fn serve<S>(
     ssh: Arc<Ssh>,
     sni: Option<String>,
     from: Option<IpAddr>,
-) where
+) -> Option<Kept<S>>
+where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     // The contract's path form of a token: the header wins.
@@ -66,16 +79,19 @@ pub async fn serve<S>(
             }
         }
         Ok(None) => {}
-        Err(why) => return answer(&mut stream, refusal(400, why, &[])).await,
+        Err(why) => {
+            answer(&mut stream, refusal(400, why, &[])).await;
+            return None;
+        }
     }
     let path = head.target.split('?').next().unwrap_or_default().to_string();
-    if let Err(braked) = strike(&ssh, &head, &path, from) {
-        return slow_down(&mut stream, &head, pending, &path, braked, &ssh).await;
-    }
-    if brake::braked(&head.method, &path)
-        && let Err(braked) = ssh.brake.take(Who::of(from))
-    {
-        return slow_down(&mut stream, &head, pending, &path, braked, &ssh).await;
+    let braked = strike(&ssh, &head, &path, from).and_then(|()| match brake::braked(&head.method, &path) {
+        true => ssh.brake.take(Who::of(from)),
+        false => Ok(()),
+    });
+    if let Err(braked) = braked {
+        slow_down(&mut stream, &head, pending, &path, braked, &ssh).await;
+        return None;
     }
     match routes::classify(&head.method, &path, Served::default()).map(|route| route.id) {
         Some(Id::Mint) => mint(&mut stream, &head, pending, &ssh, sni.as_deref(), from).await,
@@ -99,14 +115,11 @@ pub async fn serve<S>(
         Some(Id::Probe) => probe::request(stream, head, pending).await,
         // The HTTP road keeps its connection for its next request, and gives
         // back a request of another path that came on it.
-        Some(Id::HttpRoad) => {
-            if let Some((stream, next, after)) = http_road::serve(stream, head, pending, ssh.clone(), from).await {
-                Box::pin(serve(stream, next, after, ssh, sni, from)).await;
-            }
-        }
+        Some(Id::HttpRoad) => return http_road::serve(stream, head, pending, ssh, from).await,
         Some(_) => answer(&mut stream, refusal(501, NOT_YET, &[])).await,
         None => answer(&mut stream, refusal(404, &format!("{path}: not found"), &[])).await,
     }
+    None
 }
 
 /// Whether the upgrade or open of `head` at `path` may be checked: `Err`

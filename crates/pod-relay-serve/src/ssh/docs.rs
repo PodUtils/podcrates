@@ -42,8 +42,8 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
         forward: ssh.resumes.offer(),
         meet: ssh.meet.now(),
         limits,
-        per_address: 0,
-        connections: ssh.connections,
+        per_address: ssh.caps().per_address as u64,
+        connections: ssh.caps().total as u64,
         http: Some(super::http_road::limits()),
     })
 }
@@ -124,6 +124,8 @@ mod tests {
     use pod_core::http1::parse_request;
     use serde_json::json;
 
+    use pod_relay_core::ssh::slots::Caps;
+
     use super::*;
     use crate::ssh::Ipv6Out;
 
@@ -161,12 +163,13 @@ mod tests {
         set.limits.connect = Duration::from_secs(3);
         set.limits.idle = Duration::from_secs(5);
         set.limits.keepalive = Duration::from_secs(2);
-        set.connections = 4096;
+        set.set_caps(Caps { per_address: 256, total: 4096 });
         let doc = relays(&set, &head("/relays.json"));
         let l = &doc["limits"];
         assert_eq!((&l["connect_timeout_ms"], &l["idle_timeout_ms"]), (&json!(3000), &json!(5000)));
         assert!(l.get("keepalive_ms").is_none() && !doc.to_string().contains("keepalive"), "{doc}");
-        assert_eq!((&l["max_connections_per_address"], &l["max_connections"]), (&json!(0), &json!(4096)));
+        assert_eq!((&l["max_connections_per_address"], &l["max_connections"]), (&json!(256), &json!(4096)));
+        assert_eq!(relays(&ssh(), &head("/relays.json"))["limits"]["max_connections_per_address"], json!(0), "no cap");
     }
 
     #[test]

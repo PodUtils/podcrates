@@ -31,6 +31,7 @@
 //!   session, and its state beside the window up.
 //! * [`probe`]: the probes of a stream: the query of a drip, the parts of a
 //!   body, the turns that run, and their limits.
+//! * [`stop`]: the Close of each WebSocket at a planned stop, and its waits.
 //!
 //! The clock, the randomness, the files and the sockets are the caller's:
 //! each function that needs the time takes it, a table that draws takes a
@@ -53,5 +54,6 @@ pub mod routes;
 pub mod said;
 pub mod slots;
 pub mod sni;
+pub mod stop;
 pub mod target;
 pub mod usage;

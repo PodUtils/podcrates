@@ -5789,7 +5789,7 @@ cargo test -p pod-relay-serve --all-features h2
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5819,6 +5819,50 @@ cannot tell a planned stop from a failure.
 ```sh
 cargo test -p pod-relay-serve --all-features
 ```
+
+## Correction
+
+2026-12-09 (call C1809). The cap of a source address takes podssh's name,
+`per_address` (`--max-connections-per-address`), not `per_source`. The
+close `1012` covers each WebSocket of the ssh road: the forward road, the
+resumable layer, the mailbox and the reverse road. DERP's hub and iroh's
+registry keep no handle of their sessions (the Premise), and the HTTP road
+holds no WebSocket: their close of a planned stop is T-3505.
+
+## Done
+
+2026-12-09, commits `1f8a010b`, `c1c4b63b` and `dc8b1218` on the branch
+`w-ssh8` (calls C1808, C1809). The cap of each source address
+(`budget::Limits::per_address`, default 256 as podssh's, 0 none) over
+`pod_relay_core::ssh::slots`, checked before the cap of all, at the TLS
+and the plain listener; its words are podssh's, once a minute for each
+address; a failed `accept` is said once a minute and pauses 100 ms.
+`/health` names `connections.per_address`, and `/relays.json` names
+`max_connections_per_address` (C1801 said 0). The planned stop:
+`pod_relay_core::ssh::stop` (`1012`, `relay restarting`, the waits),
+`pod_relay_serve::ssh::stop` (each socket of the forward road, the layer
+and the mailbox is told and counted), `Ssh::restart` with
+`Pairs::restart`, `Daemon::stop`, which `podrelay serve` runs at SIGTERM
+or SIGINT for 3 s at most. A socket that upgrades after the stop began
+gets its `1012` at once. Tests (podssh's `slots.rs`, `pairs_tests.rs` and
+`a_planned_stop_closes_each_socket_with_1012` of
+`relay_serve_contract.rs`):
+`crates/pod-relay-serve/tests/ssh_stop.rs::a_planned_stop_closes_each_websocket_of_the_road_with_1012`,
+`crates/pod-relay-serve/tests/ssh_stop.rs::a_planned_stop_closes_each_socket_with_1012`,
+`crates/pod-relay-serve/tests/daemon.rs::a_planned_stop_closes_a_forward_session_with_1012`,
+the unit tests `an_address_over_its_cap_is_refused_until_one_of_its_connections_ends`,
+`one_slash_64_shares_a_count_and_the_loopback_counts_in_all_alone`,
+`no_cap_of_an_address_refuses_nothing_and_a_failed_accept_is_said_once_a_minute`
+(`budget.rs`), `a_planned_stop_sends_what_waits_then_its_1012`,
+`past_the_grace_a_socket_that_took_nothing_gets_1012_first`
+(`ssh/reverse/link_tests.rs`), `a_stop_tells_each_socket_and_waits_for_its_end`
+(`ssh/stop.rs`) and `relays_json_publishes_the_limits_in_force`
+(`ssh/docs.rs`).
+Run on the test machine: `cargo test -p pod-relay-serve -p pod-relay-core
+--all-features`, 185 and 136 passed, 0 failed; `cargo clippy -p
+pod-relay-serve -p pod-relay-core --all-targets --all-features -- -D
+warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` of the two
+crates pass.
 
 # T-3348: `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab
 
@@ -6738,7 +6782,7 @@ call C1804 keeps the documents' link until the owner rules.
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6769,3 +6813,171 @@ router.
 ```sh
 cargo test -p pod-relay-serve --all-features --test daemon
 ```
+
+## Done
+
+2026-12-09, commit `1f8a010b` on the branch `w-ssh8` (call C1810).
+`ssh::request::serve` gives back the next request that the HTTP road kept
+its connection for (`ssh::request::Kept`), and `conn.rs` routes it again
+with `route::road`, in a loop; `serve_connection` gives it to the ssh road
+again. Test:
+`crates/pod-relay-serve/tests/daemon.rs::a_request_of_another_road_on_a_kept_connection_of_the_http_road_takes_its_own_road`
+(`POST /v1/http/open/...`, then `GET /health` or `GET /derp/probe` on
+the kept connection of TLS gets `200`; a request of the road goes on with
+the road). It fails on the code before the fix (the ssh road's `501` and
+`404`).
+Run on the test machine: `cargo test -p pod-relay-serve -p pod-relay-core
+--all-features`, 185 and 136 passed, 0 failed; `cargo clippy -p
+pod-relay-serve -p pod-relay-core --all-targets --all-features -- -D
+warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` of the two
+crates pass.
+
+# T-3505: `pod-relay-serve`: the DERP road, the iroh road and the HTTP road end their sessions at a planned stop with no word of a restart
+
+**Source:** T-3347 (a finding: the close `1012` of a planned stop reaches the WebSockets of the ssh road alone; call C1809).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+At SIGTERM, `Daemon::stop` closes each WebSocket of the ssh road with
+`1012 relay restarting`. The sessions of the DERP road and of the iroh road
+end with the process, with no close code and no frame of a restart, and a
+session of the HTTP road ends with its connections. A client of these
+roads cannot tell a planned stop from a failure: it backs off, where it
+could connect again at once to the same host or to the next one.
+
+## Premise
+
+- Read: `crates/pod-derp/src/server/serve.rs` and the hub (no handle to
+  end each client from outside); `crates/pod-derp/src/frame.rs` (DERP's
+  `RESTARTING` frame, `0x15`, with the time to connect again and the time
+  to try; `pod-derp`'s client reads it in `conn.rs`);
+  `crates/pod-iroh/src/serve.rs` (no handle of the registry to end each
+  client); `pod_relay::http_road::window::Refusal` (no word of a restart).
+- Not read: the `Restarting` message of iroh's relay protocol in
+  iroh-relay, and what iroh's client does with it.
+- Not measured: what tailscaled and an iroh endpoint do with a WebSocket
+  Close `1012`.
+
+## Approach
+
+1. `pod-derp` (feature `server`): a stop of the hub that sends each client
+   the `RESTARTING` frame, then closes its WebSocket with `1012` (its raw
+   form with no code), and waits for each end within a limit.
+2. `pod-iroh` (feature `server`): the same over the registry, with iroh's
+   own message of a restart where the protocol has one.
+3. The HTTP road: a word of a restart in the refusal of a request after the
+   stop began, which `pod-relay`'s client of the road reads as a planned
+   stop.
+4. `Daemon::stop` runs the three with the ssh road's stop, within
+   `pod_relay_core::ssh::stop::WAIT_MS`.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --features server
+cargo test -p pod-iroh --features server
+cargo test -p pod-relay-serve --all-features --test daemon
+```
+
+# T-3506: `pod-relay-core`: the documents of the ssh relay at a middleware name no close `1012` of a planned stop
+
+**Source:** T-3347 (a finding: `podrelay` closes each WebSocket of the ssh road with `1012 relay restarting` at a planned stop; call C1809).
+**Category:** docs
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`/llms-full.txt` of the ssh relay lists the close codes of the forward road
+and of the reverse road from the contract (`FORWARD_CLOSES`,
+`REVERSE_CLOSES`). A middleware that `podrelay` serves also closes each
+WebSocket with `1012 relay restarting` at a planned stop, and the
+documents of that host do not name it. podssh's documents of its role had
+the row (`spec_doc.rs`: "A planned stop of this role. Connect again once it
+is back.").
+
+## Premise
+
+- Read: `crates/pod-relay-core/src/docs/ssh.rs` (`closes`, the tables of
+  the contract); `crates/pod-relay-core/src/ssh/stop.rs`.
+- The Worker of the ssh relay has no planned stop, so the row belongs to
+  the text of a middleware alone. Not read: whether `docs::Live` or the
+  site tells a middleware from the Worker.
+
+## Approach
+
+1. A row `1012 relay restarting` (either side) in the tables of the
+   forward and reverse closes where the host of the text is a middleware,
+   with the words of `pod_relay_core::ssh::stop`.
+2. A test of the text of a middleware and of the Worker.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --test docs
+```
+
+# T-3507: `pod-relay-serve`: `/relays.json` takes the caps of connections from fields of `Ssh`, not from the daemon's budget
+
+**Source:** T-3347 (a finding: two places hold the caps; call C1808).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The daemon applies the caps of its `Budget` (`Limits::connections`,
+`Limits::per_address`). `/relays.json` names the values of
+`Ssh::connections` and `Ssh::per_address`, which `podrelay serve` sets
+from the same flags. A caller of the library that builds a `Daemon` with
+the default `Limits` and an `Ssh` of `Ssh::new` publishes `0` for each cap
+(no cap), while the daemon applies 2048 and 256. A client reads the wrong
+limits.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/ssh/docs.rs` (`relays`),
+  `crates/pod-relay-serve/src/bin/podrelay/run.rs` (the two places that
+  take the flags), `crates/pod-relay-serve/src/lib.rs` (`Daemon::new`).
+- `ssh::request::serve_connection` serves the road with no daemon and no
+  budget: there, no cap is the truth.
+
+## Approach
+
+1. `Daemon::new` gives the ssh road the limits of its budget (a value that
+   is set once), and `/relays.json` reads them; with no daemon, the road
+   names no cap.
+2. A test of `tests/daemon.rs`: `/relays.json` names the caps of the
+   budget of the daemon.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test daemon
+```
+
+## Done
+
+2026-12-09, commit `dc8b1218` on the branch `w-ssh8` (call C1808).
+`Daemon::new` gives the ssh road the caps of its budget (`Ssh::set_caps`,
+set once), and
+`/relays.json` names them (`Ssh::caps`); with no daemon, it names no cap.
+`podrelay serve` sets them in one place, its `Limits`. Test:
+`crates/pod-relay-serve/tests/daemon.rs::each_name_serves_each_road_and_the_documents_of_its_relay`
+(`/relays.json` names the cap of 64 of the test's budget; the road before
+the fix named 0) and `relays_json_publishes_the_limits_in_force`
+(`ssh/docs.rs`).
+Run on the test machine: `cargo test -p pod-relay-serve -p pod-relay-core
+--all-features`, 185 and 136 passed, 0 failed; `cargo clippy -p
+pod-relay-serve -p pod-relay-core --all-targets --all-features -- -D
+warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` of the two
+crates pass.

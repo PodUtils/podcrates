@@ -19,7 +19,7 @@ road. The other roads of the ssh contract come with T-3368 and T-3369.
 
 | Port | What |
 | --- | --- |
-| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/layer/HOST/PORT`: the same road in the resumable layer. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/v1/http/open/HOST/PORT`, `/v1/http/s/ID/...`, `/v1/http/one/HOST/PORT`, `/v1/http/open-layer/HOST/PORT`, `/v1/http/one-layer/HOST/PORT`: its HTTP road, a session over plain requests where a proxy refuses the upgrade. `/trace`, `/v1/probe/drip`, `/v1/probe/anything`: its documents and probes. `/relays.json`: the shape of the relay of each name (the ssh road's, or the Worker's shape of the ts or iroh relay from `pod_relay_core::docs`). `/derpmap.json`: a `302` to the Worker's map at a name of the ts relay, else `404`. `/llms.txt`, `/llms-full.txt`: the documents of the relay of each name, from `pod_relay_core::docs`. `/health`. Another path of the ssh contract gets `501`. A connection whose first byte begins no TLS handshake takes the cleartext road (`--no-cleartext` turns it off) |
+| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/layer/HOST/PORT`: the same road in the resumable layer. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/v1/http/open/HOST/PORT`, `/v1/http/s/ID/...`, `/v1/http/one/HOST/PORT`, `/v1/http/open-layer/HOST/PORT`, `/v1/http/one-layer/HOST/PORT`: its HTTP road, a session over plain requests where a proxy refuses the upgrade. `/trace`, `/v1/probe/drip`, `/v1/probe/anything`: its documents and probes. `/relays.json`: the shape of the relay of each name (the ssh road's, or the Worker's shape of the ts or iroh relay from `pod_relay_core::docs`). `/derpmap.json`: a `302` to the Worker's map at a name of the ts relay, else `404`. `/llms.txt`, `/llms-full.txt`: the documents of the relay of each name, from `pod_relay_core::docs`. `/health`. Another path of the ssh contract gets `501`. A request that comes on a connection that the HTTP road kept goes through the same router. A connection whose first byte begins no TLS handshake takes the cleartext road (`--no-cleartext` turns it off) |
 | 80/tcp | `/generate_204` (DERP's `CanPort80`), and `308` to HTTPS for each other path |
 | 3478/udp | STUN, with a rate bound of each source |
 | 7842/udp | the QUIC address discovery of iroh, with the same bound |
@@ -59,7 +59,7 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
 {"ok": true, "paused": false,
  "roads": {"forward": false, "derp": true, "iroh": true},
  "versions": {"ssh": "...", "ts": "...", "iroh": "..."},
- "connections": {"open": 3, "cap": 2048, "refused": 0},
+ "connections": {"open": 3, "cap": 2048, "per_address": 256, "refused": 0},
  "memory": {"resident_bytes": 22794240, "ceiling_bytes": 671088640, "over": false, "refused": 0},
  "derp_clients": 2,
  "derp_list": {"state": "ok", "keys": 12, "age_s": 40},
@@ -85,11 +85,32 @@ or for a failed write.
   default 2048). A connection past it is closed at its accept, before
   its TLS. Each ticket lives as long as its stream, also where a road
   keeps the stream after the request.
+* A cap of the open connections of one source address
+  (`--max-connections-per-address`, default 256, podssh's; 0 is no cap),
+  checked first: an IPv4 address, or the /64 of an IPv6 one
+  (`pod_relay_core::ssh::slots`). A peer on the loopback is a proxy in
+  front of the daemon and counts in all alone. The refusal is said once a
+  minute for each address. `refused` of `/health` counts the closes of
+  both caps; `/relays.json` names the two caps.
+* A failed `accept` pauses the listener 100 ms, and is said once a minute.
 * A memory ceiling (`--memory-ceiling`, default 640 MiB of a host of
   1 GB). The daemon reads its resident memory (`VmRSS`). Over it, a new
   WebSocket session gets its `101` and the close `1013` ("try again
   later"); DERP's raw upgrade gets `503`. The sessions that are up stay
   up. The unit sets `MemoryMax=` a quarter over the ceiling.
+
+## A planned stop
+
+At SIGTERM or SIGINT, `podrelay` stops its listeners and runs
+`Daemon::stop`: each WebSocket of the ssh road gets the close `1012 relay
+restarting` (`pod_relay_core::ssh::stop`), which its client tells apart
+from a lost link. This is the forward road (also a session that waits for
+its first bytes with `?dial=lazy`), the resumable layer, the mailbox and
+the reverse road; a reverse socket gets the frames that wait for it
+first, for 1 s. A socket that upgrades after the stop began gets its
+`1012` at once. The stop waits 3 s at most for the clients' answers. The
+HTTP road holds no WebSocket: its sessions end with the process. The DERP
+and iroh roads end with no close code (T-3505).
 
 ## `podrelay`
 
@@ -126,8 +147,8 @@ cli -- --ignored write_the_generated_files`).
   names, the carrier and a file of the pairs: T-3369.
 * `podrelay conform`: T-3110. `podrelay mint` and `podrelay docs`: T-3345.
 * HTTP/2 on port 443: T-3346.
-* A cap for each source address, and the close `1012` of each WebSocket at
-  a planned stop: T-3347.
+* The close `1012` of each WebSocket of the DERP and iroh roads at a
+  planned stop: T-3505.
 * The static binaries of the release, the installer and the lab: T-3348.
 
 ## Tests
@@ -143,7 +164,14 @@ cli -- --ignored write_the_generated_files`).
   name is a `302` to the Worker's map; STUN answers; the
   cap closes the connection
   past it; over the ceiling a session gets `1013` and `/health` says
-  `ok: false`.
+  `ok: false`; a request of another road on a connection that the HTTP
+  road kept takes its own road; a planned stop closes a forward session
+  with `1012`.
+* `tests/ssh_stop.rs` (podssh's `a_planned_stop_closes_each_socket_with_1012`
+  of `relay_serve_contract.rs`): a planned stop closes each WebSocket of the
+  ssh road with `1012` (forward, `?dial=lazy`, the layer, the mailbox, a
+  node and an operator) and waits for each answer; a late upgrade gets its
+  `1012` at once; the pair outlives the stop.
 * `tests/ssh_forward.rs` and `tests/ssh_mint.rs` (podssh's
   `relay_serve_contract.rs`, `relay_serve_routes.rs`,
   `relay_serve_limits.rs`, `relay_serve_ipv6.rs`): the forward road on raw
@@ -198,7 +226,9 @@ cli -- --ignored write_the_generated_files`).
   sshd says its version line; the invariants 6 to 10 request by request;
   curl carries the one-POST form; the byte cap; a session of the resumable
   layer resumes on a second session of the road.
-* The unit tests of the routes, `/health`, the budget, port 80 and the
+* The unit tests of the routes, `/health`, the budget with the cap of each
+  address (podssh's `slots.rs`), the stop of the pairs (podssh's
+  `pairs_tests.rs`), port 80 and the
   unit, `/relays.json`, `/trace`, `/llms.txt` of each relay, and the
   probes on a clock that tokio holds (podssh's `probe_tests.rs`); the
   binary's checks of its manual and of `print-unit`.

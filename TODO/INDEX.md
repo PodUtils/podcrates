@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1494 entries: 244 open, 41 partial, 8 blocked, 1201 done.**
+**1497 entries: 244 open, 41 partial, 8 blocked, 1204 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 331 | 361 |
-| P2 | 123 | 11 | 5 | 636 | 775 |
-| P3 | 109 | 12 | 3 | 231 | 355 |
-| **All** | 244 | 41 | 8 | 1201 | 1494 |
+| P2 | 123 | 11 | 5 | 637 | 776 |
+| P3 | 109 | 12 | 3 | 233 | 357 |
+| **All** | 244 | 41 | 8 | 1204 | 1497 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1492,7 +1492,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3335](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features |
 | [T-3345](roads.md) | P2 | S | M4 | feature | open | `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host |
 | [T-3346](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
-| [T-3347](roads.md) | P2 | S | M4 | feature | open | `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop |
+| [T-3347](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop |
 | [T-3348](roads.md) | P2 | M | M4 | release | open | `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab |
 | [T-3349](roads.md) | P2 | S | M4 | feature | open | `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host |
 | [T-3350](podvm.md) | P2 | S | M6 | defect | done | In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener |
@@ -1539,5 +1539,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3463](foundation.md) | P1 | S | M5 | defect | done | `cargo test -p pod-tls --lib` does not compile with the default features: four test modules call `crate::crypto::ring_classical()`, which needs the feature `ring` |
 | [T-3466](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: `/relays.json` of the ts and iroh relays and `/derpmap.json` at a middleware |
 | [T-3481](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4) |
-| [T-3488](roads.md) | P3 | S | M4 | defect | open | `pod-relay-serve`: a request of another road on a connection that the HTTP road kept gets the ssh road's answer |
+| [T-3488](roads.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: a request of another road on a connection that the HTTP road kept gets the ssh road's answer |
 | [T-3489](upkeep.md) | P1 | S | M5 | chore | done | The locks take serde 1.0.230: crates.io yanked serde, serde_core and serde_derive 1.0.229 |
+| [T-3505](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: the DERP road, the iroh road and the HTTP road end their sessions at a planned stop with no word of a restart |
+| [T-3506](roads.md) | P3 | S | M4 | docs | open | `pod-relay-core`: the documents of the ssh relay at a middleware name no close `1012` of a planned stop |
+| [T-3507](roads.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: `/relays.json` takes the caps of connections from fields of `Ssh`, not from the daemon's budget |
