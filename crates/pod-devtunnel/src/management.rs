@@ -124,18 +124,24 @@ impl Management {
     /// The URL of the tunnel, with the scope `connect` and the version:
     /// the global host for a name, the host of its cluster for an id.
     pub fn url(&self, locator: &Locator) -> String {
-        let host = match locator {
-            Locator::Name(_) => self.base.host.clone(),
-            Locator::Id { cluster, .. } => self.base.cluster_host(cluster),
-        };
         format!(
             "{}{}/{}?tokenScopes={}&api-version={}",
-            self.base.url_of(&host),
+            self.origin(locator),
             service::tunnels_path(),
             locator.ident(),
             service::token_scope(),
             self.api_version
         )
+    }
+
+    /// `scheme://HOST[:PORT]` that a request for `locator` goes to: the one
+    /// source of the URL and of the line of a refusal.
+    fn origin(&self, locator: &Locator) -> String {
+        let host = match locator {
+            Locator::Name(_) => self.base.host.clone(),
+            Locator::Id { cluster, .. } => self.base.cluster_host(cluster),
+        };
+        self.base.url_of(&host)
     }
 
     /// The request of the connect information of `locator` with
@@ -156,12 +162,8 @@ impl Management {
     /// asks its user for a new token, or for one where it gave none.
     pub async fn connect_info(&self, locator: &Locator, credential: &Credential) -> Result<ConnectInfo, Failure> {
         let request = self.request(locator, credential);
-        let shown = format!(
-            "GET {}{}/{locator} with {}",
-            self.base.url_of(&self.base.host),
-            service::tunnels_path(),
-            credential.form()
-        );
+        let shown =
+            format!("GET {}{}/{locator} with {}", self.origin(locator), service::tunnels_path(), credential.form());
         let line = request.line();
         let answer = self.client.send(request).await.map_err(|e| wrap(Step::Management, &line, e))?;
         if !answer.is_success() {
