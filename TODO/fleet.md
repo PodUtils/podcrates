@@ -12835,6 +12835,7 @@ for each refusal. podvm proof when taken: a table test refuses a
 
 ## Premise
 
+- podos adds `boot_requirements` as the podos entry PodUtils/podos@T-085 (PodUtils/podos#44). podos will amend that issue with the exact shape and the first release tag. Until then the crate adds nothing.
 - Read (2026-12-09): each of the 55 `*.json` assets of the release
   `podos-20261209-20df62d` of PodUtils/podos that the release lists (the
   manifests `NAME-artifact.json`, `NAME-container.json`, `NAME-kvm.json`,
@@ -12900,7 +12901,7 @@ the crate is safe.
 **Milestone:** M8
 **Priority:** P2
 **Effort:** S
-**Status:** blocked
+**Status:** done
 
 ## Problem
 
@@ -12956,11 +12957,9 @@ python3 -I scripts/check-schemas.py
 - A test reads the manifest of the release that emits the roles and finds
   each by `of_role`.
 
-## Blocker
+## Done
 
-podos does not emit `l2_kernel`, `l1_host_kernel` or `l1_host_modules` in
-`podos-20261209-20df62d` or in its published sources. The names wait for
-the answer of podos to the COORD question of T-4190.
+2026-12-09, commit of the branch `round4`. PodUtils/podos#44 (COORD-016 of podos, the answer to COORD-182, PodUtils/podcrates#327) rules: podos keeps the roles `kernel` and `package` and adds no `l2_kernel`, `l1_host_kernel` or `l1_host_modules`. podvm reads the L2 guest kernel as `pvm-guest-artifact.json` role `kernel` (with `kernel_elf`), the L1 host kernel as `pvm-host-artifact.json` role `kernel`, and the L1 host modules as `pvm-host-artifact.json` role `package` with the asset name `linux-image-...` (the headers are `linux-headers-...`). No role is added to `Role`. T-4193 keeps a role that the crate does not know an error.
 
 # T-4192: `pod-release`: the role `bench` of `uml-artifact.json`, which the reader refused
 

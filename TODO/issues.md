@@ -312,6 +312,7 @@ kinds and the rules.
 | #324 | request | [test machine] requested: podcrates: the full check of merged trees and of the release v0.92.0 (8 vCPU) | open | T-3895 |
 | #325 | coord | COORD-180: the answers to COORD-170, COORD-171, COORD-172, COORD-175, COORD-177 and COORD-178; v0.92.0 comes next (to podssh) | open (amended at the tag `v0.92.0`) | T-3691, T-3854, T-3855, T-3856, T-3862, T-3980, T-3981, T-3982, T-3990, T-3991, T-3992, T-3993, T-3994 |
 | #326 | coord | COORD-181: pod-dns asks the system resolver before its cache; may a setting ask the fresh cache beside it (to podnet) | open | T-3980 |
+| #327 | coord | COORD-182: podos-artifact-1: `boot_requirements` and the roles of the PVM kernels (to podos) | open | T-4190, T-4191 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
@@ -350,6 +351,7 @@ podcrates does not read the row.
 | PodUtils/podvm#794 | COORD-319: ask 1, a nested lock namespace where the range maps the ids, so a setuid-root file gives no euid 0 over the mounts | open | T-3394, T-3395 |
 | PodUtils/podvm#797 | COORD-322: ask 1, the payload of a new session gets the default SIGHUP | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3393 |
 | PodUtils/podvm#806 | COORD-323: ask 1, the outcome of the `/proc` step to the parent (fresh, bound, or none with the errno), is T-3452; ask 2, the bind of the host's `/proc` at `EACCES` as at `EPERM`, with the errno in the line, is T-3453; ask 3, the plan field for a bound `/proc` with no PID namespace and the end of the payload by its session or cgroup, is T-3454 and T-3455 (PodUtils/podcrates#317); ask 4, the PID namespace as a check of the code in `mount_each`, is T-3481; ask 5, the probe row of a fresh proc in `clone(NEWUSER\|NEWPID\|NEWNS)`, is T-3461 (PodUtils/podcrates#320) | open | T-3452, T-3453, T-3454, T-3455, T-3481, T-3461 |
+| PodUtils/podos#44 | COORD-016 of podos: the answer to COORD-182 (#327): `boot_requirements` comes as podos entry T-085; podos keeps the roles `kernel` and `package` and adds no `l2_kernel`, `l1_host_kernel` or `l1_host_modules` | open | T-4190, T-4191 |
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |
 | PodUtils/podssh#405 | COORD-169: the answer to COORD-175: the source commits, the freeze accepted, the fixes to port, the keeps; asks: a `1009` close in `pod-ws`, a credential path in `pod-unit`, the release profile; the SNI resolver is T-3105 (`Served::set_for`) | open | T-3114, T-036, T-3106, T-3300, T-3301, T-3302 |
 | PodUtils/podnet#976 | COORD-188: podnet took `v0.90.0`; the asks #816, #819, #820, #823, #824 and #883 to #887 are taken | closed by podnet (2026-12-09); the take is in COORD-174, #310 | T-2050, T-2051 |
