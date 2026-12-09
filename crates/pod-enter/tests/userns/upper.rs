@@ -11,8 +11,10 @@ use pod_enter::{Root, Upper, VolumeBind, run_namespace_root, spawn_joined_root, 
 /// The layers of the test: the image gets `/gone` and `/gonedir`; the
 /// upper directory (on the tmpfs) holds `/only/in` and a whiteout at
 /// `/gone` and at `/gonedir`. A whiteout of an unprivileged process needs
-/// Linux 5.8.
-fn layers(root: &Path, vols: &Path) -> (String, String) {
+/// Linux 5.8. Err where the host refuses the whiteout with `EPERM`: the
+/// filter of a container runtime (Incus, LXC) refuses each `mknod` of a
+/// character device, also the one that the kernel allows to each caller.
+fn layers(root: &Path, vols: &Path) -> Result<(String, String), String> {
     fs::write(root.join("gone"), "gone").unwrap();
     fs::create_dir_all(root.join("gonedir")).unwrap();
     let (upper, work) = (vols.join("upper"), vols.join("work"));
@@ -22,9 +24,14 @@ fn layers(root: &Path, vols: &Path) -> (String, String) {
     fs::write(upper.join("only/in"), "up").unwrap();
     for w in ["gone", "gonedir"] {
         let c = sys::CBuf::new(upper.join(w).to_str().unwrap()).unwrap();
-        sys::mknodat(sys::AT_FDCWD as i64, &c, sys::S_IFCHR | 0o600, 0).expect("a whiteout in the upper directory");
+        match sys::mknodat(sys::AT_FDCWD as i64, &c, sys::S_IFCHR | 0o600, 0) {
+            Err(sys::EPERM) => {
+                return Err("this host refuses mknod of a whiteout (EPERM, a filter of the container)".into());
+            }
+            r => r.expect("a whiteout in the upper directory"),
+        };
     }
-    (upper.to_str().unwrap().to_string(), work.to_str().unwrap().to_string())
+    Ok((upper.to_str().unwrap().to_string(), work.to_str().unwrap().to_string()))
 }
 
 /// The image gets `/op/old`; the upper directory gets `op/` with the opaque
@@ -79,7 +86,10 @@ pub fn layered(root: &Path, vols: &Path) {
     if !nobody::is_root() && !no_capabilities() {
         return;
     }
-    let (upper, work) = layers(root, vols);
+    let (upper, work) = match layers(root, vols) {
+        Ok(dirs) => dirs,
+        Err(why) => return skip_line(&why),
+    };
     let lower = RootDir::open(root.to_str().unwrap()).unwrap();
     let overlay = Root::Overlay { lower: &lower, upper: Upper::Dir { upper: &upper, work: &work } };
 

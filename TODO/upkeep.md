@@ -10038,7 +10038,7 @@ Read with local clones: podssh `main` at `3d268a64`, podnet `main` at
 **Milestone:** M5
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10099,6 +10099,31 @@ cargo when the script finds no binary.
 
 T-3582 fixed the failure of `range.rs`: the range of the testkit now fits a
 host that maps 0 to 65535.
+
+## Done
+
+2026-12-09. On the Incus container the three tests failed for these facts of
+the host:
+
+- `the_checks_read_the_upper_layer_of_an_overlay_root`: the filter of the
+  container refuses `mknod` of a whiteout (character device 0:0) with
+  `EPERM`, also for root. `layers` (`userns/upper.rs`) returns the refusal
+  and the test says `skipping, this host refuses mknod of a whiteout`.
+- `a_host_root_with_a_qemu_keeps_each_owner_of_the_image`: root is in a user
+  namespace that is not the initial one (`host::initial_userns`), so the
+  rung cannot write the identity map of each id (exit 7 of the payload). The
+  test says `skipping, this root is in a user namespace that is not the
+  initial one` before the run.
+- `the_namespace_rung_registers_the_qemu_of_a_foreign_image`: for the same
+  root the rung makes no user namespace, so its registration stays in the
+  `binfmt_misc` instance of the container, and the next run, with another
+  interpreter path, fails with "is not enabled with the flag F" (T-4145).
+  The root leg says `skipping` and the leg of uid 65534 runs.
+
+A test that finds its fact runs as before: the skips test the fact alone.
+On the Incus container (Debian 13, kernel 6.12) the binary passes 40 tests as
+root and as uid 1000. On the Docker machine the three run and print no skip
+line. `userns-tests.sh` still fails on each skip line, so CI proves them.
 
 # T-3627: The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582
 
@@ -10690,6 +10715,36 @@ The step `clippy` fails and names `Cargo.lock`.
 
 2026-12-09, commit of the branch `w-checklock`. `scripts/agent/check.sh` passes `--locked` to clippy, doc, `pod-todo`, zigbuild and test, as `ci.yml` does (the fuzz steps keep no `--locked`, as in `ci.yml`). The step `locks` fails when a run changes `Cargo.lock` or `fuzz/Cargo.lock`. Proof on the test machine: a copy with `zeroize` added to `pod-core` and an old `Cargo.lock` gave `clippy 101` with "cannot update the lock file ... Cargo.lock because --locked was passed"; shellcheck of check.sh passes.
 
+# T-4145: A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace
+
+**Source:** T-3552: the rung test of the qemu failed on the second run in an Incus container.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A root caller in a user namespace that is not the initial one (a container root) with a plan that has a qemu enters the rung with no user namespace of its own (`ns_user::spawn_own`: `caller_in_user_namespace`). `ns_binfmt` then registers the qemu in the instance of the caller's namespace. The entry stays after the run. A second run with another interpreter path finds the entry and fails: "is not enabled with the flag F and the interpreter ... after the registration; the payload did not run".
+
+## Premise
+
+- Seen: on the test machine `eph-12090950-c58e` (Incus container) `/proc/sys/fs/binfmt_misc/pod-enter-qemu-s390x` stayed after a run, and the next run failed with the `NotTaken` step.
+- Not measured: a payload that runs in a nested user namespace of the caller, so its instance is its own.
+
+## Approach
+
+1. Make the rung give such a plan its own user namespace (the nested form of `ns_lock`), so the registration goes to an instance that ends with the run; or remove the entry at the end of the run.
+2. Remove the skip of the root leg in `userns/binfmt.rs` (`rung`) when the test passes there.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns the_namespace_rung_registers_the_qemu_of_a_foreign_image
+```
+
+Two runs in a row pass in an Incus container as root, and `ls /proc/sys/fs/binfmt_misc` shows no `pod-enter-qemu-*` after them.
 # T-4160: The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS
 
 **Source:** the nightly run 48307651737 of `PodUtils/podcrates` at `be224b6d`: `test (windows-2025)` (job 148316190689), `test (windows-11-arm)`, `test (macos-15)` (job 148316191049) and `test (macos-15-intel)`.
