@@ -7,6 +7,8 @@
 //!   brake, then its route.
 //! * [`mint`]: `POST /v1/mint`: an `ephm1` token of the scope of the name
 //!   asked for, or a token of one session (`?once=1`).
+//! * [`keys`]: the mint for keys: the proof of a key at the mint and the
+//!   pair, the list of keys of a file or of a URL.
 //! * [`forward`]: `/connect/<host>/<port>`: the token, the target and its
 //!   policy before the `426`, the dial, then the frames both ways.
 //! * [`dial`]: the policy with the host's resolver, its IPv6 route and its
@@ -40,6 +42,7 @@ pub mod egress;
 pub mod forward;
 pub mod http_road;
 pub mod ipv6;
+pub mod keys;
 pub mod layer;
 pub mod mailbox;
 pub mod mint;
@@ -108,14 +111,50 @@ impl Default for Limits {
     }
 }
 
-/// Who may mint a token.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Who may mint a token, and make a pair.
+#[derive(Clone)]
 pub enum Mint {
     /// Anyone, as the default relay mints.
     Anyone,
     /// No one: `503`, which a client reads as "do not retry"; the owner
     /// gives the tokens.
     Nobody,
+    /// The keys of this list, each by its signature of a challenge: a file,
+    /// or the copy of a URL's ([`keys`]).
+    Keys(keys::List),
+    /// The members of the net that the caller reads, each by the same
+    /// signature, and the keys of a list beside them when one is named.
+    Net(Arc<dyn keys::Members>, Option<keys::List>),
+}
+
+impl Mint {
+    /// Its word in `/health`.
+    pub fn word(&self) -> &'static str {
+        match self {
+            Mint::Anyone => "anyone",
+            Mint::Nobody => "nobody",
+            Mint::Keys(_) => "keys",
+            Mint::Net(_, None) => "net",
+            Mint::Net(_, Some(_)) => "net,keys",
+        }
+    }
+
+    /// Whether it asks the key of each mint and pair.
+    pub fn keyed(&self) -> bool {
+        keys::whom(self).is_some()
+    }
+}
+
+impl std::fmt::Debug for Mint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Mint::Anyone => f.write_str("Anyone"),
+            Mint::Nobody => f.write_str("Nobody"),
+            Mint::Keys(list) => f.debug_tuple("Keys").field(list).finish(),
+            // The net is the caller's, and has no words of its own here.
+            Mint::Net(_, list) => f.debug_tuple("Net").field(list).finish(),
+        }
+    }
 }
 
 /// The road of the ssh contract: its secrets, its policy and its counts.
@@ -128,6 +167,8 @@ pub struct Ssh {
     /// The tokens of one session and the challenges of this run.
     pub once: Once,
     pub mint: Mint,
+    /// The challenges that a key answered.
+    pub answered: keys::Answered,
     /// Whether the TLS listener serves the cleartext road beside TLS, by
     /// the first byte of a connection.
     pub cleartext: bool,
@@ -190,6 +231,7 @@ impl Ssh {
             iroh: Vec::new(),
             once: Once::new(secret),
             mint: Mint::Anyone,
+            answered: keys::Answered::default(),
             cleartext: true,
             policy: Policy::default(),
             ipv6: Ipv6Out::default(),
@@ -210,7 +252,7 @@ impl Ssh {
     /// Whether the reverse road makes a pair at `/v1/pair`: `/health` says
     /// so, so that a node goes to a host that serves it.
     pub fn reverse_on(&self) -> bool {
-        self.mint != Mint::Nobody
+        !matches!(self.mint, Mint::Nobody)
     }
 
     /// The caps of the daemon's budget, which `/relays.json` names; the

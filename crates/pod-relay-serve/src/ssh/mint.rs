@@ -3,7 +3,8 @@
 //! (`pod_relay_core::ssh::once`), which one upgrade spends. Another method
 //! gets `405`. The body of a mint is `{}` and is read first: a byte left
 //! unread would make the end of the connection a reset, which can lose the
-//! answer.
+//! answer. Where the road mints for keys, the body holds the proof of a key
+//! ([`super::keys`]), and the sessions of the token count against that key.
 
 use std::net::IpAddr;
 
@@ -14,6 +15,7 @@ use pod_relay_core::token::{self, Scope};
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite};
 
+use super::keys::proven;
 use super::request::{answer, body};
 use super::{Mint, Ssh, TOKEN_LIFE_MS, now_ms};
 
@@ -39,17 +41,23 @@ pub async fn mint<S>(
         let reply = refusal(405, &format!("{PATH}: a POST"), &[("Allow", "POST")]);
         return answer(stream, reply).await;
     }
-    if let Err(reply) = read {
-        return answer(stream, reply).await;
-    }
-    answer(stream, minted(ssh, head, sni, from)).await
+    let sent = match read {
+        Ok(sent) => sent,
+        Err(reply) => return answer(stream, reply).await,
+    };
+    answer(stream, minted(ssh, head, &sent, sni, from)).await
 }
 
-/// The answer of a mint: its JSON, or a refusal.
-fn minted(ssh: &Ssh, head: &Request, sni: Option<&str>, from: Option<IpAddr>) -> Vec<u8> {
-    if ssh.mint == Mint::Nobody {
+/// The answer of a mint of the body `sent`: its JSON, or a refusal.
+fn minted(ssh: &Ssh, head: &Request, sent: &[u8], sni: Option<&str>, from: Option<IpAddr>) -> Vec<u8> {
+    if matches!(ssh.mint, Mint::Nobody) {
         return refusal(503, &format!("{PATH}: this relay mints no token; its owner gives them"), &[]);
     }
+    // The key that proved itself counts each session of the token.
+    let maker = match proven(ssh, head, sni, PATH, sent) {
+        Ok(maker) => maker.map(|key| key.fingerprint()),
+        Err(reply) => return reply,
+    };
     let client = Ssh::client(from);
     let now = now_ms();
     // A token of one session, which an upgrade spends.
@@ -60,6 +68,10 @@ fn minted(ssh: &Ssh, head: &Request, sni: Option<&str>, from: Option<IpAddr>) ->
         }
         ssh.event_of(&client, "mint once");
         let (token, expires) = ssh.once.mint(now, nonce);
+        // Its nonce is drawn: no other key holds it.
+        if let Some(key) = &maker {
+            ssh.usage.minted(&token, key, expires);
+        }
         return json_answer(&json!({ "token": token, "expires": expires, "scope": "forward", "once": true }));
     }
     // A name of the iroh relay mints its scope, where the owner keys it.
@@ -72,13 +84,48 @@ fn minted(ssh: &Ssh, head: &Request, sni: Option<&str>, from: Option<IpAddr>) ->
     let Some(secret) = secrets.first() else {
         return refusal(503, &format!("{PATH}: this relay has no secret of the scope {}", scope.name()), &[]);
     };
-    match token::mint(secret, scope, now, TOKEN_LIFE_MS) {
-        Ok(token) => {
-            ssh.event_of(&client, if scope == Scope::Iroh { "mint iroh" } else { "mint" });
-            json_answer(&json!({ "token": token, "expires": now + TOKEN_LIFE_MS, "scope": scope.name() }))
+    if scope == Scope::Iroh {
+        return match token::mint(secret, scope, now, TOKEN_LIFE_MS) {
+            Ok(token) => {
+                ssh.event_of(&client, "mint iroh");
+                json_answer(&json!({ "token": token, "expires": now + TOKEN_LIFE_MS, "scope": scope.name() }))
+            }
+            Err(why) => refusal(503, &format!("{PATH}: {why}"), &[]),
+        };
+    }
+    ssh.event_of(&client, "mint");
+    match forward_token(ssh, secret, now, maker.as_deref()) {
+        Ok(Some((token, expires))) => json_answer(&json!({ "token": token, "expires": expires, "scope": "forward" })),
+        Ok(None) => {
+            let why = format!("{PATH}: mints of one millisecond made one token for several keys; ask again");
+            refusal(503, &why, &[("Retry-After", "1")])
         }
         Err(why) => refusal(503, &format!("{PATH}: {why}"), &[]),
     }
+}
+
+/// A token of the `forward` scope, and its end, kept for `maker`'s count
+/// when a key proved itself. Two mints in one millisecond make one token,
+/// which counts for one key alone, so another key's is made a millisecond
+/// shorter, 64 times at most; `None` past them.
+fn forward_token(
+    ssh: &Ssh,
+    secret: &token::Secret,
+    now: u64,
+    maker: Option<&str>,
+) -> Result<Option<(String, u64)>, String> {
+    for shorter in 0..64 {
+        let life = TOKEN_LIFE_MS - shorter;
+        let token = token::mint(secret, Scope::Forward, now, life).map_err(|why| why.to_string())?;
+        let kept = match maker {
+            None => true,
+            Some(key) => ssh.usage.minted(&token, key, now + life),
+        };
+        if kept {
+            return Ok(Some((token, now + life)));
+        }
+    }
+    Ok(None)
 }
 
 /// Whether the target asks for a token of one session: `?once=1` or

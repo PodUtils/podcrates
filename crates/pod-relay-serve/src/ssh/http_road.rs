@@ -247,7 +247,7 @@ where
         return Err(write(stream, reply, keep).await);
     };
     // The token's key, and its budget, before anything is dialed.
-    let meter = match ssh.usage.meter(token, false) {
+    let meter = match ssh.usage.meter(token, ssh.mint.keyed()) {
         Ok(meter) => meter,
         Err(why) => {
             let reply = refusal(Refusal::NotAllowed, &format!("{who}: {why}"), &[], keep);

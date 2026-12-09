@@ -10,13 +10,13 @@ use pod_derp::server::feed_task::{FeedTask, Fetch};
 use pod_derp::server::{Admission, DerpServer, Feed};
 use pod_iroh::serve::{Gate, Relay};
 use pod_relay_core::ssh::ranges::Range;
-use pod_relay_serve::ssh::{Egress, Meet, Mint, Ssh};
+use pod_relay_serve::ssh::{Egress, Meet, Ssh};
 use pod_relay_serve::{Budget, Daemon, Limits, Roads, udp};
 use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
 use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
-use super::resumes;
+use super::{mint, resumes};
 
 /// The whole wait of a planned stop for the sockets to end.
 const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
@@ -40,7 +40,7 @@ fn events() -> Arc<dyn Events> {
 
 /// The way out of the daemon: a direct dial, the system resolver, the
 /// compiled roots.
-fn client(provider: Arc<rustls::crypto::CryptoProvider>) -> pod_proxy::Client {
+pub fn client(provider: Arc<rustls::crypto::CryptoProvider>) -> pod_proxy::Client {
     let words = pod_tls::Words::new("podrelay");
     let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(words)));
     let settings = pod_proxy::Settings::new("podrelay", pod_proxy::ProxyChoice::Direct);
@@ -87,6 +87,15 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let acceptor = pod_tls::server::acceptor_for(provider.clone(), served.clone(), &[HTTP1, ACME_TLS_1])
         .map_err(|e| config(e.to_string()))?;
     let roads = roads(&flags, provider.clone(), events.clone())?;
+    // Whom the ssh road mints for: a list is read, or fetched, before the
+    // daemon takes a connection.
+    if let Some(ssh) = &roads.ssh {
+        let told = events.clone();
+        let say: Arc<dyn Fn(&str) + Send + Sync> =
+            Arc::new(move |line: &str| told.event(Event::info(pod_relay_serve::ssh::EVENT, line.to_string())));
+        let whom = mint::first(&ssh.mint, say).await?;
+        events.event(Event::info("relay.up", format!("the ssh road mints for {whom}")));
+    }
     let per_address = flags.max_connections_per_address;
     let budget = Budget::new(Limits { connections: flags.max_connections, per_address, memory: flags.ceiling() });
     let daemon = Daemon::new(roads, budget, acceptor, events.clone());
@@ -172,7 +181,8 @@ fn roads(
         let host = url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or_default().to_string();
         let feed = Arc::new(Mutex::new(Feed::new(host, STALE)));
         let file = flags.derp_keys_copy.clone();
-        let task = FeedTask { feed: feed.clone(), file: file.clone(), token, fetch: fetch(client(provider), url) };
+        let task =
+            FeedTask { feed: feed.clone(), file: file.clone(), token, fetch: fetch(client(provider.clone()), url) };
         task.spawn(events.clone());
         roads.derp_feed = Some((feed, file.clone()));
         Some(Admission::Fetched { file, stale: STALE })
@@ -189,7 +199,8 @@ fn roads(
             Ssh::new(forward, events.clone()).ok_or_else(|| unavailable("this host gives no random bytes"))?;
         // A mint at a name of the iroh relay gives its scope.
         ssh.iroh = iroh_secrets;
-        ssh.mint = if flags.no_mint { Mint::Nobody } else { Mint::Anyone };
+        let lists = mint::Lists::of(&flags.mint, flags.list_ttl, flags.list_stale)?;
+        ssh.mint = mint::mint_of(&flags.mint, lists, || client(provider.clone()))?;
         ssh.policy.private = flags.allow_private;
         ssh.cleartext = !flags.no_cleartext;
         for word in &flags.routes {

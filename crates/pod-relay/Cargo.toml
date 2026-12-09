@@ -62,8 +62,9 @@ pod-session = { workspace = true }
 pod-e2e = { workspace = true }
 # The default deployment of the relay: its host, its limits, its seed.
 pod-services = { workspace = true }
-# The caps and the table of closes of the reverse road.
-pod-relay-core = { workspace = true }
+# The caps and the table of closes of the reverse road; the message that a
+# key signs for a relay that mints for keys, the relay's own.
+pod-relay-core = { workspace = true, features = ["keys"] }
 # The mailbox, SPAKE2 and the code words of a pairing by code.
 pod-wormhole = { workspace = true, optional = true }
 # The QUIC endpoint and the probe of UDP of the QUIC road.

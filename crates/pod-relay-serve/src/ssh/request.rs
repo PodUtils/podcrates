@@ -97,7 +97,7 @@ where
         Some(Id::Mint) => mint(&mut stream, &head, pending, &ssh, sni.as_deref(), from).await,
         Some(Id::Connect) => forward::connect(stream, head, pending, ssh, from).await,
         Some(Id::Layer) => layer::connect(stream, head, pending, ssh, from).await,
-        Some(Id::Reverse) => reverse::request(stream, head, pending, ssh, from).await,
+        Some(Id::Reverse) => reverse::request(stream, head, pending, ssh, sni.as_deref(), from).await,
         Some(Id::Mailbox) => mailbox::request(stream, head, pending, ssh).await,
         Some(Id::Relays) => {
             ssh.event_of(&Ssh::client(from), "relays.json");

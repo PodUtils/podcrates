@@ -16,6 +16,8 @@
 //! * [`pairs`]: the pairs of the reverse road, their tokens, the kept file,
 //!   the tokens of one leg and a key's share of the table.
 //! * [`mailbox`]: the nameplates and the mailboxes of the pairing by a code.
+//! * `keys` (feature `keys`): the mint for keys: a key's proof of a
+//!   challenge, whom a list or a net lets mint, the challenges answered.
 //! * [`once`]: the tokens of one session of the cleartext road and the
 //!   challenges of a key.
 //! * [`usage`]: what each key carried, and its budget for a day.
@@ -42,6 +44,8 @@ pub mod asked;
 pub mod brake;
 pub mod http_road;
 pub mod ipv6;
+#[cfg(feature = "keys")]
+pub mod keys;
 pub mod layer;
 pub mod mailbox;
 pub mod once;

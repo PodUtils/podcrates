@@ -34,8 +34,11 @@ pod-ws = { workspace = true }
 pod-derp = { workspace = true, features = ["server"] }
 pod-iroh = { workspace = true, features = ["server"] }
 pod-turn = { workspace = true, features = ["stun-serve"] }
-# The paths, the versions and the road names of `/health`; the tokens.
-pod-relay-core = { workspace = true }
+# The paths, the versions and the road names of `/health`; the tokens; the
+# proof of a key of the mint for keys.
+pod-relay-core = { workspace = true, features = ["keys"] }
+# The keys of the mint for keys: a list of a file, a key and its signature.
+pod-identity = { workspace = true }
 # The codecs of the reverse road's frames, its dialect and its fair queue:
 # the client's own, so that the two sides cannot drift apart.
 pod-relay = { workspace = true, features = ["pair"] }
@@ -77,7 +80,6 @@ pod-ws = { workspace = true, features = ["plain-ws"] }
 # reverse road and the mailbox: the client's own, on plain ws://.
 pod-relay = { workspace = true, features = ["pair", "plain-ws", "code"] }
 pod-wormhole = { workspace = true }
-pod-identity = { workspace = true }
 zeroize = { workspace = true }
 sha2 = { workspace = true }
 # The HTTP Basic of a proxy's credentials and the forms of the layer's

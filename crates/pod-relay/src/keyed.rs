@@ -23,15 +23,10 @@ use pod_identity::file;
 
 use crate::context::Context;
 
-/// The first bytes of each signed message: its purpose and its version, so
-/// that no signature of the key serves another proof.
-pub const LABEL: &[u8] = b"podssh relay key, version 1\0";
-
-/// What the key signs: the label, the relay's name as the request's `Host`
-/// sends it, the path, and the relay's challenge, apart by a zero byte.
-pub fn message(host: &str, path: &str, challenge: &str) -> Vec<u8> {
-    [LABEL, host.as_bytes(), b"\0", path.as_bytes(), b"\0", challenge.as_bytes()].concat()
-}
+/// The first bytes of each signed message, and what the key signs: the
+/// relay's own (`pod_relay_core::ssh::keys`), so that the two sides cannot
+/// drift apart.
+pub use pod_relay_core::ssh::keys::{LABEL, message};
 
 /// The `Host` of a request to `host:port`, as pod-ws writes it.
 pub fn host_header(host: &str, port: u16) -> String {

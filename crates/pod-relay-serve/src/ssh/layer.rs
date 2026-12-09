@@ -173,7 +173,7 @@ where
         return answer(&mut stream, ssh.refused(&client, 403, "layer: missing or wrong token", None)).await;
     };
     // Each link is a session of its key's, with its budget.
-    let meter = match ssh.usage.meter(&token, false) {
+    let meter = match ssh.usage.meter(&token, ssh.mint.keyed()) {
         Ok(meter) => meter,
         Err(why) => return answer(&mut stream, ssh.refused(&client, 403, &format!("layer: {why}"), None)).await,
     };
