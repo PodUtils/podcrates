@@ -10073,21 +10073,6 @@ kind of host.
    test that fails with the feature present stays a failure.
 3. Write each defect that step 1 finds as an entry with its Problem.
 
-## Correction
-
-2026-12-08. A later run of `sh scripts/ci/userns-tests.sh` on the test machine
-(an unprivileged Incus container) does not reach the tests of `range.rs`
-and the others: it stops with `userns-tests: no test binary of pod-lab
-tests/lab.rs`. The script builds each test binary with
-`cargo test --no-run ... 2>&1 | sed -n 's/.*Executable tests\/NAME\.rs (\(.*\))$/\1/p'`.
-The `sed` hides the whole output of cargo. The message appears when the
-build of `pod-lab` fails, or when cargo prints no `Executable` line for
-`tests/lab.rs`. The message hides the cause. The cause on that host is not measured: the script must print the output of
-cargo when it finds no binary (a step to add to the Approach).
-
-T-3582 fixed the failure of `range.rs`: the range of the testkit now fits a
-host that maps 0 to 65535.
-
 ## Prove
 
 ```sh
@@ -10096,3 +10081,18 @@ sh scripts/ci/userns-tests.sh
 
 On a host of that kind the script passes, and each skip line names the
 missing feature.
+
+## Correction
+
+2026-12-08. A later run of `sh scripts/ci/userns-tests.sh` on the test
+machine (an unprivileged Incus container) stops with `userns-tests: no
+test binary of pod-lab tests/lab.rs`. The script builds each test binary
+with `cargo test --no-run ... 2>&1 | sed -n 's/.*Executable tests\/NAME\.rs
+(\(.*\))$/\1/p'`. The `sed` hides the whole output of cargo, so the
+message shows no cause: it appears when the build of `pod-lab` fails, or
+when cargo prints no `Executable` line for `tests/lab.rs`. The cause on
+that host is not measured. Step 4 of the Approach: print the output of
+cargo when the script finds no binary.
+
+T-3582 fixed the failure of `range.rs`: the range of the testkit now fits a
+host that maps 0 to 65535.
