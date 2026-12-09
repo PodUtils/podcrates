@@ -8,7 +8,7 @@
 mod cover_rig;
 
 use cover_rig::{ROLE, credential_for, exporter, header, local, start_default, target, token, upgrade_on};
-use pod_relay_core::ssh::routes;
+use pod_relay_core::ssh::routes::{self, Reach};
 
 /// The words that no public answer of a default daemon holds.
 const WORDS: [&str; 14] = [
@@ -38,7 +38,8 @@ async fn the_default_daemon_answers_a_site_with_no_protocol_word() {
     assert_eq!(header(&head, "Server").as_deref(), Some(pod_cover::NEUTRAL_SERVER));
     assert!(!body.is_empty());
     let mut paths = vec!["/", "/index.html", "/robots.txt", "/no-such-page", "/derp", "/relays.json"];
-    paths.extend(routes::ROUTES.iter().map(|route| route.example));
+    // The open mint answers its own 405 to a GET, with no `Server` (T-3712).
+    paths.extend(routes::ROUTES.iter().filter(|route| route.reach != Reach::Open).map(|route| route.example));
     for path in paths {
         for host in [ROLE, "other.example"] {
             let (_, head, body) = rig.ask(host, "GET", path, "").await;

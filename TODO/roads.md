@@ -7561,6 +7561,49 @@ cargo test -p pod-relay-serve --all-features cover
 - A token client reaches each road of the ssh contract with the cover
   on by default.
 
+# T-3712: Under a cover the open mint answers a GET and an empty POST in its own words, with no `Server` header
+
+**Source:** found in T-3693.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Under the cover, `GET /v1/mint` answers `405` with a body "the mint takes a
+POST" and an `Allow` header, and a `POST /v1/mint` with no body answers
+`400` with its own text. Neither has the `Server` header of the site. A
+prober that sends `GET /v1/mint` sees an answer that the site does not
+give for another path. With the cover on by default (T-3693), this is the
+one answer of the public listener that is not the site's.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/covered.rs`, `gate`: the `Id::Mint`
+  arms build `refusal(405, ...)` and `refusal(400, ...)`.
+- Read: `crates/pod-relay-serve/tests/ssh_cover.rs`,
+  `the_mint_is_a_post_with_a_body_alone`, asserts both answers.
+- Not read: whether a client of podssh depends on the `405` or the `400`.
+
+## Approach
+
+1. Give the two answers the `Server` value of the cover, from
+   `Cover::server`, and keep their status and body, or answer the site's
+   own 404 for a GET and its 405 for a POST with no body.
+2. Change `the_mint_is_a_post_with_a_body_alone` to match, and remove the
+   exception in `ssh_cover_default.rs` for the routes of `Reach::Open`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_cover_default
+```
+
+- Each path of the table, the mint too, answers with the `Server` of the
+  cover.
+
 # T-3694: The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2)
 
 **Source:** PodUtils/podssh#406 (COORD-170, ask 3; GitHub #400 and its comment; the ruling "Relays").
