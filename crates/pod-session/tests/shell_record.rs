@@ -144,7 +144,7 @@ fn three_records_come_back_after_a_restart_of_the_process() {
         assert_eq!(Store::open(&s.store()).unwrap_err(), Refused::Locked);
     }
     std::fs::remove_dir(&dirs[2]).unwrap();
-    std::fs::write(s.store().join("junk.session"), b"{\"version\":").unwrap();
+    pod_core::files::replace_private(&s.store().join("junk.session"), b"{\"version\":", 0o600, false).unwrap();
     let store = Store::open(&s.store()).unwrap();
     let adopted = store.adopt().unwrap();
     let names: Vec<&str> = adopted.restored.iter().map(|r| r.record.name.as_str()).collect();
