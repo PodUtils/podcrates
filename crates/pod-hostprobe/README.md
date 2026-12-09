@@ -24,7 +24,7 @@ s390x; mips and 32-bit powerpc refuse to compile).
 
 | Item | What |
 | --- | --- |
-| `Settings` | `child_flag`, `child_name` (the private argument and the `argv[0]` of a probe child), `directory_setting` (the setting that the messages of `space` and `exec` name, or none), `emulator` (the path of the emulator that the machine legs run; `None`, the default: `qemu-system-x86_64` on `PATH`; `with_emulator(path)` sets it; the text of a leg names the path, and a path with no file reads "no emulator at PATH") |
+| `Settings` | `child_flag`, `child_name` (the private argument and the `argv[0]` of a probe child), `directory_setting` (the setting that the messages of `space` and `exec` name, or none), `emulator` (the path of the emulator that the machine legs run; `None`, the default: `qemu-system-x86_64` on `PATH`; `with_emulator(path)` sets it; the text of a leg names the path, and a path with no file reads "no emulator at PATH"), `scratch` (the absolute base directory of the scratch files of the rows `mknod`, `chown` and the exec of a file; `None`, the default: `/tmp`; `with_scratch(dir)` sets it) |
 | `run(&Settings, candidates) -> Findings` | the whole set: one child for each row of `probes::PROBES`, the identity, the write probes |
 | `run_child(name, &mut dyn Write) -> i32` | the work of a child: the binary calls it when its first argument is `Settings::child_flag` |
 | `Findings` | the rows, `identity`, `writable`, `self_exe` |
@@ -225,8 +225,13 @@ Against podvm `crates/podvm-probe`, `crates/podvm-image/src/space.rs` and
 | `podvm_image::exec_probe::{probe_store_exec, try_exec, ExecProbe, ExecVerdict}` | `pod_hostprobe::exec::{probe_dir_exec, try_exec, ExecProbe, ExecVerdict}`; `probe_dir_exec(&settings, dir)` |
 | the gate paths of `crates/podvm-gate` (`podvm-probe` tests, `namespace`, `namespace_base`) | the adoption patch changes them |
 
-The scratch names of the probes start with `pod-hostprobe` (podvm:
-`podvm`); each is made and removed by one probe.
+A row that makes a node or a file makes it in a new private directory
+`pod-hostprobe-RANDOM` (mode 0700) of `Settings::scratch`, never in the base
+itself. Two runs at once do not share a name, and the probe removes the
+directory on each path out, also a panic. An unlink that fails is a note in
+the row ("PATH stays: unlink failed with ERRNO"), and the directory is renamed
+`pod-hostprobe-stale-RANDOM`. The next row of the same user gives a skip that
+names it and makes no new node.
 
 ## Tests
 
