@@ -80,7 +80,8 @@ fn leads(what: &str, start: impl FnOnce(Plan) -> pod_enter::Result<i32>) {
     p.fds = Fds { pass: vec![(0, i64::from(slave.as_raw_fd())), (3, w)], ctty: Some(0) };
     let code = start(p).map_err(|e| e.to_string());
     let _ = sys::close(w);
-    let out = read_until(r, &format!("{what}: stat line"), 30_000, |o| o.ends_with(b"\n")).unwrap_or_else(|e| panic!("{e}"));
+    let out =
+        read_until(r, &format!("{what}: stat line"), 30_000, |o| o.ends_with(b"\n")).unwrap_or_else(|e| panic!("{e}"));
     let _ = sys::close(r);
     let line = String::from_utf8_lossy(&out);
     assert_eq!(code, Ok(0), "{what}: {line}");
@@ -126,6 +127,10 @@ fn relays_a_job_signal_to_the_group(root: &Path) {
     if !nobody::is_root() && !no_capabilities() {
         return;
     }
+    // A runner that starts the test in the background (`&`, `nohup`) ignores
+    // SIGINT and SIGQUIT, `execve` keeps that, and a shell cannot trap a
+    // signal that was ignored on entry.
+    let _ = (sys::sigdfl(sys::SIGINT), sys::sigdfl(sys::SIGQUIT));
     let Some((_master, slave)) = pod_testkit::pty::pair() else { return };
     let script = r#"trap 'echo payload >&3' INT; sh -c 'trap "echo child >&3; exit 0" INT; echo ready >&3; i=0; while [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done'; echo done >&3"#;
     let mut p = pid::with_pid(script);

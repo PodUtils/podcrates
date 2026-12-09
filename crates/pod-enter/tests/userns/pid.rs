@@ -57,7 +57,8 @@ fn descendants(pid: i64) -> Option<Vec<i64>> {
 /// run gets SIGKILL and the test fails.
 pub fn wait_for(run: &Child, comm: &str) {
     for _ in 0..600 {
-        let kids = descendants(run.pid).unwrap_or_default();
+        // With no PID namespace the run is the payload itself.
+        let kids = [vec![run.pid], descendants(run.pid).unwrap_or_default()].concat();
         if kids.iter().any(|k| fs::read_to_string(format!("/proc/{k}/comm")).is_ok_and(|c| c.trim_end() == comm)) {
             return;
         }
