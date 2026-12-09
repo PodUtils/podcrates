@@ -77,6 +77,21 @@ open packet socket of the wire end gets a copy of each frame. A child
 keeps its copy of a TUN. `create_tun`, `create_veth` and `open_wire`
 allocate: call them in a child that forked from a process with one thread.
 
+## A net namespace in a user namespace of the caller
+
+A caller that owns a user namespace already (the namespace rung of podvm)
+makes only the net namespace and the wire in it. `enter_in(UsernsRef::Fd(fd))`
+or `enter_in(UsernsRef::Pid(pid))` joins that user namespace with `setns`
+and runs `unshare(CLONE_NEWNET)`; the maps are the caller's, and this call
+writes none. `wire_in(sock, userns, &tun, choice)` is the whole child side:
+`enter_in`, `announce(sock, false)`, `lo`, `open_wire`, `send_fd`. It returns
+the `Wire` and the child's copy of a TUN. The parent runs `answer` (it
+returns false: no map step), then `recv_fd`. The caller of `setns` is a
+process with one thread, and it has `CAP_SYS_ADMIN` in the target (its
+owner has it). A seccomp filter of a container can refuse `setns`: the error
+names the call. The live test `a_joined_namespace_carries_a_flow` runs as root
+(range map) and as an unprivileged account (map of one id).
+
 ## The hold of a SYN
 
 `syn_hold::SynHold` (the feature `syn-hold`; call C90) is the hold of
@@ -129,7 +144,7 @@ turns the feature on sets `SMOLTCP_IFACE_MAX_ADDR_COUNT = "8"` in its
 | `reply` | The seam: `Answer` (`respond` with the negative errno, `proceed`); `respond`, `proceed`, `addfd_send`, `addfd_setfd`, `id_valid`, `child_fd_flags`, `set_nonblocking`; `Recorded` keeps the answers in memory for a test or a fuzz target. |
 | `table` | `Table<T>` of the sockets of the payload, keyed by the inode of the socket (a copy finds its entry; a sweep removes the sockets that closed with no `close`); `has_room` at the ceiling (the flow budget); `handle_close`; `derived_ceiling(RLIMIT_NOFILE)`, `nofile`, `raise_nofile`; `Refusal` and `Refusals` (a `const fn new` for a static of the consumer). |
 | `connect` | The state of a held `connect` while the consumer dials: `Dials<K>` (keyed by the consumer's key of a socket): `join` (a dial in progress: a blocking call waits, a nonblocking one gets `EALREADY`), `start` (`EINPROGRESS` for a nonblocking call), `wait_error` (a `getsockopt(SO_ERROR)` waits), `finish` (`None`: a blocking dial with no waiting call; drop it); `Finished::answer` (a `connect` takes the error, else the first `SO_ERROR`), `Finished::taker` (the call that can take the upstream socket); `write_error`, `write_error_to_task`; `Caller`, `ErrorCall`. The dial, the rules, the hand-off and the relay are the consumer's. |
-| `netns` | `enter()` (`CLONE_NEWNET`, else `CLONE_NEWUSER\|CLONE_NEWNET`), the handshake `announce` (child) and `answer` (parent; the default map of one id with `setgroups` denied) or `answer_with(sock, pid, &Maps)` (the maps of the caller, T-3458), `Maps` (the type of `pod-hostprobe`; `Maps::of_lines` and `Maps::identity` give ranges with `setgroups` allowed, written by a parent that is root of its namespace; `Maps::of_range` names `newuidmap` and `newgidmap`), `default_maps`, `plan`, `write_maps`, `write_in`, `write_id_maps`, `bringup_loopback`, `Tun` (podnet's defaults) and `create_tun`; the wire (the section above): `Wire` (`Tun`, `Veth`; `of(fd)`, `word`, `checks_checksums`, `read_buffer`), `WireChoice` (`Auto`, `Tun`, `Veth`), `open_wire`, `create_veth`, `take_frame`, `Frame` (`Ip`, `Reply`, `Drop`), `frame_for`, `GUEST_MAC`, `GATEWAY_MAC`, `WIRE_NAME`, `ETH_HEADER`; `send_fd`, `send_fd_raw` (no allocation, for a child after `fork`), `recv_fd` (one descriptor, else a refusal), `socketpair`, `read_exact_fd`, `write_all_fd`. |
+| `netns` | `enter()` (`CLONE_NEWNET`, else `CLONE_NEWUSER\|CLONE_NEWNET`), the handshake `announce` (child) and `answer` (parent; the default map of one id with `setgroups` denied) or `answer_with(sock, pid, &Maps)` (the maps of the caller, T-3458), `enter_in(UsernsRef)` and `wire_in` (a user namespace that the caller owns: T-3459), `Maps` (the type of `pod-hostprobe`; `Maps::of_lines` and `Maps::identity` give ranges with `setgroups` allowed, written by a parent that is root of its namespace; `Maps::of_range` names `newuidmap` and `newgidmap`), `default_maps`, `plan`, `write_maps`, `write_in`, `write_id_maps`, `bringup_loopback`, `Tun` (podnet's defaults) and `create_tun`; the wire (the section above): `Wire` (`Tun`, `Veth`; `of(fd)`, `word`, `checks_checksums`, `read_buffer`), `WireChoice` (`Auto`, `Tun`, `Veth`), `open_wire`, `create_veth`, `take_frame`, `Frame` (`Ip`, `Reply`, `Drop`), `frame_for`, `GUEST_MAC`, `GATEWAY_MAC`, `WIRE_NAME`, `ETH_HEADER`; `send_fd`, `send_fd_raw` (no allocation, for a child after `fork`), `recv_fd` (one descriptor, else a refusal), `socketpair`, `read_exact_fd`, `write_all_fd`. |
 | `packet` | The netns hold of a SYN: `parse_tcp_syn` (a bare IPv4 TCP SYN; a header under 20 bytes or a later fragment is none), `rst_reply_for_syn` (the RST\|ACK that fails the `connect` of the payload with `ECONNREFUSED`), `ipv4_checksum`. `syn_hold` uses them. |
 | `syn_hold` | The feature `syn-hold` (the section "The hold of a SYN"): `SynHold<U, E>` (`new(StackConfig, Settings)`, `pump`, `activity`, `next_flow`, `shutdown`, `stack`, `stats`, `held_count`, `flow_count`, `listening_ports`); `Dial` (`type Upstream`, `type Error: From<JoinError>`, `dial(syn)`, `refused(syn, Refused, error)`; a closure `Fn(Syn) -> Future` is one); `Syn` (`source`, `target`; `Syn::of(packet)`); `Flow<U>` (`syn`, `stream`, `upstream`, `open`); `Open`; `Refused` (`Reset`, `Aborted`); `Settings`; `Stats` (`held`, `released`, `reset`, `again`, `over_budget`, `no_listener`, `late`, `aborted`, `flows`). |
 | `level` | `Level` (`enforced`, `advisory`, `none`) and `Hold { level, proof, not_held }`: `Hold::seccomp`, `Hold::netns(pid, userns, wire, name)` (the proof names the TUN or the veth pair), `Hold::none`. |

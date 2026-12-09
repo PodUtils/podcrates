@@ -22356,7 +22356,7 @@ and `the_default_map_is_one_id_with_setgroups_denied`; the live test
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22392,6 +22392,24 @@ namespace, and then the wire, with no second user namespace.
 ```sh
 cargo test -p pod-hold --all-features netns
 ```
+
+## Done
+
+2026-12-09. Commit: the commit that sets this entry done, on `w-holdns`.
+`pod_hold::netns::enter_in(UsernsRef::Fd | Pid)` joins a user namespace
+(`setns`) and makes a new net namespace in it, with no map step.
+`wire_in(sock, userns, &tun, choice)` is the whole child side (`enter_in`,
+`announce(sock, false)`, `lo`, `open_wire`, `send_fd`) and returns the
+`Wire`, so T-3460 can report it. The handshake, `open_wire` and `send_fd`
+stay in one place. Tests:
+`crates/pod-hold/src/netns/tests.rs::a_join_that_fails_names_the_call`,
+`a_user_namespace_is_named_by_its_pid`, `the_own_user_namespace_is_refused`
+and `a_joined_namespace_has_no_map_step`; the live test
+`crates/pod-hold/tests/veth/joined.rs` `a_joined_namespace_carries_a_flow`
+(a holder makes the user namespace with a range map; the child joins it;
+the veth flow passes; passed as root and as uid 1000 on the test machine).
+Plant: `hold-join-names-the-net-namespace`. Not measured: a Docker-style
+seccomp filter that stops `setns` (Colab).
 
 # T-3460: `pod-hold`, `pod-hostprobe`: return the wire of a netns (`tun` or `veth`), document why, and add the row `netns wire` (PodUtils/podcrates#319, ask 3; PodUtils/podcrates#320, ask 3)
 

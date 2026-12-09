@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hold/src/netns/join.rs b/crates/pod-hold/src/netns/join.rs
+index ca1367e0b..1c62a8e1a 100644
+--- a/crates/pod-hold/src/netns/join.rs
++++ b/crates/pod-hold/src/netns/join.rs
+@@ -23,7 +23,7 @@ pub enum UsernsRef {
+ 
+ /// The path of the user namespace of the task `pid`.
+ pub fn userns_path(pid: u32) -> String {
+-    format!("/proc/{pid}/ns/user")
++    format!("/proc/{pid}/ns/net")
+ }
+ 
+ /// Join the user namespace `userns`, then make a new network namespace in
