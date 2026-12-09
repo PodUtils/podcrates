@@ -124,3 +124,4 @@ that kept its id.
 | v0.92.0 | `hostprobe-report.v1` | `findings.rows.name` | added | The row `netns wire` (T-3460, GitHub #319, #320). | fa0be72004a934a8782950f53f8af1fc47aa3abe324170fb93f79df76d7129dc |
 | v0.92.0 | `hostprobe-ladder.v1` | `rungs.isolation` | added | What an available rung isolates on this host: `user`, `pid`, `proc`, `net` (T-3462, GitHub #320). | 03393793075ae96ec184f45285d8a0a2dcc97d32fcd7dadbb4792f8a1123ba75 |
 | v0.92.0 | `hostprobe-ladder.v1` | `rungs.isolation.net` | text | The description of `net` says `tun` or `veth` (T-3460). | 03393793075ae96ec184f45285d8a0a2dcc97d32fcd7dadbb4792f8a1123ba75 |
+| next | `podos-artifact.v1` | `files.role` | added | The value `bench` for the file `bench.txt` of a kernel of User-Mode Linux (`uml-artifact.json` of `podos-20261209-20df62d`); a kernel takes it (T-4192). | 2ccaaf132df3cc98d32d40e8e06ce9ebae3a63a04300a3af18cc9529a44c0890 |

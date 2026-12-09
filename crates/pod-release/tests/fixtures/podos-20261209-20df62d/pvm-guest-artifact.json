@@ -1,0 +1,41 @@
+{
+ "arch": "x86",
+ "description": "x86_64 PVM guest (also KVM and TCG) for podvm machine tier, Firecracker, Cloud Hypervisor and QEMU with qboot",
+ "files": [
+  {
+   "asset": "pvm-guest-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "ddd544fd887cd58dcb94488be66b4502c3dcb39ef5c06c7c1cafc96a04da77c7",
+   "size": 1277
+  },
+  {
+   "asset": "pvm-guest-bzImage",
+   "role": "kernel",
+   "sha256": "efd42b03536704aa9e5c1cb3f777053832b215b8a8d8ea643e926c52938a33f2",
+   "size": 18884096
+  },
+  {
+   "asset": "pvm-guest-config",
+   "role": "kconfig",
+   "sha256": "92fe4cfd1aa33e5cd389db58f1f72161e0aedc690d66a05b7b17cf54f7a4af2c",
+   "size": 157936
+  },
+  {
+   "asset": "pvm-guest-vmlinux",
+   "role": "kernel_elf",
+   "sha256": "c51b1161cb3e03f62a8970d4117ca3cb08868a2616cbc0ad1101f68a0aa6fba1",
+   "size": 67431824
+  }
+ ],
+ "linking": "none",
+ "release": "7.3.6",
+ "schema": "podos-artifact-1",
+ "target": "pvm-guest",
+ "tuning": {
+  "hz": 1000,
+  "tcp_cc": "bbr",
+  "zswap_compressor": "zstd",
+  "zswap_default_on": true
+ },
+ "vcpus_max": 64
+}

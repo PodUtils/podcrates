@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1570 entries: 231 open, 48 partial, 9 blocked, 1282 done.**
+**1574 entries: 231 open, 48 partial, 11 blocked, 1284 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 338 | 369 |
-| P2 | 107 | 16 | 6 | 690 | 819 |
-| P3 | 112 | 13 | 3 | 251 | 379 |
-| **All** | 231 | 48 | 9 | 1282 | 1570 |
+| P2 | 107 | 16 | 8 | 691 | 822 |
+| P3 | 112 | 13 | 3 | 252 | 380 |
+| **All** | 231 | 48 | 11 | 1284 | 1574 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1617,3 +1617,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4165](upkeep.md) | P2 | S | M5 | defect | partial | Under qemu-user riscv64 the flood of `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` and the linger of `the_bytes_before_a_drop_reach_the_peer` outrun their bounds |
 | [T-4170](upkeep.md) | P2 | S | M5 | defect | done | `ci.yml` builds Linux only, so a compile break on Windows or macOS reaches `main` |
 | [T-4175](services.md) | P2 | S | M5 | chore | done | `services.yml` 48329226094: `podos-kernels` at the release `podos-20261209-20df62d` |
+| [T-4190](fleet.md) | P2 | M | M8 | feature | blocked | `pod-release`: `Manifest::boot_requirements()` and `Manifest::fits_host(&HostCpu)`, the refusal of a kernel that a host cannot boot (PodUtils/podvm#814, ask 1) |
+| [T-4191](fleet.md) | P2 | S | M8 | feature | blocked | `pod-release`: the roles `l2_kernel`, `l1_host_kernel` and `l1_host_modules` that podvm names (PodUtils/podvm#814, ask 2, names) |
+| [T-4192](fleet.md) | P2 | S | M8 | defect | done | `pod-release`: the role `bench` of `uml-artifact.json`, which the reader refused |
+| [T-4193](fleet.md) | P3 | S | M8 | feature | done | `pod-release`: a role that podos does not emit is an error with its name, and a test holds it (PodUtils/podvm#814, ask 2, unknown role) |

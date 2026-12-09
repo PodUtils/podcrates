@@ -286,6 +286,11 @@
           "type": "string"
         },
         {
+          "const": "bench",
+          "description": "The numbers of the boot of a User-Mode Linux target (`bench.txt`).",
+          "type": "string"
+        },
+        {
           "const": "library",
           "description": "A static library (`liblkl.a`).",
           "type": "string"
