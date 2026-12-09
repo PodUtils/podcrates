@@ -43,6 +43,9 @@ tokio::task_local! {
     /// the grant named the route, so the route's own check of the key is
     /// done.
     static GRANTED: bool;
+    /// Set while a node opens the target of a session: the keys of that
+    /// session.
+    static OPENING: Opening;
     /// Set while a node's [`Redeem`] checks a grant: the binding of the
     /// grant's channel.
     static BINDING: Binding;
@@ -52,6 +55,24 @@ tokio::task_local! {
 /// in, whose route the grant named.
 pub fn granted() -> bool {
     GRANTED.try_with(|granted| *granted).unwrap_or(false)
+}
+
+/// The keys of the session whose target a node opens now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Opening {
+    /// The operator's key that the handshake proved. The client cannot
+    /// choose it.
+    pub peer: PublicKey,
+    /// The node's own key.
+    pub node: PublicKey,
+}
+
+/// The keys of the session whose target a node opens now: the operator's
+/// that the handshake proved, and the node's own. `None` outside the open
+/// of a target. Each road that opens a target goes through [`serve_asked`],
+/// so each road sets it.
+pub fn opening() -> Option<Opening> {
+    OPENING.try_with(|opening| *opening).ok()
 }
 
 /// The binding of the channel whose grant the node's [`Redeem`] checks now;
@@ -289,7 +310,11 @@ where
             return;
         }
     };
-    let target = match tokio::time::timeout(TARGET_WAIT, GRANTED.scope(by_grant, open(peer, ask))).await {
+    let opening = Opening { peer, node: node.identity.public() };
+    // The call of `open` is inside the scopes too: a closure that reads
+    // them before its first await sees them.
+    let opened = OPENING.scope(opening, GRANTED.scope(by_grant, async move { open(peer, ask).await }));
+    let target = match tokio::time::timeout(TARGET_WAIT, opened).await {
         Ok(Ok(target)) => target,
         Ok(Err(refusal)) => {
             node.say(EVENT_TARGET, format!("the operator key {peer} came in{to}; refused: {refusal}"));

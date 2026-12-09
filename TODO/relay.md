@@ -65,6 +65,7 @@ multipath and NAT traversal; podnet's HTTP/3 is its own code on the raw
 connection, so it needs no `h3` binding. Defect found: the send poller of
 `WarpUdpSocket` is in the Approach of T-019.
 
+
 # T-019: `pod-quic`: the QUIC endpoint, the probe and QUIC over datagrams
 
 **Source:** `docs/design.md`, section 4 (M2).
@@ -195,6 +196,7 @@ the commit that gives `connect::tls` rustls's own verifier (the guard
   podnet ends; podssh's `pod-quic.patch` stays while `pod-wormhole.needs`
   names it.
 
+
 # T-020: `pod-session`: the resumable layer and UDP in a stream
 
 **Source:** `docs/design.md`, section 4 (M2).
@@ -318,6 +320,7 @@ trial, `adoption/podssh/pod-session.*`) and the commit of this record.
   `taken 6f78a7c`; `check-sources.py` with a clone reads 56 files, 0
   changes. The trial files are removed.
 
+
 # T-167: `pod-session`: a link meets its cap under qemu-user in `a_session_moves_before_each_cap`
 
 **Source:** T-020 (the cross tests of `pod-session`).
@@ -375,6 +378,7 @@ an emulator; the native check is the same. Measured after the change:
 0 in 12 under qemu-riscv64 (and 0 in 15 of an earlier run), 0 in 10 runs
 native. One native run in 10 failed while the emulator runs loaded the
 machine; 55 later runs passed.
+
 
 # T-021: `pod-e2e`: the end-to-end channel (Noise XX)
 
@@ -501,6 +505,7 @@ name with a digit), `5cc147c` (README, the static probe, the rows of
   container; its release workflow builds it). `check-sources.py` with a
   clone at `75a5031`: 22 files, 0 changes. The trial files are removed.
 
+
 # T-022: `pod-wormhole`: the mailbox client, SPAKE2 and the code words
 
 **Source:** `docs/design.md`, section 4 (M2).
@@ -622,6 +627,7 @@ trial), and the commit of this record.
   has `taken baa00a0`; `check-sources.py` with a clone reads 10 files, 0
   changes. The trial files are removed.
 
+
 # T-023: `pod-netstack`: the userspace TCP and UDP stack on smoltcp 0.14
 
 **Source:** `docs/design.md`, section 4 (M2).
@@ -735,6 +741,7 @@ of `SMOLTCP_IFACE_MAX_ADDR_COUNT`; `SOURCES` (9 files, 0 changes with
   has the `taken` lines; `lib.rs` reads the parent of the take, `193bd36`
   (podnet added `pub mod routes`). `check-sources.py` with a clone: 9
   files, 0 changes. The trial files are removed.
+
 
 # T-024: `pod-wg`: the WireGuard initiator
 
@@ -868,6 +875,7 @@ podnet's take remain.
   path of `connect_on` and `Peer` whole in podnet are as the patch has
   them. `check-sources.py` with a clone at `089e1c9`: 3 files, 0 changes.
   The trial files are removed.
+
 
 # T-025: `pod-relay`: the relay client, the pool, the roads and the reverse road (the base of podssh)
 
@@ -1072,6 +1080,7 @@ What remains, in order:
    step 8); podvm takes the facade `blocking` (Q103).
 2. T-212: the lines for the user as events, and the words of podssh's
    commands as the caller's.
+
 
 # T-026: `pod-relay`: podnet's relay client and its plain reverse mode
 
@@ -1366,6 +1375,7 @@ the trial at podnet `98d8a71`; `v0.30.0` is at `613058c` (GitHub #89).
   changes of calls C75, C80 and C112; T-290 (the layer and the channel as
   a feature) is open.
 
+
 # T-110: `pod-session`: the held link to a server that is not a podssh relay (GitHub #35)
 
 **Source:** GitHub #35 (A-C-08, A-S-05)
@@ -1457,6 +1467,7 @@ declared names) and `--ca-file` (`Trust`), run `held::run(&Held::default(),
 || dial.link(), app, note)`, give each accepted client to
 `Frames::serve`, and exit with `HeldEnd::exit_code()`."
 
+
 # T-111: `pod-relay`: a lease header, Access headers from files on each WebSocket road, a heartbeat that a relay offers (GitHub #35)
 
 **Source:** GitHub #35 (A-S-14, A-C-04, A-S-05)
@@ -1542,6 +1553,7 @@ role, `read_file` for `--lease-file`; `Settings::lease` sends the lease in
 PodUtils/podssh@T-722 can take the lease; PodUtils/podssh@T-718 can move its `access` module onto the
 crate."
 
+
 # T-120: The wire documents of the layer, the reverse dialect and the role's extensions, with test vectors (GitHub #35)
 
 **Source:** GitHub #35 (A-S-15, A-X-04, A-C-08)
@@ -1622,6 +1634,7 @@ wire-pong-fields-swapped`: caught; `--apply`: 0 stale. clippy of
 warning. No source file of `pod-relay` changed, so its other test targets
 did not run here; the workspace run before the push runs them.
 
+
 # T-121: `pod-relay`: renew a pair (PodUtils/podnet#413)
 
 **Source:** PodUtils/podnet#413, ask 1 (PodUtils/podnet@T-161, PodUtils/podnet#358)
@@ -1670,6 +1683,7 @@ cargo todo check
 ## Start condition
 
 T-025 or T-026 is done, and the relay server has the renew endpoint.
+
 
 # T-122: `pod-relay`: a health memory of the relay hosts (PodUtils/podnet#413)
 
@@ -1722,6 +1736,7 @@ moves a host, not two; a stalled primary then costs the stagger once in
 two comes by a COORD issue. Tests: `failures::tests` (10 of the
 import), the plant `relay-t059-faults-recorded`.
 
+
 # T-123: `pod-relay`: the session budget from the pool document (PodUtils/podnet#413)
 
 **Source:** PodUtils/podnet#413, ask 3 (PodUtils/podnet@T-163, PodUtils/podnet#360)
@@ -1771,6 +1786,7 @@ by the same margin, and a larger one never raises it.
 the budgets of the relay in use. Tests:
 `pool::tests::a_relays_json_limits_are_read_and_cached_with_the_pool`,
 `budget::tests::the_budget_of_a_run_goes_under_the_limits_of_its_relay`.
+
 
 # T-124: `pod-relay`: failover on the reverse road (PodUtils/podnet#413)
 
@@ -1831,6 +1847,7 @@ key, as `n0-pkarr` gives), so a lost relay costs a reconnect on the next
 one, and no relay of one operator is needed. Measure first: the time of a
 failover from a lost relay to the next, with two stand-ins of the test.
 
+
 # T-150: `pod-relay`: a handler target for the relay node (PodUtils/podnet#413)
 
 **Source:** PodUtils/podnet#413, ask 11 (PodUtils/podnet@T-083)
@@ -1885,6 +1902,7 @@ any `Handler`. Test:
 (`tests/reverse_plain.rs`: two sessions answered in turn, then a refusal
 after the service is gone); the plant `relay-t150-channel-drops-the-session`
 is caught.
+
 
 # T-159: podnet: two QUIC connections on one WARP socket share one waker of the full send queue
 
@@ -1948,6 +1966,7 @@ reaches podnet's `main` (after podnet's `v0.4.0-beta.2`),
 `check-sources.py` shows `src/warp/quic.rs` as changed: compare the two
 fixes and move the snapshot of `crates/pod-quic/SOURCES` (M5).
 
+
 # T-184: `pod-wormhole`: the words of a mailbox can end with a space
 
 **Source:** the run 42958692411 of `fuzz.yml` (the target `mailbox_message`)
@@ -1985,6 +2004,7 @@ cargo test --manifest-path fuzz/Cargo.toml
 `the_mailboxs_words_are_one_short_line` holds a cut on a space; the seed
 `cut-on-a-space` of `mailbox_message`. The stable test of `fuzz/` passes
 with it.
+
 
 # T-188: `pod-netstack`: Reno and CUBIC of smoltcp 0.14 grow by one segment for each round trip on a link that gives one ACK for each round trip
 
@@ -2168,6 +2188,7 @@ Reproduce: PodUtils/podcrates, crates/pod-netstack/src/link_rate.rs:
   cargo test -p pod-netstack --lib link_rate -- --nocapture
 ```
 
+
 # T-197: `pod-netstack`: the reactor gives one ACK for the segments that one poll takes
 
 **Source:** T-188 (the measurement of `link_rate`).
@@ -2217,6 +2238,7 @@ now: the stacks of podnet set no controller.
 ```sh
 cargo test -p pod-netstack --lib link
 ```
+
 
 # T-204: `pod-session`: `a_session_moves_while_both_ends_send_at_full_speed` lost its link one time in a run of the workspace's tests
 
@@ -2319,6 +2341,7 @@ for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_se
   `cargo clippy -p pod-session --all-targets --all-features -- -D
   warnings` and `cargo fmt --all --check`: clean.
 
+
 # T-212: `pod-relay`: the lines for the user as events, and the words of podssh's commands as the caller's
 
 **Source:** T-025 (the adaptation of `pod-relay`).
@@ -2382,6 +2405,7 @@ cargo test -p pod-relay --all-features
 ## Start condition
 
 T-025 is done.
+
 
 # T-214: `pod-wormhole`, `pod-transit`: the file transfer of magic-wormhole (PodUtils/podnet#450)
 
@@ -2452,6 +2476,7 @@ cargo test -p pod-transit --all-features
 
 T-027 is done.
 
+
 # T-215: `pod-wormhole`: the mailbox server (PodUtils/podnet#450)
 
 **Source:** PodUtils/podnet#450 (the owner's ruling of 2026-11-11 in podnet: `podnet relay serve --mailbox`)
@@ -2487,6 +2512,7 @@ the Python client against it in `live.yml`.
 ```sh
 cargo test -p pod-wormhole --all-features
 ```
+
 
 # T-222: `pod-netstack`: any IP, a TCP listener and a UDP socket on any address, and the checksums of a link device (PodUtils/podnet#454)
 
@@ -2637,6 +2663,7 @@ this section (the plants, the static step of `scripts/agent/check.sh`).
   pool of a listener).
 - PodUtils/podnet@T-249 can start on the first tag with `7c20ad2`.
 
+
 # T-223: `pod-netstack`: a SYN sent again can reach a newer listen socket of the pool of a listener
 
 **Source:** T-222 (a reading of smoltcp 0.14 for the listener on any address).
@@ -2707,6 +2734,7 @@ cargo test -p pod-netstack --lib
   (`netstack-syn-again-to-a-listen-socket`, caught), the newer listen
   socket takes the SYN, and the server accepts no connection in 5 s.
 
+
 # T-229: `pod-relay`: a test of the crate for each of six plants of podssh whose tests stay in podssh
 
 **Source:** T-025 (the trial of podssh).
@@ -2772,6 +2800,7 @@ loopback before its race, through `open_on_loopback`) for
 for `relay-t620-offers-a-flag`. `sh scripts/plant-each.sh` on the six: 6
 caught.
 
+
 # T-228: `pod-relay`: the live tests of the relay client in `live.yml`
 
 **Source:** T-025 (the trial of podssh).
@@ -2834,6 +2863,7 @@ against magic-wormhole's server skipped in CI. Run 43153607165 (job
 `pair_code`, both public mailboxes met and paired. Run 43153611375 (job
 `relay`, `live`): passed. The run of the drops through podssh's relay
 role on a runner waits for T-036.
+
 
 # T-230: `pod-netstack`: a listener frees its listen sockets, its port and its address at its close and at its drop (PodUtils/podnet#457)
 
@@ -2920,6 +2950,7 @@ cargo test -p pod-netstack --lib stack::tests::listener
 - The plant `netstack-dropped-listener-stays` is caught.
 - Breaking: none in the signatures. A dropped listener frees its port: a
   consumer that dropped a listener and kept its port held now loses it.
+
 
 # T-231: `pod-netstack`: a dropped or closed stream sends its queued bytes, then the FIN, and frees its socket (PodUtils/podnet#457)
 
@@ -3022,6 +3053,7 @@ cargo test -p pod-netstack --lib stack::tests::close
   `ConnectionReset`, and its next write fails. The plant
   `netstack-abort-frees-the-socket-at-once` is caught (no RST in 3 s).
 
+
 # T-232: `pod-netstack`: a burst of SYNs to one port gets no RST: a listener adds a listen socket for each SYN (PodUtils/podnet#457)
 
 **Source:** PodUtils/podnet#457 (COORD-039 of podnet, for PodUtils/podnet@T-249)
@@ -3120,6 +3152,7 @@ cargo test -p pod-netstack --lib stack::tests::burst
   needs no setting: a full queue drops no connection (it waits in the
   listener, bounded by `max_connections`), so the size of the queue decides
   no loss.
+
 
 # T-234: `pod-relay`: a relay host as an IPv6 address in brackets, and plain `ws://` to a loopback relay on the forward road
 
@@ -3240,6 +3273,7 @@ and this record (the calls C80 to C82, T-245, T-246).
 - Found: T-245 (the `Host` of an HTTPS request to an IPv6 address on port
   443), T-246 (two hosts with one name of a cache file).
 
+
 # T-245: `pod-ws`, `pod-relay`: the `Host` of an HTTPS request to an IPv6 relay on port 443 has no brackets
 
 **Source:** T-234 (found in the work).
@@ -3300,6 +3334,7 @@ place of a stand-in proxy with TLS at an IPv6 address: a runner cannot
 bind port 443, and the request reads its `Host` from the one function.
 Not measured: a relay at an IPv6 address on port 443.
 
+
 # T-246: `pod-relay`: two relay hosts can have one name of a cache file
 
 **Source:** T-234 (found in the work).
@@ -3356,6 +3391,7 @@ old names are not read (one more mint, one more read of a pool). Tests:
 (`pod-relay`); the plant `core-exact-name-not-one-to-one` is caught.
 `cargo test -p pod-relay -p pod-ws -p pod-core -p pod-identity
 --all-features` passes.
+
 
 # T-257: `pod-netstack`: UDP counters for a datagram lost at a slow app, at a full queue or buffer, and over the size that the stack carries (PodUtils/podnet#464)
 
@@ -3439,6 +3475,7 @@ cargo test -p pod-netstack --lib --all-features stack::tests::udp
 - Breaking: `NetStats` and `NetStatsSnapshot` have three new fields (a
   literal of `NetStatsSnapshot` needs them or `..Default::default()`).
 - Not measured: the counters under the load of many sockets.
+
 
 # T-258: `pod-netstack`: a UDP send over what the stack carries is `Ok` and lost; the IPv4 fragmentation of smoltcp as a feature (PodUtils/podnet#464)
 
@@ -3537,6 +3574,7 @@ cargo test -p pod-netstack --lib --all-features stack::tests::udp
   podnet; fragments over a lossy link (smoltcp puts together one datagram at
   a time, and a lost fragment holds that place for 60 s).
 
+
 # T-259: `pod-netstack`: the reactor loses a datagram that comes while the channel to the app is full (PodUtils/podnet#464)
 
 **Source:** PodUtils/podnet#464 (COORD-044 of podnet, for PodUtils/podnet@T-248)
@@ -3623,6 +3661,7 @@ cargo test -p pod-netstack --lib --all-features stack::tests::udp
 - Not measured: a load of many sockets with slow apps; the cost of the look
   at the head of each packet (one lock of the inbound queue for each
   packet, as T-232 does for a SYN).
+
 
 # T-261: `pod-wormhole`: a meeting point of the pairing over public MQTT brokers on 443 (PodUtils/podssh#205)
 
@@ -3783,6 +3822,7 @@ fuzz target, CI), and the commit of the plants and this record.
   Mosquitto apart from `POD_WORMHOLE_TEST_SERVER`. `live.yml` run
   43174276510 at `52e461a`, with `shiftr-mqtt` alone: passed.
 
+
 # T-263: `pod-wormhole`: no workflow runs the tests against magic-wormhole's own mailbox server and Python library
 
 **Source:** T-261 (a finding)
@@ -3834,6 +3874,7 @@ in a virtualenv and runs the tests of `pod-wormhole` and `pair_code` of
 `pod-relay` with `POD_WORMHOLE_TEST_SERVER=required`, each day. Run
 43153607165: 14 tests of `tests/mailbox.rs` against the server and the
 library, none skipped; 7 of `pair_code`.
+
 
 # T-277: `pod-relay`: the runs of a code meet at the MQTT brokers after the mailboxes (PodUtils/podssh#210)
 
@@ -3920,6 +3961,7 @@ and call C115).
 - Not measured: a pairing through Mosquitto or `shiftr-mqtt` from the
   runs (PodUtils/podssh@T-737 tests them with its glue).
 
+
 # T-279: `pod-session`: the resume window and the single use of a resume token as settings (PodUtils/podnet#479)
 
 **Source:** PodUtils/podnet#479 (COORD-048 of podnet, ask A2, part 1, for PodUtils/podnet@T-263)
@@ -3973,6 +4015,7 @@ podnet starts its PodUtils/podnet@T-263.
 - podnet maps `UNKNOWN_SESSION` to its `ResumeExpired`; the token of the
   RESUME record of its record layer is T-301.
 
+
 # T-290: `pod-relay`: the resumable layer and the end-to-end channel as a feature, so that a plain client builds without them
 
 **Source:** T-026 (a finding of the trial of podnet)
@@ -4025,6 +4068,7 @@ cargo test -p pod-relay --no-default-features --features pair,plain-ws
 cargo test -p pod-relay --all-features
 ! cargo tree -p pod-relay --no-default-features --features pair -e normal -i snow
 ```
+
 
 # T-300: `pod-link`: the stream multiplexer with credit flow control, the carriers and the ARQ, as a shared crate (PodUtils/podnet#479)
 
@@ -4082,6 +4126,7 @@ crates.io answers `pod-link` at `0.0.0` with the repository of podcrates
 (2026-11-13; `python3 -I scripts/check-crates-io-names.py`). The next
 parts have entries of their own: the carriers T-420 to T-424, the ARQ
 T-310, and the first stream of podswarm T-442.
+
 
 # T-301: `pod-e2e`: the handshake hash and an exporter, and the record layer (PodUtils/podnet#479)
 
@@ -4157,6 +4202,7 @@ their test fail (each run by hand); `sh scripts/plant-each.sh --apply`: 0
 stale. Not proven: a fuzz run of the opener (T-510); a carrier that loses
 or moves records (the tests give each record by hand).
 
+
 # T-303: `pod-relay`: research: the relay contract and an exchange of NAT traversal candidates between two peers (PodUtils/podnet#479)
 
 **Source:** PodUtils/podnet#479 (COORD-048 of podnet, ask A5, for PodUtils/podnet@T-284)
@@ -4213,6 +4259,7 @@ the fact `contract-sha256` of `ajam-relay`). No code.
   a node online and its `ready` within 15 s; it lasts at most 720 min and
   64 MiB.
 
+
 # T-310: `pod-link`: a selective-repeat ARQ for a carrier that loses frames, with a test at 3 % loss (PodUtils/podnet#480)
 
 **Source:** T-300 (the ARQ part of its Approach); PodUtils/podnet#468, row E2-2 (PodUtils/podnet@T-277)
@@ -4265,6 +4312,7 @@ podnet starts PodUtils/podnet@T-277 or names a lossy carrier (a COORD issue).
 - Eight plants (`link-arq-*`, group `link`): each was applied by hand, and its check failed with its text; `sh scripts/plant-each.sh --apply`: 0 stale.
 - Clippy of `pod-link` with all features and with none, rustdoc with `-D warnings`, `check-size.py`, `check-design-paths.py` and `check-probe.py` pass. The tests of the ARQ use the memory pair alone, with no Unix item.
 
+
 # T-311: `pod-link`: a test of a link over a resumable session of `pod-session` across the loss of its carrier (PodUtils/podnet#480)
 
 **Source:** T-300 (call C120); PodUtils/podnet#466, row E0-2 (PodUtils/podnet@T-263: "1 MiB resume digest equal")
@@ -4312,6 +4360,7 @@ lives across each resume. 20 runs passed. `pod-session` and `sha2` are
 dev-dependencies of `pod-link`. `crates/pod-link/README.md`, "A link that
 survives the loss of its carrier": the composition and the bound between
 `dead_after` and `resume_deadline`.
+
 
 # T-327: `pod-relay`: podnet's `relay connect` hangs on a runner with a direct egress after its take (PodUtils/podnet#502)
 
@@ -4384,6 +4433,7 @@ flush; the old code timed out); plant `relay-t327-operator-no-flush`.
 The live test `the_node_speaks_first_as_sshd_does` stays. podnet proves
 the fix with its `live.yml` at the next tag.
 
+
 # T-354: `pod-wormhole`, `pod-relay`: magic-wormhole's mailbox server and transit relay from a hashed requirements file, on each push
 
 **Source:** `docs/live-calls.md` (row L6); `live.yml` run 43164673537.
@@ -4455,6 +4505,7 @@ Premise). `scripts/ci/mailbox-tests.sh`: a virtualenv, `pip install
 `ci.yml`; the two steps leave `live.yml`. The run here: 11, 14 and 10
 passed, no skip. The cache of pip (actions/cache) is T-355's.
 
+
 # T-390: `pod-identity`: a limit of entries for `Allowlist`, and a line in the display form (PodUtils/podnet#512 A11)
 
 **Source:** PodUtils/podnet#512 (COORD-056), ask A11; PodUtils/podnet@T-261.
@@ -4499,6 +4550,7 @@ limit is a bad line; a key already listed still adds its routes.
 form after a fingerprint and a key (the checksum must match; case is
 free) and matches it by `DisplayFingerprint::matches`; its `fingerprint()`
 is the display form. Test `an_allowlist_reads_the_display_form_and_holds_a_limit`.
+
 
 # T-391: `pod-session`: a typed cause in `End::GaveUp` (PodUtils/podnet#512 A12)
 
@@ -4547,6 +4599,7 @@ No other crate of the workspace matches `GaveUp`. Breaking: a caller that
 matched `GaveUp(text)` reads `.reason`, and podnet maps `.cause` to its
 `ResumeExpired`.
 
+
 # T-392: `pod-session`: the single use of the resume secret as a setting (PodUtils/podnet#512 A13)
 
 **Source:** PodUtils/podnet#512 (COORD-056), ask A13; T-279 (call C119).
@@ -4584,6 +4637,7 @@ cargo test -p pod-session --all-features
 
 2026-11-12. No code: C119 stands. The answer is on the COORD issue of
 podcrates to podnet.
+
 
 # T-417: `pod-wormhole`: a board of retained messages over `mqtt::Point`, for PodUtils/podssh@T-738 (PodUtils/podssh#220)
 
@@ -4656,6 +4710,7 @@ Mosquitto, checked by hand. `tests/board_live.rs` (`#[ignore]`) runs in the
 new step of `live.yml` each Thursday: whether shiftr.io clears a retained
 message is its first run (`docs/live-calls.md`, L38).
 
+
 # T-420: `pod-link`: the WebSocket carrier with its server half (PodUtils/podnet#515)
 
 **Source:** PodUtils/podnet#515 (COORD-059), podnet's next carriers.
@@ -4700,6 +4755,7 @@ peer, a silent listener, the address forms, the way out). The plants
 `link-ws-server-key-unchecked`, `link-ws-client-key-unchecked`,
 `link-ws-first-frame-skipped`, `link-ws-refusal-unnamed` and
 `link-ws-handshake-unbounded` are caught.
+
 
 # T-421: `pod-link`: the HTTP/2 carrier, one bidirectional POST (PodUtils/podnet#515)
 
@@ -4747,6 +4803,7 @@ listener, the address forms, the way out); `cargo deny check bans
 sources`: ok. The plants `link-h2-server-key-unchecked`,
 `link-h2-client-key-unchecked`, `link-h2-settings-unread`,
 `link-h2-request-ended` and `link-h2-handshake-inline` are caught.
+
 
 # T-422: `pod-link`: the HTTP/1.1 long-poll carrier, and the SSE and chunked-stream carrier (PodUtils/podnet#515)
 
@@ -4813,6 +4870,7 @@ of both: 0 failed; `cargo deny check bans sources`: ok. The plants
 caught. The findings are T-517 (a cap of the bytes of the sessions) and
 T-518 (a fuzz target of the reader of HTTP/1.1).
 
+
 # T-423: `pod-link`: the QUIC carrier (PodUtils/podnet#515)
 
 **Source:** PodUtils/podnet#515 (COORD-059), podnet's next carriers.
@@ -4865,6 +4923,7 @@ pod-link --all-features --test quic`: 11 passed; `cargo test -p pod-link
 `link-quic-drop-closes-at-once`, `link-quic-way-unused`. The static probe
 links to itself over QUIC. The tcp carrier now reads its address with the
 shared `pin::key_at`, and a build of `tcp` alone is clean under clippy.
+
 
 # T-424: `pod-link`: the UDP carrier with KCP (PodUtils/podnet#515)
 
@@ -4923,6 +4982,7 @@ by hand: `link-udp-handshake-inline`,
 (call C273). Not held: podnet's run at 20 % loss within 3 times the clean
 time (T-520, a question for podnet); a fuzz target of the input of KCP
 is T-521.
+
 
 # T-442: `pod-link`: a first stream whose frames go before the data of the others, and a change of the windows on a live link (GitHub #88)
 
@@ -4993,6 +5053,7 @@ that `Settings::check` refuses gives an error.
 
 The podswarm session starts, or a sibling asks for it (the owner's ruling
 "podswarm", 2026-11-13).
+
 
 # T-476: `pod-relay`: the invariants 6 to 10 of the HTTP road, client and server, with a test of lost acknowledgements (PodUtils/podssh#221)
 
@@ -5069,6 +5130,7 @@ server must send them at its take of this version, else each session of
 the road fails. The README of `pod-relay` lists the ten invariants and
 the change. `cargo test -p pod-relay --all-features` passes.
 
+
 # T-477: `pod-relay`: the serial form of the HTTP road deadlocks when the bytes down block the bytes up (PodUtils/podssh#222)
 
 **Source:** PodUtils/podssh#222 (COORD-047), the CLI test of PodUtils/podssh@T-319.
@@ -5136,6 +5198,7 @@ two tests of the serial form fail (no end in 900 s; no byte up read). The
 `pod-relay` says the flow. A finding goes to T-478 (the client never
 sends `close`). `cargo test -p pod-relay --all-features` passes.
 
+
 # T-478: `pod-relay`: the client of the HTTP road never sends `close`, so a caller that drops its stream leaves the session at the role
 
 **Source:** T-477 (a finding in `crates/pod-relay/src/http_road/`).
@@ -5198,6 +5261,7 @@ already serves `close` (`answers::close`: the end `1000 client closed`,
 `204`). podssh's client sends the close once it takes the tag with this
 commit.
 
+
 # T-482: `pod-netstack`: a stream dropped before its handshake ends finishes the handshake later
 
 **Source:** T-413 (the trial of podssh: ZeroTier's member on the stack).
@@ -5241,6 +5305,7 @@ accepts no connection.
 ```sh
 cargo test -p pod-netstack
 ```
+
 
 # T-506: `pod-link`: the ws carrier with the rules of podnet's WebSocket carrier: a subprotocol, a text message as a protocol error, a Ping each 20 s with a Pong within 10 s (PodUtils/podnet#515)
 
@@ -5316,6 +5381,7 @@ passed. Plants, each caught by hand: `link-ws-text-message-carried`,
 `link-ws-waiting-message-unseen`, `link-ws-chosen-protocol-unchecked`,
 `ws-serve-protocol-unchecked`, `ws-serve-101-unnamed`.
 
+
 # T-493: `pod-link`: the DNS simplex carrier (PodUtils/podnet#521)
 
 **Source:** PodUtils/podnet#521 (COORD-064), PodUtils/podnet@T-278.
@@ -5371,6 +5437,7 @@ dns suite (`crates/pod-link/tests/dns.rs`, 7), the loss suite
 `cargo test -p pod-dns --lib`: 51 passed. Plants
 `dns-wire-base32-roundtrip` and `dns-down-needs-the-txt`, each caught.
 
+
 # T-494: `pod-link`: the object-storage (S3) simplex carrier (PodUtils/podnet#521)
 
 **Source:** PodUtils/podnet#521 (COORD-064), PodUtils/podnet@T-279.
@@ -5425,6 +5492,7 @@ the S3 API), `s3::xml`, `s3::client` and `s3::stream`. The plants
 server of another party on the loopback of CI is not part of this entry
 (call C491).
 
+
 # T-495: `pod-link`: the HTTP poll simplex carrier (PodUtils/podnet#521)
 
 **Source:** PodUtils/podnet#521 (COORD-064), PodUtils/podnet@T-280.
@@ -5476,6 +5544,7 @@ poll), `the_listener_refuses_a_client_of_another_key_and_stays_open`,
 `the_third_answer_429_in_a_row_ends_the_dial`. The plant
 `link-poll-no-backoff` is caught.
 
+
 # T-496: `pod-link`: the DNS stream carrier with a pipelined window of queries (PodUtils/podnet#521)
 
 **Source:** PodUtils/podnet#521 (COORD-064), PodUtils/podnet@T-281.
@@ -5509,6 +5578,7 @@ cargo test --workspace --all-features
 ## Start condition
 
 After T-305 and T-493.
+
 
 # T-497: `pod-link`: the ICMP echo carrier (PodUtils/podnet#521)
 
@@ -5566,6 +5636,7 @@ the keys, a refused key and a silent peer run in
 (the raw-socket link ran: the host allows `CAP_NET_RAW`). Plants
 `icmp-wire-checksum` and `icmp-echo-session-filter`, each caught.
 
+
 # T-498: `pod-link`: a WireGuard peer as a carrier, over `pod-wg` (PodUtils/podnet#521)
 
 **Source:** PodUtils/podnet#521 (COORD-064), PodUtils/podnet@T-283.
@@ -5595,6 +5666,7 @@ no such part.
 ```sh
 cargo test --workspace --all-features
 ```
+
 
 # T-499: `pod-link`: NAT traversal with a fall back to the relay (PodUtils/podnet#521)
 
@@ -5629,6 +5701,7 @@ cargo test --workspace --all-features
 ## Start condition
 
 After T-301 (`pod-e2e`) and T-310 (the ARQ).
+
 
 # T-500: `pod-link`: one session over an up carrier and a down carrier (PodUtils/podnet#521)
 
@@ -5682,6 +5755,7 @@ down a fast half and 64 KiB up a half of the ARQ at 3 % loss; the plants
 `link-split-silence-unseen`, `link-split-keys-unchecked` and
 `link-split-end-ignored` are caught. `cargo test -p pod-link
 --all-features`: 209 passed.
+
 
 # T-510: `pod-e2e`: a fuzz target of the opener of the records
 
@@ -5745,6 +5819,7 @@ RESUME, a late one, one used twice, the responder's records) come from
 hand: `e2e-record-fuzz-pad-kept`, `e2e-record-fuzz-window-before-the-check`.
 No run of libFuzzer here: `fuzz.yml` runs the target each week.
 
+
 # T-514: `pod-link`: a stream-aware ARQ, in which `arq-timeout` closes one stream and the link lives (PodUtils/podnet#468)
 
 **Source:** T-310 (call C262, a finding of its work); PodUtils/podnet#468, row E2-2 (PodUtils/podnet@T-277)
@@ -5779,6 +5854,7 @@ cargo test -p pod-link --all-features
 ## Start condition
 
 podnet starts PodUtils/podnet@T-277 and asks for the close of one stream (a COORD issue), or a carrier of T-493 to T-499 shows the case.
+
 
 # T-515: `pod-link`: a congestion window for the ARQ on a shared path (UDP, WireGuard, NAT traversal)
 
@@ -5819,6 +5895,7 @@ The first carrier over a shared path (T-424, T-498 or T-499) starts.
 2026-11-13, call C271: the udp carrier of T-424 runs the wire of KCP with
 the congestion window of KCP, not this ARQ. The first carrier of the ARQ
 over a shared path is T-498 or T-499.
+
 
 # T-516: `pod-link`: a fuzz target of the datagrams of the ARQ
 
@@ -5867,6 +5944,7 @@ fuzz/Cargo.toml --lib`: 11 passed (the seeds and their mutations);
 workspace pass. No plant: the target is the check, and `fuzz.yml` runs it
 each week.
 
+
 # T-520: `pod-link`: the default of the congestion window of KCP against podnet's gate of 20 % loss (PodUtils/podnet#515)
 
 **Source:** T-424 (call C272, a finding of its work); PodUtils/podnet#468, row E2-1.
@@ -5902,6 +5980,7 @@ podnet answers the question, or starts its PodUtils/podnet@T-276.
 ## Done
 
 - 2026-11-13: podnet chose the congestion window of KCP by default (PodUtils/podnet#527); `KcpSettings::nodelay` stays off. `tests/udp_loss.rs` has the gate of row E2-1 in a release build: `eight_mib_cross_at_five_percent_loss_and_one_percent_reorder_with_the_defaults` (51 s measured, bound 120 s) and `twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time` (`nodelay` and a window of 1024 segments: 3.7 to 4.0 times measured here, 5.3 times on a GitHub runner, bound 8 times; call C284). A debug build ignores both. The job `gate` of `nightly.yml` runs them.
+
 
 # T-521: `pod-link`: a fuzz target of the datagrams of the udp carrier (the input of KCP)
 
@@ -5970,6 +6049,7 @@ udp_loss`: 6 passed; `cargo test --manifest-path fuzz/Cargo.toml --lib`:
 13 passed; `cargo check --manifest-path fuzz/Cargo.toml --bins` passes.
 The fix of `kcp` and its overflow checks are T-526.
 
+
 # T-517: `pod-link`: a cap of the bytes that the sessions of a poll listener hold
 
 **Source:** T-422 (a finding of its work)
@@ -6018,6 +6098,7 @@ fail. `cargo test -p pod-link --all-features --test poll_lanes`: 7
 passed; `cargo test -p pod-link --all-features`: 156 passed. The bytes
 outside the cap (the pipes of each session, the connections after their
 handshake) are T-525.
+
 
 # T-518: `pod-link`: a fuzz target of the HTTP/1.1 of the poll carriers
 
@@ -6069,6 +6150,7 @@ chunked answer of raw bytes, and refused forms. `cargo test
 --manifest-path fuzz/Cargo.toml --lib`: 13 passed; `cargo check
 --manifest-path fuzz/Cargo.toml --bins` and clippy of the fuzz workspace
 pass; `cargo test -p pod-link --all-features`: 157 passed.
+
 
 # T-525: `pod-link`: the bytes of a poll listener outside `max_bytes` (the pipes of each session, the connections after their handshake)
 
@@ -6122,6 +6204,7 @@ make them fail; the plants `link-poll-duplicate-taken`,
 new code and are caught. `cargo test -p pod-link --all-features --test
 poll_lanes`: 9 passed; the crate: 190 passed.
 
+
 # T-526: `pod-link`: the arithmetic of the crate `kcp` wraps by design: no overflow checks for it, and the fix kept as a patch
 
 **Source:** T-521 (a finding of its work)
@@ -6155,6 +6238,7 @@ cargo test --manifest-path fuzz/Cargo.toml --lib
 
 - Part, 2026-11-13: `Cargo.toml` sets `[profile.dev.package.kcp] overflow-checks = false`. The test `a_panic_of_the_task_ends_the_stream_with_an_error` uses a carrier that panics in `recv`; the plant `link-udp-panic-hangs-the-stream` moved to it and fails it. `fuzz/Cargo.toml` keeps the checks. Open: #139 (COORD-079) asks podnet to set the same profile; podnet sets it with its take of the udp carrier (PodUtils/podnet#527).
 - Part, 2026-11-14: `docs/upstream/kcp-0.6.0-wrapping.patch` holds the fix for `kcp` 0.6.0 (`timediff` with `wrapping_sub`; `update_ack` in 64 bits with saturation; `peeksize` with `usize::from(frg) + 1`); it applies to the source of the crate with `patch -p1`. The patch stays in `docs/upstream/` as a record of the fix. No session sends it to another project (the ruling "Vendoring", 2026-11-25).
+
 
 # T-531: `pod-netstack`: tests of a far end that closed first and of the packets held while the queue out is full (PodUtils/podssh#231)
 
@@ -6195,6 +6279,7 @@ sh scripts/plant-each.sh netstack-close-wait-closes-at-once netstack-link-drops-
 ## Done
 
 2026-11-13, commit `2f643b1`. `cargo test -p pod-netstack --all-features`: 79 passed. `close.rs`: `a_stream_whose_peer_closed_first_sends_each_queued_byte_then_the_end` (the client shuts down first; the server writes 16 MiB and closes; the client reads each byte, then the end). `hold.rs`: `the_packets_held_at_a_full_link_each_go_when_it_drains` (the outbound queue of the server fills to `LINK_OUTBOUND` while the pump stands; then `tx_dropped` is 0, `tx_held` is more than 0, the client reads 4 MiB and the end, and the pump moved each packet that the device counted in `tx_packets`). The plant `netstack-close-wait-closes-at-once` fails the first test ("the end after the end of the peer lost 4230144 bytes"). The plant `netstack-link-drops-at-a-full-queue` fails the second test ("4714 packets dropped at the full queue"); no other test of the crate catches it, as `a_full_tunnel_queue_holds_the_stack` uses `LinkDevice::tunnel_bounded`, not `LinkDevice::link`.
+
 
 # T-550: `pod-wormhole`: Nostr's ephemeral events as a meeting point of the pairing by a code (PodUtils/podssh#235)
 
@@ -6365,6 +6450,7 @@ commit of the plants and the record after it. Calls C546 to C551.
   `relay.code.nostr` as the line of the third party; a caller of
   `pod-wormhole` alone calls `nostr::opened` and `nostr::joined` with
   `Relays::new(points, config)`.
+
 
 # T-551: `pod-wormhole`: WebTorrent's trackers as a meeting point of the pairing by a code (PodUtils/podssh#235)
 
@@ -6543,6 +6629,7 @@ C561.
   `Trackers::new(points, config)`, and keeps the giver reading (`receive`)
   or closing while the taker waits for its messages: the giver speaks only
   in an answer to an offer.
+
 
 # T-554: `pod-wormhole`: an ntfy topic as a meeting point of the pairing where a proxy refuses the WebSocket upgrade (PodUtils/podssh#237)
 
@@ -6739,6 +6826,7 @@ C573.
   `Servers::new(points, config)`. ntfy.sh takes 250 messages a day from
   one address, and a pairing posts seven.
 
+
 # T-541: `pod-link`: the dns and icmp carriers stop at the wrap of the sequence of the ARQ: `dgram_tls` never calls `rekeyed` (PodUtils/podnet#540)
 
 **Source:** PodUtils/podnet#540 (COORD-074 of podnet, PodUtils/podnet@T-277).
@@ -6774,6 +6862,7 @@ sh scripts/plant-each.sh link-dgram-wrap-waits
 ## Done
 
 2026-11-14, commit `59668bb`. `ArqStream::wrap_freely` (in the crate): the task of the ARQ calls `rekeyed` at each ask; `dgram_tls::stream` sets it on each ARQ of the dns and icmp carriers (call C290). `cargo test -p pod-link --all-features`: 183 passed, 2 ignored. `bytes_cross_the_wrap_of_the_sequence_at_loss` (`tests/dns_loss.rs`, `tests/icmp.rs`): the first sequence is 64 frames before the wrap, and 128 KiB cross each way at 3 % loss with reorder and duplicates. The plant `link-dgram-wrap-waits` (the call removed) fails each test after 60 s ("the transfer in time: Elapsed"). No other in-crate user of `ArqStream` exists; the udp carrier runs KCP.
+
 
 # T-543: `pod-link`: the dns carrier and the TC bit: each answer keeps to the size of its query, and a cut answer does not stall the link (PodUtils/podnet#533)
 
@@ -6814,6 +6903,7 @@ sh scripts/plant-each.sh dns-answer-past-the-query-size dns-cut-answer-dropped d
 
 2026-11-14, commit `8181d12`. `pod_dns::txt::asked_size` gives the EDNS0 size of a query (at least 512; none with no OPT record). The listener of the dns carrier keeps each answer to that size (512 with none) and to `DnsSettings::answer` (1232), with an OPT record only when the query had one (call C291). The dialer takes the whole records of a cut answer and goes on; no query goes again over TCP/53 (call C292). `cargo test -p pod-dns -p pod-link --all-features`: 264 passed, 6 ignored. `tests/dns_resolver.rs` (a stand-in resolver on the loopback): `a_query_with_no_edns_gets_an_answer_of_512_bytes_or_less`, `a_query_with_edns_gets_an_answer_within_its_size` (answers over 512 and within 1232), `a_cut_answer_does_not_stall_the_link` (each third answer cut, to no record or in its second record; 32 KiB each way); 40 runs in a loop passed. Unit tests: `a_cut_answer_gives_its_whole_records`, `a_server_reads_the_size_that_a_query_takes`. Plants: `dns-answer-past-the-query-size` fails the first test ("an answer of 1206 bytes to a query with no EDNS0"); `dns-cut-answer-dropped` fails `a_cut_answer_gives_its_whole_records` (left `[]`); `dns-txt-asked-size-under-512` fails `a_server_reads_the_size_that_a_query_takes` (left `Some(100)`). The integration test of the cut passes under `dns-cut-answer-dropped` (in 16 s, not 1 s): the ARQ recovers the dropped records, so the unit test is the check of that rule. The plant `dns-down-needs-the-txt` (T-493) moved to `dns::client::datagrams` and fails as before ("the handshake ... took more than 20s").
 
+
 # T-542: `pod-link`: one typed marker for "the peer refused the key of this end" on each carrier (PodUtils/podnet#533)
 
 **Source:** PodUtils/podnet#533 (COORD-071 of podnet, ask 1; PodUtils/podnet@T-273).
@@ -6848,6 +6938,7 @@ sh scripts/plant-each.sh link-key-refused-untyped link-key-refused-alert-untyped
 ## Done
 
 2026-11-14, commit `8895ca2`. `CarrierErrorKind::KeyRefused` (class `Refused`, 77) is the typed refusal of the key of this end (call C293); `pin::answer_error`, `pin::tls_error` and `quic::io::connection_error` map to it, and the poll carrier ends a lane at it. `cargo test -p pod-dns -p pod-link --all-features`: 264 passed, 6 ignored. The dialer whose key the listener refused gets `KeyRefused` with exit code 77 in `the_listener_refuses_a_client_of_another_key_and_stays_open` (tcp, ws, h2, quic, udp, poll, dns) and `a_refused_key_is_named_on_each_side` (icmp). The listener whose key the dialer refused gets `KeyRefused` in `the_dialer_refuses_a_listener_of_another_key_and_names_it` on tcp, h2, quic and poll. Plants: `link-key-refused-untyped` fails the dialer's check on tcp, ws, h2, udp, poll, dns and icmp ("right: KeyRefused"); `link-key-refused-alert-untyped` fails the listener's check on tcp; `link-quic-key-refused-untyped` fails both checks on quic. Not proven: the listener's side on dns and icmp (the listener reads the end of the stream before the alert: always on dns, at times on icmp), on udp (the handshake of the listener times out) and on ws (the accept gives no error of a handshake); the parent has the finding.
+
 
 # T-557: `pod-link`: the listener of the dns, icmp, udp and ws carriers gets no `KeyRefused` when the dialer refuses its key
 
@@ -6912,6 +7003,7 @@ checks the listener; each fails on the old code and passed 20 runs of
 `ws-serve-tls-failure-unreported` ("the refusal in time"): each fails
 its test.
 
+
 # T-558: `pod-hold`: the rule of raw sockets leaves `AF_PACKET` open
 
 **Source:** T-544 (a finding of its work; PodUtils/podnet#538).
@@ -6967,6 +7059,7 @@ with `allow_raw`). Plants, each caught by hand:
 `hold-t558-inet-sock-packet-let-through` (the BPF test).
 `plant-each.sh --apply`: 0 stale. `check-windows.sh` and
 `check-macos.sh`: 0 faults.
+
 
 # T-559: `pod-relay`: the client of the HTTP road's one-POST form (PodUtils/podssh#239)
 
@@ -7085,6 +7178,7 @@ test runs out of its bound), `relay-t559-cut-is-an-end` (a cut read as
 the end; the cut test fails). `cargo test -p pod-relay --all-features`:
 no failure.
 
+
 # T-545: `pod-wormhole`: `Wormhole::derive_key`, magic-wormhole's derived key, for the transit key of podnet's transfer (PodUtils/podnet#535)
 
 **Source:** PodUtils/podnet#535 (COORD-072 of podnet), ask 1; it blocks PodUtils/podnet@T-103 and the file part of PodUtils/podnet@T-106.
@@ -7171,6 +7265,7 @@ it equal to this crate's. The plant `wormhole-derived-key-salted` fails
 `a_derived_key_is_magic_wormholes_by_purpose_and_length` (checked by hand:
 FAILED); `sh scripts/plant-each.sh --apply`: 0 stale.
 
+
 # T-547: `pod-wormhole`: the count of words of a new code in `Config`, as magic-wormhole's `--code-length` (PodUtils/podnet#535)
 
 **Source:** PodUtils/podnet#535 (COORD-072 of podnet), ask 3.
@@ -7237,6 +7332,7 @@ to 8 is made and parsed back; 0, 1 and 9 are refused);
 fails the test of the mailboxes (checked by hand: "left: 3, right: 5").
 `examples/static-probe/src/main.rs` calls `Code::make` with `WORDS` (the
 commit after 8c2d5ad; 8e70d5f left it with the old signature).
+
 
 # T-546: `pod-wormhole`: the stand-in mailbox behind the feature `standin`, for the tests of a consumer (PodUtils/podnet#535)
 
@@ -7306,6 +7402,7 @@ pod-wormhole` with no feature: the 37 unit tests;
 plant `wormhole-standin-not-crowded` fails
 `a_third_end_is_refused_while_two_hold_the_code` on the stand-in (checked
 by hand: "a third end of the code was not refused").
+
 
 # T-548: `pod-services`: magic-wormhole's TCP transit relay as a service of the kind `transit`, with the watch `transit-relay` (PodUtils/podnet#535)
 
@@ -7386,6 +7483,7 @@ the host); `transit-relay` failed with a reset after the dial, as the
 egress proxy of this session takes no TCP to port 4001. The first run of
 `services.yml` on a GitHub runner is the live measurement.
 
+
 # T-560: `pod-relay`: the one-POST form of the HTTP road over HTTP/2
 
 **Source:** T-559 (a finding of its work; item 3 of PodUtils/podssh#239).
@@ -7447,6 +7545,7 @@ takes the new context of `one.rs`. `cargo test -p pod-relay
 --all-features`: 422 passed. `cargo clippy -p pod-relay --all-targets
 --all-features -- -D warnings`, the check of Windows and of macOS:
 clean.
+
 
 # T-561: `pod-wg`: the preshared key of a handshake (PodUtils/podnet#547)
 
@@ -7513,6 +7612,7 @@ payload and the send key of the zero key from the same program) and
 plant `wg-psk-step-skipped` (the zero key in `finish`) fails both
 handshake tests (checked by hand: 2 failed). `cargo clippy -p pod-wg -p
 pod-warp --all-targets --all-features -- -D warnings`: clean.
+
 
 # T-562: `pod-wg`: a responder sans I/O for a list of peers (PodUtils/podnet#547)
 
@@ -7604,6 +7704,7 @@ plants (each checked by hand: the test fails at its assertion):
 warnings` and the clippy of `fuzz/`: clean. Not done: a test against
 another WireGuard implementation (no UDP egress here).
 
+
 # T-574: `pod-hold`: a filter that refuses raw sockets and lets ping sockets reach the supervisor (PodUtils/podnet#550)
 
 **Source:** PodUtils/podnet#550 (COORD-077 of podnet, note 1; PodUtils/podnet@T-334).
@@ -7664,6 +7765,7 @@ follow the new code and are caught. `plant-each.sh --apply`: 0 stale.
 `check-windows.sh` and `check-macos.sh`: 0 faults. `cargo doc` of
 `pod-hold` with `-D warnings`: clean.
 
+
 # T-579: `pod-session`: a spare link that moved no byte backs off before the next (PodUtils/podssh#242)
 
 **Source:** PodUtils/podssh#242 (COORD-065 of podssh; PodUtils/podssh@T-781).
@@ -7710,6 +7812,7 @@ both tests of the road fail: a spare each 3 s, and no byte moves in
 double) fails the test of the 5 s road (checked by hand). `cargo clippy
 -p pod-session --all-targets --all-features -- -D warnings`: clean.
 
+
 # T-589: `pod-netstack`: `bind_udp` with port 0 takes an ephemeral port (PodUtils/podnet#552)
 
 **Source:** PodUtils/podnet#552 (COORD-078 of podnet; a defect of PodUtils/podnet@T-117).
@@ -7744,6 +7847,7 @@ cargo test -p pod-netstack --all-features
 - `cargo test -p pod-netstack --all-features`: 82 passed (3 new in `src/stack/tests/ephemeral.rs`: `a_bind_of_port_zero_takes_a_free_port`, `a_bind_of_any_address_and_port_zero_takes_a_free_port`, `a_bind_of_port_zero_skips_a_held_port`). `a_refused_bind_frees_its_socket` no longer binds UDP port 0.
 - Plants, each caught by hand: `netstack-udp-port-zero-refused` and `netstack-udp-port-zero-takes-a-held-port` (`a bind of port 0`).
 - clippy, rustfmt and `cargo doc` are clean; the README has the section "UDP", "Port 0".
+
 
 # T-612: `pod-proxy`: the label of a unix proxy shows the user info of its URL (PodUtils/podnet#555)
 
@@ -7783,6 +7887,7 @@ cargo test --manifest-path fuzz/Cargo.toml --lib
 - `cargo test --manifest-path fuzz/Cargo.toml --lib`: 13 passed, 4 ignored.
 - Plants, each caught by hand: `proxy-unix-host-in-label` (`a_unix_proxy_has_no_host_and_no_user`), `proxy-exec-assignment-shown` (`the_label_and_the_errors_of_a_spec_hold_no_secret`), `fuzz-proxy-unix-user-shown` (the fuzz target on the seed `unix-at`).
 - clippy of `pod-proxy` and of the fuzz library, rustfmt, `cargo doc` and `scripts/agent/check-windows.sh` and `scripts/agent/check-macos.sh` are clean; the README of `pod-proxy` lists the new tests, and `fuzz/README.md` the checks of `proxy_url`.
+
 
 # T-623: `pod-link`: the S3 carrier against a real S3-compatible server
 
@@ -7835,6 +7940,7 @@ run of `ci.yml` proves the download from github.com. Plants:
 as `&#34;...&#34;`; the stand-in tests of `tests/s3.rs` pass, 4 tests of
 the script fail) and `link-s3-seaweedfs-skip-fails`, each caught by hand.
 
+
 # T-624: `pod-warp`: after a key that is not the pinned one, the client tries each door of the new record and names the mismatch
 
 **Source:** T-621 (a finding of its work).
@@ -7869,6 +7975,7 @@ cargo test -p pod-warp --all-features
 - `cargo test -p pod-warp --all-features`: all passed. The new test `tests/net.rs` `after_another_key_each_door_of_the_record_read_again_is_tried` sends the first IPv4 dial to a second edge (another key) and each later IPv4 dial to a refusing port (`common::Moved::with_first`): the IPv6 door opens after 3 dials, and with the IPv6 door refused too the failure names the mismatch and both doors (stage `Connect`, no try again). The binary of `--test net` passed 30 runs of 30.
 - Plants, each caught by hand: `warp-fresh-record-first-door-ends` (a door that fails for another cause ends the try with its raw failure), `warp-fresh-record-mismatch-unnamed` (the failure drops the mismatch).
 - clippy, rustfmt and `cargo doc` of `pod-warp` are clean; the README of `pod-warp` names the behaviour, the test and the plants.
+
 
 # T-627: `pod-link`: the stand-in of the S3 API behind the feature `s3-standin` (PodUtils/podnet#564)
 
@@ -7918,6 +8025,7 @@ turns it on), the API, the tests and the row of PodUtils/podnet@T-279;
 `link-s3-standin-runs-after-drop` and `link-s3-standin-escape-panics`,
 each caught by hand; `sh scripts/plant-each.sh --apply`: 0 stale. podnet
 can remove tests/link_s3_standin/mod.rs (the hand-off).
+
 
 # T-634: `pod-relay`: the run of a code fails over the Nostr relays alone, though `pod_wormhole::nostr` pairs (PodUtils/podssh#247)
 
@@ -8029,6 +8137,7 @@ cargo test -p pod-relay --all-features --test pair_code_live -- --ignored --noca
   stand-in, the tests and the plants; their counts of plants (25) and of
   ignored tests (21) are corrected.
 
+
 # T-639: `pod-link`: a closed half of a split session can end the listener with "the carrier of the link ended" in place of the lost half
 
 **Source:** PodUtils/podnet#572 (COORD-085 of podnet;
@@ -8112,6 +8221,7 @@ cargo test -p pod-link --all-features --test split
   `link_split::a_closed_down_half_ends_the_session_with_down_carrier_lost`
   50 times in a loop, and its full `cargo test --workspace` under load.
 
+
 # T-643: `pod-quic`: a way whose reads keep failing spins a core, and the drop of the endpoint hangs (PodUtils/podssh#253)
 
 **Source:** PodUtils/podssh#253 (COORD-075 of podssh; PodUtils/podssh@T-787).
@@ -8142,6 +8252,7 @@ cargo test -p pod-quic --all-features
 ## Done
 
 2026-11-15, the commit of the fix. `crates/pod-quic/src/bounded.rs`: `Bounded` counts the failed reads in a row of the socket of an endpoint and gives `BrokenPipe` at `FAILED_READS_MOST` (256); a read that succeeds or waits starts the count again. `endpoint::on_socket` wraps the system socket of tokio in it, and `over` wraps the `DatagramSocket`. Two tests: the error at the bound and the reset by a wait; an endpoint over a way that fails each read reads at most 512 times in 300 ms, and its drop returns. With the bound removed, the first test failed, and the second hung (the spin of PodUtils/podssh#253). The plant `quic-failed-reads-unbounded`. `cargo test -p pod-quic --all-features` passed.
+
 
 # T-686: `pod-relay`: a new link of the resumable layer rides the pooled HTTP/2 connection of the silent link it replaces (PodUtils/podssh#262)
 
@@ -8176,6 +8287,7 @@ cargo test -p pod-session --all-features
 
 2026-11-15, the commit of the fix. The cause: `forward_layer::carry` opens each next link with `Dialer::link`, which goes through `open::open` and `h2_road::connect` to `pod_ws::h2_road::connect` on `ctx.h2_pool()`. `Pool::place` gave the first connection of the host with room, so the spare's CONNECT went on the TCP connection of the silent link. The fix (call C666): each connection of the pool has a serial number; `pod_ws::h2_road::Links` records the newest one that a link of a session rode, and `connect_link` takes only a newer one, or dials one. `Dialer::new` gives its context its own `Links` (`Context::for_one_session`): the first link shares a kept connection, each spare, resume or move takes another. `tests/layer_h2_spare.rs`: a session of the layer over HTTP/2 to a stand-in of TLS with h2's server and a far end that keeps its sessions, through a stand-in proxy that holds each byte of its first connection. With the fix: a second TCP connection, and the whole test ran in 3.2 s (bound of the echo after the cut: `SPARE_AFTER` and 4 s of scaled work). Without the filter of the pool: no echo within 7 s, notes `[Spare { quiet: 3.0 s }]`, one connection. The plant `relay-t686-spare-on-pooled-connection`. The node roads (`reverse::wire::open`) take the upgrade of HTTP/1.1 (`pod_ws::connect`) on a new connection for each socket, and the QUIC road dials a connection for each session: neither rides the pool. A silent connection that still takes the first link of a new session is T-687. `cargo test -p pod-relay --all-features`, `cargo test -p pod-session --all-features` and `cargo test -p pod-ws --all-features` passed.
 
+
 # T-687: `pod-ws`: a silent connection of the HTTP/2 pool takes the first link of each new session until its TCP fails
 
 **Source:** T-686 (a finding of its work).
@@ -8207,6 +8319,7 @@ cargo test -p pod-ws --all-features
 ## Done
 
 2026-11-15, the commit of the fix. The cause: `open_on` waited for the answer of a CONNECT for the whole `WsClientConfig::timeout` and gave `Carry::Answer(Timeout)`, which `connect_link` returned with no retire, so the next new session got the same silent connection from `Pool::place`. The fix (call C667): a CONNECT with no answer within `h2_road::ANSWER_WAIT` (2 s) sends a PING on its connection (`Conn::answers`, the `h2::PingPong` of `dial::settled` kept in `Conn` with the round trip of its first PING). No answer within the larger of `PING_WAIT` (2 s) and four such round trips gives `Carry::Connection`: `connect_link` retires the connection and goes once to a new one. A connection that answers its PING keeps the CONNECT to the timeout and stays shared (podssh T-321); a CONNECT that then times out retires its connection. `crates/pod-relay/tests/layer_h2_spare.rs`, `a_new_session_beside_a_silent_connection_of_http2_takes_a_new_one`: a first session over HTTP/2 through the stand-in proxy, whose connection the proxy then holds; a second `Dialer` of the same context opens a session on a second TCP connection and echoes within `ANSWER_WAIT + PING_WAIT` and 4 s of scaled work. With the fix: about 4.2 s. Without the PING (the CONNECT waits the whole timeout): `no second session within 8.0 s`. The plant `relay-t687-silent-connection-kept` (no retire on `Carry::Connection`): the second try takes the silent connection again, then HTTP/1.1, which the stand-in does not take; caught. `cargo test -p pod-ws --all-features` and `cargo test -p pod-relay --all-features` passed.
+
 
 # T-731: `pod-transit`: `two_ends_meet_and_carry_one_mib_each_way` failed once in CI: the client paired with a node connection that the relay stub closed
 
@@ -8243,6 +8356,7 @@ cargo test -p pod-transit --test transit
 
 2026-11-15, the commit of the fix. The cause is in the harness of the tests, not in the crate. The lines `node: waiting at the transit relay ... for the pair's operators`, `a meeting ... failed` and `waiting ... again in 842 ms` come from `far::serve_kept`, which only `a_session_moves_to_another_road_when_the_transit_relay_stops` runs (`--nocapture` puts the lines of each test in one log): that test stops its relay on purpose, and its node's waiting connection then ends with no Close. `two_ends_meet_and_carry_one_mib_each_way` met through `node_meets` and `Dialer::link`: both ends proved the pair, so the link was a true meeting. `Relay::start` chose its two ports with `free_port` (a bind to port 0, then the release of the port) and took the relay as up when a connection to the WebSocket port passed. Two tests that run at a time can choose one port: the second relay cannot bind it and ends, while the first relay's listener takes the connections of the second test. The test of 1 MiB then ran through the relay of the other test, and its link got `ConnectionReset` when that test killed its relay. The client cannot take a connection that ends before the meeting for its pair: `meet` gives a link only after `ok`, the hello and a proof of the pair from the peer, and an end before the proof is `Dropped` or `Broken` (the client tries again). The fix (call C717): `transit_server::own_listener` takes the relay only when its own child holds the listening socket of the port (its inode in `/proc/net/tcp` among the files of `/proc/PID/fd`; on a system with no `/proc`, a connection while the child lives); a child that ends or does not listen within `START_LIMIT` is killed, and `Relay::start` tries again with new ports, 5 times at most. The test `the_harness_takes_only_its_own_child_s_listener_for_a_relay` (Linux, python3 alone, no relay): a listener of the test holds a port; a child that cannot bind that port ends and is refused, a child that does not listen is refused within 2 s, and a child that listens on its own port is taken. The plant `transit-harness-any-listener` (a connection to the port as the proof, as before) fails it at each run. No change of the crate: no line for the release notes. `cargo test -p pod-transit --all-features` passed; 100 runs of `--test transit` passed as root, 100 as uid 65534, 100 on one loaded CPU (`taskset -c 0`, with two busy loops on that CPU) and 20 more there as uid 65534. The tests of the relay itself said `did not run` here (see the Correction); `scripts/ci/mailbox-tests.sh` runs them. The same choice of a port is in five more harnesses: T-732.
 
+
 # T-742: `pod-link`: the unix carrier fails under Landlock: the move of its staged socket gives `EXDEV` (PodUtils/podnet#592)
 
 **Source:** PodUtils/podnet#592 (COORD-095 of podnet: its lane in the labs of `pod-lab`; PodUtils/podnet@T-380).
@@ -8273,6 +8387,7 @@ cargo test -p pod-link --all-features
 ## Done
 
 2026-11-16, the commit of the fix. The fix (call C724): `bind_private` of `crates/pod-link/src/unix.rs` binds at the path when the move of the staged socket gives `EXDEV`, and also when the staged name does not fit in `sun_path` (before, that path bound with the mode of the umask and set 0600 after the bind: a window). On Linux each bind of the carrier (`bind_at`, `bind_socket`) makes the socket with `socket(2)`, sets its mode with `fchmod` 0600, then binds and listens: Linux makes the file of the socket with the mode of the inode of the socket less the umask (`unix_bind_bsd`), so the file never has a wider mode; `bind_with_mode` then sets 0600 again. On another unix the bind and the chmod stay as before. A refused `listen` now gives `bind PATH: listen: ...`, not a bare refused bind (a finding of podnet's `listen-denied` lane, fixed in place). Tests: `tests/unix_hosts.rs`, `a_unix_listener_binds_under_landlock_with_no_refer` (a thread under a Landlock domain that handles no `REFER`, checked by a refused move of a file: the listener binds with the mode 0600, leaves no staging directory and answers a dial); before the fix it fails with podnet's error, `bind /tmp/...: Invalid cross-device link (os error 18)`. `a_refused_listen_names_listen` (a seccomp filter of one thread refuses `listen` with `EACCES`): before, `bind ...: Permission denied`. `src/unix/tests.rs`, `the_mode_of_the_socket_is_the_mode_of_its_file_at_the_bind` (the modes 0600, 0640 and 0700 against the umask of `/proc/self/status`) and `a_bind_with_the_mode_refuses_an_existing_path`. The plants `link-unix-exdev-fatal` (no `EXDEV` branch), `link-unix-mode-after-bind` (no `fchmod`) and `link-unix-listen-named-bind` (the bind of tokio) are caught. The tests pass as root and as uid 65534. podnet can drop its wait on PodUtils/podnet@T-380 and take the tag; its own `bind_with_mode` in `podnet-netns` stays its own. Release notes: `pod-link`: the unix carrier listens under Landlock with no `REFER` (the labs `no-tun`, `root-unreadable`, `proc-masked`, the `bind-denied` host of podrunner); each listener of the unix carrier on Linux has the mode 0600 from its bind on; a refused `listen` names `listen`.
+
 
 # T-743: `pod-hold`: the netns backend needs a UDP socket for its interface ioctls, which `udp-denied` refuses (PodUtils/podnet#592)
 
@@ -8306,6 +8421,7 @@ cargo test -p pod-hold --all-features
 2026-11-16, the commit of the fix. The premise is not complete: an `AF_UNIX` socket takes only the ioctls of `dev_ioctl` (its family has no ioctl, so `sock_do_ioctl` gives the rest to `dev_ioctl`). Measured in a user and a network namespace with a TUN on kernel 6.18: `AF_UNIX` (datagram and stream) and `AF_NETLINK` give `SIOCSIFFLAGS` and `SIOCSIFMTU`, and `ENOTTY` for `SIOCSIFADDR`, `SIOCSIFNETMASK` and `SIOCADDRT`; `AF_INET` of the stream and of the datagram type, and `AF_PACKET`, give each of the five. The fix (call C723): `control` of `crates/pod-hold/src/netns/tun.rs` opens `AF_INET` of the stream type, else of the datagram type, and a failure of both names both. Test: `tests/hold.rs`, `a_namespace_makes_its_wire_where_udp_sockets_are_refused`: a child installs a seccomp filter that refuses `socket(AF_INET or AF_INET6, SOCK_DGRAM)` with `EPERM` (as the lab `udp-denied`), checks the refusal, enters a network namespace, brings up `lo` and opens the wire (`WireChoice::Auto`); exit 20 when the interfaces fail. Before the fix it fails with podnet's error, `socket() for the interfaces: Operation not permitted (os error 1)`. It passes as root (the TUN) and as uid 65534 (the veth wire); `scripts/root-netns-tests.sh` runs it as root in CI, where a skip fails. The plant `hold-interfaces-need-udp` (the datagram type alone) is caught. podnet can drop its wait on PodUtils/podnet@T-381 and take the tag. Release notes: `pod-hold`: the netns hold works where the host refuses UDP sockets (the lab `udp-denied`): the interface ioctls use a TCP socket.
 
 2026-11-16: `ci.yml` run 43788174436 at `5792f06` failed in the job `test`: as a normal user on the runner, the namespace of the test held no `CAP_NET_ADMIN`, so `SIOCSIFFLAGS` on `lo` gave `EPERM`, and the test took that for the defect. The test now takes only "socket() for the interfaces" (the refused socket) for the defect, and an ioctl that gives `EPERM` for the host, as a skip; `scripts/root-netns-tests.sh` runs it as root and fails on a skip. The plant `hold-interfaces-need-udp` is still caught.
+
 
 # T-767: `pod-session`: a resume that the client calls done, after which the session never moves (PodUtils/podssh#283)
 
@@ -8482,6 +8598,7 @@ among them `tests/session_resume_again.rs` (2) and
 has its plants (`session-t767-stop-unsaid`, `session-t767-stall-twice`).
 T-768 (a spare that waits 20 s) stays open.
 
+
 # T-774: `pod-link`: a normative document of the wire, with the order of the checks and the rule of the timers, held to the code by a test
 
 **Source:** The study of zmux (`docs/research/zmux.md`, lesson 1; the ruling "zmux", 2026-11-16).
@@ -8585,6 +8702,7 @@ MAX_STREAMS: 4096, the crate has 4000" and "row max_streams: check of
 wire of the link; `CONTROL_LIMIT`, `MAX_CREDIT`, `MIN_QUEUE` and
 `Settings::queue_limit` are public.
 
+
 # T-775: `pod-link`: a table of frames in bytes with the result of each, read by one test
 
 **Source:** The study of zmux (`docs/research/zmux.md`, lesson 2; the ruling "zmux", 2026-11-16).
@@ -8683,6 +8801,7 @@ writes one seed of `link_frame` for each case with at most 4 KiB of input
 (54 seeds; the case of 1 MiB stays out of the tree), and its test checks
 that the directory holds these seeds and no other; the 6 seeds written by
 hand went, as the cases hold each of them.
+
 
 # T-776: `pod-link`: scripted cases of a link on a paused clock, and the table of the classes of defects
 
@@ -8795,6 +8914,7 @@ Window(1, 24576)"; a count of 24 for 23 cases fails with
 "tests/cases/count says 24, the directory has 23 cases". No case found a
 defect of the link.
 
+
 # T-777: `pod-link`: a committed measurement of the link: throughput, round trips, allocations for each frame and memory
 
 **Source:** The study of zmux (`docs/research/zmux.md`, lesson 4 and section 2; the ruling "zmux", 2026-11-16).
@@ -8883,6 +9003,7 @@ latency p50 19.4 us, p99 59.5 us. The frames count is the frames of
 `frame_size` that the bytes need, not a count of the link: the link has
 no counter of frames. T-778 takes the allocations for each frame as its
 gate.
+
 
 # T-778: `pod-link`: no allocation for each `DATA` frame, and fewer copies of each byte
 
@@ -8995,6 +9116,7 @@ data path allocates nothing for each `DATA` frame at steady state;
 `Decoder::next_borrowed` and `frame::Borrowed` give a `DATA` body with no
 copy.
 
+
 # T-768: `pod-session`: a spare waits 20 s, not 1 s to 3 s, when the client's writer is held by a full link
 
 **Source:** T-767 (a run of `tests/session_resume_twice.rs`).
@@ -9042,6 +9164,7 @@ after the write.
 cargo test -p pod-session --all-features --test session_spare
 ```
 
+
 # T-798: `pod-link`: the tcp carrier allocates about 3 times for each `DATA` frame
 
 **Source:** T-778 (the measurement of `tests/measure.rs`).
@@ -9083,6 +9206,7 @@ measurement shows fewer allocations and no lower throughput.
 ```sh
 cargo test --release -p pod-link --all-features --test measure -- --ignored --nocapture
 ```
+
 
 # T-799: `pod-link`: two copies less of each byte: a read into the buffer of the decoder, and a writer queue of bytes
 
@@ -9128,6 +9252,7 @@ keep each change only when it shows a gain.
 cargo test --release -p pod-link --all-features --test measure -- --ignored --nocapture
 cargo test -p pod-link --all-features
 ```
+
 
 # T-801: `pod-relay`: a link of the resumable layer over the HTTP road, where the way refuses the upgrade of a link (PodUtils/podssh#287)
 
@@ -9207,6 +9332,7 @@ of a road link. Plants `relay-layer-road-forward-path`,
 `relay-layer-way-refusal-ignored`, `relay-layer-road-end-silent`. podssh's
 role serves the two opens at its take; its `relay_layer.rs` then calls
 `link_or_road` and `carry_or_road`.
+
 
 # T-802: `pod-natprobe`: a NAT probe (the mapping, the filtering and the port of RFC 5780) on the caller's datagrams (GitHub #212)
 
@@ -9300,6 +9426,7 @@ gets three default servers, and its test
 `the_variable_names_the_servers_or_turns_the_line_off` names two. The
 notes of the release and the COORD message to podssh name the change.
 
+
 # T-803: `pod-link`: an adaptive parity datagram for the ARQ, off on a clean link (GitHub #213)
 
 **Source:** GitHub #213 (an issue from outside the team, verified and confirmed).
@@ -9349,6 +9476,7 @@ cargo test -p pod-link --all-features --test arq_machine
 ## Start condition
 
 T-515 is done.
+
 
 # T-805: `pod-relay`: a node that gets `409` for its own lost socket gives up on that route sooner than `rejoin`, and says so (PodUtils/podnet#604)
 
@@ -9414,6 +9542,7 @@ answers `409`: the node ends at its hold of 2 s with one line, not at the
 pass as before. Plants `relay-lost-socket-held-to-rejoin` and
 `relay-lost-socket-held-silent`.
 
+
 # T-812: `pod-relay`: a measurement by hand of the throughput of the hosted relays (the default host and its seeds)
 
 **Source:** the dig study of 2026-11-16 (an archive of the owner), `poc/`.
@@ -9462,6 +9591,7 @@ default host makes pairs. Open: the seeds, by a forward session to a target
 that the test holds (a runner takes no inbound connection: a second relay
 session as the target, or a public echo of the allow list); runs from other
 egresses and over time.
+
 
 # T-813: `pod-ws`: the speed of a relay path in two modes (75 and 330 MiB/s) that the dig study saw
 
@@ -9513,6 +9643,7 @@ split near 75 and 330 MiB/s. The cause of the study's two speeds is not in
 the bridge of `pod-ws`: COORD-127 (#217) asks podssh to run the study's
 matrix on its relay role again.
 
+
 # T-814: `pod-relay`: the bytes and the time of each session for each host, and an order by measured rate in shadow
 
 **Source:** the dig study of 2026-11-16 (an archive of the owner), report 04.
@@ -9556,6 +9687,7 @@ Tests: five unit tests and `a_measured_session_leaves_its_rate`; plants
 identity, which does not decay; the change of the order after a release in
 shadow.
 
+
 # T-815: `pod-relay`: the budget of a session under a relay whose caps are larger than the default relay's
 
 **Source:** the ingest study of 2026-11-16 (an archive of the owner), its gap list.
@@ -9590,6 +9722,7 @@ cargo test -p pod-relay --all-features budget
 one lowers it, as before. The finding of the measurement beside it (a move
 each 3.5 s of a copy at the measured rate) is T-835.
 
+
 # T-818: `pod-link`: forward error correction and a NACK backstop (TR-1, TR-2 of the ingest study)
 
 **Source:** the ingest study of 2026-11-16 (an archive of the owner), TR-1, TR-2.
@@ -9617,6 +9750,7 @@ A module `fec` of `pod-link`, off by default: the code, the cap of an object che
 ```sh
 cargo test -p pod-link --all-features fec
 ```
+
 
 # T-819: `pod-netstack`: a ladder of the path MTU, a clamp of the MSS, and a class for each flow (TR-3, TR-4 of the ingest study)
 
@@ -9657,6 +9791,7 @@ The clamp has no call in a crate yet, by design: the stack's own TCP (smoltcp) t
 
 Open: the call of the class on the outbound path of the stack and the settings of a carrier for each class (`pod-link`'s ARQ); the carrier of `pod-link` sends each probe of the ladder as a padded packet, sealed as data, and tells the ladder of its answers and of a black hole (TR-3).
 
+
 # T-820: The datapath: GSO with a fate rule, rings for each worker, a pool of source ports, the offload of TUN, a table of MAC addresses in O(1) (DP-1 to DP-5 of the ingest study)
 
 **Source:** the ingest study of 2026-11-16 (an archive of the owner), DP-1 to DP-5.
@@ -9685,6 +9820,7 @@ In order, each measured before and after (T-777 form): GSO with `UDP_SEGMENT` an
 cargo test -p pod-netstack --all-features
 ```
 
+
 # T-821: The wire: a keyed mask of the header of `pod-e2e`, cover traffic, a JA4 audit of the hello of `pod-tls`, an ML-KEM hybrid (WR-1 to WR-5 of the ingest study)
 
 **Source:** the ingest study of 2026-11-16 (an archive of the owner), WR-1 to WR-5.
@@ -9711,6 +9847,7 @@ First the JA4 pin test of the default hello of `pod-tls` (with T-490). Then the 
 ```sh
 cargo test -p pod-e2e -p pod-tls --all-features
 ```
+
 
 # T-829: A COORD issue to podssh: the ideas of the dig study for the relay server (a ban after strikes, the PROXY header, a STUN responder, a sweep of liveness)
 
@@ -9743,6 +9880,7 @@ cargo todo check
 
 2026-11-17. COORD-127 (#217) to podssh: the five ideas of report 01 for the
 relay server with their numbers, beside the two speeds of T-813.
+
 
 # T-834: `pod-relay`: a renewal reads the default relay's `400` for an unknown reverse path as an error, not as no renewal (PodUtils/podssh#294)
 
@@ -9787,6 +9925,7 @@ a `403`, stay errors. The unit test
 `the_default_relay_s_400_with_the_reverse_paths_renews_no_pair` and the
 plant `relay-renew-400-is-error`.
 
+
 # T-835: `pod-relay`: the cost of a move of a session for a copy on the default relay
 
 **Source:** T-812 (the first reading of `docs/research/relay-rates.md`).
@@ -9828,6 +9967,7 @@ cargo test -p pod-relay --features pair --test live_measure -- --ignored --nocap
 
 2026-11-17. `crates/pod-relay/tests/live_measure.rs` copies 5 sessions of 56 MiB one way through the default relay (a first byte `SINK`, the node's answer `READY`, then the bytes; the echo has a queue of 64 MiB) and writes the seconds of each session and of its open. Three runs failed first and each named a cause: the operator streamed before the node was ready (`NeverReady`, more than 1 MiB of input), then the node's bound of 1 MiB of waiting bytes ended a session whose local side still read (T-837, fixed). `live.yml` run 44009291585: 280 MiB in 11.80 s (23.72 MiB/s); 33 to 60 MiB/s for each session after its open; an open of 0.36 to 1.96 s (a mean of 1.06 s), 45 % of the time of the copy. The readings of five runs and the spread between them are in `docs/research/relay-rates.md`. A session opened ahead of the move (a spare) is the way to take the cost back; podssh has spares (its T-650).
 
+
 # T-836: `pod-relay`: a route of a node to a Unix socket (PodUtils/podssh#295)
 
 **Source:** PodUtils/podssh#295 (COORD-099 of podssh, PodUtils/podssh@T-714; cfb's ask A-S-08).
@@ -9859,6 +9999,7 @@ cargo test -p pod-relay --all-features --test routes_unix
 ## Done
 
 2026-11-17. `crates/pod-relay/src/reverse/unix_target.rs`: `UNIX` (`unix:`), `Route::unix(name, path)`, `Route::unix_path`, `unix_path(host)` (a host with a path after the prefix) and `connect(path, timeout)`: a blocking connect in `spawn_blocking` under the timeout (`@NAME`: `SocketAddr::from_abstract_name` on Linux and Android), then the descriptor as a `std::net::TcpStream`, non-blocking, as a tokio `TcpStream`; with no Unix socket on the system, a refusal. `reverse::tcp::dial_target` dials a Unix host that way, and the words of the roost's check name the socket. So `Routes::open` and `open_with` (a route of the command line or a share), `TcpHandler` and the move of a session take a Unix route with no change of a type; `pod-e2e`'s `move_out` gets a `TcpStream` of the socket. The address and the TCP options of such a stream are not there. Only the node's owner names a target (a route or a share); an operator names a route, and an exit dials through the node's own `ExitDial`, which must refuse a host `unix:` (podssh's exit dials TCP alone). Tests: `tests/routes_unix.rs`, 6 (a path both ways, an abstract name on Linux, a socket that is not there refused with its path, the roost's check that passes and that refuses, the stream taken as a std `TcpStream` and back, the prefix). The plant `relay-unix-route-as-tcp` (the Unix branch removed) is caught. podssh's `--caller-line` stays podssh's: it writes the first line on the stream that `open_with` gives.
+
 
 # T-837: `pod-relay`: a node ends a session whose local side still reads, at the first MiB that waits for it
 
@@ -9893,6 +10034,7 @@ cargo test -p pod-relay --all-features --test reverse_node
 
 2026-11-17. `crates/pod-relay/src/reverse/route.rs`: each route keeps when its copy to the local side last moved (a write ended, or it waited for bytes: `Moved`, milliseconds since the route was made). `offer` ends a session past `queue_bytes` only when the copy did not move for `STALL_GRACE` (2 s), or when the bytes that wait pass `HARD_LIMIT` (4) times `queue_bytes`; a local side that reads gets the bursts of the relay. The memory of a stuck session stays at most 4 MiB for a handler with no layer. Tests: `a_local_side_that_reads_slower_than_a_burst_keeps_its_session` (a queue of 256 KiB, a burst of 768 KiB, a reader of 16 KiB each 5 ms: each byte comes, no close of a stall), and the flood of `a_local_side_that_does_not_read_ends_its_session_and_not_the_others` now passes the hard bound (5 MiB). `cargo test --all-features` of `pod-relay` passed. The plant `relay-stall-at-first-mib` (the old rule) is caught by the new test. The live copy gives its echo a queue of 64 MiB still, so that it measures the relay alone.
 
+
 # T-844: `pod-relay`: a route to a Unix socket on Windows (PodUtils/podssh#298)
 
 **Source:** PodUtils/podssh#298 (COORD-102 of podssh).
@@ -9925,6 +10067,7 @@ cargo test -p pod-relay --all-features --test routes_unix
 ## Done
 
 2026-11-17. `crates/pod-relay/src/reverse/unix_target.rs`: one `connect` for Unix and Windows over a blocking `open_std` that gives a std `TcpStream`: on Unix the `UnixStream` (with the abstract name of Linux) by its descriptor; on Windows a WinSock socket of AF_UNIX (`WSAStartup`, `socket`, `connect` to a `SOCKADDR_UN`, `closesocket` on a failure, `from_raw_socket`), with a refusal of a path that does not fit `sun_path` with its NUL. `pod-relay` takes `windows-sys` 0.61 (`Win32_Networking_WinSock`) on Windows. The clippy of `pod-relay` for `x86_64-pc-windows-gnu` and for Linux passes; `tests/routes_unix.rs` (6) passes on Linux. It ran on no Windows host here: podssh's Windows tests of its route run it.
+
 
 # T-845: `pod-relay` and `pod-session`: a relay's liveness offer, so a relay that sleeps between frames can sleep (PodUtils/podssh#300)
 
@@ -9970,6 +10113,7 @@ Item 3: the far end decides, as one side that leaves `heartbeat.v1` out ends the
 
 2026-11-17, b06f11d: `pod_session::Settings.heartbeat` (default `true`), `Settings::quiet()`, `Settings::names()` and `pod_session::HEARTBEAT`; `once::asked`, `deadline::offered` and the resume's `OPEN` take `names()`. `pod_relay::reverse::Handler::liveness` (default: nothing), forwarded by `E2e`; `serve` calls it at each `hello`. Tests: `a_quiet_far_end_ends_the_heartbeat_of_both_sides` (200 s idle, no `PING` either way, the session goes on) and `the_handler_hears_the_pace_taken_at_each_hello`. Plants: `session-quiet-still-names-the-heartbeat` and `relay-node-keeps-the-heartbeat-under-an-offer`, each caught. The tests of `pod-session` and `pod-relay` pass. No test of the operator's side runs a whole session.
 
+
 # T-847: `pod-ws`, `pod-relay` and `pod-egress`: headers of the caller for a host on each WebSocket road, for Cloudflare Access (PodUtils/podssh#302)
 
 **Source:** PodUtils/podssh#302 (COORD-105 of podssh, podssh T-718, cfb's ask A-C-04).
@@ -10008,6 +10152,7 @@ cargo test -p pod-egress --all-features
 
 2026-11-17, c71f14eb6 and cf9326c86: `pod_ws::Headers` (a function of the host that gives `(&'static str, Zeroizing<String>)`; `Headers::new`, `from_arc`, `in_cleartext`, `for_host`, `for_cleartext`) is the field `pod_ws::Way::headers` (`Way::with_headers`, `Way::extra`, `Way::extra_in_cleartext`; none by default, so no literal of a consumer breaks; call C775). `pod_ws::Extra` is the checked set of one host: a name that is no HTTP token, a name that a road writes itself or a name twice, and a value with a control character (CR, LF, NUL, another C0, DEL) are refused before any byte, by the name alone; `Extra::masked` replaces each value in the words of `Refused`, `Upgrade`, `Http` and `Config` (a quote cut in a value too) and keeps the status. New: `handshake::build_request_with`, `client::upgrade_carrying`, `plain::connect_loopback_carrying`, `url::asking_carrying`. The roads that write them after the token: `connect` (HTTP/1.1), `h2_road` (CONNECT of RFC 8441, never indexed by HPACK, and its fallback), QUIC (`quic_road::dial`), the plain wire (forward, `/v1/node/`, `/v1/connect/`), the HTTP road (the open, each request of a session after `X-Session-Key`, the one-POST form on HTTP/1.1 and HTTP/2), the URL road (the forwarder and Wisp of `pod-egress`), `https_post_json` and `https_with_token` (the mint, the pairing calls) and `/health`. A road in cleartext (`cleartext::connect`, its mint, `ws://`) writes them only with `Headers::in_cleartext(true)`: podssh sets it to send them there. Tests: `pod-ws` `headers::tests` (5), `handshake::tests::the_caller_s_headers_follow_the_token`, `tests/caller_headers.rs` (HTTP/1.1 and HTTP/2 over TLS, 401 and 403 masked with their status, cleartext and `ws://` opt-in, `wss://`, the POST, a control character before any connection, plain `ws://`); `pod-relay` `tests/caller_headers.rs` (the HTTP road, the cleartext road, the forward opener on the plain wire), `reverse::wire::tests`, `quic_road::dial::tests` (the upgrade on a stream), `http_road::one_h2::tests`; `pod-egress` `tests/forwarder.rs` `the_caller_s_headers_go_to_the_forwarder_where_allowed`. Plant `ws-caller-headers-not-sent`, caught. The fetches of `/relays.json` send none: T-848.
 
+
 # T-848: `pod-relay`: the headers of the caller on the fetches of `/relays.json`
 
 **Source:** T-847.
@@ -10040,6 +10185,7 @@ cargo test -p pod-relay --all-features
 ## Done
 
 2026-11-17, 5384ec0: `pool::body_with` and `forward_layer::offer::over_with` take the `Extra` of the host and write it after `Accept`; `body_of` and `over` stay, with no header. `pool::refresh`, the fetch of a member (`pool::members`) and `forward_layer::offer::ask` give `Way::extra` of the host, as `health::fetch` does. A refusal of the document names only its status, so no value can show. Test: `the_fetches_of_the_relay_document_carry_the_headers` in `tests/caller_headers.rs` (both fetches, over an in-memory stream). Plant `relay-document-fetch-without-headers`, caught. The plants `relay-layer-road-forward-path`, `relay-t234-plain-any-host` and `ws-chosen-protocol-unchecked`, stale after T-847, are made again on its code and caught.
+
 
 # T-856: The wire vectors of `tokens.json` through the relay role's tokens
 
@@ -10106,6 +10252,7 @@ that file for the part `tokens`; `tests/wire/kinds.rs` runs the kinds
 `cargo test -p pod-relay --all-features --test wire_vectors -- --nocapture`:
 "wire vectors: 149 in all, 149 run, 0 skipped", 21 passed.
 
+
 # T-860: `pod-piping`: the probe of a node's upgrade sends no header of the caller (PodUtils/podssh#306)
 
 **Source:** PodUtils/podssh#306 (COORD-109 of podssh, PodUtils/podssh@T-718); a road that T-847 left out.
@@ -10136,6 +10283,7 @@ cargo test -p pod-piping --all-features --lib probe
 ## Done
 
 2026-11-17, fdfcba699: `probe::upgrade` takes `Way::extra` of the relay's host (an error of the headers is `Probe::Unknown` with its words), `request` writes it after `User-Agent`, and the answer's error goes through `Extra::masked`. Test: `the_probe_carries_the_headers_of_the_caller` (the order after `User-Agent`; a refusal that quotes the secret shows none of it). The tests of the library of `pod-piping` pass. Plant `piping-probe-without-headers`, caught. podssh drops its skip of the probe (`process_names`) with the take.
+
 
 # T-865: `pod-relay`: keep a relay member's `meet` from its `/relays.json` (PodUtils/podssh#307)
 
@@ -10168,6 +10316,7 @@ cargo test -p pod-relay --all-features
 
 2026-11-17, 3385a6494, 09758eaf6: `pool::members::Meet { iroh: Option<String>, derp: Option<String> }`; `Meet::of_body(body, &Member)` reads `meet` of the `/relays.json` body that the daily ask already fetches; `Meet::checked(iroh, derp, &Member)` keeps a value only when it names the member's own host; `members::meet(cache, &Member)` (and `meet_in(dirs, &Member)`) gives the kept points, checked again on each read, `None` when no value holds. `Ask` keeps `meet` in `relay-members.json` (`serde(default)`: a file of the form before reads, with no `meet`). The rule of the host: the authority must be, the case of the letters aside, `Relay::name` of the member (`HOST`, or `HOST:PORT` when the port is not 443) or `HOST:PORT` with the member's own port; iroh is `https://` + that authority + one `/` or none (no path, user, query, other scheme); DERP is that authority alone. A kept value is the member's own form (`https://NAME/`, `NAME`), never the peer's text. `probe` is not kept. The points need no signed list: each names the host that the net names already; an ask that fails keeps none until the next answer. A cache from before the change gets the points on the member's next daily ask. Tests in `pool/members_tests.rs`: `the_meeting_points_of_the_member_s_own_host_are_read`, `a_meeting_point_off_the_member_s_own_host_is_dropped`, `the_cache_keeps_the_meeting_points_and_reads_a_file_of_the_form_before`, `the_daily_ask_keeps_the_member_s_meeting_points` (through `ask_due_with` with a stand-in `/relays.json`), `a_kept_meeting_point_is_checked_again_when_read`. Plant `relay-member-meet-off-its-host` (the peer's text kept unchecked), caught.
 
+
 # T-869: `pod-relay`: `OpenError::lines` says the cause of a refusal twice (PodUtils/podssh#309)
 
 **Source:** PodUtils/podssh#309 (COORD-112 of podssh).
@@ -10198,6 +10347,7 @@ cargo test -p pod-relay --all-features --lib open::tests
 ## Done
 
 2026-11-17, 9e286138e: `OpenError::lines` (now in `crates/pod-relay/src/open_lines.rs`) gives one line for a refusal of the policy, `the relay's policy does not allow T (HTTP S)`, and one line for a `502`, `the relay could not reach T: CAUSE`, where CAUSE is the relay's words (one line, by `pod_core::text::one_line`) with each leading `relay:`, `cannot reach`, T and `:` taken out; `(HTTP 502)` when nothing is left. A token of the environment that the relay rejected and a proxy's refusal keep their second line, as each adds a fact. Test: `a_refusal_says_its_cause_once` in `crates/pod-relay/src/open_tests.rs` (the line of each refusal, and two lines for the token). The tests of `pod-relay` pass. Plant `relay-refusal-says-its-cause-twice` (the relay's whole words after the target), caught.
+
 
 # T-904: `pod-relay`: a relay that issues no token names no way to give one (PodUtils/podssh#313)
 
@@ -10230,6 +10380,7 @@ cargo test -p pod-relay --all-features --lib token
 
 2026-11-17, 9e16f1886, 6c39d9102: `TokenError::NotIssued { give }`: the mint fills `give` from `Settings::names.token`, and the line ends `give it in GIVE` (podssh sets `PODSSH_RELAY_TOKEN`; the default reads "the relay token setting"). Test `a_relay_that_issues_no_token_names_where_to_give_one`; 230 tests of the library of `pod-relay` pass, and workspace clippy is clean. Plant `relay-token-way-unnamed`, caught. Breaking: `TokenError::NotIssued` has a field.
 
+
 # T-908: `pod-session`: the Close of the relay in the drain wins over the error of a write (PodUtils/podssh#314, ask 1)
 
 **Source:** PodUtils/podssh#314 (COORD-117 of podssh, PodUtils/podssh@T-826), ask 1.
@@ -10260,6 +10411,7 @@ cargo test -p pod-session --all-features
 ## Done
 
 2026-11-18, 81b979b52. In the drain after `Written::Failed`, an `End::Lost(Some(_))` that `down` gives (the cause of the link: a relay's Close with its code and reason) wins over the error of the write; a drain that times out or gives `Lost(None)` keeps the error of the write. Test `tests/session_close_over_write.rs` `the_relays_close_wins_over_the_failed_write`: a link that the relay cuts while the application writes, the write fails at once with `broken pipe`, the relay's reason comes to the read 300 ms later; the end names `1009 session byte cap`. Plant `session-drain-drops-the-close`, caught.
+
 
 # T-909: `pod-relay`: the link budget of the layer under a small cap of the relay; the cap in `forward_layer::Offer` (PodUtils/podssh#314, ask 2)
 
@@ -10301,6 +10453,7 @@ Measured on the code: the margin is 4 MiB (64 MiB less 60 MiB), not 8 MiB. Befor
 
 2026-11-18, e401e11b. `relay::byte_budget_under`: the larger of the cap less the margin and `relay::three_quarters(cap)`, never above `SESSION_BYTE_BUDGET` (a cap of 1 MiB gets 768 KiB, 4 MiB gets 3 MiB, 8 MiB gets 6 MiB, 16 MiB gets 12 MiB, 32 MiB gets 28 MiB). `forward_layer::Offer` has `max_session_bytes` (from `limits.max_session_bytes` of the same document, by `pool::parse_limits`) and `Offer::move_bytes()`; `forward_layer::kept` keeps the cap with the offer (a file of before it reads as no cap). Tests: `pool::tests::the_budgets_go_under_the_relays_limits_and_never_above_their_own` (each cap from 512 KiB to 80 MiB gets a budget under it and not under a smaller cap's), `forward_layer::offer::tests::the_offer_moves_the_session_under_the_cap_of_its_document` (1 MiB, 8 MiB, 1 TiB, no cap), `forward_layer::kept::tests::the_cap_of_a_session_is_kept_with_the_offer`, and `tests/layer_cap.rs` `a_session_moves_before_each_cap_of_the_relay` (a stand-in relay with a cap of 2 MiB, the offer from the cache, 8 MiB through an echo with equal digests, 4 moves or more, no link at its cap, no loss; 30 runs green). On the code before the fix, the budget test fails (a cap of 4 MiB gets 60 MiB) and the end-to-end test fails (4 links met the cap). Plant `relay-layer-budget-ignores-the-cap`, caught. podssh sets `Settings::move_bytes` from `Offer::move_bytes()` of the offer that it takes (read or kept).
 
+
 # T-912: `pod-session`: a far end that lost a session by a restart is said as one that timed it out (PodUtils/podssh#315, ask 2)
 
 **Source:** PodUtils/podssh#315 (COORD-118 of podssh, PodUtils/podssh@T-828), ask 2.
@@ -10331,6 +10484,7 @@ cargo test -p pod-session --all-features --test session_deadline
 ## Done
 
 2026-11-18, 70b205ed7. `deadline::away` gives `(Duration, String)`; `deadline::forgotten(why, kept, &away)` says "the far end no longer knows the session, though this side was away for A of the K that it keeps a lost session: it was likely restarted" when the time away is less than half of `kept`, and keeps the words of a timeout else. Test `a_far_end_that_lost_the_session_early_is_said_to_be_restarted` (3 s of 10 min, 4 h of 3 h, a wall clock that went back). Plant `session-restart-said-as-timeout`, caught.
+
 
 # T-913: `pod-relay`: the cleartext road does not say why the TLS of the relay failed (PodUtils/podssh#315, ask 3)
 
@@ -10363,6 +10517,7 @@ cargo test -p pod-relay --all-features
 
 2026-11-18, 8605f8649. `pod_tls::handshake_cause(text)`: the cause of a failed handshake in plain words from rustls's text, also inside a wrapper: "a certificate for listed.test, not other.test" (with each name that rustls lists), "a certificate that is not for NAME", "a certificate that no trusted CA signed", "an expired certificate", "a certificate that is not valid yet", "a revoked certificate"; `None` else. `cleartext::tls_cause(host, attempts)` gives it, else the text of the error; `last` passes it, and `over` takes `(Relay, String)`: the note says "the TLS of HOST failed on the way (CAUSE)". Tests `hint::tests::the_cause_of_a_handshake_in_plain_words` (from rustls's own errors), `cleartext::tests::a_host_of_each_deployment_whose_tls_failed_is_tried` (the cause of each host). Plant `relay-cleartext-tls-cause-unnamed`, caught.
 
+
 # T-926: `pod-relay`: a refusal of the relay's policy no longer says the relay's cause (PodUtils/podssh#318)
 
 **Source:** PodUtils/podssh#318 (COORD-119 of podssh; PodUtils/podssh@T-843).
@@ -10393,6 +10548,7 @@ cargo test -p pod-relay --all-features --lib open
 ## Done
 
 2026-11-18: `policy_cause` and `cause_after` (`crates/pod-relay/src/open_lines.rs`; `unreachable_cause` takes `cause_after` too). `a_refusal_says_its_cause_once`: `forward: T not in the ALLOW list: this relay dials no address of it` gives `the relay's policy does not allow T: this relay dials no address of it (HTTP 403)`; `forward: 140.82.112.3:25 is blocked: port 25 is refused` gives `...: port 25 is refused (HTTP 403)`; a body with no cause past the echo keeps the short line. `cargo test -p pod-relay --all-features --lib open`: 16 passed. Plant `relay-policy-cause-dropped` (the cause dropped, as in `v0.70.0`), caught by that test.
+
 
 # T-939: `pod-iroh` with `pod-session`: after a new address of the client on the relay-only path, no end resumes, and the bytes in flight are never sent again (PodUtils/podssh#283, ask 4)
 
@@ -10434,6 +10590,7 @@ cargo test -p pod-session --all-features
 - `cargo test -p pod-session -p pod-iroh -p pod-relay --all-features`: 165, 72 and 493 passed (22 ignored), 0 failed. Plants `session-t939-ping-unanswered` and `iroh-t939-relay-back-unsaid`, each caught.
 - podssh, at its take: call `pod_iroh::home_relay::say_changes` on the client's endpoint with its verbose line (`ssh/iroh/dial.rs`), and run its local loop of `m6_exit`; a hang after it with no line of the relay and no loss of the layer points to the client's application (T-945 gives its line).
 
+
 # T-945: `pod-session`: the client says no wait of its own, so a hang with the node's `session.stall` cannot tell a loss on the link from bytes held for the client's application (PodUtils/podssh#283, ask 4)
 
 **Source:** the work of T-939 (PodUtils/podssh#283, the eighth failure).
@@ -10472,6 +10629,7 @@ cargo test -p pod-session --all-features --lib pump::stall
 - `pod-relay` `tests/layer_cap.rs` counts a `Note::Stall` as no loss.
 - podssh, at its take: show `Note::Stall` at `-v`; a match on `Note` with no wildcard arm needs the new arm.
 
+
 # T-942: `pod-relay`: a kept offer of the layer loses `forward.liveness`
 
 **Source:** the review of T-909 (`crates/pod-relay/src/forward_layer/kept.rs`).
@@ -10499,6 +10657,7 @@ cargo test -p pod-session --all-features --lib pump::stall
 ```sh
 cargo test -p pod-relay --all-features --lib forward_layer::kept
 ```
+
 
 # T-953: `pod-relay`: under a small cap of the relay, a new link sends again more bytes than the cap, so the relay still ends links with 1009 (PodUtils/podssh#320)
 
@@ -10532,6 +10691,7 @@ cargo test -p pod-relay --all-features --lib forward_layer::offer
 ## Done
 
 2026-11-19, commit "pod-relay: the window of each end of the layer is a quarter of a small cap of the relay (T-953, PodUtils/podssh#320)". `Offer::window`, `Offer::fit` and `forward_layer::offer::window_under`; the comment of `Offer::move_bytes` no longer says that the bytes in flight fit. `tests/layer_cap.rs` takes the cap and a slow way back: `a_new_link_sends_again_less_than_a_small_cap` (1 MiB, the way back at a quarter of the pace) and the test of 2 MiB of T-909; each end takes the window of the cap; no link meets the cap in 5 runs. The plant `relay-layer-window-ignores-the-cap`; the plant of T-909 takes the new comment. podssh: `offer.fit(settings)` in `relay_layer.rs` in place of `move_bytes` alone, and `window_under` of `--max-session-mib` for the far end of its role.
+
 
 # T-958: `pod-relay` with `pod-session`: a move at three quarters of a small cap of the relay still passes the cap, so the relay ends most links with 1009 (PodUtils/podssh#325)
 
@@ -10567,6 +10727,7 @@ cargo test -p pod-relay --all-features --test layer_cap
 2026-11-19, this commit. The client holds the old link of a move (`pod_session::pump::Hold`, the field `hold` of `pump::Watch`, call C790): `beside::next` starts the hold when it decides `Beside::Move`, and a failed move (`Note::MoveFailed`) or a session that closes on the old link lifts it; a spare holds nothing. While the hold is on, the reader of the application reads nothing, the writer sends no `DATA` and no `ACK`, and a `PONG` carries the last offset acknowledged (`Link::pong_held`). The wire does not change. `forward_layer::offer::window_under` is an eighth of the cap: the old link carries the threshold (three quarters), the far end's window and one record at most. `tests/layer_cap.rs`: `a_move_at_the_rate_of_a_loopback_stays_under_a_small_cap` (1 MiB, no pace, a handshake of 30 ms) and the two tests before it pass in 5 runs of 5; the most bytes on one link were 918,361 at the rate of a loopback and 951,090 with the slow way back (of 1,048,576). On the code before the fix, the new test fails in 3 runs of 3 (8 links met the cap); with the hold and a window of a quarter, 19 links met it in 3 runs. The tests of the cache of the offer take a directory each (two tests of 1 MiB ran at once and removed the directory of the other). New tests: `pump::hold::tests::a_held_link_takes_no_bytes_and_acknowledges_none_until_the_hold_lifts`, `beside::tests::a_move_holds_the_old_link_and_a_failed_move_lifts_the_hold`, `session_move::a_failed_move_does_not_stall_the_session`; `cargo test -p pod-session --all-features`: 169 passed; `cargo test -p pod-relay --all-features`: 496 passed. Plant `session-t958-move-not-held`, caught; the plant of T-953 takes the new comment of `Offer::fit` and the words of the new window.
 
 podssh at `ba19367` (`v0.75.0`): its `tests/layer_cap.rs` through `podssh relay serve --max-session-mib 1`, 3 MiB each way, has no link that ends with `1009 session byte cap` in 8 runs of 8 (PodUtils/podssh#327); its T-826 closes.
+
 
 # T-959: `pod-e2e`: the channel says no wait of its own, so a hang where the layer holds bytes for the channel cannot tell the channel from its reader (PodUtils/podssh#283, ask 5)
 
@@ -10605,6 +10766,7 @@ cargo test -p pod-e2e --all-features stall
 - Test `channel::stall::tests::an_application_that_stops_reading_gives_one_stall_line_each_wait` (paused clock, both ends of the channel): no line in 19 s, exactly the line above in 90 s more; after the application takes 1 KiB more, no new line in 19 s, then a second line (`30720 bytes wait`, `wrote 2048`) after 2 s more. `cargo test -p pod-e2e --all-features`: 82 passed, 0 failed; `cargo test -p pod-relay --all-features`: 496 passed, 0 failed. Plant `e2e-t959-wait-unsaid` (the event not sent): caught. The plant `e2e-t615-seed-unread` follows the new code; it is caught.
 - podssh, at its take: `around_told`'s `tell` is a `oneshot` sender, which an `FnMut` does not take; show each `e2e.wait` at `-v`, as `Note::Stall`.
 
+
 # T-960: `pod-term`: a cooked session always draws its prompt, so an exec'd command on podssh's server shows `$ ` between and after its lines (PodUtils/podssh#326)
 
 **Source:** PodUtils/podssh#326 (COORD-125; podssh T-848)
@@ -10636,6 +10798,7 @@ cargo test -p pod-term --all-features prompt
 ## Done
 
 2026-11-19, this commit. `crates/pod-term/src/echo.rs`: the prompt is a field of `Discipline` (`PROMPT` by default); `Discipline::without_prompt` and `Session::without_prompt` give a cooked session with no prompt, for a command that a server runs with no pty: echo, the editing and the signals stay, a submit, a signal and a clear draw no prompt, and output with no line under edit is written with `\r\n` and nothing around it (no `\r`, no `EL`, no prompt). A line under edit is still hidden and drawn again around the output. `Discipline::prompt` gives the prompt for the caller to draw first (empty with no prompt). Tests (`tests/output.rs`): `a_session_with_no_prompt_draws_nothing_around_the_output` (the two lines of podssh's gate give `PIPES\r\n` and `TERM=vt100 SSH_TTY=unset\r\n`), `a_session_with_the_prompt_draws_it_as_before`. `sh scripts/agent/check.sh`: each step passed.
+
 
 # T-962: `pod-session`: the hold of a move starts when the task beside the link wakes, not when the bytes pass the threshold, so on Windows the old link still meets a small cap (PodUtils/podssh#327)
 
@@ -10669,6 +10832,7 @@ cargo test -p pod-relay --all-features --test layer_cap
 ## Done
 
 2026-11-19, this commit. `Watch::count` starts the hold in the same call that passes `move_at` (when the session moves, `move_at > 0`), and tells `due`; a move at the link's age starts the hold in `beside::next`, as before. `Watch::moves_end` sets `move_at` to 0 and lifts the hold, so that no later byte starts a hold that no task lifts. It runs where no move follows: in `beside::next` for a session that closes or whose application ended (before its wait with no end), in `beside::failed` for a failed move, and in `resume::run` when the application ended while the new link greeted. A failed spare keeps the hold of the mark: the move that is due comes next, with the hold on. A spare holds nothing. The tests of `beside` moved to `crates/pod-session/src/beside/tests.rs` (the size of `beside.rs`). New tests: `pump::hold::tests::the_hold_starts_at_the_mark_while_the_task_beside_the_link_sleeps` (no task beside the link for 50 ms after the mark: the link carries the mark and one record at most, then all of the 1 MiB once the moves end; on the code before the fix it carried 1,048,992 bytes), `pump::hold::tests::a_session_whose_application_ends_at_the_mark_closes_on_the_old_link`, `beside::tests::a_failed_move_ends_the_hold_and_the_mark_of_the_link`, `beside::tests::a_closing_session_lifts_the_hold_of_the_mark_and_does_not_move`, `beside::tests::a_failed_spare_keeps_the_hold_of_the_mark_and_the_move_follows`; each lift test fails when its lift is removed; 30 runs of 30. `cargo test -p pod-session --all-features`: 174 passed; `cargo test -p pod-relay --all-features`: 496 passed; `cargo test -p pod-relay --all-features --test layer_cap`: 5 runs of 5 (the most bytes on one link 918,361 of 1,048,576); `cargo test -p pod-e2e --all-features`: 82 passed. `tests/layer_cap.rs` does not show the lag of Windows on Linux: `resume::run` polls the pump and `beside::next` in one task, and the `connect` closure runs only after `beside` decided the move, so a wait in it delays the new link, not the start of the hold; a delay of `beside` needs a hook in the product code. The unit test with no task beside the link covers that window. Plant `session-t962-hold-late` (the start in `Watch::count` removed), caught; plant `session-t958-move-not-held` removes both starts of the hold now, caught.
+
 
 # T-963: `live.yml`: public services of other parties fail from a runner of GitHub and pass from a cloud session (the Nostr relay `offchain.pub`, the WebTorrent tracker `tracker.openwebtorrent.com`)
 
@@ -10709,6 +10873,7 @@ timeout 300 cargo test -p pod-relay --all-features --test pair_code_live -- --ig
 
 2026-11-19, step 3 (call C796): `offchain-nostr` leaves the catalog of `pod-services`, and `noslol-nostr` (`wss://nos.lol/`, strfry) takes its rank 2. From a cloud session, `nos.lol` paired in the live test of `pod-wormhole` and in `pair_code_live` after a dead mailbox (3.4 s); `relay.damus.io` answered the upgrade with HTTP 503 and is not taken; `offchain.pub` reset TLS in a later run. The catalog test names `primal-nostr` and `noslol-nostr`. The run 44529873962 of `live.yml` at `5e13425` passed from a runner: `nos.lol` paired in the live test of `pod-wormhole`, and in `pair_code_live` after a dead mailbox in 56.1 s (`relay.primal.net`: 3.0 s; from a cloud session `nos.lol` took 3.4 s). 56 s is near the wait of 60 s of the giver: the entry stays partial for step 4 and for the cause of that delay (the counts of step 1 name it at a failure; a pass gives no counts). The test of step 1 read exactly 2 events of the other end; the taker sends its first message again until the giver answers, so on a slow run the giver got 3 (the full checks of the T-100 merge). It now reads the counts and asks for 2 or more, each a message of the other end; 5 runs of 5.
 
+
 # T-990: `pod-quic`: an endpoint on `[::]` is IPv6 only on Windows, so the QUIC leg of `pod-cloudflare` sends nothing to an edge of IPv4
 
 **Source:** nightly run 44505235227, `quick_tunnel_standin_falls_back_to_http2_when_udp_is_dropped` on both Windows jobs (jobs 135494988135 and 135494988195): "no QUIC packet came: Some(Os { code: 10060, kind: TimedOut, ... })" (T-933).
@@ -10743,6 +10908,7 @@ cargo test -p pod-cloudflare --all-features --test quick_tunnel_standin
 2026-11-20, partial (the proof is the next run of the Windows jobs of `nightly.yml`; call C830): `pod_quic::endpoint::bind` makes its socket with `socket2` (`dual_stack`): `set_only_v6(false)` before the bind for an address of IPv6, as `noq::Endpoint::client` does. `socket2` 0.6 is a new direct dependency of `pod-quic` and no new crate in `Cargo.lock` (noq-udp has it). The test `an_endpoint_on_the_ipv6_wildcard_reaches_a_server_on_ipv4` (`crates/pod-quic/tests/handshake.rs`). `cargo test -p pod-proxy -p pod-core -p pod-quic --all-features` on Linux: 0 failed, the new test skipped ("this host has no socket of IPv6"); `--test quick_tunnel_standin` of `pod-cloudflare`: 13 passed; `sh scripts/agent/check-windows.sh`: no fault in `pod-quic`. Open: the result of the new test and of the test of T-933 on `windows-2025` and `windows-11-arm`.
 
 2026-11-20, the proof: the nightly run 44696810225 at `68fbc96`, jobs `test (windows-2025)` 136155413723 and `test (windows-11-arm)` 136155413649 (both green). On each job `an_endpoint_on_the_ipv6_wildcard_reaches_a_server_on_ipv4` (`crates/pod-quic/tests/handshake.rs`) ran and passed with no skip line (the runners have IPv6), and `quick_tunnel_standin_falls_back_to_http2_when_udp_is_dropped` of `pod-cloudflare` passed.
+
 
 # T-1059: `pod-relay`: the test of a code in no line takes a part of a word for a word of the code (`ci` 44806766580)
 
@@ -10784,6 +10950,7 @@ cargo test -p pod-relay --all-features --test pair_code the_code_is_in_no_line_a
 at each character that is not an ASCII letter or digit, and refuses a whole word of the code. A leak
 of the code (its words in a line) still fails it; a run of letters in a key in base64 or in an English
 word does not.
+
 
 # T-1095: `pod-ws`: the order of the request's pseudo-fields of the browser shape is a patch of h2 in podssh, not a part of the crate (PodUtils/podssh#340)
 
@@ -10924,6 +11091,7 @@ the workspace of a consumer.
   `crates/pod-ws/README.md`). The check of each release of h2
   (Approach 4) is T-1347.
 
+
 # T-1125: `pod-hold`: a failed `execve` of `spawn::start` exits 127 with no errno, and `spawn::resolve` does not check a path with a `/` (PodUtils/podnet#707)
 
 **Source:** PodUtils/podnet#707, asks 1 and 2 (COORD-115 of podnet; PodUtils/podnet@T-516).
@@ -11004,6 +11172,7 @@ path with a `/` in its `program.rs` at the tag with this commit. Release
 notes: `pod-hold`: a program that the kernel does not run is a failure of
 `spawn::start` with its errno and class, not a child that exits 127.
 
+
 # T-1126: `pod-wormhole`: `Failed::Expired` rounds the life of the code up to whole minutes ("within its 1 minutes" for 5 s) (PodUtils/podnet#707)
 
 **Source:** PodUtils/podnet#707, ask 3 (COORD-115 of podnet; PodUtils/podnet@T-520).
@@ -11046,6 +11215,7 @@ second(s)", with no "s" for 1. Test: `failed::tests::no_failure_says_more_than_i
 1 s: "within its 1 minutes". podnet can drop its own words for `Expired`
 at the tag with this commit. Release notes: `pod-wormhole`: the expiry of
 a code says its exact life ("5 seconds", "1 minute").
+
 
 # T-1127: `pod-wormhole`: `Failed::Unreachable` keeps only the words of each meeting point, so a caller loses the stage Proxy or Dns (PodUtils/podnet#707)
 
@@ -11105,6 +11275,7 @@ podnet builds as it is. Release notes: `pod-wormhole`:
 `Failed::Unreachable` holds `Missed`, whose failures keep the stage of
 each meeting point (a dead proxy is the stage Proxy).
 
+
 # T-1146: `pod-natprobe`: the comments of the code are not in ASD-STE100
 
 **Source:** the review of PodUtils/podcrates#256 (T-802).
@@ -11145,6 +11316,7 @@ commit for the crate.
 cargo doc -p pod-natprobe --all-features --no-deps
 cargo test -p pod-natprobe --all-features
 ```
+
 
 # T-1151: `pod-natprobe`: the ignored live test runs in `live.yml`
 
@@ -11199,6 +11371,7 @@ of the runner" of `.github/workflows/live.yml`, on Thursdays and by hand
 of `docs/live-calls.md` is "stub + weekly" (13 rows of that class, 29 keep
 live). `python3 -I scripts/check-workflows.py`: 20 files, 0 faults. The
 first run of the step comes with the next Thursday or a dispatch.
+
 
 # T-1152: `pod-natprobe`: the SSRF guards of UPnP and of the STUN replies take a host from an untrusted reply
 
@@ -11290,6 +11463,7 @@ to an IP that another configured server gave when one answered. Tests in
 `ssrf_hairpin_goes_to_no_private_mapped_address`; each behaviour fails on
 the code of `2d213cba` (a copy of the tests run there: 4 failed).
 
+
 # T-1153: `pod-natprobe`: each stray datagram adds one observation, with no bound
 
 **Source:** the review of PodUtils/podcrates#256 (T-802).
@@ -11348,6 +11522,7 @@ datagrams of the socket of the gateway (`gateway-flood` after that);
 `crates/pod-natprobe/tests/guards.rs` (100,000 stray datagrams: 256
 observations, the rest counted); on the code of `2d213cba` it fails
 (100,000 observations).
+
 
 # T-1154: `pod-natprobe`: the resolver of the servers is the system's, a setting is never read, and a doc names two servers
 
@@ -11408,6 +11583,7 @@ caller) is removed. The doc of `crates/pod-natprobe/tests/live.rs` names
 the kind `stun` of the catalog. `cargo test -p pod-natprobe
 --all-features`: 37 passed, 1 ignored; `cargo clippy -p pod-natprobe
 --all-targets --all-features -- -D warnings`: no warning.
+
 
 # T-1164: `pod-link`: the DNS listener sends no answer to a query that is not TXT or whose name does not decode, so a resolver retries and serves SERVFAIL (PodUtils/podssh#349)
 
@@ -11498,6 +11674,7 @@ test result: FAILED. 7 passed; 2 failed
 ```
 
 The findings of the review are T-1170 and T-1171.
+
 
 # T-1165: `pod-link`: a query with a new session id takes a handshake slot of the DNS listener for 20 s before any key is checked (PodUtils/podssh#349)
 
@@ -11620,6 +11797,7 @@ the dial after 64 queries of junk: 23.049515218s; after 64 parts of a ClientHell
 test queries_of_new_session_ids_do_not_keep_a_dial_out ... FAILED
 test result: FAILED. 0 passed; 1 failed; finished in 46.30s
 ```
+
 
 # T-1166: `pod-link`: the DNS listener answers each poll at once; a held poll (dnstt's 1 s) halves the idle queries and cuts the latency of data down (PodUtils/podssh#349)
 
@@ -11765,6 +11943,7 @@ to 1 s, and a dialer waits for the answer of its last poll. A caller with
 `query_timeout` of 1 s or less sets `hold` below it (or 0). With
 `in_flight` 1, a datagram up waits for the held poll.
 
+
 # T-1167: `pod-link`: an option to carry the ARQ of the DNS carrier with no TLS for a caller that seals above (PodUtils/podssh#349)
 
 **Source:** PodUtils/podssh#349 (COORD-139 of podssh), finding 4.
@@ -11897,6 +12076,7 @@ both ends (`Dns::without_tls()`), dials `ZONE`, and takes the client of a
 listener with `accept_peer` (no key); its Noise layer authenticates the
 peer.
 
+
 # T-1168: `pod-link`: the datagrams of the DNS carrier over DNS over HTTPS (RFC 8484), for a dialer behind an HTTP proxy with no UDP (PodUtils/podssh#349)
 
 **Source:** PodUtils/podssh#349 (COORD-139 of podssh), the fifth ask.
@@ -12024,6 +12204,7 @@ its form. A grep in shallow clones of podnet and podssh finds no use of
 with a resolver of `pod_dns::doh::defaults()` that serves HTTP/2
 (`http2(true)`), so the queries go at the same time.
 
+
 # T-1169: `pod-link`: a test of the DNS carrier through `unbound` with its default settings, in the box of CI (PodUtils/podssh#349)
 
 **Source:** PodUtils/podssh#349 (COORD-139 of podssh), the last ask.
@@ -12091,6 +12272,7 @@ No defect of the carrier showed. The proof: the script passed here (five
 runs of the target and one of the script, each under 1 s);
 `cargo test -p pod-link --all-features` and clippy pass; plant
 `link-t1169-unbound-skip-fails`.
+
 
 # T-1170: `pod-link`: the DNS listener answers with the question in lower case, so a resolver that uses 0x20 rejects the answer
 
@@ -12176,6 +12358,7 @@ a_dropped_listener_answers_a_new_session_with_no_record ... FAILED: RA is clear
 each_query_of_the_zone_that_the_listener_cannot_take_gets_an_answer ... FAILED: RA is clear
 test result: FAILED. 7 passed; 3 failed
 ```
+
 
 # T-1171: `pod-link`: a late query of an ended DNS session starts a new handshake and holds a permit
 
@@ -12269,6 +12452,7 @@ For the hand-off: no public item changed. A listener answers a late query
 of an ended session with no record for `handshake_timeout` (20 s by
 default).
 
+
 # T-1279: `pod-dns`: a `Pipe` asks Cloudflare and Google over HTTP/1.1, so the queries of the DNS carrier over DoH go one at a time behind a held poll
 
 **Source:** T-1168 (PodUtils/podssh#349), a review of
@@ -12347,6 +12531,7 @@ For the hand-off: no break; no public item changed. Neither podssh nor
 podnet uses `Pipe` or `DnsOverHttps` yet (their code read at their heads);
 a DNS carrier over DoH asks Cloudflare and Google over HTTP/2.
 
+
 # T-1347: `pod-h2`: a command that reproduces the need of each patch of `vendor/patches/h2/`, and the check of each h2 release
 
 **Source:** T-1095; the ruling "Vendoring" (2026-11-25).
@@ -12405,6 +12590,7 @@ release of h2 must be carried into the fork by hand, and each consumer of
 ```sh
 cargo test -p pod-ws --all-features --test h2_road the_request_sends_its_pseudo_fields_in_the_order_of_its_shape
 ```
+
 
 # T-1367: `pod-e2e`: the binding of the channel to the check of a grant, at the node and at the operator (PodUtils/podssh#355)
 
@@ -12524,6 +12710,7 @@ outside the check get none), and `binding::tests` (the hash and the
 `cargo test -p pod-e2e --all-features`: 100 passed in 14 targets;
 `cargo clippy -p pod-e2e -p pod-relay -p pod-cloudflare -p pod-piping
 --all-targets --all-features -- -D warnings`: no warning.
+
 
 # T-1368: `pod-relay`: a bearer grant bound to the channel, and its verifier (PodUtils/podssh#355)
 
@@ -12662,6 +12849,7 @@ library, 2 in `bearer`, 16 in `wire_vectors`, each other target passed;
 `python3 -I scripts/check-wire-vectors.py`: 123 vectors, ok; its `--plant`:
 each file found.
 
+
 # T-1369: `pod-relay`: a fuzz target of `grant::bearer::Bearer::read`, the reader of a bearer from the peer
 
 **Source:** the review of T-1368 (PodUtils/podssh#355).
@@ -12729,6 +12917,7 @@ warnings`: clean. `python3 -I scripts/check-vendor.py`: 2 forks agree.
 `sh scripts/fuzz.sh 60 relay_bearer` (nightly-2026-11-18, cargo-fuzz of
 the script, AddressSanitizer): 2327123 runs in 61 s, no crash. Not
 measured: the other targets of `fuzz.yml` after the patch of `pod-h2`.
+
 
 # T-1371: `pod-relay`: the `Mint` of a grant writes no extension, so a stock sshd gives its certificate no pty and no forward (PodUtils/podssh#356)
 
@@ -12827,6 +13016,7 @@ podssh's gateway can sign with
 `mint.sign_with(&ca, &Extension::OPENSSH_DEFAULT)` and drop
 `cert::certify` for it at the next tag.
 
+
 # T-1383: `pod-relay`: `Mint` signs a certificate with an Ed25519 issuer alone, so a gateway whose CA is ECDSA or RSA keeps its own signer (PodUtils/podssh#357, ask 4)
 
 **Source:** PodUtils/podssh#357 (COORD-147 of podssh, the take of `v0.84.0` at `806e0a4`), ask 4, by a member of the team; T-1371.
@@ -12909,6 +13099,7 @@ A test signs with an ECDSA issuer and with a closure issuer, and `ssh-keygen -L`
   signer of its RSA or ECDSA CA, and `Certificate::from_bytes(&cert.blob())`;
   `cert::certify_with_agent` can use `unsigned` and `finish`.
 
+
 # T-1395: `pod-session`: `resume::move_under`, the largest move under the cap of a relay, and `Settings::under_cap` (PodUtils/podnet#756)
 
 **Source:** PodUtils/podnet#756 (COORD-126 of podnet, PodUtils/podnet@T-476; author MEMBER)
@@ -12960,6 +13151,7 @@ sh scripts/plant-each.sh --apply
 - Tests: `resume::cap::tests` (4). `crates/pod-session/tests/session_mark.rs`: a far end that writes one byte for each record, a window of 32 KiB and a mark of 128 KiB: the stand-in relay counted 589,928 bytes, 458,856 past the mark; the asked room is 98,368 and `after_mark` is 534,823; 40 of 40 runs passed. `sessions_at_the_move_under_a_cap_never_meet_it` (`crates/pod-session/tests/session_move.rs`): four sessions at once, 2 MiB each way at full speed, a move at 54,988 bytes, a stand-in relay of 1 MiB: no link met the cap; 40 of 40 runs passed.
 - The plant `scripts/plants/session-t1395-move-under-no-window.plant` drops the window from `after_mark`: the test of `session_mark.rs` fails with "the leg carried 589928 bytes, under the bound of 272684"; `sh scripts/plant-each.sh session-t1395-move-under-no-window`: 1 caught.
 - `cargo test -p pod-session --all-features`: 180 passed, 0 failed. `cargo clippy -p pod-session --all-targets --all-features -- -D warnings`, `cargo fmt --all --check` and `cargo todo check`: clean. `sh scripts/plant-each.sh --apply`: 0 stale. The tests of `pod-relay` with a move (`layer_cap`, `reverse_window`, `reverse_layered`, `layer_h2_spare`: 11) and of `pod-link` (`resume`: 1) pass.
+
 
 # T-1403: `pod-e2e`: a failure of the node's target reads as "the stream under the channel failed", and the node's line does not name the target
 
@@ -13064,6 +13256,7 @@ The API: `Error::Target` is a new variant of a public enum, and
 `Channel::at_node` is new. A consumer that matches `pod_e2e::Error`
 exhaustively adds the arm.
 
+
 # T-1450: `pod-session`: the window of a link bounds the payload in flight, not the bytes of its records, so small records pass the relay's hold for a slow receiver and the cap of a leg
 
 **Source:** T-1395 (a finding of the bound of the old leg of a move).
@@ -13123,6 +13316,7 @@ cargo test -p pod-session --all-features
   (caught with the window of 256 KiB).
 - `cargo test -p pod-session --all-features`: 0 failed.
 
+
 # T-1451: `pod-relay`: `Offer::fit` moves at three quarters of the cap with a window of an eighth, which `pod_session::resume::move_under` does not allow
 
 **Source:** T-1395 (a finding of the bound of the old leg of a move).
@@ -13176,6 +13370,7 @@ cargo test -p pod-relay --all-features --test layer_cap
   passed. `cargo test -p pod-relay --all-features --test layer_cap`: 3
   passed.
 
+
 # T-1452: `pod-session`: a window under 64 KiB waits 200 ms for each window, as the far end acknowledges each 64 KiB or after 200 ms
 
 **Source:** T-1395 (a finding of the bound of the old leg of a move).
@@ -13223,6 +13418,7 @@ cargo test -p pod-session --all-features
 - Plant `session-t1452-ack-each-64-kib` (caught: "took 25").
 - `docs/wire.md`, section 5, says the rule of the acknowledgement.
 - `cargo test -p pod-session --all-features`: 0 failed.
+
 
 # T-1405: `pod-relay`: `reverse::operator::exchange` leaves its two tasks alive when it is dropped, so a dropped leg keeps its socket open (PodUtils/podssh#361)
 
@@ -13274,6 +13470,7 @@ cargo test -p pod-relay --all-features
 - Test: `an_aborted_exchange_closes_the_socket_and_the_local_stream_at_once` (`crates/pod-relay/tests/reverse_operator.rs`): after `ready` and bytes both ways, an abort of the task; the scripted relay reads the end of the socket, and the local stream reads its end, each within 1 s, with no write of either side.
 - Plant `relay-t1405-operator-tasks-outlive-exchange` (the tasks with no guard, aborted at the end alone): caught (applied by hand).
 - `cargo test -p pod-relay -p pod-e2e --all-features`: 631 passed, 0 failed. `cargo clippy -p pod-relay -p pod-e2e --all-targets --all-features -- -D warnings`: clean.
+
 
 # T-1407: `pod-relay`: the refusals of a pair: the body of a 403, a refusal of a new pair, a spent token of `--once`, and a doubled subject in `file_name` (PodUtils/podssh#362, ask 2)
 
@@ -13330,6 +13527,7 @@ cargo test -p pod-relay --all-features pair
 - Plants `relay-t1407-new-pair-refused-as-stopped` and `relay-t1407-once-not-stored`: caught (applied by hand).
 - `cargo test -p pod-relay -p pod-e2e --all-features`: 631 passed, 0 failed. `cargo clippy`: clean. The wire does not change (`docs/wire.md` names the `403` already).
 
+
 # T-1408: `pod-e2e`: `Redeem` does not say whether a bearer or a grant was refused or let in, and the node says "a grant" for a bearer (PodUtils/podssh#362, ask 3)
 
 **Source:** PodUtils/podssh#362 (COORD-152 of podssh, ask 3; PodUtils/podssh@T-942; author MEMBER).
@@ -13376,6 +13574,7 @@ cargo test -p pod-e2e --all-features
 - Tests: `the_node_names_the_credential_that_it_let_in_or_refused` (`crates/pod-e2e/tests/door.rs`, both forms, let in and refused); `crates/pod-relay/tests/bearer.rs` now asks `BEARER_REFUSED`, "refused a bearer of the operator key" and "came in, by a bearer".
 - Plant `e2e-t1408-bearer-said-as-grant`: caught (applied by hand). The plants `e2e-t638-grant-skips-the-person` and `e2e-t638-person-before-the-door` were stale (`person_of` takes the credential now): made again on the new code, each caught.
 - `cargo test -p pod-relay -p pod-e2e --all-features`: 631 passed, 0 failed. `cargo clippy`: clean.
+
 
 # T-1399: `pod-quic` and `pod-relay`: a failed UDP socket of QUIC reads "no UDP socket for QUIC" with no cause, as the race of handshakes and the QUIC road say the failure with `to_string()` (PodUtils/podssh#360)
 
@@ -13426,6 +13625,7 @@ sh scripts/plant-each.sh --apply
 - Plants: `quic-t1399-handshake-first-cause-dropped`, `quic-t1399-handshake-last-cause-dropped`, `relay-t1399-lookup-cause-dropped`: each caught (each patch applied by hand and its `RUN` with the target of the work).
 - `cargo test --all-features` of `pod-quic`, `pod-relay`, `pod-warp`, `pod-acme`, `pod-derp`, `pod-dns`, `pod-guest`, `pod-link`, `pod-natprobe`, `pod-release`, `pod-rootfs`, `pod-supervise`, `pod-tor`: 1730 passed, 0 failed, 40 ignored. `cargo clippy` of the same with `--all-targets --all-features -- -D warnings` and `cargo fmt --all --check`: clean. `sh scripts/plant-each.sh --apply`: 0 stale. Not measured: a real host that refuses a UDP socket.
 
+
 # T-1402: `pod-relay`: the node looks for the relay's Close behind a failed ping only 8 frames or 200 ms ahead, so a relay that sends data first gives "the link to the relay ended with no Close" (PodUtils/podssh#360)
 
 **Source:** PodUtils/podssh#360 (COORD-150 of podssh), ask 4; author COLLABORATOR
@@ -13465,6 +13665,7 @@ sh scripts/plant-each.sh --apply
 - Tests (`crates/pod-relay/tests/reverse_close_behind.rs`, a stand-in relay on a pipe): `a_close_behind_more_than_eight_frames_of_64_kib_is_read` (12 frames of 64 KiB, then a Close of 1003: the node reads 1003), `a_close_that_comes_late_within_the_wait_is_read` (500 ms late), `a_relay_that_sends_data_with_no_close_ends_the_read_at_the_bound_of_bytes` (65 frames at most), `a_read_that_fails_ends_the_look_with_no_close`.
 - Plant `relay-t1402-close-look-eight-frames` (the bound of 8 frames of 64 KiB again): caught (applied by hand).
 - `cargo test -p pod-relay --all-features` with the other crates of T-1399: 1730 passed, 0 failed. `cargo clippy -p pod-relay --all-targets --all-features -- -D warnings`: clean. `sh scripts/plant-each.sh --apply`: 0 stale. Not measured: the run of podssh on macOS.
+
 
 # T-1406: `pod-identity`: an allowlist refuses the line that `podssh keygen -y` prints, a bad line does not name the forms of a key, and a key with `routes=` alone also reaches the target with no route
 
@@ -13507,6 +13708,7 @@ sh scripts/plant-each.sh identity-allow-openssh-line identity-allow-merge-loses-
 
 2026-11-26. `PublicKey::openssh` and `PublicKey::from_openssh` write and read OpenSSH's public line (`src/openssh.rs`), and `PublicKey::digest` takes the same encoding; `KeyName::parse` reads the line with or without its comment, or one word; `Allowlist::parse_with` reads a line that starts with it, with `routes=` after the BASE64. Each entry keeps the mark of a line with no `routes=` word through the merge: `Allowlist::reaches_target` and `allow::reaches_target(path, key)`. `KEY_FORMS`, `allow::bad_lines_said` and `Allowlist::bad_lines_said` name the forms, and `allow::admits`, `grants` and `reaches_target` add the bad lines to the refusal of a key that is not in the list. `pod_iroh::Allowlist` adds `grants`, `reaches_target` and `bad_lines_said` over the one parser of `pod-identity`; it holds no copy. Tests: `crates/pod-identity/tests/allow_forms.rs` (`each_form_of_a_key_is_read_by_one_grammar`, `a_line_of_routes_alone_does_not_reach_the_target_with_no_route`, `a_bad_line_is_refused_with_the_forms_of_a_key`, `an_argument_is_openssh_s_line_or_one_word`, `the_public_line_is_openssh_s`; before the fix the line of `podssh keygen -y` was a bad line), `crates/pod-iroh/tests/keys.rs` (`the_line_of_keygen_y_lets_the_iroh_key_in`). `cargo test -p pod-identity -p pod-iroh -p pod-tls --all-features`: 298 passed, 0 failed, 7 ignored; `cargo clippy` of the three with `--all-targets --all-features -- -D warnings`: 0; plants `identity-allow-openssh-line` and `identity-allow-merge-loses-bare`: caught. Finding: T-1473. Commit: see `git log` for T-1406.
 
+
 # T-1473: `pod-relay`: `grant::openssh_public` and `grant::parse_public` are a second encoder and reader of OpenSSH's public line of an Ed25519 key
 
 **Source:** T-1406 (a finding of `python3 -I scripts/codegraph.py similar openssh public line ed25519 base64 blob`).
@@ -13547,6 +13749,7 @@ python3 -I scripts/codegraph.py new
 - `crates/pod-relay/src/grant/cert.rs`: `openssh_public` is gone (callers use `PublicKey::openssh`); `parse_public` calls `PublicKey::from_openssh` for a line of type `ssh-ed25519`, else `PublicKey::parse` of the first word. `key_blob`, `put` and `Reader` stay: the certificate holds the key's blob. `pod-relay` already depends on `pod-identity`.
 - Public API: `pod_relay::grant::openssh_public` is removed.
 - Tests: `a_public_key_reads_in_openssh_s_form_and_in_podssh_s` and `tests/grant.rs` are the same and pass.
+
 
 # T-1410: `pod-session`: a far end that closes the link before its first byte is said as one that "said nothing within 30 s"
 
@@ -13593,6 +13796,7 @@ sh scripts/plant-each.sh session-t1410-close-said-silent
 - The plant `scripts/plants/session-t1410-close-said-silent.plant` drops the mark of the close: the race test fails; run by hand with its RUN: caught.
 - `cargo test -p pod-session -p pod-release -p pod-manual --all-features`: 365 passed, 0 failed (pod-session 182); the random test of T-204 passed in this run. `cargo clippy` of the three crates with `--all-targets --all-features -- -D warnings` and `cargo fmt --all --check`: clean.
 - A new public enum and method only: no consumer must change. podssh's `true_why` (`PodUtils/podssh:crates/podssh-cli/src/ping/node.rs`) can go once it takes the release.
+
 
 # T-1416: `pod-link`: the error of the loopback bind names each family, so "Address family not supported by protocol" no longer hides a refused IPv4 bind (PodUtils/podnet#776)
 
@@ -13648,6 +13852,7 @@ sh scripts/plant-each.sh link-t1416-second-bind-error-alone
 - The plant `scripts/plants/link-t1416-second-bind-error-alone.plant` keeps the second error alone: the table test fails.
 - `cargo test -p pod-link --all-features`: 300 passed, 0 failed. `cargo clippy -p pod-link --all-targets --all-features -- -D warnings` and `cargo fmt --all --check`: clean.
 
+
 # T-1421: `pod-core`, `pod-relay`: a line of a grant file that is not there says "No such file or directory (os error 2)"
 
 **Source:** PodUtils/podssh#367 (COORD-154 of podssh), ask 1; PodUtils/podssh@T-1022; author MEMBER.
@@ -13691,6 +13896,7 @@ sh scripts/plant-each.sh ssh367-t1421-io-words-keeps-code
 - Tests: `text::tests::io_words_drop_the_code_of_the_system_and_keep_its_words`, `text::tests::plain_drops_each_code_in_the_text_and_no_other_bracket` (`crates/pod-core/src/text.rs`), `grant::tests::a_grant_file_that_is_not_there_shows_the_words_of_the_system_alone`.
 - The plant `scripts/plants/ssh367-t1421-io-words-keeps-code.plant` makes `io_words` keep the suffix: the table fails.
 
+
 # T-1422: `pod-relay`: the line of a mint that gave no answer says "Connection reset by peer (os error 104)"
 
 **Source:** PodUtils/podssh#367 (COORD-154 of podssh), ask 2; PodUtils/podssh@T-1009; author MEMBER.
@@ -13727,6 +13933,7 @@ sh scripts/plant-each.sh ssh367-t1422-mint-line-keeps-code
 - `cleartext::no_answer` (private): "the mint gave no answer (reset: Connection reset by peer): a hop may cut cleartext". The other lines of `pod-relay` that show an `io::Error` are in the Done section of T-1421.
 - Test: `cleartext::tests::a_mint_that_was_cut_shows_the_words_of_the_system_with_no_code`.
 - The plant `scripts/plants/ssh367-t1422-mint-line-keeps-code.plant` shows the error by `to_string`: the test fails.
+
 
 # T-1423: `pod-tls`: the error of a CA bundle names the path twice ("CA bundle /x: /x: No such file or directory")
 
@@ -13768,6 +13975,7 @@ sh scripts/plant-each.sh ssh367-t1423-bundle-path-twice
 - `roots::add_file` and `env_bundle` show a read error with `io_words`.
 - Test: `a_missing_ca_bundle_line_names_the_path_once_with_no_os_code` (`crates/pod-tls/tests/bundle.rs`).
 - The plant `scripts/plants/ssh367-t1423-bundle-path-twice.plant` puts the path in the error of `read_certificates`: the test fails.
+
 
 # T-1488: `pod-link`: the line of the loopback bind keeps " (os error 13)" after the rule of T-1421
 
@@ -13826,6 +14034,7 @@ sh scripts/plant-each.sh --apply
 - Test: `loopback::tests::the_words_of_the_system_show_no_code` (code 13 of the system, Unix). The plant `link-t1416-second-bind-error-alone` patches `both`, so it stays applied and caught.
 - `cargo test -p pod-link --all-features`: 0 failed.
 
+
 # T-1434: `pod-relay`: the dial of a reverse TCP target takes a plain TCP connection only, so a proxy over TLS, on a Unix socket or at a command is refused
 
 **Source:** T-1431 (a finding of the work on PodUtils/podnet#779); PodUtils/podssh#381 (COORD-162 of podssh, ask 3, PodUtils/podssh@T-1097) asks the same after `v0.87.0`; `v0.88.0` has the fix.
@@ -13876,6 +14085,7 @@ T-1930. `crates/pod-relay/tests/reverse_https_proxy.rs`: a stand-in proxy
 over TLS with the test CA of `pod-tls` carries the node's dial and the
 operator's local side, and the roost's refusal says why. The plant
 `relay-reverse-target-takes-tcp-only` is caught.
+
 
 # T-1601: `pod-session`: `a_cap_of_1_mib_takes_a_smaller_window` fails on a target of 32 bits: `after_mark(usize::MAX)` does not saturate there
 
@@ -13929,6 +14139,7 @@ i686-unknown-linux-musl` (a native run on this host): 45 passed, 0
 failed; `cargo test -p pod-core --all-features --lib --target
 i686-unknown-linux-musl`: 131 passed. On x86_64: 45 passed. Not verified:
 arm and armv7 under QEMU; the next `nightly.yml` run proves it.
+
 
 # T-1670: `pod-relay`: the sans-IO types of a sliding renewal of a pair and of a `bootstrap-pair` lease of one use (GitHub #277)
 
@@ -13991,6 +14202,7 @@ renewal.
 cargo test -p pod-relay --all-features
 ```
 
+
 # T-1692: `pod-relay`: `read_file` and `read_operator_file` put the path before the words of the system, so a caller names the file twice (PodUtils/podssh#368, ask 2)
 
 **Source:** PodUtils/podssh#368 (COORD-155 of podssh; PodUtils/podssh@T-1053), ask 2.
@@ -14051,6 +14263,7 @@ cargo test -p pod-relay --all-features
   of `pair_file_said` (`PodUtils/podssh:crates/podssh-cli/src/pairs.rs`).
   podnet prints the `Display`
   (`PodUtils/podnet:src/relay_reverse/pairfile.rs`): the path stays once.
+
 
 # T-1694: `pod-e2e`, `pod-session`, `pod-relay`: chunks of 8 KiB on a slow link, so that an echo does not wait behind a frame of 64 KiB (PodUtils/podssh#369, ask 1)
 
@@ -14121,6 +14334,7 @@ cargo test -p pod-e2e -p pod-session -p pod-relay --all-features
 - Not verified: the echo in podssh's own matrix (`feel-netem.yml`). The
   answer of PodUtils/podssh#369 waits for the tag.
 
+
 # T-1868: `pod-relay`: the test of the chunk of the operator's input asks a large frame of the default, which a socket does not promise
 
 **Source:** the full check of `main` at `a00ccdc` (2026-12-02): `reverse_operator::the_input_goes_in_frames_of_the_chunk_at_most` failed once in five runs.
@@ -14158,6 +14372,7 @@ cargo test -p pod-relay --all-features --test reverse_operator
 `the_input_goes_in_frames_of_the_chunk_at_most` asserts the bound of
 `SLOW_CHUNK` alone; 12 runs passed. The plant `relay-t1694-chunk-unread`
 (through `tests/reverse_chunk.rs`) is caught.
+
 
 # T-1930: `pod-relay`: a roost's check of the SSH version line refuses a target through a proxy that gives no plain TCP connection
 
@@ -14228,6 +14443,7 @@ plant `relay-roost-check-drops-the-line` (the check gives no byte back) fails
 the test through the proxy with "the bytes within the limit: Elapsed"; the
 plant `relay-reverse-target-takes-tcp-only` still applies. Finding: the
 handover of a session of `Routed` fails since T-1434 (T-1955).
+
 
 # T-1955: `pod-relay`: the handover of a session of `Routed` fails since its target is a `pod_proxy::Stream`
 
@@ -14317,6 +14533,7 @@ test -p pod-proxy --all-features`: each passes with `--test-threads=4`;
 `e2e-t1955-unread-bytes-dropped` (the unit test of the refusal fails); each
 is caught.
 
+
 # T-1969: `pod-relay`: the input that came before `ready` goes in frames of 64 KiB, not of the chunk of the operator
 
 **Source:** `ci` 47080157984 at `fcb4c5f` (2026-12-03): `reverse_operator::the_input_goes_in_frames_of_the_chunk_at_most` saw a frame of 16384 bytes with a chunk of 8192.
@@ -14361,6 +14578,7 @@ The plant `relay-t1969-queue-in-large-frames` is caught.
 2026-12-03. `send_bytes` cuts at the chunk of the operator. Test:
 `crates/pod-relay/tests/reverse_operator.rs`
 (`the_input_before_ready_goes_in_frames_of_the_chunk_at_most`).
+
 
 # T-1966: `pod-link`: a bounded delay (`linger`) in the writer of a link, so that small writes share a record (PodUtils/podnet#827)
 
@@ -14416,6 +14634,7 @@ test fails on the code before the change (1001 writes for the row of
 podnet gives `--link-linger` and sets the row of
 `the_records_of_a_thousand_small_writes` to at most 100.
 
+
 # T-1967: `pod-relay`: a relay list that reads the pool again when the pool file changes (PodUtils/podnet#828)
 
 **Source:** PodUtils/podnet#828 (COORD-160 of podnet, podnet@T-680, PodUtils/podnet#497; author COLLABORATOR).
@@ -14460,6 +14679,7 @@ inode off Unix). Tests: `crates/pod-relay/tests/live_list.rs`
 `a_live_list_of_the_user_stays_as_it_is`;
 `a_live_list_reads_the_pool_only_when_the_file_changed`): 3 passed. The
 plant `relay-live-list-reads-once` is caught.
+
 
 # T-1968: `pod-relay`: `Cache::peek_all` lists each cached relay token with no token (PodUtils/podnet#829)
 
@@ -14506,6 +14726,7 @@ write. Tests: `crates/pod-relay/tests/cache.rs`
 `peek_all_passes_over_a_refused_file`,
 `peek_all_takes_the_first_directory_first`): 4 passed. The plant
 `relay-peek-all-key-not-exact` is caught.
+
 
 # T-1973: `pod-link`: a refused TCP listen names the loopback probe, not the address of the listen (PodUtils/podnet#866)
 
@@ -14559,6 +14780,7 @@ passes. The
 consumer: podnet `link::listen` gets the address of the command in the
 error; the stopgap of podnet T-723 can go.
 
+
 # T-1974: `pod-cover`: the cover script skips an unknown key, and its faults do not name their key (PodUtils/podnet#867)
 
 **Source:** PodUtils/podnet#867 (COORD-166 of podnet, podnet@T-728, PodUtils/podnet#863; author COLLABORATOR).
@@ -14602,6 +14824,7 @@ and `script_each_fault_names_its_key_and_its_allowed_values` in
 Plant: no `deny_unknown_fields` on `SplitPolicy` fails the first test.
 `cargo test -p pod-cover --all-features script`: 5 passed. `cargo test -p
 pod-cover --all-features`: 34 passed. Clippy with `-D warnings`: clean.
+
 
 # T-2040: `pod-hold`: `spawn::start` waits for the exec before it gives back the listener, so a stopped call of the child before its `execve` deadlocks (PodUtils/podnet#817)
 
@@ -14661,6 +14884,7 @@ spawn`: 3 passed in the unit tests, and each test of `tests/hold.rs` and
 `tests/veth.rs` passed (as root on Linux 6.18, with a seccomp listener).
 The plant `hold-spawn-listener-not-polled` is caught (FAILED by the time
 limit).
+
 
 # T-2044: The IRC client codec of podnet's third-party road, with its loopback stand-in (PodUtils/podnet#819, ask 1)
 
@@ -14734,6 +14958,7 @@ podnet's. A gap in the sequence numbers now ends the session, each line has
 at most 512 bytes, and a channel or nick out of RFC 2812 is refused. The
 test stand-in is `irc::standin::Standin` (feature `irc-standin`). podnet
 can remove `src/roads/third_party/irc.rs` at the tag that holds it."
+
 
 # T-2045: The Syncthing Relay Protocol v1 codec of podnet's third-party road, with its stand-in (PodUtils/podnet#819, ask 2)
 
@@ -14828,6 +15053,7 @@ stand-in is `syncthing::standin::Standin` (feature `syncthing-standin`).
 podnet can remove `src/roads/third_party/syncthing.rs` at the tag that
 holds it."
 
+
 # T-2047: `pod-relay`: a session budget in `Settings` that `byte_budget`, `meter_for` and the edge leg of `pod-cloudflare` read (PodUtils/podnet#821)
 
 **Source:** PodUtils/podnet#821 (COORD-153 of podnet, podnet@T-682, PodUtils/podnet#497, rule POOL-5; author COLLABORATOR).
@@ -14884,6 +15110,7 @@ plant `relay-session-budget-field-ignored` (the field not read) fails the
 table test. `cargo test -p pod-relay -p pod-cloudflare --all-features`: 800 passed, 1 failed (`tests/pair.rs`, `a_pair_file_that_cannot_be_used_holds_its_path_apart`: the words of T-2058 in the base of the branch; commit 81ed0637 of `main` repairs the test); `cargo clippy -p pod-relay -p pod-cloudflare --all-targets --all-features -- -D warnings`: clean. The READMEs of `pod-relay` (the table of the
 settings) and `pod-cloudflare` (`EdgeRelay`) name the field.
 
+
 # T-2050: `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823)
 
 **Source:** PodUtils/podnet#823 (COORD-155 of podnet, podnet@T-687, PodUtils/podnet#498, rules PROF-1 to PROF-3; author COLLABORATOR).
@@ -14928,6 +15155,7 @@ cargo test -p pod-session --all-features profile
 ## Done
 
 2026-12-04, commits `2251d455` (the code), `0f576658` (the record and the plant), `9a8b9392` (the plants of the heartbeat moved to the `Watch`), `d1e34eaf`. `pod_core::Profile` (re-exported as `pod_link::Profile`) holds the bandwidth, the latency, the loss per mille, the jitter, the longest outage and the reconnection budget, with `Profile::DEFAULT`, `Profile::DEGRADED` and `Profile::named`. `pod_link::Settings::for_profile`, `ArqSettings::for_profile`, `pod_link::handshake_timeout(&profile, base)` and `pod_session::Settings::for_profile` derive each value by the rules of ask 3 (call C1280). `pod_session::Settings::{ping_every, dead_after}` are fields (10 s and 30 s); the pump and the spare link read them from `Watch::beat` (`Watch::settled(&settings)`). Under `DEFAULT` each value stays (`the_default_profile_keeps_each_setting_of_the_link`, `the_default_profile_keeps_each_setting_of_the_session`). Under `DEGRADED`: frames and chunks of 1 KiB (9.1 s), a keepalive and a ping of 10 s, a link dead after 78.2 s and a session after 78.3 s, an ARQ window of 1 with an RTO of 9.4 s to 16.9 s (it gives up after 144.8 s), a handshake of 35.7 s for a base of 20 s, a resume deadline of 1 h. The table test is `crates/pod-link/tests/link_profile.rs` (`each_timeout_of_a_profile_holds_one_record_and_outlives_the_outage`); the plant `scripts/plants/link-profile-dead-in-the-outage.plant` removes the outage from `Profile::beat`, and the test catches it. `cargo test -p pod-core --all-features profile`: 7 passed; `cargo test -p pod-link --all-features profile`: 3 and 2 passed; `cargo test -p pod-session --all-features profile`: 3 passed; `cargo test -p pod-core -p pod-session --all-features`: 380 passed; `cargo test -p pod-link --all-features`: 321 passed. The other fixed timeouts of a session and the handshake field of each carrier are T-2410.
+
 
 # T-2051: `pod-offline`: a queue of jobs over the spool, run one time with no shell and collected by id (PodUtils/podnet#824)
 
@@ -15002,6 +15230,7 @@ calls `JobId::parse`, `Queue::collect` and, after the output is written,
 `Queue::forget`. The `exec` service can take
 `pod_core::process::capped::run_capped` for its run with no shell.
 
+
 # T-2052: `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1)
 
 **Source:** PodUtils/podnet#868 (COORD-167 of podnet, ask 1, podnet@T-717, PodUtils/podnet#853; author COLLABORATOR).
@@ -15047,6 +15276,7 @@ refusal as before. Test: `pin::tests::a_key_that_the_pin_refused_is_named_once_w
 (`crates/pod-link/src/pin.rs`); `crates/pod-tls/tests/peer.rs` checks one
 form. Plant: `scripts/plants/link-t2052-refusal-debug-dump.plant`.
 
+
 # T-2053: `pod-link`: `pin::of_failure` hides the `Failure` of the way out from the error chain, and a failed resolution reads as a connect (PodUtils/podnet#868, ask 2)
 
 **Source:** PodUtils/podnet#868 (COORD-167 of podnet, ask 2, podnet@T-718, PodUtils/podnet#854; author COLLABORATOR).
@@ -15088,6 +15318,7 @@ takes the stage of a `Failure` in the source (`dns`, `proxy`), else
 `connect`. Test: `pin::tests::a_failed_resolution_of_the_way_out_keeps_its_stage_in_the_pin_chain`
 (`crates/pod-link/src/pin.rs`). Plant:
 `scripts/plants/link-t2053-way-failure-hidden.plant`.
+
 
 # T-2054: `pod-link`: the udp and quic dials wait 10 s after an ICMP refusal, since they send from a socket that is not connected (PodUtils/podnet#868, ask 3)
 
@@ -15139,6 +15370,7 @@ a way out is as before. Tests:
 `scripts/plants/link-t2054-udp-dial-unconnected.plant`,
 `scripts/plants/link-t2054-quic-dial-unconnected.plant`.
 
+
 # T-2055: `pod-session`: a setting that makes `client::start` fail when the far end offers no layer (PodUtils/podnet#869)
 
 **Source:** PodUtils/podnet#869 (COORD-168 of podnet, podnet@T-701, PodUtils/podnet#837; author COLLABORATOR).
@@ -15187,6 +15419,7 @@ names the settings `chunk`, `heartbeat` and `require_layer`, and
 map `ClientError::NoLayer` to the exit 69 in place of the check of
 `Client::found()`.
 
+
 # T-2056: `pod-link`: a dialer whose write of the preface fails reports a broken pipe, not the bytes that the peer sent (PodUtils/podnet#870)
 
 **Source:** PodUtils/podnet#870 (COORD-169 of podnet, podnet@T-701, PodUtils/podnet#837; author COLLABORATOR).
@@ -15230,6 +15463,7 @@ whose write fails before its read, 100 runs;
 `a_failed_write_of_the_preface_with_no_bytes_of_the_peer_keeps_its_error`;
 `a_tcp_peer_that_greets_and_closes_gives_the_fault_of_the_preface`: 100
 runs on the loopback). Plant: `scripts/plants/link-t2056-write-error-first.plant`.
+
 
 # T-2059: `pod-relay`: the budget and the layer offer at the user's own relay role, with no cap of the default deployment (PodUtils/podssh#381, ask 2)
 
@@ -15291,6 +15525,7 @@ of own, cap, move; each fit passes `under_cap`),
 each relay) fails the table test. `cargo test -p pod-relay -p pod-cloudflare --all-features`: 800 passed, 1 failed (`tests/pair.rs`, `a_pair_file_that_cannot_be_used_holds_its_path_apart`: the words of T-2058 in the base of the branch; commit 81ed0637 of `main` repairs the test); `cargo clippy -p pod-relay -p pod-cloudflare --all-targets --all-features -- -D warnings`: clean. The README of `pod-relay` has
 the section "The user's own relay".
 
+
 # T-2060: `pod-link`: a dialer of `AF_VSOCK` streams for Linux (PodUtils/podssh#381, ask 5)
 
 **Source:** PodUtils/podssh#381 (COORD-162 of podssh, ask 5, PodUtils/podssh@T-1085; author COLLABORATOR).
@@ -15324,6 +15559,7 @@ cargo test -p pod-link --all-features vsock
 ## Done
 
 2026-12-05, commit 54e9e85d and the next ones (local branch `w-netp`). New module `pod_link::vsock` (feature `vsock`; `src/vsock.rs`, `src/vsock/linux.rs`, `src/vsock/other.rs`, tests in `src/vsock/tests.rs` and `src/vsock/tests/on_linux.rs`): `VsockAddr { cid, port }` parses and prints `vsock://CID:PORT` (decimal digits alone; the wildcard 4294967295 is refused for each part, class `Usage`); `connect(addr, limit) -> Result<VsockStream, Failure>` (a non-blocking connect under `AsyncFd::register`, the caller's limit gives `Timeout`); `VsockStream` is `AsyncRead` and `AsyncWrite`, its shutdown closes the write half alone, and `into_split()` gives `ReadHalf` and `WriteHalf`; `probe()`. Each error is a `Failure` of the stage `Connect`: `EAFNOSUPPORT`, `EPROTONOSUPPORT` and `ESOCKTNOSUPPORT` are `Unsupported`, `ENODEV`, `EHOSTUNREACH` and `ENETUNREACH` are `Unavailable`, else the class of the kind of the error. On another target than Linux `probe` and `connect` are `Unsupported` and `VsockStream` has no value. Tests: `vsock::tests::an_address_is_vsock_cid_port_in_decimal`, `vsock::tests::on_linux::each_error_of_the_kernel_has_its_class`; on the loopback transport `vsock::tests::on_linux::a_stream_to_the_local_cid_carries_bytes_and_closes_its_write_half`, `vsock::tests::on_linux::the_halves_of_a_stream_work_on_their_own`, `vsock::tests::on_linux::a_port_with_no_listener_is_unavailable`. `cargo test -p pod-link --all-features vsock` passes (5). This host has `/dev/vsock` (CID 3) and no `vsock_loopback`: the bind to the CID 1 gives `EADDRNOTAVAIL`, so the three tests of the loopback print `skip:` with that reason and pass; they are not measured here. Clippy is clean. Plants: `link-t2060-vsock-wildcard-cid`, `link-t2060-vsock-no-family-unavailable`. `cargo test -p pod-hostprobe -p pod-dns -p pod-link --all-features` passes; `sh scripts/plant-each.sh` catches each plant of T-2043, T-745 and T-2060 (7 caught, 0 missed or stale). Hand-off (draft, for PodUtils/podssh@T-1085): "podcrates `pod_link::vsock` (feature `vsock`, next tag) gives `connect(VsockAddr, limit)` with half-close and split halves, and `VsockAddr::from_str(\"vsock://CID:PORT\")`; the errors are `pod_core::Failure`. podssh's `PodUtils/podssh:crates/podssh-ssh/src/vsock.rs` can go: `Stream::halves` is `into_split`, `probe` is `probe`." 
+
 
 # T-2102: `pod-quic` and `pod-cloudflare`: QUIC handshakes with X25519MLKEM768 (GitHub #294)
 
@@ -15361,6 +15597,7 @@ cargo test -p pod-iroh --all-features hybrid
 
 T-2100 is done.
 
+
 # T-2104: `pod-e2e` wire 2: a hybrid ML-KEM-768 and X25519 handshake, with an optional 256-bit PSK (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), step 2 of T-1977.
@@ -15394,6 +15631,7 @@ cargo test -p pod-e2e --all-features
 python3 -I scripts/check-wire-vectors.py
 ```
 
+
 # T-2105: `pod-session`: the resume secret from a hybrid ML-KEM-768 and X25519 exchange (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), with T-1977.
@@ -15423,6 +15661,7 @@ python3 -I scripts/check-wire-vectors.py
 ```sh
 cargo test -p pod-session --all-features secret
 ```
+
 
 # T-2107: `pod-wg`: a preshared key from an ML-KEM-768 exchange, rotated at each rekey, between two ends of PodUtils (GitHub #294)
 
@@ -15458,6 +15697,7 @@ cargo test -p pod-wg --all-features psk
 
 T-2104 is done.
 
+
 # T-2110: `pod-e2e` wire 2: the hybrid proof of each end (Ed25519 and ML-DSA-65) (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), with T-1977.
@@ -15491,6 +15731,7 @@ cargo test -p pod-e2e --all-features binding
 ## Start condition
 
 T-2104 and T-2109 are done.
+
 
 # T-2111: `pod-relay`: grants and bearers with a hybrid signature (GitHub #294)
 
@@ -15527,6 +15768,7 @@ cargo test -p pod-relay --all-features grant
 
 T-2109 is done.
 
+
 # T-2119: russh 0.65.4 does not wipe the hybrid secret of `mlkem768x25519-sha256` (`pod-devtunnel`, `pod-services-watch`) (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), with T-1977.
@@ -15558,6 +15800,7 @@ python3 -I scripts/check-vendor.py
 cargo test -p pod-devtunnel --all-features
 ```
 
+
 # T-2120: `pod-wg`: ChaCha20-Poly1305 of RustCrypto in place of ring (call C8) (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), with T-1977.
@@ -15586,6 +15829,7 @@ cargo test -p pod-devtunnel --all-features
 ```sh
 cargo test -p pod-wg --all-features
 ```
+
 
 # T-2180: `pod-e2e`: a chunk of the node's end and of the operator's end, kept by a handover (PodUtils/podssh#388, ask 1)
 
@@ -15642,6 +15886,7 @@ no chunk fails the first ("the node sealed a message of 64529 bytes").
 --all-features -- -D warnings`: clean. Not measured: the echo of a node road
 of podssh with the chunk.
 
+
 # T-2340: `pod-offline`: `Spool::open` makes the directory, so a reader of a missing spool sees an empty one (PodUtils/podnet#884)
 
 **Source:** PodUtils/podnet#884 (COORD-171 of podnet, podnet@T-737, PodUtils/podnet#877; author COLLABORATOR).
@@ -15674,6 +15919,7 @@ cargo test -p pod-offline --all-features spool
 ## Done
 
 2026-12-04, commit 651a337: `Spool::existing(dir)` in `crates/pod-offline/src/spool.rs` takes a spool for a reader and makes nothing. A missing directory (also a path under a file) is `Error::SpoolMissing` (`spool-missing`), a path that is not a directory is `Error::SpoolNotDirectory` (`spool-not-directory`), and a directory that cannot be read is `Error::SpoolUnreadable` (`spool-unreadable`, with the error of I/O as its source). `Spool::open` stays the constructor of a writer. Tests: `tests/spool.rs` (`a_reader_of_a_missing_spool_makes_nothing_and_names_it_missing`, `a_reader_of_a_file_names_the_spool_not_a_directory`, `a_reader_of_a_spool_with_no_read_right_names_it_unreadable`, `a_reader_takes_a_spool_that_exists`) and the unit test `spool::tests::a_reader_that_cannot_list_the_directory_is_spool_unreadable`. They do not build on the code before the fix (no `Spool::existing`). The test of no read right skips as root; the unit test covers the class. `cargo test -p pod-offline --all-features`: 76 passed, 0 failed; clippy and `cargo doc` with `-Dwarnings` pass. Plant `offline-spool-reader-makes-the-directory` (the reader makes the directory) is caught (run by hand). The README of the crate names the reader and its three errors. podnet removes `existing_spool` and maps the three errors (exit 66 for each, as its stopgap).
+
 
 # T-2280: `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load
 
@@ -15727,6 +15973,7 @@ the test or of the code (`docs/development.md`).
 for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_session_moves_before_each_cap || break; done
 ```
 
+
 # T-2346: `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3)
 
 **Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 3; author COLLABORATOR).
@@ -15767,6 +16014,7 @@ ended use `pod_core::text::plain`, so no line says "(os error N)". Test
 (their patches changed) are caught too.
 `cargo test -p pod-relay --all-features os_error`: 1 passed.
 
+
 # T-2347: `pod-relay`: `open` marks each attempt that a note already said, so an embedder drops it with no match of words (PodUtils/podssh#389, ask 4)
 
 **Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 4; author COLLABORATOR).
@@ -15806,6 +16054,7 @@ Tests `an_attempt_that_a_note_said_is_noted` (`tests/forward_plain.rs`) and
 `relay-open-noted-not-set` caught. The merge with `main` needed `Tried` in
 the test of `tls_cause` and in the tests of the forward layer.
 `cargo test -p pod-relay --all-features noted`: 2 passed.
+
 
 # T-2371: `pod-wormhole`: an ntfy refusal with an empty `error` and a code gives a line with two blanks (the fuzz target `ntfy_message`)
 
@@ -15855,6 +16104,7 @@ input is the seed `fuzz/seeds/ntfy_message/refusal-empty-error`.
 `cargo test --manifest-path fuzz/Cargo.toml --lib`: 17 passed, 7 ignored.
 Not run here: the target under libFuzzer (the next run of `fuzz.yml`).
 
+
 # T-2410: `pod-session` and `pod-link`: the other fixed timeouts of a session and of the carriers from the link profile
 
 **Source:** T-2050 (PodUtils/podnet#823, ask 3: "no timeout is less than the time of one record under the profile").
@@ -15889,6 +16139,7 @@ T-2050 derives the heartbeat of the pump, the chunk, the resume deadline, the li
 cargo test -p pod-session --all-features profile
 cargo test -p pod-link --all-features profile
 ```
+
 
 # T-3016: `pod-relay`: the reverse road goes to a host whose `/health` says that its reverse road is on (PodUtils/podssh#403, ask 2)
 
@@ -15951,6 +16202,7 @@ road is on and the daemon mints) and `roads.reverse`, which
 `pod_relay::health::Health::reverse` reads. Steps 1 to 3 (the client's
 choice of a host) stay open.
 
+
 # T-3017: `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3)
 
 **Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 3; author COLLABORATOR).
@@ -16005,6 +16257,7 @@ cargo test -p pod-session --all-features
 ## Done
 
 2026-12-09, commit: see `git log --grep T-3017` (branch `w-sessrec`). `pod-session` has the module `shell`: `Record` (name, cwd, allowed environment, rows and columns, replay of 256 KiB at most, last exit status, agent socket path; `VERSION` 1, a bound on each field), `Store` (a private directory, an exclusive `flock` that ends with the process, `save` through `pod_core::files::replace_private`, `load`, `remove`, `list`, `adopt`). The reader refuses a file of another version (one line), a file that is cut short, a damaged file, a field past its bound, a file of another user or open to others, and a file whose name is not the record's. `adopt` gives each record with `cwd_found` and one line for each refused file. The README says what the record restores: the shell starts again in its cwd with its environment and size, the replay shows the old screen, the old process does not come back. Tests: `crates/pod-session/tests/shell_record.rs::a_record_round_trips_with_each_field`, `crates/pod-session/tests/shell_record.rs::the_replay_keeps_its_last_bytes_at_the_bound`, `crates/pod-session/tests/shell_record.rs::each_field_has_a_bound`, `crates/pod-session/tests/shell_record.rs::a_file_of_another_version_or_cut_short_or_damaged_is_refused`, `crates/pod-session/tests/shell_record.rs::a_file_open_to_others_or_of_another_name_is_refused`, `crates/pod-session/tests/shell_record.rs::three_records_come_back_after_a_restart_of_the_process`. Plant `scripts/plants/session-shell-record-any-version.plant` (a reader that takes another version). Left to podssh (the caller, see C1985): the `ssh-add -l` half (the agent process and its keys; the record has the path only), the time bound of the replay write, and the live check after a real reboot. Hand-off line (draft): to podssh (PodUtils/podssh#403, ask 3): "podcrates vTAG: `pod_session::shell::{Record, Store}` keeps a shell session across a reboot (name, cwd, allowed env, pty size, replay up to 256 KiB, last exit, agent socket path); `Store::open(dir)` locks the directory, `Store::adopt()` at the start of `serve`/`node` gives each record with `cwd_found`; start a new shell for each, show the replay, and make the agent socket again at the path; call `Store::save` on a change of cwd, size or exit and at a bound of time for the replay (test: `crates/pod-session/tests/shell_record.rs`)."
+
 
 # T-3018: `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5)
 
@@ -16076,6 +16329,7 @@ Its node's socket that answers nothing is let go in 30 to 40 s
 the wire in `docs/wire.md` with vectors, the server's rule, the client's
 ask), and the same rules in `pod_relay_core::ssh` for a Worker.
 
+
 # T-2989: `pod-link`: on macOS each udp and quic dial with no way out ends at its time limit, since it sends with an address on a connected socket (EISCONN)
 
 **Source:** `nightly.yml` run 47811733023 at `91a5a066`, jobs test (macos-15) 146603592545 and test (macos-15-intel) 146603592716, step Test. The first red macOS run of these tests is 47510932102 (`5b8b2fda`); run 47257594401 (`2f93a0ac`) passes them. Of the commits between, only `08877d2a` (T-2054) changes the socket of the dial.
@@ -16131,6 +16385,7 @@ lines and their tests fail. Not verified here: macOS. The proof on macOS is
 the next `nightly.yml` run, the step Test of test (macos-15) and test
 (macos-15-intel). No plant: Linux accepts `sendto(2)` on a connected socket,
 so no test on Linux can see the defect.
+
 
 # T-2990: `pod-hold`: under an i686 build, `spawn::start` of an x86_64 program gives a program that dies with SIGSEGV (nightly cross i686)
 
@@ -16196,6 +16451,7 @@ is the same type on a 32-bit target (clippy of i686 failed). Tests:
 `crates/pod-hold/src/spawn/native.rs::a_program_of_another_abi_of_this_family_is_refused`,
 `crates/pod-hold/src/spawn/tests.rs::spawn_answers_each_stopped_call_of_the_child_before_its_execve`.
 
+
 # T-3050: `pod-relay`: `Settings::session_budget_from` takes bytes only and gives no reason for a bad value, so podnet keeps its own parser of KiB, MiB and GiB (PodUtils/podnet#907)
 
 **Source:** PodUtils/podnet#907 (COORD-178 of podnet, the take of `v0.89.0`, the item of #821; author COLLABORATOR).
@@ -16229,6 +16485,7 @@ cargo test -p pod-relay --all-features session_budget
 ## Done
 
 2026-12-08, commit: see `git log --grep T-3050` (branch `w-triage2`). `Settings::session_budget_check(flag, text) -> Result<u64, String>` in `crates/pod-relay/src/settings.rs` parses the budget by `pod_core::number` (`Kind::Bytes`: an optional unit `k`, `m`, `g` or `t`, powers of 1024, as `64MiB`; from 1 MiB), and a refusal is the one line of `pod_core::number::line`, which names the flag ("--relay-budget takes a size in bytes, with k, m, g or t from 1048576 to 18446744073709551615, not "512k": a session needs at least 1 MiB"). `session_budget_from` is the same parse with no line, so the variable of `byte_budget` takes the units too. The README row names both. Test: `the_session_budget_takes_units_and_names_the_flag_of_a_refusal` (`crates/pod-relay/src/relay/own_tests.rs`; it does not build on the code before the change). `cargo test -p pod-relay --all-features session_budget`: 2 passed. `cargo test -p pod-relay --all-features`: 589 passed, 0 failed; clippy with `-D warnings` is clean. The hand-off line (draft): to podnet (PodUtils/podnet#907): "podcrates vTAG: `pod_relay::settings::Settings::session_budget_check(flag, text)` takes KiB, MiB and GiB (`k`, `m`, `g`, `t`, with an optional `i` and `b`) and gives one refusal line that names your flag; `session_budget_from` takes the same units. Drop your own parser."
+
 
 # T-3052: `pod-link`: a refused key on quic keeps the Debug text of rustls as its source, and the line of a `CarrierError` keeps "(os error N)" (PodUtils/podnet#909)
 
@@ -16265,6 +16522,7 @@ cargo test -p pod-link --all-features --test quic refuses_a_listener_of_another_
 
 2026-12-08, commit: see `git log --grep T-3052` (branch `w-triage2`). Ask 1: the `KeyRefused` of a quic close (`connection_error` in `crates/pod-link/src/quic/io.rs`) has the source "the peer closed the connection with a certificate alert" (an `io::Error` of the kind `PermissionDenied`), not the `ConnectionError` with the Debug text of rustls. Ask 2: `Display` of `CarrierError` writes its source through `pod_core::text::plain`, so no line says "(os error N)"; the source keeps the errno for a walk of the chain. Tests: `carrier::tests::the_line_of_a_carrier_error_says_no_os_error` and `the_dialer_refuses_a_listener_of_another_key_and_names_it` (`crates/pod-link/tests/quic.rs`: the line of the listener names its key one time and has no `Other(` and no `PublicKey(`). `cargo test -p pod-link --all-features --lib carrier` and `--test quic refuses_a_listener_of_another_key`: 1 passed each. `cargo test -p pod-link --all-features`: 363 passed, 0 failed; clippy with `-D warnings` is clean. Not run: the two tests on the code before the fix (the old line comes from the text of the ask). The hand-off line (draft): to podnet (PodUtils/podnet#909): "podcrates vTAG: `pod-link`: a quic `KeyRefused` has a plain source with no Debug text of rustls, and the line of each `CarrierError` drops ' (os error N)' (the source keeps the errno). Drop the stopgaps of `words::Stepped` and `plain` for these lines."
 
+
 # T-3053: `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1)
 
 **Source:** PodUtils/podnet#950 (COORD-181 of podnet, ask 1, podnet@T-760, PodUtils/podnet#915; author COLLABORATOR).
@@ -16299,6 +16557,7 @@ cargo test -p pod-link --all-features --lib frame
 
 2026-12-08, commit `d714e106f`. `FrameError::Preface(Vec<u8>)` keeps the first bytes that came, at most `pod_link::frame::PREFACE_SEEN` (16); the `Display` line ends with `, it sent 0xHEX`. The decoder still fails at the first wrong byte, and the link still writes its own preface first. Tests: `crates/pod-link/tests/frames.rs::a_wrong_preface_keeps_the_first_bytes_of_the_peer`, `crates/pod-link/tests/frames.rs::a_wrong_preface_fails_at_its_first_byte`, `crates/pod-link/tests/limits.rs::a_peer_of_another_protocol_ends_the_link` pass. Hand-off (draft, for PodUtils/podnet#950 ask 1): "podcrates `FrameError::Preface(Vec<u8>)` (next tag) holds the first bytes of the peer, at most 16; match `FrameError::Preface(seen)` and name the protocol from `seen` (`HTTP/`, the `--resume` greeting)."
 
+
 # T-3054: `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2)
 
 **Source:** PodUtils/podnet#950 (COORD-181 of podnet, ask 2, podnet@T-790, PodUtils/podnet#945; author COLLABORATOR).
@@ -16331,6 +16590,7 @@ cargo test -p pod-link --all-features --features dns dns
 ## Done
 
 2026-12-08, commit `663125851`. The lines of `Dns::connect` and `Dns::connect_bare` name the zone and the server that gets the queries: "the handshake with ZONE through SERVER:PORT took more than ...". For DNS over HTTPS the server is the resolver (`NAME:PORT`). The `Target` keeps the zone as its name (it is the SNI); `CarrierError::renamed` (crate private) rewrites the text of the error. Test: `crates/pod-link/tests/dns.rs::a_silent_server_ends_the_dial_at_its_time_limit` (the line holds `ZONE through ADDR` and not `ZONE:53`). Hand-off (draft, for PodUtils/podnet#950 ask 2): "podcrates `Dns::connect` (next tag) names `ZONE through SERVER:PORT` in its lines; podnet's `link_dns::named` can go."
+
 
 # T-3055: `pod-link`: a connect that gets EACCES or EPERM has the kind `Refused`, the same as a refused peer (PodUtils/podnet#950, ask 3)
 
@@ -16366,6 +16626,7 @@ cargo test -p pod-link --all-features --lib carrier
 
 2026-12-08, commit `fdf967ec1`. `CarrierError::connect(carrier, text, e)` gives `Unavailable` (69) with the words "this host refuses the socket" for `EACCES` and `EPERM`; the source keeps the errno. `tcp`, `ws`, `h2` and `poll` (the way out: `pin::of_failure`, for a failure whose I/O cause is `PermissionDenied`), `udp`, `dns`, `ntp` and the mail carriers call it. A refused peer stays `Refused` (77). A dialer whose failure has no I/O cause (the `DialError::Connect` of `pod-proxy` keeps the kind alone) gets the class that it sets, `Unavailable`. Tests: `crates/pod-link/src/carrier.rs::tests::a_connect_that_the_host_refuses_is_unavailable` (the mapping of both errnos), `crates/pod-link/tests/host.rs::a_dial_that_the_host_refuses_is_unavailable_not_refused` (a seccomp filter that refuses `connect`). Hand-off for PodUtils/podnet#950 ask 3: "podcrates `CarrierError::connect` (next tag) gives `CarrierErrorKind::Unavailable` (69, the words 'this host refuses the socket') for a connect that gets EACCES or EPERM; `Refused` is a peer alone; podnet's search of the chain can go."
 
+
 # T-3056: `pod-link`: `available` of the TCP and UDP carriers makes no socket, so it is true on a host that refuses each socket (PodUtils/podnet#950, ask 4)
 
 **Source:** PodUtils/podnet#950 (COORD-181 of podnet, ask 4, optional, podnet@T-791, PodUtils/podnet#946, T-1973; author COLLABORATOR).
@@ -16400,6 +16661,7 @@ cargo test -p pod-link --all-features probe
 
 2026-12-08, commit `fdf967ec1`. `pod_link::probe_host()` runs `Step::TcpBind`, `Step::TcpConnect` and `Step::UdpBind` (a bind of port 0 and a connect to a closed port, each on 127.0.0.1 then ::1) and gives each `io::Result` with its errno; `available_with_probe(&carrier)` is `available` and the steps of the dial of that carrier (`host::dial_steps`: `TcpConnect` for the carriers over TCP). The error is `Unavailable` (69) with the step in its text and the errno as its source. `available` stays free of a connect, so a host that lets a dial through to a proxy port alone is available (call C1830); `available` of the UDP carriers binds a socket already, and that of the TCP carriers makes a socket of each family. Tests: `crates/pod-link/tests/host.rs::a_host_that_refuses_each_connect_fails_the_probe_with_its_errno` (seccomp refuses `connect`: the probe gives EACCES and `available` passes), `crates/pod-link/tests/host.rs::a_host_that_refuses_each_bind_fails_the_bind_steps_alone`, `crates/pod-link/tests/host.rs::the_probe_of_this_host_passes_where_the_host_allows_the_calls`, `crates/pod-link/src/host.rs::tests::a_refused_step_is_unavailable_and_keeps_its_errno`. Hand-off for PodUtils/podnet#950 ask 4: "podcrates `pod_link::available_with_probe(&carrier)` and `probe_host()` (next tag) give the bind, connect and UDP bind steps with their errno; podnet's host probe can go where it dials a peer direct."
 
+
 # T-3057: `pod-relay`: `pair::read_file` says "is not readable" for a file whose content does not parse (PodUtils/podnet#951, ask 1)
 
 **Source:** PodUtils/podnet#951 (COORD-182 of podnet, ask 1, podnet@T-772, PodUtils/podnet#927; author COLLABORATOR).
@@ -16432,6 +16694,7 @@ cargo test -p pod-relay --all-features pair_file
 ## Done
 
 2026-12-08, commit: see `git log --grep T-3057` (branch `w-pair`). `parse_stored` in `crates/pod-relay/src/pair.rs` says "does not parse as a pair" for content that is not the JSON of a pair (it said "is not readable"), so `read_file` gives "PATH: it does not parse as a pair" and the store gives "the pair stored under LABEL does not parse as a pair". The operator's store (`crates/pod-relay/src/pair/part.rs`) says "does not parse as an operator's part of a pair". The mode line stays the line of `cache::read_private`. Test: `a_pair_file_that_does_not_parse_says_so_and_names_no_mode` (`crates/pod-relay/tests/pair.rs`: mode 0600 with bad JSON gives the new line and no "chmod"; mode 0644 keeps "chmod 600"); `a_file_that_is_not_a_pair_is_refused_with_what_it_is` has the new words. `cargo test -p pod-relay --all-features pair_file`: 3 passed. The hand-off line (draft): to podnet (PodUtils/podnet#951): "podcrates vTAG: `pod_relay::pair::read_file` says 'it does not parse as a pair' for bad content; a mode fault keeps the line of the mode. Drop your own line."
+
 
 # T-3058: `pod-relay`: the field `minted_at` of a cache entry, `Cached` and `Peek` holds the host that minted the token, not a time (PodUtils/podnet#951, ask 2)
 
@@ -16467,6 +16730,7 @@ cargo test -p pod-relay --all-features cache
 
 2026-12-08, commit: see `git log --grep T-3058` (branch `w-pair`). The field is `minted_by` in `Cached`, `Peek` and `token::Token` (`crates/pod-relay/src/cache.rs`, `crates/pod-relay/src/token.rs`) and in the arguments of `store_noted` and `usable`. The cache file writes the key `minted_by`; `Entry` and `Meta` read the old key `minted_at` by `#[serde(alias = "minted_at")]`, so a cache of an earlier binary stays valid. The field is in no schema and in no wire document. The plant `scripts/plants/relay-t026-run-token-unread.patch` has the new name and applies. Test: `an_entry_with_the_old_key_reads_and_a_written_entry_has_the_new_key` (`crates/pod-relay/tests/cache.rs`). `cargo test -p pod-relay --all-features cache`: passed. The hand-off line (draft): to podnet and podssh (PodUtils/podnet#951): "podcrates vTAG: `pod_relay::cache::Cached::minted_at`, `cache::Peek::minted_at` and `token::Token::minted_at` are now `minted_by` (the host of the deployment that minted the token). The cache file writes `minted_by` and still reads `minted_at`. Rename your readers."
 
+
 # T-3060: `pod-offline`: `Spool::receive` gives `None` for an empty spool and for a spool where no entry verifies (PodUtils/podnet#953, ask 1)
 
 **Source:** PodUtils/podnet#953 (COORD-184 of podnet, ask 1, podnet@T-782, PodUtils/podnet#937; author COLLABORATOR).
@@ -16499,6 +16763,7 @@ cargo test -p pod-offline --all-features spool
 
 2026-12-08, commit `c5a312cae`. `Spool::scan` reads each file once and gives `Scan { entries, faults }`; `entries`, `receive` and `check` use it. `Spool::receive_counted` gives `(Option<Entry>, usize)`: `(None, 0)` is an empty spool, `(None, n)` is a spool with no valid entry. No new `Error` variant. Test: `crates/pod-offline/src/spool.rs::an_empty_spool_and_a_spool_with_no_valid_entry_differ_in_the_count`.
 
+
 # T-3061: `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2)
 
 **Source:** PodUtils/podnet#953 (COORD-184 of podnet, ask 2, podnet@T-783, PodUtils/podnet#938; author COLLABORATOR).
@@ -16530,6 +16795,7 @@ cargo test -p pod-offline --all-features --lib replication
 ## Done
 
 2026-12-08, commit `5c2a39db7`. Each `Error::Log` of `Record::decode` names the field by position and name, and ends with "a line is ACTOR STAMP KEY CLOCK VALUE"; it holds no byte of the line. `Replica::load` prefixes "line N: ". Tests: `crates/pod-offline/src/replication.rs::a_bad_actor_gives_the_form_of_a_line`, `a_line_with_four_fields_names_the_missing_value`, `a_bad_value_never_shows_in_the_error`, `a_load_names_the_line_number_of_a_bad_line`.
+
 
 # T-2991: `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree
 
@@ -16570,6 +16836,7 @@ was not kept.
 ```sh
 for i in $(seq 50); do cargo test -p pod-link --all-features --test quic refuses -- --test-threads 4 || break; done
 ```
+
 
 # T-3403: `pod-link`: three tests of the closed port and of the preface fail on Windows (os error 10053, a QUIC handshake over 10 s, a reset of the UDP carrier)
 
@@ -16633,6 +16900,7 @@ three tests), clippy `-D warnings` on Linux and on
 Windows is the next `nightly.yml` run (`windows-2025`,
 `windows-11-arm`). Finding: T-3427.
 
+
 # T-3427: `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it
 
 **Source:** the work of T-3403 (the Windows rule of `WSAECONNRESET` on a UDP socket).
@@ -16674,6 +16942,7 @@ cargo test -p pod-link --all-features --test udp
 ```
 
 The next `nightly.yml` run passes on both Windows jobs.
+
 
 # T-3404: `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows
 
@@ -16721,6 +16990,7 @@ and `crates/pod-relay/tests/forward_plain.rs::an_attempt_that_a_note_said_is_not
 pass on Linux. `cargo clippy -p pod-core --all-targets --target x86_64-pc-windows-gnu`
 is clean. The proof on Windows is the next `nightly.yml` run.
 
+
 # T-3408: `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows
 
 **Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
@@ -16761,6 +17031,7 @@ at fault. The test runs `cmd /C` on Windows and `/bin/sh` elsewhere. The test
 `crates/pod-session/tests/held_idle.rs::an_idle_websocket_link_holds_through_a_connect_proxy`
 passes on Linux. The Windows proof is the next `nightly.yml` run.
 
+
 # T-3625: `pod-link` without the feature `dns` fails clippy with dead code: `CarrierError::renamed` has no caller
 
 **Source:** `pod-link` as a dependency of `pod-services-watch` (no `dns` feature) under `-D warnings`.
@@ -16797,6 +17068,7 @@ The test is the clippy run `cargo clippy -p pod-link --no-default-features -- -D
 
 2026-12-08, commit `c6c23756b`. `CarrierError::renamed` has `#[cfg(feature = "dns")]`, as its caller has. The test is the run `cargo clippy -p pod-link --no-default-features -- -D warnings` (it fails with `dead_code` without the gate); `cargo clippy -p pod-services-watch --all-targets --all-features -- -D warnings` and `cargo clippy -p pod-link --all-targets --all-features -- -D warnings` pass. The clippy step of `scripts/agent/check.sh` builds with all features, so it does not catch this defect: the three runs above are the proof, and no test file holds it.
 
+
 # T-3626: The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052)
 
 **Source:** the run of `plants.yml` 48213247273, shard 0.
@@ -16830,6 +17102,7 @@ It prints `0 stale`.
 ## Done
 
 2026-12-08, commit `a1fe11313`. EXPECT of the plant is `test twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time \.\.\. FAILED`, which matches each failure of the test `crates/pod-link/tests/udp_loss.rs::twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time`. `sh scripts/plant-each.sh --apply` prints `0 stale` (it finds the `fn` of the test). Not run: the plant itself.
+
 
 # T-3661: `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997)
 
@@ -16867,6 +17140,7 @@ cargo test -p pod-link --all-features --test chain
 ## Done
 
 2026-12-08, commit: see `git log --grep T-3661` (branch `w-chain`). `chain_of` (`crates/pod-core/src/failure.rs`) skips a cause when the line has its text with no " (os error N)"; a cause that the line lacks keeps its text, mark included, so the chains of other error types stay as they were. `Display` of `CarrierError` (`crates/pod-link/src/carrier.rs`) writes the whole chain of its source with no mark, so a `Failure` source has its deeper cause in the line. Tests: `crates/pod-link/tests/chain.rs::the_chain_of_a_carrier_error_with_an_io_source_has_each_cause_once` (connect, bind, io, `with_source` and a refused connect), `crates/pod-link/tests/chain.rs::the_chain_of_a_carrier_error_with_a_failure_source_has_each_cause_once`, and `a_cause_that_the_line_says_with_no_os_error_comes_once` (`crates/pod-core/src/failure_tests.rs`). Plant `scripts/plants/link-chain-once.plant` writes the raw source text and the test fails. `cargo test -p pod-core -p pod-link --all-features`: 0 failed; clippy with `-D warnings` is clean. The hand-off line (draft): to podnet (PodUtils/podnet#997): "podcrates vTAG: `chain_of` of a `CarrierError` gives each cause once and with no ' (os error N)', for an I/O source and for a `Failure` source (test: `crates/pod-link/tests/chain.rs`). Drop `plain` and `exit::tidy` in `link::words::Stepped`."
+
 
 # T-3855: `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1)
 
@@ -16910,6 +17184,7 @@ window of 3 s on a carrier door that answers `409`, with paused time: the
 node ends with `NameInUse` at 3 s (less than 100 ms later); it fails when
 the cap is removed. `cargo test -p pod-relay --all-features`: 607 passed,
 0 failed. Line for podssh in `docs/HANDOFF.md`.
+
 
 # T-3982: `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3)
 
@@ -16987,6 +17262,7 @@ cargo test -p pod-relay --all-features open
 
 2026-12-09, commit: see `git log --grep T-3982` (branch `w-cleartried`). `Origin` tells the source of a token, not the road, so `Tried` has a new field `road: Road` (`Tls`, `Cleartext`; `crates/pod-relay/src/open.rs`). `Tried::unnoted` keeps its form and sets `Tls`; `Tried::cleartext(host, error)` sets `Cleartext` and `noted: true`. A literal of `Tried` needs `road`. The mint of the cleartext road has a type, `MintError` (`crates/pod-relay/src/cleartext_mint.rs`, with `stage_and_class`), and `OpenError::Mint` holds it; the upgrade keeps its `ConnectError` in `OpenError::Connect`. `cleartext::attempt`, `mint_once`, `post` and `once_token` return these types, and `Display` gives the words of the notes as before. `cleartext::over` and `last` return the session and the `Vec<Tried>` of the attempts that failed; `open` appends them to `Failure::attempts`, so `Failure::last` is the cleartext attempt when that road ran. `Failure::lines` says such an attempt as `HOST in cleartext: LINE`, and `lines_unsaid` leaves it out, as its note said it. Tests: `crates/pod-relay/tests/cleartext_tried.rs` (a `502` with a body, a policy `403`, a refused mint, no road). Not run: a live relay.
 
+
 # T-3990: `pod-relay`: `Settings::h2_shape` gives the shape of the HTTP/2 connections of the forward road (PodUtils/podssh#416, ask 1)
 
 **Source:** PodUtils/podssh#416 (COORD-178 of podssh, ask 1; PodUtils/podssh@T-1173 and GitHub #400; author COLLABORATOR)
@@ -17025,6 +17301,7 @@ cargo test -p pod-ws --all-features --test h2_road
 ## Done
 
 2026-12-09, the commit of this entry (T-3990 in its message). `Settings::h2_shape: Option<pod_ws::h2_road::Shape>` (`crates/pod-relay/src/settings.rs`, in `Default` and `Debug`); `h2_road::connect` takes `ctx.settings.h2_shape.unwrap_or_else(Shape::existing)` and passes it to `connect_link_with` and `connect_with`. `Settings` has no `non_exhaustive` and a `Default`; each literal in the workspace uses `..Settings::default()`, so `cargo check --workspace --all-features --all-targets` is clean. Test `crates/pod-relay/tests/h2_shape.rs`, `the_shape_of_the_setting_reaches_the_servers_settings_frame`: a stand-in reads the first SETTINGS frame of the client; its parameters equal those of `Shape::browser()`, `Shape::firefox()` and, with the setting unset, `Shape::existing()`. Checks on the test machine: `cargo test -p pod-relay --all-features` and `cargo test -p pod-ws --all-features` pass; clippy and `cargo fmt --all --check` are clean. Not measured: a run against a relay. The hand-off line for podssh is in `docs/HANDOFF.md`.
+
 
 # T-3692: `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2)
 
@@ -17092,6 +17369,7 @@ cargo test -p pod-e2e --all-features shaped
 - `cargo tree -p pod-e2e` shows `pod-shape`; the static probe still
   links.
 
+
 # T-4120: `pod-relay`: `rank::order` is not transitive: a chain of ties puts a fast host behind a slow one (PodUtils/podssh#419, ask 1)
 
 **Source:** PodUtils/podssh#419 (COORD-181 of podssh, ask 1; podssh orders by its own `relay_rank_legs::order` until the take).
@@ -17150,6 +17428,8 @@ the plant `relay-rank-tie-chains`. The full check on the test machine
 (`sh scripts/agent/check.sh` at tree `8f4a2c44`): each step passed, and
 each test passed but three tests of `pod-enter` `tests/userns` that fail on
 that machine with no change of `pod-enter` (T-3552); EXIT 1.
+
+
 # T-4140: `pod-relay`: a host that a won race cut is not recorded as failed, so the next session does not try it last (PodUtils/podssh#419, ask 2)
 
 **Source:** PodUtils/podssh#419 (COORD-181 of podssh, ask 2; author COLLABORATOR; podssh T-1218)
@@ -17188,6 +17468,7 @@ cargo clippy -p pod-relay --all-targets --all-features -- -D warnings
 ## Done
 
 2026-12-09, this commit (call C2220). `open` records `failures::failed_hosts` and no host of `raced.silent`; `failures::SILENT` is removed, and the documents of `failures.rs` and `failover.rs` say it. Test `a_host_cut_by_a_won_race_is_not_recorded_as_failed` in `crates/pod-relay/src/failures_tests.rs`. `cargo test -p pod-relay --all-features`, clippy and fmt: passed on the test machine.
+
 
 # T-4215: `pod-link`: a zone of the DNS carrier that holds a character outside letters, digits, `-` and `_` is refused (PodUtils/podssh#349, ask 7)
 
@@ -17234,6 +17515,7 @@ error shows only at the first query.
 ```sh
 cargo test -p pod-link --all-features dns
 ```
+
 
 # T-4217: `pod-relay`: a node that gets `503 reverse: unavailable` ends with a final `Exit` (PodUtils/podssh#403, ask 6)
 
@@ -17287,3 +17569,40 @@ pairing call to one line and exit 69. Required: an `Exit` variant (or a
 ```sh
 cargo test -p pod-relay --all-features reverse::node
 ```
+
+
+# T-4255: `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424)
+
+**Source:** PodUtils/podssh#424 (COORD-185 of podssh; PodUtils/podssh@T-1228; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-e2e/src/ends.rs:292`, `serve_asked`, knows the operator's key that the handshake proved (`peer`) and sets the task-local `GRANTED` while the target opens. Nothing gives that key, or the node's key, to the code that opens the target. podssh cannot grant a login by the key of a member of the net, and the key must not come from what the client says.
+
+## Premise
+
+- Read: `serve_asked` in `ends.rs`. `peer` comes from `asked.peer()`, the handshake's proof. The node's key is `node.identity.public()`.
+- Roads: `grep -rn "serve_asked\|GRANTED" crates/` shows `serve_node` and `serve_routed` (`ends.rs`), `reverse/routes.rs` of `pod-relay` (two calls) and tests. Each road that opens a target goes through `serve_asked`; no road opens one outside it.
+
+## Approach
+
+1. A public `Opening { peer, node }` (`Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`), a task-local `OPENING` beside `GRANTED`, and `pub fn opening() -> Option<Opening>`.
+2. `serve_asked` runs the open inside `OPENING.scope(Opening { peer, node: node.identity.public() }, GRANTED.scope(...))`.
+3. The README of `pod-e2e` lists `opening`.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features --test routes
+cargo clippy -p pod-e2e --all-targets --all-features -- -D warnings
+cargo check --workspace --all-features --all-targets
+```
+
+## Done
+
+2026-12-09, call C2315. `pod_e2e::ends::Opening { peer, node }` and `ends::opening() -> Option<Opening>`; `serve_asked` runs the open inside `OPENING.scope(..)` around `GRANTED.scope(..)`. `peer` comes from the handshake only. Test: `the_open_of_a_target_reads_the_keys_of_its_session` in `crates/pod-e2e/tests/routes.rs`.
