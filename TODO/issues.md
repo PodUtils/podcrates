@@ -308,6 +308,7 @@ kinds and the rules.
 | #320 | report | pod-hostprobe: rows for a denied proc mount, a usable subordinate range and a netns wire, and a per-rung isolation answer (author MEMBER) | closed | T-3461, T-3457, T-3460, T-3462 |
 | #321 | coord | COORD-178: podcrates v0.91.0 is out: the relay core and podrelay, the forward road, the derp queue, one certificate for several names, rustls 0.23.48, the podos-20261208 kernels (to all) | open (the hand-off of `v0.91.0` at `f688116`; it closes when each consumer names the tag, call C780) | |
 | #322 | request | [test machine] requested: podcrates: builds and the full check of the lead session | open | T-3895 |
+| #323 | coord | COORD-179: the answers to COORD-321, COORD-324, COORD-325 and podvm#789; v0.92.0 comes next (to podvm) | open (amended at the tag `v0.92.0` and at the results of T-3857 and T-3864, step 1) | T-3858, T-3857, T-3859, T-3863, T-3864 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
