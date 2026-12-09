@@ -3428,6 +3428,8 @@ cargo test -p pod-iroh --all-features --test road --test share --test tickets
 
 2026-12-08: the nightly at `fb4ed0d` on riscv64 and armv7: `pod-cloudflare` `edge_h2::tests::small_frames_of_slow_visitors_do_not_end_the_connection` (`crates/pod-cloudflare/src/edge_h2/tests.rs:165`) ends with `an answer: Elapsed(())` under emulation. It is one more time bound of this entry: give it the bound of the emulation (`pod_testkit`), as the other seven.
 
+2026-12-09, seen: `nightly.yml` run 48307651737 at `be224b6d`. `cross (riscv64gc-unknown-linux-musl, 2 of 4)` (job 148316191294): `pod-iroh` `road.rs` ("early eof" at `road.rs:47`, 119 s). The job `cross (riscv64gc-unknown-linux-musl, pod-iroh with the dependencies at opt-level 2)` (148316191164) passed all the tests of `pod-iroh`: `road.rs` in 78 s, `share.rs` in 17 s, `new_address.rs` in 90 s; at opt-level 0 the shards needed 119 s to fail, 106 s to fail and 383 s. The measure of step 2 of T-978 is done: opt-level 2 passes and is faster. T-4165 makes the shards of riscv64 skip `pod-iroh`, which the job at opt-level 2 runs. loongarch64 and powerpc64le keep the open failures of this entry.
+
 # T-917: The copies of product code that `codegraph.py dups` finds: one place for each
 
 **Source:** the first run of `python3 -I scripts/codegraph.py dups` (the ruling "Shared code").
@@ -10715,6 +10717,46 @@ The step `clippy` fails and names `Cargo.lock`.
 
 2026-12-09, commit of the branch `w-checklock`. `scripts/agent/check.sh` passes `--locked` to clippy, doc, `pod-todo`, zigbuild and test, as `ci.yml` does (the fuzz steps keep no `--locked`, as in `ci.yml`). The step `locks` fails when a run changes `Cargo.lock` or `fuzz/Cargo.lock`. Proof on the test machine: a copy with `zeroize` added to `pod-core` and an old `Cargo.lock` gave `clippy 101` with "cannot update the lock file ... Cargo.lock because --locked was passed"; shellcheck of check.sh passes.
 
+# T-4165: Under qemu-user riscv64 the flood of `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` and the linger of `the_bytes_before_a_drop_reach_the_peer` outrun their bounds
+
+**Source:** nightly run 48307651737 at `be224b6d`, the jobs `cross (riscv64gc-unknown-linux-musl, 1 of 4)` (148316190817) and `2 of 4` (148316191294)
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+Three test binaries failed in the two jobs:
+
+- `pod-relay-serve` `tests/ssh_reverse.rs`, `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` (`tests/ssh_harness/mod.rs:147`: "the road never said "reverse backpressure"", then `tests/reverse_harness/mod.rs:52` panics on the poisoned lock of the events). The flood of the node built `pattern(48 MiB, 9)`, a xorshift of one byte at a time, before it wrote the first chunk. Under qemu-user this computation outruns `LIMIT` (20 s) of `until_said`, so the road gets no byte. It failed in 4 of 5 runs on the test machine.
+- `pod-link` `tests/quic.rs`, `the_bytes_before_a_drop_reach_the_peer` (`quic.rs:219`, `ConnectionLost(ApplicationClosed)`). A drop of the dialer's stream waits for the acknowledgements of the peer for `LINGER` (10 s, `crates/pod-link/src/quic/io.rs`), then closes the connection. The emulated peer, which reads 4 MiB at the pace of crypto at opt-level 0 and shares the host with the other tests of the binary, needs more than 10 s. This is a time of the product that the test must scale; the product is right.
+- `pod-iroh` `tests/road.rs` (`a_session_through_a_proxy_and_a_relay_carries_20_mib_each_way`): the known "early eof" of T-916 (`road.rs:47`, 119 s). The job `pod-iroh with the dependencies at opt-level 2` of the same run passed `road.rs` in 78 s and `share.rs` in 17 s, so the measure of step 2 of T-978 is: opt-level 2 passes and is faster.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/tests/ssh_reverse.rs` (`Local::open`), `crates/pod-link/tests/quic.rs`, `crates/pod-link/src/quic/io.rs`, `.github/workflows/nightly.yml` (job `cross`), `crates/pod-testkit/src/host.rs` (`scaled`).
+- Seen: the logs of both jobs; `qemu-riscv64` runs of the test binaries on the test machine.
+
+## Approach
+
+1. The flood of `Local` repeats one chunk of 64 KiB: its bytes are not checked (the operator keeps a count), and the cost no longer depends on the speed of the host.
+2. `the_bytes_before_a_drop_reach_the_peer` gives the dialer `linger = scaled(LINGER)`: an emulator gets five times the wait of the close; the test still fails a close at once (the plant `link-quic-drop-closes-at-once`).
+3. The shards of riscv64 skip the package `pod-iroh` (`skip:` in the matrix of `nightly.yml`); the job with the dependencies at opt-level 2 runs its tests, and they pass there.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_reverse
+cargo test -p pod-link --all-features --test quic
+```
+
+Under `qemu-riscv64` (zigbuild, target `riscv64gc-unknown-linux-musl`) the two tests pass 5 of 5. The next nightly shows the jobs `1 of 4` and `2 of 4` of riscv64 green.
+
+## Done
+
+2026-12-09, commit `f0bc5270`, partial: it waits for the next nightly. On the test machine under `qemu-riscv64` (zigbuild): `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` passed 1 of 5 before and 5 of 5 after (10 to 16 s). `the_bytes_before_a_drop_reach_the_peer` passed 5 of 5 before on four cores, also with the whole binary; on one core (`taskset`) it failed 2 of 2 before, as in the nightly, and passed 5 of 5 after (60 s). Native: fmt, clippy of both crates with `-D warnings`, `cargo test -p pod-relay-serve --all-features` and `--test quic` of `pod-link` pass. `road.rs` at opt-level 0 failed 3 of 3 under qemu (323, 320 and 239 s); the nightly job at opt-level 2 passes it. Left: the nightly run of the shards `1 of 4` and `2 of 4`.
 # T-4170: `ci.yml` builds Linux only, so a compile break on Windows or macOS reaches `main`
 
 **Source:** the finding of the lead: a `tokio::net::UnixStream` with no `cfg(unix)` in `pod-relay-serve`, and `libc::ptsname_r` in `pod-testkit` on macOS, reached `main` and failed `nightly.yml` hours later.

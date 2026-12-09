@@ -202,7 +202,10 @@ async fn the_bytes_before_a_drop_reach_the_peer() {
     pod_testkit::need_loopback!();
     let (server, client) = (id(1), id(2));
     let mut door = bound(&carrier(1, &[client.public()])).await;
-    let (dialing, address) = (carrier(2, &[]), at(&server.public(), &door));
+    let (mut dialing, address) = (carrier(2, &[]), at(&server.public(), &door));
+    // The linger is the wait of the close for the acknowledgements: an
+    // emulator needs more time than the 10 s of a kernel for 4 MiB.
+    dialing.linger = pod_testkit::host::scaled(quic::LINGER);
     let both = async { tokio::join!(dialing.dial(&address), door.accept_key()) };
     let (near, far) = timeout(limit(), both).await.expect("in time");
     let (mut near, (mut far, _)) = (near.unwrap(), far.unwrap());
