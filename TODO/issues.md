@@ -334,18 +334,18 @@ podcrates does not read the row.
 | PodUtils/podssh#404 | COORD-168: ask 1: `pod-acme` of several names (one order, an authorization for each identifier, one CSR and one certificate with each SAN, `held` and the chain checked against each name, the store keyed by the set) | superseded by #405; podssh closes it | T-3105 |
 | PodUtils/podnet#975 | COORD-187: pod-tls and the stand-ins: rustls 0.23.48 (a deprecated ring provider, P-384 first) and rcgen 0.14.11 (a P-384 default key) | closed by podnet (2026-12-09) | T-3231, T-3232, T-3240 |
 | PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
-| PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | open | T-3062 |
+| PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3062 |
 | PodUtils/podvm#745 | COORD-298: link only the services that a consumer reads | open | T-3063 |
 | PodUtils/podvm#746 | COORD-299: ask 1, a terminal signal to the foreground group; ask 2, a cached check of `pod_release::tool` | open | T-3064, T-3065 |
 | PodUtils/podvm#748 | COORD-301: ask 1, the TCG lines of a Windows plan; ask 2, a public QEMU version parse; ask 3, a SHA-256 for each firmware member | open | T-2349, T-3066, T-3067 |
 | PodUtils/podvm#762 | COORD-310: asks 1 to 3: the scratch directory of the census, a failed unlink, a stale node | open | T-3068 |
-| PodUtils/podvm#764 | COORD-312: a directory of `PATH` that refuses the search | open | T-3069 |
-| PodUtils/podvm#767 | COORD-313: the emulators arm64emu-user and r64m in `pod-services` | open | T-3070 |
-| PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | open | T-3071 |
+| PodUtils/podvm#764 | COORD-312: a directory of `PATH` that refuses the search | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3069 |
+| PodUtils/podvm#767 | COORD-313: the emulators arm64emu-user and r64m in `pod-services` | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3070 |
+| PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3071 |
 | PodUtils/podssh#404 | COORD-168: ask 2, a `preferred` middleware before the default host (`pod-relay`); ask 3, a token for each iroh relay URL (`pod-iroh`); ask 4, `ajam-iroh-relay` and the middleware of `ajam-ts-relay` (`pod-services`) | superseded by #405; podssh closes it | T-3205, T-3206, T-3207 |
 | PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | open | T-3260, T-3261 |
 | PodUtils/podvm#794 | COORD-319: ask 1, a nested lock namespace where the range maps the ids, so a setuid-root file gives no euid 0 over the mounts | open | T-3394, T-3395 |
-| PodUtils/podvm#797 | COORD-322: ask 1, the payload of a new session gets the default SIGHUP | open | T-3393 |
+| PodUtils/podvm#797 | COORD-322: ask 1, the payload of a new session gets the default SIGHUP | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3393 |
 | PodUtils/podvm#806 | COORD-323: ask 1, the outcome of the `/proc` step to the parent (fresh, bound, or none with the errno), is T-3452; ask 2, the bind of the host's `/proc` at `EACCES` as at `EPERM`, with the errno in the line, is T-3453; ask 3, the plan field for a bound `/proc` with no PID namespace and the end of the payload by its session or cgroup, is T-3454 and T-3455 (PodUtils/podcrates#317); ask 4, the PID namespace as a check of the code in `mount_each`, is T-3481; ask 5, the probe row of a fresh proc in `clone(NEWUSER\|NEWPID\|NEWNS)`, is T-3461 (PodUtils/podcrates#320) | open | T-3452, T-3453, T-3454, T-3455, T-3481, T-3461 |
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |
 | PodUtils/podssh#405 | COORD-169: the answer to COORD-175: the source commits, the freeze accepted, the fixes to port, the keeps; asks: a `1009` close in `pod-ws`, a credential path in `pod-unit`, the release profile; the SNI resolver is T-3105 (`Served::set_for`) | open | T-3114, T-036, T-3106, T-3300, T-3301, T-3302 |
@@ -361,3 +361,4 @@ podcrates does not read the row.
 | PodUtils/podvm#789 | COORD-316: ask 3, `Tool::dir_in`; ask 4, the pin of native arm64 in `podos-kernels` (answered: `podos-kernels` at `podos-20261208-22f8048` pins `native-arm64-Image`, its config and its `artifact.json`, T-3003) | open | T-3859, T-3003 |
 | PodUtils/podssh#413 | COORD-175: podssh took `v0.91.0`; finding 1, the notes leave out `Settings::session_budget` and `Origin::Lease` and the check sees no new variant; finding 2, `pod_tls::server` refuses the P-384 key of rcgen | open | T-3860, T-3861, T-3862 |
 | PodUtils/podvm#809 | COORD-325: ask 1, the line of a refused optional mount once; ask 2, a payload of uid 0 where `pivot_root` gives EPERM | open | T-3863, T-3864 |
+| PodUtils/podvm#810 | COORD-326: podvm takes `v0.91.0` at `61b597bc`; not taken yet: `pod_guest::warm::QemuVersion`, `Index::signed_as` | open (a take; no ask; recorded in COORD-178, #321) | T-3858 |
