@@ -16745,7 +16745,7 @@ passes on Linux. The Windows proof is the next `nightly.yml` run.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16770,6 +16770,10 @@ cargo clippy -p pod-link --all-targets --all-features -- -D warnings
 
 The test is the clippy run `cargo clippy -p pod-link --no-default-features -- -D warnings`: it fails with `dead_code` before the fix.
 
+## Done
+
+2026-12-08, commit `c6c23756b`. `CarrierError::renamed` has `#[cfg(feature = "dns")]`, as its caller has. The test is the run `cargo clippy -p pod-link --no-default-features -- -D warnings` (it fails with `dead_code` without the gate); `cargo clippy -p pod-services-watch --all-targets --all-features -- -D warnings` and `cargo clippy -p pod-link --all-targets --all-features -- -D warnings` pass. The clippy step of `scripts/agent/check.sh` builds with all features, so it does not catch this defect: the three runs above are the proof, and no test file holds it.
+
 # T-3626: The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052)
 
 **Source:** the run of `plants.yml` 48213247273, shard 0.
@@ -16777,7 +16781,7 @@ The test is the clippy run `cargo clippy -p pod-link --no-default-features -- -D
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16799,3 +16803,7 @@ sh scripts/plant-each.sh --apply
 ```
 
 It prints `0 stale`.
+
+## Done
+
+2026-12-08, commit `a1fe11313`. EXPECT of the plant is `test twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time \.\.\. FAILED`, which matches each failure of the test `crates/pod-link/tests/udp_loss.rs::twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time`. `sh scripts/plant-each.sh --apply` prints `0 stale` (it finds the `fn` of the test). Not run: the plant itself.

@@ -10096,3 +10096,36 @@ cargo when the script finds no binary.
 
 T-3582 fixed the failure of `range.rs`: the range of the testkit now fits a
 host that maps 0 to 65535.
+
+# T-3627: The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582
+
+**Source:** the lead: the section "Draft lines for the hand-off of the next tag" of `docs/HANDOFF.md` has no line for these done entries.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A consumer reads the draft lines to know what to act on at the next tag. The entries T-3063, T-3064, T-3067, T-3568, T-3576, T-3516, T-3517, T-3366, T-3596, T-3394, T-3581 and T-3582 changed what a consumer sees, and no line names them.
+
+## Premise
+
+- Read: the Done section of each entry. T-3394, T-3581 and T-3582 are on `w-nestlock`, and T-3596 on `w-watchall`: `cargo todo check` finds them in the index when those branches are merged.
+
+## Approach
+
+Add one line for each entry or group of entries, by consumer, in the form of the lines there.
+
+## Prove
+
+```sh
+grep -c 'T-3063' docs/HANDOFF.md
+```
+
+Each of the twelve ids is in `docs/HANDOFF.md`; `cargo todo check` passes.
+
+## Done
+
+2026-12-08, commit `9b8c803b1`. `docs/HANDOFF.md` has the lines of the twelve entries, by consumer (podvm, podssh, podnet and the operator; T-3596 and T-3582 as no action). Proof: `cargo todo check` finds each id after the merge of `w-nestlock` and `w-watchall`.
