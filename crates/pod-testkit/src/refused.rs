@@ -57,6 +57,41 @@ fn unbound_port() -> SocketAddr {
     panic!("no port of {UNBOUND_PORTS:?} on 127.0.0.1 refuses a connect")
 }
 
+/// The ports that a bind to port 0 never gives for UDP: below the range of
+/// Linux (32768 and up), macOS and Windows (49152 and up).
+const UDP_UNBOUND_PORTS: std::ops::Range<u16> = 20_000..32_768;
+
+/// An address on `127.0.0.1` where each datagram brings an ICMP refusal.
+/// A bound UDP socket answers no ICMP, so no socket holds the port: it lies
+/// out of the range of a bind to port 0, which no other test takes, and the
+/// caller sees the refusal on a connected socket at once. The port is
+/// checked by a probe.
+pub fn refused_udp() -> SocketAddr {
+    use std::hash::{BuildHasher, RandomState};
+    let state = RandomState::new();
+    for attempt in 0u32..64 {
+        let span = u64::from(UDP_UNBOUND_PORTS.end - UDP_UNBOUND_PORTS.start);
+        let port = UDP_UNBOUND_PORTS.start + (state.hash_one((std::process::id(), attempt)) % span) as u16;
+        let at = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+        if udp_refuses(at) {
+            return at;
+        }
+    }
+    panic!("no port of {UDP_UNBOUND_PORTS:?} on 127.0.0.1 refuses a datagram")
+}
+
+/// True when a datagram to `at` brings the ICMP refusal (Windows gives it
+/// as a reset).
+fn udp_refuses(at: SocketAddr) -> bool {
+    let Ok(socket) = std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)) else { return false };
+    if socket.connect(at).is_err() || socket.send(b"?").is_err() {
+        return false;
+    }
+    let _ = socket.set_read_timeout(Some(std::time::Duration::from_secs(1)));
+    let answer = socket.recv(&mut [0u8; 1]);
+    matches!(&answer, Err(e) if matches!(e.kind(), std::io::ErrorKind::ConnectionRefused | std::io::ErrorKind::ConnectionReset))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,5 +133,16 @@ mod tests {
         let e = TcpStream::connect_timeout(&at, Duration::from_secs(5)).expect_err("a connect passed");
         assert_eq!(e.kind(), ErrorKind::ConnectionRefused, "{e}");
         assert!(started.elapsed() < Duration::from_secs(2), "the refusal took {:?}", started.elapsed());
+    }
+
+    /// A datagram to the UDP address is refused, and no bind to port 0
+    /// takes its port.
+    #[test]
+    fn a_refused_udp_address_is_out_of_the_range_of_a_bind_to_port_0() {
+        let at = refused_udp();
+        assert!(UDP_UNBOUND_PORTS.contains(&at.port()), "{at}");
+        assert!(udp_refuses(at), "{at}");
+        let others: Vec<_> = (0..64).map(|_| std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap()).collect();
+        assert!(others.iter().all(|s| s.local_addr().unwrap() != at), "a bind to port 0 took the port");
     }
 }

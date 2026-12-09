@@ -16804,7 +16804,7 @@ cargo test -p pod-offline --all-features --lib replication
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16836,6 +16836,26 @@ was not kept.
 ```sh
 for i in $(seq 50); do cargo test -p pod-link --all-features --test quic refuses -- --test-threads 4 || break; done
 ```
+
+## Done
+
+2026-12-09, commit of this entry. Cause by reading: not proved by a
+failure. A bound UDP socket gives no ICMP refusal, so the two tests of the
+closed port (`quic.rs`, `udp_loss.rs`) bound port 0, dropped the socket
+and dialed its port. A test that runs beside them can bind port 0 in that
+window, and the dial then reaches that test's listener. The listeners of
+the two key-refusal tests pin the key of the client of the stray dial, so
+each accepts it where the test expects a refusal. The fix is
+`pod_testkit::refused::refused_udp`: an address whose port lies below the
+range of a bind to port 0 and that a probe showed to refuse. Both tests
+use it, and the probe test
+`a_refused_udp_address_is_out_of_the_range_of_a_bind_to_port_0` of
+`pod-testkit` checks it. No failure reproduced, so the cause is not proved: before the fix
+1250 runs of the two tests, or of the whole file, with 12 test threads,
+busy loops on all CPUs, six parallel processes and one starved CPU gave 0
+failures; after the fix 100 runs of the whole file with four busy loops
+gave 0 failures. If the failure comes back, keep its text and reopen this
+entry.
 
 
 # T-3403: `pod-link`: three tests of the closed port and of the preface fail on Windows (os error 10053, a QUIC handshake over 10 s, a reset of the UDP carrier)

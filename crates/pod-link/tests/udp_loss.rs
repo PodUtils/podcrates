@@ -339,7 +339,7 @@ async fn one_vectored_write_takes_each_buffer() {
 #[tokio::test]
 async fn a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host() {
     pod_testkit::need_loopback!();
-    let closed = std::net::UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let closed = pod_testkit::refused::refused_udp();
     let address = format!("{}@{closed}", id(1).public().hex());
     let started = Instant::now();
     let e = timeout(limit(), pod_link::Carrier::dial(&carrier(2, &[]), &address))

@@ -16,7 +16,8 @@ stand = []
 # (src/masque.rs): the CONNECT-IP request and its capsules, on tokio.
 masque = ["dep:tokio", "dep:h2", "dep:http", "dep:bytes"]
 # An address where each TCP connect is refused, held by a bound socket that
-# does not listen (src/refused.rs), on tokio's TcpSocket.
+# does not listen, and a UDP address out of the range of a bind to port 0
+# (src/refused.rs), on tokio's TcpSocket.
 refused = ["dep:tokio", "tokio/net"]
 # The check of a stream to a target that writes a banner, then echoes
 # (src/echo.rs), on tokio.
