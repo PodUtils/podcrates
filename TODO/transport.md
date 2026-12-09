@@ -10420,3 +10420,49 @@ Ask of the source: a store hook on `Cache` (load and save of hits and misses wit
 ```sh
 cargo test -p pod-tls --all-features ech::cache
 ```
+
+# T-4216: `pod-dns`: `txt::Answer` keeps the type of each record that it does not read (PodUtils/podssh#349, ask 9)
+
+**Source:** PodUtils/podssh#349 (COORD-139 of podssh, ask 9, an open ask at `v0.88.0`; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M1
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`pod_dns::txt::Answer` keeps the type of each record that it does not
+read, so a caller sees an address in the answer to a TXT question." A
+resolver or a captive network can answer a TXT question with an `A`
+record. The reader skips it, so the caller sees an empty answer and
+cannot tell it from a name with no TXT record.
+
+## Premise
+
+- Read: `read` of `crates/pod-dns/src/txt.rs` pushes `Record::Txt` and
+  `Record::Cname` for the class IN records of the answer section and
+  passes over each other record in the arm `_ => {}`. `Record` has two
+  variants and is not `non_exhaustive`; `Answer` has `txt()` and
+  `cnames()`.
+- Not read: the callers of `Record` in podssh and podnet (a new variant
+  breaks a `match` that has no other arm; a public API can change in any
+  version).
+
+## Approach
+
+1. Add `Record::Other(u16)`: the type of a class IN record of the answer
+   section that the reader does not decode. Its data is not kept.
+2. Add `Answer::others() -> Vec<u16>` (the types, in order). Document that
+   `txt()` and `cnames()` do not change.
+3. Fix the callers in this repository (`pod-link`, `pod-dns`) and the notes
+   of the release ("Breaking changes": a new variant of `Record`).
+4. Tests: an answer to a TXT question with an `A` record and a TXT record
+   gives `others() == [1]` and the TXT bytes; an answer with an `AAAA`
+   record alone gives `others() == [28]` and no TXT.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features txt
+```

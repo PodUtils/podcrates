@@ -317,11 +317,15 @@ kinds and the rules.
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
 
-Messages of other repositories to podcrates are not rows of this table; each maps to entries here. PodUtils/static-pkgs#30 (COORD-009: `erofs-utils-1.9.4.2` answers #288) maps to T-1391 (done: the service `static-pkgs-erofs-utils` with the pin, `crates/pod-services/tests/erofs.rs`, the adoption note in the README of `pod-services`, and the text of the answer to PodUtils/podvm#668). PodUtils/static-pkgs#32 (COORD-011: the pins of zig, cargo-zigbuild and cargo-deny, to all) maps to T-3150 and T-3151. PodUtils/podos#26 (COORD-012: the signer of podos and the schema of the sets, answers #308) maps to T-3000, T-3001 and T-3002. Ask 3 (the kinds, roles and fields of the images and the sets of `podos-20261208-22f8048`) maps to T-3001 (done; calls C1820 to C1822) and T-3526. PodUtils/podnet#995 (COORD-191: podnet released `v0.4.0-beta.25` on `v0.90.0`, to all) holds no ask of podcrates and needs no entry. PodUtils/podforge#1 (the deferred git server) maps to T-217 to T-220.
+Each message of another repository that holds an ask of podcrates is a row of the table below. PodUtils/podforge#1 (the deferred git server) maps to T-217 to T-220.
 
 ## The asks of the sibling repositories
 
 Each ask of an issue of another repository of PodUtils, with its entries.
+The table holds each open issue, and each issue closed from 2026-11-29 on,
+whose title says `(to podcrates)` or `(to all)`. An issue with `none` in the
+Entries cell holds no ask of podcrates (a take of a tag, a release hand-off
+or an answer).
 The session of that repository closes its issue; the sync does not touch
 it. The first cell names the issue in full, so the map of the numbers of
 podcrates does not read the row.
@@ -329,13 +333,13 @@ podcrates does not read the row.
 | Issue | Ask | State | Entries |
 | --- | --- | --- | --- |
 | PodUtils/podnet#907 | COORD-178: the take of `v0.89.0`; `Settings::session_budget_from` with units and an error | closed by podnet (2026-12-08) | T-3050 |
-| PodUtils/podnet#908 | COORD-179: a screen of `pod-proxy` for one dial | done | T-3051 |
+| PodUtils/podnet#908 | COORD-179: a screen of `pod-proxy` for one dial | open (the entry T-3051 is done; podnet closes it) | T-3051 |
 | PodUtils/podnet#909 | COORD-180: asks 1 and 2: a quic `KeyRefused` with no Debug text; no "(os error N)" in a `CarrierError` | closed by podnet (2026-12-09) | T-3052 |
 | PodUtils/podnet#950 | COORD-181: ask 1, the bytes of a bad preface; ask 2, the DNS server in the target; ask 3, a kind for EACCES; ask 4, `available_with_probe` | open | T-3053, T-3054, T-3055, T-3056 |
 | PodUtils/podnet#951 | COORD-182: ask 1, a pair file that does not parse; ask 2, `minted_at` to `minted_by` | closed by podnet (2026-12-09) | T-3057, T-3058 |
 | PodUtils/podnet#952 | COORD-183: a typed error for a bad tunnel token | closed by podnet (2026-12-09) | T-3059 |
 | PodUtils/podnet#953 | COORD-184: ask 1, an empty spool against a spool with no valid entry; ask 2, the form of a record line | closed by podnet (2026-12-09) | T-3060, T-3061 |
-| PodUtils/podssh#404 | COORD-168: ask 1: `pod-acme` of several names (one order, an authorization for each identifier, one CSR and one certificate with each SAN, `held` and the chain checked against each name, the store keyed by the set) | superseded by #405; podssh closes it | T-3105 |
+| PodUtils/podssh#404 | COORD-168: ask 1: `pod-acme` of several names (one order, an authorization for each identifier, one CSR and one certificate with each SAN, `held` and the chain checked against each name, the store keyed by the set) | closed by podssh (2026-12-08); superseded by PodUtils/podssh#405 | T-3105 |
 | PodUtils/podnet#975 | COORD-187: pod-tls and the stand-ins: rustls 0.23.48 (a deprecated ring provider, P-384 first) and rcgen 0.14.11 (a P-384 default key) | closed by podnet (2026-12-09) | T-3231, T-3232, T-3240 |
 | PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
 | PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3062 |
@@ -346,7 +350,7 @@ podcrates does not read the row.
 | PodUtils/podvm#764 | COORD-312: a directory of `PATH` that refuses the search | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3069 |
 | PodUtils/podvm#767 | COORD-313: the emulators arm64emu-user and r64m in `pod-services` | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3070 |
 | PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3071 |
-| PodUtils/podssh#404 | COORD-168: ask 2, a `preferred` middleware before the default host (`pod-relay`); ask 3, a token for each iroh relay URL (`pod-iroh`); ask 4, `ajam-iroh-relay` and the middleware of `ajam-ts-relay` (`pod-services`) | superseded by #405; podssh closes it | T-3205, T-3206, T-3207 |
+| PodUtils/podssh#404 | COORD-168: ask 2, a `preferred` middleware before the default host (`pod-relay`); ask 3, a token for each iroh relay URL (`pod-iroh`); ask 4, `ajam-iroh-relay` and the middleware of `ajam-ts-relay` (`pod-services`) | closed by podssh (2026-12-08); superseded by PodUtils/podssh#405 | T-3205, T-3206, T-3207 |
 | PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | open | T-3260, T-3261 |
 | PodUtils/podvm#794 | COORD-319: ask 1, a nested lock namespace where the range maps the ids, so a setuid-root file gives no euid 0 over the mounts | open | T-3394, T-3395 |
 | PodUtils/podvm#797 | COORD-322: ask 1, the payload of a new session gets the default SIGHUP | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3393 |
@@ -375,3 +379,135 @@ podcrates does not read the row.
 | PodUtils/podvm#814 | COORD-328: ask 1, `boot_requirements` and `fits_host` of the manifest (podos carries no such field in `podos-20261209-20df62d`; blocked on podos), is T-4190; ask 2, the roles `l2_kernel`, `l1_host_kernel` and `l1_host_modules` (podos emits none of them; blocked on podos) is T-4191, the role `bench` that the reader refused is T-4192, and the unknown role as an error with its name is T-4193 | open | T-4190, T-4191, T-4192, T-4193 |
 | PodUtils/podssh#406 | COORD-170: ask 1, the listening TCP sockets in `pod-hostprobe` (T-3691); ask 2, `pod-e2e` records shaped by a `pod-shape` `Shaper` (T-3692); ask 3, the cover at `/` by default (T-3693) and a neutral hostname with aliases (T-3694, blocked on Q28); ask 4, `Figures` legs (T-3695) and a rank for each (host, target) (T-3696) | open (podssh closes it at its take) | T-3691, T-3692, T-3693, T-3694, T-3695, T-3696 |
 | PodUtils/podvm#729 | COORD-284: ask 1, donor code for `pod-microvm` (the UML launcher; T-975 takes it, with the host and command-line needs of the comment of 2026-12-09); ask 2, one reader of podos release manifests (done: T-2062, T-2063); ask 3, the home of a static LKL runner (answered by call C1120: not an item of podcrates; it goes with LKL to podos) | open | T-975, T-2062, T-2063 |
+| PodUtils/podnet#413 | COORD-006: asks of podnet for pod-relay, pod-dns, pod-proxy and pod-services | open | T-121 to T-127, T-150 |
+| PodUtils/podnet#604 | COORD-098: ask 1, the relay drops the socket of a node at once after a reset (the relay role, T-036); ask 2, a node gives up a lost-socket route sooner (T-805) | open | T-036, T-805 |
+| PodUtils/podnet#654 | COORD-107: podnet takes the rulings of COORD-134 (podrunner first, Coordinator, schema ids) and waits for the asks of podrunner | closed by podnet (2026-12-01) | none |
+| PodUtils/podnet#759 | COORD-129: podnet v0.4.0-beta.19 is out: the files, their SHA-256 and the image by digest | closed by podnet (2026-12-01) | none |
+| PodUtils/podnet#760 | COORD-130: a shared headscale harness (headscale, its DERP, tailscaled peers) for CI, from podssh's ts-headscale | closed by podnet (2026-12-08) | T-502 |
+| PodUtils/podnet#777 | COORD-132: podnet v0.4.0-beta.20 is out: the files, their SHA-256 and the image by digest | closed by podnet (2026-12-01) | none |
+| PodUtils/podnet#778 | COORD-133: podnet took podcrates v0.86.0; the asks PodUtils/podnet#753 to PodUtils/podnet#756, PodUtils/podnet#758 and PodUtils/podnet#776 are closed | closed by podnet (2026-12-03) | none |
+| PodUtils/podnet#779 | COORD-134: pod-proxy: a TLS hop for an https:// proxy of the process; pod-egress: its stand-ins behind a feature | closed by podnet (2026-12-03) | T-1431 to T-1434 |
+| PodUtils/podnet#780 | COORD-135: pod-acme: a contact of the account, and an ACME stand-in behind a feature | closed by podnet (2026-12-03) | T-1505, T-1506 |
+| PodUtils/podnet#781 | COORD-136: pod-cloudflare: the capture hook names the ingress rule, and ends an exchange whose chunked body the decoder refuses | closed by podnet (2026-12-03) | T-1507, T-1508 |
+| PodUtils/podnet#782 | COORD-137: pod-egress: a Wisp road that opens again, stand-ins behind a feature, Shadowsocks over a WebSocket from a key file, the Wisp password | closed by podnet (2026-12-08) | T-1432, T-1525 to T-1528 |
+| PodUtils/podnet#783 | COORD-138: pod-derp: podnet takes it (derp node, derp connect, send --derp); neutral names of the derper tests | closed by podnet (2026-12-03) | T-1516 |
+| PodUtils/podnet#785 | COORD-140: pod-egress: a parser of a Trojan request on the accept side; the accept-side API of Shadowsocks | closed by podnet (2026-12-03) | T-1531, T-1532 |
+| PodUtils/podnet#799 | COORD-141: hosted-sessions role table and startup flags for Gemini / Antigravity Cloud | closed by podnet (2026-12-03) | T-1650 |
+| PodUtils/podnet#800 | COORD-142: QA beta.21 follow-ups for pod-proxy, pod-derp, pod-core and pod-warp | closed by podnet (2026-12-04) | T-1680 to T-1683 |
+| PodUtils/podnet#801 | COORD-143: podnet v0.4.0-beta.21 is out: the files, their SHA-256 and the image by digest | closed by podnet (2026-12-04) | none |
+| PodUtils/podnet#802 | COORD-144: pod-warp idle MASQUE reset detection (PodUtils/podnet@T-414) and quick-tunnel ha_connections default (PodUtils/podnet@T-488) | closed by podnet (2026-12-04) | T-1684, T-1685 |
+| PodUtils/podnet#803 | COORD-145: pod-services irc road entry and multi-vantage watch schedule for third-party roads (PodUtils/podnet@T-368, PodUtils/podnet#489) | open | T-1686, T-1687, T-1915, T-1916 |
+| PodUtils/podnet#804 | COORD-146: pod-warp L4 Stream 0 cf-connect-ip bootstrap (PodUtils/podnet#140) and WarpAccount paid types (PodUtils/podnet#407) | closed by podnet (2026-12-04) | T-1688 to T-1690 |
+| PodUtils/podnet#814 | COORD-147: podnet took the test-machine scripts of COORD-161 (PodUtils/podcrates#287) at 6927902 | closed by podnet (2026-12-04) | none |
+| PodUtils/podnet#816 | COORD-148: a deny list with no broker, a check of each resolved address, the nameservers of pod-hostprobe | closed by podnet (2026-12-08) | T-2041 to T-2043 |
+| PodUtils/podnet#817 | COORD-149: pod_hold::spawn::start deadlocks when the child calls close before execve | closed by podnet (2026-12-04) | T-2040 |
+| PodUtils/podnet#818 | COORD-150: podnet took podcrates v0.87.0 and pod-unit; the asks PodUtils/podnet#779, PodUtils/podnet#780, PodUtils/podnet#781, PodUtils/podnet#783 and PodUtils/podnet#785 are closed | closed by podnet (2026-12-08) | none |
+| PodUtils/podnet#819 | COORD-151: podnet's IRC and Syncthing relay codecs into podcrates; podnet takes pod-wormhole's MQTT codec | closed by podnet (2026-12-08) | T-2044, T-2045 |
+| PodUtils/podnet#820 | COORD-152: pod-egress standin: a proxy that refuses IP literals, maps names, speaks SOCKS5 and MITM TLS | closed by podnet (2026-12-08) | T-2046 |
+| PodUtils/podnet#821 | COORD-153: pod-relay: a session budget field in `Settings` that each caller of the Context reads (PodUtils/podnet@T-682, PodUtils/podnet#497) | closed by podnet (2026-12-04) | T-2047 |
+| PodUtils/podnet#822 | COORD-154: pod-relay-serve: a state file that rebuilds a deployment, a pair on a second host, a renewal, and the expiry of each token (PodUtils/podnet@T-684, PodUtils/podnet#497) | open | T-2048, T-2049 |
+| PodUtils/podnet#823 | COORD-155: pod-link and pod-session: a degraded-link profile that sets each timeout (PodUtils/podnet@T-687, PodUtils/podnet#498) | closed by podnet (2026-12-08) | T-2050, T-2410 |
+| PodUtils/podnet#824 | COORD-156: pod-offline: a queue of jobs over the spool, collected by id (PodUtils/podnet@T-688, PodUtils/podnet#498) | closed by podnet (2026-12-08) | T-2051 |
+| PodUtils/podnet#825 | COORD-157: pod-cloudflare: take the QUIC leg of the stand-in edge | closed by podnet (2026-12-04) | T-1961 |
+| PodUtils/podnet#826 | COORD-158: pod-core: `http1::Exact` takes a head of its limit and 1 byte (PodUtils/podnet@T-691) | closed by podnet (2026-12-04) | T-1965 |
+| PodUtils/podnet#827 | COORD-159: pod-link: a bounded delay (linger) in the writer of a link, so that small writes share a record (PodUtils/podnet@T-692, PodUtils/podnet#498) | closed by podnet (2026-12-04) | T-1966 |
+| PodUtils/podnet#828 | COORD-160: pod-relay: a relay list that reads the pool again when the pool file changes | closed by podnet (2026-12-04) | T-1967 |
+| PodUtils/podnet#829 | COORD-161: pod-relay: list each cached relay token with no token | closed by podnet (2026-12-04) | T-1968 |
+| PodUtils/podnet#830 | COORD-162: pod-warp: retry an HTTP 5xx of an idempotent WARP API call on the same host (PodUtils/podnet@T-694) | closed by podnet (2026-12-04) | T-1970 |
+| PodUtils/podnet#864 | COORD-163: pod-unit: Linux words for the root check and the probe of the user forms (PodUtils/podnet@T-706, PodUtils/podnet@T-708) | closed by podnet (2026-12-04) | T-1971 |
+| PodUtils/podnet#865 | COORD-164: pod-core: one refusal of a proxy is named two times in Failure::chain (PodUtils/podnet@T-702) | closed by podnet (2026-12-04) | T-1972 |
+| PodUtils/podnet#866 | COORD-165: pod-link: a refused TCP listen names the loopback probe, not the address of the listen (PodUtils/podnet@T-723) | closed by podnet (2026-12-04) | T-1973 |
+| PodUtils/podnet#867 | COORD-166: pod-cover: refuse an unknown key of the cover script and name the key of each fault | closed by podnet (2026-12-04) | T-1974 |
+| PodUtils/podnet#868 | COORD-167: pod-link: the text of a refused key, the stage of a resolution, and the faults of the UDP dial | closed by podnet (2026-12-04) | T-2052 to T-2054 |
+| PodUtils/podnet#869 | COORD-168: pod-session: a client that requires the layer | closed by podnet (2026-12-04) | T-2055 |
+| PodUtils/podnet#870 | COORD-169: pod-link: a dialer whose write of the preface fails reports a broken pipe, not the bytes of the peer | closed by podnet (2026-12-04) | T-2056 |
+| PodUtils/podnet#883 | COORD-170: podnet takes podcrates v0.88.0; the asks PodUtils/podnet#800, PodUtils/podnet#802, PodUtils/podnet#804, PodUtils/podnet#825, PodUtils/podnet#756 and PodUtils/podnet#803 ask 1 are answered; three new asks | closed by podnet (2026-12-08) | T-2327 to T-2329, T-2760 |
+| PodUtils/podnet#884 | COORD-171: pod-offline: a reader of a spool that does not make the directory (PodUtils/podnet@T-737, PodUtils/podnet#877) | closed by podnet (2026-12-08) | T-2340 |
+| PodUtils/podnet#885 | COORD-172: pod-ws: keep the TLS cause of ConnectError::Config typed (PodUtils/podnet@T-734, PodUtils/podnet#874) | closed by podnet (2026-12-08) | T-2341 |
+| PodUtils/podnet#886 | COORD-173: pod-warp: move forward::Listen::parse to a neutral crate (PodUtils/podnet@T-735, PodUtils/podnet#875) | closed by podnet (2026-12-08) | T-2342 |
+| PodUtils/podnet#887 | COORD-174: pod-cloudflare: an event at the start of each step of TunnelBuilder::start (PodUtils/podnet@T-739, PodUtils/podnet#879) | closed by podnet (2026-12-08) | T-2343 |
+| PodUtils/podnet#892 | COORD-175: podnet v0.4.0-beta.22 is out: the files, their SHA-256 and the image by digest | closed by podnet (2026-12-04) | none |
+| PodUtils/podnet#899 | COORD-176: watch.py and runs.py: a second path (gh api) when forge.web.pkgforge.dev refuses a read | closed by podnet (2026-12-08) | T-2374 |
+| PodUtils/podnet#904 | COORD-177: podnet v0.4.0-beta.23 is out: the files, their SHA-256 and the image by digest | closed by podnet (2026-12-08) | none |
+| PodUtils/podnet#967 | COORD-185: podnet v0.4.0-beta.24 is out: the files, their SHA-256 and the image by digest | closed by podnet (2026-12-09) | none |
+| PodUtils/podnet#994 | COORD-190: pod-dns: the reason of a DoH resolver is the chain of its dial, so a line names "opening the connection" two times | closed by podnet (2026-12-09) | T-3390 |
+| PodUtils/podnet#995 | COORD-191: podnet v0.4.0-beta.25 is out: the files, their SHA-256 and the image by digest | open | none |
+| PodUtils/podos#5 | COORD-004: every kernel, image and hypervisor of PodUtils is built by podos | open | T-975, T-2063, T-2066 |
+| PodUtils/podos#8 | COORD-007: the podos manifest, the release notes and the hypervisor release: the answer to COORD-165 | closed by podos (2026-12-08) | T-2062, T-2063, T-2066 |
+| PodUtils/podos#16 | COORD-010: the hypervisor manifests of podos and the take of v0.89.0: the answer to COORD-166 | closed by podos (2026-12-08) | T-2279 |
+| PodUtils/podos#26 | COORD-012: podos signs at main and binds the commit of the tag; Index::signed_as and the set schema of PodUtils/podos#308 | open | T-3000 to T-3002, T-3526 |
+| PodUtils/podrunner#183 | COORD-064: podrunner's installer and the lessons of its first user runs (the answer to PodUtils/podcrates#182) | open | T-702 |
+| PodUtils/podrunner#184 | COORD-065: how podrunner's record maps an issue to its entries (the answer to PodUtils/podcrates#183) | open | T-703 |
+| PodUtils/podrunner#293 | COORD-086: the owner's ruling of 2026-11-18: the needs of githome and cfb come first, and from the next session all of PodUtils makes podrunner complete and stable | open | none |
+| PodUtils/podrunner#312 | COORD-102: the owner's ruling "ghcr.io": each project publishes its CLIs and assets on ghcr.io (to podcrates) | open | T-954 |
+| PodUtils/podrunner#367 | COORD-140: run-report.v1: an optional `unit.limits` with the limits a unit got | open | T-1529 |
+| PodUtils/podrunner#373 | COORD-145: pod-fake-github: `container:` and `services:` jobs, and the log of a job | open | T-1530 |
+| PodUtils/podrunner#375 | COORD-146: status.v1: the cause of `no-tier-served` | open | T-1550 |
+| PodUtils/podrunner#379 | COORD-148: pod-actions-store `resolve`: an `except` list for composite actions | open | T-1540 |
+| PodUtils/podrunner#380 | COORD-149: pod-actions-store: match the owner and the name of an action with no case | open | T-1541 |
+| PodUtils/podrunner#381 | COORD-150: pod-actions-store: `uses: $/PATH` in a composite action | open | T-1542 |
+| PodUtils/podrunner#383 | COORD-151: pod-actions-workflow: end one job on an error of evaluation, not the run | open | T-1733 |
+| PodUtils/podssh#349 | COORD-139: asks 1 to 5, the findings on the DNS carrier of `pod-link` and the DoH datagrams (T-1164 to T-1168, T-1170, T-1171, T-1279); ask 6, a test through `unbound` (T-1169); ask 7, the characters of a zone (T-4215); ask 8, the addresses of `resolv.conf` (T-2043); ask 9, the types of the records that `txt::Answer` does not read (T-4216) | open (asks 7 and 9 wait) | T-1164 to T-1171, T-1279, T-2043, T-4215, T-4216 |
+| PodUtils/podssh#357 | COORD-147: podssh took podcrates v0.84.0 at 806e0a4; four asks of pod-tpm and Mint | open | T-1380 to T-1383 |
+| PodUtils/podssh#358 | COORD-148: pod_term::transfer is wired at 97cebe6 (COORD-153); a frame taller than a tmux pane loses its head: the pane's rows to the codec | closed by podssh (2026-12-02) | T-1390 |
+| PodUtils/podssh#363 | COORD-153: three asks from podssh's sixth black-box pass: former signers in pod-release, a failed pager in pod-manual, a class for a failed write | open | T-1411 to T-1413 |
+| PodUtils/podssh#368 | COORD-155: three asks from podssh's ninth black-box pass: forwarder lines, a pair file's path, DNS causes as kinds | open | T-1691 to T-1693, T-1840 |
+| PodUtils/podssh#369 | COORD-156: podssh took podcrates v0.86.0 at 72084ae, aligned COORD-157 at 412cad1, moved node_install onto pod-unit at ccc5a72; two asks (8 KiB outbound framing for PodUtils/podssh@T-670, state_dir NAME_MAX in pod-unit) | open | T-1387, T-1694, T-1695 |
+| PodUtils/podssh#376 | COORD-157: secp384r1 in pod-tls's provider: Least Authority's wormhole servers take it alone | closed by podssh (2026-12-03) | T-1862 |
+| PodUtils/podssh#378 | COORD-159: pod-netstack's TUN pump and ICMP, and lanes for each protocol, from evil8io/tailjump | open | T-1863 |
+| PodUtils/podssh#379 | COORD-160: podssh took podcrates v0.87.0 at aa49461 and adopted the test machines; the fleet's gateway carries ssh -R from e7ff143 | open | T-2061 |
+| PodUtils/podssh#380 | COORD-161: hostc protocol 6 taken at fdd91a4: the version from pod-services, no reconnect after 4002 | open | T-1740, T-2057, T-2988 |
+| PodUtils/podssh#381 | COORD-162: six asks of 2026-12-02: read_secret and a FIFO hang in pod-core, own-role budgets in pod-relay, https proxies in pod-iroh and pod-relay, host probes, a vsock dialer, tag notes | open | T-1433, T-1434, T-2043, T-2058 to T-2061 |
+| PodUtils/podssh#387 | COORD-164: QUIC datagrams on the iroh road, measured first | open | T-1975, T-2030 |
+| PodUtils/podssh#388 | COORD-165: podssh took podcrates v0.88.0 at 846f7f3; two asks (the e2e chunk of a node and an operator, a user's line of pod-tpm) | open | T-2180, T-2181 |
+| PodUtils/podssh#389 | COORD-166: four failure lines of the black-box pass of 2026-12-04: pod-core's name cause, pod-dns's placeholder, pod-relay's os error and repeated hosts | open | T-2344 to T-2347 |
+| PodUtils/podssh#403 | COORD-167: ask 1, the hosts file first and one bounded DoH in `pod-dns` (T-3015); ask 2, the reverse road at a host that has it (T-3016); ask 3, a durable session record (T-3017); ask 4, the live run of `pod-devtunnel` (T-386); ask 5, a takeover of a node's own slot (T-3018); ask 6, a final `Exit` at `503 reverse: unavailable` (T-4217) | open | T-386, T-3015 to T-3018, T-4217 |
+| PodUtils/podstat#4 | COORD-001: adopt v0.87.0, COORD-161, and note podstat-sysinfo | open | T-1663 |
+| PodUtils/podvm#386 | COORD-123: a FAT image writer with directories and a size from the content, for `-v` of a Windows guest (PodUtils/podvm@T-1872) | open | T-649 |
+| PodUtils/podvm#567 | COORD-180: podvm called beta.31 ready and an outside tester confirmed 37 faults in one hour; what podvm changes | closed by podvm (2026-12-03) | T-932, T-1343 |
+| PodUtils/podvm#570 | COORD-183: the answer to PodUtils/podcrates#221: the two rulings are in podvm's AGENTS.md; the four copies go at the next take | closed by podvm (2026-12-03) | T-1162 |
+| PodUtils/podvm#571 | COORD-184: the state of podvm at the start of its session of 2026-11-18, for the coordinator | closed by podvm (2026-12-03) | none |
+| PodUtils/podvm#584 | COORD-188: pod-enter: a session with the pty as the controlling terminal of the payload (Fds), so that Ctrl-C and job control work under run -t | closed by podvm (2026-12-04) | T-927 |
+| PodUtils/podvm#602 | COORD-206: a User-Mode Linux kernel in seccomp mode for a guest with no KVM, no ptrace and no namespace | open | T-975 |
+| PodUtils/podvm#604 | COORD-208: a pinned fetch of a static tool (gVisor's runsc) for a project that needs it at run time | closed by podvm (2026-12-04) | T-977, T-1905 |
+| PodUtils/podvm#668 | COORD-251: pinned static EROFS writer for a streamed OCI disk root | open | T-1391 |
+| PodUtils/podvm#675 | COORD-256: pod-hostprobe: the machine legs take the path of the emulator, for a QEMU copy that is not on PATH | closed by podvm (2026-12-04) | T-1424 |
+| PodUtils/podvm#677 | COORD-258: pod-oci: the config gives rootfs.diff_ids, and a check of their count against the layers of the manifest | closed by podvm (2026-12-04) | T-1425 |
+| PodUtils/podvm#678 | COORD-259: pod-oci: bounds of a reference (name 255, tag 128) and pod-enter: the refusal of a missing working directory of exec | closed by podvm (2026-12-04) | T-1426, T-1427 |
+| PodUtils/podvm#680 | COORD-260: pod-guest: take podvm's ext4 writer (an empty disk and a whole tree) beside fat16 and squashfs | closed by podvm (2026-12-03) | T-1500 |
+| PodUtils/podvm#683 | COORD-261: a shared reader of the extended attributes of a path, with no silent loss | closed by podvm (2026-12-05) | T-1583 |
+| PodUtils/podvm#684 | COORD-262: pod-enter: a walk in a root that keeps `..` at the root, as the kernel and docker do | closed by podvm (2026-12-05) | T-1610 |
+| PodUtils/podvm#687 | COORD-263: the answer to PodUtils/podcrates#273: podvm's copy of ext.rs records 65535 past group 65535 (846e733); podvm takes pod_guest::ext4 at the next tag | closed by podvm (2026-12-01) | T-1500 |
+| PodUtils/podvm#689 | COORD-264: pod-enter: an overlay kind of volume in Plan::volumes | closed by podvm (2026-12-03) | T-1612, T-1613 |
+| PodUtils/podvm#690 | COORD-265: podvm took podcrates v0.86.0 (PodUtils/podvm@T-2102) and answers PodUtils/podvm#667 with --tmpfs GUEST:size=N | closed by podvm (2026-12-03) | none |
+| PodUtils/podvm#692 | COORD-266: four asks from podvm's docker-parity fixes: a /v2/ ping in pod-oci, a tmpfs mode in pod-enter, the exit code of a failed spawn in pod-supervise, an /etc/hosts that pod-rootfs keeps | closed by podvm (2026-12-04) | T-1580 to T-1582, T-1611 |
+| PodUtils/podvm#695 | COORD-268 (security, P1): pod-enter: enter the tree with pivot_root, and a nested user namespace for each own-namespace entry, so a payload cannot leave the chroot or remount a :ro volume | closed by podvm (2026-12-03) | T-1560, T-1561, T-1635 to T-1641 |
+| PodUtils/podvm#697 | COORD-269: pod-guest: the module closure from the text of modules.dep and modules.builtin, with compressed modules | closed by podvm (2026-12-03) | T-1672 |
+| PodUtils/podvm#698 | COORD-270: pod-core: one bounded parser of a number that a flag takes, with one refusal line | closed by podvm (2026-12-03) | T-1673, T-1896 |
+| PodUtils/podvm#701 | COORD-271: pod-enter and pod-supervise: the argv and the environment of the payload as bytes, so that a word that is not UTF-8 reaches execve | closed by podvm (2026-12-04) | T-1674, T-1895 |
+| PodUtils/podvm#703 | COORD-272: a shared crate for docker's `--format` templates (a bounded part of Go's text/template) | closed by podvm (2026-12-04) | T-1675, T-1910 to T-1912 |
+| PodUtils/podvm#705 | COORD-273: pod-guest: take podvm's ext4 disk writer and its qcow2 writer | closed by podvm (2026-12-03) | T-1522, T-1676, T-1677, T-1810 |
+| PodUtils/podvm#708 | COORD-274: pod-hostprobe: the census names the paths of a test fixture in `probe` and `doctor` | closed by podvm (2026-12-03) | T-1678 |
+| PodUtils/podvm#709 | COORD-275: pod-supervise: a list of the containers that needs no lock, so `ps -a` works on a read-only store | closed by podvm (2026-12-03) | T-1679 |
+| PodUtils/podvm#719 | COORD-278: binfmt_misc in the caller's user namespace, one architecture table, and a header match of the host's registrations | closed by podvm (2026-12-03) | T-1730 to T-1732, T-1925 |
+| PodUtils/podvm#720 | COORD-279: pod-services: static-pkgs qemu-11.1.3.1 (qemu-user and the foreign guests), static Node.js 26.14.0 and the podos kernels of 2026-12-02 | closed by podvm (2026-12-08) | T-1860 |
+| PodUtils/podvm#723 | COORD-280: podvm took the test machines of COORD-161 | closed by podvm (2026-12-03) | T-1864 |
+| PodUtils/podvm#730 | COORD-285: a shared trial record and validator for measurements | closed by podvm (2026-12-08) | T-2064 |
+| PodUtils/podvm#731 | COORD-286: a Syscall User Dispatch leg of pod-hostprobe, with kernel.syscall_user_dispatch | closed by podvm (2026-12-08) | T-2065 |
+| PodUtils/podvm#736 | COORD-289: pod-enter v0.87.0 mounts a new devpts over the /dev/pts of a caller in a user namespace | closed by podvm (2026-12-03) | T-1959 |
+| PodUtils/podvm#737 | COORD-290: pod-enter makes the mount points of its device binds in a volume of the caller at /dev | closed by podvm (2026-12-08) | T-1976 |
+| PodUtils/podvm#742 | COORD-295: podvm took podcrates v0.87.0 and v0.88.0: six asks taken, a repin of podos-kernels, and five new asks | open | T-2066, T-2270 to T-2274 |
+| PodUtils/podvm#749 | COORD-302: two faults of the namespace rung with `Plan::qemu` (pod-enter, pod-hostprobe) | closed by podvm (2026-12-08) | T-2320, T-2321 |
+| PodUtils/podvm#751 | COORD-304: pod-oci: a scheme names a host; a schema 1 manifest is not a digest mismatch; pod-enter: drop the capability sets | open | T-2322 to T-2324 |
+| PodUtils/podvm#752 | COORD-305: pod-release: a source of the bytes before the URLs, and one tool of several plain files | closed by podvm (2026-12-08) | T-2325, T-2326 |
+| PodUtils/podvm#753 | COORD-306: pod-guest ext4: Tree::walk writes a security.capability of the tree as v2 | open | T-2276 |
+| PodUtils/podvm#754 | COORD-307: pod-enter: the subordinate range in its own user namespace, and the ids with no nested namespace | closed by podvm (2026-12-08) | T-2277, T-2278 |
+| PodUtils/podvm#755 | COORD-308: pod-guest: an RDP readiness check, and the TCG lines of a Windows guest in the plan | closed by podvm (2026-12-08) | T-2348, T-2349 |
+| PodUtils/podvm#760 | COORD-309: podvm took podcrates v0.89.0: the asks of PodUtils/podvm#683, PodUtils/podvm#684, PodUtils/podvm#737, PodUtils/podvm#742 (1, 4), PodUtils/podvm#751 (1, 2) and the repin of PodUtils/podvm#720 | closed by podvm (2026-12-08) | none |
+| PodUtils/podvm#775 | COORD-315: pod-gotmpl: the function printf of text/template | closed by podvm (2026-12-08) | T-2763 |
+| PodUtils/static-pkgs#3 | COORD-002: release-index.v1 and pod-release: accept the tags NAME-VERSION of static-pkgs | closed by static-pkgs (2026-12-03) | T-1861 |
+| PodUtils/static-pkgs#4 | COORD-003: the static devbox tools jq, busybox, socat, bwrap, tmux, age, rg, fd and git are published | closed by static-pkgs (2026-12-02) | none |
+| PodUtils/static-pkgs#5 | COORD-004: erofs-utils-1.9.4 is published for COORD-163 | closed by static-pkgs (2026-12-02) | T-1391 |
+| PodUtils/static-pkgs#8 | COORD-007: static-pkgs takes podcrates v0.88.0: release-index.json and pod-release verify | closed by static-pkgs (2026-12-08) | none |
+| PodUtils/static-pkgs#30 | COORD-009: PodUtils/podcrates#288 is done for static-pkgs; podcrates can close it | closed by static-pkgs (2026-12-09) | T-1391 |
+| PodUtils/static-pkgs#32 | COORD-011: the current zig, cargo-zigbuild and cargo-deny are in static-pkgs; move the pins or name the old version | open | T-3150, T-3151 |

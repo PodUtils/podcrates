@@ -17188,3 +17188,102 @@ cargo clippy -p pod-relay --all-targets --all-features -- -D warnings
 ## Done
 
 2026-12-09, this commit (call C2220). `open` records `failures::failed_hosts` and no host of `raced.silent`; `failures::SILENT` is removed, and the documents of `failures.rs` and `failover.rs` say it. Test `a_host_cut_by_a_won_race_is_not_recorded_as_failed` in `crates/pod-relay/src/failures_tests.rs`. `cargo test -p pod-relay --all-features`, clippy and fmt: passed on the test machine.
+
+# T-4215: `pod-link`: a zone of the DNS carrier that holds a character outside letters, digits, `-` and `_` is refused (PodUtils/podssh#349, ask 7)
+
+**Source:** PodUtils/podssh#349 (COORD-139 of podssh, ask 7, an open ask at `v0.88.0`; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podssh: "The zone's characters: `Dns::address` and `Dns::zone` checked for
+letters, digits, `-` and `_`; `zone_wire` checks the lengths alone. podssh
+checks it in its glue meanwhile." A zone with a space, a byte above 0x7f
+or an empty label between two dots is accepted by the carrier, and the
+error shows only at the first query.
+
+## Premise
+
+- Read: `zone_wire` of `crates/pod-link/src/dns/wire.rs` checks that each
+  label has 1 to 63 bytes and that the zone is not empty; it does not
+  read a byte of a label.
+- Read: `Dns::address` of `crates/pod-link/src/dns.rs` calls
+  `wire::payload_mtu`, so a dial address has the same check. `Dns::zone`
+  stores the string and checks nothing; `Dns::check` does not read the
+  zone.
+- Not read: the form that the listener compares with the name of a query
+  (its case rule), and the zones that podssh and podnet pass today.
+
+## Approach
+
+1. In `zone_wire`, refuse a label with a byte outside ASCII letters,
+   digits, `-` and `_`, and name the byte and its label in the error.
+2. Run the same check in `Dns::check`, so that a zone set with
+   `Dns::zone` is refused at the start of the carrier, with the kind
+   `Usage`.
+3. Tests: a zone with a space, with a non-ASCII byte and with `a..b` is
+   refused by `Dns::address` and by `Dns::check`; a zone of letters,
+   digits, `-` and `_` passes.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features dns
+```
+
+# T-4217: `pod-relay`: a node that gets `503 reverse: unavailable` ends with a final `Exit` (PodUtils/podssh#403, ask 6)
+
+**Source:** PodUtils/podssh#403 (COORD-167 of podssh, ask 6, a comment of 2026-12-09; podssh@T-1179; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+"`pod_relay::reverse::node::run` has no `Exit` for a `503` whose body says
+`reverse: unavailable`, so a node that registers at a pool host with no
+reverse road connects again forever. podssh maps the same answer of a
+pairing call to one line and exit 69. Required: an `Exit` variant (or a
+`Refused` with the body) for that answer."
+
+## Premise
+
+- Read: `crates/pod-relay/src/reverse/node.rs`. The match on the result
+  of the connect has an arm for `409`, for `401` and `403`, for `426` and
+  for `ConnectError::Ended`; each other `Refused` falls into the last
+  arm (`failed = Some(unreached(&e))`, then `Next::Reconnect`), so a `503`
+  loops with the backoff.
+- Read: `Exit` has six variants (`Stopped`, `NameInUse`, `PairStopped`,
+  `PairExpired`, `Forbidden`, `Unusable(String)`). `Unusable` is the
+  variant of "a new socket would get the same".
+- Read: `PairError::NotIssued` (`crates/pod-relay/src/pair/error.rs`)
+  holds the words of a `503` of `/v1/pair`.
+- Not read: whether a relay gives `503` with the same body for a reason
+  that passes (an overload). T-3016 holds the choice of a host that says
+  `reverse: true`; this entry holds the end of a node that met the
+  refusal.
+
+## Approach
+
+1. In the arm list of `node.rs`, a `Refused { status: 503, body }` whose
+   body holds `reverse: unavailable` returns `Exit::Unusable` with one
+   sentence: the relay has no reverse road, and the operator names
+   another relay. A `503` with another body keeps the reconnection.
+2. Or add the variant `Exit::NoReverseRoad(String)` with the body, when
+   the line of `Unusable` cannot tell a caller to choose another host.
+   Decide by the call sites of podssh (`podssh@T-1179`), and record the
+   call.
+3. Tests with a stand-in relay: a `503` with the body ends the node at
+   the first try; a `503` with another body connects again.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features reverse::node
+```

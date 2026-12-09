@@ -1136,6 +1136,8 @@ has the detail.
 | 2026-12-09 | C2271 | The roles `l2_kernel`, `l1_host_kernel` and `l1_host_modules` (T-4191, PodUtils/podvm#814 ask 2) are not added. podos emits none of them in `podos-20261209-20df62d` or in its published sources: `pvm-guest` has `kernel` and `kernel_elf`, `pvm-host` has `kernel` and `package`. Why: a role that no manifest has never matches; the names wait for podos. |
 | 2026-12-09 | C2272 | `boot_requirements` and `fits_host` (T-4190, PodUtils/podvm#814 ask 1) are not added. No manifest of `podos-20261209-20df62d` has `boot_requirements`, `cpu_isa_level`, `isolation_grade`, `ncpus_verified` or `static_release_compliant`. Why: the reader refuses a field it does not know (C1195), so a guessed shape refuses each manifest of a release. |
 | 2026-12-09 | C2273 | A role that is not in `Role` is an error of `manifest::read` that names the role (`unknown variant`), not a skipped file; a test holds it (T-4193, PodUtils/podvm#814 ask 2). Why: the kit of podvm lost its kernel when it skipped `l2_guest_kernel`. |
+| 2026-12-09 | C2295 | The table of the asks of the sibling repositories in `TODO/issues.md` holds each open issue of another repository of PodUtils, and each issue closed from 2026-11-29 on, whose title says `(to podcrates)` or `(to all)`. A take of a tag, a release hand-off and an answer have `none` in the Entries cell. |
+| 2026-12-09 | C2296 | PodUtils/podssh#349, asks 7 and 9 and PodUtils/podssh#403, ask 6 had no entry: T-4215, T-4216 and T-4217 hold them. Ask 8 of #349 (the addresses of `resolv.conf`) is answered by the parser `pod_hostprobe::net::resolv` of T-2043. |
 
 ## Questions for the owner
 
