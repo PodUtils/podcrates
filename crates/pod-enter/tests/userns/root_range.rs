@@ -4,7 +4,7 @@
 //! that the root of the caller owns shows as owned by 65534, a file that it
 //! makes on a bind mount belongs to `START` (and to `START + 5` after a
 //! `chown 5`) on the host, and `kill(2)` of a process of the caller gives
-//! `EPERM`. With no range the map is the map of the caller. As another user
+//! `EPERM`. With no range the payload keeps the ids of the caller. As another user
 //! the tests print nothing: only uid 0 gives a range to a namespace.
 
 use std::os::unix::fs::MetadataExt;
@@ -96,7 +96,17 @@ fn root_range_a_payload_of_other_ids_changes_to_them_with_no_capability() {
 fn root_range_none_keeps_the_map_of_the_caller() {
     with_image("root_range_none", |root, _| {
         let dir = RootDir::open(root.to_str().unwrap()).unwrap();
-        fs::copy("/proc/self/uid_map", root.join("expected")).unwrap();
+        // The nested lock of the payload of uid 0 maps the identity of each
+        // line of the map of the caller.
+        let mine = fs::read_to_string("/proc/self/uid_map").unwrap();
+        let ident: String = mine
+            .lines()
+            .map(|l| {
+                let f: Vec<&str> = l.split_whitespace().collect();
+                format!("{} {} {}\n", f[0], f[0], f[2])
+            })
+            .collect();
+        fs::write(root.join("expected"), ident).unwrap();
         let same = "test \"$(cat /proc/self/uid_map | tr -s ' ')\" = \"$(cat /expected | tr -s ' ')\"";
         let mut err = Vec::new();
         let code = run_namespace(&dir, &plan(same, None), &mut err);
