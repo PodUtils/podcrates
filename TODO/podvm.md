@@ -20851,6 +20851,18 @@ archive, and two runs give the same SHA-256.
 cargo test -p pod-oci --all-features append
 ```
 
+## Done
+
+2026-12-09. `crates/pod-oci/src/append.rs` and `src/append/{tarw,archive}.rs`
+(commit COMMIT). `append_layer` appends a layer to the image of a layout
+directory and writes a layout; `unpack_archive` and `pack_layout` move an
+archive to and from a directory; C1980 has the calls. The tar writer is new
+(`pod-extract` reads tar only), and `pod-gzip` compresses. Proof:
+`crates/pod-oci/tests/append.rs::append_twice_gives_the_same_digests_and_bytes`
+(two runs, two orders), `append_layer_reads_back_by_pod_extract_with_its_files_and_modes`,
+`append_refuses_a_path_that_leaves_the_root_or_is_not_clean`, and the plants
+`oci-append-accepts-dotdot` and `oci-append-diff-id-of-gzip`.
+
 # T-3007: `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309)
 
 **Source:** GitHub #309, requirement 1 (author COLLABORATOR; #304, COORD-170, moved to PodUtils/podvm#784).
