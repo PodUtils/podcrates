@@ -1,0 +1,8 @@
+# The screen of one dial is dropped: a call with a screen dials as the
+# dialer does, so a guest that the call denies connects; the test of two
+# screens at once must fail.
+ENTRY=T-3051
+GROUP=proxy
+EXPECT='test screen_call_two_dials_with_two_screens_have_two_verdicts \.\.\. FAILED'
+RUN='cargo test -p pod-proxy --all-features --test screen_call'
+LIMIT=1800

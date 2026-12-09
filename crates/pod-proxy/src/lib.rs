@@ -59,6 +59,7 @@ pub mod proxy_auth;
 mod race;
 pub mod resolve;
 pub mod screen;
+mod screened;
 pub mod serve;
 mod socks5;
 pub mod stream;
@@ -83,6 +84,7 @@ pub use mptcp::Multipath;
 pub use proxy::{Carrier, HttpProxy, Proxy, ProxyKind};
 pub use race::{dial_addrs, group_errors, group_texts, grouped_texts, interleave};
 pub use screen::Screen;
+pub use screened::Screened;
 #[cfg(any(fuzzing, feature = "fuzzing"))]
 pub use socks5::fuzz_exchange;
 pub use socks5::udp;

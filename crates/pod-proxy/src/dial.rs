@@ -30,6 +30,7 @@ use crate::mptcp::Multipath;
 use crate::proxy::{Proxy, ProxyKind};
 use crate::race::{Leg, connect_race, race};
 use crate::screen::Screen;
+use crate::screened::Screened;
 use crate::stream::Stream;
 use crate::tls_hop::ProxyTls;
 use crate::write_limit::WriteLimit;
@@ -252,10 +253,49 @@ impl Dialer {
     /// any kind: TCP, TLS to an `https://` proxy, or through a proxy on a
     /// Unix socket or at a command.
     pub async fn stream(&self, host: &str, port: u16, timeout: Duration) -> Result<(Stream, Multipath), DialError> {
-        self.open(Scheme::Https, host, port, Instant::now() + timeout, timeout).await
+        self.open(Scheme::Https, self.screen.as_deref(), host, port, Instant::now() + timeout, timeout).await
     }
 
-    fn leg(&self, deadline: Instant, budget: Duration) -> Leg<'_> {
+    /// [`Dialer::tcp`] with `screen` for this dial alone: it replaces the
+    /// screen of the dialer (even a dialer with none), and the same checks
+    /// hold ([`Dialer::with_screen`]). Each call has its own policy, so
+    /// that a dial of a guest and a dial of a server of a network share
+    /// one dialer.
+    pub async fn tcp_screened(
+        &self,
+        host: &str,
+        port: u16,
+        timeout: Duration,
+        screen: &dyn Screen,
+    ) -> Result<TcpStream, DialError> {
+        let (stream, _) = self.stream_screened(host, port, timeout, screen).await?;
+        stream.into_tcp().map_err(|_| {
+            DialError::BadProxy(format!(
+                "the proxy for {} is not on plain TCP, and this caller takes a plain TCP connection only",
+                authority(host, port)
+            ))
+        })
+    }
+
+    /// [`Dialer::stream`] with `screen` for this dial alone
+    /// ([`Dialer::tcp_screened`]).
+    pub async fn stream_screened(
+        &self,
+        host: &str,
+        port: u16,
+        timeout: Duration,
+        screen: &dyn Screen,
+    ) -> Result<(Stream, Multipath), DialError> {
+        self.open(Scheme::Https, Some(screen), host, port, Instant::now() + timeout, timeout).await
+    }
+
+    /// A [`Dial`] that checks each target with `screen`, whatever the
+    /// screen of this dialer is ([`Screened`]).
+    pub fn screened<'a>(&'a self, screen: &'a dyn Screen) -> Screened<'a> {
+        Screened { dialer: self, screen }
+    }
+
+    fn leg<'a>(&'a self, screen: Option<&'a dyn Screen>, deadline: Instant, budget: Duration) -> Leg<'a> {
         let proxy_resolve = self.proxy_resolve.as_deref().unwrap_or(&*self.resolve);
         Leg {
             resolve: &*self.resolve,
@@ -265,7 +305,7 @@ impl Dialer {
             deadline,
             budget,
             proxy_tls: self.proxy_tls.as_ref(),
-            screen: self.screen.as_deref(),
+            screen,
         }
     }
 
@@ -276,6 +316,7 @@ impl Dialer {
     async fn open(
         &self,
         scheme: Scheme,
+        screen: Option<&dyn Screen>,
         host: &str,
         port: u16,
         deadline: Instant,
@@ -285,12 +326,12 @@ impl Dialer {
         // An address target reaches the proxy as it is: it is checked here,
         // on each path.
         if let Ok(ip) = host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>() {
-            crate::screen::allowed(self.screen.as_deref(), host, vec![SocketAddr::new(ip, port)])?;
+            crate::screen::allowed(screen, host, vec![SocketAddr::new(ip, port)])?;
         }
         let (proxy, outcome) = self.decide(scheme, host, Some(port));
         self.observer.decision("egress", outcome);
         let proxy = proxy.map_err(DialError::BadProxy)?;
-        let leg = self.leg(deadline, budget);
+        let leg = self.leg(screen, deadline, budget);
         // Through a proxy, MPTCP could reach the proxy only, never the target.
         let proxied =
             || Multipath::Plain("a proxy carries the connection, and Multipath TCP would reach it only".into());
@@ -308,11 +349,54 @@ impl Dialer {
         Ok((self.tuned(stream), how))
     }
 
-    async fn dial_scheme(&self, scheme: Scheme, target: &Target, deadline: Instant) -> Result<Connected, Failure> {
+    pub(crate) async fn dial_scheme(
+        &self,
+        scheme: Scheme,
+        screen: Option<&dyn Screen>,
+        target: &Target,
+        deadline: Instant,
+    ) -> Result<Connected, Failure> {
         let budget = deadline.saturating_duration_since(Instant::now());
-        let (stream, how) = self.open(scheme, &target.host(), target.port(), deadline, budget).await?;
+        let (stream, how) = self.open(scheme, screen, &target.host(), target.port(), deadline, budget).await?;
         tracing::debug!(%target, %how, "connected");
         Ok(self.connected(stream))
+    }
+
+    /// [`Dial::dial_addrs`] with `screen` in place of the one of the dialer.
+    pub(crate) async fn addrs_screened(
+        &self,
+        screen: Option<&dyn Screen>,
+        host: &str,
+        addrs: &[SocketAddr],
+        deadline: Instant,
+    ) -> Result<Connected, Failure> {
+        let direct = addrs
+            .first()
+            .map(|a| self.decide(Scheme::Https, host, Some(a.port())))
+            .filter(|(p, _)| matches!(p, Ok(None)));
+        let Some((_, outcome)) = direct else {
+            let mut last = None;
+            for addr in addrs {
+                match self.dial_scheme(Scheme::Https, screen, &Target::Addr(*addr), deadline).await {
+                    Ok(c) => return Ok(c),
+                    Err(e) => last = Some(e),
+                }
+            }
+            return Err(last.unwrap_or_else(|| {
+                Failure::new(
+                    pod_core::Stage::Dns,
+                    pod_core::Class::Unavailable,
+                    format!("{host} has no address to connect to"),
+                )
+            }));
+        };
+        self.observer.decision("egress", outcome);
+        let budget = deadline.saturating_duration_since(Instant::now());
+        let target = authority(host, addrs[0].port());
+        let addrs = crate::screen::allowed(screen, host, addrs.to_vec())?;
+        let (stream, how, _) = race(self.leg(screen, deadline, budget), &target, addrs, deadline, &self.ask()).await?;
+        tracing::debug!(%target, %how, "connected");
+        Ok(self.connected(self.tuned(Stream::Tcp(stream))))
     }
 
     /// A keystroke and an echo must not wait for Nagle, nor behind the
@@ -365,12 +449,12 @@ impl Dial for Dialer {
     /// The error of the dial is the cause of the failure, so that a caller
     /// reads it back ([`crate::Cut::of_failure`]).
     fn dial<'a>(&'a self, target: &'a Target, deadline: Instant) -> BoxFuture<'a, Result<Connected, Failure>> {
-        Box::pin(self.dial_scheme(Scheme::Https, target, deadline))
+        Box::pin(self.dial_scheme(Scheme::Https, self.screen.as_deref(), target, deadline))
     }
 
     /// [`Dial::dial`] through the proxy of [`Scheme::Http`].
     fn dial_http<'a>(&'a self, target: &'a Target, deadline: Instant) -> BoxFuture<'a, Result<Connected, Failure>> {
-        Box::pin(self.dial_scheme(Scheme::Http, target, deadline))
+        Box::pin(self.dial_scheme(Scheme::Http, self.screen.as_deref(), target, deadline))
     }
 
     /// A direct connection races the addresses, as a name's; through a
@@ -381,35 +465,7 @@ impl Dial for Dialer {
         addrs: &'a [SocketAddr],
         deadline: Instant,
     ) -> BoxFuture<'a, Result<Connected, Failure>> {
-        Box::pin(async move {
-            let direct = addrs
-                .first()
-                .map(|a| self.decide(Scheme::Https, host, Some(a.port())))
-                .filter(|(p, _)| matches!(p, Ok(None)));
-            let Some((_, outcome)) = direct else {
-                let mut last = None;
-                for addr in addrs {
-                    match self.dial(&Target::Addr(*addr), deadline).await {
-                        Ok(c) => return Ok(c),
-                        Err(e) => last = Some(e),
-                    }
-                }
-                return Err(last.unwrap_or_else(|| {
-                    Failure::new(
-                        pod_core::Stage::Dns,
-                        pod_core::Class::Unavailable,
-                        format!("{host} has no address to connect to"),
-                    )
-                }));
-            };
-            self.observer.decision("egress", outcome);
-            let budget = deadline.saturating_duration_since(Instant::now());
-            let target = authority(host, addrs[0].port());
-            let addrs = crate::screen::allowed(self.screen.as_deref(), host, addrs.to_vec())?;
-            let (stream, how, _) = race(self.leg(deadline, budget), &target, addrs, deadline, &self.ask()).await?;
-            tracing::debug!(%target, %how, "connected");
-            Ok(self.connected(self.tuned(Stream::Tcp(stream))))
-        })
+        Box::pin(self.addrs_screened(self.screen.as_deref(), host, addrs, deadline))
     }
 
     /// True through an HTTP or HTTPS proxy and a `socks5h://` proxy; a `socks5://`
