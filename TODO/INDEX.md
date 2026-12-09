@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1586 entries: 224 open, 48 partial, 10 blocked, 1304 done.**
+**1587 entries: 224 open, 48 partial, 10 blocked, 1305 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 341 | 372 |
-| P2 | 103 | 16 | 7 | 702 | 828 |
+| P1 | 11 | 19 | 0 | 342 | 372 |
+| P2 | 104 | 16 | 7 | 702 | 829 |
 | P3 | 109 | 13 | 3 | 258 | 383 |
-| **All** | 224 | 48 | 10 | 1304 | 1586 |
+| **All** | 224 | 48 | 10 | 1305 | 1587 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1582,7 +1582,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3855](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1) |
 | [T-3856](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |
 | [T-3857](transport.md) | P2 | L | M2 | feature | open | `pod-netstack`: a filter of the frames of a guest that drops the packets to the loopback and to the addresses of the host on a user-mode network (PodUtils/podvm#796) |
-| [T-3858](upkeep.md) | P1 | M | M5 | release | open | The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808) |
+| [T-3858](upkeep.md) | P1 | M | M5 | release | done | The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808) |
 | [T-3859](fleet.md) | P3 | S | M8 | feature | done | `pod-release`: `Tool::dir_in(store, arch)`, the name of the store directory of a tool of several assets (PodUtils/podvm#789, ask 3) |
 | [T-3860](upkeep.md) | P2 | S | M5 | docs | done | The notes of `v0.90.0` and `v0.91.0` leave out `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease` (PodUtils/podssh#413, finding 1) |
 | [T-3861](upkeep.md) | P2 | S | M5 | defect | done | `scripts/check-api-fields.py` sees a new, a lost or a retyped variant of a public enum (PodUtils/podssh#413, finding 1) |
@@ -1633,3 +1633,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |
 | [T-4320](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc` (`guest.yml` run 48373934325) |
 | [T-4330](fleet.md) | P2 | S | M8 | defect | done | `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425) |
+| [T-4350](upkeep.md) | P2 | M | M5 | defect | open | The dry run of `publish.yml` fails: the package of `pod-iroh` with the feature `server` does not build against the iroh-relay of crates.io |

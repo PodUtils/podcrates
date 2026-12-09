@@ -1,35 +1,36 @@
 # Progress
 
-`TODO/INDEX.md` holds 1586 entries: 224 open, 48 partial, 10 blocked, 1304 done.
+`TODO/INDEX.md` holds 1587 entries: 224 open, 48 partial, 10 blocked, 1305 done.
 
 ## State
 
-- Last release: `v0.90.0` at `5b8b2fd` (`docs/releases/v0.90.0.md`): the
-  GitHub release, the signed `SHA256SUMS`, 17 assets and the images of
-  `ghcr.io/podutils` (release run 47513487717). Its hand-off is COORD-174
-  (#310); it replaces COORD-166 (#297). The hand-off of the test machines
-  is COORD-161 (#287).
+- Last release: `v0.92.0` at `7af2aed0` (`docs/releases/v0.92.0.md`): the
+  GitHub release, the signed `SHA256SUMS`, 20 assets and the images of
+  `ghcr.io/podutils` (release run 48394424699). Its hand-off is COORD-183
+  (#328); it replaces COORD-178 (#321, closed). The hand-off of the test
+  machines is COORD-161 (#287). The dry run of `publish.yml` on the tag is
+  red, as for `v0.91.0`: the package of `pod-iroh` uses `QuicAdmit` of the
+  fork `vendor/iroh-relay` (T-4350).
 - The runs of GitHub Actions start on a push and on a schedule, and the
   dispatch probe passes (T-2411 done): dispatch each workflow directly.
-- `ci.yml` run 48315894834 at `d9840456` is red: the static probe does not
-  build on Windows (`pod-relay-serve` used Unix sockets with no `cfg(unix)`),
-  and the nightly at `be224b6d` also found `pod-testkit` on macOS: T-4160.
-- Red runs, each with its entry: `nightly.yml` run 48222717836 at
-  `174bb1ea`: the qemu-user cross jobs (`pod-dns` `doh_json`: T-3890; the
+- Red runs, each with its entry: the scheduled `record-issues.yml` is red
+  on `main` for the maps of #326 and #327 (the record of round4 and round5
+  maps them: T-3980, T-4190, T-4191). `upstream.yml`: one changed block of
+  `pod-relay-serve` (T-3369). `guest.yml`: T-4320 (fixed on round5).
+  `services.yml`: T-4175 (fixed on round5); T-1096 (the timeout of
+  `freedos-image`); T-1415 opens again on a second 5xx of
+  `magic-wormhole-mailbox`. `plants.yml`: round5 regenerated the plants.
+  `nightly.yml`: the qemu-user cross jobs (`pod-dns` `doh_json`: T-3890; the
   time bounds of `pod-iroh`: T-916, T-938; the riscv64 shards: T-4165,
-  partial: it waits for the next nightly), macOS (`ssh_mint`: T-3891, partial: it waits for the next nightly),
-  Windows (`pod-proxy` `fetch`: T-3892; `pod-link` `irc` on ARM64:
-  T-3893). `upstream.yml` run 48099123924: six changed blocks (T-3894).
-  `services.yml` run 48222721244: the timeout of `freedos-image` (T-1096).
-  `services.yml`: T-1415 opens again on a second 5xx of
-  `magic-wormhole-mailbox`.
+  partial), macOS (`ssh_mint`: T-3891, partial), Windows (`pod-relay-serve` and macOS `pod-testkit` builds: T-4160, partial;
+  `pod-proxy` `fetch`: T-3892; `pod-link` `irc` on ARM64: T-3893); each waits for its
+  next nightly.
 - Fixed on `main`, each waiting for its next run: `fuzz.yml` (T-2371);
   `plants.yml` (T-2373, T-3626); `nightly.yml` on Windows and macOS
   (T-2372). `deny.yml` is green at `1be947c`; its ignore of
   RUSTSEC-2026-0620 for 4.1.3 waits for T-1720. `services.yml`: the TLS
-  failure of the two Least Authority services is T-1741.
-  `record-issues.yml` run 48274197722 is red only for the map of #322;
-  the record maps the test machines #322 and #324 to T-3895.
+  failure of the two Least Authority services is T-1741. The record maps
+  the test machines #322 and #324 to T-3895.
 - `ci` was red at `1be947c9` and `24fd12e8` by the userns tests `ids` and
   `reap` of `pod-enter` (T-4005, fixed on `main`).
 - The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
@@ -89,8 +90,9 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes are
-`docs/releases/v0.92.0.md`). The `wip/` branches that are left
+First the dry run of `publish.yml` (T-4350, defect, P2: it must pass on the
+next tag). Then the next tag, after round5 (the same steps of `docs/maintenance.md`,
+"A release"). The `wip/` branches that are left
 (`docs/HANDOFF.md`: `wip/lead`
 and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:

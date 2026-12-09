@@ -306,13 +306,14 @@ kinds and the rules.
 | #318 | report | pod-enter: a mapped range for a host-root caller (the identity today); the `root` lines of `subid` (author MEMBER) | closed | T-3456, T-3457 |
 | #319 | report | pod-hold: caller-supplied id maps (multi-range, setgroups allowed), a netns inside an existing user namespace, and the wire that it chose (author MEMBER) | closed | T-3458, T-3459, T-3460 |
 | #320 | report | pod-hostprobe: rows for a denied proc mount, a usable subordinate range and a netns wire, and a per-rung isolation answer (author MEMBER) | closed | T-3461, T-3457, T-3460, T-3462 |
-| #321 | coord | COORD-178: podcrates v0.91.0 is out: the relay core and podrelay, the forward road, the derp queue, one certificate for several names, rustls 0.23.48, the podos-20261208 kernels (to all) | open (the hand-off of `v0.91.0` at `f688116`; it closes when each consumer names the tag, call C780) | |
+| #321 | coord | COORD-178: podcrates v0.91.0 is out: the relay core and podrelay, the forward road, the derp queue, one certificate for several names, rustls 0.23.48, the podos-20261208 kernels (to all) | closed (replaced by #328, COORD-183) | |
 | #322 | request | [test machine] requested: podcrates: builds and the full check of the lead session | open | T-3895 |
 | #323 | coord | COORD-179: the answers to COORD-321, COORD-324, COORD-325 and podvm#789; v0.92.0 comes next (to podvm) | open (amended at the tag `v0.92.0` and at the results of T-3857 and T-3864, step 1) | T-3858, T-3857, T-3859, T-3863, T-3864 |
 | #324 | request | [test machine] requested: podcrates: the full check of merged trees and of the release v0.92.0 (8 vCPU) | open | T-3895 |
 | #325 | coord | COORD-180: the answers to COORD-170, COORD-171, COORD-172, COORD-175, COORD-177 and COORD-178; v0.92.0 comes next (to podssh) | open (amended at the tag `v0.92.0`) | T-3691, T-3854, T-3855, T-3856, T-3862, T-3980, T-3981, T-3982, T-3990, T-3991, T-3992, T-3993, T-3994 |
 | #326 | coord | COORD-181: pod-dns asks the system resolver before its cache; may a setting ask the fresh cache beside it (to podnet) | open | T-3980 |
 | #327 | coord | COORD-182: podos-artifact-1: `boot_requirements` and the roles of the PVM kernels (to podos) | open | T-4190, T-4191 |
+| #328 | coord | COORD-183: podcrates v0.92.0 is out: the ssh road of podrelay, the nested lock and the proc modes of pod-enter, the handles of pod-services, the cleartext and h2 shape of pod-relay, QEMU podos-20261209-fdc1262, the podos-20261208-22f8048 kernels (to all) | open (the hand-off of `v0.92.0` at `7af2aed0`; it closes when each consumer names the tag, call C780) | T-3858 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).

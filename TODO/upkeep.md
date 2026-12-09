@@ -10460,7 +10460,7 @@ The command prints at least 4 CPUs, 60 GiB of disk and a cargo version.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10483,6 +10483,10 @@ Eight entries that podvm waits for are done on `main`, but no tag holds them, an
 python3 -I scripts/check-api-fields.py
 cargo todo check
 ```
+
+## Done
+
+2026-12-09, call C2395. The tag `v0.92.0` is at `7af2aed0b2d740600223df647f17e2c6f411e924` (annotated tag object `a5e95d2f`). The notes are `docs/releases/v0.92.0.md`. The dispatch run 48393578632 and the dry run 48391105249 of `release.yml` passed. The release run on the tag, 48394424699, passed: the signed `SHA256SUMS`, 20 assets and the images of `ghcr.io/podutils`, each with its digest in the release body. The hand-off is COORD-183 (GitHub #328); it replaces COORD-178 (#321, closed), and #323 and #325 are amended. The asks of PodUtils/podvm#808 and PodUtils/podvm#811 ship in the tag. The dry run of `publish.yml` on the tag, run 48395573834, failed as it did for `v0.91.0` (run 48215094673): T-4350 holds it.
 
 # T-3860: The notes of `v0.90.0` and `v0.91.0` leave out `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease` (PodUtils/podssh#413, finding 1)
 
@@ -10984,3 +10988,48 @@ cargo test -p pod-testkit --all-features
 ```
 
 Both checks and clippy of the Windows target pass on the test machine (C compiler for `ring`: `zig cc`). The run on the host OS waits for the next nightly on Windows and macOS.
+
+
+# T-4350: The dry run of `publish.yml` fails: the package of `pod-iroh` with the feature `server` does not build against the iroh-relay of crates.io
+
+**Source:** the dry run of `publish.yml` on the tags `v0.91.0` (run 48215094673) and `v0.92.0` (run 48395573834)
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`cargo publish --workspace --locked --dry-run` packs each crate and builds its package. The package of `pod-iroh` fails with `error[E0432]: unresolved import iroh_relay::server::QuicAdmit` and `failed to verify package tarball`. `crates/pod-iroh/src/serve/qad.rs` uses `QuicAdmit`, which patch 0004 (T-3109) adds to the fork `vendor/iroh-relay`; the iroh-relay of crates.io has no such item. The root `[patch.crates-io]` puts the fork in place for the workspace, but a packaged crate builds without that patch. `pod-relay-serve` turns on the feature `server` of `pod-iroh`, so the verify build has the feature on. The same failure ends both dry runs; the release itself is not affected.
+
+## Premise
+
+- Read: `.github/workflows/publish.yml` (the dry run is `cargo publish --workspace --locked --dry-run`); `crates/pod-iroh/Cargo.toml` (`server`, `iroh-relay`); `crates/pod-relay-serve/Cargo.toml`; the root `Cargo.toml` (`[patch.crates-io]`, `exclude`); the rulings "Releases" and "Vendoring" (`docs/decisions.md`).
+- The ruling "Releases": no crate goes to crates.io now (the switch `crates-io` is false), so the dry run is a check of the packaging only. The ruling "Vendoring": a defect of a dependency is fixed in the vendored tree and never waits for upstream, so the fork stays in `vendor/` and its patches stay.
+- The three options: (1) gate the use of `QuicAdmit` behind a feature that no package turns on: the road `server` then loses the limit of QUIC address discovery in a package, and `pod-relay-serve` turns the feature on, so the verify build still fails. (2) Publish the fork under a name of its own: `iroh` asks for `iroh-relay` by name, so the client of `iroh` would keep the crates.io copy and lose patches 0001 and 0002 (SOCKS5), unless `iroh` is forked too. (3) Do not package the crates that need the fork: set `publish = false` on `pod-iroh` and on each crate that depends on it (`cargo tree -i pod-iroh` lists them), until the fork is a crate of its own with `iroh` patched.
+- Not read: which crates depend on `pod-iroh` in the full graph, and whether the notes and the adoption maps name `pod-iroh` as a package for crates.io.
+
+## Approach
+
+1. Take option 3: it fits both rulings. No crate goes to crates.io now, and the consumers take the crates by a git tag, which holds the fork in `vendor/`. A published `pod-iroh` would build against an iroh-relay with no SOCKS5 and no QAD admit: the package would be wrong, not only red.
+2. Set `publish = false` in `crates/pod-iroh/Cargo.toml` and in each crate that depends on it, with a comment that says why (the fork). Make `scripts/check-*.py` and `docs/design.md`, section 10, agree (the list of the crates that publish).
+3. Record in `docs/design.md`, section 10, that a crate which needs a patch of `vendor/` does not package until the fork has a name of its own, and add the call to `docs/decisions.md`.
+4. Keep the dry run strict: no `continue-on-error`, and no `--exclude` list in `publish.yml` that hides a failure.
+
+## Prove
+
+The real check is the dry run of `publish.yml` on a pushed commit and on the next tag; a local packing is not enough, because the failure is in the verify build that the dry run does, with the features that the other members turn on. Dispatch it on `main` after the change:
+
+```sh
+gh workflow run publish.yml --ref main
+gh run list --workflow publish.yml --limit 1
+```
+
+Run it on a test machine as well, in a clean clone with no `[patch]` in effect for the packages:
+
+```sh
+cargo publish --workspace --locked --dry-run
+```
+
+The run is green. `cargo package -p pod-iroh --allow-dirty --no-verify` alone does not prove it, because it skips the verify build. Then `cargo todo check` passes.
