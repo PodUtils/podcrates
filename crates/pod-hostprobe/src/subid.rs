@@ -9,6 +9,9 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use crate::sys::{self, Errno};
 
 /// The subordinate uids.
 pub const SUBUID: &str = "/etc/subuid";
@@ -110,6 +113,28 @@ pub fn tool(name: &str, path: Option<&OsStr>) -> Option<PathBuf> {
     };
     let runs = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
     dirs.into_iter().map(|d| d.join(name)).find(|p| runs(p))
+}
+
+/// In the parent: the maps of the child `pid` by `tools` (`newuidmap`,
+/// `newgidmap`), the uid map first. Each word of a line is an argument of
+/// the tool after the pid. `Err` gives the errno of a tool that did not
+/// start, or `EPERM` for a tool that failed.
+pub fn write(tools: &[PathBuf; 2], pid: i64, lines: (&[u8], &[u8])) -> Result<(), Errno> {
+    for (tool, line) in tools.iter().zip([lines.0, lines.1]) {
+        let words = String::from_utf8_lossy(line).split_whitespace().map(str::to_string).collect::<Vec<_>>();
+        let status = Command::new(tool)
+            .arg(pid.to_string())
+            .args(words)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|e| Errno(e.raw_os_error().unwrap_or(sys::EIO.0)))?;
+        if !status.success() {
+            return Err(sys::EPERM);
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

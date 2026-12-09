@@ -102,3 +102,72 @@ fn the_handshake_maps_a_user_namespace() {
     drop(child);
     assert!(answer(parent.as_raw_fd(), 0, 0, 0).is_err(), "the child died");
 }
+
+fn scratch(tag: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("pod-hold-maps-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn the_default_map_is_one_id_with_setgroups_denied() {
+    let files = plan(&default_maps(1000, 100));
+    assert_eq!(
+        files,
+        [("setgroups", b"deny".to_vec()), ("uid_map", b"1000 1000 1\n".to_vec()), ("gid_map", b"100 100 1\n".to_vec()),]
+    );
+}
+
+#[test]
+fn a_map_of_ranges_leaves_setgroups_allowed() {
+    let maps = Maps::of_lines(b"0 0 1\n1 100000 65536\n".to_vec(), b"0 0 1\n1 200000 10\n".to_vec());
+    let files = plan(&maps);
+    assert_eq!(files.iter().map(|f| f.0).collect::<Vec<_>>(), ["uid_map", "gid_map"]);
+    assert_eq!(files[0].1, b"0 0 1\n1 100000 65536\n");
+    assert_eq!(files[1].1, b"0 0 1\n1 200000 10\n");
+    let full = plan(&Maps::identity());
+    assert_eq!(full[0].1, b"0 0 4294967295\n");
+}
+
+#[test]
+fn the_direct_write_puts_each_file_in_order() {
+    let dir = scratch("direct");
+    for f in ["setgroups", "uid_map", "gid_map"] {
+        std::fs::write(dir.join(f), "").unwrap();
+    }
+    write_in(&dir, &default_maps(7, 8)).unwrap();
+    assert_eq!(std::fs::read_to_string(dir.join("setgroups")).unwrap(), "deny");
+    assert_eq!(std::fs::read_to_string(dir.join("uid_map")).unwrap(), "7 7 1\n");
+    write_in(&dir, &Maps::of_lines(b"0 0 2\n".to_vec(), b"0 0 3\n".to_vec())).unwrap();
+    assert_eq!(std::fs::read_to_string(dir.join("setgroups")).unwrap(), "deny", "an allowed map writes no setgroups");
+    assert_eq!(std::fs::read_to_string(dir.join("gid_map")).unwrap(), "0 0 3\n");
+    let missing = write_in(&dir.join("absent"), &default_maps(1, 1)).unwrap_err();
+    assert_eq!(missing.class, Class::NotFound);
+}
+
+#[test]
+fn the_tools_of_a_map_write_it_with_the_pid_and_the_words_of_each_line() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("tools");
+    let out = dir.join("out");
+    let tool = |name: &str, code: i32| {
+        let p = dir.join(name);
+        std::fs::write(&p, format!("#!/bin/sh\necho \"{name} $*\" >> {}\nexit {code}\n", out.display())).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    };
+    let range = |start, count| pod_hostprobe::subid::Range { start, count };
+    let maps = |code| {
+        Maps::of_range(
+            (1000, 1000),
+            [range(100000, 65536), range(200000, 10)],
+            [tool("uidtool", 0), tool("gidtool", code)],
+        )
+    };
+    write_maps(4242, &maps(0)).unwrap();
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert_eq!(text, "uidtool 4242 0 1000 1 1 100000 65536\ngidtool 4242 0 1000 1 1 200000 10\n");
+    let refused = write_maps(1, &maps(1)).unwrap_err();
+    assert_eq!(refused.class, Class::Permission);
+}

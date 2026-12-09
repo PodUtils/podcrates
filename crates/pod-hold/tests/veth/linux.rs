@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use pod_hold::netns::{self, Frame, Tun, Wire, WireChoice};
+use pod_hold::netns::{self, Frame, Maps, Tun, Wire, WireChoice};
 use pod_hold::{Hold, Level, reply};
 use pod_netstack::smoltcp::phy::{Checksum, ChecksumCapabilities};
 use pod_netstack::{NetStack, PacketQueue, StackConfig, Subnet};
@@ -41,6 +41,10 @@ const NO_VETH: i32 = 13;
 const VETH_FAILED: i32 = 14;
 const NOT_SENT: i32 = 15;
 const NO_GO: i32 = 16;
+/// `setgroups` fails inside the namespace of a range map.
+const NO_SETGROUPS: i32 = 17;
+/// The map of the namespace is not the map of the caller.
+const WRONG_MAP: i32 = 18;
 const NO_ANSWER: i32 = 20;
 const FLOW_FAILED: i32 = 21;
 
@@ -64,13 +68,39 @@ fn wait(pid: i32) -> i32 {
     if libc::WIFEXITED(status) { libc::WEXITSTATUS(status) } else { 128 + libc::WTERMSIG(status) }
 }
 
+/// In the namespace of the range map: the maps have two lines each, and
+/// `setgroups` works.
+fn check_range_map() -> Result<(), i32> {
+    for file in ["uid_map", "gid_map"] {
+        let map = std::fs::read_to_string(format!("/proc/self/{file}")).map_err(|_| WRONG_MAP)?;
+        if map.lines().count() != 2 {
+            return Err(WRONG_MAP);
+        }
+    }
+    // SAFETY: an empty list of groups: no pointer is read.
+    if unsafe { libc::setgroups(0, std::ptr::null()) } != 0 {
+        return Err(NO_SETGROUPS);
+    }
+    Ok(())
+}
+
 /// The child: the namespace, `lo`, the veth wire to the parent, then the
 /// datagram and the flow when the parent says go.
-fn child(sock: RawFd) -> i32 {
+fn child(sock: RawFd, ranged: bool) -> i32 {
     let tun = Tun::default();
-    let Ok(userns) = netns::enter() else { return NO_NAMESPACE };
+    // A range map needs a user namespace: ask for the pair, also where the
+    // caller could make a network namespace alone.
+    let entered = if ranged {
+        pod_hostprobe::sys::unshare(pod_hostprobe::sys::CLONE_NEWUSER | netns::CLONE_NEWNET).map(|_| true).map_err(drop)
+    } else {
+        netns::enter().map_err(drop)
+    };
+    let Ok(userns) = entered else { return NO_NAMESPACE };
     if netns::announce(sock, userns).is_err() {
         return NO_HANDSHAKE;
+    }
+    if ranged && let Err(code) = check_range_map() {
+        return code;
     }
     if let Err(e) = netns::bringup_loopback() {
         eprintln!("{NAME}: child: {}", e.chain());
@@ -295,32 +325,39 @@ async fn serve(wire: OwnedFd, sock: RawFd) {
     stack.shutdown().await;
 }
 
-fn veth_wire_carries_a_tcp_flow() {
+/// `maps`: the maps of the caller, or the default of one id.
+fn run(name: &str, maps: Option<&Maps>) {
     let (parent, child_end) = netns::socketpair().expect("a pair");
     // SAFETY: this process has one thread here; the child exits with _exit.
     let pid = unsafe { libc::fork() };
     assert!(pid >= 0, "fork");
     if pid == 0 {
         drop(parent);
-        let code = child(child_end.as_raw_fd());
+        let code = child(child_end.as_raw_fd(), maps.is_some());
         // SAFETY: the end of the child.
         unsafe { libc::_exit(code) };
     }
     drop(child_end);
     // SAFETY: getuid and getgid do not fail.
     let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
-    let userns = match netns::answer(parent.as_raw_fd(), pid as u32, uid, gid) {
+    let answered = match maps {
+        Some(maps) => netns::answer_with(parent.as_raw_fd(), pid as u32, maps),
+        None => netns::answer(parent.as_raw_fd(), pid as u32, uid, gid),
+    };
+    let userns = match answered {
         Ok(userns) => userns,
         Err(e) => {
             let code = wait(pid);
-            println!("SKIP: {NAME}: the host refuses a network namespace (child exit {code}): {}", e.chain());
+            println!("SKIP: {name}: the host refuses a network namespace (child exit {code}): {}", e.chain());
             return;
         }
     };
     let Ok(wire) = netns::recv_fd(parent.as_raw_fd()) else {
         match wait(pid) {
-            NO_LOOPBACK => println!("SKIP: {NAME}: the namespace cannot set up lo (no capability)"),
-            NO_VETH => println!("SKIP: {NAME}: the host refuses a veth pair or a packet socket"),
+            NO_LOOPBACK => println!("SKIP: {name}: the namespace cannot set up lo (no capability)"),
+            NO_SETGROUPS => panic!("{name}: setgroups fails in the namespace of the range map"),
+            WRONG_MAP => panic!("{name}: the namespace has no map of two lines"),
+            NO_VETH => println!("SKIP: {name}: the host refuses a veth pair or a packet socket"),
             code => panic!("the child made no veth wire: exit {code}"),
         }
         return;
@@ -336,9 +373,28 @@ fn veth_wire_carries_a_tcp_flow() {
     let code = wait(pid);
     assert!(served.is_ok(), "no flow in 45 s; the exit of the child: {code}");
     assert_eq!(code, 0, "the exit of the child: the datagram and the flow on the veth wire");
-    println!("ok: {NAME}");
+    println!("ok: {name}");
+}
+
+fn veth_wire_carries_a_tcp_flow() {
+    run(NAME, None);
+}
+
+/// The caller's map `0 0 1; 1 1 1000` for the uid and the gid, with
+/// `setgroups` allowed (T-3458): the writer is root of the parent
+/// namespace, so a caller with no privilege skips the test.
+fn range_map_allows_setgroups_and_carries_a_flow() {
+    const NAME: &str = "range_map_allows_setgroups_and_carries_a_flow";
+    // SAFETY: geteuid does not fail.
+    if unsafe { libc::geteuid() } != 0 {
+        println!("SKIP: {NAME}: a map of several ranges needs root in the parent namespace");
+        return;
+    }
+    let line = b"0 0 1\n1 1 1000\n".to_vec();
+    run(NAME, Some(&Maps::of_lines(line.clone(), line)));
 }
 
 pub fn main() {
     veth_wire_carries_a_tcp_flow();
+    range_map_allows_setgroups_and_carries_a_flow();
 }

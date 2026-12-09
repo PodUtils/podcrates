@@ -7,7 +7,9 @@
 //!
 //! The handshake on the socket pair: the child writes `u` (a user
 //! namespace) or `n`; after `u` the parent writes the maps and then `a`;
-//! the child then sends the descriptor of the wire.
+//! the child then sends the descriptor of the wire. The maps are the
+//! default of one id with `setgroups` denied, or the [`Maps`] that the
+//! caller gives ([`answer_with`]).
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 
@@ -17,11 +19,14 @@ use pod_hostprobe::sys;
 use crate::failure;
 
 mod fdpass;
+mod maps;
 mod tun;
 mod veth;
 mod wire;
 
 pub use fdpass::{recv_fd, send_fd, send_fd_raw};
+pub use maps::{default_maps, plan, write_in, write_maps};
+pub use pod_hostprobe::userns::Maps;
 pub use tun::{IFF_NO_PI, IFF_TUN, Tun, bringup_loopback, create_tun, ifreq_for};
 pub use veth::{ETH_HEADER, Frame, GATEWAY_MAC, GUEST_MAC, WIRE_NAME, create_veth, frame_for, take_frame};
 pub use wire::{Wire, WireChoice, open_wire};
@@ -65,8 +70,16 @@ pub fn announce(sock: RawFd, userns: bool) -> Result<(), Failure> {
 
 /// The parent side of the handshake for the child `pid`: read the kind of
 /// its namespace; for a user namespace map `uid` and `gid` to themselves
-/// and answer. Return true for a user namespace.
+/// ([`default_maps`]) and answer. Return true for a user namespace.
 pub fn answer(sock: RawFd, pid: u32, uid: u32, gid: u32) -> Result<bool, Failure> {
+    answer_with(sock, pid, &default_maps(uid, gid))
+}
+
+/// [`answer`] with the maps of the caller: ranges, and `setgroups` allowed
+/// where `maps` allows it ([`write_maps`]). The kernel takes a map of
+/// several ranges only from a parent with `CAP_SETUID` and `CAP_SETGID` in
+/// its namespace, or from `newuidmap` and `newgidmap` ([`Maps::of_range`]).
+pub fn answer_with(sock: RawFd, pid: u32, maps: &Maps) -> Result<bool, Failure> {
     let mut kind = [0u8; 1];
     if read_exact_fd(sock, &mut kind)? == 0 {
         return Err(failure::host(Class::Unavailable, "the child died before it named its namespace"));
@@ -74,7 +87,7 @@ pub fn answer(sock: RawFd, pid: u32, uid: u32, gid: u32) -> Result<bool, Failure
     if kind[0] != b'u' {
         return Ok(false);
     }
-    write_id_maps(pid, uid, gid)?;
+    write_maps(pid, maps)?;
     write_all_fd(sock, b"a")?;
     Ok(true)
 }
@@ -88,9 +101,7 @@ pub fn write_proc(path: &str, data: &str) -> Result<(), Failure> {
 /// `setgroups` is denied (a task with no privilege can write a gid map
 /// only so).
 pub fn write_id_maps(pid: u32, uid: u32, gid: u32) -> Result<(), Failure> {
-    write_proc(&format!("/proc/{pid}/setgroups"), "deny")?;
-    write_proc(&format!("/proc/{pid}/uid_map"), &format!("{uid} {uid} 1\n"))?;
-    write_proc(&format!("/proc/{pid}/gid_map"), &format!("{gid} {gid} 1\n"))
+    write_maps(pid, &default_maps(uid, gid))
 }
 
 /// Write each byte of `buf` to `fd`.
