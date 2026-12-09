@@ -11,22 +11,21 @@
   is COORD-161 (#287).
 - The runs of GitHub Actions start on a push and on a schedule, and the
   dispatch probe passes (T-2411 done): dispatch each workflow directly.
-- Red scheduled runs, each with its entry: `nightly.yml` (the jobs `cross`:
-  T-1654, T-1655; the cross tests of riscv64, loongarch64 and ppc64le:
-  T-916, T-938). Fixed on `main`, each waiting for its next run:
-  `nightly.yml` on Windows and macOS (T-2372); `fuzz.yml` (T-2371);
-  `upstream.yml` (T-2370); `plants.yml` (T-2373); `deny.yml`
-  (T-1657; the ignore of RUSTSEC-2026-0620 for 4.1.3 waits for T-1720);
-  `upstream.yml` (T-1658, T-1659; the block of `pod-manual`: T-1750);
-  `services.yml` (T-1660, T-1661; a TLS failure of the two Least Authority
-  services: T-1741).
+- Red runs, each with its entry: `nightly.yml` run 48222717836 at
+  `174bb1ea`: the qemu-user cross jobs (`pod-dns` `doh_json`: T-3890; the
+  time bounds of `pod-iroh`: T-916, T-938), macOS (`ssh_mint`: T-3891),
+  Windows (`pod-proxy` `fetch`: T-3892; `pod-link` `irc` on ARM64:
+  T-3893). `upstream.yml` run 48099123924: six changed blocks (T-3894).
+  `services.yml` run 48222721244: the timeout of `freedos-image` (T-1096).
   `services.yml`: T-1415 opens again on a second 5xx of
-  `magic-wormhole-mailbox`, T-1096 when `freedos-image` times out again.
-- Red runs of `91a5a066`, each fixed on `main` and waiting for its next
-  run: `deny.yml` (T-2984, T-3150); `nightly.yml` on Windows (T-2985), on
-  macOS (T-2989), the cross jobs under qemu-user (T-2986) and on i686
-  (T-2990); `services.yml` (T-2987, T-2988); `record-issues.yml` (the map
-  of #296 to #312). A plant of shard 0 missed once at `8feeaa04` (T-2983).
+  `magic-wormhole-mailbox`.
+- Fixed on `main`, each waiting for its next run: `fuzz.yml` (T-2371);
+  `plants.yml` (T-2373, T-3626); `nightly.yml` on Windows and macOS
+  (T-2372). `deny.yml` is green at `1be947c`; its ignore of
+  RUSTSEC-2026-0620 for 4.1.3 waits for T-1720. `services.yml`: the TLS
+  failure of the two Least Authority services is T-1741.
+  `record-issues.yml` run 48274197722 is red only for the map of #322
+  (T-3895).
 - The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
   ssh, DERP and iroh relays end to end. The answer is on #312; the plan is
   T-3100 to T-3114 (call C1687).
