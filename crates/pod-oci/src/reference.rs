@@ -378,7 +378,7 @@ mod tests {
     /// The constants of Docker Hub are the data of `pod-services`.
     #[test]
     fn the_hub_constants_are_the_data_of_pod_services() {
-        let hub = pod_services::get("docker-hub-registry").expect("the service file of Docker Hub");
+        let hub = &pod_services::id::DOCKER_HUB_REGISTRY;
         assert_eq!(hub.text("domain"), Some(DEFAULT_DOMAIN));
         assert_eq!(hub.endpoint("registry").map(|e| e.host()), Some(DEFAULT_ENDPOINT));
         assert_eq!(hub.text("official-prefix"), Some(OFFICIAL_PREFIX));

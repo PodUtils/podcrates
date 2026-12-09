@@ -38,24 +38,33 @@ mod builtin {
     include!(concat!(env!("OUT_DIR"), "/services.rs"));
 }
 
-/// Each built-in service, by rank and then by id.
-pub fn all() -> &'static [Service] {
+/// One handle for each built-in service: `id::ALPINE_NETBOOT` is the service
+/// `alpine-netboot` (the id in upper case, `-` as `_`). A binary that names a
+/// handle and calls neither [`get`], [`all`], [`of_kind`] nor [`of_party`]
+/// links the data of that service alone: the linker drops the rest.
+pub mod id {
+    pub use super::builtin::handles::*;
+}
+
+/// Each built-in service, by rank and then by id. A call of this function
+/// links each service.
+pub fn all() -> &'static [&'static Service] {
     &builtin::BUILTIN
 }
 
-/// The built-in service of `id`.
+/// The built-in service of `id`. A call of this function links each service.
 pub fn get(id: &str) -> Option<&'static Service> {
-    builtin::BUILTIN.iter().find(|s| s.id() == id)
+    builtin::BUILTIN.iter().copied().find(|s| s.id() == id)
 }
 
 /// The built-in services of `kind`, by rank and then by id.
 pub fn of_kind(kind: &str) -> impl Iterator<Item = &'static Service> + '_ {
-    builtin::BUILTIN.iter().filter(move |s| s.kind() == kind)
+    builtin::BUILTIN.iter().copied().filter(move |s| s.kind() == kind)
 }
 
 /// The built-in services of `party`, by rank and then by id.
 pub fn of_party(party: Party) -> impl Iterator<Item = &'static Service> {
-    builtin::BUILTIN.iter().filter(move |s| party.holds(s))
+    builtin::BUILTIN.iter().copied().filter(move |s| party.holds(s))
 }
 
 #[cfg(test)]

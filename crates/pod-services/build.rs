@@ -62,12 +62,31 @@ fn generate(root: &Path) -> Result<String, Fault> {
         (a.rank.as_ref().map_or(u32::MAX, |r| r.0), &a.id).cmp(&(b.rank.as_ref().map_or(u32::MAX, |r| r.0), &b.id))
     });
     let mut code = String::from("// Written by build.rs from services/*.toml. Do not edit.\n\n");
-    let mut services = Vec::new();
-    for (i, (_, spec)) in specs.iter().enumerate() {
-        services.push(service(&mut code, &dir, &format!("S{i}"), spec));
+    let mut handles = Vec::new();
+    for (i, (file, spec)) in specs.iter().enumerate() {
+        let handle = handle(file, &spec.id)?;
+        let body = service(&mut code, &dir, &format!("S{i}"), spec);
+        // One static for each service: the linker drops a service that no code names.
+        let _ = writeln!(code, "pub static {handle}: Service = {body};");
+        handles.push(handle);
     }
-    let _ = writeln!(code, "pub(crate) static BUILTIN: [Service; {}] = [\n{}];", services.len(), services.join(""));
+    let _ = writeln!(
+        code,
+        "pub(crate) static BUILTIN: [&Service; {}] = [{}];",
+        handles.len(),
+        handles.iter().map(|h| format!("&{h}")).collect::<Vec<_>>().join(", ")
+    );
+    // The module `id` of the crate: the handles of the services.
+    let _ = writeln!(code, "pub(crate) mod handles {{\n    pub use super::{{{}}};\n}}", handles.join(", "));
     Ok(code)
+}
+
+/// The name of the static of service `id`: upper snake case.
+fn handle(file: &str, id: &str) -> Result<String, Fault> {
+    let name: String = id.chars().map(|c| if c == '-' { '_' } else { c.to_ascii_uppercase() }).collect();
+    let valid = name.starts_with(|c: char| c.is_ascii_uppercase())
+        && name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+    if valid { Ok(name) } else { Err(fault(file, "id", format!("{id:?} has no name of a Rust static"))) }
 }
 
 fn text(s: &str) -> String {
@@ -186,7 +205,7 @@ fn service(code: &mut String, dir: &Path, name: &str, spec: &Spec) -> String {
         .map_or_else(|| "None".to_string(), |(v, s)| format!("Some(Rank {{ value: {v}, source: {} }})", source(s)));
     format!(
         "    Service {{ id: {}, kind: {}, party: {}, own: {}, about: {}, rank: {rank}, endpoints: {endpoints}, facts: {facts}, \
-         watches: {watches} }},\n",
+         watches: {watches} }}",
         text(&spec.id),
         text(&spec.kind),
         text(&spec.party),

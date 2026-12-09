@@ -960,7 +960,7 @@ cargo test -p pod-services --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -985,6 +985,16 @@ cargo test -p pod-services --all-features
 cargo test -p pod-acme --all-features
 cargo test -p pod-oci --all-features --lib
 ```
+
+## Done
+
+- Date: 2026-12-08. Commit: 70a65f29c.
+- `build.rs` writes one `pub static` for each service (`pod_services::id::UPPER_SNAKE_ID`); `BUILTIN` is an array of references. `get`, `all`, `of_kind` and `of_party` keep working; `all()` now gives `&[&'static Service]`. `pod-acme` and `pod-oci` use the handles.
+- Measure (release, workspace profile, x86_64 glibc, example binaries of the crate): `one_service` (names `id::LETSENCRYPT_ACME`) is 419 048 bytes; `many_services` (the same through `get`, the state before) is 1 675 864 bytes. `strings` of `one_service` finds none of `alpine-netboot`, `docker-hub`, `cloudflare-doh`, `ajam-relay`; `many_services` finds them.
+- Tests: `crates/pod-services/tests/handles.rs::a_handle_is_the_service_of_its_id`, `crates/pod-services/tests/handles.rs::the_set_has_one_service_for_each_file`.
+- Not done: a CI bound on the size of `one_service`.
+- Hand-off for podvm: use `pod_services::id::NAME` for each of the five calls; do not call `get`, `of_kind` or `all` in the binary.
+
 
 # T-3067: `pod-services`: the firmware of the static QEMU is pinned as one archive, so `pod_release::tool` cannot take it by member (PodUtils/podvm#748, ask 3)
 

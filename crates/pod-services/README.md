@@ -164,7 +164,8 @@ pointer = "/limits"
 
 | Item | What |
 | --- | --- |
-| `get(id)` | the built-in `&'static Service` of the id, or none |
+| `get(id)` | the built-in `&'static Service` of the id, or none; links each service |
+| `id::NAME` (`id::ALPINE_NETBOOT` for `alpine-netboot`) | the `static Service` of one service: the id in upper case, `-` as `_`. A binary that names handles, and calls none of `get`, `of_kind`, `of_party` and `all`, links the data of those services alone (the example `one_service`: 419 048 bytes; the same through `get`: 1 675 864) |
 | `of_kind(kind)` | the built-in services of the kind, by rank and then by id |
 | `all()` | each built-in service, by rank and then by id |
 | `Service` (`id`, `kind`, `party`, `about`, `rank`, `endpoints`, `endpoint(name)`, `endpoints_of(role)`, `facts`, `fact(name)`, `text`, `int`, `bool`, `date`, `texts`, `ints`, `watches`) | one service; a typed accessor gives none when the fact is missing or of another type |
