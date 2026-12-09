@@ -21,7 +21,6 @@ use crate::manifest::{self, Kind, Manifest};
 use crate::sigstore::Identity;
 use crate::sums::Sums;
 use crate::update::{self, SMALL_LIMIT, Source};
-use crate::verify::Verified;
 use crate::{Error, hex, version};
 
 /// The most bytes of the pointer: the index of podos is 42 kB, with 250
@@ -77,12 +76,7 @@ impl Resolved {
 /// The latest release of `source`, signed by the workflow `source.workflow`
 /// on `branch`, with the sets of `arches`. Nothing of the pointer is used
 /// before the signature of the release that it names verified.
-pub async fn resolve(
-    fetcher: &Fetcher,
-    source: &Source,
-    branch: &str,
-    arches: &[&str],
-) -> Result<Resolved, Error> {
+pub async fn resolve(fetcher: &Fetcher, source: &Source, branch: &str, arches: &[&str]) -> Result<Resolved, Error> {
     let url = source.latest_file(index::FILE);
     let pointer = fetcher.get(&url, "application/json", MAX_POINTER, SMALL_LIMIT).await?;
     let named = named(&pointer, source)?;
@@ -99,8 +93,11 @@ pub async fn resolve(
     let mut sets = Vec::new();
     for arch in arches {
         let name = set_name(arch);
-        let bytes = fetcher.get(&source.file(&named.tag, &name), "application/json", manifest::MOST as usize, SMALL_LIMIT).await?;
-        let pin = verified.sums.get(&name).map_err(|why| Error::NotFound(format!("{} has no {name}: {why}", named.tag)))?;
+        let bytes = fetcher
+            .get(&source.file(&named.tag, &name), "application/json", manifest::MOST as usize, SMALL_LIMIT)
+            .await?;
+        let pin =
+            verified.sums.get(&name).map_err(|why| Error::NotFound(format!("{} has no {name}: {why}", named.tag)))?;
         sets.push(set_pin(&manifest::read(&bytes, &pin)?, &verified.sums, &named.tag, arch)?);
     }
     Ok(Resolved { tag: named.tag, commit: named.commit, sums_sha256: hex(&verified.digest), sets })
@@ -143,7 +140,10 @@ pub fn set_pin(manifest: &Manifest, sums: &Sums, tag: &str, arch: &str) -> Resul
     for file in &manifest.files {
         let want = sums.get(&file.asset).map_err(|why| Error::Refused(format!("{name} of {tag}: {why}")))?;
         if hex(&want) != file.sha256 {
-            return Err(Error::Refused(format!("{name} gives {} a SHA-256 that SHA256SUMS of {tag} does not", file.asset)));
+            return Err(Error::Refused(format!(
+                "{name} gives {} a SHA-256 that SHA256SUMS of {tag} does not",
+                file.asset
+            )));
         }
         assets.push(Asset { name: file.asset.clone(), sha256: file.sha256.clone() });
     }

@@ -108,7 +108,9 @@ async fn a_pointer_to_a_tag_with_no_release_is_not_found() {
     pod_testkit::need_loopback!();
     let pointer = edited(&good_pointer(), TAG, "podos-20261210-abcdef0");
     match run(pointer, published(), "main", &["amd64"]).await {
-        Err(Error::NotFound(why)) => assert!(why.contains("podos-20261210-abcdef0") && !why.contains("SECRET"), "{why}"),
+        Err(Error::NotFound(why)) => {
+            assert!(why.contains("podos-20261210-abcdef0") && !why.contains("SECRET"), "{why}")
+        }
         other => panic!("{other:?}"),
     }
 }
@@ -194,7 +196,8 @@ async fn a_set_manifest_that_the_sums_do_not_list_is_refused() {
         Some(body)
     });
     refused(run(good_pointer(), changed, "main", &["amd64", "arm64"]).await, "the SHA-256 of the manifest");
-    let missing: Files = Arc::new(|tag, name| (name != "set-arm64-artifact.json").then(|| published()(tag, name)).flatten());
+    let missing: Files =
+        Arc::new(|tag, name| (name != "set-arm64-artifact.json").then(|| published()(tag, name)).flatten());
     let got = run(good_pointer(), missing, "main", &["arm64"]).await;
     assert!(matches!(got, Err(Error::NotFound(_))), "{got:?}");
     let none = run(good_pointer(), published(), "main", &["sparc64"]).await;
