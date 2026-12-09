@@ -10210,3 +10210,111 @@ cargo test -p pod-netstack --all-features
 ```sh
 cargo test -p pod-tls --all-features server
 ```
+
+# T-3980: `pod-dns`: the cache of fresh addresses before the system resolver, or beside it (PodUtils/podssh#415, ask 1)
+
+**Source:** PodUtils/podssh#415 (COORD-177 of podssh, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+On a host with no resolver, `pod_dns` asks the system resolver before its
+cache. podssh bounds the system resolver at 1 s (`Settings::system`) and
+gives the hosts file (`Settings::hosts`), so a first connect with no
+resolver and no pin takes about 1 s more than it must. The ask: "the cache
+of addresses younger than `FRESH` before the system resolver, or the system
+resolver asked beside the cache with the first answer taken."
+
+Confirmed: `Source::ORDER` in `crates/pod-dns/src/order.rs:30` is literal,
+pin, hosts, system, cache, DoH, old cache. `resolve_in`
+(`crates/pod-dns/src/order.rs:145`) awaits the system step first, and
+`Resolver::system` (`crates/pod-dns/src/resolver.rs:162`) waits up to
+`Settings::system` or the deadline. The fresh addresses (`Known::fresh`,
+`crates/pod-dns/src/resolver.rs:146`) wait behind it.
+
+## Premise
+
+- Read: the files above. `FRESH` is 7 days (`crates/pod-dns/src/memory.rs:29`).
+- `Source::falls_back` (`order.rs`) lets a dial ask the later sources when a
+  cached address does not connect, so a fresh cache before the system
+  resolver keeps a path to the system answer.
+- `Source::core` ranks are those of `pod-proxy`; a change of the order
+  must keep the ranks of the first sources.
+- The rule that the system answer wins over the cache is in the comment of
+  `crates/pod-dns/src/lib.rs` (step 5 is the cache). A change of the order
+  changes a rule of this crate: the owner decides nothing here, but podnet
+  takes the same order, so ask its session (COORD) before the change.
+- Not measured: the time of a first connect with no resolver after the
+  change.
+
+## Approach
+
+1. Choose one: (a) move `Source::Cache` before `Source::System` in
+   `ORDER`, with `falls_back` true for the cache so that a failed dial asks
+   the system resolver; (b) a setting `Settings::beside` that races the
+   system step with the cache and takes the first answer. Prefer (b) with
+   default off, so podnet keeps its order; podssh turns it on.
+2. Keep `Source::core` ranks; add no rank.
+3. Update the order text in `crates/pod-dns/src/lib.rs`.
+4. Tests with the stand-ins of `resolve_in`: a fresh address answers while
+   the system step is silent; with no fresh address the system step still
+   answers; a stale address stays last.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features order
+```
+
+```sh
+cargo test -p pod-dns --all-features
+```
+
+# T-3981: `pod-dns`: a typed hint in `Unresolved` (PodUtils/podssh#415, ask 2)
+
+**Source:** PodUtils/podssh#415 (COORD-177 of podssh, ask 2, optional; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M1
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The ask: a typed hint in `Unresolved`, for example "give the relay's
+address with --relay-addr", so that the words are the crate's for each
+consumer. podssh keeps a constant (`PIN_HINT`) meanwhile.
+
+Confirmed: `Unresolved` (`crates/pod-dns/src/cause.rs:79`) holds `causes`
+and `line` only. `Unresolved::new` (`cause.rs:85`) takes no hint. The
+line of `resolve_in` (`crates/pod-dns/src/order.rs:195`) says what each
+source answered and nothing about a pin or the hosts file.
+
+## Premise
+
+- Read: the files above. The hint names an option of one command line; the
+  crate must not hold the name of a flag of a consumer.
+- Not measured: how podnet words its own line today.
+
+## Approach
+
+1. A type `Hint` (an enum: `Pin`, `HostsFile`) in `cause.rs`, and
+   `Unresolved::hints()`, set when no source gave an address and the
+   settings allow a pin (`Settings::pins`) or a hosts file
+   (`Settings::hosts`).
+2. The words of a hint are generic ("a pinned address lets this run skip
+   the resolver"). A consumer maps the variant to its own option, or uses
+   the words. No flag name in the crate.
+3. The `Display` of `Unresolved` stays the same; the hint is not in `line`.
+4. Tests: a failed lookup with pins allowed carries `Hint::Pin`; a lookup
+   with a literal address carries none.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features cause
+```
