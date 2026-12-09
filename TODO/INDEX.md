@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1586 entries: 224 open, 48 partial, 10 blocked, 1304 done.**
+**1587 entries: 224 open, 48 partial, 10 blocked, 1305 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 341 | 372 |
-| P2 | 103 | 16 | 7 | 702 | 828 |
+| P2 | 103 | 16 | 7 | 703 | 829 |
 | P3 | 109 | 13 | 3 | 258 | 383 |
-| **All** | 224 | 48 | 10 | 1304 | 1586 |
+| **All** | 224 | 48 | 10 | 1305 | 1587 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1633,3 +1633,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |
 | [T-4320](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc` (`guest.yml` run 48373934325) |
 | [T-4330](fleet.md) | P2 | S | M8 | defect | done | `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425) |
+| [T-4355](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the exec of the payload tries `ETXTBSY` again for a short time (`tests/hostname.rs:99`, full check of round5) |

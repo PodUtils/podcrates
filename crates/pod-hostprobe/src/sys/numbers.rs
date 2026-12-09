@@ -138,6 +138,7 @@ pub const EROFS: Errno = errno(e::EROFS);
 pub const ENOSPC: Errno = errno(e::ENOSPC);
 /// `EPIPE`: a write to a pipe whose read end is closed (it raises SIGPIPE).
 pub const EPIPE: Errno = errno(e::EPIPE);
+pub const ETXTBSY: Errno = errno(e::ETXTBSY);
 pub const EISDIR: Errno = errno(e::EISDIR);
 pub const EINVAL: Errno = errno(e::EINVAL);
 pub const ENOSYS: Errno = errno(e::ENOSYS);

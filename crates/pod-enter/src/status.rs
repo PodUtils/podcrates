@@ -28,7 +28,7 @@ pub(crate) unsafe fn exec_each(candidates: &[sys::CBuf], argv: *const *const u8,
     let mut refused = None;
     for c in candidates {
         // SAFETY: the caller gives the two arrays.
-        if let Err(e) = unsafe { sys::execve(c, argv, envp) } {
+        if let Err(e) = unsafe { execve_busy(c, argv, envp) } {
             if e.exec_refused() {
                 refused = Some(e);
                 if e != sys::EACCES {
@@ -40,6 +40,34 @@ pub(crate) unsafe fn exec_each(candidates: &[sys::CBuf], argv: *const *const u8,
         }
     }
     refused.unwrap_or(last)
+}
+
+/// The bound of the tries of [`execve_busy`]: 500 tries, 2 ms apart, so at
+/// most about 1 s.
+const BUSY_TRIES: u32 = 500;
+const BUSY_PAUSE_MS: i64 = 2;
+
+/// `execve` that tries again on `ETXTBSY`, within [`BUSY_TRIES`].
+///
+/// A file that the caller just wrote is busy while a fork of another thread
+/// holds a copy of its write descriptor, until that fork execs or exits.
+/// The state ends by itself, so a short wait is sound. After the bound the
+/// last `ETXTBSY` returns, so the report still names it. The wait is a
+/// `ppoll` with no descriptor: async-signal-safe. Returns only on failure.
+///
+/// # Safety
+/// `argv` and `envp` are arrays of C strings that end with a null pointer.
+pub(crate) unsafe fn execve_busy(c: &sys::CBuf, argv: *const *const u8, envp: *const *const u8) -> sys::Sysres {
+    let mut tries = 1;
+    loop {
+        // SAFETY: the caller gives the two arrays.
+        let r = unsafe { sys::execve(c, argv, envp) };
+        if !matches!(r, Err(e) if e == sys::ETXTBSY) || tries >= BUSY_TRIES {
+            return r;
+        }
+        tries += 1;
+        let _ = sys::ppoll(&mut [], BUSY_PAUSE_MS);
+    }
 }
 
 /// docker's translation of a wait status into an exit code.
