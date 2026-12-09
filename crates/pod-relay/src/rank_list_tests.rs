@@ -1,5 +1,5 @@
 use super::*;
-use crate::rank::{DIRECT, Entry, SAMPLE_HOLDS, SCHEMA};
+use crate::rank::{DIRECT, Entry, HOLDS, SAMPLE_HOLDS, SCHEMA};
 
 const NOW: i64 = 1_800_000_000_000;
 
@@ -52,7 +52,7 @@ fn a_rank_that_holds_orders_the_pool_and_the_rest_keep_their_order() {
 fn a_rank_of_another_egress_an_old_one_or_none_gives_the_pools_order() {
     assert_eq!(alternates(pool(), Some(&kept()), T, "0123456789abcdef", NOW), pool(), "another egress");
     let late = NOW + HOLDS.as_millis() as i64;
-    assert_eq!(alternates(pool(), Some(&kept()), DIRECT, late), pool(), "25 h after it was made");
+    assert_eq!(alternates(pool(), Some(&kept()), T, DIRECT, late), pool(), "past HOLDS after it was made");
     assert_eq!(alternates(pool(), None, T, DIRECT, NOW), pool(), "no rank");
     let mut named = kept();
     named.by_target.get_mut(T).unwrap().named = true;
