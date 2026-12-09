@@ -16778,7 +16778,7 @@ so a record cannot take its size from a measured profile.
 3. A `Channel` reports the bytes of padding and the bytes of body of a
    session (from `Shaper::padded_out` and `body_out`, and for the
    receiver from the headers), and `padded_fraction`.
-4. A vector of a shaped record in a new directory a directory `vectors/` of the tests of `pod-e2e`, which a
+4. A vector of a shaped record in a directory `vectors/` of the tests of `pod-e2e`, which a
    second reader (the plain `open` with no shaper) decodes.
 5. The fuzz targets of `pod-e2e` keep the readers of the header and the
    hello; add the flag to them.
