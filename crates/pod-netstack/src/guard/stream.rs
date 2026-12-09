@@ -88,5 +88,21 @@ pub fn pump(
     Ok(stats)
 }
 
-#[cfg(test)]
+/// Take one connection of QEMU on each listener (the `outdev` and the
+/// `indev` chardev of a `filter-redirector`), then [`pump`] the frames of
+/// the guest from the first to the second. QEMU connects to both at its
+/// start, so the order of the accepts does not matter.
+#[cfg(unix)]
+pub fn serve(
+    outdev: &std::os::unix::net::UnixListener,
+    indev: &std::os::unix::net::UnixListener,
+    decide: impl FnMut(&[u8]) -> Verdict,
+    on_drop: impl FnMut(&[u8], Reason),
+) -> io::Result<PumpStats> {
+    let (from, _) = outdev.accept()?;
+    let (to, _) = indev.accept()?;
+    pump(from, to, decide, on_drop)
+}
+
+#[cfg(all(test, unix))]
 mod tests;

@@ -1,6 +1,6 @@
 use std::io::Cursor;
 use std::net::Ipv4Addr;
-use std::os::unix::net::UnixStream;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::thread;
 
 use super::*;
@@ -87,4 +87,30 @@ fn the_pump_stops_on_a_write_to_a_closed_network() {
     // The write can fail when the pump has already stopped.
     let _ = qemu_out.write_all(&framed(&[vec![0; 64]]));
     assert!(pump.join().unwrap().is_err());
+}
+
+#[test]
+fn serve_takes_the_two_chardevs_of_qemu_on_two_listeners() {
+    let dir = std::env::temp_dir().join(format!("pod-netstack-guard-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (out_path, in_path) = (dir.join("guard-out.sock"), dir.join("guard-in.sock"));
+    let _ = std::fs::remove_file(&out_path);
+    let _ = std::fs::remove_file(&in_path);
+    let outdev = UnixListener::bind(&out_path).unwrap();
+    let indev = UnixListener::bind(&in_path).unwrap();
+    let host = colab_host();
+    let options = Options::default();
+    let peer = thread::spawn(move || serve(&outdev, &indev, |f| verdict(f, &host, &options), |_, _| {}).unwrap());
+    // QEMU connects to the indev first here: the order does not matter.
+    let mut qemu_in = UnixStream::connect(&in_path).unwrap();
+    let mut qemu_out = UnixStream::connect(&out_path).unwrap();
+    let sent = [udp4(Ipv4Addr::new(127, 0, 0, 1), 8888), udp4(Ipv4Addr::new(9, 9, 9, 9), 53)];
+    qemu_out.write_all(&framed(&sent)).unwrap();
+    drop(qemu_out);
+    assert_eq!(peer.join().unwrap(), PumpStats { passed: 1, dns: 0, dropped: 1 });
+    let mut buf = Vec::new();
+    assert!(read_frame(&mut qemu_in, &mut buf).unwrap());
+    assert_eq!(buf, sent[1]);
+    assert!(!read_frame(&mut qemu_in, &mut buf).unwrap());
+    std::fs::remove_dir_all(&dir).unwrap();
 }
