@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1492 entries: 244 open, 41 partial, 8 blocked, 1199 done.**
+**1493 entries: 244 open, 41 partial, 8 blocked, 1200 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 330 | 360 |
-| P2 | 124 | 11 | 5 | 635 | 775 |
-| P3 | 108 | 12 | 3 | 231 | 354 |
-| **All** | 244 | 41 | 8 | 1199 | 1492 |
+| P2 | 123 | 11 | 5 | 636 | 775 |
+| P3 | 109 | 12 | 3 | 231 | 355 |
+| **All** | 244 | 41 | 8 | 1200 | 1493 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1537,5 +1537,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3461](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5) |
 | [T-3462](podvm.md) | P2 | M | M6 | feature | open | `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4) |
 | [T-3463](foundation.md) | P1 | S | M5 | defect | done | `cargo test -p pod-tls --lib` does not compile with the default features: four test modules call `crate::crypto::ring_classical()`, which needs the feature `ring` |
-| [T-3466](roads.md) | P2 | S | M4 | feature | open | `pod-relay-serve`: `/relays.json` of the ts and iroh relays and `/derpmap.json` at a middleware |
+| [T-3466](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: `/relays.json` of the ts and iroh relays and `/derpmap.json` at a middleware |
 | [T-3481](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4) |
+| [T-3488](roads.md) | P3 | S | M4 | defect | open | `pod-relay-serve`: a request of another road on a connection that the HTTP road kept gets the ssh road's answer |
