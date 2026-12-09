@@ -148,9 +148,9 @@ pub(crate) fn fallback(names: &Names) -> Fallback {
 /// allocation.
 pub(crate) fn refuse_in_pid_namespace(f: &Fallback, e: sys::Errno) -> ProcOutcome {
     if let Fallback::Bind { head, .. } | Fallback::Refused { head, .. } = f {
-        let _ = sys::write(2, head);
+        crate::ns_lines::put(head);
         write_errno(e);
-        let _ = sys::write(2, PID_TAIL);
+        crate::ns_lines::put(PID_TAIL);
     }
     ProcOutcome::None(e)
 }
@@ -167,13 +167,13 @@ pub(crate) fn bind(f: &Fallback, target: &CBuf, fresh: Option<sys::Errno>) -> Pr
         Fallback::Refused { head, direct, tail } => {
             match fresh {
                 Some(e) => {
-                    let _ = sys::write(2, head);
+                    crate::ns_lines::put(head);
                     write_errno(e);
-                    let _ = sys::write(2, tail);
+                    crate::ns_lines::put(tail);
                 }
                 None => {
-                    let _ = sys::write(2, direct);
-                    let _ = sys::write(2, &tail[AND.len()..]);
+                    crate::ns_lines::put(direct);
+                    crate::ns_lines::put(&tail[AND.len()..]);
                 }
             }
             ProcOutcome::None(fresh.unwrap_or(sys::EPERM))
@@ -198,12 +198,12 @@ pub(crate) fn bind(f: &Fallback, target: &CBuf, fresh: Option<sys::Errno>) -> Pr
 fn then_refused(head: &[u8], direct: &[u8], first: Option<sys::Errno>, then: &[u8], e: sys::Errno) {
     match first {
         Some(first) => {
-            let _ = sys::write(2, head);
+            crate::ns_lines::put(head);
             write_errno(first);
             refused_line(then, e);
         }
         None => {
-            let _ = sys::write(2, direct);
+            crate::ns_lines::put(direct);
             refused_line(&then[THEN.len()..], e);
         }
     }

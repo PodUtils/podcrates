@@ -72,6 +72,7 @@ mod ns_dev_bind;
 mod ns_devfs;
 mod ns_join;
 mod ns_layer;
+mod ns_lines;
 mod ns_lock;
 mod ns_mask;
 mod ns_optional;
