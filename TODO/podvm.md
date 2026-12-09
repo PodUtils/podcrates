@@ -23204,7 +23204,7 @@ failures of T-3552. Clippy of `pod-enter` is clean.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -23228,6 +23228,20 @@ cargo test -p pod-enter --all-features --lib ctty
 ```
 
 The payload of a run that starts with SIGINT ignored shows `SigIgn` with no bit 2.
+
+## Done
+
+Done 2026-12-09, commit: see `git log --grep T-4075`. `Ctty::take`
+(`crates/pod-enter/src/ctty.rs`) sets SIGHUP, SIGINT and SIGQUIT to `SIG_DFL`
+for a payload with a terminal. SIGTSTP, SIGTTIN and SIGTTOU stay: a
+job-control shell resets them before a job. A payload with no terminal keeps
+the dispositions of the caller. The unit test
+`a_payload_on_a_new_session_gets_the_default_sighup` ignores the three signals
+in the test process and reads `SigIgn` of the payload (with and with no
+`ctty`). `relays_a_job_signal_to_the_group` ignores SIGINT and SIGQUIT before
+the run, as `nohup` does, and no longer resets them (call C2385, which
+replaces C2175). The COORD question to podvm is a line of `docs/HANDOFF.md`.
+
 
 # T-3863: `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1)
 

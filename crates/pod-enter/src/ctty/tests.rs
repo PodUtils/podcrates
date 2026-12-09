@@ -140,7 +140,8 @@ fn the_ioctl_numbers_are_the_ones_of_the_kernel() {
     }
 }
 
-/// SIGHUP as ignored in this process (what `nohup` does), until dropped.
+/// SIGHUP, SIGINT and SIGQUIT as ignored in this process (what `nohup` and a
+/// job in the background do), until dropped.
 struct IgnoreHup;
 
 impl IgnoreHup {
@@ -149,23 +150,28 @@ impl IgnoreHup {
         let mut action = [0u64; 5];
         action[usize::from(cfg!(any(target_arch = "mips", target_arch = "mips64")))] = 1;
         // SAFETY: the kernel reads one `struct sigaction`.
-        let r = unsafe {
-            sys::sys(sys::SYS_RT_SIGACTION, [sys::SIGHUP, action.as_ptr() as u64, 0, sys::SIGSET_BYTES as u64, 0, 0])
-        };
-        r.expect("ignore SIGHUP");
+        for sig in [sys::SIGHUP, sys::SIGINT, sys::SIGQUIT] {
+            let r = unsafe {
+                sys::sys(sys::SYS_RT_SIGACTION, [sig, action.as_ptr() as u64, 0, sys::SIGSET_BYTES as u64, 0, 0])
+            };
+            r.expect("ignore a signal");
+        }
         IgnoreHup
     }
 }
 
 impl Drop for IgnoreHup {
     fn drop(&mut self) {
-        let _ = sys::sigdfl(sys::SIGHUP);
+        for sig in [sys::SIGHUP, sys::SIGINT, sys::SIGQUIT] {
+            let _ = sys::sigdfl(sig);
+        }
     }
 }
 
-/// A caller that ignores SIGHUP (`nohup`) starts a payload on a new
-/// session: the payload has the default SIGHUP (PodUtils/podvm#797).
-/// With no `ctty` the payload keeps the choice of the caller.
+/// A caller that ignores SIGHUP (`nohup`), SIGINT and SIGQUIT (a job in the
+/// background) starts a payload on a new session: the payload has the
+/// default of each (PodUtils/podvm#797, T-4075). With no `ctty` the payload
+/// keeps the choice of the caller.
 #[test]
 fn a_payload_on_a_new_session_gets_the_default_sighup() {
     let _ignore = IgnoreHup::new();
@@ -174,10 +180,12 @@ fn a_payload_on_a_new_session_gets_the_default_sighup() {
         u64::from_str_radix(hex.trim(), 16).unwrap()
     };
     let hup = sys::sigbit(sys::SIGHUP);
+    let job = sys::sigbit(sys::SIGINT) | sys::sigbit(sys::SIGQUIT);
     let Some((out, err, code, _)) = run_status("hup-on", Some(0)) else { return };
     assert_eq!(code, 0, "{err}");
-    assert_eq!(ign(&out) & hup, 0, "the payload ignores SIGHUP: {out}");
+    assert_eq!(ign(&out) & (hup | job), 0, "the payload ignores a signal of its terminal: {out}");
     let Some((out, err, code, _)) = run_status("hup-off", None) else { return };
     assert_eq!(code, 0, "{err}");
-    assert_eq!(ign(&out) & hup, hup, "a payload with no new session loses the choice of the caller: {out}");
+    let all = hup | job;
+    assert_eq!(ign(&out) & all, all, "a payload with no new session loses the choice of the caller: {out}");
 }

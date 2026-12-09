@@ -127,10 +127,10 @@ fn relays_a_job_signal_to_the_group(root: &Path) {
     if !nobody::is_root() && !no_capabilities() {
         return;
     }
-    // A runner that starts the test in the background (`&`, `nohup`) ignores
-    // SIGINT and SIGQUIT, `execve` keeps that, and a shell cannot trap a
-    // signal that was ignored on entry.
-    let _ = (sys::sigdfl(sys::SIGINT), sys::sigdfl(sys::SIGQUIT));
+    // A caller in the background of a shell ignores SIGINT and SIGQUIT, and
+    // `execve` keeps that: the product resets both for a payload with a
+    // terminal. The test starts the run with both ignored, as `nohup` does.
+    let _ignored = IgnoreJob::new();
     let Some((_master, slave)) = pod_testkit::pty::pair() else { return };
     let script = r#"trap 'echo payload >&3' INT; sh -c 'trap "echo child >&3; exit 0" INT; echo ready >&3; i=0; while [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done'; echo done >&3"#;
     let mut p = pid::with_pid(script);
@@ -162,4 +162,31 @@ fn relays_a_job_signal_to_the_group(root: &Path) {
     let out = String::from_utf8_lossy(&out);
     assert_eq!(code, Ok(pod_enter::Bounded::Exited(0)), "the job signal did not end the payload in 20 s: {out}");
     assert!(out.contains("child\n") && out.contains("payload\n"), "a job signal missed a process: {out:?}");
+}
+
+/// SIGINT and SIGQUIT as ignored in this process until dropped.
+struct IgnoreJob;
+
+impl IgnoreJob {
+    fn new() -> IgnoreJob {
+        // The handler word is `SIG_IGN` (1); mips puts the flags first.
+        let mut action = [0u64; 5];
+        action[usize::from(cfg!(any(target_arch = "mips", target_arch = "mips64")))] = 1;
+        for sig in [sys::SIGINT, sys::SIGQUIT] {
+            // SAFETY: the kernel reads one `struct sigaction`.
+            let r = unsafe {
+                sys::sys(sys::SYS_RT_SIGACTION, [sig, action.as_ptr() as u64, 0, sys::SIGSET_BYTES as u64, 0, 0])
+            };
+            r.expect("ignore a job signal");
+        }
+        IgnoreJob
+    }
+}
+
+impl Drop for IgnoreJob {
+    fn drop(&mut self) {
+        for sig in [sys::SIGINT, sys::SIGQUIT] {
+            let _ = sys::sigdfl(sig);
+        }
+    }
 }
