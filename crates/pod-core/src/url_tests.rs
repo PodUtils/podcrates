@@ -126,6 +126,7 @@ fn a_bad_base_is_refused_even_for_a_url_that_is_not_loopback() {
 
 #[test]
 fn an_error_line_holds_no_url() {
-    let line = format!("{}", rewrite_loopback("http://127.0.0.1/p?token=SECRET", "https://h/b c?key=SECRET2").unwrap_err());
+    let line =
+        format!("{}", rewrite_loopback("http://127.0.0.1/p?token=SECRET", "https://h/b c?key=SECRET2").unwrap_err());
     assert!(!line.contains("SECRET") && !line.contains("h/b"), "{line}");
 }

@@ -50,7 +50,8 @@ pub fn first_url(text: &str) -> Option<&str> {
             let head = rest.as_bytes().get(..*n)?;
             head.eq_ignore_ascii_case(s.as_bytes()).then_some(*n)
         });
-        let word_before = at > 0 && matches!(bytes[at - 1], b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Z' | b'+' | b'-' | b'.');
+        let word_before =
+            at > 0 && matches!(bytes[at - 1], b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Z' | b'+' | b'-' | b'.');
         if let Some(n) = scheme.filter(|_| !word_before) {
             let end = at + n + rest[n..].bytes().take_while(|b| url_byte(*b)).count();
             let url = trim_end(&text[at..end]);
@@ -164,7 +165,7 @@ pub fn rewrite_loopback<'a>(found: &'a str, base: &str) -> Result<Cow<'a, str>, 
     let base = split(base).ok_or(BaseError::Scheme)?;
     let bad = |s: &str| s.bytes().any(|b| !b.is_ascii_graphic());
     if base.authority.is_empty()
-        || base.authority.contains('@') && base.authority.starts_with('@')
+        || base.authority.starts_with('@')
         || bad(base.authority)
         || bad(base.path)
         || base.query.is_some_and(bad)

@@ -100,6 +100,7 @@ full check. The owner deletes the `wip/` branches after the merge.
 Each change of `main` after `v0.91.0` (`f688116c7`) that a consumer must act on gets
 one line here, by consumer.
 
+- podvm (PodUtils/podcrates#309 requirement 2, T-3011): `pod_core::url::from_output(stdout, base)` gives the URL of a `url_command`: the first `http://` or `https://` URL of the text, put onto the external `base` (scheme, host, port, the path of `base` as a prefix, the queries joined with `&`, the fragment kept) when its host is `localhost`, `127.0.0.0/8` or `::1`; a URL that is not loopback comes back as it is, and a text with no URL gives `None`. `BaseError` (`Scheme`, `Authority`) is the error of a bad base and holds no URL. Drop your own rewrite of the loopback URL. Same line for podinit.
 - podvm (PodUtils/podvm#789 ask 3, T-3859): `Tool::dir_in(&store, arch) -> Option<PathBuf>` gives the store directory of a tool for an architecture, with the one formula of the fetch and of `Tool::cached`. Drop your copy `dir_in` of `unkernel/bundle.rs`.
 - podssh (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
 - podnet (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
