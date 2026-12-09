@@ -3,4 +3,4 @@ ENTRY=T-811
 GROUP=enter
 EXPECT='the init held a pipe of the caller'
 RUN='sh scripts/ci/userns-tests.sh'
-LIMIT=1800
+LIMIT=300

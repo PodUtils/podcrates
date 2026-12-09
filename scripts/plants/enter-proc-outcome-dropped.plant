@@ -3,4 +3,4 @@ ENTRY=T-3452
 GROUP=enter
 EXPECT='proc_outcome_reaches_the_parent_for_each_form \.\.\. FAILED'
 RUN='sh scripts/ci/userns-tests.sh'
-LIMIT=1800
+LIMIT=300

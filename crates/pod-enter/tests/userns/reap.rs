@@ -38,7 +38,12 @@ fn start(dir: &RootDir, script: &str) -> Option<pod_enter::Child> {
     p.proc = ProcMode::Bind;
     let mut err = Vec::new();
     let child = spawn_namespace(dir, &p, &mut err).unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&err)));
-    assert_eq!(child.proc, Some(ProcOutcome::Bound), "{}", String::from_utf8_lossy(&err));
+    if child.proc != Some(ProcOutcome::Bound) {
+        // A run left alive holds the output of the test.
+        let _ = child.end();
+        let _ = child.wait();
+        panic!("the outcome of the proc step is {:?}: {}", child.proc, String::from_utf8_lossy(&err));
+    }
     if let Reap::ChildOnly(why) = &child.reap {
         let _ = child.end();
         let _ = child.wait();

@@ -48,8 +48,13 @@ for spec in "pod-enter userns" "pod-enter exec_refused" "pod-enter locked" "pod-
     [ -n "$bin" ] && [ -x "$bin" ] || { echo "userns-tests: no test binary of $crate tests/$t.rs" >&2; exit 1; }
     cp "$bin" "$bins/$t"
     chmod 755 "$bins/$t"
-    if ! out=$("$bins/$t" 2>&1); then
+    # The limit keeps a hung binary from holding the run; its output stays.
+    code=0
+    timeout "${USERNS_TEST_LIMIT:-900}" "$bins/$t" > "$bins/$t.out" 2>&1 || code=$?
+    out=$(cat "$bins/$t.out")
+    if [ "$code" != 0 ]; then
         printf '%s\n' "$out"
+        [ "$code" != 124 ] || echo "userns-tests: $crate tests/$t.rs ran past its limit" >&2
         echo "userns-tests: $crate tests/$t.rs failed" >&2
         rc=1
         continue
