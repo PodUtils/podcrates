@@ -26,7 +26,7 @@ file e6d2a81996664e792ea544a3866cffba7d89ead7 crates/podssh-cli/src/relay_serve/
 file a5afee9ff5412e59a9fa24b3fff5b4e2b5a6a037 crates/podssh-relay/src/serve/sockets.rs -> crates/pod-relay-serve/src/ssh/dial.rs
 file 905ba49f8371dbffed42025147dd32495160e873 crates/podssh-relay/src/serve/ipv6.rs -> crates/pod-relay-serve/src/ssh/ipv6.rs
 file 6929a0c272d2174b2ca63e490a0a0711b96bf0b2 crates/podssh-relay/src/serve/cleartext.rs -> crates/pod-relay-serve/src/ssh/cleartext.rs crates/pod-relay-serve/src/ssh/mint.rs
-file 8ca903e9b8e813e180a0ba7d0ce7d59939c8b917 crates/podssh-relay/tests/relay_serve_contract.rs -> crates/pod-relay-serve/tests/ssh_forward.rs crates/pod-relay-serve/tests/ssh_egress.rs
+file 8ca903e9b8e813e180a0ba7d0ce7d59939c8b917 crates/podssh-relay/tests/relay_serve_contract.rs -> crates/pod-relay-serve/tests/ssh_forward.rs crates/pod-relay-serve/tests/ssh_egress.rs crates/pod-relay-serve/tests/ssh_stop.rs
 file 9902ba72cff2c268221c79a060477145108d6491 crates/podssh-relay/tests/relay_serve_routes.rs -> crates/pod-relay-serve/tests/ssh_forward.rs
 file e3059ebcdc1c8a0b5765a99cc2df85aefcb298f1 crates/podssh-relay/tests/relay_serve_limits.rs -> crates/pod-relay-serve/tests/ssh_forward.rs
 file aae905d969ed8efa177d8cc38082c78dffa4d00f crates/podssh-relay/tests/relay_serve_ipv6.rs -> crates/pod-relay-serve/tests/ssh_forward.rs crates/pod-relay-serve/tests/ssh_egress.rs
@@ -82,3 +82,9 @@ file 9dd56b461656074aa6405d8aaad20e65f5a45bc8 crates/podssh-relay/tests/http_roa
 file 81a31a3db7ef37cf9bde32e32c87d1046c92fbc7 crates/podssh-relay/tests/http_road_one.rs -> crates/pod-relay-serve/tests/http_road_one.rs
 file dfef8cc9dc234268ee378b3e864e01a5f7997106 crates/podssh-relay/tests/http_road_layer.rs -> crates/pod-relay-serve/tests/http_road_layer.rs
 file cac48f4e3bb67e68c4780980ca135e49a159e600 crates/podssh-relay/tests/http_road_harness/mod.rs -> crates/pod-relay-serve/tests/http_road_harness/mod.rs
+# The cap of each source address and the planned stop (T-3347): the caps and
+# their words over pod-relay-core's slots, the flag and its default of
+# podssh's limits, and the tests of the stop of the pairs.
+file 64e3f5f283bd9bc4cd3c10677a9d3173bb3a2d9f crates/podssh-relay/src/serve/slots.rs -> crates/pod-relay-serve/src/budget.rs
+file f4f7e6333084887f3c3394baf77091f86cbb65b5 crates/podssh-cli/src/relay_serve/limits.rs -> crates/pod-relay-serve/src/bin/podrelay/args.rs
+file a902b6e9163730a9163c510894e1c62db3680c16 crates/podssh-relay/src/serve/reverse/pairs_tests.rs -> crates/pod-relay-serve/src/ssh/reverse/link_tests.rs

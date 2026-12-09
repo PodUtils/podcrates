@@ -96,9 +96,16 @@ The plain listener (port 80) answers /generate_204 and sends each other
 request to HTTPS. STUN (UDP 3478) and the QUIC address discovery of iroh (UDP
 7842) answer each source at a bound rate.
 .PP
-A connection past \-\-max\-connections is closed at its accept. Over
-\-\-memory\-ceiling, each new session is refused with the close code 1013, and
-/health says ok: false.
+A connection past \-\-max\-connections is closed at its accept. A connection
+from an address that holds \-\-max\-connections\-per\-address connections is
+closed at its accept too. An IPv6 address counts by its /64, and the loopback
+has no cap of its own. Over \-\-memory\-ceiling, each new session is refused
+with the close code 1013, and /health says ok: false.
+.PP
+At SIGTERM or SIGINT, podrelay stops its listeners, and each WebSocket of the
+ssh relay gets the close code 1012 (relay restarting): the forward road, the
+resumable layer, the reverse road and the mailbox. A client connects again
+after it. podrelay waits 3 s at most for the clients to answer.
 .PP
 Each secret is in a file: the iroh secrets, the forward secrets, the bearer of
 the DERP keys and the TLS key. podrelay print\-unit writes a unit of systemd
@@ -204,6 +211,10 @@ Turn on the DERP road for each node key.
 .TP
 \fB\-\-max\-connections\fR \fIN\fR
 The most open connections of all listeners. Default: 2048.
+.TP
+\fB\-\-max\-connections\-per\-address\fR \fIN\fR
+The most open connections of one source address, or of one /64 of IPv6. The
+loopback has no cap of its own. 0 sets no cap. Default: 256.
 .TP
 \fB\-\-memory\-ceiling\fR \fIMIB\fR
 The memory ceiling in MiB: over it, each new session is refused. 0 sets no
@@ -336,6 +347,10 @@ Turn on the DERP road for each node key.
 .TP
 \fB\-\-max\-connections\fR \fIN\fR
 The most open connections of all listeners. Default: 2048.
+.TP
+\fB\-\-max\-connections\-per\-address\fR \fIN\fR
+The most open connections of one source address, or of one /64 of IPv6. The
+loopback has no cap of its own. 0 sets no cap. Default: 256.
 .TP
 \fB\-\-memory\-ceiling\fR \fIMIB\fR
 The memory ceiling in MiB: over it, each new session is refused. 0 sets no
