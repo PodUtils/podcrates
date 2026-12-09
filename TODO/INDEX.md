@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 235 open, 44 partial, 9 blocked, 1266 done.**
+**1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 113 | 13 | 6 | 677 | 809 |
+| P2 | 112 | 13 | 6 | 678 | 809 |
 | P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 235 | 44 | 9 | 1266 | 1554 |
+| **All** | 234 | 44 | 9 | 1267 | 1554 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1564,7 +1564,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |
 | [T-3691](fleet.md) | P2 | M | M2 | feature | done | `pod-hostprobe`: the listening TCP sockets of a host, and a pure parser of `/proc/net/tcp` (PodUtils/podssh#406, ask 1) |
 | [T-3692](relay.md) | P2 | L | M4 | feature | open | `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2) |
-| [T-3693](roads.md) | P2 | M | M4 | feature | open | `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1) |
+| [T-3693](roads.md) | P2 | M | M4 | feature | done | `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1) |
 | [T-3694](roads.md) | P2 | S | M4 | feature | blocked | The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2) |
 | [T-3695](roads.md) | P2 | M | M4 | feature | open | `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1) |
 | [T-3696](roads.md) | P2 | L | M4 | feature | open | `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2) |

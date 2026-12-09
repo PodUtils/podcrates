@@ -7534,7 +7534,7 @@ and `crates/pod-identity/src/net/tests.rs::names_have_no_dot_and_each_refusal_sa
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7587,6 +7587,10 @@ cargo test -p pod-relay-serve --all-features cover
   hold none of the words of the table.
 - A token client reaches each road of the ssh contract with the cover
   on by default.
+
+## Done
+
+2026-12-09, commits `19c18198` (the default cover), `d85a9320` (the manual, the README, the design row, call C2000 and the plant of the built-in site), `1e75326c` and `18d7d0ed` (the test and clippy), merged from `wip/w-coverdef`. `podrelay serve` with the ssh road alone, no `--sshd` and no DERP or iroh road serves `pod_cover::Site::neutral()` at `/` for each `--name`, with the `Server` of `--cover-server`, else `web`; `--no-cover` gives the page of the roads; `--control-socket` is optional (call C2000). Tests: `crates/pod-relay-serve/tests/ssh_cover_default.rs::the_default_daemon_answers_a_site_with_no_protocol_word`, `::the_documents_stay_off_the_public_listener` and `::a_client_with_a_token_still_reaches_the_roads`. They passed in the full check of `scripts/agent/check.sh` (EXIT 0) on the test machine at tree `b90a3aef`, branch `rel092`. The answers of the open mint under the cover are T-3712.
 
 # T-3712: Under a cover the open mint answers a GET and an empty POST in its own words, with no `Server` header
 
