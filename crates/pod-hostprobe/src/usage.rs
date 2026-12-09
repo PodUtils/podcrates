@@ -241,7 +241,7 @@ pub fn read(v2: Option<&Path>, v1_memory: Option<&Path>, v1_cpuacct: Option<&Pat
 }
 
 mod mounts;
-pub use mounts::{MAX_LINE, MAX_LINES, MOUNTINFO, Mounts};
+pub use mounts::{MAX_LINE, MAX_LINES, MOUNTINFO, Mounts, unescape as mount_point};
 
 #[cfg(test)]
 mod tests;

@@ -6,7 +6,9 @@
 //! unmount its root, and the kernel does not see it in a `chroot(2)` (it
 //! makes a user namespace). Where the move is refused too, or with no
 //! range, the entry refuses with the line of T-1637, and with no range the
-//! line names seccomp.
+//! line names seccomp. The old tree of the host stays under the moved root:
+//! its sysfs and proc have covers (`ns_cover`), so the payload in a network
+//! or a PID namespace of its own cannot mount a new sysfs or proc.
 
 use std::os::unix::fs::MetadataExt;
 
@@ -48,7 +50,11 @@ fn denied(root: &Path, plan: &Plan, moves: bool) -> Option<(Result<i32, String>,
 #[test]
 fn pivot_move_a_payload_in_a_range_runs_where_pivot_root_gives_eperm() {
     with_image("pivot_move", |root, range| {
-        for applet in ["umount", "unshare", "true"] {
+        // A read-only mount passes the check of the read-only lock of the
+        // kernel on each host. No /proc in the image: a fresh proc of the rung with no masks is
+        // fully visible after a pivot too, so only the host's proc counts.
+        fs::remove_dir(root.join("proc")).unwrap();
+        for applet in ["umount", "unshare", "true", "mount", "mkdir"] {
             let _ = std::os::unix::fs::symlink("busybox", root.join("bin").join(applet));
         }
         let vols = root.with_extension("vol");
@@ -57,7 +63,9 @@ fn pivot_move_a_payload_in_a_range_runs_where_pivot_root_gives_eperm() {
         std::os::unix::fs::chown(&vols, Some(range.start), Some(range.start)).unwrap();
         let script = format!(
             "test \"$(id -u)\" = 0 || exit 31; touch /vol/made || exit 32; test -e /{OF_HOST_ROOT} || exit 33; \
-             umount -l / 2>/dev/null && exit 34; unshare -U true || exit 35; exit 0"
+             umount -l / && exit 34; unshare -U true || exit 35; mkdir -p /tmp/m || exit 36; \
+             unshare -n true || exit 37; unshare -n mount -o ro -t sysfs sysfs /tmp/m && exit 38; \
+             unshare -p -f true || exit 39; unshare -p -f mount -o ro -t proc proc /tmp/m && exit 40; exit 0"
         );
         let mut plan = plan(&script, None);
         plan.userns_range = Some(range);
@@ -84,7 +92,8 @@ fn pivot_move_a_refused_move_keeps_the_refusal_of_the_range() {
         plan.userns_range = Some(range);
         let Some((code, err)) = denied(root, &plan, false) else { return };
         let e = code.expect_err("the move is refused");
-        assert!(e.contains("needs the namespace rung") && e.contains("pivot_root into the root (EPERM (1))"), "{e}");
+        let step = "moving the root mount onto / (pivot_root gave EPERM) (EPERM (1))";
+        assert!(e.contains("needs the namespace rung") && e.contains(step), "the move names its own step: {e}");
         assert!(!err.contains("chroot"), "no line of a fallback: {err}");
     });
 }

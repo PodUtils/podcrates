@@ -34,14 +34,13 @@ pub(crate) struct OwnSteps<'a> {
     pub(crate) empty: CBuf,
     pub(crate) slash: CBuf,
     pub(crate) tmpfs: CBuf,
-    /// The root mount moves onto `/` where `pivot_root` gives `EPERM`
-    /// (`ns_root::moves_root`).
-    pub(crate) move_root: bool,
 }
 
 impl<'a> OwnSteps<'a> {
     /// The steps of `m` for the root `root`.
-    pub(crate) fn new(m: &'a NsMount, root: RootMount, volumes: &'a Volumes, rootpath: &'a CBuf) -> OwnSteps<'a> {
+    pub(crate) fn new(m: &'a NsMount, mut root: RootMount, volumes: &'a Volumes, rootpath: &'a CBuf) -> OwnSteps<'a> {
+        // The move of the root mount where `pivot_root` gives `EPERM`.
+        root.arm_move(m);
         let lit = |s: &str| CBuf::new(s).expect("a literal");
         OwnSteps {
             m,
@@ -56,7 +55,6 @@ impl<'a> OwnSteps<'a> {
             empty: sys::cempty(),
             slash: lit("/"),
             tmpfs: lit("tmpfs"),
-            move_root: crate::ns_root::moves_root(m),
         }
     }
 
@@ -112,7 +110,7 @@ impl<'a> OwnSteps<'a> {
             crate::uts::enter(name, self.hostname_len).map_err(one)?;
         }
         self.root.seal()?;
-        self.root.pivot(self.move_root).map_err(one)?;
+        self.root.pivot()?;
         if m.ranged { crate::ns_range::become_root() } else { Ok(()) }
     }
 }

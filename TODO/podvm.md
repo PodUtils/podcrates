@@ -23316,22 +23316,58 @@ gets the same `EPERM`. With no `SYS_ADMIN` the profile also refuses
    `CAP_SYS_CHROOT` there, but no path leads past the root mount. With a
    map that holds host uid 0, a `setuid` inside gives kuid 0 again, which
    the rule of T-1637 refuses. The first id of the range is the kuid of the
-   payload: it cannot signal a process of host root, and `/proc/PID/root`
-   of a process of the host gives `EACCES`.
+   payload: it cannot signal a process of host root. `/proc/PID/root` of a
+   process of the host gives `EACCES` because the payload is in a child
+   user namespace of the target's namespace and holds no
+   `CAP_SYS_PTRACE` over it (commoncap `cap_ptrace_access_check`), not
+   because of the id of the range.
 
 (c) Sound with these conditions, else the refusal stays:
 
 - `pivot_root` gave `EPERM`, and the move of the root mount and the
   `chroot(".")` passed;
 - the user namespace of the rung is the range of the plan (`ns_range`,
-  `Plan::userns_range`), and no line of its map holds host uid 0
-  (`ns_root::moves_root`);
+  `Plan::userns_range`), and no line of its uid map and of its gid map
+  holds an id that the map of the caller (`/proc/self/uid_map`,
+  `gid_map`) gives as id 0 of the parent namespace
+  (`ns_root::moves_root`, `ns_root::holds_no_root`, T-4240). The ids of
+  the map of the rung are ids of the namespace of the caller, so the check
+  maps them first. One map gives the ids of the parent namespace: these
+  are the kernel ids where the caller is in the initial user namespace or
+  in a child of it (a rootless runner, Docker);
+- before the move, each whole sysfs and proc of the host gets a read-only
+  tmpfs on `kernel` and on `sys` (`ns_cover`, T-4240). The old tree stays
+  in the mount namespace of the payload, and `mnt_already_visible` of
+  `fs/namespace.c` (Linux 6.12) counts each mount of a type in that
+  namespace, also one that no path reaches: a mount is fully visible where
+  its root is the root of its superblock, its locked flags are not
+  stricter than the new mount, and no child mount with `MNT_LOCKED` is on
+  a directory that is not permanently empty (`is_empty_dir_inode`). With
+  no cover, the payload mounts a new sysfs after `unshare -n` and a new
+  proc after `unshare -p -f` (measured: exit 0 of the mount; with a pivot,
+  `EPERM`). The lock copies the covers with `MNT_LOCKED`
+  (`lock_mnt_tree`). A sysfs or proc that no path reaches, or one under
+  the root path, cannot be covered: the root does not move;
 - the nested lock namespace of the range (`ns_lock::forms::of_range`,
   T-3394) follows the change of root, as after a pivot, so the root mount
   on the old root is locked;
 - the files of the image that host root owns show as the overflow id in
   the payload, and it cannot write them (the files of the range are its
   own). podvm gives the range and the owners of the tree.
+
+Accepted risks, which no change can remove with no `pivot_root` (call
+C2280, T-4240):
+
+- (D1) On Linux 6.8 and later, `listmount(2)` and `statmount(2)` let the
+  payload, which holds `CAP_SYS_ADMIN` over its nested mount namespace,
+  list the hidden mounts of the host: mount points, types, sources and
+  options. No path reaches a file of them.
+- (D3) The mount namespace of the payload holds each mount of the host
+  for the life of the run: an unmount on the host detaches it there, and
+  its superblock stays busy until the payload ends.
+
+So the move is not the isolation of a pivot. A refused cover, move or
+`chroot` names its own step (T-4240), not the `EPERM` of the pivot.
 
 A payload of uid 0 with no range (the identity of host root) keeps the
 refusal of T-1637: its line names seccomp now. The ask of a retry in a
@@ -23349,6 +23385,12 @@ cargo test -p pod-enter --all-features --test userns pivot_move
 2026-12-09: the Premise says "Not measured: whether a nested user
 namespace gets the same refusal". Measured in Docker 26.1.5 with the
 default seccomp profile: it gets the same `EPERM` (Decision, (a)).
+
+2026-12-09: a security review of the branch (T-4240) found that the
+Decision missed the visibility of the sysfs and proc of the host under
+the moved root, the gid map, the map of the caller, and the risks D1
+and D3, and gave a wrong reason for the `EACCES` of `/proc/PID/root`.
+The Decision now has them; T-4240 has the fixes.
 
 ## Done
 
@@ -23384,6 +23426,108 @@ necessary there): the 3 tests of `pivot_move` and 4 of the 5 tests of
 root, no range) gives the new refusal, as expected on that host. Not
 verified: a CI run, and a host whose seccomp also refuses `mount` with
 `MS_MOVE`.
+
+# T-4240: `pod-enter`: the move of the root mount of T-3864 leaves the sysfs and proc of the host fully visible and checks only the uid map
+
+**Source:** a security review of the branch `w-seccomp` (T-3864, call C2280)
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The review of T-3864 found the file boundary of the move sound and these
+defects:
+
+- D2: the old tree of the host stays in the mount namespace of the
+  payload, under the moved root. `mnt_already_visible` of
+  `fs/namespace.c` counts the sysfs and the proc of the host there as
+  fully visible, so the payload does `unshare(CLONE_NEWNET)` and mounts a
+  new sysfs (exit 0 with the move, `EPERM` with a pivot), and likewise a
+  new proc after `unshare(CLONE_NEWPID)`.
+- D1: on Linux 6.8 and later, `listmount(2)` and `statmount(2)` list the
+  hidden mounts of the host to the payload, which holds `CAP_SYS_ADMIN`
+  over its nested mount namespace. No fix with no `pivot_root`.
+- D3: the namespace of the payload holds each mount of the host for the
+  life of the run.
+- H1: `ns_root::moves_root` checks only the uid map, not the gid map.
+- H2: the check reads the ids of the map of the rung as host ids, but
+  they are ids of the user namespace of the caller.
+- N1: a refused `MS_MOVE`, `chroot` or `chdir` reports the `EPERM` of
+  the pivot.
+- The Decision of T-3864 gives the first id of the range as the reason of
+  the `EACCES` of `/proc/PID/root`; the reason is the child user
+  namespace (commoncap `cap_ptrace_access_check`).
+
+## Premise
+
+- Read: `fs/namespace.c` of Linux 6.12 (`mnt_already_visible`,
+  `mount_too_revealing`, `lock_mnt_tree`), `fs/sysfs/mount.c` and
+  `fs/proc/root.c` (the two types with `SB_I_USERNS_VISIBLE`); the code of
+  T-3864 (`ns_root`, `ns_own`, `ns_lock`).
+- Measured on the 4 vCPU test machine (an Incus container, Linux 6.12):
+  with the covers turned off, the payload of the test mounts a sysfs after
+  `unshare -n` and a proc after `unshare -p -f`; with the covers, both
+  give `EPERM`.
+- Not measured: a host with a sysfs or a proc that another mount hides
+  (the unit test covers the refusal); `listmount(2)` from the payload.
+
+## Approach
+
+1. Before the fork, read `/proc/self/mountinfo` of the caller and take
+   each whole sysfs and proc (root `/`) that the root path does not hold
+   and that no other mount hides (`ns_cover::paths`). Refuse the move
+   where one cannot be covered.
+2. In the child, before `MS_MOVE`, mount a read-only tmpfs on `kernel` of
+   each sysfs and on `sys` of each proc: a mount on a directory that is
+   not permanently empty. The nested lock then makes each cover
+   `MNT_LOCKED`.
+3. Check both maps of the range through the map of the caller
+   (`ns_root::holds_no_root`).
+4. Give the cover, the move and the `chroot` steps of their own.
+5. Write D1 and D3 as accepted risks in call C2280, the module doc of
+   `ns_root` and the README of pod-enter; correct the Decision of T-3864.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features ns_cover
+cargo test -p pod-enter --all-features ns_root
+cargo test -p pod-enter --all-features --test userns pivot_move
+```
+
+## Done
+
+2026-12-09, commit: see `git log --grep T-4240` (branch `w-seccomp2`).
+`ns_cover` covers each sysfs and proc of the host before the move;
+`ns_root::moves_root` checks the uid map and the gid map through the map
+of the caller (`holds_no_root`); the steps 66 (`MS_MOVE`), 67
+(`chroot` and `chdir`) and 68 (a cover) name a refused move. Tests:
+`ns_cover::tests::each_sysfs_and_proc_of_the_host_gets_a_cover`,
+`ns_cover::tests::a_hidden_mount_or_one_in_the_root_stops_the_move`,
+`ns_root::tests::the_range_maps_through_the_map_of_the_caller`,
+`ns_root::tests::the_root_moves_only_for_a_range_with_no_host_root` (the
+gid map), `ns_root::tests::the_steps_of_the_root_have_names_and_kinds`,
+and in `crates/pod-enter/tests/userns/pivot_move.rs` the new steps of
+`pivot_move_a_payload_in_a_range_runs_where_pivot_root_gives_eperm`
+(`unshare -n mount -t sysfs` and `unshare -p -f mount -t proc` fail;
+with the covers turned off they pass: exit 38 and 40) and
+`pivot_move_a_refused_move_keeps_the_refusal_of_the_range` (the move
+names its own step). On the 4 vCPU test machine as root with
+`PODVM_T486_BUSYBOX=/bin/busybox` and the target in `/srv`:
+`cargo clippy -p pod-enter -p pod-hostprobe --all-targets --all-features
+-- -D warnings` and `cargo fmt --all --check` pass; `cargo test -p
+pod-enter --all-features --no-fail-fast` passes 397 unit tests and each
+target but `userns`, where 39 of 43 pass. The 4 that fail are not on the
+path of the move; they are the tests that T-3864 found failing on `main` on that machine (not run again on `main` here)
+(the two qemu tests, the overlay whiteout of the Incus container, the
+`ctty` test of T-3612). The test binary of `userns` in `docker run
+--cap-add SYS_ADMIN debian:13` with the default seccomp profile: the 3
+tests of `pivot_move` pass; there the sysfs and proc of Docker carry
+masks of their own, so the new steps also pass with the covers turned
+off.
 
 # T-4005: `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36
 

@@ -68,6 +68,7 @@ mod launch;
 mod names;
 mod ns_binfmt;
 mod ns_caller;
+mod ns_cover;
 mod ns_dev_bind;
 mod ns_devfs;
 mod ns_join;
