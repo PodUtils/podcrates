@@ -1,13 +1,12 @@
 diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
-index f166add02..93878b6b1 100644
 --- a/crates/pod-enter/src/launch.rs
 +++ b/crates/pod-enter/src/launch.rs
 @@ -461,7 +461,7 @@ pub(crate) fn spawn_with(
-     // A failed run gives no outcome: `receive` closes the pipe unread.
      let proc = crate::proc_outcome::receive(out_read, got == 0);
      if got == 0 {
--        return Ok(Child { pid, entered: crate::rung_of(active), proc });
-+        return Ok(Child { pid, entered: crate::rung_of(active).and(None), proc });
+         let terminal = Terminal::of(ctty.is_some(), pid_ns.relay);
+-        return Ok(Child { pid, entered: crate::rung_of(active), proc, terminal });
++        return Ok(Child { pid, entered: crate::rung_of(active).and(None), proc, terminal });
      }
      // The child failed before its exec and said where. It has exited, so
      // the parent reaps it here and leaves no zombie.
