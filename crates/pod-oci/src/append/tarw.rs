@@ -120,7 +120,9 @@ mod tests {
     use super::*;
     use std::io::Read;
 
-    fn read_all(bytes: &[u8]) -> Vec<(String, u32, u8, Vec<u8>, Option<String>)> {
+    type Row = (String, u32, u8, Vec<u8>, Option<String>);
+
+    fn read_all(bytes: &[u8]) -> Vec<Row> {
         let mut ar = tar::Archive::new(bytes);
         let mut v = Vec::new();
         for e in ar.entries().unwrap() {

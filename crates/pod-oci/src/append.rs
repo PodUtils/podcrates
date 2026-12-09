@@ -5,7 +5,8 @@
 //! keys and no new time, so the digest of the image depends only on the base
 //! image and the files ([`Appended::key`]).
 //!
-//! [`archive`] moves a layout between a directory and a tar archive.
+//! [`unpack_archive`] and [`pack_layout`] move a layout between a tar archive
+//! and a directory.
 
 mod archive;
 mod tarw;
