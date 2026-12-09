@@ -21,7 +21,10 @@ const BANNER_WAIT: Duration = Duration::from_secs(5);
 /// The name of the program in the documents.
 pub const PROGRAM: &str = "podrelay";
 
-/// `/relays.json` of `ssh` for `head`.
+/// `/relays.json` of `ssh` for `head`, with the list of deployments that
+/// the road signs as `signed`, where it has one: each client that trusts its
+/// key takes the list's deployments. Nothing of a request goes into the
+/// list, so the road signs no text that a client chose.
 pub fn relays(ssh: &Ssh, head: &Request) -> Value {
     let l = &ssh.limits;
     let limits = Limits {
@@ -31,7 +34,7 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
         max_session_bytes: l.bytes,
         ..pod_relay_core::contract::ssh::LIMITS
     };
-    relays::relays(&Offer {
+    let mut doc = relays::relays(&Offer {
         service: pod_relay::health::SERVICE,
         version: crate::SERVER,
         host: head.header("host"),
@@ -45,7 +48,11 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
         per_address: ssh.caps().per_address as u64,
         connections: ssh.caps().total as u64,
         http: Some(super::http_road::limits()),
-    })
+    });
+    if let Some(signer) = &ssh.signed {
+        doc["signed"] = signer.current(i64::try_from(super::now_ms() / 1000).unwrap_or(0));
+    }
+    doc
 }
 
 /// `/trace`: public alone; the dial of `?target=HOST:PORT` needs a token of

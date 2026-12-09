@@ -21,10 +21,16 @@
 //!   and the operators' sockets, the status, the stop, the renewal, the
 //!   rotation, the halt and the spares.
 //! * [`mailbox`]: `/v1/mailbox`, the meeting point of the pairing by a code.
+//! * [`leg`]: `POST /v1/leg/<KEY>`, a token of one leg for a member of a
+//!   net to the pair that the node's key made, where the road mints for
+//!   keys.
 //! * [`cleartext`]: the cleartext road at the TLS listener, by the first
 //!   byte of a connection: the mint of a token of one session, and
 //!   `/connect/` with it.
 //! * [`docs`]: `/relays.json` and `/trace`, with the dial of a trace.
+//! * [`published`]: a name that the owner publishes to a pair's node,
+//!   routed by its ClientHello before the listener's TLS, and carried to the
+//!   node as an operator's leg.
 //! * [`probe`]: the probes of a stream, `/v1/probe/drip` and
 //!   `/v1/probe/anything`.
 //! * [`http_road`]: the HTTP road, `/v1/http/`: a forward session, or a
@@ -32,8 +38,8 @@
 //! * [`stop`]: the planned stop: `1012` to each WebSocket of the road
 //!   ([`Ssh::restart`]).
 //!
-//! The other roads of the contract (HTTP/2, the leg) answer `501` until
-//! they are in this crate.
+//! The other roads of the contract (HTTP/2) answer `501` until they are in
+//! this crate.
 
 pub mod cleartext;
 pub mod dial;
@@ -44,9 +50,11 @@ pub mod http_road;
 pub mod ipv6;
 pub mod keys;
 pub mod layer;
+pub mod leg;
 pub mod mailbox;
 pub mod mint;
 pub mod probe;
+pub mod published;
 mod pump;
 pub mod request;
 pub mod reverse;
@@ -191,6 +199,12 @@ pub struct Ssh {
     pub http: Arc<http_road::Sessions>,
     /// The meeting points of the host that `/relays.json` names.
     pub meet: Meet,
+    /// The list of deployments that the road signs in each `/relays.json`:
+    /// none by default.
+    pub signed: Option<Arc<pod_relay::pool::signed::Signer>>,
+    /// The names that the owner publishes to the nodes of its pairs: none
+    /// by default.
+    pub published: Arc<pod_relay_core::ssh::published::Published>,
     /// The caps of the open connections of the daemon's budget, in all and
     /// of one address, that `/relays.json` names: set once by
     /// [`crate::Daemon::new`]; none with no daemon.
@@ -243,6 +257,8 @@ impl Ssh {
             pairs: Arc::new(reverse::Pairs::in_memory()),
             http: Arc::default(),
             meet: Meet::default(),
+            signed: None,
+            published: Arc::default(),
             caps: OnceLock::new(),
             stop: stop::Stop::default(),
             events,

@@ -84,3 +84,11 @@ file 34290e23542c2bcfee162f2457c3a5e29897ea7f crates/podssh-relay/src/serve/http
 # The row of a planned stop in the documents of a middleware (T-3506): the
 # words of podssh's row `1012 relay restarting` of its role.
 file 46de00abce92bbbc88a94481f6aa06ce3cb92a1b crates/podssh-relay/src/serve/spec_doc.rs -> crates/pod-relay-core/src/docs/ssh.rs crates/pod-relay-core/src/docs/text.rs
+# The pure part of the mint for keys (T-3368): the proof of a key, whom a
+# list or a net lets mint, the challenges answered, the body of the 401,
+# and the copy of a list of a URL with its age, with their unit tests.
+file d9417c0608e6bd3b58352c6d4158dea1cf363c48 crates/podssh-relay/src/serve/keys.rs -> crates/pod-relay-core/src/ssh/keys.rs crates/pod-relay-core/src/ssh/keys_tests.rs
+file 637e51b71e77de7c9ee126cd043ac506f3ca9392 crates/podssh-relay/src/serve/keys/list.rs -> crates/pod-relay-core/src/ssh/keys.rs
+# The table of the published names (T-3368): the rows, the DNS name of each,
+# the route of a ClientHello, with their unit tests.
+file 06ea50a66a58aeefb5cdb0137e36bd9cf0ec167e crates/podssh-relay/src/serve/published.rs -> crates/pod-relay-core/src/ssh/published.rs

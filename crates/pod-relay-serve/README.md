@@ -19,7 +19,7 @@ road. The other roads of the ssh contract come with T-3368 and T-3369.
 
 | Port | What |
 | --- | --- |
-| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/layer/HOST/PORT`: the same road in the resumable layer. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/v1/http/open/HOST/PORT`, `/v1/http/s/ID/...`, `/v1/http/one/HOST/PORT`, `/v1/http/open-layer/HOST/PORT`, `/v1/http/one-layer/HOST/PORT`: its HTTP road, a session over plain requests where a proxy refuses the upgrade. `/trace`, `/v1/probe/drip`, `/v1/probe/anything`: its documents and probes. `/relays.json`: the shape of the relay of each name (the ssh road's, or the Worker's shape of the ts or iroh relay from `pod_relay_core::docs`). `/derpmap.json`: a `302` to the Worker's map at a name of the ts relay, else `404`. `/llms.txt`, `/llms-full.txt`: the documents of the relay of each name, from `pod_relay_core::docs`. `/health`. Another path of the ssh contract gets `501`. A request that comes on a connection that the HTTP road or a probe kept goes through the same router: a GET or a HEAD of HTTP/1.1 to `/derp/probe`, `/derp/latency-check`, `/generate_204` or `/ping`, with no body and no `Connection: close`, keeps its connection for 30 s, as derper's does (`pod_relay_core::ssh::routes::keeps_probe`). A connection whose first byte begins no TLS handshake takes the cleartext road (`--no-cleartext` turns it off) |
+| 443/tcp | TLS, HTTP/1.1, one certificate of the names. `/derp`, `/derp/probe`, `/derp/latency-check`, `/generate_204`: the DERP road. `/relay`, `/ping`: the iroh road. `/connect/HOST/PORT`, `/t/TOKEN/connect/HOST/PORT`, `/v1/mint`: the forward road of the ssh contract. `/v1/layer/HOST/PORT`: the same road in the resumable layer. `/v1/pair`, `/v1/node/NAME`, `/v1/connect/NAME`, `/v1/status/NAME`, `/v1/stop/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`, `/v1/resume/NAME`: its reverse road. `/v1/mailbox`: the mailbox of the pairing by a code. `/v1/leg/KEY`: a leg for a member of a net, where the road mints for keys. `/v1/http/open/HOST/PORT`, `/v1/http/s/ID/...`, `/v1/http/one/HOST/PORT`, `/v1/http/open-layer/HOST/PORT`, `/v1/http/one-layer/HOST/PORT`: its HTTP road, a session over plain requests where a proxy refuses the upgrade. `/trace`, `/v1/probe/drip`, `/v1/probe/anything`: its documents and probes. `/relays.json`: the shape of the relay of each name (the ssh road's, or the Worker's shape of the ts or iroh relay from `pod_relay_core::docs`). `/derpmap.json`: a `302` to the Worker's map at a name of the ts relay, else `404`. `/llms.txt`, `/llms-full.txt`: the documents of the relay of each name, from `pod_relay_core::docs`. `/health`. Another path of the ssh contract gets `501`. A request that comes on a connection that the HTTP road or a probe kept goes through the same router: a GET or a HEAD of HTTP/1.1 to `/derp/probe`, `/derp/latency-check`, `/generate_204` or `/ping`, with no body and no `Connection: close`, keeps its connection for 30 s, as derper's does (`pod_relay_core::ssh::routes::keeps_probe`). A connection whose first byte begins no TLS handshake takes the cleartext road (`--no-cleartext` turns it off). A ClientHello of a name that the owner publishes goes to its pair's node before any TLS of the daemon's (`ssh::published`) |
 | 80/tcp | `/generate_204` (DERP's `CanPort80`), with the answer to the challenge of Tailscale and of iroh; it keeps its connection as on port 443. `308` to HTTPS for each other path, which ends the connection |
 | 3478/udp | STUN, with a rate bound of each source |
 | 7842/udp | the QUIC address discovery of iroh, with the same bound |
@@ -53,6 +53,61 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
   cuts TLS: `GET /health`, `POST /v1/mint?once=1` and `/connect/` with a
   token of one session in its header. Each other request gets `403`.
 
+## The mint for keys
+
+`podrelay serve --mint WHOM` (podssh's flag) sets whom `/v1/mint` and
+`/v1/pair` serve: `anyone` (the default), `nobody` (`503`: the owner gives
+the tokens), or the keys of a list (`ssh::Mint::Keys`):
+
+* `keys:FILE`: a file in the format of a node's allowlist
+  (`pod_identity::allow`), read again for each request.
+* `keys:https://URL`: the copy of a list that the URL serves
+  (`ssh::keys::list::Fetched`), fetched before the daemon takes a
+  connection, then each `--list-ttl` (300 s), 1 MiB at most, through three
+  redirects to `https://` alone. A copy older than its TTL and
+  `--list-stale` (3600 s) lets no key in. A line names the host of the URL
+  alone.
+
+A request of the contract's `{}` gets `401` with a challenge
+(`WWW-Authenticate: podssh-key`); the client sends it again with its
+Ed25519 key, the challenge and the key's signature of the `Host`, the path
+and the challenge (`pod_relay_core::ssh::keys`, the message that
+`pod_relay::keyed` signs). A challenge lives a minute and is taken once. A
+key off the list, a signature that fails and a `Host` that is not the name
+of the TLS get `403` with why. The sessions of a key's token count against
+that key (`pod_relay_core::ssh::usage`), and each key has a share of the
+table of pairs (`pod_relay_core::ssh::pairs::reserve`). `POST
+/v1/leg/KEY` gives a member of the list a token of one leg to the pair
+that the node's key KEY made, while that node is joined (`ssh::leg`).
+`/health` says `mint`. A library caller can also give the members of a net
+(`ssh::Mint::Net`, `ssh::keys::Members`).
+
+## The published names
+
+`Ssh::published` (`ssh::published::table`, rows of `NAME=PAIR`;
+`pod_relay_core::ssh::published`) names DNS names that the owner
+publishes to the nodes of its pairs. Before its own TLS, the listener
+peeks at the ClientHello of each connection, within 10 s and 16 KiB: a
+name of the table goes to the node of its pair with each byte untouched,
+so that the node's own TLS answers it with its own certificate. The road
+carries the connection as an operator's leg in its own process: the node
+hears `open`, and its `ready` comes before any byte. A CA's validation of
+a published name (`acme-tls/1`) goes to the node too. Each other
+connection goes on as before: another name, an address, a hello cut
+short, and the cleartext road. A pair that ended, or no node, closes the
+connection, and a line says why. The flag `--publish` waits for a file of
+the pairs (T-3370): a pair of `podrelay` lives in memory alone.
+
+## The signed list
+
+`podrelay serve --deployment NAME=HOST[:PORT][,HOST[:PORT]...]` (one flag
+for each deployment) adds a deployment to a list that the ssh road signs
+in each `/relays.json`, as `signed` (`Ssh::signed`,
+`pod_relay::pool::signed::Signer`). The Ed25519 key of `--list-key FILE`
+(default `/var/lib/podrelay/relay-list.key`, made when it is missing)
+signs it; the list is signed again each day. A client that trusts the key
+takes the deployments of the list after its default list.
+
 ## `/health`
 
 ```json
@@ -73,7 +128,8 @@ The names of `roads` are `pod_relay_core::middleware::Relay::road`, and the
 document is the shape that `pod_relay_core::middleware::judge` reads. A
 road is true when the daemon serves it now: DERP needs a list of keys that
 admits (a fresh copy of the feed), iroh needs its secrets. `forward`
-needs `--forward-secret`; `reverse` and `mailbox` come on with it. `ok`
+needs `--forward-secret`; `reverse` and `mailbox` come on with it, and
+`mint` says whom the road mints for. `ok`
 is false while the process is over its memory ceiling. `derp` and `iroh` count what each road carried and
 dropped since the start (`null` for a road that is off). A DERP packet is
 dropped for no peer, for a full queue (512 packets or 256 KiB a client),
@@ -160,10 +216,10 @@ cli -- --ignored write_the_generated_files`).
 
 ## Later work
 
-* The cover, the published names, the mint for keys, the quick tunnel
-  and the PROXY header of the ssh contract: T-3368. The
-  leg of a member, the meeting point of iroh, the DERP hub, the published
-  names, the carrier and a file of the pairs: T-3369.
+* The cover, the quick tunnel and the PROXY header of the ssh contract:
+  T-3368. The meeting point of iroh, the DERP hub, the carrier and a file
+  of the pairs: T-3369. The flag `--publish`, with a file of the pairs:
+  T-3370.
 * `podrelay conform`: T-3110. `podrelay mint` and `podrelay docs`: T-3345.
 * HTTP/2 on port 443: T-3346.
 * The static binaries of the release, the installer and the lab: T-3348.
@@ -210,6 +266,26 @@ cli -- --ignored write_the_generated_files`).
   slow operator, the renewal, a planned stop's `1012`, a node's `close`
   that comes back to it, the byte cap in the node's line, the halt, a node
   whose TCP reset, the spares.
+* `tests/ssh_keys.rs` (podssh's
+  `a_key_past_its_share_hears_its_own_words_and_each_other_key_still_pairs`
+  of `relay_serve_reverse.rs`): a road that mints for the keys of a list:
+  the `401` and its challenge, the token of a key that opens the forward
+  road, a proof taken once, a key off the list, a key past its share of the
+  table of pairs, and a member's leg to the pair of a node's key, which one
+  upgrade takes.
+* `tests/ssh_published.rs` (podssh's `relay_serve_publish.rs`, with
+  `tests/publish_harness/`): the daemon's TLS listener publishes a name to
+  the node of a pair: a client of the name gets the node's server's leaf
+  and its bytes back whole; the daemon's own name, an address, cleartext
+  and a hello cut short stay the daemon's; TLS-ALPN-01 of each name goes
+  to its owner; a pair with no node closes; the hellos of rustls are read
+  as the daemon reads them.
+* `tests/ssh_signed.rs`: `/relays.json` carries the signed list of the
+  road, which `pod-relay`'s client verifies by the road's key.
+* `tests/ssh_usage.rs` (podssh's `relay_serve_usage.rs`): each session of
+  a key's token is charged to the key at its end, each way apart; a key
+  past its budget is refused before the dial on `/connect/`, the layer and
+  the HTTP road; keepalives and empty frames charge nothing.
 * `tests/ssh_egress.rs` (the proxy parts of podssh's
   `relay_serve_contract.rs` and `relay_serve_ipv6.rs`): a stand-in CONNECT
   proxy (`tests/ssh_harness/proxy.rs`) gets the checked address, or the

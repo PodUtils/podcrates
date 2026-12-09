@@ -3,7 +3,8 @@
 //! the key's proof of it, as `pod-relay`'s client signs it, gets the token or
 //! the pair, once; a key off the list gets `403` with its own words; and a
 //! key past its share of the table of pairs hears its own count and share,
-//! while each other key still pairs.
+//! while each other key still pairs; a member draws a leg to the pair that a
+//! node's key made, which one upgrade takes.
 
 mod reverse_harness;
 
@@ -12,11 +13,9 @@ use std::sync::Arc;
 
 use pod_identity::Identity;
 use pod_relay_serve::ssh::{Mint, reverse};
-use reverse_harness::Role;
-use ssh_harness::{greeting, next};
-
-#[path = "ssh_harness/mod.rs"]
-mod ssh_harness;
+use reverse_harness::ssh_harness::{self, greeting, next};
+use reverse_harness::{Role, next_text};
+use sha2::{Digest, Sha256};
 
 /// A list of the keys of `seeds`, in a private scratch file that goes when
 /// the test ends, pass or fail.
@@ -136,4 +135,44 @@ async fn a_key_of_the_list_mints_once_by_its_proof_and_another_key_is_refused() 
     // A pair of a body that is no object.
     let (status, body) = role.http_body("POST", "/v1/pair", None, "[]").await;
     assert_eq!((status, body.trim_end()), (400, "/v1/pair: the body is {} or nothing"));
+}
+
+/// A member of the list draws a leg to the pair that the node's key made,
+/// once that node is joined; one upgrade of `/v1/connect/` takes it, and the
+/// node hears which token it was. A road for anyone gives no leg.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_member_draws_a_leg_to_the_pair_of_a_nodes_key_and_one_upgrade_takes_it() {
+    let list = Keys::of(&[1, 2], "leg");
+    let role = Role::shaped(|ssh| ssh.mint = Mint::Keys(list.path.clone().into())).await;
+    let leg_path = format!("/v1/leg/{}", Identity::from_seed(&[1; 32]).public().hex());
+    // No node of the key is joined: the same words as no pair.
+    let (status, body, _) = by_key(&role, &leg_path, 2).await;
+    assert_eq!((status, body.trim_end()), (404, "/v1/leg/: no node of that key is joined here"));
+    let (status, body) = pair_by_key(&role, 1).await;
+    assert_eq!(status, 200, "{body}");
+    let made: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let name = made["name"].as_str().expect("a name");
+    let node = role.socket(&format!("/v1/node/{name}"), made["node_token"].as_str().unwrap()).await.expect("a node");
+    assert_eq!(next_text(&node).await["type"], "hello");
+    let (status, body, _) = by_key(&role, &leg_path, 2).await;
+    assert_eq!(status, 200, "{body}");
+    let leg: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(leg["name"], name, "{body}");
+    let token = leg["token"].as_str().expect("a token");
+    assert!(leg["expires"].as_u64() > Some(pod_relay_serve::ssh::now_ms()), "{body}");
+    assert!(role.said("leg drawn"), "{:?}", role.events.lock().unwrap());
+    let _operator = role.socket(&format!("/v1/connect/{name}"), token).await.expect("the member's leg");
+    let digest: String = Sha256::digest(token.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    let spent = next_text(&node).await;
+    assert_eq!((spent["type"].as_str(), spent["digest"].as_str()), (Some("spent"), Some(digest.as_str())), "{spent}");
+    assert_eq!(next_text(&node).await["type"], "open");
+    let again = role.socket(&format!("/v1/connect/{name}"), token).await;
+    assert_eq!(ssh_harness::refusal(again).0, 403, "a leg takes one upgrade");
+    // A key that is no key, another method, and a road for anyone.
+    let (status, body) = role.http_body("POST", "/v1/leg/zz", None, "{}").await;
+    assert_eq!((status, body.trim_end()), (400, "/v1/leg/zz: the node's key is 64 hex digits after /v1/leg/"));
+    assert_eq!(role.http("GET", &leg_path, None).await.0, 405);
+    let open = Role::start().await;
+    let (status, body) = open.http_body("POST", &leg_path, None, "{}").await;
+    assert_eq!((status, body.trim_end()), (403, "/v1/leg/: this relay gives a leg only to the keys that it mints for"));
 }

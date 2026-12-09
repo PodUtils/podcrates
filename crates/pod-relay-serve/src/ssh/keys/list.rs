@@ -6,8 +6,8 @@
 //! mints for with no rebuild. A copy older than its TTL and its stale window
 //! lets no one mint, as a file that cannot be read does; a fetch that fails
 //! leaves the copy to age; an answer of the server's is the list, whatever
-//! it holds. The fetch is the caller's ([`Fetch`]): this library holds the
-//! copy and its clock.
+//! it holds. The fetch is the caller's ([`Fetch`]); the copy and its age
+//! are `pod_relay_core::ssh::keys::Held`, on the clock of [`Fetched`].
 
 use std::future::Future;
 use std::path::PathBuf;

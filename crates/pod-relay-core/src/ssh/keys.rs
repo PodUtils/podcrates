@@ -28,7 +28,7 @@ pub const CHALLENGE_MS: u64 = 60_000;
 
 /// The first bytes of each signed message: its purpose and its version, so
 /// that no signature of the key serves another proof. The client
-/// (`pod_relay::keyed`) signs with this one.
+/// (`pod_relay::keyed`) signs with this one, and sends [`proof`].
 pub const LABEL: &[u8] = b"podssh relay key, version 1\0";
 
 /// The words of the `401` that say what to sign.
@@ -38,6 +38,19 @@ pub const SIGN: &str = "podssh relay key, version 1";
 /// sends it, the path, and the relay's challenge, apart by a zero byte.
 pub fn message(host: &str, path: &str, challenge: &str) -> Vec<u8> {
     [LABEL, host.as_bytes(), b"\0", path.as_bytes(), b"\0", challenge.as_bytes()].concat()
+}
+
+/// The body that proves the key `identity` for `challenge`: the key, the
+/// challenge and the key's signature of [`message`], as a client sends it.
+pub fn proof(identity: &pod_identity::Identity, host: &str, path: &str, challenge: &str) -> Vec<u8> {
+    let signature = identity.sign(&message(host, path, challenge));
+    json!({
+        "key": identity.public().hex(),
+        "challenge": challenge,
+        "signature": base64::engine::general_purpose::STANDARD.encode(signature),
+    })
+    .to_string()
+    .into_bytes()
 }
 
 /// A list of keys that the caller reads for each request.

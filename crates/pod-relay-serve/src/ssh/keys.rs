@@ -90,4 +90,33 @@ mod tests {
         );
         assert!(text.contains("\r\nWWW-Authenticate: podssh-key\r\n"), "{text}");
     }
+
+    /// A net that mints for nobody: the caller's reader of a net.
+    struct Nobody;
+
+    impl Members for Nobody {
+        fn mints(&self, key: &PublicKey) -> Result<String, String> {
+            Err(format!("the key {} is not a member", key.fingerprint()))
+        }
+
+        fn shown(&self) -> Result<String, String> {
+            Err("no net".into())
+        }
+
+        fn count(&self) -> usize {
+            0
+        }
+    }
+
+    #[test]
+    fn whom_each_mint_asks_a_key_of_and_its_word_in_health() {
+        let file = List::File("allow".into());
+        let both = Mint::Net(std::sync::Arc::new(Nobody), Some(file.clone()));
+        assert!(whom(&both).is_some_and(|w| w.list.is_some() && w.net.is_some()));
+        assert!(whom(&Mint::Keys(file)).is_some_and(|w| w.list.is_some() && w.net.is_none()));
+        assert_eq!((both.word(), Mint::Net(std::sync::Arc::new(Nobody), None).word()), ("net,keys", "net"));
+        assert!(whom(&Mint::Anyone).is_none() && whom(&Mint::Nobody).is_none());
+        assert!(both.keyed() && !Mint::Anyone.keyed());
+        assert_eq!((Mint::Anyone.word(), Mint::Nobody.word()), ("anyone", "nobody"));
+    }
 }

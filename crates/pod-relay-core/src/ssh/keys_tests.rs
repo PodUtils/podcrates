@@ -1,19 +1,6 @@
 use super::*;
 use pod_identity::Identity;
 
-/// The body that proves the key `identity` for `challenge`, as the client
-/// sends it (`pod_relay::keyed::proof`).
-fn proof(identity: &Identity, host: &str, path: &str, challenge: &str) -> Vec<u8> {
-    let signature = identity.sign(&message(host, path, challenge));
-    json!({
-        "key": identity.public().hex(),
-        "challenge": challenge,
-        "signature": base64::engine::general_purpose::STANDARD.encode(signature),
-    })
-    .to_string()
-    .into_bytes()
-}
-
 /// A list of the text of a file, or one that cannot be read.
 struct Text(Option<String>);
 
@@ -28,18 +15,20 @@ fn list() -> Text {
     Text(Some(format!("{} the test's key\n", Identity::from_seed(&[1; 32]).public().fingerprint())))
 }
 
-/// A relay's challenges and the ones answered.
-struct Relay(Once, Answered);
+/// A relay's challenges, the ones answered, and the count of its draws.
+struct Relay(Once, Answered, std::sync::atomic::AtomicU8);
 
 fn relay(secret: u8) -> Relay {
-    Relay(Once::new([secret; 32]), Answered::default())
+    Relay(Once::new([secret; 32]), Answered::default(), Default::default())
 }
 
 impl Relay {
     fn prove(&self, whom: &Whom<'_>, sni: Option<&str>, path: &str, body: &[u8], now: u64) -> Proof {
         let prover = Prover { once: &self.0, answered: &self.1 };
         let asked = Asked { host: "relay-a.test:8443", sni, path, body };
-        prover.prove(whom, &asked, now, [now as u8; 16])
+        // Each challenge is drawn anew, as the road draws its nonce.
+        let drawn = self.2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        prover.prove(whom, &asked, now, [drawn; 16])
     }
 
     fn challenge(&self, whom: &Whom<'_>) -> String {

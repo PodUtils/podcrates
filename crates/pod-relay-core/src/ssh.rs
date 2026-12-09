@@ -24,6 +24,8 @@
 //! * [`said`]: the shape of the role's event lines.
 //! * [`sni`]: the name and the ALPN of a ClientHello, before any handshake.
 //! * [`proxy_header`]: the PROXY header of a balancer of the owner's.
+//! * [`published`]: the names that the owner publishes to the nodes of its
+//!   pairs, routed by the ClientHello before the relay's own TLS.
 //! * [`ipv6`]: the table of the host's IPv6 routes.
 //! * [`layer`]: the room of a new session of the resumable layer within its
 //!   budget, the words of a refusal, and the offer of the road.
@@ -53,6 +55,7 @@ pub mod pairs;
 pub mod policy;
 pub mod probe;
 pub mod proxy_header;
+pub mod published;
 pub mod ranges;
 pub mod relays;
 pub mod routes;

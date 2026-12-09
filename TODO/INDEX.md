@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1498 entries: 240 open, 41 partial, 8 blocked, 1209 done.**
+**1500 entries: 242 open, 41 partial, 8 blocked, 1209 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 331 | 360 |
 | P2 | 121 | 11 | 5 | 639 | 776 |
-| P3 | 108 | 12 | 3 | 236 | 359 |
-| **All** | 240 | 41 | 8 | 1209 | 1498 |
+| P3 | 110 | 12 | 3 | 236 | 361 |
+| **All** | 242 | 41 | 8 | 1209 | 1500 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1545,3 +1545,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3507](roads.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: `/relays.json` takes the caps of connections from fields of `Ssh`, not from the daemon's budget |
 | [T-3516](roads.md) | P3 | S | M4 | defect | done | `pod-derp`: a node takes DERP's restart frame as a lost link, and a planned stop of its home can move it to another server |
 | [T-3517](roads.md) | P3 | S | M4 | feature | done | `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart |
+| [T-3585](roads.md) | P3 | S | M4 | defect | open | `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy |
+| [T-3586](roads.md) | P3 | M | M4 | feature | open | `podrelay serve --mint net`: the daemon mints for the members of a net |

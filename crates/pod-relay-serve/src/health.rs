@@ -163,7 +163,13 @@ mod tests {
         let doc = document(&roads, &budget(1));
         assert_eq!((&doc["service"], &doc["contract"]), (&json!("tcp-ssh-relay"), &json!(ssh::VERSION)));
         assert!(doc["version"].as_str().is_some_and(|v| v.starts_with("podrelay ")), "{doc}");
-        assert_eq!(document(&Roads::default(), &budget(1))["service"], Value::Null, "no ssh road, no service");
+        assert_eq!(doc["mint"], "anyone", "who may mint");
+        let mut keyed = crate::ssh::Ssh::new(Vec::new(), Arc::new(pod_core::NoEvents)).unwrap();
+        keyed.mint = crate::ssh::Mint::Keys(crate::ssh::keys::List::File("allow".into()));
+        let roads = Roads { ssh: Some(Arc::new(keyed)), ..Roads::default() };
+        assert_eq!(document(&roads, &budget(1))["mint"], "keys");
+        let none = document(&Roads::default(), &budget(1));
+        assert_eq!((&none["service"], &none["mint"]), (&Value::Null, &Value::Null), "no ssh road, no service");
     }
 
     #[test]

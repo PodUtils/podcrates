@@ -5337,6 +5337,7 @@ version = "0.91.0"
 dependencies = [
  "base64 0.23.1",
  "hmac 0.13.0",
+ "pod-identity",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -7516,6 +7517,7 @@ dependencies = [
  "pod-qga",
  "pod-quic",
  "pod-relay",
+ "pod-relay-core",
  "pod-relay-serve",
  "pod-release",
  "pod-rootfs",

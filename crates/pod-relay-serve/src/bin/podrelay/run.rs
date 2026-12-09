@@ -16,7 +16,7 @@ use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
 use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
-use super::{mint, resumes};
+use super::{list, mint, resumes};
 
 /// The whole wait of a planned stop for the sockets to end.
 const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
@@ -193,7 +193,11 @@ fn roads(
         let secret = pod_derp::Secret::random(&mut OsEntropy).map_err(|e| unavailable(e.to_string()))?;
         roads.derp = Some(DerpServer::new(secret, admission, events.clone(), Box::new(OsEntropy)));
     }
-    if let Some(file) = args::secret_path(&flags.forward_secret, FORWARD_SECRET) {
+    let ssh_on = args::secret_path(&flags.forward_secret, FORWARD_SECRET);
+    if ssh_on.is_none() && !flags.deployments.is_empty() {
+        return Err(usage("--deployment goes with --forward-secret: the ssh road signs the list"));
+    }
+    if let Some(file) = ssh_on {
         let forward = args::read_secrets(&file).map_err(config)?;
         let mut ssh =
             Ssh::new(forward, events.clone()).ok_or_else(|| unavailable("this host gives no random bytes"))?;
@@ -217,6 +221,11 @@ fn roads(
         // What `/relays.json` names: the meeting points; the daemon gives
         // the caps of its budget.
         ssh.meet = Meet { iroh: roads.iroh.is_some(), derp: roads.derp.clone() };
+        // The list of deployments that `/relays.json` carries, signed.
+        if let Some((signer, words)) = list::install(&flags.deployments, &flags.list_key)? {
+            ssh.signed = Some(signer);
+            events.event(Event::info("relay.up", format!("the ssh road{words}")));
+        }
         let through = ssh.egress.shown().map(|words| format!(", {words}")).unwrap_or_default();
         // The words of the egress and of the sessions, where a variable or a
         // flag gave them.

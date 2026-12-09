@@ -83,6 +83,15 @@ pub struct Flags {
     /// while its server fails, in seconds.
     #[arg(long, value_name = "SECS", value_parser = clap::value_parser!(u64).range(0..=604_800))]
     pub list_stale: Option<u64>,
+    /// A deployment of the list that the ssh road signs in /relays.json:
+    /// NAME=HOSTS, each host HOST or HOST:PORT, apart by commas. Give one
+    /// flag for each deployment.
+    #[arg(long = "deployment", value_name = "NAME=HOSTS")]
+    pub deployments: Vec<String>,
+    /// The Ed25519 key that signs the list of --deployment, made when it is
+    /// missing.
+    #[arg(long, value_name = "FILE", default_value = "/var/lib/podrelay/relay-list.key")]
+    pub list_key: PathBuf,
     /// Serve TLS alone on the HTTPS port: no cleartext road beside it.
     #[arg(long)]
     pub no_cleartext: bool,
@@ -199,6 +208,12 @@ impl Flags {
                 flag(name, value.to_string());
             }
         }
+        for deployment in &self.deployments {
+            flag("deployment", deployment.clone());
+        }
+        if !self.deployments.is_empty() {
+            flag("list-key", self.list_key.display().to_string());
+        }
         for range in &self.routes {
             flag("route", range.clone());
         }
@@ -256,6 +271,7 @@ impl Flags {
         [
             self.acme.then_some(self.acme_dir.as_path()),
             self.derp_keys_url.as_ref().map(|_| self.derp_keys_copy.as_path()),
+            (!self.deployments.is_empty()).then_some(self.list_key.as_path()),
         ]
         .into_iter()
         .flatten()

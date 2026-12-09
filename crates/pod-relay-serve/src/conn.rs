@@ -4,7 +4,9 @@
 //! byte is peeked, so TLS reads its ClientHello whole. A request that comes
 //! on a connection that the HTTP road or a probe kept goes through the same
 //! router: a probe of DERP or of iroh keeps its connection, as derper's does
-//! (`pod_relay_core::ssh::routes::keeps_probe`).
+//! (`pod_relay_core::ssh::routes::keeps_probe`). A ClientHello of a name
+//! that the owner publishes goes to the node of its pair before any TLS of
+//! the daemon's (`ssh::published`).
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -31,6 +33,14 @@ const UNKNOWN: &str = "no road of this middleware has this path";
 
 pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
     let from = tcp.peer_addr().ok().map(|at| at.ip().to_canonical());
+    // A name that the owner publishes goes to its pair's node before any TLS
+    // of the daemon's, each byte untouched.
+    if let Some(ssh) = daemon.roads.ssh.clone().filter(|ssh| !ssh.published.is_empty())
+        && let Some(routed) = ssh::published::peek(&ssh.published, &tcp).await
+    {
+        let _held = ticket;
+        return ssh::published::carry(tcp, routed, ssh).await;
+    }
     if let Some(ssh) = daemon.roads.ssh.clone().filter(|ssh| ssh.cleartext) {
         match ssh::cleartext::first_byte(&tcp, HANDSHAKE).await {
             Some(first) if ssh::cleartext::is_tls(first) => {}

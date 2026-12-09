@@ -31,7 +31,7 @@ pub mod halt;
 pub mod link;
 pub mod lost;
 mod node;
-mod operator;
+pub(crate) mod operator;
 pub mod outbox;
 pub mod proto;
 pub mod spares;
