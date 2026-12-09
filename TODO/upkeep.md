@@ -10057,6 +10057,14 @@ Nobody compared these results with the base (`main`).
   fails three tests on `main` with no change: `a_host_root_with_a_qemu_keeps_each_owner_of_the_image`,
   `the_checks_read_the_upper_layer_of_an_overlay_root` and
   `the_namespace_rung_registers_the_qemu_of_a_foreign_image` (found by the work of T-3863).
+- On the test machine `eph-12091109-87d2` (the same kind, 2026-12-09) the
+  same three tests fail at a tree with no change of `pod-enter` (the work of
+  T-4120), while another check ran on the machine. Each run leaves
+  `pod-enter-qemu-s390x` registered in `/proc/sys/fs/binfmt_misc` of the
+  container, with the interpreter `/tmp/pod-enter-userns-binfmt-owners-PID/bin/busybox`
+  of a removed directory; the test does not remove it. Remove it with
+  `echo -1 > /proc/sys/fs/binfmt_misc/pod-enter-qemu-s390x`; the three tests
+  still fail after that.
 
 ## Premise
 
