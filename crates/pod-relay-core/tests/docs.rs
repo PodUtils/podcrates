@@ -282,10 +282,11 @@ fn relays_json_of_a_middleware_names_the_hosts_of_its_documents_in_their_order()
     let urls: Vec<&str> = doc["hosts"].as_array().unwrap().iter().map(|h| h["url"].as_str().unwrap()).collect();
     assert_eq!(urls, ["wss://mw-lax-1.ts.relay.ajam.dev/derp", "wss://tcp.ts.relay.ajam.dev/derp"]);
     let full = docs::files(&site, &live).full;
+    // The rows of the table of the hosts in order: a rank, then a URL.
     let table: Vec<String> = full
         .lines()
         .filter(|l| l.starts_with("| ") && l.as_bytes().get(2).is_some_and(u8::is_ascii_digit))
-        .map(|l| l.split('`').nth(1).expect("a URL").to_string())
+        .filter_map(|l| l.split('`').nth(1).map(str::to_string))
         .collect();
     assert_eq!(table, urls, "the text and the JSON name the same hosts in the same order");
     // A middleware that the facts do not name: itself first, with its port.

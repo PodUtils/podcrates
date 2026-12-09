@@ -15,7 +15,7 @@ use pod_relay_core::ssh::target::{TOKEN_HEADER, path_token, token_of};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use super::mint::{BODY_MOST, mint};
-use super::{Ssh, docs, forward, layer, mailbox, probe, reverse};
+use super::{Ssh, docs, forward, http_road, layer, mailbox, probe, reverse};
 
 /// How long a client has to send the body of its request.
 const BODY_WAIT: Duration = Duration::from_secs(30);
@@ -97,6 +97,13 @@ pub async fn serve<S>(
             answer(&mut stream, crate::docs::answer(&roads, &head)).await
         }
         Some(Id::Probe) => probe::request(stream, head, pending).await,
+        // The HTTP road keeps its connection for its next request, and gives
+        // back a request of another path that came on it.
+        Some(Id::HttpRoad) => {
+            if let Some((stream, next, after)) = http_road::serve(stream, head, pending, ssh.clone(), from).await {
+                Box::pin(serve(stream, next, after, ssh, sni, from)).await;
+            }
+        }
         Some(_) => answer(&mut stream, refusal(501, NOT_YET, &[])).await,
         None => answer(&mut stream, refusal(404, &format!("{path}: not found"), &[])).await,
     }
