@@ -14,7 +14,7 @@ mod common;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use common::{LIMIT, NAMES, Running, daemon, events, iroh_token};
+use common::{LIMIT, NAMES, Running, daemon, events, iroh_token, one_answer};
 use iroh::{EndpointId, RelayUrl, SecretKey};
 use iroh_relay::client::{Client, ClientBuilder};
 use iroh_relay::http::ProtocolVersion;
@@ -299,23 +299,6 @@ async fn the_forward_road_mints_a_token_and_carries_a_target() {
     assert_eq!(got[end], 0x82, "a binary frame");
 }
 
-/// The head and the body of one answer of `tls`, by its `Content-Length`,
-/// with the connection left open.
-async fn one_answer<S: tokio::io::AsyncRead + Unpin>(tls: &mut S) -> (String, Vec<u8>) {
-    let mut got = Vec::new();
-    let mut byte = [0u8; 1];
-    while !got.ends_with(b"\r\n\r\n") {
-        let n = tokio::time::timeout(LIMIT, tls.read(&mut byte)).await.unwrap().unwrap();
-        assert!(n > 0, "the end before a head: {}", String::from_utf8_lossy(&got));
-        got.push(byte[0]);
-    }
-    let head = String::from_utf8_lossy(&got).into_owned();
-    let length = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(str::to_string));
-    let mut body = vec![0u8; length.and_then(|l| l.trim().parse().ok()).unwrap_or(0)];
-    tokio::time::timeout(LIMIT, tls.read_exact(&mut body)).await.unwrap().unwrap();
-    (head, body)
-}
-
 /// A request of another road that comes on a connection that the HTTP road
 /// kept goes through the daemon's router: `GET /health` after an open of
 /// the HTTP road gets the daemon's `200`, not the ssh road's `501`.
@@ -343,7 +326,7 @@ async fn a_request_of_another_road_on_a_kept_connection_of_the_http_road_takes_i
     let doc: serde_json::Value = serde_json::from_slice(&body).expect("the JSON of the open");
     let (id, key) = (doc["session"].as_str().expect("an id"), doc["key"].as_str().expect("a key"));
     for (request, want) in [
-        ("GET /derp/probe HTTP/1.1\r\nHost: derp.test\r\n\r\n", "HTTP/1.1 200 "),
+        ("GET /derp/probe HTTP/1.1\r\nHost: derp.test\r\nConnection: close\r\n\r\n", "HTTP/1.1 200 "),
         ("GET /health HTTP/1.1\r\nHost: derp.test\r\n\r\n", "HTTP/1.1 200 "),
     ] {
         let mut tls = running.connect(NAMES[0]).await;

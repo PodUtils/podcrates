@@ -155,8 +155,26 @@ impl Running {
         String::from_utf8_lossy(&self.ask_bytes(name, request).await).into_owned()
     }
 
-    /// `GET path` on a connection of the name `name`.
+    /// `GET path` on a connection of the name `name`, which asks the close:
+    /// a probe keeps a connection that does not.
     pub async fn get(&self, name: &str, path: &str) -> String {
-        self.ask(name, &format!("GET {path} HTTP/1.1\r\nHost: {name}\r\n\r\n")).await
+        self.ask(name, &format!("GET {path} HTTP/1.1\r\nHost: {name}\r\nConnection: close\r\n\r\n")).await
     }
+}
+
+/// The head and the body of one answer of `Content-Length` on `tls`, which
+/// stays open after it.
+pub async fn one_answer<S: tokio::io::AsyncRead + Unpin>(tls: &mut S) -> (String, Vec<u8>) {
+    let mut got = Vec::new();
+    let mut byte = [0u8; 1];
+    while !got.ends_with(b"\r\n\r\n") {
+        let n = tokio::time::timeout(LIMIT, tls.read(&mut byte)).await.unwrap().unwrap();
+        assert!(n > 0, "the end before a head: {}", String::from_utf8_lossy(&got));
+        got.push(byte[0]);
+    }
+    let head = String::from_utf8_lossy(&got).into_owned();
+    let length = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(str::to_string));
+    let mut body = vec![0u8; length.and_then(|l| l.trim().parse().ok()).unwrap_or(0)];
+    tokio::time::timeout(LIMIT, tls.read_exact(&mut body)).await.unwrap().unwrap();
+    (head, body)
 }
