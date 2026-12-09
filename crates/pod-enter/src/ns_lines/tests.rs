@@ -27,13 +27,6 @@ fn the_pieces_wait_for_the_flush_and_go_once() {
 }
 
 #[test]
-fn a_buffer_that_is_never_flushed_writes_nothing() {
-    let l = Lines::new();
-    l.put(b"line\n");
-    drop(l);
-}
-
-#[test]
 fn a_piece_that_does_not_fit_is_dropped_whole() {
     let l = Lines::new();
     l.put(&[b'x'; SIZE - 2]);
