@@ -1,10 +1,10 @@
 diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse/node.rs
-index dc3387a8..99a9e807 100644
+index a2a2d3b2..f8b84a91 100644
 --- a/crates/pod-relay/src/reverse/node.rs
 +++ b/crates/pod-relay/src/reverse/node.rs
-@@ -387,7 +387,6 @@ where
-             // no upgrade of this node's: the same request gets the same.
-             Err(ConnectError::Refused { status: 426, body }) => return Exit::Unusable(refused_upgrade(&body)),
+@@ -418,7 +418,6 @@ where
+                 return Exit::NoReverseRoad(line);
+             }
              // A stream that ended for good: a new socket meets the same end.
 -            Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
              Err(e) => {
