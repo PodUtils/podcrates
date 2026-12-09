@@ -320,6 +320,7 @@ impl CarrierError {
 
     /// This error with `from` in its text as `to`: a carrier that dials through a
     /// server names the server in the target of its handshake.
+    #[cfg(feature = "dns")]
     pub(crate) fn renamed(mut self, from: &str, to: &str) -> CarrierError {
         self.text = self.text.replace(from, to);
         self
