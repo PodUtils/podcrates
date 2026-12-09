@@ -6,7 +6,7 @@ use pod_core::Class;
 use pod_hostprobe::sys;
 
 use crate::status::{exit_status, signal_name};
-use crate::{Child, Result, errno_failure};
+use crate::{Child, Result, Terminal, errno_failure, fgroup};
 
 /// Does the waiter give the signal `signo` of the code `code` to the
 /// payload? The rule of each relay (`sys::proxied_forwards`): each signal
@@ -14,6 +14,44 @@ use crate::{Child, Result, errno_failure};
 /// (`si_code` 0 or less): a terminal sent them to the process group of the
 /// payload too.
 pub(crate) use sys::proxied_forwards as waiter_forwards;
+
+/// Where the waiter gives a signal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Route {
+    /// Nowhere: the payload got it already, or the waiter does not give it.
+    Skip,
+    /// To [`Child::pid`].
+    Pid,
+    /// To the foreground group of the terminal of the payload.
+    Group,
+}
+
+/// Is `signo` a signal of job control: the one of `^C`, of `^\` or of `^Z`?
+pub(crate) fn is_job_signal(signo: u32) -> bool {
+    [sys::SIGINT, sys::SIGQUIT, sys::SIGTSTP].contains(&u64::from(signo))
+}
+
+/// The signals that the waiter reads for a payload with `terminal`: the
+/// list of [`crate::WAIT_FORWARDED`], and SIGTSTP with a terminal.
+pub(crate) fn waiter_mask(terminal: Terminal) -> u64 {
+    let stop = if terminal == Terminal::None { 0 } else { sys::sigbit(sys::SIGTSTP) };
+    sys::PROXIED_SIGNALS | stop
+}
+
+/// Where the waiter gives the signal `signo` of the code `code`. With no
+/// terminal, the rule of [`waiter_forwards`]. With a terminal, the payload
+/// is not in the group of the caller, so a SIGINT, SIGQUIT or SIGTSTP goes
+/// to the foreground group of its terminal, whoever sent it (to the init
+/// or relay of a PID namespace, which finds that group). Each other signal
+/// follows the rule of [`waiter_forwards`].
+pub(crate) fn waiter_route(signo: u32, code: i32, terminal: Terminal) -> Route {
+    match terminal {
+        Terminal::Direct if is_job_signal(signo) => Route::Group,
+        Terminal::Relayed if is_job_signal(signo) => Route::Pid,
+        _ if waiter_forwards(signo, code) => Route::Pid,
+        _ => Route::Skip,
+    }
+}
 
 /// How a bounded wait ended. There are three outcomes, not two: a bound
 /// that the wait reached is not a failure and not an exit status.
@@ -60,6 +98,14 @@ impl Child {
     /// (`ssi_code` 0 or less): a terminal sends them to its whole foreground
     /// process group, so the payload got them already (call C769).
     ///
+    /// A payload with a terminal ([`Child::terminal`], `Fds::ctty`) leads
+    /// its own session, so a terminal signal did not reach it. Then the
+    /// waiter also reads SIGTSTP, and gives each SIGINT, SIGQUIT and SIGTSTP
+    /// to the foreground process group of the terminal of the payload, as a
+    /// shell with job control does (`tpgid` of `/proc/PID/stat`), and to the
+    /// payload where it does not know that group. A caller with other
+    /// threads blocks SIGTSTP in them too.
+    ///
     /// The wait has no thread, and must not get one: a thread would make
     /// the next fork of this process the fork of a process with threads.
     ///
@@ -82,10 +128,10 @@ impl Child {
     /// SIGINT still ends 130.
     pub fn wait_forwarding(&self, err: &mut dyn Write) -> Result<i32> {
         let mut old = 0u64;
-        if let Err(e) = sys::sigblock_proxied(&mut old) {
+        if let Err(e) = sys::sigblock(waiter_mask(self.terminal), &mut old) {
             return self.wait_unforwarded(err, &format!("the shutdown mask refused: {} ({})", e.name(), e.0));
         }
-        let sfd = match sys::signalfd_proxied() {
+        let sfd = match sys::signalfd(waiter_mask(self.terminal)) {
             Ok(f) => f,
             Err(e) => {
                 let _ = sys::sigrestore(old);
@@ -144,13 +190,18 @@ impl Child {
                 {
                     let signo = u32::from_ne_bytes([buf[0], buf[1], buf[2], buf[3]]);
                     let code = i32::from_ne_bytes([buf[8], buf[9], buf[10], buf[11]]);
-                    if waiter_forwards(signo, code) {
+                    let route = waiter_route(signo, code, self.terminal);
+                    if route != Route::Skip {
                         let signo = i64::from(signo);
+                        let group = route == Route::Group && fgroup::to_foreground(self.pid, signo);
                         // ESRCH is not a failure: the payload exited
                         // between the read and the kill, and the pidfd
                         // half reaps it below.
-                        let _ = sys::kill(self.pid, signo);
-                        let _ = writeln!(err, "forwarded {} to the payload (pid {})", signal_name(signo), self.pid);
+                        if !group {
+                            let _ = sys::kill(self.pid, signo);
+                        }
+                        let to = if group { "the foreground group of its terminal" } else { "the payload" };
+                        let _ = writeln!(err, "forwarded {} to {to} (pid {})", signal_name(signo), self.pid);
                     }
                 }
             }
@@ -218,5 +269,7 @@ impl Child {
     }
 }
 
+#[cfg(test)]
+mod terminal;
 #[cfg(test)]
 mod tests;

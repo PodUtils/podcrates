@@ -26,7 +26,9 @@
 use pod_core::Class;
 use pod_hostprobe::sys::{self, Errno};
 
+use crate::child::is_job_signal;
 use crate::entry::NsEntry;
+use crate::fgroup;
 use crate::{Error, Plan, Result};
 
 /// The step bytes of the clone with a PID namespace (in the parent: the
@@ -53,6 +55,10 @@ pub const FORWARDED: u64 = PROXIED | sys::sigbit(sys::SIGWINCH);
 /// [`FORWARDED`] and SIGCHLD: the init blocks them and reads them from a
 /// signalfd. A blocked signal is never discarded, also for pid 1.
 const MASK: u64 = FORWARDED | sys::sigbit(sys::SIGCHLD);
+
+/// The mask of an init or a relay of a payload with a terminal
+/// (`Fds::ctty`): [`MASK`] and SIGTSTP.
+const MASK_TERMINAL: u64 = MASK | sys::sigbit(sys::SIGTSTP);
 
 /// The exit code of an init that lost its payload, which cannot happen.
 const LOST: i32 = 125;
@@ -133,15 +139,17 @@ impl Pid {
     }
 
     /// In the child, just before the exec: fork the payload and stay as its
-    /// init or relay. Returns in the payload, or where the fork has no
-    /// place. Async-signal-safe.
+    /// init or relay. `terminal`: the plan has `Fds::ctty`, so the payload
+    /// leads its own session and the relay gives a job signal to the
+    /// foreground group of its terminal ([`relay`]). Returns in the
+    /// payload, or where the fork has no place. Async-signal-safe.
     ///
     /// The init and the relay never exec, so they would keep each
     /// descriptor of the caller, also each one with close-on-exec: a pipe
     /// whose end of file a caller waits for (the ready pipe of
     /// `pod-supervise`, PodUtils/podvm#460), a lock, a socket. They close
     /// each one, the standard ones too: they read and write none.
-    pub(crate) fn split(&self) -> std::result::Result<(), (u8, Errno)> {
+    pub(crate) fn split(&self, terminal: bool) -> std::result::Result<(), (u8, Errno)> {
         if !self.relay {
             return Ok(());
         }
@@ -154,7 +162,7 @@ impl Pid {
             }
             Ok(payload) => {
                 let _ = sys::close_from(0);
-                relay(payload)
+                relay(payload, terminal)
             }
             Err(e) => Err((NS_PID_FORK_STEP, e)),
         }
@@ -179,11 +187,16 @@ pub(crate) fn forwards(signo: u32, code: i32) -> bool {
 
 /// The loop of the init or the relay of `payload`: give each signal of
 /// [`FORWARDED`] to it, reap each child, and exit with the code of the
-/// payload. With no signalfd it reaps with no forward. Async-signal-safe.
-fn relay(payload: i64) -> ! {
+/// payload. With no signalfd it reaps with no forward. With a `terminal`,
+/// it reads SIGTSTP too, and gives SIGINT, SIGQUIT and SIGTSTP to the
+/// foreground process group of the terminal of the payload, as a shell
+/// with job control does, and to the payload where it does not know that
+/// group (`fgroup`). Async-signal-safe.
+fn relay(payload: i64, terminal: bool) -> ! {
     let mut old = 0u64;
     let mut status = 0i32;
-    if let Ok(fd) = sys::sigblock(MASK, &mut old).and_then(|_| sys::signalfd(MASK)) {
+    let mask = if terminal { MASK_TERMINAL } else { MASK };
+    if let Ok(fd) = sys::sigblock(mask, &mut old).and_then(|_| sys::signalfd(mask)) {
         loop {
             // Each ended child first: a SIGCHLD before the mask is gone.
             loop {
@@ -202,7 +215,11 @@ fn relay(payload: i64) -> ! {
                     let signo = u32::from_ne_bytes([buf[0], buf[1], buf[2], buf[3]]);
                     let code = i32::from_ne_bytes([buf[8], buf[9], buf[10], buf[11]]);
                     if forwards(signo, code) {
-                        let _ = sys::kill(payload, i64::from(signo));
+                        let signo = i64::from(signo);
+                        let group = terminal && is_job_signal(signo as u32) && fgroup::to_foreground(payload, signo);
+                        if !group {
+                            let _ = sys::kill(payload, signo);
+                        }
                     }
                 }
                 Err(e) if e != sys::EINTR => break,

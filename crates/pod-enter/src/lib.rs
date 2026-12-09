@@ -63,6 +63,7 @@ mod child;
 mod confine;
 mod ctty;
 mod entry;
+mod fgroup;
 mod launch;
 mod names;
 mod ns_binfmt;
@@ -415,12 +416,47 @@ pub struct Child {
     /// What the `/proc` step of the namespace rung gave the payload
     /// ([`ProcOutcome`]). `None` for a rung that is not the namespace rung.
     pub proc: Option<ProcOutcome>,
+    /// Where the payload gets a signal of its terminal ([`Terminal`]).
+    pub terminal: Terminal,
 }
 
 impl Child {
     /// A child that no entry of a rung made: a payload to wait for.
     pub fn of(pid: i64) -> Child {
-        Child { pid, entered: None, proc: None }
+        Child { pid, entered: None, proc: None, terminal: Terminal::None }
+    }
+}
+
+/// The terminal of a payload (`Fds::ctty`), as the waiter of
+/// [`Child::wait_forwarding`] needs it. With a terminal, the payload leads
+/// its own session, and a SIGINT, SIGQUIT or SIGTSTP of the caller goes to
+/// the foreground process group of that terminal, as a shell with job
+/// control gives Ctrl-C, Ctrl-backslash and Ctrl-Z. The waiter also forwards
+/// SIGTSTP then.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Terminal {
+    /// The plan has no `Fds::ctty`: the payload is in the group of the
+    /// caller, and the signals go to the payload.
+    #[default]
+    None,
+    /// [`Child::pid`] is the payload: the waiter finds the foreground
+    /// group of its terminal and gives it the signal.
+    Direct,
+    /// [`Child::pid`] is the init or the relay of a PID namespace: it
+    /// finds the foreground group in the namespace, and the waiter gives
+    /// the signal to it.
+    Relayed,
+}
+
+impl Terminal {
+    /// The terminal of a plan: `ctty` is `Fds::ctty` set, `relay` is a
+    /// payload under an init or a relay of a PID namespace.
+    pub(crate) fn of(ctty: bool, relay: bool) -> Terminal {
+        match (ctty, relay) {
+            (false, _) => Terminal::None,
+            (true, false) => Terminal::Direct,
+            (true, true) => Terminal::Relayed,
+        }
     }
 }
 

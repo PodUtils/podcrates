@@ -10,7 +10,7 @@ use crate::entry::{NsEntry, ns_setup_step};
 use crate::names::var_name;
 use crate::status::NOT_FOUND;
 use crate::userland::Maps;
-use crate::{Child, Error, Plan, Result, RootDir, errno_failure};
+use crate::{Child, Error, Plan, Result, RootDir, Terminal, errno_failure};
 
 /// The exit code of a child that wrote a failed step to the readiness
 /// pipe. The parent reaps that child and reads the step from the pipe, so
@@ -382,9 +382,8 @@ pub(crate) fn spawn_with(
                 sys::exit_group(SETUP_FAILED)
             }
 
-            // The payload of a PID namespace forks here, under its init or
-            // its relay (`ns_pid`).
-            if let Err((step, e)) = pid_ns.split() {
+            // The payload of a PID namespace forks here (`ns_pid`).
+            if let Err((step, e)) = pid_ns.split(ctty.is_some()) {
                 report(step, e);
             }
             // The terminal of the plan, in the payload alone (`ctty`).
@@ -461,7 +460,8 @@ pub(crate) fn spawn_with(
     // A failed run gives no outcome: `receive` closes the pipe unread.
     let proc = crate::proc_outcome::receive(out_read, got == 0);
     if got == 0 {
-        return Ok(Child { pid, entered: crate::rung_of(active), proc });
+        let terminal = Terminal::of(ctty.is_some(), pid_ns.relay);
+        return Ok(Child { pid, entered: crate::rung_of(active), proc, terminal });
     }
     // The child failed before its exec and said where. It has exited, so
     // the parent reaps it here and leaves no zombie.

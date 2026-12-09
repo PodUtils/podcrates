@@ -20,6 +20,8 @@
 //!   starts the test binary again as uid 65534.
 //! * `elf`: a static ELF made in the test (x86_64 and aarch64), and
 //!   the check of a dynamic one (Linux only).
+//! * `pty` (Unix only): a pty of the host, its master and its slave, for
+//!   the test of a payload with a terminal.
 //! * `os` (Unix and Windows): the codes and the words of the errors of
 //!   the system that a test makes, for each system.
 //! * [`echo`] (feature `echo`): the check of a stream to a target that
@@ -78,6 +80,8 @@ pub mod masque;
 pub mod nobody;
 #[cfg(any(unix, windows))]
 pub mod os;
+#[cfg(unix)]
+pub mod pty;
 #[cfg(feature = "refused")]
 pub mod refused;
 #[cfg(feature = "schema")]

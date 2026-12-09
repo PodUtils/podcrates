@@ -15,7 +15,7 @@ use pod_hostprobe::sys::{self, Errno};
 use crate::Plan;
 
 /// `TIOCSCTTY` of `asm-generic/ioctls.h`. mips has its own number.
-const TIOCSCTTY: u64 = if cfg!(any(target_arch = "mips", target_arch = "mips64")) { 0x5480 } else { 0x540E };
+pub(crate) const TIOCSCTTY: u64 = if cfg!(any(target_arch = "mips", target_arch = "mips64")) { 0x5480 } else { 0x540E };
 
 /// The terminal of the plan, and the start of each line of a refusal, made
 /// before the fork: the child does not allocate.

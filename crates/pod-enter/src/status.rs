@@ -65,6 +65,7 @@ pub(crate) fn signal_name(signo: i64) -> String {
         n if n == sys::SIGUSR2 as i64 => "SIGUSR2".to_string(),
         n if n == sys::SIGALRM as i64 => "SIGALRM".to_string(),
         n if n == sys::SIGPWR as i64 => "SIGPWR".to_string(),
+        n if n == sys::SIGTSTP as i64 => "SIGTSTP".to_string(),
         n => format!("signal {n}"),
     }
 }

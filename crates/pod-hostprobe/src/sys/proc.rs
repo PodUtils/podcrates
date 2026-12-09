@@ -22,6 +22,11 @@ pub fn getpid() -> i64 {
     unsafe { sys(SYS_GETPID, [0, 0, 0, 0, 0, 0]) }.unwrap_or(0)
 }
 
+/// The process group of this process.
+pub fn getpgrp() -> i64 {
+    unsafe { sys(SYS_GETPGID, [0, 0, 0, 0, 0, 0]) }.unwrap_or(0)
+}
+
 /// The pid of the parent of this process.
 pub fn getppid() -> i64 {
     unsafe { sys(SYS_GETPPID, [0, 0, 0, 0, 0, 0]) }.unwrap_or(0)

@@ -21051,7 +21051,7 @@ cargo test -p pod-oci --all-features --test manifest
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21072,7 +21072,12 @@ cargo test -p pod-oci --all-features --test manifest
 
 ```sh
 cargo test -p pod-enter --all-features ctty
+cargo test -p pod-enter --lib child::terminal
 ```
+
+## Done
+
+2026-12-08, commit: see `git log --grep T-3064` (branch `w-waitsig`). `Child::terminal` (`Terminal::{None, Direct, Relayed}`) says how a payload holds its terminal: `Fds::ctty` set gives `Direct` (the child is the payload) or `Relayed` (the child is the init or relay of a PID namespace). For `Direct`, `wait_forwarding` also reads SIGTSTP and gives each SIGINT, SIGQUIT and SIGTSTP, from a terminal or a process, to the group `tpgid` of `/proc/PID/stat` of the payload (`crates/pod-enter/src/fgroup.rs`; `TIOCGPGRP` on the slave gives `ENOTTY` to a process of another session), and to the payload where the group is unknown or is the group of the waiter. For `Relayed`, the waiter gives them to the init, and the init or relay (`ns_pid::relay`) finds the group in its own `/proc` and gives the signal the same way. A signal of a process goes to the group too, so a `kill -INT` of the waiter acts as `^C`. Tests: `crates/pod-enter/src/child/terminal.rs::a_terminal_sigint_reaches_the_payload_and_its_child`, `a_terminal_sigint_reaches_the_foreground_job_and_not_the_shell`, `a_payload_in_its_own_group_gets_a_terminal_sigint_and_sigtstp`, `a_payload_with_no_terminal_gets_the_signal_at_its_pid`, `a_plan_with_no_terminal_gives_no_terminal_sigint`; `crates/pod-enter/src/child/tests.rs::the_waiter_routes_a_job_signal_to_the_group_of_the_terminal`; `crates/pod-enter/src/fgroup/tests.rs::tpgid_is_the_sixth_field_after_the_command`; `crates/pod-enter/tests/userns/ctty.rs::relays_a_job_signal_to_the_group` (run by `crates/pod-enter/tests/userns.rs::the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal`). Plant: `scripts/plants/enter-waiter-job-signal-to-payload-only.plant` (the old forward to the payload alone fails the first test). The kit has `pod_testkit::pty::pair`. A caller with other threads blocks SIGTSTP in them too (README of `pod-enter`).
 
 # T-3066: `pod-guest`: no public parse of the QEMU version, so podvm parses `--version` itself (PodUtils/podvm#748, ask 2)
 

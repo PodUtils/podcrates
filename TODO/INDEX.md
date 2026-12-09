@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1503 entries: 235 open, 41 partial, 8 blocked, 1219 done.**
+**1503 entries: 234 open, 41 partial, 8 blocked, 1220 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 117 | 11 | 5 | 644 | 777 |
+| P2 | 116 | 11 | 5 | 645 | 777 |
 | P3 | 107 | 12 | 3 | 239 | 361 |
-| **All** | 235 | 41 | 8 | 1219 | 1503 |
+| **All** | 234 | 41 | 8 | 1220 | 1503 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1444,7 +1444,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3061](relay.md) | P3 | S | M2 | defect | done | `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2) |
 | [T-3062](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Manifest::stored_bytes` counts a layer blob once for each entry of `layers`, so a manifest that names one blob twice gives too many bytes (PodUtils/podvm#744) |
 | [T-3063](services.md) | P2 | M | M5 | feature | open | `pod-services`: a consumer that calls `get` links each of the 98 services, so podvm carries 569 344 bytes of services that it does not read (PodUtils/podvm#745) |
-| [T-3064](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: the waiter forwards a terminal SIGINT, SIGQUIT or SIGTSTP to the payload, not to the foreground group of its terminal, so a payload with `-t` and no `-i` misses Ctrl-C (PodUtils/podvm#746, ask 1) |
+| [T-3064](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: the waiter forwards a terminal SIGINT, SIGQUIT or SIGTSTP to the payload, not to the foreground group of its terminal, so a payload with `-t` and no `-i` misses Ctrl-C (PodUtils/podvm#746, ask 1) |
 | [T-3065](fleet.md) | P3 | M | M8 | feature | done | `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2) |
 | [T-3066](podvm.md) | P3 | S | M6 | feature | done | `pod-guest`: no public parse of the QEMU version, so podvm parses `--version` itself (PodUtils/podvm#748, ask 2) |
 | [T-3067](services.md) | P2 | M | M5 | feature | done | `pod-services`: the firmware of the static QEMU is pinned as one archive, so `pod_release::tool` cannot take it by member (PodUtils/podvm#748, ask 3) |
