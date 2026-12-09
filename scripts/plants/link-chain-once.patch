@@ -1,16 +1,12 @@
 diff --git a/crates/pod-link/src/carrier.rs b/crates/pod-link/src/carrier.rs
-index 6f4657819..cfbc5c069 100644
+index 32ebb5fd9..cfbc5c069 100644
 --- a/crates/pod-link/src/carrier.rs
 +++ b/crates/pod-link/src/carrier.rs
-@@ -342,9 +342,10 @@ impl fmt::Display for CarrierError {
-     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-         write!(f, "the {} carrier: {}", self.carrier, self.text)?;
-         // The source stays typed for a walk of the chain; the line drops
--        // the " (os error N)" of Rust.
-+        // the " (os error N)" of Rust and has the whole chain of the source,
-+        // so a walk of this error finds each cause in the line.
+@@ -345,7 +345,7 @@ impl fmt::Display for CarrierError {
+         // the " (os error N)" of Rust and has the whole chain of the source,
+         // so a walk of this error finds each cause in the line.
          if let Some(e) = &self.source {
--            write!(f, ": {}", pod_core::text::plain(&e.to_string()))?;
+-            write!(f, ": {}", pod_core::text::plain(&pod_core::failure::chain_of(&**e)))?;
 +            write!(f, ": {}", e.to_string())?;
          }
          Ok(())
