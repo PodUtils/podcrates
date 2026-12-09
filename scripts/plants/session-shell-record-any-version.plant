@@ -1,0 +1,7 @@
+# The reader of a shell record accepts a file of another version and reads
+# its fields as it knows them; the test of the refusal must fail.
+ENTRY=T-3017
+GROUP=session
+EXPECT='test a_file_of_another_version_or_cut_short_or_damaged_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-session --all-features --test shell_record'
+LIMIT=1800
