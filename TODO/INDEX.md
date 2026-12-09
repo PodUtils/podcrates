@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1504 entries: 236 open, 41 partial, 8 blocked, 1219 done.**
+**1505 entries: 235 open, 41 partial, 8 blocked, 1221 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 332 | 362 |
-| P2 | 115 | 11 | 5 | 646 | 777 |
+| P2 | 114 | 11 | 5 | 648 | 778 |
 | P3 | 109 | 12 | 3 | 238 | 362 |
-| **All** | 236 | 41 | 8 | 1219 | 1504 |
+| **All** | 235 | 41 | 8 | 1221 | 1505 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1528,7 +1528,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3452](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1) |
 | [T-3453](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1) |
 | [T-3454](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2) |
-| [T-3455](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3) |
+| [T-3455](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3) |
 | [T-3456](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a mapped range for a host-root caller, with the identity as the default (PodUtils/podcrates#318, asks 1, 3 and 4) |
 | [T-3457](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2) |
 | [T-3458](podvm.md) | P2 | M | M6 | feature | open | `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1) |
