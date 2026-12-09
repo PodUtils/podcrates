@@ -161,3 +161,82 @@ fn a_failure_cancels_the_rest_and_leaves_no_staged_file() {
         assert!(!store.has_blob(&job.digest), "a blob was committed beside a failure");
     }
 }
+
+fn staged_left(store: &Dir) -> Vec<String> {
+    std::fs::read_dir(store.root.join("staging"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// A fetch that writes `body` through the check of the registry client.
+fn checked_write(
+    job: &Job,
+    mut file: std::fs::File,
+    body: &[u8],
+) -> std::result::Result<Step<std::fs::File>, Failure> {
+    let mut v = crate::digest::Verifier::new(&mut file);
+    v.write_all(body).map_err(|e| crate::error::io("probe", e))?;
+    v.finish(&format!("blob {}", job.digest), &job.digest, Some(job.size))?;
+    Ok(Step::Done(file))
+}
+
+/// One digest in two entries is one fetch, one blob and two results.
+#[test]
+fn a_digest_named_two_times_is_fetched_once_and_both_slots_resolve() {
+    use std::sync::atomic::AtomicUsize;
+    let store = Dir::new("dup");
+    let (contents, mut jobs) = par_jobs(3);
+    jobs.insert(2, jobs[0].clone());
+    let calls = AtomicUsize::new(0);
+    let report = fetch_parallel(&store, &jobs, FETCH_WORKERS, |job, file, buf, _| {
+        calls.fetch_add(1, Ordering::SeqCst);
+        buf.extend_from_slice(b"line");
+        let i = jobs.iter().position(|j| j.digest == job.digest).unwrap();
+        let body = &contents[if i > 2 { i - 1 } else { i }];
+        checked_write(job, file, body.as_bytes())
+    });
+    assert!(report.error.is_none(), "{:?}", report.error.map(|e| e.to_string()));
+    assert_eq!(calls.load(Ordering::SeqCst), 3, "a repeated digest is fetched again");
+    assert_eq!(report.notes.len(), 4);
+    assert!(report.notes.iter().all(Option::is_some), "a slot did not resolve");
+    assert_eq!(report.notes[0].as_deref(), Some(&b"line"[..]));
+    assert_eq!(report.notes[2].as_deref(), Some(&b""[..]));
+    for job in &jobs {
+        assert!(store.has_blob(&job.digest));
+    }
+    assert!(staged_left(&store).is_empty(), "a staged file stays");
+}
+
+/// A digest with two sizes is refused with no fetch.
+#[test]
+fn a_digest_named_with_two_sizes_is_refused_before_a_fetch() {
+    let store = Dir::new("dupsize");
+    let (_, mut jobs) = par_jobs(1);
+    let mut other = jobs[0].clone();
+    other.size += 1;
+    jobs.push(other);
+    let report = fetch_parallel(&store, &jobs, FETCH_WORKERS, |_, _, _, _| panic!("a fetch started"));
+    let msg = report.error.expect("refused").to_string();
+    assert!(msg.contains(&jobs[0].digest.to_string()) && msg.contains("two sizes"), "{msg}");
+    assert!(staged_left(&store).is_empty());
+}
+
+/// A blob of one byte more or one byte less than its descriptor is refused
+/// with its digest and both sizes, and no file stays.
+#[test]
+fn a_blob_whose_size_differs_from_its_descriptor_is_refused_and_not_kept() {
+    for (name, declared) in [("more", 11u64), ("less", 9u64)] {
+        let store = Dir::new(name);
+        let body = b"0123456789";
+        // The digest agrees with the bytes; only the size is wrong.
+        let jobs = vec![Job { digest: Digest::of(body), size: declared }];
+        let report = fetch_parallel(&store, &jobs, FETCH_WORKERS, |job, file, _, _| checked_write(job, file, body));
+        let msg = report.error.unwrap_or_else(|| panic!("{name}: no refusal")).to_string();
+        assert!(msg.contains(&jobs[0].digest.to_string()), "{name}: no digest in: {msg}");
+        assert!(msg.contains(&format!("declares {declared} byte(s) and 10 arrived")), "{name}: {msg}");
+        assert!(!store.has_blob(&jobs[0].digest), "{name}: a blob was committed");
+        assert!(staged_left(&store).is_empty(), "{name}: a staged file stays");
+    }
+}
