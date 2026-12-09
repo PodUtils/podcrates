@@ -12355,7 +12355,7 @@ passes on Linux. The proof on Windows is the next `nightly.yml` run.
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12386,3 +12386,20 @@ kernel.
 ```sh
 cargo test -p pod-release --all-features manifest
 ```
+
+## Done
+
+2026-12-09, commit: the one of this entry on `w-hostnotes`. `Manifest` has
+the optional field `host_notes` (`HostNotes`, `Required`, `NotNeeded` in
+`crates/pod-release/src/manifest/kernel.rs`; call C1823). A build, an image
+and a set refuse it. The file is a fixture in
+`crates/pod-release/tests/fixtures/podos-20261208-22f8048`, and the schema
+file and `schemas/CHANGES.md` have the field. All 33 manifests of the
+release read with their pin from the signed `SHA256SUMS`; this was the only
+one that the reader refused. Tests, in
+`crates/pod-release/src/manifest/tests/`:
+`host.rs::the_host_notes_of_the_pvm_host_kernel_read_with_the_pin_of_the_sums`,
+`host.rs::host_notes_with_an_unknown_or_a_missing_field_are_refused`,
+`host.rs::only_a_kernel_has_host_notes`,
+`schema.rs::the_schema_file_is_generated_from_the_types` and
+`schema.rs::each_manifest_of_the_fixtures_is_valid_and_an_unknown_field_is_not`.

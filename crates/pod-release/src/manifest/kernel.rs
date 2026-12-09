@@ -1,5 +1,7 @@
 //! The rules of the manifest of a kernel and of a build.
 
+use serde::Deserialize;
+
 use super::{Linking, Manifest};
 
 impl Manifest {
@@ -26,7 +28,7 @@ impl Manifest {
         if self.linking != Linking::Static {
             return Err(format!("the linking of a build is {:?}, not static", self.linking));
         }
-        if self.vcpus_max.is_some() || self.tuning.is_some() || self.uml.is_some() {
+        if self.vcpus_max.is_some() || self.tuning.is_some() || self.uml.is_some() || self.host_notes.is_some() {
             return Err("the manifest of a build has a field of a kernel".into());
         }
         self.no_image_or_set_field("build")?;
@@ -52,4 +54,50 @@ impl Manifest {
         }
         Ok(())
     }
+}
+
+/// The constraints that a host puts on a kernel that runs on it. A field
+/// that the reader does not know is refused (call C1823).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct HostNotes {
+    /// The source of these constraints.
+    pub about: String,
+    /// The options of the host command line that the kernel needs.
+    pub cmdline: Vec<Required>,
+    /// The options that look needed and are not.
+    pub cmdline_not_needed: Vec<NotNeeded>,
+    /// The CPU flags that the host needs.
+    pub cpu_features: Vec<String>,
+    /// The grade of the kernel (`pvm_vm`).
+    pub grade: String,
+    /// The KVM modules of the kernel, as one list with commas.
+    pub kvm_sub_modules: String,
+    /// The module that gives `/dev/kvm`.
+    pub module: String,
+    /// The modules that cannot load with `module`.
+    pub module_conflicts: Vec<String>,
+    /// The document of the security limits of the kernel.
+    pub security: String,
+}
+
+/// An option of the command line of the host that the kernel needs.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Required {
+    pub option: String,
+    /// The state of the host in which the option is needed.
+    pub when: String,
+    pub why: String,
+}
+
+/// An option that is not needed, with the reason.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct NotNeeded {
+    pub option: String,
+    pub why: String,
 }

@@ -1,0 +1,81 @@
+{
+ "arch": "x86",
+ "description": "x86_64 PVM host kernel package (kvm_pvm gives /dev/kvm without VMX or SVM); not fit for hostile guests (kernels/linux/PVM-SECURITY.md)",
+ "files": [
+  {
+   "asset": "pvm-host-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "096eaf2d8497200070f4a1922b36e196d8a0dd69a2a0de74b6d524f65d6a3900",
+   "size": 2053
+  },
+  {
+   "asset": "pvm-host-bzImage",
+   "role": "kernel",
+   "sha256": "4916c523abbd7265535203c5266c10bf4ebd2b62eee6de74af0bf6aba123f787",
+   "size": 19035136
+  },
+  {
+   "asset": "pvm-host-config",
+   "role": "kconfig",
+   "sha256": "6087d823005247873670e6097f3be43540cc040bcf5be6100346e883002469a9",
+   "size": 155271
+  },
+  {
+   "asset": "linux-headers-7.3.6-podos-pvm_7.3.6-podos-pvm-1_amd64.deb",
+   "role": "package",
+   "sha256": "889e9136bc0ed18b8ce30155d35f27ffbf5495f8fe7704320985b6c1c42a64b5",
+   "size": 10063000
+  },
+  {
+   "asset": "linux-image-7.3.6-podos-pvm_7.3.6-podos-pvm-1_amd64.deb",
+   "role": "package",
+   "sha256": "933420c3b442c42aaa36ac086ace9fb9bcd3ff3d2f7135d03e0afed81c27c86a",
+   "size": 21998780
+  }
+ ],
+ "host_notes": {
+  "about": "The host constraints of pvm-host, from the kvm_pvm source of the pinned tree (arch/x86/kvm/pvm/pvm.c, hardware_cap_check) and kernels/linux/PVM-SECURITY.md.",
+  "cmdline": [
+   {
+    "option": "pti=off",
+    "when": "/sys/devices/system/cpu/vulnerabilities/meltdown reads 'Mitigation: PTI' (an Intel CPU with Meltdown)",
+    "why": "kvm_pvm does not load while the host uses KPTI. The option removes the Meltdown mitigation of the host: record this choice for each host."
+   },
+   {
+    "option": "fred=off",
+    "when": "/proc/cpuinfo lists the flag fred",
+    "why": "kvm_pvm does not load while the host uses FRED. This kernel has X86_FRED=y and uses FRED where the CPU has it."
+   }
+  ],
+  "cmdline_not_needed": [
+   {
+    "option": "nokaslr",
+    "why": "No check of kvm_pvm reads the KASLR state of the host. A PVM guest skips KASLR in its decompressor and moves into the address range that the host gives (MSR_PVM_LINEAR_ADDRESS_RANGE). Set it only where a measurement shows the need."
+   }
+  ],
+  "cpu_features": [
+   "fsgsbase",
+   "rdtscp",
+   "cx16"
+  ],
+  "grade": "pvm_vm",
+  "kvm_sub_modules": "kvm-amd,kvm-intel,kvm-pvm",
+  "module": "kvm-pvm",
+  "module_conflicts": [
+   "kvm-intel",
+   "kvm-amd"
+  ],
+  "security": "kernels/linux/PVM-SECURITY.md"
+ },
+ "linking": "none",
+ "release": "7.3.6-podos-pvm",
+ "schema": "podos-artifact-1",
+ "target": "pvm-host",
+ "tuning": {
+  "hz": 1000,
+  "tcp_cc": "bbr",
+  "zswap_compressor": "zstd",
+  "zswap_default_on": true
+ },
+ "vcpus_max": 64
+}

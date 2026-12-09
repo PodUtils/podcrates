@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 pub use image::{Oci, Trust};
+pub use kernel::{HostNotes, NotNeeded, Required};
 pub use set::{ErofsFit, Format, KernelInfo, Status, Tuple, set_digest};
 
 use crate::{Error, hex};
@@ -77,6 +78,10 @@ pub struct Manifest {
     /// The modes of a User-Mode Linux target.
     #[serde(default)]
     pub uml: Option<Uml>,
+    /// The constraints of a kernel that runs on a host (`pvm-host`). Only a
+    /// kernel has it.
+    #[serde(default)]
+    pub host_notes: Option<HostNotes>,
     /// The upstream repository of a build from a pinned commit (`r64m`,
     /// `arm64emu-user`).
     #[serde(default)]

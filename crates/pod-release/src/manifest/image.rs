@@ -69,6 +69,7 @@ impl Manifest {
             || self.vcpus_max.is_some()
             || self.tuning.is_some()
             || self.uml.is_some()
+            || self.host_notes.is_some()
             || self.upstream.is_some()
             || self.commit.is_some()
             || self.build_flags.is_some()

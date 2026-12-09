@@ -94,6 +94,72 @@
       ],
       "type": "string"
     },
+    "HostNotes": {
+      "additionalProperties": false,
+      "description": "The constraints that a host puts on a kernel that runs on it. A field\nthat the reader does not know is refused (call C1823).",
+      "properties": {
+        "about": {
+          "description": "The source of these constraints.",
+          "type": "string"
+        },
+        "cmdline": {
+          "description": "The options of the host command line that the kernel needs.",
+          "items": {
+            "$ref": "#/$defs/Required"
+          },
+          "type": "array"
+        },
+        "cmdline_not_needed": {
+          "description": "The options that look needed and are not.",
+          "items": {
+            "$ref": "#/$defs/NotNeeded"
+          },
+          "type": "array"
+        },
+        "cpu_features": {
+          "description": "The CPU flags that the host needs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "grade": {
+          "description": "The grade of the kernel (`pvm_vm`).",
+          "type": "string"
+        },
+        "kvm_sub_modules": {
+          "description": "The KVM modules of the kernel, as one list with commas.",
+          "type": "string"
+        },
+        "module": {
+          "description": "The module that gives `/dev/kvm`.",
+          "type": "string"
+        },
+        "module_conflicts": {
+          "description": "The modules that cannot load with `module`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "security": {
+          "description": "The document of the security limits of the kernel.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "about",
+        "cmdline",
+        "cmdline_not_needed",
+        "cpu_features",
+        "grade",
+        "kvm_sub_modules",
+        "module",
+        "module_conflicts",
+        "security"
+      ],
+      "type": "object"
+    },
     "KernelInfo": {
       "additionalProperties": false,
       "description": "One kernel file of the set.",
@@ -136,6 +202,23 @@
         }
       ]
     },
+    "NotNeeded": {
+      "additionalProperties": false,
+      "description": "An option that is not needed, with the reason.",
+      "properties": {
+        "option": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "option",
+        "why"
+      ],
+      "type": "object"
+    },
     "Oci": {
       "additionalProperties": false,
       "description": "The OCI image of the files.",
@@ -152,6 +235,28 @@
       "required": [
         "manifest_digest",
         "reference"
+      ],
+      "type": "object"
+    },
+    "Required": {
+      "additionalProperties": false,
+      "description": "An option of the command line of the host that the kernel needs.",
+      "properties": {
+        "option": {
+          "type": "string"
+        },
+        "when": {
+          "description": "The state of the host in which the option is needed.",
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "option",
+        "when",
+        "why"
       ],
       "type": "object"
     },
@@ -479,6 +584,17 @@
         "$ref": "#/$defs/Entry"
       },
       "type": "array"
+    },
+    "host_notes": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HostNotes"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The constraints of a kernel that runs on a host (`pvm-host`). Only a\nkernel has it."
     },
     "kernels": {
       "additionalProperties": {

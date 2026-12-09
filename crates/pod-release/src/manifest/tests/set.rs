@@ -62,7 +62,7 @@ fn redigest(set: &mut Value) {
 fn the_images_and_sets_of_a_podos_release_read_with_the_pin_of_its_sums() {
     let who = Identity::github_branch("PodUtils/podos", "release.yml", "main").at_commit("22f8048");
     let checked = verify_dir(&podos(), &who, &Roots::sigstore()).unwrap();
-    assert_eq!(checked.files.len(), 8);
+    assert_eq!(checked.files.len(), 9);
     let pin = |name: &str| checked.verified.sums.get(&format!("{name}-artifact.json")).unwrap();
     for (arch, digest, qualified) in DIGESTS {
         let set = load(&podos().join(format!("set-{arch}-artifact.json")), &pin(&format!("set-{arch}"))).unwrap();

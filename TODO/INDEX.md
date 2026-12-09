@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1498 entries: 244 open, 41 partial, 8 blocked, 1205 done.**
+**1498 entries: 243 open, 41 partial, 8 blocked, 1206 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 331 | 361 |
 | P2 | 122 | 11 | 5 | 638 | 776 |
-| P3 | 110 | 12 | 3 | 233 | 358 |
-| **All** | 244 | 41 | 8 | 1205 | 1498 |
+| P3 | 109 | 12 | 3 | 234 | 358 |
+| **All** | 243 | 41 | 8 | 1206 | 1498 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1544,4 +1544,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3505](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: the DERP road, the iroh road and the HTTP road end their sessions at a planned stop with no word of a restart |
 | [T-3506](roads.md) | P3 | S | M4 | docs | open | `pod-relay-core`: the documents of the ssh relay at a middleware name no close `1012` of a planned stop |
 | [T-3507](roads.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: `/relays.json` takes the caps of connections from fields of `Ssh`, not from the daemon's budget |
-| [T-3526](fleet.md) | P3 | S | M8 | defect | open | `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses |
+| [T-3526](fleet.md) | P3 | S | M8 | defect | done | `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses |
