@@ -24,10 +24,17 @@ rustls-pki-types = { workspace = true }
 sha2 = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# The reader of a layout archive.
+tar = { workspace = true }
+# The layer: the same bytes for one input.
+pod-gzip = { workspace = true }
 # The Basic credentials of a login file and of a challenge.
 base64 = { workspace = true }
 
 [dev-dependencies]
+# The reader of the new layer, in the tests of `append`.
+pod-extract = { workspace = true }
+flate2 = { workspace = true }
 # The ring provider of the tests: pod_tls::crypto::ring_classical.
 pod-tls = { workspace = true, default-features = false, features = ["ring"] }
 pod-testkit = { workspace = true }
