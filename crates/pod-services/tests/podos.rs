@@ -14,6 +14,11 @@ fn is_sha256(hex: &str) -> bool {
 /// The release of podos that holds the hypervisors and the kernels.
 const PODOS: &str = "podos-20261204-30d303b";
 
+/// The release of podos that holds the QEMU emulators of the store, the data
+/// archive and the emulators of the foreign guests: its `-netdev user` has the
+/// option `host-loopback=off` (PodUtils/podvm#811).
+const QEMU: &str = "podos-20261209-fdc1262";
+
 /// The release of podos that holds the kernels and the images.
 const KERNELS: &str = "podos-20261208-22f8048";
 
@@ -29,25 +34,25 @@ fn the_static_qemu_is_11_1_3_with_the_migration_of_nvme() {
     let q = service("podos-qemu");
     assert_eq!(q.party(), "PodUtils");
     assert_eq!(q.text("version"), Some("11.1.3"));
-    assert_eq!(q.text("release"), Some(PODOS));
+    assert_eq!(q.text("release"), Some(QEMU));
     assert_eq!(q.text("nvme-commit"), Some("9d378cab537d70d9e02edc11ff6ded7266c1078e"));
     assert_eq!(q.text("fix-commit"), Some("2865bf1c5795371ef441e9029bc22566ccff8299"));
-    let base = format!("/PodUtils/podos/releases/download/{PODOS}/");
+    let base = format!("/PodUtils/podos/releases/download/{QEMU}/");
     // The name of an endpoint is a word: `_` becomes `-`.
     for (file, sha, bytes, bin_sha, bin_bytes) in [
         (
             "qemu-system-x86_64",
-            "041d603c42f1b0de859393f017f9a15d6482060e3c0223af8e37172103b9293e",
-            6_825_228,
-            "824a1fa841f2a5702d8720d93eb2d696f88f4d9c8f4379e0de677fa774a5919c",
-            33_657_776,
+            "8b0dcfc1f96d3734fe5ea794f7851d4561d04fcabdae3d1b6382e0faff46f4ce",
+            6_826_214,
+            "d7f20dc4c26c3c482459c37261f008cf0cb75cada12c8072788dd79fe8e1f5f5",
+            33_657_872,
         ),
         (
             "qemu-system-aarch64",
-            "39dc93ab318bdbbd1dba775f50a8f9c8eef596968bbbf6fccaf6980513a3a9e1",
-            8_223_102,
-            "79e259a90ca027dc897e21138066a568661e45aa8dbb7742f8b812bd6e52940d",
-            38_991_824,
+            "be1d775e44c5df1324b38a3ad3993c47637e5630817b948aae75dc96960e3a1e",
+            8_224_255,
+            "a34ee1753629d6044e3f110c928ba2fe526a9c81345931bb94f136b28d60491d",
+            38_991_920,
         ),
         (
             "qemu-img",
@@ -94,16 +99,16 @@ fn the_static_qemu_is_11_1_3_with_the_migration_of_nvme() {
 /// Each endpoint of a service of QEMU 11.1.3 of podos for a host (`-amd64`,
 /// `-arm64`): the archive of the release, its SHA-256 and length, its member
 /// `./bin/NAME`, and the SHA-256 and the length of the binary.
-fn holds_each_host(id: &str, files: &[&str]) {
+fn holds_each_host(id: &str, release: &str, files: &[&str]) {
     let s = service(id);
-    assert_eq!(s.text("release"), Some(PODOS), "{id}");
+    assert_eq!(s.text("release"), Some(release), "{id}");
     assert_eq!(s.text("version"), Some("11.1.3"), "{id}");
     let mut names = Vec::new();
     for host in ["amd64", "arm64"] {
         for file in files {
             let name = format!("{}-{host}", file.replace('_', "-"));
             let e = s.endpoint(&name).unwrap_or_else(|| panic!("{id}: no endpoint {name}"));
-            let path = format!("/PodUtils/podos/releases/download/{PODOS}/{file}-11.1.3-linux-{host}.tar.gz");
+            let path = format!("/PodUtils/podos/releases/download/{release}/{file}-11.1.3-linux-{host}.tar.gz");
             assert_eq!((e.host(), e.path()), ("github.com", Some(path.as_str())), "{name}");
             assert!(s.text(&format!("{name}-sha256")).is_some_and(is_sha256), "{name}");
             assert!(s.int(&format!("{name}-bytes")).is_some_and(|b| b > 1_000_000), "{name}");
@@ -123,9 +128,9 @@ fn holds_each_host(id: &str, files: &[&str]) {
 fn the_qemu_user_and_the_foreign_guests_have_each_host() {
     let user = ["qemu-aarch64", "qemu-arm", "qemu-i386", "qemu-loongarch64", "qemu-ppc64", "qemu-ppc64le"];
     let user = [&user[..], &["qemu-riscv64", "qemu-s390x", "qemu-x86_64"]].concat();
-    holds_each_host("podos-qemu-user", &user);
+    holds_each_host("podos-qemu-user", PODOS, &user);
     let system = ["qemu-system-riscv64", "qemu-system-loongarch64", "qemu-system-ppc64", "qemu-system-s390x"];
-    holds_each_host("podos-qemu-system", &system);
+    holds_each_host("podos-qemu-system", QEMU, &system);
     let u = service("podos-qemu-user");
     assert_eq!(
         u.text("qemu-aarch64-arm64-sha256"),
@@ -133,11 +138,16 @@ fn the_qemu_user_and_the_foreign_guests_have_each_host() {
     );
     assert_eq!(u.int("qemu-aarch64-arm64-bytes"), Some(2_128_328));
     let g = service("podos-qemu-system");
+    // The two services are of one build (the option `host-loopback=off`).
+    let q = service("podos-qemu");
+    assert_eq!(g.text("commit"), Some("fdc1262802d837ed466e36795a6def9ec0fe103f"));
+    assert_eq!(g.text("commit"), q.text("commit"));
+    assert_eq!(g.text("release"), q.text("release"));
     assert_eq!(
         g.text("qemu-system-loongarch64-amd64-sha256"),
-        Some("3a122323d56ac1a6e49e3d4287eece4bca85a9aa9b8e9919ef21c918dc9bfe7a")
+        Some("ec957250802f5002688cf954b1fdd5d77dd2dca7b8188d65687a176a5ea78ca4")
     );
-    assert_eq!(g.int("qemu-system-loongarch64-amd64-bytes"), Some(6_037_300));
+    assert_eq!(g.int("qemu-system-loongarch64-amd64-bytes"), Some(6_037_542));
 }
 
 /// PodUtils/podvm#742: the variants `qemu-pcache` (the qemu-user emulators

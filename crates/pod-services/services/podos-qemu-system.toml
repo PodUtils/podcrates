@@ -1,11 +1,11 @@
 # The static emulators of the foreign guests of QEMU 11.1.3 in the release
-# podos-20261204-30d303b of PodUtils/podos (GPL-2.0-only; the release and its
+# podos-20261209-fdc1262 of PodUtils/podos (GPL-2.0-only; the release and its
 # build are those of the service podos-qemu): qemu-system-riscv64,
 # qemu-system-loongarch64, qemu-system-ppc64 (also a ppc64le guest) and
 # qemu-system-s390x, each for an x86_64 (amd64) and an arm64 Linux host
-# (the suffix -amd64 or -arm64 of the endpoint). Each archive has the same
-# bytes as the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs,
-# which this service replaces. They run the foreign guests of the machine
+# (the suffix -amd64 or -arm64 of the endpoint). They replace the archives of
+# the release qemu-11.1.3.1 of PodUtils/static-pkgs and have the option
+# host-loopback=off of -netdev user (PodUtils/podvm#811). They run the foreign guests of the machine
 # tier of podvm under TCG with the kernels of podos-kernels
 # (PodUtils/podvm#720); a loongarch64 guest needs QEMU 11.1.3, as QEMU 8.2
 # does not boot it. The firmware is the data archive of podos-qemu. podvm's
@@ -16,302 +16,302 @@ id = "podos-qemu-system"
 kind = "tool"
 party = "PodUtils"
 own = true
-about = "The static QEMU 11.1.3 emulators of riscv64, loongarch64, ppc64 and s390x guests for an x86_64 or an arm64 Linux host in the release podos-20261204-30d303b of PodUtils/podos"
+about = "The static QEMU 11.1.3 emulators of riscv64, loongarch64, ppc64 and s390x guests for an x86_64 or an arm64 Linux host in the release podos-20261209-fdc1262 of PodUtils/podos"
 
 [[endpoint]]
 name = "qemu-system-riscv64-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-riscv64-11.1.3-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of a riscv64 guest on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261209-fdc1262/qemu-system-riscv64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the emulator of a riscv64 guest on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-system-loongarch64-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-loongarch64-11.1.3-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of a loongarch64 guest on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261209-fdc1262/qemu-system-loongarch64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the emulator of a loongarch64 guest on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-system-ppc64-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-ppc64-11.1.3-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of a ppc64 guest on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261209-fdc1262/qemu-system-ppc64-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the emulator of a ppc64 guest on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-system-s390x-amd64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-s390x-11.1.3-linux-amd64.tar.gz"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of a s390x guest on an x86_64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261209-fdc1262/qemu-system-s390x-11.1.3-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the emulator of a s390x guest on an x86_64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-system-riscv64-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-riscv64-11.1.3-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of a riscv64 guest on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261209-fdc1262/qemu-system-riscv64-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the emulator of a riscv64 guest on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-system-loongarch64-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-loongarch64-11.1.3-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of a loongarch64 guest on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261209-fdc1262/qemu-system-loongarch64-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the emulator of a loongarch64 guest on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-system-ppc64-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-ppc64-11.1.3-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of a ppc64 guest on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261209-fdc1262/qemu-system-ppc64-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the emulator of a ppc64 guest on an arm64 host (PodUtils/podvm#720)" }
 
 [[endpoint]]
 name = "qemu-system-s390x-arm64"
 scheme = "https"
 host = "github.com"
 port = 443
-path = "/PodUtils/podos/releases/download/podos-20261204-30d303b/qemu-system-s390x-11.1.3-linux-arm64.tar.gz"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the emulator of a s390x guest on an arm64 host (PodUtils/podvm#720)" }
+path = "/PodUtils/podos/releases/download/podos-20261209-fdc1262/qemu-system-s390x-11.1.3-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the emulator of a s390x guest on an arm64 host (PodUtils/podvm#720)" }
 
 [[fact]]
 name = "version"
 value = "11.1.3"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "each binary holds the text version 11.1.3; the manifest of each host names the source qemu-11.1.3.tar.xz of qemu.org and its signature qemu-11.1.3.tar.xz.sig" }
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "each binary holds the text version 11.1.3; the manifest of each host names the source qemu-11.1.3.tar.xz of qemu.org and its signature qemu-11.1.3.tar.xz.sig" }
 
 [[fact]]
 name = "release"
-value = "podos-20261204-30d303b"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "a prerelease of GitHub, published 2026-12-04 from main of PodUtils/podos at 30d303b7; the release notes and PodUtils/podos#8 name the hypervisor builds" }
+value = "podos-20261209-fdc1262"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "a release of GitHub (not a prerelease), published 2026-12-09 from main of PodUtils/podos at fdc1262; its `-netdev user` accepts host-loopback=off (PodUtils/podvm#811); the release notes and PodUtils/podos#8 name the hypervisor builds" }
 
 [[fact]]
 name = "commit"
-value = "30d303b7eaf84dac8164c7b1f0c62965ae2fccd8"
-source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261204-30d303b", read = 2026-12-04, note = "the commit of the tag" }
+value = "fdc1262802d837ed466e36795a6def9ec0fe103f"
+source = { url = "https://github.com/PodUtils/podos/releases/tag/podos-20261209-fdc1262", read = 2026-12-09, note = "the commit of the tag" }
 
 [[fact]]
 name = "qemu-system-riscv64-amd64-sha256"
-value = "2eab9a546470adb7b6c08689f61d076aab6851e3c656bd9fd2747f32870192fa"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-riscv64-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+value = "1b6e1096b8bc42a3389faad250e8a77770136421f8ddb4ea3b4843e8762959e7"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-riscv64-amd64", read = 2026-12-09, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
 
 [[fact]]
 name = "qemu-system-riscv64-amd64-bytes"
-value = 6401009
+value = 6403951
 unit = "bytes"
-source = { measured = "the length of the archive at the endpoint qemu-system-riscv64-amd64", read = 2026-12-02 }
+source = { measured = "the length of the archive at the endpoint qemu-system-riscv64-amd64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-riscv64-amd64-member"
 value = "./bin/qemu-system-riscv64"
-source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-riscv64-amd64-bin-sha256"
-value = "e0be01e939636deb1f06a27df1cc560b1d6401f1698ec929ae47684d24e2cc27"
-source = { measured = "the SHA-256 of the member ./bin/qemu-system-riscv64", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+value = "27731f88a3ba704123006d5633df82012d3a7033e6fa390ac2e5b34c535faf86"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-riscv64", read = 2026-12-09, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
 
 [[fact]]
 name = "qemu-system-riscv64-amd64-bin-bytes"
-value = 20761904
+value = 20762000
 unit = "bytes"
-source = { measured = "the length of the member ./bin/qemu-system-riscv64", read = 2026-12-02 }
+source = { measured = "the length of the member ./bin/qemu-system-riscv64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-loongarch64-amd64-sha256"
-value = "3a122323d56ac1a6e49e3d4287eece4bca85a9aa9b8e9919ef21c918dc9bfe7a"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-loongarch64-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+value = "ec957250802f5002688cf954b1fdd5d77dd2dca7b8188d65687a176a5ea78ca4"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-loongarch64-amd64", read = 2026-12-09, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
 
 [[fact]]
 name = "qemu-system-loongarch64-amd64-bytes"
-value = 6037300
+value = 6037542
 unit = "bytes"
-source = { measured = "the length of the archive at the endpoint qemu-system-loongarch64-amd64", read = 2026-12-02 }
+source = { measured = "the length of the archive at the endpoint qemu-system-loongarch64-amd64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-loongarch64-amd64-member"
 value = "./bin/qemu-system-loongarch64"
-source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-loongarch64-amd64-bin-sha256"
-value = "ba928f06437ec45f0ccc8f0005443759f034f7da09f2cf9b5a3ae2f31dd3a9a8"
-source = { measured = "the SHA-256 of the member ./bin/qemu-system-loongarch64", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+value = "d1365e21f83358de34629fcd4b3282313d6f291be8cf037d64bb20206b572cd4"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-loongarch64", read = 2026-12-09, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
 
 [[fact]]
 name = "qemu-system-loongarch64-amd64-bin-bytes"
-value = 19259952
+value = 19260048
 unit = "bytes"
-source = { measured = "the length of the member ./bin/qemu-system-loongarch64", read = 2026-12-02 }
+source = { measured = "the length of the member ./bin/qemu-system-loongarch64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-ppc64-amd64-sha256"
-value = "1de62533d31f6d05cba5fcfb891301348d0105832e28c6b427da0002b6a987e6"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-ppc64-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+value = "58885f97965bbafc3ac0c9f5f43b5cae21ddc9b833d31914369808c76b376eca"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-ppc64-amd64", read = 2026-12-09, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
 
 [[fact]]
 name = "qemu-system-ppc64-amd64-bytes"
-value = 6877096
+value = 6877807
 unit = "bytes"
-source = { measured = "the length of the archive at the endpoint qemu-system-ppc64-amd64", read = 2026-12-02 }
+source = { measured = "the length of the archive at the endpoint qemu-system-ppc64-amd64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-ppc64-amd64-member"
 value = "./bin/qemu-system-ppc64"
-source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-ppc64-amd64-bin-sha256"
-value = "d79599ab9a2d4fb54b8219664575f8eea75965dd8d4a4defbd14e48cfc09247f"
-source = { measured = "the SHA-256 of the member ./bin/qemu-system-ppc64", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+value = "b325336faddb425cfc90913a152fb93304d9ac1e99023bb220073b5c577fee54"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-ppc64", read = 2026-12-09, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
 
 [[fact]]
 name = "qemu-system-ppc64-amd64-bin-bytes"
-value = 21394512
+value = 21398704
 unit = "bytes"
-source = { measured = "the length of the member ./bin/qemu-system-ppc64", read = 2026-12-02 }
+source = { measured = "the length of the member ./bin/qemu-system-ppc64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-s390x-amd64-sha256"
-value = "42397d673589ae13eb40a846c3922c45412ff36f5fbaafffecb8910a066bd688"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-s390x-amd64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+value = "5822131a691379b3a834d2084671a626849d1054cfb049bde986e7fba3a7b114"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-s390x-amd64", read = 2026-12-09, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
 
 [[fact]]
 name = "qemu-system-s390x-amd64-bytes"
-value = 5532846
+value = 5534459
 unit = "bytes"
-source = { measured = "the length of the archive at the endpoint qemu-system-s390x-amd64", read = 2026-12-02 }
+source = { measured = "the length of the archive at the endpoint qemu-system-s390x-amd64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-s390x-amd64-member"
 value = "./bin/qemu-system-s390x"
-source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-s390x-amd64-bin-sha256"
-value = "6d50748fc9c6c3c69ee38f118a02eeb2d421dcd63b66a73b1d668e826ac8a46b"
-source = { measured = "the SHA-256 of the member ./bin/qemu-system-s390x", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+value = "cdf12664ad05a564c20a01cd272034b370b9cae1bb9d79982630cfb688f3dea5"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-s390x", read = 2026-12-09, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
 
 [[fact]]
 name = "qemu-system-s390x-amd64-bin-bytes"
-value = 16443504
+value = 16443600
 unit = "bytes"
-source = { measured = "the length of the member ./bin/qemu-system-s390x", read = 2026-12-02 }
+source = { measured = "the length of the member ./bin/qemu-system-s390x", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-riscv64-arm64-sha256"
-value = "f07355aebae71c00deec8f98815731aabd11e863b7a5a3ae3d1de0ed06dc296a"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-riscv64-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+value = "c185e87b55fb668c1fab5d919a60981f307f6dd9307802a7eebf29dc5b6c23f8"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-riscv64-arm64", read = 2026-12-09, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
 
 [[fact]]
 name = "qemu-system-riscv64-arm64-bytes"
-value = 6245185
+value = 6247207
 unit = "bytes"
-source = { measured = "the length of the archive at the endpoint qemu-system-riscv64-arm64", read = 2026-12-02 }
+source = { measured = "the length of the archive at the endpoint qemu-system-riscv64-arm64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-riscv64-arm64-member"
 value = "./bin/qemu-system-riscv64"
-source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-riscv64-arm64-bin-sha256"
-value = "411f18edc41eb252c84c4a0664150d86e2b080f02c7f0beff67122aca57f0ac5"
-source = { measured = "the SHA-256 of the member ./bin/qemu-system-riscv64", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+value = "0e1a07deee289ee2df84e4aee6750fff3adc7afeebfd297e44939461f09a42a7"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-riscv64", read = 2026-12-09, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
 
 [[fact]]
 name = "qemu-system-riscv64-arm64-bin-bytes"
-value = 21048328
+value = 21048440
 unit = "bytes"
-source = { measured = "the length of the member ./bin/qemu-system-riscv64", read = 2026-12-02 }
+source = { measured = "the length of the member ./bin/qemu-system-riscv64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-loongarch64-arm64-sha256"
-value = "24163de4824b1bec744f03edc5c7b5d646f9a19828a48ea1bb02582a68ddf191"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-loongarch64-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+value = "d6ef7e697bade0c44b7e371583d9945910db45b2ddb990da8af39e3100c5e77c"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-loongarch64-arm64", read = 2026-12-09, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
 
 [[fact]]
 name = "qemu-system-loongarch64-arm64-bytes"
-value = 5891264
+value = 5893721
 unit = "bytes"
-source = { measured = "the length of the archive at the endpoint qemu-system-loongarch64-arm64", read = 2026-12-02 }
+source = { measured = "the length of the archive at the endpoint qemu-system-loongarch64-arm64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-loongarch64-arm64-member"
 value = "./bin/qemu-system-loongarch64"
-source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-loongarch64-arm64-bin-sha256"
-value = "6ff5fb99b1a15c105c8f8dc28aa5c3878af1755fa3bba74c3aeb7be21ab1aa6c"
-source = { measured = "the SHA-256 of the member ./bin/qemu-system-loongarch64", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+value = "ffd73268abff213736ba5ddcf94385ca9fc9f8d85a5bfad04055858c0b65d960"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-loongarch64", read = 2026-12-09, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
 
 [[fact]]
 name = "qemu-system-loongarch64-arm64-bin-bytes"
-value = 19580296
+value = 19580408
 unit = "bytes"
-source = { measured = "the length of the member ./bin/qemu-system-loongarch64", read = 2026-12-02 }
+source = { measured = "the length of the member ./bin/qemu-system-loongarch64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-ppc64-arm64-sha256"
-value = "0f74e8d66f4e03894b9fb9171943b2cfa95530e1cea22c7ba2624e479aa45f8f"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-ppc64-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+value = "986faffcfd6cc7fb5798d72acd5bf7b5e6b727f24c95c4dee89d285b147afc64"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-ppc64-arm64", read = 2026-12-09, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
 
 [[fact]]
 name = "qemu-system-ppc64-arm64-bytes"
-value = 6709674
+value = 6711180
 unit = "bytes"
-source = { measured = "the length of the archive at the endpoint qemu-system-ppc64-arm64", read = 2026-12-02 }
+source = { measured = "the length of the archive at the endpoint qemu-system-ppc64-arm64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-ppc64-arm64-member"
 value = "./bin/qemu-system-ppc64"
-source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-ppc64-arm64-bin-sha256"
-value = "39cfac859e989d60f4b58783f0dec83f2d1b73222d09022a8f058022ab1ee841"
-source = { measured = "the SHA-256 of the member ./bin/qemu-system-ppc64", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+value = "efa3bc0347d1e7f0c1791716e78911c779ade713b46cd76f3e3b3f5e069303f9"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-ppc64", read = 2026-12-09, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
 
 [[fact]]
 name = "qemu-system-ppc64-arm64-bin-bytes"
-value = 21725864
+value = 21725976
 unit = "bytes"
-source = { measured = "the length of the member ./bin/qemu-system-ppc64", read = 2026-12-02 }
+source = { measured = "the length of the member ./bin/qemu-system-ppc64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-s390x-arm64-sha256"
-value = "057b4a7d8dda8f13b42351ca09d5a9c14a3870a6a2d4f3e0979a2db078b911b8"
-source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-s390x-arm64", read = 2026-12-02, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same; the archive of the release qemu-11.1.3.1 of PodUtils/static-pkgs has the same bytes" }
+value = "2721deba9baa4aede6f9b164477f1ca5f26ebb42d542742bd91a1f2f012fac81"
+source = { measured = "the SHA-256 of the archive at the endpoint qemu-system-s390x-arm64", read = 2026-12-09, note = "its line in the signed SHA256SUMS of the release and the digest of the release API are the same" }
 
 [[fact]]
 name = "qemu-system-s390x-arm64-bytes"
-value = 5401959
+value = 5404957
 unit = "bytes"
-source = { measured = "the length of the archive at the endpoint qemu-system-s390x-arm64", read = 2026-12-02 }
+source = { measured = "the length of the archive at the endpoint qemu-system-s390x-arm64", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-s390x-arm64-member"
 value = "./bin/qemu-system-s390x"
-source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-02 }
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-09 }
 
 [[fact]]
 name = "qemu-system-s390x-arm64-bin-sha256"
-value = "417a9f4a0941df0c01c1367caac1930c990d7e289d480eed64a9a5a0be3d6f95"
-source = { measured = "the SHA-256 of the member ./bin/qemu-system-s390x", read = 2026-12-02, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
+value = "a017985d83700b7ec3fb7ac39759c52a3041e7bbabaa010dc2bb03a9def07f13"
+source = { measured = "the SHA-256 of the member ./bin/qemu-system-s390x", read = 2026-12-09, note = "an ELF with no PT_INTERP and no DT_NEEDED (scripts/check-static.sh) that holds the text version 11.1.3" }
 
 [[fact]]
 name = "qemu-system-s390x-arm64-bin-bytes"
-value = 16761976
+value = 16762088
 unit = "bytes"
-source = { measured = "the length of the member ./bin/qemu-system-s390x", read = 2026-12-02 }
+source = { measured = "the length of the member ./bin/qemu-system-s390x", read = 2026-12-09 }
 
 [[watch]]
 kind = "http-sha256"
