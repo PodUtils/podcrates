@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1534 entries: 234 open, 44 partial, 8 blocked, 1248 done.**
+**1535 entries: 234 open, 44 partial, 8 blocked, 1249 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 18 | 0 | 336 | 366 |
+| P1 | 12 | 18 | 0 | 337 | 367 |
 | P2 | 112 | 13 | 5 | 666 | 796 |
 | P3 | 110 | 13 | 3 | 243 | 369 |
-| **All** | 234 | 44 | 8 | 1248 | 1534 |
+| **All** | 234 | 44 | 8 | 1249 | 1535 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1578,6 +1578,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3893](upkeep.md) | P2 | S | M2 | defect | partial | `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64 |
 | [T-3894](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins |
 | [T-3895](upkeep.md) | P3 | S | M5 | chore | open | A test machine for the builds and the full check of the lead session (GitHub #322) |
+| [T-3975](services.md) | P1 | S | M5 | feature | done | `pod-services`: `podos-qemu` and `podos-qemu-system` at the release `podos-20261209-fdc1262`, with `host-loopback=off` of `-netdev user` (PodUtils/podvm#811) |
 | [T-3980](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cache of fresh addresses before the system resolver, or beside it (PodUtils/podssh#415, ask 1) |
 | [T-3981](transport.md) | P3 | S | M1 | feature | open | `pod-dns`: a typed hint in `Unresolved` (PodUtils/podssh#415, ask 2) |
 | [T-3982](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3) |

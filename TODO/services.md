@@ -1289,3 +1289,46 @@ sh scripts/plant-each.sh --apply services-items-stop-at-first-gone
 ## Done
 
 2026-12-09, commit cfcb78328. The watch gave one line for each gone item already; the entry adds the missing proof. The test `crates/pod-services-watch/tests/watches/http.rs::http_json_items_name_each_item_that_is_gone` has a fake answer in which three items are gone and one present item has another port: the report has four `MOVED` lines. The plant `services-items-stop-at-first-gone` (`return Ok(())` in place of `continue`) fails that test.
+
+
+# T-3975: `pod-services`: `podos-qemu` and `podos-qemu-system` at the release `podos-20261209-fdc1262`, with `host-loopback=off` of `-netdev user` (PodUtils/podvm#811)
+
+**Source:** PodUtils/podvm#811 (COORD-327), ask 1.
+**Category:** feature
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+- The two services pin the release `podos-20261204-30d303b`. The QEMU of that release has no option `host-loopback` for `-netdev user`: a guest of the default NIC of the machine tier of podvm reaches the loopback of the host (PodUtils/podvm#795, PodUtils/podos#35).
+- podvm measured that `podos-20261208-22f8048` and later have the option.
+
+## Premise
+
+- Read: the release API of PodUtils/podos through the mirror `forge.web.pkgforge.dev`; `SHA256SUMS` and its signature of `podos-20261209-fdc1262`; the 14 archives and the 2 manifests that the two services pin; `qemu-ARCH-artifact.json` (the two patches `0001-hw-rtc-ls7a-...` and `0002-net-slirp-add-the-host-loopback-option.patch` are assets of the release).
+- The newest release of `main` is `podos-20261209-fdc1262` (commit `fdc1262802d837ed466e36795a6def9ec0fe103f`, no prerelease). It holds each asset name that the two services pin (call C2095).
+- The data archive and `qemu-img` have the same bytes as before: the 22 members of the data archive and the pins of `qemu-img` stay.
+- Not asked, not moved: `podos-qemu-user`, `podos-qemu-pcache`, `podos-qemu-pcid` (each stays at `podos-20261204-30d303b`).
+
+## Approach
+
+1. Move each endpoint, fact and note of `podos-qemu` and `podos-qemu-system` to the new tag and commit. Set `read` to 2026-12-09.
+2. Set the SHA-256 and the length of each archive and of each binary that changed, and of the two manifests, from the files of the release (SHA-256 of each agrees with its line of the signed `SHA256SUMS` and with the digest of the release API).
+3. Recompute the 22 members of the data archive from the archive: no change.
+4. Move the constants of `crates/pod-services/tests/podos.rs` (`QEMU` for the two services) and the README.
+
+## Prove
+
+```sh
+pod-release verify --repo PodUtils/podos --branch main --commit fdc1262 DIR
+cargo test -p pod-services --all-features
+cargo clippy -p pod-services --all-targets --all-features -- -D warnings
+qemu-system-x86_64 -machine none -nodefaults -display none -netdev user,id=p,host-loopback=off -dump-vmstate /dev/null
+```
+
+## Done
+
+2026-12-09, the commit of this entry. `podos-qemu` and `podos-qemu-system` are at `podos-20261209-fdc1262` (commit `fdc1262802d837ed466e36795a6def9ec0fe103f`). 14 endpoints moved: `podos-qemu` has `qemu-system-x86-64`, `qemu-system-aarch64`, `qemu-img`, `data`, `qemu-amd64-artifact-json` and `qemu-arm64-artifact-json`; `podos-qemu-system` has `qemu-system-ARCH-HOST` for `riscv64`, `loongarch64`, `ppc64` and `s390x` on `amd64` and `arm64`. The SHA-256 and the length changed for 10 archives with their binaries and for the two manifests (5951 bytes each); `qemu-img` and `data` and the 22 members of the data archive stay. `pod-release verify --repo PodUtils/podos --branch main --commit fdc1262` on the 14 files: the signature of `SHA256SUMS` is valid (Rekor entry 4307229456, signer `release.yml@refs/heads/main` at `fdc1262`), 14 files checked, no mismatch. The probe with the pinned `qemu-system-x86_64` (its archive and its binary checked against the pins first; a normal user; 60 s limit): exit 0. `cargo test -p pod-services --all-features` and `cargo clippy -p pod-services --all-targets --all-features -- -D warnings` pass on the test machine. Not verified: a guest boot, `qemu-system-aarch64` and the riscv64 emulators on this host (the probe ran for x86_64 alone), and the arm64 archives (SHA-256 and length only).
+The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-qemu` and `podos-qemu-system` are the release `podos-20261209-fdc1262` (commit `fdc1262802d837ed466e36795a6def9ec0fe103f`): its QEMU accepts `-netdev user,host-loopback=off`. Each archive of the two emulators, each binary in it, and the two manifests `qemu-amd64-artifact-json` and `qemu-arm64-artifact-json` have a new SHA-256 and length; `qemu-img` and `data` and the firmware members stay. `podos-qemu-user`, `podos-qemu-pcache` and `podos-qemu-pcid` stay at `podos-20261204-30d303b`."

@@ -364,3 +364,4 @@ podcrates does not read the row.
 | PodUtils/podssh#413 | COORD-175: podssh took `v0.91.0`; finding 1, the notes leave out `Settings::session_budget` and `Origin::Lease` and the check sees no new variant; finding 2, `pod_tls::server` refuses the P-384 key of rcgen | open | T-3860, T-3861, T-3862 |
 | PodUtils/podvm#809 | COORD-325: ask 1, the line of a refused optional mount once; ask 2, a payload of uid 0 where `pivot_root` gives EPERM | open | T-3863, T-3864 |
 | PodUtils/podvm#810 | COORD-326: podvm takes `v0.91.0` at `61b597bc`; not taken yet: `pod_guest::warm::QemuVersion`, `Index::signed_as` | open (a take; no ask; recorded in COORD-178, #321) | T-3858 |
+| PodUtils/podvm#811 | COORD-327: ask 1, `podos-qemu` and `podos-qemu-system` at a release of podos with `host-loopback=off` of `-netdev user` (`podos-20261209-fdc1262`) | open | T-3975 |

@@ -127,7 +127,7 @@ one line here, by consumer.
 - podvm (PodUtils/podvm#794 ask 1, T-3394, T-3581, T-3582; call C1870): a caller that is uid 0 of a user namespace that maps the ids of the plan takes a nested lock namespace on the namespace rung (the identity of its maps without the id 0), so a setuid-root file of the image gives no `euid=0`. The chroot rung keeps the change in the namespace of the caller. A refused map stops the payload with its step. The range rung with a subordinate range takes the lock for a payload of another uid. No action: `nobody::range()` of the tests fits a host that maps 0 to 65535.
 - Each consumer of `pod-services-watch` (T-3596; no action): a watch of an `http-json` set names each item that is gone in one run; the API stays.
 - podssh, each consumer of `pod-tls` (T-3862, PodUtils/podssh#413): `pod_tls::server::generate_key()` makes a P-256 key as PKCS #8 DER (zeroized on drop). Use it, or `rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)`, for a test leaf of `pod_tls::server`: rcgen's `KeyPair::generate()` makes P-384. The refusal of another curve ends with `make a key with pod_tls::server::generate_key()`. `pod-tls` needs `zeroize` in each build; `pod_acme::key::Key::generate` calls the helper.
-
+- podvm (PodUtils/podvm#811 ask 1, T-3975): `pod-services` `podos-qemu` and `podos-qemu-system` are the release `podos-20261209-fdc1262` (commit `fdc1262802d837ed466e36795a6def9ec0fe103f`); its QEMU accepts `-netdev user,host-loopback=off`. The archives of the two emulators, their binaries and the two manifests have new SHA-256 and lengths; `qemu-img`, `data` and the firmware members stay. `podos-qemu-user`, `podos-qemu-pcache` and `podos-qemu-pcid` stay at `podos-20261204-30d303b`.
 
 ## Answers to post at the next tag
 
