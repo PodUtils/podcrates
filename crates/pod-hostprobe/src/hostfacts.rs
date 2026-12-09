@@ -6,11 +6,11 @@
 //! absent (`None`, an empty list), never a guess. The tests read made-up
 //! trees, so no test depends on its host.
 //!
-//! The rows are the CPU flags and the x86-64 level ([`cpu`]), the
-//! `rotational` flag of each disk ([`disk`]), the kernel command line, the
+//! The rows are the CPU flags and the x86-64 level (`cpu`), the
+//! `rotational` flag of each disk (`disk`), the kernel command line, the
 //! words of the vulnerability files, the parameters of zswap and the audit
-//! facts ([`kernel`]), and the PVM readiness that follows from them
-//! ([`ready`]).
+//! facts (`kernel`), and the PVM readiness that follows from them
+//! (`ready`).
 
 mod cpu;
 mod disk;
