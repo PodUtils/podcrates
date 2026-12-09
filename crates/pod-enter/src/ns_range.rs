@@ -56,6 +56,9 @@ pub(crate) fn become_root() -> std::result::Result<(), (u8, pod_hostprobe::sys::
     for (at, nr) in [SYS_SETGROUPS, SYS_SETRESGID, SYS_SETRESUID].into_iter().enumerate() {
         unsafe { sys(nr, [0; 6]) }.map_err(|e| (crate::caps::IDS_STEP, e, at as u8))?;
     }
+    // A change of the uid clears the flag, and the files of `/proc/self`
+    // then belong to root: the maps of the nested namespace need them.
+    pod_hostprobe::sys::set_dumpable(true).map_err(|e| (crate::caps::IDS_STEP, e, 3))?;
     Ok(())
 }
 
