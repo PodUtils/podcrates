@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1576 entries: 229 open, 48 partial, 10 blocked, 1289 done.**
+**1578 entries: 230 open, 48 partial, 10 blocked, 1290 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 338 | 369 |
-| P2 | 105 | 16 | 7 | 695 | 823 |
+| P1 | 13 | 19 | 0 | 338 | 370 |
+| P2 | 105 | 16 | 7 | 696 | 824 |
 | P3 | 112 | 13 | 3 | 253 | 381 |
-| **All** | 229 | 48 | 10 | 1289 | 1576 |
+| **All** | 230 | 48 | 10 | 1290 | 1578 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1623,3 +1623,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4191](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: the roles `l2_kernel`, `l1_host_kernel` and `l1_host_modules` that podvm names (PodUtils/podvm#814, ask 2, names) |
 | [T-4192](fleet.md) | P2 | S | M8 | defect | done | `pod-release`: the role `bench` of `uml-artifact.json`, which the reader refused |
 | [T-4193](fleet.md) | P3 | S | M8 | feature | done | `pod-release`: a role that podos does not emit is an error with its name, and a test holds it (PodUtils/podvm#814, ask 2, unknown role) |
+| [T-4195](upkeep.md) | P2 | S | M5 | defect | done | `plant-each.sh --apply` does not see a test EXPECT with two dots |
+| [T-4196](upkeep.md) | P1 | M | M5 | defect | open | Two plants of the group `enter` run `userns-tests.sh` to its limit of 30 minutes |

@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1576 entries: 229 open, 48 partial, 10 blocked, 1289 done.
+`TODO/INDEX.md` holds 1578 entries: 230 open, 48 partial, 10 blocked, 1290 done.
 
 ## State
 
@@ -90,7 +90,8 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes are
-`docs/releases/v0.92.0.md`). The `wip/` branches that are left
+`docs/releases/v0.92.0.md`). Then T-4196 (P1: two plants of the group
+`enter` run to their limit of 30 minutes). The `wip/` branches that are left
 (`docs/HANDOFF.md`: `wip/lead`
 and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:

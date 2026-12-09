@@ -12811,6 +12811,7 @@ table with the parser. Tests:
 `hostprobe-listen-table-keeps-each-state` and
 `hostprobe-listen-bound-not-flagged`.
 
+The EXPECT of both plants ended in two dots instead of three, so no run could catch them (`plants` 48315894944); fixed on 2026-12-09 with the check of `--apply` (T-4195).
 # T-3708: `pod-hold` has its own `parse_socket_link`, a copy of the one in `pod_hostprobe::net::listen::host`
 
 **Source:** the rule "Shared code" (`docs/decisions.md`).
