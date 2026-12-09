@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1521 entries: 228 open, 41 partial, 9 blocked, 1243 done.**
+**1521 entries: 227 open, 41 partial, 9 blocked, 1244 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 111 | 11 | 6 | 662 | 790 |
+| P2 | 110 | 11 | 6 | 663 | 790 |
 | P3 | 106 | 12 | 3 | 245 | 366 |
-| **All** | 228 | 41 | 9 | 1243 | 1521 |
+| **All** | 227 | 41 | 9 | 1244 | 1521 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1562,7 +1562,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
 | [T-3630](roads.md) | P3 | S | M4 | chore | done | one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name` |
 | [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |
-| [T-3691](fleet.md) | P2 | M | M2 | feature | open | `pod-hostprobe`: the listening TCP sockets of a host, and a pure parser of `/proc/net/tcp` (PodUtils/podssh#406, ask 1) |
+| [T-3691](fleet.md) | P2 | M | M2 | feature | done | `pod-hostprobe`: the listening TCP sockets of a host, and a pure parser of `/proc/net/tcp` (PodUtils/podssh#406, ask 1) |
 | [T-3692](relay.md) | P2 | L | M4 | feature | open | `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2) |
 | [T-3693](roads.md) | P2 | M | M4 | feature | open | `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1) |
 | [T-3694](roads.md) | P2 | S | M4 | feature | blocked | The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2) |

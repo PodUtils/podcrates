@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1521 entries: 228 open, 41 partial, 9 blocked, 1243 done.
+`TODO/INDEX.md` holds 1521 entries: 227 open, 41 partial, 9 blocked, 1244 done.
 
 ## State
 
@@ -131,7 +131,7 @@ podnet's, then podssh's:
   T-879 (`pod-detach`); T-897; T-1956;
   T-1687 (partial, #803) with T-1916.
 - podssh: T-1863 (PodUtils/podssh#378); T-1957; the asks of PodUtils/podssh#406:
-  T-3693, T-3691, T-3695, T-3696, T-3692 (T-3694 waits for Q28).
+  T-3693, T-3695, T-3696, T-3692 (T-3694 waits for Q28).
 
 Then the post-quantum plan of #294 (T-1977, partial; the inventory is
 `docs/research/post-quantum.md`): T-2103, T-2102, T-2104, T-2105,
