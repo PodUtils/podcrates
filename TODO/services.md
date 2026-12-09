@@ -96,7 +96,7 @@ A dispatch of `services.yml` with `kind=rdap`, and with `service=syncthing-relay
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** done
+**Status:** open
 
 ## Problem
 
@@ -122,9 +122,11 @@ cargo test -p pod-services-watch --all-features
 
 A dispatch of `services.yml` with `service=localtunnel` and `service=freedos-image` passes.
 
-## Done
+## Correction
 
 2026-11-23, no change of code. The scheduled run 45159148662 of `services.yml` at `23248f8` (2026-11-23, job `watch` 137639710258) gave `holds freedos-image http-sha256: the SHA-256 of https://download.freedos.org/1.4/FD14-LiteUSB.zip is the fact's` and `holds localtunnel tls-name: localtunnel.me verified at localtunnel.me:443`. The time-outs of 2026-11-20 to 2026-11-22 were of the hosts or of their routes to the runners, not a block of the runners that stays; the watches stay as they are. Time-outs of the same watches on three scheduled runs in a row reopen this entry with step 2 of the Approach.
+
+2026-12-09, the run 48222721244 of `services.yml` (workflow_dispatch at `174bb1e`, job `watch`) gave `FAILED freedos-image http-sha256: GET https://download.freedos.org/1.4/FD14-LiteUSB.zip: opening the connection: connecting to download.freedos.org:443 timed out after 29s`. The watch times out again, as in the Premise. The fix stays as step 2 of the Approach.
 
 # T-1150: `pod-services-watch`: a watch of the facts of RFC 5780 of a STUN server (OTHER-ADDRESS, CHANGE-REQUEST, RESPONSE-PORT)
 
@@ -1212,3 +1214,42 @@ cargo run -q -p pod-services-watch -- --service podos-kernels
 ## Done
 
 2026-12-08, the commit of this entry. `podos-kernels` is at `podos-20261208-766fa28` (commit `766fa28e6d79`; the digests of the release API agree with `SHA256SUMS`). The pins of the TCG, PVM, UML and native kernels, their configs and manifests, the `TARGET-artifact.json` of each kernel and the amd64 and arm64 agent-box images change; `unkernel.wasm`, `distros.json`, `alpine.erofs` and `debian.erofs` stay. The release adds the profile dev of agent-box (PodUtils/podos#21): the service adds 11 endpoints `agent-box-dev-*` (the OCI, EROFS and ext4.zst images and the rung results of amd64 and arm64) with their pins and watches, and the fact `agent-box-dev-profile`. The service holds the 12 head sums of the images again, each from a range read of 65536 bytes. No asset left the pins. The QEMU services and `podos-emulators` stay at `podos-20261204-30d303b` (their archives did not change). The test `crates/pod-services/tests/podos.rs` has `KERNELS` at the new tag, and `native_kernels_and_agent_box_are_pinned` checks the dev profile. A local `pod-services-watch --service podos-kernels` gave 52 `holds`; the watch `github-release` failed with HTTP 403 of `api.github.com` through the proxy of the host. The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261208-766fa28` (commit `766fa28e6d79ab17a659a7dd2c5c17f4d9a80471`): each TCG, PVM, UML and native kernel, config, manifest and agent-box image of amd64 and arm64 has a new SHA-256 and length; `unkernel.wasm`, `distros.json`, `alpine.erofs` and `debian.erofs` stay. The abi (5), `distros-base`, `tcg-linux` (7.3.7), `pvm-guest-linux` (7.3.6), `uml-linux-release` and `native-linux-release` (7.3.7-podos) stay. New: the images `agent-box-dev-ARCH.*` of the profile dev (`agent-box-dev-profile`) with the endpoints `agent-box-dev-*`." The test: `crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.
+
+# T-3576: `services.yml` 48222721244: `podos-kernels` at the release `podos-20261208-22f8048`, eleven Syncthing relays leave the set
+
+**Source:** the run 48222721244 of `services.yml` (workflow_dispatch at `174bb1e`, job `watch`, 2026-12-09): `MOVED podos-kernels github-release`, `MOVED syncthing-relay http-json` (the relay WPWNWTU) and `FAILED freedos-image http-sha256` (T-1096 opens again). The form is that of T-2987 and T-3401.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+- `podos-kernels` pins `podos-20261208-766fa28`. The newest tag `podos-*` is `podos-20261208-22f8048`.
+- `syncthing-relay`: the relay WPWNWTU is not in `/relays` of `https://relays.syncthing.net/endpoint/full`. The watch stops at the first mismatch: a read of the whole endpoint shows ten more relays of the file that are not in the pool.
+
+## Premise
+
+- Read: the log of the run; the release API of both tags (through the mirror `forge.web.pkgforge.dev`); `SHA256SUMS` of both tags (direct download); `native-arm64-artifact.json` and `agent-box-amd64-container.json` of the new tag (each SHA-256 agrees with its line in `SHA256SUMS`); `/endpoint/full` (991 relays, read through `fetch.web.pkgforge.dev`).
+- The digest of each asset in the release API agrees with its line in `SHA256SUMS`.
+- Not read: the new `RELEASE-NOTES.md`; no download of the large files (the SHA-256 and the length come from `SHA256SUMS` and the release API); the head sums of the agent-box images (no image changed).
+
+## Approach
+
+- `podos-kernels`: move each endpoint, fact and note to the new tag; set the commit; set `read` to 2026-12-09; set the SHA-256 and the length of each pin that changed. The own constant `KERNELS` of `crates/pod-services/tests/podos.rs` and the README move too. The QEMU services keep their tag: the watch did not report them.
+- `syncthing-relay`: a relay that the pool does not give leaves the set (C104, T-1093, T-2987). Remove the endpoint and the fact of each of the eleven; the count in the README goes from 56 to 45. The set takes no new relay in this entry.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```
+
+`crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release` and `crates/pod-services/tests/syncthing.rs`.
+
+## Done
+
+2026-12-09, the commit of this entry. `podos-kernels` is at `podos-20261208-22f8048` (commit `22f80486970272f07b0aacd924b87015aaf5bd4b`). Changed pins (SHA-256; the length too where it is named): `native-arm64-artifact-json`, `agent-box-amd64-container-json` (length 636), `agent-box-dev-amd64-container-json` (length 640), `agent-box-amd64-tcg-json`, `agent-box-dev-amd64-tcg-json`, `agent-box-dev-arm64-tcg-json`, and `sha256sums` (length 24830). Each kernel, config, image, `unkernel.wasm` and `distros.json` stays; the head sums stay. No asset left the pins. The release adds assets that the service does not pin: `agent-box-*-artifact.json`, `host-*-artifact.json`, `set-*-artifact.json`, `incus-agent-box-*` (`.erofs`, `.manifest`, `.kvm.txt`), `agent-box-amd64-erofs-uml*.txt` and `0002-net-slirp-add-the-host-loopback-option.patch`. The QEMU archives and the `qemu-*-artifact.json` manifests changed in the release; the QEMU services stay at `podos-20261204-30d303b`. Eleven relays leave `syncthing-relay` (45 remain): 3CYNAEV, APWVEYE, DUNI3AI, TS7ZNKH, UUFZSVU, VUZBK4M, WFLRRQP, WPWNWTU, XFB6CS3, YIRRKOD and ZE6KEEO. Each other relay is in the pool at its address and port. `cargo test -p pod-services --all-features` passes. No local run of `pod-services-watch` (the host cannot read `api.github.com`). The test: `crates/pod-services/tests/podos.rs::the_kernels_of_podos_are_of_one_release`.
+The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261208-22f8048` (commit `22f80486970272f07b0aacd924b87015aaf5bd4b`): only these pins change: `native-arm64-artifact-json`, the `container` and `tcg` rung results of agent-box (`agent-box-amd64-container-json`, `agent-box-dev-amd64-container-json`, `agent-box-amd64-tcg-json`, `agent-box-dev-amd64-tcg-json`, `agent-box-dev-arm64-tcg-json`) and `sha256sums`. Each kernel, config and image keeps its SHA-256 and length."
+The hand-off line (draft), to podssh (PodUtils/podssh@T-571): "`syncthing-relay` has 45 relays: 3CYNAEV, APWVEYE, DUNI3AI, TS7ZNKH, UUFZSVU, VUZBK4M, WFLRRQP, WPWNWTU, XFB6CS3, YIRRKOD and ZE6KEEO left the set."
