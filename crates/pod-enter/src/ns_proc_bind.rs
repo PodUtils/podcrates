@@ -29,6 +29,7 @@ use pod_hostprobe::sys::{self, CBuf};
 use crate::entry::ns_setup_step;
 use crate::names::Names;
 use crate::ns_optional::{NS_PROC_STEP, refused_line, write_errno};
+use crate::proc_outcome::ProcOutcome;
 
 /// The step byte of the bind of the host's `/proc`. It names its step but
 /// never goes to the readiness pipe, as [`NS_PROC_STEP`].
@@ -123,33 +124,40 @@ pub(crate) fn fallback(names: &Names) -> Fallback {
 /// In the child, in a PID namespace: the line that says why the entry does
 /// not bind the host's `/proc`. `e` is the errno of the fresh proc. No
 /// allocation.
-pub(crate) fn refuse_in_pid_namespace(f: &Fallback, e: sys::Errno) {
+pub(crate) fn refuse_in_pid_namespace(f: &Fallback, e: sys::Errno) -> ProcOutcome {
     if let Fallback::Bind { head, .. } | Fallback::Refused { head, .. } = f {
         let _ = sys::write(2, head);
         write_errno(e);
         let _ = sys::write(2, PID_TAIL);
     }
+    ProcOutcome::None(e)
 }
 
 /// In the child, at `EPERM` or `EACCES` of the fresh proc (`e`): the
 /// bind, then its remount. A refused remount removes the bind, so the
-/// payload never holds a proc without the flags. No allocation.
-pub(crate) fn bind(f: &Fallback, target: &CBuf, e: sys::Errno) {
+/// payload never holds a proc without the flags. It gives the outcome:
+/// `Bound`, or `None` with the errno of the refused step (`e` where the
+/// host's proc cannot serve). No allocation.
+pub(crate) fn bind(f: &Fallback, target: &CBuf, e: sys::Errno) -> ProcOutcome {
     match f {
-        Fallback::None => {}
+        Fallback::None => ProcOutcome::NotMade,
         Fallback::Refused { head, tail } => {
             let _ = sys::write(2, head);
             write_errno(e);
             let _ = sys::write(2, tail);
+            ProcOutcome::None(e)
         }
         Fallback::Bind { head, source, empty, remount, bind_refused, remount_refused } => {
             if let Err(e2) = sys::mount(source, target, empty, sys::MS_BIND | sys::MS_REC) {
-                return then_refused(head, e, bind_refused, e2);
+                then_refused(head, e, bind_refused, e2);
+                return ProcOutcome::None(e2);
             }
             if let Err(e2) = sys::mount(empty, target, empty, *remount) {
                 let _ = sys::umount_detach(target);
                 then_refused(head, e, remount_refused, e2);
+                return ProcOutcome::None(e2);
             }
+            ProcOutcome::Bound
         }
     }
 }

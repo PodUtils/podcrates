@@ -73,6 +73,8 @@ mod mount_ns;
 mod nested;
 #[path = "userns/pid.rs"]
 mod pid;
+#[path = "userns/proc_outcome.rs"]
+mod proc_outcome;
 #[path = "userns/pts.rs"]
 mod pts;
 #[path = "userns/range.rs"]

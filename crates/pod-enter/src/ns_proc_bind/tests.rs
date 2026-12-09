@@ -56,3 +56,22 @@ fn the_steps_of_the_bind_have_bytes_of_their_own() {
     }
     assert_ne!(NS_PROC_BIND_STEP, NS_PROC_REMOUNT_STEP);
 }
+
+/// Each way of the fallback gives its outcome to the parent: the refusals
+/// name the errno that the payload reads in its line, and a mount with no
+/// fallback makes no proc step.
+#[test]
+fn each_fallback_gives_its_outcome() {
+    let target = CBuf::new("/nonexistent/pod-enter/proc").unwrap();
+    let refused = Fallback::Refused { head: b"head ".to_vec(), tail: b" tail\n".to_vec() };
+    assert_eq!(bind(&refused, &target, sys::EACCES), ProcOutcome::None(sys::EACCES));
+    assert_eq!(refuse_in_pid_namespace(&refused, sys::EPERM), ProcOutcome::None(sys::EPERM));
+    assert_eq!(bind(&Fallback::None, &target, sys::EACCES), ProcOutcome::NotMade);
+    // A bind onto a target that is not there gives the errno of the bind,
+    // not the errno of the fresh proc.
+    let Fallback::Bind { .. } = fallback(&Names::DEFAULT) else { return };
+    match bind(&fallback(&Names::DEFAULT), &target, sys::EACCES) {
+        ProcOutcome::None(e) => assert_ne!(e, sys::EACCES, "the errno of the bind"),
+        other => panic!("a bind onto no directory gave {other:?}"),
+    }
+}
