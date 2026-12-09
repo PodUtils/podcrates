@@ -16730,3 +16730,69 @@ at fault. The test runs `cmd /C` on Windows and `/bin/sh` elsewhere. The test
 `crates/pod-session/tests/held_idle.rs::an_idle_websocket_link_holds_through_a_connect_proxy`
 passes on Linux. The Windows proof is the next `nightly.yml` run.
 
+
+# T-3692: `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 2; GitHub #400, required item 1; podssh's entry for this ask waits for it).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The user of podssh must get padding on by default. The record layer of
+`pod-e2e` pads a body only to the fixed `BUCKETS` of `record/header.rs`,
+and only when `Settings::pad` is on (its default is `false`). `pod-shape`
+has the `Shaper` (`select_bucket`, `shape`, `padded_fraction`, `records`,
+`padded_out`, `body_out`) and the `Profile`, and no crate depends on it,
+so a record cannot take its size from a measured profile.
+
+## Premise
+
+- Read: `crates/pod-e2e/src/record/mod.rs`: `Settings { pad: bool, ... }`
+  with `DEFAULT.pad == false`; the header carries `pad: u16` at bytes
+  20 to 21, and `header.rs` refuses a pad longer than the body.
+- Read: `crates/pod-e2e/src/channel.rs`: the suites of the records are
+  offered in a frame and agreed with `check_suites`; no flag of the hello
+  names shaping, and an end cannot tell that its peer pads.
+- Read: `crates/pod-e2e/Cargo.toml` has no `pod-shape`. `pod-shape` is
+  in the workspace (`Cargo.toml`, `pod-shape = { path = ... }`) and links
+  into a static binary.
+- Read: no other entry of the record gives `Shaper` to a transport. T-692
+  family entries are about the labs, not the records.
+- Not read: how a `Shaper` per end composes with the resumable layer of
+  `pod-session` (a RESUME record has no padding by the module doc).
+
+## Approach
+
+1. `pod-e2e` takes `pod-shape` as a dependency. The record layer gets
+   `Settings::shaper: Option<Shaper>` for each end (or a `Shape` trait if
+   `Settings` must stay `Copy`); `Settings::pad: bool` keeps its meaning
+   (the fixed buckets) and the shaper takes priority when both are set and
+   the peer agreed.
+2. The handshake offers shaping as a flag of the hello. An end that does
+   not know the flag works as before, and neither end pads from the
+   shaper then. The result of the offer is readable from the `Channel`.
+3. A `Channel` reports the bytes of padding and the bytes of body of a
+   session (from `Shaper::padded_out` and `body_out`, and for the
+   receiver from the headers), and `padded_fraction`.
+4. A vector of a shaped record in a new directory a directory `vectors/` of the tests of `pod-e2e`, which a
+   second reader (the plain `open` with no shaper) decodes.
+5. The fuzz targets of `pod-e2e` keep the readers of the header and the
+   hello; add the flag to them.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features shaped
+```
+
+- A test of the offer: both ends have a shaper, both pad, the counts of
+  padding and body are read.
+- A test of a peer with no shaping: the session works and neither end
+  pads from the shaper.
+- A vector of a shaped record that a second reader decodes.
+- `cargo tree -p pod-e2e` shows `pod-shape`; the static probe still
+  links.

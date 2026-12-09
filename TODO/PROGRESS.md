@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1501 entries: 240 open, 41 partial, 8 blocked, 1212 done.
+`TODO/INDEX.md` holds 1507 entries: 245 open, 41 partial, 9 blocked, 1212 done.
 
 ## State
 
@@ -85,11 +85,11 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
-(the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370, and T-3366) with T-3106
+(the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345, T-3346,
-T-3347, T-3348, T-3349; the documents: T-3355, T-3356; then T-3004, T-3006, T-3017, T-1391 (the
+T-3348; the documents: T-3355, T-3356; then T-3004, T-3006, T-3017, T-1391 (the
 static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3001, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-08:
 T-3395, T-3394, T-3452 (PodUtils/podvm#794, #806), T-3063, T-3068, T-3051, T-3064, T-3067; the podnet asks
@@ -130,7 +130,8 @@ podnet's, then podssh's:
   PodUtils/podnet#711, COORD-119);
   T-879 (`pod-detach`); T-897; T-1956;
   T-1687 (partial, #803) with T-1916.
-- podssh: T-1863 (PodUtils/podssh#378); T-1957.
+- podssh: T-1863 (PodUtils/podssh#378); T-1957; the asks of PodUtils/podssh#406:
+  T-3693, T-3691, T-3695, T-3696, T-3692 (T-3694 waits for Q28).
 
 Then the post-quantum plan of #294 (T-1977, partial; the inventory is
 `docs/research/post-quantum.md`): T-2103, T-2102, T-2104, T-2105,
@@ -264,3 +265,9 @@ ruling "Record archive"; Q26: the ruling "Q26: the proposals #275 to
   makes an offline key; an organization secret holds it, and only the job
   `release` reads it, on a tag `v*`; `pod-release` compiles in its public
   key. The other parts of T-1977 do not wait for this answer.
+- **Q28.** What is the neutral hostname of the default relay deployment,
+  and the pattern of its regional names (T-3694, PodUtils/podssh#406 ask
+  3)? The operator owns the DNS and the certificate. Recommendation: a name
+  of the form `HOST.relay.ajam.dev` with no protocol word, the current
+  names kept as aliases of the same listener and certificate for one
+  release, and the cover of T-3693 on by default.

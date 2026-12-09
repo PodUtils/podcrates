@@ -12303,3 +12303,68 @@ same form as the other texts of the tool). The code is right; the test wrote
 `got.path("initrd").display()`. Test:
 `crates/pod-release/src/tool/tests/files.rs::a_tool_of_two_files_lands_both_in_one_directory`
 passes on Linux. The proof on Windows is the next `nightly.yml` run.
+
+# T-3691: `pod-hostprobe`: the listening TCP sockets of a host, and a pure parser of `/proc/net/tcp` (PodUtils/podssh#406, ask 1)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`podssh forward open` must ask a host which TCP ports its processes listen
+on, and forward the one that the user picks. `pod-hostprobe` has no reader
+of listening sockets. A caller must also parse the same files from the
+output of a `sh` command on a host that is not this one.
+
+## Premise
+
+- Read: `crates/pod-hostprobe/src/probes/network.rs` has `nameservers`
+  and `default_v4`, pure readers of other `/proc/net` files and
+  `resolv.conf`; `probes/sockets.rs` holds the rows of the socket classes
+  (a bind, a `listen(2)`), not a table of the sockets that exist.
+- Read: no module of `crates/pod-hostprobe/src` reads `/proc/net/tcp` or
+  `/proc/net/tcp6`. `pod-testkit` has `own_listener` (T-732: the
+  inode of the listener of a child); a copy of that parser in a second
+  crate is a clone for `codegraph.py` (`similar listener inode`).
+- Read: T-1663 (`pod-sysinfo`) names a wider audit of the listeners of
+  `/proc/net/{tcp,tcp6,udp,udp6,raw,raw6,sctp,unix}`. This entry is the TCP part with the owner of each socket; map
+  it there and do not repeat it; T-1663 reads the parser of this entry.
+- Not read: the form of `/proc/net/tcp6` on a host with a kernel that
+  prints the address in the byte order of a big-endian CPU (the parser
+  must read the four words by the order that the host prints).
+
+## Approach
+
+1. A pure parser in `pod-hostprobe` (a new module `listening`):
+   `parse(text, family, bound) -> Rows`, with the row `{ family, addr,
+   port, state, inode }`, only the state `0A` (LISTEN) kept, a bound on
+   the rows kept (and a flag `truncated`), and a named result for a line
+   that does not parse (counted, not fatal).
+2. The owner of a row: `owners(rows)` reads `/proc/PID/fd` links of the
+   form `socket:[INODE]` and gives the process id and its `comm`, or none
+   when `/proc/PID/fd` is not readable.
+3. The probe `listening()` reads both files of this host, and gives a
+   named reason when `/proc/net/tcp` is absent (no `/proc`, a refused
+   read), as `Reason::NoProc`.
+4. A row type that serializes, so a caller can send it, and the parser
+   takes text from any host (the output of `cat /proc/net/tcp
+   /proc/net/tcp6`).
+5. Move `own_listener` of `pod-testkit` onto the parser, so the repo has
+   one reader of the file.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features listening
+```
+
+- A test with a listener of the test's own: the probe gives its port,
+  its inode and the process id of the test.
+- Table tests of the parser: real files of both families, a truncated
+  line, a file over the bound (`truncated` is set, the rows kept are at
+  the bound), a line with a state that is not LISTEN.
+- A test of the reason when `/proc` is absent, with an injected root.

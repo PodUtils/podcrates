@@ -7499,3 +7499,233 @@ deployment's name now says its cause. Proof:
 `crates/pod-relay/src/pool/signed_tests.rs::a_deployment_s_name_follows_the_rule_of_a_net_s_member`
 and `crates/pod-identity/src/net/tests.rs::names_have_no_dot_and_each_refusal_says_its_cause`.
 
+
+# T-3693: `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 3; GitHub #400 and its comment); T-3368 (the sixth Correction).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`podrelay serve --cover DIR` serves a static site at `/` (T-3368), but only
+when the operator gives it. Without `--cover`, `GET /` of the relay
+answers the markdown page of the protocol, and `--cover-server`,
+`--control-socket`, `--cover-script` and the issuer flags are usage errors.
+The default deployment must answer `GET /` with a static site, a plain
+`Server` header and no word that names a protocol, and a client with a
+token must still reach the roads.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/bin/podrelay/cover.rs`: `check`
+  returns a usage error for each cover flag when `flags.cover` is `None`;
+  a cover needs `--control-socket`, which serves the documents and the
+  probes that the cover takes off the public listener.
+- Read: `crates/pod-relay-serve/src/ssh/cover.rs` (`Cover`) and
+  `pod_cover::{Site, Sites}`: a `Site` is read from a tree. No crate holds
+  a built-in neutral site, so a default needs one in the binary.
+- Read: T-3368's sixth Correction: `--cover`, `--cover-server`,
+  `--cover-script`, `--cover-issuer-key`, `--cover-issuer-public` exist and
+  are tested (`relay_serve_cover.rs`, `relay_serve_cover_credential.rs`).
+- Not read: where the documents (`/llms.txt`, the contract documents) go
+  when the cover is on by default and no control socket is set.
+
+## Approach
+
+1. A built-in neutral site in `pod-cover` (a small static tree, compiled
+   in, a plain 404): no word of a protocol, of a relay, of SSH or of a
+   tunnel in its text, its names or its headers.
+2. `podrelay serve` with no `--cover` serves that site at `/` on the
+   public listener; the documents and probes go to the control socket
+   when it is set, else they stay off the public listener. A flag
+   `--no-cover` returns the old page, for a deployment that wants it.
+3. `Server` header: the value of `--cover-server`, else a neutral
+   default (the name of a common static server is not copied; the
+   built-in value is one plain word).
+4. A test that `GET /` answers the site with no protocol word (a table of
+   forbidden words over the body and headers), and that a client with a
+   token still opens `/connect/` and the other roads.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features cover
+```
+
+- `GET /` with no flag answers the built-in site; the body and headers
+  hold none of the words of the table.
+- A token client reaches each road of the ssh contract with the cover
+  on by default.
+
+# T-3694: The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 3; GitHub #400 and its comment; the ruling "Relays").
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** blocked
+
+## Problem
+
+The default relay has `ssh` in its name (`tcp.ssh.relay.ajam.dev` and the
+regional names that `pod-services` holds as data), so a prober that reads
+a hostname sees a protocol. The deployment must get a neutral hostname
+and keep the current names as aliases, so a client that uses them works.
+
+## Premise
+
+- Read: `docs/decisions.md`, the ruling "Services: the own relay"
+  (2026-11-05): the defaults of the owner's relay, the host and the
+  SEED of the regional hosts, are data of `pod-services`.
+- Read: `crates/pod-services/services/` holds that data; no entry names a
+  second host. `podrelay serve --name` takes several names for one
+  listener and one certificate (T-3105), so aliases need no new code.
+- The new hostname, its DNS and its certificate belong to the operator
+  of the deployment. This tree cannot choose them.
+- Not read: the records of DNS and the CDN of the deployment.
+
+## Approach
+
+1. The owner answers Q28 (`TODO/PROGRESS.md`): the neutral hostname and
+   the regional pattern.
+2. `pod-services` gets the new host first in the list, the current names
+   after it as aliases with a note why they stay; the order of
+   `middleware` keeps both.
+3. The deployment scripts and the documents give the aliases to `--name`
+   so one certificate covers all of them (T-3105).
+4. A test in `pod-services` that the data holds the new host and each
+   old name, and that no new host holds a protocol word.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features
+```
+
+- The data test above passes.
+- After the deployment: `GET /` at the new name answers the cover of
+  T-3693, and a client with a token reaches the roads by the new name and
+  by an old name.
+
+## Blocker
+
+Q28 (`TODO/PROGRESS.md`) and the call in `docs/decisions.md`: the owner
+or the operator chooses the neutral hostname and its DNS. Recommendation:
+the name has the form `HOST.relay.ajam.dev` with no protocol word, with
+the old names as aliases for one release.
+
+# T-3695: `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 4; GitHub #401).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The target leg dominates a session (about 2.8 times between the best and
+the worst host of a pool of relays), and a rank cannot see it. Each probe
+of `rank_auto` names its target with `?dial=lazy` and sends no byte, so it
+measures the client leg only; the total (a session that dials the target)
+is not measured, and `Figures` has no field for it.
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank.rs`: `Figures { host, tries, opened,
+  open_p50_ms, open_p95_ms, ping_p50_ms, why }`; `Probe { open_ms,
+  ping_ms, why }`. `open_ms` is the time to open the session, the token's
+  time left out.
+- Read: `crates/pod-relay/src/rank_auto.rs`: `LAZY = "?dial=lazy"`; the
+  probe sends no byte, so the relay dials no target.
+- Read: a rank orders hosts by `open_p50_ms` with the ties `TIE_MS` and
+  `TIE_SHARE`.
+- Not read: whether a probe that dials the target costs the target a
+  connection that its owner sees (the plan must keep the number of such
+  probes small).
+
+## Approach
+
+1. `Figures` gets `client_p50_ms` (the lazy open, the figure that
+   `open_p50_ms` holds today) and `total_p50_ms` (an open that sends a
+   first byte, so the relay dials the target), and a method
+   `target_leg_ms()` that is the difference, `None` when either is
+   missing. Keep the schema number and bump `SCHEMA`.
+2. `Probe` gets the total; the probes of `rank_auto` take one total
+   probe for a host in a rank that the user asked for, within `MOST` and
+   `GAP`.
+3. The order of a rank can use the total when the target leg is known
+   (`rank.hosts` order), and says which figure it used.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features rank
+```
+
+- A test where the client leg and the target leg disagree in order: host
+  A is first by client leg, host B is first by total, and `target_leg_ms`
+  is the difference.
+- A test that a probe with no total leaves `target_leg_ms` as `None`.
+
+# T-3696: `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 4; GitHub #401).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+`rank::Rank` holds one `target` (`HOST:PORT`) for all its hosts, and
+`HOLDS` is 24 hours. A session to another target uses the order that was
+made for the first one, though the target leg dominates the session. The
+rank must keep figures for each (host, target), hold for hours and not a
+day, and stay bounded in the number of targets.
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank.rs`: `Rank { schema, made_ms, egress,
+  target, rounds, named, hosts, samples, source, partial, background_ms }`;
+  `Rank::holds(now_ms, egress)` tests the schema, the egress and the age
+  against `HOLDS` (24 h). The file is `relay-rank.json` of the cache.
+- Read: `rank_auto.rs`: the plan is a day's rank for each egress, with
+  `MOST` (8) hosts; the target of the probes is `Run::target`.
+- Read: T-3695 adds the legs to `Figures`; this entry keys what T-3695
+  measures.
+- Not read: the way the binary of podssh picks a target for the rank
+  call today; it keeps working with one target.
+
+## Approach
+
+1. `Rank` keeps `by_target: BTreeMap<String, Entry>` where `Entry` holds
+   the `hosts` and `made_ms` of one target; the number of targets is
+   bounded by a constant (`MOST_TARGETS`, with the oldest dropped), and
+   `SCHEMA` goes up.
+2. The TTL of an entry is a constant of hours (`HOLDS` becomes a few
+   hours; the value is a call recorded in `docs/decisions.md`).
+3. A session reads `Rank::for_target(target, now_ms, egress)`: the entry
+   of its own target, else the order of the last rank with a flag
+   `Order::Other` so the caller can say so in its output.
+4. `rank_auto` makes the probes for the target of the session and adds
+   to that entry; `samples` stay by host.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features rank
+```
+
+- A test where two targets get two orders from one cache file.
+- A test that an entry older than the TTL does not hold and the next
+  entry does, and that the number of targets stays at the bound.
+- A test that a session with no entry for its target reads the order of
+  the last rank and the result says so.
