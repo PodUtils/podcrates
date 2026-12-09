@@ -73,3 +73,16 @@ pub fn context() -> Context {
 pub fn context_in(dirs: Vec<PathBuf>) -> Context {
     Context::new(way(), Cache::in_dirs(dirs))
 }
+
+/// A pair named `name` on a relay that no test reaches, for 72 hours.
+#[cfg(feature = "pair")]
+pub fn pair(name: &str) -> pod_relay::pair::Pair {
+    let relay = pod_relay::relay::Relay { host: "127.0.0.1".into(), port: 9 };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let token = |c: &str| format!("testonly{}", c.repeat(56));
+    let body = serde_json::json!({
+        "name": name, "node_token": token("n"), "connect_token": token("c"), "stop_token": token("s"),
+        "expires": now + 72 * 3600 * 1000,
+    });
+    pod_relay::pair::parse(&relay, body.to_string().as_bytes(), now).expect("a test pair")
+}

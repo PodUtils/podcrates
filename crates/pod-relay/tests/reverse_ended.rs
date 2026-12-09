@@ -11,8 +11,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use pod_core::BoxFuture;
-use pod_relay::pair::{self, Pair};
-use pod_relay::relay::Relay;
 use pod_relay::reverse::wire::{Carrier, Door};
 use pod_relay::reverse::{self, Exit, Handler, NodeConfig, Opening, SessionId, Settings, Wire};
 use pod_ws::Trust;
@@ -52,24 +50,12 @@ impl Door for Ended {
     }
 }
 
-/// A pair on a relay that no test reaches, for 72 hours.
-fn pair() -> Pair {
-    let relay = Relay { host: "127.0.0.1".into(), port: 9 };
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
-    let token = |c: &str| format!("testonly{}", c.repeat(56));
-    let body = serde_json::json!({
-        "name": NAME, "node_token": token("n"), "connect_token": token("c"), "stop_token": token("s"),
-        "expires": now + 72 * 3600 * 1000,
-    });
-    pair::parse(&relay, body.to_string().as_bytes(), now).expect("a test pair")
-}
-
 #[tokio::test]
 async fn an_ended_stream_ends_the_node_with_its_own_words_and_no_second_socket() {
     let opens = Arc::new(AtomicUsize::new(0));
     let (trust, ctx) = (Trust::Default, support::context());
     let mut config = NodeConfig {
-        pair: pair(),
+        pair: support::pair(NAME),
         label: None,
         trust: &trust,
         ctx: &ctx,

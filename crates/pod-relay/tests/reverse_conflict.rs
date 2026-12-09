@@ -11,8 +11,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_core::BoxFuture;
-use pod_relay::pair::{self, Pair};
-use pod_relay::relay::Relay;
 use pod_relay::reverse::wire::{Carrier, Door};
 use pod_relay::reverse::{self, Exit, Handler, NodeConfig, Opening, SessionId, Settings, Wire};
 use pod_ws::Trust;
@@ -49,17 +47,6 @@ impl Door for Held {
     }
 }
 
-fn pair() -> Pair {
-    let relay = Relay { host: "127.0.0.1".into(), port: 9 };
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
-    let token = |c: &str| format!("testonly{}", c.repeat(56));
-    let body = serde_json::json!({
-        "name": NAME, "node_token": token("n"), "connect_token": token("c"), "stop_token": token("s"),
-        "expires": now + 72 * 3600 * 1000,
-    });
-    pair::parse(&relay, body.to_string().as_bytes(), now).expect("a test pair")
-}
-
 #[tokio::test(start_paused = true)]
 async fn the_wait_after_a_409_ends_with_the_window() {
     let opens = Arc::new(AtomicUsize::new(0));
@@ -67,7 +54,7 @@ async fn the_wait_after_a_409_ends_with_the_window() {
     let say = |line: String| lines.lock().unwrap().push(line);
     let (trust, ctx) = (Trust::Default, support::context());
     let mut config = NodeConfig {
-        pair: pair(),
+        pair: support::pair(NAME),
         label: None,
         trust: &trust,
         ctx: &ctx,
