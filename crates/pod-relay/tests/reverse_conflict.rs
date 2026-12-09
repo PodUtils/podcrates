@@ -82,6 +82,9 @@ async fn the_wait_after_a_409_ends_with_the_window() {
     let took = started.elapsed();
     assert!(matches!(exit, Exit::NameInUse), "{exit:?}");
     assert!(took >= WINDOW, "the node tried again for its window: {took:?}");
-    assert!(took < WINDOW + Duration::from_millis(100), "the node ended with its window, not a backoff later: {took:?}");
+    assert!(
+        took < WINDOW + Duration::from_millis(100),
+        "the node ended with its window, not a backoff later: {took:?}"
+    );
     assert!(opens.load(Ordering::SeqCst) >= 3, "the node tried more than twice: {lines:?}");
 }
