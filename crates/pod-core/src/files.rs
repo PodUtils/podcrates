@@ -34,7 +34,9 @@ pub use closed_win::{PrivateAttributes, sid_of_process, user_sid};
 #[cfg(unix)]
 pub use dirs::places_with;
 pub use dirs::{App, Chosen, Passed, Places, candidate_dirs_from, chosen_from, places_from};
-pub use own::{Others, create_file_in_first, create_private, read_own, read_own_bytes};
+pub use own::{
+    Hint, Others, create_file_in_first, create_private, read_own, read_own_bytes, read_own_bytes_with, read_own_with,
+};
 #[cfg(unix)]
 pub use owner::{Host, entry_home, make_dirs as make_dirs_with, passwd_home};
 pub use public::{open_public, read_public, read_public_text, read_up_to};
@@ -137,11 +139,11 @@ pub fn read_private_up_to(path: &Path, most: u64) -> Result<String, String> {
     // what it is, as the check of the file type does on Unix.
     #[cfg(not(unix))]
     if std::fs::metadata(path).is_ok_and(|m| m.is_dir()) {
-        return Err(secret::not_regular(path));
+        return Err(secret::not_regular(path, Hint::default()));
     }
     // The open does not wait: a FIFO with no writer is refused at once.
     let file = secret::open_follow(path).map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
-    if secret::regular(path, &file)?.len() > most {
+    if secret::regular(path, &file, Hint::default())?.len() > most {
         return Err(secret::too_large(path, most));
     }
     closed(path, &file, Others::NoAccess)?;

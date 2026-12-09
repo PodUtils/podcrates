@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1554 entries: 241 open, 44 partial, 9 blocked, 1260 done.
+`TODO/INDEX.md` holds 1554 entries: 240 open, 44 partial, 9 blocked, 1261 done.
 
 ## State
 
@@ -100,7 +100,7 @@ default seccomp profile of Docker), T-3856 (the DERP key of a member,
 PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3982 (a `Tried` of the
 cleartext road, PodUtils/podssh#415), T-3980 and T-3981 (`pod-dns`,
 PodUtils/podssh#415; T-3980 asks podnet first by a COORD issue). Then the asks of PodUtils/podssh#416:
-T-3993, T-3991 and
+T-3991 and
 T-3990 (one tag), T-3992. Then T-3800 (a check of the call ids of
 `docs/decisions.md`).
 Then the sibling asks of the triage of 2026-12-08:

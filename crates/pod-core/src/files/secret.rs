@@ -8,6 +8,7 @@ use std::io::Read;
 use std::path::Path;
 
 use super::MAX_FILE;
+use super::own::Hint;
 
 /// The bytes of the secret file `path`, of at most `most` bytes. A symbolic
 /// link, a file that is not a regular one (a FIFO, a device, a directory),
@@ -23,7 +24,7 @@ pub fn read_secret(path: &Path, most: u64) -> Result<Vec<u8>, String> {
         return Err(format!("{shown} is a symbolic link, which is not followed for a secret: name the file itself"));
     }
     let file = open_no_follow(path).map_err(words)?;
-    let meta = regular(path, &file)?;
+    let meta = regular(path, &file, Hint::default())?;
     secret_checks(path, &file, &meta)?;
     if meta.len() > most {
         return Err(too_large(path, most));
@@ -84,17 +85,21 @@ pub(super) fn holds_more(most: u64) -> String {
 }
 
 /// The refusal of a path that is not a regular file.
-pub(super) fn not_regular(path: &Path) -> String {
-    format!("{} is not a regular file: name one (a process substitution, <(...), gives a pipe)", path.display())
+pub(super) fn not_regular(path: &Path, hint: Hint) -> String {
+    let tail = match hint {
+        Hint::ProcessSubstitution => " (a process substitution, <(...), gives a pipe)",
+        Hint::None => "",
+    };
+    format!("{} is not a regular file: name one{tail}", path.display())
 }
 
 /// The metadata of `file`, opened at `path`, when it is a regular file; the
 /// file is then made to block again for the read. Anything else is refused.
-pub(super) fn regular(path: &Path, file: &File) -> Result<Metadata, String> {
+pub(super) fn regular(path: &Path, file: &File, hint: Hint) -> Result<Metadata, String> {
     let shown = path.display();
     let meta = file.metadata().map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
     if !meta.is_file() {
-        return Err(not_regular(path));
+        return Err(not_regular(path, hint));
     }
     blocking(file).map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
     Ok(meta)
