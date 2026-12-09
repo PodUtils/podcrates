@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1504 entries: 229 open, 41 partial, 8 blocked, 1226 done.**
+**1504 entries: 228 open, 41 partial, 8 blocked, 1227 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
 | P2 | 111 | 11 | 5 | 651 | 778 |
-| P3 | 107 | 12 | 3 | 239 | 361 |
-| **All** | 229 | 41 | 8 | 1226 | 1504 |
+| P3 | 106 | 12 | 3 | 240 | 361 |
+| **All** | 228 | 41 | 8 | 1227 | 1504 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1533,7 +1533,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3457](podvm.md) | P2 | S | M6 | feature | done | `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2) |
 | [T-3458](podvm.md) | P2 | M | M6 | feature | done | `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1) |
 | [T-3459](podvm.md) | P2 | M | M6 | feature | done | `pod-hold`: make only the net namespace and its wire inside a user namespace that the caller owns (PodUtils/podcrates#319, ask 2) |
-| [T-3460](podvm.md) | P3 | M | M6 | feature | open | `pod-hold`, `pod-hostprobe`: return the wire of a netns (`tun` or `veth`), document why, and add the row `netns wire` (PodUtils/podcrates#319, ask 3; PodUtils/podcrates#320, ask 3) |
+| [T-3460](podvm.md) | P3 | M | M6 | feature | done | `pod-hold`, `pod-hostprobe`: return the wire of a netns (`tun` or `veth`), document why, and add the row `netns wire` (PodUtils/podcrates#319, ask 3; PodUtils/podcrates#320, ask 3) |
 | [T-3461](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5) |
 | [T-3462](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4) |
 | [T-3463](foundation.md) | P1 | S | M5 | defect | done | `cargo test -p pod-tls --lib` does not compile with the default features: four test modules call `crate::crypto::ring_classical()`, which needs the feature `ring` |

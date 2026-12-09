@@ -22441,7 +22441,7 @@ seccomp filter that stops `setns` (Colab).
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22481,6 +22481,39 @@ namespace (Google Colab).
 cargo test -p pod-hold --all-features netns
 cargo test -p pod-hostprobe --all-features netns
 ```
+
+## Done
+
+2026-12-09. Commit: the commit that sets this entry done, on `w-wirerow`.
+`pod-hold` already returns the wire (`open_wire`, `wire_in`: C1940); its
+`Wire` doc now says when each wire is chosen and why. The attempt lives in
+`pod_hostprobe::wire` (`try_wire`), because `pod-hold` depends on
+`pod-hostprobe`: `pod-hold` takes `newlink_request`, `netlink_error` and
+`GUEST_MAC` from it, so the row and the hold build one veth request (call
+C1945). The row `netns wire` runs in a child: user namespace, net
+namespace, then the TUN, else one veth pair. It gives `wire tun`, `wire
+veth; tun ERRNO`, or a denial `wire none; tun ERRNO; veth ERRNO`.
+`isolation::of_rows` reads `net` from it: `private` where it is `ok`; a
+run with no such row reads the TUN row. The schema `hostprobe-report.v1`
+and `CHANGES.md` carry the row; the README says 109 rows.
+
+Live run on the test machine (root in an unprivileged container, with a
+`/dev/net/tun`): as root and as uid 1000, `netns wire OK [wire tun]`. With
+`/dev/net/tun` hidden in a mount namespace (a tmpfs on `/dev/net`), as
+root and as uid 1000: `netns wire OK [wire veth; tun ENOENT]`; with the
+device bound to `/dev/null`: `[wire veth; tun ENOTTY]`. Test:
+`crates/pod-hostprobe/tests/netns_wire.rs` (`userns-tests.sh` runs it).
+
+Tests: `crates/pod-hostprobe/src/probes/tests.rs::the_wire_row_names_the_wire_and_each_refusal`,
+`the_wire_row_is_a_census_row_of_a_child`;
+`crates/pod-hostprobe/src/isolation/tests.rs::a_veth_wire_without_a_tun_gives_a_private_network`,
+`no_wire_gives_the_network_of_the_host_even_where_the_tun_opens` and
+`a_run_with_no_wire_row_reads_the_tun_row`;
+`crates/pod-hold/src/netns/tests.rs::the_wire_words_and_the_tun_ioctl_are_the_probes`.
+Plant: `hostprobe-wire-reads-the-tun-row`. Not measured: a Docker-style
+seccomp filter that stops `RTM_NEWLINK` (Colab): the row then gives
+`wire none` with its errno.
+
 
 # T-3461: `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5)
 
