@@ -988,7 +988,7 @@ cargo test -p pod-oci --all-features --lib
 
 ## Done
 
-- Date: 2026-12-08. Commit: the commit of this entry (T-3063).
+- Date: 2026-12-08. Commit: 70a65f29c.
 - `build.rs` writes one `pub static` for each service (`pod_services::id::UPPER_SNAKE_ID`); `BUILTIN` is an array of references. `get`, `all`, `of_kind` and `of_party` keep working; `all()` now gives `&[&'static Service]`. `pod-acme` and `pod-oci` use the handles.
 - Measure (release, workspace profile, x86_64 glibc, example binaries of the crate): `one_service` (names `id::LETSENCRYPT_ACME`) is 419 048 bytes; `many_services` (the same through `get`, the state before) is 1 675 864 bytes. `strings` of `one_service` finds none of `alpine-netboot`, `docker-hub`, `cloudflare-doh`, `ajam-relay`; `many_services` finds them.
 - Tests: `crates/pod-services/tests/handles.rs::a_handle_is_the_service_of_its_id`, `crates/pod-services/tests/handles.rs::the_set_has_one_service_for_each_file`.
