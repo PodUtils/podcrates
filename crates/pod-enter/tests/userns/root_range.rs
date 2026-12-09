@@ -28,7 +28,7 @@ fn root_range_maps_the_range_from_0_and_hides_the_root_of_the_caller() {
         std::os::unix::fs::chown(&vols, Some(range.start), Some(range.start)).unwrap();
         let script = format!(
             "test \"$(id -u)\" = 0 || exit 31; test \"$(id -g)\" = 0 || exit 32; \
-             ls -ln /{OF_HOST_ROOT} | grep -q ' 65534 65534 ' || exit 33; \
+             ls -ln /{OF_HOST_ROOT} | tr -s ' ' | grep -q ' 65534 65534 ' || exit 33; \
              kill -0 {host} 2>&1 | grep -q 'not permitted' || exit 34; \
              touch /vol/made || exit 35; touch /vol/five || exit 36; chown 5:5 /vol/five || exit 37; \
              exit 0"
@@ -107,7 +107,7 @@ fn root_range_none_keeps_the_map_of_the_caller() {
             })
             .collect();
         fs::write(root.join("expected"), ident).unwrap();
-        let same = "test \"$(cat /proc/self/uid_map | tr -s ' ')\" = \"$(cat /expected | tr -s ' ')\"";
+        let same = "test \"$(echo $(cat /proc/self/uid_map))\" = \"$(echo $(cat /expected))\"";
         let mut err = Vec::new();
         let code = run_namespace(&dir, &plan(same, None), &mut err);
         assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "{}", String::from_utf8_lossy(&err));
