@@ -23323,3 +23323,35 @@ warnings` and the tests of `pod-enter` other than three live tests that need
 an overlay mount, `binfmt_misc` and a volume owner (they fail on the Incus
 container of the machine, also before the change) pass. Not verified: the CI
 run itself.
+
+# T-4365: `pod-enter`: the two tests of `tests/hostname.rs` race on `ETXTBSY`
+
+**Source:** the full check of T-3857 on a test machine of 4 vCPU (`cargo test -p pod-enter --all-features`, the test `hostname`).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The two tests of `crates/pod-enter/tests/hostname.rs` run in parallel threads. Each one copies busybox into its own image and then forks the namespace rung. A fork of one test while the other test writes its copy gives the child that write descriptor until its exec, and the exec of that copy then fails: `"/bin/sh": the payload could not be started: execve of every candidate path failed with ETXTBSY (26)` in `the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own`. T-713 fixed the same race in `tests/userns.rs` with one lock.
+
+## Premise
+
+- Measured: one failure in one run of the test target as root, with `PODVM_T486_BUSYBOX=/bin/busybox`. The other run of the full check passed.
+- Not measured: the rate of the failure.
+
+## Approach
+
+The lock of `tests/userns.rs`: a static `ONE` mutex that each test of the file holds for the whole test, so no test forks while another writes its copy.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test hostname
+```
+
+## Done
+
+2026-12-09, the commit of this entry. `static ONE` in `crates/pod-enter/tests/hostname.rs`; `the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own` and `a_plan_with_no_name_keeps_the_host_name` hold it. The full check of the branch of T-3857 on the test machine passes with it.
