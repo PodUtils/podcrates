@@ -179,6 +179,9 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
     if tag == "pts" || tag == "pts-caller" {
         pts::of_the_image(&root);
     }
+    if tag.starts_with("reap") {
+        dev_of_the_image(&root);
+    }
     if tag == "dev-caller" {
         dev_caller::of_the_image(&root);
     }

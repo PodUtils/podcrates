@@ -1,0 +1,6 @@
+# pod-enter: the relay of a payload with no PID namespace exits with the payload and does not end the processes that it left; the live test must fail (T-3455).
+ENTRY=T-3455
+GROUP=enter
+EXPECT='the_end_of_a_run_with_no_pid_namespace_ends_each_process_of_the_payload \.\.\. FAILED'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800

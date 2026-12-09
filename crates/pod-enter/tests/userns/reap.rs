@@ -4,7 +4,8 @@
 //! subreaper of the payload. A payload forks a sleeper twice (one of them
 //! with `setsid`), and no process of it stays: not after `Child::end`, and
 //! not after the payload ends by itself. A payload of host uid 0 keeps its PID
-//! namespace, so it has nothing to test here.
+//! namespace, so it has nothing to test here. The image has a `/dev`
+//! (`dev_of_the_image`): the shell opens `/dev/null` for a background command.
 
 use pod_enter::{ProcMode, ProcOutcome, Reap};
 
@@ -44,6 +45,7 @@ fn start(dir: &RootDir, script: &str) -> Option<pod_enter::Child> {
         skip_line(&format!("the entry cannot end the double-forked processes here: {why}"));
         return None;
     }
+    eprintln!("the end of the run is {:?}", child.reap);
     Some(child)
 }
 
@@ -55,10 +57,19 @@ pub fn forms(root: &Path) {
     if nobody::is_root() && initial {
         return;
     }
+    // The mount points of the devices, for the `/dev/null` of the shell.
+    if nobody::is_root() {
+        super::dev_of_the_image(root);
+    }
     let dir = RootDir::open(root.to_str().unwrap()).unwrap();
     // The caller ends the run while the payload and its sleepers live.
     let Some(run) = start(&dir, "(sleep 6101 &); (setsid sleep 6102 &); exec sleep 6100") else { return };
-    assert!(until(5000, || [6100, 6101, 6102].iter().all(|t| !sleepers(*t).is_empty())), "the sleepers did not start");
+    let started = until(5000, || [6100, 6101, 6102].iter().all(|t| !sleepers(*t).is_empty()));
+    if !started {
+        let _ = run.end();
+        let _ = run.wait();
+        panic!("the sleepers did not start");
+    }
     run.end().unwrap();
     assert_eq!(run.wait_bounded(10_000).map_err(|e| e.to_string()), Ok(pod_enter::Bounded::Exited(137)));
     for t in [6100, 6101, 6102] {

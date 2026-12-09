@@ -1,0 +1,14 @@
+diff --git a/crates/pod-enter/src/ns_pid.rs b/crates/pod-enter/src/ns_pid.rs
+index b6e74e869..61ead27f8 100644
+--- a/crates/pod-enter/src/ns_pid.rs
++++ b/crates/pod-enter/src/ns_pid.rs
+@@ -204,9 +204,6 @@ pub(crate) fn forwards(signo: u32, code: i32) -> bool {
+ /// payload left under it first ([`crate::reap::sweep`]). Async-signal-safe.
+ fn finish(status: i32, children: Option<&CBuf>) -> ! {
+     let code = crate::exit_status(status);
+-    if let Some(c) = children {
+-        crate::reap::sweep(c);
+-    }
+     sys::exit_group(code)
+ }
+ 
