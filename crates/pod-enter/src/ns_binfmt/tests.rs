@@ -101,6 +101,7 @@ fn a_refused_registration_names_its_step() {
     let p = prepare(&plan(qemu(foreign(), &a_file())), "/").unwrap();
     let mount = NsMount {
         user: None,
+        ranged: false,
         tmp_target: CBuf::new("/tmp").unwrap(),
         optional: Vec::new(),
         overlay: None,
