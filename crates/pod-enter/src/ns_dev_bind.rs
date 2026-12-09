@@ -372,11 +372,11 @@ fn bind_one(dev: i64, d: &Device, empty: &CBuf) {
 /// allocation.
 pub(crate) fn bind_each(devices: &Devices) {
     for line in &devices.skipped {
-        let _ = sys::write(2, line);
+        crate::ns_lines::put(line);
     }
     let ptmx = devices.ptmx.as_ref();
     if let Some(Err(line)) = ptmx {
-        let _ = sys::write(2, line);
+        crate::ns_lines::put(line);
     }
     let ptmx = ptmx.and_then(|p| p.as_ref().ok());
     if devices.binds.is_empty() && ptmx.is_none() {
@@ -397,7 +397,7 @@ pub(crate) fn bind_each(devices: &Devices) {
     // `/dev/ptmx` comes after the mount on `/dev/pts`: its source is there.
     for d in devices.binds.iter().chain(ptmx) {
         if d.create && caller {
-            let _ = sys::write(2, &d.caller_line);
+            crate::ns_lines::put(&d.caller_line);
             continue;
         }
         bind_one(dev, d, empty);

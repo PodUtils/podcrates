@@ -387,6 +387,9 @@ pub(crate) fn spawn_with(
             // their own. The call fails only on a bad size or address,
             // which `sys` fixes.
             let _ = sys::sigrestore(0);
+            // The lines of the optional mounts of the namespace rung: the
+            // setup passed, so they are written once (`ns_lines`).
+            crate::ns_lines::flush();
             // The program resolves here, in the process that changed the
             // root. A memfd from the caller execs with no path, under the
             // same chroot.

@@ -63,6 +63,8 @@ mod join;
 mod mount_ns;
 #[path = "userns/nested.rs"]
 mod nested;
+#[path = "userns/optional_line.rs"]
+mod optional_line;
 #[path = "userns/pid.rs"]
 mod pid;
 #[path = "userns/proc_mode.rs"]

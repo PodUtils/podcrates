@@ -23124,7 +23124,7 @@ Run it with a `cargo build` of another crate at the same time: 10 of 10 pass.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -23147,6 +23147,18 @@ Run it with a `cargo build` of another crate at the same time: 10 of 10 pass.
 ```sh
 cargo test -p pod-enter --all-features optional
 ```
+
+## Done
+
+2026-12-09. Commit `49ba8a66`. The child holds each piece of a line of an optional
+mount in a fixed buffer (`crates/pod-enter/src/ns_lines.rs`) and writes the lines to
+its standard error after its last setup step, just before the exec. A child that
+fails a step exits with its buffer, so a refused entry writes no line. The buffer
+lives in the child, not the parent, because the standard error of the payload can be
+a passed descriptor that only the child holds; `ProcOutcome` and the public API stay
+as they are. Tests: `crates/pod-enter/tests/userns/optional_line.rs` (a seccomp filter
+refuses the proc mount and, in the second entry, `pivot_root`); the unit tests of
+`ns_lines`. They ran as root and as a user with no capabilities on the test machine.
 
 # T-3864: `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2)
 

@@ -4,7 +4,8 @@
 //! instance: `ns_pts`, unless the plan names the caller's devpts:
 //! [`devpts_instance`]). Each is made where the image has that
 //! directory (not a link). A refused one writes one line to the payload's
-//! standard error, and the payload runs as on the chroot rung.
+//! standard error after the setup passed ([`crate::ns_lines`]), and the
+//! payload runs as on the chroot rung.
 //!
 //! In a user namespace of the rung (`ns_user`) the kernel refuses the
 //! fresh proc with `EPERM`: the PID namespace belongs to the user
@@ -181,16 +182,16 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) -> ProcOutcome {
 /// The start of a line, the number of the errno and a newline, to the
 /// standard error of the payload. No allocation.
 pub(crate) fn refused_line(start: &[u8], e: sys::Errno) {
-    let _ = sys::write(2, start);
+    crate::ns_lines::put(start);
     write_errno(e);
-    let _ = sys::write(2, b"\n");
+    crate::ns_lines::put(b"\n");
 }
 
 /// The number of the errno, to the standard error of the payload. No
 /// allocation.
 pub(crate) fn write_errno(e: sys::Errno) {
     let mut digits = [0u8; 10];
-    let _ = sys::write(2, decimal(e.0.unsigned_abs(), &mut digits));
+    crate::ns_lines::put(decimal(e.0.unsigned_abs(), &mut digits));
 }
 
 #[cfg(test)]
