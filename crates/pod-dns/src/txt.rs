@@ -260,6 +260,9 @@ pub enum Record {
     Txt(Vec<Vec<u8>>),
     /// The target of a CNAME record, in lower case with no final dot.
     Cname(String),
+    /// The type of a class IN record of the answer section that the reader
+    /// does not decode. Its data is not kept.
+    Other(u16),
 }
 
 /// The answer to a query of [`query`].
@@ -278,8 +281,7 @@ pub struct Answer {
     /// The size of the largest answer that the server takes (its OPT
     /// record); `None` when the answer has no OPT record.
     pub edns: Option<u16>,
-    /// The TXT and CNAME records of class IN of the answer section, in
-    /// order. A CNAME before a TXT is the chain to its name.
+    /// The records of class IN of the answer section, in order. A CNAME before a TXT is the chain to its name.
     pub records: Vec<Record>,
 }
 
@@ -293,6 +295,12 @@ impl Answer {
     /// The target of each CNAME record.
     pub fn cnames(&self) -> Vec<&str> {
         self.records.iter().filter_map(|r| if let Record::Cname(n) = r { Some(n.as_str()) } else { None }).collect()
+    }
+
+    /// The type of each record that the reader does not decode, in order: an
+    /// `A` record (1) in the answer to a TXT question shows here.
+    pub fn others(&self) -> Vec<u16> {
+        self.records.iter().filter_map(|r| if let Record::Other(t) = r { Some(*t) } else { None }).collect()
     }
 }
 
@@ -345,6 +353,7 @@ pub fn read(msg: &[u8], id: u16, name: &str, kind: u16) -> Result<Answer, String
                     answer.edns = Some(class);
                     answer.rcode |= u16::from((ttl >> 24) as u8) << 4;
                 }
+                (0, _) if class == 1 => answer.records.push(Record::Other(rtype)),
                 _ => {}
             }
             at = start + len;

@@ -79,8 +79,10 @@ fn an_answer_gives_its_txt_strings_its_cnames_and_its_opt_record() {
     let found = read(&msg, 9, "A0B1.t.example.", TXT).unwrap();
     assert!(!found.truncated);
     assert_eq!((found.rcode, found.edns), (0, Some(1232)));
-    assert_eq!(found.records.len(), 3, "the A record is left out");
+    assert_eq!(found.records.len(), 4, "the A record keeps its type");
     assert_eq!(found.records[1], Record::Txt(vec![b"abc".to_vec(), Vec::new(), big.clone()]));
+    assert_eq!(found.records[2], Record::Other(wire::A));
+    assert_eq!(found.others(), vec![wire::A]);
     assert_eq!(found.cnames(), vec!["next.t.example"]);
     let mut joined = b"abc".to_vec();
     joined.extend_from_slice(&big);
@@ -250,4 +252,17 @@ fn a_data_answer_keeps_the_question_bytes_of_the_request() {
     let mut short = vec![0xffu8; 11];
     set_no_recursion(&mut short);
     assert_eq!(short, [0xff; 11], "a message shorter than its header stays");
+}
+
+/// A record of another type in the answer to a TXT question keeps its type.
+#[test]
+fn an_answer_keeps_the_type_of_a_record_that_it_does_not_read() {
+    let msg = answer(9, 0x8180, TXT, &[(wire::A, vec![192, 0, 2, 1]), (TXT, txt(&[b"ok"]))], None);
+    let found = read(&msg, 9, NAME, TXT).unwrap();
+    assert_eq!(found.others(), vec![1]);
+    assert_eq!(found.txt(), vec![b"ok".to_vec()]);
+    let msg = answer(9, 0x8180, TXT, &[(28, vec![0; 16])], None);
+    let found = read(&msg, 9, NAME, TXT).unwrap();
+    assert_eq!(found.others(), vec![28]);
+    assert!(found.txt().is_empty());
 }

@@ -254,6 +254,9 @@ impl Dns {
             }
             _ => {}
         }
+        if !self.zone.is_empty() {
+            wire::check_zone(&self.zone).map_err(|e| err(CarrierErrorKind::Usage, e))?;
+        }
         self.arq.check().map_err(|e| err(CarrierErrorKind::Usage, format!("ARQ: {e}")))?;
         self.dns.check().map_err(|e| err(CarrierErrorKind::Usage, format!("DNS: {e}")))
     }
