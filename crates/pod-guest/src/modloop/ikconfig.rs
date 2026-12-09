@@ -100,7 +100,8 @@ fn decode(stream: &[u8]) -> std::result::Result<Option<(Vec<u8>, Option<String>)
     let reader: Box<dyn Read + '_> = if stream.starts_with(&[0x1f, 0x8b]) {
         Box::new(flate2::read::GzDecoder::new(input))
     } else if stream.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0]) {
-        Box::new(xz4rust::XzReader::new(input))
+        // The xz reader owns its input.
+        Box::new(xz4rust::XzReader::new(std::io::Cursor::new(stream.to_vec())))
     } else if stream.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
         Box::new(ruzstd::decoding::StreamingDecoder::new(input).map_err(|e| bad(format!("zstd payload: {e}")))?)
     } else if stream.starts_with(&[0x5d, 0, 0]) {
