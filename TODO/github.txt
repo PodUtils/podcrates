@@ -312,7 +312,7 @@
 305 issue closed
 306 issue closed
 307 issue closed
-308 issue open
+308 issue closed
 309 issue open
 310 issue closed
 311 issue open
