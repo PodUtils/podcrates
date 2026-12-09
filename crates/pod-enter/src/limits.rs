@@ -127,3 +127,19 @@ pub(crate) fn apply(limits: &[(u64, u64, u64)]) -> Result<(), (Errno, u8)> {
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// The refusals before the fork: the child names a refused limit by its
+/// index in one byte, and a limit given two times could fail in the child
+/// with `EPERM` after the first lowered the hard value.
+pub(crate) fn check(limits: &[Limit]) -> crate::Result<()> {
+    if limits.len() > MOST {
+        return Err(crate::Error::runtime(
+            pod_core::Class::Usage,
+            format!("{} resource limits; a payload takes at most {MOST}", limits.len()),
+        ));
+    }
+    match repeated(limits) {
+        Some(r) => Err(crate::Error::LimitTwice(r)),
+        None => Ok(()),
+    }
+}

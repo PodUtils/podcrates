@@ -77,6 +77,7 @@ impl Child {
                 Err(e) => return Err(errno_failure("wait4 on the payload failed", e)),
             }
         }
+        self.reap.release();
         Ok(exit_status(status))
     }
 
@@ -147,6 +148,7 @@ impl Child {
             }
         };
         let code = self.forward_loop(pidfd, sfd, err);
+        self.reap.release();
         let _ = sys::close(pidfd);
         let _ = sys::close(sfd);
         let _ = sys::sigrestore(old);
@@ -254,6 +256,7 @@ impl Child {
         }
         let ended = sys::waitid_pidfd(pidfd, false);
         let _ = sys::close(pidfd);
+        self.reap.release();
         if ready == 0 {
             return Ok(Bounded::TimedOut { after_ms: ms });
         }
