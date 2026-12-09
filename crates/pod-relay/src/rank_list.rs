@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::context::Context;
-use crate::rank::{self, Figures, Probe, Rank};
+use crate::rank::{self, Figures, Order, Probe, Rank};
 use crate::relay::{Relay, RelayList};
 use crate::settings::Settings;
 
@@ -66,24 +66,32 @@ fn bare(host: &str) -> &str {
 
 /// A host's opened figures from its samples of `egress` within a day.
 fn sampled(host: &str, samples: &[Sample], egress: &str, now_ms: i64) -> Option<Figures> {
-    let day = rank::HOLDS.as_millis() as i64;
+    let day = rank::SAMPLE_HOLDS.as_millis() as i64;
     let probes: Vec<Probe> = samples
         .iter()
         .filter(|s| s.egress == egress && s.at_ms <= now_ms && now_ms - s.at_ms < day)
-        .map(|s| Probe { open_ms: Some(s.open_ms), ping_ms: None, why: None })
+        .map(|s| Probe { open_ms: Some(s.open_ms), ping_ms: None, why: None, ..Probe::default() })
         .collect();
     (!probes.is_empty()).then(|| rank::figures(host, &probes))
 }
 
-/// Where `names` go, by the rank that holds, else by the samples: the
-/// indexes of `names` in order; those that neither names keep their order,
-/// after the others.
-fn by_measure(names: &[&str], kept: Option<&Rank>, egress: &str, now_ms: i64, samples: bool) -> Vec<usize> {
+/// Where `names` go, by the rank that holds for `target`, else by the rank
+/// of the last other target, else by the samples: the indexes of `names` in
+/// order; those that none names keep their order, after the others. Which
+/// rank it was comes with them, `None` for samples or none.
+fn by_measure(
+    names: &[&str],
+    kept: Option<&Rank>,
+    target: &str,
+    egress: &str,
+    now_ms: i64,
+    samples: bool,
+) -> (Vec<usize>, Option<Order>) {
     let rest = |taken: &[usize]| (0..names.len()).filter(|i| !taken.contains(i)).collect::<Vec<_>>();
-    let Some(kept) = kept else { return (0..names.len()).collect() };
-    if kept.holds(now_ms, egress) && !kept.named {
+    let Some(kept) = kept else { return ((0..names.len()).collect(), None) };
+    if let Some((which, entry)) = kept.for_target(target, now_ms, egress).filter(|(_, e)| !e.named) {
         let mut taken = Vec::new();
-        for host in kept.hosts.iter().filter(|h| h.opened > 0) {
+        for host in entry.hosts.iter().filter(|h| h.opened > 0) {
             if let Some(i) = names.iter().position(|n| n.eq_ignore_ascii_case(bare(&host.host)))
                 && !taken.contains(&i)
             {
@@ -92,10 +100,10 @@ fn by_measure(names: &[&str], kept: Option<&Rank>, egress: &str, now_ms: i64, sa
         }
         let mut order = taken.clone();
         order.extend(rest(&taken));
-        return order;
+        return (order, Some(which));
     }
     if !samples {
-        return (0..names.len()).collect();
+        return ((0..names.len()).collect(), None);
     }
     let figures: Vec<(usize, Figures)> = names
         .iter()
@@ -111,49 +119,59 @@ fn by_measure(names: &[&str], kept: Option<&Rank>, egress: &str, now_ms: i64, sa
     }
     let mut order = taken.clone();
     order.extend(rest(&taken));
-    order
+    (order, None)
 }
 
 /// The pool of the default list in the order that this host measured: by
-/// the rank when one holds for this egress, else by the samples, else as
-/// `/relays.json` gave it. The default list takes its first hosts.
-pub fn alternates(pool: Vec<String>, kept: Option<&Rank>, egress: &str, now_ms: i64) -> Vec<String> {
+/// the rank of `target` when one holds for this egress, else by the last
+/// rank of another target, else by the samples, else as `/relays.json` gave
+/// it. The default list takes its first hosts.
+pub fn alternates(pool: Vec<String>, kept: Option<&Rank>, target: &str, egress: &str, now_ms: i64) -> Vec<String> {
     let names: Vec<&str> = pool.iter().map(String::as_str).collect();
-    let order = by_measure(&names, kept, egress, now_ms, true);
+    let (order, _) = by_measure(&names, kept, target, egress, now_ms, true);
     order.into_iter().map(|i| pool[i].clone()).collect()
 }
 
 /// The list as a run tries it: a list that the user named as it is; the
 /// default list with each host at its place in the rank that holds, the
-/// default host among them. Only a rank moves the default host: the
-/// samples come from the hosts that a run tried, under its own conditions.
-pub fn placed(list: &RelayList, kept: Option<&Rank>, egress: &str, now_ms: i64) -> Vec<Relay> {
+/// default host among them, and which rank gave the order. Only a rank
+/// moves the default host: the samples come from the hosts that a run
+/// tried, under its own conditions.
+pub fn placed(
+    list: &RelayList,
+    kept: Option<&Rank>,
+    target: &str,
+    egress: &str,
+    now_ms: i64,
+) -> (Vec<Relay>, Option<Order>) {
     if list.explicit {
-        return list.hosts.clone();
+        return (list.hosts.clone(), None);
     }
     let named: Vec<String> = list.hosts.iter().map(crate::token::relay_name).collect();
     let names: Vec<&str> = named.iter().map(String::as_str).collect();
-    by_measure(&names, kept, egress, now_ms, false).into_iter().map(|i| list.hosts[i].clone()).collect()
+    let (order, which) = by_measure(&names, kept, target, egress, now_ms, false);
+    (order.into_iter().map(|i| list.hosts[i].clone()).collect(), which)
 }
 
-/// The list of a run, read from the cache: [`placed`] with the rank kept
-/// when the rank is on, else the list as it is; then the preferred
-/// middlewares of the cached pool first (PodUtils/podssh#404,
+/// The list of a run to `target`, read from the cache: [`placed`] with the
+/// rank kept when the rank is on, else the list as it is; then the
+/// preferred middlewares of the cached pool first (PodUtils/podssh#404,
 /// [`crate::pool::middleware::first`]). A list that the user named stays as
-/// it is.
-pub fn placed_now(ctx: &Context, list: &RelayList) -> Vec<Relay> {
+/// it is. The [`Order`] is `Other` when the order is of another target: the
+/// caller says so.
+pub fn placed_now(ctx: &Context, list: &RelayList, target: &str) -> (Vec<Relay>, Option<Order>) {
     if list.explicit {
-        return list.hosts.clone();
+        return (list.hosts.clone(), None);
     }
-    let order = if enabled(&ctx.settings) { ranked(ctx, list) } else { list.hosts.clone() };
-    crate::pool::middleware::first(order, &crate::pool::preferred(&ctx.cache, &list.primary().host))
+    let (order, which) = if enabled(&ctx.settings) { ranked(ctx, list, target) } else { (list.hosts.clone(), None) };
+    (crate::pool::middleware::first(order, &crate::pool::preferred(&ctx.cache, &list.primary().host)), which)
 }
 
 /// [`placed`] with the rank kept, and the order by measured rate in shadow.
-fn ranked(ctx: &Context, list: &RelayList) -> Vec<Relay> {
+fn ranked(ctx: &Context, list: &RelayList, target: &str) -> (Vec<Relay>, Option<Order>) {
     let egress = egress_for(ctx, &list.primary().host);
     let now = crate::pool::now_ms();
-    let order = placed(list, rank::load(&ctx.cache).as_ref(), &egress, now);
+    let (order, which) = placed(list, rank::load(&ctx.cache).as_ref(), target, &egress, now);
     // The order by measured rate, in shadow (T-814): a line where it
     // differs, and no change of the order.
     let names: Vec<String> = order.iter().map(crate::token::relay_name).collect();
@@ -163,7 +181,7 @@ fn ranked(ctx: &Context, list: &RelayList) -> Vec<Relay> {
             by_rate.iter().map(|(n, r)| r.map_or_else(|| n.clone(), |r| format!("{n} {r:.1} MiB/s"))).collect();
         tracing::debug!(order = %names.join(", "), by_rate = %shown.join(", "), "the order by measured rate differs");
     }
-    order
+    (order, which)
 }
 
 /// A session of the race that opened, timed; by the host's name, with its
@@ -183,6 +201,9 @@ pub fn keep(ctx: &Context, samples: &Samples) {
     }
     let now = crate::pool::now_ms();
     let mut kept = rank::load(&ctx.cache).unwrap_or(Rank { schema: rank::SCHEMA, ..Rank::default() });
+    if kept.schema != rank::SCHEMA {
+        kept = Rank { schema: rank::SCHEMA, samples: kept.samples, ..Rank::default() };
+    }
     // The egress of each host by its name alone: a port is no proxy's.
     let egress = |name: &str| egress_for(ctx, name.rsplit_once(':').map_or(name, |(host, _)| host));
     add(&mut kept.samples, &taken, &egress, now);
@@ -205,16 +226,19 @@ pub fn add(
     }
 }
 
-/// Which order a run of the default list takes now, in a word, for
-/// `status` and `doctor`: `rank`, `samples`, `pool`, or `off`.
-pub fn order_now(ctx: &Context, primary: &str) -> &'static str {
+/// Which order a run of the default list to `target` takes now, in a word,
+/// for `status` and `doctor`: `rank`, `rank of another target`, `samples`,
+/// `pool`, or `off`.
+pub fn order_now(ctx: &Context, primary: &str, target: &str) -> &'static str {
     if !enabled(&ctx.settings) {
         return "off";
     }
     let Some(kept) = rank::load(&ctx.cache) else { return "pool" };
     let (egress, now) = (egress_for(ctx, primary), crate::pool::now_ms());
-    if kept.holds(now, &egress) && !kept.named {
-        return "rank";
+    match kept.for_target(target, now, &egress).filter(|(_, e)| !e.named) {
+        Some((Order::Own, _)) => return "rank",
+        Some((Order::Other, _)) => return "rank of another target",
+        None => {}
     }
     let some = kept.samples.iter().any(|(host, s)| sampled(host, s, &egress, now).is_some());
     if some { "samples" } else { "pool" }

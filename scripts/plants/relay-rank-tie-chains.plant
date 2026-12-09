@@ -1,0 +1,5 @@
+# A host joins the run of ties of the host before it, not of the run's fastest: a chain of ties puts a slow host before a fast one (T-4120, PodUtils/podssh#419).
+ENTRY=T-4120
+GROUP=relay
+EXPECT='test rank::tests::a_chain_of_ties_keeps_the_slow_host_last \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- rank::tests::a_chain_of_ties_keeps_the_slow_host_last --exact'

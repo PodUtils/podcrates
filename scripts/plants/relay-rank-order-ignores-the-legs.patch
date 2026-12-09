@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/rank.rs b/crates/pod-relay/src/rank.rs
+--- a/crates/pod-relay/src/rank.rs
++++ b/crates/pod-relay/src/rank.rs
+@@ -204,7 +204,7 @@
+ /// that opened has them, else the lazy open.
+ pub fn basis(hosts: &[Figures]) -> Basis {
+     let mut opened = hosts.iter().filter(|h| h.opened > 0).peekable();
+-    if opened.peek().is_some() && opened.all(|h| h.legs_ms().is_some()) { Basis::Legs } else { Basis::Client }
++    if false && opened.peek().is_some() && opened.all(|h| h.legs_ms().is_some()) { Basis::Legs } else { Basis::Client }
+ }
+ 
+ /// The median of `f` by `basis`.

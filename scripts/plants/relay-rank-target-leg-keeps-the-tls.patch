@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/rank.rs b/crates/pod-relay/src/rank.rs
+--- a/crates/pod-relay/src/rank.rs
++++ b/crates/pod-relay/src/rank.rs
+@@ -80,7 +80,7 @@
+     /// What the target adds to the time to its first byte: the relay to the
+     /// target and back. Not bounded here; the median is.
+     pub fn target_ms(&self) -> f64 {
+-        self.first_ms - self.pre_ms - self.up_ms
++        self.first_ms - self.up_ms
+     }
+ }
+ 

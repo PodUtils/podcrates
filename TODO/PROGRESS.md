@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1574 entries: 231 open, 48 partial, 10 blocked, 1285 done.
+`TODO/INDEX.md` holds 1576 entries: 229 open, 48 partial, 10 blocked, 1289 done.
 
 ## State
 
@@ -91,7 +91,7 @@ and "Discipline".
 
 First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes are
 `docs/releases/v0.92.0.md`). The `wip/` branches that are left
-(`docs/HANDOFF.md`: `wip/w-ranktarget`, `wip/lead`
+(`docs/HANDOFF.md`: `wip/lead`
 and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
@@ -144,7 +144,7 @@ podnet's, then podssh's:
   T-879 (`pod-detach`); T-897; T-1956;
   T-1687 (partial, #803) with T-1916.
 - podssh: T-1863 (PodUtils/podssh#378); T-1957; the asks of PodUtils/podssh#406:
-  T-3695, T-3696, T-3692 (T-3694 waits for Q28).
+  T-3692 (T-3694 waits for Q28).
 
 Then the post-quantum plan of #294 (T-1977, partial; the inventory is
 `docs/research/post-quantum.md`): T-2103, T-2102, T-2104, T-2105,

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/rank.rs b/crates/pod-relay/src/rank.rs
+--- a/crates/pod-relay/src/rank.rs
++++ b/crates/pod-relay/src/rank.rs
+@@ -404,7 +404,7 @@
+     /// What a session to `target` reads: its own entry, else the newest
+     /// entry that holds, marked [`Order::Other`]; `None` when none holds.
+     pub fn for_target(&self, target: &str, now_ms: i64, egress: &str) -> Option<(Order, &Entry)> {
+-        if let Some(own) = self.entry(target, now_ms, egress) {
++        if let Some(own) = self.entry(target, now_ms, egress).filter(|_| false) {
+             return Some((Order::Own, own));
+         }
+         self.by_target

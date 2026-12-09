@@ -7,6 +7,7 @@ use std::os::fd::RawFd;
 use std::os::unix::ffi::OsStrExt;
 
 use pod_core::Failure;
+use pod_hostprobe::net::listen::host::socket_link_inode;
 use pod_hostprobe::sys;
 
 use super::Key;
@@ -44,21 +45,18 @@ pub fn inode_of(fd: RawFd) -> Result<Key, Failure> {
     Ok(st.st_ino as Key)
 }
 
+/// The inode of a link `socket:[INODE]`; 0 for another link.
+fn link_inode(link: &std::path::Path) -> Key {
+    socket_link_inode(link.as_os_str().as_bytes()).unwrap_or(0)
+}
+
 /// The inode of the socket at the descriptor `fd` of the task `pid`; 0 when
 /// the descriptor is not a socket or cannot be read.
 pub fn socket_inode(pid: i32, fd: i32) -> Key {
     match std::fs::read_link(format!("/proc/{pid}/fd/{fd}")) {
-        Ok(link) => parse_socket_link(link.as_os_str().as_bytes()),
+        Ok(link) => link_inode(&link),
         Err(_) => 0,
     }
-}
-
-/// The inode of a link `socket:[INODE]`; 0 for another link.
-pub fn parse_socket_link(link: &[u8]) -> Key {
-    link.strip_prefix(b"socket:[")
-        .and_then(|rest| rest.strip_suffix(b"]"))
-        .and_then(|digits| std::str::from_utf8(digits).ok()?.parse().ok())
-        .unwrap_or(0)
 }
 
 /// Each socket of the process `pid`: (descriptor, inode). `None` when its
@@ -71,7 +69,7 @@ pub fn sockets_of(pid: i32) -> Option<Vec<(i32, Key)>> {
             continue;
         };
         if let Ok(link) = std::fs::read_link(entry.path()) {
-            let key = parse_socket_link(link.as_os_str().as_bytes());
+            let key = link_inode(&link);
             if key != 0 {
                 out.push((fd, key));
             }

@@ -77,12 +77,10 @@ full check. The owner deletes the `wip/` branches after the merge.
 
 1. `wip/w-ssh14`: T-3346 and T-3674 (`pod_relay::cover::connect`): now on
    `main`. The owner deletes the branch.
-2. `wip/w-ranktarget` (3 commits over `main`): T-3695 (the target leg of
-   `Figures`) and one parser of a socket link (its entry is on this
-   branch), then a commit "wip"
-   of the rank for each target that was not built. Finish it from that
-   commit; it also sets the number of total probes for each run (a finding
-   of the target leg). Take T-3585, T-3586 and T-3630 from `main` only.
+2. `wip/w-ranktarget`: T-3695 (the legs of `Figures` by podssh's rule, call
+   C2211), T-3696 (the rank for each target, call C2210) and T-4120 (a
+   transitive `rank::order`, PodUtils/podssh#419 ask 1, call C2212): now on
+   `main`. The owner deletes the branch.
 3. `wip/lead`: T-1667, T-1668 and T-1669 (pod-unit forms, the installer
    guards, the CA file of a fetch of `pod-release`), not on `main`. Merge
    it once; the plan is in the Premise of each entry. Its ids T-3060 and
@@ -104,6 +102,9 @@ one line here, by consumer.
 - podssh, podnet, podvm, podrunner (T-4160): `pod-relay-serve` builds on Windows again (`serve_local` is `cfg(unix)`; `Control::bind` refuses `--control-socket` on other OS), and `pod-testkit` builds on macOS (`pty::pair` takes the slave name with `TIOCPTYGNAME`). No action.
 - podssh (PodUtils/podssh#420, T-4150 to T-4152, calls C2230 and C2231): `Dialer::with_bound(Duration)` and `Dialer::link_within(Duration)` bound the whole attempt of `link` across its servers; the failure has stage `Relay`, class `Timeout` and says that the node did not answer through the first server or the servers after it in the bound. Each missed server is an `Event` of kind `pod_derp::client::MISSED` (`derp.missed`; no answer in its limit, `NOT_HERE`, a refusal). A `NOT_HERE` of the ticket's own server ends the attempt at once with class `NotFound`. Drop `FIRST_ANSWER` and the timer of `crates/podssh-cli/src/ssh/derp_wait.rs` at the take, call `with_bound` where you made the dialer, and show the `MISSED` events at `-v`. A match on the class of a failed `link` needs the `NotFound` case.
 - podnet (PodUtils/podssh#420, T-4150 to T-4152): `pod-derp` `Dialer::link` can end sooner. A new `with_bound` is opt in, so the behaviour stays; a `NOT_HERE` of the ticket's server gives class `NotFound` (before: `Unavailable` after each server). `MISSED` events go to your sink of events.
+- podssh (PodUtils/podssh#406 ask 4, T-3695): `rank::Figures` has `client_leg_ms` and `target_leg_ms`, the medians of the rounds of `rank::Round { pre_ms, first_ms, up_ms }` (`rank::legs`, the rule of your `relay_rank_legs::two`); `Probe::round` carries one round, and `rank_auto::{legs_due, with_round, TARGET_PROBES}` give one round to each host that opened in a background run. The order uses the two legs when each host has them (`Basis::Legs`). Drop your own legs, `Two`, `two` and the `client_leg_ms`/`target_leg_ms` of `add_to_json`; measure `pre_ms`, `first_ms` and `up_ms` and pass them in `Probe::round`.
+- podssh (PodUtils/podssh#406 ask 4, T-3696): `rank::Rank` keeps an `Entry` for each target (`by_target`, `SCHEMA` 3, `HOLDS` 4 hours, `MOST_TARGETS` 8); `Rank::for_target(target, now_ms, egress)` gives `Order::Own` or the newest entry as `Order::Other`; `rank_list::placed_now` and `order_now` take the target, and a session notes `Order::Other.word()`. `rank_auto::plan` and `Run` work for the target of the session. Drop `relay_rank_legs::target_note` and `note_for`; read `rank.by_target` in place of `rank.target` and `rank.hosts`.
+- podssh (PodUtils/podssh#419 ask 1, T-4120): `rank::order` is transitive: sort by the share that failed, the median and the p95, and a run within the tie of its fastest keeps the order given. Drop your `relay_rank_legs::order`.
 - podvm (PodUtils/podvm#789 ask 3, T-3859): `Tool::dir_in(&store, arch) -> Option<PathBuf>` gives the store directory of a tool for an architecture, with the one formula of the fetch and of `Tool::cached`. Drop your copy `dir_in` of `unkernel/bundle.rs`.
 - podvm (PodUtils/podvm#814 ask 2, T-4191 to T-4193; calls C2270 to C2273): `pod_release::manifest::Role::Bench` reads the role `bench` of the UML manifests of `podos-20261209-20df62d` (they were refused). A role that the crate does not know is `Error::Refused` with `unknown variant` and the role name; a test holds it. podos keeps the roles `kernel` and `package` and adds no `l2_kernel`, `l1_host_kernel` or `l1_host_modules` (PodUtils/podos#44); read by target: the L2 guest kernel is `pvm-guest-artifact.json` role `kernel` (with `kernel_elf`), the L1 host kernel is `pvm-host-artifact.json` role `kernel`, and the L1 host modules are `pvm-host-artifact.json` role `package` with the asset name `linux-image-...` (the headers are `linux-headers-...`). `boot_requirements` is not in the crate: podos adds it as PodUtils/podos@T-085 and amends PodUtils/podos#44 with its shape (T-4190, blocked).
 - podos (PodUtils/podvm#814, T-4190): `pod_release::manifest` reads the role `bench` (the three UML manifests). The crate has no `boot_requirements`. Amend PodUtils/podos#44 with its shape and the first release tag that has it (podos entry T-085).

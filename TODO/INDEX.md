@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1574 entries: 231 open, 48 partial, 10 blocked, 1285 done.**
+**1576 entries: 229 open, 48 partial, 10 blocked, 1289 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 338 | 369 |
-| P2 | 107 | 16 | 7 | 692 | 822 |
-| P3 | 112 | 13 | 3 | 252 | 380 |
-| **All** | 231 | 48 | 10 | 1285 | 1574 |
+| P2 | 105 | 16 | 7 | 695 | 823 |
+| P3 | 112 | 13 | 3 | 253 | 381 |
+| **All** | 229 | 48 | 10 | 1289 | 1576 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1570,8 +1570,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3692](relay.md) | P2 | L | M4 | feature | open | `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2) |
 | [T-3693](roads.md) | P2 | M | M4 | feature | done | `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1) |
 | [T-3694](roads.md) | P2 | S | M4 | feature | blocked | The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2) |
-| [T-3695](roads.md) | P2 | M | M4 | feature | open | `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1) |
-| [T-3696](roads.md) | P2 | L | M4 | feature | open | `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2) |
+| [T-3695](roads.md) | P2 | M | M4 | feature | done | `pod-relay`: `Figures` gives the client leg and the target leg, timed to the first byte of the target round by round (PodUtils/podssh#406, ask 4, part 1) |
+| [T-3696](roads.md) | P2 | L | M4 | feature | done | `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2) |
+| [T-3708](fleet.md) | P3 | S | M2 | chore | done | `pod-hold` has its own `parse_socket_link`, a copy of the one in `pod_hostprobe::net::listen::host` |
 | [T-3712](roads.md) | P3 | S | M4 | defect | open | Under a cover the open mint answers a GET and an empty POST in its own words, with no `Server` header |
 | [T-3800](upkeep.md) | P3 | S | M5 | chore | done | No check finds two rows of one call id in docs/decisions.md |
 | [T-3801](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the entries of the merged wip branches |
@@ -1606,6 +1607,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
 | [T-4075](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them |
+| [T-4120](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `rank::order` is not transitive: a chain of ties puts a fast host behind a slow one (PodUtils/podssh#419, ask 1) |
 | [T-4140](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a host that a won race cut is not recorded as failed, so the next session does not try it last (PodUtils/podssh#419, ask 2) |
 | [T-4145](upkeep.md) | P3 | S | M5 | defect | open | A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace |
 | [T-4150](roads.md) | P2 | M | M4 | feature | done | `pod-derp`: `Dialer::link` takes one bound for the whole attempt across its servers (PodUtils/podssh#420, ask 1) |

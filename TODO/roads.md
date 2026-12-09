@@ -7757,14 +7757,14 @@ or the operator chooses the neutral hostname and its DNS. Recommendation:
 the name has the form `HOST.relay.ajam.dev` with no protocol word, with
 the old names as aliases for one release.
 
-# T-3695: `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1)
+# T-3695: `pod-relay`: `Figures` gives the client leg and the target leg, timed to the first byte of the target round by round (PodUtils/podssh#406, ask 4, part 1)
 
 **Source:** PodUtils/podssh#406 (COORD-170, ask 4; GitHub #401).
 **Category:** feature
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7823,6 +7823,34 @@ cargo test -p pod-relay --all-features rank
   is the difference.
 - A test that a probe with no total leaves `target_leg_ms` as `None`.
 
+## Done
+
+2026-12-09, commit: the one of this entry on `w-figures`, then the
+correction on `ranktarget` (call C2211, which replaces the difference of
+C1995). `Probe` has `round` (`Round { pre_ms, first_ms, up_ms }`: of a
+session to the target, its connect and TLS and its first byte of the
+target; of a lazy session beside it, its upgrade); `Figures` has
+`client_leg_ms` (median of `pre_ms + up_ms`) and `target_leg_ms` (median
+of `first_ms - pre_ms - up_ms`, never below 0), as podssh's
+`relay_rank_legs::two`; `rank::legs` gives the two; `open_p50_ms` stays the
+lazy open. `rank::{Basis, basis, before_by}` and `Entry::basis` name the
+figure of the order: `Basis::Legs` (the two legs together) when each host
+that opened has them, else `Basis::Client`. `rank_auto::{legs_due,
+with_round}` give one round to each host that opened, `TARGET_PROBES`
+(`MOST`) for each run, so that an entry reaches `Basis::Legs` in the run
+that made it; `with_probe` keeps the legs of a host. Tests:
+`crates/pod-relay/src/rank_tests.rs::the_client_leg_and_the_target_leg_disagree_in_order`,
+`::the_target_leg_is_the_first_byte_less_the_tls_and_the_lazy_upgrade`,
+`::a_probe_with_no_round_leaves_the_target_leg_unknown`,
+`crates/pod-relay/src/rank_auto_tests.rs::each_host_that_opened_gets_one_round_of_the_legs_and_the_order_follows_the_legs`,
+`::a_failed_round_is_not_repeated_and_a_run_asks_for_no_more_than_the_bound`
+and `::a_new_probe_of_a_host_keeps_its_legs`; the plants
+`relay-rank-order-ignores-the-legs` and
+`relay-rank-target-leg-keeps-the-tls`. The full check on the test machine
+(`sh scripts/agent/check.sh` at tree `8f4a2c44`): each step passed, and
+each test passed but three tests of `pod-enter` `tests/userns` that fail on
+that machine with no change of `pod-enter` (T-3552); EXIT 1.
+
 # T-3696: `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2)
 
 **Source:** PodUtils/podssh#406 (COORD-170, ask 4; GitHub #401).
@@ -7830,7 +7858,7 @@ cargo test -p pod-relay --all-features rank
 **Milestone:** M4
 **Priority:** P2
 **Effort:** L
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7879,6 +7907,29 @@ cargo test -p pod-relay --all-features rank
 - A test that a session with no entry for its target reads the order of
   the last rank and the result says so.
 
+## Done
+
+2026-12-09, commit: the wip of `w-ranktarget` and the one of this entry on
+`ranktarget` (call C2210). `rank::Rank { schema, egress, by_target,
+samples, background_ms }` keeps an `Entry` for each `HOST:PORT`; `SCHEMA`
+is 3; `HOLDS` is 4 hours and `SAMPLE_HOLDS` 24 hours; `MOST_TARGETS` is 8
+and `Rank::put` drops the entries past `HOLDS`, then the oldest.
+`Rank::for_target` gives `(Order::Own, entry)` or the newest entry that
+holds as `Order::Other`; `rank_list::placed_now(ctx, list, target)` and
+`order_now(ctx, primary, target)` take the target, and `open.rs` gives the
+note `Order::Other.word()`. `rank_auto::plan` and `with_probe` work on the
+entry of `Run::target`. Tests:
+`crates/pod-relay/src/rank_tests.rs::a_session_with_an_unknown_target_falls_back_to_the_last_rank_and_says_so`,
+`::the_figures_of_a_target_hold_for_hours_for_its_egress`,
+`::the_client_leg_and_the_target_leg_disagree_in_order`,
+`crates/pod-relay/src/rank_auto_tests.rs::two_targets_get_two_orders`,
+`::the_bound_drops_the_oldest_target`, `::the_ttl_ends_the_figures_of_a_target`,
+`crates/pod-relay/src/rank_list_tests.rs::a_session_to_another_target_takes_the_order_of_the_last_rank_and_says_so`;
+the plants `relay-rank-target-own-entry-ignored` and
+`relay-rank-targets-unbounded`. The full check on the test machine
+(`sh scripts/agent/check.sh` at tree `8f4a2c44`): each step passed, and
+each test passed but three tests of `pod-enter` `tests/userns` that fail on
+that machine with no change of `pod-enter` (T-3552); EXIT 1.
 # T-4150: `pod-derp`: `Dialer::link` takes one bound for the whole attempt across its servers (PodUtils/podssh#420, ask 1)
 
 **Source:** PodUtils/podssh#420 (COORD-182 of podssh, ask 1; author COLLABORATOR)

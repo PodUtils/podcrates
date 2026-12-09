@@ -1,0 +1,5 @@
+# The target leg keeps the connect and TLS of the session to the target: the client leg is counted twice, and a far host looks near to its target (T-3695, PodUtils/podssh#406).
+ENTRY=T-3695
+GROUP=relay
+EXPECT='test rank::tests::the_target_leg_is_the_first_byte_less_the_tls_and_the_lazy_upgrade \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- rank::tests::the_target_leg_is_the_first_byte_less_the_tls_and_the_lazy_upgrade --exact'

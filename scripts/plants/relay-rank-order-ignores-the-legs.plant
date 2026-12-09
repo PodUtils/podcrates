@@ -1,0 +1,5 @@
+# The order of a rank always uses the lazy open, though each host has its two legs: a host with a long target leg stays first (T-3695, PodUtils/podssh#406).
+ENTRY=T-3695
+GROUP=relay
+EXPECT='test rank::tests::the_client_leg_and_the_target_leg_disagree_in_order \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- rank::tests::the_client_leg_and_the_target_leg_disagree_in_order --exact'

@@ -12811,6 +12811,47 @@ table with the parser. Tests:
 `hostprobe-listen-table-keeps-each-state` and
 `hostprobe-listen-bound-not-flagged`.
 
+# T-3708: `pod-hold` has its own `parse_socket_link`, a copy of the one in `pod_hostprobe::net::listen::host`
+
+**Source:** the rule "Shared code" (`docs/decisions.md`).
+**Category:** chore
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`pod-hold::table::proc::parse_socket_link` and the private `socket_inode` of
+`pod_hostprobe::net::listen::host` both read `socket:[INODE]` from a link of
+`/proc/PID/fd`. `pod-hold` depends on `pod-hostprobe`.
+
+## Premise
+
+- Read: `crates/pod-hold/src/table/proc.rs` and `crates/pod-hostprobe/src/net/listen/host.rs`: the two functions have the same body.
+
+## Approach
+
+Make the `pod-hostprobe` function public as `socket_link_inode`, call it from
+`pod-hold`, and remove the copy of `pod-hold`.
+
+## Prove
+
+```sh
+python3 -I scripts/codegraph.py similar socket link inode
+cargo test -p pod-hold -p pod-hostprobe --all-features
+```
+
+- `similar` shows one function that reads the link.
+
+## Done
+
+2026-12-09, commit: the one of this entry on `w-figures`. `pod-hold` calls
+`pod_hostprobe::net::listen::host::socket_link_inode`; its copy and its
+export `table::parse_socket_link` are gone. The test of the link moved to
+`crates/pod-hostprobe/src/net/listen/tests.rs::a_socket_link_gives_its_inode`;
+the tests of `pod-hold` that read a socket inode still pass.
+
 # T-4190: `pod-release`: `Manifest::boot_requirements()` and `Manifest::fits_host(&HostCpu)`, the refusal of a kernel that a host cannot boot (PodUtils/podvm#814, ask 1)
 
 **Source:** PodUtils/podvm#814 (COORD-328 of podvm, ask 1; author COLLABORATOR; podvm COORD-284 #729 ask 2)
