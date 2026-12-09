@@ -372,6 +372,8 @@ pub const MS_RELATIME: u64 = 0x0020_0000;
 /// `MS_BIND`, from the headers of the kernel.
 pub const MS_BIND: u64 = 0x1000;
 pub const MS_REC: u64 = 0x4000;
+/// `MS_MOVE`: move a mount onto another place of its namespace.
+pub const MS_MOVE: u64 = 0x2000;
 pub const MS_SLAVE: u64 = 0x0008_0000;
 /// `MS_PRIVATE`, from the headers of the kernel
 /// (`/usr/include/sys/mount.h`: `MS_PRIVATE = 1 << 18`). The namespace

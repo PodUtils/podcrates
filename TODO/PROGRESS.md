@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.
+`TODO/INDEX.md` holds 1554 entries: 233 open, 44 partial, 9 blocked, 1268 done.
 
 ## State
 
@@ -97,9 +97,7 @@ T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the 
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345, T-3346,
 T-3348; the documents: T-3355, T-3356; then T-3005, T-3011, T-3009, T-3002,
-T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3864
-(PodUtils/podvm#809; T-3864 first gives its analysis of a host under the
-default seccomp profile of Docker), T-3856 (the DERP key of a member,
+T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3856 (the DERP key of a member,
 PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue). Then the last ask of PodUtils/podssh#416:
 T-3992. Then T-3800 (a check of the call ids of

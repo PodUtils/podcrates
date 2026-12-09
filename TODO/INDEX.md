@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.**
+**1554 entries: 233 open, 44 partial, 9 blocked, 1268 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 112 | 13 | 6 | 678 | 809 |
+| P2 | 111 | 13 | 6 | 679 | 809 |
 | P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 234 | 44 | 9 | 1267 | 1554 |
+| **All** | 233 | 44 | 9 | 1268 | 1554 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1583,7 +1583,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3861](upkeep.md) | P2 | S | M5 | defect | done | `scripts/check-api-fields.py` sees a new, a lost or a retyped variant of a public enum (PodUtils/podssh#413, finding 1) |
 | [T-3862](transport.md) | P2 | S | M1 | feature | done | `pod-tls`: `server` takes a P-384 key, or a helper makes a key that it takes (PodUtils/podssh#413, finding 2) |
 | [T-3863](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1) |
-| [T-3864](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |
+| [T-3864](podvm.md) | P2 | L | M6 | feature | done | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |
 | [T-3890](upkeep.md) | P1 | S | M1 | defect | done | `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999 |
 | [T-3891](upkeep.md) | P2 | S | M4 | defect | open | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
 | [T-3892](upkeep.md) | P2 | S | M1 | defect | partial | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |

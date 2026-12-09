@@ -8,7 +8,8 @@
 //! `/tmp`, the optional mounts, the mount of the instance of the qemu on
 //! the proc of the tree (`ns_binfmt`), the masks of `/proc` for a payload of kuid
 //! 0, the tmpfs mounts and the volumes of the plan, the host name, the
-//! read-only remount of the root, and the pivot. The nested user namespace
+//! read-only remount of the root, and the pivot (or the move of the root
+//! mount onto `/`, `ns_root`). The nested user namespace
 //! of the payload comes after it (`ns_lock`).
 
 use pod_hostprobe::sys::{self, CBuf, Errno};
@@ -33,6 +34,9 @@ pub(crate) struct OwnSteps<'a> {
     pub(crate) empty: CBuf,
     pub(crate) slash: CBuf,
     pub(crate) tmpfs: CBuf,
+    /// The root mount moves onto `/` where `pivot_root` gives `EPERM`
+    /// (`ns_root::moves_root`).
+    pub(crate) move_root: bool,
 }
 
 impl<'a> OwnSteps<'a> {
@@ -52,6 +56,7 @@ impl<'a> OwnSteps<'a> {
             empty: sys::cempty(),
             slash: lit("/"),
             tmpfs: lit("tmpfs"),
+            move_root: crate::ns_root::moves_root(m),
         }
     }
 
@@ -107,7 +112,7 @@ impl<'a> OwnSteps<'a> {
             crate::uts::enter(name, self.hostname_len).map_err(one)?;
         }
         self.root.seal()?;
-        self.root.pivot().map_err(one)?;
+        self.root.pivot(self.move_root).map_err(one)?;
         if m.ranged { crate::ns_range::become_root() } else { Ok(()) }
     }
 }

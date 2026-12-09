@@ -19,7 +19,7 @@
 //! in a `/dev` that a caller in a user namespace bound on the tree (PodUtils/podvm#737,
 //! `userns/dev_caller.rs`). The payload holds the capability sets of its plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the plan with no nested namespace where the namespace of the
 //! caller maps them (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps the
-//! subordinate range of the caller (`userns/subid.rs`; uid 0: `Plan::userns_range`, `userns/root_range.rs`). The option `proc` trades the PID namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`); the end of the run kills its payload (T-3455, `userns/reap.rs`).
+//! subordinate range of the caller (`userns/subid.rs`; uid 0: `Plan::userns_range`, `userns/root_range.rs`). The option `proc` trades the PID namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`); the end of the run kills its payload (T-3455, `userns/reap.rs`). Where `pivot_root` gives `EPERM`, the root mount of a payload in a range moves onto `/` (T-3864, `userns/pivot_move.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as uid and gid 65534 with no
 //! groups (`pod_testkit::nobody`). The test of the run starts again also as another user, in
@@ -63,6 +63,8 @@ mod nested;
 mod optional_line;
 #[path = "userns/pid.rs"]
 mod pid;
+#[path = "userns/pivot_move.rs"]
+mod pivot_move;
 #[path = "userns/proc_mode.rs"]
 mod proc_mode;
 #[path = "userns/proc_outcome.rs"]

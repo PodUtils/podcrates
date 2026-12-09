@@ -20,6 +20,21 @@
 //!
 //! The masks of `/proc` for a payload of kuid 0 (`ns_mask`) and the `/tmp`
 //! of the image as a mount point name their refusals here too.
+//!
+//! The default seccomp profile of Docker gives `EPERM` to each
+//! `pivot_root(2)`, also with `CAP_SYS_ADMIN` and in a nested user
+//! namespace (T-3864, PodUtils/podvm#809). Where the payload is in the
+//! range of its plan (`ns_range`) and no host id 0 is in that range
+//! ([`moves_root`]), the child then moves the root mount onto `/` with
+//! `MS_MOVE` and does `chroot(".")`. The old root stays under the root
+//! mount, and no path reaches it: `..` of the root mount ends at the
+//! root mount, as its mount point is the root of the old root, and the
+//! kernel does not count such a root as a `chroot(2)` (`current_chrooted`).
+//! The nested lock namespace (`ns_lock`) then locks the root mount on the
+//! old root: the payload cannot unmount it or move it. The payload is a
+//! host id that is not 0, so it has no capability over the mounts and the
+//! processes of the host. Each other payload keeps the `EPERM` of the
+//! pivot (call C2280 of `docs/decisions.md`).
 
 use pod_core::Class;
 use pod_hostprobe::sys::{self, CBuf, Errno};
@@ -49,6 +64,7 @@ pub(crate) struct RootMount {
     read_only: bool,
     empty: CBuf,
     dot: CBuf,
+    slash: CBuf,
 }
 
 /// The name of a setup step of this module, for [`crate::ns_setup_step`].
@@ -58,6 +74,30 @@ pub(crate) fn step_name(byte: u8) -> Option<&'static str> {
         NS_PIVOT_STEP => Some("pivot_root into the root"),
         NS_OLD_ROOT_STEP => Some("detaching the old root"),
         _ => None,
+    }
+}
+
+/// Does the child of `m` move the root mount onto `/` where `pivot_root`
+/// gives `EPERM`: the user namespace of the rung is the range of the plan
+/// (`ns_range`), and its map holds no host uid 0? Built before the fork.
+pub(crate) fn moves_root(m: &crate::entry::NsMount) -> bool {
+    let Some(user) = m.user.as_ref().filter(|_| m.ranged) else { return false };
+    let host_root = |(_, out, count): &(u32, u32, u32)| *out == 0 || out.checked_add(*count).is_none();
+    crate::ns_lock::map_lines(&String::from_utf8_lossy(user.uid_line())).is_some_and(|l| !l.iter().any(host_root))
+}
+
+/// The end of the refusal of a payload of uid 0 where `cause` is the
+/// `EPERM` of `pivot_root`: the likely cause, and the form that runs such
+/// a payload there. Empty for each other cause.
+pub(crate) fn seccomp_hint(cause: &str) -> &'static str {
+    let pivot = step_name(NS_PIVOT_STEP).unwrap_or_default();
+    match cause.contains(&format!("{pivot} (EPERM")) {
+        true => {
+            ". A seccomp filter, as the default profile of Docker, gives EPERM to pivot_root, also in a nested \
+             user namespace. A payload of uid 0 runs on such a host only in a range of ids of the plan that does \
+             not hold the host uid 0"
+        }
+        false => "",
     }
 }
 
@@ -81,7 +121,8 @@ impl RootMount {
         let dev = plan.read_only_root.then(|| crate::ns_devfs::DevFs::of(root, &plan.names));
         let mask = crate::ns_mask::ProcMask::of(&root.path);
         let lit = |s: &str| CBuf::new(s).expect("a literal");
-        Ok(RootMount { path, dev, mask, read_only: plan.read_only_root, empty: sys::cempty(), dot: lit(".") })
+        let (empty, dot, slash) = (sys::cempty(), lit("."), lit("/"));
+        Ok(RootMount { path, dev, mask, read_only: plan.read_only_root, empty, dot, slash })
     }
 
     /// In the child, right after `/` is private (and the overlay, where
@@ -131,14 +172,31 @@ impl RootMount {
 
     /// In the child, after the mounts: `pivot_root` into the root and the
     /// detach of the old one. The working directory and the root are then
-    /// the root of the tree. Async-signal-safe.
-    pub(crate) fn pivot(&self) -> std::result::Result<(), (u8, Errno)> {
+    /// the root of the tree. Where `move_root` is set and `pivot_root`
+    /// gives `EPERM` (a seccomp filter: [`moves_root`]), the root mount
+    /// moves onto `/` instead. A refused move gives the `EPERM` of the
+    /// pivot. Async-signal-safe.
+    pub(crate) fn pivot(&self, move_root: bool) -> std::result::Result<(), (u8, Errno)> {
         sys::chdir(&self.path).map_err(|e| (NS_PIVOT_STEP, e))?;
         // `pivot_root(".", ".")` stacks the old root on the new one; the
         // detach of "." then removes it, with each mount under it.
-        unsafe { sys::sys(sys::SYS_PIVOT_ROOT, [self.dot.ptr(), self.dot.ptr(), 0, 0, 0, 0]) }
-            .map_err(|e| (NS_PIVOT_STEP, e))?;
+        match unsafe { sys::sys(sys::SYS_PIVOT_ROOT, [self.dot.ptr(), self.dot.ptr(), 0, 0, 0, 0]) } {
+            Ok(_) => {}
+            Err(e) if e == sys::EPERM && move_root => return self.move_root().map_err(|_| (NS_PIVOT_STEP, e)),
+            Err(e) => return Err((NS_PIVOT_STEP, e)),
+        }
         sys::umount_detach(&self.dot).map(drop).map_err(|e| (NS_OLD_ROOT_STEP, e))
+    }
+
+    /// The change of root with no `pivot_root` (T-3864): the root mount
+    /// (the working directory) moves onto `/` of the mount namespace, then
+    /// `chroot(".")`. The old root stays under it, and `..` of the root
+    /// mount ends at the root mount, as the old root is its mount point.
+    /// Async-signal-safe.
+    fn move_root(&self) -> std::result::Result<(), Errno> {
+        sys::mount(&self.dot, &self.slash, &self.empty, sys::MS_MOVE)?;
+        sys::chroot(&self.dot)?;
+        sys::chdir(&self.slash).map(drop)
     }
 }
 

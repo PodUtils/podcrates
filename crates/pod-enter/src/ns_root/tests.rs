@@ -51,3 +51,33 @@ fn dev_is_a_tmpfs_only_for_a_read_only_root() {
     assert!(RootMount::of(&plan, &root).unwrap().dev.is_some(), "the child refuses the link");
     let _ = std::fs::remove_dir_all(&tree);
 }
+
+/// The root mount moves onto `/` only for the range of the plan with no
+/// host uid 0 in it (T-3864): not for one id, not for a range from 0, and
+/// not with no user namespace.
+#[test]
+fn the_root_moves_only_for_a_range_with_no_host_root() {
+    use pod_hostprobe::userns::Maps;
+    let of = |line: &str, ranged: bool| {
+        let mut m = crate::ns_user::tests::own_mount(Maps::of_lines(line.into(), line.into()));
+        m.ranged = ranged;
+        moves_root(&m)
+    };
+    assert!(of("0 100000 65536\n", true));
+    assert!(!of("0 100000 65536\n", false), "one id of the caller is not a range of the plan");
+    assert!(!of("0 0 65536\n", true), "a range from the host uid 0");
+    assert!(!of("0 4294967295 2\n", true), "a range past the last id");
+    let mut m = crate::ns_user::tests::own_mount(Maps::identity());
+    (m.user, m.ranged) = (None, true);
+    assert!(!moves_root(&m));
+}
+
+/// The refusal of a payload of uid 0 names seccomp only for the `EPERM`
+/// of `pivot_root`.
+#[test]
+fn the_seccomp_hint_follows_the_eperm_of_the_pivot() {
+    let hint = seccomp_hint("the namespace rung refused at pivot_root into the root (EPERM (1))");
+    assert!(hint.contains("seccomp") && hint.contains("Docker") && hint.starts_with(". "), "{hint}");
+    assert_eq!(seccomp_hint("the namespace rung refused at pivot_root into the root (EINVAL (22))"), "");
+    assert_eq!(seccomp_hint("the namespace rung refused at unshare(CLONE_NEWNS) (EPERM (1))"), "");
+}

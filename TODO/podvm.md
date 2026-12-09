@@ -23215,7 +23215,7 @@ refuses the proc mount and, in the second entry, `pivot_root`); the unit tests o
 **Milestone:** M6
 **Priority:** P2
 **Effort:** L
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -23240,11 +23240,150 @@ The fallback of the namespace rung to chroot refuses a payload of uid 0 (T-1637)
 3. Tests where the host allows them: a stand-in that makes `pivot_root` fail with EPERM, and a payload of uid 0 that gets a mapped id on the retry and no host id 0; a host that refuses the retry exits 125 with the old line.
 4. Answer podvm#809 with the result of step 1.
 
+## Decision
+
+The analysis of step 1 (call C2280 of `docs/decisions.md`). The probe is a
+static C program (`pivot_root`, `MS_MOVE`, `chroot`, a nested user
+namespace with a map that the parent writes, then each way out) in
+`docker run --rm debian:13` on the 8 vCPU test machine (Docker 26.1.5,
+Linux 6.12, a container of 65536 ids).
+
+(a) The cause is the default seccomp profile of Docker. It has no rule
+for `pivot_root`, so the default action `EPERM` answers each call, before
+the lookup of the path:
+
+```text
+### default seccomp, default caps
+pivot_root of a missing path                  Operation not permitted
+unshare(CLONE_NEWUSER)                        Operation not permitted
+### default seccomp, --cap-add SYS_ADMIN, apparmor=unconfined
+pivot_root of a missing path                  Operation not permitted
+unshare(CLONE_NEWUSER)                        ok
+unshare(CLONE_NEWUSER): pivot_root of a missing path   Operation not permitted
+unshare(CLONE_NEWNS) in it                    ok
+pivot_root of a missing path after both       Operation not permitted
+### seccomp=unconfined, --cap-add SYS_ADMIN, apparmor=unconfined
+pivot_root of a missing path                  No such file or directory
+pivot_root of a missing path after both       No such file or directory
+```
+
+With the default AppArmor profile the lines are the same. A nested user
+namespace does not change a seccomp filter: the retry that the ask names
+gets the same `EPERM`. With no `SYS_ADMIN` the profile also refuses
+`unshare`, so the rung stops before the pivot.
+
+(b) The alternative: a `chroot` with the ids mapped. Three facts decide it.
+
+1. A plain `chroot(".")` into the bind of the image does not hold. The
+   kernel refuses `unshare(CLONE_NEWUSER)` to a process in a `chroot`
+   (`current_chrooted`), so the lock cannot come after it, and a payload
+   of uid 0 leaves it: `chroot` into a subdirectory with the working
+   directory outside it, then `chdir("..")` up to the root of the mount
+   namespace (`ls /: bin boot dev etc ... img HOSTMARK`, and the file of
+   the host opens).
+2. The move of the root mount holds. The child moves the bind of the image
+   onto `/` (`mount(".", "/", NULL, MS_MOVE)`), then `chroot(".")`. The
+   mount point of the root mount is the root of the old root, so `..` of
+   the root mount ends at the root mount (`choose_mountpoint` finds no
+   mount point under the root of the namespace, and the walk follows the
+   mount on it down again). The kernel does not count this root as a
+   `chroot`, so the nested lock namespace is allowed after it. Measured
+   with a nested namespace `0 60000 1`, `setresuid(0)` inside and a new
+   mount namespace (the lock):
+
+   ```text
+   pivot_root(., .)                                   Operation not permitted
+   mount(., /, MS_MOVE)                               ok
+   chroot(.)                                          ok
+   payload: unshare(CLONE_NEWUSER)                    ok
+   parent: uid_map 0 60000 1                          ok
+   payload: unshare(CLONE_NEWNS) (the lock)           ok
+   payload ids inside: uid 0 euid 0 gid 0
+   payload: kill(1, 0) (pid 1 is host root)           Operation not permitted
+   payload: open /proc/1/root/HOSTMARK by a leaked /proc fd   Permission denied
+   payload: chroot(/esc) with cwd at /                ok
+   payload: chroot(.) after 20 chdir(..)              ok
+     ls /: esc owned
+   payload: open /HOSTMARK after the escape (MOVED)   No such file or directory
+   payload: umount2(/, MNT_DETACH)                    Invalid argument
+   payload: mount(/, /x, MS_MOVE)                     Invalid argument
+     outside: /owned of the payload has host uid 60000 gid 60000
+   ```
+
+   With no lock, host root unmounts the moved root (`umount2(/,
+   MNT_DETACH)` ok): the lock is necessary.
+3. The ids must not hold host uid 0. Uid 0 of the nested namespace holds
+   `CAP_SYS_CHROOT` there, but no path leads past the root mount. With a
+   map that holds host uid 0, a `setuid` inside gives kuid 0 again, which
+   the rule of T-1637 refuses. The first id of the range is the kuid of the
+   payload: it cannot signal a process of host root, and `/proc/PID/root`
+   of a process of the host gives `EACCES`.
+
+(c) Sound with these conditions, else the refusal stays:
+
+- `pivot_root` gave `EPERM`, and the move of the root mount and the
+  `chroot(".")` passed;
+- the user namespace of the rung is the range of the plan (`ns_range`,
+  `Plan::userns_range`), and no line of its map holds host uid 0
+  (`ns_root::moves_root`);
+- the nested lock namespace of the range (`ns_lock::forms::of_range`,
+  T-3394) follows the change of root, as after a pivot, so the root mount
+  on the old root is locked;
+- the files of the image that host root owns show as the overflow id in
+  the payload, and it cannot write them (the files of the range are its
+  own). podvm gives the range and the owners of the tree.
+
+A payload of uid 0 with no range (the identity of host root) keeps the
+refusal of T-1637: its line names seccomp now. The ask of a retry in a
+nested user namespace is not taken: the filter refuses it too.
+
 ## Prove
 
 ```sh
-cargo test -p pod-enter --all-features ns_lock
+cargo test -p pod-enter --all-features ns_root
+cargo test -p pod-enter --all-features --test userns pivot_move
 ```
+
+## Correction
+
+2026-12-09: the Premise says "Not measured: whether a nested user
+namespace gets the same refusal". Measured in Docker 26.1.5 with the
+default seccomp profile: it gets the same `EPERM` (Decision, (a)).
+
+## Done
+
+2026-12-09, commit: see `git log --grep T-3864` (branch `w-seccomp`).
+Result: sound with the conditions of the Decision (call C2280).
+`ns_root::RootMount::pivot` moves the root mount onto `/` with `MS_MOVE`
+and does `chroot(".")` where `pivot_root` gives `EPERM` and
+`ns_root::moves_root` holds (the range of the plan, no host uid 0 in its
+map); the nested lock of the range follows as after a pivot. A refused
+move gives the `EPERM` of the pivot. The refusal of a payload of uid 0
+with no range keeps its text and adds a sentence that names seccomp
+(`ns_root::seccomp_hint`). `pod_hostprobe::sys::MS_MOVE` is new.
+Tests: `the_root_moves_only_for_a_range_with_no_host_root`,
+`the_seccomp_hint_follows_the_eperm_of_the_pivot` (unit), and
+`crates/pod-enter/tests/userns/pivot_move.rs` (a seccomp filter on the
+thread of the entry gives `EPERM` to `pivot_root`):
+`pivot_move_a_payload_in_a_range_runs_where_pivot_root_gives_eperm` (uid
+0 inside, a file on a volume belongs to the first id of the range,
+`umount -l /` fails, `unshare -U` passes),
+`pivot_move_a_refused_move_keeps_the_refusal_of_the_range` and
+`pivot_move_no_range_refuses_uid_0_and_names_seccomp`. On the 4 vCPU test
+machine as root with `PODVM_T486_BUSYBOX=/bin/busybox`: `cargo clippy -p
+pod-enter -p pod-hostprobe --all-targets --all-features -- -D warnings`
+and `cargo fmt --all --check` pass; `cargo test -p pod-enter
+--all-features --no-fail-fast` passes 394 unit tests and each target but
+`userns`, where 38 of 43 pass. The 5 that fail fail on `main` too on the
+same machine (the qemu tests and the overlay whiteout of the Incus
+container, `reap::` in a detached run, the `ctty` test of T-3612). The
+test binary of `userns` in `docker run --cap-add SYS_ADMIN debian:13`
+with the default seccomp profile of Docker (no filter of the test is
+necessary there): the 3 tests of `pivot_move` and 4 of the 5 tests of
+`root_range` pass; `root_range_none_keeps_the_map_of_the_caller` (host
+root, no range) gives the new refusal, as expected on that host. Not
+verified: a CI run, and a host whose seccomp also refuses `mount` with
+`MS_MOVE`.
 
 # T-4005: `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36
 

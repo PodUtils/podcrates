@@ -38,6 +38,12 @@ The entries:
   0 (the effective uid of the caller, or uid 0 of a user namespace with no
   other ids in the plan) refuses the fallback with the cause, as a plan
   with a mount does: with no pivot and no lock it leaves the tree (T-1637).
+  A seccomp filter (the default profile of Docker) gives `EPERM` to each
+  `pivot_root`; then a payload in the range of its plan (`userns_range`,
+  no host uid 0 in it) runs: the child moves the root mount onto `/` with
+  `MS_MOVE`, does `chroot(".")`, and takes the nested lock as after a
+  pivot (`ns_root::moves_root`, T-3864, call C2280). The refusal of a
+  payload of uid 0 with no range names seccomp.
   The child makes a missing `/tmp` of the image (with no link followed,
   in the image on the disk), so the image does not choose the rung; a
   `/tmp` that is a link or a file is a refusal (before the fork, and

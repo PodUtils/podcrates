@@ -15,7 +15,7 @@ use pod_hostprobe::subid::Range;
 use super::*;
 
 /// The file of the root of the caller in the image.
-const OF_HOST_ROOT: &str = "of-the-host-root";
+pub(super) const OF_HOST_ROOT: &str = "of-the-host-root";
 
 #[test]
 fn root_range_maps_the_range_from_0_and_hides_the_root_of_the_caller() {
@@ -141,7 +141,7 @@ fn root_range_outside_the_map_of_the_caller_is_refused() {
 
 /// As root: the image with a file of the root of the caller, and the
 /// range `1000` or `100000` of the map of the caller, then `body`.
-fn with_image(tag: &str, body: fn(&Path, Range)) {
+pub(super) fn with_image(tag: &str, body: fn(&Path, Range)) {
     if !nobody::is_root() || std::env::var_os(IMAGE).is_some() {
         return;
     }
