@@ -17,7 +17,7 @@ use crate::packet::{CLIENT_PORT, Segment, WINDOW};
 use crate::probe::{Observation, Path, ProbeKind};
 
 /// The wait of one read, in microseconds.
-const WAIT_US: libc::suseconds_t = 250_000;
+const WAIT_US: i32 = 250_000;
 /// The most replies that one probe collects.
 const MAX_REPLIES: usize = 8;
 
@@ -231,7 +231,7 @@ fn socket() -> Result<OwnedFd, Refusal> {
     if r < 0 {
         return Err(refusal("raw socket option", io::Error::last_os_error()));
     }
-    let wait = libc::timeval { tv_sec: 0, tv_usec: WAIT_US };
+    let wait = libc::timeval { tv_sec: 0, tv_usec: WAIT_US.into() };
     // SAFETY: `fd` is valid and `wait` is a `timeval` of its size.
     let r = unsafe {
         libc::setsockopt(

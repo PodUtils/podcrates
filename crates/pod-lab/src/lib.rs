@@ -88,6 +88,7 @@ impl Default for Settings {
                 directory_setting: None,
                 network: None,
                 emulator: None,
+                scratch: None,
             },
             lab_flag: "--podlab-lab".to_string(),
             profiles: PROFILES,
