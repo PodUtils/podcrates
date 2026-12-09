@@ -173,13 +173,6 @@ pub fn client_key(sent: Option<&str>) -> Option<&str> {
     sent.map(str::trim).filter(|k| !k.is_empty() && k.len() <= KEY_MAX)
 }
 
-/// The size of a chunk from its line (`1a;ext\r\n`); none for a line that
-/// is no size.
-pub fn chunk_size(line: &str) -> Option<usize> {
-    let hex = line.trim().split(';').next().unwrap_or_default().trim();
-    usize::from_str_radix(hex, 16).ok()
-}
-
 /// The end of the head in `buf`, after its blank line.
 pub fn head_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n").map(|at| at + 4)

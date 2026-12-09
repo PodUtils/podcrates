@@ -32,6 +32,7 @@ which a binary does once at start.
 | `Mux::push(frame)`, `Mux::next(limit)` | add a frame of the lane `Cover` or `Session`, and take the next bytes to write. A cover frame comes before a session frame (MUX-2) |
 | `Credential::issue(...)` | sign a delegated credential with the key of the name's certificate |
 | `Credential::verify(chain_name, now, exporter, chain_key)` | check the same chain, the same name, the window and the exporter binding |
+| `delegate` (podssh-ws `delegated.rs`, `request_and_verify`) | the client's side of `POST /v1/delegate` with no I/O: `request` (the token in `X-Relay-Token` alone, the connection kept), `answer` (the one answer of the bytes that came, read to the length of its head), `verified` (the credential checked against the issuer key of the answer, the name, the time and the exporter; a refusal with the token taken out), `DelegatedError` |
 | `wire` (podssh-ws `delegated.rs`) | the wire forms of a credential: `encode`, `decode`, `encode_wire` and `decode_wire` (the header `X-Cover-Credential` in hexadecimal), `encode_with_issuer` and `decode_with_issuer` (the answer of `POST /v1/delegate` with the issuer's public key), `subject_key` and `subject_body` (its request), `parse_issuer_seed` and `parse_verifying_key` (the operator's key in hexadecimal), and `EXPORTER_LABEL` and `EXPORTER_CONTEXT`, which both ends export. Each refusal names the field |
 
 ## The cover script

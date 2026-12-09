@@ -73,7 +73,6 @@ fn the_heads_of_a_whole_request_and_of_the_one_post_form() {
         one,
         "POST /v1/http/one/h/22 HTTP/1.1\r\nHost: relay.test\r\nTransfer-Encoding: chunked\r\nx-relay-token: t\r\n\r\n"
     );
-    assert_eq!((chunk_size("1a;x=y\r\n"), chunk_size("0\r\n"), chunk_size("zz\r\n")), (Some(26), Some(0), None));
     assert_eq!(head_end(b"HTTP/1.1 200 OK\r\n\r\nbody"), Some(19));
     assert_eq!(head_end(b"HTTP/1.1 200 OK\r\n"), None);
 }

@@ -5747,7 +5747,7 @@ T-3104 is done for item 2 and the documents of item 3.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5781,6 +5781,37 @@ WebSocket over RFC 8441, undici) cannot reach a road.
 ```sh
 cargo test -p pod-relay-serve --all-features h2
 ```
+
+
+## Done
+
+2026-12-09, commits `0c82afe7` and the next on the branch `w-ssh13` (call
+C1975). From podssh at `3d268a64` (`serve/http2/`, no fix of it after
+that commit): `podrelay serve` offers `h2`, `http/1.1` and `acme-tls/1` by
+ALPN, and `--no-http2` offers `http/1.1` alone. A connection of `h2` goes
+to `pod_relay_serve::http2` (the fork `pod-h2` of `vendor/h2`, with
+`SETTINGS_ENABLE_CONNECT_PROTOCOL`, 16 streams, a window of 1 MiB each and
+a GOAWAY after 120 s with no stream). Each stream is one request of
+HTTP/1.1 to the daemon's own router (`conn::requests`) over a pipe in
+memory, with the name, the client and the exporter of its TLS, so that the
+cover and each road decide it as over HTTP/1.1. What a stream asks for, the
+heads and the settings are `pod_relay_core::http2`. The fixes of
+`1b257772` and `d5721294`: a whole answer for each document, the mint and
+the reverse road's calls; `HTTP_1_1_REQUIRED` for the rest of the HTTP road
+and the probes; the one-POST form on its stream (now with the trailer
+`X-Close` of a planned stop as the stream's trailers); `Sec-WebSocket-Accept`
+in the `200` of a keyed CONNECT and a reset of a keyed refusal; the reset
+after 2 s with no END_STREAM of the client. The DERP client of `pod-derp`
+and the client of iroh-relay 1.6 pass against a listener that offers `h2`
+(`tests/daemon.rs`); Go's DERP client is T-3673. Tests: podssh's
+`relay_serve_h2.rs` (`crates/pod-relay-serve/tests/ssh_h2.rs::eight_sessions_of_one_process_share_one_connection_to_the_daemon`
+and nine more, with `tests/ssh_h2/rig.rs`), the unit tests of `stream.rs`
+(`pod_relay_serve::http2::stream::tests`,
+`the_upgrade_of_a_connect_is_one_that_the_router_takes`) and of
+`pod_relay_core::http2` (`each_stream_asks_for_its_road`,
+`a_field_that_breaks_a_line_is_left_out`). Run on the test machine:
+`cargo test --all-features` of `pod-relay-core` and `pod-relay-serve`
+passes, with clippy and `cargo doc` clean.
 
 # T-3347: `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop
 
@@ -6545,6 +6576,37 @@ tests of two names of one certificate and of two deployments
 (`a_role_owns_a_name_locally_and_forwards_another_on_one_certificate`,
 `two_deployments_present_two_chains_and_two_names`), and podssh's tests
 `relay_serve_h2.rs`, `relay_serve_once.rs`, `relay_serve_backpressure.rs`,
+`relay_serve_rate.rs` and `http_road_quick.rs`.
+
+2026-12-09, the seventh part (commits on the branch `w-ssh13`; calls C1975
+to C1977). Done, from podssh at `3d268a64` (no fix of these files after
+it): HTTP/2 with the extended CONNECT (`http2/`; T-3346 is done): each
+stream is one request of HTTP/1.1 to the daemon's router, so each road of
+the ssh contract that takes a WebSocket over HTTP/1.1 takes it over HTTP/2
+too; `podrelay serve --no-http2`. The client's side of the cover's
+credential: `pod_cover::delegate` (the request, its one answer, the check
+of its credential) and `pod_relay::cover::request_and_verify` (feature
+`cover`, the I/O on the TLS stream). The hygiene of the daemon's leaf
+(podssh's `cover_refusal.rs`, `bin/podrelay/cover.rs` `hygiene`): a
+wildcard leaf and a leaf with no DNS name stop the start (78) with or
+without `--cover`; under `--cover`, a leaf that does not hold each `--name`
+and an ACME certificate that is not held at the start stop it too. Tests:
+podssh's `relay_serve_h2.rs` (`tests/ssh_h2.rs`), the client's credential
+on its own connection (`tests/ssh_cover_credential.rs`,
+`the_client_s_credential_opens_the_upgrade_on_its_own_connection`), the
+unit tests of `pod_cover::delegate` and of `hygiene`
+(`a_wildcard_and_a_name_that_the_leaf_does_not_hold_are_refused`).
+Findings: Go's DERP client against a listener that offers `h2` (T-3673);
+the upgrade that carries the credential, podssh-ws `connect_with_cover`
+(T-3674).
+
+Left in this entry: the quick tunnel (`behind.rs`, with the node's limits
+of the probes and its bound on a batch of the HTTP road), the offer of
+podssh's QUIC road (`Resumes::with_quic`), podssh's cover tests of two
+names of one certificate and of two deployments
+(`a_role_owns_a_name_locally_and_forwards_another_on_one_certificate`,
+`two_deployments_present_two_chains_and_two_names`), and podssh's tests
+`relay_serve_once.rs`, `relay_serve_backpressure.rs`,
 `relay_serve_rate.rs` and `http_road_quick.rs`.
 
 # T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
@@ -7488,4 +7550,83 @@ no test compares them.
 ```sh
 cargo test -p pod-identity --all-features
 cargo test -p pod-relay --all-features pool
+```
+
+# T-3673: `podrelay`: Go's DERP client (tailscaled, derpprobe) against a TLS listener that offers `h2`
+
+**Source:** T-3346 (its Premise: "not measured: whether derper's clients and iroh's clients dial HTTP/2").
+**Category:** measurement
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podrelay serve` offers `h2` before `http/1.1` by ALPN (call C1975). The
+DERP client of `pod-derp` and the client of iroh-relay 1.6 pass against
+such a listener (`crates/pod-relay-serve/tests/daemon.rs`). No test runs
+Go's DERP client against it: a client that offers `h2` and then sends
+DERP's upgrade of HTTP/1.1 would fail at each middleware.
+
+## Premise
+
+- Read: tailscale's `derp/derphttp/derphttp_client.go` (the TLS
+  configuration of the dial and its `NextProtos`), `cmd/derpprobe`.
+- Read: `crates/pod-relay-serve/src/conn.rs` (the ALPN `h2` goes to
+  `http2::serve`), the labs of `pod-lab` (T-692) that run tailscaled.
+
+## Approach
+
+1. A lab of `pod-lab` runs `podrelay serve` with its DERP road and the
+   ALPN of the release, and tailscaled and derpprobe with a DERP map of it.
+2. Two nodes reach each other through the DERP road, and derpprobe reports
+   the region good. The same with `--no-http2`, for a comparison.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test daemon
+```
+
+and the lab's run of the DERP road with Go's client.
+
+# T-3674: `pod-relay`: the upgrade that carries a cover's credential (podssh-ws `connect_with_cover`)
+
+**Source:** T-3368 (the seventh Correction; call C1976).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_relay::cover::request_and_verify` gets a verified credential on an
+authenticated TLS connection to a covered relay. podssh's client then
+sends the upgrade on that same connection with the credential in
+`X-Cover-Credential` (podssh-ws `client.rs`, `connect_with_cover`). No
+function of `pod-relay` or `pod-ws` sends that upgrade, so a client of
+`pod-relay` cannot open a session at a covered relay, and podssh cannot
+replace its client with `pod-relay`'s.
+
+## Premise
+
+- Read: podssh-ws `client.rs` at `3d268a64` (`connect_with_cover`,
+  `CoverError`), `pod_ws::client::upgrade_carrying` and `Way::open_tls`.
+- Read: `crates/pod-relay/src/cover.rs`, `crates/pod-relay/src/open.rs`
+  (where a relay of a list is known to be covered).
+
+## Approach
+
+1. `pod_relay::cover::connect`: the TLS of the config, the credential of
+   `request_and_verify` for the caller's subject key, a check that its
+   subject key is the one asked for, and the upgrade on the same
+   connection with the credential after the caller's headers.
+2. A `RelaySession` of the relay's limits, as podssh-ws returns it.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_cover_credential
 ```

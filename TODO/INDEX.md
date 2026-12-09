@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1501 entries: 241 open, 41 partial, 8 blocked, 1211 done.**
+**1503 entries: 242 open, 41 partial, 8 blocked, 1212 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 331 | 360 |
-| P2 | 121 | 11 | 5 | 639 | 776 |
-| P3 | 109 | 12 | 3 | 238 | 362 |
-| **All** | 241 | 41 | 8 | 1211 | 1501 |
+| P2 | 120 | 11 | 5 | 640 | 776 |
+| P3 | 111 | 12 | 3 | 238 | 364 |
+| **All** | 242 | 41 | 8 | 1212 | 1503 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1491,7 +1491,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3320](roads.md) | P2 | S | M1 | defect | done | `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977) |
 | [T-3335](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features |
 | [T-3345](roads.md) | P2 | S | M4 | feature | open | `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host |
-| [T-3346](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
+| [T-3346](roads.md) | P2 | M | M4 | feature | done | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
 | [T-3347](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop |
 | [T-3348](roads.md) | P2 | M | M4 | release | open | `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab |
 | [T-3349](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host |
@@ -1548,3 +1548,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3585](roads.md) | P3 | S | M4 | defect | done | `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy |
 | [T-3586](roads.md) | P3 | M | M4 | feature | done | `podrelay serve --mint net`: the daemon mints for the members of a net |
 | [T-3630](roads.md) | P3 | S | M4 | chore | open | one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name` |
+| [T-3673](roads.md) | P3 | S | M4 | measurement | open | `podrelay`: Go's DERP client (tailscaled, derpprobe) against a TLS listener that offers `h2` |
+| [T-3674](roads.md) | P3 | S | M4 | feature | open | `pod-relay`: the upgrade that carries a cover's credential (podssh-ws `connect_with_cover`) |

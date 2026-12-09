@@ -135,7 +135,7 @@ with the ssh road alone: DERP and iroh
 clients carry no credential, and `--sshd` would name the relay (64). A
 leaf of `--cert` or of ACME that names a wildcard, or no DNS name, stops
 the start (78), with or without a cover; under a cover, so do a leaf that
-does not hold each `--name` and an ACME certificate that is not held yet.
+does not hold each `--name` and an ACME certificate that is not held at the start.
 
 The client's side of the credential is `pod_relay::cover` (feature
 `cover`): `request_and_verify` asks `POST /v1/delegate` on an

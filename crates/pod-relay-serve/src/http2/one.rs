@@ -12,6 +12,7 @@ use bytes::Bytes;
 use h2::RecvStream;
 use h2::server::SendResponse;
 use pod_relay_core::http2 as core;
+use pod_relay_core::ssh::http_road;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
 use super::stream::{answer, named, read_head, refuse, route, sent};
@@ -69,10 +70,7 @@ pub(super) async fn serve(
             if data.is_empty() {
                 continue;
             }
-            let mut chunk = format!("{:x}\r\n", data.len()).into_bytes();
-            chunk.extend_from_slice(&data);
-            chunk.extend_from_slice(b"\r\n");
-            if to_road.write_all(&chunk).await.is_err() || to_road.flush().await.is_err() {
+            if to_road.write_all(&http_road::chunk(&data)).await.is_err() || to_road.flush().await.is_err() {
                 return;
             }
         }
@@ -113,7 +111,8 @@ where
         if n == 0 || !line.ends_with(b"\n") {
             return Err(());
         }
-        let mut left = core::chunk_size(&String::from_utf8_lossy(&line)).ok_or(())?;
+        let size = http_road::chunk_size(&String::from_utf8_lossy(&line)).map_err(|_| ())?;
+        let mut left = usize::try_from(size).map_err(|_| ())?;
         if left == 0 {
             return trailers(reader).await;
         }
