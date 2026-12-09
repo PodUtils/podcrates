@@ -199,3 +199,12 @@ fn a_listener_of_the_test_is_in_the_rows_with_its_inode_and_this_process() {
     let after = listening().unwrap();
     assert!(after.rows.iter().all(|r| !(r.port == port && r.inode == inode)));
 }
+
+#[test]
+fn a_socket_link_gives_its_inode() {
+    use super::host::socket_link_inode;
+    assert_eq!(socket_link_inode(b"socket:[123456]"), Some(123456));
+    assert_eq!(socket_link_inode(b"pipe:[77]"), None);
+    assert_eq!(socket_link_inode(b"/dev/null"), None);
+    assert_eq!(socket_link_inode(b"socket:[x]"), None);
+}

@@ -26,7 +26,7 @@ use crate::reply::{Answer, proceed};
 
 mod proc;
 
-pub use proc::{inode_of, nofile, parse_socket_link, raise_nofile, socket_inode, sockets_of};
+pub use proc::{inode_of, nofile, raise_nofile, socket_inode, sockets_of};
 
 /// The key of an entry: the inode number of the socket of the program end.
 /// 0 is not a key: the sockets file system gives no inode 0.

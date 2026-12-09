@@ -1,6 +1,7 @@
 //! The rank of the relay hosts as measured from this host (podssh T-606): each
 //! host's probes, its figures, the order of the hosts, and the private file
-//! of the cache that keeps a rank for a day, for the egress that measured it.
+//! of the cache that keeps a rank for each target for hours, for the egress
+//! that measured it.
 //! The probes come from the caller, which measures one host at a time, so
 //! that a run makes one outbound connection at a time (rule 2 of AGENTS.md).
 //!
@@ -10,6 +11,7 @@
 //! [`TIE_MS`] or [`TIE_SHARE`] of the larger are a tie, which keeps the order
 //! that the hosts came in, so that one run's noise moves no host.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -21,9 +23,14 @@ use crate::cache;
 /// The file of the rank, in the cache, beside the record of failures.
 pub const FILE: &str = "relay-rank.json";
 /// The form of the file.
-pub const SCHEMA: u32 = 1;
-/// How long a rank holds: a host's network changes sooner than a pool.
-pub const HOLDS: Duration = Duration::from_secs(24 * 3600);
+pub const SCHEMA: u32 = 3;
+/// How long the figures of a target hold: the network of a host and the
+/// target leg change within hours.
+pub const HOLDS: Duration = Duration::from_secs(4 * 3600);
+/// How long a sample of a race holds.
+pub const SAMPLE_HOLDS: Duration = Duration::from_secs(24 * 3600);
+/// The most targets that a rank keeps: the oldest goes first.
+pub const MOST_TARGETS: usize = 8;
 /// Two medians closer than this, in ms, are the same.
 pub const TIE_MS: f64 = 50.0;
 /// Two medians closer than this share of the larger are the same.
@@ -38,11 +45,15 @@ pub const BACKGROUND: &str = "background";
 
 /// One probe of one host: the time to open a session (the dial, TLS and the
 /// upgrade, the token's time left out, as a session pays it once for days),
-/// the median of its pings, or why it failed.
+/// the median of its pings, or why it failed. `open_ms` is the client leg: a
+/// lazy open sends no byte, so the relay dials no target. `total_ms` is an
+/// open that sends a first byte, so the relay dials the target; `None` for
+/// a probe that did not.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Probe {
     pub open_ms: Option<f64>,
     pub ping_ms: Option<f64>,
+    pub total_ms: Option<f64>,
     pub why: Option<String>,
 }
 
@@ -60,9 +71,13 @@ pub struct Figures {
     pub host: String,
     pub tries: u32,
     pub opened: u32,
+    /// The client leg: the median of the lazy opens.
     pub open_p50_ms: Option<f64>,
     pub open_p95_ms: Option<f64>,
     pub ping_p50_ms: Option<f64>,
+    /// The total: the median of the opens that dial the target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_p50_ms: Option<f64>,
     /// The words of its last failure, if one failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
@@ -75,6 +90,12 @@ impl Figures {
             return 1.0;
         }
         f64::from(self.tries - self.opened) / f64::from(self.tries)
+    }
+
+    /// The target leg: the total less the client leg, never below 0; `None`
+    /// when either is missing.
+    pub fn target_leg_ms(&self) -> Option<f64> {
+        Some((self.total_p50_ms? - self.open_p50_ms?).max(0.0))
     }
 }
 
@@ -92,7 +113,9 @@ pub fn nearest(sorted: &[f64], percent: f64) -> Option<f64> {
 pub fn figures(host: &str, probes: &[Probe]) -> Figures {
     let mut opens: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.open_ms).collect();
     let mut pings: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.ping_ms).collect();
+    let mut totals: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.total_ms).collect();
     opens.sort_by(f64::total_cmp);
+    totals.sort_by(f64::total_cmp);
     pings.sort_by(f64::total_cmp);
     Figures {
         host: host.to_string(),
@@ -101,7 +124,43 @@ pub fn figures(host: &str, probes: &[Probe]) -> Figures {
         open_p50_ms: nearest(&opens, 50.0),
         open_p95_ms: nearest(&opens, 95.0),
         ping_p50_ms: nearest(&pings, 50.0),
+        total_p50_ms: nearest(&totals, 50.0),
         why: probes.iter().rev().find_map(|p| if p.opened() { None } else { p.why.clone() }),
+    }
+}
+
+/// The figure that orders the hosts of a rank.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Basis {
+    /// The client leg, `open_p50_ms`: some host that opened has no total.
+    Client,
+    /// The total, `total_p50_ms`: each host that opened has one, so the
+    /// target leg counts.
+    Total,
+}
+
+impl Basis {
+    /// The word for output.
+    pub fn word(self) -> &'static str {
+        match self {
+            Basis::Client => "client leg",
+            Basis::Total => "total",
+        }
+    }
+}
+
+/// The figure that [`order`] uses for `hosts`: the total when each host that
+/// opened has one, else the client leg.
+pub fn basis(hosts: &[Figures]) -> Basis {
+    let mut opened = hosts.iter().filter(|h| h.opened > 0).peekable();
+    if opened.peek().is_some() && opened.all(|h| h.total_p50_ms.is_some()) { Basis::Total } else { Basis::Client }
+}
+
+/// The median of `f` by `basis`.
+fn median(f: &Figures, basis: Basis) -> Option<f64> {
+    match basis {
+        Basis::Client => f.open_p50_ms,
+        Basis::Total => f.total_p50_ms,
     }
 }
 
@@ -112,11 +171,16 @@ fn same(a: f64, b: f64) -> bool {
 
 /// Whether `a` goes strictly before `b`; a tie never moves `a` up.
 pub fn before(a: &Figures, b: &Figures) -> bool {
+    before_by(a, b, Basis::Client)
+}
+
+/// [`before`] by the median of `basis`; the p95 of the client leg breaks a tie.
+pub fn before_by(a: &Figures, b: &Figures, basis: Basis) -> bool {
     let (sa, sb) = (a.failed_share(), b.failed_share());
     if (sa - sb).abs() > f64::EPSILON {
         return sa < sb;
     }
-    let (Some(a50), Some(b50)) = (a.open_p50_ms, b.open_p50_ms) else { return false };
+    let (Some(a50), Some(b50)) = (median(a, basis), median(b, basis)) else { return false };
     if !same(a50, b50) {
         return a50 < b50;
     }
@@ -128,11 +192,13 @@ pub fn before(a: &Figures, b: &Figures) -> bool {
 
 /// The hosts in the order to try them: each moves up past each host that it
 /// goes strictly before, and no further; a host that never opened goes last.
+/// The figure is the one that [`basis`] names.
 pub fn order(hosts: Vec<Figures>) -> Vec<Figures> {
+    let by = basis(&hosts);
     let mut out: Vec<Figures> = Vec::with_capacity(hosts.len());
     for host in hosts {
         let mut at = out.len();
-        while at > 0 && before(&host, &out[at - 1]) {
+        while at > 0 && before_by(&host, &out[at - 1], by) {
             at -= 1;
         }
         out.insert(at, host);
@@ -153,38 +219,64 @@ pub fn egress(proxy: Option<(&str, u16)>) -> String {
     }
 }
 
-/// A rank, as the cache keeps it.
+/// A rank, as the cache keeps it: the figures of the hosts for each target,
+/// from one egress.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Rank {
     pub schema: u32,
+    pub egress: String,
+    /// The figures for each target, `HOST:PORT`: [`MOST_TARGETS`] at most.
+    pub by_target: BTreeMap<String, Entry>,
+    /// The samples of the sessions' own races (podssh T-607), by host: kept with
+    /// or without a rank, and read where none holds.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub samples: BTreeMap<String, Vec<crate::rank_list::Sample>>,
+    /// When the last background rank was made, in ms since the epoch; kept
+    /// across ranks, as the samples are, for `status` and `doctor`.
+    pub background_ms: i64,
+}
+
+/// The rank of one target.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Entry {
     /// When it was made, in ms since the epoch.
     pub made_ms: i64,
-    pub egress: String,
-    /// The target of its sessions, `HOST:PORT`.
-    pub target: String,
     pub rounds: u32,
     /// Whether the user named the hosts (`--relay-host`): then the rank is
     /// of those hosts, not of the default list.
     pub named: bool,
     /// The hosts, in the order to try them.
     pub hosts: Vec<Figures>,
-    /// The samples of the sessions' own races (podssh T-607), by host: kept with
-    /// or without a rank, and read where none holds.
-    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub samples: std::collections::BTreeMap<String, Vec<crate::rank_list::Sample>>,
-    /// Who made it: [`ON_DEMAND`] or [`BACKGROUND`]; empty in a file of
-    /// before podssh T-608, which `relay rank` made.
+    /// Who made it: [`ON_DEMAND`] or [`BACKGROUND`]; empty reads as `relay rank`.
     pub source: String,
     /// A background rank that its session left before each host of its
-    /// plan: a later session of the same day goes on with it (podssh T-608).
+    /// plan: a later session goes on with it (podssh T-608).
     pub partial: bool,
-    /// When the last background rank was made, in ms since the epoch; kept
-    /// across ranks, as the samples are, for `status` and `doctor`.
-    pub background_ms: i64,
 }
 
-impl Rank {
+/// Whose order a session reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// The rank of the target of the session.
+    Own,
+    /// The session has no rank for its target: the order is of the newest
+    /// rank of another target.
+    Other,
+}
+
+impl Order {
+    /// The words for output.
+    pub fn word(self) -> &'static str {
+        match self {
+            Order::Own => "the rank of this target",
+            Order::Other => "no rank of this target; the order is of the last rank of another target",
+        }
+    }
+}
+
+impl Entry {
     /// Whether a session made it in its background (podssh T-608).
     pub fn background(&self) -> bool {
         self.source == BACKGROUND
@@ -196,15 +288,62 @@ impl Rank {
         (self.made_ms > 0 && self.made_ms <= now_ms).then(|| Duration::from_millis((now_ms - self.made_ms) as u64))
     }
 
-    /// Whether it holds at `now_ms` for `egress`: its form, its egress, and
-    /// younger than [`HOLDS`].
-    pub fn holds(&self, now_ms: i64, egress: &str) -> bool {
-        self.schema == SCHEMA && self.egress == egress && self.age(now_ms).is_some_and(|age| age < HOLDS)
+    /// Whether its figures are younger than [`HOLDS`] at `now_ms`.
+    pub fn holds(&self, now_ms: i64) -> bool {
+        self.age(now_ms).is_some_and(|age| age < HOLDS)
+    }
+
+    /// The figure that ordered its hosts.
+    pub fn basis(&self) -> Basis {
+        basis(&self.hosts)
     }
 
     /// The first host that opened.
     pub fn first(&self) -> Option<&Figures> {
         self.hosts.iter().find(|h| h.opened > 0)
+    }
+}
+
+impl Rank {
+    /// Whether the file is of this form and of `egress`.
+    pub fn is_for(&self, egress: &str) -> bool {
+        self.schema == SCHEMA && self.egress == egress
+    }
+
+    /// The entry of `target` when it holds at `now_ms` for `egress`.
+    pub fn entry(&self, target: &str, now_ms: i64, egress: &str) -> Option<&Entry> {
+        self.by_target.get(target).filter(|e| self.is_for(egress) && e.holds(now_ms))
+    }
+
+    /// Whether a rank of `target` holds at `now_ms` for `egress`.
+    pub fn holds(&self, target: &str, now_ms: i64, egress: &str) -> bool {
+        self.entry(target, now_ms, egress).is_some()
+    }
+
+    /// What a session to `target` reads: its own entry, else the newest
+    /// entry that holds, marked [`Order::Other`]; `None` when none holds.
+    pub fn for_target(&self, target: &str, now_ms: i64, egress: &str) -> Option<(Order, &Entry)> {
+        if let Some(own) = self.entry(target, now_ms, egress) {
+            return Some((Order::Own, own));
+        }
+        self.by_target
+            .values()
+            .filter(|e| self.is_for(egress) && e.holds(now_ms))
+            .max_by_key(|e| e.made_ms)
+            .map(|e| (Order::Other, e))
+    }
+
+    /// Keep `entry` for `target`; drop each entry past [`HOLDS`], then the
+    /// oldest while more than [`MOST_TARGETS`] remain.
+    pub fn put(&mut self, target: &str, entry: Entry, now_ms: i64) {
+        self.by_target.insert(target.to_string(), entry);
+        self.by_target.retain(|_, e| e.holds(now_ms));
+        while self.by_target.len() > MOST_TARGETS {
+            let Some(oldest) = self.by_target.iter().min_by_key(|(_, e)| e.made_ms).map(|(t, _)| t.clone()) else {
+                break;
+            };
+            self.by_target.remove(&oldest);
+        }
     }
 }
 

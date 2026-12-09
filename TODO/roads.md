@@ -7700,7 +7700,7 @@ the old names as aliases for one release.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7758,6 +7758,21 @@ cargo test -p pod-relay --all-features rank
   A is first by client leg, host B is first by total, and `target_leg_ms`
   is the difference.
 - A test that a probe with no total leaves `target_leg_ms` as `None`.
+
+## Done
+
+2026-12-09, commit: the one of this entry on `w-figures` (call C1995).
+`Probe` has `total_ms`; `Figures` has `total_p50_ms` and `target_leg_ms()`
+(`open_p50_ms` stays the client leg); `rank::{Basis, basis, before_by}` and
+`Rank::basis` name the figure of the order, which is the total when each host
+that opened has one; `rank_auto::{total_due, with_total}` give one total probe
+for each run, and `with_probe` keeps the total of a host. `SCHEMA` is 2.
+Tests:
+`crates/pod-relay/src/rank_tests.rs::the_client_leg_and_the_target_leg_disagree_in_order`,
+`::a_probe_with_no_total_leaves_the_target_leg_unknown`,
+`crates/pod-relay/src/rank_auto_tests.rs::one_host_a_run_gets_the_total_probe_and_the_order_follows_the_totals`
+and `::a_new_probe_of_a_host_keeps_its_total`; the plant
+`relay-rank-order-ignores-the-total`.
 
 # T-3696: `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2)
 

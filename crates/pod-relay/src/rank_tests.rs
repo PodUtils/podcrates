@@ -1,11 +1,11 @@
 use super::*;
 
 fn opened(ms: f64) -> Probe {
-    Probe { open_ms: Some(ms), ping_ms: Some(ms / 4.0), why: None }
+    Probe { open_ms: Some(ms), ping_ms: Some(ms / 4.0), why: None, ..Probe::default() }
 }
 
 fn failed(why: &str) -> Probe {
-    Probe { open_ms: None, ping_ms: None, why: Some(why.into()) }
+    Probe { open_ms: None, ping_ms: None, why: Some(why.into()), ..Probe::default() }
 }
 
 fn names(hosts: &[Figures]) -> Vec<&str> {
@@ -72,14 +72,45 @@ fn the_egress_keeps_no_name_of_the_proxy() {
 }
 
 #[test]
-fn a_rank_holds_a_day_for_its_egress() {
+fn the_figures_of_a_target_hold_for_hours_for_its_egress() {
     let now = 1_800_000_000_000;
-    let rank = Rank { schema: SCHEMA, made_ms: now - 3_600_000, egress: DIRECT.into(), ..Rank::default() };
-    assert!(rank.holds(now, DIRECT));
-    assert!(!rank.holds(now, "0123456789abcdef"), "another egress");
-    assert!(!rank.holds(now + HOLDS.as_millis() as i64, DIRECT), "a day later");
-    assert!(!Rank { made_ms: now + 1, ..rank.clone() }.holds(now, DIRECT), "from the future");
-    assert!(!Rank { schema: 2, ..rank }.holds(now, DIRECT), "another form");
+    let entry = Entry { made_ms: now - 3_600_000, ..Entry::default() };
+    let rank = Rank {
+        schema: SCHEMA,
+        egress: DIRECT.into(),
+        by_target: [("t:22".to_string(), entry.clone())].into(),
+        ..Rank::default()
+    };
+    assert!(rank.holds("t:22", now, DIRECT));
+    assert!(!rank.holds("u:22", now, DIRECT), "another target");
+    assert!(!rank.holds("t:22", now, "0123456789abcdef"), "another egress");
+    assert!(!rank.holds("t:22", now + HOLDS.as_millis() as i64, DIRECT), "past the TTL");
+    assert!(HOLDS < Duration::from_secs(24 * 3600), "hours, not a day");
+    let future = Rank { by_target: [("t:22".to_string(), Entry { made_ms: now + 1, ..entry })].into(), ..rank.clone() };
+    assert!(!future.holds("t:22", now, DIRECT), "from the future");
+    assert!(!Rank { schema: SCHEMA - 1, ..rank }.holds("t:22", now, DIRECT), "another form");
+}
+
+/// A session with no figures for its target reads the newest ones that hold,
+/// and the answer says so.
+#[test]
+fn a_session_with_an_unknown_target_falls_back_to_the_last_rank_and_says_so() {
+    let now = 1_800_000_000_000;
+    let made = |ago: i64, host: &str| Entry {
+        made_ms: now - ago,
+        hosts: vec![figures(host, &[opened(1.0)])],
+        ..Entry::default()
+    };
+    let mut rank = Rank { schema: SCHEMA, egress: DIRECT.into(), ..Rank::default() };
+    rank.put("old:22", made(3_000_000, "old"), now);
+    rank.put("new:22", made(60_000, "new"), now);
+    let (which, entry) = rank.for_target("new:22", now, DIRECT).unwrap();
+    assert_eq!((which, entry.hosts[0].host.as_str()), (Order::Own, "new"));
+    let (which, entry) = rank.for_target("unknown:22", now, DIRECT).unwrap();
+    assert_eq!((which, entry.hosts[0].host.as_str()), (Order::Other, "new"), "the last rank");
+    assert!(Order::Other.word().contains("no rank of this target"));
+    assert!(rank.for_target("unknown:22", now, "0123456789abcdef").is_none(), "another egress");
+    assert!(rank.for_target("unknown:22", now + HOLDS.as_millis() as i64, DIRECT).is_none(), "all past the TTL");
 }
 
 #[test]
@@ -88,24 +119,26 @@ fn the_file_is_private_and_reads_back() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let dirs = vec![dir.clone()];
-    let rank = Rank {
-        schema: SCHEMA,
+    let entry = Entry {
         made_ms: 1,
-        egress: DIRECT.into(),
-        target: "github.com:22".into(),
         rounds: 3,
         named: false,
         hosts: order(vec![figures("b", &[opened(500.0)]), figures("a", &[opened(100.0)])]),
-        samples: Default::default(),
         source: BACKGROUND.into(),
         partial: true,
+    };
+    let rank = Rank {
+        schema: SCHEMA,
+        egress: DIRECT.into(),
+        by_target: [("github.com:22".to_string(), entry)].into(),
+        samples: Default::default(),
         background_ms: 1,
     };
     // The mode of the file is checked on Unix alone.
     #[cfg_attr(not(unix), allow(unused_variables))]
     let path = save_in(&dirs, &rank).unwrap();
     assert_eq!(load_from(&dirs), Some(rank.clone()));
-    assert_eq!(rank.first().map(|h| h.host.as_str()), Some("a"));
+    assert_eq!(rank.by_target["github.com:22"].first().map(|h| h.host.as_str()), Some("a"));
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -117,10 +150,62 @@ fn the_file_is_private_and_reads_back() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A file of before podssh T-608 names no source: a rank of `relay rank`, whole.
+/// An entry of before podssh T-608 names no source: a rank of `relay rank`, whole.
 #[test]
-fn a_file_of_before_the_background_rank_reads_as_one_of_relay_rank() {
-    let old: Rank = serde_json::from_str(r#"{"schema":1,"made_ms":5,"egress":"direct","hosts":[]}"#).unwrap();
-    assert!(!old.background() && !old.partial && old.background_ms == 0, "{old:?}");
-    assert!(old.holds(6, DIRECT));
+fn an_entry_of_before_the_background_rank_reads_as_one_of_relay_rank() {
+    let old: Rank =
+        serde_json::from_str(r#"{"schema":3,"egress":"direct","by_target":{"t:22":{"made_ms":5}}}"#).unwrap();
+    let e = &old.by_target["t:22"];
+    assert!(!e.background() && !e.partial && old.background_ms == 0, "{old:?}");
+    assert!(old.holds("t:22", 6, DIRECT));
+}
+
+/// A file of the form 2 keeps one rank at its top: it is refused, and it
+/// reads, so that its samples stay.
+#[test]
+fn a_file_of_the_form_2_is_refused() {
+    let old: Rank =
+        serde_json::from_str(r#"{"schema":2,"made_ms":5,"egress":"direct","target":"t:22","hosts":[]}"#).unwrap();
+    assert!(old.by_target.is_empty() && !old.is_for(DIRECT));
+    assert!(!old.holds("t:22", 6, DIRECT));
+}
+
+fn with_total(ms: f64, total: f64) -> Probe {
+    Probe { total_ms: Some(total), ..opened(ms) }
+}
+
+/// Host A is first by the client leg and B is first by the total: the target
+/// leg of A is long.
+#[test]
+fn the_client_leg_and_the_target_leg_disagree_in_order() {
+    let a = figures("a", &[with_total(100.0, 900.0)]);
+    let b = figures("b", &[with_total(400.0, 600.0)]);
+    assert_eq!(a.target_leg_ms(), Some(800.0));
+    assert_eq!(b.target_leg_ms(), Some(200.0));
+    let by_client = |x: &Figures, y: &Figures| before_by(x, y, Basis::Client);
+    assert!(by_client(&a, &b) && !by_client(&b, &a), "A is first by the client leg");
+    assert!(before_by(&b, &a, Basis::Total), "B is first by the total");
+    assert_eq!(basis(&[a.clone(), b.clone()]), Basis::Total);
+    assert_eq!(names(&order(vec![a, b])), ["b", "a"]);
+}
+
+/// A host with no total leaves the order to the client leg.
+#[test]
+fn a_probe_with_no_total_leaves_the_target_leg_unknown() {
+    let a = figures("a", &[opened(100.0)]);
+    assert_eq!((a.total_p50_ms, a.target_leg_ms()), (None, None));
+    let b = figures("b", &[with_total(400.0, 600.0)]);
+    assert_eq!(basis(&[a.clone(), b.clone()]), Basis::Client);
+    assert_eq!(names(&order(vec![b, a])), ["a", "b"]);
+    let total_only = Figures { open_p50_ms: None, total_p50_ms: Some(5.0), ..Figures::default() };
+    assert_eq!(total_only.target_leg_ms(), None);
+    assert_eq!(Basis::Total.word(), "total");
+}
+
+#[test]
+fn the_total_is_kept_in_the_file_and_left_out_when_none() {
+    let with = serde_json::to_string(&figures("a", &[with_total(100.0, 300.0)])).unwrap();
+    assert!(with.contains("\"total_p50_ms\":300.0"), "{with}");
+    let without = serde_json::to_string(&figures("a", &[opened(100.0)])).unwrap();
+    assert!(!without.contains("total_p50_ms"), "{without}");
 }
