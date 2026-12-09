@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1552 entries: 241 open, 44 partial, 9 blocked, 1258 done.**
+**1553 entries: 242 open, 44 partial, 9 blocked, 1258 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 337 | 367 |
-| P2 | 117 | 13 | 6 | 672 | 808 |
+| P2 | 118 | 13 | 6 | 672 | 809 |
 | P3 | 112 | 13 | 3 | 246 | 374 |
-| **All** | 241 | 44 | 9 | 1258 | 1552 |
+| **All** | 242 | 44 | 9 | 1258 | 1553 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1572,6 +1572,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3800](upkeep.md) | P3 | S | M5 | chore | open | No check finds two rows of one call id in docs/decisions.md |
 | [T-3801](upkeep.md) | P3 | S | M5 | chore | open | The hand-off draft lines miss the entries of the merged wip branches |
 | [T-3802](upkeep.md) | P2 | S | M5 | defect | open | Two runs of `scripts/agent/check.sh` on one shared target break the build of each other |
+| [T-3830](upkeep.md) | P2 | S | M5 | defect | open | `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests |
 | [T-3854](transport.md) | P3 | S | M1 | defect | partial | `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408) |
 | [T-3855](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1) |
 | [T-3856](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |

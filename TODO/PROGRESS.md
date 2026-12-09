@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1552 entries: 241 open, 44 partial, 9 blocked, 1258 done.
+`TODO/INDEX.md` holds 1553 entries: 242 open, 44 partial, 9 blocked, 1258 done.
 
 ## State
 
@@ -87,7 +87,7 @@ First the merge of the `wip/` branches (`docs/HANDOFF.md`), then the release
 `v0.92.0` (T-3858, PodUtils/podvm#808), with T-3801 (the draft lines of
 the hand-off for the entries of the merged `wip/` branches, for the notes of
 the release). Then T-3802 (two runs of `check.sh` on one shared target
-break each other). Then the red runs of the State:
+break each other) and T-3830 (`check.sh` with no `--locked`). Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,

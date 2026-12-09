@@ -10630,3 +10630,34 @@ sh scripts/agent/check.sh notest & sh scripts/agent/check.sh notest; wait
 ```
 
 The two runs of two worktrees on one target both pass, the second after the first.
+
+# T-3830: `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests
+
+**Source:** the merge of `batch` and `merge-wip`: the commit of T-3862 added `rcgen` (tests) and `zeroize` (always) to `pod-tls` and kept `Cargo.lock` and `fuzz/Cargo.lock` as they were; `check.sh` passed and changed the two lock files.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`ci.yml` runs clippy, doc and the tests with `--locked`. `scripts/agent/check.sh` runs them with no `--locked`, so cargo writes a new `Cargo.lock` and the check passes. The pre-push hook then accepts a tree that CI refuses, and the changed lock file stays in the worktree as a change that no commit holds.
+
+## Premise
+
+- Read: `scripts/agent/check.sh` (the clippy, doc and test steps, no `--locked`); `.github/workflows/ci.yml` (`cargo clippy --locked`, `cargo test --locked`).
+- Seen: on the test machine, the full run of `check.sh` on the tree of `batch` before the fix exited with each cargo step 0 and left `Cargo.lock` and `fuzz/Cargo.lock` changed.
+
+## Approach
+
+1. Add `--locked` to each cargo step of `check.sh` that `ci.yml` runs with `--locked`.
+2. Fail the step `lint` when `git status --porcelain Cargo.lock fuzz/Cargo.lock` is not empty after the cargo steps, with the line that names the file.
+
+## Prove
+
+```sh
+sed -i '/^ "rcgen",$/d' Cargo.lock && sh scripts/agent/check.sh notest; git checkout -- Cargo.lock
+```
+
+The step `clippy` fails and names `Cargo.lock`.
