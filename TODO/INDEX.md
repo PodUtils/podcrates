@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1591 entries: 223 open, 48 partial, 10 blocked, 1310 done.**
+**1593 entries: 222 open, 48 partial, 11 blocked, 1312 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 19 | 0 | 343 | 373 |
 | P2 | 104 | 16 | 7 | 704 | 831 |
-| P3 | 108 | 13 | 3 | 260 | 384 |
-| **All** | 223 | 48 | 10 | 1310 | 1591 |
+| P3 | 107 | 13 | 4 | 262 | 386 |
+| **All** | 222 | 48 | 11 | 1312 | 1593 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -662,7 +662,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-776](relay.md) | P2 | M | M2 | chore | done | `pod-link`: scripted cases of a link on a paused clock, and the table of the classes of defects |
 | [T-777](relay.md) | P2 | S | M2 | measurement | done | `pod-link`: a committed measurement of the link: throughput, round trips, allocations for each frame and memory |
 | [T-778](relay.md) | P3 | M | M2 | feature | done | `pod-link`: no allocation for each `DATA` frame, and fewer copies of each byte |
-| [T-779](upkeep.md) | P3 | S | M5 | chore | open | `pod-identity`: one stack of curve25519 and of SHA-2: take `ed25519-dalek` 3 |
+| [T-779](upkeep.md) | P3 | S | M5 | chore | done | `pod-identity`: one stack of curve25519 and of SHA-2: take `ed25519-dalek` 3 |
 | [T-780](upkeep.md) | P2 | S | M5 | defect | open | A test reads the pipes of its child only after the child ends: a child that writes more than a pipe holds stops (`pod-term` calibration) |
 | [T-781](upkeep.md) | P2 | S | M5 | chore | open | The findings of the study of zmux for the tests of podssh, podnet and podvm, by COORD issues |
 | [T-786](podvm.md) | P1 | S | M6 | feature | done | `pod-enter`: the ids inside the user namespace of the namespace rung, so that a payload runs as the user of its image (PodUtils/podvm#447) |
@@ -1638,3 +1638,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4340](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: `hostfacts` gives `audit.rules` as `not read`; read the count of audit rules through the audit netlink |
 | [T-4350](upkeep.md) | P2 | M | M5 | defect | open | The dry run of `publish.yml` fails: the package of `pod-iroh` with the feature `server` does not build against the iroh-relay of crates.io |
 | [T-4355](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the exec of the payload tries `ETXTBSY` again for a short time (`tests/hostname.rs:99`, full check of round5) |
+| [T-4356](podvm.md) | P3 | S | M6 | chore | done | `pod-extract`: `flatten` keeps one body for each writer and each closure (PodUtils/podvm#817) |
+| [T-4357](podvm.md) | P3 | S | M6 | chore | blocked | `crypto_box` and `spake2` keep `curve25519-dalek` 4 in the lock file |

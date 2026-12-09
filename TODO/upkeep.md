@@ -2544,11 +2544,12 @@ cargo test -p pod-relay --all-features --test http_road_one_h2
 # T-779: `pod-identity`: one stack of curve25519 and of SHA-2: take `ed25519-dalek` 3
 
 **Source:** The study of zmux (`docs/research/zmux.md`, lesson 6; the dependency list of `pod-link` that the study captured).
+PodUtils/podvm#817 (COORD-330 of podvm, ask 1; author COLLABORATOR) asks for it too.
 **Category:** chore
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -2597,6 +2598,10 @@ python3 -I scripts/check-probe.py
 
 The first command names no second version of `curve25519-dalek`,
 `sha2` or `digest`.
+
+## Done
+
+2026-12-09. Commit ae3921ac. The workspace entry `ed25519-dalek` is `3` with no feature (version 3 has no feature `std`), and `pod-identity` uses it. `pod-tls`, `pod-cover`, `pod-relay` and `pod-relay-serve` compile with no change. `Cargo.lock` loses `ed25519-dalek` 2.2.0 and `ed25519` 2.2.3. The test `tests/vector.rs` of `pod-identity` holds the keys and the signatures of a fixed seed that 2.2.0 made, and it passes on 3.0.0. `cargo tree -p pod-link -e normal -d` and `cargo tree -p pod-identity -e normal --all-features -d` name no second `curve25519-dalek`, `sha2` or `digest`. `cargo test -p pod-identity -p pod-cover -p pod-tls --all-features` and clippy for these crates and the relay crates pass. `crypto_box` 0.9.1 and `spake2` 0.4.0 keep `curve25519-dalek` 4.1.3 for `pod-derp` and `pod-wormhole` (T-4357). Not run: the static probe and the adoption trials.
 
 # T-780: A test reads the pipes of its child only after the child ends: a child that writes more than a pipe holds stops (`pod-term` calibration)
 
