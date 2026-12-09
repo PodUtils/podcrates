@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1554 entries: 236 open, 44 partial, 9 blocked, 1265 done.
+`TODO/INDEX.md` holds 1554 entries: 235 open, 44 partial, 9 blocked, 1266 done.
 
 ## State
 
@@ -85,8 +85,8 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes take
-the draft lines of T-3801). The `wip/` branches that are left
+First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes are
+`docs/releases/v0.92.0.md`). The `wip/` branches that are left
 (`docs/HANDOFF.md`: `wip/w-ssh14`, `wip/w-ranktarget`, `wip/lead`,
 `wip/w-ren`, `wip/w-sock` and `wip/w-sys`) are later work: each merges with
 its entry, in the place of that entry. Then T-3802 (two runs of `check.sh` on one shared target

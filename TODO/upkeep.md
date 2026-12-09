@@ -10577,7 +10577,7 @@ The test finds the second row; `cargo todo check` passes on `main`.
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10598,6 +10598,10 @@ for t in 3585 3586 3630 3691 3693 3004 3006 3017; do grep -c "T-$t" docs/HANDOFF
 ```
 
 Each id is in the draft lines; `cargo todo check` passes.
+
+## Done
+
+2026-12-09, the commit of the notes of `v0.92.0` (T-3801 and T-3858 in its message). `docs/HANDOFF.md`, "Draft lines for the hand-off of the next tag", has one line for T-3585 (call C1925), T-3586 (C1926), T-3630, T-3691 (C1990), T-3693 (C2000), the cover parts of T-3368 (C1927, C1928), T-3004 (C1664), T-3006 (C1980) and T-3017, each from the Done section of its entry. The line of T-3368 parts 1 to 3 named `--no-mint`; it names `--mint WHOM` now (C1876). `docs/releases/v0.92.0.md` takes each line. The Prove loop prints at least 1 for each id; `cargo todo check` passes.
 
 # T-3802: Two runs of `scripts/agent/check.sh` on one shared target break the build of each other
 
