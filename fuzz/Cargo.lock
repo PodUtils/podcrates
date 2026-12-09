@@ -2120,6 +2120,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pod-gzip"
+version = "0.91.0"
+dependencies = [
+ "flate2",
+]
+
+[[package]]
 name = "pod-h2"
 version = "0.4.20"
 dependencies = [
@@ -2221,12 +2228,14 @@ version = "0.91.0"
 dependencies = [
  "base64",
  "pod-core",
+ "pod-gzip",
  "pod-proxy",
  "pod-tls",
  "rustls-pki-types",
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "tar",
 ]
 
 [[package]]

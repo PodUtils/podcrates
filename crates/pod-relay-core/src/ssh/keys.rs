@@ -23,6 +23,9 @@ use serde_json::{Value, json};
 
 use super::once::Once;
 
+#[cfg(feature = "net")]
+pub mod net;
+
 /// How long a challenge may be answered.
 pub const CHALLENGE_MS: u64 = 60_000;
 

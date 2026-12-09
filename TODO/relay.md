@@ -15937,7 +15937,7 @@ choice of a host) stay open.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15980,6 +15980,10 @@ shell (the agent socket is the same record's other half)."
 ```sh
 cargo test -p pod-session --all-features
 ```
+
+## Done
+
+2026-12-09, commit: see `git log --grep T-3017` (branch `w-sessrec`). `pod-session` has the module `shell`: `Record` (name, cwd, allowed environment, rows and columns, replay of 256 KiB at most, last exit status, agent socket path; `VERSION` 1, a bound on each field), `Store` (a private directory, an exclusive `flock` that ends with the process, `save` through `pod_core::files::replace_private`, `load`, `remove`, `list`, `adopt`). The reader refuses a file of another version (one line), a file that is cut short, a damaged file, a field past its bound, a file of another user or open to others, and a file whose name is not the record's. `adopt` gives each record with `cwd_found` and one line for each refused file. The README says what the record restores: the shell starts again in its cwd with its environment and size, the replay shows the old screen, the old process does not come back. Tests: `crates/pod-session/tests/shell_record.rs::a_record_round_trips_with_each_field`, `crates/pod-session/tests/shell_record.rs::the_replay_keeps_its_last_bytes_at_the_bound`, `crates/pod-session/tests/shell_record.rs::each_field_has_a_bound`, `crates/pod-session/tests/shell_record.rs::a_file_of_another_version_or_cut_short_or_damaged_is_refused`, `crates/pod-session/tests/shell_record.rs::a_file_open_to_others_or_of_another_name_is_refused`, `crates/pod-session/tests/shell_record.rs::three_records_come_back_after_a_restart_of_the_process`. Plant `scripts/plants/session-shell-record-any-version.plant` (a reader that takes another version). Left to podssh (the caller, see C1985): the `ssh-add -l` half (the agent process and its keys; the record has the path only), the time bound of the replay write, and the live check after a real reboot. Hand-off line (draft): to podssh (PodUtils/podssh#403, ask 3): "podcrates vTAG: `pod_session::shell::{Record, Store}` keeps a shell session across a reboot (name, cwd, allowed env, pty size, replay up to 256 KiB, last exit, agent socket path); `Store::open(dir)` locks the directory, `Store::adopt()` at the start of `serve`/`node` gives each record with `cwd_found`; start a new shell for each, show the replay, and make the agent socket again at the path; call `Store::save` on a change of cwd, size or exit and at a bound of time for the replay (test: `crates/pod-session/tests/shell_record.rs`)."
 
 # T-3018: `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5)
 
@@ -16474,7 +16478,6 @@ cargo test -p pod-offline --all-features spool
 
 2026-12-08, commit `c5a312cae`. `Spool::scan` reads each file once and gives `Scan { entries, faults }`; `entries`, `receive` and `check` use it. `Spool::receive_counted` gives `(Option<Entry>, usize)`: `(None, 0)` is an empty spool, `(None, n)` is a spool with no valid entry. No new `Error` variant. Test: `crates/pod-offline/src/spool.rs::an_empty_spool_and_a_spool_with_no_valid_entry_differ_in_the_count`.
 
-
 # T-3061: `pod-offline`: the `Error::Log` of `Record::decode` says "a bad actor" and does not give the form of a line (PodUtils/podnet#953, ask 2)
 
 **Source:** PodUtils/podnet#953 (COORD-184 of podnet, ask 2, podnet@T-783, PodUtils/podnet#938; author COLLABORATOR).
@@ -16506,7 +16509,6 @@ cargo test -p pod-offline --all-features --lib replication
 ## Done
 
 2026-12-08, commit `5c2a39db7`. Each `Error::Log` of `Record::decode` names the field by position and name, and ends with "a line is ACTOR STAMP KEY CLOCK VALUE"; it holds no byte of the line. `Replica::load` prefixes "line N: ". Tests: `crates/pod-offline/src/replication.rs::a_bad_actor_gives_the_form_of_a_line`, `a_line_with_four_fields_names_the_missing_value`, `a_bad_value_never_shows_in_the_error`, `a_load_names_the_line_number_of_a_bad_line`.
-
 
 # T-2991: `pod-link`: the two key-refusal tests of `quic.rs` failed once on a clean tree
 
@@ -16888,7 +16890,6 @@ node ends with `NameInUse` at 3 s (less than 100 ms later); it fails when
 the cap is removed. `cargo test -p pod-relay --all-features`: 607 passed,
 0 failed. Line for podssh in `docs/HANDOFF.md`.
 
-
 # T-3982: `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3)
 
 **Source:** PodUtils/podssh#415 (COORD-177 of podssh, ask 3; author COLLABORATOR).
@@ -16961,7 +16962,6 @@ cargo test -p pod-relay --all-features cleartext
 cargo test -p pod-relay --all-features open
 ```
 
-
 # T-3990: `pod-relay`: `Settings::h2_shape` gives the shape of the HTTP/2 connections of the forward road (PodUtils/podssh#416, ask 1)
 
 **Source:** PodUtils/podssh#416 (COORD-178 of podssh, ask 1; PodUtils/podssh@T-1173 and GitHub #400; author COLLABORATOR)
@@ -16996,3 +16996,69 @@ Ask of the source: `Settings::h2_shape: Option<pod_ws::h2_road::Shape>`, which `
 cargo test -p pod-relay --all-features h2_shape
 cargo test -p pod-ws --all-features --test h2_road
 ```
+
+# T-3692: `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 2; GitHub #400, required item 1; podssh's entry for this ask waits for it).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The user of podssh must get padding on by default. The record layer of
+`pod-e2e` pads a body only to the fixed `BUCKETS` of `record/header.rs`,
+and only when `Settings::pad` is on (its default is `false`). `pod-shape`
+has the `Shaper` (`select_bucket`, `shape`, `padded_fraction`, `records`,
+`padded_out`, `body_out`) and the `Profile`, and no crate depends on it,
+so a record cannot take its size from a measured profile.
+
+## Premise
+
+- Read: `crates/pod-e2e/src/record/mod.rs`: `Settings { pad: bool, ... }`
+  with `DEFAULT.pad == false`; the header carries `pad: u16` at bytes
+  20 to 21, and `header.rs` refuses a pad longer than the body.
+- Read: `crates/pod-e2e/src/channel.rs`: the suites of the records are
+  offered in a frame and agreed with `check_suites`; no flag of the hello
+  names shaping, and an end cannot tell that its peer pads.
+- Read: `crates/pod-e2e/Cargo.toml` has no `pod-shape`. `pod-shape` is
+  in the workspace (`Cargo.toml`, `pod-shape = { path = ... }`) and links
+  into a static binary.
+- Read: no other entry of the record gives `Shaper` to a transport. T-692
+  family entries are about the labs, not the records.
+- Not read: how a `Shaper` per end composes with the resumable layer of
+  `pod-session` (a RESUME record has no padding by the module doc).
+
+## Approach
+
+1. `pod-e2e` takes `pod-shape` as a dependency. The record layer gets
+   `Settings::shaper: Option<Shaper>` for each end (or a `Shape` trait if
+   `Settings` must stay `Copy`); `Settings::pad: bool` keeps its meaning
+   (the fixed buckets) and the shaper takes priority when both are set and
+   the peer agreed.
+2. The handshake offers shaping as a flag of the hello. An end that does
+   not know the flag works as before, and neither end pads from the
+   shaper then. The result of the offer is readable from the `Channel`.
+3. A `Channel` reports the bytes of padding and the bytes of body of a
+   session (from `Shaper::padded_out` and `body_out`, and for the
+   receiver from the headers), and `padded_fraction`.
+4. A vector of a shaped record in a directory `vectors/` of the tests of `pod-e2e`, which a
+   second reader (the plain `open` with no shaper) decodes.
+5. The fuzz targets of `pod-e2e` keep the readers of the header and the
+   hello; add the flag to them.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features shaped
+```
+
+- A test of the offer: both ends have a shaper, both pad, the counts of
+  padding and body are read.
+- A test of a peer with no shaping: the session works and neither end
+  pads from the shaper.
+- A vector of a shaped record that a second reader decodes.
+- `cargo tree -p pod-e2e` shows `pod-shape`; the static probe still
+  links.

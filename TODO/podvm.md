@@ -3089,7 +3089,7 @@ the whole blob closes that gap.
   with the review.
 - Read: `crates/pod-oci/src/pull.rs:22-26` (`FETCH_WORKERS`: the limit is
   what the registry serves) and `:186-191` (`fetch_parallel` gives the jobs
-  in strides); `crates/pod-oci/README.md:114` (podvm keeps
+  in strides); `crates/pod-oci/README.md:144` (podvm keeps
   `FETCH_WORKERS`). They agree with the review.
 - Found, not in the review: `Client::blob` and `Client::get` take
   `&mut self`, because the client keeps the token cache and the endpoints
@@ -15710,7 +15710,7 @@ the plants and this record.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15792,6 +15792,15 @@ earlier blocker no longer hold. The SHA-256 values of
 Steps 2 to 4 of the Approach are open: the service file takes the tag
 `erofs-utils-1.9.4.2`. The test on the fixture of experiment 478 and the
 refusal of a record that the format cannot keep are not run yet.
+
+The answer to PodUtils/podvm#668 (step 4; the lead posts this text):
+
+> `pod-services` has the service `static-pkgs-erofs-utils`: the release `erofs-utils-1.9.4.2` of PodUtils/static-pkgs (erofs-utils 1.9.4, musl, static-pie, lz4, zstd, lzma and deflate, no selinux). The tag of podcrates is the one of the release of this change (`tag = "vX.Y.Z"`; the lead gives it). Endpoints for x86_64 and aarch64: `mkfs-erofs-x86-64`, `mkfs-erofs-aarch64` (and `fsck-erofs-*`, `dump-erofs-*`), the bare assets `NAME.erofs-ARCH-Linux-full`, and the archives `erofs-utils-amd64` and `erofs-utils-arm64` (`./bin/NAME`); each has the facts `NAME-sha256` and `NAME-bytes` and a watch. `mkfs-erofs-x86-64` is `mkfs.erofs-x86_64-Linux-full`, 1485264 bytes, SHA-256 `42a0ac1c6293809e027451765ae62689a2a80eaffba45a7777e1e83b19398610`; `mkfs-erofs-aarch64` is 1513440 bytes, SHA-256 `f87733a352e2a1fab0734ce26efc4cd40521fd4de7946357fe213e5b92ca79e2`.
+> Use: `mkfs.erofs --tar=f IMAGE < TAR` with no root. On a test host (x86_64) the image of a tar stream with late directory metadata, numeric ids, a setuid mode, a hard link, a symbolic link and the exact bytes of `system.posix_acl_access`, `security.capability` and `user.marker` kept them all (`tests/erofs.rs`). The tool needs no scratch file: IMAGE is a seekable regular file on a file system that takes a sparse file (2 TiB at the start, cut at the end); a run on 50 MB used 11 MB of memory (71 MB with `-zlz4hc` or `-zzstd`). It fails with exit status 1 and a line `<E>` for a bad header checksum and for a hard link with no target. It does not fail for an id above 32 bits (it wraps) or for a truncated stream (`<W> unexpected end of file`, exit status 0): bound the ids and check the end of the stream before the pipe. The flags and the limits are in the section "The static mkfs.erofs" of the README of `pod-services`.
+
+## Done
+
+2026-12-09. Step 2: `crates/pod-services/services/static-pkgs-erofs-utils.toml` pins the 8 assets of the release `erofs-utils-1.9.4.2` (`mkfs.erofs`, `fsck.erofs` and `dump.erofs` for x86_64 and aarch64, and the two archives) by SHA-256 and length, each with a watch `http-sha256`. Each file was downloaded into an empty directory, and its SHA-256 equals its line in `SHA256SUMS`, its line in `release-index.json` and the digest of the release API. The other arches of the release (armv6l, armv7l, i686, loongarch64, ppc64le, riscv64, s390x) stay unpinned: call C1970. Step 3: `crates/pod-services/tests/erofs.rs` (`the_static_erofs_utils_is_1_9_4_2_for_each_host`, `mkfs_erofs_keeps_the_records_of_a_tar_stream_and_refuses_what_it_cannot`) ran on the test machine (x86_64, uid 0, `POD_EROFS_DIR` set): the x86_64 files match the pin, `mkfs.erofs --version` says 1.9.4, and the image of the fixture keeps the records of experiment 478. A hard link with no target and a stream that is not a tar fail with exit status 1. Not refused: an id above 32 bits wraps, and a truncated stream gives `<W>` and exit status 0 (in the adoption note). The adoption note is the section "The static mkfs.erofs" of `crates/pod-services/README.md`. Step 4: the answer in the Correction above. Not verified: a run on aarch64, the signature of `SHA256SUMS` (`SHA256SUMS.sigstore.json` is not checked here), `fsck.erofs --extract --xattrs` of the capability, a mount of the image.
 
 # T-1424: `pod-hostprobe`: `Settings::emulator`, the path of the emulator that the machine legs run (PodUtils/podvm#675)
 
@@ -20698,7 +20707,7 @@ section.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20729,8 +20738,11 @@ podos with `CONFIG_IKCONFIG=y`, and `None` for a kernel with no IKCONFIG.
   role `kconfig` (`pod_release::manifest::Role::Kconfig`). So for a kernel
   of podos, podvm can read the published config today, with the pin of
   the manifest.
-- Not measured: whether the native kernels have `CONFIG_IKCONFIG=y`
-  (PodUtils/podos#22 asks for it), and the compression of their payload.
+- Measured (podos-20261208-22f8048): both native kernels have
+  `CONFIG_IKCONFIG=y`. The x86_64 bzImage has a gzip payload (setup header
+  protocol 2.15, `CONFIG_KERNEL_GZIP=y`), and its blob equals the published
+  `native-x86_64-config`. The arm64 Image is not compressed: the blob is in
+  clear text.
 
 ## Approach
 
@@ -20754,6 +20766,28 @@ podos with `CONFIG_IKCONFIG=y`, and `None` for a kernel with no IKCONFIG.
 ```sh
 cargo test -p pod-guest --all-features modloop
 ```
+
+## Done
+
+2026-12-09. Commit `3c04e3c52`. `modloop::kernel_config(bytes)` and
+`kernel_config_file(path)` give the config text of a bzImage (payload by the
+setup header: gzip, xz, zstd), of an arm64 Image, of a compressed kernel or
+of an ELF kernel, and `None` with no `IKCONFIG`. A blob cut short, a blob
+that is not gzip, a payload that does not decode, a bzImage before protocol
+2.08, and a payload of lzma, lz4, bzip2 or lzo are `Fault::Kernel` (class
+`Protocol`); a kernel or a config over `MAX_KERNEL` (256 MiB) or `MAX_CONFIG`
+(16 MiB) is `Fault::KernelTooLarge` (class `Policy`). `Tree::from_config`
+and `Tree::guest_drivers` give the eleven drivers of the ask from a config
+alone (`erofs` and `vsock` have symbols now); `=m` is not built in.
+Tests: `crates/pod-guest/src/modloop/tests_ikconfig.rs::the_native_kernel_blob_gives_the_symbols_of_the_ask`
+(the real blob of the native x86_64 kernel), `a_bzimage_of_each_payload_gives_its_config`,
+`a_blob_cut_short_is_refused`, `a_blob_that_is_not_gzip_is_refused`,
+`a_kernel_with_no_ikconfig_gives_none`; the ignored
+`a_native_kernel_of_podos_gives_its_config` (`POD_GUEST_KERNEL`) passed on
+the native x86_64 bzImage and the native arm64 Image of podos-20261208-22f8048.
+Plant: `scripts/plants/guest-ikconfig-first-mark.plant`. Hand-off to podvm
+(C1664): the published `kconfig` file of a podos kernel first, the
+`IKCONFIG` of the kernel file second.
 
 # T-3005: `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308)
 
@@ -20807,7 +20841,7 @@ cargo test -p pod-oci --all-features pull
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20850,6 +20884,18 @@ archive, and two runs give the same SHA-256.
 ```sh
 cargo test -p pod-oci --all-features append
 ```
+
+## Done
+
+2026-12-09. `crates/pod-oci/src/append.rs` and `src/append/{tarw,archive}.rs`
+(commit 6c82069f2). `append_layer` appends a layer to the image of a layout
+directory and writes a layout; `unpack_archive` and `pack_layout` move an
+archive to and from a directory; C1980 has the calls. The tar writer is new
+(`pod-extract` reads tar only), and `pod-gzip` compresses. Proof:
+`crates/pod-oci/tests/append.rs::append_twice_gives_the_same_digests_and_bytes`
+(two runs, two orders), `append_layer_reads_back_by_pod_extract_with_its_files_and_modes`,
+`append_refuses_a_path_that_leaves_the_root_or_is_not_clean`, and the plants
+`oci-append-accepts-dotdot` and `oci-append-diff-id-of-gzip`.
 
 # T-3007: `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309)
 

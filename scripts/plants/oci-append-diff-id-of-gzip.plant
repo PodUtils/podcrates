@@ -1,0 +1,8 @@
+# The layer appender writes the digest of the gzip as the diff_id: the
+# configuration then names a layer that no reader of the rootfs matches
+# (T-3006).
+ENTRY=T-3006
+GROUP=oci
+EXPECT='test append_makes_the_layer_the_diff_id_and_the_history \.\.\. FAILED'
+RUN='cargo test -p pod-oci --all-features --test append append_makes_the_layer_the_diff_id_and_the_history'
+LIMIT=1800

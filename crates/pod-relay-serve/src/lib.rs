@@ -37,6 +37,7 @@
 
 pub mod budget;
 mod conn;
+mod covered;
 pub mod docs;
 pub mod health;
 pub mod plain;
@@ -78,6 +79,9 @@ pub mod event {
     pub const IROH: &str = "relay.iroh";
     /// A planned stop whose sockets did not end within its wait.
     pub const STOP: &str = "relay.stop";
+    /// A connection closed for its PROXY header: one from a balancer with
+    /// none, or one from another peer with one.
+    pub const PROXY: &str = "relay.proxy";
 }
 
 /// The roads that the daemon serves. A road that is `None` is off: its
@@ -98,6 +102,10 @@ pub struct Roads {
     pub stun_port: Option<u16>,
     /// The UDP port of QUIC address discovery, where the caller bound it.
     pub qad_port: Option<u16>,
+    /// The owner's TCP balancers in front of the TLS listener, whose PROXY
+    /// header names the client of each connection (`ssh::proxy_header`):
+    /// none by default.
+    pub proxy_protocol: pod_relay_core::ssh::proxy_header::Trusted,
 }
 
 /// The daemon: its roads, its budget, its TLS and its lines.
@@ -142,9 +150,60 @@ impl Daemon {
     pub async fn serve_tls(self: Arc<Self>, listener: TcpListener) {
         loop {
             let Some((tcp, peer)) = self.accept(&listener).await else { continue };
-            let Some(ticket) = self.admit(peer) else { continue };
             let daemon = self.clone();
-            tokio::spawn(async move { conn::tls(daemon, tcp, ticket).await });
+            // A balancer's connection: its PROXY header names the client,
+            // whose place in the caps it takes once read.
+            if self.roads.proxy_protocol.holds(peer) {
+                tokio::spawn(async move { daemon.balanced(tcp, peer).await });
+                continue;
+            }
+            let Some(ticket) = self.admit(peer) else { continue };
+            tokio::spawn(async move {
+                let Some((tcp, client)) = daemon.client(tcp, peer).await else { return };
+                conn::tls(daemon, tcp, ticket, client).await
+            });
+        }
+    }
+
+    /// A connection of a balancer that the owner named: its PROXY header
+    /// first, then a ticket of the client that it names.
+    async fn balanced(self: Arc<Self>, tcp: tokio::net::TcpStream, balancer: std::net::IpAddr) {
+        let Some((tcp, client)) = self.client(tcp, balancer).await else { return };
+        let Some(ticket) = self.admit(client) else { return };
+        conn::tls(self, tcp, ticket, client).await
+    }
+
+    /// The client of `tcp` from `peer`, by the PROXY header where `peer` is
+    /// a balancer of the owner's; none once the connection is to close,
+    /// which a line says.
+    async fn client(
+        &self,
+        mut tcp: tokio::net::TcpStream,
+        peer: std::net::IpAddr,
+    ) -> Option<(tokio::net::TcpStream, std::net::IpAddr)> {
+        let trusted = &self.roads.proxy_protocol;
+        match ssh::proxy_header::client_of(&mut tcp, peer, trusted, HANDSHAKE).await {
+            Ok(client) => Some((tcp, client.to_canonical())),
+            Err(why) => {
+                self.events.event(Event::warn(event::PROXY, format!("closed a connection: {why}")));
+                None
+            }
+        }
+    }
+
+    /// Accept on the owner's control socket until the future is dropped:
+    /// each connection is served by each road with no cover, as the
+    /// documents and the probes go there under one (`ssh::control`).
+    pub async fn serve_local(self: Arc<Self>, listener: tokio::net::UnixListener) {
+        loop {
+            match listener.accept().await {
+                Ok((stream, _)) => {
+                    tokio::spawn(conn::local(self.clone(), stream));
+                }
+                // A failed accept is a descriptor spent: a pause, so that the
+                // loop does not take a whole core.
+                Err(_) => tokio::time::sleep(budget::ACCEPT_PAUSE).await,
+            }
         }
     }
 

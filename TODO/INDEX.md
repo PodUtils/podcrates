@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1541 entries: 239 open, 44 partial, 8 blocked, 1250 done.**
+**1552 entries: 241 open, 44 partial, 9 blocked, 1258 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 337 | 367 |
-| P2 | 116 | 13 | 5 | 667 | 801 |
-| P3 | 111 | 13 | 3 | 243 | 370 |
-| **All** | 239 | 44 | 8 | 1250 | 1541 |
+| P2 | 117 | 13 | 6 | 672 | 808 |
+| P3 | 112 | 13 | 3 | 246 | 374 |
+| **All** | 241 | 44 | 9 | 1258 | 1552 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1064,7 +1064,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1388](upkeep.md) | P3 | S | M5 | chore | open | The debug info of the dev and test profiles, measured for the size of the target |
 | [T-1389](podvm.md) | P1 | M | M6 | feature | done | `pod-enter`: a required tmpfs with a byte limit at a guest path of the namespace rung (PodUtils/podvm#667) |
 | [T-1390](transport.md) | P2 | M | M1 | feature | done | `pod-term`: the transfer codec keeps each frame within the rows of the pane, with a floor of the chunk under 1 KiB and a resend at the floor (PodUtils/podssh#358) |
-| [T-1391](podvm.md) | P2 | M | M6 | feature | open | A pinned static `mkfs.erofs` for a rootless disk image from a streamed OCI tar (PodUtils/podvm#668) |
+| [T-1391](podvm.md) | P2 | M | M6 | feature | done | A pinned static `mkfs.erofs` for a rootless disk image from a streamed OCI tar (PodUtils/podvm#668) |
 | [T-1392](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: the line of a name that does not resolve is cut inside the text of a cause, and it names the cause of one group of resolvers only (PodUtils/podnet#753) |
 | [T-1393](transport.md) | P2 | M | M1 | defect | done | `pod-proxy`: a proxy at a command that does not exist floods the stderr of the process, gives a wrong cause and is started again for each dial (PodUtils/podnet#754) |
 | [T-1394](adapters.md) | P2 | S | M3 | defect | done | `pod-cloudflare`: the DNS over HTTPS of the edge discovery waits about 35 s behind a proxy with no line, and with no cause at `-v` (PodUtils/podnet#755) |
@@ -1414,9 +1414,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3001](fleet.md) | P2 | M | M8 | feature | done | `pod-release`: the images of podos and one set of a kernel and an image for each architecture, with one digest (GitHub #308) |
 | [T-3002](fleet.md) | P2 | M | M8 | feature | open | `pod-release`: resolve the `latest` pointer of podos to a pinned tag and set digest (GitHub #308) |
 | [T-3003](services.md) | P2 | S | M5 | feature | done | `pod-services`: `podos-kernels` gives the native kernels, their configs and the agent-box images of podos (GitHub #308) |
-| [T-3004](podvm.md) | P2 | M | M6 | feature | open | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
+| [T-3004](podvm.md) | P2 | M | M6 | feature | done | `pod-guest`: the config of a standalone kernel (IKCONFIG of a bzImage or an Image), and the built-in drivers from a config alone (GitHub #308) |
 | [T-3005](podvm.md) | P3 | S | M6 | feature | open | `pod-oci`: the fetch pool with a layer digest that comes two times, and a blob whose size does not agree (GitHub #308) |
-| [T-3006](podvm.md) | P2 | M | M6 | feature | open | `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308) |
+| [T-3006](podvm.md) | P2 | M | M6 | feature | done | `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308) |
 | [T-3007](podvm.md) | P1 | M | M6 | feature | done | `pod-hostprobe`: the KVM backend, the route of the PVM tier and the cgroup leaf of a run, moved from podvm-probe (GitHub #309) |
 | [T-3008](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |
 | [T-3009](fleet.md) | P3 | M | M8 | feature | open | `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309) |
@@ -1427,7 +1427,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3014](upkeep.md) | P2 | S | M5 | chore | open | podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309) |
 | [T-3015](transport.md) | P2 | M | M1 | feature | done | `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1) |
 | [T-3016](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: the reverse road goes to a host whose `/health` says that its reverse road is on (PodUtils/podssh#403, ask 2) |
-| [T-3017](relay.md) | P2 | M | M2 | feature | open | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
+| [T-3017](relay.md) | P2 | M | M2 | feature | done | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
 | [T-3018](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5) |
 | [T-3019](upkeep.md) | P2 | M | M5 | chore | partial | Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311) |
 | [T-3050](relay.md) | P3 | S | M2 | feature | done | `pod-relay`: `Settings::session_budget_from` takes bytes only and gives no reason for a bad value, so podnet keeps its own parser of KiB, MiB and GiB (PodUtils/podnet#907) |
@@ -1553,14 +1553,25 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3576](services.md) | P2 | S | M5 | chore | done | `services.yml` 48222721244: `podos-kernels` at the release `podos-20261208-22f8048`, eleven Syncthing relays leave the set |
 | [T-3581](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1) |
 | [T-3582](podvm.md) | P3 | S | M6 | defect | done | `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552) |
-| [T-3585](roads.md) | P3 | S | M4 | defect | open | `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy |
-| [T-3586](roads.md) | P3 | M | M4 | feature | open | `podrelay serve --mint net`: the daemon mints for the members of a net |
+| [T-3585](roads.md) | P3 | S | M4 | defect | done | `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy |
+| [T-3586](roads.md) | P3 | M | M4 | feature | done | `podrelay serve --mint net`: the daemon mints for the members of a net |
 | [T-3596](services.md) | P2 | S | M5 | defect | done | `pod-services-watch`: the form `key` of `http-json` must name each item of a set that is gone in one run |
 | [T-3612](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal` failed under load in two runs |
 | [T-3625](relay.md) | P2 | S | M2 | defect | done | `pod-link` without the feature `dns` fails clippy with dead code: `CarrierError::renamed` has no caller |
 | [T-3626](relay.md) | P2 | S | M2 | defect | done | The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052) |
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
+| [T-3630](roads.md) | P3 | S | M4 | chore | done | one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name` |
 | [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |
+| [T-3691](fleet.md) | P2 | M | M2 | feature | done | `pod-hostprobe`: the listening TCP sockets of a host, and a pure parser of `/proc/net/tcp` (PodUtils/podssh#406, ask 1) |
+| [T-3692](relay.md) | P2 | L | M4 | feature | open | `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2) |
+| [T-3693](roads.md) | P2 | M | M4 | feature | open | `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1) |
+| [T-3694](roads.md) | P2 | S | M4 | feature | blocked | The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2) |
+| [T-3695](roads.md) | P2 | M | M4 | feature | open | `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1) |
+| [T-3696](roads.md) | P2 | L | M4 | feature | open | `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2) |
+| [T-3712](roads.md) | P3 | S | M4 | defect | open | Under a cover the open mint answers a GET and an empty POST in its own words, with no `Server` header |
+| [T-3800](upkeep.md) | P3 | S | M5 | chore | open | No check finds two rows of one call id in docs/decisions.md |
+| [T-3801](upkeep.md) | P3 | S | M5 | chore | open | The hand-off draft lines miss the entries of the merged wip branches |
+| [T-3802](upkeep.md) | P2 | S | M5 | defect | open | Two runs of `scripts/agent/check.sh` on one shared target break the build of each other |
 | [T-3854](transport.md) | P3 | S | M1 | defect | partial | `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408) |
 | [T-3855](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1) |
 | [T-3856](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |

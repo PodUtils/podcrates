@@ -11915,7 +11915,6 @@ cargo test -p pod-release --all-features manifest
 
 2026-12-04, commit 7b282e69 and the next two. `pod_release::manifest` reads the 12 manifests of the builds of the podos release `podos-20261204-30d303b` (call C1290); no change of the format of podos. `Manifest::kind()` is `Kind::Build` when the manifest has `version`, else `Kind::Kernel`. New: the fields `version`, `upstream`, `commit`, `build_flags` and `Entry::members`; the roles `binary`, `data`, `components`, `linked`, `source`; `vcpus_max` and `tuning` become `Option` (a build has none). Still strict: an unknown field, role or linking is refused; a build takes only the roles of a build and `buildinfo`, linking `static` only, no field of a kernel, and the three upstream fields together (`https://`, 40 hex digits); a kernel takes no role or field of a build and needs a tuning. `members`: on each `binary` and only there, not empty, sorted with no name twice, each a relative path of plain parts after one `./`. `crate::lower_hex` and `crate::plain_path` are shared by `manifest`, `index`, `tool` and the check of the commit. Fixtures: the 12 manifests, `SHA256SUMS` and its bundle in `crates/pod-release/tests/fixtures/podos-20261204-30d303b/` (each under 21 KB). `manifest::tests::build`: the release verifies with the branch identity and each manifest loads with its pin; 16 changes of a build manifest and 3 of a kernel manifest are refused; `lkl-artifact.json` of `podos-20261203-ac8389b` still loads as a kernel. The plants `release-t2279-manifest-role-any` and `release-t2279-manifest-members-unchecked`. Read: `hypervisors/README.md` ("Manifests") and `hypervisors/artifact.py` of podos at the default branch. Hand-off: answer PodUtils/podos#16: the items are read, no change of the format.
 
-
 # T-3000: `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308)
 
 **Source:** GitHub #308, requirement 1 (the signing identity; author COLLABORATOR; it replaces the parts of #301, #303, #305 and #307 for podcrates).
@@ -12223,6 +12222,7 @@ Meltdown state, and `nokaslr`.
 ```sh
 cargo test -p pod-hostprobe --all-features
 ```
+
 # T-3065: `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2)
 
 **Source:** PodUtils/podvm#746 (COORD-299 of podvm, ask 2; author COLLABORATOR).
@@ -12483,3 +12483,89 @@ cargo test -p pod-release --all-features cached
 ## Done
 
 2026-12-09, this commit (call C2085). `Tool::dir_in(&self, store, arch) -> Option<PathBuf>` in `pod-release`: `store/NAME/` and the name of `dir_of` for the assets of `arch`; `None` with no asset for `arch` (the formula takes the assets of one architecture and the version, so `arch` selects them). `Tool::cached` calls it, so there is one formula. Tests: `cached.rs` and `files.rs` compare it with the directory that a store write and a fetch make. The README of `pod-release` lists it; `docs/HANDOFF.md` has the line for podvm.
+
+# T-3691: `pod-hostprobe`: the listening TCP sockets of a host, and a pure parser of `/proc/net/tcp` (PodUtils/podssh#406, ask 1)
+
+**Source:** PodUtils/podssh#406 (COORD-170, ask 1; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+`podssh forward open` must ask a host which TCP ports its processes listen
+on, and forward the one that the user picks. `pod-hostprobe` has no reader
+of listening sockets. A caller must also parse the same files from the
+output of a `sh` command on a host that is not this one.
+
+## Premise
+
+- Read: `crates/pod-hostprobe/src/probes/network.rs` has `nameservers`
+  and `default_v4`, pure readers of other `/proc/net` files and
+  `resolv.conf`; `probes/sockets.rs` holds the rows of the socket classes
+  (a bind, a `listen(2)`), not a table of the sockets that exist.
+- Read: no module of `crates/pod-hostprobe/src` reads `/proc/net/tcp` or
+  `/proc/net/tcp6`. `pod-testkit` has `own_listener` (T-732: the
+  inode of the listener of a child); a copy of that parser in a second
+  crate is a clone for `codegraph.py` (`similar listener inode`).
+- Read: T-1663 (`pod-sysinfo`) names a wider audit of the listeners of
+  `/proc/net/{tcp,tcp6,udp,udp6,raw,raw6,sctp,unix}`. This entry is the TCP part with the owner of each socket; map
+  it there and do not repeat it; T-1663 reads the parser of this entry.
+- Not read: the form of `/proc/net/tcp6` on a host with a kernel that
+  prints the address in the byte order of a big-endian CPU (the parser
+  must read the four words by the order that the host prints).
+
+## Approach
+
+1. A pure parser in `pod-hostprobe` (the module `net::listen`):
+   `parse(text, family, bound) -> Rows`, with the row `{ family, addr,
+   port, state, inode }`, only the state `0A` (LISTEN) kept, a bound on
+   the rows kept (and a flag `truncated`), and a named result for a line
+   that does not parse (counted, not fatal).
+2. The owner of a row: `owners(rows)` reads `/proc/PID/fd` links of the
+   form `socket:[INODE]` and gives the process id and its `comm`, or none
+   when `/proc/PID/fd` is not readable.
+3. The probe `listening()` reads both files of this host, and gives a
+   named reason when `/proc/net/tcp` is absent (no `/proc`, a refused
+   read), as `Reason::NoProc`.
+4. A row type that serializes, so a caller can send it, and the parser
+   takes text from any host (the output of `cat /proc/net/tcp
+   /proc/net/tcp6`).
+5. Move `own_listener` of `pod-testkit` onto the parser, so the repo has
+   one reader of the file.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe -p pod-testkit --all-features
+```
+
+- A test with a listener of the test's own: the probe gives its port,
+  its inode and the process id of the test.
+- Table tests of the parser: real files of both families, a truncated
+  line, a file over the bound (`truncated` is set, the rows kept are at
+  the bound), a line with a state that is not LISTEN.
+- A test of the reason when `/proc` is absent, with an injected root.
+
+## Done
+
+2026-12-09, commit: the one of this entry on `w-listen` (call C1990). The
+module `pod_hostprobe::net::listen` has the pure parser `parse` and
+`parse_with` (state `0A` only, the address words in the order of the host that
+printed them, a bound on the rows, on the bytes and on a line, `truncated`
+and a count of the lines that do not parse), and `listen::host` has
+`listening()`, `listening_at(root, bound)`, `owners` and `Reason::NoProc`.
+The row types serialize under the feature `report`; the report has no new row,
+so the schema does not change. `own_listener` of `pod-testkit` reads the
+table with the parser. Tests:
+`crates/pod-hostprobe/src/net/listen/tests.rs::a_listener_of_the_test_is_in_the_rows_with_its_inode_and_this_process`,
+`::a_real_file_of_v4_gives_only_the_listening_sockets`,
+`::a_real_file_of_v6_gives_the_four_words_in_the_order_of_the_host`,
+`::a_line_that_does_not_parse_is_counted_and_the_others_stay`,
+`::a_file_over_the_bounds_is_cut_and_says_so`,
+`::a_root_with_no_proc_gives_the_reason_and_no_tcp6_gives_the_v4_rows` and
+`::the_owner_is_the_lowest_process_that_holds_the_inode`; the plants
+`hostprobe-listen-table-keeps-each-state` and
+`hostprobe-listen-bound-not-flagged`.

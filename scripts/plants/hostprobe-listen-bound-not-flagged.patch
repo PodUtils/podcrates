@@ -1,0 +1,12 @@
+diff --git a/crates/pod-hostprobe/src/net/listen.rs b/crates/pod-hostprobe/src/net/listen.rs
+--- a/crates/pod-hostprobe/src/net/listen.rs
++++ b/crates/pod-hostprobe/src/net/listen.rs
+@@ -131,7 +131,7 @@
+         };
+         let Some(row) = row else { continue };
+         if out.rows.len() == bound {
+-            out.truncated = true;
++            out.truncated = false;
+             break;
+         }
+         out.rows.push(row);

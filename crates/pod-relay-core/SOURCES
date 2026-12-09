@@ -95,3 +95,7 @@ file 637e51b71e77de7c9ee126cd043ac506f3ca9392 crates/podssh-relay/src/serve/keys
 # The table of the published names (T-3368): the rows, the DNS name of each,
 # the route of a ClientHello, with their unit tests.
 file 06ea50a66a58aeefb5cdb0137e36bd9cf0ec167e crates/podssh-relay/src/serve/published.rs -> crates/pod-relay-core/src/ssh/published.rs
+# The verdict of the mint for the members of a net (T-3586).
+file 38602d027b675a4f2d71cc34cc929ce7a1205a22 crates/podssh-cli/src/net/mint.rs -> crates/pod-relay-core/src/ssh/keys/net.rs
+# The judge of the first bytes of an SSH client for the owner's sshd (T-3368).
+file 73a6e32fe76745e45f7e14f562ea8e8fbcec8cce crates/podssh-relay/src/serve/sshd.rs -> crates/pod-relay-core/src/ssh/sshd.rs

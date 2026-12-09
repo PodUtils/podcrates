@@ -4,6 +4,10 @@
 // directory of the binary.
 #[path = "podrelay/args.rs"]
 mod args;
+#[path = "podrelay/cover.rs"]
+mod cover;
+#[path = "podrelay/door.rs"]
+mod door;
 #[path = "podrelay/list.rs"]
 mod list;
 #[path = "podrelay/manual.rs"]
@@ -14,6 +18,8 @@ mod mint;
 mod resumes;
 #[path = "podrelay/run.rs"]
 mod run;
+#[path = "podrelay/way.rs"]
+mod way;
 
 use std::io::Write;
 use std::path::PathBuf;

@@ -8910,7 +8910,6 @@ cargo test -p pod-core --all-features --lib names
   Clippy with `-D warnings` and `cargo doc` with `-Dwarnings`: clean.
 - Not measured: the other blocks with a clone (the next scheduled run).
 
-
 # T-2372: The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux
 
 **Source:** `nightly.yml` run 47257594401 at `2f93a0ac` (schedule, 2026-12-04), the jobs `test (windows-2025)` (144788723640), `test (windows-11-arm)` (144788723725), `test (macos-15)` (144788723769) and `test (macos-15-intel)` (144788723694), step "Test".
@@ -8994,7 +8993,6 @@ use `pod_testkit::refused`. On Linux: `pod-release` `tool::` 12 passed,
 `blocking_streamed`, `egress`, `dial`, `fetch`, `http_proxy` and `get` 52. Clippy with `-D warnings` on the ten crates: clean. Not run here:
 the Windows and macOS builds and tests (no target of Windows on this host;
 the next `nightly.yml` run is the proof).
-
 
 # T-2373: `plants.yml` misses four plants that `plant-each.sh` catches here
 
@@ -9442,7 +9440,6 @@ with `/run` an empty tmpfs. Not measured: the systemd of the agent-box.
 Proof: `crates/pod-unit/tests/systemd.rs::systemd_analyze_verify_accepts_each_unit`
 and the plant
 `crates/pod-unit/tests/systemd.rs::systemd_analyze_verify_refuses_a_unit_with_a_bad_key`.
-
 
 # T-3014: podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309)
 
@@ -10136,7 +10133,6 @@ Each of the twelve ids is in `docs/HANDOFF.md`; `cargo todo check` passes.
 
 2026-12-08, commit `9b8c803b1`. `docs/HANDOFF.md` has the lines of the twelve entries, by consumer (podvm, podssh, podnet and the operator; T-3596 and T-3582 as no action). Proof: `cargo todo check` finds each id after the merge of `w-nestlock` and `w-watchall`.
 
-
 # T-3890: `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999
 
 **Source:** The nightly run 48222717836 at `174bb1ea` (2026-12-09), jobs `cross` of aarch64, arm, armv7, loongarch64 and riscv64 (jobs 148026688176, 148026688197, 148026688306, 148026688113, 148026688434), step "Run the tests".
@@ -10193,7 +10189,6 @@ of 5 runs under qemu-user (aarch64 and riscv64) on the test machine; after
 it, `doh_json` passed 5 of 5 runs on each target, native `cargo test -p
 pod-dns --all-features` passes, and clippy is clean.
 
-
 # T-3891: `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS
 
 **Source:** The nightly run 48222717836 at `174bb1ea`, jobs `test (macos-15)` and `test (macos-15-intel)` (jobs 148026688002, 148026688125), step "Test".
@@ -10231,7 +10226,6 @@ cargo test -p pod-relay-serve --test ssh_mint --all-features
 ```
 
 The test passes on Linux here and in the next nightly on both macOS runners.
-
 
 # T-3892: `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows
 
@@ -10283,7 +10277,6 @@ failure of the handshake that is a timeout now gets the same text as the timer o
 (`tls_timed_out`), and a unit test fixes the order of the timers. Linux: `cargo test -p pod-proxy
 --all-features` passes. Waits for the next nightly on Windows.
 
-
 # T-3893: `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64
 
 **Source:** The nightly run 48222717836 at `174bb1ea`, job `test (windows-11-arm)` (job 148026687981), step "Test".
@@ -10324,7 +10317,6 @@ Windows). 1 MiB is 4400 lines in each direction, so the transfer took about 15 m
 more than 60 s on the ARM64 runner (`a_link_runs_over_the_irc_carrier`, 100 kB, took 5 s there). The
 task sleeps only when the pace is not zero. Linux: the `irc` test file takes 0.28 s, in place of
 5.1 s. The bound of 60 s stays. Waits for the next nightly on Windows ARM64.
-
 
 # T-3894: `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins
 
@@ -10380,7 +10372,6 @@ podvm `23aa6207` (the outer bound of the seam run in
 moved with the new blob ids. The check against the clones prints no change
 for the six blocks. Call C2065.
 
-
 # T-3895: A test machine for the builds and the full check of the lead session (GitHub #322)
 
 **Source:** GitHub #322, the request `[test machine] requested` of the housekeeper of the lead session.
@@ -10412,7 +10403,6 @@ sh scripts/test-machine.sh ssh NAME 'nproc; df -h /; cargo --version'
 ```
 
 The command prints at least 4 CPUs, 60 GiB of disk and a cargo version.
-
 
 # T-3858: The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808)
 
@@ -10514,7 +10504,6 @@ python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0
 
 2026-12-09. Commit: see `git log --grep T-3861`. `enums` and `compare_enums` in `scripts/check-api-fields.py` give one line for each gained, lost or retyped variant of a braced `pub enum`; a gained variant of an enum that is `#[non_exhaustive]` in both revisions says "not a break". `--self-test` has a case for each kind. `docs/maintenance.md`, "A release", names the enums. `python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0` prints `enum Origin: gained variant `Lease``: the variant is in `v0.90.0`, so a range from `v0.90.0` does not show it.
 
-
 # T-3985: No git conflict marker in a tracked file passes the checks
 
 **Source:** the lead session (a merge commit with markers in `TODO/relay.md` and `TODO/transport.md`)
@@ -10549,3 +10538,95 @@ python3 -I scripts/check-markers.py --self-test
 ## Done
 
 2026-12-09. Commit: see `git log --grep T-3985`. `scripts/check-markers.py` refuses a conflict marker in a tracked file. `check.sh` and `ci.yml` run it with its self-test. A scratch file with `<<<<<<< HEAD` makes it exit 1.
+
+# T-3800: No check finds two rows of one call id in docs/decisions.md
+
+**Source:** the merge of the wip branches: `docs/decisions.md` on `main` had two rows of call C1910 (the old form and the form of T-3455).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A merge of two branches that both change one row of `docs/decisions.md` can keep both forms of the row. Each form has the same call id. A reader cannot know which form is in force, and no check of CI finds the second row.
+
+## Premise
+
+- Read: `cargo todo check` and the scripts of `scripts/` read no call id of `docs/decisions.md`. The commit "decisions: one row of call C1910" of the branch `merge-wip` removed the old row by hand.
+
+## Approach
+
+1. Add a check to `cargo todo check`: each call id (`| CNNNN |`) of `docs/decisions.md` has one row.
+2. Add a test with a fixture that has two rows of one id.
+
+## Prove
+
+```sh
+cargo test -p pod-todo
+cargo todo check
+```
+
+The test finds the second row; `cargo todo check` passes on `main`.
+
+# T-3801: The hand-off draft lines miss the entries of the merged wip branches
+
+**Source:** the merge of the wip branches: `docs/HANDOFF.md`, section "Draft lines for the hand-off of the next tag".
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The merge of `wip/w-coverdef`, `wip/w-ikconfig`, `wip/w-ocilayer` and `wip/w-sessrec` brought done entries that change what a consumer sees: T-3585, T-3586, T-3630, T-3691, T-3693, the cover parts of T-3368 (calls C1927 and C1928), T-3004, T-3006 and T-3017. No draft line names them, so the hand-off of the next tag misses them.
+
+## Premise
+
+- Read: the section "Draft lines for the hand-off of the next tag" of `docs/HANDOFF.md`; the Done section of each entry; the calls C1925 to C1929, C1980, C1985, C1990 and C2000.
+
+## Approach
+
+Add one line for each entry or group of entries, by consumer, in the form of the lines there (as T-3627).
+
+## Prove
+
+```sh
+for t in 3585 3586 3630 3691 3693 3004 3006 3017; do grep -c "T-$t" docs/HANDOFF.md; done
+```
+
+Each id is in the draft lines; `cargo todo check` passes.
+
+# T-3802: Two runs of `scripts/agent/check.sh` on one shared target break the build of each other
+
+**Source:** the merge of the wip branches: three full runs of `check.sh` in the worktree `merge-wip` failed while other worktrees ran `check.sh notest` on the same `CARGO_TARGET_DIR`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`check.sh` runs `scripts/agent/stale_target.py` first, and that step removes the units of the shared target that another checkout built. A second run of `check.sh` in another worktree at the same time removes the units that the first run builds or tests. The first run then fails with errors that are not defects of its tree: a test binary that is gone, `failed to write ... .fingerprint`, or `linking with cc failed`. A lock of one worker (`flock` of its own file) does not stop the run of another worker.
+
+## Premise
+
+- Read: `scripts/agent/check.sh` (no lock); `scripts/agent/stale_target.py` (the removal of the units of another checkout).
+- Seen: the full run of the worktree `merge-wip` gave 30 failed test targets, then `failed to write .../pod-job-.../test-lib-pod_job`, then `could not compile pod-dns (lib test)` at the link, each while a run of `check.sh notest` of another worktree was active. `cargo test --workspace --all-features --no-fail-fast` on a private target of the same tree passed.
+
+## Approach
+
+1. Take an exclusive lock on a file in the shared target (`flock` on `TARGET/.check.lock`) for the whole run of `check.sh`, the removal of `stale_target.py` included.
+2. Name the lock in `docs/hosted-sessions.md`, "Checks and hooks".
+3. Add a self-test: a second run waits for the first.
+
+## Prove
+
+```sh
+sh scripts/agent/check.sh notest & sh scripts/agent/check.sh notest; wait
+```
+
+The two runs of two worktrees on one target both pass, the second after the first.

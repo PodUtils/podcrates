@@ -77,15 +77,9 @@ pub struct Doc {
     pub deployments: Vec<Deployment>,
 }
 
-/// Whether `name` can name a deployment: letters, digits, `-` and `_`, 63 at
-/// most, not first `-`, as a member of the net is named.
-pub fn check_name(name: &str) -> Result<(), String> {
-    let ok = !name.is_empty()
-        && name.len() <= 63
-        && !name.starts_with('-')
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
-    ok.then_some(()).ok_or(format!("{name:?} is not a name: letters, digits, '-' and '_', 63 at most, not first '-'"))
-}
+/// Whether `name` can name a deployment: as a member of the net is named
+/// ([`pod_identity::name::check_name`]).
+pub use pod_identity::name::check_name;
 
 /// A deployment of `--deployment NAME=HOST[:PORT][,HOST[:PORT]...]`, each
 /// host as `--relay-host` takes one.

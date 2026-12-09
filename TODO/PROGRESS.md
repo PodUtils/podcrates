@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1541 entries: 239 open, 44 partial, 8 blocked, 1250 done.
+`TODO/INDEX.md` holds 1552 entries: 241 open, 44 partial, 9 blocked, 1258 done.
 
 ## State
 
@@ -84,14 +84,16 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First the merge of the `wip/` branches (`docs/HANDOFF.md`), then the release
-`v0.92.0` (T-3858, PodUtils/podvm#808). Then the red runs of the State:
+`v0.92.0` (T-3858, PodUtils/podvm#808), with T-3801 (the draft lines of
+the hand-off for the entries of the merged `wip/` branches, for the notes of
+the release). Then T-3802 (two runs of `check.sh` on one shared target
+break each other). Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345, T-3346,
-T-3348; the documents: T-3355, T-3356; then T-3004, T-3006, T-3017, T-1391 (the
-static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3002,
+T-3348; the documents: T-3355, T-3356; then T-3005, T-3011, T-3009, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3864
 (PodUtils/podvm#809; T-3864 first gives its analysis of a host under the
 default seccomp profile of Docker), T-3856 (the DERP key of a member,
@@ -99,7 +101,8 @@ PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3982 (a `Trie
 cleartext road, PodUtils/podssh#415), T-3980 and T-3981 (`pod-dns`,
 PodUtils/podssh#415; T-3980 asks podnet first by a COORD issue). Then the asks of PodUtils/podssh#416:
 T-3994 (a defect of `cargo todo remap` on a large file), T-3993, T-3991 and
-T-3990 (one tag), T-3992.
+T-3990 (one tag), T-3992. Then T-3800 (a check of the call ids of
+`docs/decisions.md`).
 Then the sibling asks of the triage of 2026-12-08:
 T-3612 (a test of the terminal that failed under load); then T-3552 (the userns tests on a nested
 container); then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
@@ -129,8 +132,7 @@ from #278). Then the open asks of the consumers, podvm's first, then
 podnet's, then podssh's:
 
 - podvm: T-975 (a User-Mode Linux kernel for podvm, PodUtils/podvm#602,
-  for the parity of PodUtils/podrunner#316); T-1391 (blocked: a static
-  `mkfs.erofs` of static-pkgs, COORD-163, #288); T-1321 (a C backend of
+  for the parity of PodUtils/podrunner#316); T-1321 (a C backend of
   `pod-gzip`, measured); T-1945 (a hard limit of a host root with a qemu
   and a PID namespace); T-1935 (blocked:
   the watches of the mirror of gVisor wait for the tag).
@@ -139,7 +141,8 @@ podnet's, then podssh's:
   PodUtils/podnet#711, COORD-119);
   T-879 (`pod-detach`); T-897; T-1956;
   T-1687 (partial, #803) with T-1916.
-- podssh: T-1863 (PodUtils/podssh#378); T-1957.
+- podssh: T-1863 (PodUtils/podssh#378); T-1957; the asks of PodUtils/podssh#406:
+  T-3693, T-3695, T-3696, T-3692 (T-3694 waits for Q28).
 
 Then the post-quantum plan of #294 (T-1977, partial; the inventory is
 `docs/research/post-quantum.md`): T-2103, T-2102, T-2104, T-2105,
@@ -273,3 +276,9 @@ ruling "Record archive"; Q26: the ruling "Q26: the proposals #275 to
   makes an offline key; an organization secret holds it, and only the job
   `release` reads it, on a tag `v*`; `pod-release` compiles in its public
   key. The other parts of T-1977 do not wait for this answer.
+- **Q28.** What is the neutral hostname of the default relay deployment,
+  and the pattern of its regional names (T-3694, PodUtils/podssh#406 ask
+  3)? The operator owns the DNS and the certificate. Recommendation: a name
+  of the form `HOST.relay.ajam.dev` with no protocol word, the current
+  names kept as aliases of the same listener and certificate for one
+  release, and the cover of T-3693 on by default.

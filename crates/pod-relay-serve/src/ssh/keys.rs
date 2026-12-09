@@ -7,6 +7,7 @@
 //! ([`list`]).
 
 pub mod list;
+pub mod net;
 
 use pod_core::entropy::{Entropy, OsEntropy};
 use pod_identity::PublicKey;
@@ -15,6 +16,7 @@ use pod_proxy::http::request::{Request, refusal};
 use pod_relay_core::ssh::keys::{Asked, Listed, Proof, Prover, Whom, ask_body};
 
 pub use list::List;
+pub use net::NetFile;
 pub use pod_relay_core::ssh::keys::{Answered, CHALLENGE_MS, Members};
 
 use super::{Mint, Ssh, now_ms};

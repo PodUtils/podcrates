@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/shell/parse.rs b/crates/pod-session/src/shell/parse.rs
+index 6fe2b0159..2e8be1ce6 100644
+--- a/crates/pod-session/src/shell/parse.rs
++++ b/crates/pod-session/src/shell/parse.rs
+@@ -94,7 +94,7 @@ pub fn decode(bytes: &[u8]) -> Result<Record, Refused> {
+     let Value::Object(map) = value else { return Err(Refused::Damaged("not an object")) };
+     match map.get("version").and_then(Value::as_u64) {
+         Some(VERSION) => {}
+-        Some(other) => return Err(Refused::Version(other)),
++        Some(_) => {}
+         None => return Err(Refused::Damaged("no version")),
+     }
+     let record = fields(&map)?;

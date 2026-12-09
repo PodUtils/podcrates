@@ -35,6 +35,7 @@ handshake and what the layer defends against.
 | `keep`, `budget`, `sessions` | `Keeper` (the far end's sessions across links: `new`, `with_tell`, `census`, `admit`, `run_new`, `run_resumed`, `hand_over`, `hand_over_with`, `take_over`), `keep::RESUME` (the kind of the line of each resume); `Census`, `Told`, `Tell`, `refusal`, `filling`, `holders` |
 | `deadline`, `hearing`, `round_trip`, `once`, `half_close` | the deadline of each end, what the client heard, the round trip of a link, `once.v1`, `end.v1` |
 | `handover` | `LayerState::{encode, decode}`, `Handed`, `Moved`, `Movable` (for `tokio::net::TcpStream`), `Moving`, `scope`, `current` |
+| `shell` | `Record` (`new`, `allow_env`, `push_replay`, `check`, `encode`, `decode`), `Exit`, `Store` (`open`, `save`, `load`, `remove`, `list`, `adopt`), `Adopted`, `Restored`, `Refused`, `VERSION`, the bounds (`MAX_NAME`, `MAX_PATH`, `MAX_SOCKET`, `MAX_ENV`, `MAX_VAR_NAME`, `MAX_VAR_VALUE`, `MAX_REPLAY`, `MAX_RECORDS`, `MAX_FILE`) |
 | `udp` | `codec` (`framed`, `encode`, `Decoder`, `Frames`, `MAX_DATAGRAM`), `flow` (`connect`, `probe`, `carry`, `NoFlow`, `FlowEnd`, `IDLE`) |
 | `held` | `Held` (`settings()`, `jitter`, `first_wait`), `run(&Held, dial, app, note) -> HeldEnd` (`exit_code`), `jitter`, `PING_EVERY`, `DEAD_AFTER`, `JITTER`; `upgrade::Upgrade` (`file`, `command`, `headers`), `ws::WsDial` (`link`), `frames` (`frame`, `Unframer`, `Frames::serve`, `Left`, `MAX_FRAME`): the held link to a server that is not a relay (T-110) |
 | `ws_link` | `Link::start(RelaySession, first)`, `Link::start_by(.., who)`: a byte stream over a WebSocket session of `pod-ws` |
@@ -46,6 +47,40 @@ session `Unavailable`, a wrong version or role `Unsupported`, bytes that are
 not records `Protocol`, a wait at its limit `Timeout`. `NoFlow` keeps the
 failure of the resolver, and a host that refuses UDP is `Policy` at the stage
 `Host`.
+
+## The record of a shell session
+
+A reboot ends each process, so no session of a live shell survives it.
+`shell::Record` keeps what starts the shell again: the name, the working
+directory, the allowed variables of the environment, the rows and columns of
+the pty, the last [`MAX_REPLAY`](src/shell.rs) (256 KiB) bytes that the shell
+wrote, the last exit status, and the path of the agent socket. The record
+restores this, and no more:
+
+* The caller starts a new shell in the working directory (`Restored::cwd_found`
+  says whether it is still there), with the variables and the size.
+* The caller shows the replay to the next client: the old screen.
+* The caller makes the agent socket again at the path. The agent process and
+  the keys in it are the caller's: the record holds the path only.
+* The old process, its memory and its jobs do not come back.
+
+The caller chooses the variables with `Record::allow_env` and the time of
+each write: `Store::save` after a change of the directory, the size or the
+exit, and at a bound of time for the replay. `Store::save` uses
+`pod_core::files::replace_private`: the file is private (mode 0600) and
+durable, and a reader sees the old file or the new one, whole.
+
+`Store::open` makes the private directory and takes an exclusive lock on it
+that ends with the process, so a reboot leaves no stale lock; a second holder
+gets `Refused::Locked`. At its start, `serve` or `node` calls
+`Store::adopt`: each record that reads is a `Restored`, and each refused file
+is one line in `Adopted::refused`, with no effect on the others. A file of
+another `VERSION`, a file that is cut short or damaged, a field past its
+bound, a file of another user or open to others, and a file whose name is not
+the record's name are refused. Each of the 256 records at most is read; each
+field has a bound.
+
+The file is JSON with `version` first; the replay is hexadecimal.
 
 ## The old leg of a move
 
@@ -225,7 +260,7 @@ lines through `Keeper::with_tell` to podnet's events.
 
 ## Tests
 
-`cargo test -p pod-session`: the unit tests of each module, the 20 test
+`cargo test -p pod-session`: the unit tests of each module, `tests/shell_record.rs` (the round trip of a record, its bounds, its refusals, and three records read again by a new process), the 20 test
 files of podssh on duplex pipes and the loopback (a stand-in relay,
 targets on `127.0.0.1:0`, the paused clock of tokio for the heartbeat and
 the deadlines), and `tests/session_budget.rs` (what a closing session and

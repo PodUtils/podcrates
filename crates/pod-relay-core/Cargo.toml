@@ -25,4 +25,7 @@ pod-identity = { workspace = true, optional = true }
 # The mint for keys of the ssh relay (`ssh::keys`): a key's proof of a
 # challenge, a list of keys, the members of a net.
 keys = ["dep:pod-identity"]
+# The mint for the members of a net (`ssh::keys::net`): the verdict of the
+# net's document and its policy on a key.
+net = ["keys", "pod-identity/net"]
 

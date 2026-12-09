@@ -43,7 +43,8 @@ pod-trial = { workspace = true }
 pod-hostprobe = { workspace = true, features = ["report"] }
 # `fuzzing` is out: it is for the fuzz targets of fuzz/, and no consumer turns it on.
 pod-hold = { workspace = true, features = ["syn-hold"] }
-pod-identity = { workspace = true }
+# `net`: the reader of the net's document and its owner's SSHSIG (ssh-key).
+pod-identity = { workspace = true, features = ["net"] }
 # iroh on ring, and the patched iroh-relay of vendor/. `test-relay` is out:
 # it is for the tests of this crate and of a consumer, and no binary turns
 # it on. `server`: the iroh road of a middleware.
@@ -81,8 +82,8 @@ pod-relay = { workspace = true, features = ["blocking", "code", "grant", "grant-
 # the tests that generate the JSON Schema of the index, and no binary turns it on.
 pod-release = { workspace = true, features = ["fetch"] }
 # The sans-IO core of the relays; `keys`: the proof of a key of the mint for
-# keys (pod-identity).
-pod-relay-core = { workspace = true, features = ["keys"] }
+# keys (pod-identity); `net`: the verdict of a net's document on a key.
+pod-relay-core = { workspace = true, features = ["keys", "net"] }
 # The daemon of a middleware with its roads (pod-derp `server`, pod-iroh
 # `server`, pod-turn `stun-serve`); `cli`: the parser and the manual of the
 # binary podrelay.
