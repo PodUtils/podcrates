@@ -33,7 +33,9 @@ fn zone_wire(zone: &str) -> Result<usize, String> {
             return Err(format!("the zone has the label {label:?}: give 1 to {LABEL} bytes"));
         }
         if let Some(byte) = label.bytes().find(|b| !(b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')) {
-            return Err(format!("the zone has the byte 0x{byte:02x} in the label {label:?}: give letters, digits, - and _"));
+            return Err(format!(
+                "the zone has the byte 0x{byte:02x} in the label {label:?}: give letters, digits, - and _"
+            ));
         }
         wire += 1 + label.len();
     }
