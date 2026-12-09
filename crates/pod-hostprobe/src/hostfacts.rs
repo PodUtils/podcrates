@@ -12,6 +12,7 @@
 //! facts (`kernel`), and the PVM readiness that follows from them
 //! (`ready`).
 
+mod auditnl;
 mod cpu;
 mod disk;
 mod kernel;
@@ -82,11 +83,16 @@ pub struct HostFacts {
 }
 
 /// The facts of this host.
+///
+/// The count of the audit rules comes from the audit netlink of this host;
+/// [`read_at`] does not ask it.
 pub fn read() -> HostFacts {
-    read_at(&Roots::host())
+    let mut f = read_at(&Roots::host());
+    f.audit.read_rules();
+    f
 }
 
-/// The facts under the roots `roots`.
+/// The facts under the roots `roots`, with no audit netlink.
 pub fn read_at(roots: &Roots) -> HostFacts {
     let cmdline = Cmdline::read(&roots.proc);
     HostFacts {

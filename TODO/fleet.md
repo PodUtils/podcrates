@@ -12381,7 +12381,7 @@ cargo test -p pod-hostprobe --all-features
 
 ## Done
 
-2026-12-09, this commit, call C2390. New module `pod_hostprobe::hostfacts` (`read`, `read_at(&Roots)`, `HostFacts::rows`, `HostFacts::pvm`): each fact is a `Row` (name, value, source file) read with no privilege and no side effect from the roots of `/proc` and `/sys`. Rows: `cpu.level` (x86-64-v1 to v4 from `/proc/cpuinfo`, `not x86-64` where the flag `lm` is missing), `cpu.flag.*` (`hypervisor`, `avx2`, `fsgsbase`, `rdtscp`, `cx16`, `cpuid_fault`, `fred`), `disk.NAME.rotational` (`/sys/block/NAME/queue/rotational`; a virtio disk with the flag set is marked as a possible QEMU setting, `Disk::rota_override`), `cmdline.*` (`pti`, `fred`, `nokaslr`, `mitigations`, `audit`, `zswap.*`), `vuln.NAME` (each file of `devices/system/cpu/vulnerabilities`, so `meltdown`, `spec_rstack_overflow` and `tsa` for SRSO and TSA), `zswap.enabled`, `zswap.compressor`, `zswap.zpool`, `audit.compiled`, `audit.cmdline`, `audit.rules` (always `not read`: the count needs the audit netlink and `CAP_AUDIT_CONTROL`; T-4340) and `pvm.ready` (`Readiness`: the flags `fsgsbase`, `rdtscp` and `cx16`, `fred=off` where the CPU has FRED, `pti=off` where `meltdown` reads `Mitigation: PTI`; the missing items are in the reason; a loaded `kvm_pvm` is ready). `nokaslr` is not a requirement, as in `host_notes` of `pvm-host-artifact.json`. Six tests on made-up trees of `/proc` and `/sys` in `crates/pod-hostprobe/src/hostfacts/tests.rs`; `cargo test -p pod-hostprobe --all-features` and clippy on the test machine. The census facts that are not a rung stay here until `pod-sysinfo` exists (T-1663).
+2026-12-09, this commit, call C2390. New module `pod_hostprobe::hostfacts` (`read`, `read_at(&Roots)`, `HostFacts::rows`, `HostFacts::pvm`): each fact is a `Row` (name, value, source file) read with no privilege and no side effect from the roots of `/proc` and `/sys`. Rows: `cpu.level` (x86-64-v1 to v4 from `/proc/cpuinfo`, `not x86-64` where the flag `lm` is missing), `cpu.flag.*` (`hypervisor`, `avx2`, `fsgsbase`, `rdtscp`, `cx16`, `cpuid_fault`, `fred`), `disk.NAME.rotational` (`/sys/block/NAME/queue/rotational`; a virtio disk with the flag set is marked as a possible QEMU setting, `Disk::rota_override`), `cmdline.*` (`pti`, `fred`, `nokaslr`, `mitigations`, `audit`, `zswap.*`), `vuln.NAME` (each file of `devices/system/cpu/vulnerabilities`, so `meltdown`, `spec_rstack_overflow` and `tsa` for SRSO and TSA), `zswap.enabled`, `zswap.compressor`, `zswap.zpool`, `audit.compiled`, `audit.cmdline`, `audit.rules` (the count from the audit netlink, T-4340) and `pvm.ready` (`Readiness`: the flags `fsgsbase`, `rdtscp` and `cx16`, `fred=off` where the CPU has FRED, `pti=off` where `meltdown` reads `Mitigation: PTI`; the missing items are in the reason; a loaded `kvm_pvm` is ready). `nokaslr` is not a requirement, as in `host_notes` of `pvm-host-artifact.json`. Six tests on made-up trees of `/proc` and `/sys` in `crates/pod-hostprobe/src/hostfacts/tests.rs`; `cargo test -p pod-hostprobe --all-features` and clippy on the test machine. The census facts that are not a rung stay here until `pod-sysinfo` exists (T-1663).
 
 # T-3065: `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2)
 
@@ -13165,7 +13165,7 @@ cargo fmt --all --check
 **Milestone:** M8
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -13186,3 +13186,7 @@ cargo fmt --all --check
 ```sh
 cargo test -p pod-hostprobe --all-features --lib hostfacts
 ```
+
+## Done
+
+2026-12-09, this commit. New file `crates/pod-hostprobe/src/hostfacts/auditnl.rs`: `rules()` opens a raw `NETLINK_AUDIT` socket, sends `AUDIT_LIST_RULES` (1013), waits with `ppoll` (1 s for each reply, at most 4096 reads) and counts the records until `NLMSG_DONE`. The pure `feed(buf, &mut count)` parses one datagram: it counts the 1013 records, stops at `NLMSG_DONE`, refuses `NLMSG_ERROR` with its errno (a code of 0 is skipped) and refuses a cut header, a length below 16 or a length past the buffer, with no panic. `Refusal` is `Errno`, `Malformed` or `NoAnswer`. `Audit` has `rules: Option<usize>` and `rules_reason: Option<String>`; `Audit::read_rules` fills them, and `hostfacts::read` calls it. `read_at` does not ask the netlink, so a test on a made-up tree does not depend on its host. The row `audit.rules` is the count, or `not read` with the source `audit netlink: EPERM` (or `no answer`, `malformed reply`, `audit netlink (not asked)`). Three new tests with made-up buffers; example `crates/pod-hostprobe/examples/hostfacts.rs`. On this host (root with `CAP_AUDIT_CONTROL`) the row is `0`. Commands: `cargo fmt --all --check`, `cargo clippy -p pod-hostprobe --all-targets --all-features -- -D warnings`, `cargo test -p pod-hostprobe --all-features` (296 lib tests pass), `cargo run -p pod-hostprobe --example hostfacts`.

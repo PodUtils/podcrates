@@ -126,7 +126,7 @@ fn zswap_vulnerabilities_and_audit_read_from_the_tree() {
     );
     let names: Vec<(&str, bool)> = f.vulnerabilities.iter().map(|v| (v.name.as_str(), v.mitigated())).collect();
     assert_eq!(names, [("meltdown", true), ("spec_rstack_overflow", true), ("tsa", false)]);
-    assert_eq!(f.audit, Audit { compiled: true, cmdline: Some("1".into()) });
+    assert_eq!(f.audit, Audit { compiled: true, cmdline: Some("1".into()), rules: None, rules_reason: None });
     let rows = f.rows();
     let row = |n: &str| rows.iter().find(|r| r.name == n).unwrap();
     assert_eq!(row("zswap.compressor").value, "zstd");
@@ -198,4 +198,67 @@ fn the_rows_have_a_fixed_order_and_a_source() {
     assert_eq!(rows.last().unwrap().name, "pvm.ready");
     assert!(rows.iter().all(|r| r.source.starts_with('/') || r.source.starts_with("audit")));
     assert!(rows.iter().any(|r| r.name == "cpu.flag.avx2" && r.value == "yes"));
+}
+
+/// One netlink message: the header and `body` bytes, padded to 4.
+fn nl(kind: u16, body: &[u8]) -> Vec<u8> {
+    let mut m = ((16 + body.len()) as u32).to_ne_bytes().to_vec();
+    m.extend_from_slice(&kind.to_ne_bytes());
+    m.extend_from_slice(&[0; 10]);
+    m.extend_from_slice(body);
+    m.resize(m.len().next_multiple_of(4), 0);
+    m
+}
+
+#[test]
+fn audit_reply_counts_records_until_done() {
+    use auditnl::{feed, request};
+    let r = request();
+    assert_eq!((u32::from_ne_bytes([r[0], r[1], r[2], r[3]]), u16::from_ne_bytes([r[4], r[5]])), (16, 1013));
+    let mut n = 0;
+    let mut one = nl(1013, &[1; 5]);
+    one.extend(nl(1013, &[]));
+    assert_eq!(feed(&one, &mut n), Ok(false));
+    assert_eq!(feed(&nl(1013, &[7; 8]), &mut n), Ok(false));
+    assert_eq!(n, 3);
+    let mut last = nl(1013, &[]);
+    last.extend(nl(3, &[0; 4]));
+    last.extend(nl(1013, &[]));
+    assert_eq!(feed(&last, &mut n), Ok(true), "stops at NLMSG_DONE");
+    assert_eq!(n, 4);
+    let mut none = 0;
+    assert_eq!((feed(&nl(3, &[0; 4]), &mut none), none), (Ok(true), 0), "no rules");
+    assert_eq!(feed(&[], &mut none), Ok(false));
+}
+
+#[test]
+fn audit_reply_refuses_an_error_and_a_malformed_buffer() {
+    use crate::sys::Errno;
+    use auditnl::{Refusal, feed};
+    let mut n = 0;
+    let eperm = nl(2, &[(-1i32).to_ne_bytes().as_slice(), &[0; 16]].concat());
+    assert_eq!(feed(&eperm, &mut n), Err(Refusal::Errno(Errno(1))));
+    assert_eq!(Refusal::Errno(Errno(1)).text(), "EPERM");
+    assert_eq!(feed(&nl(2, &[0; 20]), &mut n), Ok(false), "an acknowledgement is skipped");
+    assert_eq!(feed(&nl(2, &[]), &mut n), Err(Refusal::Malformed), "a cut error message");
+    let good = nl(1013, &[0; 8]);
+    assert_eq!(feed(&good[..15], &mut n), Err(Refusal::Malformed), "a cut header");
+    assert_eq!(feed(&good[..20], &mut n), Err(Refusal::Malformed), "a cut body");
+    let mut short = good.clone();
+    short[0..4].copy_from_slice(&8u32.to_ne_bytes());
+    assert_eq!(feed(&short, &mut n), Err(Refusal::Malformed), "a length below the header");
+    short[0..4].copy_from_slice(&u32::MAX.to_ne_bytes());
+    assert_eq!(feed(&short, &mut n), Err(Refusal::Malformed), "a length past the buffer");
+    assert_eq!(n, 0);
+}
+
+#[test]
+fn audit_rows_keep_the_reason_and_never_guess() {
+    let mut a = Audit::default();
+    let row = |a: &Audit| a.rows().into_iter().find(|r| r.name == "audit.rules").unwrap();
+    assert_eq!((row(&a).value.as_str(), row(&a).source.as_str()), (NOT_READ, "audit netlink (not asked)"));
+    a.rules_reason = Some("EPERM".into());
+    assert_eq!((row(&a).value.as_str(), row(&a).source.as_str()), (NOT_READ, "audit netlink: EPERM"));
+    a.rules = Some(0);
+    assert_eq!(row(&a).value, "0");
 }
