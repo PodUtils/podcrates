@@ -14,6 +14,8 @@ mod mint;
 mod resumes;
 #[path = "podrelay/run.rs"]
 mod run;
+#[path = "podrelay/way.rs"]
+mod way;
 
 use std::io::Write;
 use std::path::PathBuf;

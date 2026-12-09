@@ -1,8 +1,8 @@
 //! Whom `podrelay serve` mints for (`--mint`, podssh's flag and words):
 //! anyone, nobody, the keys of a list of a file, or the keys of a list that
-//! an `https://` URL serves. The list of a URL is fetched with the trust of
-//! the compiled roots, 1 MiB at most, within 20 s, through three redirects
-//! to `https://` alone: once before the daemon takes a connection, which
+//! an `https://` URL serves. The list of a URL is fetched by the daemon's
+//! way out (`super::way`: the host's proxy, the trust of `--ca-file`), 1 MiB
+//! at most, within 20 s, through three redirects to `https://` alone: once before the daemon takes a connection, which
 //! stops the start (78) when it fails, then again each `--list-ttl SECS`
 //! (300); a copy older than that and `--list-stale SECS` (3600) lets no key
 //! mint (`pod_relay_serve::ssh::keys::list`). The URL's path and query may
@@ -16,6 +16,8 @@ use pod_identity::allow::{Allowlist, bad_lines_said};
 use pod_relay_serve::ssh::Mint;
 use pod_relay_serve::ssh::keys::List;
 use pod_relay_serve::ssh::keys::list::{self, Fetch, Fetched, Fetching};
+
+use super::way::Way;
 
 /// The words of `--mint`, as a refusal names them.
 pub const WORDS: &str = "anyone, nobody, keys:FILE or keys:https://URL";
@@ -58,17 +60,17 @@ impl Lists {
 }
 
 /// Whether `--mint WORD` names a list of a URL.
-fn named(word: &str) -> bool {
+pub fn named(word: &str) -> bool {
     word.to_ascii_lowercase().starts_with("keys:https://")
 }
 
-/// Who `--mint WORD` mints for; a list of a URL is fetched by `client`.
-pub fn mint_of(word: &str, lists: Lists, client: impl FnOnce() -> pod_proxy::Client) -> Result<Mint, Failure> {
+/// Who `--mint WORD` mints for; a list of a URL is fetched by `way`.
+pub fn mint_of(word: &str, lists: Lists, way: &Way) -> Result<Mint, Failure> {
     match word {
         "anyone" => Ok(Mint::Anyone),
         "nobody" | "none" => Ok(Mint::Nobody),
         _ => match word.strip_prefix("keys:").filter(|rest| !rest.is_empty()) {
-            Some(rest) => Ok(Mint::Keys(list_of(rest, lists, client)?)),
+            Some(rest) => Ok(Mint::Keys(list_of(rest, lists, way)?)),
             None => Err(usage(format!("--mint {word:?}: {WORDS}"))),
         },
     }
@@ -77,7 +79,7 @@ pub fn mint_of(word: &str, lists: Lists, client: impl FnOnce() -> pod_proxy::Cli
 /// The list of `rest`, the words after `keys:`: the copy of an `https://`
 /// URL's; an `http://` URL is refused (64), as its list would come in
 /// cleartext and a hop could add a key; any other rest is a file.
-fn list_of(rest: &str, lists: Lists, client: impl FnOnce() -> pod_proxy::Client) -> Result<List, Failure> {
+fn list_of(rest: &str, lists: Lists, way: &Way) -> Result<List, Failure> {
     let scheme = rest.get(..8).unwrap_or(rest).to_ascii_lowercase();
     if scheme.starts_with("http://") {
         let why = "--mint keys: a list of keys is fetched over TLS alone: give its https:// URL";
@@ -87,7 +89,7 @@ fn list_of(rest: &str, lists: Lists, client: impl FnOnce() -> pod_proxy::Client)
         return Ok(List::File(rest.into()));
     }
     let shown = shown(rest).map_err(|why| usage(format!("--mint keys: {why}")))?;
-    let from = Https { client: client(), url: rest.to_string(), shown };
+    let from = Https { client: way.client.clone(), trust: way.trust.clone(), url: rest.to_string(), shown };
     Ok(List::Fetched(Arc::new(Fetched::new(Box::new(from), lists.ttl, lists.stale))))
 }
 
@@ -108,9 +110,10 @@ fn shown(url: &str) -> Result<String, String> {
     Ok(format!("https://{}/...", authority.strip_suffix(":443").unwrap_or(authority)))
 }
 
-/// A list's server, by the daemon's HTTPS client.
+/// A list's server, by the daemon's HTTPS client and its trust.
 struct Https {
     client: pod_proxy::Client,
+    trust: pod_tls::Trust,
     /// The whole URL: it may hold a secret of its server's, so no line says
     /// it.
     url: String,
@@ -122,7 +125,7 @@ impl Fetch for Https {
         Box::pin(async move {
             let request = pod_proxy::client::Request::new("GET", self.url.clone())
                 .timeout(FETCH_WAIT)
-                .trust(pod_tls::Trust::Default)
+                .trust(self.trust.clone())
                 .max_body(LIST_MOST)
                 .redirects(REDIRECTS);
             // The words of a failure can hold the URL: its host alone stays.
@@ -186,19 +189,21 @@ mod tests {
         Lists { ttl: list::TTL, stale: list::STALE }
     }
 
-    fn client() -> pod_proxy::Client {
-        super::super::run::client(Arc::new(pod_tls::crypto::ring_hybrid()))
+    fn way() -> Way {
+        let provider = Arc::new(pod_tls::crypto::ring_hybrid());
+        Way::of(&super::super::way::Vars::default(), None, provider).unwrap()
     }
 
     #[test]
     fn the_words_of_mint_are_anyone_nobody_and_a_list_of_a_file_or_of_an_https_url() {
-        assert!(matches!(mint_of("anyone", lists(), client), Ok(Mint::Anyone)));
-        assert!(matches!(mint_of("nobody", lists(), client), Ok(Mint::Nobody)));
-        assert!(matches!(mint_of("keys:/etc/podrelay/allow", lists(), client), Ok(Mint::Keys(List::File(_)))));
-        let url = mint_of("keys:https://keys.test:8443/list?secret=1", lists(), client).unwrap();
+        let way = way();
+        assert!(matches!(mint_of("anyone", lists(), &way), Ok(Mint::Anyone)));
+        assert!(matches!(mint_of("nobody", lists(), &way), Ok(Mint::Nobody)));
+        assert!(matches!(mint_of("keys:/etc/podrelay/allow", lists(), &way), Ok(Mint::Keys(List::File(_)))));
+        let url = mint_of("keys:https://keys.test:8443/list?secret=1", lists(), &way).unwrap();
         let Mint::Keys(List::Fetched(copy)) = url else { panic!("{url:?}") };
         assert_eq!(copy.shown(), "https://keys.test:8443/...", "the host alone");
-        let at_443 = mint_of("keys:https://keys.test:443/a", lists(), client).unwrap();
+        let at_443 = mint_of("keys:https://keys.test:443/a", lists(), &way).unwrap();
         assert_eq!(format!("{at_443:?}"), "Keys(Fetched(\"https://keys.test/...\"))");
         for (word, why) in [
             ("keys:http://keys.test/a", "over TLS alone"),
@@ -207,7 +212,7 @@ mod tests {
             ("keys:https://user:pw@keys.test/a", "no user and no password"),
             ("keys:https:///a", "no host"),
         ] {
-            let failed = mint_of(word, lists(), client).unwrap_err();
+            let failed = mint_of(word, lists(), &way).unwrap_err();
             assert!(failed.class == Class::Usage && failed.to_string().contains(why), "{word}: {failed}");
         }
         let failed = Lists::of("keys:/etc/allow", Some(60), None).unwrap_err();

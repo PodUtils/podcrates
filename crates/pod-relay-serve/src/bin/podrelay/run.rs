@@ -16,6 +16,7 @@ use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
 use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
+use super::way::{Vars, Way};
 use super::{list, mint, resumes};
 
 /// The whole wait of a planned stop for the sockets to end.
@@ -38,22 +39,20 @@ fn events() -> Arc<dyn Events> {
     Arc::new(|event: Event| eprintln!("podrelay: {event}"))
 }
 
-/// The way out of the daemon: a direct dial, the system resolver, the
-/// compiled roots.
-pub fn client(provider: Arc<rustls::crypto::CryptoProvider>) -> pod_proxy::Client {
-    let words = pod_tls::Words::new("podrelay");
-    let context = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(words)));
-    let settings = pod_proxy::Settings::new("podrelay", pod_proxy::ProxyChoice::Direct);
-    let dial = Arc::new(pod_proxy::Dialer::new(settings, Arc::new(pod_proxy::resolve::System::new())));
-    pod_proxy::Client::new(context, dial)
-}
-
 /// Serve until a signal to stop: `Ok` at the signal.
 pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let events = events();
     let provider = Arc::new(pod_tls::crypto::ring_hybrid());
     let names = pod_acme::Names::new(&flags.names).map_err(|why| Failure::new(Stage::Host, Class::Usage, why))?;
     let served = Served::new(None);
+    // The proxy variables, read once: the forward road and the daemon's own
+    // fetches take the same words.
+    let vars = Vars::read(|name| std::env::var(name).ok());
+    ca_file_used(&flags)?;
+    let way = Way::of(&vars, flags.ca_file.as_deref(), provider.clone())?;
+    if let Some(words) = &way.shown {
+        events.event(Event::info("relay.up", format!("the daemon: {words}")));
+    }
     let mut acme = None;
     if let Some(cert) = &flags.cert {
         let key = args::secret_path(&flags.key, TLS_KEY).ok_or_else(|| config("--cert needs --key"))?;
@@ -62,11 +61,8 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         let pair = pod_tls::server::certified(&read(cert)?, &key_pem).map_err(|e| config(e.to_string()))?;
         served.set(pair);
     } else if flags.acme {
-        let http = pod_acme::client::Http {
-            client: client(provider.clone()),
-            trust: pod_tls::Trust::Default,
-            timeout: pod_acme::REQUEST,
-        };
+        let http =
+            pod_acme::client::Http { client: way.client.clone(), trust: way.trust.clone(), timeout: pod_acme::REQUEST };
         let client = pod_acme::Acme::new(
             names.clone(),
             flags.acme_ca.as_deref(),
@@ -86,7 +82,7 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     }
     let acceptor = pod_tls::server::acceptor_for(provider.clone(), served.clone(), &[HTTP1, ACME_TLS_1])
         .map_err(|e| config(e.to_string()))?;
-    let roads = roads(&flags, provider.clone(), events.clone())?;
+    let roads = roads(&flags, &way, &vars, events.clone())?;
     // Whom the ssh road mints for: a list is read, or fetched, before the
     // daemon takes a connection.
     if let Some(ssh) = &roads.ssh {
@@ -147,11 +143,7 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
 }
 
 /// The roads that the flags turn on.
-fn roads(
-    flags: &Flags,
-    provider: Arc<rustls::crypto::CryptoProvider>,
-    events: Arc<dyn Events>,
-) -> Result<Roads, Failure> {
+fn roads(flags: &Flags, way: &Way, vars: &Vars, events: Arc<dyn Events>) -> Result<Roads, Failure> {
     // The documents name the UDP ports that the start binds.
     let mut roads = Roads {
         stun_port: flags.stun.0.map(|at| at.port()),
@@ -181,8 +173,8 @@ fn roads(
         let host = url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or_default().to_string();
         let feed = Arc::new(Mutex::new(Feed::new(host, STALE)));
         let file = flags.derp_keys_copy.clone();
-        let task =
-            FeedTask { feed: feed.clone(), file: file.clone(), token, fetch: fetch(client(provider.clone()), url) };
+        let fetch = fetch(way.client.clone(), way.trust.clone(), url);
+        let task = FeedTask { feed: feed.clone(), file: file.clone(), token, fetch };
         task.spawn(events.clone());
         roads.derp_feed = Some((feed, file.clone()));
         Some(Admission::Fetched { file, stale: STALE })
@@ -204,7 +196,7 @@ fn roads(
         // A mint at a name of the iroh relay gives its scope.
         ssh.iroh = iroh_secrets;
         let lists = mint::Lists::of(&flags.mint, flags.list_ttl, flags.list_stale)?;
-        ssh.mint = mint::mint_of(&flags.mint, lists, || client(provider.clone()))?;
+        ssh.mint = mint::mint_of(&flags.mint, lists, way)?;
         ssh.policy.private = flags.allow_private;
         ssh.cleartext = !flags.no_cleartext;
         for word in &flags.routes {
@@ -212,7 +204,7 @@ fn roads(
         }
         // The targets through the proxy that this host's variables name, as
         // each client of PodUtils reaches its relay.
-        let proxy = Egress::from_vars(|name| std::env::var(name).ok());
+        let proxy = Egress::from_vars(|name| vars.get(name));
         ssh.egress = proxy.map_err(|why| config(format!("the proxy of this host: {why}")))?;
         let (deadline, budget, host) =
             (flags.resume_deadline.as_deref(), flags.resume_budget.as_deref(), flags.resume_host.as_deref());
@@ -239,16 +231,13 @@ fn roads(
 
 /// The fetch of the list of DERP keys: GET with the feed's headers, no
 /// redirect, [`MOST`] bytes at most, within [`ASK_WAIT`].
-fn fetch(client: pod_proxy::Client, url: &str) -> Fetch {
+fn fetch(client: pod_proxy::Client, trust: pod_tls::Trust, url: &str) -> Fetch {
     let url = url.to_string();
     Arc::new(move |headers| {
-        let (client, url) = (client.clone(), url.clone());
+        let (client, url, trust) = (client.clone(), url.clone(), trust.clone());
         Box::pin(async move {
-            let mut request = pod_proxy::client::Request::new("GET", url)
-                .timeout(ASK_WAIT)
-                .trust(pod_tls::Trust::Default)
-                .max_body(MOST)
-                .redirects(0);
+            let mut request =
+                pod_proxy::client::Request::new("GET", url).timeout(ASK_WAIT).trust(trust).max_body(MOST).redirects(0);
             for (name, value) in headers {
                 request = request.header(name, value);
             }
@@ -256,6 +245,19 @@ fn fetch(client: pod_proxy::Client, url: &str) -> Fetch {
             Ok(Answer { status: answer.status, reason: answer.reason, headers: answer.headers, body: answer.body })
         })
     })
+}
+
+/// `--ca-file` is the trust of a fetch: with no fetch to trust, it is a
+/// usage error (64), as podssh's role refuses it.
+pub fn ca_file_used(flags: &Flags) -> Result<(), Failure> {
+    let fetched = flags.acme || flags.derp_keys_url.is_some() || mint::named(&flags.mint);
+    if flags.ca_file.is_some() && !fetched {
+        return Err(usage(
+            "--ca-file goes with serve only beside --acme, as the trust of the ACME directory, or beside --mint \
+             keys:https://... or --derp-keys-url, as the trust of the list",
+        ));
+    }
+    Ok(())
 }
 
 fn now_secs() -> i64 {

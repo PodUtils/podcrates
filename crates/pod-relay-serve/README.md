@@ -49,6 +49,12 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
   name goes as it came. The loopback and the hosts of `NO_PROXY` go
   directly. A refusal of the proxy is the road's `502` with its status; the
   client's words never name the proxy.
+* The daemon's own fetches (ACME, the feed of DERP keys, the list of keys
+  of `--mint keys:https://URL`) take one client of `podrelay`
+  (`bin/podrelay/way.rs`): the same proxy variables, read once at the start
+  (`https://` proxies too), the loopback and `NO_PROXY` directly, and the
+  trust of `--ca-file FILE` in place of the default roots. `--ca-file`
+  goes with `--acme`, `--mint keys:https://URL` or `--derp-keys-url` alone.
 * The cleartext road, beside TLS on port 443, for a client whose proxy
   cuts TLS: `GET /health`, `POST /v1/mint?once=1` and `/connect/` with a
   token of one session in its header. Each other request gets `403`.
@@ -333,6 +339,11 @@ cli -- --ignored write_the_generated_files`).
   unit, `/relays.json`, `/trace`, `/llms.txt` of each relay, and the
   probes on a clock that tokio holds (podssh's `probe_tests.rs`); the
   binary's checks of its manual and of `print-unit`.
+* `bin/podrelay/way_tests.rs`: the daemon's own fetches through a
+  stand-in proxy of the host: the list of keys of a URL asks the proxy for
+  its name, with the trust of `--ca-file`; the default roots refuse the
+  server's own CA; the loopback and `NO_PROXY` go directly; a proxy that
+  cannot be read and a CA file with no root stop the start.
 
 ## Sources
 

@@ -47,6 +47,10 @@ pub struct Flags {
     /// The directory URL of the ACME CA.
     #[arg(long, value_name = "URL")]
     pub acme_ca: Option<String>,
+    /// Trust only the CA certificates in this PEM file for the fetches of
+    /// the daemon: ACME, the list of keys of a URL and the DERP keys.
+    #[arg(long, value_name = "FILE")]
+    pub ca_file: Option<PathBuf>,
     /// The address of the TLS listener.
     #[arg(long, value_name = "ADDR", default_value = "0.0.0.0:443")]
     pub https: SocketAddr,
@@ -189,6 +193,9 @@ impl Flags {
             }
         }
         let mut flag = |name: &str, value: String| out.extend([format!("--{name}"), value]);
+        if let Some(ca) = &self.ca_file {
+            flag("ca-file", ca.display().to_string());
+        }
         flag("https", self.https.to_string());
         flag("http", self.http.to_string());
         flag("stun", self.stun.to_string());

@@ -107,7 +107,7 @@ file 7da1598acfb3cb80b972a39f32ecbb84f9e9a487 crates/podssh-relay/src/serve/keys
 file f5ab5fdf41fb95e535f42bfbc3685e9f057b5276 crates/podssh-relay/src/serve/minting.rs -> crates/pod-relay-serve/src/ssh/mint.rs
 file 960a7a3188e6dcc50c2ad9091777c3241287372b crates/podssh-relay/src/serve/leg.rs -> crates/pod-relay-serve/src/ssh/leg.rs
 file 0915809802fdd023863bfd941587a0a34b388900 crates/podssh-cli/src/relay_serve/mint.rs -> crates/pod-relay-serve/src/bin/podrelay/mint.rs
-file 0a86b9189d057da75ec7b2d07a46856c06775c8c crates/podssh-cli/src/relay_serve/keys_url.rs -> crates/pod-relay-serve/src/bin/podrelay/mint.rs
+file 0a86b9189d057da75ec7b2d07a46856c06775c8c crates/podssh-cli/src/relay_serve/keys_url.rs -> crates/pod-relay-serve/src/bin/podrelay/mint.rs crates/pod-relay-serve/src/bin/podrelay/way.rs
 file 3dc357fb450712c8fe10744358a4f4c415f46231 crates/podssh-relay/tests/relay_serve_reverse.rs -> crates/pod-relay-serve/tests/ssh_keys.rs
 # The published names (T-3368, T-3369): the peek of a ClientHello before the
 # listener's TLS and the carry of a published name's connection to its

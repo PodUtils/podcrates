@@ -94,6 +94,10 @@ The forward road dials its targets through the proxy of HTTPS_PROXY or
 ALL_PROXY, where one is set. The loopback and the targets of NO_PROXY go
 directly. A refusal of the proxy is a 502 with the status of the proxy.
 .PP
+The fetches of podrelay go through the same proxy: ACME, the list of keys of a
+URL and the DERP keys. They trust the default roots. \-\-ca\-file sets a CA
+file in their place.
+.PP
 The reverse road of the ssh relay comes on with the forward road. It has
 /v1/pair, /v1/node/NAME, /v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME,
 with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. /v1/mailbox is the
@@ -162,6 +166,10 @@ The directory of the ACME account and certificate. Default:
 .TP
 \fB\-\-acme\-ca\fR \fIURL\fR
 The directory URL of the ACME CA.
+.TP
+\fB\-\-ca\-file\fR \fIFILE\fR
+Trust only the CA certificates in this PEM file for the fetches of the daemon:
+ACME, the list of keys of a URL and the DERP keys.
 .TP
 \fB\-\-https\fR \fIADDR\fR
 The address of the TLS listener. Default: 0.0.0.0:443.
@@ -316,6 +324,10 @@ The directory of the ACME account and certificate. Default:
 .TP
 \fB\-\-acme\-ca\fR \fIURL\fR
 The directory URL of the ACME CA.
+.TP
+\fB\-\-ca\-file\fR \fIFILE\fR
+Trust only the CA certificates in this PEM file for the fetches of the daemon:
+ACME, the list of keys of a URL and the DERP keys.
 .TP
 \fB\-\-https\fR \fIADDR\fR
 The address of the TLS listener. Default: 0.0.0.0:443.
@@ -499,15 +511,17 @@ The credentials of systemd. With no flag and no variable for a secret,
 podrelay reads the file of its name there: tls\-key, iroh\-secret,
 forward\-secret or derp\-keys\-token. Used by: serve.
 .PP
-\fBThe proxy of the targets:\fR
+\fBThe proxy of the targets and of the fetches:\fR
 .TP
 \fBhttps_proxy\fR, \fBHTTPS_PROXY\fR, \fBall_proxy\fR, \fBALL_PROXY\fR
-The proxy of the targets of the forward road, http:// or socks5h://, the first
-that is set. The loopback goes directly. A proxy that cannot be read stops the
-start. Used by: serve.
+The proxy of the targets of the forward road and of the fetches of podrelay,
+the first that is set. The forward road takes http:// or socks5h:// alone. The
+loopback goes directly. A proxy that cannot be read stops the start. Used by:
+serve.
 .TP
 \fBno_proxy\fR, \fBNO_PROXY\fR
-The targets that go directly, not through the proxy. Used by: serve.
+The targets and the hosts that go directly, not through the proxy. Used by:
+serve.
 .PP
 \fBThe pager:\fR
 .TP
