@@ -66,33 +66,34 @@ is done. Git and the record keep finished work.
 ## Unfinished work on wip branches
 
 Take each branch by `origin/wip/NAME`, never by `FETCH_HEAD`: each worktree
-shares it. Merge in this order into `main`; resolve each conflict of
+shares it. `wip/main-batch`, `wip/w-coverdef`, `wip/w-ikconfig`,
+`wip/w-erofs`, `wip/w-ocilayer` and `wip/w-sessrec` are in `main`. Merge a
+branch with `git merge --no-ff`; resolve each conflict of
 `docs/decisions.md`, `TODO/*.md` and `schemas/CHANGES.md` by keeping both
 sides, then take each record entry whole from its own branch (two appends
 interleave: `git show BRANCH:FILE`), and keep one row of a schema at `next`
-(`check-schemas`). Then run `cargo todo counts`, `cargo todo check`, the full
-check, and push. The owner deletes the `wip/` branches after the merge.
+(`check-schemas`). Then run `cargo todo counts`, `cargo todo check` and the
+full check. The owner deletes the `wip/` branches after the merge.
 
-1. `wip/main-batch` is in `origin/main` (`dbaf780`): nothing to merge.
-   Its record marks #317 to #320 closed, and they are closed on GitHub.
-2. `wip/w-coverdef` (18 commits over a base inside `main-batch`): T-3585,
-   T-3586, T-3368 (PROXY header, sshd, the cover and its control socket),
-   one rule of a name in `pod_identity::name`, the listening sockets of
-   `pod-hostprobe`, the record of podssh#406 (six entries) and the cover at
-   `/` by default. Its entries come into the index at the merge. Its last commit ran on the test machine
-   before the stop; run `cargo test -p pod-relay-serve -p pod-cover
-   --all-features` before the merge.
-3. `wip/w-ssh14` (11 commits): T-3346 (HTTP/2, `--no-http2`; a wildcard
-   leaf stops the start with 78), the client of the cover credential, then a
-   commit "wip" of `connect_with_cover` (its entry is on this branch) that
-   was not built. Finish it from that commit, or drop the commit.
-4. `wip/w-ranktarget` (18 commits): the target leg of `Figures` and one
-   parser of a socket link (done), then a commit "wip" of the rank for each
-   target that was not built. Finish it from that commit; it also sets the
-   number of total probes for each run (a finding of the target leg).
-5. `wip/w-ikconfig` (T-3004), `wip/w-erofs` (T-1391), `wip/w-ocilayer`
-   (T-3006), `wip/w-sessrec` (T-3017): each done and tested on the test
-   machine; merge each.
+1. `wip/w-ssh14` (4 commits over `main`): T-3346 (HTTP/2, `--no-http2`; a
+   wildcard leaf stops the start with 78) and two findings of its own,
+   then a commit "wip" of `connect_with_cover` (its entry is on
+   this branch) that was not built. Finish it from that commit, or drop the
+   commit. Take T-3585, T-3586 and T-3630 from `main` only.
+2. `wip/w-ranktarget` (3 commits over `main`): T-3695 (the target leg of
+   `Figures`) and one parser of a socket link (its entry is on this
+   branch), then a commit "wip"
+   of the rank for each target that was not built. Finish it from that
+   commit; it also sets the number of total probes for each run (a finding
+   of the target leg). Take T-3585, T-3586 and T-3630 from `main` only.
+3. `wip/lead`: T-1667, T-1668 and T-1669 (pod-unit forms, the installer
+   guards, the CA file of a fetch of `pod-release`), not on `main`; its ids
+   T-3060 and T-3061 are other entries on `main`.
+4. `wip/w-ren`: T-1670 (the sliding renewal of `pod-relay`, wire version
+   4), not on `main`; its id T-3100 is another entry on `main`.
+5. `wip/w-sock`: T-1665 (the box sockets of `pod-broker`, partial, with two
+   entries of its own), not on `main`.
+6. `wip/w-sys`: T-1663 (the plan of `pod-sysinfo`), not on `main`.
 
 ## Draft lines for the hand-off of the next tag
 
@@ -149,8 +150,7 @@ one line here, by consumer.
 
 ## Questions for the owner
 
-- Q28 (in `TODO/PROGRESS.md` of `wip/w-coverdef`; on `main` at its merge):
-  the neutral hostname of the relay deployment (PodUtils/podssh#406 ask 3;
+- Q28 (in `TODO/PROGRESS.md`): the neutral hostname of the relay deployment (PodUtils/podssh#406 ask 3;
   its entry is blocked). The recommendation: a form
   `HOST.relay.ajam.dev`, the old names kept as aliases for one release.
 
@@ -166,9 +166,6 @@ one line here, by consumer.
   container).
 - podos released `podos-20261209-1fe6766`: the next `services` watch moves
   `podos-kernels`.
-- `scripts/check-private-replace.py` lists `crates/pod-oci/src/append.rs`
-  (T-3006): its file is synced, its directory is not. Move the write to
-  `pod_core::files::replace` or record why not.
 
 ## Test machines
 
