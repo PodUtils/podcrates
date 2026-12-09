@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+pub use crate::name::{NAME_MOST, check_name};
 use crate::{KeyName, PublicKey};
 use policy::Policy;
 
@@ -33,8 +34,6 @@ const KNOWN_PARTS: &[&str] = &[policy::PART];
 pub const MAX_DOC: usize = 60 * 1024;
 /// The most members of one net.
 pub const MAX_MEMBERS: usize = 1000;
-/// The longest name of a net, a member, a tag or a role.
-pub const NAME_MOST: usize = 63;
 
 /// A member of the net.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,34 +77,6 @@ pub struct Doc {
     pub policy: Option<Policy>,
     /// The whole object, with each field that this reader does not know.
     whole: Map<String, Value>,
-}
-
-/// Whether `name` can name a net, a tag or a role, or a member in a
-/// document read: letters, digits, `-` and `_`, 63 at most, not first `-`;
-/// never a dot, so that no DNS name is one. The refusal says its cause.
-pub fn check_name(name: &str) -> Result<(), String> {
-    let cause = if name.is_empty() {
-        "it is empty".to_string()
-    } else if name.len() > NAME_MOST && name.is_ascii() {
-        // A longer name beyond ASCII is said by its first such character.
-        format!("it has {} characters, {NAME_MOST} at most", name.len())
-    } else if name.starts_with('-') {
-        "it begins with '-'".to_string()
-    } else if let Some(bad) = name.chars().find(|c| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))) {
-        format!("{bad:?} is not allowed: letters, digits, '-' and '_' alone, and no dot")
-    } else {
-        return Ok(());
-    };
-    Err(format!("{} is not a name: {cause}", shown(name)))
-}
-
-/// A name as a refusal shows it: quoted, cut after 32 characters when it is
-/// longer than a name can be.
-fn shown(name: &str) -> String {
-    match name.len() > NAME_MOST {
-        true => format!("{:?}...", name.chars().take(32).collect::<String>()),
-        false => format!("{name:?}"),
-    }
 }
 
 impl Doc {
