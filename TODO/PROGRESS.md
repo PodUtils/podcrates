@@ -92,7 +92,7 @@ T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345, T-3346,
 T-3348; the documents: T-3355, T-3356; then T-3004, T-3006, T-3017, T-1391 (the
 static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3002,
-T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3863 and T-3864
+T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3864
 (PodUtils/podvm#809; T-3864 first gives its analysis of a host under the
 default seccomp profile of Docker), T-3856 (the DERP key of a member,
 PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854.
