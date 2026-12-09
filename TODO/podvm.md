@@ -3088,7 +3088,7 @@ the whole blob closes that gap.
   blob and sends no `Authorization` header to another origin. They agree
   with the review.
 - Read: `crates/pod-oci/src/pull.rs:22-26` (`FETCH_WORKERS`: the limit is
-  what the registry serves) and `:186-191` (`fetch_parallel` gives the jobs
+  what the registry serves) and `:186-196` (`fetch_parallel` gives the jobs
   in strides); `crates/pod-oci/README.md:144` (podvm keeps
   `FETCH_WORKERS`). They agree with the review.
 - Found, not in the review: `Client::blob` and `Client::get` take
@@ -23603,6 +23603,11 @@ path of the move; they are the tests that T-3864 found failing on `main` on that
 tests of `pivot_move` pass; there the sysfs and proc of Docker carry
 masks of their own, so the new steps also pass with the covers turned
 off.
+A sysfs or proc that the host mounts between the read of
+`/proc/self/mountinfo` (before the fork) and the private remount of the
+child gets no cover. This window needs an act of host root and is
+accepted. The check of the kernel ids maps through one level of the map of
+the caller.
 
 # T-4005: `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36
 

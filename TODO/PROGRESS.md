@@ -90,8 +90,7 @@ M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
 First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes are
-`docs/releases/v0.92.0.md`). Then T-4196 (P1: two plants of the group
-`enter` run to their limit of 30 minutes). The `wip/` branches that are left
+`docs/releases/v0.92.0.md`). The `wip/` branches that are left
 (`docs/HANDOFF.md`: `wip/lead`
 and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:
@@ -100,12 +99,11 @@ T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the 
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345,
-T-3348; the documents: T-3355, T-3356; then T-3005, T-3011, T-3009, T-3002,
+T-3348; the documents: T-3355, T-3356; then T-3009, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-4075 (P3), T-4145 (P3), T-3856 (the DERP key of a member,
 PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue). Then the last ask of PodUtils/podssh#416:
 T-3992.
-Then the small asks of PodUtils/podssh#349: T-4215, T-4216.
 Then the sibling asks of the triage of 2026-12-08:
 T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
 container that maps a range of ids).
