@@ -45,6 +45,9 @@ pub struct Settings {
     pub rank_pace: Option<String>,
     /// Which sessions take HTTP/2 (podssh: `PODSSH_H2`): `auto`, `yes`, `no`.
     pub h2: Option<String>,
+    /// The shape of each HTTP/2 connection of the forward road (podssh:
+    /// `--h2-shape`); unset is [`pod_ws::h2_road::Shape::existing`].
+    pub h2_shape: Option<pod_ws::h2_road::Shape>,
     /// Which sessions race QUIC (podssh: `PODSSH_QUIC`): `auto`, `yes`, `no`.
     pub quic: Option<String>,
     /// Whether the cleartext road comes last (podssh: `PODSSH_CLEARTEXT`).
@@ -73,6 +76,7 @@ impl Default for Settings {
             rank_auto_by_file: false,
             rank_pace: None,
             h2: None,
+            h2_shape: None,
             quic: None,
             cleartext: None,
             session_budget: None,
@@ -96,6 +100,7 @@ impl std::fmt::Debug for Settings {
             .field("rank_auto_by_file", &self.rank_auto_by_file)
             .field("rank_pace", &self.rank_pace)
             .field("h2", &self.h2)
+            .field("h2_shape", &self.h2_shape)
             .field("quic", &self.quic)
             .field("cleartext", &self.cleartext)
             .field("session_budget", &self.session_budget)

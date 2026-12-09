@@ -16973,7 +16973,7 @@ cargo test -p pod-relay --all-features open
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17000,6 +17000,10 @@ Ask of the source: `Settings::h2_shape: Option<pod_ws::h2_road::Shape>`, which `
 cargo test -p pod-relay --all-features h2_shape
 cargo test -p pod-ws --all-features --test h2_road
 ```
+
+## Done
+
+2026-12-09, the commit of this entry (T-3990 in its message). `Settings::h2_shape: Option<pod_ws::h2_road::Shape>` (`crates/pod-relay/src/settings.rs`, in `Default` and `Debug`); `h2_road::connect` takes `ctx.settings.h2_shape.unwrap_or_else(Shape::existing)` and passes it to `connect_link_with` and `connect_with`. `Settings` has no `non_exhaustive` and a `Default`; each literal in the workspace uses `..Settings::default()`, so `cargo check --workspace --all-features --all-targets` is clean. Test `crates/pod-relay/tests/h2_shape.rs`, `the_shape_of_the_setting_reaches_the_servers_settings_frame`: a stand-in reads the first SETTINGS frame of the client; its parameters equal those of `Shape::browser()`, `Shape::firefox()` and, with the setting unset, `Shape::existing()`. Checks on the test machine: `cargo test -p pod-relay --all-features` and `cargo test -p pod-ws --all-features` pass; clippy and `cargo fmt --all --check` are clean. Not measured: a run against a relay. The hand-off line for podssh is in `docs/HANDOFF.md`.
 
 # T-3692: `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2)
 

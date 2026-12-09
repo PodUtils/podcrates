@@ -226,10 +226,14 @@ pub async fn connect_link_with(
     }
     // A connection that ended under the CONNECT, as at a GOAWAY, gives way
     // to a new one, once; the last one's words go into the fallback's.
+    // After an end under another shape, the second turn takes `existing`.
     let mut ended = String::new();
+    let mut turn = *shape;
+    let mut reshaped = None;
+    let mut shapes = Vec::new();
     for _ in 0..2 {
         let after = links.newest.load(Ordering::SeqCst);
-        let (conn, place, shared) = match pool.place(config, after, shape).await? {
+        let (conn, place, shared) = match pool.place(config, after, &turn).await? {
             pool::Got::Place { conn, place, shared } => (conn, place, shared),
             pool::Got::Http1(tls, peer) => {
                 return Ok((upgrade_on(*tls, peer, config, token, &extra).await?, Road::Http1(Fallback::NotChosen)));
@@ -239,7 +243,11 @@ pub async fn connect_link_with(
         match open_on(&conn, place, config, token, &extra).await {
             Ok(session) => {
                 links.newest.fetch_max(conn.serial(), Ordering::SeqCst);
-                return Ok((session, Road::Stream { shared }));
+                let road = match reshaped {
+                    Some(ended) => Road::Reshaped { shared, ended },
+                    None => Road::Stream { shared },
+                };
+                return Ok((session, road));
             }
             Err(Carry::Answer(e)) => {
                 // A connection that answered its PING but not the CONNECT
@@ -252,6 +260,11 @@ pub async fn connect_link_with(
             Err(Carry::Connection(why)) => {
                 ended = why;
                 conn.retire();
+                shapes.push(turn.name());
+                if turn != Shape::existing() {
+                    reshaped = Some(turn);
+                    turn = Shape::existing();
+                }
             }
             Err(Carry::Reset(why)) => {
                 let why = Fallback::Carried(why);
@@ -269,7 +282,10 @@ pub async fn connect_link_with(
             }
         }
     }
-    let why = Fallback::Carried(format!("two connections of HTTP/2 ended under the CONNECT, the last: {ended}"));
+    let shapes = shapes.join(", then ");
+    let why = Fallback::Carried(format!(
+        "two connections of HTTP/2 ended under the CONNECT (the shapes: {shapes}), the last: {ended}"
+    ));
     Ok((crate::connect(config, token).await?, Road::Http1(why)))
 }
 
