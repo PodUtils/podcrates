@@ -7782,8 +7782,10 @@ that made it; `with_probe` keeps the legs of a host. Tests:
 `::a_failed_round_is_not_repeated_and_a_run_asks_for_no_more_than_the_bound`
 and `::a_new_probe_of_a_host_keeps_its_legs`; the plants
 `relay-rank-order-ignores-the-legs` and
-`relay-rank-target-leg-keeps-the-tls`. The full check passed on the test
-machine (`sh scripts/agent/check.sh`, EXIT 0).
+`relay-rank-target-leg-keeps-the-tls`. The full check on the test machine
+(`sh scripts/agent/check.sh` at tree `8f4a2c44`): each step passed, and
+each test passed but three tests of `pod-enter` `tests/userns` that fail on
+that machine with no change of `pod-enter` (T-3552); EXIT 1.
 
 # T-3696: `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2)
 
@@ -7860,5 +7862,7 @@ entry of `Run::target`. Tests:
 `::the_bound_drops_the_oldest_target`, `::the_ttl_ends_the_figures_of_a_target`,
 `crates/pod-relay/src/rank_list_tests.rs::a_session_to_another_target_takes_the_order_of_the_last_rank_and_says_so`;
 the plants `relay-rank-target-own-entry-ignored` and
-`relay-rank-targets-unbounded`. The full check passed on the test machine
-(`sh scripts/agent/check.sh`, EXIT 0).
+`relay-rank-targets-unbounded`. The full check on the test machine
+(`sh scripts/agent/check.sh` at tree `8f4a2c44`): each step passed, and
+each test passed but three tests of `pod-enter` `tests/userns` that fail on
+that machine with no change of `pod-enter` (T-3552); EXIT 1.

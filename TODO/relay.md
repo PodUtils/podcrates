@@ -17125,5 +17125,7 @@ levels (the share that failed, the median of the basis, the p95); a run
 keeps the order given. Tests:
 `crates/pod-relay/src/rank_tests.rs::a_chain_of_ties_keeps_the_slow_host_last`
 and `::no_host_goes_before_one_faster_by_more_than_the_tie` (500 lists);
-the plant `relay-rank-tie-chains`. The full check passed on the test
-machine (`sh scripts/agent/check.sh`, EXIT 0).
+the plant `relay-rank-tie-chains`. The full check on the test machine
+(`sh scripts/agent/check.sh` at tree `8f4a2c44`): each step passed, and
+each test passed but three tests of `pod-enter` `tests/userns` that fail on
+that machine with no change of `pod-enter` (T-3552); EXIT 1.
