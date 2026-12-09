@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1593 entries: 220 open, 48 partial, 11 blocked, 1314 done.**
+**1593 entries: 219 open, 48 partial, 11 blocked, 1315 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 19 | 0 | 343 | 373 |
 | P2 | 103 | 16 | 7 | 705 | 831 |
-| P3 | 106 | 13 | 4 | 263 | 386 |
-| **All** | 220 | 48 | 11 | 1314 | 1593 |
+| P3 | 105 | 13 | 4 | 264 | 386 |
+| **All** | 219 | 48 | 11 | 1315 | 1593 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1635,7 +1635,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4281](upkeep.md) | P2 | S | M5 | defect | done | `pod-wormhole`'s test of ntfy fails at random: each test writes the root file that another test reads |
 | [T-4320](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc` (`guest.yml` run 48373934325) |
 | [T-4330](fleet.md) | P2 | S | M8 | defect | done | `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425) |
-| [T-4340](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: `hostfacts` gives `audit.rules` as `not read`; read the count of audit rules through the audit netlink |
+| [T-4340](fleet.md) | P3 | S | M8 | feature | done | `pod-hostprobe`: `hostfacts` gives `audit.rules` as `not read`; read the count of audit rules through the audit netlink |
 | [T-4350](upkeep.md) | P2 | M | M5 | defect | done | The dry run of `publish.yml` fails: the package of `pod-iroh` with the feature `server` does not build against the iroh-relay of crates.io |
 | [T-4355](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the exec of the payload tries `ETXTBSY` again for a short time (`tests/hostname.rs:99`, full check of round5) |
 | [T-4356](podvm.md) | P3 | S | M6 | chore | done | `pod-extract`: `flatten` keeps one body for each writer and each closure (PodUtils/podvm#817) |

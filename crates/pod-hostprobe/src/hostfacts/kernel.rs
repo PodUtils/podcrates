@@ -1,6 +1,6 @@
 //! The command line, the vulnerability files, zswap and audit.
 
-use super::{NOT_READ, Row, text};
+use super::{NOT_READ, Row, auditnl, text};
 use std::path::Path;
 
 /// The words of `/proc/cmdline`.
@@ -141,25 +141,48 @@ impl Zswap {
 
 /// The audit facts that need no privilege. The count of the rules comes
 /// from the audit netlink (`AUDIT_LIST_RULES`), which needs
-/// `CAP_AUDIT_CONTROL`: it is `not read`, never a zero.
+/// `CAP_AUDIT_CONTROL`: without it the count is `None` with a reason,
+/// never a zero.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Audit {
     /// `/proc/self/loginuid` exists: the kernel has audit.
     pub compiled: bool,
     /// The value of `audit=` on the command line.
     pub cmdline: Option<String>,
+    /// The count of the audit rules. `None` until [`Audit::read_rules`]
+    /// runs, and where the kernel refuses.
+    pub rules: Option<usize>,
+    /// Why `rules` is `None`; `None` when it was not asked.
+    pub rules_reason: Option<String>,
 }
 
 impl Audit {
     pub(super) fn read(proc: &Path, cmdline: &Cmdline) -> Audit {
-        Audit { compiled: proc.join("self/loginuid").exists(), cmdline: cmdline.value("audit").map(String::from) }
+        Audit {
+            compiled: proc.join("self/loginuid").exists(),
+            cmdline: cmdline.value("audit").map(String::from),
+            rules: None,
+            rules_reason: None,
+        }
+    }
+
+    /// Ask the audit netlink of this host for the count of the rules.
+    pub fn read_rules(&mut self) {
+        match auditnl::rules() {
+            Ok(n) => (self.rules, self.rules_reason) = (Some(n), None),
+            Err(r) => (self.rules, self.rules_reason) = (None, Some(r.text())),
+        }
     }
 
     pub(super) fn rows(&self) -> Vec<Row> {
         vec![
             Row::new("audit.compiled", if self.compiled { "yes" } else { "no" }, "/proc/self/loginuid"),
             Row::new("audit.cmdline", self.cmdline.clone().unwrap_or_else(|| "not set".into()), "/proc/cmdline"),
-            Row::new("audit.rules", NOT_READ, "audit netlink (needs CAP_AUDIT_CONTROL)"),
+            match (self.rules, &self.rules_reason) {
+                (Some(n), _) => Row::new("audit.rules", n.to_string(), "audit netlink"),
+                (None, Some(why)) => Row::new("audit.rules", NOT_READ, format!("audit netlink: {why}")),
+                (None, None) => Row::new("audit.rules", NOT_READ, "audit netlink (not asked)"),
+            },
         ]
     }
 }
