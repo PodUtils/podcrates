@@ -19,6 +19,7 @@ which a binary does once at start.
 | --- | --- |
 | `Site::load(root)` | read `index.html`, the assets, `robots.txt` and `404.html` from a directory. A tree with no `index.html`, a link outside the root, more than 4096 files or more than 64 MiB is refused by name |
 | `Site::respond(request)` | answer one HTTP/1.1 request head. GET and HEAD only. A traversal, an unknown path or a bad path gets the site's own 404 page. A HEAD has the same head and no body |
+| `Site::neutral()` | the built-in site: a page, `robots.txt` and the default 404 page, compiled in. No text, name or header of it names a protocol. Its `Server` is `web` (`NEUTRAL_SERVER`) |
 | `Site::set_server(value)` | set the `Server` header. The default is `nginx`. A value that names this project is refused |
 | `Sites { names, default }` | the sites of one listener by name, and the site of an unknown name. `Sites::respond(name, request)` sends an unknown name to the default site's own 404 page |
 | `Script::load(path)`, `Script::parse(text)` | the cover script as TOML. A missing file, date, cover version or split policy is a named error at load. An unknown key at each level is refused. Each fault names its key, its allowed values and its units |

@@ -87,17 +87,28 @@ pub struct Rig {
     pub events: Arc<Mutex<Vec<String>>>,
     root: CertificateDer<'static>,
     _control: Control,
-    _tree: Tree,
+    _tree: Option<Tree>,
 }
 
 /// The daemon with the ssh road under the cover of `tree`, its targets on
 /// the loopback allowed, its documents on a socket of its own.
 pub async fn start(tag: &str, tree: Tree) -> Rig {
+    let site = Site::load(tree.path()).unwrap();
+    launch(tag, site, Some(SERVER), Some(tree)).await
+}
+
+/// The daemon under the built-in site, as `podrelay serve` runs with no
+/// cover flag: the `Server` of the site, and no tree.
+pub async fn start_default(tag: &str) -> Rig {
+    launch(tag, Site::neutral(), None, None).await
+}
+
+async fn launch(tag: &str, site: Site, server: Option<&str>, tree: Option<Tree>) -> Rig {
     let events = Arc::new(Mutex::new(Vec::new()));
     let said = events.clone();
     let sink = Arc::new(move |event: Event| said.lock().unwrap().push(event.text));
     let issuer = Issuer::from_signing(wire::issuer_signing_key(&SEED));
-    let cover = Cover::new(Site::load(tree.path()).unwrap(), ROLE, &[], issuer, Some(SERVER), None).unwrap();
+    let cover = Cover::new(site, ROLE, &[], issuer, server, None).unwrap();
     let mut road = Ssh::new(vec![secret()], sink.clone()).expect("random bytes");
     road.policy.private = true;
     road.cover = Some(cover.clone());

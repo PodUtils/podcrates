@@ -29,5 +29,5 @@ pub mod wire;
 pub use credential::{Credential, CredentialError};
 pub use mux::{Chunk, Frame, Lane, Mux};
 pub use script::{Record, Script, ScriptError, SplitPolicy};
-pub use site::{Asset, Response, Site, SiteError, Sites};
+pub use site::{Asset, NEUTRAL_SERVER, Response, Site, SiteError, Sites};
 pub use switch::{Outcome, Switch};

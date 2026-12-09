@@ -4,7 +4,8 @@
 //! [`Site`] holds a tree that was read once: `index.html`, the assets,
 //! `robots.txt` and the site's own 404 page. No response names the relay, the
 //! contract or a version. The `Server` header is the operator's value, and
-//! `nginx` by default.
+//! `nginx` by default. [`Site::neutral`] is a site compiled in, for a listener
+//! with no tree: its `Server` is one plain word.
 //!
 //! [`Sites`] routes the name of a connection to a site. An unknown name gets
 //! the default site's own 404 page, not a page of this crate. A path with a
@@ -28,6 +29,16 @@ const MAX_DEPTH: usize = 16;
 
 /// The default `Server` header: a value that a page server sends.
 pub const DEFAULT_SERVER: &str = "nginx";
+
+/// The `Server` header of the built-in site: one plain word, no name of a
+/// page server.
+pub const NEUTRAL_SERVER: &str = "web";
+
+/// The page of the built-in site.
+const NEUTRAL_INDEX: &[u8] = b"<!doctype html>\n<html><head><title>Welcome</title></head>\n<body><h1>Welcome</h1><p>This site is not open yet. Please come back later.</p></body></html>\n";
+
+/// The `robots.txt` of the built-in site.
+const NEUTRAL_ROBOTS: &[u8] = b"User-agent: *\nDisallow:\n";
 
 /// The 404 page of a site with no `404.html`.
 const DEFAULT_NOT_FOUND: &[u8] = b"<!doctype html>\n<html><head><title>Not Found</title></head>\n<body><h1>Not Found</h1><p>The page you asked for is not here.</p></body></html>\n";
@@ -136,6 +147,19 @@ impl Site {
             .cloned()
             .unwrap_or(Asset { body: DEFAULT_NOT_FOUND.to_vec(), content_type: "text/html; charset=utf-8" });
         Ok(Site { assets, not_found, server: DEFAULT_SERVER.to_string() })
+    }
+
+    /// The built-in site, compiled in: a page, `robots.txt` and the default
+    /// 404 page. No text, name or header of it names a protocol. Its `Server`
+    /// is [`NEUTRAL_SERVER`].
+    pub fn neutral() -> Site {
+        let text = |body: &[u8], content_type| Asset { body: body.to_vec(), content_type };
+        let assets = BTreeMap::from([
+            ("/index.html".to_string(), text(NEUTRAL_INDEX, "text/html; charset=utf-8")),
+            ("/robots.txt".to_string(), text(NEUTRAL_ROBOTS, "text/plain; charset=utf-8")),
+        ]);
+        let not_found = text(DEFAULT_NOT_FOUND, "text/html; charset=utf-8");
+        Site { assets, not_found, server: NEUTRAL_SERVER.to_string() }
     }
 
     /// Set the `Server` header. The value must be visible ASCII with no CR

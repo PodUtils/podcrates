@@ -87,7 +87,10 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let iroh_on = flags.iroh_open || args::secret_path(&flags.iroh_secret, IROH_SECRET).is_some();
     let derp_on = flags.derp_open || flags.derp_keys.is_some() || flags.derp_keys_url.is_some();
     cover::check(&flags, ssh_on, iroh_on || derp_on)?;
-    let covered = cover::open(&flags)?;
+    let covered = cover::open(&flags, cover::applies(&flags, ssh_on, iroh_on || derp_on))?;
+    if covered.is_none() {
+        events.event(Event::info("relay.up", cover::absent(&flags).to_string()));
+    }
     let roads = roads(&flags, &way, &vars, covered.as_ref().map(|(cover, _)| cover.clone()), events.clone())?;
     // Whom the ssh road mints for: a list is read, or fetched, before the
     // daemon takes a connection.
@@ -129,11 +132,12 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     // The owner's socket of the documents, held until the end: its file goes
     // with it.
     let mut control = covered.map(|(cover, control)| {
-        events.event(Event::info("relay.up", cover::shown(&cover, &control)));
+        events.event(Event::info("relay.up", cover::shown(&cover, control.as_ref())));
         control
     });
     let local_task = control
         .as_mut()
+        .and_then(|control| control.as_mut())
         .and_then(|control| control.take())
         .map(|listener| tokio::spawn(daemon.clone().serve_local(listener)));
     let tls_task = tokio::spawn(daemon.clone().serve_tls(https));

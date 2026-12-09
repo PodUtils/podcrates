@@ -1,5 +1,7 @@
-//! `podrelay serve --cover DIR` (podssh #225, T-764 to T-767): the static
-//! site of the daemon's names, its `Server` value, the operator's issuer key
+//! The cover of `podrelay serve` (podssh #225, T-764 to T-767, T-3693): on by
+//! default with the ssh road alone, `--cover DIR` for a tree of the
+//! operator's and `--no-cover` to turn it off. The static site of the
+//! daemon's names, its `Server` value, the operator's issuer key
 //! of the credentials, and the owner's control socket where the documents
 //! and the probes go. The names of the cover are the names of `--name`, the
 //! first one first. The tree, its routing and its 404 are `pod-cover`'s,
@@ -24,28 +26,44 @@ fn config(why: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Config, why.into())
 }
 
-/// The flags of the cover with no `--cover`, and the roads that a cover
-/// cannot hide, are each a usage error (64).
-pub fn check(flags: &Flags, ssh_on: bool, other_roads: bool) -> Result<(), Failure> {
-    if flags.cover.is_none() {
-        if flags.cover_server.is_some() {
-            return Err(usage("--cover-server goes with --cover DIR"));
-        }
-        if flags.control_socket.is_some() {
-            return Err(usage("--control-socket goes with --cover DIR, whose documents it serves"));
-        }
-        if flags.cover_script.is_some() {
-            return Err(usage("--cover-script goes with --cover DIR"));
-        }
-        if flags.cover_issuer_key.is_some() || flags.cover_issuer_public.is_some() {
-            return Err(usage("--cover-issuer-key and --cover-issuer-public go with --cover DIR"));
-        }
-        return Ok(());
+/// Whether the cover is on: `--cover` asks for it; with no `--cover` it is on
+/// by default where it can hide the roads, that is with the ssh road alone,
+/// no `--sshd` and no `--no-cover`.
+pub fn applies(flags: &Flags, ssh_on: bool, other_roads: bool) -> bool {
+    flags.cover.is_some() || (!flags.no_cover && ssh_on && !other_roads && flags.sshd.is_none())
+}
+
+/// What `GET /` gives where there is no cover, for the first line of the
+/// daemon.
+pub fn absent(flags: &Flags) -> &'static str {
+    if flags.no_cover {
+        "no cover (--no-cover): GET / gives the page of the roads"
+    } else {
+        "no cover: it needs the ssh road alone, with no --sshd; GET / gives the page of the roads"
     }
-    if flags.control_socket.is_none() {
-        return Err(usage(
-            "--cover needs --control-socket PATH: the documents and the probes leave the public listener for it",
-        ));
+}
+
+/// The flags of a cover where there is none, a cover flag with `--no-cover`,
+/// and the roads that a cover cannot hide, are each a usage error (64).
+pub fn check(flags: &Flags, ssh_on: bool, other_roads: bool) -> Result<(), Failure> {
+    let given = [
+        ("--cover-server", flags.cover_server.is_some()),
+        ("--control-socket", flags.control_socket.is_some()),
+        ("--cover-script", flags.cover_script.is_some()),
+        ("--cover-issuer-key", flags.cover_issuer_key.is_some()),
+        ("--cover-issuer-public", flags.cover_issuer_public.is_some()),
+    ];
+    if let Some((name, _)) = given.iter().find(|(_, set)| *set)
+        && !applies(flags, ssh_on, other_roads)
+    {
+        return Err(usage(if flags.no_cover {
+            format!("{name} does not go with --no-cover")
+        } else {
+            format!("{name} needs the cover, which goes with the ssh road alone: no DERP, no iroh and no --sshd")
+        }));
+    }
+    if flags.cover.is_none() {
+        return Ok(());
     }
     if flags.sshd.is_some() {
         return Err(usage(
@@ -103,40 +121,59 @@ pub fn issuer(key: Option<&Path>, public: Option<&str>) -> Result<Issuer, Failur
     Ok(issuer)
 }
 
-/// The cover of the flags for the names `names`, and the owner's control
-/// socket, bound now; none with no `--cover`. A tree that is missing or
-/// unread, and a socket that cannot be bound, stop the start (78).
-pub fn open(flags: &Flags) -> Result<Option<(Arc<Cover>, Control)>, Failure> {
-    let (Some(dir), Some(socket)) = (&flags.cover, &flags.control_socket) else { return Ok(None) };
-    let shown = dir.display();
-    if !dir.is_dir() {
-        return Err(config(format!("--cover {shown}: not a directory")));
+/// The cover of the flags where it is on: the tree of `--cover`, else the
+/// built-in site. The owner's control socket is bound now when `--control-socket`
+/// names one; with none, the documents and the probes stay off the public
+/// listener. A tree that is missing or unread, and a socket that cannot be
+/// bound, stop the start (78).
+pub fn open(flags: &Flags, on: bool) -> Result<Option<(Arc<Cover>, Option<Control>)>, Failure> {
+    if !on {
+        return Ok(None);
     }
-    let site = Site::load(dir).map_err(|e| config(format!("--cover {shown}: {e}")))?;
+    let (site, shown) = match &flags.cover {
+        Some(dir) => {
+            let shown = format!("--cover {}", dir.display());
+            if !dir.is_dir() {
+                return Err(config(format!("{shown}: not a directory")));
+            }
+            (Site::load(dir).map_err(|e| config(format!("{shown}: {e}")))?, shown)
+        }
+        None => (Site::neutral(), "the built-in site".to_string()),
+    };
     let key = super::args::secret_path(&flags.cover_issuer_key, super::args::COVER_KEY);
     let issuer = issuer(key.as_deref(), flags.cover_issuer_public.as_deref())?;
-    let (name, owned) = flags.names.split_first().ok_or_else(|| usage("--cover needs a --name"))?;
+    let (name, owned) = flags.names.split_first().ok_or_else(|| usage("the cover needs a --name"))?;
     let script = flags.cover_script.as_deref().map(script).transpose()?;
     let cover = Cover::new(site, name, owned, issuer, flags.cover_server.as_deref(), script)
-        .map_err(|why| usage(format!("--cover {shown}: {why}")))?;
-    let path = socket.to_str().ok_or_else(|| usage("--control-socket: the path is not UTF-8"))?;
-    let control = Control::bind(path).map_err(|why| config(format!("--control-socket {why}")))?;
+        .map_err(|why| usage(format!("{shown}: {why}")))?;
+    let control = match &flags.control_socket {
+        Some(socket) => {
+            let path = socket.to_str().ok_or_else(|| usage("--control-socket: the path is not UTF-8"))?;
+            Some(Control::bind(path).map_err(|why| config(format!("--control-socket {why}")))?)
+        }
+        None => None,
+    };
     Ok(Some((cover, control)))
 }
 
 /// The words of the first line of a cover.
-pub fn shown(cover: &Cover, control: &Control) -> String {
+pub fn shown(cover: &Cover, control: Option<&Control>) -> String {
     let issuer = cover.issuer();
     let key = match issuer.signs() {
         true => format!("the issuer key {} signs its credentials", issuer.fingerprint()),
         false => format!("it checks the credentials of the pinned key {}", issuer.fingerprint()),
     };
-    let note = control.note().map(|note| format!(" ({note})")).unwrap_or_default();
+    let documents = match control {
+        Some(control) => {
+            let note = control.note().map(|note| format!(" ({note})")).unwrap_or_default();
+            format!("the documents and the probes on {}{note}", control.path().display())
+        }
+        None => "the documents and the probes are off the public listener".to_string(),
+    };
     format!(
-        "the ssh road under the cover of a site (Server: {}) for {}; {key}; the documents and the probes on {}{note}",
+        "the ssh road under the cover of a site (Server: {}) for {}; {key}; {documents}",
         cover.server,
         cover.owned_names().join(", "),
-        control.path().display()
     )
 }
 
@@ -185,26 +222,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// The flags of a cover go with `--cover`, which goes with the ssh road
-    /// and the control socket alone, each refusal in its own words (64).
+    fn flags(more: &[&str]) -> Flags {
+        use clap::Parser as _;
+        let mut words = vec!["podrelay", "serve", "--name", "relay.test", "--cert", "c.pem"];
+        words.extend(more);
+        match crate::Cli::try_parse_from(words).unwrap().command {
+            crate::Cmd::Serve { flags } => flags,
+            _ => unreachable!("serve"),
+        }
+    }
+
+    /// The flags of a cover go with a cover, which goes with the ssh road
+    /// and no `--sshd`, each refusal in its own words (64).
     #[test]
     fn the_flags_of_a_cover_go_with_it() {
-        use clap::Parser as _;
-        let flags = |more: &[&str]| {
-            let mut words = vec!["podrelay", "serve", "--name", "relay.test", "--cert", "c.pem"];
-            words.extend(more);
-            match crate::Cli::try_parse_from(words).unwrap().command {
-                crate::Cmd::Serve { flags } => flags,
-                _ => unreachable!("serve"),
-            }
-        };
         let cover = ["--cover", "site", "--control-socket", "c.sock"];
         for (more, ssh, others, says) in [
-            (&["--cover-server", "nginx"][..], true, false, "--cover-server goes with --cover DIR"),
-            (&["--control-socket", "c.sock"], true, false, "--control-socket goes with --cover DIR"),
-            (&["--cover-script", "s.toml"], true, false, "--cover-script goes with --cover DIR"),
-            (&["--cover-issuer-public", "00"], true, false, "--cover-issuer-key and --cover-issuer-public go"),
-            (&["--cover", "site"], true, false, "--cover needs --control-socket PATH"),
+            (&["--cover-server", "nginx", "--no-cover"][..], true, false, "--cover-server does not go with --no-cover"),
+            (&["--control-socket", "c.sock", "--no-cover"], true, false, "--control-socket does not go with"),
+            (&["--cover-server", "x"], false, false, "--cover-server needs the cover"),
+            (&["--control-socket", "c.sock"], true, true, "--control-socket needs the cover"),
+            (&["--cover-script", "s.toml", "--sshd", "127.0.0.1:22"], true, false, "--cover-script needs the cover"),
+            (&["--cover-issuer-public", "00"], false, false, "--cover-issuer-public needs the cover"),
             (&[&cover[..], &["--sshd", "127.0.0.1:22"]].concat(), true, false, "--sshd does not go with --cover"),
             (&cover, false, false, "--cover goes with --forward-secret"),
             (&cover, true, true, "a DERP or iroh client carries no credential"),
@@ -214,6 +253,36 @@ mod tests {
             assert!(refused.to_string().contains(says), "{more:?}: {refused}");
         }
         assert!(check(&flags(&cover), true, false).is_ok());
+        assert!(check(&flags(&["--cover", "site"]), true, false).is_ok(), "no socket: the documents stay off");
+        assert!(check(&flags(&["--cover-server", "x"]), true, false).is_ok(), "the default cover takes its flags");
         assert!(check(&flags(&[]), false, true).is_ok(), "no cover, no rule");
+    }
+
+    /// With no flag the cover is on for the ssh road alone; `--no-cover`, a
+    /// DERP or iroh road, an sshd and a daemon with no ssh road turn it off.
+    #[test]
+    fn the_cover_is_on_by_default_where_it_can_hide_the_roads() {
+        assert!(applies(&flags(&[]), true, false));
+        assert!(applies(&flags(&["--cover", "site"]), true, false));
+        assert!(!applies(&flags(&["--no-cover"]), true, false));
+        assert!(!applies(&flags(&[]), false, false), "no ssh road");
+        assert!(!applies(&flags(&[]), true, true), "a DERP or iroh road");
+        assert!(!applies(&flags(&["--sshd", "127.0.0.1:22"]), true, false));
+        assert!(absent(&flags(&["--no-cover"])).contains("--no-cover"));
+        assert!(absent(&flags(&[])).contains("GET / gives the page of the roads"));
+    }
+
+    /// With no flag the cover is the built-in site, with its plain `Server`,
+    /// and no control socket binds.
+    #[test]
+    fn the_default_cover_is_the_built_in_site() {
+        let (cover, control) = open(&flags(&[]), true).unwrap().expect("a cover");
+        assert!(control.is_none());
+        assert_eq!(cover.server, pod_cover::NEUTRAL_SERVER);
+        assert_eq!(cover.owned_names(), ["relay.test"]);
+        assert!(shown(&cover, None).contains("off the public listener"));
+        let (named, _) = open(&flags(&["--cover-server", "plain"]), true).unwrap().unwrap();
+        assert_eq!(named.server, "plain");
+        assert!(open(&flags(&[]), false).unwrap().is_none());
     }
 }

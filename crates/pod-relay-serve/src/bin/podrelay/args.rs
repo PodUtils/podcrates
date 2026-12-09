@@ -116,10 +116,13 @@ pub struct Flags {
     #[arg(long, value_name = "RANGES")]
     pub proxy_protocol: Option<String>,
     /// The tree of a static site that the HTTPS port shows to each client
-    /// with no credential, in place of the ssh relay.
-    #[arg(long, value_name = "DIR")]
+    /// with no credential, in place of the built-in site.
+    #[arg(long, value_name = "DIR", conflicts_with = "no_cover")]
     pub cover: Option<PathBuf>,
-    /// The Server value of the cover site, else nginx.
+    /// Turn off the cover: the HTTPS port answers its own page at /.
+    #[arg(long)]
+    pub no_cover: bool,
+    /// The Server value of the cover site, else web.
     #[arg(long, value_name = "VALUE")]
     pub cover_server: Option<String>,
     /// The cover script, a TOML file of the measured record sizes and
@@ -135,7 +138,7 @@ pub struct Flags {
     #[arg(long, value_name = "HEX")]
     pub cover_issuer_public: Option<String>,
     /// The Unix socket of mode 0600 that serves the documents and the
-    /// probes under --cover.
+    /// probes under a cover.
     #[arg(long, value_name = "PATH")]
     pub control_socket: Option<PathBuf>,
     /// Dial private, loopback and link-local targets too.
@@ -300,6 +303,7 @@ impl Flags {
             (self.iroh_open, "--iroh-open"),
             (self.derp_open, "--derp-open"),
             (self.no_cleartext, "--no-cleartext"),
+            (self.no_cover, "--no-cover"),
             (self.allow_private, "--allow-private"),
         ];
         for (on, name) in switches {
