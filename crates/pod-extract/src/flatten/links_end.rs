@@ -4,7 +4,6 @@
 //! layer (module `links`).
 
 use std::collections::BTreeMap;
-use std::io::Write;
 
 use super::{Bind, Fallback, Last, Links, Name, Rec, Src, put_links};
 use crate::error::Result;
@@ -55,9 +54,9 @@ impl Links {
 
     /// The end of `layer`: the fallback of each group of the layer, then
     /// each group that waits on a path that the layer set.
-    pub(in crate::flatten) fn end_layer<W: Write>(
+    pub(in crate::flatten) fn end_layer(
         &mut self,
-        w: &mut Out<'_, W>,
+        w: &mut Out<'_>,
         trie: &Trie,
         digests: &[String],
         touched: &[u32],
@@ -118,12 +117,7 @@ impl Links {
 
     /// After the last layer: each group that still waits has no older
     /// target, and its layer decides.
-    pub(in crate::flatten) fn finish<W: Write>(
-        &mut self,
-        w: &mut Out<'_, W>,
-        trie: &Trie,
-        digests: &[String],
-    ) -> Result<()> {
+    pub(in crate::flatten) fn finish(&mut self, w: &mut Out<'_>, trie: &Trie, digests: &[String]) -> Result<()> {
         let mut waiting: Vec<u32> = self.waiters.drain().flat_map(|(_, l)| l).collect();
         waiting.sort_unstable();
         for g in waiting {
@@ -152,12 +146,7 @@ impl Links {
     }
 
     /// The names after the first of a member read again, as links to it.
-    pub(in crate::flatten) fn reread_links<W: Write>(
-        &mut self,
-        w: &mut Out<'_, W>,
-        trie: &Trie,
-        names: &[Name],
-    ) -> Result<()> {
+    pub(in crate::flatten) fn reread_links(&mut self, w: &mut Out<'_>, trie: &Trie, names: &[Name]) -> Result<()> {
         self.written += put_links(w, trie, names, names[0].node)?;
         Ok(())
     }

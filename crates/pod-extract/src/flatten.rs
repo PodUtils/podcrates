@@ -190,9 +190,25 @@ pub fn flatten<W: Write>(layers: &[Layer], out: &mut W, options: &Options) -> Re
 pub fn flatten_with<W, B, A>(layers: &[Layer], out: &mut W, options: &Options, before: B, after: A) -> Result<Flattened>
 where
     W: Write,
-    B: FnOnce(&mut Entries<'_, '_, W>) -> Result<()>,
-    A: FnOnce(&mut Entries<'_, '_, W>) -> Result<()>,
+    B: FnOnce(&mut Entries<'_, '_>) -> Result<()>,
+    A: FnOnce(&mut Entries<'_, '_>) -> Result<()>,
 {
+    // One body for each writer and each closure: only this wrapper is generic.
+    let (mut before, mut after) = (Some(before), Some(after));
+    flatten_dyn(layers, out, options, &mut |e| before.take().map_or(Ok(()), |f| f(e)), &mut |e| {
+        after.take().map_or(Ok(()), |f| f(e))
+    })
+}
+
+type Hook<'a> = &'a mut dyn FnMut(&mut Entries<'_, '_>) -> Result<()>;
+
+fn flatten_dyn(
+    layers: &[Layer],
+    out: &mut dyn Write,
+    options: &Options,
+    before: Hook<'_>,
+    after: Hook<'_>,
+) -> Result<Flattened> {
     // Each layer is checked before the first byte, as `extract` checks it.
     let mut plan = Vec::new();
     for l in layers {
@@ -217,7 +233,7 @@ where
     let prefix = caller.prefix.iter().map(|p| format!("{p}/")).collect();
     let mut w = write::Out::new(out, prefix);
     let mut st = entry::State::new(options.paths_max, layers);
-    let run = || -> Result<()> {
+    let mut run = || -> Result<()> {
         before(&mut Entries { out: &mut w, caller: &mut caller, image: None })?;
         caller.prefix_dirs(&mut w, options.prefix_mode)?;
         layers_newest_first(&plan, &mut st, &mut w, &options.report)?;
@@ -248,10 +264,10 @@ where
     }
 }
 
-fn layers_newest_first<W: Write>(
+fn layers_newest_first(
     plan: &[(&Layer, layer::Compression)],
     st: &mut entry::State,
-    w: &mut write::Out<'_, W>,
+    w: &mut write::Out<'_>,
     report: &Report,
 ) -> Result<()> {
     for (i, (l, c)) in plan.iter().enumerate().rev() {
@@ -280,11 +296,7 @@ fn layers_newest_first<W: Write>(
 
 /// The second read of each layer that holds a hidden file or symlink
 /// that a hard link of its layer names after it (module `links`).
-fn reread<W: Write>(
-    plan: &[(&Layer, layer::Compression)],
-    st: &mut entry::State,
-    w: &mut write::Out<'_, W>,
-) -> Result<()> {
+fn reread(plan: &[(&Layer, layer::Compression)], st: &mut entry::State, w: &mut write::Out<'_>) -> Result<()> {
     for (number, members) in st.links.rereads() {
         let (l, c) = plan[usize::from(number) - 1];
         let (mut stream, hash) = layer::open_hashed(&l.blob, c)?;
@@ -305,9 +317,9 @@ fn reread<W: Write>(
     Ok(())
 }
 
-fn read_layer<W: Write>(
+fn read_layer(
     st: &mut entry::State,
-    w: &mut write::Out<'_, W>,
+    w: &mut write::Out<'_>,
     digest: &str,
     number: u16,
     stream: &mut dyn Read,

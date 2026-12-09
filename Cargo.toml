@@ -214,7 +214,7 @@ x25519-dalek = { version = "3", default-features = false, features = ["static_se
 # hybrid): pure Rust, the version that russh brings. `zeroize` wipes each
 # decapsulation key when it is dropped.
 ml-kem = { version = "0.3", default-features = false, features = ["zeroize"] }
-ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "3", default-features = false }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic"] }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic"] }
 # The RSA verifier of pod-tls (feature rsa): public keys only. rsa 0.9 takes

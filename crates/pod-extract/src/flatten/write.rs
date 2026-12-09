@@ -44,15 +44,15 @@ pub(super) struct Head<'a> {
 /// The writer of the caller, the count of the bytes that went to it, the
 /// bytes of data and padding that the last header still owes, and the
 /// prefix of each path of the image (`rootfs/`, or empty).
-pub(super) struct Out<'a, W: Write> {
-    w: &'a mut W,
+pub(super) struct Out<'a> {
+    w: &'a mut dyn Write,
     bytes: u64,
     owed: u64,
     prefix: String,
 }
 
-impl<'a, W: Write> Out<'a, W> {
-    pub(super) fn new(w: &'a mut W, prefix: String) -> Out<'a, W> {
+impl<'a> Out<'a> {
+    pub(super) fn new(w: &'a mut dyn Write, prefix: String) -> Out<'a> {
         Out { w, bytes: 0, owed: 0, prefix }
     }
 
