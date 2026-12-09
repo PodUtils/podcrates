@@ -22593,7 +22593,7 @@ plants), in one change with T-3453.
 **Milestone:** M6
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22634,3 +22634,14 @@ cargo test -p pod-enter --all-features --test userns -- --list | grep -c ': test
 
 The first command runs the guard on a wrong name. The second lists 30 tests;
 each name that a caller passes appears once in the list, with its path.
+
+## Done
+
+2026-12-09. Commit `3030fe638`. Each name that a caller passes to a leg is
+the full path of a listed test (`userns --list`: 30 tests), so no caller
+was wrong. The helpers of `pod-testkit` now pipe the stdout of each leg and
+panic when a leg with `--exact` does not print `running 1 test`
+(`nobody::ran_one`, `leg`, `finish`). Test:
+`crates/pod-testkit/src/nobody.rs::a_leg_with_a_name_that_matches_no_test_is_refused`.
+Plant `testkit-leg-runs-no-test` drops the check. The live userns tests
+skip on this host (no static busybox); `ci` runs them.
