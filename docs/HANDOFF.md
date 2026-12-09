@@ -102,6 +102,7 @@ one line here, by consumer.
 
 - podvm (PodUtils/podvm#789 ask 3, T-3859): `Tool::dir_in(&store, arch) -> Option<PathBuf>` gives the store directory of a tool for an architecture, with the one formula of the fetch and of `Tool::cached`. Drop your copy `dir_in` of `unkernel/bundle.rs`.
 - podssh (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
+- podssh (PodUtils/podssh#419 ask 2, T-4140): `open` no longer records a host that a won race cut (`Raced::silent`) as failed, so the next session does not try it last and `doctor` does not list it. `failures::SILENT` is removed; use `failures::failed_hosts`. A host that gives its own error, or `Deadline` with no other open, is still recorded. Drop the workaround for the words "it said nothing while another host opened".
 - podnet (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
 - podvm (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
 - podrunner (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.

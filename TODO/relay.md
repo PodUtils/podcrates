@@ -16919,7 +16919,7 @@ Confirmed:
   `Result<RelaySession, String>`; `opened.map_err(|e| e.to_string())`
   (`cleartext.rs:177`) drops the `pod_ws::ConnectError` that it had, and
   `mint_once` and `post` return `String` too.
-- `crates/pod-relay/src/open.rs:305` to `:313`: a comment says "its lines
+- `crates/pod-relay/src/open.rs:304` to `:312`: a comment says "its lines
   are notes, and the failure stays the TLS road's"; `Err(Failure { attempts })`
   holds the TLS attempts.
 - `crates/pod-relay/src/open.rs:155`: `Tried { host, error: OpenError,
@@ -17070,3 +17070,42 @@ cargo test -p pod-e2e --all-features shaped
 - A vector of a shaped record that a second reader decodes.
 - `cargo tree -p pod-e2e` shows `pod-shape`; the static probe still
   links.
+
+# T-4140: `pod-relay`: a host that a won race cut is not recorded as failed, so the next session does not try it last (PodUtils/podssh#419, ask 2)
+
+**Source:** PodUtils/podssh#419 (COORD-181 of podssh, ask 2; author COLLABORATOR; podssh T-1218)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+After a session whose race another host won, the next `podssh ssh` says "trying HOST last: it failed 1 s ago (it said nothing while another host opened)", and `doctor` lists the host among the failed relays. The host passed `doctor`, `ping` and the rank in the same minutes.
+
+The cause is `crates/pod-relay/src/open.rs:274` (before this entry): each host of `raced.silent` was written to the record with the words `failures::SILENT`. `raced.silent` (`crates/pod-relay/src/failover.rs:245`) holds each host before the kept one that had neither opened nor failed when the race ended. The race cut it; it gave no error. The record then put it last for `WINDOW` (10 minutes).
+
+## Premise
+
+- Read: `crates/pod-relay/src/open.rs` (the round), `crates/pod-relay/src/failover.rs` (`Raced::silent`), `crates/pod-relay/src/failures.rs` (`update`, `order`, `SILENT`).
+- Read: a host that gave no answer for `HOST_DEADLINE` with no other host opening comes in `raced.failed` as `OpenError::Deadline`, with a reason of its own. It does not need `SILENT`.
+- Read: no other code reads `SILENT`; `rg 'failures::SILENT'` finds the one use.
+- Not read: whether a host that is slow to answer in each race should rank lower. The rank (`rank.rs`) measures that, from the open times.
+
+## Approach
+
+1. `failures::failed_hosts(hosts, failed)` gives the hosts that failed with an error of their own and their reasons. `open` records those and no silent host. `SILENT` goes.
+2. A test: a race of three hosts where the first answers late and the second opens: the record has no entry for the first, and the next order keeps its place. A host that gave `Deadline` with no other open is recorded and goes last.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features failures
+cargo test -p pod-relay --all-features
+cargo clippy -p pod-relay --all-targets --all-features -- -D warnings
+```
+
+## Done
+
+2026-12-09, this commit (call C2220). `open` records `failures::failed_hosts` and no host of `raced.silent`; `failures::SILENT` is removed, and the documents of `failures.rs` and `failover.rs` say it. Test `a_host_cut_by_a_won_race_is_not_recorded_as_failed` in `crates/pod-relay/src/failures_tests.rs`. `cargo test -p pod-relay --all-features`, clippy and fmt: passed on the test machine.

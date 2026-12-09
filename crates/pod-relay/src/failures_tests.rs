@@ -234,3 +234,29 @@ fn an_older_file_reads_and_an_older_podssh_reads_this_one() {
     assert_eq!(read.hosts["a"].at_ms, 0, "{text}");
     assert_eq!(read.hosts.len(), 1, "the other roads are not the older podssh's: {text}");
 }
+
+/// A host that the race cut while another opened did not fail: the next
+/// session tries it in its own place. A host that gave its own error with
+/// no other opening is still recorded (podssh T-1218).
+#[test]
+fn a_host_cut_by_a_won_race_is_not_recorded_as_failed() {
+    let hosts = relays(&["a", "b", "c"]);
+    // Round 1: `a` is silent, `b` opens; `a` is in `silent`, not in `failed`.
+    let failed = failed_hosts(&hosts, &[]);
+    assert!(failed.is_empty());
+    let mut records = Records::default();
+    assert!(records.update(WS, &failed, Some("b"), NOW));
+    assert!(records.get(WS, "a").is_none(), "no record of the host the race cut");
+    let (tried, notes) = order(WS, &hosts, &records, NOW + 1000);
+    assert_eq!((tried, notes.len()), (vec![1, 0, 2], 0), "a keeps its place after the host that opened");
+    // A host that said nothing for its deadline with no other open is a failure.
+    let deadline = [(0, OpenError::Deadline), (2, OpenError::Offline)];
+    let failed = failed_hosts(&hosts, &deadline);
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].0, "a");
+    let mut records = Records::default();
+    assert!(records.update(WS, &failed, None, NOW));
+    let (tried, notes) = order(WS, &hosts, &records, NOW + 1000);
+    assert_eq!(tried, [1, 2, 0]);
+    assert_eq!(notes.len(), 1);
+}
