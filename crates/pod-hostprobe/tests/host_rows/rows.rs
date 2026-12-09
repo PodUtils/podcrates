@@ -44,6 +44,7 @@ pub fn check(settings: &Settings, again: bool) {
     println!("host_rows: as {who} (uid {})", id.uid);
     sockets(settings, &id);
     files(settings, &id);
+    subids(settings, &id);
     variables(settings);
     dispatch(settings);
     println!("host_rows: as {who}: ok");
@@ -116,6 +117,34 @@ fn files(settings: &Settings, id: &identity::Identity) {
     match sys::statfs(&sys::CBuf::new("/etc/ssl").expect("no NUL")) {
         Ok(st) => assert_eq!(ssl.value("rdonly"), Some(flag_text(st.flag(sys::ST_RDONLY))), "{ssl:?}"),
         Err(e) => denied(&ssl, e, "statfs(/etc/ssl)"),
+    }
+}
+
+/// The rows of the subordinate ids against the files, and of the map
+/// tools against the modes of the tools found on `PATH`.
+fn subids(settings: &Settings, id: &identity::Identity) {
+    use std::os::unix::fs::MetadataExt;
+    let s = Spawner::new(settings);
+    for (name, uid) in [("subid(caller)", id.uid), ("subid(root)", 0)] {
+        let o = row(&s, name);
+        assert_eq!(o.verdict, Verdict::Ok, "{name}: {o:?}");
+        assert_eq!(o.value("uid"), Some(uid.to_string().as_str()), "{name}");
+        let words: Vec<&str> = ["subuid", "subgid"].iter().filter_map(|k| o.value(k)).collect();
+        assert_eq!(words.len(), 2, "{name}: {o:?}");
+        let both = words.iter().all(|w| w.contains(':'));
+        assert_eq!(o.value("usable"), Some(if both { "1" } else { "0" }), "{name}: {o:?}");
+    }
+    for name in ["newuidmap", "newgidmap"] {
+        let o = row(&s, name);
+        let found = pod_hostprobe::subid::tool(name, std::env::var_os("PATH").as_deref());
+        let want = match found.and_then(|p| std::fs::metadata(p).ok()) {
+            None => "missing",
+            Some(m) if m.mode() & 0o4000 != 0 && m.uid() == 0 => "present+setuid",
+            Some(_) => "present",
+        };
+        // A file capability gives `present+caps` where the mode shows none.
+        let got = o.value("state");
+        assert!(got == Some(want) || (want == "present" && got == Some("present+caps")), "{name}: {o:?} want {want}");
     }
 }
 

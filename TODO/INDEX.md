@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1504 entries: 234 open, 41 partial, 8 blocked, 1221 done.**
+**1504 entries: 233 open, 41 partial, 8 blocked, 1222 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 116 | 11 | 5 | 646 | 778 |
+| P2 | 115 | 11 | 5 | 647 | 778 |
 | P3 | 107 | 12 | 3 | 239 | 361 |
-| **All** | 234 | 41 | 8 | 1221 | 1504 |
+| **All** | 233 | 41 | 8 | 1222 | 1504 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1530,7 +1530,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3454](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2) |
 | [T-3455](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3) |
 | [T-3456](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a mapped range for a host-root caller, with the identity as the default (PodUtils/podcrates#318, asks 1, 3 and 4) |
-| [T-3457](podvm.md) | P2 | S | M6 | feature | open | `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2) |
+| [T-3457](podvm.md) | P2 | S | M6 | feature | done | `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2) |
 | [T-3458](podvm.md) | P2 | M | M6 | feature | open | `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1) |
 | [T-3459](podvm.md) | P2 | M | M6 | feature | open | `pod-hold`: make only the net namespace and its wire inside a user namespace that the caller owns (PodUtils/podcrates#319, ask 2) |
 | [T-3460](podvm.md) | P3 | M | M6 | feature | open | `pod-hold`, `pod-hostprobe`: return the wire of a netns (`tun` or `veth`), document why, and add the row `netns wire` (PodUtils/podcrates#319, ask 3; PodUtils/podcrates#320, ask 3) |

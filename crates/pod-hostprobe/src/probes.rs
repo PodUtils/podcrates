@@ -250,6 +250,12 @@ pub static PROBES: &[Probe] = &[
     census("line of getuid() in /etc/passwd", p_uid_line),
     census("line of getgid() in /etc/group", p_gid_line),
     census("creat($HOME/.pod-hostprobe)", p_home_creat),
+    // The ranges of subordinate ids and the tools that map them: files and
+    // modes only (PodUtils/podcrates#320).
+    census("subid(caller)", p_subid_caller),
+    census("subid(root)", p_subid_root),
+    census("newuidmap", p_newuidmap),
+    census("newgidmap", p_newgidmap),
     census("statfs(/etc/ssl)", p_statfs_ssl),
     // What a host shows of its way out with no packet out: the variables
     // of a proxy and of the CAs, the resolver, the default routes.
@@ -425,6 +431,8 @@ pub use send::{
 };
 mod sockets;
 use sockets::*;
+mod subid;
+use subid::*;
 mod access;
 pub use access::*;
 mod attribution;

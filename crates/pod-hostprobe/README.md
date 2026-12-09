@@ -88,6 +88,8 @@ of a proxy and no credential.
 | `open(/dev/tty, O_NONBLOCK)+poll` | an open with no wait and a poll with no wait: no byte is read | `read waits` or `read ready`; `ENXIO` with no controlling terminal |
 | `line of getuid() in /etc/passwd`, `line of getgid() in /etc/group` | the lines whose third field is the id | `uid N; lines K` (`file absent` where there is no file) |
 | `creat($HOME/.pod-hostprobe)` | `statfs` of `HOME`, then a new file in it, removed | `noexec 1` or `0`; the errno of the file; a skip with no `HOME` |
+| `subid(caller)`, `subid(root)` | the line of the uid (and of its name; `root` for uid 0) in `/etc/subuid` and `/etc/subgid`: files only, no child makes a namespace | `uid N; subuid S:C; subgid S:C; usable 1`; each file gives `S:C` or `missing`, `unreadable`, `bad line`, `no line`; `usable 0` where one file gives no range |
+| `newuidmap`, `newgidmap` | the first executable file of the name on `PATH`: its mode, its owner and its attribute `security.capability` | `state present+setuid`, `present+caps`, `present` or `missing` |
 | `statfs(/etc/ssl)` | the mount flags | `rdonly 1; noexec 0` |
 | `getenv(HTTPS_PROXY)` | the first variable of a proxy that is set | `set 0`, or `set 1; variable V; scheme S; credential 0; port P` |
 | `getenv(SSL_CERT_FILE)+read` | the certificate file | `set 0`, or `set 1; certificates N`; the errno of the read |

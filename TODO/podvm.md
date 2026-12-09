@@ -22250,7 +22250,7 @@ cargo test -p pod-enter --all-features --test userns root_range
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22287,6 +22287,29 @@ usable range of the caller or of root, or whether `newuidmap` and
 ```sh
 cargo test -p pod-hostprobe --all-features subid
 ```
+
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-subid`.
+
+- `crates/pod-hostprobe/src/subid.rs`: `look` and `Lack` (the kind of a
+  lack), `word` (`START:COUNT` or the word of the lack) and `tool_state`
+  (`present+setuid`, `present+caps`, `present`). `read` keeps its words.
+- `crates/pod-hostprobe/src/probes/subid.rs`: the census rows
+  `subid(caller)`, `subid(root)`, `newuidmap` and `newgidmap`. Files and
+  modes only: no child makes a namespace. The call is C1895.
+- The schema `hostprobe-report.v1` and `schemas/CHANGES.md` have the four
+  names; the README of the crate has the rows.
+- Premise: `find` already parses uid 0 and the name `root`; the test
+  `subid::tests::the_subid_reader_finds_the_line_of_root_by_uid_0_and_by_name`
+  proves it, before any change of code.
+- Tests: the same test, `subid::tests::a_subid_file_gives_a_word_for_each_lack`
+  (missing, no line, bad line, range, unreadable),
+  `subid::tests::a_map_tool_is_setuid_only_with_the_bit_and_the_owner_0`,
+  `probes::tests` (the four names in the census rows) and
+  `tests/host_rows.rs` (`subids`: each row against the files and the modes
+  of the host).
+
 
 # T-3458: `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1)
 
