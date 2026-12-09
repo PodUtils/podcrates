@@ -348,21 +348,25 @@ async fn within<T>(request: &Request, work: impl Future<Output = Result<T, Failu
     step::tracked(async {
         match tokio::time::timeout(limit, work).await {
             Ok(Ok(done)) => Ok(done),
+            // The handshake has the same limit as the request and a timer of
+            // its own: when it fires first (a coarse clock fires both in one
+            // tick), the text is the one of the timer of the request.
+            Ok(Err(e)) if (e.stage, e.class) == (Stage::Tls, Class::Timeout) => Err(tls_timed_out(&what, limit)),
             // The request line is the step; the failure of the step is the
             // cause, with its own words.
             Ok(Err(e)) if pod_core::failure::lead(&what, e.text()) == e.text() => Err(e),
             Ok(Err(e)) => Err(Failure::caused(e.stage, e.class, what, e)),
             Err(_) => Err(match step::now() {
-                Stage::Tls => Failure::new(
-                    Stage::Tls,
-                    Class::Timeout,
-                    format!("{what}: the TLS handshake did not end in {}", shown(limit)),
-                ),
+                Stage::Tls => tls_timed_out(&what, limit),
                 stage => Failure::new(stage, Class::Timeout, format!("{what}: no answer in {}", shown(limit))),
             }),
         }
     })
     .await
+}
+
+fn tls_timed_out(what: &str, limit: Duration) -> Failure {
+    Failure::new(Stage::Tls, Class::Timeout, format!("{what}: the TLS handshake did not end in {}", shown(limit)))
 }
 
 /// A time limit as a text says it: `300 ms` under one second, else whole
@@ -371,5 +375,22 @@ fn shown(limit: Duration) -> String {
     match limit.as_secs() {
         0 => format!("{} ms", limit.as_millis()),
         secs => format!("{secs} s"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The timer of the handshake can fire before the timer of the request:
+    /// the text is the same on each order of the two timers.
+    #[tokio::test]
+    async fn the_timer_of_the_handshake_says_the_words_of_the_request() {
+        let request = Request::new("GET", "https://name.test:1/x?secret=1").timeout(Duration::from_secs(1));
+        let early =
+            async { Err::<(), _>(Failure::new(Stage::Tls, Class::Timeout, "the TLS handshake timed out after 1s")) };
+        let failed = within(&request, early).await.unwrap_err();
+        assert_eq!((failed.stage, failed.class), (Stage::Tls, Class::Timeout));
+        assert_eq!(failed.chain(), "GET https://name.test:1/x: the TLS handshake did not end in 1 s");
     }
 }
