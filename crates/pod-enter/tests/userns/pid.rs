@@ -33,6 +33,30 @@ pub fn as_root_then_nobody(test: &str, tag: &str, body: fn(&Path)) {
     as_nobody(test, tag, body);
 }
 
+/// A guard for a call that a planted descriptor leak blocks: the start of a
+/// run waits for the end of file of its readiness pipe, so an init that
+/// keeps the pipe holds the start for the life of the payload. The guard
+/// ends the test binary with `what` after `secs` s, so that the defect
+/// fails the run at once instead of holding it to the limit of the job.
+pub struct Watchdog(std::sync::mpsc::Sender<()>);
+
+pub fn watchdog(what: &'static str, secs: u64) -> Watchdog {
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(std::time::Duration::from_secs(secs)) {
+            eprintln!("{what}: no end in {secs} s: the init held a pipe of the caller");
+            std::process::exit(101);
+        }
+    });
+    Watchdog(tx)
+}
+
+impl Drop for Watchdog {
+    fn drop(&mut self) {
+        let _ = self.0.send(());
+    }
+}
+
 /// The caller as root, or with no capabilities and a user namespace.
 fn caller() -> bool {
     nobody::is_root() || no_capabilities()
@@ -171,7 +195,9 @@ pub fn keeps_no_descriptor(root: &Path) {
     let mut err = Vec::new();
     let (r, w) = std::io::pipe().unwrap();
     let started = std::time::Instant::now();
+    let guard = watchdog("the start of the run", 20);
     let run = spawn_namespace(&dir, &with_pid("exec sleep 60"), &mut err).unwrap();
+    drop(guard);
     // The start returns at the exec of the payload: an init that held the
     // readiness pipe would hold it until the end of the payload.
     let start_waited = started.elapsed();
@@ -182,7 +208,9 @@ pub fn keeps_no_descriptor(root: &Path) {
     let pidfd = sys::pidfd_open(run.pid).unwrap();
     let (r, w) = std::io::pipe().unwrap();
     let mut joined = Vec::new();
+    let guard = watchdog("the start of the join", 20);
     let exec = spawn_joined(&dir, &plan("exec sleep 60", None), pidfd, &mut joined).unwrap();
+    drop(guard);
     drop(w);
     let join_ended = ends_soon(r);
     let join_alive = running(exec.pid);
