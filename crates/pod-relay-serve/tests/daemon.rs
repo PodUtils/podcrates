@@ -279,3 +279,124 @@ async fn the_forward_road_mints_a_token_and_carries_a_target() {
     let end = got.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
     assert_eq!(got[end], 0x82, "a binary frame");
 }
+
+/// The head and the body of one answer of `tls`, by its `Content-Length`,
+/// with the connection left open.
+async fn one_answer<S: tokio::io::AsyncRead + Unpin>(tls: &mut S) -> (String, Vec<u8>) {
+    let mut got = Vec::new();
+    let mut byte = [0u8; 1];
+    while !got.ends_with(b"\r\n\r\n") {
+        let n = tokio::time::timeout(LIMIT, tls.read(&mut byte)).await.unwrap().unwrap();
+        assert!(n > 0, "the end before a head: {}", String::from_utf8_lossy(&got));
+        got.push(byte[0]);
+    }
+    let head = String::from_utf8_lossy(&got).into_owned();
+    let length = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(str::to_string));
+    let mut body = vec![0u8; length.and_then(|l| l.trim().parse().ok()).unwrap_or(0)];
+    tokio::time::timeout(LIMIT, tls.read_exact(&mut body)).await.unwrap().unwrap();
+    (head, body)
+}
+
+/// A request of another road that comes on a connection that the HTTP road
+/// kept goes through the daemon's router: `GET /health` after an open of
+/// the HTTP road gets the daemon's `200`, not the ssh road's `501`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_of_another_road_on_a_kept_connection_of_the_http_road_takes_its_own_road() {
+    let running = daemon(Admission::Open, 64).await;
+    let target = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = target.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let held = target.accept().await;
+        std::future::pending::<()>().await;
+        drop(held);
+    });
+    let now = pod_iroh::serve::now_ms();
+    let token = pod_relay_core::token::mint(&common::secret(), pod_relay_core::token::Scope::Forward, now, 3_600_000);
+    let token = token.unwrap();
+    let mut tls = running.connect(NAMES[0]).await;
+    let open = format!(
+        "POST /v1/http/open/127.0.0.1/{port} HTTP/1.1\r\nHost: derp.test\r\nX-Relay-Token: {token}\r\n\
+         Content-Length: 0\r\n\r\n"
+    );
+    tls.write_all(open.as_bytes()).await.unwrap();
+    let (head, body) = one_answer(&mut tls).await;
+    assert!(head.starts_with("HTTP/1.1 200 ") && !head.contains("Connection: close"), "{head}");
+    let doc: serde_json::Value = serde_json::from_slice(&body).expect("the JSON of the open");
+    let (id, key) = (doc["session"].as_str().expect("an id"), doc["key"].as_str().expect("a key"));
+    for (request, want) in [
+        ("GET /derp/probe HTTP/1.1\r\nHost: derp.test\r\n\r\n", "HTTP/1.1 200 "),
+        ("GET /health HTTP/1.1\r\nHost: derp.test\r\n\r\n", "HTTP/1.1 200 "),
+    ] {
+        let mut tls = running.connect(NAMES[0]).await;
+        tls.write_all(open.as_bytes()).await.unwrap();
+        assert!(one_answer(&mut tls).await.0.starts_with("HTTP/1.1 200 "));
+        tls.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = Vec::new();
+        let _ = tokio::time::timeout(LIMIT, tls.read_to_end(&mut answer)).await.unwrap();
+        let answer = String::from_utf8_lossy(&answer);
+        assert!(answer.starts_with(want), "{request}: {answer}");
+        if request.contains("/health") {
+            assert!(answer.contains("\"roads\"") && answer.contains("\"forward\":true"), "{answer}");
+        }
+    }
+    // A request of the road itself goes on with the road on that connection.
+    let close = format!(
+        "POST /v1/http/s/{id}/close HTTP/1.1\r\nHost: derp.test\r\nX-Session-Key: {key}\r\nContent-Length: 0\r\n\r\n"
+    );
+    tls.write_all(close.as_bytes()).await.unwrap();
+    let (head, _) = one_answer(&mut tls).await;
+    assert!(head.starts_with("HTTP/1.1 204 "), "{head}");
+}
+
+/// A planned stop of the daemon (`Daemon::stop`, at SIGTERM) closes a
+/// session of the forward road through the TLS listener with `1012 relay
+/// restarting`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_planned_stop_closes_a_forward_session_with_1012() {
+    let running = daemon(Admission::Open, 64).await;
+    let target = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = target.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut tcp, _) = target.accept().await.unwrap();
+        tcp.write_all(b"SSH-2.0-stop\r\n").await.unwrap();
+        let mut sink = [0u8; 64];
+        while matches!(tcp.read(&mut sink).await, Ok(n) if n > 0) {}
+    });
+    let now = pod_iroh::serve::now_ms();
+    let token = pod_relay_core::token::mint(&common::secret(), pod_relay_core::token::Scope::Forward, now, 3_600_000);
+    let upgrade = format!(
+        "GET /connect/127.0.0.1/{port} HTTP/1.1\r\nHost: derp.test\r\nX-Relay-Token: {}\r\n\
+         Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+         Sec-WebSocket-Version: 13\r\n\r\n",
+        token.unwrap()
+    );
+    let mut tls = running.connect(NAMES[0]).await;
+    tls.write_all(upgrade.as_bytes()).await.unwrap();
+    let mut got = Vec::new();
+    let mut chunk = [0u8; 1024];
+    while !got.ends_with(b"SSH-2.0-stop\r\n") {
+        let n = tokio::time::timeout(LIMIT, tls.read(&mut chunk)).await.unwrap().unwrap();
+        assert!(n > 0, "the end before the target's bytes");
+        got.extend_from_slice(&chunk[..n]);
+    }
+    // The frames of the road, unmasked and short: the first Close.
+    let read_close = async {
+        let mut frames = Vec::new();
+        loop {
+            while frames.len() >= 2 && frames.len() >= 2 + usize::from(frames[1] & 0x7f) {
+                let end = 2 + usize::from(frames[1] & 0x7f);
+                let frame: Vec<u8> = frames.drain(..end).collect();
+                if frame[0] == 0x88 {
+                    return frame;
+                }
+            }
+            let n = tokio::time::timeout(LIMIT, tls.read(&mut chunk)).await.unwrap().unwrap();
+            assert!(n > 0, "the end before a Close");
+            frames.extend_from_slice(&chunk[..n]);
+        }
+    };
+    let (stopped, frame) = tokio::join!(running.daemon.stop(std::time::Duration::from_secs(5)), read_close);
+    assert!(stopped, "the session ended within the wait");
+    assert_eq!(u16::from_be_bytes([frame[2], frame[3]]), 1012, "{frame:?}");
+    assert_eq!(&frame[4..], b"relay restarting");
+}

@@ -1,7 +1,8 @@
 //! One connection of the TLS listener: the handshake, the head of one
 //! request, and its road; or, where the ssh road serves it, the cleartext
 //! road, when the first byte of the connection begins no TLS handshake. The
-//! byte is peeked, so TLS reads its ClientHello whole.
+//! byte is peeked, so TLS reads its ClientHello whole. A request that comes
+//! on a connection that the HTTP road kept goes through the same router.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use tokio::net::TcpStream;
 
 use crate::budget::{Held, OVER_CODE, OVER_REASON, Ticket};
 use crate::route::{self, Road};
+use crate::ssh::request::Kept;
 use crate::{Daemon, HANDSHAKE, HEAD, event, health, ssh};
 
 /// The words of `404` for a path of a road that is off.
@@ -41,45 +43,75 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket) {
         return;
     };
     ssh::request::origin_form(&mut head);
+    // A connection that the HTTP road kept brings its next request back here.
+    let mut next = Some((stream, head, pending));
+    while let Some((stream, head, pending)) = next {
+        next = request(&daemon, stream, head, pending, &sni, from).await;
+    }
+}
+
+/// Serve one request `head` of the TLS listener by its road: the next
+/// request, where the ssh road kept the connection and one came on it.
+async fn request<S>(
+    daemon: &Arc<Daemon>,
+    stream: S,
+    head: Request,
+    pending: Vec<u8>,
+    sni: &Option<String>,
+    from: Option<IpAddr>,
+) -> Option<Kept<S>>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
     match route::road(&head.target) {
         Road::Health => answer(stream, &health::answer(&daemon.health())).await,
         Road::Derp => {
-            let Some(derp) = daemon.roads.derp.clone() else { return answer(stream, &refusal(404, OFF, &[])).await };
+            let Some(derp) = daemon.roads.derp.clone() else { return off(stream).await };
             if is_session(&head) && daemon.budget.over_ceiling() {
-                return over(&daemon, stream, &head).await;
+                over(daemon, stream, &head).await;
+                return None;
             }
             derp.request(stream, &head, pending).await;
         }
         Road::Iroh => {
-            let Some(relay) = daemon.roads.iroh.clone() else { return answer(stream, &refusal(404, OFF, &[])).await };
+            let Some(relay) = daemon.roads.iroh.clone() else { return off(stream).await };
             if daemon.budget.over_ceiling() {
-                return over(&daemon, stream, &head).await;
+                over(daemon, stream, &head).await;
+                return None;
             }
             if let Outcome::Failed(why) = relay.serve(stream, &head, pending).await {
                 daemon.events.event(Event::info(event::IROH, why));
             }
         }
         Road::Ssh => {
-            let Some(ssh) = daemon.roads.ssh.clone() else { return answer(stream, &refusal(404, OFF, &[])).await };
+            let Some(ssh) = daemon.roads.ssh.clone() else { return off(stream).await };
             if pod_ws::server::asks_upgrade(&head) && daemon.budget.over_ceiling() {
-                return over(&daemon, stream, &head).await;
+                over(daemon, stream, &head).await;
+                return None;
             }
-            ssh::request::serve(stream, head, pending, ssh, sni, from).await;
+            return ssh::request::serve(stream, head, pending, ssh, sni.clone(), from).await;
         }
         Road::IrohPing if daemon.roads.iroh.is_some() => answer(stream, &ping()).await,
-        Road::IrohPing => answer(stream, &refusal(404, OFF, &[])).await,
+        Road::IrohPing => return off(stream).await,
         Road::Docs => answer(stream, &crate::docs::answer(&daemon.roads, &head)).await,
         Road::Relays => match crate::docs::relays(&daemon.roads, &head) {
             Some(reply) => answer(stream, &reply).await,
             // The ssh relay's shape is the ssh road's.
             None => match daemon.roads.ssh.clone() {
-                Some(ssh) => ssh::request::serve(stream, head, pending, ssh, sni, from).await,
-                None => answer(stream, &refusal(404, OFF, &[])).await,
+                Some(ssh) => return ssh::request::serve(stream, head, pending, ssh, sni.clone(), from).await,
+                None => return off(stream).await,
             },
         },
         Road::DerpMap => answer(stream, &crate::docs::derp_map(&daemon.roads, &head)).await,
         Road::Unknown => answer(stream, &refusal(404, UNKNOWN, &[])).await,
     }
+    None
+}
+
+/// The `404` of a path of a road that is off.
+async fn off<S: AsyncWrite + Unpin, T>(stream: S) -> Option<T> {
+    answer(stream, &refusal(404, OFF, &[])).await;
+    None
 }
 
 /// One request of the cleartext road: `/health` as over TLS, a new

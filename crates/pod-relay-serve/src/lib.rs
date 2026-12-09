@@ -22,8 +22,11 @@
 //!   `/generate_204`, and a redirect to HTTPS for each other path.
 //! * [`udp`]: STUN (port 3478) and QUIC address discovery (port 7842) on
 //!   the sockets that the caller binds.
-//! * [`budget`]: a cap of the open connections, and a memory ceiling that
-//!   refuses each new session while the process is over it.
+//! * [`budget`]: a cap of the open connections in all and one of each
+//!   source address, and a memory ceiling that refuses each new session
+//!   while the process is over it.
+//! * [`Daemon::stop`]: a planned stop, which closes each WebSocket of the
+//!   ssh road with `1012`.
 //!
 //! The caller binds each socket, gives the pair of each name, the secrets
 //! and the lines' sink. The crate reads no variable of the environment and
@@ -62,7 +65,8 @@ pub const HEAD: Duration = Duration::from_secs(10);
 /// The kinds of the events of the daemon.
 pub mod event {
     /// A connection that the cap refused, said once for each run of
-    /// refusals.
+    /// refusals; one that the cap of its address refused, once a minute for
+    /// each address.
     pub const CAP: &str = "relay.cap";
     /// A session that the memory ceiling refused.
     pub const MEMORY: &str = "relay.memory";
@@ -70,6 +74,8 @@ pub mod event {
     pub const ACCEPT: &str = "relay.accept";
     /// A request of the iroh road that failed after its upgrade.
     pub const IROH: &str = "relay.iroh";
+    /// A planned stop whose sockets did not end within its wait.
+    pub const STOP: &str = "relay.stop";
 }
 
 /// The roads that the daemon serves. A road that is `None` is off: its
@@ -121,50 +127,71 @@ impl Daemon {
     }
 
     /// Accept on `listener` until the future is dropped: TLS, then one
-    /// request on each connection. A connection past the cap is closed at
+    /// request on each connection. A connection past a cap is closed at
     /// once, before its TLS.
     pub async fn serve_tls(self: Arc<Self>, listener: TcpListener) {
         loop {
-            let Some(tcp) = self.accept(&listener).await else { continue };
-            let Some(ticket) = self.admit() else { continue };
+            let Some((tcp, peer)) = self.accept(&listener).await else { continue };
+            let Some(ticket) = self.admit(peer) else { continue };
             let daemon = self.clone();
             tokio::spawn(async move { conn::tls(daemon, tcp, ticket).await });
         }
     }
 
     /// Accept on `listener` (port 80) until the future is dropped: one
-    /// request on each connection, under the same cap.
+    /// request on each connection, under the same caps.
     pub async fn serve_plain(self: Arc<Self>, listener: TcpListener) {
         loop {
-            let Some(tcp) = self.accept(&listener).await else { continue };
-            let Some(ticket) = self.admit() else { continue };
+            let Some((tcp, peer)) = self.accept(&listener).await else { continue };
+            let Some(ticket) = self.admit(peer) else { continue };
             tokio::spawn(async move { plain::serve(tcp, ticket).await });
         }
     }
 
-    /// The next connection with `TCP_NODELAY`: a relay forwards small
-    /// frames, which Nagle's algorithm holds for an ACK.
-    async fn accept(&self, listener: &TcpListener) -> Option<tokio::net::TcpStream> {
+    /// A planned stop, after the listeners stopped: each WebSocket of the
+    /// ssh road gets the close `1012 relay restarting`
+    /// (`pod_relay_core::ssh::stop`), which its client tells apart from a
+    /// lost link; a reverse socket gets the frames that wait for it first.
+    /// Whether each socket ended at its peer's answer within `limit`.
+    pub async fn stop(&self, limit: Duration) -> bool {
+        match &self.roads.ssh {
+            Some(ssh) => ssh.restart(limit).await,
+            None => true,
+        }
+    }
+
+    /// The next connection with `TCP_NODELAY`, and its peer's address: a
+    /// relay forwards small frames, which Nagle's algorithm holds for an
+    /// ACK.
+    async fn accept(&self, listener: &TcpListener) -> Option<(tokio::net::TcpStream, std::net::IpAddr)> {
         match listener.accept().await {
-            Ok((tcp, _)) => {
+            Ok((tcp, peer)) => {
                 let _ = tcp.set_nodelay(true);
-                Some(tcp)
+                Some((tcp, peer.ip()))
             }
             Err(e) => {
                 // A full table of files: a short wait lets connections end.
-                self.events.event(Event::warn(event::ACCEPT, format!("an accept failed: {e}")));
-                tokio::time::sleep(Duration::from_millis(100)).await;
+                if let Some(said) = self.budget.accept_failed(&e.to_string()) {
+                    self.events.event(said);
+                }
+                tokio::time::sleep(budget::ACCEPT_PAUSE).await;
                 None
             }
         }
     }
 
-    /// A ticket of the cap, or `None` (the connection drops, unanswered).
-    fn admit(&self) -> Option<budget::Ticket> {
-        let ticket = self.budget.admit();
-        if let Some(said) = self.budget.say_refusals(ticket.is_some()) {
+    /// A ticket of the caps for a connection from `peer`, or `None` (the
+    /// connection drops, unanswered).
+    fn admit(&self, peer: std::net::IpAddr) -> Option<budget::Ticket> {
+        let ticket = self.budget.admit(Some(peer));
+        let said = match &ticket {
+            Ok(_) => self.budget.say_refusals(true),
+            Err(budget::Refused::Full) => self.budget.say_refusals(false),
+            Err(budget::Refused::Address(line)) => line.clone().map(|line| Event::warn(event::CAP, line)),
+        };
+        if let Some(said) = said {
             self.events.event(said);
         }
-        ticket
+        ticket.ok()
     }
 }

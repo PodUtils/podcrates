@@ -61,7 +61,7 @@ impl Role {
         let provider = Arc::new(pod_tls::crypto::ring_classical());
         let acceptor = pod_tls::server::acceptor_for(provider, served, &[HTTP1]).unwrap();
         let roads = Roads { ssh: Some(Arc::new(road)), ..Roads::default() };
-        let budget = Budget::new(Limits { connections: 1024, memory: None });
+        let budget = Budget::new(Limits { connections: 1024, per_address: 0, memory: None });
         let daemon = Daemon::new(roads, budget, acceptor, sink);
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port on the loopback");
         let port = listener.local_addr().unwrap().port();

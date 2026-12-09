@@ -108,6 +108,11 @@ impl Writers {
         Counted(self.clone())
     }
 
+    /// The tasks that run now.
+    pub fn running(&self) -> usize {
+        self.running.load(Ordering::SeqCst)
+    }
+
     /// Until no writer runs, or `limit`: whether each ended.
     pub async fn settled(&self, limit: Duration) -> bool {
         let wait = async {

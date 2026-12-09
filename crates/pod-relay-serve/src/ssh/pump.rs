@@ -4,7 +4,8 @@
 //! TCP would. The client's Close shuts the target's writing side, and the
 //! target's bytes still go to the client until it closes or is silent for
 //! the half-close idle. Each session counts its payload each way for its
-//! token's key, which its end charges.
+//! token's key, which its end charges. A planned stop closes it with `1012
+//! relay restarting` (`super::stop`).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -12,6 +13,7 @@ use std::time::Duration;
 
 use pod_relay_core::ssh::asked::{half_closed, oversize};
 use pod_relay_core::ssh::said::Of;
+use pod_relay_core::ssh::stop;
 use pod_relay_core::ssh::usage::Meter;
 use pod_ws::frame;
 use pod_ws::session::RelaySession;
@@ -69,6 +71,9 @@ pub(super) async fn pump<S, R, W>(
     W: AsyncWrite + Unpin + Send,
 {
     let started = Instant::now();
+    // Counted until the end of the closing handshake.
+    let mut socket = ssh.stop.socket();
+    let socket = &mut socket;
     let moved = Arc::new(AtomicU64::new(0));
     // A session from here: a refusal, or a target out of reach, is none.
     meter.start();
@@ -152,7 +157,10 @@ pub(super) async fn pump<S, R, W>(
         async move {
             let mut kept = Instant::now();
             loop {
-                tokio::time::sleep(TICK).await;
+                tokio::select! {
+                    () = tokio::time::sleep(TICK) => {}
+                    () = socket.stopped() => return End::Close(stop::CODE, stop::REASON.into()),
+                }
                 let idle = started.elapsed().saturating_sub(Duration::from_millis(heard.load(Ordering::SeqCst)));
                 if idle >= limits.idle {
                     return End::Close(1001, "idle timeout".into());
@@ -210,7 +218,7 @@ pub(super) async fn pump<S, R, W>(
 /// sends is read until it lets the connection go, within [`CLOSE_WAIT`]. A
 /// socket closed with bytes unread resets the connection, and a reset can
 /// take the Close with it.
-async fn closing<S: AsyncRead + AsyncWrite + Send + 'static>(session: &RelaySession<S>) {
+pub(super) async fn closing<S: AsyncRead + AsyncWrite + Send + 'static>(session: &RelaySession<S>) {
     let read = async { while session.read_frame().await.is_ok() {} };
     let _ = tokio::time::timeout(CLOSE_WAIT, read).await;
 }

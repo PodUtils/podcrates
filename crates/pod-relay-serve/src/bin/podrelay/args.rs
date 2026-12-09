@@ -116,6 +116,10 @@ pub struct Flags {
     /// The most open connections of all listeners.
     #[arg(long, value_name = "N", default_value_t = pod_relay_serve::budget::CONNECTIONS)]
     pub max_connections: usize,
+    /// The most open connections of one source address, or of one /64 of
+    /// IPv6. The loopback has no cap of its own. 0 sets no cap.
+    #[arg(long, value_name = "N", default_value_t = pod_relay_serve::budget::PER_ADDRESS)]
+    pub max_connections_per_address: usize,
     /// The memory ceiling in MiB: over it, each new session is refused. 0
     /// sets no ceiling.
     #[arg(long, value_name = "MIB", default_value_t = pod_relay_serve::budget::MEMORY >> 20)]
@@ -192,6 +196,7 @@ impl Flags {
             }
         }
         flag("max-connections", self.max_connections.to_string());
+        flag("max-connections-per-address", self.max_connections_per_address.to_string());
         flag("memory-ceiling", self.memory_ceiling.to_string());
         let switches = [
             (self.iroh_open, "--iroh-open"),

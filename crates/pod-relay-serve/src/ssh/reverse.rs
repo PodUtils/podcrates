@@ -46,6 +46,7 @@ use pod_relay::reverse::SessionId;
 use pod_relay::reverse::control::PROTO;
 use pod_relay_core::ssh::pairs::{self, Leg, NotMade, Role};
 use pod_relay_core::ssh::said::Of;
+use pod_relay_core::ssh::stop;
 use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
 use serde_json::json;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -66,11 +67,11 @@ pub const PINGS_ALLOWED: u32 = 3;
 pub const CLOSE_WAIT: Duration = Duration::from_secs(5);
 /// A planned stop's Close: RFC 6455's "Service Restart", which a client
 /// tells apart from a lost link, and connects again after.
-pub const RESTART: u16 = pod_relay::reverse::node::RESTART;
-pub const RESTARTING: &str = "relay restarting";
+pub const RESTART: u16 = stop::CODE;
+pub const RESTARTING: &str = stop::REASON;
 /// How long a planned stop lets the frames that wait for a socket go out
 /// before its `1012`; past it, the Close goes before them.
-pub const STOP_GRACE: Duration = Duration::from_secs(1);
+pub const STOP_GRACE: Duration = Duration::from_millis(stop::GRACE_MS);
 /// The contract's wait for a `ready`: `1013 node open timeout` after it.
 pub const OPEN_WAIT: Duration = Duration::from_secs(15);
 /// The sessions of one node, as `hello` says them.

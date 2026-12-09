@@ -230,3 +230,7 @@ pub fn system() -> Random {
             .map_err(|_| "the system gave no random bytes".to_string())
     })
 }
+
+#[cfg(test)]
+#[path = "link_tests.rs"]
+mod tests;

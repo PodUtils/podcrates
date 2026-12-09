@@ -46,6 +46,7 @@ pub fn document(roads: &Roads, budget: &Budget) -> Value {
         "connections": {
             "open": budget.open(),
             "cap": budget.limits().connections,
+            "per_address": budget.limits().per_address,
             "refused": budget.refused(),
         },
         "memory": {
@@ -133,7 +134,10 @@ mod tests {
     use crate::budget::Limits;
 
     fn budget(resident: u64) -> Arc<Budget> {
-        Budget::with_meter(Limits { connections: 8, memory: Some(100) }, Arc::new(move || Some(resident)))
+        Budget::with_meter(
+            Limits { connections: 8, per_address: 4, memory: Some(100) },
+            Arc::new(move || Some(resident)),
+        )
     }
 
     #[test]
@@ -144,7 +148,7 @@ mod tests {
             assert_eq!(judge(200, body.as_bytes(), relay), Err(Reason::Road(relay.road())), "{body}");
         }
         assert_eq!(doc["versions"]["ts"], ts::VERSION);
-        assert_eq!(doc["connections"]["cap"], 8);
+        assert_eq!((&doc["connections"]["cap"], &doc["connections"]["per_address"]), (&json!(8), &json!(4)));
     }
 
     /// The health check of a client of the ssh relay takes a document that

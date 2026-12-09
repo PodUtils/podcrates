@@ -18,6 +18,9 @@ use tokio::net::TcpListener;
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
 use super::resumes;
 
+/// The whole wait of a planned stop for the sockets to end.
+const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::ssh::stop::WAIT_MS);
+
 fn config(why: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Config, why.into())
 }
@@ -84,7 +87,8 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let acceptor = pod_tls::server::acceptor_for(provider.clone(), served.clone(), &[HTTP1, ACME_TLS_1])
         .map_err(|e| config(e.to_string()))?;
     let roads = roads(&flags, provider.clone(), events.clone())?;
-    let budget = Budget::new(Limits { connections: flags.max_connections, memory: flags.ceiling() });
+    let per_address = flags.max_connections_per_address;
+    let budget = Budget::new(Limits { connections: flags.max_connections, per_address, memory: flags.ceiling() });
     let daemon = Daemon::new(roads, budget, acceptor, events.clone());
 
     let bind = |addr: std::net::SocketAddr| async move {
@@ -111,7 +115,7 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let names = flags.names.join(", ");
     events.event(Event::info("relay.up", format!("serving {names} on {}", flags.https)));
     let plain_task = plain.map(|listener| tokio::spawn(daemon.clone().serve_plain(listener)));
-    let tls_task = tokio::spawn(daemon.serve_tls(https));
+    let tls_task = tokio::spawn(daemon.clone().serve_tls(https));
     let ended = tokio::select! {
         _ = stop() => Ok(()),
         Some(Ok(failed)) = async { match acme { Some(task) => Some(task.await), None => None } } => {
@@ -121,6 +125,14 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     tls_task.abort();
     if let Some(task) = plain_task {
         task.abort();
+    }
+    // A planned stop: each WebSocket hears 1012, which its client tells apart
+    // from a lost link.
+    if !daemon.stop(STOP_WAIT).await {
+        events.event(Event::warn(
+            pod_relay_serve::event::STOP,
+            "a socket did not end within the wait of the stop".to_string(),
+        ));
     }
     ended
 }
@@ -189,6 +201,7 @@ fn roads(
         // What `/relays.json` names: the meeting points and the cap.
         ssh.meet = Meet { iroh: roads.iroh.is_some(), derp: roads.derp.clone() };
         ssh.connections = flags.max_connections as u64;
+        ssh.per_address = flags.max_connections_per_address as u64;
         let through = ssh.egress.shown().map(|words| format!(", {words}")).unwrap_or_default();
         // The words of the egress and of the sessions, where a variable or a
         // flag gave them.

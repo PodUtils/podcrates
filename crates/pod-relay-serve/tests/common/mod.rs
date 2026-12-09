@@ -80,7 +80,7 @@ pub async fn daemon(derp: Admission, connections: usize) -> Running {
     let memory = Arc::new(AtomicU64::new(0));
     let read = memory.clone();
     let meter = Arc::new(move || Some(read.load(Ordering::SeqCst)));
-    let budget = Budget::with_meter(Limits { connections, memory: Some(1000) }, meter);
+    let budget = Budget::with_meter(Limits { connections, per_address: 0, memory: Some(1000) }, meter);
     let daemon = Daemon::new(roads, budget, acceptor, events());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let at = listener.local_addr().unwrap();

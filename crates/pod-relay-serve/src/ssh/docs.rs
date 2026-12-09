@@ -42,7 +42,7 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
         forward: ssh.resumes.offer(),
         meet: ssh.meet.now(),
         limits,
-        per_address: 0,
+        per_address: ssh.per_address,
         connections: ssh.connections,
         http: Some(super::http_road::limits()),
     })
@@ -162,11 +162,13 @@ mod tests {
         set.limits.idle = Duration::from_secs(5);
         set.limits.keepalive = Duration::from_secs(2);
         set.connections = 4096;
+        set.per_address = 256;
         let doc = relays(&set, &head("/relays.json"));
         let l = &doc["limits"];
         assert_eq!((&l["connect_timeout_ms"], &l["idle_timeout_ms"]), (&json!(3000), &json!(5000)));
         assert!(l.get("keepalive_ms").is_none() && !doc.to_string().contains("keepalive"), "{doc}");
-        assert_eq!((&l["max_connections_per_address"], &l["max_connections"]), (&json!(0), &json!(4096)));
+        assert_eq!((&l["max_connections_per_address"], &l["max_connections"]), (&json!(256), &json!(4096)));
+        assert_eq!(relays(&ssh(), &head("/relays.json"))["limits"]["max_connections_per_address"], json!(0), "no cap");
     }
 
     #[test]

@@ -27,6 +27,8 @@
 //!   `/v1/probe/anything`.
 //! * [`http_road`]: the HTTP road, `/v1/http/`: a forward session, or a
 //!   link of the layer, over plain requests of HTTP/1.1.
+//! * [`stop`]: the planned stop: `1012` to each WebSocket of the road
+//!   ([`Ssh::restart`]).
 //!
 //! The other roads of the contract (HTTP/2, the leg) answer `501` until
 //! they are in this crate.
@@ -45,6 +47,7 @@ pub mod probe;
 mod pump;
 pub mod request;
 pub mod reverse;
+pub mod stop;
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -149,6 +152,11 @@ pub struct Ssh {
     /// The cap of the open connections of the host, 0 for none, that
     /// `/relays.json` names.
     pub connections: u64,
+    /// The cap of the open connections of one address (a /64 of IPv6), 0
+    /// for none, that `/relays.json` names.
+    pub per_address: u64,
+    /// The planned stop of the road's WebSockets.
+    pub stop: stop::Stop,
     events: Arc<dyn Events>,
 }
 
@@ -195,6 +203,8 @@ impl Ssh {
             http: Arc::default(),
             meet: Meet::default(),
             connections: 0,
+            per_address: 0,
+            stop: stop::Stop::default(),
             events,
         })
     }
@@ -203,6 +213,15 @@ impl Ssh {
     /// so, so that a node goes to a host that serves it.
     pub fn reverse_on(&self) -> bool {
         self.mint != Mint::Nobody
+    }
+
+    /// A planned stop: each WebSocket of the road gets `1012 relay
+    /// restarting` (`pod_relay_core::ssh::stop`); a reverse socket gets the
+    /// frames that wait for it first. Whether each socket ended at its peer's
+    /// answer within `limit`, the whole wait.
+    pub async fn restart(&self, limit: Duration) -> bool {
+        let (sockets, pairs) = tokio::join!(self.stop.run(limit), self.pairs.restart(limit));
+        sockets && pairs
     }
 
     /// Whether `token` is good for the forward road now, without spending a
