@@ -10,6 +10,10 @@
 //! the child then sends the descriptor of the wire. The maps are the
 //! default of one id with `setgroups` denied, or the [`Maps`] that the
 //! caller gives ([`answer_with`]).
+//!
+//! A caller that owns a user namespace already makes only the net
+//! namespace and the wire in it: [`enter_in`] and [`wire_in`]. The
+//! handshake then has no map step (`n`).
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 
@@ -19,12 +23,14 @@ use pod_hostprobe::sys;
 use crate::failure;
 
 mod fdpass;
+mod join;
 mod maps;
 mod tun;
 mod veth;
 mod wire;
 
 pub use fdpass::{recv_fd, send_fd, send_fd_raw};
+pub use join::{UsernsRef, enter_in, userns_path, wire_in};
 pub use maps::{default_maps, plan, write_in, write_maps};
 pub use pod_hostprobe::userns::Maps;
 pub use tun::{IFF_NO_PI, IFF_TUN, Tun, bringup_loopback, create_tun, ifreq_for};

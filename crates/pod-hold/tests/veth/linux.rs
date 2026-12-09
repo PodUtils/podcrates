@@ -23,6 +23,9 @@ use pod_netstack::{NetStack, PacketQueue, StackConfig, Subnet};
 use tokio::io::unix::AsyncFd;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, Interest};
 
+#[path = "joined.rs"]
+mod joined;
+
 const NAME: &str = "veth_wire_carries_a_tcp_flow";
 /// An address past the gateway (TEST-NET-1): the child reaches it on the
 /// default route only.
@@ -86,8 +89,14 @@ fn check_range_map() -> Result<(), i32> {
 
 /// The child: the namespace, `lo`, the veth wire to the parent, then the
 /// datagram and the flow when the parent says go.
-fn child(sock: RawFd, ranged: bool) -> i32 {
+///
+/// `join`: a task whose user namespace the child joins (T-3459); the child
+/// then makes the namespace and the wire with `wire_in`.
+fn child(sock: RawFd, ranged: bool, join: Option<u32>) -> i32 {
     let tun = Tun::default();
+    if let Some(pid) = join {
+        return joined::joined_child(sock, ranged, pid, &tun);
+    }
     // A range map needs a user namespace: ask for the pair, also where the
     // caller could make a network namespace alone.
     let entered = if ranged {
@@ -122,6 +131,12 @@ fn child(sock: RawFd, ranged: bool) -> i32 {
     }
     // Each open packet socket of the wire end gets a copy of each frame.
     drop(wire);
+    after_wire(sock, &tun)
+}
+
+/// After the wire is with the parent: wait for the go, then the datagram
+/// and the flow.
+fn after_wire(sock: RawFd, tun: &Tun) -> i32 {
     let mut go = [0u8; 1];
     if !matches!(netns::read_exact_fd(sock, &mut go), Ok(1)) {
         return NO_GO;
@@ -325,15 +340,17 @@ async fn serve(wire: OwnedFd, sock: RawFd) {
     stack.shutdown().await;
 }
 
-/// `maps`: the maps of the caller, or the default of one id.
-fn run(name: &str, maps: Option<&Maps>) {
+/// `maps`: the maps of the caller, or the default of one id. `join`: the
+/// task and the range flag of a user namespace that the caller owns.
+fn run(name: &str, maps: Option<&Maps>, join: Option<(u32, bool)>) {
     let (parent, child_end) = netns::socketpair().expect("a pair");
     // SAFETY: this process has one thread here; the child exits with _exit.
     let pid = unsafe { libc::fork() };
     assert!(pid >= 0, "fork");
     if pid == 0 {
         drop(parent);
-        let code = child(child_end.as_raw_fd(), maps.is_some());
+        let ranged = maps.is_some() || join.is_some_and(|j| j.1);
+        let code = child(child_end.as_raw_fd(), ranged, join.map(|j| j.0));
         // SAFETY: the end of the child.
         unsafe { libc::_exit(code) };
     }
@@ -341,8 +358,8 @@ fn run(name: &str, maps: Option<&Maps>) {
     // SAFETY: getuid and getgid do not fail.
     let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
     let answered = match maps {
-        Some(maps) => netns::answer_with(parent.as_raw_fd(), pid as u32, maps),
-        None => netns::answer(parent.as_raw_fd(), pid as u32, uid, gid),
+        Some(maps) if join.is_none() => netns::answer_with(parent.as_raw_fd(), pid as u32, maps),
+        _ => netns::answer(parent.as_raw_fd(), pid as u32, uid, gid),
     };
     let userns = match answered {
         Ok(userns) => userns,
@@ -377,7 +394,7 @@ fn run(name: &str, maps: Option<&Maps>) {
 }
 
 fn veth_wire_carries_a_tcp_flow() {
-    run(NAME, None);
+    run(NAME, None, None);
 }
 
 /// The caller's map `0 0 1; 1 1 1000` for the uid and the gid, with
@@ -391,10 +408,11 @@ fn range_map_allows_setgroups_and_carries_a_flow() {
         return;
     }
     let line = b"0 0 1\n1 1 1000\n".to_vec();
-    run(NAME, Some(&Maps::of_lines(line.clone(), line)));
+    run(NAME, Some(&Maps::of_lines(line.clone(), line)), None);
 }
 
 pub fn main() {
     veth_wire_carries_a_tcp_flow();
     range_map_allows_setgroups_and_carries_a_flow();
+    joined::a_joined_namespace_carries_a_flow();
 }
