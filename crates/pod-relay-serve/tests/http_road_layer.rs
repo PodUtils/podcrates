@@ -63,13 +63,15 @@ fn dialer(role: &Role, token: &str, target: u16, form: Form) -> Dialer {
 
 /// `bytes` through the session and back from the echo.
 async fn round(app: &mut DuplexStream, bytes: &[u8]) -> Result<(), String> {
-    app.write_all(bytes).await.map_err(|e| e.to_string())?;
-    let mut got = vec![0u8; bytes.len()];
-    match tokio::time::timeout(LIMIT, app.read_exact(&mut got)).await {
-        Ok(Ok(_)) if got == bytes => Ok(()),
-        Ok(Ok(_)) => Err("other bytes came back".into()),
-        Ok(Err(e)) => Err(e.to_string()),
-        Err(_) => Err("no echo in time".into()),
+    let echo = async {
+        app.write_all(bytes).await?;
+        let mut got = vec![0u8; bytes.len()];
+        app.read_exact(&mut got).await.map(|_| got)
+    };
+    let got = tokio::time::timeout(LIMIT, echo).await.map_err(|_| "no echo in time".to_string())?;
+    match got.map_err(|e| e.to_string())? {
+        got if got == bytes => Ok(()),
+        _ => Err("other bytes came back".into()),
     }
 }
 
