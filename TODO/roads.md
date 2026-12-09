@@ -5755,7 +5755,7 @@ T-3104 is done for item 2 and the documents of item 3.
 
 ## Done
 
-2026-12-10, commit `b9f1b619`. Items 1 and 2: `podrelay mint --scope
+2026-12-10, commit `b5474e2e`. Items 1 and 2: `podrelay mint --scope
 SCOPE --secret FILE [--life SECONDS]` writes one token of the scope
 `forward` or `iroh` from the first secret of a private file (`read_secrets`:
 a file that others can read is refused, exit 78; a wrong scope or a life
