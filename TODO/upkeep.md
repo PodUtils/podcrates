@@ -10610,7 +10610,7 @@ Each id is in the draft lines; `cargo todo check` passes.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10635,6 +10635,10 @@ sh scripts/agent/check.sh notest & sh scripts/agent/check.sh notest; wait
 
 The two runs of two worktrees on one target both pass, the second after the first.
 
+## Done
+
+2026-12-09, commit of the branch `w-checklock`. `scripts/agent/check.sh` runs again under `flock -o TARGET/.check.lock` (`TARGET` is `CARGO_TARGET_DIR` or `target/`) for the whole run, the stale-target step included. A waiting run prints `check: waiting for the lock ...`. A private target has its own lock. Without `flock` the run prints a note and goes on. `docs/hosted-sessions.md` ("Checks and hooks" and brief item 4) and `docs/maintenance.md` name this one file for check.sh and for the cargo commands of workers. Proof on the test machine: two runs of `check.sh notest` on one target, the second printed the wait line and started when the first ended. There is no separate self-test script: the proof is the two runs.
+
 # T-3830: `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests
 
 **Source:** the merge of `batch` and `merge-wip`: the commit of T-3862 added `rcgen` (tests) and `zeroize` (always) to `pod-tls` and kept `Cargo.lock` and `fuzz/Cargo.lock` as they were; `check.sh` passed and changed the two lock files.
@@ -10642,7 +10646,7 @@ The two runs of two worktrees on one target both pass, the second after the firs
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10665,3 +10669,8 @@ sed -i '/^ "rcgen",$/d' Cargo.lock && sh scripts/agent/check.sh notest; git chec
 ```
 
 The step `clippy` fails and names `Cargo.lock`.
+
+## Done
+
+2026-12-09, commit of the branch `w-checklock`. `scripts/agent/check.sh` passes `--locked` to clippy, doc, `pod-todo`, zigbuild and test, as `ci.yml` does (the fuzz steps keep no `--locked`, as in `ci.yml`). The step `locks` fails when a run changes `Cargo.lock` or `fuzz/Cargo.lock`. Proof on the test machine: a copy with `zeroize` added to `pod-core` and an old `Cargo.lock` gave `clippy 101` with "cannot update the lock file ... Cargo.lock because --locked was passed"; shellcheck of check.sh passes.
+

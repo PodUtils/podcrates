@@ -328,6 +328,17 @@ ruling "Watchers"). The logs are `.work/watch.log` and `.work/runs.log`.
   names another checkout (the lead checkout or a worktree, also a removed
   one) and touches each file that another live checkout changed. Cargo
   then builds these again from this checkout.
+* check.sh holds an exclusive `flock` on `TARGET/.check.lock` for the
+  whole run, `TARGET` being `CARGO_TARGET_DIR` or `target/` (T-3802). A
+  second run on the same target prints `check: waiting for the lock` and
+  starts when the first run ends. A run on a private `CARGO_TARGET_DIR`
+  takes the lock of that target only. Where `flock` is missing (macOS),
+  check.sh prints a note and runs with no lock: run one check at a time.
+  Do not start check.sh under `flock` of the same file: it would wait for
+  itself.
+* check.sh runs cargo with `--locked`, as `ci.yml` does, and fails when
+  the run changes `Cargo.lock` or `fuzz/Cargo.lock` (T-3830). Commit the
+  new lock file with the manifest change.
 * A run that passes writes the tree that it checked into
   `.work/agent/checked-trees` (a full run) or `.work/agent/linted-trees`
   (`notest`). `.githooks/pre-push` refuses a push of a tree that check.sh
@@ -385,9 +396,11 @@ Each brief carries these items:
    worktree add -b NAME .claude/worktrees/NAME origin/wip/NAME`. Each
    worktree shares the one `FETCH_HEAD` of the repository, and the fetch of
    another worker can replace it before the `worktree add`.
-4. Cargo: run each cargo command under the lock of the session
-   (`flock -o SCRATCH/cargo.lock cargo ...`; `-o`: a process that a
-   failed test leaves does not hold the lock). Load
+4. Cargo: run each cargo command under the lock of its target
+   (`flock -o "${CARGO_TARGET_DIR:-target}/.check.lock" cargo ...`; `-o`: a
+   process that a failed test leaves does not hold the lock). check.sh
+   takes the same file, so a cargo command and a check on one target wait
+   for each other. Do not wrap check.sh in this `flock`. Load
    `. ./scripts/cloud-env.sh`. Build only the crates of the task (`-p CRATE`).
    Build in a `CARGO_TARGET_DIR` of the worker in the scratchpad when
    `df -h /` shows room for it (a debug target of a few crates takes some
