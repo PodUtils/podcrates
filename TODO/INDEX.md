@@ -1630,3 +1630,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4217](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a node that gets `503 reverse: unavailable` ends with a final `Exit` (PodUtils/podssh#403, ask 6) |
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |
 | [T-4280](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` job 148550225130 is red: two pinned files of `pod-relay-serve` moved in podssh after `3d268a64` |
+| [T-4281](upkeep.md) | P2 | S | M5 | defect | done | `pod-wormhole`'s test of ntfy fails at random: each test writes the root file that another test reads |

@@ -79,14 +79,20 @@ pub fn config() -> Config {
     config
 }
 
-/// The root of the certificates of [`NAME`], in a file of this process.
+/// The root of the certificates of [`NAME`], in a file of this process,
+/// written once: a write of each test truncated the file that another test
+/// read at that time ("held no CERTIFICATE block").
 fn root() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("pod-wormhole-ntfy-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("root.pem");
-    let der = cert::encoding::self_signed_inner(&cert::encoding::anchor_name(NAME), true).der;
-    std::fs::write(&path, cert::encoding::pem(&der)).unwrap();
-    path
+    static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| {
+        let dir = std::env::temp_dir().join(format!("pod-wormhole-ntfy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("root.pem");
+        let der = cert::encoding::self_signed_inner(&cert::encoding::anchor_name(NAME), true).der;
+        std::fs::write(&path, cert::encoding::pem(&der)).unwrap();
+        path
+    })
+    .clone()
 }
 
 /// The streams of one connection of HTTP/2, each in a task of its own.

@@ -11013,3 +11013,39 @@ checks the name (call C2065). `a03427a9` (podssh T-1205) gives each call
 of the rig of `relay_serve_h2.rs` a directory of its own: ported to
 `tests/ssh_h2/rig.rs`. The two pins moved to podssh `35dd5a6d`. The check
 against a clone at `a9ba6a73` prints 0 changes for each block.
+
+# T-4281: `pod-wormhole`'s test of ntfy fails at random: each test writes the root file that another test reads
+
+**Source:** the full check of the branch `w-relay4` on a test machine (2026-12-09): `a_server_with_http1_alone_behind_tls_is_polled` failed with "CA bundle .../root.pem: parsed as PEM but held no CERTIFICATE block".
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`tests/harness/ntfy_tls.rs` writes the root of the test's certificate to
+one file of the process at each `config()`. A write truncates the file
+while another test of the binary reads it, so that test reads no
+certificate.
+
+## Premise
+
+- `crates/pod-wormhole/tests/harness/ntfy_tls.rs`, `root()`.
+
+## Approach
+
+Write the file once for each process (`OnceLock`); each test reads the
+same path.
+
+## Prove
+
+```sh
+cargo test -p pod-wormhole --all-features --test ntfy
+```
+
+## Done
+
+2026-12-09, branch `w-relay4`. `root()` writes the file once for each
+process. The full check of the branch passes the test.
