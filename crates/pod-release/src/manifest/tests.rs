@@ -217,3 +217,5 @@ fn a_pinned_manifest_that_breaks_a_rule_is_refused() {
 }
 
 mod build;
+mod schema;
+mod set;

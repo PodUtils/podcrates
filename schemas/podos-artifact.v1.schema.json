@@ -1,0 +1,630 @@
+{
+  "$defs": {
+    "Declared": {
+      "description": "The value of the field `kind`.",
+      "enum": [
+        "image",
+        "set"
+      ],
+      "type": "string"
+    },
+    "Entry": {
+      "additionalProperties": false,
+      "description": "One file of the target.",
+      "properties": {
+        "asset": {
+          "description": "The name of the release asset: a plain file name.",
+          "type": "string"
+        },
+        "members": {
+          "default": null,
+          "description": "The regular files of an archive of the role `binary`, sorted, each\na relative path (`./bin/qemu-img`). Another role has none.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "sha256": {
+          "description": "64 lowercase hex digits.",
+          "type": "string"
+        },
+        "size": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "role",
+        "asset",
+        "size",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ErofsFit": {
+      "additionalProperties": false,
+      "description": "Whether the kernel reads the EROFS file.",
+      "properties": {
+        "algorithms": {
+          "description": "The algorithms of the file.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "compatible": {
+          "description": "`true` when `missing` is empty.",
+          "type": "boolean"
+        },
+        "decoders": {
+          "description": "The decompressors of the kernel.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "description": "The algorithms of the file that the kernel lacks.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "algorithms",
+        "compatible",
+        "decoders",
+        "missing"
+      ],
+      "type": "object"
+    },
+    "Format": {
+      "description": "The root file system format of a pair.",
+      "enum": [
+        "erofs",
+        "ext4.zst"
+      ],
+      "type": "string"
+    },
+    "KernelInfo": {
+      "additionalProperties": false,
+      "description": "One kernel file of the set.",
+      "properties": {
+        "erofs_decoders": {
+          "description": "The EROFS decompressors that the kernel has.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ikconfig": {
+          "description": "How a guest reads the config of the kernel: `proc`.",
+          "type": "string"
+        },
+        "target": {
+          "description": "The name of the kernel in a pair: `native-arm64`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "erofs_decoders",
+        "ikconfig",
+        "target"
+      ],
+      "type": "object"
+    },
+    "Linking": {
+      "description": "How the files of the target link.",
+      "oneOf": [
+        {
+          "const": "static",
+          "description": "A static program or library that runs on the host.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "A kernel image.",
+          "type": "string"
+        }
+      ]
+    },
+    "Oci": {
+      "additionalProperties": false,
+      "description": "The OCI image of the files.",
+      "properties": {
+        "manifest_digest": {
+          "description": "`sha256:` and 64 lowercase hex digits.",
+          "type": "string"
+        },
+        "reference": {
+          "description": "The registry name with its tag: `ghcr.io/podutils/podos/host:TAG`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "manifest_digest",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "The role of a file of the target.",
+      "oneOf": [
+        {
+          "enum": [
+            "kconfig",
+            "buildinfo"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "kernel",
+          "description": "The boot image, or the program of a User-Mode Linux target.",
+          "type": "string"
+        },
+        {
+          "const": "kernel_elf",
+          "description": "The `vmlinux` beside the boot image.",
+          "type": "string"
+        },
+        {
+          "const": "package",
+          "description": "A `.deb` package.",
+          "type": "string"
+        },
+        {
+          "const": "library",
+          "description": "A static library (`liblkl.a`).",
+          "type": "string"
+        },
+        {
+          "const": "headers",
+          "description": "An archive of headers.",
+          "type": "string"
+        },
+        {
+          "const": "binary",
+          "description": "A `.tar.gz` of static executables of a build ([`Entry::members`]).",
+          "type": "string"
+        },
+        {
+          "const": "data",
+          "description": "The firmware archive of QEMU.",
+          "type": "string"
+        },
+        {
+          "const": "components",
+          "description": "A text file of the inputs of the link of a build.",
+          "type": "string"
+        },
+        {
+          "const": "linked",
+          "description": "A text file of the objects that the link of a build took.",
+          "type": "string"
+        },
+        {
+          "const": "source",
+          "description": "A source archive, its signature, or a patch of a variant.",
+          "type": "string"
+        },
+        {
+          "const": "oci_archive",
+          "description": "The OCI image as a tar archive.",
+          "type": "string"
+        },
+        {
+          "const": "erofs",
+          "description": "The root file system as EROFS.",
+          "type": "string"
+        },
+        {
+          "const": "ext4_zst",
+          "description": "The root file system as an ext4 file in zstd.",
+          "type": "string"
+        },
+        {
+          "const": "packages",
+          "description": "The list of the packages of an image.",
+          "type": "string"
+        },
+        {
+          "const": "rung",
+          "description": "The result of one rung that checked an image.",
+          "type": "string"
+        }
+      ]
+    },
+    "Status": {
+      "description": "What the release found about a pair.",
+      "oneOf": [
+        {
+          "const": "qualified",
+          "description": "A check of the release booted or mounted the pair.",
+          "type": "string"
+        },
+        {
+          "const": "unqualified",
+          "description": "No check of the release covers the pair.",
+          "type": "string"
+        },
+        {
+          "const": "incompatible",
+          "description": "The kernel cannot read the image.",
+          "type": "string"
+        }
+      ]
+    },
+    "Trust": {
+      "description": "Who may run the image.",
+      "oneOf": [
+        {
+          "const": "trusted_host",
+          "description": "The image of a host that the owner controls (`podinit adopt`).",
+          "type": "string"
+        },
+        {
+          "const": "untrusted_sandbox",
+          "description": "The image of a box that holds hostile code.",
+          "type": "string"
+        }
+      ]
+    },
+    "Tuning": {
+      "additionalProperties": false,
+      "description": "The built-in tuning of the kernel.",
+      "properties": {
+        "hz": {
+          "description": "`CONFIG_HZ`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tcp_cc": {
+          "description": "The default TCP congestion control.",
+          "type": "string"
+        },
+        "zswap_compressor": {
+          "type": "string"
+        },
+        "zswap_default_on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hz",
+        "tcp_cc",
+        "zswap_compressor",
+        "zswap_default_on"
+      ],
+      "type": "object"
+    },
+    "Tuple": {
+      "additionalProperties": false,
+      "description": "One pair of a kernel and an image.",
+      "properties": {
+        "cmdline": {
+          "default": null,
+          "description": "The command line of the kernel.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "console": {
+          "type": "string"
+        },
+        "erofs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErofsFit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "default": null,
+          "description": "The release asset of the result of the check.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "format": {
+          "$ref": "#/$defs/Format"
+        },
+        "image_asset": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "init": {
+          "description": "Who runs as init: `image` or `podvm`.",
+          "type": "string"
+        },
+        "kernel": {
+          "description": "The `target` of a [`KernelInfo`].",
+          "type": "string"
+        },
+        "kernel_asset": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile": {
+          "type": "string"
+        },
+        "proof": {
+          "default": null,
+          "description": "How the release proved the pair: `boot` or `erofs-mount`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "default": null,
+          "description": "Why the pair is not qualified.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rung": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "trust": {
+          "$ref": "#/$defs/Trust"
+        }
+      },
+      "required": [
+        "profile",
+        "rung",
+        "kernel",
+        "format",
+        "init",
+        "console",
+        "trust",
+        "status"
+      ],
+      "type": "object"
+    },
+    "Uml": {
+      "additionalProperties": false,
+      "description": "The user-space modes of a User-Mode Linux target.",
+      "properties": {
+        "default_mode": {
+          "type": "string"
+        },
+        "mode_line": {
+          "description": "The line that the kernel writes in its log, with `{mode}` and\n`{ncpus}`.",
+          "type": "string"
+        },
+        "modes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "seccomp_note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "modes",
+        "default_mode",
+        "mode_line",
+        "seccomp_note"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/PodUtils/podcrates/blob/main/schemas/podos-artifact.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The manifest of one target of podos. A field that this reader does not\nknow is refused, at each level (call C1195): a new field of podos comes\nwith a new release of this crate.",
+  "properties": {
+    "arch": {
+      "description": "The kernel `ARCH` of a kernel; the host architecture of a build\n(`amd64`, `arm64`).",
+      "type": "string"
+    },
+    "build_flags": {
+      "default": null,
+      "description": "The `build-flags:` line of the BUILDINFO of that build.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "commit": {
+      "default": null,
+      "description": "The upstream commit of that build: 40 lowercase hex digits.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "erofs_algorithms": {
+      "default": null,
+      "description": "The compression algorithms of the EROFS file ([`Kind::Image`]).",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/Entry"
+      },
+      "type": "array"
+    },
+    "kernels": {
+      "additionalProperties": {
+        "$ref": "#/$defs/KernelInfo"
+      },
+      "description": "Each kernel file of the set ([`Kind::Set`]).",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Declared"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`image` or `set`; a kernel and a build have no `kind`."
+    },
+    "linking": {
+      "$ref": "#/$defs/Linking"
+    },
+    "oci": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Oci"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The OCI image of the image files ([`Kind::Image`])."
+    },
+    "release": {
+      "description": "The kernel release (`uname -r`) of a kernel; the tag of the podos\nrelease of a build.",
+      "type": "string"
+    },
+    "rungs": {
+      "default": null,
+      "description": "The rungs that the release checked the image on ([`Kind::Image`]).",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schema": {
+      "description": "[`SCHEMA`].",
+      "type": "string"
+    },
+    "set_digest": {
+      "default": null,
+      "description": "The SHA-256 of the files of the set ([`set_digest`]).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "target": {
+      "description": "The target, as `tcg-arm64`, `lkl` or `qemu-pcid`.",
+      "type": "string"
+    },
+    "trust": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Trust"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Who may run the image ([`Kind::Image`])."
+    },
+    "tuning": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Tuning"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The tuning of a kernel. A build has none."
+    },
+    "tuples": {
+      "description": "The pairs of a kernel and an image ([`Kind::Set`]).",
+      "items": {
+        "$ref": "#/$defs/Tuple"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "uml": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Uml"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The modes of a User-Mode Linux target."
+    },
+    "upstream": {
+      "default": null,
+      "description": "The upstream repository of a build from a pinned commit (`r64m`,\n`arm64emu-user`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "vcpus_max": {
+      "default": null,
+      "description": "The most CPUs of a kernel: a launcher refuses more. A build has none.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "version": {
+      "default": null,
+      "description": "The upstream version of a build. A kernel has none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "target",
+    "description",
+    "release",
+    "arch",
+    "files",
+    "linking"
+  ],
+  "title": "The manifest podos-artifact-1 of a target of podos",
+  "type": "object"
+}

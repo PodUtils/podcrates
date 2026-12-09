@@ -1,0 +1,58 @@
+{
+ "arch": "arm64",
+ "description": "the untrusted box of an agent (layers base, build, agent)",
+ "erofs_algorithms": [
+  "lz4"
+ ],
+ "files": [
+  {
+   "asset": "agent-box-arm64.oci.tar",
+   "role": "oci_archive",
+   "sha256": "96596f724cd420d4a6890f9379e6b030e55dc5be160034ed166a459360cfe894",
+   "size": 537937920
+  },
+  {
+   "asset": "agent-box-arm64.erofs",
+   "role": "erofs",
+   "sha256": "95e68d50256f384770676fc508b863ce048510b371b9a03bf076da4108dcf715",
+   "size": 808583168
+  },
+  {
+   "asset": "agent-box-arm64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "20c917312388b9ac06dd499c3d09523fb07c6452107dbcbf44869937ee1f07e0",
+   "size": 452806559
+  },
+  {
+   "asset": "agent-box-arm64.packages.txt",
+   "role": "packages",
+   "sha256": "f36290a1a0475917bb3d982cf1d8e49e8d09f718e09184009679886d0c999288",
+   "size": 6577
+  },
+  {
+   "asset": "agent-box-arm64.BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "0c346848788961490d9431a9c03d634eba321ec40990d95c14be3138bfa594de",
+   "size": 2891
+  },
+  {
+   "asset": "agent-box-arm64-tcg.json",
+   "role": "rung",
+   "sha256": "1a93c0fe286bd149a9fe941c7dffcc7d01716743e26eeb28f137472fb7f149db",
+   "size": 614
+  }
+ ],
+ "kind": "image",
+ "linking": "none",
+ "oci": {
+  "manifest_digest": "sha256:4b59587d208c2ff527768834acdb383fe447beaa245767abc9b12f2c94e93134",
+  "reference": "ghcr.io/podutils/podos/agent-box:debian13-arm64"
+ },
+ "release": "podos-20261208-22f8048",
+ "rungs": [
+  "tcg"
+ ],
+ "schema": "podos-artifact-1",
+ "target": "agent-box",
+ "trust": "untrusted_sandbox"
+}

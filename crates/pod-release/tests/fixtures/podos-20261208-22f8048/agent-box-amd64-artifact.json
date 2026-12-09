@@ -1,0 +1,100 @@
+{
+ "arch": "amd64",
+ "description": "the untrusted box of an agent (layers base, build, agent)",
+ "erofs_algorithms": [
+  "lz4"
+ ],
+ "files": [
+  {
+   "asset": "agent-box-amd64.oci.tar",
+   "role": "oci_archive",
+   "sha256": "b9673a19b43a86fed7fd0f64b3d8f37e86b22542ae61805904451ff733db8ad8",
+   "size": 607989760
+  },
+  {
+   "asset": "agent-box-amd64.erofs",
+   "role": "erofs",
+   "sha256": "285d030f638d62d832fdae84ae8b606ad94414ec96be76a2d9ce367744427c63",
+   "size": 907407360
+  },
+  {
+   "asset": "agent-box-amd64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "fefc640917f9c0ed696ea833cd0d72124038eadb74eee71e13e2cd2ddfd88d88",
+   "size": 511006491
+  },
+  {
+   "asset": "agent-box-amd64.packages.txt",
+   "role": "packages",
+   "sha256": "e1e79f52a11b3bcdcc6907892b02bb84368fa302dd9d93a0fdd5637cea7eb37b",
+   "size": 6581
+  },
+  {
+   "asset": "agent-box-amd64.BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "ee1f2c7219f7304c0297dc556a1667abb9d0f066e0c3280b77a15ed0534551c5",
+   "size": 2891
+  },
+  {
+   "asset": "agent-box-amd64-container.json",
+   "role": "rung",
+   "sha256": "7a25d1879d0876146e82e15461c16d72cfe2d2fc648ecae3a42beccd705deb19",
+   "size": 636
+  },
+  {
+   "asset": "agent-box-amd64-kvm.json",
+   "role": "rung",
+   "sha256": "713e92912708cb94de74f88a3702b7937724c2f207f36f905e4c797cbfed1bf9",
+   "size": 613
+  },
+  {
+   "asset": "agent-box-amd64-tcg.json",
+   "role": "rung",
+   "sha256": "c33cfe03c517ca32a3303376c4805b552e5098000b3f21fc5fcaeb3c115487a0",
+   "size": 614
+  },
+  {
+   "asset": "agent-box-amd64-uml.json",
+   "role": "rung",
+   "sha256": "384c420d46faf1cd6e0fbc48142d5104a8a6c1f6ac60115503c82233596f0fd3",
+   "size": 613
+  },
+  {
+   "asset": "agent-box-amd64-erofs-uml.txt",
+   "role": "rung",
+   "sha256": "d952f70efc1cab4988b936cadaa9a566f6be9470b5091736fca30354573aa493",
+   "size": 141
+  },
+  {
+   "asset": "agent-box-amd64-erofs-uml-smp.txt",
+   "role": "rung",
+   "sha256": "3fec05ea38a0b4f9272d82d34d0aebecdc27fdaee3bf6980a142311cdd41bf70",
+   "size": 141
+  },
+  {
+   "asset": "agent-box-amd64-erofs-uml-smp-bbr3.txt",
+   "role": "rung",
+   "sha256": "5a61b3af9dd3f867ec56106a6a020dc17b92cfd5d30d93412c684ffc4cbae9de",
+   "size": 141
+  }
+ ],
+ "kind": "image",
+ "linking": "none",
+ "oci": {
+  "manifest_digest": "sha256:1a9d128ba6486f5537d050f42602e9aee12ac8e8d2c5ba4dafa3464f82f7e6b1",
+  "reference": "ghcr.io/podutils/podos/agent-box:debian13-amd64"
+ },
+ "release": "podos-20261208-22f8048",
+ "rungs": [
+  "container",
+  "kvm",
+  "tcg",
+  "uml",
+  "erofs-uml",
+  "erofs-uml-smp",
+  "erofs-uml-smp-bbr3"
+ ],
+ "schema": "podos-artifact-1",
+ "target": "agent-box",
+ "trust": "untrusted_sandbox"
+}

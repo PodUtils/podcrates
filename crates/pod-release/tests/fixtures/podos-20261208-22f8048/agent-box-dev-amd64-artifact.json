@@ -1,0 +1,79 @@
+{
+ "arch": "amd64",
+ "description": "agent-box with the dev tools (layers base, build, agent, dev)",
+ "erofs_algorithms": [
+  "lz4"
+ ],
+ "files": [
+  {
+   "asset": "agent-box-dev-amd64.oci.tar",
+   "role": "oci_archive",
+   "sha256": "06f137fe4acf3f6df71c824cf0629d69ca356895a60f883fdced7c8864ac8c43",
+   "size": 1215764480
+  },
+  {
+   "asset": "agent-box-dev-amd64.erofs",
+   "role": "erofs",
+   "sha256": "90467e7f29f5d53b7dc16e6bdabce7b599e58d423d1a143daedc910ee078511f",
+   "size": 1450127360
+  },
+  {
+   "asset": "agent-box-dev-amd64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "e55a8044b0f499e2d703fad39a4c2e1b27f1c0024c794a3490c142d6ca35279d",
+   "size": 840361864
+  },
+  {
+   "asset": "agent-box-dev-amd64.packages.txt",
+   "role": "packages",
+   "sha256": "892f690f1c1a6bd5e2e79413eb4b1e9aa51ed397d8b2773fd0348e020e43c5b7",
+   "size": 7589
+  },
+  {
+   "asset": "agent-box-dev-amd64.BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "c3f579ebb2d4ae97974dbc744a40a330104cfdd7b1e9fe8586401596b8e213eb",
+   "size": 3988
+  },
+  {
+   "asset": "agent-box-dev-amd64-container.json",
+   "role": "rung",
+   "sha256": "c2688a2a2f8ba8a20d2ea83a02e1fce2e356b493506825b53edcb5cb0e506f36",
+   "size": 640
+  },
+  {
+   "asset": "agent-box-dev-amd64-kvm.json",
+   "role": "rung",
+   "sha256": "50c65f2ff0d86e0e3a14ea26353a4a0ff65ddc813f8a894ad1062302b346f76a",
+   "size": 617
+  },
+  {
+   "asset": "agent-box-dev-amd64-tcg.json",
+   "role": "rung",
+   "sha256": "47acc0f6b97c299b2bbc3de17aaca4e0a725ccd6d04db3ae10f59a48925c0adf",
+   "size": 618
+  },
+  {
+   "asset": "agent-box-dev-amd64-uml.json",
+   "role": "rung",
+   "sha256": "3e7ad9955a4a3fff634de445e02b99c8603d2c9d372802a7e37a262cfa2e29f7",
+   "size": 617
+  }
+ ],
+ "kind": "image",
+ "linking": "none",
+ "oci": {
+  "manifest_digest": "sha256:2f70fce6dfa45fa6235ccf4be173a0bfc022109dd7afb39595e932e0a09b2323",
+  "reference": "ghcr.io/podutils/podos/agent-box:dev-debian13-amd64"
+ },
+ "release": "podos-20261208-22f8048",
+ "rungs": [
+  "container",
+  "kvm",
+  "tcg",
+  "uml"
+ ],
+ "schema": "podos-artifact-1",
+ "target": "agent-box-dev",
+ "trust": "untrusted_sandbox"
+}

@@ -1,0 +1,127 @@
+{
+ "arch": "arm64",
+ "description": "the kernel and image pairs of arm64 that the checks of the release prove",
+ "files": [
+  {
+   "asset": "agent-box-arm64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "20c917312388b9ac06dd499c3d09523fb07c6452107dbcbf44869937ee1f07e0",
+   "size": 452806559
+  },
+  {
+   "asset": "agent-box-dev-arm64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "62a73cc5d9d36034ebcaf7ad52c07164b07e970f573eec023447eccc25363488",
+   "size": 776400865
+  },
+  {
+   "asset": "host-arm64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "a80c3d7c454839d6633d0ff4a1e77da2d0a96069fdaf73932b9abb00c723c42f",
+   "size": 461033566
+  },
+  {
+   "asset": "native-arm64-Image",
+   "role": "kernel",
+   "sha256": "e0e25c40a6025f24566e80f02472a9b4ae53163e26de48bfca5905b612f1835b",
+   "size": 56936960
+  }
+ ],
+ "kernels": {
+  "native-arm64-Image": {
+   "erofs_decoders": [
+    "lz4",
+    "lzma",
+    "zstd"
+   ],
+   "ikconfig": "proc",
+   "target": "native-arm64"
+  }
+ },
+ "kind": "set",
+ "linking": "none",
+ "release": "podos-20261208-22f8048",
+ "schema": "podos-artifact-1",
+ "set_digest": "fbe9e10fa461db9d44a8598111e8685e0ff8e4c3d349a91b9c7bea33d58b7603",
+ "target": "set-arm64",
+ "tuples": [
+  {
+   "cmdline": "root=/dev/vda rw console=ttyAMA0 podos.verify panic=-1",
+   "console": "ttyAMA0",
+   "evidence": "agent-box-arm64-tcg.json",
+   "format": "ext4.zst",
+   "image_asset": "agent-box-arm64.ext4.zst",
+   "init": "image",
+   "kernel": "native-arm64",
+   "kernel_asset": "native-arm64-Image",
+   "profile": "agent-box",
+   "proof": "boot",
+   "rung": "tcg",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "cmdline": "root=/dev/vda rw console=ttyAMA0 podos.verify panic=-1",
+   "console": "ttyAMA0",
+   "evidence": "agent-box-dev-arm64-tcg.json",
+   "format": "ext4.zst",
+   "image_asset": "agent-box-dev-arm64.ext4.zst",
+   "init": "image",
+   "kernel": "native-arm64",
+   "kernel_asset": "native-arm64-Image",
+   "profile": "agent-box-dev",
+   "proof": "boot",
+   "rung": "tcg",
+   "status": "qualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "cmdline": "root=/dev/vda rw console=ttyAMA0 podos.verify panic=-1",
+   "console": "ttyAMA0",
+   "evidence": "host-arm64-tcg.json",
+   "format": "ext4.zst",
+   "image_asset": "host-arm64.ext4.zst",
+   "init": "image",
+   "kernel": "native-arm64",
+   "kernel_asset": "native-arm64-Image",
+   "profile": "host",
+   "proof": "boot",
+   "rung": "tcg",
+   "status": "qualified",
+   "trust": "trusted_host"
+  },
+  {
+   "console": "ttyAMA0",
+   "format": "ext4.zst",
+   "init": "image",
+   "kernel": "native-arm64",
+   "profile": "agent-box",
+   "reason": "no rung line agent-box-arm64-kvm.json in the release",
+   "rung": "kvm",
+   "status": "unqualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "ttyAMA0",
+   "format": "ext4.zst",
+   "init": "image",
+   "kernel": "native-arm64",
+   "profile": "agent-box-dev",
+   "reason": "no rung line agent-box-dev-arm64-kvm.json in the release",
+   "rung": "kvm",
+   "status": "unqualified",
+   "trust": "untrusted_sandbox"
+  },
+  {
+   "console": "ttyAMA0",
+   "format": "ext4.zst",
+   "init": "image",
+   "kernel": "native-arm64",
+   "profile": "host",
+   "reason": "no rung line host-arm64-kvm.json in the release",
+   "rung": "kvm",
+   "status": "unqualified",
+   "trust": "trusted_host"
+  }
+ ]
+}

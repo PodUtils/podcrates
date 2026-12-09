@@ -28,6 +28,11 @@ signature and of its files, and the self-update of a running binary.
   podvm, podinit and podrunner.
 * T-2279 (PodUtils/podos#16): the manifests of the hypervisors and
   emulators of podos, `NAME-ARCH-artifact.json` (`manifest::Kind::Build`).
+* T-3001 (GitHub #308, PodUtils/podos#26 ask 3): the manifests of the
+  images of podos (`IMAGE-ARCH-artifact.json`, `manifest::Kind::Image`) and
+  of the set of kernels and images of each architecture
+  (`set-ARCH-artifact.json`, `manifest::Kind::Set`) with one digest
+  (`manifest::set_digest`); schema `schemas/podos-artifact.v1.schema.json`.
 * T-2260: the bind of a release of a branch signer to its tag by the
   commit of the leaf (`Identity::at_commit`, `pod-release verify
   --commit`).
@@ -349,6 +354,27 @@ let staged = m.stage(dir, &kernel.asset, &state.join("kernels"))?;
   hex digits) and `build_flags` all three or none. `members`: on each file
   of the role `binary` and on no other, not empty, sorted with no name
   twice, each a relative path of plain parts after one `./` (call C1290).
+- Image and set (T-3001): `"kind": "image"` or `"kind": "set"` (a kernel
+  and a build have no `kind`; `Manifest::kind()` gives `Kind::Image` or
+  `Kind::Set`). The roles `oci_archive`, `erofs`, `ext4_zst`, `packages`
+  and `rung` are roles of an image (`buildinfo` too); `kernel`, `erofs` and
+  `ext4_zst` are roles of a set. An image: arch `amd64` or `arm64`,
+  linking `none`, `trust` (`trusted_host`, `untrusted_sandbox`), `oci`
+  (`manifest_digest` `sha256:` and 64 hex digits, `reference`),
+  `erofs_algorithms`, `rungs`, one file of each role but `rung`, and one
+  `TARGET-ARCH-RUNG.json` or `.txt` file of the role `rung` for each rung.
+  A set: target `set-ARCH`, `set_digest` (`manifest::set_digest`: the
+  SHA-256 of the canonical JSON of the sorted `{"asset","sha256"}` of the
+  files; the check refuses another value), `kernels` (a table from a kernel
+  file to `erofs_decoders`, `ikconfig` and `target`), and `tuples` (each
+  pair `profile`, `rung`, `kernel`, `format`, `init`, `console`, `trust`,
+  `status`). A `qualified` pair has `proof`, `evidence`, `cmdline`,
+  `kernel_asset` and `image_asset` of the files of the set; another status
+  has a `reason`. `Manifest::qualified()`, `Manifest::pairs(profile, rung)`,
+  `Manifest::set_pinned(digest)` (the digest that the caller pinned) and
+  `Manifest::agrees_with(image)` (the files, the trust and the evidence of
+  the pairs of that image). The digest covers the files; the pin of the
+  manifest covers the pairs.
 - `Manifest::file(asset)`, `Manifest::of_role(role)`.
 - `Manifest::open(dir, asset) -> Opened { entry, file }`: the file opened
   with no link (`O_NOFOLLOW`) and with no wait for a FIFO, a regular file

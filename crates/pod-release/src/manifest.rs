@@ -5,7 +5,10 @@
 //! size and its SHA-256. The manifest of a hypervisor or an emulator of
 //! podos, `NAME-ARCH-artifact.json` (`hypervisors/README.md` of podos,
 //! "Manifests"), has the same schema with the fields of a build
-//! ([`Kind::Build`]).
+//! ([`Kind::Build`]). The manifest of an image (`IMAGE-ARCH-artifact.json`,
+//! `"kind": "image"`, [`image`]) and the manifest of a set of kernels and
+//! images of one architecture (`set-ARCH-artifact.json`, `"kind": "set"`,
+//! [`set`]) have the same schema too, with a digest of the set.
 //!
 //! The caller pins the manifest: [`read`] takes the SHA-256 of the manifest
 //! from the caller (from `SHA256SUMS` after its bundle verified, or from the
@@ -18,13 +21,16 @@
 //! private directory of the caller.
 
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use sha2::Digest;
+
+pub use image::{Oci, Trust};
+pub use set::{ErofsFit, Format, KernelInfo, Status, Tuple, set_digest};
 
 use crate::{Error, hex};
+use files::{check_members, open_entry, open_plain, stream};
 
 /// The schema id of the manifest of a target of podos.
 pub const SCHEMA: &str = "podos-artifact-1";
@@ -32,10 +38,18 @@ pub const SCHEMA: &str = "podos-artifact-1";
 /// The most bytes of a manifest that [`load`] reads.
 pub const MOST: u64 = 1 << 20;
 
+mod files;
+mod image;
+mod kernel;
+#[cfg(any(test, feature = "schema"))]
+pub mod schema;
+mod set;
+
 /// The manifest of one target of podos. A field that this reader does not
 /// know is refused, at each level (call C1195): a new field of podos comes
 /// with a new release of this crate.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     /// [`SCHEMA`].
@@ -73,6 +87,39 @@ pub struct Manifest {
     /// The `build-flags:` line of the BUILDINFO of that build.
     #[serde(default)]
     pub build_flags: Option<String>,
+    /// `image` or `set`; a kernel and a build have no `kind`.
+    #[serde(default)]
+    pub kind: Option<Declared>,
+    /// Who may run the image ([`Kind::Image`]).
+    #[serde(default)]
+    pub trust: Option<Trust>,
+    /// The OCI image of the image files ([`Kind::Image`]).
+    #[serde(default)]
+    pub oci: Option<Oci>,
+    /// The compression algorithms of the EROFS file ([`Kind::Image`]).
+    #[serde(default)]
+    pub erofs_algorithms: Option<Vec<String>>,
+    /// The rungs that the release checked the image on ([`Kind::Image`]).
+    #[serde(default)]
+    pub rungs: Option<Vec<String>>,
+    /// Each kernel file of the set ([`Kind::Set`]).
+    #[serde(default)]
+    pub kernels: Option<std::collections::BTreeMap<String, KernelInfo>>,
+    /// The SHA-256 of the files of the set ([`set_digest`]).
+    #[serde(default)]
+    pub set_digest: Option<String>,
+    /// The pairs of a kernel and an image ([`Kind::Set`]).
+    #[serde(default)]
+    pub tuples: Option<Vec<Tuple>>,
+}
+
+/// The value of the field `kind`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Declared {
+    Image,
+    Set,
 }
 
 /// The kind of a manifest, by its fields.
@@ -83,10 +130,16 @@ pub enum Kind {
     /// A hypervisor or an emulator: `version`, linking `static`, the roles
     /// of a build.
     Build,
+    /// The images of a profile (OCI, EROFS, ext4): `"kind": "image"`.
+    Image,
+    /// The kernels and images of one architecture, with the digest of the
+    /// set and the pairs that the release checked: `"kind": "set"`.
+    Set,
 }
 
 /// One file of the target.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     pub role: Role,
@@ -103,6 +156,7 @@ pub struct Entry {
 
 /// The role of a file of the target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     /// The boot image, or the program of a User-Mode Linux target.
@@ -127,6 +181,16 @@ pub enum Role {
     Linked,
     /// A source archive, its signature, or a patch of a variant.
     Source,
+    /// The OCI image as a tar archive.
+    OciArchive,
+    /// The root file system as EROFS.
+    Erofs,
+    /// The root file system as an ext4 file in zstd.
+    Ext4Zst,
+    /// The list of the packages of an image.
+    Packages,
+    /// The result of one rung that checked an image.
+    Rung,
 }
 
 impl Role {
@@ -137,12 +201,32 @@ impl Role {
 
     /// `true` for a role of the manifest of a kernel.
     pub fn of_kernel(self) -> bool {
-        !matches!(self, Role::Binary | Role::Data | Role::Components | Role::Linked | Role::Source)
+        matches!(
+            self,
+            Role::Kernel
+                | Role::KernelElf
+                | Role::Kconfig
+                | Role::Package
+                | Role::Buildinfo
+                | Role::Library
+                | Role::Headers
+        )
+    }
+
+    /// `true` for a role of the manifest of an image.
+    pub fn of_image(self) -> bool {
+        matches!(self, Role::OciArchive | Role::Erofs | Role::Ext4Zst | Role::Packages | Role::Buildinfo | Role::Rung)
+    }
+
+    /// `true` for a role of the manifest of a set: a kernel or an image.
+    pub fn of_set(self) -> bool {
+        matches!(self, Role::Kernel | Role::Erofs | Role::Ext4Zst)
     }
 }
 
 /// How the files of the target link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Linking {
     /// A static program or library that runs on the host.
@@ -153,6 +237,7 @@ pub enum Linking {
 
 /// The built-in tuning of the kernel.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Tuning {
     /// `CONFIG_HZ`.
@@ -165,6 +250,7 @@ pub struct Tuning {
 
 /// The user-space modes of a User-Mode Linux target.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Uml {
     pub modes: Vec<String>,
@@ -245,6 +331,8 @@ impl Manifest {
         match kind {
             Kind::Kernel => self.check_kernel()?,
             Kind::Build => self.check_build()?,
+            Kind::Image => self.check_image()?,
+            Kind::Set => self.check_set()?,
         }
         for (at, entry) in self.files.iter().enumerate() {
             let name = &entry.asset;
@@ -260,6 +348,8 @@ impl Manifest {
             let fits = match kind {
                 Kind::Kernel => entry.role.of_kernel(),
                 Kind::Build => entry.role.of_build(),
+                Kind::Image => entry.role.of_image(),
+                Kind::Set => entry.role.of_set(),
             };
             if !fits {
                 return Err(format!("the role {:?} of {name} is not a role of a {kind:?} manifest", entry.role));
@@ -269,50 +359,14 @@ impl Manifest {
         Ok(())
     }
 
-    /// [`Kind::Build`] when the manifest has a `version`, else
-    /// [`Kind::Kernel`].
+    /// The `kind` of an image or a set; else [`Kind::Build`] when the
+    /// manifest has a `version`, else [`Kind::Kernel`].
     pub fn kind(&self) -> Kind {
-        if self.version.is_some() { Kind::Build } else { Kind::Kernel }
-    }
-
-    /// A kernel: at least one CPU, a tuning, and no field of a build.
-    fn check_kernel(&self) -> Result<(), String> {
-        if self.vcpus_max.unwrap_or(0) == 0 {
-            return Err("the manifest gives no CPU".into());
-        }
-        if self.tuning.is_none() {
-            return Err("the manifest of a kernel gives no tuning".into());
-        }
-        if self.upstream.is_some() || self.commit.is_some() || self.build_flags.is_some() {
-            return Err("the manifest of a kernel has a field of a build".into());
-        }
-        Ok(())
-    }
-
-    /// A build: a version, linking `static`, no field of a kernel, and
-    /// `upstream`, `commit` and `build_flags` all three or none.
-    fn check_build(&self) -> Result<(), String> {
-        if self.version.as_deref().is_none_or(|v| !crate::index::plain_name(v)) {
-            return Err(format!("the version {:?} is not a name", self.version));
-        }
-        if self.linking != Linking::Static {
-            return Err(format!("the linking of a build is {:?}, not static", self.linking));
-        }
-        if self.vcpus_max.is_some() || self.tuning.is_some() || self.uml.is_some() {
-            return Err("the manifest of a build has a field of a kernel".into());
-        }
-        match (&self.upstream, &self.commit, &self.build_flags) {
-            (None, None, None) => Ok(()),
-            (Some(upstream), Some(commit), Some(_)) => {
-                if !upstream.starts_with("https://") || upstream.chars().any(|c| c.is_control() || c == ' ') {
-                    return Err(format!("the upstream {upstream:?} is not an https:// URL"));
-                }
-                if !crate::lower_hex(commit, 40..=40) {
-                    return Err(format!("the commit {commit:?} is not 40 lowercase hex digits"));
-                }
-                Ok(())
-            }
-            _ => Err("the manifest of a build has not all of upstream, commit and build_flags".into()),
+        match self.kind {
+            Some(Declared::Image) => Kind::Image,
+            Some(Declared::Set) => Kind::Set,
+            None if self.version.is_some() => Kind::Build,
+            None => Kind::Kernel,
         }
     }
 
@@ -380,105 +434,6 @@ impl Manifest {
         let file = File::open(&path).map_err(cant)?;
         Ok(Staged { entry: entry.clone(), path, file })
     }
-}
-
-/// The members of `entry`: a list for the role `binary` alone, not empty,
-/// sorted with no name twice, each a relative path (after one `./`) of
-/// plain parts.
-fn check_members(entry: &Entry) -> Result<(), String> {
-    let name = &entry.asset;
-    let Some(members) = &entry.members else {
-        if entry.role == Role::Binary {
-            return Err(format!("the binary {name} has no members"));
-        }
-        return Ok(());
-    };
-    if entry.role != Role::Binary {
-        return Err(format!("{name} has members, but its role is not binary"));
-    }
-    if members.is_empty() {
-        return Err(format!("the binary {name} has no members"));
-    }
-    if let Some(bad) = members.iter().find(|m| !crate::plain_path(m.strip_prefix("./").unwrap_or(m))) {
-        return Err(format!("the member {bad:?} of {name} is not a relative path"));
-    }
-    if members.windows(2).any(|w| w[0] >= w[1]) {
-        return Err(format!("the members of {name} are not sorted, or name a file twice"));
-    }
-    Ok(())
-}
-
-/// The file of `entry` in `dir`: no link, a regular file of its size.
-fn open_entry(dir: &Path, entry: &Entry) -> Result<File, Error> {
-    let file = open_plain(&dir.join(&entry.asset), &entry.asset)?;
-    let len = file.metadata().map_err(|e| Error::Unavailable(format!("{}: {e}", entry.asset)))?.len();
-    if len != entry.size {
-        return Err(Error::Refused(format!("{} has {len} bytes, not the {} of the manifest", entry.asset, entry.size)));
-    }
-    Ok(file)
-}
-
-/// `path` opened for reading: no link at its last part, and a regular file.
-/// It does not wait for the writer of a FIFO.
-fn open_plain(path: &Path, shown: &str) -> Result<File, Error> {
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-    }
-    #[cfg(not(unix))]
-    if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
-        return Err(Error::Refused(format!("{shown} is a link")));
-    }
-    let file = options.open(path).map_err(|e| {
-        #[cfg(unix)]
-        if e.raw_os_error() == Some(libc::ELOOP) {
-            return Error::Refused(format!("{shown} is a link"));
-        }
-        let why = format!("{shown}: {e}");
-        if e.kind() == std::io::ErrorKind::NotFound { Error::NotFound(why) } else { Error::Unavailable(why) }
-    })?;
-    let meta = file.metadata().map_err(|e| Error::Unavailable(format!("{shown}: {e}")))?;
-    if !meta.is_file() {
-        return Err(Error::Refused(format!("{shown} is not a regular file")));
-    }
-    Ok(file)
-}
-
-/// The bytes of `from`, at most the size of `entry` and one byte more,
-/// hashed (and written to `to`): the size and the SHA-256 of `entry`.
-fn stream(from: &mut File, mut to: Option<&mut File>, entry: &Entry) -> Result<(), Error> {
-    let name = &entry.asset;
-    let mut hash = sha2::Sha256::new();
-    let mut buf = vec![0u8; 1 << 16];
-    let mut seen = 0u64;
-    let mut limited = from.take(entry.size.saturating_add(1));
-    loop {
-        let n = match limited.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(Error::Unavailable(format!("{name}: {e}"))),
-        };
-        seen += n as u64;
-        if seen > entry.size {
-            return Err(Error::Refused(format!("{name} is longer than the {} bytes of the manifest", entry.size)));
-        }
-        hash.update(&buf[..n]);
-        if let Some(to) = to.as_deref_mut() {
-            to.write_all(&buf[..n]).map_err(|e| Error::CantWrite(format!("the copy of {name}: {e}")))?;
-        }
-    }
-    if seen != entry.size {
-        return Err(Error::Refused(format!("{name} has {seen} bytes, not the {} of the manifest", entry.size)));
-    }
-    let got = hex(&hash.finalize());
-    if got != entry.sha256 {
-        return Err(Error::Refused(format!("the SHA-256 of {name} is {got}, not {}", entry.sha256)));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

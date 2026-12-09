@@ -1,0 +1,79 @@
+{
+ "arch": "amd64",
+ "description": "the trusted host image of podinit adopt and replace (layers base, build, host)",
+ "erofs_algorithms": [
+  "lz4"
+ ],
+ "files": [
+  {
+   "asset": "host-amd64.oci.tar",
+   "role": "oci_archive",
+   "sha256": "6a3a6be5928446b0620a6d091fafe51f5108a51e2a078a3939bfe348f45408ff",
+   "size": 617216000
+  },
+  {
+   "asset": "host-amd64.erofs",
+   "role": "erofs",
+   "sha256": "553dcfdb8951b1aab9841f0b8eb8c40cfd959ca244394ac245b1d0d559648021",
+   "size": 920686592
+  },
+  {
+   "asset": "host-amd64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "ca8863f03c066adad14f9bdd478c11ed1074e4eaf7ed071758db7bd98256e003",
+   "size": 518821896
+  },
+  {
+   "asset": "host-amd64.packages.txt",
+   "role": "packages",
+   "sha256": "e1e79f52a11b3bcdcc6907892b02bb84368fa302dd9d93a0fdd5637cea7eb37b",
+   "size": 6581
+  },
+  {
+   "asset": "host-amd64.BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "142114f0431efb80e1d4fc1b1621f7f209235de42beff427f41719f2d1abf993",
+   "size": 2574
+  },
+  {
+   "asset": "host-amd64-container.json",
+   "role": "rung",
+   "sha256": "f1b38591b300974bf78d04da3e6f49e00cd433a4849e4ad854bcacd47893d85c",
+   "size": 685
+  },
+  {
+   "asset": "host-amd64-kvm.json",
+   "role": "rung",
+   "sha256": "d0265c13c1432cc1a203566d0b636290cac16242513ca530698919a59ca801bd",
+   "size": 654
+  },
+  {
+   "asset": "host-amd64-tcg.json",
+   "role": "rung",
+   "sha256": "f8bacd103e0079dd1235328f26ed39b2bdafbf4d24c3bb2797e59eeb5ac9624c",
+   "size": 655
+  },
+  {
+   "asset": "host-amd64-uml.json",
+   "role": "rung",
+   "sha256": "cdb5c90516280decfc9726209eb5092d17c38a523842e34bf93bcba82214d60b",
+   "size": 654
+  }
+ ],
+ "kind": "image",
+ "linking": "none",
+ "oci": {
+  "manifest_digest": "sha256:abbec4523ce6d9ff60db5f2cd211c7c681e4cdb986860f6a1314274f9f0c3369",
+  "reference": "ghcr.io/podutils/podos/host:debian13-amd64"
+ },
+ "release": "podos-20261208-22f8048",
+ "rungs": [
+  "container",
+  "kvm",
+  "tcg",
+  "uml"
+ ],
+ "schema": "podos-artifact-1",
+ "target": "host",
+ "trust": "trusted_host"
+}

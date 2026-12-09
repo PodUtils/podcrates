@@ -1,0 +1,58 @@
+{
+ "arch": "arm64",
+ "description": "the trusted host image of podinit adopt and replace (layers base, build, host)",
+ "erofs_algorithms": [
+  "lz4"
+ ],
+ "files": [
+  {
+   "asset": "host-arm64.oci.tar",
+   "role": "oci_archive",
+   "sha256": "97d669af81e6ca7b3a46f4a23f5233ea2cc858d1d2687974749391c46b1118e2",
+   "size": 546467840
+  },
+  {
+   "asset": "host-arm64.erofs",
+   "role": "erofs",
+   "sha256": "2de4e810d7a9911f0ff806e1f57fe8e44fdc6331af79b94ad47bf59f9dc64b18",
+   "size": 820371456
+  },
+  {
+   "asset": "host-arm64.ext4.zst",
+   "role": "ext4_zst",
+   "sha256": "a80c3d7c454839d6633d0ff4a1e77da2d0a96069fdaf73932b9abb00c723c42f",
+   "size": 461033566
+  },
+  {
+   "asset": "host-arm64.packages.txt",
+   "role": "packages",
+   "sha256": "f36290a1a0475917bb3d982cf1d8e49e8d09f718e09184009679886d0c999288",
+   "size": 6577
+  },
+  {
+   "asset": "host-arm64.BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "ebf5d187745f81cd507dfb89be1276ae4e76d2aebaa9426c81cf589339a301ef",
+   "size": 2574
+  },
+  {
+   "asset": "host-arm64-tcg.json",
+   "role": "rung",
+   "sha256": "8844f3d04986a3b0de6bc1bdb8025b7329e73c3ddc9d64eedbba50d56613e233",
+   "size": 655
+  }
+ ],
+ "kind": "image",
+ "linking": "none",
+ "oci": {
+  "manifest_digest": "sha256:8dc7e982d892e29b6e5c0fb82f5d5f6ef629d4af295fbcb5fb7b81f71b5c8111",
+  "reference": "ghcr.io/podutils/podos/host:debian13-arm64"
+ },
+ "release": "podos-20261208-22f8048",
+ "rungs": [
+  "tcg"
+ ],
+ "schema": "podos-artifact-1",
+ "target": "host",
+ "trust": "trusted_host"
+}
