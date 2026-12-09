@@ -149,45 +149,52 @@ async fn a_race_drops_a_probe_in_flight_and_holds_the_next() {
     racer.await.unwrap();
 }
 
-/// The probe of the total goes to the first host in order that has none, each
-/// host once, and each host that opened has a total after its turn.
+/// One round with `client` and `target` legs, in ms.
+fn round(client: f64, target: f64) -> rank::Round {
+    rank::Round { pre_ms: client / 2.0, up_ms: client / 2.0, first_ms: client + target }
+}
+
+/// The round of the legs goes to the first host in order that has none, each
+/// host once, and each host that opened has its legs after its turn.
 #[test]
-fn each_host_that_opened_gets_one_total_probe_and_the_order_follows_the_totals() {
+fn each_host_that_opened_gets_one_round_of_the_legs_and_the_order_follows_the_legs() {
     let mut rank = with_probe(None, &run(), "a.relay.test", opened(100.0), true);
     rank = with_probe(Some(rank), &run(), "b.relay.test", opened(400.0), false);
     let mut tried: Vec<String> = Vec::new();
-    assert_eq!(total_due(&rank, TARGET, &tried), Some("a.relay.test:443"));
-    rank = with_total(rank, TARGET, "a.relay.test", 900.0);
+    assert_eq!(legs_due(&rank, TARGET, &tried), Some("a.relay.test:443"));
+    rank = with_round(rank, TARGET, "a.relay.test", round(100.0, 800.0));
     tried.push("a.relay.test:443".into());
-    assert_eq!(total_due(&rank, TARGET, &tried), Some("b.relay.test:443"));
-    assert_eq!(entry(&rank).basis(), rank::Basis::Client, "b has no total yet");
-    rank = with_total(rank, TARGET, "b.relay.test:443", 600.0);
-    assert_eq!(total_due(&rank, TARGET, &tried), None);
-    assert_eq!(entry(&rank).basis(), rank::Basis::Total, "one run is enough");
+    assert_eq!(legs_due(&rank, TARGET, &tried), Some("b.relay.test:443"));
+    assert_eq!(entry(&rank).basis(), rank::Basis::Client, "b has no legs yet");
+    rank = with_round(rank, TARGET, "b.relay.test:443", round(400.0, 200.0));
+    assert_eq!(legs_due(&rank, TARGET, &tried), None);
+    assert_eq!(entry(&rank).basis(), rank::Basis::Legs, "one run is enough");
     assert_eq!(hosts_of(&rank), ["b.relay.test:443", "a.relay.test:443"]);
-    assert_eq!(entry(&rank).hosts[1].target_leg_ms(), Some(800.0));
-    let same_rank = with_total(rank.clone(), TARGET, "zz.relay.test", 1.0);
+    assert_eq!(entry(&rank).hosts[1].target_leg_ms, Some(800.0));
+    let same_rank = with_round(rank.clone(), TARGET, "zz.relay.test", round(1.0, 1.0));
     assert_eq!(same_rank, rank, "a host that the rank lacks changes nothing");
-    assert_eq!(with_total(rank.clone(), "other.test:22", "a.relay.test", 1.0), rank, "a target that it lacks");
+    let other = with_round(rank.clone(), "other.test:22", "a.relay.test", round(1.0, 1.0));
+    assert_eq!(other, rank, "a target that it lacks");
 }
 
-/// A host whose total probe failed is not asked twice, and a run asks for
-/// `TOTALS` at most.
+/// A host whose round failed is not asked twice, and a run asks for
+/// `TARGET_PROBES` at most.
 #[test]
-fn a_failed_total_probe_is_not_repeated_and_a_run_asks_for_no_more_than_the_bound() {
+fn a_failed_round_is_not_repeated_and_a_run_asks_for_no_more_than_the_bound() {
     let rank = with_probe(None, &run(), "a.relay.test", opened(100.0), false);
-    assert_eq!(total_due(&rank, TARGET, &["A.relay.test".to_string()]), None, "tried, whatever the case");
-    assert_eq!(TOTALS, MOST, "each host of a plan that opened: the entry reaches the total in its run");
-    let tried: Vec<String> = (0..TOTALS).map(|i| format!("x{i}")).collect();
-    assert_eq!(total_due(&rank, TARGET, &tried), None);
+    assert_eq!(legs_due(&rank, TARGET, &["A.relay.test".to_string()]), None, "tried, whatever the case");
+    assert_eq!(TARGET_PROBES, MOST, "each host of a plan that opened: the entry reaches the legs in its run");
+    let tried: Vec<String> = (0..TARGET_PROBES).map(|i| format!("x{i}")).collect();
+    assert_eq!(legs_due(&rank, TARGET, &tried), None);
 }
 
 #[test]
-fn a_new_probe_of_a_host_keeps_its_total() {
+fn a_new_probe_of_a_host_keeps_its_legs() {
     let rank = with_probe(None, &run(), "a.relay.test", opened(100.0), true);
-    let rank = with_total(rank, TARGET, "a.relay.test", 900.0);
+    let rank = with_round(rank, TARGET, "a.relay.test", round(100.0, 800.0));
     let again = with_probe(Some(rank), &run(), "a.relay.test", opened(120.0), false);
-    assert_eq!(entry(&again).hosts[0].total_p50_ms, Some(900.0));
+    let a = &entry(&again).hosts[0];
+    assert_eq!((a.client_leg_ms, a.target_leg_ms, a.open_p50_ms), (Some(100.0), Some(800.0), Some(120.0)));
 }
 
 /// Two targets get two orders from one rank: the probes of each go to its
@@ -220,16 +227,16 @@ fn the_bound_drops_the_oldest_target() {
 }
 
 /// The figures of a target end after the TTL, and the next run makes new ones
-/// with no old total.
+/// with no old legs.
 #[test]
 fn the_ttl_ends_the_figures_of_a_target() {
     let rank = with_probe(None, &run(), "a.relay.test", opened(100.0), false);
-    let rank = with_total(rank, TARGET, "a.relay.test", 900.0);
+    let rank = with_round(rank, TARGET, "a.relay.test", round(100.0, 800.0));
     let late = Run { now_ms: NOW + HOLDS.as_millis() as i64, ..run() };
     assert!(rank.holds(TARGET, late.now_ms - 1, DIRECT) && !rank.holds(TARGET, late.now_ms, DIRECT));
     let again = with_probe(Some(rank), &late, "a.relay.test", opened(110.0), false);
     assert_eq!(entry(&again).made_ms, late.now_ms);
-    assert_eq!(entry(&again).hosts[0].total_p50_ms, None);
+    assert_eq!(entry(&again).hosts[0].legs_ms(), None);
 }
 
 /// A file of the old form holds nothing and keeps its samples.

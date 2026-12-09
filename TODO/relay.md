@@ -16919,7 +16919,7 @@ Confirmed:
   `Result<RelaySession, String>`; `opened.map_err(|e| e.to_string())`
   (`cleartext.rs:177`) drops the `pod_ws::ConnectError` that it had, and
   `mint_once` and `post` return `String` too.
-- `crates/pod-relay/src/open.rs:305` to `:313`: a comment says "its lines
+- `crates/pod-relay/src/open.rs:308` to `:316`: a comment says "its lines
   are notes, and the failure stays the TLS road's"; `Err(Failure { attempts })`
   holds the TLS attempts.
 - `crates/pod-relay/src/open.rs:155`: `Tried { host, error: OpenError,
@@ -17070,3 +17070,60 @@ cargo test -p pod-e2e --all-features shaped
 - A vector of a shaped record that a second reader decodes.
 - `cargo tree -p pod-e2e` shows `pod-shape`; the static probe still
   links.
+
+# T-4120: `pod-relay`: `rank::order` is not transitive: a chain of ties puts a fast host behind a slow one (PodUtils/podssh#419, ask 1)
+
+**Source:** PodUtils/podssh#419 (COORD-181 of podssh, ask 1; podssh orders by its own `relay_rank_legs::order` until the take).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`rank::order` inserts each host and stops at the first host before it that
+it does not go `before`. Two medians within the tie (`TIE_MS`,
+`TIE_SHARE`) are not `before` either way, and that relation is not
+transitive. A fast host stops behind a slow host that ties with a host
+between them: live, to `github.com:22`, a host with an open p50 of 224 ms
+came tenth, behind hosts of 287 to 294 ms.
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank.rs`: `order` moves a host up while
+  `before_by(host, out[at - 1], basis)`; `same` is the tie.
+- Read: PodUtils/podssh#419 ask 1: sort by the share that failed, then the
+  median, then the p95; then a run of hosts, each within the tie of the
+  run's fastest, keeps that order or takes a tie-break.
+
+## Approach
+
+1. Sort the hosts by the share that failed, then by the median of the
+   basis, then by the p95 of the lazy open (none last).
+2. At each level, cut the sorted hosts into runs: a host joins the run when
+   it ties with the run's fastest. A run keeps the order that the hosts
+   came in, so that the noise of one run moves no host.
+3. Tests: the chain 224, 240, 260, 287 (287 stays last in each order
+   given), and the property that no host goes before one with the same
+   share whose median is lower by more than the tie.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features rank
+```
+
+- A plant that joins a host to the run of the host before it (a chain)
+  fails the chain test.
+
+## Done
+
+2026-12-09, commit: the one of this entry on `ranktarget` (call C2212).
+`rank::order` sorts and cuts runs by the private `rank::runs` at three
+levels (the share that failed, the median of the basis, the p95); a run
+keeps the order given. Tests:
+`crates/pod-relay/src/rank_tests.rs::a_chain_of_ties_keeps_the_slow_host_last`
+and `::no_host_goes_before_one_faster_by_more_than_the_tie` (500 lists);
+the plant `relay-rank-tie-chains`. The full check passed on the test
+machine (`sh scripts/agent/check.sh`, EXIT 0).

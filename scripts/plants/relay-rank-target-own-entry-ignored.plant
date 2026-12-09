@@ -1,0 +1,5 @@
+# A session reads the newest rank of any target, not the rank of its own target: two targets share one order (T-3696, PodUtils/podssh#406).
+ENTRY=T-3696
+GROUP=relay
+EXPECT='test rank::tests::a_session_with_an_unknown_target_falls_back_to_the_last_rank_and_says_so \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- rank::tests::a_session_with_an_unknown_target_falls_back_to_the_last_rank_and_says_so --exact'

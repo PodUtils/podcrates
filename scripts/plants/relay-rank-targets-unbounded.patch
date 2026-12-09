@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/rank.rs b/crates/pod-relay/src/rank.rs
+--- a/crates/pod-relay/src/rank.rs
++++ b/crates/pod-relay/src/rank.rs
+@@ -419,7 +419,7 @@
+     pub fn put(&mut self, target: &str, entry: Entry, now_ms: i64) {
+         self.by_target.insert(target.to_string(), entry);
+         self.by_target.retain(|_, e| e.holds(now_ms));
+-        while self.by_target.len() > MOST_TARGETS {
++        while self.by_target.len() > MOST_TARGETS + 1 {
+             let Some(oldest) = self.by_target.iter().min_by_key(|(_, e)| e.made_ms).map(|(t, _)| t.clone()) else {
+                 break;
+             };

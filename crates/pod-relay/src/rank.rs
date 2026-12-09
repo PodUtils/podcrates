@@ -5,11 +5,11 @@
 //! The probes come from the caller, which measures one host at a time, so
 //! that a run makes one outbound connection at a time (rule 2 of AGENTS.md).
 //!
-//! The order is the one of `scripts/relay-measure.py` (podssh T-605), so that the
-//! harness can check podssh's own: the share of probes that failed first,
-//! then the median time to open, then its p95; two medians closer than
-//! [`TIE_MS`] or [`TIE_SHARE`] of the larger are a tie, which keeps the order
-//! that the hosts came in, so that one run's noise moves no host.
+//! The order (podssh T-605): the share of probes that failed first, then the
+//! median time to open, then its p95; two medians closer than [`TIE_MS`] or
+//! [`TIE_SHARE`] of the larger are a tie. A run of hosts within the tie of its
+//! fastest keeps the order that the hosts came in, so that one run's noise
+//! moves no host ([`order`]).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -45,16 +45,53 @@ pub const BACKGROUND: &str = "background";
 
 /// One probe of one host: the time to open a session (the dial, TLS and the
 /// upgrade, the token's time left out, as a session pays it once for days),
-/// the median of its pings, or why it failed. `open_ms` is the client leg: a
-/// lazy open sends no byte, so the relay dials no target. `total_ms` is an
-/// open that sends a first byte, so the relay dials the target; `None` for
-/// a probe that did not.
+/// the median of its pings, or why it failed. `open_ms` is a lazy open: it
+/// sends no byte, so the relay dials no target. `round` is a round of the
+/// two legs ([`Round`]); `None` for a probe that did not dial the target.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Probe {
     pub open_ms: Option<f64>,
     pub ping_ms: Option<f64>,
-    pub total_ms: Option<f64>,
+    pub round: Option<Round>,
     pub why: Option<String>,
+}
+
+/// One round of the two legs of a host, in ms (podssh `relay_rank_legs`):
+/// of a session to the target, its connect and TLS (`pre_ms`) and its time
+/// from the connect to the first byte of the target (`first_ms`; an SSH
+/// server speaks first); of a lazy session beside it, its upgrade (`up_ms`).
+/// A relay can answer the upgrade before its dial of the target ends, and a
+/// second connection to one host opens faster on a warm path, so only what
+/// follows the TLS of each session is compared, never two whole opens.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Round {
+    pub pre_ms: f64,
+    pub first_ms: f64,
+    pub up_ms: f64,
+}
+
+impl Round {
+    /// This host to the relay: the connect and TLS, and the upgrade of the
+    /// lazy session.
+    pub fn client_ms(&self) -> f64 {
+        self.pre_ms + self.up_ms
+    }
+
+    /// What the target adds to the time to its first byte: the relay to the
+    /// target and back. Not bounded here; the median is.
+    pub fn target_ms(&self) -> f64 {
+        self.first_ms - self.pre_ms - self.up_ms
+    }
+}
+
+/// The two legs of `rounds`, `(client, target)` in ms: each the median of
+/// its rounds, the target leg never below 0; `None` for no round.
+pub fn legs(rounds: &[Round]) -> Option<(f64, f64)> {
+    let mut client: Vec<f64> = rounds.iter().map(Round::client_ms).collect();
+    let mut target: Vec<f64> = rounds.iter().map(Round::target_ms).collect();
+    client.sort_by(f64::total_cmp);
+    target.sort_by(f64::total_cmp);
+    Some((nearest(&client, 50.0)?, nearest(&target, 50.0)?.max(0.0)))
 }
 
 impl Probe {
@@ -71,13 +108,18 @@ pub struct Figures {
     pub host: String,
     pub tries: u32,
     pub opened: u32,
-    /// The client leg: the median of the lazy opens.
+    /// The median of the lazy opens.
     pub open_p50_ms: Option<f64>,
     pub open_p95_ms: Option<f64>,
     pub ping_p50_ms: Option<f64>,
-    /// The total: the median of the opens that dial the target.
+    /// The client leg, this host to the relay: the median of its rounds
+    /// ([`legs`]).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub total_p50_ms: Option<f64>,
+    pub client_leg_ms: Option<f64>,
+    /// The target leg, the relay to the target and back: the median of its
+    /// rounds ([`legs`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_leg_ms: Option<f64>,
     /// The words of its last failure, if one failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
@@ -92,10 +134,18 @@ impl Figures {
         f64::from(self.tries - self.opened) / f64::from(self.tries)
     }
 
-    /// The target leg: the total less the client leg, never below 0; `None`
+    /// The two legs together, the time of a session to its target; `None`
     /// when either is missing.
-    pub fn target_leg_ms(&self) -> Option<f64> {
-        Some((self.total_p50_ms? - self.open_p50_ms?).max(0.0))
+    pub fn legs_ms(&self) -> Option<f64> {
+        Some(self.client_leg_ms? + self.target_leg_ms?)
+    }
+
+    /// `self` with the legs of `rounds`; with no round, as it is.
+    pub fn with_legs(mut self, rounds: &[Round]) -> Figures {
+        if let Some((client, target)) = legs(rounds) {
+            (self.client_leg_ms, self.target_leg_ms) = (Some(client), Some(target));
+        }
+        self
     }
 }
 
@@ -113,9 +163,8 @@ pub fn nearest(sorted: &[f64], percent: f64) -> Option<f64> {
 pub fn figures(host: &str, probes: &[Probe]) -> Figures {
     let mut opens: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.open_ms).collect();
     let mut pings: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.ping_ms).collect();
-    let mut totals: Vec<f64> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.total_ms).collect();
+    let rounds: Vec<Round> = probes.iter().filter(|p| p.opened()).filter_map(|p| p.round).collect();
     opens.sort_by(f64::total_cmp);
-    totals.sort_by(f64::total_cmp);
     pings.sort_by(f64::total_cmp);
     Figures {
         host: host.to_string(),
@@ -124,19 +173,21 @@ pub fn figures(host: &str, probes: &[Probe]) -> Figures {
         open_p50_ms: nearest(&opens, 50.0),
         open_p95_ms: nearest(&opens, 95.0),
         ping_p50_ms: nearest(&pings, 50.0),
-        total_p50_ms: nearest(&totals, 50.0),
+        client_leg_ms: None,
+        target_leg_ms: None,
         why: probes.iter().rev().find_map(|p| if p.opened() { None } else { p.why.clone() }),
     }
+    .with_legs(&rounds)
 }
 
 /// The figure that orders the hosts of a rank.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Basis {
-    /// The client leg, `open_p50_ms`: some host that opened has no total.
+    /// The lazy open, `open_p50_ms`: some host that opened has no legs.
     Client,
-    /// The total, `total_p50_ms`: each host that opened has one, so the
-    /// target leg counts.
-    Total,
+    /// The two legs together, [`Figures::legs_ms`]: each host that opened
+    /// has them, so the target leg counts.
+    Legs,
 }
 
 impl Basis {
@@ -144,23 +195,23 @@ impl Basis {
     pub fn word(self) -> &'static str {
         match self {
             Basis::Client => "client leg",
-            Basis::Total => "total",
+            Basis::Legs => "client and target legs",
         }
     }
 }
 
-/// The figure that [`order`] uses for `hosts`: the total when each host that
-/// opened has one, else the client leg.
+/// The figure that [`order`] uses for `hosts`: the two legs when each host
+/// that opened has them, else the lazy open.
 pub fn basis(hosts: &[Figures]) -> Basis {
     let mut opened = hosts.iter().filter(|h| h.opened > 0).peekable();
-    if opened.peek().is_some() && opened.all(|h| h.total_p50_ms.is_some()) { Basis::Total } else { Basis::Client }
+    if opened.peek().is_some() && opened.all(|h| h.legs_ms().is_some()) { Basis::Legs } else { Basis::Client }
 }
 
 /// The median of `f` by `basis`.
 fn median(f: &Figures, basis: Basis) -> Option<f64> {
     match basis {
         Basis::Client => f.open_p50_ms,
-        Basis::Total => f.total_p50_ms,
+        Basis::Legs => f.legs_ms(),
     }
 }
 
@@ -190,18 +241,48 @@ pub fn before_by(a: &Figures, b: &Figures, basis: Basis) -> bool {
     }
 }
 
-/// The hosts in the order to try them: each moves up past each host that it
-/// goes strictly before, and no further; a host that never opened goes last.
-/// The figure is the one that [`basis`] names.
+/// The hosts in the order to try them: by the share that failed, then the
+/// median of [`basis`], then the p95 of the lazy open. Each run of hosts
+/// within the tie of the run's fastest keeps the order that the hosts came
+/// in, so that one run's noise moves no host. The order is transitive: no
+/// host goes before one whose median is lower by more than the tie
+/// (PodUtils/podssh#419). A host that never opened goes last.
 pub fn order(hosts: Vec<Figures>) -> Vec<Figures> {
     let by = basis(&hosts);
-    let mut out: Vec<Figures> = Vec::with_capacity(hosts.len());
-    for host in hosts {
-        let mut at = out.len();
-        while at > 0 && before_by(&host, &out[at - 1], by) {
-            at -= 1;
+    let exact = |a: f64, b: f64| (a - b).abs() <= f64::EPSILON;
+    let mut out: Vec<usize> = Vec::with_capacity(hosts.len());
+    for failed in runs((0..hosts.len()).collect(), &|i| Some(hosts[i].failed_share()), exact) {
+        for tied in runs(failed, &|i| median(&hosts[i], by), same) {
+            out.extend(runs(tied, &|i| hosts[i].open_p95_ms, same).into_iter().flatten());
         }
-        out.insert(at, host);
+    }
+    let mut taken: Vec<Option<Figures>> = hosts.into_iter().map(Some).collect();
+    out.into_iter().filter_map(|i| taken[i].take()).collect()
+}
+
+/// `ids` sorted by `key` (none last), cut into runs: each id whose key is
+/// `tie` with the key of its run's first id joins that run; the ids of a run
+/// go back to their order in `ids`. A sort, then runs from the fastest,
+/// keeps the order transitive where `tie` is not.
+fn runs(mut ids: Vec<usize>, key: &dyn Fn(usize) -> Option<f64>, tie: fn(f64, f64) -> bool) -> Vec<Vec<usize>> {
+    let at = |i: usize| key(i).unwrap_or(f64::INFINITY);
+    let given: Vec<usize> = ids.clone();
+    ids.sort_by(|&a, &b| at(a).total_cmp(&at(b)));
+    let joins = |first: usize, id: usize| match (key(first), key(id)) {
+        (Some(a), Some(b)) => tie(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for id in ids {
+        match out.last_mut() {
+            Some(run) if joins(run[0], id) => run.push(id),
+            _ => out.push(vec![id]),
+        }
+    }
+    for run in &mut out {
+        // The first id stays the run's fastest until the cut is done.
+        run.sort_by_key(|id| given.iter().position(|g| g == id));
     }
     out
 }

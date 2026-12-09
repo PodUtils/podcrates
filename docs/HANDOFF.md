@@ -80,12 +80,11 @@ full check. The owner deletes the `wip/` branches after the merge.
    then a commit "wip" of `connect_with_cover` (its entry is on
    this branch) that was not built. Finish it from that commit, or drop the
    commit. Take T-3585, T-3586 and T-3630 from `main` only.
-2. `wip/w-ranktarget` (3 commits over `main`): T-3695 (the target leg of
-   `Figures`) and one parser of a socket link (its entry is on this
-   branch), then a commit "wip"
-   of the rank for each target that was not built. Finish it from that
-   commit; it also sets the number of total probes for each run (a finding
-   of the target leg). Take T-3585, T-3586 and T-3630 from `main` only.
+2. `wip/w-ranktarget`: merged on the local branch `ranktarget` with
+   T-3695 (the legs of `Figures` by podssh's rule, call C2211), T-3696
+   (the rank for each target, call C2210) and T-4120 (a transitive
+   `rank::order`, PodUtils/podssh#419 ask 1, call C2212). The lead pushes
+   `ranktarget` to `main`.
 3. `wip/lead`: T-1667, T-1668 and T-1669 (pod-unit forms, the installer
    guards, the CA file of a fetch of `pod-release`), not on `main`; its ids
    T-3060 and T-3061 are other entries on `main`.
@@ -100,6 +99,9 @@ full check. The owner deletes the `wip/` branches after the merge.
 Each change of `main` after `v0.91.0` (`f688116c7`) that a consumer must act on gets
 one line here, by consumer.
 
+- podssh (PodUtils/podssh#406 ask 4, T-3695): `rank::Figures` has `client_leg_ms` and `target_leg_ms`, the medians of the rounds of `rank::Round { pre_ms, first_ms, up_ms }` (`rank::legs`, the rule of your `relay_rank_legs::two`); `Probe::round` carries one round, and `rank_auto::{legs_due, with_round, TARGET_PROBES}` give one round to each host that opened in a background run. The order uses the two legs when each host has them (`Basis::Legs`). Drop your own legs, `Two`, `two` and the `client_leg_ms`/`target_leg_ms` of `add_to_json`; measure `pre_ms`, `first_ms` and `up_ms` and pass them in `Probe::round`.
+- podssh (PodUtils/podssh#406 ask 4, T-3696): `rank::Rank` keeps an `Entry` for each target (`by_target`, `SCHEMA` 3, `HOLDS` 4 hours, `MOST_TARGETS` 8); `Rank::for_target(target, now_ms, egress)` gives `Order::Own` or the newest entry as `Order::Other`; `rank_list::placed_now` and `order_now` take the target, and a session notes `Order::Other.word()`. `rank_auto::plan` and `Run` work for the target of the session. Drop `relay_rank_legs::target_note` and `note_for`; read `rank.by_target` in place of `rank.target` and `rank.hosts`.
+- podssh (PodUtils/podssh#419 ask 1, T-4120): `rank::order` is transitive: sort by the share that failed, the median and the p95, and a run within the tie of its fastest keeps the order given. Drop your `relay_rank_legs::order` (your T-1216).
 - podvm (PodUtils/podvm#789 ask 3, T-3859): `Tool::dir_in(&store, arch) -> Option<PathBuf>` gives the store directory of a tool for an architecture, with the one formula of the fetch and of `Tool::cached`. Drop your copy `dir_in` of `unkernel/bundle.rs`.
 - podssh (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
 - podnet (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.

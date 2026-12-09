@@ -1,0 +1,5 @@
+# The rank keeps one target more than its bound: the file grows past MOST_TARGETS (T-3696, PodUtils/podssh#406).
+ENTRY=T-3696
+GROUP=relay
+EXPECT='test rank_auto::tests::the_bound_drops_the_oldest_target \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- rank_auto::tests::the_bound_drops_the_oldest_target --exact'

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/rank.rs b/crates/pod-relay/src/rank.rs
+--- a/crates/pod-relay/src/rank.rs
++++ b/crates/pod-relay/src/rank.rs
+@@ -276,7 +276,7 @@
+     let mut out: Vec<Vec<usize>> = Vec::new();
+     for id in ids {
+         match out.last_mut() {
+-            Some(run) if joins(run[0], id) => run.push(id),
++            Some(run) if joins(run[run.len() - 1], id) => run.push(id),
+             _ => out.push(vec![id]),
+         }
+     }

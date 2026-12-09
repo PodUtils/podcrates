@@ -6,9 +6,9 @@
 //! hosts, one probe each [`GAP`] at most, after the session ran [`DELAY`],
 //! and never while a race of relay hosts runs. Each probe names a target
 //! with `?dial=lazy` and sends no byte, so the relay dials no target (the
-//! client leg); then a probe for each host that opened sends a first byte
-//! (the total, [`TOTALS`]), and the target leg is the difference
-//! ([`rank::Figures::target_leg_ms`]). This
+//! lazy open); then each host that opened gets one round of the two legs
+//! ([`rank::Round`], [`TARGET_PROBES`] for each run): a session that dials
+//! the target and reads its first byte, and a lazy session beside it. This
 //! module holds the setting, the count of races ([`Races`]), the plan and
 //! the rank that each probe adds to; the probes are the binary's, one at a
 //! time.
@@ -191,7 +191,7 @@ pub fn plan(kept: Option<&Rank>, hosts: &[String], egress: &str, target: &str, n
 pub struct Run<'a> {
     pub egress: &'a str,
     /// `HOST:PORT` of the target of the session: the probes name it, and
-    /// only a total probe dials it.
+    /// only the round of the legs dials it.
     pub target: &'a str,
     pub now_ms: i64,
 }
@@ -216,10 +216,12 @@ pub fn with_probe(kept: Option<Rank>, run: &Run, host: &str, probe: Probe, more:
         _ => Entry { made_ms: run.now_ms, rounds: 1, source: BACKGROUND.to_string(), ..Entry::default() },
     };
     let name = if host.contains(':') { host.to_string() } else { format!("{host}:443") };
-    let total = entry.hosts.iter().find(|f| same(&f.host, &name)).and_then(|f| f.total_p50_ms);
+    let legs = entry.hosts.iter().find(|f| same(&f.host, &name)).map(|f| (f.client_leg_ms, f.target_leg_ms));
     entry.hosts.retain(|f| !same(&f.host, &name));
     let mut figures = rank::figures(&name, &[probe]);
-    figures.total_p50_ms = figures.total_p50_ms.or(total);
+    if let Some((client, target)) = legs.filter(|_| figures.legs_ms().is_none()) {
+        (figures.client_leg_ms, figures.target_leg_ms) = (client, target);
+    }
     entry.hosts.push(figures);
     entry.hosts = rank::order(std::mem::take(&mut entry.hosts));
     entry.partial = more;
@@ -228,33 +230,33 @@ pub fn with_probe(kept: Option<Rank>, run: &Run, host: &str, probe: Probe, more:
     made
 }
 
-/// The total probes of one run: each host of the plan that opened, so that
-/// the rank of a target reaches [`rank::Basis::Total`] in the run that made
-/// it (the figures of a target expire together).
-pub const TOTALS: usize = MOST;
+/// The rounds of the legs of one run: each host of the plan that opened, so
+/// that the rank of a target reaches [`rank::Basis::Legs`] in the run that
+/// made it (the figures of a target expire together).
+pub const TARGET_PROBES: usize = MOST;
 
-/// The host of `target` that gets the next total probe: the first in order
-/// that opened, has no total, and is not in `tried` (the hosts that this run
-/// probed for a total, with a failure too). `None` when each host that opened
-/// has a total, or when [`TOTALS`] hosts were tried. A total probe dials the
-/// target, and [`GAP`] spaces them, so the target sees [`TOTALS`]
-/// connections at most for each rank.
-pub fn total_due<'a>(rank: &'a Rank, target: &str, tried: &[String]) -> Option<&'a str> {
-    if tried.len() >= TOTALS {
+/// The host of `target` that gets the next round of the legs: the first in
+/// order that opened, has no legs, and is not in `tried` (the hosts that this
+/// run gave a round, with a failure too). `None` when each host that opened
+/// has its legs, or when [`TARGET_PROBES`] hosts were tried. A round dials
+/// the target once, and [`GAP`] spaces the rounds, so the target sees
+/// [`TARGET_PROBES`] connections at most for each rank.
+pub fn legs_due<'a>(rank: &'a Rank, target: &str, tried: &[String]) -> Option<&'a str> {
+    if tried.len() >= TARGET_PROBES {
         return None;
     }
     let entry = rank.by_target.get(target)?;
     let untried = |f: &&rank::Figures| !tried.iter().any(|t| same(t, &f.host));
-    entry.hosts.iter().filter(untried).find(|f| f.opened > 0 && f.total_p50_ms.is_none()).map(|f| f.host.as_str())
+    entry.hosts.iter().filter(untried).find(|f| f.opened > 0 && f.legs_ms().is_none()).map(|f| f.host.as_str())
 }
 
-/// `rank` with the total of `host` for `target`, in ms, from an open that
-/// sent a first byte; the hosts go in order again, by the total once each
-/// host has one. A host or a target that the rank lacks changes nothing.
-pub fn with_total(mut rank: Rank, target: &str, host: &str, total_ms: f64) -> Rank {
+/// `rank` with the legs of `host` for `target` from one `round`; the hosts go
+/// in order again, by the two legs once each host has them. A host or a
+/// target that the rank lacks changes nothing.
+pub fn with_round(mut rank: Rank, target: &str, host: &str, round: rank::Round) -> Rank {
     if let Some(entry) = rank.by_target.get_mut(target) {
         if let Some(f) = entry.hosts.iter_mut().find(|f| same(&f.host, host)) {
-            f.total_p50_ms = Some(total_ms);
+            *f = std::mem::take(f).with_legs(&[round]);
         }
         entry.hosts = rank::order(std::mem::take(&mut entry.hosts));
     }
