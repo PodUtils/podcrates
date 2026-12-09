@@ -5805,7 +5805,9 @@ after 2 s with no END_STREAM of the client. The DERP client of `pod-derp`
 and the client of iroh-relay 1.6 pass against a listener that offers `h2`
 (`tests/daemon.rs`); Go's DERP client is T-3673. Tests: podssh's
 `relay_serve_h2.rs` (`crates/pod-relay-serve/tests/ssh_h2.rs::eight_sessions_of_one_process_share_one_connection_to_the_daemon`
-and nine more, with `tests/ssh_h2/rig.rs`), the unit tests of `stream.rs`
+and nine more, with `tests/ssh_h2/rig.rs`; and
+`the_mailbox_and_the_layer_take_an_extended_connect`, the other roads of
+a WebSocket), the unit tests of `stream.rs`
 (`pod_relay_serve::http2::stream::tests`,
 `the_upgrade_of_a_connect_is_one_that_the_router_takes`) and of
 `pod_relay_core::http2` (`each_stream_asks_for_its_road`,

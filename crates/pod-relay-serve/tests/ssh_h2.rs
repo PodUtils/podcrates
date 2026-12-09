@@ -316,3 +316,29 @@ async fn a_refused_connect_with_a_key_is_reset_and_without_one_says_its_status()
         }
     }
 }
+
+/// Each road that takes a WebSocket over HTTP/1.1 takes it over HTTP/2:
+/// the mailbox and the resumable layer answer an extended CONNECT with
+/// their `200`, and the layer refuses one with no token in its own words.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_mailbox_and_the_layer_take_an_extended_connect() {
+    let tls = Tls::start(&[H2, HTTP1], "roads").await;
+    let target = echo_target(GREETING).await;
+    let sender = h2_client(&tls).await;
+    let at = |path: &str| format!("https://{NAME}:{}{path}", tls.port);
+    let layer = format!("/v1/layer/127.0.0.1/{target}");
+    for (path, token, status) in [("/v1/mailbox", None, 200), (&*layer, Some(tls.token()), 200), (&*layer, None, 403)] {
+        let mut request =
+            http::Request::builder().method("CONNECT").uri(at(path)).header("sec-websocket-version", "13");
+        if let Some(token) = token {
+            request = request.header("x-relay-token", token);
+        }
+        let mut request = request.body(()).unwrap();
+        request.extensions_mut().insert(h2::ext::Protocol::from_static("websocket"));
+        let mut ready = sender.clone().ready().await.unwrap();
+        let (response, _send) = ready.send_request(request, false).unwrap();
+        let response = tokio::time::timeout(LIMIT, response).await.expect("an answer in time").unwrap();
+        assert_eq!(response.status().as_u16(), status, "{path}");
+    }
+    assert!(tls.said("upgrade layer") >= 1, "{:?}", tls.events());
+}

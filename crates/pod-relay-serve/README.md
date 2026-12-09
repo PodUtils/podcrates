@@ -398,7 +398,8 @@ cli -- --ignored write_the_generated_files`).
   `:protocol` gets `501` and a probe `HTTP_1_1_REQUIRED`; with no `h2`
   offered the upgrade takes the one connection; `pod_relay::open` takes
   the road; the one-POST form carries 4 MiB each way on one stream; a
-  refused CONNECT is a reset with a key and a status without one.
+  refused CONNECT is a reset with a key and a status without one; the
+  mailbox and the resumable layer take an extended CONNECT.
   `tests/daemon.rs` offers `h2` too, and its DERP and iroh clients pass.
 * `tests/ssh_sshd.rs` (podssh's `relay_serve_sshd.rs`): an SSH client's
   version line and 64 KiB after it reach a stand-in sshd whole, also a line
