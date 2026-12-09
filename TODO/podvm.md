@@ -23806,3 +23806,67 @@ emulator. Result on the test machine: `cargo test -p pod-guest --all-features
 --lib` passes (259 passed, 2 ignored); the fixed test passes also with a fake
 `qemu-system-x86_64` on `PATH` that lists `-vnc`; clippy and `cargo fmt --all
 --check` pass. Call C2370. Not verified: the CI run itself.
+
+# T-4355: `pod-enter`: the exec of the payload tries `ETXTBSY` again for a short time (`tests/hostname.rs:99`, full check of round5)
+
+**Source:** the full check of the branch `round5`: `crates/pod-enter/tests/hostname.rs:99`, test
+`the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own`.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The test failed once with `"/bin/sh": the payload could not be started:
+execve of every candidate path failed with ETXTBSY (26)`. The same tree
+passed it in an earlier run. `image()` copies a static busybox into a new
+tree, and the payload runs it at once. Another test thread can fork while
+the write descriptor of that copy is open. The child holds a copy of the
+descriptor until it execs or exits, and the kernel refuses the exec of a
+file that is open for writing. The race is in the product too: a consumer
+that copies a binary into a tree and runs it at once (podvm) meets it.
+
+## Premise
+
+- The kernel refuses `execve` of a file that any process holds open for
+  writing (`ETXTBSY`); a forked child holds a copy of each descriptor until
+  its own exec or exit.
+
+## Approach
+
+Fix the product (`status::execve_busy`), not each test. The state ends by
+itself, so the exec in the child of the launch tries `ETXTBSY` again, at
+most 500 times, 2 ms apart (about 1 s). The pause is a `ppoll` with no
+descriptor, which is async-signal-safe in the child of the `clone`. After the
+bound the last `ETXTBSY` returns, so the report still names it and the code
+stays 126. `exec_each` (the candidates of the chroot and namespace rungs) and
+the exact argv of the userland rung use it. The memfd rung needs none: its
+descriptor is the exec itself. `pod-hostprobe` gets the constant
+`sys::ETXTBSY`. One fix in the product covers each test that copies a binary
+and runs it, so no test needs its own lock.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib status
+cargo test -p pod-enter --all-features --test hostname   # 20 runs under load
+```
+
+The unit tests fork a child that execs a script that a holder process (a
+child of its own, so no test thread copies its descriptor) holds open for
+writing: one closes after 0.4 s (the script runs, exit 7), one stays open
+(exit 126, ETXTBSY).
+
+## Done
+
+2026-12-09. Fix in `crates/pod-enter/src/status.rs` (`execve_busy`) and its
+two callers (`status.rs`, `launch.rs`); constant `ETXTBSY` in
+`crates/pod-hostprobe/src/sys/numbers.rs`. Tests:
+`an_exec_of_a_file_that_is_busy_for_a_short_time_runs` and
+`an_exec_of_a_file_that_stays_busy_gives_up_with_etxtbsy`. Result on the test
+machine (4 vCPU): 20 runs of the `hostname` test with `yes` on each CPU, 0
+failures; `cargo test -p pod-enter --all-features --lib` (8 runs under the same load), clippy and
+`cargo fmt --all --check` pass. Not measured: the rate of the failure before
+the fix (the race is rare). Call C2400.

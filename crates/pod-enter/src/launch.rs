@@ -404,7 +404,7 @@ pub(crate) fn spawn_with(
             // failures, so there is no list of candidates.
             if let Some(ov) = &argv_exec {
                 let ptrs = argv_exec_ptrs.as_ref().map(|v| v.as_ptr()).unwrap_or(std::ptr::null());
-                if let Err(e) = unsafe { sys::execve(&ov[0], ptrs, envp.as_ptr()) } {
+                if let Err(e) = unsafe { crate::status::execve_busy(&ov[0], ptrs, envp.as_ptr()) } {
                     let msg = [6u8, (e.0 & 0xff) as u8, ((e.0 >> 8) & 0xff) as u8, 0];
                     let _ = sys::write(write_end, &msg);
                 }

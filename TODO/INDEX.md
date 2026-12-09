@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1590 entries: 223 open, 48 partial, 10 blocked, 1309 done.**
+**1591 entries: 223 open, 48 partial, 10 blocked, 1310 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 19 | 0 | 343 | 373 |
-| P2 | 104 | 16 | 7 | 703 | 830 |
+| P2 | 104 | 16 | 7 | 704 | 831 |
 | P3 | 108 | 13 | 3 | 260 | 384 |
-| **All** | 223 | 48 | 10 | 1309 | 1590 |
+| **All** | 223 | 48 | 10 | 1310 | 1591 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1637,3 +1637,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4330](fleet.md) | P2 | S | M8 | defect | done | `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425) |
 | [T-4340](fleet.md) | P3 | S | M8 | feature | open | `pod-hostprobe`: `hostfacts` gives `audit.rules` as `not read`; read the count of audit rules through the audit netlink |
 | [T-4350](upkeep.md) | P2 | M | M5 | defect | open | The dry run of `publish.yml` fails: the package of `pod-iroh` with the feature `server` does not build against the iroh-relay of crates.io |
+| [T-4355](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the exec of the payload tries `ETXTBSY` again for a short time (`tests/hostname.rs:99`, full check of round5) |
