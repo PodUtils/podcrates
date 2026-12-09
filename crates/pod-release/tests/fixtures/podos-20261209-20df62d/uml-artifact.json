@@ -1,0 +1,50 @@
+{
+ "arch": "um",
+ "description": "x86_64 User-Mode Linux, one CPU (ptrace), a static program; for untrusted images inside an outer sandbox",
+ "files": [
+  {
+   "asset": "uml-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "20cd2ae1dfd24adffbd9315e3d5ff38f5c483e6987a1c07fdffabf5ed658bb77",
+   "size": 4178
+  },
+  {
+   "asset": "uml-bench.txt",
+   "role": "bench",
+   "sha256": "79b4cc924186c84e3e3664bee507c8dde453f08d1ac445f146088a494ff8c657",
+   "size": 339
+  },
+  {
+   "asset": "uml-config",
+   "role": "kconfig",
+   "sha256": "f395f0c898c91eb5ab38db2779d8ef946919c44d8ae803e3e3ef84b72b2c5604",
+   "size": 57024
+  },
+  {
+   "asset": "uml-linux",
+   "role": "kernel",
+   "sha256": "0ae9607c837f4be049bd1d7e5ebb27ea2e96523e5692c004e048c26604a90b63",
+   "size": 14980808
+  }
+ ],
+ "linking": "static",
+ "release": "7.3.7-podos",
+ "schema": "podos-artifact-1",
+ "target": "uml",
+ "tuning": {
+  "hz": 100,
+  "tcp_cc": "bbr",
+  "zswap_compressor": "zstd",
+  "zswap_default_on": true
+ },
+ "uml": {
+  "default_mode": "ptrace",
+  "mode_line": "UML userspace mode: {mode}, ncpus {ncpus}",
+  "modes": [
+   "ptrace",
+   "seccomp"
+  ],
+  "seccomp_note": "seccomp=on is for trusted images only (the kernel help of seccomp=)"
+ },
+ "vcpus_max": 1
+}

@@ -101,6 +101,8 @@ Each change of `main` after `v0.91.0` (`f688116c7`) that a consumer must act on 
 one line here, by consumer.
 
 - podvm (PodUtils/podvm#789 ask 3, T-3859): `Tool::dir_in(&store, arch) -> Option<PathBuf>` gives the store directory of a tool for an architecture, with the one formula of the fetch and of `Tool::cached`. Drop your copy `dir_in` of `unkernel/bundle.rs`.
+- podvm (PodUtils/podvm#814 ask 2, T-4192, T-4193; call C2270, C2273): `pod_release::manifest::Role::Bench` reads the role `bench` of the UML manifests of `podos-20261209-20df62d` (they were refused). A role that the crate does not know is `Error::Refused` with `unknown variant` and the role name; a test holds it. The roles `l2_kernel`, `l1_host_kernel` and `l1_host_modules` and `boot_requirements` are not in the crate: podos emits none (T-4191, T-4190, blocked on podos); keep your read of the roles `kernel`, `kernel_elf` and `package` of `pvm-guest` and `pvm-host`.
+- podos (PodUtils/podvm#814, T-4190, T-4191): `pod_release::manifest` reads the role `bench` (the three UML manifests). The crate has no `boot_requirements` and no `l2_kernel`, `l1_host_kernel` or `l1_host_modules`, because `podos-20261209-20df62d` has none. Say in a COORD issue whether `podos-artifact-1` will carry them, with their shape and names.
 - podssh (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
 - podnet (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
 - podvm (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.

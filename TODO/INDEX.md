@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.**
+**1558 entries: 234 open, 44 partial, 11 blocked, 1269 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 112 | 13 | 6 | 678 | 809 |
-| P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 234 | 44 | 9 | 1267 | 1554 |
+| P2 | 112 | 13 | 8 | 679 | 812 |
+| P3 | 110 | 13 | 3 | 249 | 375 |
+| **All** | 234 | 44 | 11 | 1269 | 1558 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1601,3 +1601,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3993](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
+| [T-4190](fleet.md) | P2 | M | M8 | feature | blocked | `pod-release`: `Manifest::boot_requirements()` and `Manifest::fits_host(&HostCpu)`, the refusal of a kernel that a host cannot boot (PodUtils/podvm#814, ask 1) |
+| [T-4191](fleet.md) | P2 | S | M8 | feature | blocked | `pod-release`: the roles `l2_kernel`, `l1_host_kernel` and `l1_host_modules` that podvm names (PodUtils/podvm#814, ask 2, names) |
+| [T-4192](fleet.md) | P2 | S | M8 | defect | done | `pod-release`: the role `bench` of `uml-artifact.json`, which the reader refused |
+| [T-4193](fleet.md) | P3 | S | M8 | feature | done | `pod-release`: a role that podos does not emit is an error with its name, and a test holds it (PodUtils/podvm#814, ask 2, unknown role) |

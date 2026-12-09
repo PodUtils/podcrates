@@ -172,6 +172,8 @@ pub enum Role {
     /// A `.deb` package.
     Package,
     Buildinfo,
+    /// The numbers of the boot of a User-Mode Linux target (`bench.txt`).
+    Bench,
     /// A static library (`liblkl.a`).
     Library,
     /// An archive of headers.
@@ -213,6 +215,7 @@ impl Role {
                 | Role::Kconfig
                 | Role::Package
                 | Role::Buildinfo
+                | Role::Bench
                 | Role::Library
                 | Role::Headers
         )

@@ -12569,3 +12569,254 @@ table with the parser. Tests:
 `::the_owner_is_the_lowest_process_that_holds_the_inode`; the plants
 `hostprobe-listen-table-keeps-each-state` and
 `hostprobe-listen-bound-not-flagged`.
+
+# T-4190: `pod-release`: `Manifest::boot_requirements()` and `Manifest::fits_host(&HostCpu)`, the refusal of a kernel that a host cannot boot (PodUtils/podvm#814, ask 1)
+
+**Source:** PodUtils/podvm#814 (COORD-328 of podvm, ask 1; author COLLABORATOR; podvm COORD-284 #729 ask 2)
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** M
+**Status:** blocked
+
+## Problem
+
+podvm reads the kit manifest with `pod_release::manifest` and wants the
+facts of the boot of a kernel: `cpu_isa_level` (a kernel of x86-64-v3 gets
+SIGILL on a CPU without AVX2 or BMI2), `static_release_compliant` (`false`
+is refused), `isolation_grade`, `mode` and `ncpus_verified`. `Manifest` has
+none of them (`crates/pod-release/src/manifest.rs:55`; the fields of a
+kernel are `vcpus_max`, `tuning`, `uml` and `host_notes`, and each other
+field is refused by `deny_unknown_fields`). The ask: `Manifest::boot_requirements()`
+and `Manifest::fits_host(&HostCpu) -> Result<(), String>` with one true line
+for each refusal. podvm proof when taken: a table test refuses a
+`cpu_isa_level` above the host's and `static_release_compliant: false`.
+
+## Premise
+
+- Read (2026-12-09): each of the 55 `*.json` assets of the release
+  `podos-20261209-20df62d` of PodUtils/podos that the release lists (the
+  manifests `NAME-artifact.json`, `NAME-container.json`, `NAME-kvm.json`,
+  `NAME-tcg.json`, `NAME-uml.json`, `release-index.json`, `distros.json`).
+  `grep` for `boot_requirements`, `cpu_isa_level`, `isolation_grade`,
+  `ncpus_verified` and `static_release_compliant` finds no match in any of
+  them. The sources of podos at `main` (`73c4326`, 285 commits, with the
+  branches `wip/t062-stub-filter` and `wip/t063-docker-uml`) have none of
+  the five words either. `podos-artifact-1` does not carry the field today.
+- The nearest facts of podos are `host_notes` of `pvm-host-artifact.json`
+  (`cpu_features` `fsgsbase`, `rdtscp`, `cx16`; `cmdline`; `grade`
+  `pvm_vm`; call C1823) and `tuning` and `uml` of a kernel. None is an ISA
+  level or a compliance flag.
+- Not read: a private source of podos. Not known: whether podos plans the
+  field, its place (the kernel manifest, or the files `NAME-kvm.json` and
+  `NAME-tcg.json` of a rung) and the values of `mode`, `isolation_grade`
+  and `cpu_isa_level`. No guess is safe: a reader that takes a wrong shape
+  refuses each manifest of a release (call C1195).
+
+## Approach
+
+1. Ask podos by a COORD issue `(to podos)`: does `podos-artifact-1` carry
+   `boot_requirements` (the shape, the kinds that have it, the values) or
+   will it, at which release? Record the answer here and in
+   `docs/decisions.md`.
+2. With the shape: an optional struct `BootRequirements` on a kernel
+   manifest with `deny_unknown_fields` (one field for each fact, a
+   closed value for `cpu_isa_level`: `x86-64`, `x86-64-v2`, `x86-64-v3`,
+   `x86-64-v4`), `Manifest::boot_requirements() -> Option<&BootRequirements>`,
+   and `HostCpu { flags }` with a parser of the line `flags` of
+   `/proc/cpuinfo` (the facts of the host come from `pod-hostprobe`;
+   search `codegraph.py similar cpu flags` first).
+3. `fits_host(&HostCpu) -> Result<(), String>`: one line for each refusal
+   (the level that the flags do not give, the missing flag by name,
+   `static_release_compliant: false`); a manifest with no field gives
+   `Ok`, so a kernel of an older release stays readable.
+4. The schema file and a row `added` in `schemas/CHANGES.md`; the manifest
+   fixtures of the release that has the field.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
+python3 -I scripts/check-schemas.py
+```
+
+- A table test: a `cpu_isa_level` above the host's, a missing flag by name,
+  `static_release_compliant: false`, and a host that fits; each refusal line
+  names its cause.
+- The schema test holds the file to the types.
+
+## Blocker
+
+podos has no `boot_requirements` in any manifest of `podos-20261209-20df62d`
+or in its sources. The question to podos is open (COORD issue `(to podos)`,
+text in the report of this entry's session); without its shape, no type of
+the crate is safe.
+
+# T-4191: `pod-release`: the roles `l2_kernel`, `l1_host_kernel` and `l1_host_modules` that podvm names (PodUtils/podvm#814, ask 2, names)
+
+**Source:** PodUtils/podvm#814 (COORD-328 of podvm, ask 2; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** blocked
+
+## Problem
+
+`Role` (`crates/pod-release/src/manifest.rs:166`) has no `l2_kernel`,
+`l1_host_kernel` or `l1_host_modules`. podvm says that podos
+`pvm-artifacts/build.sh` emits `l2_kernel`, and that its kit read
+`l2_guest_kernel` and lost the kernel with no error. The ask: the three
+roles, with the names agreed with podos.
+
+## Premise
+
+- Read (2026-12-09): the repository PodUtils/podos at `main` (`73c4326`):
+  no directory `pvm-artifacts`, no file `build.sh` under that name, and no
+  match for `l2_kernel`, `l2_guest_kernel`, `l1_host_kernel`,
+  `l1_host_modules` or `pvm-artifacts` in any file or any commit of `main`
+  and of the two `wip/` branches. The only code that gives a role to a
+  kernel file is `kernels/linux/artifact.py` (`role()`): `library`,
+  `headers`, `kernel`, `kernel_elf`, `kconfig`, `buildinfo`, `bench`,
+  `package`.
+- Read: the manifests of `podos-20261209-20df62d`. The roles in the 55 JSON
+  assets: `source`, `binary`, `buildinfo`, `rung`, `kernel`, `kconfig`,
+  `ext4_zst`, `erofs`, `oci_archive`, `packages`, `package`, `data`,
+  `components`, `linked`, `bench`, `headers`, `library`, `kernel_elf`. The
+  PVM files are `pvm-guest-artifact.json` (`kernel` `pvm-guest-bzImage`,
+  `kernel_elf` `pvm-guest-vmlinux`, `kconfig`, `buildinfo`) and
+  `pvm-host-artifact.json` (`kernel` `pvm-host-bzImage`, `package` for the
+  `linux-image` and `linux-headers` `.deb`, `kconfig`, `buildinfo`).
+  podos emits no `l2_*` or `l1_*` role today.
+- The reader of this crate already refuses a role that it does not know
+  (`Role` is a closed enum; T-4193 tests the line).
+- Not read: `pvm-artifacts/build.sh` in a private repository or an
+  unpushed branch. Podvm may mean a script that is not published.
+
+## Approach
+
+1. Ask podos in the COORD issue of T-4190: which role names does the
+   manifest `podos-artifact-1` carry for the L2 guest kernel, the L1 host
+   kernel and the L1 host modules, and in which release? Today they are
+   `kernel` (`pvm-guest`), `kernel` and `package` (`pvm-host`).
+2. With the names and a release that emits them: add the variants with the
+   exact names of podos to `Role`, to `of_kernel`, the schema file and a row
+   `added` of `schemas/CHANGES.md`; a fixture manifest of that release.
+3. Do not add a name that podos does not emit: a name of this crate that
+   no manifest has gives a consumer a role that never matches.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
+python3 -I scripts/check-schemas.py
+```
+
+- A test reads the manifest of the release that emits the roles and finds
+  each by `of_role`.
+
+## Blocker
+
+podos does not emit `l2_kernel`, `l1_host_kernel` or `l1_host_modules` in
+`podos-20261209-20df62d` or in its published sources. The names wait for
+the answer of podos to the COORD question of T-4190.
+
+# T-4192: `pod-release`: the role `bench` of `uml-artifact.json`, which the reader refused
+
+**Source:** the finding of T-4191 (the manifests of `podos-20261209-20df62d`, PodUtils/podvm#814)
+**Category:** defect
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`kernels/linux/artifact.py` of podos gives the role `bench` to the file
+`bench.txt` of a build. `uml-artifact.json`, `uml-smp-artifact.json` and
+`uml-smp-bbr3-artifact.json` of `podos-20261209-20df62d` have a file of the
+role `bench` (`uml-bench.txt`). `Role` (`crates/pod-release/src/manifest.rs:166`)
+has no `bench`, so `manifest::read` refuses these three manifests with
+`unknown variant bench`. The fixtures of the earlier releases have no UML
+manifest, so no test saw it.
+
+## Premise
+
+- Read: the three manifests and `artifact.py`. Each has one `bench` file
+  next to `buildinfo`, `kconfig` and `kernel`.
+- Not measured: the reader on the other 52 manifests of the release by a
+  run; the roles of each were compared with `Role` by reading.
+
+## Approach
+
+1. Add `Role::Bench` (`bench`), a role of a kernel (`of_kernel`); no other
+   kind takes it.
+2. The schema file and a row `added` at `next` in `schemas/CHANGES.md`.
+3. Keep `uml-artifact.json` and `pvm-guest-artifact.json` of the release as
+   fixtures (`tests/fixtures/podos-20261209-20df62d`); the schema test
+   validates each.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest
+python3 -I scripts/check-schemas.py
+```
+
+## Done
+
+2026-12-09, commit: the one of this entry on `w-roles` (call C2270).
+`Role::Bench` is a role of a kernel (`of_kernel`); the schema file and the row
+`added` of `schemas/CHANGES.md` (at `next`) have it. The fixtures
+`tests/fixtures/podos-20261209-20df62d/uml-artifact.json` and
+`pvm-guest-artifact.json` are the real manifests of the release. Test:
+`crates/pod-release/src/manifest/tests/roles.rs::the_bench_file_of_a_user_mode_linux_kernel_has_the_role_bench`;
+`schema.rs` validates both fixtures.
+
+# T-4193: `pod-release`: a role that podos does not emit is an error with its name, and a test holds it (PodUtils/podvm#814, ask 2, unknown role)
+
+**Source:** PodUtils/podvm#814 (COORD-328 of podvm, ask 2)
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podvm asks that an unknown role of the bundle is an error, not a skipped
+file: its kit read `l2_guest_kernel` and lost the kernel with no error.
+`Role` is a closed enum with `rename_all = "snake_case"`
+(`crates/pod-release/src/manifest.rs:166`) and `read` (`crates/pod-release/src/manifest.rs:274`) maps a
+failed parse to `Error::Refused`, so the ask holds already; no test holds
+the line that names the role.
+
+## Premise
+
+- Read: `manifest::read` and the tests of `tests/build.rs` (a role of a
+  kernel in a build is refused). Not read before: a test of a role name
+  that is in no kind.
+- The text of the refusal is `the manifest is not podos-artifact-1:
+  unknown variant `ROLE`, expected one of ...`; it names the role.
+
+## Approach
+
+1. A table test in `crates/pod-release/src/manifest/tests/roles.rs`: the
+   names `l2_guest_kernel`, `l2_kernel`, `l1_host_kernel`, `l1_host_modules`,
+   a name of another case and an empty name are each refused with the name
+   in the line.
+2. No change of the reader.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features manifest::tests::roles
+```
+
+## Done
+
+2026-12-09, commit: the one of this entry on `w-roles` (call C2273). Test:
+`crates/pod-release/src/manifest/tests/roles.rs::an_unknown_role_is_an_error_that_names_the_role`
+(six names, each refused with `unknown variant` and the name);
+`::the_pvm_guest_kernel_has_the_roles_that_podos_emits` holds the roles of
+`pvm-guest`. No change of the reader.
