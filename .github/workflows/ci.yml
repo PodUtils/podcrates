@@ -121,6 +121,10 @@ jobs:
         run: |
           python3 -I scripts/check-markers.py
           python3 -I scripts/check-markers.py --self-test
+      - name: One row for each call id of the decisions
+        run: |
+          python3 -I scripts/check-callids.py
+          python3 -I scripts/check-callids.py --self-test
       - name: No narrative history in the documents
         run: |
           python3 -I scripts/check-history.py
