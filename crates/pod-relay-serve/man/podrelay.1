@@ -75,6 +75,15 @@ whose first four bytes are SSH\- goes to it, each byte untouched. The sshd
 authenticates the client: podrelay asks for no token. A client of an sshd that
 does not answer gets one line that says so.
 .PP
+\-\-cover DIR shows a static site on the HTTPS port in place of the ssh relay.
+Each path of no road gets the site, and each document and probe gets the 404
+page of the site. A road of a token needs the credential of the cover in the
+X\-Cover\-Credential header. POST /v1/delegate with a token gives that
+credential, bound to the TLS connection. The mint takes a POST with a body
+alone. \-\-control\-socket PATH serves the documents and the probes on a Unix
+socket of mode 0600. \-\-cover goes with the ssh road alone: DERP and iroh
+clients carry no credential.
+.PP
 \-\-proxy\-protocol RANGES names the TCP balancers of the owner. A connection
 from one must begin with a PROXY header of version 1 or 2, which names the
 client. The caps, the brake and the lines then count that client. A connection
@@ -250,6 +259,26 @@ bytes are SSH\-: a shell on the port of the relays.
 The owner's TCP balancers, ADDR/BITS or ADDR apart by commas. A connection
 from one begins with a PROXY header that names the client.
 .TP
+\fB\-\-cover\fR \fIDIR\fR
+The tree of a static site that the HTTPS port shows to each client with no
+credential, in place of the ssh relay.
+.TP
+\fB\-\-cover\-server\fR \fIVALUE\fR
+The Server value of the cover site, else nginx.
+.TP
+\fB\-\-cover\-issuer\-key\fR \fIFILE\fR
+The file of the seed of the Ed25519 key that signs the credentials of the
+cover, in hexadecimal. With none, each start makes a key. Variable:
+PODRELAY_COVER_ISSUER_KEY_FILE.
+.TP
+\fB\-\-cover\-issuer\-public\fR \fIHEX\fR
+The Ed25519 public key, in hexadecimal, that checks each credential of the
+cover.
+.TP
+\fB\-\-control\-socket\fR \fIPATH\fR
+The Unix socket of mode 0600 that serves the documents and the probes under
+\-\-cover.
+.TP
 \fB\-\-allow\-private\fR
 Dial private, loopback and link\-local targets too.
 .TP
@@ -420,6 +449,26 @@ bytes are SSH\-: a shell on the port of the relays.
 The owner's TCP balancers, ADDR/BITS or ADDR apart by commas. A connection
 from one begins with a PROXY header that names the client.
 .TP
+\fB\-\-cover\fR \fIDIR\fR
+The tree of a static site that the HTTPS port shows to each client with no
+credential, in place of the ssh relay.
+.TP
+\fB\-\-cover\-server\fR \fIVALUE\fR
+The Server value of the cover site, else nginx.
+.TP
+\fB\-\-cover\-issuer\-key\fR \fIFILE\fR
+The file of the seed of the Ed25519 key that signs the credentials of the
+cover, in hexadecimal. With none, each start makes a key. Variable:
+PODRELAY_COVER_ISSUER_KEY_FILE.
+.TP
+\fB\-\-cover\-issuer\-public\fR \fIHEX\fR
+The Ed25519 public key, in hexadecimal, that checks each credential of the
+cover.
+.TP
+\fB\-\-control\-socket\fR \fIPATH\fR
+The Unix socket of mode 0600 that serves the documents and the probes under
+\-\-cover.
+.TP
 \fB\-\-allow\-private\fR
 Dial private, loopback and link\-local targets too.
 .TP
@@ -547,10 +596,14 @@ given. Used by: serve.
 The file of the bearer of the DERP keys, when \-\-derp\-keys\-token is not
 given. Used by: serve.
 .TP
+\fBPODRELAY_COVER_ISSUER_KEY_FILE\fR
+The file of the issuer key of the cover, when \-\-cover\-issuer\-key is not
+given. Used by: serve.
+.TP
 \fBCREDENTIALS_DIRECTORY\fR
 The credentials of systemd. With no flag and no variable for a secret,
 podrelay reads the file of its name there: tls\-key, iroh\-secret,
-forward\-secret or derp\-keys\-token. Used by: serve.
+forward\-secret, derp\-keys\-token or cover\-issuer\-key. Used by: serve.
 .PP
 \fBThe proxy of the targets and of the fetches:\fR
 .TP

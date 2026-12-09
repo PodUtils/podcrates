@@ -72,6 +72,34 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
   a header is closed (`relay.proxy`). A head that is no request of HTTP/1
   hears its status (`400`, `431`, `505`) with why.
 
+## The cover
+
+`podrelay serve --cover DIR` (podssh #225) shows a static site of
+`pod-cover` on port 443 in place of the ssh relay, for each name of
+`--name` (`ssh::cover::Cover`, `Ssh::cover`). The cover decides each
+request before any road (`covered.rs`, over the table of
+`pod_relay_core::ssh::routes`):
+
+* A path of no road gets the site: its page, an asset, `robots.txt`, or
+  its own 404, with the `Server` of `--cover-server` (default `nginx`).
+* A document or a probe gets the site's 404: they move to the owner's
+  socket of `--control-socket PATH` (`ssh::control`, mode 0600, which the
+  daemon serves with no cover, `Daemon::serve_local`).
+* A road of a token gets the site's 404 unless its request carries
+  `X-Cover-Credential`: a credential that the pinned issuer key signed for
+  this name, its window and this TLS connection's exporter, once
+  (`pod_cover::wire`). `POST /v1/delegate` with a token gives one, bound
+  to the connection, which goes on for the upgrade with `Connection:
+  keep-alive`.
+* The mint takes a POST with a body alone (`405`, `400`).
+* The cleartext road is the site: each road there gets its 404.
+
+`--cover-issuer-key FILE` (a credential of the unit) holds the seed of the
+issuer's Ed25519 key in hexadecimal; `--cover-issuer-public HEX` pins a
+key, with no secret where the operator signs elsewhere; with neither, each
+start makes a key. `--cover` goes with the ssh road alone: DERP and iroh
+clients carry no credential, and `--sshd` would name the relay (64).
+
 ## The mint for keys
 
 `podrelay serve --mint WHOM` (podssh's flag) sets whom `/v1/mint` and
@@ -308,6 +336,15 @@ cli -- --ignored write_the_generated_files`).
   members of a net: a member mints and pairs, a stranger gets `403` that
   names its key and not the net, and a member that the next serial removed
   is refused.
+* `tests/ssh_cover.rs` and `tests/ssh_cover_credential.rs` (podssh's
+  `relay_serve_cover.rs` and `relay_serve_cover_credential.rs`, with
+  `tests/cover_rig/`): the site, an asset, `robots.txt` and its own 404,
+  with no word of the relay in a body; the documents and the probes on the
+  owner's socket; the mint under a cover; every row of the table of the
+  routes; the cleartext road; a token's credential, bound to its connection;
+  the pair's mint with a credential; the live upgrade with a good
+  credential, and the site's 404 for another key, another name, a lapsed
+  window, none, a replay and a credential already spent.
 * `tests/ssh_sshd.rs` (podssh's `relay_serve_sshd.rs`): an SSH client's
   version line and 64 KiB after it reach a stand-in sshd whole, also a line
   in parts; OpenSSH's sshd answers on the daemon's port; HTTP beside it

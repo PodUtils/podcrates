@@ -1,0 +1,161 @@
+//! `podrelay serve --cover DIR` (podssh #225, T-764 to T-767): the static
+//! site of the daemon's names, its `Server` value, the operator's issuer key
+//! of the credentials, and the owner's control socket where the documents
+//! and the probes go. The names of the cover are the names of `--name`, the
+//! first one first. The tree, its routing and its 404 are `pod-cover`'s,
+//! which the ssh road serves (`pod_relay_serve::ssh::cover`); this module
+//! reads the flags.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use pod_core::{Class, Failure, Stage};
+use pod_cover::{Site, wire};
+use pod_relay_serve::ssh::control::Control;
+use pod_relay_serve::ssh::cover::{Cover, Issuer};
+
+use super::args::Flags;
+
+fn usage(why: impl Into<String>) -> Failure {
+    Failure::new(Stage::Host, Class::Usage, why.into())
+}
+
+fn config(why: impl Into<String>) -> Failure {
+    Failure::new(Stage::Host, Class::Config, why.into())
+}
+
+/// The flags of the cover with no `--cover`, and the roads that a cover
+/// cannot hide, are each a usage error (64).
+pub fn check(flags: &Flags, ssh_on: bool, other_roads: bool) -> Result<(), Failure> {
+    if flags.cover.is_none() {
+        if flags.cover_server.is_some() {
+            return Err(usage("--cover-server goes with --cover DIR"));
+        }
+        if flags.control_socket.is_some() {
+            return Err(usage("--control-socket goes with --cover DIR, whose documents it serves"));
+        }
+        if flags.cover_issuer_key.is_some() || flags.cover_issuer_public.is_some() {
+            return Err(usage("--cover-issuer-key and --cover-issuer-public go with --cover DIR"));
+        }
+        return Ok(());
+    }
+    if flags.control_socket.is_none() {
+        return Err(usage(
+            "--cover needs --control-socket PATH: the documents and the probes leave the public listener for it",
+        ));
+    }
+    if flags.sshd.is_some() {
+        return Err(usage(
+            "--sshd does not go with --cover: an SSH client of this port would name the relay that the cover hides",
+        ));
+    }
+    if !ssh_on {
+        return Err(usage("--cover goes with --forward-secret: the cover hides the ssh relay"));
+    }
+    if other_roads {
+        return Err(usage(
+            "--cover hides the ssh relay alone: a DERP or iroh client carries no credential, so drop the DERP and \
+             iroh roads",
+        ));
+    }
+    Ok(())
+}
+
+/// The operator key of the cover: the secret in `key`, the public key that
+/// the road pins in `public`, both in hexadecimal. A road with neither makes
+/// a key for this run. A public key that is not the secret's is refused by
+/// fingerprint, without showing the secret.
+pub fn issuer(key: Option<&Path>, public: Option<&str>) -> Result<Issuer, Failure> {
+    let pinned = public
+        .map(wire::parse_verifying_key)
+        .transpose()
+        .map_err(|why| usage(format!("--cover-issuer-public: {why}")))?;
+    let Some(path) = key else {
+        return match pinned {
+            Some(pinned) => Ok(Issuer::verify_only(pinned)),
+            None => Issuer::random().ok_or_else(|| config("this host gives no random bytes")),
+        };
+    };
+    let shown = path.display();
+    let bytes = pod_core::files::read_secret(path, 4096).map_err(|why| config(format!("--cover-issuer-key {why}")))?;
+    let text = String::from_utf8(bytes).map_err(|_| config(format!("--cover-issuer-key {shown}: not text")))?;
+    let signing = wire::parse_issuer_seed(&text).map_err(|why| config(format!("--cover-issuer-key {shown}: {why}")))?;
+    let issuer = Issuer::from_signing(signing);
+    if let Some(pinned) = pinned
+        && pinned != issuer.pinned()
+    {
+        let print: String = pinned.as_bytes()[..8].iter().map(|byte| format!("{byte:02x}")).collect();
+        return Err(config(format!(
+            "--cover-issuer-key {shown} is not the key of --cover-issuer-public (key {}, pinned {print})",
+            issuer.fingerprint()
+        )));
+    }
+    Ok(issuer)
+}
+
+/// The cover of the flags for the names `names`, and the owner's control
+/// socket, bound now; none with no `--cover`. A tree that is missing or
+/// unread, and a socket that cannot be bound, stop the start (78).
+pub fn open(flags: &Flags) -> Result<Option<(Arc<Cover>, Control)>, Failure> {
+    let (Some(dir), Some(socket)) = (&flags.cover, &flags.control_socket) else { return Ok(None) };
+    let shown = dir.display();
+    if !dir.is_dir() {
+        return Err(config(format!("--cover {shown}: not a directory")));
+    }
+    let site = Site::load(dir).map_err(|e| config(format!("--cover {shown}: {e}")))?;
+    let key = super::args::secret_path(&flags.cover_issuer_key, super::args::COVER_KEY);
+    let issuer = issuer(key.as_deref(), flags.cover_issuer_public.as_deref())?;
+    let (name, owned) = flags.names.split_first().ok_or_else(|| usage("--cover needs a --name"))?;
+    let cover = Cover::new(site, name, owned, issuer, flags.cover_server.as_deref())
+        .map_err(|why| usage(format!("--cover {shown}: {why}")))?;
+    let path = socket.to_str().ok_or_else(|| usage("--control-socket: the path is not UTF-8"))?;
+    let control = Control::bind(path).map_err(|why| config(format!("--control-socket {why}")))?;
+    Ok(Some((cover, control)))
+}
+
+/// The words of the first line of a cover.
+pub fn shown(cover: &Cover, control: &Control) -> String {
+    let issuer = cover.issuer();
+    let key = match issuer.signs() {
+        true => format!("the issuer key {} signs its credentials", issuer.fingerprint()),
+        false => format!("it checks the credentials of the pinned key {}", issuer.fingerprint()),
+    };
+    let note = control.note().map(|note| format!(" ({note})")).unwrap_or_default();
+    format!(
+        "the ssh road under the cover of a site (Server: {}) for {}; {key}; the documents and the probes on {}{note}",
+        cover.server,
+        cover.owned_names().join(", "),
+        control.path().display()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_issuer_is_a_file_a_pinned_key_or_one_of_this_run() {
+        let dir = std::env::temp_dir().join(format!("podrelay-cover-issuer-{}", std::process::id()));
+        pod_core::files::private_dir(&dir).unwrap();
+        let file = dir.join("issuer");
+        std::fs::write(&file, format!("{}\n", "11".repeat(32))).unwrap();
+        std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+        let read = issuer(Some(&file), None).unwrap();
+        assert!(read.signs());
+        assert_eq!(read.pinned(), wire::issuer_signing_key(&[0x11; 32]).verifying_key());
+        let public = "11".repeat(32);
+        let pinned_hex: String = read.pinned().as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        assert!(issuer(Some(&file), Some(&pinned_hex)).is_ok());
+        let only = issuer(None, Some(&pinned_hex)).unwrap();
+        assert!(!only.signs() && only.pinned() == read.pinned());
+        let other = wire::issuer_signing_key(&[0x22; 32]).verifying_key();
+        let other_hex: String = other.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        let refused = issuer(Some(&file), Some(&other_hex)).unwrap_err();
+        assert_eq!(refused.class, Class::Config);
+        assert!(refused.to_string().contains("is not the key of --cover-issuer-public"), "{refused}");
+        assert!(!refused.to_string().contains(&public), "the secret is never said: {refused}");
+        assert!(issuer(None, Some("zz")).unwrap_err().to_string().contains("--cover-issuer-public: "));
+        assert!(issuer(None, None).unwrap().signs(), "a key of this run");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

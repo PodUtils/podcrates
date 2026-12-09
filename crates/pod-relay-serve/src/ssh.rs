@@ -41,11 +41,17 @@
 //!   connection whose first bytes are `SSH-`.
 //! * [`proxy_header`]: the PROXY header of the owner's TCP balancers, which
 //!   names the client of a connection.
+//! * [`cover`]: the static cover site of the relay's names, and the
+//!   delegated credential of its client.
+//! * [`control`]: the owner's control socket of a covered relay, where the
+//!   documents and the probes go.
 //!
 //! The other roads of the contract (HTTP/2) answer `501` until they are in
 //! this crate.
 
 pub mod cleartext;
+pub mod control;
+pub mod cover;
 pub mod dial;
 pub mod docs;
 pub mod egress;
@@ -189,6 +195,9 @@ pub struct Ssh {
     /// The owner's sshd, for a connection of the TLS listener whose first
     /// bytes are `SSH-`: none by default.
     pub sshd: Option<std::net::SocketAddr>,
+    /// The cover of the public listener: its site, and the issuer of its
+    /// credentials; none by default.
+    pub cover: Option<Arc<cover::Cover>>,
     pub policy: Policy,
     /// What the host's way out to IPv6 is known to be.
     pub ipv6: Ipv6Out,
@@ -257,6 +266,7 @@ impl Ssh {
             answered: keys::Answered::default(),
             cleartext: true,
             sshd: None,
+            cover: None,
             policy: Policy::default(),
             ipv6: Ipv6Out::default(),
             egress: Egress::Direct,

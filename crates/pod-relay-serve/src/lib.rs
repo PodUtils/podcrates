@@ -37,6 +37,7 @@
 
 pub mod budget;
 mod conn;
+mod covered;
 pub mod docs;
 pub mod health;
 pub mod plain;
@@ -186,6 +187,22 @@ impl Daemon {
             Err(why) => {
                 self.events.event(Event::warn(event::PROXY, format!("closed a connection: {why}")));
                 None
+            }
+        }
+    }
+
+    /// Accept on the owner's control socket until the future is dropped:
+    /// each connection is served by each road with no cover, as the
+    /// documents and the probes go there under one (`ssh::control`).
+    pub async fn serve_local(self: Arc<Self>, listener: tokio::net::UnixListener) {
+        loop {
+            match listener.accept().await {
+                Ok((stream, _)) => {
+                    tokio::spawn(conn::local(self.clone(), stream));
+                }
+                // A failed accept is a descriptor spent: a pause, so that the
+                // loop does not take a whole core.
+                Err(_) => tokio::time::sleep(budget::ACCEPT_PAUSE).await,
             }
         }
     }

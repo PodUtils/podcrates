@@ -19,5 +19,8 @@ hmac = { workspace = true }
 sha2 = { workspace = true }
 # The Ed25519 signature of a delegated credential.
 ed25519-dalek = { workspace = true }
+# The JSON and the hexadecimal of a credential on its wire.
+serde_json = { workspace = true }
+hex = "0.4"
 # The switch key is wiped when its value is dropped.
 zeroize = { workspace = true }

@@ -8,6 +8,7 @@
 //! | [`switch`] | SWITCH-1 to SWITCH-4 | the HMAC proof over a timestamp, a nonce and the TLS exporter, the window, the replay set and the fall-through to the site |
 //! | [`mux`] | MUX-1 and MUX-2 | the schedule of one page load and one session over one volume budget, the cover first |
 //! | [`credential`] | DELEG-1 to DELEG-3 | the application-layer credential that one name's key issues, and the check against the same chain |
+//! | [`wire`] | DELEG-2 | the JSON of a credential, its header on an upgrade, the answer of `/v1/delegate` with the issuer's key, the subject key of its request, the operator's key from its file, and the label of the TLS exporter |
 //!
 //! The crate is sans-IO. It opens no socket, reads no clock and keeps no
 //! global state. The caller gives the bytes, the instant and the key. Its
@@ -23,6 +24,7 @@ pub mod mux;
 pub mod script;
 pub mod site;
 pub mod switch;
+pub mod wire;
 
 pub use credential::{Credential, CredentialError};
 pub use mux::{Chunk, Frame, Lane, Mux};

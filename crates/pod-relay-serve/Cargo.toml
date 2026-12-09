@@ -48,6 +48,9 @@ pod-e2e = { workspace = true }
 # The far end of the resumable layer at `/v1/layer/`: the handshake, the
 # sessions kept across links, and their budget.
 pod-session = { workspace = true }
+# The cover site of the relay's names and its delegated credential.
+pod-cover = { workspace = true }
+ed25519-dalek = { workspace = true }
 # One certificate of several names from an ACME CA, renewed.
 pod-acme = { workspace = true }
 # The unit of systemd of `podrelay print-unit`.
@@ -58,6 +61,10 @@ rustls = { workspace = true }
 serde_json = { workspace = true }
 clap = { workspace = true, optional = true }
 pod-manual = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+# The size of a socket's address, for the owner's control socket.
+libc = "0.2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["net", "io-util", "time", "rt", "rt-multi-thread", "macros", "sync"] }

@@ -16,11 +16,14 @@ pub const DERP_TOKEN_VAR: &str = "PODRELAY_DERP_KEYS_TOKEN_FILE";
 pub const FORWARD_SECRET_VAR: &str = "PODRELAY_FORWARD_SECRET_FILE";
 /// The variable of the file of the TLS key.
 pub const TLS_KEY_VAR: &str = "PODRELAY_TLS_KEY_FILE";
+/// The variable of the file of the issuer key of the cover.
+pub const COVER_KEY_VAR: &str = "PODRELAY_COVER_ISSUER_KEY_FILE";
 /// The names of the credentials of the unit.
 pub const IROH_SECRET: &str = "iroh-secret";
 pub const FORWARD_SECRET: &str = "forward-secret";
 pub const DERP_TOKEN: &str = "derp-keys-token";
 pub const TLS_KEY: &str = "tls-key";
+pub const COVER_KEY: &str = "cover-issuer-key";
 /// The most bytes of a file of secrets.
 const SECRETS_MOST: u64 = 64 << 10;
 
@@ -112,6 +115,25 @@ pub struct Flags {
     /// connection from one begins with a PROXY header that names the client.
     #[arg(long, value_name = "RANGES")]
     pub proxy_protocol: Option<String>,
+    /// The tree of a static site that the HTTPS port shows to each client
+    /// with no credential, in place of the ssh relay.
+    #[arg(long, value_name = "DIR")]
+    pub cover: Option<PathBuf>,
+    /// The Server value of the cover site, else nginx.
+    #[arg(long, value_name = "VALUE")]
+    pub cover_server: Option<String>,
+    /// The file of the seed of the Ed25519 key that signs the credentials of
+    /// the cover, in hexadecimal. With none, each start makes a key.
+    #[arg(long, value_name = "FILE", env = COVER_KEY_VAR)]
+    pub cover_issuer_key: Option<PathBuf>,
+    /// The Ed25519 public key, in hexadecimal, that checks each credential
+    /// of the cover.
+    #[arg(long, value_name = "HEX")]
+    pub cover_issuer_public: Option<String>,
+    /// The Unix socket of mode 0600 that serves the documents and the
+    /// probes under --cover.
+    #[arg(long, value_name = "PATH")]
+    pub control_socket: Option<PathBuf>,
     /// Dial private, loopback and link-local targets too.
     #[arg(long)]
     pub allow_private: bool,
@@ -240,9 +262,19 @@ impl Flags {
         for range in &self.routes {
             flag("route", range.clone());
         }
-        for (name, value) in [("sshd", &self.sshd), ("proxy-protocol", &self.proxy_protocol)] {
+        for (name, value) in [
+            ("sshd", &self.sshd),
+            ("proxy-protocol", &self.proxy_protocol),
+            ("cover-server", &self.cover_server),
+            ("cover-issuer-public", &self.cover_issuer_public),
+        ] {
             if let Some(value) = value {
                 flag(name, value.clone());
+            }
+        }
+        for (name, value) in [("cover", &self.cover), ("control-socket", &self.control_socket)] {
+            if let Some(value) = value {
+                flag(name, value.display().to_string());
             }
         }
         let resumes = [
@@ -282,6 +314,7 @@ impl Flags {
             file(IROH_SECRET, &self.iroh_secret, IROH_SECRET_VAR),
             file(FORWARD_SECRET, &self.forward_secret, FORWARD_SECRET_VAR),
             file(DERP_TOKEN, &self.derp_keys_token, DERP_TOKEN_VAR),
+            file(COVER_KEY, &self.cover_issuer_key, COVER_KEY_VAR),
         ]
         .into_iter()
         .flatten()

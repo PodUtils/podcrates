@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use pod_core::Event;
 use pod_core::http1::{Request, refusal};
+use pod_cover::wire;
 use pod_derp::server::http::Asked;
 use pod_iroh::serve::{Outcome, ping};
 use pod_proxy::http::request::read_request;
@@ -24,6 +25,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 use crate::budget::{Held, OVER_CODE, OVER_REASON, Ticket};
+use crate::covered::{self, Gate};
 use crate::route::{self, Road};
 use crate::ssh::request::Kept;
 use crate::{Daemon, HANDSHAKE, HEAD, event, health, ssh};
@@ -70,6 +72,10 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket, cli
     }
     let Ok(Ok(tls)) = tokio::time::timeout(HANDSHAKE, daemon.acceptor.accept(tcp)).await else { return };
     let sni = tls.get_ref().1.server_name().map(str::to_string);
+    // The exporter of this handshake, which a cover's credential binds.
+    let exporter =
+        tls.get_ref().1.export_keying_material([0u8; 32], wire::EXPORTER_LABEL, Some(wire::EXPORTER_CONTEXT));
+    let at = At { sni, from, exporter: exporter.ok(), local: false };
     let mut stream = Held::new(tls, ticket);
     // A connection of the challenge of TLS-ALPN-01 ends here, with no
     // request.
@@ -78,23 +84,60 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket, cli
     // A connection that the HTTP road kept brings its next request back here.
     let mut next = Some((stream, head, pending));
     while let Some((stream, head, pending)) = next {
-        next = request(&daemon, stream, head, pending, &sni, from).await;
+        next = request(&daemon, stream, head, pending, &at).await;
     }
 }
 
-/// Serve one request `head` of the TLS listener by its road: the next
-/// request, where the ssh road kept the connection and one came on it.
-async fn request<S>(
-    daemon: &Arc<Daemon>,
-    stream: S,
-    head: Request,
-    pending: Vec<u8>,
-    sni: &Option<String>,
+/// Serve one connection of the owner's control socket: each road with no
+/// cover, as the documents and the probes go there under one.
+pub(crate) async fn local(daemon: Arc<Daemon>, mut stream: tokio::net::UnixStream) {
+    let at = At { sni: None, from: None, exporter: None, local: true };
+    let Some((mut head, pending)) = head_of(&mut stream).await else { return };
+    ssh::request::origin_form(&mut head);
+    let mut next = Some((stream, head, pending));
+    while let Some((stream, head, pending)) = next {
+        next = request(&daemon, stream, head, pending, &at).await;
+    }
+}
+
+/// Where a request came: the name that its TLS asked for, its client, the
+/// exporter of its TLS, and whether it came on the owner's control socket.
+struct At {
+    sni: Option<String>,
     from: Option<IpAddr>,
-) -> Option<Kept<S>>
+    exporter: Option<[u8; 32]>,
+    local: bool,
+}
+
+/// Serve one request `head` of the TLS listener by its road: the next
+/// request, where the ssh road kept the connection and one came on it. A
+/// cover decides first, on the public listener ([`covered`]).
+async fn request<S>(daemon: &Arc<Daemon>, mut stream: S, head: Request, pending: Vec<u8>, at: &At) -> Option<Kept<S>>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
+    let (sni, from) = (&at.sni, at.from);
+    if !at.local
+        && let Some(ssh) = daemon.roads.ssh.as_ref()
+        && let Some(cover) = ssh.cover.clone()
+    {
+        match covered::gate(ssh, &cover, &head, at.exporter, sni.as_deref()) {
+            Gate::Pass => {}
+            Gate::Answer(reply) => {
+                answer(stream, &reply).await;
+                return None;
+            }
+            Gate::Delegate => {
+                if !covered::delegate(&mut stream, &head, pending, ssh, &cover, at.exporter, sni.as_deref()).await {
+                    return None;
+                }
+                // The upgrade that the credential is for, on this connection.
+                let (mut next, after) = head_of(&mut stream).await?;
+                ssh::request::origin_form(&mut next);
+                return Some((stream, next, after));
+            }
+        }
+    }
     let road = route::road(&head.target);
     if let Some(reply) = kept_probe(daemon, road, &head) {
         return keep(stream, &reply, pending).await;
@@ -198,6 +241,11 @@ async fn off<S: AsyncWrite + Unpin, T>(stream: S) -> Option<T> {
 async fn cleartext(daemon: Arc<Daemon>, ssh: Arc<ssh::Ssh>, mut stream: Held<TcpStream>, from: Option<IpAddr>) {
     let Some((mut head, pending)) = head_of(&mut stream).await else { return };
     ssh::request::origin_form(&mut head);
+    // A cover answers first, on this road too: no exporter is here, so each
+    // road gets the site's 404.
+    if let Some(cover) = &ssh.cover {
+        return answer(stream, &covered::cleartext(cover, &head)).await;
+    }
     if head.method == "GET" && route::road(&head.target) == Road::Health {
         ssh.event("cleartext GET /health");
         return answer(stream, &health::answer(&daemon.health())).await;

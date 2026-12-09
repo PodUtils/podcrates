@@ -17,7 +17,7 @@ use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
 use super::way::{Vars, Way};
-use super::{door, list, mint, resumes};
+use super::{cover, door, list, mint, resumes};
 
 /// The whole wait of a planned stop for the sockets to end.
 const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
@@ -82,7 +82,13 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     }
     let acceptor = pod_tls::server::acceptor_for(provider.clone(), served.clone(), &[HTTP1, ACME_TLS_1])
         .map_err(|e| config(e.to_string()))?;
-    let roads = roads(&flags, &way, &vars, events.clone())?;
+    // The cover of the ssh road, and the owner's socket of its documents.
+    let ssh_on = args::secret_path(&flags.forward_secret, FORWARD_SECRET).is_some();
+    let iroh_on = flags.iroh_open || args::secret_path(&flags.iroh_secret, IROH_SECRET).is_some();
+    let derp_on = flags.derp_open || flags.derp_keys.is_some() || flags.derp_keys_url.is_some();
+    cover::check(&flags, ssh_on, iroh_on || derp_on)?;
+    let covered = cover::open(&flags)?;
+    let roads = roads(&flags, &way, &vars, covered.as_ref().map(|(cover, _)| cover.clone()), events.clone())?;
     // Whom the ssh road mints for: a list is read, or fetched, before the
     // daemon takes a connection.
     if let Some(ssh) = &roads.ssh {
@@ -120,6 +126,16 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let names = flags.names.join(", ");
     events.event(Event::info("relay.up", format!("serving {names} on {}", flags.https)));
     let plain_task = plain.map(|listener| tokio::spawn(daemon.clone().serve_plain(listener)));
+    // The owner's socket of the documents, held until the end: its file goes
+    // with it.
+    let mut control = covered.map(|(cover, control)| {
+        events.event(Event::info("relay.up", cover::shown(&cover, &control)));
+        control
+    });
+    let local_task = control
+        .as_mut()
+        .and_then(|control| control.take())
+        .map(|listener| tokio::spawn(daemon.clone().serve_local(listener)));
     let tls_task = tokio::spawn(daemon.clone().serve_tls(https));
     let ended = tokio::select! {
         _ = stop() => Ok(()),
@@ -128,7 +144,7 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         }
     };
     tls_task.abort();
-    if let Some(task) = plain_task {
+    for task in [plain_task, local_task].into_iter().flatten() {
         task.abort();
     }
     // A planned stop: each session hears 1012, which its client tells apart
@@ -143,7 +159,13 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
 }
 
 /// The roads that the flags turn on.
-fn roads(flags: &Flags, way: &Way, vars: &Vars, events: Arc<dyn Events>) -> Result<Roads, Failure> {
+fn roads(
+    flags: &Flags,
+    way: &Way,
+    vars: &Vars,
+    covered: Option<Arc<pod_relay_serve::ssh::cover::Cover>>,
+    events: Arc<dyn Events>,
+) -> Result<Roads, Failure> {
     // The documents name the UDP ports that the start binds.
     let mut roads = Roads {
         stun_port: flags.stun.0.map(|at| at.port()),
@@ -205,6 +227,7 @@ fn roads(flags: &Flags, way: &Way, vars: &Vars, events: Arc<dyn Events>) -> Resu
         ssh.policy.private = flags.allow_private;
         ssh.cleartext = !flags.no_cleartext;
         ssh.sshd = door::sshd_of(flags.sshd.as_deref()).map_err(usage)?;
+        ssh.cover = covered;
         for word in &flags.routes {
             ssh.policy.ranges.push(Range::strict(word).map_err(|why| config(format!("--route {word}: {why}")))?);
         }
