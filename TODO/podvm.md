@@ -21882,7 +21882,7 @@ cargo test -p pod-enter --all-features --test userns join
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21943,6 +21943,28 @@ cargo test -p pod-enter --all-features --test userns proc_outcome
 A test for each form: a fresh procfs, a bind of the host's `/proc` in a
 user namespace, and a refused mount (an image whose `/proc` the mount
 cannot reach, or a plant of the errno).
+
+## Done
+
+2026-12-08. Commits `7dcfdba66` (code and tests), `9e9923717` and `76179d93e` (the plants), and `109452565` (the final form of the live test).
+
+- `pod_enter::ProcOutcome` (`Fresh`, `Bound`, `None(Errno)`, `NotMade`) and
+  `Child::proc: Option<ProcOutcome>` (`None` for a rung that is not the
+  namespace rung). Source: `crates/pod-enter/src/proc_outcome.rs`.
+- `ns_optional::mount_each` and `ns_proc_bind::bind` return the outcome;
+  `ns_own` writes 4 bytes to a second `O_CLOEXEC` pipe before the pivot;
+  `launch` reads it after a good exec and drops it for a failed run. The
+  readiness pipe parser is as it was. The child does not allocate.
+- Unit tests: `each_outcome_survives_the_message`,
+  `a_bad_message_gives_no_outcome`, `the_pipe_carries_the_outcome` (also a
+  failed run gives none) and `each_fallback_gives_its_outcome`.
+- Live test: `crates/pod-enter/tests/userns.rs::proc_outcome_reaches_the_parent_for_each_form`
+  as root (`Fresh`; the chroot rung gives `None`; an image with no `/proc`
+  gives `NotMade`) and as uid 65534 (`Bound` with no PID namespace, `Fresh`
+  with one).
+- Plants: `enter-proc-outcome-dropped` (the child sends to no pipe) and
+  `enter-proc-outcome-errno-lost` (a refused bind gives `Bound`).
+- Hand-off for podvm: set `isolation::Proc` from `Child::proc`.
 
 # T-3453: `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1)
 
@@ -22563,3 +22585,63 @@ plants), in one change with T-3453.
   is not made: `sys::mount` cannot be stubbed, so the test of the pure
   function stands alone, as the entry allows.
 
+
+# T-3551: `pod-enter`: a leg of the userns tests that runs 0 tests passes
+
+**Source:** the work of T-3452 (the second leg of `as_nobody` selects its test with `--exact NAME`).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The tests of `crates/pod-enter/tests/userns.rs` and of its modules
+(`tests/userns/`) start the test binary again with `--exact NAME`:
+`as_nobody`, `as_root_then_nobody`, `volumes::as_root_and_nobody`,
+`binfmt::run`, `binfmt::rung`, `range::in_a_range` and `mount_ns`. A test in
+a module has the name `module::name`. A leg that gets `name` alone matches
+no test: libtest prints "running 0 tests" and exits 0. The leg then
+proves nothing, and the test passes. The helpers of `pod-testkit`
+(`nobody::again*`) did not check the output of the leg.
+
+## Premise
+
+- Read: each caller of those helpers (30 tests in `tests/userns.rs`).
+  Each name that a caller passes is in the list of
+  `userns --list` with its full path, so no caller is wrong now.
+- Not read: the legs of the live tests (a static busybox is not on the host
+  of this change: the tests skip there).
+
+## Approach
+
+1. `pod_testkit::nobody::ran_one(args, stdout)` is `Ok` unless `args`
+   hold `--exact` and the output has no line `running 1 test`.
+2. Each helper of `nobody` and `nobody/special` pipes the stdout of the
+   leg, prints it, and panics when `ran_one` refuses it (`leg`, `finish`).
+3. Unit tests in `nobody.rs`: the check on four outputs, a leg with a
+   full path that passes, and a leg with a name that matches no test that
+   the guard refuses.
+4. Plant `testkit-leg-runs-no-test` drops the check.
+
+## Prove
+
+```sh
+cargo test -p pod-testkit --all-features --lib -- nobody::tests
+cargo test -p pod-enter --all-features --test userns -- --list | grep -c ': test'
+```
+
+The first command runs the guard on a wrong name. The second lists 30 tests;
+each name that a caller passes appears once in the list, with its path.
+
+## Done
+
+2026-12-09. Commit `3030fe638`. Each name that a caller passes to a leg is
+the full path of a listed test (`userns --list`: 30 tests), so no caller
+was wrong. The helpers of `pod-testkit` now pipe the stdout of each leg and
+panic when a leg with `--exact` does not print `running 1 test`
+(`nobody::ran_one`, `leg`, `finish`). Test:
+`crates/pod-testkit/src/nobody.rs::a_leg_with_a_name_that_matches_no_test_is_refused`.
+Plant `testkit-leg-runs-no-test` drops the check. The live userns tests
+skip on this host (no static busybox); `ci` runs them.

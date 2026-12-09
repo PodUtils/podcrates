@@ -191,16 +191,17 @@ pub(crate) fn spawn_with(
     let write_end = crate::pass_clear::clear_of_passes(plan, write_end).inspect_err(|_| {
         let _ = sys::close(read_end);
     })?;
+    let (out_read, out_write) = crate::proc_outcome::pipe(plan, own.is_some(), (read_end, write_end))?;
     let pid_ns = pid_ns.with_parent(plan.die_with_parent).inspect_err(|_| {
-        let _ = (sys::close(read_end), sys::close(write_end));
+        crate::proc_outcome::close(&[read_end, write_end, out_read, out_write]);
     })?;
     // The two pipes of the maps that the parent writes (`ns_lock`).
     let served = crate::ns_lock::Served::of(ns.as_ref(), nested.as_ref());
     let maps_pipes = crate::ns_lock::Pipes::of(plan, served.as_ref()).inspect_err(|_| {
-        let _ = (sys::close(read_end), sys::close(write_end));
+        crate::proc_outcome::close(&[read_end, write_end, out_read, out_write]);
         pid_ns.close();
     })?;
-    let own = own.map(|o| crate::ns_own::OwnSteps { root_fd, ..o });
+    let own = own.map(|o| crate::ns_own::OwnSteps { root_fd, outcome_fd: out_write, ..o });
 
     // The limits as numbers, made before the fork: the child only reads
     // them.
@@ -212,7 +213,7 @@ pub(crate) fn spawn_with(
     let pid = match unsafe { sys::clone_fork(sys::SIGCHLD | pid_ns.flags) } {
         Ok(0) => {
             // The child: async-signal-safe work only, then execve.
-            let _ = sys::close(read_end);
+            let _ = (sys::close(read_end), sys::close(out_read));
             maps_pipes.close_parent_ends();
             // Four bytes to the readiness pipe: the step and the errno.
             let report_at = |step: u8, e: sys::Errno, at: u8| -> ! {
@@ -426,7 +427,7 @@ pub(crate) fn spawn_with(
         }
         Ok(pid) => pid,
         Err(e) => {
-            let _ = (sys::close(read_end), sys::close(write_end));
+            crate::proc_outcome::close(&[read_end, write_end, out_read, out_write]);
             pid_ns.close();
             maps_pipes.close_parent_ends();
             maps_pipes.close_child_ends();
@@ -446,7 +447,7 @@ pub(crate) fn spawn_with(
     // The parent closes its write end first. Otherwise the read below
     // never sees the end of the file: the copy of this process holds the
     // pipe open.
-    let _ = sys::close(write_end);
+    let _ = (sys::close(write_end), sys::close(out_write));
     // Four bytes for a step, six for a refusal of the confinement.
     let mut buf = [0u8; 6];
     let got = loop {
@@ -457,8 +458,10 @@ pub(crate) fn spawn_with(
         }
     };
     let _ = sys::close(read_end);
+    // A failed run gives no outcome: `receive` closes the pipe unread.
+    let proc = crate::proc_outcome::receive(out_read, got == 0);
     if got == 0 {
-        return Ok(Child { pid, entered: crate::rung_of(active) });
+        return Ok(Child { pid, entered: crate::rung_of(active), proc });
     }
     // The child failed before its exec and said where. It has exited, so
     // the parent reaps it here and leaves no zombie.

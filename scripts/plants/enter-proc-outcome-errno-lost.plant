@@ -1,0 +1,6 @@
+# pod-enter: a refused bind of the host's /proc gives the outcome Bound, so the parent takes a payload with no /proc for one with a proc; the unit test of the outcomes must fail (T-3452).
+ENTRY=T-3452
+GROUP=enter
+EXPECT='each_fallback_gives_its_outcome \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib ns_proc_bind'
+LIMIT=1800

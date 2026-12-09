@@ -27,6 +27,8 @@ pub(crate) struct OwnSteps<'a> {
     /// The clone of the child made the user namespace (`ns_pid`).
     pub(crate) cloned_user: bool,
     pub(crate) root_fd: i64,
+    /// The write end of the outcome pipe of the proc step, or -1.
+    pub(crate) outcome_fd: i64,
     pub(crate) rootpath: &'a CBuf,
     pub(crate) empty: CBuf,
     pub(crate) slash: CBuf,
@@ -45,6 +47,7 @@ impl<'a> OwnSteps<'a> {
             hostname_len: 0,
             cloned_user: false,
             root_fd: -1,
+            outcome_fd: -1,
             rootpath,
             empty: sys::cempty(),
             slash: lit("/"),
@@ -90,7 +93,7 @@ impl<'a> OwnSteps<'a> {
         mounted.map_err(|e| (9, e, 0))?;
         // `/proc`, `/dev/pts` and the host's devices: a refused one writes
         // one line and the rung goes on.
-        crate::ns_optional::mount_each(m);
+        crate::proc_outcome::send(self.outcome_fd, crate::ns_optional::mount_each(m));
         // The instance of the qemu in the tree, so that the detach of the
         // old root does not end it (`ns_binfmt`).
         if let Some(q) = &m.binfmt {

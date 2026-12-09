@@ -1,10 +1,10 @@
 diff --git a/crates/pod-enter/src/ns_optional.rs b/crates/pod-enter/src/ns_optional.rs
-index 867bc6bd1..1082868de 100644
+index e3314578a..db902d38c 100644
 --- a/crates/pod-enter/src/ns_optional.rs
 +++ b/crates/pod-enter/src/ns_optional.rs
-@@ -140,9 +140,8 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
-     let caller_root = !user;
+@@ -142,9 +142,8 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) -> ProcOutcome {
      let instance = devpts_instance(ns.pts, ns.user.is_some(), ns.caller_userns);
+     let mut proc = ProcOutcome::NotMade;
      for m in &ns.optional {
 -        if let Some(n) = m.devpts.as_ref().filter(|_| instance)
 -            && n.mount(&m.target).is_ok()
@@ -13,4 +13,4 @@ index 867bc6bd1..1082868de 100644
 +            let _ = n.mount(&m.target);
              continue;
          }
-         let Err(e) = sys::mount(&m.source, &m.target, &m.fstype, m.flags) else { continue };
+         let is_proc = !matches!(m.fallback, Fallback::None);

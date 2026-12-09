@@ -28,8 +28,8 @@ struct CapData {
     inheritable: u32,
 }
 
-fn run(command: &mut std::process::Command, what: &str) -> Result<i32, String> {
-    let status = command.status().map_err(|e| format!("this test binary {what}: {e}"))?;
+fn run(command: &mut std::process::Command, args: &[&str], what: &str) -> Result<i32, String> {
+    let status = super::leg(command, args).map_err(|e| format!("this test binary {what}: {e}"))?;
     Ok(status.code().unwrap_or(128))
 }
 
@@ -53,6 +53,7 @@ pub fn again_as_root_of_a_range(args: &[&str], env: &[(&str, &str)]) -> Result<i
     let (mut ask, mut go) = ([0i32; 2], [0i32; 2]);
     os(unsafe { libc::pipe2(ask.as_mut_ptr(), libc::O_CLOEXEC) }).map_err(|e| e.to_string())?;
     os(unsafe { libc::pipe2(go.as_mut_ptr(), libc::O_CLOEXEC) }).map_err(|e| e.to_string())?;
+    command.stdout(std::process::Stdio::piped());
     let (ask_w, go_r) = (ask[1], go[0]);
     let (ask_r, go_w) = (ask[0], go[1]);
     // SAFETY: the closure runs in the child between the fork and the exec,
@@ -65,7 +66,7 @@ pub fn again_as_root_of_a_range(args: &[&str], env: &[(&str, &str)]) -> Result<i
         libc::close(go_r);
     }
     let wrote = writer.join().unwrap_or_else(|_| Err("the writer of the maps panicked".to_string()));
-    let status = child.and_then(|mut c| c.wait()).map_err(|e| match &wrote {
+    let status = child.and_then(|c| super::finish(c, args)).map_err(|e| match &wrote {
         Err(why) => format!("this test binary in a range: {why}"),
         Ok(()) => format!("this test binary in a range: {e}"),
     })?;
@@ -132,7 +133,7 @@ pub fn again_with_ambient(cap: u32, args: &[&str], env: &[(&str, &str)]) -> Resu
     let mut command = command(args, env)?;
     // SAFETY: as above.
     unsafe { command.pre_exec(move || ambient(cap)) };
-    run(&mut command, "with an ambient capability")
+    run(&mut command, args, "with an ambient capability")
 }
 
 fn ambient(cap: u32) -> std::io::Result<()> {
@@ -163,5 +164,5 @@ pub fn again_in_a_pid_namespace(args: &[&str], env: &[(&str, &str)]) -> Result<i
             if pid == 0 { Ok(()) } else { exit_with(pid) }
         })
     };
-    run(&mut command, "in a PID namespace over the host's proc")
+    run(&mut command, args, "in a PID namespace over the host's proc")
 }

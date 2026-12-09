@@ -1,0 +1,8 @@
+# A leg of a test that selects a name with `--exact` that no test has runs
+# 0 tests and passes: the guard of the helper accepts it; the test of the
+# wrong name must fail.
+ENTRY=T-3551
+GROUP=testkit
+EXPECT='test nobody::tests::a_leg_with_a_name_that_matches_no_test_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-testkit --all-features --lib -- nobody::tests'
+LIMIT=1800

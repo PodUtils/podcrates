@@ -21,6 +21,7 @@ use crate::names::Names;
 use crate::ns_proc_bind::Fallback;
 use crate::ns_pts::NewPts;
 use crate::plan::PtsSource;
+use crate::proc_outcome::ProcOutcome;
 
 /// The step byte of the proc mount. It names its step but never goes to
 /// the readiness pipe: a refused proc mount does not stop the rung.
@@ -131,36 +132,45 @@ pub fn binds_host_proc(e: sys::Errno, user: bool, caller_root: bool, pid: bool) 
 /// Where a user namespace owns the mount namespace (the one of the rung, or
 /// one of the caller), `/dev/pts` is first a new devpts instance
 /// (`ns_pts`) where [`devpts_instance`] says so, [`binds_host_proc`] says
-/// when the fallback of the mount runs, and the host's devices come after
+/// when the fallback of the mount runs (it gives the [`ProcOutcome`]), and the host's devices come after
 /// (`ns_dev_bind`): with them the `ptmx` of the devpts on `/dev/pts`.
-pub(crate) fn mount_each(ns: &crate::entry::NsMount) {
+pub(crate) fn mount_each(ns: &crate::entry::NsMount) -> ProcOutcome {
     let user = ns.userns();
     // The rung mounted its tmpfs already: with no user namespace the caller
     // holds `CAP_SYS_ADMIN`.
     let caller_root = !user;
     let instance = devpts_instance(ns.pts, ns.user.is_some(), ns.caller_userns);
+    let mut proc = ProcOutcome::NotMade;
     for m in &ns.optional {
         if let Some(n) = m.devpts.as_ref().filter(|_| instance)
             && n.mount(&m.target).is_ok()
         {
             continue;
         }
-        let Err(e) = sys::mount(&m.source, &m.target, &m.fstype, m.flags) else { continue };
-        if !matches!(m.fallback, Fallback::None) {
+        let is_proc = !matches!(m.fallback, Fallback::None);
+        let Err(e) = sys::mount(&m.source, &m.target, &m.fstype, m.flags) else {
+            if is_proc {
+                proc = ProcOutcome::Fresh;
+            }
+            continue;
+        };
+        if is_proc {
             if binds_host_proc(e, user, caller_root, ns.pid) {
-                crate::ns_proc_bind::bind(&m.fallback, &m.target, e);
+                proc = crate::ns_proc_bind::bind(&m.fallback, &m.target, e);
                 continue;
             }
             if ns.pid && calls_for_bind(e, user, caller_root) {
-                crate::ns_proc_bind::refuse_in_pid_namespace(&m.fallback, e);
+                proc = crate::ns_proc_bind::refuse_in_pid_namespace(&m.fallback, e);
                 continue;
             }
+            proc = ProcOutcome::None(e);
         }
         refused_line(&m.refused, e);
     }
     if let Some(devices) = ns.devices.as_ref().filter(|_| user) {
         crate::ns_dev_bind::bind_each(devices);
     }
+    proc
 }
 
 /// The start of a line, the number of the errno and a newline, to the

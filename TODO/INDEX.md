@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1500 entries: 242 open, 41 partial, 8 blocked, 1209 done.**
+**1502 entries: 242 open, 41 partial, 8 blocked, 1211 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 18 | 0 | 331 | 361 |
-| P2 | 120 | 11 | 5 | 640 | 776 |
-| P3 | 110 | 12 | 3 | 235 | 360 |
-| **All** | 242 | 41 | 8 | 1209 | 1500 |
+| P1 | 12 | 18 | 0 | 332 | 362 |
+| P2 | 119 | 11 | 5 | 641 | 776 |
+| P3 | 111 | 12 | 3 | 235 | 361 |
+| **All** | 242 | 41 | 8 | 1211 | 1502 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1525,7 +1525,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3409](roads.md) | P2 | S | M4 | defect | done | `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation |
 | [T-3410](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check |
 | [T-3427](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it |
-| [T-3452](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1) |
+| [T-3452](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1) |
 | [T-3453](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1) |
 | [T-3454](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2) |
 | [T-3455](podvm.md) | P2 | M | M6 | feature | open | `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3) |
@@ -1547,3 +1547,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3516](roads.md) | P3 | S | M4 | defect | open | `pod-derp`: a node takes DERP's restart frame as a lost link, and a planned stop of its home can move it to another server |
 | [T-3517](roads.md) | P3 | S | M4 | feature | open | `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart |
 | [T-3526](fleet.md) | P3 | S | M8 | defect | done | `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses |
+| [T-3551](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a leg of the userns tests that runs 0 tests passes |
+| [T-3552](upkeep.md) | P3 | M | M5 | chore | open | `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared) |

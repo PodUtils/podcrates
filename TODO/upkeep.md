@@ -10033,3 +10033,51 @@ Read with local clones: podssh `main` at `3d268a64`, podnet `main` at
 ## Done
 
 2026-12-09. Both locks take 1.0.230. The pinned `cargo-deny` 0.22.2 gives "advisories ok, bans ok, licenses ok, sources ok". The next run of `deny.yml` proves it on GitHub.
+
+# T-3552: `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared)
+
+**Source:** a run of `sh scripts/ci/userns-tests.sh` on the test machine: an unprivileged Incus container, Debian 13, kernel 6.12, root inside the container (the work of T-3452).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+On that machine the script failed in these tests:
+
+- `upper.rs`: a whiteout `mknod` gave `Errno(1)` (`EPERM`).
+- `range.rs`: setting the `uid_map` gave `EINVAL`.
+- The two qemu tests (`tests/userns/binfmt.rs`): `binfmt_misc` is not enabled
+  with the flag `F`.
+- The skip count was 5.
+
+Nobody compared these results with the base (`main`).
+
+## Premise
+
+These can be limits of the host, not defects: a nested container maps few
+ids, it can refuse `mknod` of a whiteout device, and it can have no
+`binfmt_misc` instance. Not measured: the same tests at `main` on that
+kind of host.
+
+## Approach
+
+1. Run the same tests at `main` on a host of that kind. A test that fails
+   there as well is a limit of the host or an old defect; a test that fails
+   only with a later change is a defect of that change.
+2. For each test that needs a host feature (`mknod` of a whiteout, a map
+   of more than one id, `binfmt_misc` with the flag `F`): probe the feature
+   and print a skip line that names it, as the other userns tests do. A
+   test that fails with the feature present stays a failure.
+3. Write each defect that step 1 finds as an entry with its Problem.
+
+## Prove
+
+```sh
+sh scripts/ci/userns-tests.sh
+```
+
+On a host of that kind the script passes, and each skip line names the
+missing feature.

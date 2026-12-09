@@ -86,6 +86,7 @@ mod ns_upper;
 mod ns_user;
 mod ns_volume;
 mod pass_clear;
+mod proc_outcome;
 mod workdir;
 
 use std::io::Write;
@@ -147,6 +148,7 @@ pub use plan::{OverlayLayers, Plan, Program, PtsSource, TmpfsMount, VolumeBind};
 /// mask for `sys::sigrestore`: the call for each other thread of a process
 /// that waits with [`Child::wait_forwarding`].
 pub use pod_hostprobe::sys::sigblock_proxied as block_forwarded;
+pub use proc_outcome::ProcOutcome;
 pub use status::exit_status;
 pub use workdir::{WorkdirMade, check_workdir, check_workdir_as};
 
@@ -410,12 +412,15 @@ pub fn run(root: &RootDir, plan: &Plan, err: &mut dyn Write) -> Result<i32> {
 pub struct Child {
     pub pid: i64,
     pub entered: Option<Rung>,
+    /// What the `/proc` step of the namespace rung gave the payload
+    /// ([`ProcOutcome`]). `None` for a rung that is not the namespace rung.
+    pub proc: Option<ProcOutcome>,
 }
 
 impl Child {
     /// A child that no entry of a rung made: a payload to wait for.
     pub fn of(pid: i64) -> Child {
-        Child { pid, entered: None }
+        Child { pid, entered: None, proc: None }
     }
 }
 

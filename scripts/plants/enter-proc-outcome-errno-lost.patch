@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_proc_bind.rs b/crates/pod-enter/src/ns_proc_bind.rs
+index 33b1e216a..678472479 100644
+--- a/crates/pod-enter/src/ns_proc_bind.rs
++++ b/crates/pod-enter/src/ns_proc_bind.rs
+@@ -150,7 +150,7 @@ pub(crate) fn bind(f: &Fallback, target: &CBuf, e: sys::Errno) -> ProcOutcome {
+         Fallback::Bind { head, source, empty, remount, bind_refused, remount_refused } => {
+             if let Err(e2) = sys::mount(source, target, empty, sys::MS_BIND | sys::MS_REC) {
+                 then_refused(head, e, bind_refused, e2);
+-                return ProcOutcome::None(e2);
++                return ProcOutcome::Bound;
+             }
+             if let Err(e2) = sys::mount(empty, target, empty, *remount) {
+                 let _ = sys::umount_detach(target);

@@ -54,8 +54,7 @@ use std::path::{Path, PathBuf};
 
 use pod_enter::{CapSet, Fds, Names, Plan, RootDir, run_namespace, spawn_joined, spawn_namespace};
 use pod_hostprobe::sys;
-use pod_testkit::host::skip_line;
-use pod_testkit::nobody;
+use pod_testkit::{host::skip_line, nobody};
 
 #[path = "userns/binfmt.rs"]
 mod binfmt;
@@ -73,6 +72,8 @@ mod mount_ns;
 mod nested;
 #[path = "userns/pid.rs"]
 mod pid;
+#[path = "userns/proc_outcome.rs"]
+mod proc_outcome;
 #[path = "userns/pts.rs"]
 mod pts;
 #[path = "userns/range.rs"]
