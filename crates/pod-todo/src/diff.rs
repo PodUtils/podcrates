@@ -94,8 +94,7 @@ fn anchors(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
             e.3 = j;
         }
     }
-    let mut pairs: Vec<(usize, usize)> =
-        seen.values().filter(|e| e.0 == 1 && e.1 == 1).map(|e| (e.2, e.3)).collect();
+    let mut pairs: Vec<(usize, usize)> = seen.values().filter(|e| e.0 == 1 && e.1 == 1).map(|e| (e.2, e.3)).collect();
     pairs.sort_unstable();
     // tails[k] is the index in `pairs` that ends the best run of length k + 1.
     let mut tails: Vec<usize> = Vec::new();
