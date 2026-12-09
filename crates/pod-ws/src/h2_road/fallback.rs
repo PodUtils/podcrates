@@ -3,6 +3,7 @@
 //! of `-v`, and the reason that the caller reads.
 
 use super::REMEMBERED;
+use super::shape::Shape;
 
 /// How a session of [`connect`](super::connect) is carried.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -10,6 +11,9 @@ pub enum Road {
     /// A stream of an HTTP/2 connection; `shared` when another session took
     /// the connection before.
     Stream { shared: bool },
+    /// As `Stream`, on a connection of the shape `existing`: the server
+    /// ended a connection of the shape `ended` under the CONNECT.
+    Reshaped { shared: bool, ended: Shape },
     /// The upgrade of HTTP/1.1, and why.
     Http1(Fallback),
 }
@@ -61,6 +65,12 @@ impl Road {
         Some(match self {
             Road::Stream { shared: false } => "over HTTP/2 (RFC 8441), on a connection that it opened".into(),
             Road::Stream { shared: true } => "over HTTP/2 (RFC 8441), on a connection that it shares".into(),
+            Road::Reshaped { shared, ended } => format!(
+                "over HTTP/2 (RFC 8441), on a connection that it {}: the server ended the {} shape; the existing \
+                 shape carried the session",
+                if *shared { "shares" } else { "opened" },
+                ended.name()
+            ),
             Road::Http1(Fallback::NotChosen | Fallback::Caller) => return None,
             Road::Http1(why @ (Fallback::NotOffered | Fallback::Carried(_) | Fallback::Refused(_))) => {
                 format!("over HTTP/1.1 on a new connection, as {}", why.reason())
@@ -83,6 +93,11 @@ mod tests {
         let again = words(Road::Http1(Fallback::Remembered(Box::new(Fallback::NotOffered))));
         assert!(again.starts_with("over HTTP/1.1, as the relay's SETTINGS"), "{again}");
         assert!(again.ends_with("as this process found within 10 minutes"), "{again}");
+        let shaped = words(Road::Reshaped { shared: false, ended: Shape::browser() });
+        assert!(
+            shaped.ends_with("the server ended the browser shape; the existing shape carried the session"),
+            "{shaped}"
+        );
         assert_eq!(Road::Http1(Fallback::NotChosen).words(), None);
         assert_eq!(Fallback::NotChosen.reason(), "the relay's TLS chose HTTP/1.1, not h2");
     }

@@ -52,7 +52,7 @@ pub(super) async fn dial(config: &WsClientConfig, shape: &Shape) -> Result<Diale
         return Ok(Dialed::Lacks(Fallback::NotOffered));
     }
     let most = sender.current_max_send_streams().clamp(1, STREAMS);
-    Ok(Dialed::H2(Conn::of(sender, peer, most, driven, ping)))
+    Ok(Dialed::H2(Conn::of(sender, peer, most, driven, ping, *shape)))
 }
 
 /// TCP to `host:port` through `way`, and TLS for `server_name` with the

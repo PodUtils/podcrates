@@ -172,6 +172,71 @@ async fn a_session_opens_on_the_browser_shape_when_a_caller_asks_for_it() {
     let _ = std::fs::remove_dir_all(root.parent().unwrap());
 }
 
+/// T-3991: a server that ends a connection of the browser shape under the
+/// CONNECT gets one connection of the shape `existing`, which carries the
+/// session on HTTP/2, and the road says so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_connection_ended_under_the_browser_shape_is_followed_by_one_of_the_existing_shape() {
+    pod_testkit::need_loopback!();
+    let root = root_file("reshaped");
+    let (port, seen) = stand_in(Offer::EndsBrowser).await;
+    let config = config(port, &root);
+    let (session, road) =
+        tokio::time::timeout(LIMIT * 2, h2_road::connect_with(&POOL, &config, TOKEN, &h2_road::Shape::browser()))
+            .await
+            .expect("an answer within the limit")
+            .expect("a session");
+    assert_eq!(road, Road::Reshaped { shared: false, ended: h2_road::Shape::browser() });
+    let words = road.words().expect("words");
+    assert!(words.contains("the server ended the browser shape; the existing shape carried the session"), "{words}");
+    assert_eq!(seen.accepted.load(Ordering::SeqCst), 2, "one connection of each shape");
+    assert_eq!(seen.upgrades.load(Ordering::SeqCst), 0, "no upgrade of HTTP/1.1");
+    let settings = seen.settings.lock().unwrap().clone();
+    assert_eq!(settings.len(), 2, "{settings:?}");
+    assert!(settings[0].contains(&3), "the browser's SETTINGS first: {settings:?}");
+    assert!(!settings[1].contains(&3), "the existing shape's SETTINGS second: {settings:?}");
+    each_way(session, MIB, 17).await;
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+/// T-3991: the shape `existing` that a server ends twice has no other shape
+/// to take: the session takes the upgrade of HTTP/1.1, as before.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_existing_shape_that_a_server_ends_twice_falls_back_to_http1() {
+    pod_testkit::need_loopback!();
+    let root = root_file("ended-twice");
+    let (port, seen) = stand_in(Offer::EndsEach).await;
+    let (session, road) = connect(&config(port, &root), TOKEN).await.expect("a session");
+    let Road::Http1(Fallback::Carried(why)) = &road else { panic!("{road:?}") };
+    assert!(why.contains("(the shapes: existing, then existing)"), "{why}");
+    assert_eq!(seen.settings.lock().unwrap().len(), 2, "two connections of HTTP/2");
+    assert_eq!(seen.upgrades.load(Ordering::SeqCst), 1);
+    each_way(session, MIB, 18).await;
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
+/// T-3991: a connection of the browser shape that a session holds serves no
+/// session that asks for the shape `existing`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_connection_of_one_shape_serves_no_session_of_another_shape() {
+    pod_testkit::need_loopback!();
+    let root = root_file("pool-shapes");
+    let (port, seen) = stand_in(Offer::Extended).await;
+    let config = config(port, &root);
+    let browser = h2_road::Shape::browser();
+    let (first, road) = h2_road::connect_with(&POOL, &config, TOKEN, &browser).await.expect("a session");
+    assert_eq!(road, Road::Stream { shared: false });
+    let (second, road) = connect(&config, TOKEN).await.expect("a session");
+    assert_eq!(road, Road::Stream { shared: false }, "a new connection, not the browser's");
+    let (third, road) = h2_road::connect_with(&POOL, &config, TOKEN, &browser).await.expect("a session");
+    assert_eq!(road, Road::Stream { shared: true }, "the browser's connection again");
+    assert_eq!(seen.accepted.load(Ordering::SeqCst), 2);
+    for session in [first, second, third] {
+        let _ = session.send_close(1000, "").await;
+    }
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+}
+
 /// H2-1: the request sends its pseudo-fields in the order of its shape, read
 /// from the HPACK block of its HEADERS frame on the wire: the fields that
 /// the shape names first, then `:protocol`. The order of h2 alone is

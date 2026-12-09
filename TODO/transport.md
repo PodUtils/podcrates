@@ -10218,7 +10218,7 @@ cargo test -p pod-tls --all-features server
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10228,7 +10228,7 @@ Ask of the source: the second turn uses `Shape::existing()` when the first used 
 
 ## Premise
 
-- Read: `crates/pod-ws/src/h2_road/mod.rs:211` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:140` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:60` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
+- Read: `crates/pod-ws/src/h2_road/mod.rs:211` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:140` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:64` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
 - The pool keys its connections by host and shape or not: read `Pool::place` before the change. A connection that the pool made under `browser` must not serve the `existing` turn.
 - Not measured: a real relay that ends the browser shape.
 
@@ -10245,6 +10245,10 @@ Ask of the source: the second turn uses `Shape::existing()` when the first used 
 cargo test -p pod-ws --all-features --test h2_road
 cargo test -p pod-relay --all-features h2
 ```
+
+## Done
+
+2026-12-09, the commit of this entry (T-3991 in its message). `connect_link_with` keeps `turn`: after an end under a shape other than `existing`, the second turn takes `Shape::existing()`; a first turn under `existing` takes it twice, as before. `Road::Reshaped { shared, ended }` carries the result; its words end with "the server ended the browser shape; the existing shape carried the session". After two ends, the words of the fallback name the shapes: "(the shapes: browser, then existing)". `Shape::name` gives `existing`, `browser`, `firefox` or `custom`. `Pool::place` took a connection of any shape: `Conn` now holds its shape, and a session takes only a connection of its own shape. Tests in `crates/pod-ws/tests/h2_road.rs`: `a_connection_ended_under_the_browser_shape_is_followed_by_one_of_the_existing_shape` (a stand-in that sends GOAWAY on the first CONNECT of a connection whose SETTINGS carry MAX_CONCURRENT_STREAMS: two connections, the SETTINGS of the browser then of `existing`, a session on h2), `the_existing_shape_that_a_server_ends_twice_falls_back_to_http1` and `a_connection_of_one_shape_serves_no_session_of_another_shape`; the unit test `each_road_has_its_words`. Checks on the test machine: `cargo test -p pod-ws --all-features` and `cargo test -p pod-relay --all-features` pass; `cargo clippy -p pod-ws -p pod-relay --all-targets --all-features -- -D warnings`, `cargo check --workspace --all-features --all-targets` and `cargo fmt --all --check` are clean. Not measured: a real relay that ends the browser shape. The hand-off line for podssh is in `docs/HANDOFF.md`.
 
 # T-3992: `pod-tls`: a store hook on the ECH `Cache` loads and saves the hits and the misses with their time to live (PodUtils/podssh#416, ask 3)
 

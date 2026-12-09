@@ -250,6 +250,16 @@ impl Shape {
         builder.pseudo_order(&self.pseudo_fields());
     }
 
+    /// The name of a shape that this module makes, else `custom`.
+    pub fn name(&self) -> &'static str {
+        match self {
+            s if *s == Shape::existing() => "existing",
+            s if *s == Shape::browser() => "browser",
+            s if *s == Shape::firefox() => "firefox",
+            _ => "custom",
+        }
+    }
+
     /// The shape in words, for a line of `-v` or a doctor.
     pub fn words(&self) -> String {
         let settings: Vec<String> = self.settings.iter().map(|s| format!("{}:{}", s.id, s.value)).collect();

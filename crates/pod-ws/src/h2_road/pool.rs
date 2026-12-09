@@ -137,6 +137,8 @@ pub(super) struct Conn {
     ping: Arc<tokio::sync::Mutex<h2::PingPong>>,
     /// The round trip of its first PING.
     rtt: Duration,
+    /// The shape of its HTTP/2: only a session that asks for it takes it.
+    shape: Shape,
 }
 
 impl Conn {
@@ -148,6 +150,7 @@ impl Conn {
         most: usize,
         driven: Driven,
         pinged: Pinged,
+        shape: Shape,
     ) -> Conn {
         let task = driven.task.abort_handle();
         let most = most.clamp(1, STREAMS);
@@ -155,7 +158,7 @@ impl Conn {
         let ping = Arc::new(tokio::sync::Mutex::new(pinged.ping));
         let (open, retired) = (driven.open, driven.retired);
         let runtime = runtime();
-        Conn { sender, peer, serial: 0, open, most, used, retired, task, runtime, ping, rtt: pinged.rtt }
+        Conn { sender, peer, serial: 0, open, most, used, retired, task, runtime, ping, rtt: pinged.rtt, shape }
     }
 
     /// Whether it answers a PING within `limit` and the larger of
@@ -297,8 +300,8 @@ pub(super) enum Got {
 
 impl Pool {
     /// A place for a session of `config`, whose new connection is `shape`:
-    /// on a connection kept whose serial number is above `after`, else on a
-    /// new one; or why the session takes HTTP/1.1.
+    /// on a connection kept of that shape whose serial number is above
+    /// `after`, else on a new one; or why the session takes HTTP/1.1.
     pub(super) async fn place(&self, config: &WsClientConfig, after: u64, shape: &Shape) -> Result<Got, ConnectError> {
         let host = self.host(Key::of(config));
         let mut state = host.state.lock().await;
@@ -309,7 +312,9 @@ impl Pool {
         state.lacks = None;
         state.conns.retain(|c| !c.retired());
         let here = runtime();
-        if let Some(conn) = state.conns.iter().find(|c| c.serial > after && c.runtime == here && c.room()) {
+        if let Some(conn) =
+            state.conns.iter().find(|c| c.serial > after && c.runtime == here && c.shape == *shape && c.room())
+        {
             let (place, shared) = conn.take();
             return Ok(Got::Place { conn: conn.clone(), place, shared });
         }

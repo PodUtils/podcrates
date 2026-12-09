@@ -44,7 +44,17 @@ pub enum Offer {
     /// 405: a proxy that refuses the extended CONNECT, as one refuses
     /// `Upgrade`.
     RefusesConnect,
+    /// As `Extended`, and the server ends each connection with a GOAWAY on
+    /// its first CONNECT when its SETTINGS carry MAX_CONCURRENT_STREAMS,
+    /// as the browser shape's do (the existing shape sends none).
+    EndsBrowser,
+    /// As `Extended`, and the server ends each connection on its first
+    /// CONNECT with a GOAWAY, whatever its shape.
+    EndsEach,
 }
+
+/// The SETTINGS parameter MAX_CONCURRENT_STREAMS (RFC 9113 section 6.5.2).
+const MAX_CONCURRENT_STREAMS: u16 = 3;
 
 /// A CONNECT of HTTP/2 as the stand-in's application got it.
 #[derive(Debug)]
@@ -80,6 +90,9 @@ pub struct Seen {
     /// fragments of its HEADERS and CONTINUATION frames, joined.
     pub blocks: Mutex<Vec<Vec<u8>>>,
     pub connects: Mutex<Vec<Asked>>,
+    /// The parameter ids of the first SETTINGS frame of each connection
+    /// that the client opened, in the order of the connections.
+    pub settings: Mutex<Vec<Vec<u16>>>,
     /// Each connection's task, for a cut.
     pub tasks: Mutex<Vec<tokio::task::AbortHandle>>,
 }
@@ -128,11 +141,15 @@ struct Wire {
     /// CONTINUATION frame, with its type and flags.
     payload: Option<(u8, u8, Vec<u8>)>,
     block: Vec<u8>,
+    /// Whether the connection's first SETTINGS frame went by.
+    settings_seen: bool,
+    /// The ids of that frame, for the server of this connection.
+    own: Arc<Mutex<Option<Vec<u16>>>>,
 }
 
 impl Wire {
-    fn new() -> Wire {
-        Wire { preface: 24, head: Vec::new(), skip: 0, payload: None, block: Vec::new() }
+    fn new(own: Arc<Mutex<Option<Vec<u16>>>>) -> Wire {
+        Wire { preface: 24, head: Vec::new(), skip: 0, payload: None, block: Vec::new(), settings_seen: false, own }
     }
 
     /// The fragment of a whole HEADERS or CONTINUATION frame goes into the
@@ -140,6 +157,12 @@ impl Wire {
     /// 9113, section 6.2). END_HEADERS (0x4) ends the block.
     fn frame_ends(&mut self, seen: &Seen) {
         let Some((kind, flags, payload)) = self.payload.take() else { return };
+        if kind == 0x4 {
+            let ids: Vec<u16> = payload.as_chunks::<6>().0.iter().map(|e| u16::from_be_bytes([e[0], e[1]])).collect();
+            seen.settings.lock().unwrap().push(ids.clone());
+            *self.own.lock().unwrap() = Some(ids);
+            return;
+        }
         let mut fragment = payload.as_slice();
         if kind == 0x1 {
             let pad = if flags & 0x8 != 0 { usize::from(fragment[0]) } else { 0 };
@@ -179,7 +202,9 @@ impl Wire {
                     if h[3] == 0x1 {
                         seen.headers.fetch_add(1, Ordering::SeqCst);
                     }
-                    if h[3] == 0x1 || h[3] == 0x9 {
+                    let first_settings = h[3] == 0x4 && h[4] & 1 == 0 && !self.settings_seen;
+                    self.settings_seen |= first_settings;
+                    if h[3] == 0x1 || h[3] == 0x9 || first_settings {
                         self.payload = Some((h[3], h[4], Vec::new()));
                         if self.skip == 0 {
                             self.frame_ends(seen);
@@ -243,7 +268,9 @@ pub async fn stand_in(offer: Offer) -> (u16, Arc<Seen>) {
                 let Ok(tls) = acceptor.accept(tcp).await else { return };
                 seen.accepted.fetch_add(1, Ordering::SeqCst);
                 if tls.get_ref().1.alpn_protocol() == Some(b"h2".as_slice()) {
-                    serve_h2(Tap { inner: tls, wire: Wire::new(), seen: seen.clone() }, offer, seen).await;
+                    let own: Arc<Mutex<Option<Vec<u16>>>> = Arc::default();
+                    let tap = Tap { inner: tls, wire: Wire::new(own.clone()), seen: seen.clone() };
+                    serve_h2(tap, offer, seen, own).await;
                 } else {
                     serve_h1(tls, seen).await;
                 }
@@ -254,14 +281,24 @@ pub async fn stand_in(offer: Offer) -> (u16, Arc<Seen>) {
     (port, seen)
 }
 
-async fn serve_h2<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(io: S, offer: Offer, seen: Arc<Seen>) {
+async fn serve_h2<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
+    io: S,
+    offer: Offer,
+    seen: Arc<Seen>,
+    own: Arc<Mutex<Option<Vec<u16>>>>,
+) {
     let mut builder = h2::server::Builder::new();
     builder.max_concurrent_streams(32);
-    if offer == Offer::Extended || offer == Offer::RefusesConnect {
+    if offer != Offer::NoSetting && offer != Offer::Http1Only {
         builder.enable_connect_protocol();
     }
     let Ok(mut connection) = builder.handshake::<_, Bytes>(io).await else { return };
     while let Some(Ok((request, mut respond))) = connection.accept().await {
+        let browser = own.lock().unwrap().as_ref().is_some_and(|ids| ids.contains(&MAX_CONCURRENT_STREAMS));
+        if offer == Offer::EndsEach || (offer == Offer::EndsBrowser && browser) {
+            connection.abrupt_shutdown(h2::Reason::NO_ERROR);
+            continue;
+        }
         if offer == Offer::RefusesConnect {
             seen.connects.lock().unwrap().push(Asked::of(&request));
             let answer = http::Response::builder().status(405).header("allow", "GET").body(()).unwrap();
