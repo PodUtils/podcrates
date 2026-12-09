@@ -89,7 +89,13 @@ pub fn rung(test: &str) {
         Err(why) => return skip_line(&format!("no static busybox: {why}")),
     };
     let root = foreign_image(&bb, "binfmt-rung");
-    through_the_rung(&root);
+    if nobody::is_root() && !pod_testkit::host::initial_userns() {
+        // The rung makes no user namespace for such a root, so the entry stays in the instance of
+        // the namespace of the caller and a later run finds it.
+        skip_line("this root is in a user namespace that is not the initial one: its leg is not seen here");
+    } else {
+        through_the_rung(&root);
+    }
     if nobody::is_root() {
         let args = [test, "--exact", "--nocapture", "--test-threads=1"];
         let code = nobody::again(&args, &[(RUNG, root.to_str().unwrap())]);
@@ -127,6 +133,11 @@ fn foreign_image(bb: &Path, tag: &str) -> PathBuf {
 pub fn owners() {
     if !nobody::is_root() {
         return println!("not seen here: the identity of the rung is for a host root alone");
+    }
+    if !pod_testkit::host::initial_userns() {
+        return skip_line(
+            "this root is in a user namespace that is not the initial one: it cannot map each id to itself",
+        );
     }
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let bb = match busybox() {

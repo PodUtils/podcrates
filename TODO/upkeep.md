@@ -182,6 +182,7 @@ binaries. podvm waits for T-075 and T-077 and the trial of `pod-hostprobe`.
 scripts/adoption.sh podvm pod-hostprobe` passed; `adoption.yml` runs podvm
 again. podvm took the patch in podvm `8899c2e` (PodUtils/podvm#210).
 
+
 # T-097: Ports and snapshot moves of the drift of `pod-core` and `pod-services`
 
 **Source:** the red job `sources` of the `upstream` workflow (triage of GitHub #18 to #34)
@@ -237,6 +238,7 @@ default in its own code (`src/cli/cmd/warp/args.rs`) until `pod-warp`
 takes it (T-028). `python3 -I scripts/check-sources.py` with the clones of
 podssh, podnet and podvm exits 0, and `cargo test -p pod-services` passes.
 
+
 # T-098: The asks of cfb (GitHub #35) and githome (GitHub #36) go to their owners
 
 **Source:** GitHub #35 and #36
@@ -283,6 +285,7 @@ in `TODO/issues.md`.
 #40 to podnet), a new project of the owner's ruling, or a deferral of the
 owner. The owner ruled each question on 2026-11-09 (`docs/decisions.md`,
 `2ebbfef`). GitHub #1 has the new crate names. `cargo todo check` agrees.
+
 
 # T-168: Tests that bind a Unix socket under the temporary directory fail when its path is long
 
@@ -332,6 +335,7 @@ its own copy is gone) take them. `pod-supervise` addresses its socket by
 `/proc/self/fd` and needs no change. With a `TMPDIR` of 74 bytes under
 `/tmp`, `cargo test --workspace --all-features` passes (exit 0).
 
+
 # T-199: `pod-e2e`: snow on the line of `chacha20poly1305` 0.11
 
 **Source:** T-021 (`cargo deny check bans`).
@@ -375,6 +379,7 @@ The first command finds no such package.
 ## Start condition
 
 A release of snow that takes `chacha20poly1305` 0.11.
+
 
 # T-210: A plant whose file changed goes stale, and only `plants.yml` finds it
 
@@ -420,6 +425,7 @@ patch of `probe-lean-tokio` is made again against the manifest with
 and exit 1; the new one gives 0 stale. `plant-each.sh plants-stale
 probe-lean-tokio`: 2 caught.
 
+
 # T-243: Dependabot of 2026-11-12: trufflehog 3.99.8, toml 1.2.1, and foreign-types 0.5.0 declined (GitHub #79, #80, #81)
 
 **Source:** GitHub #79, #80, #81 (pull requests of Dependabot)
@@ -461,6 +467,7 @@ cargo test --workspace --all-features
 2026-11-12. `e738466` (trufflehog 3.99.8 by its digest) and `60903e7`
 (`toml` 1.2.1, `toml_datetime` 1.1.3, `serde_spanned` 1.1.3, in both
 locks). #81 declined: `openssl` 0.10 takes `foreign-types` 0.3.
+
 
 # T-306: `pod-services`: six podvm files of its block changed after `2be31b2` (`upstream.yml` red since 2026-11-10)
 
@@ -522,6 +529,7 @@ python3 -I scripts/check-sources.py --clone PodUtils/podvm=CLONE --clone PodUtil
 - The Prove command with the three clones: each block of `pod-services`
   has 0 changes.
 
+
 # T-307: The nightly at `0edd703` is red: a test of `pod-guest` with no Linux gate, the TCP-list tests on targets with `socketcall(2)`, a bound of 1 s under riscv64
 
 **Source:** `nightly.yml` run 43179371651 at `0edd703` (dispatched to prove the gate of `crates/pod-oci/tests/live.rs`).
@@ -582,6 +590,7 @@ and a dispatch of `nightly.yml`.
 riscv64, `forward::forward_url_ends_at_its_bound` passes, and only two
 bounds of `pod-warp` fail (T-532, done).
 
+
 # T-308: `pod-core` and `pod-relay`: three podssh files of their blocks changed (`upstream.yml` at `c553207`)
 
 **Source:** `upstream.yml` run 43185447717, job `sources`, at `c553207` (after T-306).
@@ -629,6 +638,7 @@ python3 -I scripts/check-sources.py --clone Azathothas/podssh=CLONE --clone PodU
   to a block at `a4b21a5` (the parent of the take) with `taken 0872c2c6`.
 - `check-sources.py` with clones of podssh, podnet, podvm and podrunner,
   over each crate: exit 0, no change.
+
 
 # T-323: `services.yml` at `613058c` is red: Serveo's banner names its console, a text watch of shiftr names an endpoint, no RDAP for `.me`, and openbare.xyz in 66 days
 
@@ -691,6 +701,7 @@ run proves them.
 - The shiftr defect passed each test because no test reads the
   arguments of each watch of the data: T-324.
 
+
 # T-324: `pod-services-watch`: no offline test checks the arguments of each watch of the data
 
 **Source:** T-323 (the text watches of `shiftr-mqtt`).
@@ -739,6 +750,7 @@ before the network. Tests `data::each_watch_of_the_data_has_the_arguments_of_its
 `data::each_kind_has_a_table_of_arguments`, and the cases `t5` and `t6`
 of `http::http_text_wants_the_text`. Plant
 `services-unknown-argument-passes`. Each watch of the data passes.
+
 
 # T-325: The nightly at `613058c` is red: the stage of a socket does not fit on macOS, and four bounds under riscv64 are not scaled
 
@@ -796,6 +808,7 @@ cargo test -p pod-netstack -p pod-quic -p pod-e2e -p pod-relay --all-features
   `pod-quic/tests/datagrams.rs`, `pod-e2e/tests/e2e_harness/mod.rs` and
   `pod-netstack/src/stack/tests/link.rs` (with `pod-testkit` as a
   dev-dependency of `pod-netstack`).
+
 
 # T-351: `services.yml`: a host that gives no answer to one runner fails the daily run
 
@@ -884,6 +897,7 @@ it must fail; with no state it must pass with the line `first no answer`.
   for that reason alone, and a cache `services-no-answer-RUN_ID`; the
   second must fail on a node that times out again.
 
+
 # T-352: `live.yml` runs each week, and no step of `ci.yml` reaches a host of another party
 
 **Source:** `docs/live-calls.md` (rows L2, L3, L5); call C150.
@@ -954,6 +968,7 @@ and a host in its text, or in a script of `scripts/` that it runs, that is
 not a host of the downloads (`DOWNLOADS` and the mirrors of
 `scripts/zig-mirrors.txt`). Today's workflows: 0 faults. Plant
 `ci-step-reaches-a-host` (group `workflows`): caught.
+
 
 # T-355: The downloads of each job come from a cache, and the tools from their release binaries
 
@@ -1035,6 +1050,7 @@ the primary key of the zig cache and of the registry cache, and the step
 cargo-zigbuild took minutes); `adoption` run 43287309397 passed with the
 same step.
 
+
 # T-371: `pod-services-watch`: the DNS watches, `stun-binding` and the TLS of the HTTP client give no class "no answer"
 
 **Source:** the work of T-351 (call C155).
@@ -1096,6 +1112,7 @@ sh scripts/plant-each.sh --group services
 A test of each path: a resolver, a STUN server and an HTTPS server on the
 loopback that close before a byte give `NoAnswer`; one that sends a byte
 first gives `Failed`.
+
 
 # T-488: The nightly at `613058c` fails to compile on Windows: `reverse_plain.rs` of `pod-relay` binds a Unix socket with no `cfg(unix)`
 
@@ -1168,6 +1185,7 @@ Windows here and gives 0 faults. The nightly at `a627ab0` (run
 43382143089) builds the tests on both Windows jobs; the first failures
 of the tests are T-507.
 
+
 # T-507: The tests of `pod-services-watch` fail on Windows: a reset loses the bytes of a stand-in, and a runner with no `SystemRoot` has no Winsock
 
 **Source:** `nightly.yml` run 43382143089 at `a627ab0` (job 131742137667, `test (windows-2025)`).
@@ -1220,6 +1238,7 @@ steps of 100 ns, so the carry case did not happen. The test makes that
 stamp from its bytes now. The nightly at `d8c8ae6` (run 43417105533)
 passes both Windows jobs.
 
+
 # T-532: The nightly at `d8c8ae6` is red on riscv64: the bounds of the tests of `pod-warp` are not scaled
 
 **Source:** `nightly.yml` run 43417105533 at `d8c8ae6` (job 131857666801, the cross test of riscv64 under qemu-user).
@@ -1254,6 +1273,7 @@ The next nightly proves riscv64.
 
 2026-11-13. `limit()` with `scaled` in the five test files of `pod-warp`. The next nightly proves riscv64.
 
+
 # T-533: `scripts/agent/check-macos.sh`: a local check of the build for macOS, as `check-windows.sh` does for Windows
 
 **Source:** `ci.yml` run 43454211290 at `b98b432` (the static probes of macOS: `libc::SOCK_CLOEXEC` in the icmp carrier of `pod-link`).
@@ -1287,6 +1307,7 @@ and a planted `libc::SOCK_CLOEXEC` in a Unix path of `pod-link` fails it.
 ## Done
 
 2026-11-13. `scripts/agent/check-macos.sh`: `cargo check --tests` of the workspace for `x86_64-apple-darwin`, with `zig cc -target x86_64-macos` and without `pod-gsr` and `static-probe`; 0 faults at `d531d20`. A planted `libc::SOCK_CLOEXEC` in the Unix path of the icmp carrier fails it with E0425. `docs/maintenance.md` and the row `scripts/agent/` of `docs/design.md` name it. No plant in `scripts/plants/`: the runners of `plants.yml` have no zig and no target of macOS.
+
 
 # T-535: The nightly at `72632b2` is red on riscv64 and armv7: the bounds of the tests of `pod-link` are not scaled under an emulator
 
@@ -1330,6 +1351,7 @@ The next nightly proves riscv64 and armv7.
 
 2026-11-13. `limit()` gives `pod_testkit::host::scaled` of the bound in each test file of `pod-link` that has one (`tests/common/mod.rs` and the files with their own `LIMIT`). The listener of `a_query_of_a_stranger_changes_nothing` takes `scaled(500 ms)`, and the transfer bound of `tests/udp_loss.rs` takes `scaled(120 s)`. The gates of E2-1 run in a release build alone (ignored in a debug build), so the cross jobs do not run them. The next nightly proves riscv64 and armv7.
 
+
 # T-536: `pod-oci`: the test of the distribution registry with a bearer token fails at random: the registry refuses the connection
 
 **Source:** `ci.yml` run 43459943301 at `3d6bbf0` (job `test`, step "pod-oci against the distribution registry").
@@ -1366,6 +1388,7 @@ with the registry of `distribution` on the path, ten times with no failure.
 ## Done
 
 2026-11-13. T-534 holds items 1 and 2 (`listens`: the line of the registry and a child that runs; a new port, at most three times). The Prove ran ten times with distribution 3.1.2: 10 passed. Item 3 is not needed: after `listens`, a refused connect means the registry ended, and the message of the registry is in `Registry::said`.
+
 
 # T-537: `services.yml` at `4c2d17c` is red: the tox node `node-3091c6be` gives no TCP relay
 
@@ -1407,6 +1430,7 @@ cargo run -q -p pod-services-watch -- --service tox-tcp-relay
 ## Done
 
 2026-11-13. The list of 2026-11-13 gives the node at 205.185.115.131 no TCP port and no UDP: it is down. The four other endpoints are the four items with 443 in `tcp_ports` and `status_tcp` true. `tox-tcp-relay.toml` drops `node-3091c6be` and its key; the sources of the other four have the read of 2026-11-13. `pod-services-watch --service tox-tcp-relay`: holds, 4 of 28 items, 0 of them not in the file.
+
 
 # T-538: The rule of attribution of a comment on GitHub: the documents of podcrates and the practice of its sessions differ
 
@@ -1458,6 +1482,7 @@ ruling "Comment footer"; `AGENTS.md`, section 3, and `docs/maintenance.md`,
 line of the harness and that a commit, a pull request title or body, and a
 file have no attribution line. `cargo todo check`: 0 faults.
 
+
 # T-534: `ci.yml` at `3d6bbf0` is red: the registry of `pod-oci`'s test took a port that a parallel test held
 
 **Source:** `ci.yml` run 43459943301 at `3d6bbf0` (job 132003860678, step "pod-oci against the distribution registry").
@@ -1490,6 +1515,7 @@ sh scripts/ci/registry-tests.sh
 
 2026-11-13. `listens` in `tests/common/distribution/server.rs`; `start` takes a new port when the registry ends. `scripts/ci/registry-tests.sh` with the pinned registry: 5 passed.
 
+
 # T-555: `adoption.yml` at `7122cc7` is red for podssh: its test pins five tox relays, and T-537 left four
 
 **Source:** `adoption.yml` run 43476670647 at `7122cc7` (job `adoption (podssh)`); the same at `3ace9ed` (run 43480013909).
@@ -1520,6 +1546,7 @@ The run of `adoption.yml` at the next head passes for podssh.
 
 2026-11-14. The hunk is in the patch file of the pod-warp trial of podssh (removed after its take); `docs/releases/v0.41.0.md` names the change under "Breaking". The adoption run at the next head proves it.
 
+
 # T-563: `adoption.yml` at `b0533d0` is red for podssh: `Route::One` of `pod-relay` breaks a match of its role
 
 **Source:** `adoption.yml` run 43548582479 at `b0533d0` (job `adoption (podssh)`).
@@ -1549,6 +1576,7 @@ The run of `adoption.yml` at the next head passes for podssh.
 
 2026-11-14. The hunk is in the patch file of the pod-warp trial of podssh (removed after its take); `docs/releases/v0.42.0.md` names it. The two lines that it adds move a citation of podssh's record (its TODO/relay.md cites that file at line 142 at `286e98d3`; the arm moves it to 144): a second hunk of the patch moves it, as `cargo todo remap` does (`adoption.yml` run 43550476602). The adoption run at the next head proves it.
 
+
 # T-571: `adoption.yml` at `e830136` is red for podnet: the field `preshared` of `pod_wg::Keys`
 
 **Source:** `adoption.yml` run 43555358813 at `e830136` (job `adoption (podnet)`).
@@ -1577,6 +1605,7 @@ The run of `adoption.yml` at the next head passes for podnet.
 ## Done
 
 2026-11-14. The hunks of the three literals are in the patch file of the pod-warp trial of podnet (removed after its take), and the run file of the pod-warp trial of podnet (removed after its take) remaps src/networks/wg.rs and src/wg_quick_tests.rs. The run at `5db4d56` (43558133970) built podnet and failed on the test literal; a search of each Rust file of podnet at `9c1fc4b` finds no other. The adoption run at the next head proves it.
+
 
 # T-607: the nightly run at `f6479c7` is red on `windows-11-arm`: the ARQ of a test of `pod-link` through a resolver gives up in 7 s
 
@@ -1616,6 +1645,7 @@ check the ARQ timeout of a silent peer: they stay. `cargo test -p pod-link
 No plant: the change gives a test more time and changes no behaviour of
 the crate. The nightly run at the next head proves it on
 `windows-11-arm`.
+
 
 # T-608: `upstream.yml` is red: the sources of `pod-warp`, `pod-netstack` and `pod-gsr` changed
 
@@ -1672,6 +1702,7 @@ answered 403 to the many reads of the other two.
 changed their sources after the pin `872b43f` (`de6850e`, `afa619d` and
 `9dbefd1`); that is a port of its own.
 
+
 # T-614: CI: a job that runs as root the tests that start a worker of uid 1000
 
 **Source:** T-605 (a finding of its work).
@@ -1713,6 +1744,7 @@ the job `test` of `ci.yml`, builds the library test binaries of
 hand: "set_id_bits_survive_the_write skipped as root".
 `check-workflows.py`: 0 faults. The next CI run proves the step on a
 runner.
+
 
 # T-621: `pod-warp`: the test `a_close_by_the_caller_fails_the_flows_of_the_session` fails at times with a refused connection to the edge stand-in
 
@@ -1766,6 +1798,7 @@ The binary of `--test net` passed 50 runs of 50 beside `cargo clippy` of
 passed. No plant: the change is a fix of the tests and not of a
 behaviour.
 
+
 # T-645: `secrets.yml` is red on each push: three made-up URLs of `pod-broker` read as unknown
 
 **Source:** the run of `secrets.yml` 43673806380 at `cca002b` (a red run that the record did not know).
@@ -1800,6 +1833,7 @@ The run of `secrets.yml` on the push of the fix is green.
 
 2026-11-15, commit `a34fa71`. Three lines in `.github/secrets-allow.txt` allow the URI findings of `crates/pod-broker/src/words.rs` at `7cbcfffa` (lines 47, 114, 118). `secrets-report.py` with the allowlist gave "3 findings, 0 verified or unknown" on the three findings. The run of `secrets.yml` 43683783577 at `a634d3a` (by a dispatch, #168) passed.
 
+
 # T-646: `adoption.yml`: the trial of `pod-egress` in podssh fails, as podssh's record cites the files that leave podssh
 
 **Source:** the run of `adoption.yml` 43673650741 at `141849e` (a red run that the record did not know); T-035, part 1.
@@ -1832,6 +1866,7 @@ sh scripts/adoption.sh podssh pod-egress
 
 2026-11-15, the commit of the fix. adoption/podssh/pod-egress.patch changes the five citations to the bare name of the file and its new place in PodUtils/podcrates (`forwarder-live.yml`, `egress-via-no-credential.plant`), and moves the citation of `forwarder.rs` to 28-45 with `podssh-todo remap`. The patch is made again with `git diff --cached HEAD --abbrev=8`; the old patch made the same way gave the same bytes. `sh scripts/adoption.sh podssh pod-egress` passed each step of the `.run` here: the record (743 entries), `check-repo.py`, clippy and the tests of `podssh-ws`, `podssh-cli` and `podssh-tor`, rustfmt, the toolchains and the 15 test targets. The run of `adoption.yml` on the push proves it in CI.
 
+
 # T-668: `pod-oci`: the token of the manifest for the parallel blob fetches of a pull (PodUtils/podvm#395)
 
 **Source:** PodUtils/podvm#395 (COORD-129 of podvm; PodUtils/podvm@T-1850).
@@ -1863,6 +1898,7 @@ cargo test -p pod-oci --all-features
 ## Done
 
 2026-11-15, the commit of the change. `Client::tokens` and `Client::with_tokens`; the test `the_tokens_of_a_client_go_to_another` and the step of `an_index_of_two_platforms_resolves_through_a_bearer_token` (the token server counts one request after the fetch of a worker). `cargo test -p pod-oci --all-features` passed (95 unit tests); the test against the registry runs in `ci.yml`, where the registry binary is.
+
 
 # T-677: `plants.yml` passes its limit of 60 minutes: the plants run in shards
 
@@ -1898,6 +1934,7 @@ The run of `plants.yml` on the commit passes each shard.
 ## Done
 
 2026-11-15, commit `98017c3`, and the fixes that its first run found in the next commit. `scripts/plant-shard.py` and the matrix of six shards in `plants.yml`. The run 43690607111 at `98017c3` ended each shard in 17 to 30 minutes (the limit is 60). Its findings: the plants `services-t552-forward-before-session` and `services-t552-shell-not-command` named a test module that moved (`forward_order`), and ran no test; the plants `extract-t581-kept-mode-not-recorded` and `extract-t605-kept-dir-mode-not-recorded` ran a test that skips as a user, and now run `scripts/ci/root-uid1000-tests.sh`; the four are caught here as root. Three other plants miss: T-678. The table of `scripts/` in `docs/design.md` names `plant-shard.py` (`check-design-paths.py`, the red step of `ci` 43690600539).
+
 
 # T-678: three plants of `pod-extract` no longer catch: a second guard holds their check
 
@@ -1938,6 +1975,7 @@ sh scripts/plant-each.sh extract-t597-pass-only-widens extract-t598-existing-dir
 
 2026-11-15, commit `f453b82e`. The second guard of each plant: for `extract-t597-pass-only-widens`, the pass after the last layer (`modes::DirModes::set`) sets the mode of each directory again; for the two T-598 plants, the walk before the first layer (`modes::open_tree`, T-606) adds the owner bits to each directory of the earlier tree. Each was found with the plant applied and the candidate removed, as root through the worker of uid 1000. The umask test now also checks the tree between two layers (`run_open`), which only the permission pass of the layer sets: the T-597 plant is caught there, as it is. The `fchmod` of an existing directory and the `open_for_write` of the parent of a whiteout are redundant in `crate::extract` (call C646); they stay as the guard of a caller of the public steps, and the two T-598 plants also remove the walk. `plant-each.sh` catches the three plants as root, and the eight other plants of `drive::umask` and `drive::dirmodes`; `plant-each.sh --apply` shows 0 stale.
 
+
 # T-679: The nightly at `98017c3` is red on Windows: a test of `pod-actions-store` reads a removed variable by the wrong case
 
 **Source:** `nightly.yml` run 43699451813 at `98017c3` (jobs `test (windows-11-arm)` 132767154797 and `test (windows-2025)` 132767155063).
@@ -1973,6 +2011,7 @@ The next nightly proves the two Windows jobs.
 ## Done
 
 2026-11-15, commit `15e770ac`. The test reads each key of `Command::get_envs` in upper case on Windows; the code of `Git::command` stays. `cargo test -p pod-actions-store --all-features`: 25 passed. `sh scripts/agent/check-windows.sh`: 0 faults. No test fails here without the fix: Linux keeps each spelling. The next nightly proves the two Windows jobs.
+
 
 # T-680: The nightly at `98017c3` is red on macOS: a port that a socket holds with no listen does not refuse there
 
@@ -2010,6 +2049,7 @@ The next nightly proves the two macOS jobs.
 ## Done
 
 2026-11-15, commit `15e770ac`; call C656. `common::dead()` gives a freed port on macOS and the held socket elsewhere. `cargo test -p pod-warp --all-features`: 209 passed (`tests/net.rs` in 2.1 s). `sh scripts/agent/check-macos.sh`: 0 faults. No test fails here without the fix: Linux refuses the held port. The next nightly proves the two macOS jobs.
+
 
 # T-681: The nightly at `98017c3` is red on windows-2025: a test of `pod-link` reads the answer of a POST before the rest of its body in the link
 
@@ -2051,6 +2091,7 @@ The next nightly proves windows-2025.
 
 2026-11-15, commit `15e770ac`. The test reads the answer and the rest at the far end with `tokio::join!`; the assertions stay. `cargo test -p pod-link --all-features`: 219 passed, `--test poll_lanes` 9. No test fails here without the fix: the link on Linux holds the rest. The next nightly proves windows-2025.
 
+
 # T-682: The nightly at `98017c3` is red on riscv64 and ppc64le: the upper bound of the split form of `pod-relay` over HTTP/2 is not scaled under an emulator
 
 **Source:** `nightly.yml` run 43699451813 at `98017c3` (jobs `cross (riscv64gc-unknown-linux-musl, riscv64)` 132767155083 and `cross (powerpc64le-unknown-linux-musl, ppc64le)` 132767155158).
@@ -2085,6 +2126,7 @@ The next nightly proves riscv64 and ppc64le.
 ## Done
 
 2026-11-15, commit `15e770ac`. The upper bound is 2 s and `pod_testkit::host::scaled(2 s)`; the lower bound stays 2 s. `cargo test -p pod-relay --all-features`: 430 passed. The next nightly proves riscv64 and ppc64le.
+
 
 # T-683: The nightly at `98017c3` is red on ppc64le: the kernel test of `pod-term` gives the numbers of `asm-generic` to a powerpc kernel
 
@@ -2122,6 +2164,7 @@ The next nightly proves ppc64le.
 
 2026-11-15, commit `15e770ac`; call C657. `Pty::set` gives the kernel each field and each index of `c_cc` in the numbers of `libc` for the target; a bit with no row fails. New test `each_flag_of_termios_has_a_value_of_this_target`. `cargo test -p pod-term --all-features`: 233 passed (`--test termios_kernel` 2, in 2.3 s). `cargo check -p pod-term --tests --all-features --target powerpc64le-unknown-linux-musl`: clean. No qemu here: the next nightly proves ppc64le.
 
+
 # T-684: `services.yml` at `98017c3`: the Trojan node `node-trojan-149-28-130-108` ends the TLS handshake
 
 **Source:** `services.yml` run 43699230156 at `98017c3` (job `watch` 132766442485).
@@ -2156,6 +2199,7 @@ cargo test -p pod-services --all-features
 
 2026-11-15, the commit of the removal. The rerun of `services.yml` with `service=node-trojan-149-28-130-108` (run 43715593746, #175) failed again: "TLS for searchcreativejobsandshowcaseyourartistictalents.com at 149.28.130.108:443: tls handshake eof", as on the scheduled run 43699230156. The node left as T-174 removed `node-trojan-70-34-207-14`: its file crates/pod-services/services/node-trojan-149-28-130-108.toml; the count of the rows `node-*` in `crates/pod-services/README.md` (8 to 7). `cargo test -p pod-services --all-features` and `cargo test -p pod-services-watch --all-features` pass. The hand-off of the next tag tells podssh that the id leaves its list (PodUtils/podssh@T-574).
 
+
 # T-685: `services.yml` at `98017c3`: both RDAP servers answer 403 for the `.xyz` names to the runner
 
 **Source:** `services.yml` run 43699230156 at `98017c3` (job `watch` 132766442485).
@@ -2189,6 +2233,7 @@ cargo test -p pod-services-watch --all-features
 ## Done
 
 2026-11-15, no change of code. The rerun of `services.yml` with `kind=rdap` (run 43715625889, #175) passed: the RDAP servers answered the records of `gosunuts.xyz`, `openbare.xyz` and `opentunnel.xyz`. The 403 of the scheduled run 43699230156 was a refusal of the address of that runner, which a later run does not meet; the watch stays as it is. A second 403 on a scheduled run reopens this entry with a second source of RDAP.
+
 
 # T-689: the plant `enter-userns-proc-no-remount` misses where the host's `/proc` has `nosuid`, `nodev` and `noexec` already
 
@@ -2239,6 +2284,7 @@ on a runner) passes 3 of 3 on both procs. `cargo test -p pod-enter
 --all-features`: 220 passed. The run on a runner is the next run of
 `plants.yml` (shard of the group `enter`).
 
+
 # T-736: the plant `enter-userns-dev-no-remount` misses where the host's `/dev` has `nosuid` and `noexec` already
 
 **Source:** `plants.yml` run 43771492486 at `0d6421c` (shard 2 of 6): "MISSED enter-userns-dev-no-remount (T-688): exit 0".
@@ -2270,6 +2316,7 @@ sh scripts/plant-each.sh enter-userns-dev-no-remount
 ## Done
 
 2026-11-16, commit ee2f4159 (call C718). The cause is confirmed here: in a mount namespace whose `/dev` is remounted `nosuid,noexec`, `plant-each.sh enter-userns-dev-no-remount` at `e4e0374f` gives "MISSED ... exit 0", as shard 2 of run 43771492486. The runner image of that shard was `ubuntu-24.04` 20261111.370.1; the shard that caught the plant at `7ef7aab` (run 43730541043, shard 1) ran on 20261111.127.1. The logs do not show the options of `/dev` (an inference: the newer image mounts `/dev` with `noexec` too). The fix: `pod_testkit::nobody::again_over_a_bare_dev` starts the test binary again as uid 65534 from a root parent in a private mount namespace whose `/dev` is remounted (`MS_REMOUNT | MS_BIND`, with `rdonly` and `nodev` kept) with no `nosuid` and no `noexec`; `nobody::mount_options` reads the options of a mount. As root, `a_caller_with_no_capabilities_gets_the_devices_of_the_host` of `crates/pod-enter/tests/userns.rs` runs through it and asserts that its `/dev` has neither flag; as another user over a `/dev` with one of the flags, it writes `not seen here: ...` to its standard error and passes. `scripts/ci/userns-tests.sh` prints the options of the host's `/dev` and, as a user that is not root where `sudo -n` works (a GitHub runner), runs that test again with root; a skip line or a `not seen here` line in that run fails the script. Proof here (root): at ee2f4159 the plant gives "caught (exit 1)" with `left: Ok(8)`, over the host's `/dev` (`rw,relatime`) and over a `/dev` remounted `nosuid,noexec`. The path of a runner, with the planted binary over a `/dev` remounted `nosuid,noexec`: as uid 65534 the test writes `not seen here` and passes; as root it fails with `left: Ok(8)`. On a runner the first run is as the runner's user, and the second run with `sudo -n` catches the plant. `sh scripts/ci/userns-tests.sh` passes as root.
+
 
 # T-761: The nightly at `1739b5f` is red on each cross target: the lab test of `pod-lab` expects a seccomp lab to run where its filter cannot hold
 
@@ -2313,6 +2360,7 @@ Then run the binary for i686 from `crates/pod-lab`. The next nightly proves the 
 ## Done
 
 2026-11-16, commit `6f6bb0a`. `crates/pod-lab/tests/lab/filter.rs` (`refused_here`) ends each case of `hosts.rs`, `net.rs` and `way_out.rs` (a new start of the binary exits with its own code) where the lab cannot hold its filter: a target with `socketcall(2)` must refuse, a host whose `seccomp(2)` gives `ENOSYS` gets a skip line. `cargo test -p pod-lab --all-features`: passed (x86_64, as root; uid 65534 cannot reach the scratch target here). The binary for i686-unknown-linux-musl, natively as root: it failed at `listen-denied` before the fix; after it, each case passes, with `listen-denied`, `udp-denied`, `raw-denied` and `proxy-only` (and `proxy-only` with a way out) "refused where the kernel has socketcall(2)". A planted `SOCKETCALL = false` in `crates/pod-lab/src/hold.rs` makes that binary fail: "listen-denied: no refusal where the kernel has socketcall(2)". No plant in `scripts/plants/`: the runners of `plants.yml` are x86_64, where the path is not taken. The next nightly proves the targets under qemu-user.
+
 
 # T-762: The nightly at `1739b5f` is red under qemu-user: the test of the rows of `pod-hostprobe` expects no value of a mount flag that the kernel did not fill
 
@@ -2358,6 +2406,7 @@ The next nightly proves the targets under qemu-user.
 
 2026-11-16, commit `6f6bb0a`. `flag_text` of `crates/pod-hostprobe/tests/host_rows/rows.rs` gives `unknown` for a flag with no `ST_VALID`, as the crate does; the checks of `noexec` of `HOME` and `rdonly` of `/etc/ssl` use it. `cargo test -p pod-hostprobe --all-features`: passed. No test fails here without the fix, and no plant: the path needs a kernel with no `ST_VALID` (qemu-user). The next nightly proves the targets under qemu-user.
 
+
 # T-763: The nightly at `1739b5f` is red on windows-2025: a test of `pod-link` writes a POST on TLS and reads the answer with no flush
 
 **Source:** `nightly.yml` run 43817142905 at `1739b5f` (job `test (windows-2025)` 133131677537).
@@ -2393,6 +2442,7 @@ The next nightly proves windows-2025.
 ## Done
 
 2026-11-16, commits `6f6bb0a` and `a4b7c73`. The test flushes after the write of the POST again; its second POST goes through `connect_narrow` (a pipe of 4 KiB to the socket); `ask_on` flushes. Before the fix, with `connect_narrow`, the test fails here after 30 s: "the answer in time: Elapsed(())", as on windows-2025; after it, 20 runs of 20 pass. `cargo test -p pod-link --all-features`: 225 passed. `sh scripts/plant-each.sh link-poll-tls-write-unflushed`: caught (exit 101). The next nightly proves windows-2025.
+
 
 # T-764: The nightly at `1739b5f` is red on windows-2025: the lower bound of a silence of `pod-link`'s split test does not allow the tick of the timer of Windows
 
@@ -2430,6 +2480,7 @@ The next nightly proves windows-2025.
 
 2026-11-16, commits `6f6bb0a` and `3301197`. The lower bound is `lost_after - 2 * beat`, with the tick of the timer of Windows in its comment. `cargo test -p pod-link --all-features --test split`: 6 passed. `sh scripts/plant-each.sh link-split-silence-early`: caught (exit 101). No test fails here without the fix: the timer of this host has 1 ms. The next nightly proves windows-2025.
 
+
 # T-765: The nightly at `1739b5f` is red on macos-15-intel: a dial of `pod-proxy` to a freed port gets a reset, not a refusal
 
 **Source:** `nightly.yml` run 43817142905 at `1739b5f` (job `test (macos-15-intel)` 133131677450).
@@ -2466,6 +2517,7 @@ The next nightly proves macOS.
 ## Done
 
 2026-11-16, commit `6f6bb0a` (call C742). On macOS `closed::port` of `pod-proxy`, `common::dead()` of `pod-warp` and the refused port of `cuts` of `pod-dns` are `127.0.0.1:1`. `cargo test --all-features`: `pod-proxy` 210 passed, `pod-dns` 77, `pod-warp` 209. `sh scripts/agent/check-macos.sh`: 0 faults. No test fails here without the fix, and no plant: the change is in the path of macOS alone. The next nightly proves macOS.
+
 
 # T-766: The nightly at `1739b5f` is red on riscv64: two time limits of tests that the emulation of QEMU outruns
 
@@ -2541,6 +2593,7 @@ cargo test -p pod-relay --all-features --test http_road_one_h2
 
 2026-11-25 (partial): `nightly.yml` run 45504345202 at `6f5f4951`: the job `cross (riscv64gc-unknown-linux-musl, riscv64)` passed `pod-guest`, `pod-egress` (`vless`) and `pod-link` (`poll`), the tests of this entry, in each of the last two nightlies (45452272145, 45504345202). In this run `pod_guest` took 58 s, `vless` 147 s and `poll` 44 s. Set to `partial`; set to `done` when a third nightly passes.
 
+
 # T-779: `pod-identity`: one stack of curve25519 and of SHA-2: take `ed25519-dalek` 3
 
 **Source:** The study of zmux (`docs/research/zmux.md`, lesson 6; the dependency list of `pod-link` that the study captured).
@@ -2597,6 +2650,7 @@ python3 -I scripts/check-probe.py
 
 The first command names no second version of `curve25519-dalek`,
 `sha2` or `digest`.
+
 
 # T-780: A test reads the pipes of its child only after the child ends: a child that writes more than a pipe holds stops (`pod-term` calibration)
 
@@ -2666,6 +2720,7 @@ A test of `pod-testkit` runs a child that writes 1 MiB to stdout and
 1 MiB to stderr, and gets both whole within the limit; a child that
 sleeps past the limit gives the error with the limit named.
 
+
 # T-781: The findings of the study of zmux for the tests of podssh, podnet and podvm, by COORD issues
 
 **Source:** The study of zmux (`docs/research/zmux.md`, lesson 8 and section 3).
@@ -2730,6 +2785,7 @@ python3 -I scripts/check-github-numbers.py
 
 Each of the three issues is in `TODO/issues.md` with its state.
 
+
 # T-788: The nightly at `f309b07` is red on ppc64le: a test of `pod-enter`'s `pass_clear` reads a closed number that another test thread can take
 
 **Source:** nightly run 43829527325, job 133171228001 (`cross (powerpc64le-unknown-linux-musl, ppc64le)`).
@@ -2783,6 +2839,7 @@ number over 900). Plant `enter-pass-clear-copy-kept` (the drop leaves the
 copy open). Here: `cargo test -p pod-enter --all-features --lib --
 pass_clear` (3 passed). The next nightly checks ppc64le.
 
+
 # T-789: The nightly at `f309b07` is red on armv7: two tests of the MQTT board of `pod-wormhole` against the stand-in
 
 **Source:** nightly run 43829527325, job 133171228262 (`cross (armv7-unknown-linux-musleabihf, arm)`).
@@ -2834,6 +2891,7 @@ cargo test -p pod-wormhole --all-features --test board
 
 2026-11-25 (partial): `nightly.yml` run 45504345202 at `6f5f4951`: the job `cross (armv7-unknown-linux-musleabihf, arm)` passed `pod-wormhole` (`board`), the two tests of this entry, in each of the last two nightlies (45452272145, 45504345202). Set to `partial`; set to `done` when a third nightly passes.
 
+
 # T-790: `pod-services`: the Syncthing relay of the device DVWOU27 moved to 1.168.112.83
 
 **Source:** `services.yml` run 43842385221 (scheduled, at `b6b1f47`).
@@ -2876,6 +2934,7 @@ cargo run -q -p pod-services-watch -- --service syncthing-relay
 2026-11-16; the fact of its device id has the same read date. The consumers
 read it at the next tag. Here: `cargo test -p pod-services --all-features`
 passes. The next scheduled run of `services.yml` checks the watch.
+
 
 # T-793: `check-sources.py` reads a file that a part take names at the commit of the take of its dir: `pod-egress` shows 3 changes
 
@@ -2940,6 +2999,7 @@ blocks has 0 changes (exit 0). The mirror answered 403 here; the job
 reads clones. Plant `sources-part-take-in-dir`: caught, exit 1
 (`plant-each: 1 caught, 0 missed or stale`; `--apply`: 0 stale).
 
+
 # T-794: `pod-manual`: podnet took the crate at `9217b0b`; the `taken` line is not in `SOURCES`
 
 **Source:** `upstream.yml`, job `sources` (run 43872758011, at `a2ee305`).
@@ -2990,6 +3050,7 @@ The command exits 0 with the clones.
 `check-sources: pod-manual: PodUtils/podnet at 78a3911, taken at 9217b0b:
 9 files, 0 changes`. No trial file of `pod-manual` was in `adoption/`.
 T-700 stays partial for the takes of podssh, podvm and podrunner.
+
 
 # T-795: `pod-manual`: the text fixes of podssh in `data.rs` and `flags.rs` change no form that the crate took
 
@@ -3042,6 +3103,7 @@ the frozen form (call C763). Before: 2 changes. After:
 `check-sources: pod-manual: PodUtils/podssh at 5340fbb: 10 files, 0
 changes`.
 
+
 # T-816: The dig study and the ingest study of 2026-11-16 as research documents, with their corrections
 
 **Source:** the dig study of 2026-11-16 (an archive of the owner); the ingest study of 2026-11-16 (an archive of the owner).
@@ -3078,6 +3140,7 @@ the repository has (no measurement of the rate of a relay; the default relay
 `tcp.ssh.relay.ajam.dev` first; its caps still hold each session), and the
 entry of each finding.
 
+
 # T-817: A call on references under GPL or AGPL: their designs, never their code
 
 **Source:** the ingest study of 2026-11-16 (an archive of the owner), section 9.
@@ -3109,6 +3172,7 @@ cargo todo check
 
 2026-11-17. Call C772 of `docs/decisions.md`: from a reference under GPL or AGPL, an entry takes the design, the wire facts and the constants that a document of the reference states, never its code; the entry names the reference and says so.
 
+
 # T-854: `pod-services`: GitHub Actions has two more hosts (the watch of 2026-11-17)
 
 **Source:** the scheduled run 44067490108 of `services.yml` (2026-11-17): `MOVED github-actions http-json "full-domains"`.
@@ -3139,6 +3203,7 @@ cargo test -p pod-services --all-features
 ## Done
 
 2026-11-17, 3aee6da: the two hosts in GitHub's order (the list equals `actions_inbound.full_domains` of the meta API, 220 hosts), `read = 2026-11-17`. `tests/actions.rs` held each date at 2026-11-11; it now holds a date on or after it. `cargo test -p pod-services --all-features` passes. The consumers that read the list (podrunner) get the hosts with the next tag.
+
 
 # T-855: `pod-services`: the node `node-trojan-167-88-61-175` fails the TLS handshake
 
@@ -3173,6 +3238,7 @@ cargo test -p pod-services-watch --all-features
 
 2026-11-17, 79e6514: the dispatch of `services.yml` with `service=node-trojan-167-88-61-175` (run 44068342066) failed again: "TLS for blog.browseseniorrolesandenhanceyourcareertoday.com at 167.88.61.175:443: tls handshake eof", as the scheduled run 44067490108. The node left as `node-trojan-149-28-130-108` did: its file crates/pod-services/services/node-trojan-167-88-61-175.toml; the count of the rows `node-*` in `crates/pod-services/README.md` (7 to 6). `cargo test -p pod-services -p pod-services-watch --all-features` passes. The hand-off of the next tag tells podssh that the id leaves its list (PodUtils/podssh@T-574).
 
+
 # T-862: `pod-broker`: names mode still resolves each name on the host, so a host whose names resolve only through its proxy refuses each CONNECT (PodUtils/podrunner#215)
 
 **Source:** PodUtils/podrunner#215 (COORD-078 of podrunner, its finding F1 of a user QA of `v0.1.0-beta.7`; a blocker of its release).
@@ -3204,6 +3270,7 @@ cargo test -p pod-broker --all-features --test names
 
 2026-11-17, afbb70c9f: in `check`, a refusal of `resolve_once` (rule `resolve`: a failure, no address, or a timeout) in names mode gives no address, and the connection's note sets `upstream_resolved`; `connect` sends the name as before, and the audit line holds `"resolved":"upstream"` with no `addr`. Test: `names_mode_sends_a_name_that_only_the_upstream_resolves` (with a resolver that gives no address: names mode makes a tunnel to the name and says `resolved: upstream`; a name that the policy does not allow, and `localhost`, are still 403 with no dial; address mode is 502 with no dial). The tests of `pod-broker` pass. Plant `broker-names-mode-needs-a-local-resolver`, caught. Call C777.
 
+
 # T-870: CI: each crate builds alone with its default features
 
 **Source:** T-869 (a `cfg` of the feature `plain-ws` moved onto the module of `OpenError::lines`).
@@ -3234,6 +3301,7 @@ sh scripts/ci/each-crate.sh
 ## Done
 
 2026-11-17, 488cf44df: `scripts/ci/each-crate.sh` runs `cargo check --locked -p CRATE` for each member of the workspace (from `cargo metadata`), with its default features, and names each crate that does not build; the job `lint` of `ci.yml` runs it after the crates with no tokio. It passes on the workspace. The slip of T-869 fails it: `pod-relay` has no default feature, so `cargo check -p pod-relay` builds with no `plain-ws`, where `mod lines` was gone.
+
 
 # T-914: `pod-cloudflare`: the reader of Cap'n Proto multiplies with overflow on a 32-bit target (the nightly at `62ce717`)
 
@@ -3280,6 +3348,7 @@ cargo zigbuild --target i686-unknown-linux-musl -p pod-cloudflare --all-features
 
 2026-11-18, 30a5557: `get_struct_list` computes the words of the elements in `u64` (`count` of 30 bits times a size of 17 bits fits), and refuses a list whose elements overrun the word count of its pointer ("the elements of a struct list overrun its pointer"), before `check_range`. Each other product and sum of the reader was read: the counts of `decode` and `bytes` are `u64` or bounded by the 29 bits of a list count, and `split_segments` saturates. The test `a_struct_list_whose_size_overflows_is_an_error` (2^29 elements of 8 words, 2^32 words) and the seed `fuzz/seeds/capnp_message/struct_list_overflow`. On `i686-unknown-linux-musl` (a static test binary of `cargo zigbuild`, run on the x86_64 host): without the fix the test panics with "attempt to multiply with overflow" at `reader.rs:132`; with it, `capnp` 10 passed and `fuzzing` 2 passed.
 
+
 # T-915: `pod-cloudflare`: the test of the quick tunnel stand-in does not build on Windows and counts two registrations on macOS (the nightly at `62ce717`)
 
 **Source:** nightly run 44067754895 at `62ce717`, the jobs `test (windows-2025)`, `test (windows-11-arm)` and `test (macos-15-intel)`.
@@ -3323,6 +3392,7 @@ sh scripts/agent/check-windows.sh
 ## Done
 
 2026-11-18, 537405b: the mode of the pass file of `quick_tunnel_standin_checks_the_auth_user` is behind `#[cfg(unix)]`. The two registrations of macOS are by design: `Config::default()` has `ha_connections: 2`, and the leg of `conn_index` 1 registers in the background (`tunnel.rs`, "The other HA legs register in the background"); a slow host shows it before the test reads the list (the log of the job: `conn_index` 0 and 1, the same tunnel and secret, both accepted). The test now takes one registration for each leg up to `ha_connections`, each with its own index, index 0 among them, and each with the issued account, secret and tunnel. A second Windows fault of the same class, which the first hid: `small_frames_of_slow_visitors_do_not_end_the_connection` (`crates/pod-cloudflare/src/edge_h2/tests.rs`) bound a `tokio::net::UnixListener`; its forward target is now TCP on the loopback, so it runs on each system (1 passed). `sh scripts/agent/check-windows.sh`: 0 faults. The macOS half is proven by the next run of `nightly.yml`.
+
 
 # T-916: The gate of no blocking call and eight time bounds fail under the emulation of QEMU (the nightly at `62ce717`)
 
@@ -3428,6 +3498,7 @@ cargo test -p pod-iroh --all-features --test road --test share --test tickets
 
 2026-12-08: the nightly at `fb4ed0d` on riscv64 and armv7: `pod-cloudflare` `edge_h2::tests::small_frames_of_slow_visitors_do_not_end_the_connection` (`crates/pod-cloudflare/src/edge_h2/tests.rs:165`) ends with `an answer: Elapsed(())` under emulation. It is one more time bound of this entry: give it the bound of the emulation (`pod_testkit`), as the other seven.
 
+
 # T-917: The copies of product code that `codegraph.py dups` finds: one place for each
 
 **Source:** the first run of `python3 -I scripts/codegraph.py dups` (the ruling "Shared code").
@@ -3485,6 +3556,7 @@ python3 -I scripts/codegraph.py dups
 cargo test --workspace --all-features
 ```
 
+
 # T-918: The helpers that the tests copy from file to file: one place for each
 
 **Source:** the first run of `python3 -I scripts/codegraph.py dups` (the ruling "Shared code").
@@ -3525,6 +3597,7 @@ the commit that removes the copy.
 python3 -I scripts/codegraph.py dups
 cargo test --workspace --all-features
 ```
+
 
 # T-919: A code graph, a check of repeated work and a check of narrative history in the documents
 
@@ -3579,6 +3652,7 @@ sh scripts/plant-each.sh codegraph-clone history-in-a-document
 
 2026-11-18, f0013623: `scripts/codegraph.py` and `scripts/codegraph_scan.py` (`similar`, `find`, `crate`, `graph`, `build`, `dups`, `new`), `scripts/dups-baseline.txt` (90 keys: 19 with T-917, 71 with T-918), `scripts/check-history.py`; both in `ci.yml` and `scripts/agent/check.sh`. `codegraph.py --self-test` and `check-history.py --self-test` pass; `dups`: 90 known findings, no new one; `check-history.py`: 67 documents, no narrative history; `plant-each.sh codegraph-clone history-in-a-document`: 2 caught. `similar file lock` gives `pod_core::lock::FileLock` first. In the next commit, `new` compares the words of names (two words or more, a share of 0.66) and reads only `.rs`, `.py` and the entries of `TODO/`: against `v0.66.0` it prints 101 look-alikes for 727 new items, and no clone.
 
+
 # T-920: `pod-guest`: a monitor socket path longer than `sun_path` waits for the whole bound, then fails with a wrong reason
 
 **Source:** a run of `scripts/agent/check.sh` with a long `TMPDIR` (2026-11-18): 14 tests of `pod-guest --lib` failed.
@@ -3629,6 +3703,7 @@ TMPDIR=/tmp/$(printf 'x%.0s' $(seq 90)) cargo test -p pod-guest --lib
 cargo test -p pod-guest --lib
 ```
 
+
 # T-932: A check of the temp files that the crates of podcrates make (PodUtils/podvm#567, lesson 5)
 
 **Source:** PodUtils/podvm#567 (COORD-180 of podvm, "lesson 5"; ask to podcrates, podssh and podnet).
@@ -3658,6 +3733,7 @@ List each place with `python3 -I scripts/codegraph.py similar temp file scratch`
 cargo test --workspace --all-features
 sh scripts/agent/check.sh
 ```
+
 
 # T-933: `pod-cloudflare`: three tests fail on Windows, where they ran for the first time (nightly 44275593101)
 
@@ -3697,6 +3773,7 @@ sh scripts/agent/check-windows.sh
 2026-11-20: the run 44505235227 still fails there, with `WSAETIMEDOUT` (10060) of the test's own read: no datagram came. The cause is T-990: the endpoint on `[::]:0` is IPv6 only on Windows and sends nothing to `127.0.0.1`.
 
 2026-11-20, the proof: the nightly run 44696810225 at `68fbc96`, jobs `test (windows-2025)` 136155413723 and `test (windows-11-arm)` 136155413649 (both green). On each job the three tests ran and passed, with no skip line: `origin::tests::no_tls_verify_needs_the_configuration_of_the_consumer`, `yaml::tests::a_deep_document_is_an_error` (the lib tests of `pod-cloudflare` end with no `STATUS_STACK_OVERFLOW`) and `quick_tunnel_standin_falls_back_to_http2_when_udp_is_dropped` (with the fix of T-990).
+
 
 # T-938: The riscv64 job of `nightly.yml` meets its limit of 90 minutes
 
@@ -3743,6 +3820,7 @@ The next run of `nightly.yml`: each cross job ends, none cancelled.
 
 - 2026-12-03, commit 45c0dd1, partial (the proof is the next run of `nightly.yml`: each job `cross` ends, none cancelled). Measures: the riscv64 jobs of the nightly runs 45985960020, 46135405563, 46252377362, 46411305575 and 46725371411 met the limit of 150 minutes four times; 46135405563 ended in 149 minutes. "Build the tests" takes 10 to 12 minutes; "Run the tests" is the sum of the seconds of the binaries (8239 s for 581 binaries in 46135405563; 8251 to 8505 s for 363 to 418 binaries in the cancelled jobs). The longest: `modes` of `pod-term` 1529 to 2700 s (the limit of a binary in 46725371411), `pairing` of `pod-offline` 919 to 976 s, `new_address` 338 to 546 s, `blocking_streamed` 256 to 362 s; the 534 binaries under 30 s take 2.3 s on average. The jobs of arm took 63 to 79 minutes, armv7 48 to 76 and powerpc64le 46 to 84 of their 90 (runs 45985960020 to 47004040054). The fix: the binaries of riscv64 run in four shards and those of arm, armv7 and powerpc64le in two, each shard a job (`cross (TARGET, N of M)`) under the limit of 90 minutes; the limit of 150 of the riscv64 row is gone. `scripts/ci/test-shard.py` gives each binary to the shard with the least load, from the heaviest down, by the seconds of `scripts/ci/emulated-seconds.txt` (the most of the five riscv64 jobs for each of the 55 binaries of 30 s or more; 3 s for each other). On the real seconds of 46135405563 the four shards take 1702, 2384, 2079 and 2074 s: 52 minutes with the build for the longest; with the most of each binary in five jobs, 2970 s each, 62 minutes. Two shards of arm take 1822 and 2271 s, of armv7 1600 and 2283 s, of powerpc64le 1575 and 2818 s (58 minutes with the build). Each line of a binary names its package (`== PACKAGE EXE`), so that the next seconds come from the log. `python3 -I scripts/ci/test-shard.py --self-test` (in the step) passes; `python3 -I scripts/check-workflows.py`: 0 faults. Not verified: a run of `nightly.yml` with the shards. The slowest binaries are T-1957.
 
+
 # T-943: The static job of `aarch64-apple-darwin` in `ci.yml` gets no runner, four runs in a row
 
 **Source:** `ci.yml` at `353e23f` (44311135449), `a743937` (44319538339), `71ea36e` (44332544463) and `e51772e` (44338630652): the job `static (aarch64-apple-darwin, macos-15, false)` ended `cancelled` or "abandoned" with no runner (`runner_name` empty), after 16 minutes in the queue; the job `all` then fails. The job `static (x86_64-apple-darwin, macos-15-intel, false)` of the same runs got a runner and passed.
@@ -3772,6 +3850,7 @@ Three runs of `ci.yml` in a row with each job green.
 ## Done
 
 2026-11-18: a fifth run (`32773e4`, 44346004330) showed the cause: the arm64 job stayed queued with no runner while the Intel job of the same run got one in 25 s. The matrix of the job `static` builds `aarch64-apple-darwin` on `macos-15-intel` (`--target aarch64-apple-darwin`); `scripts/check-static.sh` reads the Mach-O file with `otool -L`, which reads an arm64 file on an Intel host. The tests on arm64 stay in `nightly.yml` (`test (macos-15)`). `check-workflows.py`: 0 faults. The proof: `ci.yml` at `25f9938` (44347947644), `3882ae2` (44355702336) and `d40abaf` (44365173268), three runs in a row, each job green.
+
 
 # T-949: `pod-link`: the gate of E2-1 at 20 % drop divides by a clean time of some 50 ms, so the noise of one run moves the factor past its bound (nightly 44388345504)
 
@@ -3805,6 +3884,7 @@ cargo test --release -p pod-link --all-features --test udp_loss -- --include-ign
 
 2026-11-18, commit "pod-link: the gate of E2-1 at 20 % drop divides the medians of five runs, bound 12 times (T-949, call C787)". The medians of three runs did not hold the bound of 8 (8.02 times once in three runs on a host of 4 cores); the medians of five gave 4.4 to 8.2 times in six runs. The factor divides the median of five lossy runs by the median of five clean runs, prints each time, and has the bound of 12 (call C787, a change of call C284). Three runs after the change: 5.68, 5.73 and 4.25 times. The test: `crates/pod-link/tests/udp_loss.rs::twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time`.
 
+
 # T-950: `pod-link`: when one half of a split session goes silent, the end that sees the far end close first names the other half as lost (windows-2025)
 
 **Source:** the nightly run 44388345504 at `2b01acf`, job `test (windows-2025)`
@@ -3836,6 +3916,7 @@ cargo test -p pod-link --all-features --test split
 ## Done
 
 2026-11-18, commit "pod-link: a failed write or read of a split half waits for the LOST frame that names the lost half (T-950)". `split/run.rs`: a write that fails, a read that fails, or a carrier that ends is a cause that the close of the far end also gives; it waits the grace (a beat, at most 500 ms) for the reader to take a `LOST` frame that came before the close (`Shared::lose_later`). A silence, a `LOST` frame and a wrong frame end the session at once, as before. Not taken: a wait of `lost_after` or of two beats (30 s or 20 s with the beats of production before a reset ends the session). A reset that drops the `LOST` frame leaves the cause of the failed half. Two unit tests on the paused clock; the plant `link-split-write-error-names-its-half`. `tests/split.rs` passed in each of 8 runs here; it takes 37 s in place of 20 s, as each of the 240 rounds of its race waits one beat of the test.
+
 
 # T-954: The release binaries of podcrates are not on ghcr.io (the owner's ruling "ghcr.io", PodUtils/podrunner#312)
 
@@ -3879,6 +3960,7 @@ The run of `release.yml` on the next tag: each index pulls, and its binary has t
 
 The run on the tag `v0.75.0` (44469848600) proved the rest: the jobs `image` of the three binaries pushed `ghcr.io/podutils/podlab`, `pod-fake-github` and `pod-fake-githome` at `v0.75.0`, each with `linux/amd64` and `linux/arm64`; each binary pulled back by digest has the SHA-256 of its asset; each index has its provenance attested and verified; each index pulls with no login (the packages are public); and the job `notes` wrote the section "The images, by digest" in the body of the release. Q17 needed no action.
 
+
 # T-955: Dependabot of 2026-11-19: coturn 4.19.0, TruffleHog 3.99.9, rand 0.10.4 and rustls-pki-types; simple-dns 0.13.0 declined (GitHub #232, #233, #234, #235)
 
 **Source:** GitHub #232, #233, #234, #235 (Dependabot)
@@ -3911,6 +3993,7 @@ sh scripts/agent/check.sh
 
 2026-11-19. #232: coturn 4.19.0 by the digest of its index, with the three lines of `crates/pod-turn/README.md` (`0bf30d0`); its coturn tests passed. #233: TruffleHog 3.99.9 by the digest of its index (`ac6a74b`); its secrets scan passed. #234: `rand` 0.10.4 and `rustls-pki-types` 1.16.0 by `cargo update` on the current `Cargo.lock` (`6ed0b21`), as the branch was from an older `main`; the full checks passed. #235 declined: `iroh-dns` 1.4 builds `simple-dns` 0.12, and 0.13 adds a second copy. Each pull request closed with its commit or its reason.
 
+
 # T-968: The fuzz run of 2026-11-19 cannot build `russh`: the pinned nightly of 2026-11-01 meets a cycle in its query of async drop on `ssh-key` 0.7.0-rc.11
 
 **Source:** the scheduled run 44519034117 of `fuzz.yml` at `a184eed`
@@ -3942,6 +4025,7 @@ RUSTFLAGS="--cfg fuzzing -Zsanitizer=address -Cdebug-assertions -Ccodegen-units=
 ## Done
 
 2026-11-19, this commit. `scripts/fuzz.sh` pins `nightly-2026-11-18`. The command of the Prove section built each of the 72 targets of the fuzz workspace with it, the address sanitizer and the release profile, `russh` and `ssh-key` 0.7.0-rc.11 included. `fuzz.yml` runs by hand after the push. The run by hand (44527726675 at `af79a26`) built each target and met the limit of 75 minutes of its step "Each target": the targets grew from 39 (the last green run) to 72, and 72 runs of 60 s take 72 minutes before the build. `fuzz.yml` runs the targets in two jobs (`matrix.shard`), and `scripts/fuzz.sh` keeps the targets I, I+N, ... of `FUZZ_SHARD=I/N` (a bad value exits 64); the planted defect runs in shard 0. `shellcheck` 0.11.0 passes on the script.
+
 
 # T-969: `upstream.yml` is red: the sources of `pod-job`, `pod-manual` and `pod-testkit` changed in podrunner and podssh
 
@@ -4017,6 +4101,7 @@ lint, doc, record, size, paths and static gave 0. `cargo test --workspace
 --all-features` with the default `TMPDIR` passed: 507 test binaries, 0
 failed.
 
+
 # T-970: `pod-wormhole`: the stand-in tracker test reads the announces before the `stopped` of an end arrived (macos-15)
 
 **Source:** the nightly 44505235227 at `8389e1c`, job `test (macos-15)`
@@ -4048,6 +4133,7 @@ cargo test -p pod-wormhole --all-features --test tracker
 
 2026-11-19, this commit. `until_stopped` in `crates/pod-wormhole/tests/tracker.rs` reads the announces every 20 ms until one is `stopped`, within `LIMIT`. The test passed 3 runs of 3 on Linux.
 
+
 # T-974: The run on the tag `v0.78.0` failed after the signature: two steps of `release.yml` share the scratch path `$RUNNER_TEMP/changed`
 
 **Source:** the run on the tag 44627612644 of `release.yml` at `1f82e94`, job `release`, step "The verifier checks the signed release"
@@ -4076,6 +4162,7 @@ The steps in order on the signed files of `v0.77.0` with a `pod-release` of `mai
 ## Done
 
 2026-11-19, this commit. `.github/workflows/release.yml`: `changed-index`, `changed-sums` and `changed-verify`, each removed before and after its step. The Prove ran with the 11 files of `v0.77.0` (their `SHA256SUMS` checks) and `target/debug/pod-release` of `main`: "checked with no signature: ... 9 files checked, 0 missing" and "verified: ... 9 files checked, 0 missing; signed by .../release.yml@refs/tags/v0.77.0"; a changed index, a changed `podlab-install.sh` and the tag `v0.0.0` each gave 77. `shellcheck` 0.11.0 passes on the three step bodies.
+
 
 # T-978: The findings of the report of the hard problems that the record does not have
 
@@ -4119,6 +4206,7 @@ The next run of `nightly.yml` shows a result for the step `Test pod-gsr (Windows
 ## Done
 
 2026-11-20, parts 1 and 4: the step has `always()`; the three questions went to the owner (answered 2026-11-25).
+
 
 # T-1043: `pod-link`: the EDNS test of `dns_resolver` compares two counts that the resolver still moves (armv7)
 
@@ -4173,6 +4261,7 @@ The proof under QEMU: the nightly run 44792996234 at `62b8039`, the job
 `a_query_with_edns_gets_an_answer_within_its_size ... ok`, and "test
 binaries that failed: 0".
 
+
 # T-1044: `check-windows.sh` and `check-macos.sh` compile no doc test, so a doc test with an item of Unix fails only in the nightly
 
 **Source:** T-1040 (a finding: the doc test of `pod-control` on Windows).
@@ -4216,6 +4305,7 @@ nightly.
 sh scripts/agent/check-windows.sh --doc
 sh scripts/agent/check-macos.sh --doc
 ```
+
 
 # T-1052: `pod-link`: the gate of E2-1 at 20 % drop divides by a clean time that the CPU of the host sets, so a fast runner gives a factor above its bound (nightly 44792996234)
 
@@ -4271,6 +4361,7 @@ cargo test --release -p pod-link --all-features --test udp_loss -- --include-ign
 
 2026-11-21, commit "pod-link: the gate of E2-1 at 20 % drop crosses a path of 10 ms each way, bound 8 times (T-1052, call C878)". `tests/udp_loss.rs`: `Delayed` (a datagram end whose sends arrive 10 ms later, in their order, by one task for each end) under the `Lossy` shim of a memory pair with a queue of 8192 datagrams; `path_ends`; the gate asserts a clean median of at least 160 ms (8 windows times the round trip of 20 ms), then the factor of the medians of five runs at most 8 (`GATE_FACTOR`, call C878). Measured in a release build on a host of 4 cores, 18 runs: 4.05 to 6.18 times (clean medians 221 to 260 ms, each clean run 215 to 315 ms; lossy medians 1.03 to 1.37 s); 4 more runs with 4 busy loops on the 4 cores: 4.34 to 4.40 times. Delays of 1, 5 and 20 ms each way gave 4.7 to 6.4, 5.0 to 5.3 and 4.5 to 5.6 times. The gate takes some 7.5 s in place of 2 s. The plant `link-udp-no-fast-resend` (no fast resend of KCP) fails it: "11.61 times the clean time, above 8". A lossy run of 20.2 s in one of 50 runs at 20 ms each way: T-1053. The test: `crates/pod-link/tests/udp_loss.rs::twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time`.
 
+
 # T-1053: `pod-link`: a transfer of KCP with `nodelay` at 20 % drop can take ten times its median, as the RTO of a segment grows by half at each timeout
 
 **Source:** T-1052 (a finding of its measurement)
@@ -4316,6 +4407,7 @@ fairness of each, and take a change only with a measured gain.
 ```sh
 cargo test --release -p pod-link --all-features --test udp_loss -- --include-ignored --nocapture twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time
 ```
+
 
 # T-1082: The gate of no blocking call counts the waits that the other test threads of its binary cause (i686, nightly 44848003241)
 
@@ -4384,6 +4476,7 @@ failed, `arq_machine` 0 failed (33 of 40 before), `blocks` 0 failed,
 `allocations` 0 failed (1 of 100 before: "1 voluntary switches in 1000
 seals and opens"). The proof on the runner is the next run of
 `nightly.yml` (job `cross (i686-unknown-linux-musl)`).
+
 
 # T-1114: `pod-core`: `bind_staged` binds at the path when the stage does not fit in `sun_path`, and macOS refuses a path in its temporary directory (PodUtils/podssh#343)
 
@@ -4477,6 +4570,7 @@ its long path. The README of `pod-core` names `bind_staged`. The other
 binds of a long path are T-1115; T-920 notes that the emulator binds its
 own monitor socket.
 
+
 # T-1115: Two more copies of the bind of a Unix socket at a long path: `pod-link` (`bind_private`) and `pod-supervise` (`control_via_fd`)
 
 **Source:** the search for other binds of a long path in T-1114 (the ruling "Shared code").
@@ -4531,6 +4625,7 @@ cargo test -p pod-link --all-features unix
 cargo test -p pod-supervise --all-features
 sh scripts/plant-each.sh --apply
 ```
+
 
 # T-1161: `pod-control`: `a_call_back_meets_one_deadline_for_its_write` fails on riscv64 under the emulation of QEMU (the nightly at `0f5dad6`)
 
@@ -4597,6 +4692,7 @@ binary `server` of `pod-control`: `a_call_back_meets_one_deadline_for_its_write`
 and `a_call_back_meets_one_deadline_for_blank_lines` passed, with 17 tests
 passed in 21.76 s. The scaled bounds of the test hold under QEMU. The job
 itself was cancelled at its limit in another binary (T-938).
+
 
 # T-1163: Two more readers of a `Retry-After` value: `pod-cloudflare` and `pod-oci` keep their own copy of `pod_core::clock::retry_after_secs`
 
@@ -4670,6 +4766,7 @@ each exits 0. `sh scripts/plant-each.sh --apply`: 0 stale.
 dependency edge. No public item removed: the hand-off adds
 `pod_core::clock::retry_after`, and a date of `Retry-After` now gives its wait
 in `pod-oci` (podvm's pull), not the backoff.
+
 
 # T-1209: `pod-core`: one probe of a Unix socket that a forked child can hold, for `pod-control`, `pod-link` and `pod-warp` (PodUtils/podnet#709)
 
@@ -4826,6 +4923,7 @@ release; podnet then removes `socket_answers` and the rule of
 
 2026-11-25: podnet took `v0.83.0` in `a6a6ccb` (PodUtils/podnet#710, COORD-118; its T-542) and answered PodUtils/podnet#709. `podnet_core::net::socket_answers` and `podnet_netns::listen::socket_answers` re-export `pod_core::files::socket_answers`. podnet's own copy and its own rule in `claim_unix_path` are gone, and PodUtils/podnet#709 is closed. podnet did not call `pod_warp::find::answers`. No `file` line of a `SOURCES` names the removed copy, so no `taken` line is due.
 
+
 # T-1213: One watcher of the Actions runs of a repository: `scripts/agent/runs.py` with podvm's surface, in place of `watch-runs.sh` and the copies of podvm and podnet
 
 **Source:** PodUtils/podvm#661, COORD-245 (the owner's ruling "Watchers", relayed by podvm).
@@ -4915,6 +5013,7 @@ twins. The live read `runs.py --repo PodUtils/podcrates --once` got 403
 from the mirror at the first try (exit 2, one line on stderr), and at the
 second try printed the six runs of `5d61d40` (exit 0); the same read of
 PodUtils/podvm printed four runs of `bfb3822`. Call C926 records the form.
+
 
 # T-1295: `pod-extract`: `flatten` tests fail for a user that is not root: GNU tar cannot open `usr/bin/sh`, and `walk` cannot read a directory with no search mode
 
@@ -5015,6 +5114,7 @@ runs the root test: 1 passed. `cargo clippy -p pod-extract --all-targets
 
 2026-11-25, `nightly.yml` run 45504345202 at `6f5f4951`: each `flatten` binary of `pod-extract` passes in the seven jobs `cross` (`flatten` 0 to 3 s, `flatten_random` 6 to 43 s, as the runner user that is not root).
 
+
 # T-1299: `pod-extract`: a stream of `flatten` that GNU tar as a user that is not root can unpack
 
 **Source:** T-1295 (the order of the stream of `gnu_tar_as_root_takes_a_directory_that_a_newer_layer_closed`).
@@ -5102,6 +5202,7 @@ directory entry that closes its owner's write or search mode after the
 tree and before the entries of `after`; GNU tar as a user that is not
 root unpacks it. No API changed.
 
+
 # T-1296: `pod-enter`: the two title tests of the init and the relay fail under qemu-user on each emulated job (the nightly at `f39b8e2`)
 
 **Source:** `nightly.yml` run 45452272145 at `f39b8e2`, the jobs `cross` of aarch64, armv7, arm, riscv64, loongarch64 and powerpc64le (step "Run the tests", binary `pod_enter`). The job of i686 runs with no emulator and passes.
@@ -5188,6 +5289,7 @@ emulated jobs `cross` of the next `nightly.yml` run. When the two tests
 pass there, set the entry to `done`.
 
 2026-11-25, `nightly.yml` run 45504345202 at `6f5f4951`: the title tests pass in the six emulated jobs `cross` (aarch64, arm, armv7, powerpc64le, riscv64, loongarch64: the binary `pod_enter` ends in 5 to 6 s with exit 0; `the_title_and_the_dump_flag_follow_the_fork`, `a_hidden_process_shows_its_title_and_no_environment` and `a_stat_of_qemu_user_gives_the_threads_and_no_map` are `ok`) and in the job of i686. Set to `done`.
+
 
 # T-1297: `pod-link`: `dns_hold` gives a hold that is longer than its query timeout under an emulator, and `a_server_that_never_answers_a_command_is_the_named_timeout` of `mail` ends with no error on arm
 
@@ -5289,6 +5391,7 @@ Open: the next `nightly.yml` run: `dns_hold` in the six emulated jobs
 entry to `done`.
 
 2026-11-25, `nightly.yml` run 45504345202 at `6f5f4951`: `dns_hold` passes in the six emulated jobs `cross` (168 s each, 169 s on riscv64, where it failed after 96 s before) and in i686 and the jobs `test` (34 s); `mail` passes in arm and armv7 (1 s each) and in each other job. Set to `done`.
+
 
 # T-1298: `pod-incus`: two tests of `images` hang on macOS, and the job `test (macos-15)` and `test (macos-15-intel)` meet their limit of 60 minutes
 
@@ -5428,6 +5531,7 @@ time.
 
 2026-11-25, `nightly.yml` run 45504345202 at `6f5f4951`: the jobs `test (macos-15)` and `test (macos-15-intel)` ran the four tests of `images` of `pod-incus` in less than 1 s each (`an_answer_that_stalls_after_a_cut_ends_at_its_short_bound`, `an_upload_that_incus_closes_with_no_answer_gives_the_error_of_the_write`, `an_upload_that_incus_stops_reading_ends_at_the_bound_of_the_write`, `an_upload_that_incus_refuses_and_closes_gives_the_answer_of_incus`: `ok`), and the step "Test" went on to each later binary: 557 binaries and the doc run ended in 21 minutes (macos-15) and 25 minutes (macos-15-intel) in place of the cancel at 60 minutes. Each macOS run of the stand-in cuts (`Shut`, `Hold`, `Close`) gave the expected error. The later binaries of those jobs show a new failure in `pod-core` (T-1359). Set to `done`.
 
+
 # T-1303: The step "Test" of the jobs `test` of `nightly.yml` has no limit for each test binary, so one hung binary hides the later binaries of macOS and Windows
 
 **Source:** T-1298: `nightly.yml` run 45452272145, the jobs `test (macos-15)` and `test (macos-15-intel)`, cancelled at 60 minutes in `images` of `pod-incus`.
@@ -5521,6 +5625,7 @@ and it fails at the end. The Windows jobs must run `limit.sh` with the
 (`cygpath -m` gives the path). The macOS jobs must use the perl path.
 
 2026-11-25, `nightly.yml` run 45504345202 at `6f5f4951`: the four jobs `test` print the line `== N s, exit RC: PATH` after each binary (one line for each of the 557 binaries and one for the doc run on macos-15, macos-15-intel and windows-2025, and 553 binaries on windows-11-arm, which skips `pod-gsr`), and the step goes on after a failed binary and ends with "test runs that failed: N" (1 in macos-15, macos-15-intel and windows-11-arm, 0 in windows-2025). The perl path of macOS and the `timeout` of Git for Windows both work. No binary met its limit, so `limit.sh: no end after` did not print: the hang path is proved only by the local run above. The longest test binary of each job: macos-15 57 s (`new_address`), macos-15-intel 70 s (`new_address`), windows-2025 52 s (`new_address`), windows-11-arm 54 s (`new_address`); the doc tests took 19 s, 37 s, 22 s and 23 s; the step of `pod-gsr` took 31 s. The limits were 1200 s for a binary and 1800 s for the doc tests. They are now 300 s and 600 s (a margin of 4 times over the longest binary), and the step of `pod-gsr` has 300 s. `python3 -I scripts/check-workflows.py`: 0 faults. Set to `done`.
+
 
 # T-1325: `ci.yml`: the job `static (aarch64-apple-darwin, macos-15-intel)` met its limit of 40 minutes in "Build the probe"
 
@@ -5627,6 +5732,7 @@ show how long the last crate needs in a green run.
 
 The step of the two rows of Windows took 584 to 1421 s in the same runs. The limit of 60 holds a margin of 70 % over the longest job, so no cache or split is necessary; a cache of `target/` for a release build of each row of macOS would take 2 of the 10 GB of the caches of the repository. No workflow change.
 
+
 # T-1326: Three readers of the fields after the name in `/proc/PID/stat`: `pod-hostprobe`, `pod-supervise` and `pod-enter`
 
 **Source:** T-1297 and T-1296 (a finding of their work: the readers that take the fields after the last `)`).
@@ -5707,6 +5813,7 @@ plant `hostprobe-tty-nr-field-shifted`: with it,
 fails (exit 101); without it, it passes. `sh scripts/plant-each.sh
 --apply`: 0 stale. `python3 -I scripts/codegraph.py dups`: no new
 finding.
+
 
 # T-1343: `pod-core`: one temp directory and one temp file with a random name (PodUtils/podnet#711, lesson 5 of PodUtils/podvm#567)
 
@@ -5916,6 +6023,7 @@ Remains:
 - Step 5: the next tag carries the functions; answer PodUtils/podnet#711
   and PodUtils/podvm#567 with it.
 
+
 # T-1359: `pod-core`: three tests of `files::socket` fail on macOS because the temporary directory is longer than their directory of 40 bytes
 
 **Source:** `nightly.yml` run 45504345202 at `6f5f4951`, the jobs `test (macos-15)` (138835537563) and `test (macos-15-intel)` (138835541002), step "Test", binary `pod_core` (lib tests).
@@ -6005,6 +6113,7 @@ fmt --all --check` pass. Not measured: a run on macOS.
 
 2026-11-25, seen: `nightly.yml` run 45603454952 at `cd7cb5a`: the jobs `test (macos-15)` (139168091509) and `test (macos-15-intel)` (139168093296) pass the binary `pod_core`. `cd7cb5a` holds the fix (`2f100201`). The jobs fail in other tests: T-1445 and T-1446.
 
+
 # T-1360: `pod-cloudflare`: `quick_tunnel_standin_falls_back_to_http2_when_udp_is_dropped` cannot bind its UDP socket on Windows ARM64 (WSAEACCES)
 
 **Source:** `nightly.yml` run 45504345202 at `6f5f4951`, the job `test (windows-11-arm)` (138835537711), step "Test", binary `quick_tunnel_standin`.
@@ -6090,6 +6199,7 @@ runner.
 
 2026-11-25, seen: `nightly.yml` run 45603454952 at `cd7cb5a`: the job `test (windows-11-arm)` (139168091781) passes `quick_tunnel_standin`. `cd7cb5a` holds the fix (`2f100201`). The job fails in `pod-core` (T-1444) and in the doc tests of `pod-h2` (T-1447).
 
+
 # T-1361: adoption/podssh/pod-tpm.run: the check of the moved names reads all of `podssh-ssh/src`, and it finds two other structs named `Out`
 
 **Source:** `adoption.yml` run 45524129405 at `a847d777`, the job `adoption (podssh)` (138903109946), step "Each trial of the consumer".
@@ -6158,6 +6268,7 @@ cause is in podcrates (the trial of T-1222, commit `732f8d13`), not in a
 change of podssh and not a flake of the runner. Checked: the patch applies
 to podssh `3001570`, and the narrowed grep gives no line. Not checked: the
 commands after the grep; the next `adoption.yml` run proves them.
+
 
 # T-1363: `adoption/podssh`: the trial `pod-tpm` does not build, because podssh's relay role gives a stream of the h2 of crates.io to `h2_road::duplex`, which takes the types of `pod-h2`
 
@@ -6236,6 +6347,7 @@ toolchain and test-target checks, the zig build for x86_64 musl and
 8 passed; the zig build and `check-static.sh`. `h2_fallback` passes with
 the order of `Shape::browser`, with no change to the test. Not checked: the
 run of `adoption.yml` on GitHub.
+
 
 # T-1374: One session start for each harness and host: `scripts/session-start.sh` sets the identity, the hooks path and `main`, and starts both watchers
 
@@ -6366,6 +6478,7 @@ Not taken from the commit, with the reason:
 Not verified: a run of the start in a harness other than Claude Code, on
 macOS, and in a Claude Code session (the hook ran by hand).
 
+
 # T-1382: `adoption/podssh`: the trials `pod-tpm` and `pod-h2` stay after podssh took `v0.84.0`, and the list of the files of `tpm/` in `pod-tpm.run` is not podssh's (PodUtils/podssh#357, ask 3)
 
 **Source:** the run 45593943689 of `adoption.yml` at `3e480aa` is red (the job `adoption (podssh)`: the trials build podssh at `3001570` against podcrates `main`, and `Failure::io(stage, step, e)` has three arguments since T-1351, while the tests `podssh-ws/tests/vless_coalesce.rs` and `quick_edge_warp` of `podssh-relay` call it with two); PodUtils/podssh#357 (COORD-147 of podssh, the take of `v0.84.0` at `806e0a4`), ask 3, by a member of the team; T-1361, T-1363; `docs/maintenance.md`, "The take of a consumer".
@@ -6408,6 +6521,7 @@ The first command gives 0 changes. After step 3 the second command exits 66 (`po
 Date: 2026-11-25. Commit: see `git log` for T-1382.
 
 Result: the trials `adoption/podssh/pod-tpm.*` and `adoption/podssh/pod-h2.*` left the tree; `adoption/podssh` holds `commit` and `repo`, and `adoption/README.md` lists the take. `crates/pod-tpm/SOURCES` has `taken 806e0a4...`. The check with a clone of podssh at `806e0a4` showed the changes of podssh's T-839 merge (`0c6e9c4`), which came before the take: T-1381 ports `flow.rs`, `flow_signed.rs`, `flow_tests.rs` and `soft.rs`; T-1380 ports `tbs.rs` and `windows.rs`; the files `agent`, `host`, `policy_key`, `ssh` and the tests stay in podssh (`skip`). The check gives 0 changes. The fork `pod-h2` has no block of `SOURCES`. No other trial lists the files of a module (step 4). The list of `ls` in `pod-tpm.run` went with the trial; no new port entry was necessary.
+
 
 # T-1384: `scripts/agent/check.sh`: a full check in the main checkout runs test binaries that a worktree built in the shared target
 
@@ -6488,6 +6602,7 @@ brief of a worker", "Parallel work and merges") and in
 
 Not measured: the time of the rebuild after a removal, and a full check of
 the lead checkout after a merge of agent work.
+
 
 # T-1385: agent tooling: read the latest commits of the sibling repositories and take each improvement of their agent tooling (Q23)
 
@@ -6631,6 +6746,7 @@ Not verified: a start in Codex, on macOS and in a new Claude Code session
 (the hook ran by hand); `cloud-setup.sh` on an aarch64 host; the step of
 `ci.yml` on GitHub; a full check (with the tests) of the merged tree.
 
+
 # T-1386: `scripts/agent/check.sh`: the tests run in a temp directory of their own, and an entry that a test leaves there is a fault
 
 **Source:** T-1385: `PodUtils/podrunner:scripts/agent/check.sh` (its check `tmp-left`, podrunner's T-591).
@@ -6668,6 +6784,7 @@ its tests in a temp directory of their own and fails when an entry stays.
 ```sh
 sh scripts/agent/check.sh
 ```
+
 
 # T-1387: COORD `(to all)`: one `docs/hosted-sessions.md` with one role table for each repository of PodUtils
 
@@ -6753,6 +6870,7 @@ brief). Each of the four repositories has `docs/hosted-sessions.md` on its
 `main` (read by the GitHub API on 2026-12-01). `cargo todo check`: the
 record agrees.
 
+
 # T-1388: The debug info of the dev and test profiles, measured for the size of the target
 
 **Source:** T-1385: `PodUtils/podnet:scripts/cloud-env.sh` and `PodUtils/podssh:scripts/cloud-env.sh` set `CARGO_PROFILE_DEV_DEBUG` and `CARGO_PROFILE_TEST_DEBUG` (0, `line-tables-only`).
@@ -6796,6 +6914,7 @@ rebuilds the whole workspace.
 ```sh
 sh scripts/agent/check.sh
 ```
+
 
 # T-1401: `pod-core`: the drop of a `FileLock` only closes its descriptor, so a copy of the descriptor in a child that a spawn makes keeps the lock after the drop
 
@@ -6884,6 +7003,7 @@ Not measured: the window on macOS, and the test on Windows (CI runs it).
 The README of `pod-core` names the unlock, and the two functions
 `try_lock_existing` and `lock_until` that its row did not name.
 
+
 # T-1444: `pod-core`: `a_path_that_is_there_is_never_opened_truncated_or_removed` fails on Windows: a file made at the name of a directory gives "Access is denied", not `AlreadyExists`
 
 **Source:** `nightly.yml` run 45603454952 at `cd7cb5a`, the jobs `test (windows-2025)` (139168091494) and `test (windows-11-arm)` (139168091781), step "Test", binary `pod_core` (lib tests). Beside T-1343.
@@ -6929,6 +7049,7 @@ The jobs `test (windows-2025)` and `test (windows-11-arm)` of the next `nightly.
 - Verified here: `cargo test -p pod-core --all-features --lib files::temp` (13 passed); `cargo clippy -p pod-core -p pod-tpm --all-targets --all-features --target x86_64-pc-windows-gnu -- -D warnings` (zig as the C compiler, as `check-windows.sh` does): no warning.
 - Not verified here: a run on Windows. The jobs `test (windows-2025)` and `test (windows-11-arm)` of the next `nightly.yml` run prove the fix.
 
+
 # T-1445: `pod-tpm`: two tests of `tests/socket.rs` fail on macOS: `set_read_timeout` on a stream whose peer closed gives an error, so the call says `Unavailable`, not `Protocol`
 
 **Source:** `nightly.yml` run 45603454952 at `cd7cb5a`, the jobs `test (macos-15)` (139168091509, one test) and `test (macos-15-intel)` (139168093296, two tests), step "Test", binary `socket` of `pod-tpm`.
@@ -6972,6 +7093,7 @@ The jobs `test (macos-15)` and `test (macos-15-intel)` of the next `nightly.yml`
 - Verified here: `cargo test -p pod-tpm --all-features --test socket` (10 passed); `cargo test -p pod-core --all-features --lib sockopt` (2 passed); `cargo clippy -p pod-core -p pod-tpm --all-targets --all-features -- -D warnings`, also for `x86_64-pc-windows-gnu`; `sh scripts/agent/check-macos.sh` (the workspace and its tests for `x86_64-apple-darwin`): 0 faults.
 - Not verified here: a run on macOS. The jobs `test (macos-15)` and `test (macos-15-intel)` of the next `nightly.yml` run prove the fix.
 
+
 # T-1446: `pod-warp`: `warp_exec_finds_warp_up_of_another_state_directory` fails on macOS: its socket path is longer than 104 bytes
 
 **Source:** `nightly.yml` run 45603454952 at `cd7cb5a`, the jobs `test (macos-15)` (139168091509) and `test (macos-15-intel)` (139168093296), step "Test", lib tests of `pod-warp`. Beside T-1343 and T-1359.
@@ -7004,6 +7126,7 @@ TMPDIR=/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa cargo test -p pod-wa
 ## Done
 
 2026-11-25, this commit. `crates/pod-warp/src/find.rs`: the tag of `test_dir` in the test `warp_exec_finds_warp_up_of_another_state_directory` is `fo`. Proof: the `TMPDIR` of 52 bytes, before: 1 failed; after: 171 passed; with `TMPDIR=/tmp`: 5 passed in `find::`. Not measured: a run on macOS.
+
 
 # T-1447: `nightly.yml`: the step of the doc tests runs the doc tests of `pod-h2`, which name `h2` and not `pod_h2`, so 41 fail on each system
 
@@ -7038,6 +7161,7 @@ The doc step of each job `test` of the next `nightly.yml` run ends with no targe
 
 2026-11-25, this commit. `scripts/ci/test-limited.sh`: `--exclude pod-h2` in the `--doc` run, with a comment of one line. Proof as in the Premise (the two runs on Linux). Not measured: the full `--doc` run of the workspace here, and the run on Windows and macOS.
 
+
 # T-1463: `pod-core`: no check stops a new `to_string()` or `{}` of a `Failure` that drops its cause, and the `{}` of a `Failure` in a `format!` was not searched
 
 **Source:** finding of T-1399 (PodUtils/podssh#360, ask 1)
@@ -7067,6 +7191,7 @@ The doc step of each job `test` of the next `nightly.yml` run ends with no targe
 cargo check --workspace --all-targets --all-features
 cargo todo check
 ```
+
 
 # T-1480: three crates keep their own guard that aborts a tokio task on drop
 
@@ -7120,6 +7245,7 @@ cargo test -p pod-core -p pod-relay -p pod-cloudflare -p pod-warp --all-features
 - The plant `relay-t1405-operator-tasks-outlive-exchange` has its patch made again on the new import and call.
 - `scripts/dups-baseline.txt` had no line for this clone.
 
+
 # T-1414: Dependabot of 2026-11-26: coturn 4.19.2, Mosquitto 2.1.4, TruffleHog 3.100.0, two actions, eight crates and saphyr-parser 0.4.1; iroh-dns 1.5.0, rand 0.10.4 in `pod-h2` and simple-dns 0.13.1 declined (GitHub #264 to #271)
 
 **Source:** GitHub #264 to #271 (Dependabot)
@@ -7167,6 +7293,7 @@ cargo deny check
 
 The full check and `cargo deny check` passed on the final tree (see the commit of this entry). Not verified here: the builds on Windows and macOS with the new edges of the lock file (CI), the coturn, Mosquitto and TruffleHog images in a run (CI), and the release job with the new login action (a run on a tag).
 
+
 # T-1484: `pod-iroh`: the move to iroh 1.5, iroh-dns 1.5 and simple-dns 0.13 together
 
 **Source:** finding of T-1414 (GitHub #268, #270)
@@ -7209,6 +7336,7 @@ has one `simple-dns`. The code of `pod-iroh` needed no change for
 simple-dns 0.13. The fork of iroh-relay is carried to 1.6.0, because iroh
 1.6.0 asks for iroh-relay ^1.6.0. `cargo test -p pod-iroh --all-features`:
 76 passed.
+
 
 # T-1517: `pod-core`: podssh's words of an I/O error with no "(os error N)" in the files of the cache and in `text.rs` (port of podssh's T-952)
 
@@ -7314,6 +7442,7 @@ sh scripts/plant-each.sh core-t1517-own-read-keeps-code core-t1517-file-words-no
   warnings` and `cargo clippy -p pod-core --target x86_64-pc-windows-gnu
   --all-features -- -D warnings` passed.
 
+
 # T-1519: `pod-gzip`: podvm took `Members` at `04c8b7f`, and the block of `SOURCES` has no `taken` line
 
 **Source:** `upstream.yml` 45838753274 (job `sources`), `scripts/check-sources.py`.
@@ -7381,6 +7510,7 @@ cargo test -p pod-gzip --all-features
   `adoption/README.md` are for the lead.
 - No code change, so no new test. `cargo test -p pod-gzip
   --all-features`: 15 passed, 0 failed.
+
 
 # T-1600: `pod-core`, `pod-relay`: two tests take the error codes and the words of Linux, and fail on Windows and macOS
 
@@ -7453,6 +7583,7 @@ clippy -p pod-core -p pod-testkit --lib --tests -- -D warnings` for
 `x86_64-pc-windows-gnu` and `x86_64-apple-darwin`: clean. `pod-relay`
 does not build for Windows on this host (no C compiler for `ring`). Not
 verified: a run on Windows and macOS; the next `nightly.yml` run proves it.
+
 
 # T-1650: agent tooling: the start, the watchers and the role table for Gemini / Antigravity Cloud (PodUtils/podnet#799)
 
@@ -7583,6 +7714,7 @@ watchers of the lead checkout ran with no change during each test.
 check`: the record agrees. Not verified: a session on Gemini /
 Antigravity Cloud, and `apt-get` through a real `sudo`.
 
+
 # T-1651: CI and `scripts/agent/check.sh`: lint each workflow with a pinned actionlint
 
 **Source:** T-1650: podrunner `ac7f68b` (podrunner's T-252, `PodUtils/podrunner:scripts/actionlint.sh`).
@@ -7630,6 +7762,7 @@ The job `workflows` of `ci.yml` passes with the step.
 job-level `env`, where GitHub gives no `runner` context.
 `scripts/check-workflows.py` and the local check did not see it. A pinned
 actionlint finds this class; take this entry before other upkeep.
+
 
 # T-1657: `deny.yml` is red: RUSTSEC-2026-0620, the AVX-512 backend of `curve25519-dalek` 4.1.3 and 5.0.0
 
@@ -7686,6 +7819,7 @@ AVX-512 backend on. T-1720 removes the ignore. `cargo update -p snow`
 (0.10.0 to 0.10.3) also fixes RUSTSEC-2026-0626, which made the same
 check fail. The test is `.github/workflows/deny.yml`: its command
 `cargo deny --locked check advisories` passes.
+
 
 # T-1658: `upstream.yml` is red: the sources of `pod-core`, `pod-guest`, `pod-testkit` and `pod-unit` changed in podssh, podvm and podrunner
 
@@ -7769,6 +7903,7 @@ here. `cargo test -p pod-testkit --all-features`: 50 passed, 0 failed, 2
 ignored. `cargo clippy -p pod-testkit --all-targets --all-features -- -D
 warnings`: 0. `cargo fmt --all --check`: 0.
 
+
 # T-1659: `upstream.yml` is red: the community mirror `https://zig.karearl.com/zig` left the list of ziglang.org
 
 **Source:** the scheduled runs of `upstream.yml` at `04c5d29d` (read: 46458487206, job `mirrors`).
@@ -7803,6 +7938,7 @@ python3 -I scripts/check-zig-mirrors.py
 ## Done
 
 2026-12-02. `scripts/zig-mirrors.txt` has no `https://zig.karearl.com/zig`; no other file reads that mirror (call C1025). `python3 -I scripts/check-zig-mirrors.py` gives `ok ... the 16 mirrors of https://ziglang.org/download/community-mirrors.txt`. Commit: see `git log` for T-1659.
+
 
 # T-1720: Drop the ignore of RUSTSEC-2026-0620: move the holders of `curve25519-dalek` 4.1.3 to dalek 5
 
@@ -7844,6 +7980,7 @@ cargo deny --locked check advisories
 
 The first command names no package. The second passes with no ignore of
 RUSTSEC-2026-0620.
+
 
 # T-1750: `upstream.yml`: the podssh reader of the variables changed after the pin of `pod-manual` (podssh `3d7a04ab`)
 
@@ -7911,6 +8048,7 @@ ran against a local clone of podssh: exit 0, podnet 9 files, podssh
 9 files and 1 file, 0 changes. `cargo test -p pod-manual --all-features`
 passed.
 
+
 # T-1700: `scripts/agent/watch.py`: a title `(to podvm, podcrates)` or `(to podvm and podcrates)` is not meant for podcrates
 
 **Source:** the recon of T-1697 (`meant` of `scripts/agent/watch.py`).
@@ -7962,6 +8100,7 @@ another repository when the label ME is on it or the names hold ME or
 `(to other, meme)` and `(to other and someone)` are not. The old match of
 the exact text `(to me)` fails the first three.
 
+
 # T-1865: `plants.yml`: the shards 0 and 2 meet their limit of 60 minutes
 
 **Source:** `plants` 46896526745 at `b1abac7` (2026-12-02): shards 0 and 2 were cancelled at 60 minutes; the shards 1, 3, 4 and 5 passed.
@@ -7998,6 +8137,7 @@ plants each (155, 154, 154, 154, 154, 154, 154, 155), where 6 shards held
 about 206. `check-workflows.py`: 0 faults. Test: the Prove command, and
 the next run of `plants.yml`.
 
+
 # T-1866: `vmess-interop.yml` builds the test `vmess` with no feature `standin`, which the test requires
 
 **Source:** `vmess interop` 46937497640 at `e367bc0` (2026-12-02, step "the road against Xray-core").
@@ -8033,6 +8173,7 @@ python3 -I scripts/check-workflows.py
 2026-12-02. `.github/workflows/vmess-interop.yml` builds the test with
 `--features vmess,standin`. Test: the next run of `vmess-interop.yml`.
 
+
 # T-1867: `deny.yml`: `pin-project-lite` 0.2.17 is yanked
 
 **Source:** `deny` 46937497595 at `e367bc0` (2026-12-02): "advisories FAILED".
@@ -8065,6 +8206,7 @@ cargo deny --locked check advisories
 
 2026-12-02. `Cargo.lock` takes `pin-project-lite` 0.2.19. Test: `cargo deny --locked check advisories` in `.github/workflows/deny.yml`, the next
 run.
+
 
 # T-1869: the gates of `eea6387`: the static probe on Windows and the plant of the byte budget of the layer
 
@@ -8114,6 +8256,7 @@ of `v0.89.0` ships in `v0.88.0`: `docs/releases/v0.88.0.md` holds its
 lines. Test: `.github/workflows/ci.yml` (job `static` on Windows) and
 `scripts/plant-each.sh`.
 
+
 # T-1956: Three twins of `pod_core::Prefixed`: a stream that gives back the bytes that a reader took
 
 **Source:** T-1930 (`codegraph.py similar prefixed stream peek`)
@@ -8152,6 +8295,7 @@ twin after it.
 cargo test -p pod-session -p pod-link -p pod-warp -p pod-egress --all-features
 python3 -I scripts/codegraph.py dups
 ```
+
 
 # T-1957: Two test binaries take a third of the riscv64 shards of `nightly.yml`: `modes` of `pod-term` and `pairing` of `pod-offline`
 
@@ -8196,6 +8340,7 @@ cargo test -p pod-offline --all-features --test pairing
 ```
 
 The next riscv64 shards of `nightly.yml`: `modes` under 600 s.
+
 
 # T-1958: `codegraph.py dups` fails on `main`: `carries` of the tests through a proxy over TLS is in two files
 
@@ -8249,6 +8394,7 @@ tests), `cargo test -p pod-relay --all-features --test
 reverse_https_proxy` (4 tests) and the two unit tests of `echo`: each
 passes.
 
+
 # T-1871: `plants.yml`: a group of plants heavier than its share (the relay group) needs a limit of 90 minutes for its shard
 
 **Source:** `plants` 47020293964 at `5feaacd` (2026-12-03): shard 1 was cancelled at 60 minutes; shard 2 missed `enter-userns-no-maps` on its words alone (fixed in `e85ae2a`).
@@ -8284,6 +8430,7 @@ python3 -I scripts/check-workflows.py
 ```
 
 The next run of `plants.yml` passes each shard.
+
 
 # T-1963: Tests of `pod-core` and `pod-enter` fail when `TMPDIR` is a long path
 
@@ -8325,6 +8472,7 @@ red.
 TMPDIR=$(mktemp -d /tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.XXXXXX) \
   cargo test -p pod-core -p pod-enter --all-features
 ```
+
 
 # T-1960: `upstream.yml` is red: the sources of `pod-core`, `pod-gsr` and `pod-unit` changed in podssh, gsocket and podnet
 
@@ -8402,6 +8550,7 @@ cargo test -p pod-core --all-features --test files
 
 `python3 -I scripts/check-sources.py --clone ... pod-gsr pod-unit pod-core`
 with local clones: each block gives 0 changes, exit 0.
+
 
 # T-1962: Dependabot of 2026-12-03: TruffleHog 3.100.1, cosign-installer 4.1.4 and five crates; env_logger 0.11.12 in `pod-h2` declined (GitHub #289 to #293)
 
@@ -8494,6 +8643,7 @@ Not run: `cargo deny check` (this host has no `cargo-deny`; CI runs it).
 Not verified here: the TruffleHog image in a run of `secrets.yml` (CI)
 and the release job with the new cosign-installer (a run on a tag).
 
+
 # T-1977: The post-quantum plan of PodUtils/podcrates#294: hybrid key exchange first, then hybrid signatures and release co-signatures
 
 **Source:** GitHub #294 (author MEMBER).
@@ -8526,6 +8676,7 @@ and the release job with the new cosign-installer (a run on a tag).
 ```sh
 cargo todo check
 ```
+
 
 # T-2061: The notes of a release name each public struct that gained or lost a field (PodUtils/podssh#381, ask 6)
 
@@ -8574,6 +8725,7 @@ python3 -I scripts/check-api-fields.py --self-test
     pod-session src/pump/watch.rs Watch: gained `beat`
 
 Not verified: the lines are of the source, so a struct in a private module is listed too (call C1560).
+
 
 # T-2064: One trial record and one validator of measurements, with a small CLI (PodUtils/podvm#730)
 
@@ -8624,6 +8776,7 @@ python3 -I scripts/check-results.py --self-test
 
 2026-12-04, commit `641a2ac7` (branch `w-trial`, after the merge of `main`). The test `the_rules_of_the_manual_are_the_rules_of_the_parser` of the binary, as `podlab` and `pod-release` have: the one conflict of `man` is in the manual, and a `requires` added to the parser shows in the manual. `cargo clippy -p pod-trial --all-targets --all-features -- -D warnings`, `RUSTDOCFLAGS=-Dwarnings cargo doc -p pod-trial --no-deps` and `cargo fmt --all --check` pass. `sh scripts/plant-each.sh trial-metrics-not-parsed-again`: caught (exit 101). `sh scripts/agent/check.sh notest`: fmt, lint, doc, size, paths and codegraph (0 clones or twins) pass. Each source file of the crate has at most 323 lines. Not verified here: the static build of `pod-trial` on each target of `ci.yml`, and the runner on macOS (no `/proc`: the probe of the group alone).
 
+
 # T-2103: The post-quantum inventory and a check that fails on a new classical-only key exchange (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), step 2 of T-1977.
@@ -8654,6 +8807,7 @@ python3 -I scripts/check-results.py --self-test
 python3 -I scripts/check-pq.py
 python3 -I scripts/check-pq.py --plant
 ```
+
 
 # T-2108: A COORD issue to all: the post-quantum work of the other repositories of PodUtils (GitHub #294)
 
@@ -8689,6 +8843,7 @@ cargo todo check
 
 T-2100 and T-2101 are in a release tag.
 
+
 # T-2113: The release job signs `SHA256SUMS` with the post-quantum root key (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), step 3 of T-1977.
@@ -8722,6 +8877,7 @@ python3 -I scripts/check-workflows.py
 ## Blocker
 
 The owner answers Q27 (`TODO/PROGRESS.md`): who makes and holds the post-quantum root key.
+
 
 # T-2116: `pod-offline`: hybrid signatures of the discovery, the bundles and the log (GitHub #294)
 
@@ -8757,6 +8913,7 @@ cargo test -p pod-offline --all-features
 
 T-2109 is done.
 
+
 # T-1979: `pod-enter`: two unit tests share one scratch directory, and `ci` fails at random
 
 **Source:** `ci` run 47142280301 (push of `0515a6a`), job `test`.
@@ -8789,6 +8946,7 @@ cargo test -p pod-guest --all-features ext4
 ## Done
 
 2026-12-03, commit `4df36690`. `a_file_and_an_escape_are_no_workdir` uses `pod-enter-workdir-escape-PID`; the helper `scratch` of `pod-guest` `ext4/tests_image.rs` uses the prefix `pod-guest-ext4-image-`. Test: `tests::a_file_as_the_workdir_has_no_docker_clause_in_each_form` and `tests::a_file_and_an_escape_are_no_workdir` (`pod-enter`, `--lib workdir`) pass 30 runs of 30 with 8 test threads; `cargo test -p pod-guest --all-features ext4` passes.
+
 
 # T-2240: `ci`: the test job passes its limit of 40 minutes; the stable test of the fuzz targets goes to a job of its own
 
@@ -8824,6 +8982,7 @@ The next `ci` run on `main`: the jobs `test` and `fuzz-test` pass in their limit
 ## Done
 
 2026-12-03, commit (this one). `ci.yml` has the job `fuzz-test` (limit 30 minutes) and the job `test` has a limit of 50 minutes; `all` needs `fuzz-test`. Test: `scripts/check-workflows.py` passes; the jobs `test` and `fuzz-test` of the `ci` run of this push.
+
 
 # T-2370: `upstream.yml` is red: the sources of `pod-core`, `pod-gotmpl`, `pod-guest` and `pod-services` changed in podssh and podvm
 
@@ -8910,6 +9069,7 @@ cargo test -p pod-core --all-features --lib names
   Clippy with `-D warnings` and `cargo doc` with `-Dwarnings`: clean.
 - Not measured: the other blocks with a clone (the next scheduled run).
 
+
 # T-2372: The nightly at `2f93a0ac` is red on Windows and macOS: four tests take the paths, the words or the refused port of Linux
 
 **Source:** `nightly.yml` run 47257594401 at `2f93a0ac` (schedule, 2026-12-04), the jobs `test (windows-2025)` (144788723640), `test (windows-11-arm)` (144788723725), `test (macos-15)` (144788723769) and `test (macos-15-intel)` (144788723694), step "Test".
@@ -8994,6 +9154,7 @@ use `pod_testkit::refused`. On Linux: `pod-release` `tool::` 12 passed,
 the Windows and macOS builds and tests (no target of Windows on this host;
 the next `nightly.yml` run is the proof).
 
+
 # T-2373: `plants.yml` misses four plants that `plant-each.sh` catches here
 
 **Source:** `plants.yml` run 47272552422 at `d1accb3e` (push, 2026-12-04), the jobs `plants (shard 2 of 8)` (144838402970), `plants (shard 3 of 8)` (144838403231) and `plants (shard 6 of 8)` (144838403052); and run 47106758244 at `421fc72b` (push, 2026-12-03), job `plants (shard 0 of 8)` (144254503157).
@@ -9076,6 +9237,7 @@ egress-vless-open-wait-none`: caught (exit 101). `cargo test -p pod-egress
 `enter-volume-through-a-link` and `turn-coturn-redirect-not-followed` on
 the runner, which the next `plants.yml` run shows.
 
+
 # T-2374: `watch.py` and `runs.py` read through `gh api` when the mirror refuses a read (PodUtils/podnet#899)
 
 **Source:** PodUtils/podnet#899 (COORD-176 of podnet; author COLLABORATOR). The same refusal here: `runs.py --once` gave `GET repos/PodUtils/podcrates/actions/runs: HTTP 403` at the start of the session of 2026-12-04, and `gh api` of the same path passed.
@@ -9138,6 +9300,7 @@ say it. `watch.py` has 486 lines. Live: `runs.py --repo PodUtils/podcrates
 --once` shows the runs. The answer to PodUtils/podnet#899 goes in the
 hand-off of the next release (step 4).
 
+
 # T-2411: No run of GitHub Actions starts after 2026-12-04 15:19 UTC: the pushes and the schedules of `main` have no run (GitHub #298)
 
 **Source:** the runs of `main` (`gh api repos/PodUtils/podcrates/actions/runs`, 2026-12-05 00:07 UTC): the last run is `deny.yml` (schedule) at 2026-12-04 15:19 UTC; the pushes `69316c24`, `a6a1ceb6`, `3e03574d`, `dedc5600`, `1847288b` and `01d026c0` have no run. The dispatch probe of the session (the ruling "Dispatch probe") answered HTTP 422 "Actions has been disabled for this user". GitHub #298 is the request to the operator.
@@ -9189,6 +9352,7 @@ schedules run (`deny`, `nightly`, `services`, `upstream`). The dispatch
 probe passes (`.github/workflows/record-issues.yml`, run 47971309014; `scripts/agent/runs.py` reads each run). `v0.90.0` is out
 (release run 47513487717); its hand-off is COORD-174 (GitHub #310).
 GitHub #299 and #300 are closed.
+
 
 # T-2981: Hosted session setup and build limits
 
@@ -9256,6 +9420,7 @@ in a private mount namespace. The installed package stays intact.
 The hosted start checks the account's Git identity without writing Git
 config. The manual pre-push check uses the same hooks as Git. The
 Linux x86_64 setup can install pinned PodUtils host tools without apt.
+
 
 # T-2982: Run the full hosted check on the podos agent-box with podvm
 
@@ -9328,6 +9493,7 @@ test returns 1.
 Run `sh scripts/agent/check.sh` as the agent user in the machine tier
 with the published native kernel and with the four checkouts shared.
 
+
 # T-2983: Diagnose the long-poll plant miss on Actions
 
 **Source:** plants shard 0, run 47631099415 at `8feeaa04`.
@@ -9369,6 +9535,7 @@ carrier or gets GoAway, by the timing of the run. The EXPECT of
 too, and the plant runs its test five times. The plant is caught
 (`sh scripts/plant-each.sh link-poll-duplicate-taken`; `--apply` shows 0
 stale). The test is `crates/pod-link/tests/poll.rs::a_link_over_the_long_poll_carries_streams_across_a_lost_answer`.
+
 
 # T-3013: `pod-unit`: `systemd_analyze_verify_accepts_each_unit` reads the units of the host and needs `/run/systemd` (GitHub #309)
 
@@ -9441,6 +9608,7 @@ Proof: `crates/pod-unit/tests/systemd.rs::systemd_analyze_verify_accepts_each_un
 and the plant
 `crates/pod-unit/tests/systemd.rs::systemd_analyze_verify_refuses_a_unit_with_a_bad_key`.
 
+
 # T-3014: podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309)
 
 **Source:** GitHub #309, requirement 4 (author COLLABORATOR; #305, COORD-171, moved to PodUtils/podvm#785; T-2982).
@@ -9488,6 +9656,7 @@ podvm box -- sh scripts/agent/check.sh
 
 podvm releases `podvm box` and `.podvm.toml`, and podos releases the
 `dev` profile of agent-box with its set digest.
+
 
 # T-3019: Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311)
 
@@ -9538,6 +9707,7 @@ python3 -I scripts/check-github-numbers.py
 cargo todo check
 ```
 
+
 # T-2984: `deny.yml` fails on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in `serde_json` 1.0.154
 
 **Source:** `deny.yml` run 47908295232 (the job log lists both advisories).
@@ -9567,6 +9737,7 @@ Run `cargo update -p serde_json` to 1.0.157. Run `deny.yml`.
 ## Done
 
 2026-12-08, the commit of this entry. `Cargo.lock` has `serde_json` 1.0.157. The workflow `.github/workflows/deny.yml` proves it; `cargo deny` is not installed on this host, so the run of CI is the check.
+
 
 # T-2985: `pod-session` `held_link.rs` does not compile on Windows (nightly, windows-2025 and windows-11-arm)
 
@@ -9598,6 +9769,7 @@ Add `#![cfg(unix)]` at the head of the file, as `T-2372` gated other tests.
 
 2026-12-08, the commit of this entry. `crates/pod-session/tests/held_link.rs` has `#![cfg(unix)]`. `cargo clippy -p pod-session --all-targets` and `cargo test -p pod-session --test held_link` pass on Linux; the nightly Windows jobs prove the rest.
 
+
 # T-2986: `pod-enter` `ns_caller::tests::the_mount_of_a_file` fails under qemu-user (statx gives one mount key)
 
 **Source:** the jobs `cross` of the nightly run (ppc64le, armv7, loongarch64, aarch64): `crates/pod-enter/src/ns_caller/tests.rs:93`, `same_mount(slash, proc)` gives `Ok(true)`, expected `Ok(false)`.
@@ -9627,6 +9799,7 @@ Skip the `/` and `/proc` half with one line when `pod_testkit::host::emulated()`
 ## Done
 
 2026-12-08, the commit of this entry. `the_mount_of_a_file` skips the half under an emulator that gives equal keys. The test passes on the Linux host (4 tests of `ns_caller`). The nightly jobs `cross` prove the emulated case.
+
 
 # T-3150: `deny.yml`: cargo-deny 0.22.2 from the static-pkgs release (PodUtils/static-pkgs#32)
 
@@ -9658,6 +9831,7 @@ Skip the `/` and `/proc` half with one line when `pod_testkit::host::emulated()`
 ## Done
 
 2026-12-08, commit `f29b05fc9`. `deny.yml` takes the static-pkgs binary, checked by its SHA-256. The three check steps pass locally with that binary (bans, licenses, sources and advisories ok; the planted license fails). The first run of `deny` on GitHub proves the step.
+
 
 # T-3151: Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32)
 
@@ -9691,6 +9865,7 @@ cargo todo check
 ```
 
 The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the new pins.
+
 
 # T-3231: `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975)
 
@@ -9752,6 +9927,7 @@ failed on 0.23.48 with the unsorted order of ring). The lock stays at
 0.23.46: on 0.23.48, `cargo clippy --workspace --all-targets
 --all-features` gives 91 `deprecated` warnings (T-3232). Step 4 (the notes
 of the release) goes with the next tag.
+
 
 # T-3232: Raise rustls to 0.23.48 and replace each call of the deprecated ring provider in the workspace (PodUtils/podnet#975)
 
@@ -9815,6 +9991,7 @@ T-3240): no failure; `pod-tls` 216 passed, 7 ignored. Tests:
 `crates/pod-tls/tests/tls_group.rs::a_server_that_takes_p384_alone_completes_after_a_retry`
 (the server of `cert_server.rs`).
 
+
 # T-3240: Each test key of rcgen is P-256 by name, so rcgen 0.14.11 (a P-384 default key) does not break the stand-ins (PodUtils/podnet#975)
 
 **Source:** PodUtils/podnet#975, ask 4 (COORD-187, amended 2026-12-08 08:10 UTC, from a collaborator): rcgen 0.14.11 makes P-384 the default key of `KeyPair::generate()`. `pod_tls::server` takes P-256 keys only, so a stand-in that makes its key with `KeyPair::generate()` and serves through `pod_tls::server` fails.
@@ -9876,6 +10053,7 @@ nothing. Tests:
 `crates/pod-testkit/src/headscale/config.rs::the_certificates_are_pem_and_the_key_is_private_and_p256`.
 crates.io has rcgen 0.14.12 (ML-DSA keys from PKCS #8): not taken here.
 
+
 # T-2996: `pod-oci` `tests/manifest.rs` does not compile on macOS and Windows (nightly)
 
 **Source:** `nightly.yml` run 47983673395 at `f67beb8`, the step Test of test (macos-15), test (macos-15-intel), test (windows-2025) and test (windows-11-arm).
@@ -9918,6 +10096,7 @@ The proof on macOS and Windows is the next `nightly.yml` run.
 2026-12-08, the commit of this entry: `crates/pod-oci/tests/manifest.rs`
 has the gate of the other test files of the crate. Linux runs its test as
 before. The next `nightly.yml` run proves the build on macOS and Windows.
+
 
 # T-3400: `upstream.yml` 48099123924 is red: the sources of `pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`, `pod-relay-core` and `pod-services` moved in podssh, podnet and podvm
 
@@ -10000,6 +10179,7 @@ Read with local clones: podssh `main` at `3d268a64`, podnet `main` at
   pod-relay-serve --all-features`: pass. Clippy `-D warnings` on both:
   clean. `check-probe.py`: 0 faults. `plant-each.sh --apply`: 0 stale.
 
+
 # T-3489: The locks take serde 1.0.230: crates.io yanked serde, serde_core and serde_derive 1.0.229
 
 **Source:** the run of `deny.yml` at `97acac95c` (2026-12-09).
@@ -10031,6 +10211,7 @@ Read with local clones: podssh `main` at `3d268a64`, podnet `main` at
 
 2026-12-09. Both locks take 1.0.230. The pinned `cargo-deny` 0.22.2 gives "advisories ok, bans ok, licenses ok, sources ok". The next run of `deny.yml` proves it on GitHub.
 
+
 # T-3552: `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared)
 
 **Source:** a run of `sh scripts/ci/userns-tests.sh` on the test machine: an unprivileged Incus container, Debian 13, kernel 6.12, root inside the container (the work of T-3452).
@@ -10038,7 +10219,7 @@ Read with local clones: podssh `main` at `3d268a64`, podnet `main` at
 **Milestone:** M5
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10100,6 +10281,32 @@ cargo when the script finds no binary.
 T-3582 fixed the failure of `range.rs`: the range of the testkit now fits a
 host that maps 0 to 65535.
 
+## Done
+
+2026-12-09. On the Incus container the three tests failed for these facts of
+the host:
+
+- `the_checks_read_the_upper_layer_of_an_overlay_root`: the filter of the
+  container refuses `mknod` of a whiteout (character device 0:0) with
+  `EPERM`, also for root. `layers` (`userns/upper.rs`) returns the refusal
+  and the test says `skipping, this host refuses mknod of a whiteout`.
+- `a_host_root_with_a_qemu_keeps_each_owner_of_the_image`: root is in a user
+  namespace that is not the initial one (`host::initial_userns`), so the
+  rung cannot write the identity map of each id (exit 7 of the payload). The
+  test says `skipping, this root is in a user namespace that is not the
+  initial one` before the run.
+- `the_namespace_rung_registers_the_qemu_of_a_foreign_image`: for the same
+  root the rung makes no user namespace, so its registration stays in the
+  `binfmt_misc` instance of the container, and the next run, with another
+  interpreter path, fails with "is not enabled with the flag F" (T-4145).
+  The root leg says `skipping` and the leg of uid 65534 runs.
+
+A test that finds its fact runs as before: the skips test the fact alone.
+On the Incus container (Debian 13, kernel 6.12) the binary passes 40 tests as
+root and as uid 1000. On the Docker machine the three run and print no skip
+line. `userns-tests.sh` still fails on each skip line, so CI proves them.
+
+
 # T-3627: The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582
 
 **Source:** the lead: the section "Draft lines for the hand-off of the next tag" of `docs/HANDOFF.md` has no line for these done entries.
@@ -10132,6 +10339,7 @@ Each of the twelve ids is in `docs/HANDOFF.md`; `cargo todo check` passes.
 ## Done
 
 2026-12-08, commit `9b8c803b1`. `docs/HANDOFF.md` has the lines of the twelve entries, by consumer (podvm, podssh, podnet and the operator; T-3596 and T-3582 as no action). Proof: `cargo todo check` finds each id after the merge of `w-nestlock` and `w-watchall`.
+
 
 # T-3890: `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999
 
@@ -10189,6 +10397,7 @@ of 5 runs under qemu-user (aarch64 and riscv64) on the test machine; after
 it, `doh_json` passed 5 of 5 runs on each target, native `cargo test -p
 pod-dns --all-features` passes, and clippy is clean.
 
+
 # T-3891: `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS
 
 **Source:** The nightly run 48222717836 at `174bb1ea`, jobs `test (macos-15)` and `test (macos-15-intel)` (jobs 148026688002, 148026688125), step "Test".
@@ -10226,6 +10435,7 @@ cargo test -p pod-relay-serve --test ssh_mint --all-features
 ```
 
 The test passes on Linux here and in the next nightly on both macOS runners.
+
 
 # T-3892: `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows
 
@@ -10277,6 +10487,7 @@ failure of the handshake that is a timeout now gets the same text as the timer o
 (`tls_timed_out`), and a unit test fixes the order of the timers. Linux: `cargo test -p pod-proxy
 --all-features` passes. Waits for the next nightly on Windows.
 
+
 # T-3893: `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64
 
 **Source:** The nightly run 48222717836 at `174bb1ea`, job `test (windows-11-arm)` (job 148026687981), step "Test".
@@ -10317,6 +10528,7 @@ Windows). 1 MiB is 4400 lines in each direction, so the transfer took about 15 m
 more than 60 s on the ARM64 runner (`a_link_runs_over_the_irc_carrier`, 100 kB, took 5 s there). The
 task sleeps only when the pace is not zero. Linux: the `irc` test file takes 0.28 s, in place of
 5.1 s. The bound of 60 s stays. Waits for the next nightly on Windows ARM64.
+
 
 # T-3894: `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins
 
@@ -10372,6 +10584,7 @@ podvm `23aa6207` (the outer bound of the seam run in
 moved with the new blob ids. The check against the clones prints no change
 for the six blocks. Call C2065.
 
+
 # T-3895: A test machine for the builds and the full check of the lead session (GitHub #322)
 
 **Source:** GitHub #322, the request `[test machine] requested` of the housekeeper of the lead session.
@@ -10404,6 +10617,7 @@ sh scripts/test-machine.sh ssh NAME 'nproc; df -h /; cargo --version'
 
 The command prints at least 4 CPUs, 60 GiB of disk and a cargo version.
 
+
 # T-3858: The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808)
 
 **Source:** PodUtils/podvm#808 (COORD-324 of podvm, ask 1; author COLLABORATOR)
@@ -10434,6 +10648,7 @@ Eight entries that podvm waits for are done on `main`, but no tag holds them, an
 python3 -I scripts/check-api-fields.py
 cargo todo check
 ```
+
 
 # T-3860: The notes of `v0.90.0` and `v0.91.0` leave out `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease` (PodUtils/podssh#413, finding 1)
 
@@ -10467,6 +10682,7 @@ grep -n 'Origin' docs/releases/v0.91.0.md
 ## Done
 
 2026-12-09. Commit: see `git log --grep T-3860`. `docs/releases/v0.91.0.md`, "Breaking changes", gives the field `Settings::session_budget` and the variant `Origin::Lease` with the fix for each. `grep -n Origin docs/releases/v0.91.0.md` finds the item.
+
 
 # T-3861: `scripts/check-api-fields.py` sees a new, a lost or a retyped variant of a public enum (PodUtils/podssh#413, finding 1)
 
@@ -10504,6 +10720,7 @@ python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0
 
 2026-12-09. Commit: see `git log --grep T-3861`. `enums` and `compare_enums` in `scripts/check-api-fields.py` give one line for each gained, lost or retyped variant of a braced `pub enum`; a gained variant of an enum that is `#[non_exhaustive]` in both revisions says "not a break". `--self-test` has a case for each kind. `docs/maintenance.md`, "A release", names the enums. `python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0` prints `enum Origin: gained variant `Lease``: the variant is in `v0.90.0`, so a range from `v0.90.0` does not show it.
 
+
 # T-3985: No git conflict marker in a tracked file passes the checks
 
 **Source:** the lead session (a merge commit with markers in `TODO/relay.md` and `TODO/transport.md`)
@@ -10539,6 +10756,7 @@ python3 -I scripts/check-markers.py --self-test
 
 2026-12-09. Commit: see `git log --grep T-3985`. `scripts/check-markers.py` refuses a conflict marker in a tracked file. `check.sh` and `ci.yml` run it with its self-test. A scratch file with `<<<<<<< HEAD` makes it exit 1.
 
+
 # T-3800: No check finds two rows of one call id in docs/decisions.md
 
 **Source:** the merge of the wip branches: `docs/decisions.md` on `main` had two rows of call C1910 (the old form and the form of T-3455).
@@ -10569,6 +10787,7 @@ cargo todo check
 ```
 
 The test finds the second row; `cargo todo check` passes on `main`.
+
 
 # T-3801: The hand-off draft lines miss the entries of the merged wip branches
 
@@ -10603,6 +10822,7 @@ Each id is in the draft lines; `cargo todo check` passes.
 
 2026-12-09, the commit of the notes of `v0.92.0` (T-3801 and T-3858 in its message). `docs/HANDOFF.md`, "Draft lines for the hand-off of the next tag", has one line for T-3585 (call C1925), T-3586 (C1926), T-3630, T-3691 (C1990), T-3693 (C2000), the cover parts of T-3368 (C1927, C1928), T-3004 (C1664), T-3006 (C1980) and T-3017, each from the Done section of its entry. The line of T-3368 parts 1 to 3 named `--no-mint`; it names `--mint WHOM` now (C1876). `docs/releases/v0.92.0.md` takes each line. The Prove loop prints at least 1 for each id; `cargo todo check` passes.
 
+
 # T-3802: Two runs of `scripts/agent/check.sh` on one shared target break the build of each other
 
 **Source:** the merge of the wip branches: three full runs of `check.sh` in the worktree `merge-wip` failed while other worktrees ran `check.sh notest` on the same `CARGO_TARGET_DIR`.
@@ -10635,6 +10855,7 @@ sh scripts/agent/check.sh notest & sh scripts/agent/check.sh notest; wait
 
 The two runs of two worktrees on one target both pass, the second after the first.
 
+
 # T-3830: `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests
 
 **Source:** the merge of `batch` and `merge-wip`: the commit of T-3862 added `rcgen` (tests) and `zeroize` (always) to `pod-tls` and kept `Cargo.lock` and `fuzz/Cargo.lock` as they were; `check.sh` passed and changed the two lock files.
@@ -10665,6 +10886,39 @@ sed -i '/^ "rcgen",$/d' Cargo.lock && sh scripts/agent/check.sh notest; git chec
 ```
 
 The step `clippy` fails and names `Cargo.lock`.
+
+
+# T-4145: A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace
+
+**Source:** T-3552: the rung test of the qemu failed on the second run in an Incus container.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A root caller in a user namespace that is not the initial one (a container root) with a plan that has a qemu enters the rung with no user namespace of its own (`ns_user::spawn_own`: `caller_in_user_namespace`). `ns_binfmt` then registers the qemu in the instance of the caller's namespace. The entry stays after the run. A second run with another interpreter path finds the entry and fails: "is not enabled with the flag F and the interpreter ... after the registration; the payload did not run".
+
+## Premise
+
+- Seen: on the test machine `eph-12090950-c58e` (Incus container) `/proc/sys/fs/binfmt_misc/pod-enter-qemu-s390x` stayed after a run, and the next run failed with the `NotTaken` step.
+- Not measured: a payload that runs in a nested user namespace of the caller, so its instance is its own.
+
+## Approach
+
+1. Make the rung give such a plan its own user namespace (the nested form of `ns_lock`), so the registration goes to an instance that ends with the run; or remove the entry at the end of the run.
+2. Remove the skip of the root leg in `userns/binfmt.rs` (`rung`) when the test passes there.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns the_namespace_rung_registers_the_qemu_of_a_foreign_image
+```
+
+Two runs in a row pass in an Incus container as root, and `ls /proc/sys/fs/binfmt_misc` shows no `pod-enter-qemu-*` after them.
+
 
 # T-4160: The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS
 

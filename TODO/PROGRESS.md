@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1555 entries: 234 open, 45 partial, 9 blocked, 1267 done.
+`TODO/INDEX.md` holds 1556 entries: 234 open, 45 partial, 9 blocked, 1268 done.
 
 ## State
 
@@ -108,8 +108,8 @@ PodUtils/podssh#415; it asks podnet first by a COORD issue). Then the last ask o
 T-3992. Then T-3800 (a check of the call ids of
 `docs/decisions.md`).
 Then the sibling asks of the triage of 2026-12-08:
-T-3612 (a test of the terminal that failed under load); then T-3552 (the userns tests on a nested
-container); then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
+T-3612 (a test of the terminal that failed under load); then T-4145 (the qemu entry that a root of a
+nested user namespace leaves in its binfmt_misc); then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
 container that maps a range of ids).
 
 The asks of the triage of 2026-12-03 and later, in this order:
