@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
+index 886f3a47b..05199b24d 100644
+--- a/crates/pod-enter/src/ns_lock.rs
++++ b/crates/pod-enter/src/ns_lock.rs
+@@ -234,7 +234,7 @@ fn joined(
+     read: &dyn Fn(&str) -> std::io::Result<String>,
+ ) -> Result<Option<Nested>> {
+     let Some(ids) = ids else { return Ok(None) };
+-    if !entered {
++    if !entered && false {
+         return of_caller(ids, true, read).map(Some);
+     }
+     Ok(Some(Nested {

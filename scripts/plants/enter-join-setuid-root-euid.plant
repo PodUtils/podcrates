@@ -1,0 +1,6 @@
+# pod-enter: a join in the user namespace of the caller that changes to the ids of its plan takes no nested lock namespace, so a setuid-root file of the image gives euid 0 to the payload; the live test of the join must fail (T-3395).
+ENTRY=T-3395
+GROUP=enter
+EXPECT='the join has the euid 0, or it has no lock'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800
