@@ -97,7 +97,7 @@ and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
-(and T-2048, T-2049, T-3016, T-3018), T-3110,
+(and T-2048, T-2049, T-3016, T-3018, T-4217), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345,
 T-3348; the documents: T-3355, T-3356; then T-3005, T-3011, T-3009, T-3002,
@@ -107,6 +107,7 @@ default seccomp profile of Docker), T-4075 (P3), T-4145 (P3), T-3856 (the DERP k
 PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue). Then the last ask of PodUtils/podssh#416:
 T-3992.
+Then the small asks of PodUtils/podssh#349: T-4215, T-4216.
 Then the sibling asks of the triage of 2026-12-08:
 T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
 container that maps a range of ids).
