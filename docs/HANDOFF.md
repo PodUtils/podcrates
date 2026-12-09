@@ -87,13 +87,18 @@ full check. The owner deletes the `wip/` branches after the merge.
    commit; it also sets the number of total probes for each run (a finding
    of the target leg). Take T-3585, T-3586 and T-3630 from `main` only.
 3. `wip/lead`: T-1667, T-1668 and T-1669 (pod-unit forms, the installer
-   guards, the CA file of a fetch of `pod-release`), not on `main`; its ids
-   T-3060 and T-3061 are other entries on `main`.
-4. `wip/w-ren`: T-1670 (the sliding renewal of `pod-relay`, wire version
-   4), not on `main`; its id T-3100 is another entry on `main`.
+   guards, the CA file of a fetch of `pod-release`), not on `main`. Merge
+   it once; the plan is in the Premise of each entry. Its ids T-3060 and
+   T-3061 and its calls C1681 and C1682 are other entries and calls on
+   `main`: renumber them.
+4. `wip/w-ren`: T-1670 (the sliding renewal of `pod-relay`), not on `main`.
+   Port it by hand: `main` is at wire version 5, and its id T-3100 is
+   another entry. The plan is in the Premise of T-1670.
 5. `wip/w-sock`: T-1665 (the box sockets of `pod-broker`, partial, with two
-   entries of its own), not on `main`.
+   entries of its own), not on `main`. Merge it; renumber its call
+   C1691. The plan is in the Premise of T-1665.
 6. `wip/w-sys`: T-1663 (the plan of `pod-sysinfo`), not on `main`.
+   Cherry-pick its one commit; the plan is in the Premise of T-1663.
 
 ## Draft lines for the hand-off of the next tag
 
