@@ -8,3 +8,5 @@ repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # The wire forms of the delegated credential, with their tests (T-3368).
 file a780a0a3b8e76c3c54a7352dab3ac31203f02fd7 crates/podssh-ws/src/delegated.rs -> crates/pod-cover/src/wire.rs
 file 14445b2758758c8b09e6598004a5af9a2c536c61 crates/podssh-ws/src/delegated_tests.rs -> crates/pod-cover/src/wire_tests.rs
+# The client's side of the credential, with no I/O (T-3368).
+file a780a0a3b8e76c3c54a7352dab3ac31203f02fd7 crates/podssh-ws/src/delegated.rs -> crates/pod-cover/src/delegate.rs crates/pod-cover/src/delegate_tests.rs

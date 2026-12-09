@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.**
+**1556 entries: 235 open, 44 partial, 9 blocked, 1268 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 112 | 13 | 6 | 678 | 809 |
-| P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 234 | 44 | 9 | 1267 | 1554 |
+| P2 | 111 | 13 | 6 | 679 | 809 |
+| P3 | 112 | 13 | 3 | 248 | 376 |
+| **All** | 235 | 44 | 9 | 1268 | 1556 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1491,7 +1491,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3320](roads.md) | P2 | S | M1 | defect | done | `pod-testkit`: `Headscale::unknown_key` has the form and the length of a real pre-auth key of headscale, so the plant proves the refusal of headscale (PodUtils/podnet#977) |
 | [T-3335](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: the frames, the keys and the sans-IO hub of the server road build for `wasm32-unknown-unknown`, with the client and the server road as features |
 | [T-3345](roads.md) | P2 | S | M4 | feature | open | `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host |
-| [T-3346](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
+| [T-3346](roads.md) | P2 | M | M4 | feature | done | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
 | [T-3347](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop |
 | [T-3348](roads.md) | P2 | M | M4 | release | open | `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab |
 | [T-3349](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host |
@@ -1562,6 +1562,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
 | [T-3630](roads.md) | P3 | S | M4 | chore | done | one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name` |
 | [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |
+| [T-3673](roads.md) | P3 | S | M4 | measurement | open | `podrelay`: Go's DERP client (tailscaled, derpprobe) against a TLS listener that offers `h2` |
+| [T-3674](roads.md) | P3 | S | M4 | feature | open | `pod-relay`: the upgrade that carries a cover's credential (podssh-ws `connect_with_cover`) |
 | [T-3691](fleet.md) | P2 | M | M2 | feature | done | `pod-hostprobe`: the listening TCP sockets of a host, and a pure parser of `/proc/net/tcp` (PodUtils/podssh#406, ask 1) |
 | [T-3692](relay.md) | P2 | L | M4 | feature | open | `pod-e2e`: the records are shaped by a `pod-shape` `Shaper`, and the hello offers shaping (PodUtils/podssh#406, ask 2) |
 | [T-3693](roads.md) | P2 | M | M4 | feature | done | `podrelay serve`: a cover page at `/` by default, with no word that names a protocol (PodUtils/podssh#406, ask 3, part 1) |

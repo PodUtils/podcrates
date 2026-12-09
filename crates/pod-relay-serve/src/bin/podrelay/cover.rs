@@ -82,6 +82,41 @@ pub fn check(flags: &Flags, ssh_on: bool, other_roads: bool) -> Result<(), Failu
     Ok(())
 }
 
+/// Whether the leaf of the daemon's certificate, which the flag `given`
+/// gave, is one that a cover can show (podssh's T-768). A wildcard leaf
+/// and a leaf with no DNS name are refused with or without `--cover` (78):
+/// each name of a deployment is its own decision. Under `--cover`, the leaf
+/// must hold each `--name`, which the cover answers, and a certificate that
+/// is not held yet is no cover at all, which fails closed.
+pub fn hygiene(
+    given: &str,
+    leaf: Option<&pod_acme::certs::Leaf>,
+    names: &[String],
+    cover: bool,
+) -> Result<(), Failure> {
+    const WAY: &str = "give a leaf of the names of --name, with no wildcard";
+    let Some(leaf) = leaf else {
+        let why = "--cover needs the certificate of its names now: the certificate of --acme is not held yet, so \
+                   start once without --cover, or give --cert and --key";
+        return if cover { Err(config(why)) } else { Ok(()) };
+    };
+    if let Some(name) = leaf.names.iter().find(|name| name.contains('*')) {
+        return Err(config(format!("{given}: the certificate names the wildcard {name}: {WAY}")));
+    }
+    if leaf.names.is_empty() {
+        return Err(config(format!("{given}: the certificate names no DNS name: {WAY}")));
+    }
+    if cover
+        && let Some(name) = names.iter().find(|name| !leaf.names.iter().any(|held| held.eq_ignore_ascii_case(name)))
+    {
+        return Err(config(format!(
+            "{given}: the certificate names {}, not the --name {name} that the cover answers: {WAY}",
+            leaf.names.join(", ")
+        )));
+    }
+    Ok(())
+}
+
 /// The script at `path`, read now: a missing script, one with no date, one
 /// with no cover version and one with no split policy are each a refusal
 /// (78), as podnet#491's SCRIPT-2 and SCRIPT-3 say.
@@ -233,6 +268,36 @@ mod tests {
             crate::Cmd::Serve { flags } => flags,
             _ => unreachable!("serve"),
         }
+    }
+
+    /// A wildcard leaf and a leaf with no DNS name are refused with or
+    /// without a cover; under a cover, a leaf that does not hold each
+    /// `--name`, and no leaf yet, are refused too. Each line names the flag
+    /// that gave the leaf.
+    #[test]
+    fn a_wildcard_and_a_name_that_the_leaf_does_not_hold_are_refused() {
+        let leaf = |names: &[&str]| pod_acme::certs::Leaf {
+            names: names.iter().map(|n| n.to_string()).collect(),
+            not_before: 0,
+            not_after: 1,
+        };
+        let names = ["relay.example.org".to_string(), "b.example.org".to_string()];
+        for cover in [true, false] {
+            let refused = hygiene("--cert c.pem", Some(&leaf(&["*.example.org"])), &names, cover).unwrap_err();
+            assert_eq!(refused.class, Class::Config);
+            assert!(refused.to_string().contains("--cert c.pem: the certificate names the wildcard *.example.org"));
+            let none = hygiene("--cert c.pem", Some(&leaf(&[])), &names, cover).unwrap_err();
+            assert!(none.to_string().contains("--cert c.pem: the certificate names no DNS name"), "{none}");
+        }
+        let one = leaf(&["relay.example.org"]);
+        let refused = hygiene("--cert c.pem", Some(&one), &names, true).unwrap_err();
+        assert_eq!(refused.class, Class::Config);
+        assert!(refused.to_string().contains("not the --name b.example.org that the cover answers"), "{refused}");
+        assert!(hygiene("--cert c.pem", Some(&one), &names, false).is_ok(), "no cover, no rule of the names");
+        let both = leaf(&["relay.example.org", "b.example.org"]);
+        assert!(hygiene("--cert c.pem", Some(&both), &["RELAY.example.org".to_string()], true).is_ok());
+        assert!(hygiene("--acme", None, &names, true).unwrap_err().to_string().contains("is not held yet"));
+        assert!(hygiene("--acme", None, &names, false).is_ok());
     }
 
     /// The flags of a cover go with a cover, which goes with the ssh road

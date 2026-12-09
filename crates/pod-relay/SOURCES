@@ -227,3 +227,6 @@ file 837fa490e7c6ecfc06b2dfa334229a597d009787 docs/wire.md -> docs/wire.md
 file 7935e901181621d36c24a59e086662fd93ceb36e scripts/check-wire-vectors.py -> scripts/check-wire-vectors.py
 file 39f4bb306fe823cfea021735f1f0432a933604e5 scripts/wire_check_parts.py -> scripts/wire_check_parts.py
 file 5b0e42c31bf585b26655b5dee36dadd2f38d87ef scripts/wire_ed25519.py -> scripts/wire_ed25519.py
+# The client's side of a cover's credential on its TLS connection
+# (feature `cover`, T-3368).
+file a780a0a3b8e76c3c54a7352dab3ac31203f02fd7 crates/podssh-ws/src/delegated.rs -> crates/pod-relay/src/cover.rs

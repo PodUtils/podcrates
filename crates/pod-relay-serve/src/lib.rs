@@ -17,7 +17,10 @@
 //!   Another path of the ssh contract gets `501` until its road is in this
 //!   crate (T-3368, T-3369). A connection
 //!   whose first byte begins no TLS handshake takes the cleartext road of
-//!   the ssh contract ([`ssh::cleartext`]).
+//!   the ssh contract ([`ssh::cleartext`]). A connection whose TLS chose
+//!   `h2` by ALPN takes HTTP/2: each stream is one request to the same
+//!   router, and an extended CONNECT of a WebSocket (RFC 8441) is the
+//!   upgrade of its path (`pod_relay_core::http2`).
 //! * [`Daemon::serve_plain`]: the plain listener of port 80:
 //!   `/generate_204`, and a redirect to HTTPS for each other path.
 //! * [`udp`]: STUN (port 3478) and QUIC address discovery (port 7842) on
@@ -40,6 +43,7 @@ mod conn;
 mod covered;
 pub mod docs;
 pub mod health;
+mod http2;
 pub mod plain;
 pub mod route;
 pub mod ssh;
@@ -82,6 +86,8 @@ pub mod event {
     /// A connection closed for its PROXY header: one from a balancer with
     /// none, or one from another peer with one.
     pub const PROXY: &str = "relay.proxy";
+    /// A connection of HTTP/2, said once at its handshake.
+    pub const H2: &str = "relay.h2";
 }
 
 /// The roads that the daemon serves. A road that is `None` is off: its
