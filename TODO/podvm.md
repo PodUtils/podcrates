@@ -22678,3 +22678,73 @@ panic when a leg with `--exact` does not print `running 1 test`
 `crates/pod-testkit/src/nobody.rs::a_leg_with_a_name_that_matches_no_test_is_refused`.
 Plant `testkit-leg-runs-no-test` drops the check. The live userns tests
 skip on this host (no static busybox); `ci` runs them.
+
+# T-3581: `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1)
+
+**Source:** the work of T-3394: `ns_lock::of_range` sets `drop` for a plan uid that is not 0, and `Nested::enter` returned at once where `drop` was set.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`of_range` builds a nested namespace with `mount: true` and the identity of
+the range, and sets `drop` to the ids of the plan. `Nested::enter` returned
+before it unshared where `drop` was set, so the payload of ids that are not
+0 changed to them in the user namespace of the rung that owns the mounts,
+with no lock: the case of T-3394 in the range of `ns_subid`.
+
+## Premise
+
+- Read: `ns_lock::of_range`, `Nested::enter`, `launch.rs` (the descriptor of
+  `/proc/self` was opened only where `drop` was `None`).
+- Not measured live: the host of the test has no `newuidmap`, so no test
+  starts a rung with a subordinate range there.
+
+## Approach
+
+1. `Nested::nests` says whether the child makes the nested namespace; `enter`
+   and `launch.rs` use it, not `drop`.
+2. The identity of the range holds no id 0 for a payload of another uid
+   (call C1870).
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ns_lock
+```
+
+# T-3582: `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552)
+
+**Source:** the work of T-3394; T-3552 (`range.rs`: the `uid_map` of 200000 ids gives `EINVAL` in a container that maps 0 to 65535).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`again_as_root_of_a_range` wrote `0 200000 65536` as the map of the child. A
+host that maps the ids 0 to 65535 only (an unprivileged container) refuses
+it, and the live tests of a range did not run there.
+
+## Premise
+
+- Read: `nobody::special`, `tests/userns/range.rs`.
+- Measured: an LXC machine (root is `0 1262144 65536`) refused the old
+  range with `EINVAL`.
+
+## Approach
+
+`nobody::range()` gives 200000 and 65536 where this process maps them, else
+1000 and 60000 where it maps those. The test reads the count from its own
+`uid_map`.
+
+## Prove
+
+```sh
+sh scripts/ci/userns-tests.sh
+```

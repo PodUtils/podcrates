@@ -126,6 +126,47 @@ fn the_subid_range_of_the_rung_takes_the_lock_or_the_ids() {
     assert_eq!(served.lines.0, b"0 1000 1\n1 100000 65536\n");
     let ids = nested_for(&crate::ns_user::tests::plan(Some((1001, 1002))), Some(&own), false).unwrap().unwrap();
     assert_eq!(ids.drop, Some((1001, 1002)));
+    assert!(ids.nests(), "the change to the ids runs in the lock namespace of the range");
+}
+
+/// The id 0 leaves the lines of a map; a line that does not hold it stays.
+#[test]
+fn a_map_loses_the_id_0_only() {
+    let split = without_id(&[(0, 100, 10), (20, 200, 5), (30, 300, 1)], 0);
+    assert_eq!(split, [(1, 101, 9), (20, 200, 5), (30, 300, 1)]);
+    assert_eq!(without_id(&[(0, 100, 1)], 0), []);
+    assert_eq!(without_id(&[(5, 50, 10)], 9), [(5, 50, 4), (10, 55, 5)]);
+    assert_eq!(without_id(&[(0, 0, u32::MAX)], 0), [(1, 1, u32::MAX - 1)]);
+}
+
+/// A caller in a user namespace that maps a range takes the nested lock
+/// namespace with the identity of the range and then changes to the ids
+/// (T-3394); on the chroot rung there are no mounts to lock, so it changes
+/// in its own namespace.
+#[test]
+fn a_caller_that_maps_the_ids_takes_the_nested_lock_before_the_change() {
+    let files = |name: &str| match name {
+        "uid_map" | "gid_map" => Ok("0 100000 65536\n".to_string()),
+        _ => Ok("allow\n".to_string()),
+    };
+    let own = of_caller((1001, 1002), true, &files).unwrap();
+    assert_eq!(own.drop, Some((1001, 1002)));
+    assert!(own.nests() && own.mount && own.ids && own.child.is_none());
+    let lines = own.parent_lines.as_ref().expect("the parent writes the identity of the range");
+    assert_eq!((&lines.0[..], &lines.1[..]), (&b"1 1 65535\n"[..], &b"1 1 65535\n"[..]));
+    let zero = |name: &str| match name {
+        "gid_map" => Ok("0 5 3\n".to_string()),
+        _ => files(name),
+    };
+    let lines = of_caller((1001, 0), true, &zero).unwrap().parent_lines.unwrap();
+    assert_eq!((&lines.0[..], &lines.1[..]), (&b"1 1 65535\n"[..], &b"0 0 3\n"[..]));
+    let chroot = of_caller((1001, 1002), false, &files).unwrap();
+    assert!(chroot.drop.is_some() && !chroot.nests() && !chroot.mount);
+    // Ids that the range does not hold: the one-id form, as before.
+    let out = of_caller((70000, 70000), true, &files).unwrap();
+    assert!(out.drop.is_none() && out.nests() && out.child.is_some() && out.parent_lines.is_none());
+    let unread = |_: &str| Err(std::io::Error::other("no"));
+    assert!(of_caller((1001, 1002), true, &unread).unwrap().drop.is_none());
 }
 
 /// The fork writes the maps of its parent after the unshare: here a map

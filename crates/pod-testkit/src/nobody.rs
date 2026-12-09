@@ -283,7 +283,7 @@ fn exit_with(pid: libc::pid_t) -> ! {
 
 #[path = "nobody/special.rs"]
 mod special;
-pub use special::{RANGE_COUNT, RANGE_START, again_as_root_of_a_range, again_in_a_pid_namespace, again_with_ambient};
+pub use special::{again_as_root_of_a_range, again_in_a_pid_namespace, again_with_ambient, range};
 
 #[cfg(test)]
 mod tests {

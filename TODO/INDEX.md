@@ -1549,3 +1549,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3526](fleet.md) | P3 | S | M8 | defect | done | `pod-release`: the manifest `pvm-host-artifact.json` of podos has the field `host_notes`, which the reader refuses |
 | [T-3551](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a leg of the userns tests that runs 0 tests passes |
 | [T-3552](upkeep.md) | P3 | M | M5 | chore | open | `scripts/ci/userns-tests.sh` fails in an unprivileged Incus container: whiteout, uid_map range and binfmt_misc (host limit or defect, not compared) |
+| [T-3581](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1) |
+| [T-3582](podvm.md) | P3 | S | M6 | defect | open | `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552) |

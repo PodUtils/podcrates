@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
+index 6e189e785..dd624ae73 100644
+--- a/crates/pod-enter/src/ns_lock.rs
++++ b/crates/pod-enter/src/ns_lock.rs
+@@ -242,7 +242,7 @@ fn of_caller(ids: (u32, u32), own: bool, read: &dyn Fn(&str) -> std::io::Result<
+     // image gives no euid 0 over them (T-3394).
+     let held = crate::ns_user::maps_ids(ids, read);
+     let drop = held.then_some(ids);
+-    let parent_lines = match held && own {
++    let parent_lines = match held && own && false {
+         true => {
+             let lines = |name| read(name).ok().as_deref().and_then(map_lines);
+             let (u, g) = lines("uid_map").zip(lines("gid_map")).ok_or_else(|| {

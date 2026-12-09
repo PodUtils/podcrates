@@ -107,6 +107,27 @@ pub(crate) fn identity(lines: &[(u32, u32, u32)]) -> Vec<u8> {
     lines.iter().map(|(a, _, c)| format!("{a} {a} {c}\n")).collect::<String>().into_bytes()
 }
 
+/// The lines of `lines` with the id `id` taken out of the range of its line:
+/// the nested namespace of a payload that is not that id maps no id 0, so a
+/// setuid-root file of the image gives no euid 0 there (T-3394).
+pub(crate) fn without_id(lines: &[(u32, u32, u32)], id: u32) -> Vec<(u32, u32, u32)> {
+    let mut out = Vec::new();
+    for &(a, b, c) in lines {
+        let end = u64::from(a) + u64::from(c);
+        if id < a || u64::from(id) >= end {
+            out.push((a, b, c));
+            continue;
+        }
+        if id > a {
+            out.push((a, b, id - a));
+        }
+        if u64::from(id) + 1 < end {
+            out.push((id + 1, b.wrapping_add(id + 1 - a), (end - u64::from(id) - 1) as u32));
+        }
+    }
+    out
+}
+
 /// The ids inside of a map of one line of one id, or `None`.
 fn one_id(lines: &[(u32, u32, u32)]) -> Option<u32> {
     match lines {
@@ -196,19 +217,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     // The ids of the plan for uid 0 of a user namespace that is not the
     // initial one; host root keeps its ids (T-791).
     if let Some(ids) = nested_ids(ids, euid, || read("uid_map"))? {
-        // The namespace of the caller maps the ids: no nested namespace.
-        let drop = crate::ns_user::maps_ids(ids, &read).then_some(ids);
-        let maps = Maps::of_caller_inside(ids);
-        let nested = Nested {
-            child: Some(maps),
-            fork: false,
-            parent_lines: None,
-            mount: own,
-            host_root: false,
-            ids: true,
-            drop,
-        };
-        return Ok(Some(nested));
+        return of_caller(ids, own, &read).map(Some);
     }
     if !own {
         return Ok(None);
@@ -223,15 +232,48 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     lock((0, egid), &uid_map, &gid_map).map(Some)
 }
 
+/// The nested namespace for a caller that is uid 0 of a user namespace that
+/// is not the initial one, with the ids `ids` of the plan. `read` gives a
+/// file of `/proc/self`.
+fn of_caller(ids: (u32, u32), own: bool, read: &dyn Fn(&str) -> std::io::Result<String>) -> Result<Nested> {
+    // The namespace of the caller maps the ids: the payload changes to
+    // them. On the namespace rung a nested namespace with the identity
+    // of that map locks the mounts first: a setuid-root file of the
+    // image gives no euid 0 over them (T-3394).
+    let held = crate::ns_user::maps_ids(ids, read);
+    let drop = held.then_some(ids);
+    let parent_lines = match held && own {
+        true => {
+            let lines = |name| read(name).ok().as_deref().and_then(map_lines);
+            let (u, g) = lines("uid_map").zip(lines("gid_map")).ok_or_else(|| {
+                let what = "the lock of the mounts of the rung: the maps of this process do not read as maps";
+                Error::runtime(Class::Unavailable, what.to_string())
+            })?;
+            // No uid 0 inside for a payload of another uid, and no gid 0 for
+            // another gid: a setuid-root file then has no owner.
+            let g = if ids.1 == 0 { g } else { without_id(&g, 0) };
+            Some((identity(&without_id(&u, 0)), identity(&g)))
+        }
+        false => None,
+    };
+    let child = (!held).then(|| Maps::of_caller_inside(ids));
+    Ok(Nested { child, fork: false, parent_lines, mount: own, host_root: false, ids: true, drop })
+}
+
 /// The nested namespace where the user namespace of the rung maps the
 /// subordinate range of the caller (`ns_subid`): the lock with the
 /// identity of the lines of the range, which a fork of the child writes,
 /// for a payload of uid 0; else no namespace, and the child changes to the
 /// ids, which the range holds.
 fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
-    let ident = |line: &[u8]| map_lines(&String::from_utf8_lossy(line)).map(|l| identity(&l)).unwrap_or_default();
-    let child = Maps::of_lines(ident(user.uid_line()), ident(user.gid_line()));
-    let drop = (ids.0 != 0).then_some(ids);
+    let ident = |line: &[u8], skip: bool| {
+        let lines = map_lines(&String::from_utf8_lossy(line)).unwrap_or_default();
+        identity(&if skip { without_id(&lines, 0) } else { lines })
+    };
+    // A payload of another uid maps no uid 0 (as `of_caller`).
+    let ranged = ids.0 != 0;
+    let child = Maps::of_lines(ident(user.uid_line(), ranged), ident(user.gid_line(), ranged && ids.1 != 0));
+    let drop = ranged.then_some(ids);
     Nested { child: Some(child), fork: true, parent_lines: None, mount: true, host_root: false, ids: false, drop }
 }
 
@@ -250,6 +292,12 @@ pub(crate) fn chroot_payload_is_root(plan: &Plan) -> Result<bool> {
 }
 
 impl Nested {
+    /// Does the child make a nested user namespace? Not where it only
+    /// changes to the ids of the plan in the namespace that it has.
+    pub(crate) fn nests(&self) -> bool {
+        self.drop.is_none() || self.child.is_some() || self.parent_lines.is_some()
+    }
+
     /// The byte after the step and the errno of a refusal: 0 for the ids
     /// of the plan, 1 for the lock ([`failure`]).
     pub(crate) fn at(&self) -> u8 {
@@ -262,7 +310,7 @@ impl Nested {
     /// of root; `pipes` go to the parent where it writes the maps.
     /// Async-signal-safe.
     pub(crate) fn enter(&self, proc_self: i64, pipes: &Pipes) -> std::result::Result<(), (u8, Errno)> {
-        if self.drop.is_some() {
+        if !self.nests() {
             return Ok(());
         }
         let unshare = if self.host_root { NS_LOCK_USER_STEP } else { NS_NESTED_USER_STEP };

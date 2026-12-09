@@ -259,7 +259,7 @@ pub(crate) fn spawn_with(
             // host, the mounts, then `pivot_root` into the root. A failure
             // reports its step, and the parent enters chroot. A descriptor of
             // `/proc/self` first, for the maps of the nested namespace.
-            let self_fd = match nested.as_ref().filter(|n| n.drop.is_none()).map(|_| sys::open(&proc_self, DIR, 0)) {
+            let self_fd = match nested.as_ref().filter(|n| n.nests()).map(|_| sys::open(&proc_self, DIR, 0)) {
                 Some(Err(e)) => report(crate::ns_user::NS_NESTED_USER_STEP, e),
                 Some(Ok(fd)) => fd,
                 None => -1,
