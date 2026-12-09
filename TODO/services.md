@@ -1237,4 +1237,4 @@ sh scripts/plant-each.sh --apply services-items-stop-at-first-gone
 
 ## Done
 
-2026-12-09, the commit of this entry. The watch gave one line for each gone item already; the entry adds the missing proof. The test `crates/pod-services-watch/tests/watches/http.rs::http_json_items_name_each_item_that_is_gone` has a fake answer in which three items are gone and one present item has another port: the report has four `MOVED` lines. The plant `services-items-stop-at-first-gone` (`return Ok(())` in place of `continue`) fails that test.
+2026-12-09, commit cfcb78328. The watch gave one line for each gone item already; the entry adds the missing proof. The test `crates/pod-services-watch/tests/watches/http.rs::http_json_items_name_each_item_that_is_gone` has a fake answer in which three items are gone and one present item has another port: the report has four `MOVED` lines. The plant `services-items-stop-at-first-gone` (`return Ok(())` in place of `continue`) fails that test.
