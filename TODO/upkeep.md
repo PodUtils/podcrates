@@ -10129,3 +10129,63 @@ Each of the twelve ids is in `docs/HANDOFF.md`; `cargo todo check` passes.
 ## Done
 
 2026-12-08, commit `9b8c803b1`. `docs/HANDOFF.md` has the lines of the twelve entries, by consumer (podvm, podssh, podnet and the operator; T-3596 and T-3582 as no action). Proof: `cargo todo check` finds each id after the merge of `w-nestlock` and `w-watchall`.
+
+# T-3800: No check finds two rows of one call id in docs/decisions.md
+
+**Source:** the merge of the wip branches: `docs/decisions.md` on `main` had two rows of call C1910 (the old form and the form of T-3455).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A merge of two branches that both change one row of `docs/decisions.md` can keep both forms of the row. Each form has the same call id. A reader cannot know which form is in force, and no check of CI finds the second row.
+
+## Premise
+
+- Read: `cargo todo check` and the scripts of `scripts/` read no call id of `docs/decisions.md`. The commit "decisions: one row of call C1910" of the branch `merge-wip` removed the old row by hand.
+
+## Approach
+
+1. Add a check to `cargo todo check`: each call id (`| CNNNN |`) of `docs/decisions.md` has one row.
+2. Add a test with a fixture that has two rows of one id.
+
+## Prove
+
+```sh
+cargo test -p pod-todo
+cargo todo check
+```
+
+The test finds the second row; `cargo todo check` passes on `main`.
+
+# T-3801: The hand-off draft lines miss the entries of the merged wip branches
+
+**Source:** the merge of the wip branches: `docs/HANDOFF.md`, section "Draft lines for the hand-off of the next tag".
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The merge of `wip/w-coverdef`, `wip/w-ikconfig`, `wip/w-ocilayer` and `wip/w-sessrec` brought done entries that change what a consumer sees: T-3585, T-3586, T-3630, T-3691, T-3693, the cover parts of T-3368 (calls C1927 and C1928), T-3004, T-3006 and T-3017. No draft line names them, so the hand-off of the next tag misses them.
+
+## Premise
+
+- Read: the section "Draft lines for the hand-off of the next tag" of `docs/HANDOFF.md`; the Done section of each entry; the calls C1925 to C1929, C1980, C1985, C1990 and C2000.
+
+## Approach
+
+Add one line for each entry or group of entries, by consumer, in the form of the lines there (as T-3627).
+
+## Prove
+
+```sh
+for t in 3585 3586 3630 3691 3693 3004 3006 3017; do grep -c "T-$t" docs/HANDOFF.md; done
+```
+
+Each id is in the draft lines; `cargo todo check` passes.

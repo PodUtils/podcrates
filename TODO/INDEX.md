@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1522 entries: 224 open, 41 partial, 9 blocked, 1248 done.**
+**1524 entries: 226 open, 41 partial, 9 blocked, 1248 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
 | P2 | 106 | 11 | 6 | 667 | 790 |
-| P3 | 107 | 12 | 3 | 245 | 367 |
-| **All** | 224 | 41 | 9 | 1248 | 1522 |
+| P3 | 109 | 12 | 3 | 245 | 369 |
+| **All** | 226 | 41 | 9 | 1248 | 1524 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1569,3 +1569,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3695](roads.md) | P2 | M | M4 | feature | open | `pod-relay`: `Figures` gives the client leg and the total, so the target leg is their difference (PodUtils/podssh#406, ask 4, part 1) |
 | [T-3696](roads.md) | P2 | L | M4 | feature | open | `pod-relay`: a rank for each (host, target), with a short TTL and a bounded number of targets (PodUtils/podssh#406, ask 4, part 2) |
 | [T-3712](roads.md) | P3 | S | M4 | defect | open | Under a cover the open mint answers a GET and an empty POST in its own words, with no `Server` header |
+| [T-3800](upkeep.md) | P3 | S | M5 | chore | open | No check finds two rows of one call id in docs/decisions.md |
+| [T-3801](upkeep.md) | P3 | S | M5 | chore | open | The hand-off draft lines miss the entries of the merged wip branches |
