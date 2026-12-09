@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1583 entries: 229 open, 48 partial, 10 blocked, 1296 done.**
+**1583 entries: 228 open, 48 partial, 10 blocked, 1297 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 340 | 371 |
 | P2 | 105 | 16 | 7 | 698 | 826 |
-| P3 | 112 | 13 | 3 | 255 | 383 |
-| **All** | 229 | 48 | 10 | 1296 | 1583 |
+| P3 | 111 | 13 | 3 | 256 | 383 |
+| **All** | 228 | 48 | 10 | 1297 | 1583 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1421,7 +1421,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3008](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: one assessment of each rung of a box (available, grade, reason, fix) and the rung that a run selects (GitHub #309) |
 | [T-3009](fleet.md) | P3 | M | M8 | feature | open | `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309) |
 | [T-3010](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309) |
-| [T-3011](foundation.md) | P3 | S | M5 | feature | open | `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309) |
+| [T-3011](foundation.md) | P3 | S | M5 | feature | done | `pod-core`: put the URL of a guest's loopback onto an external base URL, with its path and query (GitHub #309) |
 | [T-3012](foundation.md) | P2 | S | M5 | feature | done | `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309) |
 | [T-3013](upkeep.md) | P2 | S | M5 | defect | done | `pod-unit`: `systemd_analyze_verify_accepts_each_unit` reads the units of the host and needs `/run/systemd` (GitHub #309) |
 | [T-3014](upkeep.md) | P2 | S | M5 | chore | open | podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309) |

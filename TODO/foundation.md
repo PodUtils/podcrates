@@ -5614,7 +5614,7 @@ podvm `box` and podinit `box` take them at the next tag (call C1663).
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5650,6 +5650,21 @@ that is not loopback.
 ```sh
 cargo test -p pod-core --all-features url
 ```
+
+## Done
+
+2026-12-09. `pod_core::url` (`crates/pod-core/src/url.rs`): `first_url`,
+`is_loopback_url`, `rewrite_loopback`, `from_output`, `BaseError`. The host
+is read by `deny::parse_host`, so one spelling of each address counts as
+loopback (`127.1` and a host with user information do not). The base keeps
+its path as a prefix, the queries join with `&`, the fragment of the found
+URL stays, and a bad base is refused even for a URL that is not loopback. No
+error holds a URL. 14 tests in `url_tests.rs`: a Jupyter line with `?token=`,
+`[::1]` with a port, `localhost`, `127.0.0.0/8`, URLs that are not loopback,
+no URL, a path prefix, a trailing slash, both queries, fragments, the end of
+a URL, a bad base. `cargo test -p pod-core --all-features url` and clippy
+pass.
+
 
 # T-3012: `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309)
 
