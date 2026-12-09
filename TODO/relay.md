@@ -16882,7 +16882,7 @@ cargo test -p pod-relay --all-features reverse
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16946,3 +16946,7 @@ cargo test -p pod-relay --all-features cleartext
 ```sh
 cargo test -p pod-relay --all-features open
 ```
+
+## Done
+
+2026-12-09, commit: see `git log --grep T-3982` (branch `w-cleartried`). `Origin` tells the source of a token, not the road, so `Tried` has a new field `road: Road` (`Tls`, `Cleartext`; `crates/pod-relay/src/open.rs`). `Tried::unnoted` keeps its form and sets `Tls`; `Tried::cleartext(host, error)` sets `Cleartext` and `noted: true`. A literal of `Tried` needs `road`. The mint of the cleartext road has a type, `MintError` (`crates/pod-relay/src/cleartext_mint.rs`, with `stage_and_class`), and `OpenError::Mint` holds it; the upgrade keeps its `ConnectError` in `OpenError::Connect`. `cleartext::attempt`, `mint_once`, `post` and `once_token` return these types, and `Display` gives the words of the notes as before. `cleartext::over` and `last` return the session and the `Vec<Tried>` of the attempts that failed; `open` appends them to `Failure::attempts`, so `Failure::last` is the cleartext attempt when that road ran. `Failure::lines` says such an attempt as `HOST in cleartext: LINE`, and `lines_unsaid` leaves it out, as its note said it. Tests: `crates/pod-relay/tests/cleartext_tried.rs` (a `502` with a body, a policy `403`, a refused mint, no road). Not run: a live relay.

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1534 entries: 244 open, 41 partial, 8 blocked, 1241 done.**
+**1534 entries: 243 open, 41 partial, 8 blocked, 1242 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 15 | 18 | 0 | 333 | 366 |
-| P2 | 117 | 11 | 5 | 663 | 796 |
+| P2 | 116 | 11 | 5 | 664 | 796 |
 | P3 | 112 | 12 | 3 | 242 | 369 |
-| **All** | 244 | 41 | 8 | 1241 | 1534 |
+| **All** | 243 | 41 | 8 | 1242 | 1534 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1580,4 +1580,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3895](upkeep.md) | P3 | S | M5 | chore | open | A test machine for the builds and the full check of the lead session (GitHub #322) |
 | [T-3980](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cache of fresh addresses before the system resolver, or beside it (PodUtils/podssh#415, ask 1) |
 | [T-3981](transport.md) | P3 | S | M1 | feature | open | `pod-dns`: a typed hint in `Unresolved` (PodUtils/podssh#415, ask 2) |
-| [T-3982](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3) |
+| [T-3982](relay.md) | P2 | M | M2 | feature | done | `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3) |

@@ -102,7 +102,7 @@ async fn a_policy_refusal_and_a_refused_mint_class_by_type() {
         other => panic!("{other:?}"),
     }));
     assert_eq!(failure.attempts[1].road, Road::Cleartext);
-    assert_eq!(pod_core::Failure::from(&failure).class, Class::Policy);
+    assert_eq!(pod_core::Failure::from(&failure).class, Class::Refused, "the class of the ConnectError");
     let (failure, _) = run(relay(503, 0, "").await).await;
     assert!(matches!(failure.last(), OpenError::Mint(cleartext::MintError::NotIssued)), "{failure:?}");
     assert_eq!(pod_core::Failure::from(&failure).class, Class::Unsupported);

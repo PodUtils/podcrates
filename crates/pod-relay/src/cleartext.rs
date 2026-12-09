@@ -21,9 +21,9 @@ use pod_ws::{Endpoint, RelaySession, Trust, WsClientConfig};
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
+pub use crate::cleartext_mint::MintError;
 use crate::context::Context;
 use crate::open::{CONNECT_TIMEOUT, HOST_DEADLINE, OpenError, Tried};
-pub use crate::cleartext_mint::MintError;
 use crate::relay::Relay;
 use crate::token::{self, Origin, TokenError};
 
@@ -274,8 +274,7 @@ pub fn once_token(response: &Response, now_ms: i64) -> Result<Zeroizing<String>,
             return Err(MintError::Refused { status, body: response.body_text(200) });
         }
     }
-    let minted: Minted =
-        serde_json::from_slice(&response.body).map_err(|_| MintError::NotJson)?;
+    let minted: Minted = serde_json::from_slice(&response.body).map_err(|_| MintError::NotJson)?;
     let token = Zeroizing::new(minted.token);
     let lives = minted.expires.saturating_sub(now_ms);
     if !minted.once || lives <= 0 || lives > ONCE_MAX_MS {
@@ -382,7 +381,8 @@ mod tests {
             let refused = once_token(&answer(200, &body), now).unwrap_err().to_string();
             assert!(refused.contains("no token of one session") && !refused.contains("SECRET"), "{refused}");
         }
-        let edge = once_token(&answer(400, "The plain HTTP request was sent to HTTPS port"), now).unwrap_err().to_string();
+        let edge =
+            once_token(&answer(400, "The plain HTTP request was sent to HTTPS port"), now).unwrap_err().to_string();
         assert!(edge.ends_with("HTTP 400: The plain HTTP request was sent to HTTPS port"), "{edge}");
         assert!(matches!(once_token(&answer(503, ""), now), Err(MintError::NotIssued)));
         assert!(matches!(once_token(&answer(200, "not json"), now), Err(MintError::NotJson)));
