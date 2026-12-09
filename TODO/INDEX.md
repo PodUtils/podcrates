@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1501 entries: 241 open, 41 partial, 8 blocked, 1211 done.**
+**1501 entries: 240 open, 41 partial, 8 blocked, 1212 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 331 | 360 |
 | P2 | 121 | 11 | 5 | 639 | 776 |
-| P3 | 109 | 12 | 3 | 238 | 362 |
-| **All** | 241 | 41 | 8 | 1211 | 1501 |
+| P3 | 108 | 12 | 3 | 239 | 362 |
+| **All** | 240 | 41 | 8 | 1212 | 1501 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1547,4 +1547,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3517](roads.md) | P3 | S | M4 | feature | done | `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart |
 | [T-3585](roads.md) | P3 | S | M4 | defect | done | `podrelay`: the fetches of the daemon (the feed of DERP keys, the list of keys of `--mint keys:https://`, ACME) dial directly, not through the host's proxy |
 | [T-3586](roads.md) | P3 | M | M4 | feature | done | `podrelay serve --mint net`: the daemon mints for the members of a net |
-| [T-3630](roads.md) | P3 | S | M4 | chore | open | one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name` |
+| [T-3630](roads.md) | P3 | S | M4 | chore | done | one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name` |

@@ -7459,7 +7459,7 @@ wants stay podssh's (call C1926).
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7489,3 +7489,13 @@ no test compares them.
 cargo test -p pod-identity --all-features
 cargo test -p pod-relay --all-features pool
 ```
+
+## Done
+
+2026-12-08, commit ef4bab411. `pod_identity::name` holds the rule (`check_name`,
+`NAME_MOST`) with no feature. `pod_identity::net` re-exports it, and
+`pod_relay::pool::signed::check_name` re-exports it. A refusal of a
+deployment's name now says its cause. Proof:
+`crates/pod-relay/src/pool/signed_tests.rs::a_deployment_s_name_follows_the_rule_of_a_net_s_member`
+and `crates/pod-identity/src/net/tests.rs::names_have_no_dot_and_each_refusal_says_its_cause`.
+
