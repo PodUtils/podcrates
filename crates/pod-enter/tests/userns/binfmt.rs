@@ -117,7 +117,8 @@ impl Drop for Remove {
 /// of `binfmt_misc` of its own. The rung gives the registration of its plan
 /// a user namespace of its own, so an entry of that instance with the same
 /// name stays as it is, and the run neither fails nor leaves an entry.
-pub fn rung_keeps_the_entry_of_the_caller() {
+#[test]
+fn the_rung_leaves_the_binfmt_entry_of_a_caller_in_a_user_namespace() {
     if std::env::var_os(RUNG).is_some() || !nobody::is_root() || pod_testkit::host::initial_userns() {
         return println!("not seen here: the instance of the caller is for a root in a user namespace");
     }
