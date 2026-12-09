@@ -1,0 +1,13 @@
+diff --git a/crates/pod-proxy/src/dial.rs b/crates/pod-proxy/src/dial.rs
+index fb695711a..74c4ea7d4 100644
+--- a/crates/pod-proxy/src/dial.rs
++++ b/crates/pod-proxy/src/dial.rs
+@@ -286,7 +286,7 @@ impl Dialer {
+         timeout: Duration,
+         screen: &dyn Screen,
+     ) -> Result<(Stream, Multipath), DialError> {
+-        self.open(Scheme::Https, Some(screen), host, port, Instant::now() + timeout, timeout).await
++        self.open(Scheme::Https, None, host, port, Instant::now() + timeout, timeout).await
+     }
+ 
+     /// A [`Dial`] that checks each target with `screen`, whatever the

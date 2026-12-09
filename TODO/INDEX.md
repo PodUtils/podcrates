@@ -1431,7 +1431,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3018](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5) |
 | [T-3019](upkeep.md) | P2 | M | M5 | chore | partial | Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311) |
 | [T-3050](relay.md) | P3 | S | M2 | feature | done | `pod-relay`: `Settings::session_budget_from` takes bytes only and gives no reason for a bad value, so podnet keeps its own parser of KiB, MiB and GiB (PodUtils/podnet#907) |
-| [T-3051](transport.md) | P2 | M | M1 | feature | open | `pod-proxy`: a screen for one dial, so that each guest flow of podnet has its own policy and a server of a road is not screened (PodUtils/podnet#908) |
+| [T-3051](transport.md) | P2 | M | M1 | feature | done | `pod-proxy`: a screen for one dial, so that each guest flow of podnet has its own policy and a server of a road is not screened (PodUtils/podnet#908) |
 | [T-3052](relay.md) | P3 | S | M2 | defect | done | `pod-link`: a refused key on quic keeps the Debug text of rustls as its source, and the line of a `CarrierError` keeps "(os error N)" (PodUtils/podnet#909) |
 | [T-3053](relay.md) | P3 | S | M2 | feature | done | `pod-link`: `FrameError::Preface` keeps no byte of the far end, so a consumer cannot say what answered (PodUtils/podnet#950, ask 1) |
 | [T-3054](relay.md) | P3 | S | M2 | defect | done | `pod-link`: the target and the lines of `Dns::connect` name `ZONE:53`, not the server that gets the queries (PodUtils/podnet#950, ask 2) |

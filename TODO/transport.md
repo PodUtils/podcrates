@@ -10024,7 +10024,7 @@ acceptance of the ask); podssh sets `hosts: Some("/etc/hosts")`.
 **Milestone:** M1
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10045,8 +10045,26 @@ acceptance of the ask); podssh sets `hosts: Some("/etc/hosts")`.
 
 ```sh
 cargo test -p pod-proxy --all-features screen
-cargo test -p pod-egress --all-features screen
 ```
+
+## Done
+
+2026-12-09, commit `ade3edb91`. `Dialer::tcp_screened` and
+`Dialer::stream_screened` take a `&dyn Screen` for one dial; it replaces
+the screen of the dialer for that dial, on each path that `with_screen`
+checks. `Dialer::screened` gives a `Screened`, a `Dial` that keeps its own
+screen for `dial`, `dial_http` and `dial_addrs`. `with_screen` stays the
+default. The roads of `pod-egress` send the name to the far end, which
+resolves it, so no road can check the addresses of a name near; they take
+an address target or a `Screened` over `dial_addrs` (C1955). A road dials
+its own server with the dialer of the caller, which has no screen of the
+guest. Tests: `crates/pod-proxy/tests/screen_call.rs::screen_call_two_dials_with_two_screens_have_two_verdicts`,
+`screen_call_a_server_keeps_the_screen_of_the_dialer_and_a_guest_has_its_own`,
+`screen_call_a_screened_dial_holds_for_a_name_and_for_addresses`; plant
+`proxy-screen-call-ignored`. Hand-off for podnet: take `tcp_screened` or
+`screened(&screen)` for the dial of a guest flow, keep the process dialer
+for the servers of a network, and drop the guard of podnet@T-654.
+
 
 # T-3390: `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994)
 
