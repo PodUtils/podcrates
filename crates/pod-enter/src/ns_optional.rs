@@ -132,7 +132,8 @@ pub fn binds_host_proc(e: sys::Errno, user: bool, caller_root: bool, pid: bool) 
 /// Where a user namespace owns the mount namespace (the one of the rung, or
 /// one of the caller), `/dev/pts` is first a new devpts instance
 /// (`ns_pts`) where [`devpts_instance`] says so, [`binds_host_proc`] says
-/// when the fallback of the mount runs (it gives the [`ProcOutcome`]), and the host's devices come after
+/// when the fallback of the mount runs (it gives the [`ProcOutcome`]; with
+/// [`crate::ProcMode::Bind`] it runs with no fresh try), and the host's devices come after
 /// (`ns_dev_bind`): with them the `ptmx` of the devpts on `/dev/pts`.
 pub(crate) fn mount_each(ns: &crate::entry::NsMount) -> ProcOutcome {
     let user = ns.userns();
@@ -148,6 +149,10 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) -> ProcOutcome {
             continue;
         }
         let is_proc = !matches!(m.fallback, Fallback::None);
+        if is_proc && ns.bind_only {
+            proc = crate::ns_proc_bind::bind(&m.fallback, &m.target, None);
+            continue;
+        }
         let Err(e) = sys::mount(&m.source, &m.target, &m.fstype, m.flags) else {
             if is_proc {
                 proc = ProcOutcome::Fresh;
@@ -156,7 +161,7 @@ pub(crate) fn mount_each(ns: &crate::entry::NsMount) -> ProcOutcome {
         };
         if is_proc {
             if binds_host_proc(e, user, caller_root, ns.pid) {
-                proc = crate::ns_proc_bind::bind(&m.fallback, &m.target, e);
+                proc = crate::ns_proc_bind::bind(&m.fallback, &m.target, Some(e));
                 continue;
             }
             if ns.pid && calls_for_bind(e, user, caller_root) {

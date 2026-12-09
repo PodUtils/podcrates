@@ -1,0 +1,21 @@
+diff --git a/crates/pod-enter/src/reap.rs b/crates/pod-enter/src/reap.rs
+index 0778bd2a6..4c11b2152 100644
+--- a/crates/pod-enter/src/reap.rs
++++ b/crates/pod-enter/src/reap.rs
+@@ -230,15 +230,7 @@ impl Child {
+     pub fn end(&self) -> Result<()> {
+         match &self.reap {
+             Reap::PidNamespace | Reap::ChildOnly(_) => self.kill_child(),
+-            Reap::Subreaper => {
+-                self.end_children();
+-                Ok(())
+-            }
+-            Reap::Cgroup(leaf) => {
+-                self.end_children();
+-                kill_cgroup(leaf)
+-                    .map_err(|e| crate::Error::runtime(pod_core::Class::Unavailable, format!("cgroup.kill: {e}")))
+-            }
++            Reap::Subreaper | Reap::Cgroup(_) => self.kill_child(),
+         }
+     }
+ 

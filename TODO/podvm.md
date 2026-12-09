@@ -21815,7 +21815,7 @@ reads `SigIgn` of the payload. The plant
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21863,6 +21863,27 @@ cargo test -p pod-enter --all-features --test userns
 The test fails on a plant that sets `mount: false` and no nested
 namespace.
 
+## Done
+
+2026-12-09. Commit `1159df87b`. A caller that is uid 0 of a user namespace that
+maps the ids of the plan (`maps_ids`) now takes the nested lock namespace on
+the namespace rung: the parent writes the identity of the maps of the
+caller without the id 0 (call C1870), the child makes a mount namespace in
+it and then changes to the ids (`ns_lock::of_caller`, `Nested::nests`). The
+chroot rung keeps the change in the namespace of the caller. A refused map
+stops the payload with its step. Tests: the live test
+`crates/pod-enter/tests/userns/range.rs::a_setuid_root_file_gives_no_euid_0_in_a_range`
+(a setuid-root probe of the image gives the payload of 1001 its own euid;
+it ran as root on a container with the range 1000 to 60999, see T-3582),
+`range::the_userns_ids_of_a_range_need_no_nested_namespace` (the map
+`1 1 COUNT-1`), and the unit tests
+`ns_lock::tests::a_caller_that_maps_the_ids_takes_the_nested_lock_before_the_change`
+and `ns_lock::tests::a_map_loses_the_id_0_only`. Plants:
+`enter-range-caller-takes-no-lock` (unit) and
+`enter-range-caller-setuid-root-euid` (live), each caught. The payload of a
+caller outside the range of `ns_subid` was not run: the test host has no
+`newuidmap`; T-3581 covers the range rung by a unit test.
+
 # T-3395: `pod-enter`: a join of a run whose payload changes to the ids of its plan takes no lock of the mounts (PodUtils/podvm#794, ask 1)
 
 **Source:** PodUtils/podvm#794, ask 1 (COORD-319); the entry T-2400 of podcrates.
@@ -21870,7 +21891,7 @@ namespace.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21907,6 +21928,26 @@ defect; a run whose start took no lock has it for each later join.
 ```sh
 cargo test -p pod-enter --all-features --test userns join
 ```
+
+## Done
+
+2026-12-09. `ns_lock::nested_for` gives a join that stays in the user
+namespace of the caller and changes to ids that are not 0 the nested lock
+of T-3394 (`ns_lock::joined` calls `of_caller`): after the `setns` of the
+join, a nested user namespace with the identity of the map of the caller
+without the id 0, then a new mount namespace, then the change to the ids
+(call C1900). A join that enters the user namespace of the run keeps its
+change with no second lock: the run took the lock at its start. The
+measure of step 1 is the live test: the new mount namespace copies the
+mounts of the run with the lock flags, and a setuid-root probe of the image
+gives its own euid. Tests: the live test
+`crates/pod-enter/tests/userns/join.rs::a_join_of_a_run_in_the_caller_namespace_takes_the_lock`
+(a run with no lock in a mount namespace of the caller; the join with ids
+1001:1002 runs the probe and gets the euid 1001) and the unit test
+`ns_lock::tests::a_join_in_the_caller_namespace_takes_the_nested_lock_before_the_change`.
+Plants: `enter-join-takes-no-lock` (unit) and
+`enter-join-setuid-root-euid` (live), each caught. Not run: a join with a
+PID namespace of the run in this case.
 
 # T-3452: `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1)
 
@@ -22085,7 +22126,7 @@ plants).
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22139,6 +22180,41 @@ PID namespace.
 cargo test -p pod-enter --all-features --test userns proc_mode
 ```
 
+## Done
+
+2026-12-09. Commits on `w-procplan`: the code and tests (`T-3454: pod-enter plan option proc`), the live test, the plants and the README.
+
+- `pod_enter::ProcMode` (`Fresh` default, `Bind`, `Auto`) and `Plan::proc`.
+  `ns_proc_mode::arm` runs before each try of `ns_user::spawn_own` and sets
+  `NsMount::pid` and `NsMount::bind_only`; `ns_pid::Pid::of` reads
+  `NsMount::pid`, so the clone makes no PID namespace after a trade.
+- `Auto` probes in the parent: a short-lived child makes the PID namespace
+  (and the user namespace of the try) and mounts a fresh proc over its own
+  `/proc` (`fresh_proc_refused`). `EPERM` or `EACCES` drops the PID
+  namespace and the child binds the host's `/proc` (`Bound`). It does not
+  use the rows of T-3461 (call C1910).
+- `Bind` makes no fresh try (`ns_proc_bind::bind` with no fresh errno, with
+  its own lines). Both act only for a payload in a user namespace whose host
+  uid is not 0; else the plan stays and the refused proc gives the line and
+  `None` (call C1910).
+- T-3455 is not a precondition: `Auto` is opt-in, and the payload with no
+  PID namespace has no init, so a double-forked process outlives the child
+  until T-3455 ends it.
+- Tests: `ns_proc_mode::tests::the_choice_follows_the_mode_the_ids_and_the_probe`,
+  `a_payload_of_host_uid_0_keeps_its_pid_namespace`,
+  `the_host_uid_comes_from_the_map_of_the_caller`,
+  `the_arm_sets_the_pid_namespace_of_the_mount`, `the_probe_leaves_no_mount`,
+  `ns_pid::tests::an_entry_that_traded_its_pid_namespace_clones_with_none`;
+  live: `crates/pod-enter/tests/userns/proc_mode.rs::proc_mode_trades_the_pid_namespace_for_a_bound_proc`
+  (a seccomp filter on the thread of the entry gives `EACCES` to the mount
+  with exactly the proc flags; as caller with no capabilities: `Bound`,
+  `/proc/self` right, `kill(1, 0)` refused; as host root: PID namespace
+  kept, `None(EACCES)` and its line).
+- Plants: `enter-proc-auto-binds-host-uid-0` and `enter-proc-auto-keeps-pid-namespace`.
+- Not proved: a real AppArmor profile (`deny mount fstype=proc,`).
+- Hand-off for podvm: set `Plan::proc` (`Auto` for a host that refuses a
+  fresh proc); read `Child::proc`.
+
 # T-3455: `pod-enter`: end every process of a payload that has no PID namespace (PodUtils/podcrates#317, ask 3)
 
 **Source:** PodUtils/podcrates#317, ask 3 (author MEMBER); PodUtils/podvm#798.
@@ -22146,7 +22222,7 @@ cargo test -p pod-enter --all-features --test userns proc_mode
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22185,8 +22261,48 @@ child. The caller has no way to end the whole payload.
 ## Prove
 
 ```sh
-cargo test -p pod-enter --all-features --test userns kill_all
+cargo test -p pod-enter --all-features --test userns reap::
 ```
+
+## Done
+
+2026-12-09. Commits on `w-reap`: the code (`T-3455: pod-enter reap`), the live test and the plants.
+
+- `pod_enter::Reap` (`PidNamespace`, `ChildOnly(why)`, `Subreaper`,
+  `Cgroup(path)`), `Child::reap` and `Child::end` (`src/reap.rs`). An entry
+  that traded its PID namespace (T-3454) keeps the child as the relay of the
+  payload and as its child subreaper (`ns_pid::Pid::reap`,
+  `PR_SET_CHILD_SUBREAPER`). A process that the payload forks twice, also
+  one with `setsid`, comes to the relay. When the payload ends, the relay
+  kills and reaps each child that is left, read from
+  `/proc/thread-self/children` (`reap::sweep`, async-signal-safe).
+  `Child::end` kills each child of the relay by a pidfd, checked against a
+  second read of the list (a pid that the kernel used again gets nothing).
+- Where the caller can write a cgroup (`pod_hostprobe::cgroup::probe`), the
+  parent also makes a leaf `pod-enter-PID-N` there and moves the relay into
+  it; `Child::end` writes `cgroup.kill` (else it kills each pid of
+  `cgroup.procs`), and each wait removes the leaf. Call C1935: the cgroup
+  where it is delegated, then the subreaper; the subreaper stays the base.
+  Where neither works (no children file, no writable cgroup), `Reap::ChildOnly`
+  says that a double-forked process can stay.
+- Not done, by C1935: no `setsid` and no group kill for a plan with no PID
+  namespace of its own (a payload leaves its group and session at will, and
+  the entry does not change the pid layout of a plan that did not ask for
+  a relay).
+- Tests: live
+  `crates/pod-enter/tests/userns/reap.rs::the_end_of_a_run_with_no_pid_namespace_ends_each_process_of_the_payload`
+  (the payload forks sleepers twice, one with `setsid`; no sleeper stays after
+  `Child::end` and after the exit of the payload; as root with the cgroup leaf,
+  as uid 65534 with the subreaper); unit `reap::tests::a_run_with_no_relay_has_no_setup`,
+  `a_relay_that_reaps_gets_the_children_file`,
+  `the_end_of_a_child_with_no_relay_kills_it`,
+  `the_end_kills_each_child_of_the_relay`,
+  `ns_pid::tests::an_entry_that_traded_its_pid_namespace_clones_with_none`.
+- Plants: `enter-reap-end-kills-child-only` and `enter-reap-no-sweep`.
+- Not proved: a host where the caller cannot write a cgroup and has no
+  children file (`ChildOnly`) has no live test.
+- Hand-off for podvm: end a run by `Child::end` (a SIGKILL to `Child::pid`
+  leaves the processes of a `Subreaper` run); read `Child::reap`.
 
 # T-3456: `pod-enter`: a mapped range for a host-root caller, with the identity as the default (PodUtils/podcrates#318, asks 1, 3 and 4)
 
@@ -22195,7 +22311,7 @@ cargo test -p pod-enter --all-features --test userns kill_all
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22243,6 +22359,41 @@ the podvm banner says the run has no user isolation. `ns_subid`
 cargo test -p pod-enter --all-features --test userns root_range
 ```
 
+## Done
+
+2026-12-09. `Plan::userns_range: Option<pod_hostprobe::subid::Range>`
+(`crates/pod-enter/src/ns_range.rs`, call C1950). For a caller that is uid 0
+and a plan that names a range, `ns_user::spawn_own` makes the user namespace
+although the caller holds `CAP_SYS_ADMIN`; the parent writes `0 START COUNT`
+into `uid_map` and `gid_map` as uid 0 with `setgroups` allowed (no tool).
+After the pivot the child changes to uid 0 and gid 0 inside
+(`ns_range::become_root`: its own kuid is not in the range, so without this
+it shows as 65534 and the kernel refuses its nested user namespace) and sets
+the dumpable flag again, so the nested lock can write its maps. The nested
+lock (ask 3) maps the identity of the range (`ns_lock::nested_for` takes
+`of_range`), with the ids of the plan changed to as in `ns_subid`. A range
+with no id or ids outside it is refused before the fork; a range that the
+caller map does not hold stops the payload at its map step and the rung does
+not fall back to chroot. `None` keeps the identity (ask 4); a caller that is
+not uid 0, a join and the entry with no chroot ignore the field. README and
+`Plan` docs updated. Ask 2 is T-3457.
+Tests: unit `ns_range::tests::a_caller_of_uid_0_gets_the_range_from_0`,
+`ns_range::tests::no_range_or_a_caller_that_is_not_uid_0_keeps_the_ids_of_the_caller`,
+`ns_range::tests::a_range_or_ids_that_the_kernel_cannot_map_are_refused`,
+`ns_range::tests::the_fallback_to_chroot_is_refused_with_a_range`,
+`ns_lock::tests::the_root_range_takes_the_lock_of_its_identity`. Live, as
+root on a test machine (root of a user namespace that maps `0 1262144
+65536`): `crates/pod-enter/tests/userns/root_range.rs::root_range_maps_the_range_from_0_and_hides_the_root_of_the_caller`
+(payload uid 0, a file of the root of the caller shows as 65534, a file on a
+volume belongs to START, `chown 5` gives START+5, `kill -0` of the caller
+gives EPERM), `root_range_is_the_map_of_the_payload_as_its_parent_reads_it`,
+`root_range_a_payload_of_other_ids_changes_to_them_with_no_capability`,
+`root_range_none_keeps_the_map_of_the_caller`,
+`root_range_outside_the_map_of_the_caller_is_refused`. Plants:
+`enter-root-range-ignored` and `enter-root-range-setgroups-denied`.
+Not run: a root of the initial namespace with `root:1000000:1000000000`, and
+`apt-get install` in the mapped namespace.
+
 # T-3457: `pod-hostprobe`: `subid` returns the lines of `root`, and rows for a usable range of the caller and of root (PodUtils/podcrates#318, ask 2; PodUtils/podcrates#320, ask 2)
 
 **Source:** PodUtils/podcrates#318, ask 2 and #320, ask 2 (author MEMBER); PodUtils/podvm#799, #784.
@@ -22250,7 +22401,7 @@ cargo test -p pod-enter --all-features --test userns root_range
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22288,6 +22439,29 @@ usable range of the caller or of root, or whether `newuidmap` and
 cargo test -p pod-hostprobe --all-features subid
 ```
 
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-subid`.
+
+- `crates/pod-hostprobe/src/subid.rs`: `look` and `Lack` (the kind of a
+  lack), `word` (`START:COUNT` or the word of the lack) and `tool_state`
+  (`present+setuid`, `present+caps`, `present`). `read` keeps its words.
+- `crates/pod-hostprobe/src/probes/subid.rs`: the census rows
+  `subid(caller)`, `subid(root)`, `newuidmap` and `newgidmap`. Files and
+  modes only: no child makes a namespace. The call is C1895.
+- The schema `hostprobe-report.v1` and `schemas/CHANGES.md` have the four
+  names; the README of the crate has the rows.
+- Premise: `find` already parses uid 0 and the name `root`; the test
+  `subid::tests::the_subid_reader_finds_the_line_of_root_by_uid_0_and_by_name`
+  proves it, before any change of code.
+- Tests: the same test, `subid::tests::a_subid_file_gives_a_word_for_each_lack`
+  (missing, no line, bad line, range, unreadable),
+  `subid::tests::a_map_tool_is_setuid_only_with_the_bit_and_the_owner_0`,
+  `probes::tests` (the four names in the census rows) and
+  `tests/host_rows.rs` (`subids`: each row against the files and the modes
+  of the host).
+
+
 # T-3458: `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1)
 
 **Source:** PodUtils/podcrates#319, ask 1 (author MEMBER); PodUtils/podvm#714, #799.
@@ -22295,7 +22469,7 @@ cargo test -p pod-hostprobe --all-features subid
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22335,6 +22509,20 @@ permitted" in a one-id namespace and worked in `unshare --map-auto
 cargo test -p pod-hold --all-features netns
 ```
 
+## Done
+
+2026-12-08. Commit: the commit that sets this entry done, on `w-holdmaps`.
+`pod_hold::netns::answer_with(sock, pid, &Maps)` writes the maps of the
+caller (`pod_hostprobe::userns::Maps`, the type of `pod-enter`): a direct
+write, or `newuidmap` and `newgidmap` for `Maps::of_range`. `answer`
+keeps the default (one id, `setgroups` denied). The writer of the tools
+moved to `pod_hostprobe::subid::write`, and `pod-enter` uses it. Tests:
+`crates/pod-hold/src/netns/tests.rs::a_map_of_ranges_leaves_setgroups_allowed`
+and `the_default_map_is_one_id_with_setgroups_denied`; the live test
+`crates/pod-hold/tests/veth/linux.rs` `range_map_allows_setgroups_and_carries_a_flow`
+(root: `setgroups` works and the veth flow passes). Plant:
+`hold-maps-deny-for-a-range`.
+
 # T-3459: `pod-hold`: make only the net namespace and its wire inside a user namespace that the caller owns (PodUtils/podcrates#319, ask 2)
 
 **Source:** PodUtils/podcrates#319, ask 2 (author MEMBER); PodUtils/podvm#714.
@@ -22342,7 +22530,7 @@ cargo test -p pod-hold --all-features netns
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22379,6 +22567,24 @@ namespace, and then the wire, with no second user namespace.
 cargo test -p pod-hold --all-features netns
 ```
 
+## Done
+
+2026-12-09. Commit: the commit that sets this entry done, on `w-holdns`.
+`pod_hold::netns::enter_in(UsernsRef::Fd | Pid)` joins a user namespace
+(`setns`) and makes a new net namespace in it, with no map step.
+`wire_in(sock, userns, &tun, choice)` is the whole child side (`enter_in`,
+`announce(sock, false)`, `lo`, `open_wire`, `send_fd`) and returns the
+`Wire`, so T-3460 can report it. The handshake, `open_wire` and `send_fd`
+stay in one place. Tests:
+`crates/pod-hold/src/netns/tests.rs::a_join_that_fails_names_the_call`,
+`a_user_namespace_is_named_by_its_pid`, `the_own_user_namespace_is_refused`
+and `a_joined_namespace_has_no_map_step`; the live test
+`crates/pod-hold/tests/veth/joined.rs` `a_joined_namespace_carries_a_flow`
+(a holder makes the user namespace with a range map; the child joins it;
+the veth flow passes; passed as root and as uid 1000 on the test machine).
+Plant: `hold-join-names-the-net-namespace`. Not measured: a Docker-style
+seccomp filter that stops `setns` (Colab).
+
 # T-3460: `pod-hold`, `pod-hostprobe`: return the wire of a netns (`tun` or `veth`), document why, and add the row `netns wire` (PodUtils/podcrates#319, ask 3; PodUtils/podcrates#320, ask 3)
 
 **Source:** PodUtils/podcrates#319, ask 3 and #320, ask 3 (author MEMBER); PodUtils/podvm#784, #801.
@@ -22386,7 +22592,7 @@ cargo test -p pod-hold --all-features netns
 **Milestone:** M6
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22427,6 +22633,39 @@ cargo test -p pod-hold --all-features netns
 cargo test -p pod-hostprobe --all-features netns
 ```
 
+## Done
+
+2026-12-09. Commit: the commit that sets this entry done, on `w-wirerow`.
+`pod-hold` already returns the wire (`open_wire`, `wire_in`: C1940); its
+`Wire` doc now says when each wire is chosen and why. The attempt lives in
+`pod_hostprobe::wire` (`try_wire`), because `pod-hold` depends on
+`pod-hostprobe`: `pod-hold` takes `newlink_request`, `netlink_error` and
+`GUEST_MAC` from it, so the row and the hold build one veth request (call
+C1945). The row `netns wire` runs in a child: user namespace, net
+namespace, then the TUN, else one veth pair. It gives `wire tun`, `wire
+veth; tun ERRNO`, or a denial `wire none; tun ERRNO; veth ERRNO`.
+`isolation::of_rows` reads `net` from it: `private` where it is `ok`; a
+run with no such row reads the TUN row. The schema `hostprobe-report.v1`
+and `CHANGES.md` carry the row; the README says 109 rows.
+
+Live run on the test machine (root in an unprivileged container, with a
+`/dev/net/tun`): as root and as uid 1000, `netns wire OK [wire tun]`. With
+`/dev/net/tun` hidden in a mount namespace (a tmpfs on `/dev/net`), as
+root and as uid 1000: `netns wire OK [wire veth; tun ENOENT]`; with the
+device bound to `/dev/null`: `[wire veth; tun ENOTTY]`. Test:
+`crates/pod-hostprobe/tests/netns_wire.rs` (`userns-tests.sh` runs it).
+
+Tests: `crates/pod-hostprobe/src/probes/tests.rs::the_wire_row_names_the_wire_and_each_refusal`,
+`the_wire_row_is_a_census_row_of_a_child`;
+`crates/pod-hostprobe/src/isolation/tests.rs::a_veth_wire_without_a_tun_gives_a_private_network`,
+`no_wire_gives_the_network_of_the_host_even_where_the_tun_opens` and
+`a_run_with_no_wire_row_reads_the_tun_row`;
+`crates/pod-hold/src/netns/tests.rs::the_wire_words_and_the_tun_ioctl_are_the_probes`.
+Plant: `hostprobe-wire-reads-the-tun-row`. Not measured: a Docker-style
+seccomp filter that stops `RTM_NEWLINK` (Colab): the row then gives
+`wire none` with its errno.
+
+
 # T-3461: `pod-hostprobe`: rows for a denied proc mount and for the bind of `/proc` in a new user namespace (PodUtils/podcrates#320, ask 1 and ask 5)
 
 **Source:** PodUtils/podcrates#320, ask 1 and ask 5 (author MEMBER); PodUtils/podvm#798, #801.
@@ -22434,7 +22673,7 @@ cargo test -p pod-hostprobe --all-features netns
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22470,6 +22709,33 @@ Colab `probe --json` has 99 rows and none about proc.
 cargo test -p pod-hostprobe --all-features proc
 ```
 
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-procrows`.
+
+- `crates/pod-hostprobe/src/probes/proc_rows.rs`: the rows
+  `mount(proc) in NEWUSER+NEWPID`, `mount(proc) in NEWUSER+NEWNS` and
+  `bind(/proc) in NEWUSER+NEWNS`. One child makes the user namespace and
+  its maps, the mount namespace, `/` private, a tmpfs on `/tmp` and a
+  directory; then it runs the mount of `pod-enter` with the same flags
+  (`nosuid`, `nodev`, `noexec`; the bind is `MS_BIND|MS_REC` and a
+  remount). The PID row clones a child with `CLONE_NEWPID`; its exit code
+  is the errno. The call is C1905.
+- The schema `hostprobe-report.v1`, `schemas/CHANGES.md` and the README of
+  the crate have the rows. The README counted 90 rows in two places; the
+  census has 108 rows (75 listed and 33 by `census(...)`), and the test
+  `probes::tests::the_readme_counts_the_rows` holds the count.
+- Measured on the test machine (root in an unprivileged Incus container):
+  `mount(proc) in NEWUSER+NEWPID` gives `ok`; `mount(proc) in NEWUSER+NEWNS`
+  gives `denied` with `EPERM` (1); `bind(/proc) in NEWUSER+NEWNS` gives
+  `ok`. So here the fresh proc works only with a PID namespace, and the bind
+  works where the fresh mount has no PID namespace.
+- Tests: `probes::tests::the_status_of_the_pid_child_gives_a_verdict_and_an_errno`
+  (exit 0, an errno, a signal), `probes::tests::the_proc_rows_are_census_rows_of_a_child`,
+  `probes::tests::the_readme_counts_the_rows` and `tests/host_rows.rs`
+  (`proc_rows`: each row on the host gives `ok`, or a refusal with an
+  errno, or a skip with a reason).
+
 # T-3462: `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4)
 
 **Source:** PodUtils/podcrates#320, ask 4 (author MEMBER); PodUtils/podvm#784, #714, #800.
@@ -22477,7 +22743,7 @@ cargo test -p pod-hostprobe --all-features proc
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22525,6 +22791,34 @@ different sources.
 ```sh
 cargo test -p pod-hostprobe --all-features isolation
 ```
+
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-isol`.
+
+- `crates/pod-hostprobe/src/isolation.rs`: `Isolation { user, pid, proc,
+  net }` with `User`, `ProcForm` and `Net`; the pure function `of_rows`,
+  `Findings::isolation`, `of_ladder_rung`, `Isolation::{NONE, GUEST}`. The
+  answer is what a host can open; `select::Opened` stays what an entry
+  opened. The call is C1915: the entry text says `proc: none` for the
+  Colab host and its step 3 says `bound`; the step is kept (`bound`, with
+  `pid` false).
+- `Selection::isolation` (the selected rung) and `Assessed::isolation`
+  (each available rung of the ladder). The wire has the optional fields
+  `selection.isolation` (`hostprobe-report.v1`) and `rungs[].isolation`
+  (`hostprobe-ladder.v1`); `read` of a report without it derives it from
+  the rows. The schemas, `schemas/CHANGES.md` and the README have them.
+- `net` reads the row `open(/dev/net/tun, O_RDWR)`. The row `netns wire`
+  of T-3460 is not there yet; its `veth` wire is a later input of `net`.
+- Plant: `scripts/plants/hostprobe-isolation-reads-the-wrong-proc-row.plant`
+  (the PID answer reads the bind row).
+- Tests: `isolation::tests::a_host_that_refuses_each_fresh_proc_gives_a_bound_proc_and_no_pid_namespace`
+  (Colab), `isolation::tests::a_fresh_proc_that_works_only_in_a_pid_namespace_gives_a_pid_namespace`
+  (test machine), `isolation::tests::a_full_host_isolates_user_pid_proc_and_net`,
+  `isolation::tests::the_selection_carries_the_answer_of_its_rung`,
+  `ladder::tests::an_available_rung_has_its_isolation_and_a_refused_rung_has_none`,
+  `report::tests::the_selection_writes_its_isolation_and_a_report_without_it_derives_it_from_the_rows`
+  and the schema examples of `tests/examples/report`.
 
 # T-3481: `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4)
 
@@ -22678,3 +22972,147 @@ panic when a leg with `--exact` does not print `running 1 test`
 `crates/pod-testkit/src/nobody.rs::a_leg_with_a_name_that_matches_no_test_is_refused`.
 Plant `testkit-leg-runs-no-test` drops the check. The live userns tests
 skip on this host (no static busybox); `ci` runs them.
+
+# T-3581: `pod-enter`: the user namespace of the rung with a subordinate range takes no lock for a payload of another uid (PodUtils/podvm#794, ask 1)
+
+**Source:** the work of T-3394: `ns_lock::of_range` sets `drop` for a plan uid that is not 0, and `Nested::enter` returned at once where `drop` was set.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`of_range` builds a nested namespace with `mount: true` and the identity of
+the range, and sets `drop` to the ids of the plan. `Nested::enter` returned
+before it unshared where `drop` was set, so the payload of ids that are not
+0 changed to them in the user namespace of the rung that owns the mounts,
+with no lock: the case of T-3394 in the range of `ns_subid`.
+
+## Premise
+
+- Read: `ns_lock::of_range`, `Nested::enter`, `launch.rs` (the descriptor of
+  `/proc/self` was opened only where `drop` was `None`).
+- Not measured live: the host of the test has no `newuidmap`, so no test
+  starts a rung with a subordinate range there.
+
+## Approach
+
+1. `Nested::nests` says whether the child makes the nested namespace; `enter`
+   and `launch.rs` use it, not `drop`.
+2. The identity of the range holds no id 0 for a payload of another uid
+   (call C1870).
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ns_lock
+```
+
+## Done
+
+2026-12-09. Commit `1159df87b`. `Nested::nests` decides the entry of the nested
+namespace, and the identity of the range holds no id 0 for a payload of
+another uid. Test: `ns_lock::tests::the_subid_range_of_the_rung_takes_the_lock_or_the_ids`
+(`ids.nests()`). Not run live: the test host has no `newuidmap`.
+
+# T-3582: `pod-testkit`: the range of `again_as_root_of_a_range` follows the ids that the host maps (T-3552)
+
+**Source:** the work of T-3394; T-3552 (`range.rs`: the `uid_map` of 200000 ids gives `EINVAL` in a container that maps 0 to 65535).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`again_as_root_of_a_range` wrote `0 200000 65536` as the map of the child. A
+host that maps the ids 0 to 65535 only (an unprivileged container) refuses
+it, and the live tests of a range did not run there.
+
+## Premise
+
+- Read: `nobody::special`, `tests/userns/range.rs`.
+- Measured: an LXC machine (root is `0 1262144 65536`) refused the old
+  range with `EINVAL`.
+
+## Approach
+
+`nobody::range()` gives 200000 and 65536 where this process maps them, else
+1000 and 60000 where it maps those. The test reads the count from its own
+`uid_map`.
+
+## Prove
+
+```sh
+sh scripts/ci/userns-tests.sh
+```
+
+## Done
+
+2026-12-09. Commit `1159df87b`. `nobody::range()` picks 200000 and 65536 or, where
+the host maps only 0 to 65535, 1000 and 60000; `range.rs` reads the count
+from its own `uid_map`. Test: `crates/pod-enter/tests/userns/range.rs::the_userns_ids_of_a_range_need_no_nested_namespace`
+ran as root on an LXC machine, which the old range refused with `EINVAL`.
+
+# T-3612: `pod-enter`: `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal` failed under load in two runs
+
+**Source:** two runs on a test machine of the session (8 CPUs, shared with another build); T-3454 work.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-enter/tests/userns.rs` `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal`
+(`tests/userns/ctty.rs`) failed in two runs of `cargo test -p pod-enter` while
+another build ran on the machine. It passed in 4 of 4 runs alone. A check that
+fails by chance hides a real defect behind a retry.
+
+## Premise
+
+- Read: `tests/userns/ctty.rs` (`leads`, `leads_its_session`,
+  `relays_a_job_signal_to_the_group`) and `tests/userns/pid.rs` (`wait_for`).
+- Not reproduced: 10 runs of the test alone and 2 runs of the whole `userns`
+  binary, at a load average of about 3 on 8 CPUs (a `cargo build` of two other
+  crates), all passed. The text of the two failures was not kept, so the cause
+  is not known.
+- Places that wait with a fixed time or a race:
+  1. `pid::wait_for` polls 200 times at 50 ms and returns with no error when
+     the payload never gets the name `sleep`. The join that follows then
+     starts against a run that may not have run its `exec`.
+  2. `relays_a_job_signal_to_the_group` sends SIGINT after the line `ready`,
+     and the init reads the foreground group of the terminal at that time. The
+     two later reads (`child\n` and `payload\n`) have no time limit, and the
+     payload loop runs 30 s, so a missed signal shows as a failed assertion
+     after a long wait, or as a stall.
+  3. The pipe of `leads` (`w`, close-on-exec) is copied by each `clone` of
+     another test thread between `pipe2` and `close(w)`; an init made by
+     such a test holds `w` until it ends, so the read to end of file waits for
+     that test. Tests that take no `ONE` lock can make such an init.
+
+## Approach
+
+1. Keep the text of each failure: run the test in a loop under load with
+   `--nocapture` and keep the log of the failed run.
+2. Make `wait_for` return a `bool` and fail the test with a message when
+   the time ends; read the state of the payload by the `comm` and the
+   `status` of the process, with a limit of 30 s, not 10 s.
+3. In `relays_a_job_signal_to_the_group`, bound each read with a limit and
+   name the missing line in the message.
+4. Make the pipe of `leads` with the close of `w` in the same call as the
+   start of the run, or run the test under the `ONE` lock of every test that
+   spawns (a check that each test of the file that calls `spawn_namespace`
+   takes it).
+
+## Prove
+
+```sh
+for i in 1 2 3 4 5 6 7 8 9 10; do cargo test -p pod-enter --all-features --test userns -- --exact the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal || break; done
+```
+
+Run it with a `cargo build` of another crate at the same time: 10 of 10 pass.

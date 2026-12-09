@@ -417,6 +417,9 @@ pub use statfs::*;
 mod pidfd;
 pub use pidfd::*;
 
+mod ioctl;
+pub use ioctl::*;
+
 mod sigmask;
 pub use sigmask::*;
 

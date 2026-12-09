@@ -1,11 +1,12 @@
 diff --git a/crates/pod-enter/src/ns_pid.rs b/crates/pod-enter/src/ns_pid.rs
+index b6e74e869..252f15d2c 100644
 --- a/crates/pod-enter/src/ns_pid.rs
 +++ b/crates/pod-enter/src/ns_pid.rs
-@@ -161,7 +161,6 @@ impl Pid {
+@@ -176,7 +176,6 @@ impl Pid {
                  Ok(())
              }
              Ok(payload) => {
 -                let _ = sys::close_from(0);
-                 relay(payload, terminal)
+                 relay(payload, terminal, children.filter(|_| self.reap))
              }
              Err(e) => Err((NS_PID_FORK_STEP, e)),

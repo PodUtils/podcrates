@@ -6,10 +6,24 @@ use std::os::unix::process::CommandExt;
 
 use super::{NOBODY, exit_with, is_root, os, pid_one_over_a_fresh_proc};
 
-/// The first outer id of the range of [`again_as_root_of_a_range`].
-pub const RANGE_START: u32 = 200_000;
-/// The count of ids of that range, as `newuidmap` gives a user.
-pub const RANGE_COUNT: u32 = 65_536;
+/// The first outer id and the count of the range of
+/// [`again_as_root_of_a_range`]: 200000 and 65536, as `newuidmap` gives a
+/// user, where this process maps them; else 1000 and 60000 where it maps
+/// those (a container maps the ids 0 to 65535 only). A host that maps
+/// neither gets the first range, which the kernel then refuses.
+pub fn range() -> (u32, u32) {
+    let map = std::fs::read_to_string("/proc/self/uid_map").unwrap_or_default();
+    let holds = |start: u32, count: u32| {
+        map.lines().any(|l| {
+            let w: Vec<u64> = l.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+            matches!(w[..], [inside, _, n] if inside <= u64::from(start) && u64::from(start + count) <= inside + n)
+        })
+    };
+    match (holds(200_000, 65_536), holds(1000, 60_000)) {
+        (false, true) => (1000, 60_000),
+        _ => (200_000, 65_536),
+    }
+}
 
 /// `_LINUX_CAPABILITY_VERSION_3`.
 const CAPABILITY_VERSION_3: u32 = 0x2008_0522;
@@ -44,7 +58,7 @@ fn command(args: &[&str], env: &[(&str, &str)]) -> Result<std::process::Command,
 }
 
 /// As root only: start this test binary again as uid and gid 0 of a user
-/// namespace that maps [`RANGE_COUNT`] ids from [`RANGE_START`], as pid 1 of
+/// namespace that maps the ids of [`range`], as pid 1 of
 /// its own mount and PID namespaces over a fresh proc. The kernel takes a
 /// map of more than one id only from a writer with `CAP_SETUID` over the
 /// parent namespace: this process writes it, and the child waits for it.
@@ -77,12 +91,13 @@ pub fn again_as_root_of_a_range(args: &[&str], env: &[(&str, &str)]) -> Result<i
 /// then one byte on `go`. Each descriptor closes here. `Err` names a map
 /// that the kernel refused.
 fn write_range_maps(ask: i32, go: i32) -> Result<(), String> {
+    let (start, count) = range();
     let mut pid = [0u8; 4];
     let got = unsafe { libc::read(ask, pid.as_mut_ptr().cast(), 4) };
     let mut wrote = Ok(());
     if got == 4 {
         let pid = i32::from_ne_bytes(pid);
-        let line = format!("0 {RANGE_START} {RANGE_COUNT}");
+        let line = format!("0 {start} {count}");
         wrote = ["uid_map", "gid_map"].iter().try_for_each(|m| {
             std::fs::write(format!("/proc/{pid}/{m}"), &line)
                 .map_err(|e| format!("the kernel refuses the {m} {line:?} of the child: {e}"))

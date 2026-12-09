@@ -26,6 +26,7 @@ pub mod fix;
 #[cfg(feature = "report")]
 pub mod wire;
 
+use crate::isolation::{self, Isolation};
 use crate::verdict::Verdict;
 use crate::{Findings, kvm, machine, probes, pvm};
 
@@ -192,15 +193,26 @@ pub struct Assessed {
     /// What the user can do so that the rung is available. `None` where it
     /// is available.
     pub fix: Option<String>,
+    /// What the rung isolates on this host ([`crate::isolation`]). `None`
+    /// where the rung is not available, and in a ladder that a writer of an
+    /// older version gave.
+    pub isolation: Option<Isolation>,
 }
 
 impl Assessed {
     fn yes(rung: Rung, grade: Grade) -> Assessed {
-        Assessed { rung, available: true, isolation_grade: grade, reason: None, fix: None }
+        Assessed { rung, available: true, isolation_grade: grade, reason: None, fix: None, isolation: None }
     }
 
     fn no(rung: Rung, grade: Grade, reason: String, fix: String) -> Assessed {
-        Assessed { rung, available: false, isolation_grade: grade, reason: Some(reason), fix: Some(fix) }
+        Assessed {
+            rung,
+            available: false,
+            isolation_grade: grade,
+            reason: Some(reason),
+            fix: Some(fix),
+            isolation: None,
+        }
     }
 }
 
@@ -270,18 +282,27 @@ pub fn assess(facts: &Facts) -> Vec<Assessed> {
     let m = machine::assess(f);
     Rung::ALL
         .into_iter()
-        .map(|rung| match rung {
-            Rung::MachineKvm => machine_kvm(&m, facts.backend),
-            Rung::MachinePvm => machine_pvm(&m, facts),
-            Rung::Tcg => tcg(&m),
-            Rung::Incus => outside(rung, &facts.incus, &[], f),
-            Rung::Runsc => outside(rung, &facts.runsc, &[RUNSC_ROW], f),
-            Rung::Uml => outside(rung, &facts.uml, &[UML_TRACE_ROW], f),
-            Rung::Namespace => rows_any(rung, NAMESPACE_ROWS, crate::select::namespace_holds(f), f),
-            Rung::OverlayChroot => rows_any(rung, CHROOT_ROWS, any_ok(f, CHROOT_ROWS), f),
-            Rung::Userland => rows_any(rung, EXEC_ROWS, any_ok(f, EXEC_ROWS), f),
+        .map(|rung| {
+            let a = assess_one(rung, facts, &m);
+            let isolation = a.available.then(|| isolation::of_ladder_rung(f, rung));
+            Assessed { isolation, ..a }
         })
         .collect()
+}
+
+fn assess_one(rung: Rung, facts: &Facts, m: &machine::Assessment) -> Assessed {
+    let f = facts.findings;
+    match rung {
+        Rung::MachineKvm => machine_kvm(m, facts.backend),
+        Rung::MachinePvm => machine_pvm(m, facts),
+        Rung::Tcg => tcg(m),
+        Rung::Incus => outside(rung, &facts.incus, &[], f),
+        Rung::Runsc => outside(rung, &facts.runsc, &[RUNSC_ROW], f),
+        Rung::Uml => outside(rung, &facts.uml, &[UML_TRACE_ROW], f),
+        Rung::Namespace => rows_any(rung, NAMESPACE_ROWS, crate::select::namespace_holds(f), f),
+        Rung::OverlayChroot => rows_any(rung, CHROOT_ROWS, any_ok(f, CHROOT_ROWS), f),
+        Rung::Userland => rows_any(rung, EXEC_ROWS, any_ok(f, EXEC_ROWS), f),
+    }
 }
 
 /// The grade of each rung but `machine/kvm`, whose grade is the backend.

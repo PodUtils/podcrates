@@ -1,45 +1,36 @@
-//! The namespace rung for a caller with no capabilities
-//! (PodUtils/podvm#406): the entry makes a user namespace that maps the
-//! caller to 0, then its mount and UTS namespaces, and does not fall back
-//! to chroot. The payload sees uid 0, the name of the plan, a `/tmp` that
-//! is not the `/tmp` of the image, and a `/proc` (a bind of the host's,
-//! T-672). An exec that joins the run sees the `/tmp` of the run (T-671).
-//! The device nodes of the host replace the regular files of the image
-//! (T-688). The volumes of a plan are bound as root and as the caller with
-//! no capabilities (T-738, `userns/volumes.rs`), and a rule of the
-//! confinement on a volume holds on the volume (T-739). On an overlay root
-//! with an upper directory, the checks before the fork read the upper
-//! layer over the image (T-750, `userns/upper.rs`). With the ids inside
-//! of the plan, the payload is a user of its image with no capability
-//! (T-786, `userns/ids.rs`); a caller that is uid 0 of a user namespace
-//! gets them through a nested one (T-787, `userns/nested.rs`). With a PID
-//! namespace, the payload sees the processes of its run alone (T-806,
-//! `userns/pid.rs`); with a terminal of the plan it leads its own session
-//! (PodUtils/podvm#584, `userns/ctty.rs`). The unit gets a devpts instance of its own and a
-//! `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs
-//! of the plan holds its byte limit, and a join finds it (PodUtils/podvm#667,
-//! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance
-//! of a user namespace of the caller and not in the host's, and the
-//! namespace rung registers the qemu of its plan (PodUtils/podvm#719,
-//! `userns/binfmt.rs`); for a host root its user namespace is the
-//! identity of each id (T-1925). The entry makes no file in a `/dev` that
-//! a caller in a user namespace bound on the tree (PodUtils/podvm#737,
-//! `userns/dev_caller.rs`). The payload holds the capability sets of its
-//! plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the plan
-//! with no nested namespace where the namespace of the caller maps them
-//! (PodUtils/podvm#754, `userns/range.rs`); the user namespace of the rung
-//! maps the subordinate range of the caller (`userns/subid.rs`).
+//! The namespace rung for a caller with no capabilities (PodUtils/podvm#406): the entry makes a
+//! user namespace that maps the caller to 0, then its mount and UTS namespaces, and does not fall
+//! back to chroot. The payload sees uid 0, the name of the plan, a `/tmp` that is not the `/tmp` of
+//! the image, and a `/proc` (a bind of the host's, T-672). An exec that joins the run sees the
+//! `/tmp` of the run (T-671). The device nodes of the host replace the regular files of the image
+//! (T-688). The volumes of a plan are bound as root and as the caller with no capabilities (T-738,
+//! `userns/volumes.rs`), and a rule of the confinement on a volume holds on the volume (T-739). On
+//! an overlay root with an upper directory, the checks before the fork read the upper layer over
+//! the image (T-750, `userns/upper.rs`). With the ids inside of the plan, the payload is a user of
+//! its image with no capability (T-786, `userns/ids.rs`); a caller that is uid 0 of a user
+//! namespace gets them through a nested one (T-787, `userns/nested.rs`). With a PID namespace, the
+//! payload sees the processes of its run alone (T-806, `userns/pid.rs`); with a terminal of the
+//! plan it leads its own session (PodUtils/podvm#584, `userns/ctty.rs`). The unit gets a devpts
+//! instance and a `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs of the plan
+//! holds its byte limit, and a join finds it (PodUtils/podvm#667, `userns/tmpfs.rs`). A qemu-user
+//! registers in the `binfmt_misc` instance of a user namespace of the caller and not in the host's,
+//! and the namespace rung registers the qemu of its plan (PodUtils/podvm#719, `userns/binfmt.rs`);
+//! for a host root its user namespace is the identity of each id (T-1925). The entry makes no file
+//! in a `/dev` that a caller in a user namespace bound on the tree (PodUtils/podvm#737,
+//! `userns/dev_caller.rs`). The payload holds the capability sets of its plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the plan with no nested namespace where the namespace of the
+//! caller maps them (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps the
+//! subordinate range of the caller (`userns/subid.rs`; uid 0: `Plan::userns_range`, `userns/root_range.rs`). The option `proc` trades the PID namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`); the end of the run kills its payload (T-3455, `userns/reap.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
-//! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of
-//! the run starts again also as another user, in namespaces of its own
+//! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of the
+//! run starts again also as another user, in namespaces of its own
 //! over a fresh proc with no `nosuid`, `nodev` or `noexec`: the check of
 //! the remount of the bind then does not depend on the host's proc. As
 //! root, the test of the devices starts again in a private mount namespace
-//! whose `/dev` has no `nosuid` and no `noexec`, so that its check of the
-//! remount of each bind does not depend on the host's `/dev`; as another
-//! user over such a `/dev`, it says that the check is not seen here
-//! (`scripts/ci/userns-tests.sh` runs it again with root). The image is
+//! whose `/dev` has no `nosuid` and no `noexec`, so that its check does not
+//! depend on the host's `/dev`; as another user over such a `/dev`, it says
+//! that the check is not seen here (`scripts/ci/userns-tests.sh` runs it
+//! again with root). The image is
 //! a static `busybox` of the host (`PODVM_T486_BUSYBOX`, or `/bin/busybox`
 //! where it is static). Where the host has none, where the kernel gives
 //! such a caller no user namespace that takes a mount, or where uid 65534
@@ -66,18 +57,26 @@ mod ctty;
 mod dev_caller;
 #[path = "userns/ids.rs"]
 mod ids;
+#[path = "userns/join.rs"]
+mod join;
 #[path = "userns/mount_ns.rs"]
 mod mount_ns;
 #[path = "userns/nested.rs"]
 mod nested;
 #[path = "userns/pid.rs"]
 mod pid;
+#[path = "userns/proc_mode.rs"]
+mod proc_mode;
 #[path = "userns/proc_outcome.rs"]
 mod proc_outcome;
 #[path = "userns/pts.rs"]
 mod pts;
 #[path = "userns/range.rs"]
 mod range;
+#[path = "userns/reap.rs"]
+mod reap;
+#[path = "userns/root_range.rs"]
+mod root_range;
 #[path = "userns/subid.rs"]
 mod subid;
 #[path = "userns/tmpfs.rs"]
@@ -92,8 +91,7 @@ mod volumes;
 const NAME: &str = "unit2";
 /// The image that the root parent made for the child of uid 65534.
 const IMAGE: &str = "POD_ENTER_USERNS_IMAGE";
-/// Set where the root parent gave the child a `/dev` with no `nosuid` and
-/// no `noexec`.
+/// Set where the child has a `/dev` with no `nosuid` and no `noexec`.
 const BARE_DEV: &str = "POD_ENTER_USERNS_BARE_DEV";
 
 /// One test at a time: a test that forks while another test writes its
@@ -127,7 +125,7 @@ fn image(bb: &Path, tag: &str) -> PathBuf {
     fs::create_dir_all(root.join("tmp/wd/deep")).unwrap();
     fs::copy(bb, root.join("bin/busybox")).unwrap();
     fs::set_permissions(root.join("bin/busybox"), fs::Permissions::from_mode(0o755)).unwrap();
-    for applet in ["sh", "id", "uname", "test", "touch", "grep", "sleep", "head", "wc", "cat", "ls", "tr"] {
+    for applet in ["sh", "id", "uname", "test", "touch", "grep", "sleep", "head", "wc", "cat", "ls", "tr", "setsid"] {
         std::os::unix::fs::symlink("busybox", root.join("bin").join(applet)).unwrap();
     }
     root
@@ -150,7 +148,9 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         hostname: hostname.map(str::to_string),
         volumes: Vec::new(),
         userns_ids: None,
+        userns_range: None,
         pid_namespace: false,
+        proc: Default::default(),
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
@@ -173,7 +173,7 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
         Err(why) => return skip_line(&format!("no static busybox: {why}")),
     };
     let root = image(&bb, tag);
-    if tag == "dev" {
+    if tag == "dev" || tag == "reap" {
         dev_of_the_image(&root);
     }
     if tag == "pts" || tag == "pts-caller" {

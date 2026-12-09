@@ -1,5 +1,7 @@
 use std::os::unix::fs::PermissionsExt;
 
+use pod_hostprobe::sys;
+
 use super::*;
 
 fn dir(tag: &str) -> std::path::PathBuf {

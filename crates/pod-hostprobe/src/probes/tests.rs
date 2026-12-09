@@ -214,6 +214,10 @@ fn the_rows_of_the_host_classes_are_census_rows() {
         "line of getuid() in /etc/passwd",
         "line of getgid() in /etc/group",
         "creat($HOME/.pod-hostprobe)",
+        "subid(caller)",
+        "subid(root)",
+        "newuidmap",
+        "newgidmap",
         "statfs(/etc/ssl)",
         "getenv(HTTPS_PROXY)",
         "getenv(SSL_CERT_FILE)+read",
@@ -305,4 +309,66 @@ fn the_root_squash_row_names_no_fixture_path_in_its_skip() {
     assert!(row.reason.ends_with(&there), "{}", row.reason);
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "the row left its file");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The three proc rows are census rows that run in a child with no namespace
+/// flag: the body makes the namespaces itself.
+#[test]
+fn the_proc_rows_are_census_rows_of_a_child() {
+    for name in [PROC_USER_PID, PROC_USER_NS, PROC_BIND] {
+        let p = find(name).unwrap_or_else(|| panic!("no row {name}"));
+        assert!(p.group == Group::Census, "{name}");
+        assert!(matches!(p.kind, Kind::Child { ns_flags: 0, .. }), "{name}");
+    }
+}
+
+/// The exit status of the child of the PID namespace gives the row: 0 is
+/// `ok`, the code is the errno, and a signal is a skip.
+#[test]
+fn the_status_of_the_pid_child_gives_a_verdict_and_an_errno() {
+    use crate::verdict::Verdict;
+    assert_eq!(from_status(0).verdict, Verdict::Ok);
+    let eperm = from_status(1 << 8);
+    assert_eq!((eperm.verdict, eperm.errno), (Verdict::Denied, Some(sys::EPERM)));
+    assert!(eperm.reason.contains("EPERM"), "{}", eperm.reason);
+    let eacces = from_status(13 << 8);
+    assert_eq!((eacces.verdict, eacces.errno), (Verdict::Denied, Some(sys::EACCES)));
+    let killed = from_status(9);
+    assert_eq!((killed.verdict, killed.errno), (Verdict::Skip, None));
+}
+
+/// The row `netns wire` is a census row of a child with no namespace flag.
+#[test]
+fn the_wire_row_is_a_census_row_of_a_child() {
+    let p = find(NETNS_WIRE).expect("the row exists");
+    assert!(p.group == Group::Census);
+    assert!(matches!(p.kind, Kind::Child { ns_flags: 0, .. }));
+}
+
+/// A TUN gives `wire tun`; a veth wire gives `wire veth` and the errno of
+/// the TUN; no wire gives a denial with both errnos.
+#[test]
+fn the_wire_row_names_the_wire_and_each_refusal() {
+    use crate::verdict::Verdict;
+    use crate::wire::{Attempt, Kind as Wire};
+    let tun = wire_outcome(&Attempt { wire: Some(Wire::Tun), tun: None, veth: None });
+    assert_eq!((tun.verdict, tun.value("wire")), (Verdict::Ok, Some("tun")));
+    assert_eq!(tun.value("tun"), None);
+    let veth = wire_outcome(&Attempt { wire: Some(Wire::Veth), tun: Some(sys::ENOENT), veth: None });
+    assert_eq!((veth.verdict, veth.value("wire"), veth.value("tun")), (Verdict::Ok, Some("veth"), Some("ENOENT")));
+    let none = wire_outcome(&Attempt { wire: None, tun: Some(sys::ENOENT), veth: Some(sys::EPERM) });
+    assert_eq!((none.verdict, none.errno), (Verdict::Denied, Some(sys::EPERM)));
+    assert_eq!(
+        (none.value("wire"), none.value("tun"), none.value("veth")),
+        (Some("none"), Some("ENOENT"), Some("EPERM"))
+    );
+}
+
+/// The README gives the number of the rows of `PROBES`.
+#[test]
+fn the_readme_counts_the_rows() {
+    let readme = include_str!("../../README.md");
+    let want = format!("`PROBES` ({} rows:", PROBES.len());
+    assert!(readme.contains(&want), "the README does not say `{want}`");
+    assert!(readme.contains(&format!("({} rows)", PROBES.len())), "the checklist has a stale count");
 }

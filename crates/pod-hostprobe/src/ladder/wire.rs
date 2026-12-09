@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Assessed, Grade, Ladder, Rung};
+use crate::isolation::Isolation;
 
 /// The version of the object: the value of its first field, `schema`.
 pub const SCHEMA: u32 = 1;
@@ -76,6 +77,9 @@ struct WireRung {
     isolation_grade: String,
     reason: Option<String>,
     fix: Option<String>,
+    /// Absent where the rung is not available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    isolation: Option<Isolation>,
 }
 
 /// The object of `ladder`: one line of JSON, with no newline at the end.
@@ -87,12 +91,13 @@ pub fn write(ladder: &Ladder) -> String {
         selected: selected.map(|r| r.word().to_string()),
         rungs: rungs
             .iter()
-            .map(|Assessed { rung, available, isolation_grade, reason, fix }| WireRung {
+            .map(|Assessed { rung, available, isolation_grade, reason, fix, isolation }| WireRung {
                 rung: rung.word().to_string(),
                 available: *available,
                 isolation_grade: isolation_grade.word().to_string(),
                 reason: reason.clone(),
                 fix: fix.clone(),
+                isolation: *isolation,
             })
             .collect(),
     };
@@ -114,12 +119,19 @@ pub fn read(document: &str) -> Result<Ladder, ReadError> {
     let Document { schema: _, minimum, selected, rungs: wire } =
         serde_json::from_value(value).map_err(|e| ReadError::Form(e.to_string()))?;
     let mut rungs: Vec<Assessed> = Vec::with_capacity(wire.len());
-    for WireRung { rung, available, isolation_grade, reason, fix } in wire {
+    for WireRung { rung, available, isolation_grade, reason, fix, isolation } in wire {
         let r = rung_of(&rung)?;
         if rungs.iter().any(|a| a.rung == r) {
             return Err(ReadError::DuplicateRung(rung));
         }
-        rungs.push(Assessed { rung: r, available, isolation_grade: grade_of(&isolation_grade)?, reason, fix });
+        rungs.push(Assessed {
+            rung: r,
+            available,
+            isolation_grade: grade_of(&isolation_grade)?,
+            reason,
+            fix,
+            isolation,
+        });
     }
     Ok(Ladder {
         rungs,

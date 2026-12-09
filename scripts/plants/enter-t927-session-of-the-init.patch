@@ -1,18 +1,19 @@
 diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
+index 6a536a49c..54edc0a0b 100644
 --- a/crates/pod-enter/src/launch.rs
 +++ b/crates/pod-enter/src/launch.rs
-@@ -383,13 +383,13 @@ pub(crate) fn spawn_with(
+@@ -373,13 +373,13 @@ pub(crate) fn spawn_with(
              }
  
              // The payload of a PID namespace forks here (`ns_pid`).
--            if let Err((step, e)) = pid_ns.split(ctty.is_some()) {
+-            if let Err((step, e)) = pid_ns.split(ctty.is_some(), reap.children()) {
 -                report(step, e);
 -            }
              // The terminal of the plan, in the payload alone (`ctty`).
              if let Some(t) = &ctty {
                  t.take();
              }
-+            if let Err((step, e)) = pid_ns.split(ctty.is_some()) {
++            if let Err((step, e)) = pid_ns.split(ctty.is_some(), reap.children()) {
 +                report(step, e);
 +            }
              // The payload starts with an empty mask. A mask passes through

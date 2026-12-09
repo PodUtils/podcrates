@@ -1,20 +1,20 @@
 diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
-index 56ab9144..96c373f4 100644
+index fde267834..6b076f556 100644
 --- a/crates/pod-enter/src/ns_user.rs
 +++ b/crates/pod-enter/src/ns_user.rs
-@@ -250,7 +250,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
-             let subid = ns_setup_step(crate::ns_subid::NS_SUBID_STEP);
+@@ -252,7 +252,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
              let tried = ranged.and_then(|maps| {
                  mount.user = Some(maps);
+                 crate::ns_proc_mode::arm(plan, mount);
 -                match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err) {
 +                match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), true, err) {
                      Err(Error::NsSetup { step: s, errno: e }) if Some(s) == subid => {
                          Err(format!("{s} failed ({} ({}))", e.name(), e.0))
                      }
-@@ -260,7 +260,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
-             let result = tried.unwrap_or_else(|why| {
+@@ -263,7 +263,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
                  let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(plan.names.product, &why));
                  mount.user = Some(Maps::of_caller_inside(ids));
+                 crate::ns_proc_mode::arm(plan, mount);
 -                spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err)
 +                spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), true, err)
              });

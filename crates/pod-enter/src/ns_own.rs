@@ -107,6 +107,7 @@ impl<'a> OwnSteps<'a> {
             crate::uts::enter(name, self.hostname_len).map_err(one)?;
         }
         self.root.seal()?;
-        self.root.pivot().map_err(one)
+        self.root.pivot().map_err(one)?;
+        if m.ranged { crate::ns_range::become_root() } else { Ok(()) }
     }
 }

@@ -1,7 +1,8 @@
 diff --git a/crates/pod-enter/src/ns_pid.rs b/crates/pod-enter/src/ns_pid.rs
+index b6e74e869..8a82364ce 100644
 --- a/crates/pod-enter/src/ns_pid.rs
 +++ b/crates/pod-enter/src/ns_pid.rs
-@@ -165,7 +165,8 @@ const SI_KERNEL: i32 = 0x80;
+@@ -197,7 +197,8 @@ const SI_KERNEL: i32 = 0x80;
  /// payload? Not SIGCHLD, and not a signal of the terminal: the payload is
  /// in the same foreground group and got it already.
  pub(crate) fn forwards(signo: u32, code: i32) -> bool {
@@ -10,4 +11,4 @@ diff --git a/crates/pod-enter/src/ns_pid.rs b/crates/pod-enter/src/ns_pid.rs
 +    u64::from(signo) != sys::SIGCHLD
  }
  
- /// The loop of the init or the relay of `payload`: give each signal of
+ /// The end of the relay: with `children`, it ends each process that the

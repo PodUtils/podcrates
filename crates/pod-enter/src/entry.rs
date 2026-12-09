@@ -136,6 +136,9 @@ pub struct NsMount {
     /// The maps of the user namespace that the child makes first, where
     /// the rung needs one.
     pub(crate) user: Option<pod_hostprobe::userns::Maps>,
+    /// `user` is the range of the plan: the child changes to the uid 0
+    /// inside after the pivot (`ns_range::become_root`).
+    pub(crate) ranged: bool,
     pub(crate) tmp_target: CBuf,
     pub(crate) optional: Vec<Optional>,
     /// The overlay root, first after the private remount, where the root
@@ -155,6 +158,9 @@ pub struct NsMount {
     /// The entry makes a PID namespace for the child ([`crate::Plan::pid_namespace`]):
     /// the child never binds the host's `/proc` ([`crate::ns_optional::binds_host_proc`]).
     pub(crate) pid: bool,
+    /// The child binds the host's `/proc` with no fresh try
+    /// ([`crate::ProcMode::Bind`], `ns_proc_mode`). Then `pid` is false.
+    pub(crate) bind_only: bool,
 }
 
 impl NsMount {
@@ -358,6 +364,8 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
         }
         // Nor a qemu: the chroot rung has no user namespace for it.
         crate::ns_binfmt::refuse_fallback(plan, cause)?;
+        // Nor a range of the plan: the chroot rung has no user namespace.
+        crate::ns_range::refuse_fallback(plan, cause)?;
         // A volume or a tmpfs has no place on the chroot rung either.
         if let Some(mount) = crate::ns_volume::first_mount(plan) {
             return Err(Error::runtime(Class::Unsupported, format!("{mount} needs the namespace rung, and {cause}")));
@@ -395,6 +403,7 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
     let optional = optional_mounts(&root.path, names);
     let mut mount = NsMount {
         user: None,
+        ranged: false,
         tmp_target: target,
         optional,
         overlay: None,
@@ -403,6 +412,7 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
         binfmt: None,
         pts: plan.pts,
         pid: plan.pid_namespace,
+        bind_only: false,
     };
     let own = crate::ns_user::spawn_own(root, plan, &mut mount, banner, err);
     match (own.result, own.first) {

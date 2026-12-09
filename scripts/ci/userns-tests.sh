@@ -40,7 +40,7 @@ bins=$(mktemp -d)
 trap 'rm -rf "$bins"' EXIT
 chmod 755 "$bins"
 rc=0
-for spec in "pod-enter userns" "pod-enter exec_refused" "pod-enter locked" "pod-hostprobe userns_leg" "pod-hostprobe host_rows" "pod-lab lab" "pod-supervise tree"; do
+for spec in "pod-enter userns" "pod-enter exec_refused" "pod-enter locked" "pod-hostprobe userns_leg" "pod-hostprobe netns_wire" "pod-hostprobe host_rows" "pod-lab lab" "pod-supervise tree"; do
     crate=${spec%% *}
     t=${spec#* }
     bin=$(cargo test --locked -p "$crate" --all-features --test "$t" --no-run 2>&1 |

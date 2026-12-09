@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_range.rs b/crates/pod-enter/src/ns_range.rs
+index 91ef69e5e..352e7a4be 100644
+--- a/crates/pod-enter/src/ns_range.rs
++++ b/crates/pod-enter/src/ns_range.rs
+@@ -23,7 +23,7 @@ use crate::{Error, Plan, Result};
+ 
+ /// Does the range of `plan` apply to a caller of the effective uid `euid`?
+ pub(crate) fn applies(plan: &Plan, euid: u32) -> bool {
+-    euid == 0 && plan.userns_range.is_some()
++    euid == 0 && plan.userns_range.is_some() && false
+ }
+ 
+ /// The maps of the user namespace of a caller that is uid 0, for the ids

@@ -24,6 +24,7 @@
 //!   [`Selection::choose`] is the same precedence with the probe as its source.
 
 use crate::Findings;
+use crate::isolation::{self, Isolation};
 use crate::probes::{Group, USERNS_LEG};
 use crate::verdict::{Outcome, Verdict};
 
@@ -149,6 +150,9 @@ pub struct Selection {
     /// and it must say so and not report a mechanism.
     pub controls_answered: bool,
     pub control_notes: Vec<String>,
+    /// What the host can open at [`Selection::rung`]: not what an entry
+    /// opened ([`Opened`]).
+    pub isolation: Isolation,
 }
 
 /// The verdict of one row, by name, or `None` when the set carries no such row.
@@ -209,7 +213,7 @@ impl Selection {
         // A caller with no capabilities gets the rung through a user
         // namespace of its own: the leg measures that whole sequence.
         if namespace_holds(f) {
-            return Selection { rung: Rung::Namespace, rejected, ..Selection::controls(f) };
+            return Selection::of(f, Rung::Namespace, rejected);
         }
         rejected.push(Rejection {
             rung: Rung::Namespace,
@@ -239,7 +243,7 @@ impl Selection {
         let arg_channel = ok(f, "process_vm_readv(own pid) [supervise]");
         let race_safe = ok(f, "ptrace(PTRACE_TRACEME) [supervise]");
         if listener && arg_channel && race_safe {
-            return Selection { rung: Rung::Supervise, rejected, ..Selection::controls(f) };
+            return Selection::of(f, Rung::Supervise, rejected);
         }
         rejected.push(Rejection {
             rung: Rung::Supervise,
@@ -256,7 +260,7 @@ impl Selection {
 
         // -- chroot ---------------------------------------------------------
         if ok(f, "chroot(/tmp)") {
-            return Selection { rung: Rung::Chroot, rejected, ..Selection::controls(f) };
+            return Selection::of(f, Rung::Chroot, rejected);
         }
         rejected.push(Rejection {
             rung: Rung::Chroot,
@@ -270,7 +274,7 @@ impl Selection {
         // coverage, neither of which exists until there is a payload. What the
         // probe can establish is that this machine can execute one at all.
         if ok(f, "exec(/tmp/execprobe)") || ok(f, "memfd_create+exec") {
-            return Selection { rung: Rung::Interpose, rejected, ..Selection::controls(f) };
+            return Selection::of(f, Rung::Interpose, rejected);
         }
         rejected.push(Rejection {
             rung: Rung::Interpose,
@@ -278,7 +282,11 @@ impl Selection {
             evidence: evidence_of(f, &["exec(/tmp/execprobe)", "memfd_create+exec"]),
         });
 
-        Selection { rung: Rung::Unsupported, rejected, ..Selection::controls(f) }
+        Selection::of(f, Rung::Unsupported, rejected)
+    }
+
+    fn of(f: &Findings, rung: Rung, rejected: Vec<Rejection>) -> Selection {
+        Selection { rung, rejected, isolation: isolation::of_rows(f, rung), ..Selection::controls(f) }
     }
 
     /// The discipline of the discriminator, evaluated over the controls that
@@ -310,7 +318,13 @@ impl Selection {
                 }
             }
         }
-        Selection { rung: Rung::Unsupported, rejected: Vec::new(), controls_answered: answered, control_notes: notes }
+        Selection {
+            rung: Rung::Unsupported,
+            rejected: Vec::new(),
+            controls_answered: answered,
+            control_notes: notes,
+            isolation: Isolation::NONE,
+        }
     }
 
     /// The floor `--strict` holds to: nothing below `namespace` satisfies a

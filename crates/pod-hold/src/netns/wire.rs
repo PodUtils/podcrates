@@ -12,7 +12,15 @@ use super::tun::{Tun, create_tun};
 use super::veth::{ETH_HEADER, WIRE_NAME, create_veth};
 use crate::failure;
 
-/// The wire of the namespace.
+/// The wire of the namespace. [`open_wire`] and [`super::wire_in`] return
+/// the one that the child chose, and the row `netns wire` of `pod-hostprobe`
+/// reports the same choice before a run.
+///
+/// With [`WireChoice::Auto`] the TUN comes first: it carries IP packets and
+/// needs no frame code. The veth pair is the fallback because it needs no
+/// `/dev/net/tun`: a host such as Google Colab has none, and a veth pair
+/// inside a new user namespace needs only the capabilities of that
+/// namespace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Wire {
     /// The TUN: each read and each write is one IP packet.

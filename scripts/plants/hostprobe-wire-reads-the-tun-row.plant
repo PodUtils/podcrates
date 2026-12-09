@@ -1,0 +1,6 @@
+# pod-hostprobe: the net of the isolation answer reads the row of /dev/net/tun and not the row `netns wire`; a host with a veth wire and no TUN must give a private network (T-3460).
+ENTRY=T-3460
+GROUP=hostprobe
+EXPECT='test isolation::tests::a_veth_wire_without_a_tun_gives_a_private_network \.\.\. FAILED'
+RUN='cargo test -p pod-hostprobe --lib -- isolation::tests::a_veth_wire_without_a_tun_gives_a_private_network --exact'
+LIMIT=1800

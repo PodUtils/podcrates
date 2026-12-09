@@ -79,7 +79,9 @@ mod ns_overlay;
 mod ns_own;
 mod ns_pid;
 mod ns_proc_bind;
+mod ns_proc_mode;
 mod ns_pts;
+mod ns_range;
 mod ns_root;
 mod ns_subid;
 mod ns_tmpfs;
@@ -88,6 +90,7 @@ mod ns_user;
 mod ns_volume;
 mod pass_clear;
 mod proc_outcome;
+mod reap;
 mod workdir;
 
 use std::io::Write;
@@ -144,12 +147,13 @@ pub use ns_volume::{
     MOST as VOLUMES_MOST, NS_VOLUME_BIND_STEP, NS_VOLUME_CALLER_STEP, NS_VOLUME_LINK_STEP, NS_VOLUME_POINT_STEP,
     NS_VOLUME_REMOUNT_STEP, guest_parts as volume_guest_parts, remount_flags as volume_remount_flags, volume_label,
 };
-pub use plan::{OverlayLayers, Plan, Program, PtsSource, TmpfsMount, VolumeBind};
+pub use plan::{OverlayLayers, Plan, ProcMode, Program, PtsSource, TmpfsMount, VolumeBind};
 /// Block [`WAIT_FORWARDED`] in the calling thread, and report the earlier
 /// mask for `sys::sigrestore`: the call for each other thread of a process
 /// that waits with [`Child::wait_forwarding`].
 pub use pod_hostprobe::sys::sigblock_proxied as block_forwarded;
 pub use proc_outcome::ProcOutcome;
+pub use reap::Reap;
 pub use status::exit_status;
 pub use workdir::{WorkdirMade, check_workdir, check_workdir_as};
 
@@ -418,12 +422,15 @@ pub struct Child {
     pub proc: Option<ProcOutcome>,
     /// Where the payload gets a signal of its terminal ([`Terminal`]).
     pub terminal: Terminal,
+    /// How [`Child::end`] ends each process of the payload.
+    pub reap: Reap,
 }
 
 impl Child {
     /// A child that no entry of a rung made: a payload to wait for.
     pub fn of(pid: i64) -> Child {
-        Child { pid, entered: None, proc: None, terminal: Terminal::None }
+        let reap = Reap::ChildOnly("no entry made this child".into());
+        Child { pid, entered: None, proc: None, terminal: Terminal::None, reap }
     }
 }
 

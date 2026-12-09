@@ -1,0 +1,6 @@
+# pod-hostprobe: the isolation answer reads the bind row for the PID namespace instead of the fresh proc row, so a host that refuses each fresh proc claims a PID namespace; the unit test of the isolation must fail (T-3462).
+ENTRY=T-3462
+GROUP=hostprobe
+EXPECT='test isolation::tests::a_host_that_refuses_each_fresh_proc_gives_a_bound_proc_and_no_pid_namespace \.\.\. FAILED'
+RUN='cargo test -p pod-hostprobe --all-features --lib isolation::'
+LIMIT=1800

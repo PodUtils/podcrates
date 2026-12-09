@@ -84,3 +84,41 @@ fn the_subid_tools_are_found_on_path_or_in_the_fixed_directories() {
     assert_eq!(tool("sh", None), fixed);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn the_subid_reader_finds_the_line_of_root_by_uid_0_and_by_name() {
+    let file = b"runner:100000:65536\nroot:1000000:1000000000\n";
+    assert_eq!(find(file, Some("root"), 0), Ok(R(1000000, 1000000000)));
+    assert_eq!(find(b"0:7:8\n", Some("root"), 0), Ok(R(7, 8)));
+    assert_eq!(find(b"0:7:8\nroot:9:9\n", None, 0), Ok(R(7, 8)), "the first line");
+    assert_eq!(find(b"runner:1:2\n", Some("root"), 0), Ok(None));
+}
+
+#[test]
+fn a_subid_file_gives_a_word_for_each_lack() {
+    let d = std::env::temp_dir().join(format!("pod-hostprobe-subid-word-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("subuid");
+    let p = f.to_str().unwrap();
+    assert_eq!(word(p, Some("root"), 0), "missing");
+    std::fs::write(&f, "runner:1:2\n").unwrap();
+    assert_eq!(word(p, Some("root"), 0), "no line");
+    std::fs::write(&f, "root:1:x\n").unwrap();
+    assert_eq!(word(p, Some("root"), 0), "bad line");
+    std::fs::write(&f, "root:1000000:1000000000\n").unwrap();
+    assert_eq!(word(p, Some("root"), 0), "1000000:1000000000");
+    std::fs::remove_file(&f).unwrap();
+    std::fs::create_dir(&f).unwrap();
+    assert_eq!(word(p, Some("root"), 0), "unreadable");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_map_tool_is_setuid_only_with_the_bit_and_the_owner_0() {
+    assert_eq!(tool_state(0o104755, 0, false), "present+setuid");
+    assert_eq!(tool_state(0o104755, 1000, false), "present");
+    assert_eq!(tool_state(0o100755, 0, false), "present");
+    assert_eq!(tool_state(0o100755, 0, true), "present+caps");
+    assert_eq!(tool_state(0o104755, 0, true), "present+setuid");
+}

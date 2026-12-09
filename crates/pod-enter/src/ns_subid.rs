@@ -15,10 +15,7 @@
 //! The tools are found in `/usr/bin`, `/usr/sbin`, `/bin` and `/sbin`: the
 //! crate reads no variable of the environment.
 
-use std::process::{Command, Stdio};
-
 use pod_hostprobe::subid::{self, NEWGIDMAP, NEWUIDMAP, SUBGID, SUBUID};
-use pod_hostprobe::sys::{self, Errno};
 use pod_hostprobe::userns::Maps;
 
 /// The step byte of a refused write of the maps by the tools.
@@ -53,27 +50,8 @@ pub(crate) fn one_id_line(product: &str, cause: &str) -> String {
     format!("{product}: the user namespace maps one id: {cause}")
 }
 
-/// In the parent: the maps of the child `pid` by `tools`, the uid map
-/// first. Each word of a line is an argument of the tool after the pid.
-/// `Err` gives the errno of a tool that did not start, or `EPERM` for a
-/// tool that failed.
-pub(crate) fn write(tools: &[std::path::PathBuf; 2], pid: i64, lines: (&[u8], &[u8])) -> Result<(), Errno> {
-    for (tool, line) in tools.iter().zip([lines.0, lines.1]) {
-        let words = String::from_utf8_lossy(line).split_whitespace().map(str::to_string).collect::<Vec<_>>();
-        let status = Command::new(tool)
-            .arg(pid.to_string())
-            .args(words)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|e| Errno(e.raw_os_error().unwrap_or(sys::EIO.0)))?;
-        if !status.success() {
-            return Err(sys::EPERM);
-        }
-    }
-    Ok(())
-}
+/// In the parent: the maps of the child by the tools ([`subid::write`]).
+pub(crate) use subid::write;
 
 #[cfg(test)]
 mod tests;

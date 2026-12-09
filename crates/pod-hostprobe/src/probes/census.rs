@@ -19,7 +19,7 @@ pub(super) fn p_unshare_newuser() -> Outcome {
 /// execed and has one thread, so the invariant holds. It is checked rather
 /// than assumed, because the day somebody adds a thread pool the check is
 /// what says so.
-fn one_thread() -> Result<(), Outcome> {
+pub(super) fn one_thread() -> Result<(), Outcome> {
     match threads_of_self() {
         Some(n) if n > 1 => Err(Outcome::skip(
             None,

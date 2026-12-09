@@ -1,0 +1,7 @@
+# The path of a task for the join names `ns/net`, not `ns/user`: the join
+# of a pid gives EINVAL and the netns never gets the user namespace of the
+# caller. The test of the path must fail.
+ENTRY=T-3459
+GROUP=hold
+EXPECT='test netns::tests::a_user_namespace_is_named_by_its_pid \.\.\. FAILED'
+RUN='cargo test -p pod-hold --lib -- netns::tests::a_user_namespace_is_named_by_its_pid --exact'

@@ -1,0 +1,5 @@
+# pod-enter: the map of the range of a root caller is written with setgroups denied (the maps of one id, not the range); the unit test of the range must fail (T-3456).
+ENTRY=T-3456
+GROUP=enter
+EXPECT='test ns_range::tests::a_caller_of_uid_0_gets_the_range_from_0 \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- ns_range::tests::a_caller_of_uid_0_gets_the_range_from_0 --exact'

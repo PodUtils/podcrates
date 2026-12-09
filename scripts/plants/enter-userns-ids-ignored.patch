@@ -1,21 +1,20 @@
-diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
-index 355e2d69..39b4a2f4 100644
---- a/crates/pod-enter/src/ns_lock.rs
-+++ b/crates/pod-enter/src/ns_lock.rs
-@@ -231,7 +231,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
- fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
-     let ident = |line: &[u8]| map_lines(&String::from_utf8_lossy(line)).map(|l| identity(&l)).unwrap_or_default();
-     let child = Maps::of_lines(ident(user.uid_line()), ident(user.gid_line()));
--    let drop = (ids.0 != 0).then_some(ids);
-+    let drop = (ids.0 != 0).then_some(ids).filter(|_| false);
+diff --git a/crates/pod-enter/src/ns_lock/forms.rs b/crates/pod-enter/src/ns_lock/forms.rs
+index fa6fa02e2..2e7ec34ea 100644
+--- a/crates/pod-enter/src/ns_lock/forms.rs
++++ b/crates/pod-enter/src/ns_lock/forms.rs
+@@ -74,6 +74,6 @@ pub(super) fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
+     // A payload of another uid maps no uid 0 (as `of_caller`).
+     let ranged = ids.0 != 0;
+     let child = Maps::of_lines(ident(user.uid_line(), ranged), ident(user.gid_line(), ranged && ids.1 != 0));
+-    let drop = ranged.then_some(ids);
++    let drop = ranged.then_some(ids).filter(|_| false);
      Nested { child: Some(child), fork: true, parent_lines: None, mount: true, host_root: false, ids: false, drop }
  }
- 
 diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
-index 56ab9144..9e44d5b0 100644
+index fde267834..225ed568e 100644
 --- a/crates/pod-enter/src/ns_user.rs
 +++ b/crates/pod-enter/src/ns_user.rs
-@@ -246,7 +246,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
+@@ -247,7 +247,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
              // The subordinate range of the caller where it has one
              // (`ns_subid`), else, or where its tools fail, one id.
              let id = |nr| unsafe { sys::syscall6(nr, 0, 0, 0, 0, 0, 0) } as u32;
@@ -24,12 +23,12 @@ index 56ab9144..9e44d5b0 100644
              let subid = ns_setup_step(crate::ns_subid::NS_SUBID_STEP);
              let tried = ranged.and_then(|maps| {
                  mount.user = Some(maps);
-@@ -259,7 +259,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
+@@ -261,7 +261,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
              });
              let result = tried.unwrap_or_else(|why| {
                  let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(plan.names.product, &why));
 -                mount.user = Some(Maps::of_caller_inside(ids));
 +                mount.user = Some(Maps::of_caller_inside((0, 0)));
+                 crate::ns_proc_mode::arm(plan, mount);
                  spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err)
              });
-             Own { result, first: Some((step, errno)) }

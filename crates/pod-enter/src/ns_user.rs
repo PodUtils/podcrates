@@ -30,7 +30,8 @@
 //! with no user namespace of the rung. Where its plan names ids, the child
 //! opens a nested user namespace (`ns_lock`) after each mount: the maps
 //! are `<uid> 0 1` and `<gid> 0 1` ([`nested_ids`]). A host root (the
-//! initial namespace) keeps the ids of the caller (T-791). With no ids,
+//! initial namespace) keeps the ids of the caller (T-791), or gets the
+//! range of its plan (`ns_range`). With no ids,
 //! the payload of uid 0 of the rung gets a nested namespace too, with the
 //! identity of the maps, which locks the mounts of the rung (`ns_lock`).
 
@@ -225,8 +226,19 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
         Ok(p) => p,
         Err(e) => return Own { result: Err(e), first: None },
     };
-    if mount.binfmt.is_some() && !crate::ns_overlay::caller_in_user_namespace() {
-        let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    // A caller that is uid 0 gets the range of its plan: a user namespace
+    // although it holds `CAP_SYS_ADMIN` (`ns_range`).
+    match crate::ns_range::rung_maps(plan, ids, euid) {
+        Ok(Some(maps)) => {
+            mount.user = Some(maps);
+            mount.ranged = true;
+            mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
+        }
+        Ok(None) => {}
+        Err(e) => return Own { result: Err(e), first: None },
+    }
+    if mount.binfmt.is_some() && mount.user.is_none() && !crate::ns_overlay::caller_in_user_namespace() {
         mount.user = Some(rung_maps(plan, ids, euid));
         mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
     }
@@ -238,6 +250,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
     if mount.caller_userns {
         mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
     }
+    crate::ns_proc_mode::arm(plan, mount);
     match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), banner, err) {
         Err(Error::NsSetup { step, errno }) if calls_for_user_namespace(step, errno) => {
             if mount.devices.is_none() {
@@ -250,6 +263,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
             let subid = ns_setup_step(crate::ns_subid::NS_SUBID_STEP);
             let tried = ranged.and_then(|maps| {
                 mount.user = Some(maps);
+                crate::ns_proc_mode::arm(plan, mount);
                 match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err) {
                     Err(Error::NsSetup { step: s, errno: e }) if Some(s) == subid => {
                         Err(format!("{s} failed ({} ({}))", e.name(), e.0))
@@ -260,6 +274,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
             let result = tried.unwrap_or_else(|why| {
                 let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(plan.names.product, &why));
                 mount.user = Some(Maps::of_caller_inside(ids));
+                crate::ns_proc_mode::arm(plan, mount);
                 spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), false, err)
             });
             Own { result, first: Some((step, errno)) }

@@ -1,5 +1,85 @@
 {
   "$defs": {
+    "Isolation": {
+      "additionalProperties": false,
+      "description": "What a rung isolates.",
+      "properties": {
+        "net": {
+          "$ref": "#/$defs/Net"
+        },
+        "pid": {
+          "type": "boolean"
+        },
+        "proc": {
+          "$ref": "#/$defs/ProcForm"
+        },
+        "user": {
+          "$ref": "#/$defs/User"
+        }
+      },
+      "required": [
+        "user",
+        "pid",
+        "proc",
+        "net"
+      ],
+      "type": "object"
+    },
+    "Net": {
+      "description": "The network of the payload.",
+      "oneOf": [
+        {
+          "const": "shared",
+          "description": "The network of the host.",
+          "type": "string"
+        },
+        {
+          "const": "private",
+          "description": "A network of its own, with a wire (`tun` or `veth`).",
+          "type": "string"
+        }
+      ]
+    },
+    "ProcForm": {
+      "description": "The form of the `/proc` of the payload.",
+      "oneOf": [
+        {
+          "const": "fresh",
+          "description": "A procfs of its own.",
+          "type": "string"
+        },
+        {
+          "const": "bound",
+          "description": "The `/proc` of the host, bound.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No `/proc`.",
+          "type": "string"
+        }
+      ]
+    },
+    "User": {
+      "description": "The kind of user isolation.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "The payload keeps the user of the caller.",
+          "type": "string"
+        },
+        {
+          "const": "identity",
+          "description": "A user namespace that maps the caller to one id.",
+          "type": "string"
+        },
+        {
+          "const": "range",
+          "description": "A user namespace with a range of ids.",
+          "type": "string"
+        }
+      ]
+    },
     "WireRung": {
       "additionalProperties": false,
       "else": {
@@ -28,6 +108,17 @@
             "string",
             "null"
           ]
+        },
+        "isolation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Isolation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent where the rung is not available."
         },
         "isolation_grade": {
           "enum": [

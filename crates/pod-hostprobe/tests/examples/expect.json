@@ -1,6 +1,7 @@
 {
   "report/invalid-denial-without-errno.json": "a denial with no errno at \"unshare(CLONE_NEWUSER)\"",
   "report/invalid-duplicate-row.json": "two times",
+  "report/invalid-isolation-word.json": "unknown variant `mounted`",
   "report/invalid-missing-field.json": "missing field `self_exe`",
   "report/invalid-rejected-rung-word.json": "the report has rung \"kvm\"",
   "report/invalid-rung-word.json": "the report has rung \"vm\"",

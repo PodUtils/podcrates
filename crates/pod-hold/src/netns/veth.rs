@@ -15,8 +15,9 @@ use pod_core::{Class, Failure};
 use super::tun::{Tun, check_name, configure, control, set_flags};
 use crate::failure;
 
-/// The MAC address of the program end of the pair.
-pub const GUEST_MAC: [u8; 6] = [0x02, 0x70, 0x6e, 0, 0, 0x02];
+pub use pod_hostprobe::wire::{GUEST_MAC, netlink_error, newlink_request};
+#[cfg(test)]
+use pod_hostprobe::wire::{NLMSG_ERROR, RTM_NEWLINK};
 /// The MAC address that the wire answers for the gateway. It is not the
 /// address of the wire end, so the kernel of the namespace drops the frames
 /// to the gateway on the wire end, and only the packet socket reads them.
@@ -61,76 +62,6 @@ pub fn create_veth(tun: &Tun, wire: &str) -> Result<OwnedFd, Failure> {
     packet_socket(wire)
 }
 
-// ── RTM_NEWLINK ─────────────────────────────────────────────────────────────
-
-const RTM_NEWLINK: u16 = 16;
-const NLMSG_ERROR: u16 = 2;
-const NLM_F_REQUEST: u16 = 0x1;
-const NLM_F_ACK: u16 = 0x4;
-const NLM_F_EXCL: u16 = 0x200;
-const NLM_F_CREATE: u16 = 0x400;
-const IFLA_ADDRESS: u16 = 1;
-const IFLA_IFNAME: u16 = 3;
-const IFLA_MTU: u16 = 4;
-const IFLA_LINKINFO: u16 = 18;
-const IFLA_INFO_KIND: u16 = 1;
-const IFLA_INFO_DATA: u16 = 2;
-const VETH_INFO_PEER: u16 = 1;
-/// The length of `struct nlmsghdr`.
-const NLMSGHDR: usize = 16;
-/// The length of `struct ifinfomsg`.
-const IFINFOMSG: usize = 16;
-
-/// Add one netlink attribute, with its padding to 4 bytes.
-fn attr(buf: &mut Vec<u8>, kind: u16, data: &[u8]) {
-    buf.extend_from_slice(&((4 + data.len()) as u16).to_ne_bytes());
-    buf.extend_from_slice(&kind.to_ne_bytes());
-    buf.extend_from_slice(data);
-    buf.resize(buf.len().next_multiple_of(4), 0);
-}
-
-/// Add one nested netlink attribute: `inner` writes its content.
-fn nested(buf: &mut Vec<u8>, kind: u16, inner: impl FnOnce(&mut Vec<u8>)) {
-    let start = buf.len();
-    buf.extend_from_slice(&[0; 4]);
-    inner(buf);
-    let len = (buf.len() - start) as u16;
-    buf[start..start + 2].copy_from_slice(&len.to_ne_bytes());
-    buf[start + 2..start + 4].copy_from_slice(&kind.to_ne_bytes());
-}
-
-fn name_bytes(name: &str) -> Vec<u8> {
-    let mut bytes = name.as_bytes().to_vec();
-    bytes.push(0);
-    bytes
-}
-
-/// The `RTM_NEWLINK` request of a veth pair `guest` (with [`GUEST_MAC`])
-/// and `wire`, each with the MTU `mtu`.
-pub(crate) fn newlink_request(guest: &str, wire: &str, mtu: u32) -> Vec<u8> {
-    let mut msg = vec![0u8; NLMSGHDR + IFINFOMSG];
-    attr(&mut msg, IFLA_IFNAME, &name_bytes(guest));
-    attr(&mut msg, IFLA_ADDRESS, &GUEST_MAC);
-    attr(&mut msg, IFLA_MTU, &mtu.to_ne_bytes());
-    nested(&mut msg, IFLA_LINKINFO, |b| {
-        attr(b, IFLA_INFO_KIND, b"veth");
-        nested(b, IFLA_INFO_DATA, |b| {
-            nested(b, VETH_INFO_PEER, |b| {
-                b.extend_from_slice(&[0; IFINFOMSG]);
-                attr(b, IFLA_IFNAME, &name_bytes(wire));
-                attr(b, IFLA_MTU, &mtu.to_ne_bytes());
-            });
-        });
-    });
-    let len = msg.len() as u32;
-    let flags = NLM_F_REQUEST | NLM_F_ACK | NLM_F_EXCL | NLM_F_CREATE;
-    msg[0..4].copy_from_slice(&len.to_ne_bytes());
-    msg[4..6].copy_from_slice(&RTM_NEWLINK.to_ne_bytes());
-    msg[6..8].copy_from_slice(&flags.to_ne_bytes());
-    msg[8..12].copy_from_slice(&1u32.to_ne_bytes());
-    msg
-}
-
 /// Make the veth pair with one `RTM_NEWLINK` request, and read its answer.
 fn new_link(guest: &str, wire: &str, mtu: u32) -> Result<(), Failure> {
     // SAFETY: socket with constant arguments.
@@ -173,14 +104,6 @@ fn new_link(guest: &str, wire: &str, mtu: u32) -> Result<(), Failure> {
         }
         None => Err(failure::host(Class::Protocol, "RTM_NEWLINK veth: no acknowledgement")),
     }
-}
-
-/// The error code of a netlink acknowledgement (0 is success).
-pub(crate) fn netlink_error(answer: &[u8]) -> Option<i32> {
-    if answer.len() < NLMSGHDR + 4 || u16::from_ne_bytes([answer[4], answer[5]]) != NLMSG_ERROR {
-        return None;
-    }
-    Some(i32::from_ne_bytes([answer[16], answer[17], answer[18], answer[19]]))
 }
 
 // ── the ioctls of the interfaces ────────────────────────────────────────────

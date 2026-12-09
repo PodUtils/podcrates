@@ -302,7 +302,7 @@ kinds and the rules.
 | #314 | coord | COORD-176: the ruling Relays: the Worker core is pod-relay-core (Wasm); no core of its own (to podrelay-worker) | open (the hand-over of the ruling "Relays") | T-3114 |
 | #315 | coord | COORD-177: the ruling Relays: no sibling writes relay code, tokens, relay lists, relay documents or relay tests (to all) | open (the hand-over of the ruling "Relays") | T-3114 |
 | #316 | request | [test machine] requested: full checks of podcrates (scripts/agent/check.sh) and cargo builds: the host of the session has 4 CPUs and is saturated | open | |
-| #317 | report | pod-enter: bind /proc on EACCES as on EPERM, a plan that trades the PID namespace for a bound /proc, and the end of each process with no PID namespace (author MEMBER) | open | T-3453, T-3454, T-3455 |
+| #317 | report | pod-enter: bind /proc on EACCES as on EPERM, a plan that trades the PID namespace for a bound /proc, and the end of each process with no PID namespace (author MEMBER) | closed | T-3453, T-3454, T-3455 |
 | #318 | report | pod-enter: a mapped range for a host-root caller (the identity today); the `root` lines of `subid` (author MEMBER) | open | T-3456, T-3457 |
 | #319 | report | pod-hold: caller-supplied id maps (multi-range, setgroups allowed), a netns inside an existing user namespace, and the wire that it chose (author MEMBER) | open | T-3458, T-3459, T-3460 |
 | #320 | report | pod-hostprobe: rows for a denied proc mount, a usable subordinate range and a netns wire, and a per-rung isolation answer (author MEMBER) | open | T-3461, T-3457, T-3460, T-3462 |

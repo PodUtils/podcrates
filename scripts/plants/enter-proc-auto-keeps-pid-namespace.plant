@@ -1,0 +1,6 @@
+# pod-enter: Auto binds the host's /proc but keeps the PID namespace of the plan, so the bind is refused in it and the payload has no /proc; the live test of the proc option must fail (T-3454).
+ENTRY=T-3454
+GROUP=enter
+EXPECT='proc_mode_trades_the_pid_namespace_for_a_bound_proc \.\.\. FAILED'
+RUN='sh scripts/ci/userns-tests.sh'
+LIMIT=1800

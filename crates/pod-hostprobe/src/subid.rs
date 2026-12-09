@@ -9,6 +9,9 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use crate::sys::{self, Errno};
 
 /// The subordinate uids.
 pub const SUBUID: &str = "/etc/subuid";
@@ -67,22 +70,69 @@ pub fn find(bytes: &[u8], name: Option<&str>, id: u32) -> Result<Option<Range>, 
     Ok(found)
 }
 
+/// Why a file gives no range ([`look`]).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Lack {
+    /// The file is not there.
+    Missing,
+    /// The file is there and a read of it failed.
+    Unreadable(String),
+    /// The file has a defect ([`find`]): no range of it is used.
+    Bad(String),
+    /// The file has no usable line of the user.
+    NoLine,
+}
+
+impl Lack {
+    /// The short words of a row of the probe.
+    pub fn word(&self) -> &'static str {
+        match self {
+            Lack::Missing => "missing",
+            Lack::Unreadable(_) => "unreadable",
+            Lack::Bad(_) => "bad line",
+            Lack::NoLine => "no line",
+        }
+    }
+}
+
 /// The range of the user `name` or of `id` in the file `path`, or the
-/// words of why there is none: the file is missing or cannot be read, it
-/// has a defect ([`find`]), or it has no line of the user.
-pub fn read(path: &str, name: Option<&str>, id: u32) -> Result<Range, String> {
+/// kind of the lack.
+pub fn look(path: &str, name: Option<&str>, id: u32) -> Result<Range, Lack> {
     use std::io::Read;
     let mut bytes = Vec::new();
     let opened = std::fs::File::open(path).and_then(|f| f.take(MOST).read_to_end(&mut bytes));
     match opened {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(format!("{path} is missing")),
-        Err(e) => return Err(format!("{path} cannot be read: {e}")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(Lack::Missing),
+        Err(e) => return Err(Lack::Unreadable(e.to_string())),
         Ok(_) => {}
     }
-    match find(&bytes, name, id) {
-        Ok(Some(r)) => Ok(r),
-        Ok(None) => Err(format!("{path} has no line of {}", name.map_or(format!("{id}"), |n| format!("{n} or {id}")))),
-        Err(why) => Err(format!("{path} is not used: {why}")),
+    find(&bytes, name, id).map_err(Lack::Bad)?.ok_or(Lack::NoLine)
+}
+
+/// The range of the user `name` or of `id` in the file `path`, or the
+/// words of why there is none: the file is missing or cannot be read, it
+/// has a defect ([`find`]), or it has no line of the user.
+pub fn read(path: &str, name: Option<&str>, id: u32) -> Result<Range, String> {
+    look(path, name, id).map_err(|lack| match lack {
+        Lack::Missing => format!("{path} is missing"),
+        Lack::Unreadable(e) => format!("{path} cannot be read: {e}"),
+        Lack::Bad(why) => format!("{path} is not used: {why}"),
+        Lack::NoLine => format!("{path} has no line of {}", name.map_or(format!("{id}"), |n| format!("{n} or {id}"))),
+    })
+}
+
+/// The value of one file in a row: `START:COUNT`, or the word of the lack.
+pub fn word(path: &str, name: Option<&str>, id: u32) -> String {
+    look(path, name, id).map_or_else(|l| l.word().to_string(), |r| format!("{}:{}", r.start, r.count))
+}
+
+/// What a tool of the maps is: `present+setuid` (mode `04000`, owner 0),
+/// `present+caps` (the attribute `security.capability`), `present`.
+pub fn tool_state(mode: u32, owner: u32, caps: bool) -> &'static str {
+    match (mode & 0o4000 != 0 && owner == 0, caps) {
+        (true, _) => "present+setuid",
+        (false, true) => "present+caps",
+        (false, false) => "present",
     }
 }
 
@@ -110,6 +160,28 @@ pub fn tool(name: &str, path: Option<&OsStr>) -> Option<PathBuf> {
     };
     let runs = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
     dirs.into_iter().map(|d| d.join(name)).find(|p| runs(p))
+}
+
+/// In the parent: the maps of the child `pid` by `tools` (`newuidmap`,
+/// `newgidmap`), the uid map first. Each word of a line is an argument of
+/// the tool after the pid. `Err` gives the errno of a tool that did not
+/// start, or `EPERM` for a tool that failed.
+pub fn write(tools: &[PathBuf; 2], pid: i64, lines: (&[u8], &[u8])) -> Result<(), Errno> {
+    for (tool, line) in tools.iter().zip([lines.0, lines.1]) {
+        let words = String::from_utf8_lossy(line).split_whitespace().map(str::to_string).collect::<Vec<_>>();
+        let status = Command::new(tool)
+            .arg(pid.to_string())
+            .args(words)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|e| Errno(e.raw_os_error().unwrap_or(sys::EIO.0)))?;
+        if !status.success() {
+            return Err(sys::EPERM);
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -35,13 +35,14 @@ diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
 index f50a8189..1250158a 100644
 --- a/crates/pod-enter/src/ns_user.rs
 +++ b/crates/pod-enter/src/ns_user.rs
-@@ -236,12 +236,12 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
+@@ -236,13 +236,13 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
      // (PodUtils/podvm#689).
      mount.caller_userns = crate::ns_overlay::caller_in_user_namespace();
      if mount.caller_userns {
 -        mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
 +        mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, false));
      }
+     crate::ns_proc_mode::arm(plan, mount);
      match spawn_with(root, plan, word, None, None, None, Some(NsEntry::Own(mount)), banner, err) {
          Err(Error::NsSetup { step, errno }) if calls_for_user_namespace(step, errno) => {
              if mount.devices.is_none() {

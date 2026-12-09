@@ -212,3 +212,17 @@ fn a_kvm_node_with_no_kvm_in_the_emulator_names_the_list() {
     assert!(kvm.fix.as_deref().unwrap().contains("lists kvm in"), "{kvm:?}");
     assert_eq!(l.selected, Some(Rung::MachinePvm));
 }
+
+#[test]
+fn an_available_rung_has_its_isolation_and_a_refused_rung_has_none() {
+    let mut rows = host_ok();
+    set(&mut rows, machine::KVM_LEG, Outcome::denied(sys::ENOENT));
+    let f = findings(rows);
+    let route = pvm::Route::Unset;
+    let l = Ladder::of(&facts(&f, kvm::Backend::Unknown, &route), None);
+    assert_eq!(l.get(Rung::Userland).unwrap().isolation, Some(crate::isolation::Isolation::NONE));
+    assert_eq!(l.get(Rung::Namespace).unwrap().isolation, Some(f.isolation(crate::select::Rung::Namespace)));
+    let kvm = l.get(Rung::MachineKvm).unwrap();
+    assert!(!kvm.available);
+    assert_eq!(kvm.isolation, None);
+}
