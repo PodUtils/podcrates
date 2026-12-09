@@ -10129,3 +10129,230 @@ Each of the twelve ids is in `docs/HANDOFF.md`; `cargo todo check` passes.
 ## Done
 
 2026-12-08, commit `9b8c803b1`. `docs/HANDOFF.md` has the lines of the twelve entries, by consumer (podvm, podssh, podnet and the operator; T-3596 and T-3582 as no action). Proof: `cargo todo check` finds each id after the merge of `w-nestlock` and `w-watchall`.
+
+
+# T-3890: `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999
+
+**Source:** The nightly run 48222717836 at `174bb1ea` (2026-12-09), jobs `cross` of aarch64, arm, armv7, loongarch64 and riscv64 (jobs 148026688176, 148026688197, 148026688306, 148026688113, 148026688434), step "Run the tests".
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test fails with the same text on five targets, so it is not a flake:
+
+```text
+crates/pod-dns/tests/doh_json.rs:332:13: the second operator got a connection
+  left: ["doh.test", "quiet.test"]
+ right: ["doh.test"]
+```
+
+T-2999 is done and gives the race a head start of the first operator. Under qemu-user the first operator answers NXDOMAIN later than the head start, so the race asks the second operator.
+
+## Premise
+
+- Read: the five jobs; `crates/pod-dns/src` (the head start of the race); `crates/pod-dns/tests/doh_json.rs:332`; T-2999.
+- The same test passes on native targets and in the CoreDNS test (`doh_coredns.rs`).
+
+## Approach
+
+- Measure the time of the first answer of the stand-in under qemu-user (the cross script, `scripts/ci/`).
+- Make the test hold the second operator until the first answer is in, in place of a fixed head start; or give the head start a bound that the test sets from a clock that the emulation does not move. The rule of the crate stays: the second operator gets no connection after a fast NXDOMAIN.
+- Refresh the plant `dns-nxdomain-ends-the-lookup` if the change moves its target.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --test doh_json --all-features
+```
+
+The test passes on a native target and in the next nightly on each target of qemu-user.
+
+
+# T-3891: `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS
+
+**Source:** The nightly run 48222717836 at `174bb1ea`, jobs `test (macos-15)` and `test (macos-15-intel)` (jobs 148026688002, 148026688125), step "Test".
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-relay-serve/tests/ssh_mint.rs` fails on both macOS runners and passes on Linux:
+
+```text
+crates/pod-relay-serve/tests/ssh_harness/mod.rs:99:101: called `Result::unwrap()` on an `Err` value:
+Os { code: 54, kind: ConnectionReset, message: "Connection reset by peer" }
+```
+
+The test came with T-3368 (the mint for keys). It has no entry for macOS yet. The other five tests of the binary pass.
+
+## Premise
+
+- Read: the two jobs; `crates/pod-relay-serve/tests/ssh_harness/mod.rs:99` (the client of the harness); `crates/pod-relay-serve/tests/ssh_mint.rs`.
+- Code 54 on macOS is a reset after a close with unread data: the server may close the socket after its 405 before the client read the request or the answer.
+
+## Approach
+
+- Find which side resets: read the request fully before the answer of 405, or shut the write half and drain before the close.
+- Fix it in the server if a client can meet it; else make the harness client read until the end of the answer.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --test ssh_mint --all-features
+```
+
+The test passes on Linux here and in the next nightly on both macOS runners.
+
+
+# T-3892: `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows
+
+**Source:** The nightly run 48222717836 at `174bb1ea`, jobs `test (windows-2025)` and `test (windows-11-arm)` (jobs 148026688096, 148026687981), step "Test".
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+T-1680 is done, and the test fails on both Windows runners:
+
+```text
+crates\pod-proxy\tests\fetch.rs:247:5:
+  left: "GET https://name.test:54942/x"
+ right: "GET https://name.test:54942/x: the TLS handshake did not end in 1 s"
+```
+
+The text of the error has no reason on Windows. The stage may be `Connect` in place of `Tls`, or the reason is lost in the chain of the error.
+
+## Premise
+
+- Read: the two jobs; `crates/pod-proxy/tests/fetch.rs:247`; T-1680; T-3661 (`chain_of` of a `CarrierError`).
+- T-3661 changed how the chain of a `CarrierError` is said. The text on Linux passes: the Windows form of the error (a timer of the stage, or an error of the socket) may take another path.
+
+## Approach
+
+- Print the error and its stage on Windows with a debug line in the test run of `live`-free CI (a branch of the nightly, or the test machine of Windows if one exists).
+- Fix the path that drops the reason; keep the text of the Linux form.
+
+## Prove
+
+```sh
+cargo test -p pod-proxy --test fetch --all-features
+```
+
+The test passes on Linux here and on both Windows runners of the next nightly.
+
+
+# T-3893: `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64
+
+**Source:** The nightly run 48222717836 at `174bb1ea`, job `test (windows-11-arm)` (job 148026687981), step "Test".
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates\pod-link\tests\irc.rs:75:10`: "the transfer in time: Elapsed(())" after 60.03 s. The test of T-2044 passes on Linux, macOS and Windows x86_64.
+
+## Premise
+
+- Read: the job; `crates/pod-link/tests/irc.rs`; T-2044; T-2045.
+- The Windows ARM64 runner is slower, and the stand-in paces its lines as an IRC server does.
+
+## Approach
+
+- Measure the time of 1 MiB through the stand-in on that runner (the line rate of the stand-in against the bound of 60 s).
+- Raise the rate of the stand-in or set the bound from the rate, not a fixed number.
+
+## Prove
+
+```sh
+cargo test -p pod-link --test irc --all-features
+```
+
+The test passes on Windows ARM64 in the next nightly.
+
+
+# T-3894: `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins
+
+**Source:** The scheduled run 48099123924 of `upstream.yml` at `fb4ed0d` (2026-12-08), job `sources` (147593281036), step "Each source against its default branch".
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/check-sources.py` reports changes after the pin of six blocks:
+
+- `pod-derp`, PodUtils/podssh at `1b25777`: `serve/derp.rs`, `serve/derp_hub.rs`, `serve/derp_tests.rs` (3 changes).
+- `pod-iroh`, PodUtils/podssh at `f88aedc`: `serve/meet_iroh.rs`, `tests/relay_meet.rs` (2 changes).
+- `pod-link`, PodUtils/podnet at `07efd7f`: 2 files, 2 changes.
+- `pod-relay`, PodUtils/podssh at `04f141b`: the vectors, `tests/wire/common.rs`, `docs/wire.md`, `scripts/check-wire-vectors.py` (8 changes).
+- `pod-relay-core`, PodUtils/podssh at `3a7306b`: `serve/derp.rs` (1 change).
+- `pod-services`, PodUtils/podvm at `7d44b27`: `experiments/lib/kvm-guest-base.sh` (1 change).
+
+The record has no entry for this run: T-2370, T-1658 and T-1750 answer earlier runs.
+
+## Premise
+
+- Read: the log of the job; each commit after each pin in local blobless clones of podssh, podnet and podvm.
+- The relay work of T-3366 to T-3368 ported the files of podssh's relay; a change after the take may be a take or a fix of the consumer.
+
+## Approach
+
+- For each block, read the commits after the pin: a take of podcrates (no port), or a fix (port it).
+- Port each fix; move the pin (the `SOURCES` of the crate) to the head that was read.
+- Run `python3 -I scripts/check-sources.py` against the clones to prove it.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py PATH_OF_EACH_CLONE
+```
+
+The command prints no change for the six blocks, and the next `upstream.yml` run is green.
+
+
+# T-3895: A test machine for the builds and the full check of the lead session (GitHub #322)
+
+**Source:** GitHub #322, the request `[test machine] requested` of the housekeeper of the lead session.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The lead checkout runs builds and the full check on a host with a small CPU and memory budget. One build at a time is the rule (`AGENTS.md`, section 7).
+
+## Premise
+
+- Read: `docs/session-protocol.md`, item 7; `scripts/test-machine.sh`; <https://eph.ajam.dev/llms.txt>.
+- The request is size `xl`, setup `full`, ttl `8h`, repository `PodUtils/podcrates@main`.
+
+## Approach
+
+- Run `sh scripts/test-machine.sh wait PodUtils/podcrates#322` and verify the machine with `sh scripts/test-machine.sh ssh NAME 'nproc; free -g; df -h /; cargo --version'`.
+- Use the machine for the builds and the full check of the lead. Extend it with `send ... extend 2h` when the work needs more time.
+- Release it (`sh scripts/test-machine.sh release PodUtils/podcrates#322`) when the work ends.
+
+## Prove
+
+```sh
+sh scripts/test-machine.sh ssh NAME 'nproc; df -h /; cargo --version'
+```
+
+The command prints at least 4 CPUs, 60 GiB of disk and a cargo version.
