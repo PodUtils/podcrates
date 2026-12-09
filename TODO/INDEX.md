@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 237 open, 44 partial, 9 blocked, 1264 done.**
+**1554 entries: 236 open, 44 partial, 9 blocked, 1265 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
 | P2 | 113 | 13 | 6 | 677 | 809 |
-| P3 | 112 | 13 | 3 | 246 | 374 |
-| **All** | 237 | 44 | 9 | 1264 | 1554 |
+| P3 | 111 | 13 | 3 | 247 | 374 |
+| **All** | 236 | 44 | 9 | 1265 | 1554 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1592,7 +1592,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3895](upkeep.md) | P3 | S | M5 | chore | open | A test machine for the builds and the full check of the lead session (GitHub #322) |
 | [T-3975](services.md) | P1 | S | M5 | feature | done | `pod-services`: `podos-qemu` and `podos-qemu-system` at the release `podos-20261209-fdc1262`, with `host-loopback=off` of `-netdev user` (PodUtils/podvm#811) |
 | [T-3980](transport.md) | P2 | S | M1 | feature | open | `pod-dns`: the cache of fresh addresses before the system resolver, or beside it (PodUtils/podssh#415, ask 1) |
-| [T-3981](transport.md) | P3 | S | M1 | feature | open | `pod-dns`: a typed hint in `Unresolved` (PodUtils/podssh#415, ask 2) |
+| [T-3981](transport.md) | P3 | S | M1 | feature | done | `pod-dns`: a typed hint in `Unresolved` (PodUtils/podssh#415, ask 2) |
 | [T-3982](relay.md) | P2 | M | M2 | feature | done | `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3) |
 | [T-3985](upkeep.md) | P2 | S | M5 | defect | done | No git conflict marker in a tracked file passes the checks |
 | [T-3990](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: `Settings::h2_shape` gives the shape of the HTTP/2 connections of the forward road (PodUtils/podssh#416, ask 1) |

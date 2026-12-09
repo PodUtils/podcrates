@@ -72,6 +72,30 @@ pub struct Cause {
     pub words: String,
 }
 
+/// A thing that the caller can do for a name that did not resolve. A hint
+/// names no option of a command line: a consumer maps it to its own option,
+/// or uses [`Hint::words`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Hint {
+    /// The caller can pin an address for the name ([`crate::Settings::pins`],
+    /// [`crate::Resolver::set_pins`]).
+    Pin,
+    /// The caller can give the name in a hosts file: the resolver reads none
+    /// ([`crate::Settings::hosts`] is `None`), or the file is absent.
+    HostsFile,
+}
+
+impl Hint {
+    /// The hint in words that name no option of a consumer.
+    pub fn words(self) -> &'static str {
+        match self {
+            Hint::Pin => "a pinned address lets this run skip the resolver",
+            Hint::HostsFile => "a line for this name in a hosts file lets this run skip the resolver",
+        }
+    }
+}
+
 /// A name that did not resolve: the failure of each source that was asked,
 /// in the order asked, and the line of the dialer, in the bytes that the
 /// dialer gives.
@@ -79,11 +103,19 @@ pub struct Cause {
 pub struct Unresolved {
     pub causes: Vec<Cause>,
     line: String,
+    hints: Vec<Hint>,
 }
 
 impl Unresolved {
-    pub(crate) fn new(causes: Vec<Cause>, line: String) -> Unresolved {
-        Unresolved { causes, line }
+    pub(crate) fn new(causes: Vec<Cause>, line: String, hints: Vec<Hint>) -> Unresolved {
+        Unresolved { causes, line, hints }
+    }
+
+    /// What the caller can do about the name, in the order [`Hint`] lists:
+    /// set when no source gave an address. The hints are not in the
+    /// [`line`](Unresolved::line).
+    pub fn hints(&self) -> &[Hint] {
+        &self.hints
     }
 
     /// The line of the dialer: each source and its words, joined with `; `.

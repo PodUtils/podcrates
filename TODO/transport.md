@@ -7751,7 +7751,7 @@ cargo test -p pod-cloudflare --all-features --test quick_tunnel_standin
 
 # T-937: `pod-dns`: a test of the resolver asks the resolver of the host (nightly 44275593101)
 
-**Source:** nightly run 44275593101, `resolver::tests::each_lookup_is_one_decision_of_the_observer` on `test (macos-15-intel)`: "system resolver: no answer in 19 s" (`crates/pod-dns/src/resolver.rs:268`).
+**Source:** nightly run 44275593101, `resolver::tests::each_lookup_is_one_decision_of_the_observer` on `test (macos-15-intel)`: "system resolver: no answer in 19 s" (`crates/pod-dns/src/resolver.rs:283`).
 **Category:** defect
 **Milestone:** M1
 **Priority:** P3
@@ -10246,8 +10246,8 @@ resolver asked beside the cache with the first answer taken."
 
 Confirmed: `Source::ORDER` in `crates/pod-dns/src/order.rs:30` is literal,
 pin, hosts, system, cache, DoH, old cache. `resolve_in`
-(`crates/pod-dns/src/order.rs:145`) awaits the system step first, and
-`Resolver::system` (`crates/pod-dns/src/resolver.rs:162`) waits up to
+(`crates/pod-dns/src/order.rs:147`) awaits the system step first, and
+`Resolver::system` (`crates/pod-dns/src/resolver.rs:177`) waits up to
 `Settings::system` or the deadline. The fresh addresses (`Known::fresh`,
 `crates/pod-dns/src/resolver.rs:146`) wait behind it.
 
@@ -10296,7 +10296,7 @@ cargo test -p pod-dns --all-features
 **Milestone:** M1
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10304,9 +10304,9 @@ The ask: a typed hint in `Unresolved`, for example "give the relay's
 address with --relay-addr", so that the words are the crate's for each
 consumer. podssh keeps a constant (`PIN_HINT`) meanwhile.
 
-Confirmed: `Unresolved` (`crates/pod-dns/src/cause.rs:79`) holds `causes`
+Confirmed: `Unresolved` (`crates/pod-dns/src/cause.rs:103`) holds `causes`
 and `line` only. `Unresolved::new` (`cause.rs:85`) takes no hint. The
-line of `resolve_in` (`crates/pod-dns/src/order.rs:195`) says what each
+line of `resolve_in` (`crates/pod-dns/src/order.rs:197`) says what each
 source answered and nothing about a pin or the hosts file.
 
 ## Premise
@@ -10320,7 +10320,10 @@ source answered and nothing about a pin or the hosts file.
 1. A type `Hint` (an enum: `Pin`, `HostsFile`) in `cause.rs`, and
    `Unresolved::hints()`, set when no source gave an address and the
    settings allow a pin (`Settings::pins`) or a hosts file
-   (`Settings::hosts`).
+   (`Settings::hosts`). The table of pins is always open to the caller
+   (`Resolver::set_pins`), so `Pin` is set for a name that is safe in a
+   query; `HostsFile` is set when no hosts file is read or the one set is
+   absent.
 2. The words of a hint are generic ("a pinned address lets this run skip
    the resolver"). A consumer maps the variant to its own option, or uses
    the words. No flag name in the crate.
@@ -10331,9 +10334,15 @@ source answered and nothing about a pin or the hosts file.
 ## Prove
 
 ```sh
-cargo test -p pod-dns --all-features cause
+cargo test -p pod-dns --all-features hint
 ```
 
+## Done
+
+2026-12-09, the commit of this entry. `Hint` (`Pin`, `HostsFile`, with
+`Hint::words`) and `Unresolved::hints()` in `cause.rs`; `Resolver::hints`
+sets them in `Known`. The `Display` and the `line` are the same. Test:
+`a_failed_lookup_carries_the_hints_and_the_line_stays`.
 
 # T-3991: `pod-ws`: a connection that a server ends under a shape other than `existing` gets one `existing` connection before HTTP/1.1 (PodUtils/podssh#416, ask 2)
 
