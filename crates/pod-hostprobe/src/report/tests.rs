@@ -187,3 +187,16 @@ fn a_refusal_names_what_it_refused() {
     assert!(e.to_string().contains("frobnicate(2)"), "{e}");
     assert!(ReadError::Version(Some(9)).to_string().contains('9'));
 }
+
+#[test]
+fn the_selection_writes_its_isolation_and_a_report_without_it_derives_it_from_the_rows() {
+    let (f, s) = fake();
+    let mut v = written();
+    assert_eq!(v["selection"]["isolation"]["net"], json!("shared"));
+    assert_eq!(v["selection"]["isolation"]["proc"], json!("none"));
+    let (_, read_back) = read_value(&v).unwrap();
+    assert_eq!(read_back.isolation, s.isolation);
+    v["selection"].as_object_mut().unwrap().remove("isolation");
+    let (_, derived) = read_value(&v).unwrap();
+    assert_eq!(derived.isolation, f.isolation(derived.rung));
+}

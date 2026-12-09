@@ -22527,7 +22527,7 @@ cargo test -p pod-hostprobe --all-features proc
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22575,6 +22575,34 @@ different sources.
 ```sh
 cargo test -p pod-hostprobe --all-features isolation
 ```
+
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-isol`.
+
+- `crates/pod-hostprobe/src/isolation.rs`: `Isolation { user, pid, proc,
+  net }` with `User`, `ProcForm` and `Net`; the pure function `of_rows`,
+  `Findings::isolation`, `of_ladder_rung`, `Isolation::{NONE, GUEST}`. The
+  answer is what a host can open; `select::Opened` stays what an entry
+  opened. The call is C1915: the entry text says `proc: none` for the
+  Colab host and its step 3 says `bound`; the step is kept (`bound`, with
+  `pid` false).
+- `Selection::isolation` (the selected rung) and `Assessed::isolation`
+  (each available rung of the ladder). The wire has the optional fields
+  `selection.isolation` (`hostprobe-report.v1`) and `rungs[].isolation`
+  (`hostprobe-ladder.v1`); `read` of a report without it derives it from
+  the rows. The schemas, `schemas/CHANGES.md` and the README have them.
+- `net` reads the row `open(/dev/net/tun, O_RDWR)`. The row `netns wire`
+  of T-3460 is not there yet; its `veth` wire is a later input of `net`.
+- Plant: `scripts/plants/hostprobe-isolation-reads-the-wrong-proc-row.plant`
+  (the PID answer reads the bind row).
+- Tests: `isolation::tests::a_host_that_refuses_each_fresh_proc_gives_a_bound_proc_and_no_pid_namespace`
+  (Colab), `isolation::tests::a_fresh_proc_that_works_only_in_a_pid_namespace_gives_a_pid_namespace`
+  (test machine), `isolation::tests::a_full_host_isolates_user_pid_proc_and_net`,
+  `isolation::tests::the_selection_carries_the_answer_of_its_rung`,
+  `ladder::tests::an_available_rung_has_its_isolation_and_a_refused_rung_has_none`,
+  `report::tests::the_selection_writes_its_isolation_and_a_report_without_it_derives_it_from_the_rows`
+  and the schema examples of `tests/examples/report`.
 
 # T-3481: `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4)
 

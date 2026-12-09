@@ -23,6 +23,7 @@ pub mod child;
 pub mod exec;
 pub mod identity;
 pub mod interp;
+pub mod isolation;
 pub mod kvm;
 pub mod ladder;
 pub mod machine;

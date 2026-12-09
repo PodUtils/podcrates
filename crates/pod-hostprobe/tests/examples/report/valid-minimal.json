@@ -38,6 +38,12 @@
     "controls_answered": false,
     "control_notes": [
       "kcmp(2) is absent"
-    ]
+    ],
+    "isolation": {
+      "user": "none",
+      "pid": false,
+      "proc": "none",
+      "net": "shared"
+    }
   }
 }

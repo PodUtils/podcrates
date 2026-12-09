@@ -1,0 +1,12 @@
+diff --git a/crates/pod-hostprobe/src/isolation.rs b/crates/pod-hostprobe/src/isolation.rs
+--- a/crates/pod-hostprobe/src/isolation.rs
++++ b/crates/pod-hostprobe/src/isolation.rs
+@@ -119,7 +119,7 @@
+ 
+ /// What the namespace rung isolates, by the rows of `f`.
+ fn namespace(f: &Findings) -> Isolation {
+-    let pid = ok(f, PROC_USER_PID);
++    let pid = ok(f, PROC_BIND);
+     let proc = if pid || ok(f, PROC_USER_NS) {
+         ProcForm::Fresh
+     } else if ok(f, PROC_BIND) {
