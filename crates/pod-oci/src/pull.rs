@@ -188,7 +188,52 @@ where
 /// worker. A failure of one worker cancels the rest: the flag stops each
 /// worker before its next job, and each worker removes its own staged file.
 /// What is committed stays. The report is in the order of the manifest.
+///
+/// A digest that two jobs name is fetched once: two workers would stage and
+/// commit one blob. Each such later job gets an empty line buffer, and the
+/// fetch of the first job is its result. Two jobs with one digest and two
+/// sizes are refused before a fetch.
 pub fn fetch_parallel<B, F>(blobs: &B, jobs: &[Job], workers: usize, fetch: F) -> Report<B::Error>
+where
+    B: Blobs,
+    F: Fn(&Job, B::Staged, &mut Vec<u8>, &AtomicBool) -> std::result::Result<Step<B::Staged>, B::Error> + Sync,
+{
+    // For each job: the index of the first job with its digest.
+    let mut first: Vec<usize> = Vec::with_capacity(jobs.len());
+    let mut unique: Vec<Job> = Vec::new();
+    let mut at: std::collections::HashMap<&Digest, usize> = std::collections::HashMap::new();
+    for job in jobs {
+        let k = *at.entry(&job.digest).or_insert_with(|| {
+            unique.push(job.clone());
+            unique.len() - 1
+        });
+        if unique[k].size != job.size {
+            let text = format!(
+                "blob {} is named with two sizes, {} and {} byte(s), so no fetch started",
+                job.digest, unique[k].size, job.size
+            );
+            let e = B::Error::from(Failure::new(Stage::Host, Class::Protocol, text));
+            return Report { notes: (0..jobs.len()).map(|_| None).collect(), error: Some(e) };
+        }
+        first.push(k);
+    }
+    if unique.len() == jobs.len() {
+        return fetch_unique(blobs, jobs, workers, fetch);
+    }
+    let mut report = fetch_unique(blobs, &unique, workers, fetch);
+    let done: Vec<bool> = report.notes.iter().map(Option::is_some).collect();
+    let mut taken = vec![false; unique.len()];
+    let notes = first
+        .iter()
+        .map(|&k| match std::mem::replace(&mut taken[k], true) {
+            false => report.notes[k].take(),
+            true => done[k].then(Vec::new),
+        })
+        .collect::<Vec<_>>();
+    Report { notes, error: report.error.take() }
+}
+
+fn fetch_unique<B, F>(blobs: &B, jobs: &[Job], workers: usize, fetch: F) -> Report<B::Error>
 where
     B: Blobs,
     F: Fn(&Job, B::Staged, &mut Vec<u8>, &AtomicBool) -> std::result::Result<Step<B::Staged>, B::Error> + Sync,

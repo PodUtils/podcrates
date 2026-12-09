@@ -20798,7 +20798,7 @@ Plant: `scripts/plants/guest-ikconfig-first-mark.plant`. Hand-off to podvm
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20835,6 +20835,17 @@ layers in the order of the manifest.
 ```sh
 cargo test -p pod-oci --all-features pull
 ```
+
+## Done
+
+2026-12-09. Commit `3d8dea29`. `fetch_parallel` (`crates/pod-oci/src/pull.rs`)
+fetches each digest once and gives each later entry of that digest an
+empty line buffer; one digest with two sizes is refused before a fetch.
+The size check was in `Verifier::finish` already. Tests in
+`crates/pod-oci/src/pull/tests.rs`: a digest two times, a digest with two
+sizes, and a blob one byte over and one byte under its descriptor (the
+line names the digest and both sizes; no blob and no staged file stays).
+
 
 # T-3006: `pod-oci`: append a layer of static files to an OCI image with no Docker, with the same bytes on each run (GitHub #308)
 
