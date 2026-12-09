@@ -269,7 +269,6 @@ fn mkfs_erofs_keeps_the_records_of_a_tar_stream_and_refuses_what_it_cannot() {
     let file = dump(&dump_bin, &image, "/d/f");
     assert!(file.contains("Links: 2"), "hard link: {file}");
     assert!(file.contains("Uid: 1000   Gid: 2000"), "numeric ids: {file}");
-    assert!(dump(&dump_bin, &image, "/d/suid").contains("Access: 4755"));
     // The last record of a directory gives its mode and its time.
     let late = dump(&dump_bin, &image, "/d");
     assert!(late.contains("Access: 0700"), "late mode: {late}");
@@ -284,11 +283,36 @@ fn mkfs_erofs_keeps_the_records_of_a_tar_stream_and_refuses_what_it_cannot() {
     assert_eq!(std::fs::read(out.join("d/f")).unwrap(), b"hello\n");
     assert_eq!(std::fs::read_link(out.join("d/sym")).unwrap(), Path::new("f"));
     use std::os::unix::fs::MetadataExt;
+    // `dump.erofs` shows the low nine bits of the mode only: read the setuid bit from the files.
+    assert_eq!(std::fs::metadata(out.join("d/suid")).unwrap().mode() & 0o7777, 0o4755);
     assert_eq!(std::fs::metadata(out.join("d/f")).unwrap().ino(), std::fs::metadata(out.join("d/hard")).unwrap().ino());
+
+    // An id above 32 bits wraps with no error: the caller bounds the ids of the stream.
+    let mut wide = Entry::new("f", b'0', 0o644);
+    wide.pax = vec![("uid", b"4294967301".to_vec())];
+    let mut tar = Vec::new();
+    wide.write(&mut tar);
+    tar.extend_from_slice(&[0; 1024]);
+    let wrapped = work.join("wrapped.erofs");
+    let (ok, log) = mkfs(&mkfs_bin, tar, &wrapped);
+    assert!(ok, "mkfs.erofs refused a wide id: {log}");
+    assert!(dump(&dump_bin, &wrapped, "/f").contains("Uid: 5 "), "wide id");
+
+    // A hard link to a path that the stream does not hold gives a failure and no image.
+    let mut dangling = Entry::new("h", b'1', 0o644);
+    dangling.link = "missing";
+    let mut tar = Vec::new();
+    dangling.write(&mut tar);
+    tar.extend_from_slice(&[0; 1024]);
+    let missing = work.join("missing.erofs");
+    let (ok, log) = mkfs(&mkfs_bin, tar, &missing);
+    assert!(!ok, "mkfs.erofs took a hard link with no target");
+    assert!(log.contains("<E>"), "no error line: {log}");
 
     // A stream that is not a tar gives a failure and no image.
     let broken = work.join("broken.erofs");
     let (ok, log) = mkfs(&mkfs_bin, vec![0x5a; 2048], &broken);
     assert!(!ok, "mkfs.erofs took a stream that is not a tar");
     assert!(log.contains("<E>"), "no error line: {log}");
+    assert!(!broken.exists() || std::fs::metadata(&broken).unwrap().len() == 0, "an image of a failed run");
 }
