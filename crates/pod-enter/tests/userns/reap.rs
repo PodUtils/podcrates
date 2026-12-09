@@ -63,7 +63,7 @@ pub fn forms(root: &Path) {
     }
     let dir = RootDir::open(root.to_str().unwrap()).unwrap();
     // The caller ends the run while the payload and its sleepers live.
-    let Some(run) = start(&dir, "(sleep 6101 &); (setsid sleep 6102 &); exec sleep 6100") else { return };
+    let Some(run) = start(&dir, "(exec sleep 6101 &); (setsid sleep 6102 &); exec sleep 6100") else { return };
     let started = until(5000, || [6100, 6101, 6102].iter().all(|t| !sleepers(*t).is_empty()));
     if !started {
         let _ = run.end();
@@ -76,7 +76,7 @@ pub fn forms(root: &Path) {
         assert!(until(2000, || sleepers(t).is_empty()), "a sleeper {t} outlived the end of the run ({:?})", run.reap);
     }
     // The payload ends by itself and leaves its sleepers.
-    let Some(run) = start(&dir, "(sleep 6111 &); (setsid sleep 6112 &); exit 7") else { return };
+    let Some(run) = start(&dir, "(exec sleep 6111 &); (setsid sleep 6112 &); exit 7") else { return };
     assert_eq!(run.wait_bounded(10_000).map_err(|e| e.to_string()), Ok(pod_enter::Bounded::Exited(7)));
     for t in [6111, 6112] {
         assert!(until(2000, || sleepers(t).is_empty()), "a sleeper {t} outlived its payload ({:?})", run.reap);

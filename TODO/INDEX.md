@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1553 entries: 242 open, 44 partial, 9 blocked, 1258 done.**
+**1554 entries: 242 open, 44 partial, 9 blocked, 1259 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 18 | 0 | 337 | 367 |
+| P1 | 12 | 18 | 0 | 338 | 368 |
 | P2 | 118 | 13 | 6 | 672 | 809 |
 | P3 | 112 | 13 | 3 | 246 | 374 |
-| **All** | 242 | 44 | 9 | 1258 | 1553 |
+| **All** | 242 | 44 | 9 | 1259 | 1554 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1600,3 +1600,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3992](transport.md) | P3 | S | M1 | feature | open | `pod-tls`: a store hook on the ECH `Cache` loads and saves the hits and the misses with their time to live (PodUtils/podssh#416, ask 3) |
 | [T-3993](foundation.md) | P2 | S | M0 | feature | open | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
 | [T-3994](foundation.md) | P2 | S | M0 | defect | open | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
+| [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |

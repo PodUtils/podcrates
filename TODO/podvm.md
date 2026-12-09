@@ -23243,3 +23243,81 @@ The fallback of the namespace rung to chroot refuses a payload of uid 0 (T-1637)
 ```sh
 cargo test -p pod-enter --all-features ns_lock
 ```
+
+# T-4005: `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36
+
+**Source:** the `ci` runs 48271421119 (job `test` 148194442383, `1be947c9`) and 48288496350 (job `test` 148249982363, `24fd12e8`); the last green run is 48151013311 (`f688116c`).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The step "The namespace rung through a user namespace" (`scripts/ci/userns-tests.sh`)
+fails in both runs with the same two tests of `crates/pod-enter/tests/userns.rs`:
+
+- `reap::the_end_of_a_run_with_no_pid_namespace_ends_each_process_of_the_payload`
+  panics at `tests/userns/reap.rs:71` with "the sleepers did not start".
+- `the_payload_runs_as_the_ids_inside_of_the_plan` fails at
+  `tests/userns/ids.rs:70` with "the payload with the ids 1001:1001: the
+  banner", left `Ok(23)`, right `Ok(0)`. Exit 23 is the check of the owner of
+  the file of the caller.
+
+## Premise
+
+- CI runs the binary as the runner (uid 1001, subuid and subgid
+  `165536:65536`, `newuidmap` installed, `busybox-static` of Ubuntu 24.04,
+  that is busybox 1.36.1). `host_rows` of the same run shows "usable 1".
+- `ids`: the exit 23 is the stat of `/of-the-caller`. With a range and ids
+  1001:1001 the payload sees the overflow ids (65534:65534) and one map line
+  `1 1 COUNT`: the lock of the mounts maps no uid 0 and no gid 0 for a payload
+  of other ids (`ns_lock/forms.rs`, `of_range`, T-3394, commit `1159df87`). The
+  test still expected 0:0 and the line `0 UID 1`. CI passed the range in no
+  earlier green run after T-3394, because the runs between were cancelled.
+- `reap`: busybox 1.36.1 runs `sleep` of `(sleep N &)` inside the forked
+  subshell with no exec (a NOFORK applet), so the command line of the sleeper
+  stays that of the shell and `sleepers()` (`sleep\0N\0` in
+  `/proc/PID/cmdline`) finds nothing. Busybox 1.37 execs. `exec sleep N`, and
+  `setsid sleep N`, give `sleep\0N\0` in both. The test was never green on
+  Ubuntu busybox since T-3455 (`213228a9`, `3321f8d3`).
+- The test machine (Debian, busybox 1.37, no `newuidmap`) shows neither
+  failure. It reproduces both with `uidmap` installed, a subuid range that
+  lies inside the map of the container (`u1000:20000:30000`) and the busybox
+  of `busybox-static_1.36.1-6ubuntu3.1_amd64.deb` through
+  `PODVM_T486_BUSYBOX`.
+
+## Approach
+
+1. `ids.rs`: with a range, expect the overflow ids for the file of the caller
+   and, for each map, the range as the one line `1 1 COUNT`; with one id keep
+   the old values. Compare the whole map, so a second line fails.
+2. `reap.rs`: start the double-forked sleeper as `(exec sleep N &)`.
+3. No product change. The behaviour of `ns_lock` is the one of T-3394.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns the_payload_runs_as_the_ids_inside_of_the_plan
+cargo test -p pod-enter --all-features --test userns reap::
+```
+
+Run each 5 times as a user with a subuid range and `newuidmap`, with the
+busybox of Ubuntu 24.04 and with busybox 1.37.
+
+## Done
+
+2026-12-09. Cause: the test of `ids` kept the map of T-3456 and before
+(`1159df87` changed `of_range`, `ns_lock/forms.rs`), and the test of `reap`
+used a form of the shell that busybox 1.36 does not exec. Fix: `ids.rs` and
+`reap.rs` as in Approach (commit in the log of `w-redci`, call C2120). Result on
+the test machine as user u1000 with a range and `newuidmap`: the tests
+`the_payload_runs_as_the_ids_inside_of_the_plan` and
+`reap::the_end_of_a_run_with_no_pid_namespace_ends_each_process_of_the_payload`
+pass 5 of 5 with busybox 1.36.1 and with 1.37.0, and `ids` passes with no `newuidmap`
+(one id). `cargo clippy -p pod-enter --all-targets --all-features -- -D
+warnings` and the tests of `pod-enter` other than three live tests that need
+an overlay mount, `binfmt_misc` and a volume owner (they fail on the Incus
+container of the machine, also before the change) pass. Not verified: the CI
+run itself.
