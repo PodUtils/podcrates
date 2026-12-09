@@ -10125,7 +10125,7 @@ times). podnet can remove `network::Worded` after the take.
 **Milestone:** M1
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -10141,6 +10141,8 @@ times). podnet can remove `network::Worded` after the take.
 1. `shown` is the host that `url` asks, for each locator.
 2. A test: a refused locator of id and cluster names the cluster host.
 3. Note 2: when podssh's live run (PodUtils/podssh@T-899) gives other words for a read with no token, change `refused_words` of the stand-in to match. Until then the entry stays `partial` after step 2.
+
+Done so far (2026-12-09, steps 1 and 2): `Management::origin` (`crates/pod-devtunnel/src/management.rs`) gives the host of a request for a locator (the cluster host for an id); `url` and the `shown` text of `connect_info` both take it. Test: `a_refused_locator_of_an_id_names_the_cluster_host` (`crates/pod-devtunnel/tests/management.rs`; the names of the service resolve to the stand-in by pins; a 404 for `other.usw2` names `usw2.rel.tunnels.api.visualstudio.com`). `cargo test -p pod-devtunnel --all-features`: all pass; `cargo clippy -p pod-devtunnel --all-targets --all-features -- -D warnings`: clean. Step 3 waits for the live run of podssh (PodUtils/podssh@T-899).
 
 ## Prove
 

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1531 entries: 241 open, 41 partial, 8 blocked, 1241 done.**
+**1531 entries: 240 open, 42 partial, 8 blocked, 1241 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 15 | 18 | 0 | 333 | 366 |
 | P2 | 115 | 11 | 5 | 663 | 794 |
-| P3 | 111 | 12 | 3 | 242 | 368 |
-| **All** | 241 | 41 | 8 | 1241 | 1531 |
+| P3 | 110 | 13 | 3 | 242 | 368 |
+| **All** | 240 | 42 | 8 | 1241 | 1531 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1561,7 +1561,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3626](relay.md) | P2 | S | M2 | defect | done | The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052) |
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
 | [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |
-| [T-3854](transport.md) | P3 | S | M1 | defect | open | `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408) |
+| [T-3854](transport.md) | P3 | S | M1 | defect | partial | `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408) |
 | [T-3855](relay.md) | P1 | S | M2 | defect | open | `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1) |
 | [T-3856](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |
 | [T-3857](transport.md) | P2 | L | M2 | feature | open | `pod-netstack`: a filter of the frames of a guest that drops the packets to the loopback and to the addresses of the host on a user-mode network (PodUtils/podvm#796) |

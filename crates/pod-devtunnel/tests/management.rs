@@ -100,3 +100,29 @@ async fn a_management_api_that_does_not_answer_is_named() {
         failure.chain()
     );
 }
+
+#[tokio::test]
+async fn a_refused_locator_of_an_id_names_the_cluster_host() {
+    pod_testkit::need_loopback!();
+    let standin = Standin::start(plan()).await.unwrap();
+    // The names of the service resolve to the stand-in, so the host that a
+    // request asks is the host that the line must name.
+    let ip = std::net::Ipv4Addr::LOCALHOST.into();
+    let host = Settings::default().management.host;
+    let cluster_host = format!("usw2{}", host.strip_prefix("global").expect("the global host"));
+    let pins = vec![(host.clone(), ip), (cluster_host.clone(), ip)];
+    let provider = std::sync::Arc::new(pod_tls::crypto::ring_classical());
+    let tls =
+        std::sync::Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("podssh"))));
+    let dialer: std::sync::Arc<dyn pod_core::Dial> = std::sync::Arc::new(pod_proxy::Dialer::new(
+        pod_proxy::Settings::new("podssh", pod_proxy::ProxyChoice::Direct),
+        std::sync::Arc::new(pod_proxy::resolve::System::with_pins(pins)),
+    ));
+    let mut settings = settings(&standin.base());
+    settings.management = pod_devtunnel::Base { tls: false, host, port: standin.addr().port() };
+    let api = Management::new(pod_proxy::Client::new(tls, dialer), &settings);
+    let failure = api.connect_info(&Locator::parse("other.usw2").unwrap(), &user().into()).await.unwrap_err();
+    assert_eq!((step_of(&failure), failure.class), (Some(Step::Management), Class::NotFound));
+    let want = format!("GET http://{cluster_host}:{}/tunnels/other.usw2 with", standin.addr().port());
+    assert!(failure.chain().contains(&want), "{}", failure.chain());
+}
