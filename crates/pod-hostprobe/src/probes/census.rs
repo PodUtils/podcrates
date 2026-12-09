@@ -146,28 +146,34 @@ pub(super) fn p_ptrace() -> Outcome {
 }
 
 pub(super) fn p_mknod_real() -> Outcome {
-    mknod_at("/tmp/nodprobe", sys::DEV_1_3)
+    mknod_at("nodprobe", sys::DEV_1_3)
 }
 
 pub(super) fn p_mknod_tty() -> Outcome {
-    mknod_at("/tmp/ttyprobe", sys::DEV_4_1)
+    mknod_at("ttyprobe", sys::DEV_4_1)
 }
 
 pub(super) fn p_mknod_whiteout() -> Outcome {
     // makedev(0,0) is WHITEOUT_DEV and `vfs_mknod` exempts it from the
     // capability check, which is why it tests nothing on its own and why
     // the census needs the pair.
-    mknod_at("/tmp/wprobe", 0)
+    mknod_at("wprobe", 0)
 }
 
-/// `mknod(2)` at a new name `BASE-RANDOM` ([`make_new`]).
-fn mknod_at(base: &str, dev: u64) -> Outcome {
+/// `mknod(2)` at a new name `NAME-RANDOM` ([`make_new`]) in a private
+/// directory ([`Scratch`]).
+fn mknod_at(name: &str, dev: u64) -> Outcome {
+    let mut scratch = match Scratch::new() {
+        Ok(s) => s,
+        Err(skip) => return skip,
+    };
+    let base = scratch.path(name);
     // `sys::MKNOD` and not a bare number: on an architecture whose kernel has
     // no `mknod(2)` this is `mknodat(2)`, with the directory descriptor first,
     // and the row says which was issued. A probe measures a NAMED syscall, so calling one and printing another would be the exact
     // dishonesty this probe set exists to avoid.
     let e = sys::MKNOD;
-    let made = make_new(base, |path| {
+    let made = make_new(&base, |path| {
         let p = c(path);
         let args = if e.via_at {
             [sys::AT_FDCWD, p.ptr(), sys::S_IFCHR | 0o600, dev, 0, 0]
@@ -177,11 +183,8 @@ fn mknod_at(base: &str, dev: u64) -> Outcome {
         unsafe { sys::sys(e.nr, args) }
     });
     match made {
-        Ok((path, r)) => {
-            unscratch(&path);
-            Outcome::from(Ok(r))
-        }
-        Err(sys::EEXIST) => already_there(base),
+        Ok((path, r)) => scratch.finish(Outcome::from(Ok(r)), &path),
+        Err(sys::EEXIST) => already_there(&base),
         Err(e) => Outcome::from(Err(e)),
     }
 }
@@ -202,7 +205,7 @@ pub(super) fn p_setgroups() -> Outcome {
     Outcome::from(unsafe { sys::sys(sys::SYS_SETGROUPS, [0, 0, 0, 0, 0, 0]) })
 }
 
-const CHOWN_TARGET: &str = "/tmp/chown-probe-target";
+const CHOWN_TARGET: &str = "chown-probe-target";
 
 /// The entry point is part of the measurement, so it is passed in rather
 /// than assumed. Where the kernel has no `chown(2)`, every architecture taking
@@ -211,7 +214,11 @@ const CHOWN_TARGET: &str = "/tmp/chown-probe-target";
 /// process give a file an id it does not map?), and the entry point is the
 /// evidence under it.
 fn chown_probe(e: sys::Entry, uid: u64, gid: u64) -> Outcome {
-    let target = match make_new(CHOWN_TARGET, |path| create_exclusive(path, 0o600)) {
+    let mut scratch = match Scratch::new() {
+        Ok(s) => s,
+        Err(skip) => return skip,
+    };
+    let target = match make_new(&scratch.path(CHOWN_TARGET), |path| create_exclusive(path, 0o600)) {
         Ok((target, fd)) => {
             let _ = sys::close(fd);
             target
@@ -223,8 +230,7 @@ fn chown_probe(e: sys::Entry, uid: u64, gid: u64) -> Outcome {
     let at_flags = if e.name.contains("AT_SYMLINK_NOFOLLOW") { sys::AT_SYMLINK_NOFOLLOW } else { 0 };
     let args = if e.via_at { [sys::AT_FDCWD, p.ptr(), uid, gid, at_flags, 0] } else { [p.ptr(), uid, gid, 0, 0, 0] };
     let r = unsafe { sys::sys(e.nr, args) };
-    unscratch(&target);
-    Outcome::from(r)
+    scratch.finish(Outcome::from(r), &target)
 }
 
 pub(super) fn p_chown_0_0() -> Outcome {
@@ -293,13 +299,17 @@ pub(super) fn p_pdeathsig() -> Outcome {
     })
 }
 
-const EXEC_TARGET: &str = "/tmp/execprobe";
+const EXEC_TARGET: &str = "execprobe";
 
 pub(super) fn p_exec_file() -> Outcome {
     if let Err(o) = need_sh() {
         return o;
     }
-    let (target, fd) = match make_new(EXEC_TARGET, |path| create_exclusive(path, 0o755)) {
+    let mut scratch = match Scratch::new() {
+        Ok(s) => s,
+        Err(skip) => return skip,
+    };
+    let (target, fd) = match make_new(&scratch.path(EXEC_TARGET), |path| create_exclusive(path, 0o755)) {
         Ok(made) => made,
         Err(sys::EEXIST) => return already_there(EXEC_TARGET),
         Err(e) => return precondition(&format!("creating {EXEC_TARGET}"), e),
@@ -307,12 +317,11 @@ pub(super) fn p_exec_file() -> Outcome {
     let r = sys::write(fd, b"#!/bin/sh\nexit 0\n");
     let _ = sys::close(fd);
     if let Err(e) = r {
-        unscratch(&target);
-        return precondition(&format!("writing {target}"), e);
+        let out = precondition(&format!("writing {target}"), e);
+        return scratch.finish(out, &target);
     }
     let out = run_payload(&target);
-    unscratch(&target);
-    out
+    scratch.finish(out, &target)
 }
 
 pub(super) fn p_getrandom() -> Outcome {
@@ -329,8 +338,7 @@ pub(super) fn p_write_etc() -> Outcome {
     match create_exclusive(P, 0o600) {
         Ok(fd) => {
             let _ = sys::close(fd);
-            unscratch(P);
-            Outcome::ok()
+            finish_path(Outcome::ok(), P)
         }
         Err(sys::EEXIST) => already_there(P),
         Err(e) => Outcome::denied(e),
@@ -364,8 +372,7 @@ pub(super) fn write_squash(candidates: &[&str]) -> Outcome {
     match create_exclusive(&path, 0o600) {
         Ok(fd) => {
             let _ = sys::close(fd);
-            unscratch(&path);
-            Outcome::ok_with(format!("wrote into {dir}"))
+            finish_path(Outcome::ok_with(format!("wrote into {dir}")), &path)
         }
         Err(sys::EEXIST) => already_there(&path),
         Err(e) => Outcome::denied(e),

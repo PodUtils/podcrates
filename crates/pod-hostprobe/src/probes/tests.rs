@@ -270,7 +270,7 @@ fn a_scratch_path_is_new_for_each_probe() {
     let ((a, fa), (b, fb)) = (make(), make());
     for (path, fd) in [(&a, fa), (&b, fb)] {
         let _ = sys::close(fd);
-        scratch::unscratch(path);
+        let _ = scratch_dir::unscratch(path);
     }
     assert_ne!(a, b);
     let random = a.strip_prefix("/tmp/execprobe-").unwrap_or_else(|| panic!("{a}"));

@@ -21122,7 +21122,7 @@ major and minor number gives `None`. The test of the NVMe save in
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21145,6 +21145,34 @@ The outside pass of podvm found 34 character devices `/tmp/nodprobe-HEX16` (1:3,
 ```sh
 cargo test -p pod-hostprobe --all-features census
 ```
+
+## Done
+
+2026-12-08. Commit: the one that carries this section.
+
+- `probes/scratch_dir.rs`: `Scratch` makes a private directory
+  `pod-hostprobe-RANDOM` (`pod_core::files::new_temp_dir`) in
+  `Settings::scratch` (default `/tmp`; the child reads
+  `POD_HOSTPROBE_SCRATCH`, which the parent sets from the settings alone).
+  `Drop` removes it on each path out, also a panic.
+- The rows `mknod` (three), `chown` (four), the exec of a file, the write
+  to `/etc` and the root-squash write report a failed unlink in the reason
+  (`PATH stays: unlink failed with ERRNO`); the verdict does not change.
+  The directory with the file that stays is renamed
+  `pod-hostprobe-stale-RANDOM`.
+- A stale directory of the same euid: the next row is a skip that names it
+  and makes no node (call C1840). The key `mknod(chr 1:3 /tmp/nodprobe)`
+  is unchanged.
+- Proof, in `crates/pod-hostprobe/src/probes/scratch_dir/tests.rs`:
+  `two_censuses_at_once_do_not_collide`, `the_directory_goes_on_a_panic`,
+  `a_failed_unlink_is_named_in_the_row` (the unlink is injected, so it
+  holds as root),
+  `the_real_unlink_names_a_fault_and_forgives_a_gone_file`,
+  `a_stale_directory_of_the_user_is_found`. In
+  `crates/pod-hostprobe/tests/scratch.rs`: four censuses at once in one
+  base leave nothing, a stale directory gives a skip that names it with no
+  new node, and a relative base is a skip.
+
 
 # T-3069: `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764)
 

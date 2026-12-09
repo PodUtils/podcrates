@@ -400,9 +400,12 @@ pub fn find(name: &str) -> Option<&'static Probe> {
 }
 
 mod scratch;
+mod scratch_dir;
 pub use scratch::Step;
 pub(crate) use scratch::make_new;
 use scratch::*;
+pub use scratch_dir::SCRATCH_VARIABLE;
+use scratch_dir::{Scratch, finish_path};
 
 mod census;
 use census::*;

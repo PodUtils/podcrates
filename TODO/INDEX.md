@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1502 entries: 240 open, 41 partial, 8 blocked, 1213 done.**
+**1502 entries: 239 open, 41 partial, 8 blocked, 1214 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 332 | 362 |
-| P2 | 119 | 11 | 5 | 641 | 776 |
+| P2 | 118 | 11 | 5 | 642 | 776 |
 | P3 | 109 | 12 | 3 | 237 | 361 |
-| **All** | 240 | 41 | 8 | 1213 | 1502 |
+| **All** | 239 | 41 | 8 | 1214 | 1502 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1448,7 +1448,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3065](fleet.md) | P3 | M | M8 | feature | done | `pod-release`: `tool::fetch` hashes each member at each call, so a warm run of podvm hashes 124 MB of `bin/node` (PodUtils/podvm#746, ask 2) |
 | [T-3066](podvm.md) | P3 | S | M6 | feature | done | `pod-guest`: no public parse of the QEMU version, so podvm parses `--version` itself (PodUtils/podvm#748, ask 2) |
 | [T-3067](services.md) | P2 | M | M5 | feature | open | `pod-services`: the firmware of the static QEMU is pinned as one archive, so `pod_release::tool` cannot take it by member (PodUtils/podvm#748, ask 3) |
-| [T-3068](podvm.md) | P2 | M | M6 | defect | open | `pod-hostprobe`: the census makes its device nodes under the shared `/tmp` and ignores a failed unlink, so a host where the unlink fails fills `/tmp` (PodUtils/podvm#762) |
+| [T-3068](podvm.md) | P2 | M | M6 | defect | done | `pod-hostprobe`: the census makes its device nodes under the shared `/tmp` and ignores a failed unlink, so a host where the unlink fails fills `/tmp` (PodUtils/podvm#762) |
 | [T-3069](podvm.md) | P2 | S | M6 | defect | done | `pod-hostprobe`: a directory of `PATH` that refuses the search makes an absent emulator read as one that cannot run (PodUtils/podvm#764) |
 | [T-3070](services.md) | P2 | S | M5 | feature | done | `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767) |
 | [T-3071](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: `binfmt::arch` has one emulator name (`qemu`) for each row, so podvm keeps its own table of r64m and arm64emu-user (PodUtils/podvm#768) |

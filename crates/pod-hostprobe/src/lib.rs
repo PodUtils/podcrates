@@ -70,6 +70,15 @@ pub struct Settings {
     /// `qemu-system-x86_64`. A path with no `/` is read from the working
     /// directory, never from `PATH`. The text of a leg names the path.
     pub emulator: Option<std::path::PathBuf>,
+    /// The directory in which the rows that make a device node or a file
+    /// (`mknod`, `chown`, the exec of a file) make a private directory of
+    /// their own, for example a directory of the store of the caller.
+    /// It must be an absolute path. `None` (the default): `/tmp`. A
+    /// probe removes its directory on each path out. A file that an unlink
+    /// does not remove is named in the row, and its directory stays as
+    /// `pod-hostprobe-stale-RANDOM`: the next probe of the same user names
+    /// it and makes no new node.
+    pub scratch: Option<std::path::PathBuf>,
 }
 
 impl Default for Settings {
@@ -80,6 +89,7 @@ impl Default for Settings {
             directory_setting: None,
             network: None,
             emulator: None,
+            scratch: None,
         }
     }
 }
@@ -89,6 +99,13 @@ impl Settings {
     /// `path` ([`Settings::emulator`]).
     pub fn with_emulator(mut self, path: impl Into<std::path::PathBuf>) -> Settings {
         self.emulator = Some(path.into());
+        self
+    }
+
+    /// These settings with the scratch directory set to `dir`
+    /// ([`Settings::scratch`]).
+    pub fn with_scratch(mut self, dir: impl Into<std::path::PathBuf>) -> Settings {
+        self.scratch = Some(dir.into());
         self
     }
 }

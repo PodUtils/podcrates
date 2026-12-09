@@ -60,10 +60,6 @@ pub(super) fn already_there(path: &str) -> Outcome {
     )
 }
 
-pub(super) fn unscratch(path: &str) {
-    let _ = sys::unlink(&c(path));
-}
-
 /// `/bin/sh` is the interpreter both exec probes need. Its absence is a
 /// missing precondition, and the `ENOENT` it would otherwise produce reads
 /// exactly like a denial.
