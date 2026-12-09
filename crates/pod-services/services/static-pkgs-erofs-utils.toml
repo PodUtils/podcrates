@@ -1,0 +1,233 @@
+# The static erofs-utils 1.9.4 of PodUtils/static-pkgs (GPL-2.0-or-later;
+# the licences of its parts are in NAME.components.txt of the release): the
+# release erofs-utils-1.9.4.2 builds mkfs.erofs, fsck.erofs and dump.erofs with musl as static-pie ELF files,
+# with lz4, zstd, lzma and deflate and no selinux, for an x86_64 and an
+# aarch64 Linux host. It is the rootless builder of a disk image from the
+# full tar stream of an OCI image (`mkfs.erofs --tar=f IMAGE < TAR`) for the
+# machine tier of podvm (PodUtils/podvm#668, PodUtils/static-pkgs#30). Each
+# file is a bare asset NAME-ARCH-Linux-full; each archive holds ./bin/NAME of
+# the three tools. The release has SHA256SUMS with a keyless signature
+# (SHA256SUMS.sigstore.json) and release-index.json. Each pin is its line in
+# SHA256SUMS and the digest of the release API. The older releases
+# erofs-utils-1.9.4 and erofs-utils-1.9.4.1 have no release-index.json: pin
+# this release only.
+id = "static-pkgs-erofs-utils"
+kind = "tool"
+party = "PodUtils"
+own = true
+about = "The static mkfs.erofs, fsck.erofs and dump.erofs 1.9.4 for an x86_64 or an aarch64 Linux host in the release erofs-utils-1.9.4.2 of PodUtils/static-pkgs"
+
+[[endpoint]]
+name = "mkfs-erofs-x86-64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/mkfs.erofs-x86_64-Linux-full"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "mkfs.erofs for a x86_64 Linux host" }
+
+[[endpoint]]
+name = "mkfs-erofs-aarch64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/mkfs.erofs-aarch64-Linux-full"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "mkfs.erofs for a aarch64 Linux host" }
+
+[[endpoint]]
+name = "fsck-erofs-x86-64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/fsck.erofs-x86_64-Linux-full"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "fsck.erofs for a x86_64 Linux host" }
+
+[[endpoint]]
+name = "fsck-erofs-aarch64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/fsck.erofs-aarch64-Linux-full"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "fsck.erofs for a aarch64 Linux host" }
+
+[[endpoint]]
+name = "dump-erofs-x86-64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/dump.erofs-x86_64-Linux-full"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "dump.erofs for a x86_64 Linux host" }
+
+[[endpoint]]
+name = "dump-erofs-aarch64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/dump.erofs-aarch64-Linux-full"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "dump.erofs for a aarch64 Linux host" }
+
+[[endpoint]]
+name = "erofs-utils-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/erofs-utils-1.9.4.2-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "the three tools in ./bin/ for an x86_64 Linux host" }
+
+[[endpoint]]
+name = "erofs-utils-arm64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/erofs-utils-1.9.4.2-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "the three tools in ./bin/ for an aarch64 Linux host" }
+
+[[fact]]
+name = "version"
+value = "1.9.4"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "upstream erofs-utils v1.9.4, commit f36cadb5c563995ab3aa8572a60ed6b721b9557d" }
+
+[[fact]]
+name = "release"
+value = "erofs-utils-1.9.4.2"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/erofs-utils-1.9.4.2", read = 2026-12-09, note = "published 2026-12-04 from main at 6d0199932772854a1336a4108213758ba31d354f (release-index.json)" }
+
+[[fact]]
+name = "signer"
+value = "https://github.com/PodUtils/static-pkgs/.github/workflows/release.yml@refs/tags/erofs-utils-1.9.4.2"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/download/erofs-utils-1.9.4.2/release-index.json", read = 2026-12-09, note = "the identity of the keyless signature SHA256SUMS.sigstore.json; the issuer is https://token.actions.githubusercontent.com" }
+
+[[fact]]
+name = "mkfs-erofs-x86-64-sha256"
+value = "42a0ac1c6293809e027451765ae62689a2a80eaffba45a7777e1e83b19398610"
+source = { measured = "the SHA-256 of the asset at the endpoint mkfs-erofs-x86-64", read = 2026-12-09, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same" }
+
+[[fact]]
+name = "mkfs-erofs-x86-64-bytes"
+value = 1485264
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint mkfs-erofs-x86-64", read = 2026-12-09 }
+
+[[fact]]
+name = "mkfs-erofs-aarch64-sha256"
+value = "f87733a352e2a1fab0734ce26efc4cd40521fd4de7946357fe213e5b92ca79e2"
+source = { measured = "the SHA-256 of the asset at the endpoint mkfs-erofs-aarch64", read = 2026-12-09, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same" }
+
+[[fact]]
+name = "mkfs-erofs-aarch64-bytes"
+value = 1513440
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint mkfs-erofs-aarch64", read = 2026-12-09 }
+
+[[fact]]
+name = "fsck-erofs-x86-64-sha256"
+value = "e8a8bcb22728a64fe47d08867ff112d1e9242d3a2d261634366ea20046548ba2"
+source = { measured = "the SHA-256 of the asset at the endpoint fsck-erofs-x86-64", read = 2026-12-09, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same" }
+
+[[fact]]
+name = "fsck-erofs-x86-64-bytes"
+value = 1359440
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint fsck-erofs-x86-64", read = 2026-12-09 }
+
+[[fact]]
+name = "fsck-erofs-aarch64-sha256"
+value = "3edfac7feb782af932f1d88bb3ed1675bfd0ed8e2079fb6b56dd6e393e9f0661"
+source = { measured = "the SHA-256 of the asset at the endpoint fsck-erofs-aarch64", read = 2026-12-09, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same" }
+
+[[fact]]
+name = "fsck-erofs-aarch64-bytes"
+value = 1379584
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint fsck-erofs-aarch64", read = 2026-12-09 }
+
+[[fact]]
+name = "dump-erofs-x86-64-sha256"
+value = "1bd48c9e2da324f70d8b4313d9bdb0990b988d7314b9876f9d155c56d69e9606"
+source = { measured = "the SHA-256 of the asset at the endpoint dump-erofs-x86-64", read = 2026-12-09, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same" }
+
+[[fact]]
+name = "dump-erofs-x86-64-bytes"
+value = 1359264
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint dump-erofs-x86-64", read = 2026-12-09 }
+
+[[fact]]
+name = "dump-erofs-aarch64-sha256"
+value = "60ee5f298ebc00735829e4010a7e01dacee5a7d8c076f7cc0f03f5831e28a1e4"
+source = { measured = "the SHA-256 of the asset at the endpoint dump-erofs-aarch64", read = 2026-12-09, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same" }
+
+[[fact]]
+name = "dump-erofs-aarch64-bytes"
+value = 1379360
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint dump-erofs-aarch64", read = 2026-12-09 }
+
+[[fact]]
+name = "erofs-utils-amd64-sha256"
+value = "e0f1a79cf0adc59d3c6bb6493927d37695971bba665a50b8fe4e884f4fea1e52"
+source = { measured = "the SHA-256 of the asset at the endpoint erofs-utils-amd64", read = 2026-12-09, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same" }
+
+[[fact]]
+name = "erofs-utils-amd64-bytes"
+value = 1905835
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint erofs-utils-amd64", read = 2026-12-09 }
+
+[[fact]]
+name = "erofs-utils-arm64-sha256"
+value = "3e94b7d71556668f7ea41e6f35f7482dd4ba031d49ba8740dbe35f3641799ea2"
+source = { measured = "the SHA-256 of the asset at the endpoint erofs-utils-arm64", read = 2026-12-09, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same" }
+
+[[fact]]
+name = "erofs-utils-arm64-bytes"
+value = 2107740
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint erofs-utils-arm64", read = 2026-12-09 }
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "mkfs-erofs-x86-64"
+fact = "mkfs-erofs-x86-64-sha256"
+length = "mkfs-erofs-x86-64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "mkfs-erofs-aarch64"
+fact = "mkfs-erofs-aarch64-sha256"
+length = "mkfs-erofs-aarch64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "fsck-erofs-x86-64"
+fact = "fsck-erofs-x86-64-sha256"
+length = "fsck-erofs-x86-64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "fsck-erofs-aarch64"
+fact = "fsck-erofs-aarch64-sha256"
+length = "fsck-erofs-aarch64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "dump-erofs-x86-64"
+fact = "dump-erofs-x86-64-sha256"
+length = "dump-erofs-x86-64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "dump-erofs-aarch64"
+fact = "dump-erofs-aarch64-sha256"
+length = "dump-erofs-aarch64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "erofs-utils-amd64"
+fact = "erofs-utils-amd64-sha256"
+length = "erofs-utils-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "erofs-utils-arm64"
+fact = "erofs-utils-arm64-sha256"
+length = "erofs-utils-arm64-bytes"
