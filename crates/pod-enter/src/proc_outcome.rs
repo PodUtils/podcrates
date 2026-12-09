@@ -90,7 +90,9 @@ pub(crate) fn pipe(plan: &Plan, own: bool, ready: (i64, i64)) -> Result<(i64, i6
 
 /// Close each descriptor of `fds`; a number of -1 is no pipe.
 pub(crate) fn close(fds: &[i64]) {
-    fds.iter().for_each(|&fd| drop(sys::close(fd)));
+    for &fd in fds {
+        let _ = sys::close(fd);
+    }
 }
 
 /// In the child: write the outcome to the pipe `fd`. A bad `fd` (-1) writes
