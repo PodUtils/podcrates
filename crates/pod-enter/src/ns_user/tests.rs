@@ -191,6 +191,7 @@ fn the_payload_of_uid_0_of_the_rung_takes_the_lock() {
 pub(crate) fn own_mount(user: Maps) -> NsMount {
     NsMount {
         user: Some(user),
+        ranged: false,
         tmp_target: pod_hostprobe::sys::CBuf::new("/tmp").unwrap(),
         optional: Vec::new(),
         overlay: None,

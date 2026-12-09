@@ -254,6 +254,7 @@ pub(crate) fn namespace_root_entry(root: Root<'_>, plan: &Plan, banner: bool, er
     let (devices, binfmt, pts) = (None, None, plan.pts);
     let mut mount = NsMount {
         user: None,
+        ranged: false,
         tmp_target,
         optional,
         overlay,

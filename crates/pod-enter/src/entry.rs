@@ -136,6 +136,9 @@ pub struct NsMount {
     /// The maps of the user namespace that the child makes first, where
     /// the rung needs one.
     pub(crate) user: Option<pod_hostprobe::userns::Maps>,
+    /// `user` is the range of the plan: the child changes to the uid 0
+    /// inside after the pivot (`ns_range::become_root`).
+    pub(crate) ranged: bool,
     pub(crate) tmp_target: CBuf,
     pub(crate) optional: Vec<Optional>,
     /// The overlay root, first after the private remount, where the root
@@ -400,6 +403,7 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
     let optional = optional_mounts(&root.path, names);
     let mut mount = NsMount {
         user: None,
+        ranged: false,
         tmp_target: target,
         optional,
         overlay: None,

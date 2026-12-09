@@ -232,6 +232,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
     match crate::ns_range::rung_maps(plan, ids, euid) {
         Ok(Some(maps)) => {
             mount.user = Some(maps);
+            mount.ranged = true;
             mount.devices = Some(crate::ns_dev_bind::devices(root, &plan.names, plan.read_only_root));
         }
         Ok(None) => {}

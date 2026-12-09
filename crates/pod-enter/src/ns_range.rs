@@ -45,6 +45,20 @@ pub(crate) fn rung_maps(plan: &Plan, ids: (u32, u32), euid: u32) -> Result<Optio
     Ok(Some(Maps::of_lines(line.clone(), line)))
 }
 
+/// In the child, after the pivot: change to the uid 0 and the gid 0 inside.
+/// The child that made the namespace keeps the ids of the caller, which the
+/// range does not map: it would show as the overflow id, and the kernel
+/// refuses a user namespace under it. It holds each capability of the
+/// namespace, so `setresuid` is allowed. `Err` gives the step, the errno
+/// and the call. Async-signal-safe.
+pub(crate) fn become_root() -> std::result::Result<(), (u8, pod_hostprobe::sys::Errno, u8)> {
+    use pod_hostprobe::sys::{SYS_SETGROUPS, SYS_SETRESGID, SYS_SETRESUID, sys};
+    for (at, nr) in [SYS_SETGROUPS, SYS_SETRESGID, SYS_SETRESUID].into_iter().enumerate() {
+        unsafe { sys(nr, [0; 6]) }.map_err(|e| (crate::caps::IDS_STEP, e, at as u8))?;
+    }
+    Ok(())
+}
+
 /// The refusal of the fallback of the namespace rung to chroot: the chroot
 /// rung has no user namespace for the range.
 pub(crate) fn refuse_fallback(plan: &Plan, cause: &str) -> Result<()> {
