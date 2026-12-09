@@ -16852,7 +16852,7 @@ cargo test -p pod-link --all-features --test chain
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16874,3 +16874,16 @@ In `crates/pod-relay/src/reverse/node.rs`, a `409` sets `left`, the time that th
 ```sh
 cargo test -p pod-relay --all-features reverse
 ```
+
+## Done
+
+2026-12-09, commit `912c680a` (code and test), `f8e1ee14` (format): a `409`
+sets `window` to `left`, and `Next::Reconnect` waits
+`min(backoff(retry), window)`. At the end of the window the node tries once
+more. That try gets a `409` with `left` zero, and the existing path ends
+with `Exit::NameInUse` (the same path as before the change, so the node
+ends at the end of its window). A test of `tests/reverse_conflict.rs` has a
+window of 3 s on a carrier door that answers `409`, with paused time: the
+node ends with `NameInUse` at 3 s (less than 100 ms later); it fails when
+the cap is removed. `cargo test -p pod-relay --all-features`: 607 passed,
+0 failed. Line for podssh in `docs/HANDOFF.md`.
