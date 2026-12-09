@@ -322,7 +322,7 @@
 315 issue open
 316 issue open
 317 issue closed
-318 issue open
-319 issue open
-320 issue open
+318 issue closed
+319 issue closed
+320 issue closed
 321 issue open
