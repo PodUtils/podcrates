@@ -67,8 +67,10 @@ async fn screen_call_two_dials_with_two_screens_have_two_verdicts() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let at = listener.local_addr().unwrap();
     let d = dialer(at);
-    let (denied, allowed) =
-        tokio::join!(d.tcp_screened("a.test", 1, LIMIT, &deny_loopback), d.tcp_screened("b.test", 1, LIMIT, &allow_all));
+    let (denied, allowed) = tokio::join!(
+        d.tcp_screened("a.test", 1, LIMIT, &deny_loopback),
+        d.tcp_screened("b.test", 1, LIMIT, &allow_all)
+    );
     assert!(rule_of(&denied.unwrap_err()).contains("guest:loopback"));
     assert_eq!(allowed.expect("the second screen allows").peer_addr().unwrap(), at);
 }
