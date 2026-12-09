@@ -12450,3 +12450,32 @@ prefix and asserts that no member path starts with `./`. Tests:
 (the same member with and without `./`, a repeat after the drop, and the
 refusals that stay) and
 `crates/pod-services/tests/podos_firmware.rs::pod_release_builds_the_firmware_tool_by_member_from_the_facts`.
+
+# T-3859: `pod-release`: `Tool::dir_in(store, arch)`, the name of the store directory of a tool of several assets (PodUtils/podvm#789, ask 3)
+
+**Source:** PodUtils/podvm#789 (COORD-316 of podvm, ask 3; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The name of the store directory of a tool of several assets is the private `dir_of` of `pod_release::tool` (`crates/pod-release/src/tool.rs`). podvm copies the formula in `unkernel/bundle.rs` (`dir_in`) to find a cached tool with no hash pass of `check_dir`. A test of podvm fails when the formula changes. The ask: expose it, for example `Tool::dir_in(store, arch)`.
+
+## Premise
+
+- Read: the ask; `dir_of` in `tool.rs` and its use in `tool/cached.rs`.
+- Not read: the copy in podvm.
+
+## Approach
+
+1. A public `Tool::dir_in(&self, store: &Path, arch: &str) -> PathBuf` (the store path with the name of `dir_of`), used by the cached lookup.
+2. A test: it names the directory that an install makes.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features cached
+```

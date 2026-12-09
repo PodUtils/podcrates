@@ -10129,3 +10129,34 @@ Each of the twelve ids is in `docs/HANDOFF.md`; `cargo todo check` passes.
 ## Done
 
 2026-12-08, commit `9b8c803b1`. `docs/HANDOFF.md` has the lines of the twelve entries, by consumer (podvm, podssh, podnet and the operator; T-3596 and T-3582 as no action). Proof: `cargo todo check` finds each id after the merge of `w-nestlock` and `w-watchall`.
+
+# T-3858: The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808)
+
+**Source:** PodUtils/podvm#808 (COORD-324 of podvm, ask 1; author COLLABORATOR)
+**Category:** release
+**Milestone:** M5
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+Eight entries that podvm waits for are done on `main`, but no tag holds them, and podvm takes crates by a tag only. T-3063: the `pod_services::id::NAME` handles (podvm#745). T-3068: the private scratch directory of the census (podvm#762). T-3394 and T-3395: the nested lock namespace and the join (podvm#794). T-3452, T-3453, T-3454 and T-3481: the outcome of the `/proc` step and its bind (podvm#806, asks 1 to 4). Two questions of the issue need an answer in the hand-off: (1) T-3394 and T-3395 cover the path of `ns_subid` with no range of the launcher: `ns_user.rs` takes `ns_subid::rung_maps` where the caller has a subordinate range and one id otherwise, and `ns_lock.rs` `without_id` builds the nested namespace for the ids of the plan; the test `a_join_and_the_entry_with_no_chroot_take_no_nested_namespace` (`crates/pod-enter/src/ns_user/tests.rs`) pins the join. (2) The row of `pod-hostprobe` for a fresh proc: `PROC_USER_PID` and `PROC_USER_NS` (fresh proc with and with no PID namespace), and `PROC_BIND` for the bind of the host's `/proc` (`crates/pod-hostprobe/src/probes.rs`, `probes/proc_rows.rs`); T-3462 gives the per-rung answer in `Findings` and `Selection`.
+
+## Premise
+
+- Read: the issue; `docs/maintenance.md`, "A release"; the code at the places named above.
+- Not done: a check that the eight entries are all in the commit that the tag takes; the notes of the tag. No entry of the record names `v0.92.0` yet (searched `TODO/INDEX.md`). podvm#808 also asks for a tag of `v0.92.0` or later: the tag number is the lead's call.
+
+## Approach
+
+1. Write the notes of the tag (`docs/releases/`) and do the steps of "A release" (`check-api-fields.py`, plants, the CI run, `release.yml` dry run and run).
+2. The notes name the eight entries, with the line of each change that a consumer sees.
+3. The hand-off to podvm (PodUtils/podvm#808, #806, #794, #762, #745) names the tag, the answer to question (1) and the row names of question (2). The answers to the other asks of podvm#808 are in T-3857 (podvm#796) and T-3859 (podvm#789, ask 3), and ask 4 of podvm#789 is answered by the pins of `podos-kernels` (T-3003).
+
+## Prove
+
+```sh
+python3 -I scripts/check-api-fields.py
+cargo todo check
+```

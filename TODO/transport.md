@@ -10117,3 +10117,65 @@ keeps its chain. Test
 (the line of the dial of the target says each part of 12 bytes or more
 once; with the old `failure.chain()` it said "opening the connection" two
 times). podnet can remove `network::Worded` after the take.
+
+# T-3854: `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408)
+
+**Source:** PodUtils/podssh#408 (COORD-171 of podssh, note 1; PodUtils/podssh@T-1177; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M1
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Management::connect_info` (`crates/pod-devtunnel/src/management.rs`) builds the `shown` host of the line from `self.base.host` (the global host) for each locator, but `url` sends a locator of id and cluster to `cluster_host(cluster)`. A 404 or a 401 for `ID.CLUSTER` then names the global host, not the cluster host that answered. The line is true (the locator names the cluster) but not exact. To reproduce: ask a locator `ID.CLUSTER` of a stand-in that answers 404 and read the line. Note 2 of the issue: the words of `standin.rs` `refused_words("none", _)` ("no token, and the tunnel has no anonymous access") are the stand-in's. The live service's title for a refused create is "Anonymous does not have 'create' access scope". What a read with no token gives waits for podssh's live run (PodUtils/podssh@T-899). Nothing to change for note 2 until that run.
+
+## Premise
+
+- Read: the issue; lines 128 and 129 of `management.rs` (`shown` for `Locator::Name` and `Locator::Id`).
+- Not read: the rest of `connect_info`; the live words (PodUtils/podssh@T-899, not run).
+
+## Approach
+
+1. `shown` is the host that `url` asks, for each locator.
+2. A test: a refused locator of id and cluster names the cluster host.
+3. Note 2: when podssh's live run (PodUtils/podssh@T-899) gives other words for a read with no token, change `refused_words` of the stand-in to match. Until then the entry stays `partial` after step 2.
+
+## Prove
+
+```sh
+cargo test -p pod-devtunnel --all-features
+```
+
+# T-3857: `pod-netstack`: a filter of the frames of a guest that drops the packets to the loopback and to the addresses of the host on a user-mode network (PodUtils/podvm#796)
+
+**Source:** PodUtils/podvm#796 (COORD-321 of podvm, PodUtils/podvm@T-2283; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+A guest of a podvm machine on the user-mode network of QEMU (libslirp) reaches the services of the host: on `127.0.0.1` through the gateway `10.0.2.2`, and on the addresses of the host itself (on a Google Colab runtime, an unauthenticated Jupyter server at the container address). A user-mode network connects each flow from the stack of the host, so neither libslirp nor passt can refuse the addresses of the host, and podvm has no firewall of the host (no root). COORD-320 asks podos for the option of libslirp that stops the loopback map. podnet and podssh carry user-space networks too, so this is shared code. The ask: a filter of the frames between a QEMU guest and a user-mode network (a `-netdev stream` or `dgram` peer that links libslirp or the network of podnet). It drops each IPv4 and IPv6 packet of the guest whose destination is the gateway, `127.0.0.0/8`, `::1`, or an address of the host (from `pod_hostprobe` `net`), except the DNS of the network. The caller opens the host again with one option. It answers DNS for a host whose resolver is on loopback. Tests: a table of the destinations, and a listener on loopback and on an address of the host. The ask also says: say whether podnet already has the stack for it.
+
+## Premise
+
+- Read: the ask.
+- Not read: `pod-netstack` (`stack.rs`, `device.rs`) and `pod-proxy` for a frame pump that a filter can sit on; the user-mode network of podnet.
+- Answer to give: whether podnet has the stack (search with `python3 -I scripts/codegraph.py similar frame filter guest loopback`). Answer podvm#796 with a COORD issue.
+
+## Approach
+
+1. Read `pod-netstack` and the stream peer of QEMU in `pod-guest`/`pod-proxy`. Write the answer to the question of podvm.
+2. A pure function `verdict(frame, &HostAddrs, &Options) -> Pass|Drop|Dns` over Ethernet frames (IPv4, IPv6; the gateway, `127.0.0.0/8`, `::1`, host addresses; the network's DNS passes).
+3. A peer over the stream or dgram netdev that applies it, with one option that opens the host again, and a DNS answer for a resolver on loopback.
+4. Tests: the table of the destinations; a listener on loopback and one on a host address are not reachable from the guest side.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features
+```

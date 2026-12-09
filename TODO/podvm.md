@@ -23116,3 +23116,33 @@ for i in 1 2 3 4 5 6 7 8 9 10; do cargo test -p pod-enter --all-features --test 
 ```
 
 Run it with a `cargo build` of another crate at the same time: 10 of 10 pass.
+
+# T-3850: `pod-hostprobe`: the listening TCP sockets of the host, from `/proc/net/tcp` and `/proc/net/tcp6`, with a pure parser (PodUtils/podssh#406, ask 1)
+
+**Source:** PodUtils/podssh#406 (COORD-170 of podssh, ask 1; PodUtils/podssh@T-1168, GitHub #398; author MEMBER)
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`podssh forward open` asks a host which TCP ports its processes listen on and forwards the one that the user picks. At `v0.91.0`, `pod-hostprobe` has no reader of listening sockets (`grep -rl proc/net/tcp crates` finds `pod-testkit` only). The ask: a probe that gives rows of address, port, state LISTEN, inode and the owning process when `/proc/PID/fd` is readable (else none). A bound on the rows. A pure parser of the file text, so that a caller can run it on the output of a `sh` command on another host. A named reason when there is no `/proc`.
+
+## Premise
+
+- Read: the ask; `grep -rn proc/net/tcp crates`.
+- Not read: the row types of `pod-hostprobe` that a new probe must fit; whether `pod-testkit` has a parser to reuse (search with `python3 -I scripts/codegraph.py similar listen proc net tcp`).
+
+## Approach
+
+1. A pure parser `parse_tcp(text, family) -> Vec<Listener>` with the address, the port, the state, the inode and a bound on the rows. A truncated or bad line is counted, not fatal.
+2. A probe on Linux that reads both files, keeps the LISTEN rows, and maps each inode to a process through `/proc/PID/fd` where it can read it. No `/proc`: a row with a named reason.
+3. Tests: a listener of the test; a table test of the parser on real files of both families, a truncated line and a file over the bound.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features listen
+```

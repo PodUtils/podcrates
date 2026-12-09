@@ -311,7 +311,7 @@ kinds and the rules.
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
 
-Messages of other repositories to podcrates are not rows of this table; each maps to entries here. PodUtils/static-pkgs#30 (COORD-009: `erofs-utils-1.9.4.2` answers #288) maps to T-1391 (open: steps 2 to 4). PodUtils/static-pkgs#32 (COORD-011: the pins of zig, cargo-zigbuild and cargo-deny, to all) maps to T-3150 and T-3151. PodUtils/podos#26 (COORD-012: the signer of podos and the schema of the sets, answers #308) maps to T-3000, T-3001 and T-3002. Ask 3 (the kinds, roles and fields of the images and the sets of `podos-20261208-22f8048`) maps to T-3001 (done; calls C1820 to C1822) and T-3526.
+Messages of other repositories to podcrates are not rows of this table; each maps to entries here. PodUtils/static-pkgs#30 (COORD-009: `erofs-utils-1.9.4.2` answers #288) maps to T-1391 (open: steps 2 to 4). PodUtils/static-pkgs#32 (COORD-011: the pins of zig, cargo-zigbuild and cargo-deny, to all) maps to T-3150 and T-3151. PodUtils/podos#26 (COORD-012: the signer of podos and the schema of the sets, answers #308) maps to T-3000, T-3001 and T-3002. Ask 3 (the kinds, roles and fields of the images and the sets of `podos-20261208-22f8048`) maps to T-3001 (done; calls C1820 to C1822) and T-3526. PodUtils/podnet#995 (COORD-191: podnet released `v0.4.0-beta.25` on `v0.90.0`, to all) holds no ask of podcrates and needs no entry. PodUtils/podforge#1 (the deferred git server) maps to T-217 to T-220.
 
 ## The asks of the sibling repositories
 
@@ -322,15 +322,15 @@ podcrates does not read the row.
 
 | Issue | Ask | State | Entries |
 | --- | --- | --- | --- |
-| PodUtils/podnet#907 | COORD-178: the take of `v0.89.0`; `Settings::session_budget_from` with units and an error | open | T-3050 |
+| PodUtils/podnet#907 | COORD-178: the take of `v0.89.0`; `Settings::session_budget_from` with units and an error | closed by podnet (2026-12-08) | T-3050 |
 | PodUtils/podnet#908 | COORD-179: a screen of `pod-proxy` for one dial | done | T-3051 |
-| PodUtils/podnet#909 | COORD-180: asks 1 and 2: a quic `KeyRefused` with no Debug text; no "(os error N)" in a `CarrierError` | open | T-3052 |
+| PodUtils/podnet#909 | COORD-180: asks 1 and 2: a quic `KeyRefused` with no Debug text; no "(os error N)" in a `CarrierError` | closed by podnet (2026-12-09) | T-3052 |
 | PodUtils/podnet#950 | COORD-181: ask 1, the bytes of a bad preface; ask 2, the DNS server in the target; ask 3, a kind for EACCES; ask 4, `available_with_probe` | open | T-3053, T-3054, T-3055, T-3056 |
-| PodUtils/podnet#951 | COORD-182: ask 1, a pair file that does not parse; ask 2, `minted_at` to `minted_by` | open | T-3057, T-3058 |
-| PodUtils/podnet#952 | COORD-183: a typed error for a bad tunnel token | open | T-3059 |
-| PodUtils/podnet#953 | COORD-184: ask 1, an empty spool against a spool with no valid entry; ask 2, the form of a record line | open | T-3060, T-3061 |
+| PodUtils/podnet#951 | COORD-182: ask 1, a pair file that does not parse; ask 2, `minted_at` to `minted_by` | closed by podnet (2026-12-09) | T-3057, T-3058 |
+| PodUtils/podnet#952 | COORD-183: a typed error for a bad tunnel token | closed by podnet (2026-12-09) | T-3059 |
+| PodUtils/podnet#953 | COORD-184: ask 1, an empty spool against a spool with no valid entry; ask 2, the form of a record line | closed by podnet (2026-12-09) | T-3060, T-3061 |
 | PodUtils/podssh#404 | COORD-168: ask 1: `pod-acme` of several names (one order, an authorization for each identifier, one CSR and one certificate with each SAN, `held` and the chain checked against each name, the store keyed by the set) | superseded by #405; podssh closes it | T-3105 |
-| PodUtils/podnet#975 | COORD-187: pod-tls and the stand-ins: rustls 0.23.48 (a deprecated ring provider, P-384 first) and rcgen 0.14.11 (a P-384 default key) | open | T-3231, T-3232, T-3240 |
+| PodUtils/podnet#975 | COORD-187: pod-tls and the stand-ins: rustls 0.23.48 (a deprecated ring provider, P-384 first) and rcgen 0.14.11 (a P-384 default key) | closed by podnet (2026-12-09) | T-3231, T-3232, T-3240 |
 | PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
 | PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | open | T-3062 |
 | PodUtils/podvm#745 | COORD-298: link only the services that a consumer reads | open | T-3063 |
@@ -347,8 +347,14 @@ podcrates does not read the row.
 | PodUtils/podvm#806 | COORD-323: ask 1, the outcome of the `/proc` step to the parent (fresh, bound, or none with the errno), is T-3452; ask 2, the bind of the host's `/proc` at `EACCES` as at `EPERM`, with the errno in the line, is T-3453; ask 3, the plan field for a bound `/proc` with no PID namespace and the end of the payload by its session or cgroup, is T-3454 and T-3455 (PodUtils/podcrates#317); ask 4, the PID namespace as a check of the code in `mount_each`, is T-3481; ask 5, the probe row of a fresh proc in `clone(NEWUSER\|NEWPID\|NEWNS)`, is T-3461 (PodUtils/podcrates#320) | open | T-3452, T-3453, T-3454, T-3455, T-3481, T-3461 |
 | PodUtils/podos#6 | COORD-005 of podos: the header of `scripts/test-machine.sh` cites a file that a consumer does not have | closed by podos (2026-12-08); the entry stays | T-3072 |
 | PodUtils/podssh#405 | COORD-169: the answer to COORD-175: the source commits, the freeze accepted, the fixes to port, the keeps; asks: a `1009` close in `pod-ws`, a credential path in `pod-unit`, the release profile; the SNI resolver is T-3105 (`Served::set_for`) | open | T-3114, T-036, T-3106, T-3300, T-3301, T-3302 |
-| PodUtils/podnet#976 | COORD-188: podnet took `v0.90.0`; the asks #816, #819, #820, #823, #824 and #883 to #887 are taken | open (podnet closes it; the take is in COORD-174, #310) | T-2050, T-2051 |
-| PodUtils/podnet#977 | COORD-189: `Headscale::unknown_key` is too short for `tailscale up`, so the plant proves no refusal of headscale | open (podnet closes it) | T-3320 |
+| PodUtils/podnet#976 | COORD-188: podnet took `v0.90.0`; the asks #816, #819, #820, #823, #824 and #883 to #887 are taken | closed by podnet (2026-12-09); the take is in COORD-174, #310 | T-2050, T-2051 |
+| PodUtils/podnet#977 | COORD-189: `Headscale::unknown_key` is too short for `tailscale up`, so the plant proves no refusal of headscale | closed by podnet (2026-12-09) | T-3320 |
 | PodUtils/podnet#971 | COORD-186: the catalogue of the open issues to and from podnet, with the state of each (to all) | open (a tracker of podnet; the state of each issue of podcrates is in #311) | T-3019 |
 | PodUtils/podnet#996 | COORD-192: podnet took `v0.91.0` at `47c13d29`; the lead amended PodUtils/podcrates#321 | open (podnet closes it) | T-3661 |
 | PodUtils/podnet#997 | COORD-193: `chain_of` of a `CarrierError` says the cause two times, with " (os error N)"; a test of each kind | open (podnet closes it) | T-3661 |
+| PodUtils/podssh#406 | COORD-170: ask 1, the listening TCP sockets in `pod-hostprobe`; ask 2, records of `pod-e2e` shaped by a `Shaper`; ask 3, a neutral hostname and a cover page of the relay deployment; ask 4, a rank for each target in `pod-relay` | open | T-3850, T-3851, T-3852, T-3853 |
+| PodUtils/podssh#408 | COORD-171: ask 1, the host that a refused locator names in `pod-devtunnel`; note 2, the stand-in's words for no token | open | T-3854 |
+| PodUtils/podssh#409 | COORD-172: ask 1, the wait after a `409` of the reverse road; ask 2, the DERP key of a member from its public key | open | T-3855, T-3856 |
+| PodUtils/podvm#796 | COORD-321: a filter of the frames of a guest that drops the loopback and the addresses of the host on a user-mode network | open | T-3857 |
+| PodUtils/podvm#808 | COORD-324: ask 1, the tag `v0.92.0` for eight done entries; ask 2, an entry for podvm#796; ask 3, entries or answers for podvm#789 asks 3 and 4 | open | T-3858, T-3857, T-3859 |
+| PodUtils/podvm#789 | COORD-316: ask 3, `Tool::dir_in`; ask 4, the pin of native arm64 in `podos-kernels` (answered: `podos-kernels` at `podos-20261208-22f8048` pins `native-arm64-Image`, its config and its `artifact.json`, T-3003) | open | T-3859, T-3003 |
