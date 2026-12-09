@@ -16,6 +16,8 @@ use super::tun::{Tun, check_name, configure, control, set_flags};
 use crate::failure;
 
 pub use pod_hostprobe::wire::{GUEST_MAC, netlink_error, newlink_request};
+#[cfg(test)]
+use pod_hostprobe::wire::{NLMSG_ERROR, RTM_NEWLINK};
 /// The MAC address that the wire answers for the gateway. It is not the
 /// address of the wire end, so the kernel of the namespace drops the frames
 /// to the gateway on the wire end, and only the packet socket reads them.

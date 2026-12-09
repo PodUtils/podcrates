@@ -15,8 +15,8 @@ pub const GUEST_MAC: [u8; 6] = [0x02, 0x70, 0x6e, 0, 0, 0x02];
 
 // ── RTM_NEWLINK ─────────────────────────────────────────────────────────────
 
-const RTM_NEWLINK: u16 = 16;
-const NLMSG_ERROR: u16 = 2;
+pub const RTM_NEWLINK: u16 = 16;
+pub const NLMSG_ERROR: u16 = 2;
 const NLM_F_REQUEST: u16 = 0x1;
 const NLM_F_ACK: u16 = 0x4;
 const NLM_F_EXCL: u16 = 0x200;
