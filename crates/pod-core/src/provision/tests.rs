@@ -111,14 +111,25 @@ fn child_of_a_signal() {
 /// signal that ended it.
 #[cfg(unix)]
 fn signal_the_child(dir: &Path, mode: &str, sig: i32) -> Option<i32> {
-    use std::os::unix::process::ExitStatusExt;
-    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command
         .args(["--exact", "provision::tests::child_of_a_signal", "--nocapture", "--test-threads=1"])
         .env(CHILD, dir)
         .env(MODE, mode)
-        .stdout(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
+        .stdout(std::process::Stdio::null());
+    // A job in the background of a shell ignores SIGINT, and a guard keeps
+    // an ignored signal ignored: the child starts with the default action.
+    // SAFETY: `signal` is async-signal-safe, as `pre_exec` asks.
+    unsafe {
+        command.pre_exec(|| {
+            for sig in SIGNALS {
+                libc::signal(sig, libc::SIG_DFL);
+            }
+            Ok(())
+        });
+    }
+    let mut child = command.spawn().unwrap();
     let ready = dir.join("ready");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     while !ready.exists() {

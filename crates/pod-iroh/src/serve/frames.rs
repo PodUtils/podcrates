@@ -1,7 +1,9 @@
 //! The binary messages of a WebSocket session of `pod-ws`, as iroh-relay's
 //! server takes a WebSocket: a stream of them and a sink of them. A task of
 //! each way moves them through a queue, as the session is read and written
-//! by `&self` from two tasks.
+//! by `&self` from two tasks. At a planned stop ([`Stop`]), the session
+//! closes with `1012 relay restarting`, and the stop waits for the client's
+//! answer.
 
 use std::pin::Pin;
 use std::sync::Arc;
@@ -13,12 +15,17 @@ use iroh_relay::ExportKeyingMaterial;
 use iroh_relay::protos::streams::StreamError;
 use n0_error::AnyError;
 use n0_future::{Sink, Stream, StreamExt};
+use pod_core::stop::Stop;
+use pod_relay_core::stop::{CODE as RESTART_CODE, REASON as RESTART_REASON};
 use pod_ws::RelaySession;
 use pod_ws::frame::{OPCODE_BINARY, OPCODE_CLOSE};
 use tokio::io::{AsyncRead, AsyncWrite};
 
 /// The messages that wait each way between the session and iroh-relay.
 const QUEUE: usize = 64;
+/// How long a session waits for its client's answer to the close of a
+/// planned stop: the whole wait of the stop.
+const STOP_WAIT: std::time::Duration = std::time::Duration::from_millis(pod_relay_core::stop::WAIT_MS);
 
 /// The messages of one client's session.
 pub struct Frames {
@@ -26,18 +33,31 @@ pub struct Frames {
     to: mpsc::Sender<Bytes>,
 }
 
-/// [`Frames`] over `session`: its end, either way, ends both.
-pub fn bridge<S>(session: Arc<RelaySession<S>>) -> Frames
+/// [`Frames`] over `session`: its end, either way, ends both, and so does a
+/// planned stop of `stop`, which counts the session until its read ends.
+pub fn bridge<S>(session: Arc<RelaySession<S>>, stop: &Stop) -> Frames
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     let (mut came, from) = mpsc::channel::<Bytes>(QUEUE);
     let (to, mut going) = mpsc::channel::<Bytes>(QUEUE);
     let reader = session.clone();
+    let (mut counted, mut told) = (stop.socket(), stop.socket());
     tokio::spawn(async move {
         use n0_future::SinkExt;
+        // A client that does not answer the close of a stop ends its
+        // session after the stop's wait.
+        let answer_due = async {
+            counted.stopped().await;
+            tokio::time::sleep(STOP_WAIT).await;
+        };
+        tokio::pin!(answer_due);
         loop {
-            match reader.read_frame().await {
+            let read = tokio::select! {
+                read = reader.read_frame() => read,
+                () = &mut answer_due => return,
+            };
+            match read {
                 Ok(message) if message.opcode == OPCODE_BINARY => {
                     if came.send(Bytes::from(message.payload)).await.is_err() {
                         return;
@@ -54,7 +74,17 @@ where
         }
     });
     tokio::spawn(async move {
-        while let Some(message) = going.next().await {
+        loop {
+            let message = tokio::select! {
+                message = going.next() => message,
+                // iroh-relay's server sends no message of a restart: the
+                // close of the stop is the word, after the write that runs.
+                () = told.stopped() => {
+                    let _ = session.send_close(RESTART_CODE, RESTART_REASON).await;
+                    return;
+                }
+            };
+            let Some(message) = message else { break };
             if session.send_binary(&message).await.is_err() {
                 return;
             }

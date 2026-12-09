@@ -287,6 +287,16 @@ tokio call them; a Worker can call them too.
 The later phases of T-036 add the pairs, the mailbox table, the usage
 counts and the server half of the window of the HTTP road (T-3367).
 
+## `stop`: a planned stop of a middleware
+
+The words of a planned stop on each road of a middleware's daemon: the
+close `1012 relay restarting` (`CODE`, `REASON`), the whole wait
+(`WAIT_MS`, 3 s), and DERP's restart frame (`derp::RECONNECT_MS`, 1 s;
+`derp::TRY_MS`, 5 s). `ssh::stop` adds the grace of a reverse socket. The
+documents of a middleware name the close in the tables of closes of the
+ssh relay and in the text of the ts and iroh relays; the Worker has no
+planned stop, and its documents do not name it.
+
 ## wasm32
 
 The crate is in the Worker class (`docs/design.md`, section 7): the job

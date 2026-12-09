@@ -97,6 +97,10 @@ A reason in angle brackets holds the text of the runtime or of the target.
 | 1013 | client receive stalled |
 | 1013 | client receive backlog |
 | 1013 | target write backlog |
+| 1012 | relay restarting |
+
+A middleware closes each session with `1012 relay restarting` at a planned stop.
+Connect again once it is back.
 
 Before `101`, a refusal is plain HTTP: `400` bad target, `403` token or policy, `426` no upgrade,
 `429` brake, `502` target not reachable, `503` paused or not configured.

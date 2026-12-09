@@ -27,12 +27,15 @@
 //!   which each timeout of a link and of a session comes;
 //! * [`provision`]: a guard that removes the resources of a provision on
 //!   an error, a drop or a signal, until its commit;
+//! * [`stop`]: the planned stop of a server's sessions, which tells each
+//!   session and waits for each end within a limit;
 //! * [`abort`], [`metered`], [`quota`], [`pick`], [`backoff`], [`clock`], [`text`],
 //!   [`names`], [`sockopt`]: the small helpers.
 //!
 //! The feature `async` (on by default) gives [`dial`], [`datagrams`],
-//! [`metered`], [`prefixed`] and [`abort`], which are on tokio. With no default feature, the other
-//! parts build with no tokio, for a synchronous consumer.
+//! [`metered`], [`prefixed`], [`abort`] and [`stop`], which are on tokio.
+//! With no default feature, the other parts build with no tokio, for a
+//! synchronous consumer.
 
 #[cfg(feature = "async")]
 pub mod abort;
@@ -63,6 +66,8 @@ pub mod profile;
 pub mod provision;
 pub mod quota;
 pub mod sockopt;
+#[cfg(feature = "async")]
+pub mod stop;
 pub mod text;
 
 #[cfg(feature = "async")]

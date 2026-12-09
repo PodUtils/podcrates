@@ -4,7 +4,9 @@
 //! bytes after it. The state is the sans-IO [`Hub`]; each client's queue is
 //! a channel of [`QUEUE`] frames and [`QUEUE_BYTES`] bytes, whose writer
 //! sends the frames that wait in one write and a keepalive each minute, as
-//! derper does.
+//! derper does. At a planned stop ([`DerpServer::stop`]), the writer sends
+//! DERP's restart frame and the close `1012 relay restarting`, and the
+//! reader waits for the client's end.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -12,6 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use pod_core::entropy::Entropy;
 use pod_core::http1::Request;
+use pod_core::stop::{Socket, Stop};
 use pod_core::{Event, Events};
 use pod_ws::frame::{OPCODE_BINARY, OPCODE_CLOSE, OPCODE_TEXT};
 use pod_ws::session::RelaySession;
@@ -33,6 +36,9 @@ pub const KEEPALIVE: Duration = Duration::from_millis(pod_relay_core::contract::
 /// The bound of each write of the raw form, as a WebSocket's session
 /// bounds its own: a reader that takes nothing ends its link.
 const WRITE_WAIT: Duration = Duration::from_secs(30);
+/// How long a link waits for its client's end after the close of a planned
+/// stop: the whole wait of the stop.
+const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
 
 /// The most bytes of frames that one write carries: one TLS record and one
 /// flush for many packets, as derper's writer flushes only when its queue
@@ -85,6 +91,7 @@ pub struct DerpServer {
     events: Arc<dyn Events>,
     entropy: Mutex<Box<dyn Entropy + Send>>,
     counts: Arc<Counts>,
+    stop: Stop,
 }
 
 impl DerpServer {
@@ -104,6 +111,7 @@ impl DerpServer {
             events,
             entropy: Mutex::new(entropy),
             counts: Arc::default(),
+            stop: Stop::default(),
         })
     }
 
@@ -129,6 +137,15 @@ impl DerpServer {
     /// What the server carried and dropped since its start (`/health`).
     pub fn counts(&self) -> &Counts {
         &self.counts
+    }
+
+    /// A planned stop: each client gets DERP's restart frame
+    /// (`pod_relay_core::stop::derp`), then the close `1012 relay
+    /// restarting` (the raw form: the end of the link); a client that
+    /// connects after the stop began gets the close at once. Whether each
+    /// link ended within `limit`.
+    pub async fn stop(&self, limit: Duration) -> bool {
+        self.stop.run(limit).await
     }
 
     /// A SendPacket of `from` with `body`: to the queue of the key that it
@@ -198,12 +215,24 @@ impl DerpServer {
     where
         S: AsyncRead + AsyncWrite + Send + 'static,
     {
+        let mut held = self.stop.socket();
+        if held.stopping() {
+            link.close(RESTART_CODE, RESTART_REASON).await;
+            return;
+        }
         let mut decoder = Decoder::new();
         decoder.push(&pending);
         if !link.send(&hub::server_key_frame(&self.public())).await {
             return;
         }
-        let info = match tokio::time::timeout(HANDSHAKE, next(&link, &mut decoder)).await {
+        let info = tokio::select! {
+            info = tokio::time::timeout(HANDSHAKE, next(&link, &mut decoder)) => info,
+            () = held.stopped() => {
+                link.close(RESTART_CODE, RESTART_REASON).await;
+                return;
+            }
+        };
+        let info = match info {
             Ok(Some((kind::CLIENT_INFO, body))) => body,
             _ => return,
         };
@@ -236,7 +265,7 @@ impl DerpServer {
         }
         add(&self.counts.accepted, 1);
         self.events.event(Event::info(event::UP, format!("derp: the node key {} is up", key.short())));
-        let mut writer = tokio::spawn(write_queue(link.clone(), waiting, self.counts.clone()));
+        let mut writer = tokio::spawn(write_queue(link.clone(), waiting, self.counts.clone(), self.stop.socket()));
         loop {
             let frame = tokio::select! {
                 frame = next(&link, &mut decoder) => frame,
@@ -254,6 +283,11 @@ impl DerpServer {
         }
         writer.abort();
         lock(&self.hub).leave(&key, id);
+        if held.stopping() {
+            // The writer sent the close of the stop: the client's answer, or
+            // its end, tells that the close came.
+            let _ = tokio::time::timeout(STOP_WAIT, async { while next(&link, &mut decoder).await.is_some() {} }).await;
+        }
         self.events.event(Event::info(event::DOWN, format!("derp: the node key {} is down", key.short())));
     }
 
@@ -347,7 +381,9 @@ impl<S: AsyncRead + AsyncWrite + Send> Link<S> {
 /// [`KEEPALIVE`]; ends when the queue's sender goes, or a write fails. Each
 /// write carries each frame that waits, up to [`BATCH`]: a write for each
 /// packet held the road to one record, one syscall and one segment a packet.
-async fn write_queue<S>(link: Arc<Link<S>>, mut waiting: Waiting, counts: Arc<Counts>)
+/// At a planned stop, the restart frame and the close of the stop end it,
+/// after the write that runs: no frame is cut.
+async fn write_queue<S>(link: Arc<Link<S>>, mut waiting: Waiting, counts: Arc<Counts>, mut stop: Socket)
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
@@ -380,6 +416,12 @@ where
                 if !link.send(&frame::encode(kind::KEEP_ALIVE, &[])).await {
                     return;
                 }
+            }
+            () = stop.stopped() => {
+                if link.send(&hub::restarting_frame()).await {
+                    link.close(RESTART_CODE, RESTART_REASON).await;
+                }
+                return;
             }
         }
     }

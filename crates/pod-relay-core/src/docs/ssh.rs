@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use super::text::{self, row};
-use super::{Live, Site};
+use super::{Kind, Live, Site};
 use crate::contract::Close;
 use crate::contract::ssh::{FORWARD_CLOSES, LIMITS, PROTOCOL, REVERSE_CLOSES, TOKEN, TOKEN_HEADER, VERSION};
 use crate::contract::ssh::{flow, path, reverse};
@@ -98,14 +98,15 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
     );
     text::middlewares(&mut out, site, live, connect);
     text::probe_rule(&mut out, crate::middleware::Relay::Ssh.road());
-    closes(&mut out, "Forward close codes", FORWARD_CLOSES, false);
+    let planned_stop = site.kind == Kind::Middleware;
+    closes(&mut out, "Forward close codes", FORWARD_CLOSES, false, planned_stop);
     out.push_str(
         "Before `101`, a refusal is plain HTTP: `400` bad target, `403` token or policy, `426` no upgrade,\n\
          `429` brake, `502` target not reachable, `503` paused or not configured.\n\n",
     );
     flow_part(&mut out);
     if live.reverse {
-        closes(&mut out, "Reverse close codes", REVERSE_CLOSES, true);
+        closes(&mut out, "Reverse close codes", REVERSE_CLOSES, true, planned_stop);
         let _ = writeln!(
             out,
             "A node `close` arrives as `1000` and a node `reject` as `1011`, each with the reason of the node,\n\
@@ -188,8 +189,10 @@ fn reverse_road(out: &mut String, h: &str) {
     );
 }
 
-/// A table of closes; `side` adds the column of the leg that gets it.
-fn closes(out: &mut String, title: &str, list: &[Close], side: bool) {
+/// A table of closes; `side` adds the column of the leg that gets it, and
+/// `planned_stop` the close of a planned stop of a middleware
+/// (`crate::stop`), which the Worker does not have.
+fn closes(out: &mut String, title: &str, list: &[Close], side: bool, planned_stop: bool) {
     let _ = writeln!(out, "## {title} (version {VERSION})\n");
     if !side {
         out.push_str("A reason in angle brackets holds the text of the runtime or of the target.\n\n");
@@ -199,13 +202,17 @@ fn closes(out: &mut String, title: &str, list: &[Close], side: bool) {
     } else {
         out.push_str("| Code | Reason |\n| --- | --- |\n");
     }
-    for c in list {
+    let stop = Close { code: crate::stop::CODE, reason: crate::stop::REASON, side: "either" };
+    for c in list.iter().chain(planned_stop.then_some(&stop)) {
         match side {
             true => _ = writeln!(out, "| {} | {} | {} |", c.code, c.reason, c.side),
             false => _ = writeln!(out, "| {} | {} |", c.code, c.reason),
         }
     }
     out.push('\n');
+    if planned_stop {
+        let _ = writeln!(out, "{}\n", text::planned_stop());
+    }
 }
 
 fn flow_part(out: &mut String) {

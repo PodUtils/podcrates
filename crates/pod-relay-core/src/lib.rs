@@ -15,6 +15,8 @@
 //!   request and the live state of the host.
 //! * [`ssh`]: the pure state and decisions of the ssh contract's relay
 //!   role: the routes, the target and its policy, the brake, the slots.
+//! * [`stop`]: the words of a planned stop of a middleware on each road,
+//!   and its wait.
 //!
 //! **No I/O, no clock, no randomness.** The caller gives the time (`now_ms`)
 //! and each secret. The crate reads no variable of the environment, keeps no
@@ -32,4 +34,5 @@ pub mod contract;
 pub mod docs;
 pub mod middleware;
 pub mod ssh;
+pub mod stop;
 pub mod token;

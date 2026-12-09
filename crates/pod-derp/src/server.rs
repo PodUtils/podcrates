@@ -20,7 +20,8 @@
 //!   each answer does to the copy, what to say, when to ask again.
 //! - [`feed_task`]: the feed on tokio, with the caller's HTTP fetch.
 //! - [`serve`]: the road on tokio: one request, then the frames of a node
-//!   until its end.
+//!   until its end or a planned stop ([`DerpServer::stop`]): the restart
+//!   frame, then the close `1012 relay restarting`.
 //!
 //! The packets are WireGuard's, sealed end to end: the server sees keys,
 //! sizes and times, never a byte of a session.
@@ -52,6 +53,9 @@ pub const TOO_LARGE_REASON: &str = "frame too large";
 /// The close of a message of text.
 pub const BINARY_ONLY_CODE: u16 = 1003;
 pub const BINARY_ONLY_REASON: &str = "binary frames only";
+/// The close of a planned stop, after DERP's restart frame
+/// ([`DerpServer::stop`]).
+pub use pod_relay_core::stop::{CODE as RESTART_CODE, REASON as RESTART_REASON};
 
 /// The kinds of the events of the server road.
 pub mod event {

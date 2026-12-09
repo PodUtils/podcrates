@@ -3,6 +3,8 @@
 //! rest of its state in `pod_relay_core::ssh::http_road::Flow`; its target's
 //! tasks; and its limits, which are the forward road's. The table is the
 //! road's own ([`Sessions`] in `Ssh::http`), by an id that the road draws.
+//! A planned stop ends each session with `1012 relay restarting`, which the
+//! `410` of its client's next request tells ([`Sessions::restart`]).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -22,6 +24,8 @@ use super::super::Ssh;
 
 /// How often the limits are looked at.
 const TICK: Duration = Duration::from_millis(500);
+/// How often a planned stop looks whether each client was told of its end.
+const TOLD_TICK: Duration = Duration::from_millis(20);
 
 /// The sessions of the road: the split and serial forms' by their ids, and
 /// a count of the one-POST form's, which the bound on sessions at once
@@ -64,11 +68,31 @@ impl Sessions {
     /// A session that carries a link of the resumable layer loses its link
     /// alone; its client resumes on a new session of the road.
     pub fn end_each(&self, code: u16, why: &str) -> usize {
+        self.end_open(code, why).len()
+    }
+
+    /// End each session that has not ended: the ones that ended now.
+    fn end_open(&self, code: u16, why: &str) -> Vec<Arc<Session>> {
         let all: Vec<Arc<Session>> = self.table().values().cloned().collect();
         // Ended outside the table's lock: an end says its line to the road.
-        let open: Vec<_> = all.iter().filter(|s| s.ended().is_none()).collect();
+        let open: Vec<_> = all.into_iter().filter(|s| s.ended().is_none()).collect();
         open.iter().for_each(|s| s.end(code, why));
-        open.len()
+        open
+    }
+
+    /// A planned stop: each session that has not ended ends with `1012
+    /// relay restarting` (`pod_relay_core::stop`), which the `410` of its
+    /// client's next request tells, as of each end. Whether each client was
+    /// told within `limit`. The one-POST form has no word of an end: its
+    /// sessions end with the process, as a cut.
+    pub async fn restart(&self, limit: Duration) -> bool {
+        let ended = self.end_open(pod_relay_core::stop::CODE, pod_relay_core::stop::REASON);
+        let told = async {
+            while !ended.iter().all(|s| s.with(|st| st.flow.told())) {
+                tokio::time::sleep(TOLD_TICK).await;
+            }
+        };
+        tokio::time::timeout(limit, told).await.is_ok()
     }
 
     /// One count of the one-POST form, given back when it is dropped.

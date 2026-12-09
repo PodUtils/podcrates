@@ -102,15 +102,33 @@ or for a failed write.
 ## A planned stop
 
 At SIGTERM or SIGINT, `podrelay` stops its listeners and runs
-`Daemon::stop`: each WebSocket of the ssh road gets the close `1012 relay
-restarting` (`pod_relay_core::ssh::stop`), which its client tells apart
-from a lost link. This is the forward road (also a session that waits for
-its first bytes with `?dial=lazy`), the resumable layer, the mailbox and
-the reverse road; a reverse socket gets the frames that wait for it
-first, for 1 s. A socket that upgrades after the stop began gets its
-`1012` at once. The stop waits 3 s at most for the clients' answers. The
-HTTP road holds no WebSocket: its sessions end with the process. The DERP
-and iroh roads end with no close code (T-3505).
+`Daemon::stop`: each session of each road hears the stop in the words of
+its road (`pod_relay_core::stop`), which its client tells apart from a
+lost link.
+
+* Each WebSocket of the ssh road gets the close `1012 relay restarting`:
+  the forward road (also a session that waits for its first bytes with
+  `?dial=lazy`), the resumable layer, the mailbox and the reverse road; a
+  reverse socket gets the frames that wait for it first, for 1 s.
+* Each session of the split and serial forms of the HTTP road ends with
+  the same close, which the `410` of its next request tells (`X-Close:
+  1012 relay restarting`). The one-POST form has no word of an end: its
+  sessions end with the process, as a cut.
+* Each DERP client gets DERP's restart frame (`FrameRestarting`: connect
+  again after 1 s, try for 5 s), then the close `1012 relay restarting`;
+  the raw form (`Upgrade: DERP`) ends after the frame with no close code.
+* Each iroh client gets the close `1012 relay restarting`: iroh-relay's
+  server sends no message of a restart.
+
+A session that starts after the stop began gets its close at once. The
+stop waits 3 s at most for the clients' answers (`pod_core::stop`).
+
+## Iroh's version 3
+
+The iroh road offers the versions 3, 2 and 1 of iroh's relay protocol. A
+client of version 3 signs the URL that it dialed; `podrelay serve` gives
+the road `https://NAME/` of each `--name`, and `https://NAME:PORT/` where
+the port of `--https` is not 443 (`pod_iroh::serve::urls_of`).
 
 ## `podrelay`
 
@@ -147,8 +165,6 @@ cli -- --ignored write_the_generated_files`).
   names, the carrier and a file of the pairs: T-3369.
 * `podrelay conform`: T-3110. `podrelay mint` and `podrelay docs`: T-3345.
 * HTTP/2 on port 443: T-3346.
-* The close `1012` of each WebSocket of the DERP and iroh roads at a
-  planned stop: T-3505.
 * The static binaries of the release, the installer and the lab: T-3348.
 
 ## Tests
@@ -166,7 +182,9 @@ cli -- --ignored write_the_generated_files`).
   past it; over the ceiling a session gets `1013` and `/health` says
   `ok: false`; a request of another road on a connection that the HTTP
   road kept takes its own road; a planned stop closes a forward session
-  with `1012`.
+  with `1012`, tells a DERP client with DERP's restart frame and ends an
+  iroh client; two clients of iroh's version 3 meet at a name of the
+  certificate.
 * `tests/ssh_stop.rs` (podssh's `a_planned_stop_closes_each_socket_with_1012`
   of `relay_serve_contract.rs`): a planned stop closes each WebSocket of the
   ssh road with `1012` (forward, `?dial=lazy`, the layer, the mailbox, a

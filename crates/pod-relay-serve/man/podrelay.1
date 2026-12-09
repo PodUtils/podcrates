@@ -47,6 +47,10 @@ request to a road by its path.
 The DERP road has /derp and the probes of DERP. The iroh road has /relay and
 /ping. /health gives the health of the host and its roads.
 .PP
+The iroh road offers the versions 3, 2 and 1 of the relay protocol of iroh. A
+client of version 3 signs the URL that it dialed: https://NAME of each
+\-\-name, with the port of \-\-https when it is not 443.
+.PP
 The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint.
 \-\-forward\-secret turns it on. A token comes in the X\-Relay\-Token header,
 in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public
@@ -102,10 +106,13 @@ closed at its accept too. An IPv6 address counts by its /64, and the loopback
 has no cap of its own. Over \-\-memory\-ceiling, each new session is refused
 with the close code 1013, and /health says ok: false.
 .PP
-At SIGTERM or SIGINT, podrelay stops its listeners, and each WebSocket of the
-ssh relay gets the close code 1012 (relay restarting): the forward road, the
-resumable layer, the reverse road and the mailbox. A client connects again
-after it. podrelay waits 3 s at most for the clients to answer.
+At SIGTERM or SIGINT, podrelay stops its listeners, and each session of each
+road gets the close code 1012 (relay restarting). A WebSocket of the ssh relay
+gets it: the forward road, the resumable layer, the reverse road and the
+mailbox. A session of the HTTP road gets it in the 410 of its next request. A
+DERP client gets the restart frame of DERP first: connect again after 1 s, and
+try for 5 s. An iroh client gets the close. A client connects again after it.
+podrelay waits 3 s at most for the clients to answer.
 .PP
 Each secret is in a file: the iroh secrets, the forward secrets, the bearer of
 the DERP keys and the TLS key. podrelay print\-unit writes a unit of systemd

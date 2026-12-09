@@ -102,3 +102,16 @@ fn a_last_batch_takes_its_total_and_a_chunk_its_size() {
     assert_eq!(chunk_size("1a;ext=1"), Ok(26));
     assert_eq!(chunk_size("zz"), Err("a chunk's size \"zz\"".into()));
 }
+
+/// A planned stop waits until an answer told the client of the end; an
+/// answer before the end tells nothing.
+#[test]
+fn an_end_is_told_only_by_an_answer_after_it() {
+    let mut flow = Flow::new(0);
+    flow.tell();
+    assert!(!flow.told(), "no end yet");
+    assert!(flow.end(1012, "relay restarting".into(), 5));
+    assert!(!flow.told());
+    flow.tell();
+    assert!(flow.told() && flow.ended() == Some(&(1012, "relay restarting".to_string())));
+}

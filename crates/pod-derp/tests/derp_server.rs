@@ -3,7 +3,8 @@
 //! clients of derper's raw form (`Upgrade: DERP`) with a packet, a ping and
 //! a newer login of one key, a refused key (`1008 not authorized`), a copy
 //! of a feed that admits nobody before its first answer and keeps its keys
-//! after a failure, and the three probes.
+//! after a failure, the three probes, and a planned stop: DERP's restart
+//! frame, then the close `1012 relay restarting`.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -166,6 +167,29 @@ async fn two_clients_of_the_raw_form_exchange_a_packet_and_a_ping() {
     assert_eq!(ra.frame().await, None, "the older connection of the key ends");
     rb.io.write_all(&frame::send_packet(&a.public().0, b"to the newer")).await.unwrap();
     assert_eq!(newer.frame().await, Some(Frame::RecvPacket { src: b.public().0, packet: b"to the newer".to_vec() }));
+}
+
+#[tokio::test]
+async fn a_planned_stop_sends_the_restart_frame_then_closes_each_form_with_1012() {
+    use pod_relay_core::stop::derp::{RECONNECT_MS, TRY_MS};
+    let derp = server(Admission::Open);
+    let ws = conn(&derp, Secret::from_bytes([8; 32]), false).await.expect("the WebSocket form logs in");
+    let mut raw = Raw::login(&derp, &Secret::from_bytes([9; 32])).await.expect("the raw form logs in");
+    assert_eq!(derp.connected(), 2);
+    let clients = async {
+        let restarting = Frame::Restarting { reconnect_ms: RECONNECT_MS, total_ms: TRY_MS };
+        assert_eq!(raw.frame().await, Some(restarting));
+        assert_eq!(raw.frame().await, None, "the raw form ends after the frame, with no word");
+        drop(raw);
+        let why = tokio::time::timeout(LIMIT, ws.ended()).await.expect("within the limit");
+        assert!(why.contains("restarts") && why.contains(&format!("{RECONNECT_MS} ms")), "{why}");
+        ws.close();
+    };
+    let (ended, ()) = tokio::join!(derp.stop(LIMIT), clients);
+    assert!(ended, "each link ended within the wait");
+    assert_eq!(derp.connected(), 0);
+    let late = conn(&derp, Secret::from_bytes([10; 32]), false).await.err().expect("a login after the stop began");
+    assert!(late.to_string().contains("1012 relay restarting"), "{late}");
 }
 
 /// The headers of one ask.

@@ -130,3 +130,46 @@ fn ping_answers_200_with_no_body() {
             && answer.ends_with("Content-Length: 0\r\nConnection: close\r\n\r\n")
     );
 }
+
+/// A planned stop closes a session of the bridge with `1012 relay
+/// restarting`, and waits for the client's answer; a session that comes
+/// after the stop began gets the close at once.
+#[tokio::test]
+async fn a_planned_stop_closes_each_session_with_1012_and_waits_for_its_answer() {
+    use pod_ws::frame::OPCODE_CLOSE;
+    use pod_ws::session::{RelaySession, close_code_and_reason};
+    let stop = Stop::default();
+    // The frames live as iroh-relay's client holds them: their end would
+    // close the session with 1000.
+    let client_of = |stop: &Stop| {
+        let (ours, theirs) = tokio::io::duplex(1 << 16);
+        let frames = bridge(Arc::new(server::session(theirs, Vec::new(), None)), stop);
+        (RelaySession::new(ours, Vec::new(), None, Duration::from_secs(5)), frames)
+    };
+    let close = |client: RelaySession<tokio::io::DuplexStream>| async move {
+        let frame = tokio::time::timeout(Duration::from_secs(5), client.read_frame()).await.unwrap().unwrap();
+        assert_eq!(frame.opcode, OPCODE_CLOSE);
+        close_code_and_reason(&frame.payload)
+    };
+    let (client, _frames) = client_of(&stop);
+    assert_eq!(stop.live(), 2, "the reader and the writer of the session");
+    let (ended, said) = tokio::join!(stop.run(Duration::from_secs(5)), close(client));
+    assert_eq!(said, (Some(1012), "relay restarting".to_string()));
+    assert!(ended && stop.live() == 0, "the client's answer ended the session");
+    let (late, _late_frames) = client_of(&stop);
+    assert_eq!(close(late).await, (Some(1012), "relay restarting".to_string()), "a late session");
+}
+
+/// The URLs of v3 are each name of the certificate, with the TLS port where
+/// it is not 443; a wildcard holds no URL, and no name offers no v3.
+#[test]
+fn the_urls_of_v3_are_the_names_on_the_tls_port() {
+    let names = |given: &[&str]| given.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    let urls = urls_of(&names(&["mw-1.iroh.example", "*.iroh.example", "mw-1.iroh.example."]), 8443).unwrap();
+    let held: Vec<&str> = urls.iter().collect();
+    assert_eq!(held.len(), 2, "{held:?}");
+    assert!(held.iter().any(|u| u.contains("mw-1.iroh.example:8443")) && !held.iter().any(|u| u.contains('*')));
+    let on_443 = urls_of(&names(&["mw-1.iroh.example"]), 443).unwrap();
+    assert_eq!(on_443.iter().count(), 1);
+    assert!(urls_of(&names(&["*.iroh.example"]), 443).is_none() && urls_of(&[], 8443).is_none());
+}

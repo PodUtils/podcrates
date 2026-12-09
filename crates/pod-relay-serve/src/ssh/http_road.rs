@@ -15,6 +15,10 @@
 //! bytes to the layer (`super::layer::link`), which holds the target across
 //! links.
 //!
+//! A planned stop ends each session of the split and serial forms with
+//! `1012 relay restarting`, in the `410` of the next request
+//! ([`Sessions::restart`]).
+//!
 //! The pure parts (the bounds, the id and the key, the state beside the
 //! window up) are `pod_relay_core::ssh::http_road`.
 
@@ -173,6 +177,10 @@ where
     ssh.http.insert(session.clone());
     pumps::start(&session, far);
     ssh.event_of(&of, if layer { "http open layer" } else { "http open" });
+    // A session after a planned stop began: its first request hears it.
+    if ssh.stop.stopping() {
+        session.end(pod_relay_core::stop::CODE, pod_relay_core::stop::REASON);
+    }
     let doc = core::opened(&session.id, &key, &WIRE);
     write(stream, whole(200, &[], doc.to_string().as_bytes(), "application/json", keep), keep).await
 }

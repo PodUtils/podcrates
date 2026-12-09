@@ -47,6 +47,33 @@ pub fn certificate() -> (String, String) {
     (cert.pem(), key.serialize_pem())
 }
 
+/// iroh's resolver of the tests: each name is the loopback, so that a
+/// client dials a name of the certificate.
+#[derive(Debug, Clone)]
+pub struct Loopback;
+
+type Lookup<T> = n0_future::boxed::BoxFuture<Result<iroh_dns::dns::BoxIter<T>, iroh_dns::dns::DnsError>>;
+
+impl iroh_dns::dns::Resolver for Loopback {
+    fn lookup_ipv4(&self, _host: String) -> Lookup<std::net::Ipv4Addr> {
+        Box::pin(async { Ok(Box::new([std::net::Ipv4Addr::LOCALHOST].into_iter()) as iroh_dns::dns::BoxIter<_>) })
+    }
+
+    fn lookup_ipv6(&self, _host: String) -> Lookup<std::net::Ipv6Addr> {
+        Box::pin(async { Ok(Box::new(std::iter::empty()) as iroh_dns::dns::BoxIter<_>) })
+    }
+
+    fn lookup_txt(&self, _host: String) -> Lookup<iroh_dns::dns::TxtRecordData> {
+        Box::pin(async { Ok(Box::new(std::iter::empty()) as iroh_dns::dns::BoxIter<_>) })
+    }
+
+    fn clear_cache(&self) {}
+
+    fn reset(&self) -> Box<dyn iroh_dns::dns::Resolver> {
+        Box::new(Loopback)
+    }
+}
+
 /// A running daemon and what its tests read.
 pub struct Running {
     pub at: SocketAddr,
@@ -84,6 +111,10 @@ pub async fn daemon(derp: Admission, connections: usize) -> Running {
     let daemon = Daemon::new(roads, budget, acceptor, events());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let at = listener.local_addr().unwrap();
+    // The names of the certificate, as `podrelay serve` gives them: iroh's
+    // version 3 at each of them.
+    let names: Vec<String> = NAMES.iter().map(|n| n.to_string()).chain(["127.0.0.1".to_string()]).collect();
+    daemon.roads().iroh.as_ref().unwrap().set_urls(pod_iroh::serve::urls_of(&names, at.port()));
     tokio::spawn(daemon.clone().serve_tls(listener));
     let root = rustls::pki_types::pem::PemObject::from_pem_slice(cert.as_bytes()).unwrap();
     Running { at, daemon, root, memory }

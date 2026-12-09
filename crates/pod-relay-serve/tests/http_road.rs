@@ -10,7 +10,8 @@
 //! twice. With no form asked, the split form opens. OpenSSH's sshd, where
 //! this host has one, says its version line through the road. A wrong key and
 //! an unknown session get the same 404, the open takes the forward token and
-//! the forward road's policy, and an ended session says why. podssh's
+//! the forward road's policy, and an ended session says why. A planned stop
+//! ends a session with `1012 relay restarting`. podssh's
 //! `tests/http_road.rs`.
 //!
 //!     cargo test -p pod-relay-serve --test http_road
@@ -209,4 +210,26 @@ async fn the_byte_cap_stops_the_target_s_bytes_at_the_cap() {
     assert!(read.is_ok(), "the session ended within 30 s");
     assert_eq!(got.len(), MIB, "the cap's bytes and not one more, of 8 MiB that the target sent");
     assert_eq!(ended.get(), Some(End::Closed { code: 1009, reason: "session byte cap".into() }));
+}
+
+/// A planned stop ends a session of each form with `1012 relay restarting`,
+/// which its client reads in the `410` of its next request; the stop waits
+/// until the client was told.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_planned_stop_ends_a_session_with_1012_and_waits_until_its_client_was_told() {
+    use http_road_harness::LIMIT;
+    for form in [Form::Split, Form::Serial] {
+        let (role, token) = role().await;
+        let target = echo_target(b"").await;
+        let opened = open(&road(role.port, "127.0.0.1"), target, &token, Some(form)).await;
+        let ended = opened.ended.clone();
+        let mut stream = opened.stream;
+        let reading = async {
+            let mut got = Vec::new();
+            tokio::time::timeout(LIMIT, stream.read_to_end(&mut got)).await.is_ok()
+        };
+        let (told, read) = tokio::join!(role.ssh.restart(LIMIT), reading);
+        assert!(told && read, "{form:?}: the client was told within the wait");
+        assert_eq!(ended.get(), Some(End::Closed { code: 1012, reason: "relay restarting".into() }), "{form:?}");
+    }
 }

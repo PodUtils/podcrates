@@ -5910,7 +5910,7 @@ cargo todo check
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5938,6 +5938,21 @@ needs the URLs of the host to check it.
 ```sh
 cargo test -p pod-relay-serve --all-features
 ```
+
+## Done
+
+2026-12-09, commit `7a9086a7` on the branch `w-ssh9` (call C1813).
+`pod_iroh::serve::urls_of(names, port)`: `https://NAME/` of each name, and
+`https://NAME:PORT/` where the TLS port is not 443; a wildcard holds no
+URL, and no URL offers v2 and v1 alone. `podrelay serve` gives the iroh
+road the URLs of its `--name`s on the port of `--https` (`Relay::set_urls`).
+The test daemon gives the names of its certificate the same way, and its
+iroh clients dial a name through a resolver of the loopback. Tests:
+`crates/pod-relay-serve/tests/daemon.rs::two_clients_of_version_3_meet_at_a_name_of_the_certificate`
+(with no URL, the road refuses the v3 client with `400`) and
+`the_urls_of_v3_are_the_names_on_the_tls_port` (`pod-iroh`
+`serve_tests.rs`). Run on the test machine: `cargo test -p pod-relay-serve
+-p pod-iroh --all-features` passes.
 
 # T-3355: podssh and the Workers serve the documents of `pod_relay_core::docs` in place of their own (GitHub #312)
 
@@ -6839,7 +6854,7 @@ crates pass.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6884,6 +6899,56 @@ cargo test -p pod-iroh --features server
 cargo test -p pod-relay-serve --all-features --test daemon
 ```
 
+## Correction
+
+2026-12-09 (call C1811). The HTTP road says the restart with the words that
+it has: a session of the split or serial form ends with `1012 relay
+restarting`, which the `410` of its next request tells in `X-Close`, as of
+each end of a session; no new word of a refusal. The one-POST form has no
+word of an end and ends as a cut (T-3517). iroh-relay's server sends no
+`Restarting` message at a stop (`Clients::shutdown`), so the iroh road
+sends the close alone. derper and podssh send no `FrameRestarting`: its
+values are the daemon's own.
+
+## Done
+
+2026-12-09, commit `44f103e7` on the branch `w-ssh9` (call C1811). The
+words of a planned stop are `pod_relay_core::stop` (`CODE`, `REASON`,
+`WAIT_MS`; DERP's `derp::RECONNECT_MS` 1 s and `derp::TRY_MS` 5 s);
+`ssh::stop` keeps the grace of a reverse socket. `pod_core::stop` (`Stop`,
+`Socket`) tells each session and waits for each end; the ssh road, the
+DERP road and the iroh road share it. `DerpServer::stop`: the writer of
+each client sends `hub::restarting_frame` after the write that runs, then
+the close `1012 relay restarting` (the raw form: the end of the link), and
+the reader waits 3 s at most for the client's end. `Relay::stop` of
+`pod-iroh`: the bridge closes each session with `1012 relay restarting`
+and waits 3 s at most for the answer. The HTTP road: `Sessions::restart`
+ends each session of the split and serial forms with `1012 relay
+restarting` and waits until each `410` told its client (`Flow::tell`,
+`Flow::told`). A session that starts after the stop began gets its close
+at once on each road. `Daemon::stop` runs the four together within its
+limit. Tests:
+`crates/pod-derp/tests/derp_server.rs::a_planned_stop_sends_the_restart_frame_then_closes_each_form_with_1012`,
+`crates/pod-iroh/tests/serve_relay.rs::a_planned_stop_ends_each_client_and_waits_for_its_answer`,
+`crates/pod-relay-serve/tests/daemon.rs::a_planned_stop_tells_a_derp_client_and_ends_an_iroh_client`,
+`crates/pod-relay-serve/tests/http_road.rs::a_planned_stop_ends_a_session_with_1012_and_waits_until_its_client_was_told`,
+and the unit tests
+`a_planned_stop_closes_each_session_with_1012_and_waits_for_its_answer`
+(`pod-iroh` `serve_tests.rs`),
+`the_restart_frame_names_when_to_connect_again_and_for_how_long`
+(`pod-derp` `hub_tests.rs`), `an_end_is_told_only_by_an_answer_after_it`
+(`pod-relay-core` `http_road_tests.rs`) and
+`a_stop_tells_each_socket_and_waits_for_its_end` (`pod-core` `stop.rs`).
+Run on the test machine: `cargo test --all-features` of `pod-core`,
+`pod-relay-core`, `pod-derp`, `pod-iroh` and `pod-relay-serve` pass;
+`cargo clippy --all-targets --all-features -- -D warnings` and
+`RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` of the five crates pass.
+A finding of the run, fixed in place: `pod-core`'s test
+`a_signal_during_a_provision_removes_each_resource_and_no_state_is_written`
+failed in a job in the background of a shell, whose children ignore
+SIGINT; its child now starts with the default action of each signal
+(`provision/tests.rs`, `signal_the_child`).
+
 # T-3506: `pod-relay-core`: the documents of the ssh relay at a middleware name no close `1012` of a planned stop
 
 **Source:** T-3347 (a finding: `podrelay` closes each WebSocket of the ssh road with `1012 relay restarting` at a planned stop; call C1809).
@@ -6891,7 +6956,7 @@ cargo test -p pod-relay-serve --all-features --test daemon
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6923,6 +6988,23 @@ is back.").
 ```sh
 cargo test -p pod-relay-core --test docs
 ```
+
+## Done
+
+2026-12-09, commit `44f103e7` on the branch `w-ssh9` (call C1812). The
+close of a planned stop is not a fact of the contract (the Worker has no
+planned stop), so `contract`, `vectors/relay-facts.json` and its schema do
+not change. Where the host of the text is a middleware (`Kind::Middleware`),
+`docs::ssh` adds the row `| 1012 | relay restarting |` to the table of the
+forward closes and the row `| 1012 | relay restarting | either |` to the
+table of the reverse closes, from `pod_relay_core::stop`, with podssh's
+words ("Connect again once it is back."); the documents of the ts relay
+name the row and `FrameRestarting` with its values, and those of the iroh
+relay the close. The golden files `vectors/docs/*-middleware.llms-full.txt`
+are written again. Test:
+`crates/pod-relay-core/tests/docs.rs::a_middleware_names_the_close_of_a_planned_stop_and_the_worker_does_not`
+and `the_files_of_vectors_docs_equal_the_model`. Run on the test machine:
+`cargo test -p pod-relay-core --all-features` passes.
 
 # T-3507: `pod-relay-serve`: `/relays.json` takes the caps of connections from fields of `Ssh`, not from the daemon's budget
 
@@ -6981,3 +7063,87 @@ Run on the test machine: `cargo test -p pod-relay-serve -p pod-relay-core
 pod-relay-serve -p pod-relay-core --all-targets --all-features -- -D
 warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` of the two
 crates pass.
+
+# T-3516: `pod-derp`: a node takes DERP's restart frame as a lost link, and a planned stop of its home can move it to another server
+
+**Source:** T-3505 (a finding: `DerpServer::stop` sends `FrameRestarting`; call C1811).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Conn` ends at `FrameRestarting` with a line, and `far::serve_roaming`
+connects again with its backoff and counts each failed try. While the
+home's new process starts (up to 3 s of the old one's stop, then its
+start), the tries fail; past `MOVE_AFTER` failures, the node moves its
+home to another server of its list, though its home comes back at once.
+The frame's two values (connect again after, try for) are not used.
+
+## Premise
+
+- Read: `crates/pod-derp/src/conn.rs` (`Frame::Restarting` ends the
+  connection), `crates/pod-derp/src/far.rs` (`serve_roaming`: `retry`,
+  `failed`, `MOVE_AFTER`).
+- Not measured: how many tries fail during a restart of `podrelay` under
+  systemd.
+
+## Approach
+
+1. `Conn` keeps the frame's values (`why_ended` names them; a new
+   `restarting()` gives them).
+2. `far::serve_roaming`: after a restart frame, wait the time to connect
+   again, then try the home with no count of a failure until the time to
+   try ends; past it, the backoff and the count of a failure as now.
+3. A test over the server road: a node whose home stops with the frame
+   connects again to the same home and does not move.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features
+```
+
+# T-3517: `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart
+
+**Source:** T-3505 (a finding: the split and serial forms say `1012 relay restarting` in a `410`; call C1811).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A session of the one-POST form (`POST /v1/http/one/HOST/PORT`) carries its
+bytes down in one answer in chunks. Its wire has no word of an end but the
+last chunk, which says that the target ended. At a planned stop, the
+session ends with the process: its client reads a cut, as of a lost link,
+and cannot tell a planned stop.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/ssh/http_road/one.rs` (a limit ends
+  the answer with no last chunk), `crates/pod-relay/src/http_road/one.rs`
+  (the client of the form).
+- Not read: whether a hop of a proxy passes the trailer of a chunked
+  answer.
+
+## Approach
+
+1. The road ends the answer of a session of the form at a planned stop
+   with the last chunk and a trailer `X-Close: 1012 relay restarting`; a
+   target's end keeps the last chunk with no trailer.
+2. `pod-relay`'s client of the form reads the trailer as the end
+   `Closed { 1012, "relay restarting" }`; a last chunk with no trailer
+   stays the target's end.
+3. A test of each side.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test http_road_one
+cargo test -p pod-relay --all-features
+```

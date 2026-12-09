@@ -139,6 +139,7 @@ fn protocol(out: &mut String, site: &Site<'_>) {
         }
         Kind::Middleware => {
             let _ = writeln!(out, "- The middlewares serve QUIC address discovery on UDP {QAD_PORT}.");
+            let _ = writeln!(out, "- {}", text::planned_stop().replace('\n', "\n  "));
         }
     }
     let _ = writeln!(

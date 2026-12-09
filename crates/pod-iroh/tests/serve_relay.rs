@@ -5,7 +5,7 @@
 //! `crates/podssh-relay/tests/relay_meet.rs` and `relay_meet_v3.rs` at
 //! `f88aedc9`, with the gate of an `iroh` token: a client with a live token
 //! meets another; one with no token, an ended one or one of another scope
-//! gets 401 before the upgrade.
+//! gets 401 before the upgrade. A planned stop ends each client.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -177,6 +177,24 @@ async fn two_clients_with_live_iroh_tokens_meet_through_the_road() {
         assert_eq!(sender, id(1), "the datagram names its sender");
         assert!(bytes.len() == 60_000 && bytes.iter().all(|b| *b == n), "datagram {n} came whole");
     }
+}
+
+/// A planned stop ends the session of n0's client, which answers the close,
+/// and a client after it gets no session.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_planned_stop_ends_each_client_and_waits_for_its_answer() {
+    let relay = Relay::new(gate());
+    let url = road(relay.clone()).await;
+    let live = mint(Scope::Iroh, now_ms());
+    let mut a = client(&url, 3, ProtocolVersion::OLDEST, Some(&live)).await.expect("a client with a live token");
+    // n0's client answers the close as it reads it, or at its drop.
+    let ends = async move {
+        while let Some(Ok(_)) = tokio::time::timeout(LIMIT, a.next()).await.expect("the end in time") {}
+        drop(a);
+    };
+    let (ended, ()) = tokio::join!(relay.stop(LIMIT), ends);
+    assert!(ended, "the client answered the close within the wait");
+    assert!(client(&url, 4, ProtocolVersion::OLDEST, Some(&live)).await.is_err(), "no session after the stop");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

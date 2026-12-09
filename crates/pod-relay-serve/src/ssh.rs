@@ -225,12 +225,15 @@ impl Ssh {
     }
 
     /// A planned stop: each WebSocket of the road gets `1012 relay
-    /// restarting` (`pod_relay_core::ssh::stop`); a reverse socket gets the
-    /// frames that wait for it first. Whether each socket ended at its peer's
-    /// answer within `limit`, the whole wait.
+    /// restarting` (`pod_relay_core::stop`); a reverse socket gets the
+    /// frames that wait for it first; each session of the HTTP road ends
+    /// with the same code, which the `410` of its next request tells.
+    /// Whether each socket ended at its peer's answer, and each client of
+    /// the HTTP road was told, within `limit`, the whole wait.
     pub async fn restart(&self, limit: Duration) -> bool {
-        let (sockets, pairs) = tokio::join!(self.stop.run(limit), self.pairs.restart(limit));
-        sockets && pairs
+        let (sockets, pairs, http) =
+            tokio::join!(self.stop.run(limit), self.pairs.restart(limit), self.http.restart(limit));
+        sockets && pairs && http
     }
 
     /// Whether `token` is good for the forward road now, without spending a

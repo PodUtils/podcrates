@@ -25,8 +25,10 @@
 //! * [`budget`]: a cap of the open connections in all and one of each
 //!   source address, and a memory ceiling that refuses each new session
 //!   while the process is over it.
-//! * [`Daemon::stop`]: a planned stop, which closes each WebSocket of the
-//!   ssh road with `1012`.
+//! * [`Daemon::stop`]: a planned stop, which tells each session of each
+//!   road in the words of its road (`pod_relay_core::stop`): the close
+//!   `1012 relay restarting` of each WebSocket, DERP's restart frame
+//!   first, and the `410` of the HTTP road with the same close.
 //!
 //! The caller binds each socket, gives the pair of each name, the secrets
 //! and the lines' sink. The crate reads no variable of the environment and
@@ -156,16 +158,36 @@ impl Daemon {
         }
     }
 
-    /// A planned stop, after the listeners stopped: each WebSocket of the
-    /// ssh road gets the close `1012 relay restarting`
-    /// (`pod_relay_core::ssh::stop`), which its client tells apart from a
-    /// lost link; a reverse socket gets the frames that wait for it first.
-    /// Whether each socket ended at its peer's answer within `limit`.
+    /// A planned stop, after the listeners stopped: each session of each
+    /// road hears it in the words of its road (`pod_relay_core::stop`),
+    /// which its client tells apart from a lost link. Each WebSocket of the
+    /// ssh road gets the close `1012 relay restarting`, a reverse socket
+    /// after the frames that wait for it; each session of the HTTP road ends
+    /// with the same close, which the `410` of its next request tells; each
+    /// DERP client gets DERP's restart frame, then the close; each iroh
+    /// client gets the close. Whether each session ended at its peer's
+    /// answer within `limit`, the whole wait of the roads together.
     pub async fn stop(&self, limit: Duration) -> bool {
-        match &self.roads.ssh {
-            Some(ssh) => ssh.restart(limit).await,
-            None => true,
-        }
+        let ssh = async {
+            match &self.roads.ssh {
+                Some(ssh) => ssh.restart(limit).await,
+                None => true,
+            }
+        };
+        let derp = async {
+            match &self.roads.derp {
+                Some(derp) => derp.stop(limit).await,
+                None => true,
+            }
+        };
+        let iroh = async {
+            match &self.roads.iroh {
+                Some(iroh) => iroh.stop(limit).await,
+                None => true,
+            }
+        };
+        let (ssh, derp, iroh) = tokio::join!(ssh, derp, iroh);
+        ssh && derp && iroh
     }
 
     /// The next connection with `TCP_NODELAY`, and its peer's address: a

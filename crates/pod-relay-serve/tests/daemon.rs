@@ -4,8 +4,10 @@
 //! each road and counts what each carried; the forward road of the ssh
 //! contract mints a token and carries a target, its reverse road refuses a
 //! node with no token; `/relays.json` and `/derpmap.json` have the shape of
-//! the relay of each name; STUN answers on its socket; the cap closes a connection past it; over the memory ceiling, a
-//! new session gets the close 1013.
+//! the relay of each name; STUN answers on its socket; the cap closes a
+//! connection past it; over the memory ceiling, a new session gets the close
+//! 1013; a planned stop tells each road's client; two clients of iroh's
+//! version 3 meet at a name of the certificate.
 
 mod common;
 
@@ -15,6 +17,7 @@ use std::sync::atomic::Ordering;
 use common::{LIMIT, NAMES, Running, daemon, events, iroh_token};
 use iroh::{EndpointId, RelayUrl, SecretKey};
 use iroh_relay::client::{Client, ClientBuilder};
+use iroh_relay::http::ProtocolVersion;
 use iroh_relay::protos::relay::{ClientToRelayMsg, Datagrams, RelayToClientMsg};
 use n0_future::{SinkExt, StreamExt};
 use pod_core::entropy::OsEntropy;
@@ -48,8 +51,21 @@ async fn derp_client(running: &Running, secret: Secret, serves: bool) -> Conn {
 
 /// An iroh client of the key of `seed` through the daemon, with `token`.
 async fn iroh_client(running: &Running, seed: u8, token: &str) -> Result<Client, String> {
-    let url: RelayUrl = format!("https://127.0.0.1:{}", running.at.port()).parse().unwrap();
-    let builder = ClientBuilder::new(url, SecretKey::from_bytes(&[seed; 32]), iroh_dns::dns::DnsResolver::new());
+    iroh_client_at(running, "127.0.0.1", seed, token, ProtocolVersion::OLDEST).await
+}
+
+/// An iroh client that dials `host` on the daemon's port, with the versions
+/// from `min` on.
+async fn iroh_client_at(
+    running: &Running,
+    host: &str,
+    seed: u8,
+    token: &str,
+    min: ProtocolVersion,
+) -> Result<Client, String> {
+    let url: RelayUrl = format!("https://{host}:{}", running.at.port()).parse().unwrap();
+    let dns = iroh_dns::dns::DnsResolver::custom(common::Loopback);
+    let builder = ClientBuilder::new(url, SecretKey::from_bytes(&[seed; 32]), dns).min_protocol_version(min);
     let builder = builder.tls_client_config(running.client_config()).auth_token(token);
     tokio::time::timeout(LIMIT, builder.connect()).await.unwrap().map_err(|e| format!("{e:#}"))
 }
@@ -402,4 +418,34 @@ async fn a_planned_stop_closes_a_forward_session_with_1012() {
     assert!(stopped, "the session ended within the wait");
     assert_eq!(u16::from_be_bytes([frame[2], frame[3]]), 1012, "{frame:?}");
     assert_eq!(&frame[4..], b"relay restarting");
+}
+
+/// A planned stop of the daemon: a DERP client hears DERP's restart frame,
+/// an iroh client's session ends, and the stop waits for each.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_planned_stop_tells_a_derp_client_and_ends_an_iroh_client() {
+    let running = daemon(Admission::Open, 64).await;
+    let derp = derp_client(&running, Secret::from_bytes([3; 32]), false).await;
+    let mut iroh = iroh_client(&running, 10, &iroh_token()).await.expect("a client with a token");
+    let clients = async {
+        let why = tokio::time::timeout(LIMIT, derp.ended()).await.expect("the DERP end in time");
+        assert!(why.contains("restarts"), "{why}");
+        derp.close();
+        while let Some(Ok(_)) = tokio::time::timeout(LIMIT, iroh.next()).await.expect("the iroh end in time") {}
+    };
+    let (stopped, ()) = tokio::join!(running.daemon.stop(LIMIT), clients);
+    assert!(stopped, "each session ended within the wait");
+}
+
+/// Two clients of iroh's version 3 dial a name of the certificate and sign
+/// its URL, which the road holds as `podrelay serve` gives it, and meet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_clients_of_version_3_meet_at_a_name_of_the_certificate() {
+    let running = daemon(Admission::Open, 64).await;
+    let token = iroh_token();
+    let v3 = ProtocolVersion::V3;
+    let mut a = iroh_client_at(&running, NAMES[1], 11, &token, v3).await.expect("a client of v3 at the name");
+    let mut b = iroh_client_at(&running, NAMES[1], 12, &token, v3).await.expect("a client of v3 at the name");
+    let (a_id, b_id) = (SecretKey::from_bytes(&[11; 32]).public(), SecretKey::from_bytes(&[12; 32]).public());
+    reach(&mut a, &mut b, b_id, a_id).await;
 }
