@@ -7,9 +7,11 @@
 //! end-to-end channel above the layer checks the node's identity.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use pod_core::entropy::{NoRandom, OsEntropy};
-use pod_core::{Class, Events, Failure, Stage};
+use pod_core::{Class, Event, Events, Failure, Stage};
 use pod_session::client::{self, Outcome};
 use pod_session::resume::{self, Next, Note};
 use pod_session::{Ask, Ended, Hearing, Settings};
@@ -19,10 +21,32 @@ use tokio::sync::Mutex;
 use super::conn::{Conn, Setup};
 use super::dial::Dial;
 use super::key::{Key, Secret};
-use super::link::Link;
+use super::link::{Link, Miss, OPEN_LIMIT};
 use super::servers::{self, Server};
 use super::ticket::Ticket;
 use crate::Names;
+
+/// The kind of the event of a server that an attempt of [`Dialer::link`]
+/// missed: its name, and why (no answer in its limit, `NOT_HERE`, a refusal).
+pub const MISSED: &str = "derp.missed";
+
+/// Where an attempt is, for the failure of an attempt that the bound ended.
+struct Progress {
+    first: AtomicUsize,
+    /// The place of the server in the attempt, or `usize::MAX` for none.
+    trying: AtomicUsize,
+}
+
+impl Default for Progress {
+    fn default() -> Progress {
+        Progress { first: AtomicUsize::new(0), trying: AtomicUsize::new(usize::MAX) }
+    }
+}
+
+/// A duration for a line: `2 s`, or `0.5 s` when it is not whole.
+fn secs(d: Duration) -> String {
+    if d.subsec_nanos() == 0 { format!("{} s", d.as_secs()) } else { format!("{:.1} s", d.as_secs_f64()) }
+}
 
 /// The links of one client to one node.
 pub struct Dialer {
@@ -32,6 +56,10 @@ pub struct Dialer {
     secret: Arc<Secret>,
     events: Arc<dyn Events>,
     names: Names,
+    /// The ticket's own server, where the node is at home.
+    home: Server,
+    /// The bound of each [`Dialer::link`], across the servers.
+    bound: Option<Duration>,
     /// The connection, and the place of its server in `servers`.
     conn: Mutex<Option<(usize, Conn)>>,
 }
@@ -61,7 +89,17 @@ impl Dialer {
     ) -> Result<Dialer, NoRandom> {
         let secret = Arc::new(Secret::random(&mut OsEntropy)?);
         let servers = if servers.is_empty() { vec![ticket.server.clone()] } else { servers };
-        Ok(Dialer { node: ticket.derp, servers, dial, secret, events, names, conn: Mutex::new(None) })
+        let home = ticket.server.clone();
+        Ok(Dialer { node: ticket.derp, servers, dial, secret, events, names, home, bound: None, conn: Mutex::new(None) })
+    }
+
+    /// Bound each [`Dialer::link`] (and so each link of [`carry`]) to
+    /// `bound` across its servers. With no bound, each server has
+    /// [`OPEN_LIMIT`] and the attempt ends after the last one.
+    #[must_use]
+    pub fn with_bound(mut self, bound: Duration) -> Dialer {
+        self.bound = Some(bound);
+        self
     }
 
     /// The servers, in the order that this client tries them.
@@ -82,13 +120,48 @@ impl Dialer {
 
     /// A new link to the node, which it answered: at the server of the
     /// connection while it lives, then at each other server in turn; else
-    /// why none answered (stage `Relay`, class `Unavailable`).
+    /// why none answered (stage `Relay`, class `Unavailable`). Each server
+    /// that is missed is an event ([`MISSED`]). With a bound
+    /// ([`Dialer::with_bound`]) the whole attempt ends in it, as
+    /// [`Dialer::link_within`] does. A `NOT_HERE` of the ticket's own server
+    /// ends the attempt there: the failure has the class `NotFound`.
     pub async fn link(&self) -> Result<Link, Failure> {
+        match self.bound {
+            Some(bound) => self.link_within(bound).await,
+            None => self.attempt(&Progress::default()).await,
+        }
+    }
+
+    /// [`Dialer::link`], with `bound` for the whole attempt across the
+    /// servers. An attempt that runs out is dropped: its link ends with a
+    /// `RESET`. Its failure (stage `Relay`, class `Timeout`) names the first
+    /// server and the bound.
+    pub async fn link_within(&self, bound: Duration) -> Result<Link, Failure> {
+        let progress = Progress::default();
+        if let Ok(done) = tokio::time::timeout(bound, self.attempt(&progress)).await {
+            return done;
+        }
+        let first = &self.servers[progress.first.load(Ordering::Relaxed).min(self.servers.len() - 1)];
+        let trying = progress.trying.load(Ordering::Relaxed);
+        if let Some(server) = self.servers.get(trying) {
+            let text = format!("DERP server {server}: the node did not answer when the bound of {} ended", secs(bound));
+            self.events.event(Event::info(MISSED, text));
+        }
+        let text = format!(
+            "the node did not answer through {first} or the servers after it in {}: it may be offline",
+            secs(bound)
+        );
+        Err(Failure::new(Stage::Relay, Class::Timeout, text))
+    }
+
+    async fn attempt(&self, progress: &Progress) -> Result<Link, Failure> {
         let mut slot = self.conn.lock().await;
         let first = slot.as_ref().map_or(0, |(at, _)| *at);
+        progress.first.store(first, Ordering::Relaxed);
         let mut missed = Vec::new();
         for turn in 0..self.servers.len() {
             let at = (first + turn) % self.servers.len();
+            progress.trying.store(at, Ordering::Relaxed);
             let live = slot.as_ref().filter(|(on, conn)| *on == at && conn.why_ended().is_none());
             let conn = match live {
                 Some((_, conn)) => conn.clone(),
@@ -102,7 +175,7 @@ impl Dialer {
                             conn
                         }
                         Err(why) => {
-                            missed.push(why.chain());
+                            self.missed(&mut missed, at, &why.chain());
                             continue;
                         }
                     }
@@ -111,17 +184,41 @@ impl Dialer {
             let link = match conn.open_link(self.node, &mut OsEntropy) {
                 Ok(link) => link,
                 Err(why) => {
-                    missed.push(why.chain());
+                    self.missed(&mut missed, at, &why.chain());
                     continue;
                 }
             };
             match link.opened().await {
                 Ok(()) => return Ok(link),
-                Err(why) => missed.push(format!("{}: {why}", conn.server())),
+                Err(why) => {
+                    let server = &self.servers[at];
+                    let miss = link.miss();
+                    let said = match miss {
+                        Some(Miss::Silent) => format!("the node did not answer in {}", secs(OPEN_LIMIT)),
+                        Some(Miss::NotHere) => "the node is not connected there (NOT_HERE)".to_string(),
+                        None => why.clone(),
+                    };
+                    self.events.event(Event::info(MISSED, format!("DERP server {server}: {said}")));
+                    if miss == Some(Miss::NotHere) && *server == self.home {
+                        let text = format!(
+                            "the node is not connected to its DERP server {server} (NOT_HERE): it is offline, \
+                             and the other servers cannot reach it"
+                        );
+                        return Err(Failure::new(Stage::Relay, Class::NotFound, text));
+                    }
+                    missed.push(format!("{server}: {why}"));
+                }
             }
         }
         let text = format!("no link to the node: {}", missed.join("; "));
         Err(Failure::new(Stage::Relay, Class::Unavailable, text))
+    }
+
+    /// The server at `at` is missed, for `why`.
+    fn missed(&self, missed: &mut Vec<String>, at: usize, why: &str) {
+        let server = &self.servers[at];
+        self.events.event(Event::info(MISSED, format!("DERP server {server}: no link: {why}")));
+        missed.push(why.to_string());
     }
 
     async fn connect(&self, at: usize) -> Result<Conn, Failure> {
