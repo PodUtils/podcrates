@@ -34,9 +34,11 @@ use crate::trust::Trust;
 pub mod cache;
 mod config;
 mod road;
+pub mod store;
 
 pub use cache::{Cache, Clock, Lookup, Why};
 pub use road::{READ_WITHIN, Route, SEALED_WAIT};
+pub use store::Store;
 
 /// A TLS stream that [`open`] gives, over the stream of the caller's dial.
 pub type TlsStream = tokio_rustls::client::TlsStream<BoxedIo>;

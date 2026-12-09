@@ -10393,7 +10393,7 @@ cargo test -p pod-relay --all-features h2
 **Milestone:** M1
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10420,6 +10420,10 @@ Ask of the source: a store hook on `Cache` (load and save of hits and misses wit
 ```sh
 cargo test -p pod-tls --all-features ech::cache
 ```
+
+## Done
+
+2026-12-09, the commit of this entry. `crates/pod-tls/src/ech/store.rs` adds the trait `Store` (`load(&self, name) -> Option<(Lookup, Duration)>`, `save(&self, name, &Lookup, Duration)`, `forget(&self, name)` with a default that does nothing), `Cache::with_store(self, Box<dyn Store>) -> Cache`, `Lookup::to_text() -> Option<String>` and `Lookup::from_text(&str) -> Option<Lookup>` (`list BASE64` or `none`; a failed read and a cooled name have no text; base64 is the one codec of the crate), and the wall-clock helpers `expires_at(now, ttl) -> u64` and `left_until(expires, now) -> Option<Duration>`, which refuses an expiry that has passed or is more than `CEILING` ahead. The store gives the time that is left, so the cache holds no wall clock. `lookup` asks the store after the memory and before `ask`; a load of a failure or of a time over `CEILING` is no entry; `keep` saves a list with its time and a miss with at least `NO_TTL`; a failed read is not saved; `refused` calls `forget`. With no store the behaviour is the same. Tests in `crates/pod-tls/src/ech/cache_store_tests.rs`. No release notes draft is open. Commands: `cargo fmt --all --check`, `cargo clippy -p pod-tls --all-targets --all-features -- -D warnings`, `cargo test -p pod-tls --all-features`: green.
 
 # T-4216: `pod-dns`: `txt::Answer` keeps the type of each record that it does not read (PodUtils/podssh#349, ask 9)
 

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1593 entries: 221 open, 48 partial, 11 blocked, 1313 done.**
+**1593 entries: 220 open, 48 partial, 11 blocked, 1314 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 19 | 0 | 343 | 373 |
 | P2 | 103 | 16 | 7 | 705 | 831 |
-| P3 | 107 | 13 | 4 | 262 | 386 |
-| **All** | 221 | 48 | 11 | 1313 | 1593 |
+| P3 | 106 | 13 | 4 | 263 | 386 |
+| **All** | 220 | 48 | 11 | 1314 | 1593 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1602,7 +1602,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3985](upkeep.md) | P2 | S | M5 | defect | done | No git conflict marker in a tracked file passes the checks |
 | [T-3990](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: `Settings::h2_shape` gives the shape of the HTTP/2 connections of the forward road (PodUtils/podssh#416, ask 1) |
 | [T-3991](transport.md) | P2 | S | M1 | feature | done | `pod-ws`: a connection that a server ends under a shape other than `existing` gets one `existing` connection before HTTP/1.1 (PodUtils/podssh#416, ask 2) |
-| [T-3992](transport.md) | P3 | S | M1 | feature | open | `pod-tls`: a store hook on the ECH `Cache` loads and saves the hits and the misses with their time to live (PodUtils/podssh#416, ask 3) |
+| [T-3992](transport.md) | P3 | S | M1 | feature | done | `pod-tls`: a store hook on the ECH `Cache` loads and saves the hits and the misses with their time to live (PodUtils/podssh#416, ask 3) |
 | [T-3993](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |

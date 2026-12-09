@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::Published;
+use super::store::Store;
 
 /// The least time that a list is kept, whatever its TTL says.
 pub const FLOOR: Duration = Duration::from_secs(30);
@@ -74,6 +75,7 @@ struct State {
 pub struct Cache {
     clock: Box<dyn Clock>,
     state: Mutex<State>,
+    store: Option<Box<dyn Store>>,
 }
 
 impl Default for Cache {
@@ -99,7 +101,16 @@ impl Cache {
 
     /// A cache on `clock`.
     pub fn with_clock(clock: Box<dyn Clock>) -> Cache {
-        Cache { clock, state: Mutex::new(State::default()) }
+        Cache { clock, state: Mutex::new(State::default()), store: None }
+    }
+
+    /// This cache with `store` behind its memory: a lookup asks it after the
+    /// memory and before `ask`, and what the cache keeps is saved to it. A
+    /// miss is saved for [`NO_TTL`] at least. A stored time over [`CEILING`]
+    /// or a stored failure is no entry.
+    pub fn with_store(mut self, store: Box<dyn Store>) -> Cache {
+        self.store = Some(store);
+        self
     }
 
     /// What `name` gives a connection: what is kept for it, else what `ask`
@@ -121,6 +132,9 @@ impl Cache {
         if let Some(found) = self.kept(&name) {
             return found;
         }
+        if let Some(found) = self.stored(&name) {
+            return found;
+        }
         let (found, ttl) = match ask().await {
             Ok(Some(published)) => (Lookup::List(published.list), kept_for(published.ttl)),
             Ok(None) => (Lookup::None(Why::NotPublished), MISS),
@@ -140,8 +154,31 @@ impl Cache {
         state.names.get(name).filter(|entry| now < entry.until).map(|entry| entry.found.clone())
     }
 
-    /// Keep `found` for `name` for `ttl`, within the bound of the map.
+    /// What the store holds for `name`, kept in memory for the time left.
+    fn stored(&self, name: &str) -> Option<Lookup> {
+        let (found, left) = self.store.as_ref()?.load(name)?;
+        let storable = matches!(found, Lookup::List(_) | Lookup::None(Why::NotPublished));
+        if !storable || left.is_zero() || left > CEILING {
+            return None;
+        }
+        self.keep_in_memory(name, found.clone(), left);
+        Some(found)
+    }
+
+    /// Keep `found` for `name` for `ttl`, and save it to the store.
     fn keep(&self, name: &str, found: Lookup, ttl: Duration) {
+        self.keep_in_memory(name, found.clone(), ttl);
+        if let Some(store) = &self.store {
+            match found {
+                Lookup::List(_) => store.save(name, &found, ttl),
+                Lookup::None(Why::NotPublished) => store.save(name, &found, ttl.max(NO_TTL)),
+                Lookup::None(_) => {}
+            }
+        }
+    }
+
+    /// Keep `found` for `name` for `ttl`, within the bound of the map.
+    fn keep_in_memory(&self, name: &str, found: Lookup, ttl: Duration) {
         let now = self.clock.now();
         let mut state = self.lock();
         state.names.retain(|_, entry| now < entry.until);
@@ -173,6 +210,9 @@ impl Cache {
         let now = self.clock.now();
         let mut state = self.lock();
         state.names.remove(&name);
+        if let Some(store) = &self.store {
+            store.forget(&name);
+        }
         if !state.cooled.contains_key(&name) && state.cooled.len() >= MOST {
             let soonest = state.cooled.iter().min_by_key(|(_, until)| **until).map(|(n, _)| n.clone());
             if let Some(soonest) = soonest {
@@ -187,6 +227,9 @@ impl Cache {
     }
 }
 
+#[cfg(test)]
+#[path = "cache_store_tests.rs"]
+mod store_tests;
 #[cfg(test)]
 #[path = "cache_tests.rs"]
 mod tests;
