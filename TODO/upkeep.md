@@ -10002,3 +10002,34 @@ Read with local clones: podssh `main` at `3d268a64`, podnet `main` at
   changes in each of 15 blocks, exit 0. `cargo test -p pod-derp -p
   pod-relay-serve --all-features`: pass. Clippy `-D warnings` on both:
   clean. `check-probe.py`: 0 faults. `plant-each.sh --apply`: 0 stale.
+
+# T-3489: The locks take serde 1.0.230: crates.io yanked serde, serde_core and serde_derive 1.0.229
+
+**Source:** the run of `deny.yml` at `97acac95c` (2026-12-09).
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`deny.yml` fails with `error[yanked]: detected yanked crate` for `serde`, `serde_core` and `serde_derive` 1.0.229 in `Cargo.lock` and `fuzz/Cargo.lock` (`deny.toml`: `yanked = "deny"`).
+
+## Premise
+
+- crates.io yanked the three crates at 1.0.229 after the tag `v0.91.0` was cut from `f688116c7`.
+- 1.0.230 is the highest compatible version.
+
+## Approach
+
+1. `cargo update -p serde -p serde_core -p serde_derive` in the workspace and in `fuzz/`.
+2. The locks of `vendor/iroh-relay` and `vendor/h2` are not built by the workspace and `cargo-deny` does not read them; they keep their versions.
+
+## Prove
+
+`cargo-deny --locked check advisories licenses bans sources` (0.22.2, the pin of `deny.yml`) passes on the tree.
+
+## Done
+
+2026-12-09. Both locks take 1.0.230. The pinned `cargo-deny` 0.22.2 gives "advisories ok, bans ok, licenses ok, sources ok". The next run of `deny.yml` proves it on GitHub.

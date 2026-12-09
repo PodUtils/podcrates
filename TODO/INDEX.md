@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1493 entries: 244 open, 41 partial, 8 blocked, 1200 done.**
+**1494 entries: 244 open, 41 partial, 8 blocked, 1201 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 18 | 0 | 330 | 360 |
+| P1 | 12 | 18 | 0 | 331 | 361 |
 | P2 | 123 | 11 | 5 | 636 | 775 |
 | P3 | 109 | 12 | 3 | 231 | 355 |
-| **All** | 244 | 41 | 8 | 1200 | 1493 |
+| **All** | 244 | 41 | 8 | 1201 | 1494 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1540,3 +1540,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3466](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: `/relays.json` of the ts and iroh relays and `/derpmap.json` at a middleware |
 | [T-3481](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4) |
 | [T-3488](roads.md) | P3 | S | M4 | defect | open | `pod-relay-serve`: a request of another road on a connection that the HTTP road kept gets the ssh road's answer |
+| [T-3489](upkeep.md) | P1 | S | M5 | chore | done | The locks take serde 1.0.230: crates.io yanked serde, serde_core and serde_derive 1.0.229 |
