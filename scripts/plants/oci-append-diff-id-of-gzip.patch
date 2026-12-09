@@ -1,0 +1,14 @@
+diff --git a/crates/pod-oci/src/append.rs b/crates/pod-oci/src/append.rs
+index b37a66213..c8bc685bb 100644
+--- a/crates/pod-oci/src/append.rs
++++ b/crates/pod-oci/src/append.rs
+@@ -204,7 +204,8 @@ pub fn build_layer(files: &[File]) -> Result<Layer> {
+     let diff_id = Digest::of(&tar);
+     let mut gz = pod_gzip::Members::with_level(Vec::new(), pod_gzip::host_threads(), LEVEL);
+     let gzip = gz.write_all(&tar).and_then(|()| gz.finish()).map_err(|e| io("the layer", e))?;
+-    Ok(Layer { digest: Digest::of(&gzip), gzip, diff_id })
++    let _ = diff_id;
++    Ok(Layer { digest: Digest::of(&gzip), diff_id: Digest::of(&gzip), gzip })
+ }
+ 
+ /// The bytes of `value` with the keys of each object sorted, with no
