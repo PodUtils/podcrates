@@ -5,7 +5,7 @@
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 
-use crate::cause::{Cause, Kind, Unresolved, Why};
+use crate::cause::{Cause, Hint, Kind, Unresolved, Why};
 use crate::line::{Phrase, fit};
 
 /// Where an address came from, in the order that a resolver asks.
@@ -109,6 +109,8 @@ pub(crate) struct Known {
     pub old: Vec<IpAddr>,
     /// Whether DNS over HTTPS may be asked: the name is safe in a query.
     pub asks: bool,
+    /// What the caller can do when no source gives an address.
+    pub hints: Vec<Hint>,
 }
 
 impl Known {
@@ -192,7 +194,7 @@ where
         });
     }
     let line = if reasons.is_empty() { "no source gave an address".into() } else { fit(reasons, most(host)) };
-    Err(Unresolved::new(causes, line))
+    Err(Unresolved::new(causes, line, known.hints.clone()))
 }
 
 /// The most bytes of the line of the dialer, `could not resolve HOST: ` and

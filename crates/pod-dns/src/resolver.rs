@@ -9,7 +9,7 @@ use pod_core::{BoxFuture, Class, Dial, Failure, NoObserver, Observer, Resolve, S
 use pod_tls::Context;
 use tokio::time::Instant;
 
-use crate::cause::{Kind, Unresolved, Why};
+use crate::cause::{Hint, Kind, Unresolved, Why};
 use crate::kept::Kept;
 use crate::memory::{Memory, now_ms, split};
 use crate::order::{Found, Known, Source, resolve_in};
@@ -155,7 +155,22 @@ impl Resolver {
             Some(path) if literal.is_none() && pins.is_empty() && dns_safe(host) => hosts::read(path, host),
             _ => Vec::new(),
         };
-        Known { literal, pins, hosts, fresh, old, asks: dns_safe(host) }
+        Known { literal, pins, hosts, fresh, old, asks: dns_safe(host), hints: self.hints(host) }
+    }
+
+    /// What the caller can do for `host` when no source answers. Only a name
+    /// that is safe in a query can be pinned or listed in a hosts file. The
+    /// table of pins is always open to the caller; a hosts file helps when
+    /// none is read or the one set is absent.
+    fn hints(&self, host: &str) -> Vec<Hint> {
+        if !dns_safe(host) {
+            return Vec::new();
+        }
+        let mut hints = vec![Hint::Pin];
+        if self.settings.hosts.as_ref().is_none_or(|path| !path.exists()) {
+            hints.push(Hint::HostsFile);
+        }
+        hints
     }
 
     /// The system resolver, within the bound of the settings and `deadline`.
@@ -300,6 +315,33 @@ mod tests {
         assert_eq!(Unresolved::of_error(&failure), Some(unresolved));
         let joined = pod_core::failure::joined(&failure);
         assert_eq!(joined.matches(unresolved.line()).count(), 1, "{joined}");
+    }
+
+    /// A failed lookup of a name that can be pinned carries the hints; a
+    /// hosts file that exists takes its hint away; a name that resolves
+    /// carries none.
+    #[tokio::test]
+    async fn a_failed_lookup_carries_the_hints_and_the_line_stays() {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let resolver = Resolver::new(Settings::default());
+        let miss = resolver.lookup("hint-test.invalid", 443, deadline, None).await.unwrap_err();
+        assert_eq!(miss.hints(), [Hint::Pin, Hint::HostsFile]);
+        assert!(miss.hints().iter().all(|h| !miss.line().contains(h.words())));
+        assert_eq!(miss.to_string(), miss.line());
+        let dir = std::env::temp_dir().join(format!("pod-dns-hint-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("hosts");
+        std::fs::write(&file, "192.0.2.1 other.test\n").unwrap();
+        let settings = Settings { hosts: Some(file), ..Settings::default() };
+        let miss = Resolver::new(settings).lookup("hint-test.invalid", 443, deadline, None).await.unwrap_err();
+        assert_eq!(miss.hints(), [Hint::Pin]);
+        let absent = Settings { hosts: Some(dir.join("none")), ..Settings::default() };
+        let miss = Resolver::new(absent).lookup("hint-test.invalid", 443, deadline, None).await.unwrap_err();
+        assert_eq!(miss.hints(), [Hint::Pin, Hint::HostsFile]);
+        let miss = resolver.lookup("bad name", 443, deadline, None).await.unwrap_err();
+        assert!(miss.hints().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(resolver.lookup("192.0.2.7", 443, deadline, None).await.is_ok());
     }
 
     /// The counter of podnet's decisions: one `dns` decision for each lookup,

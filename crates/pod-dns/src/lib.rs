@@ -64,7 +64,7 @@ pub mod txt;
 mod way;
 pub mod wire;
 
-pub use cause::{Cause, Kind, Unresolved};
+pub use cause::{Cause, Hint, Kind, Unresolved};
 pub use doh::{Doh, Form, Names};
 pub use hosts::{HOSTS_MAX, in_hosts};
 pub use json::Srv;
