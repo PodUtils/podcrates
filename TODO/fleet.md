@@ -10718,6 +10718,14 @@ static musl build for x86_64 and aarch64 with no external program.
 - Read: PodUtils/podstat#4 (COORD-001 of podstat): podstat has `PodUtils/podstat:crates/podstat-sysinfo` (Netlink `RTM_GETLINK`, `RTM_GETADDR`, `RTM_GETROUTE`; `/proc/stat`, `/proc/schedstat` v15 to v17, PSI, `/proc/diskstats`, `statvfs`, the unmounted block devices, zswap, a `/dev/kmsg` watchdog). It is a candidate source of this crate: read it before the design. Not read: its code.
 - Not read: what `pod-hostprobe` already reads of the host (a part of the
   census can go there, the ruling "Shared code").
+- The work of branch `wip/w-sys` (commit 3cdee3f8) is not on `main`. It
+  adds one hunk to this entry: the section "The state of the work" (the
+  reading of `pod-hostprobe` and `podstat-sysinfo`, the plan of the crate,
+  the next step). It has no product code. A trial merge has no conflict.
+  Plan: cherry-pick as is (`git cherry-pick 3cdee3f8`). The text names the
+  call C1720 as a future call: C1720 is free in `docs/decisions.md`, but
+  when the crate starts, take the next free call. Then read the section
+  and write the first code from "Next step".
 
 ## Approach
 
@@ -10889,6 +10897,25 @@ different CAs, tokens and sockets, and no read of the credentials of
 - Read: the body of GitHub #276.
 - Not read: the control face of `pod-broker` (`crates/pod-broker/src/control.rs`)
   and its credentials (`crates/pod-broker/src/credentials.rs`).
+- The work of branch `wip/w-sock` (commits 7b0fa055 and 19db2d6e) is not
+  on `main`; its status there is `partial`. It adds the module `boxes` of `pod-broker`
+  (the egress socket of each box, `box-add`, `box-remove`), changes
+  `control.rs`, `credentials.rs`, `broker.rs`, `lib.rs`, and in
+  `pod-control` `host.rs`, `server.rs`, `unix.rs` (a row of the primary
+  gid), with `tests/boxes.rs`, `tests/box_peer.rs`, five plants, the
+  README, the calls C1690 to C1692 and two entries of its own (their ids are free
+  on `main`). About 800 lines changed in total. No file of
+  the code changed on `main` since the branch point. The branch ran
+  `tests/boxes.rs` (5), `tests/box_peer.rs` (1, as root), the `pod-control`
+  tests (24) and clippy of both crates; it did not run the whole
+  `cargo test -p pod-broker`, `cargo fmt`, `cargo todo check` or the five
+  plants. Plan: cherry-pick as is, in the order 7b0fa055, 19db2d6e (or
+  `git merge --no-ff origin/wip/w-sock`: only `TODO/fleet.md` and
+  `docs/decisions.md` conflict; keep both sides). Renumber the call C1691
+  (a call of the relays on `main`) to the next free call, in the
+  decisions row and in the two places of `TODO/fleet.md` that name it.
+  Then run the "Left" list of the state section of this entry, and set
+  the entry to `done`.
 
 ## Approach
 
@@ -10973,6 +11000,24 @@ systemd ones) and golden tests for systemd, OpenRC and runit.
   issue says that `pod-unit` renders only systemd services; the crate has
   `launchd.rs`, `windows.rs` and `cron.rs` too.
 - Not read: the needs of podinit (PodUtils/podinit#4).
+- The work of branch `wip/lead` (commits e4a64331, aac62b15, 8f443eda,
+  c15b4bbc, with the record commit aeebcd0c) is not on `main`. It adds
+  `openrc.rs`, `runit.rs`, `s6.rs`, `svdir.rs`, `mount.rs`, `dropin.rs`,
+  `nftables.rs`, `fstab.rs` and `install` hooks to `pod-unit` (about 1000
+  lines under `crates/pod-unit`, with 8 golden files, `tests/inits.rs`,
+  `tests/units.rs`, `tests/install_system.rs`) and 11 plants. The crate
+  files that `main` changed since the branch point (`model.rs`,
+  `systemd.rs`) merge with no conflict. The branch ran `cargo test -p
+  pod-unit --all-features` and clippy; the whole workspace check was not
+  run. A trial merge of the branch conflicts only in record files (see
+  T-1669). Plan: merge the branch once for T-1667, T-1668 and T-1669
+  (`git merge --no-ff origin/wip/lead`), build `pod-unit` and run its
+  tests first (main's `install_ways.rs` and `service.rs` are new since
+  the branch point, so a compile error is possible). Renumber the call
+  C1681 and C1682 (calls of the relays on `main`) to the next free calls,
+  in the decisions rows and in `crates/pod-unit/README.md`; renumber the
+  entry T-3060 of the branch (T-3060 is a `pod-offline` entry on `main`)
+  with `cargo todo next`, and the reference in the README of `pod-unit`.
 
 ## Approach
 
@@ -11016,6 +11061,18 @@ line does nothing; a binary with one changed byte fails before `execve`.
   a file must agree with its pin before it runs, and a project installer
   calls `inst_main "$@"` as its last line.
 - Not measured: a cut of a stamped installer at each byte.
+- The work of branch `wip/lead` (commits a1be3b2c, f704d6bd, c82c29df) is
+  not on `main`. It changes `scripts/install/core.sh`, `core-net.sh`,
+  `pins.py`, `podlab.sh`, `test.sh`, `test-cases.sh`, adds `core-files.sh`
+  and `test-guards.sh`, nine plants and `docs/install.md`; no file of
+  `scripts/install` changed on `main` since the branch point. The branch
+  ran `scripts/install/test.sh` (35 passed, 2 skipped, no `podlab`) and
+  `--case lint` with shellcheck. Plan: merge with the rest of `wip/lead`
+  (see T-1667). Keep the list of `shellcheck` files of
+  `scripts/agent/check.sh` from the branch (the one conflict there) and
+  add the new files of `main`, if any. Renumber the entry T-3061 of the
+  branch (T-3061 is a `pod-offline` entry on `main`) with `cargo todo
+  next`; the calls C1710 to C1712 are free on `main`, and may stay.
 
 ## Approach
 
@@ -11052,6 +11109,19 @@ older signed release, is T-830.
   `SSL_CERT_FILE`.
 - Not read: whether the client of `pod-release` takes the bundle of
   `pod-tls`.
+- The work of branch `wip/lead` (commits 421ea03d, 64c9f2be, 2e816e0b) is
+  not on `main`. It changes `crates/pod-release/src/fetch.rs` (one commit
+  of `main` touches it: no conflict), `tool/download.rs`, `Cargo.toml`
+  (`rcgen` as a dev-dependency), the README, `pod-tls/src/env_bundle.rs`,
+  and adds `tests/ca_bundle.rs` (145 lines) and the plant
+  `release-plain-http-any-host`. The branch ran `cargo test -p
+  pod-release -p pod-tls --all-features` (0 failed) and clippy. Plan:
+  merge with the rest of `wip/lead` (see T-1667). The merge conflicts only
+  in `TODO/INDEX.md`, `docs/HANDOFF.md`, `docs/decisions.md`,
+  `docs/design.md` and `scripts/agent/check.sh`: keep both sides, take
+  each entry whole from the branch, then run `cargo todo counts` and
+  `cargo todo check`. The calls C1670 and C1671 are free on `main` and may
+  stay. Regenerate `Cargo.lock` after the merge (`rcgen`).
 
 ## Approach
 

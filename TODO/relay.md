@@ -13957,6 +13957,27 @@ renewal.
 - Read: the body of GitHub #277.
 - Not read: PodUtils/podnet#358; the wire of the relay of the consumers
   for a renewal.
+- The work of branch `wip/w-ren` (commits 908ad67e, 5bc61c95, cd2758b3,
+  4fbd887f) is not on `main`. It adds the sans-IO `bootstrap.rs`,
+  `sliding.rs`, `sliding/term.rs`, `pair/slide.rs` to `pod-relay` (about
+  1000 lines with tests), `tests/vectors/renewals.json`,
+  `tests/wire/renewals.rs`, the checker script of the renewal vectors, four plants
+  `relay-t1670-*` and the calls C1700 to C1703 (free on `main`). It sets
+  wire version 4. The branch ran 13 library tests, `--test wire_vectors`
+  (23), the vector checker with its plants, and clippy; the whole `cargo
+  test -p pod-relay`, `cargo todo check` and the four plants were not run.
+  Plan: port by hand; a merge conflicts. (1) `main` is at wire version 5
+  (T-3100): take the new files as they are, then make the version 6, with
+  new digests (`scripts/check-wire-vectors.py`), in `docs/wire.md`, in
+  each vector file (the `wire` field: 7 files conflict), in
+  `tests/wire/common.rs` and `kinds.rs`; `tokens.json` is deleted on
+  `main`, so do not restore it. (2) Check first whether `pod-relay-core`
+  (`src/ssh/pairs.rs`, `Pairs::renew`, T-3100) holds the renewal of a
+  pair: if it does, move the sans-IO types to the crate that owns the
+  role and keep `pod-relay` as the client side; record the call. (3)
+  Renumber the branch entry T-3100 (the wasm32 build; T-3100 is the
+  `pod-relay-core` entry on `main`) with `cargo todo next`. (4) Run the
+  "Left" list of the state section.
 
 ## Approach
 
