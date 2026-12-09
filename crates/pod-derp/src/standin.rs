@@ -89,6 +89,9 @@ pub struct StandIn {
     /// Close each connection after the client's info, as derper with
     /// `--verify-clients` closes on a key that it does not know.
     pub refuses: AtomicBool,
+    /// Answer a packet to a key that is not connected with `PEER_GONE` and
+    /// the reason `NOT_HERE`, as derper does.
+    pub not_here: AtomicBool,
 }
 
 impl StandIn {
@@ -106,6 +109,7 @@ impl StandIn {
             overflowed: AtomicUsize::new(0),
             logins: AtomicUsize::new(0),
             refuses: AtomicBool::new(false),
+            not_here: AtomicBool::new(false),
         })
     }
 
@@ -235,7 +239,16 @@ impl StandIn {
         }
         let mut to = [0u8; 32];
         to.copy_from_slice(&body[..32]);
-        let Some(queue) = lock(&self.clients).get(&to).map(|c| c.queue.clone()) else { return };
+        let (queue, sender) = {
+            let clients = lock(&self.clients);
+            (clients.get(&to).map(|c| c.queue.clone()), clients.get(from).map(|c| c.queue.clone()))
+        };
+        let Some(queue) = queue else {
+            if let (true, Some(sender)) = (self.not_here.load(Ordering::SeqCst), sender) {
+                sender.push(derp(0x08, &[&to[..], &[0x01]].concat()));
+            }
+            return;
+        };
         self.forwarded.fetch_add(1, Ordering::SeqCst);
         if queue.push(derp(0x05, &[&from[..], &body[32..]].concat())) {
             self.overflowed.fetch_add(1, Ordering::SeqCst);

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1561 entries: 231 open, 47 partial, 9 blocked, 1274 done.**
+**1565 entries: 231 open, 47 partial, 9 blocked, 1278 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 338 | 369 |
-| P2 | 107 | 15 | 6 | 682 | 810 |
+| P2 | 107 | 15 | 6 | 686 | 814 |
 | P3 | 112 | 13 | 3 | 251 | 379 |
-| **All** | 231 | 47 | 9 | 1274 | 1561 |
+| **All** | 231 | 47 | 9 | 1278 | 1565 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1607,4 +1607,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
 | [T-4075](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them |
 | [T-4145](upkeep.md) | P3 | S | M5 | defect | open | A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace |
+| [T-4150](roads.md) | P2 | M | M4 | feature | done | `pod-derp`: `Dialer::link` takes one bound for the whole attempt across its servers (PodUtils/podssh#420, ask 1) |
+| [T-4151](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: an `Event` for each server that an attempt of `Dialer::link` missed, with its reason (PodUtils/podssh#420, ask 2) |
+| [T-4152](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: a `NOT_HERE` from the ticket's own server ends the attempt of `Dialer::link` at once (PodUtils/podssh#420, ask 3) |
+| [T-4153](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: the stand-in server answers a packet to a key that is not connected with `PEER_GONE` and `NOT_HERE`, as derper does (PodUtils/podssh#420) |
 | [T-4160](upkeep.md) | P1 | M | M5 | defect | partial | The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS |

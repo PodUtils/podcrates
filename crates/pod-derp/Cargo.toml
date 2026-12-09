@@ -67,3 +67,7 @@ required-features = ["standin"]
 [[test]]
 name = "derp_server"
 required-features = ["server"]
+
+[[test]]
+name = "derp_bound"
+required-features = ["standin"]

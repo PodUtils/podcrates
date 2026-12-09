@@ -21,7 +21,7 @@ use tokio::time::Instant;
 use super::dial::{self, BoxIo};
 use super::frame::{self, Decoder, Frame};
 use super::key::{Key, Secret, ServerInfo};
-use super::link::{self, Link, Shared};
+use super::link::{self, Link, Miss, Shared};
 use super::packet::{self, Body, LinkId, Packet};
 use super::servers::Server;
 use crate::Names;
@@ -256,11 +256,11 @@ impl Inner {
             }
             Frame::Pong(_) | Frame::KeepAlive | Frame::Other { .. } => {}
             Frame::PeerGone { key, reason } => {
-                let why = match reason {
-                    Some(frame::gone::NOT_HERE) => "the DERP server does not know the far end",
-                    _ => "the far end left the DERP server",
+                let (why, miss) = match reason {
+                    Some(frame::gone::NOT_HERE) => ("the DERP server does not know the far end", Some(Miss::NotHere)),
+                    _ => ("the far end left the DERP server", None),
                 };
-                self.fail_peer(Key(key), why);
+                self.fail_peer(Key(key), why, miss);
             }
             Frame::Health(text) if text.is_empty() => {}
             Frame::Health(text) => {
@@ -338,11 +338,11 @@ impl Inner {
         let _ = self.ctl.try_send(frame::send_packet(&peer.0, &packet));
     }
 
-    fn fail_peer(&self, peer: Key, why: &str) {
+    fn fail_peer(&self, peer: Key, why: &str, miss: Option<Miss>) {
         let links: Vec<Arc<Shared>> =
             lock(&self.links).iter().filter(|((from, _), _)| *from == peer).map(|(_, shared)| shared.clone()).collect();
         for shared in links {
-            shared.fail(why, false);
+            shared.fail_for(why, false, miss);
         }
     }
 }

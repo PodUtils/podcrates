@@ -40,11 +40,21 @@ enum Open {
     Done,
 }
 
+/// Why a client's `OPEN` got no answer, for the client's list of servers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Miss {
+    /// The limit ran out ([`OPEN_LIMIT`]), or the link ended of another cause.
+    Silent,
+    /// The server said that the node is not connected (`NOT_HERE`).
+    NotHere,
+}
+
 struct State {
     send: Sender,
     recv: Receiver,
     open: Open,
     failed: Option<String>,
+    miss: Option<Miss>,
     /// A `RESET` to send once, with this side's reason.
     reset: Option<String>,
     dropped: bool,
@@ -93,6 +103,7 @@ impl Shared {
             recv: Receiver::new(),
             open,
             failed: None,
+            miss: None,
             reset: None,
             dropped: false,
             linger: None,
@@ -118,6 +129,11 @@ impl Shared {
         let shared = Shared::new(peer, id, Open::Done, now);
         lock(&shared.state).recv.ack_now();
         shared
+    }
+
+    /// Why the link failed before the node answered, if it did.
+    pub(super) fn miss(&self) -> Option<Miss> {
+        lock(&self.state).miss
     }
 
     fn packet(&self, body: Body) -> Vec<u8> {
@@ -168,10 +184,16 @@ impl Shared {
 
     /// The link fails with `why`; the far end hears it when `reset`.
     pub(super) fn fail(&self, why: &str, reset: bool) {
+        self.fail_for(why, reset, None);
+    }
+
+    /// [`Shared::fail`], with the `miss` that a client's list of servers reads.
+    pub(super) fn fail_for(&self, why: &str, reset: bool, miss: Option<Miss>) {
         let mut state = lock(&self.state);
         if state.failed.is_some() || state.finished {
             return;
         }
+        state.miss = miss;
         state.failed = Some(why.to_string());
         if reset {
             state.reset = Some(why.to_string());
@@ -205,6 +227,7 @@ impl Shared {
                 let why = format!("the node did not answer at its DERP server within {} s", OPEN_LIMIT.as_secs());
                 self.opened.send_replace(Some(Err(why.clone())));
                 state.failed = Some(why);
+                state.miss = Some(Miss::Silent);
                 state.finished = true;
                 state.wake_both();
                 packets.push((false, self.packet(Body::Reset("the client gave up on the link".into()))));
@@ -306,6 +329,10 @@ impl Link {
             Ok(answer) => answer.clone().unwrap_or(Ok(())),
             Err(_) => Err("the link ended".to_string()),
         }
+    }
+
+    pub(super) fn miss(&self) -> Option<Miss> {
+        self.shared.miss()
     }
 
     /// The key of the far end.
