@@ -10995,7 +10995,7 @@ Both checks and clippy of the Windows target pass on the test machine (C compile
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11031,6 +11031,10 @@ cargo publish --workspace --locked --dry-run
 ```
 
 The run is green. `cargo package -p pod-iroh --allow-dirty --no-verify` alone does not prove it, because it skips the verify build. Then `cargo todo check` passes.
+
+## Done
+
+2026-12-09, commit: the one that sets this entry done. Option 3 of the Approach. `publish = false` is set in `crates/pod-iroh/Cargo.toml` and `crates/pod-relay-serve/Cargo.toml`, with a comment (the fork). These two are the whole closure of `pod-iroh` over the normal, build and dev dependencies of the workspace; `examples/static-probe` has `publish = false` already, and no crate that stays publishable depends on either one. `docs/design.md`, section 10, has the rule for a crate that needs a patch of `vendor/`. `publish.yml` needs no change: `cargo publish --workspace` skips a crate with `publish = false`, and the dry run stays strict. Local result: `cargo publish -p pod-iroh --dry-run` refuses the crate; `cargo publish --workspace --dry-run --locked --no-verify` packs 68 crates, with neither of the two; `scripts/check-publish-order.py` (new rule: a packed crate over a crate with `publish = false` is a fault; self-test and run) passes, and so do `check-workflows.py` and `check-history.py`. The proof is the next dry run of `publish.yml` with the verify build, which the lead dispatches.
 
 # T-4280: `upstream.yml` job 148550225130 is red: two pinned files of `pod-relay-serve` moved in podssh after `3d268a64`
 

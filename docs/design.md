@@ -685,6 +685,12 @@ The consumers take the crates by a git tag (Q1).
   dry run (`cargo publish --workspace --dry-run`); the publish runs only
   when the switch `crates-io` of `[workspace.metadata.podcrates]` in
   `Cargo.toml` is true at the tag. It stays false while Q1 stands.
+* A crate that needs a patch of `vendor/` has `publish = false` until the
+  fork has a crate name of its own: a package builds with no `[patch]`.
+  `pod-iroh` (the fork `vendor/iroh-relay`: `QuicAdmit`, SOCKS5) and
+  `pod-relay-serve` (it turns on the feature `server` of `pod-iroh`) are
+  such crates (T-4350). `cargo publish --workspace` skips a crate with
+  `publish = false`, so `publish.yml` needs no exclude list.
 * A new crate name is reserved by the owner on crates.io before its first
   publish; trusted publishing does not work for a name that is not
   reserved. `pod-*` names are of podcrates only.

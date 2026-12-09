@@ -10,8 +10,8 @@ cycle: the pack of P asks for a version of D that is not there yet. Give
 such a dev-dependency a path only (cargo drops it from the package). Each
 crate that cargo packs also has its text of the licence, `LICENSE` beside
 its manifest: a consumer's inventory of the licences of a release reads it
-(PodUtils/podvm#456). Exit 1 with each cycle and each crate with no
-`LICENSE`; exit 0 with the count of crates.
+(PodUtils/podvm#456). Exit 1 with each cycle, each packed crate that depends on a crate
+with `publish = false`, and each crate with no `LICENSE`; exit 0 with the count of crates.
 """
 
 import json
@@ -28,6 +28,21 @@ def licence_faults(packages: list[dict]) -> list[str]:
             continue
         if not (Path(p["manifest_path"]).parent / "LICENSE").is_file():
             out.append(f"{p['name']}: no LICENSE beside {p['manifest_path']}")
+    return out
+
+
+def unpacked_faults(packages: list[dict]) -> list[str]:
+    """A packed crate with a normal or build dependency on a crate that is
+    not packed: cargo refuses the publish (a fork of `vendor/` with no name
+    of its own makes such a crate, T-4350)."""
+    unpacked = {p["name"] for p in packages if p.get("publish") == []}
+    out = []
+    for p in packages:
+        if p.get("publish") == []:
+            continue
+        for d in p["dependencies"]:
+            if d["name"] in unpacked and d.get("kind") in (None, "build"):
+                out.append(f"{p['name']} is packed and depends on {d['name']}, which has publish = false")
     return out
 
 
@@ -77,6 +92,10 @@ def self_test() -> int:
     cycle[0]["dependencies"][0]["req"] = "^1.0"
     cycle[0]["publish"] = []
     assert not faults(cycle), "a crate that is not packed is no fault"
+    lone = [pkg("a", [{"name": "b", "kind": None, "req": "^1.0"}]), pkg("b", [], [])]
+    assert len(unpacked_faults(lone)) == 1, "a packed crate over an unpacked one is a fault"
+    lone[0]["publish"] = []
+    assert not unpacked_faults(lone), "an unpacked crate over an unpacked one is no fault"
     with tempfile.TemporaryDirectory() as tmp:
         manifest = Path(tmp) / "Cargo.toml"
         manifest.write_text("")
@@ -99,12 +118,12 @@ def main(argv: list[str]) -> int:
         capture_output=True, text=True, check=True,
     ).stdout
     packages = json.loads(meta)["packages"]
-    found = faults(packages) + licence_faults(packages)
+    found = faults(packages) + unpacked_faults(packages) + licence_faults(packages)
     for line in found:
         print(f"check-publish-order: {line}", file=sys.stderr)
     if found:
         return 1
-    print(f"check-publish-order: {len(packages)} crates, no cycle of a versioned dev-dependency, a LICENSE in each packed crate")
+    print(f"check-publish-order: {len(packages)} crates, no cycle of a versioned dev-dependency, no packed crate over an unpacked one, a LICENSE in each packed crate")
     return 0
 
 
