@@ -1,11 +1,11 @@
 diff --git a/crates/pod-enter/src/status.rs b/crates/pod-enter/src/status.rs
-index 3eee48b8..de744575 100644
+index debf21df..a39ab382 100644
 --- a/crates/pod-enter/src/status.rs
 +++ b/crates/pod-enter/src/status.rs
 @@ -29,14 +29,7 @@ pub(crate) unsafe fn exec_each(candidates: &[sys::CBuf], argv: *const *const u8,
      for c in candidates {
          // SAFETY: the caller gives the two arrays.
-         if let Err(e) = unsafe { sys::execve(c, argv, envp) } {
+         if let Err(e) = unsafe { execve_busy(c, argv, envp) } {
 -            if e.exec_refused() {
 -                refused = Some(e);
 -                if e != sys::EACCES {
