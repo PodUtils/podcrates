@@ -3,7 +3,7 @@
 # commit (`git ls-tree COMMIT -- PATH` gives it). scripts/check-sources.py
 # compares each with the default branch of its repository.
 
-repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
+repo PodUtils/podssh 35dd5a6d9f724f85004b531c933aad054da18548
 # The pure state and decisions of podssh's relay role (T-036, phase 1; call
 # C1681): the routes, the request-target, the target and its policy, the
 # brake and the slots, with their unit tests. The clock, the resolver, the
@@ -41,7 +41,10 @@ file 34290e23542c2bcfee162f2457c3a5e29897ea7f crates/podssh-relay/src/serve/http
 # table of IPv6 routes. The clock, the randomness, the files and the sockets
 # are the caller's; the I/O of each file stays in podssh until
 # pod-relay-serve takes it (T-3368, T-3369).
-file 130cca10426d80d8d71a3a47e5d76f943ec873a4 crates/podssh-relay/src/serve/reverse/pairs.rs -> crates/pod-relay-core/src/ssh/pairs.rs
+# T-3894: podssh's 9f2d6ef5 (the take of NameError) turns the name error of
+# `Kept::digests` into a String; this crate has no `check_node_name` call
+# there, so no port.
+file cd46f30444199bae273e9b6265f9b2a6f0b50feb crates/podssh-relay/src/serve/reverse/pairs.rs -> crates/pod-relay-core/src/ssh/pairs.rs
 file a902b6e9163730a9163c510894e1c62db3680c16 crates/podssh-relay/src/serve/reverse/pairs_tests.rs -> crates/pod-relay-core/src/ssh/pairs/tests.rs
 file 89c23054fd806d4ceeab6806f04c28d228a431c4 crates/podssh-relay/src/serve/reverse/draw.rs -> crates/pod-relay-core/src/ssh/pairs/draw.rs
 file fd5e659d4cf7372efad2b467f3bd347f1ab587a7 crates/podssh-relay/src/serve/reverse/share.rs -> crates/pod-relay-core/src/ssh/pairs/share.rs

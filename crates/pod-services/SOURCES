@@ -109,7 +109,7 @@ taken b0a3e05a6914a934ab9619d87dac54fb28a96b05
 # ecr-public-registry and alpine-netboot.
 file 913df2cd7c72c143edd1cc06537b1702b790bc95 crates/podvm-measure/src/workload.rs -> crates/pod-services/services/ecr-public-registry.toml crates/pod-services/services/alpine-netboot.toml crates/pod-services/tests/podvm.rs
 
-repo PodUtils/podvm 38a469737e0a030fc6c146d55c64585d0c900a7e
+repo PodUtils/podvm 2c5fb08e394af9a4681664ebc42f15b79587fe8e
 # T-306: the block of 2be31b2 read these scripts; podvm's commits since
 # (82bf33d, 8caf47c, 8e73994: experiment 390 on a hosted runner;
 # c6bac36, b56e336, c781afb: the ValidationOS guest under KVM, which
@@ -122,4 +122,6 @@ repo PodUtils/podvm 38a469737e0a030fc6c146d55c64585d0c900a7e
 # copies the serial logs to the artifact before the scratch removal in
 # kvm-guest-base.sh; no value of this crate changes.
 file 624a247bdbd1d54514b003ee4546d95df42dd727 experiments/390-machine-ssh.sh -> crates/pod-services/services/alpine-netboot.toml crates/pod-services/services/ecr-public-registry.toml
-file cb40f49f2f4986e657d6564123366dcedab9c82f experiments/lib/kvm-guest-base.sh -> crates/pod-services/services/microsoft-validationos.toml
+# T-3894: podvm's 23aa6207 (its T-2262) sets the outer bound of the seam run in
+# kvm-guest-base.sh to 650 s; no value of this crate changes.
+file 81048a21d60f88cba68610c1e1e2a4b0b457a7b0 experiments/lib/kvm-guest-base.sh -> crates/pod-services/services/microsoft-validationos.toml

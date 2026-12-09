@@ -10290,7 +10290,7 @@ The test passes on Windows ARM64 in the next nightly.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10323,6 +10323,19 @@ python3 -I scripts/check-sources.py PATH_OF_EACH_CLONE
 ```
 
 The command prints no change for the six blocks, and the next `upstream.yml` run is green.
+
+## Done
+
+2026-12-09. Main already held the moves of T-3400 for four blocks
+(`pod-derp`, `pod-iroh`, `pod-link`, `pod-relay`): the check reads 0 changes
+for them. Two changes were left, and both are takes with no port:
+podssh `9f2d6ef5` (the take of NameError; `Kept::digests` of `pairs.rs`
+turns the name error into a String, and this crate has no such call) and
+podvm `23aa6207` (T-2262, the outer bound of the seam run in
+`kvm-guest-base.sh` is 650 s; no value of `pod-services`). The `SOURCES` of
+`pod-relay-core` (podssh `35dd5a6d`) and `pod-services` (podvm `2c5fb08e`)
+moved with the new blob ids. The check against the clones prints no change
+for the six blocks. Call C2065.
 
 
 # T-3895: A test machine for the builds and the full check of the lead session (GitHub #322)
