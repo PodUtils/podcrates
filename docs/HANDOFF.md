@@ -75,9 +75,8 @@ interleave: `git show BRANCH:FILE`), and keep one row of a schema at `next`
 (`check-schemas`). Then run `cargo todo counts`, `cargo todo check` and the
 full check. The owner deletes the `wip/` branches after the merge.
 
-1. `wip/w-ssh14` is merged on the local branch `ssh14` with T-3674 done
-   (`pod_relay::cover::connect`) and the full check green; the lead pushes
-   it to `main`.
+1. `wip/w-ssh14`: T-3346 and T-3674 (`pod_relay::cover::connect`): now on
+   `main`. The owner deletes the branch.
 2. `wip/w-ranktarget` (3 commits over `main`): T-3695 (the target leg of
    `Figures`) and one parser of a socket link (its entry is on this
    branch), then a commit "wip"
@@ -196,10 +195,7 @@ one line here, by consumer.
   wasm32), `pod-session` (`shell/hex`, made to differ from the others with no
   other reason). Write its entry first.
 - T-3612 (a test of a terminal under load), the measure of Go's DERP client
-  against a listener that offers `h2` (an entry of `wip/w-ssh14`), T-3552 (the userns tests on a nested
-  container).
-- podos released `podos-20261209-1fe6766`: the next `services` watch moves
-  `podos-kernels`.
+  against a listener that offers `h2` (an entry on `main`).
 
 ## Test machines
 
