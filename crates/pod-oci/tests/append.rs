@@ -107,7 +107,7 @@ fn append_twice_gives_the_same_digests_and_bytes() {
 }
 
 #[test]
-fn a_change_of_a_file_changes_the_overlay_and_the_image() {
+fn append_a_change_of_a_file_changes_the_overlay_and_the_image() {
     let s = Scratch::new("change");
     let base = s.0.join("base");
     base_layout(&base);
@@ -123,7 +123,7 @@ fn a_change_of_a_file_changes_the_overlay_and_the_image() {
 }
 
 #[test]
-fn the_new_image_has_the_layer_the_diff_id_and_the_history() {
+fn append_makes_the_layer_the_diff_id_and_the_history() {
     let s = Scratch::new("docs");
     let base = s.0.join("base");
     base_layout(&base);
@@ -155,7 +155,7 @@ fn the_new_image_has_the_layer_the_diff_id_and_the_history() {
 }
 
 #[test]
-fn pod_extract_reads_the_new_layer_with_its_files_and_modes() {
+fn append_layer_reads_back_by_pod_extract_with_its_files_and_modes() {
     let s = Scratch::new("extract");
     let base = s.0.join("base");
     base_layout(&base);
@@ -186,7 +186,7 @@ fn pod_extract_reads_the_new_layer_with_its_files_and_modes() {
 }
 
 #[test]
-fn a_path_that_leaves_the_root_or_is_not_clean_is_refused() {
+fn append_refuses_a_path_that_leaves_the_root_or_is_not_clean() {
     let s = Scratch::new("paths");
     let base = s.0.join("base");
     base_layout(&base);
@@ -208,7 +208,7 @@ fn a_path_that_leaves_the_root_or_is_not_clean_is_refused() {
 }
 
 #[test]
-fn a_base_blob_that_does_not_match_its_digest_is_refused() {
+fn append_refuses_a_base_blob_that_does_not_match_its_digest() {
     let s = Scratch::new("tamper");
     let base = s.0.join("base");
     let manifest = base_layout(&base);
@@ -224,7 +224,7 @@ fn a_base_blob_that_does_not_match_its_digest_is_refused() {
 }
 
 #[test]
-fn the_output_may_be_the_base_and_a_second_append_adds_a_third_layer() {
+fn append_in_place_twice_adds_a_third_layer() {
     let s = Scratch::new("inplace");
     let base = s.0.join("base");
     base_layout(&base);
@@ -236,7 +236,7 @@ fn the_output_may_be_the_base_and_a_second_append_adds_a_third_layer() {
 }
 
 #[test]
-fn an_archive_gives_the_same_image_as_the_directory() {
+fn append_on_an_archive_gives_the_same_image_as_the_directory() {
     let s = Scratch::new("archive");
     let base = s.0.join("base");
     base_layout(&base);
@@ -258,7 +258,7 @@ fn an_archive_gives_the_same_image_as_the_directory() {
 }
 
 #[test]
-fn an_archive_with_a_foreign_entry_is_refused() {
+fn append_refuses_an_archive_with_a_foreign_entry() {
     let s = Scratch::new("foreign");
     for name in ["../escape", "etc/passwd", "blobs/sha256/../../x", "./blobs/sha256/zz"] {
         let mut b = tar::Builder::new(Vec::new());

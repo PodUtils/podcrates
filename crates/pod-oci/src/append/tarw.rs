@@ -136,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn a_short_and_a_long_name_read_back_with_the_fixed_fields() {
+    fn append_a_short_and_a_long_name_read_back_with_the_fixed_fields() {
         let long = format!("{}/f", "d".repeat(150));
         let target = "t".repeat(130);
         let mut out = Vec::new();
@@ -160,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn a_record_counts_its_own_length() {
+    fn append_a_record_counts_its_own_length() {
         for v in ["a", &"b".repeat(86), &"c".repeat(87), &"d".repeat(995)] {
             let r = record("path", v.as_bytes());
             let n: usize = std::str::from_utf8(&r).unwrap().split(' ').next().unwrap().parse().unwrap();
