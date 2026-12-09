@@ -1499,10 +1499,10 @@ contract.
 
 ## Premise
 
-- Read (this tree): `crates/pod-core/src/files.rs:182-198`.
+- Read (this tree): `crates/pod-core/src/files.rs:184-200`.
   `write_private` syncs the file and renames it, and does not sync the
   directory; its temporary name is `.NAME.PID.tmp`. It is private to the
-  crate: `store_noting` (`:73-85`) and `store_file_in_first` call it, and
+  crate: `store_noting` (`:75-87`) and `store_file_in_first` call it, and
   through them `pod-tls` (`crates/pod-tls/src/groups/dirs.rs:25`) and
   `pod-identity` (`crates/pod-identity/src/pins.rs:134`). The review
   agrees.
@@ -1630,7 +1630,7 @@ example `eyJ`).
   reads the whole file with `std::fs::read`. `follow_tail` (`:109-129`)
   calls it, then `tail_offset` (`:78`), then `follow_from` at the length
   of that read. The review agrees.
-- Read: `crates/pod-core/src/files.rs:175` (`read_trusted`) and
+- Read: `crates/pod-core/src/files.rs:177` (`read_trusted`) and
   `crates/pod-core/src/files/own.rs:41` (`read_own`), the neighbours of
   the new function.
 - Found, not in the review: `logs` gives bytes (`Vec<u8>`), the raw output
@@ -1706,8 +1706,8 @@ The tests:
 ## Problem
 
 `write_private` names its temporary file `.NAME.PID.tmp`
-(`crates/pod-core/src/files.rs:185`) and first removes a file of that name
-(`:186`). Two threads of one process that store the same name at once
+(`crates/pod-core/src/files.rs:187`) and first removes a file of that name
+(`:188`). Two threads of one process that store the same name at once
 share that file. Thread B removes the file of thread A and makes its own.
 The rename of A then puts the file of B in place, possibly before B wrote
 all of it. The rename of B then fails, so `store_noting` tries the next
@@ -1723,7 +1723,7 @@ it.
 
 ## Premise
 
-- Read: `crates/pod-core/src/files.rs:179-198`,
+- Read: `crates/pod-core/src/files.rs:181-200`,
   `crates/pod-core/src/files/own.rs:105-138`,
   `crates/pod-tls/src/groups/dirs.rs`, `crates/pod-identity/src/pins.rs`.
 - Read: `pin` (`crates/pod-identity/src/pins.rs:114-138`) reads the pins,
@@ -5854,7 +5854,7 @@ their text is the same. `Hint::None` ends the refusal of a link or a pipe
 
 `cargo todo remap docs/cli.md` of podssh (pod-todo at `v0.88.0`) reported many citations of that file as "names a line that this change removed or changed" where the cited lines had not changed, after a change of several hunks. Example: the citation `PodUtils/podssh:docs/cli.md:7917` of `PodUtils/podssh:TODO/cli.md:192` should move to `7932`.
 
-The cause is in `crates/pod-todo/src/diff.rs`, `line_map`. It sets aside the common head and tail, then compares the middle with a table of the longest common subsequence. When `a.len() * b.len() > MAX_CELLS` (16 Mi cells; `crates/pod-todo/src/diff.rs:10`), it returns after `slide_up` with no alignment: each line of the middle is `None`, so changed. For podssh docs/cli.md at `b36131b4~1` (9217 lines) and `b36131b4` (9232 lines), the first changed line is 584 and the last is 8386 (`diff` hunks 584 to 8386 of 7 hunks). The head is 583 lines and the tail about 830 lines, so the middle is about 7800 by 7800 lines, 61 Mi cells, past the cap. The cited 7917 is in the middle, so it is reported as changed, though the same text (`- **A one-time code after the key (T-115).** ...`) stands at 7932 after the change. A file with the first and the last hunk far apart has this result whatever the size of the hunks between them. I checked the pair with `diff`; I did not run `remap` on it.
+The cause is in `crates/pod-todo/src/diff.rs`, `line_map`. It sets aside the common head and tail, then compares the middle with a table of the longest common subsequence. When `a.len() * b.len() > MAX_CELLS` (16 Mi cells; `crates/pod-todo/src/diff.rs:13`), it returns after `slide_up` with no alignment: each line of the middle is `None`, so changed. For podssh docs/cli.md at `b36131b4~1` (9217 lines) and `b36131b4` (9232 lines), the first changed line is 584 and the last is 8386 (`diff` hunks 584 to 8386 of 7 hunks). The head is 583 lines and the tail about 830 lines, so the middle is about 7800 by 7800 lines, 61 Mi cells, past the cap. The cited 7917 is in the middle, so it is reported as changed, though the same text (`- **A one-time code after the key (T-115).** ...`) stands at 7932 after the change. A file with the first and the last hunk far apart has this result whatever the size of the hunks between them. I checked the pair with `diff`; I did not run `remap` on it.
 
 ## Premise
 
