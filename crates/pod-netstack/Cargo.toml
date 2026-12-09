@@ -28,5 +28,7 @@ tracing = { workspace = true }
 ipv4-fragmentation = ["smoltcp/proto-ipv4-fragmentation", "smoltcp/fragmentation-buffer-size-65536"]
 
 [dev-dependencies]
+# The addresses of the host in a test of the guard.
+pod-hostprobe = { workspace = true }
 pod-testkit = { workspace = true }
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "io-util"] }
