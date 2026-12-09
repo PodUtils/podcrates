@@ -77,18 +77,19 @@ check, and push. The owner deletes the `wip/` branches after the merge.
    Its record marks #317 to #320 closed, and they are closed on GitHub.
 2. `wip/w-coverdef` (18 commits over a base inside `main-batch`): T-3585,
    T-3586, T-3368 (PROXY header, sshd, the cover and its control socket),
-   T-3630, T-3691, the record of podssh#406 (T-3691 to T-3696), and T-3693
-   (the cover at `/` by default). Its last commit ran on the test machine
+   one rule of a name in `pod_identity::name`, the listening sockets of
+   `pod-hostprobe`, the record of podssh#406 (six entries) and the cover at
+   `/` by default. Its entries come into the index at the merge. Its last commit ran on the test machine
    before the stop; run `cargo test -p pod-relay-serve -p pod-cover
    --all-features` before the merge.
 3. `wip/w-ssh14` (11 commits): T-3346 (HTTP/2, `--no-http2`; a wildcard
    leaf stops the start with 78), the client of the cover credential, then a
-   commit "wip" of T-3674 (`connect_with_cover`) that was not built. Finish
-   T-3674 from it, or drop the last commit.
-4. `wip/w-ranktarget` (18 commits): T-3695 and T-3708 (done), then a commit
-   "wip" of T-3696 (the rank for each target) that was not built. Finish
-   T-3696 from it; it also sets the number of total probes for each run
-   (the finding of T-3695).
+   commit "wip" of `connect_with_cover` (its entry is on this branch) that
+   was not built. Finish it from that commit, or drop the commit.
+4. `wip/w-ranktarget` (18 commits): the target leg of `Figures` and one
+   parser of a socket link (done), then a commit "wip" of the rank for each
+   target that was not built. Finish it from that commit; it also sets the
+   number of total probes for each run (a finding of the target leg).
 5. `wip/w-ikconfig` (T-3004), `wip/w-erofs` (T-1391), `wip/w-ocilayer`
    (T-3006), `wip/w-sessrec` (T-3017): each done and tested on the test
    machine; merge each.
@@ -148,8 +149,9 @@ one line here, by consumer.
 
 ## Questions for the owner
 
-- Q28 (`TODO/PROGRESS.md`): the neutral hostname of the relay deployment
-  (PodUtils/podssh#406 ask 3, T-3694, blocked). The recommendation: a form
+- Q28 (in `TODO/PROGRESS.md` of `wip/w-coverdef`; on `main` at its merge):
+  the neutral hostname of the relay deployment (PodUtils/podssh#406 ask 3;
+  its entry is blocked). The recommendation: a form
   `HOST.relay.ajam.dev`, the old names kept as aliases for one release.
 
 ## Left from this session
@@ -159,8 +161,8 @@ one line here, by consumer.
   `pod-piping` (`paths`), `pod-relay-core` (`ssh/pairs/draw`; it builds for
   wasm32), `pod-session` (`shell/hex`, made to differ from the others with no
   other reason). Write its entry first.
-- T-3612 (a test of a terminal under load), T-3673 (Go's DERP client against
-  a listener that offers `h2`), T-3552 (the userns tests on a nested
+- T-3612 (a test of a terminal under load), the measure of Go's DERP client
+  against a listener that offers `h2` (an entry of `wip/w-ssh14`), T-3552 (the userns tests on a nested
   container).
 - podos released `podos-20261209-1fe6766`: the next `services` watch moves
   `podos-kernels`.
