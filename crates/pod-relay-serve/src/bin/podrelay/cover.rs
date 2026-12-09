@@ -190,6 +190,7 @@ mod tests {
         pod_core::files::private_dir(&dir).unwrap();
         let file = dir.join("issuer");
         std::fs::write(&file, format!("{}\n", "11".repeat(32))).unwrap();
+        #[cfg(unix)]
         std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
         let read = issuer(Some(&file), None).unwrap();
         assert!(read.signs());

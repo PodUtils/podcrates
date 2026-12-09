@@ -94,6 +94,36 @@ mod unix {
 #[cfg(unix)]
 pub use unix::Control;
 
+/// Where there is no Unix socket the owner's control socket is refused at
+/// the bind, so that the flag does not pass in silence.
+#[cfg(not(unix))]
+mod other {
+    use std::path::Path;
+
+    /// The owner's control socket: never bound on this OS.
+    pub struct Control(());
+
+    impl Control {
+        /// Refuse `path`: this OS has no Unix socket for it.
+        pub fn bind(path: &str) -> Result<Control, String> {
+            Err(format!("{path}: the control socket needs a Unix OS: this OS has no Unix socket here"))
+        }
+
+        /// The path of the socket: none is ever bound.
+        pub fn path(&self) -> &Path {
+            Path::new("")
+        }
+
+        /// The words of the first line: none.
+        pub fn note(&self) -> Option<String> {
+            None
+        }
+    }
+}
+
+#[cfg(not(unix))]
+pub use other::Control;
+
 #[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::{FileTypeExt, PermissionsExt};

@@ -10665,3 +10665,39 @@ sed -i '/^ "rcgen",$/d' Cargo.lock && sh scripts/agent/check.sh notest; git chec
 ```
 
 The step `clippy` fails and names `Cargo.lock`.
+
+# T-4160: The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS
+
+**Source:** the nightly run 48307651737 of `PodUtils/podcrates` at `be224b6d`: `test (windows-2025)` (job 148316190689), `test (windows-11-arm)`, `test (macos-15)` (job 148316191049) and `test (macos-15-intel)`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+- Windows: `error[E0425]: cannot find type UnixStream in module tokio::net` at `crates/pod-relay-serve/src/conn.rs:93` and `UnixListener` at `crates/pod-relay-serve/src/lib.rs:197`. Both came with the owner's control socket (T-3368, commit `772043c0`). `ssh/control.rs` had a `cfg(unix)` gate, but `serve_local` and `conn::local` had none, the binary imported `Control` on each OS, and one test of the binary called `std::os::unix`.
+- macOS: `cannot find function ptsname_r in crate libc` at `crates/pod-testkit/src/pty.rs:23`. It came with T-3064 (commit `a19c310d`). macOS has no `ptsname_r`.
+- `pod-term/tests/termios_kernel.rs` calls `ptsname_r` too: that file is `cfg(target_os = "linux")` already, so it needs no change.
+
+## Premise
+
+- Read: the logs of jobs 148316190689 and 148316191049 (each shows only these errors, one for each OS family); `crates/pod-relay-serve/src/ssh/control.rs`; `crates/pod-testkit/src/pty.rs`.
+- Seen: after the fix, `cargo check --target x86_64-pc-windows-gnu` and clippy of it pass on the test machine for `pod-relay-serve` with all targets. The same check for `aarch64-apple-darwin` passes for `pod-testkit`.
+
+## Approach
+
+1. `serve_local` and `conn::local` are `cfg(unix)`. On other OS, `Control` is a stub whose `bind` refuses with "the control socket needs a Unix OS", so `--control-socket` is a clear refusal of the start (78) and not a silent flag. `run.rs` spawns the local task on Unix only. The test of the issuer file sets the mode on Unix only.
+2. `pod-testkit` `pty::slave_name` takes the path of the slave with `ioctl(TIOCPTYGNAME)` on Apple targets and with `ptsname_r` elsewhere.
+
+## Prove
+
+```sh
+cargo check --target x86_64-pc-windows-gnu -p pod-relay-serve --all-features --all-targets
+cargo check --target aarch64-apple-darwin -p pod-testkit --all-features --all-targets
+cargo clippy -p pod-relay-serve -p pod-testkit --all-targets --all-features -- -D warnings
+cargo test -p pod-testkit --all-features
+```
+
+Both checks and clippy of the Windows target pass on the test machine (C compiler for `ring`: `zig cc`). The run on the host OS waits for the next nightly on Windows and macOS.
