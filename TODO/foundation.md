@@ -5838,7 +5838,7 @@ cargo test -p pod-core --all-features files
 **Milestone:** M0
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5867,3 +5867,8 @@ cargo test -p pod-todo --all-features diff
 cargo test -p pod-todo --all-features
 cargo todo check
 ```
+
+## Done
+
+2026-12-09, commits `T-3994: pod-todo diff anchors a large middle on unique lines` and `T-3994: format diff.rs` of branch w-remap. `line_map` splits a middle above `MAX_CELLS` at the lines that are unique in both pieces (the longest increasing subsequence of their positions) and aligns each piece with the table; a piece with no anchor stays changed. Tests `a_large_middle_is_aligned_between_far_changes` (9000 lines with changes at 584, 3573 and 8386) and `repeated_lines_between_anchors_are_aligned` in `crates/pod-todo/src/diff.rs`. `cargo test -p pod-todo`: passed. On the real pair of the CLI document of podssh (9217 and 9232 lines), old 7917 maps to new 7932 and 13 lines map to none.
+

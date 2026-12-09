@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 242 open, 44 partial, 9 blocked, 1259 done.**
+**1554 entries: 241 open, 44 partial, 9 blocked, 1260 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 118 | 13 | 6 | 672 | 809 |
+| P2 | 117 | 13 | 6 | 673 | 809 |
 | P3 | 112 | 13 | 3 | 246 | 374 |
-| **All** | 242 | 44 | 9 | 1259 | 1554 |
+| **All** | 241 | 44 | 9 | 1260 | 1554 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1599,5 +1599,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3991](transport.md) | P2 | S | M1 | feature | open | `pod-ws`: a connection that a server ends under a shape other than `existing` gets one `existing` connection before HTTP/1.1 (PodUtils/podssh#416, ask 2) |
 | [T-3992](transport.md) | P3 | S | M1 | feature | open | `pod-tls`: a store hook on the ECH `Cache` loads and saves the hits and the misses with their time to live (PodUtils/podssh#416, ask 3) |
 | [T-3993](foundation.md) | P2 | S | M0 | feature | open | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
-| [T-3994](foundation.md) | P2 | S | M0 | defect | open | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
+| [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
