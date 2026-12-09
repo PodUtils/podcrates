@@ -16738,3 +16738,72 @@ at fault. The test runs `cmd /C` on Windows and `/bin/sh` elsewhere. The test
 `crates/pod-session/tests/held_idle.rs::an_idle_websocket_link_holds_through_a_connect_proxy`
 passes on Linux. The Windows proof is the next `nightly.yml` run.
 
+# T-3625: `pod-link` without the feature `dns` fails clippy with dead code: `CarrierError::renamed` has no caller
+
+**Source:** `pod-link` as a dependency of `pod-services-watch` (no `dns` feature) under `-D warnings`.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`CarrierError::renamed` in `crates/pod-link/src/carrier.rs` has one caller, in code that needs the feature `dns`. A build of `pod-link` without `dns` reports dead code, and clippy with `-D warnings` fails.
+
+## Premise
+
+- Read: the one caller of `renamed`.
+- Measured: the three clippy runs of the Prove section.
+
+## Approach
+
+Gate `renamed` with `#[cfg(feature = "dns")]`, as its caller is.
+
+## Prove
+
+```sh
+cargo clippy -p pod-link --no-default-features -- -D warnings
+cargo clippy -p pod-services-watch --all-targets --all-features -- -D warnings
+cargo clippy -p pod-link --all-targets --all-features -- -D warnings
+```
+
+The test is the clippy run `cargo clippy -p pod-link --no-default-features -- -D warnings`: it fails with `dead_code` before the fix.
+
+## Done
+
+2026-12-08, commit `c6c23756b`. `CarrierError::renamed` has `#[cfg(feature = "dns")]`, as its caller has. The test is the run `cargo clippy -p pod-link --no-default-features -- -D warnings` (it fails with `dead_code` without the gate); `cargo clippy -p pod-services-watch --all-targets --all-features -- -D warnings` and `cargo clippy -p pod-link --all-targets --all-features -- -D warnings` pass. The clippy step of `scripts/agent/check.sh` builds with all features, so it does not catch this defect: the three runs above are the proof, and no test file holds it.
+
+# T-3626: The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052)
+
+**Source:** the run of `plants.yml` 48213247273, shard 0.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`scripts/plants/link-udp-no-fast-resend.plant` expects the text `times the clean time, above`. On the CI runner the planted test failed with `KCP: the peer was silent for 20s` and the line `test twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time ... FAILED`. The test caught the defect, but the plant was reported MISSED.
+
+## Premise
+
+- Read: `scripts/plant-each.sh` (EXPECT is a `grep -E` regex; the form `test PATH \.\.\. FAILED` is checked against the `fn` names by `--apply`) and `crates/pod-link/tests/udp_loss.rs`.
+- Not run: the plant (it takes long in release).
+
+## Approach
+
+Set EXPECT to the `FAILED` line of the test. It names the test, and it matches each failure of that test.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh --apply
+```
+
+It prints `0 stale`.
+
+## Done
+
+2026-12-08, commit `a1fe11313`. EXPECT of the plant is `test twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time \.\.\. FAILED`, which matches each failure of the test `crates/pod-link/tests/udp_loss.rs::twenty_percent_loss_with_nodelay_stays_within_the_factor_of_the_clean_time`. `sh scripts/plant-each.sh --apply` prints `0 stale` (it finds the `fn` of the test). Not run: the plant itself.
