@@ -48,3 +48,6 @@ pod-testkit = { path = "../pod-testkit", features = ["schema"] }
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# tests/podos_firmware.rs: a `pod_release::Tool` of the firmware builds from
+# the facts of podos-qemu. A path only: cargo publish drops it.
+pod-release = { path = "../pod-release", features = ["fetch"] }

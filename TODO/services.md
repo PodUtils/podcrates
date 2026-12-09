@@ -993,7 +993,7 @@ cargo test -p pod-oci --all-features --lib
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -1015,6 +1015,10 @@ cargo test -p pod-oci --all-features --lib
 ```sh
 cargo test -p pod-services --all-features podos_qemu
 ```
+
+## Done
+
+2026-12-09, the commit of this entry. `podos-qemu` pins 21 firmware members of the data archive of `podos-20261204-30d303b` (the archive was fetched; its SHA-256 equals `data-sha256`) with `NAME-member`, `NAME-sha256` and `NAME-bytes` each, as `qboot` has them (call C1850). The tests: `crates/pod-services/tests/podos_firmware.rs::each_firmware_member_of_podos_qemu_has_a_path_a_sha256_and_a_length` and `crates/pod-services/tests/podos_firmware.rs::pod_release_builds_the_firmware_tool_by_member_from_the_facts` (an `Asset::archive(...).member_sized(...)` of the facts passes `Tool::check`).
 
 # T-3070: `pod-services`: no service pins the emulators arm64emu-user and r64m of `podos-20261204-30d303b`, so podvm runs them from `PATH` only (PodUtils/podvm#767)
 

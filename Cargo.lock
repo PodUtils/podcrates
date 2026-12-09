@@ -5423,6 +5423,7 @@ version = "0.91.0"
 dependencies = [
  "pod-core",
  "pod-relay-core",
+ "pod-release",
  "pod-testkit",
  "pod-tls",
  "schemars 1.2.3",
