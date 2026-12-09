@@ -22295,7 +22295,7 @@ cargo test -p pod-hostprobe --all-features subid
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22334,6 +22334,20 @@ permitted" in a one-id namespace and worked in `unshare --map-auto
 ```sh
 cargo test -p pod-hold --all-features netns
 ```
+
+## Done
+
+2026-12-08. Commit: the commit that sets this entry done, on `w-holdmaps`.
+`pod_hold::netns::answer_with(sock, pid, &Maps)` writes the maps of the
+caller (`pod_hostprobe::userns::Maps`, the type of `pod-enter`): a direct
+write, or `newuidmap` and `newgidmap` for `Maps::of_range`. `answer`
+keeps the default (one id, `setgroups` denied). The writer of the tools
+moved to `pod_hostprobe::subid::write`, and `pod-enter` uses it. Tests:
+`crates/pod-hold/src/netns/tests.rs::a_map_of_ranges_leaves_setgroups_allowed`
+and `the_default_map_is_one_id_with_setgroups_denied`; the live test
+`crates/pod-hold/tests/veth/linux.rs` `range_map_allows_setgroups_and_carries_a_flow`
+(root: `setgroups` works and the veth flow passes). Plant:
+`hold-maps-deny-for-a-range`.
 
 # T-3459: `pod-hold`: make only the net namespace and its wire inside a user namespace that the caller owns (PodUtils/podcrates#319, ask 2)
 

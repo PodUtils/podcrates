@@ -1,0 +1,7 @@
+# The writer of the maps of a caller writes `deny` into setgroups also for
+# a map of ranges: a payload that calls setgroups fails in the namespace.
+# The test of the plan of a map of ranges must fail.
+ENTRY=T-3458
+GROUP=hold
+EXPECT='test netns::tests::a_map_of_ranges_leaves_setgroups_allowed \.\.\. FAILED'
+RUN='cargo test -p pod-hold --lib -- netns::tests::a_map_of_ranges_leaves_setgroups_allowed --exact'

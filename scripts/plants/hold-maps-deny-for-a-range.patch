@@ -1,0 +1,13 @@
+diff --git a/crates/pod-hold/src/netns/maps.rs b/crates/pod-hold/src/netns/maps.rs
+index af4e15d3c..314612749 100644
+--- a/crates/pod-hold/src/netns/maps.rs
++++ b/crates/pod-hold/src/netns/maps.rs
+@@ -27,7 +27,7 @@ pub fn default_maps(uid: u32, gid: u32) -> Maps {
+ /// The files that a direct write puts in `/proc/PID/`, in order, with
+ /// their bytes: `setgroups` only where the maps deny it.
+ pub fn plan(maps: &Maps) -> Vec<(&'static str, Vec<u8>)> {
+-    let deny = (!maps.needs_privilege()).then(|| ("setgroups", b"deny".to_vec()));
++    let deny = Some(("setgroups", b"deny".to_vec()));
+     let lines = [("uid_map", maps.uid_line().to_vec()), ("gid_map", maps.gid_line().to_vec())];
+     deny.into_iter().chain(lines).collect()
+ }
