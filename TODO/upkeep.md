@@ -11048,4 +11048,5 @@ cargo test -p pod-wormhole --all-features --test ntfy
 ## Done
 
 2026-12-09, branch `w-relay4`. `root()` writes the file once for each
-process. The full check of the branch passes the test.
+process. Test: `tests/ntfy.rs::a_server_with_http1_alone_behind_tls_is_polled`,
+which the full check of the branch passes.
