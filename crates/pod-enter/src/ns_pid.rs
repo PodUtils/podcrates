@@ -106,7 +106,7 @@ impl Pid {
             }
             Some(NsEntry::Own(m)) if plan.pid_namespace => {
                 let user = if m.user.is_some() { sys::CLONE_NEWUSER } else { 0 };
-                Ok(Pid { flags: sys::CLONE_NEWPID | user, own: true, relay: true, parent: None })
+                Ok(Pid { flags: sys::CLONE_NEWPID | user, own: true, relay: true, reap: false, parent: None })
             }
             _ if plan.pid_namespace => Err(refused(entry.unwrap_or("this entry"))),
             _ => Ok(Pid::default()),

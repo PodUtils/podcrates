@@ -256,3 +256,6 @@ impl Child {
         kill_until_empty(&|| children_of(self.pid));
     }
 }
+
+#[cfg(test)]
+mod tests;
