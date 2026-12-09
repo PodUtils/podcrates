@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/guard.rs b/crates/pod-netstack/src/guard.rs
+index eaa953df..45b68882 100644
+--- a/crates/pod-netstack/src/guard.rs
++++ b/crates/pod-netstack/src/guard.rs
+@@ -265,7 +265,7 @@ fn class(ip: IpAddr, host: &HostAddrs, net: &Network) -> Option<Reason> {
+         IpAddr::V6(a) if a.is_loopback() => Reason::Loopback,
+         IpAddr::V6(a) if a.segments()[..6] == [0; 6] => Reason::Unspecified,
+         _ if in_net => Reason::Network,
+-        _ if host.contains(ip) => Reason::HostAddress,
++        _ if host.contains(ip) && false => Reason::HostAddress,
+         IpAddr::V4(a) if a.is_broadcast() => Reason::Broadcast,
+         IpAddr::V4(a) if a.is_link_local() => Reason::LinkLocal,
+         IpAddr::V4(a) if a.is_multicast() => Reason::Multicast,

@@ -10176,10 +10176,35 @@ A guest of a podvm machine on the user-mode network of QEMU (libslirp) reaches t
 3. A peer over the stream or dgram netdev that applies it, with one option that opens the host again, and a DNS answer for a resolver on loopback.
 4. Tests: the table of the destinations; a listener on loopback and one on a host address are not reachable from the guest side.
 
+## Decision
+
+**Does podnet have the stack for it?** Partly. podnet's `podnet pod` (the crate `podnet-netns` of PodUtils/podnet, read at its `main`) runs the stack of `pod-netstack` over a TUN or a veth wire in a user namespace (its TUN module and `pod_hold::netns::veth`: the wire answers ARP for its gateway and moves IP packets), dials each flow through an upstream (SOCKS5, HTTP, a tailnet) or the host, and has a resolver (its fake DNS, and a second path for a loopback `nameserver`). It has no peer of a QEMU netdev (no stream framing, no DHCP or NDP for a guest NIC, no Ethernet medium in the stack), and its own flows leave from the stack of the host too, so it needs the same guard at its admit. libslirp in QEMU stays the network of a podvm machine; the guard sits in front of it.
+
+**Facts of libslirp** (`src/socket.c` `sotranslate_out`, `src/slirp.c` `get_dns_addr_resolv_conf`, `src/tcp_input.c`, the GitHub mirror `qemu/libslirp`): each address of the IPv4 prefix (`10.0.2.0/24`) and of the IPv6 prefix (`fec0::/64`) that is not the resolver goes to the loopback of the host, not only the gateway. The resolver (`10.0.2.3`, `fec0::3`) goes to the first `nameserver` of `/etc/resolv.conf` (a loopback one too) on the port of the guest, so TCP to `10.0.2.3:8888` reaches `127.0.0.53:8888`. A TCP segment for which libslirp has no socket opens one only when its flags are SYN alone. A guest of slirp on `127.0.0.53` DNS thus works: the guard needs no resolver of its own.
+
+**Design** (calls C2410 to C2413):
+
+1. `pod_netstack::guard::verdict(frame, &HostAddrs, &Options) -> Verdict` (`Pass`, `Dns`, `Drop(Reason)`) over one Ethernet frame, and `verdict_ip` over one IP packet (a TUN of podnet). No state. ARP passes; another EtherType (also VLAN) drops. The table is in `crates/pod-netstack/README.md`, "The guard".
+2. `guard::stream::{read_frame, write_frame, pump, serve}`: QEMU's frames on a stream (a 4-byte length in network order, then the frame). The wiring with the QEMU of podos is a `filter-redirector` on the netdev of libslirp, not a second netdev:
+
+```text
+-netdev user,id=net0,host-loopback=off,hostfwd=...
+-device virtio-net-pci,netdev=net0
+-chardev socket,id=guard-out,path=RUN/guard-out.sock
+-chardev socket,id=guard-in,path=RUN/guard-in.sock
+-object filter-redirector,id=guard,netdev=net0,queue=rx,outdev=guard-out,indev=guard-in
+```
+
+   The caller binds the two unix listeners before it starts QEMU and runs `serve` on a thread. `queue=rx` takes the frames that the guest sends to the netdev; `outdev` takes them from QEMU, `indev` gives the frames that pass back after the filter. A stopped pump leaves the guest with no network.
+3. `pod_hostprobe::net::{local_v4, local_v6, FIB_TRIE, IF_INET6}`: the addresses of the host.
+
+Left to podvm: the argv above in its machine tier, the `forwards` of its `hostfwd` list in `Options`, a check that the QEMU of podos has `filter-redirector` (`-object help`), and the guest test (a listener of the host on `127.0.0.1` and on an address of the host that the guest cannot reach, and DNS through `10.0.2.3` with a loopback resolver). Left to podnet: `verdict_ip` at its admit of a flow, if it wants the guard.
+
 ## Prove
 
 ```sh
-cargo test -p pod-netstack --all-features
+cargo test -p pod-netstack --all-features --lib guard
+cargo test -p pod-hostprobe --all-features --lib net::local
 ```
 
 # T-3862: `pod-tls`: `server` takes a P-384 key, or a helper makes a key that it takes (PodUtils/podssh#413, finding 2)
