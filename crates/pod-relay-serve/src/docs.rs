@@ -25,6 +25,12 @@ pub fn on(roads: &Roads) -> Vec<Relay> {
 /// The two documents of the `Host` `asked` with `roads`; `None` where no
 /// relay is on.
 pub fn files(roads: &Roads, asked: Option<&str>) -> Option<Files> {
+    with_site(roads, asked, docs::files)
+}
+
+/// `f` of the site of the `Host` `asked` and the live state of `roads`;
+/// `None` where no relay is on.
+fn with_site<T>(roads: &Roads, asked: Option<&str>, f: impl FnOnce(&docs::Site<'_>, &Live<'_>) -> T) -> Option<T> {
     let deployments = facts::own();
     let site = docs::site_on(&deployments, asked, &on(roads))?;
     let ssh = roads.ssh.as_deref();
@@ -44,7 +50,34 @@ pub fn files(roads: &Roads, asked: Option<&str>) -> Option<Files> {
         qad_port: roads.qad_port,
         server: Some(crate::SERVER),
     };
-    Some(docs::files(&site, &live))
+    Some(f(&site, &live))
+}
+
+/// `/relays.json` of the ts or iroh relay of the `Host` of `head`
+/// (`docs::relays_json`); `None` where the name is the ssh relay's, whose
+/// shape the ssh road answers.
+pub fn relays(roads: &Roads, head: &Request) -> Option<Vec<u8>> {
+    match with_site(roads, head.header("host"), docs::relays_json) {
+        None => Some(refusal(404, NONE_ON, &[])),
+        Some(doc) => doc.map(|doc| crate::ssh::docs::json(&doc)),
+    }
+}
+
+/// The words of `404` of `/derpmap.json` at a name of another relay.
+pub const NO_DERP_MAP: &str = "/derpmap.json: the DERP map is the ts relay's, and this name serves another relay";
+
+/// `/derpmap.json`: a `302` to the Worker's map for a name of the ts relay
+/// (`docs::derp_map_url`), as the documents of each host link it.
+pub fn derp_map(roads: &Roads, head: &Request) -> Vec<u8> {
+    match with_site(roads, head.header("host"), |site, _| docs::derp_map_url(site)) {
+        None => refusal(404, NONE_ON, &[]),
+        Some(None) => refusal(404, NO_DERP_MAP, &[]),
+        Some(Some(url)) => format!(
+            "HTTP/1.1 302 Found\r\nLocation: {url}\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\
+             Connection: close\r\n\r\n"
+        )
+        .into_bytes(),
+    }
 }
 
 /// The answer of `/llms.txt` or `/llms-full.txt` of `head`.

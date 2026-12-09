@@ -10,9 +10,8 @@ repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # TCP_NODELAY; the egress through the host's proxy, the resumable layer,
 # the cleartext road at the listener, the flags of the layer in podrelay,
 # and the documents and the probes. The pure parts are pod-relay-core's
-# (phases 1 and 2). The HTTP road, HTTP/2, the cover, the published names
-# and the PROXY header of the listener stay in podssh until T-3368 takes
-# them.
+# (phases 1 and 2). HTTP/2, the cover, the published names and the PROXY
+# header of the listener stay in podssh until T-3368 takes them.
 file 9050d93ae4a9f126d275803a22b363b052e02fba crates/podssh-relay/src/serve/mod.rs -> crates/pod-relay-serve/src/ssh.rs crates/pod-relay-serve/src/ssh/request.rs
 file 7c5fef4d6dfa91940e20251303958b7573fa7cdb crates/podssh-relay/src/serve/routes.rs -> crates/pod-relay-serve/src/ssh/request.rs
 file d842a9c6ea9b556c5f6371e620a3c852f8b7bd37 crates/podssh-relay/src/serve/forward.rs -> crates/pod-relay-serve/src/ssh/forward.rs crates/pod-relay-serve/src/ssh/pump.rs
@@ -68,3 +67,18 @@ file ec37dce056c0f1f20e2ca8c3787a68bfb39d81ac crates/podssh-relay/tests/relay_se
 file 2322a2ff34b9c5b2e1f7a454d9af0360987864df crates/podssh-relay/tests/pair_code.rs -> crates/pod-relay-serve/tests/ssh_mailbox.rs
 file 7c47ea7b4bfda4e7b4180a9b0c48be7b980dc09a crates/podssh-relay/tests/reverse_restart.rs -> crates/pod-relay-serve/tests/ssh_reverse_restart.rs
 file 65db7b5a0942e328103470497b750031bc82c52e crates/podssh-relay/tests/role_harness/mod.rs -> crates/pod-relay-serve/tests/reverse_harness/mod.rs
+# The HTTP road (T-3368): its sessions, their pumps, the answers of the
+# split and serial forms, the one-POST form and the links of the layer;
+# the pure state is pod-relay-core's (ssh::http_road), the window up is
+# pod-relay's. podssh's tests of the road, with its harness; the test of
+# the quick tunnel's node (http_road_quick.rs) waits for behind.rs.
+file 34290e23542c2bcfee162f2457c3a5e29897ea7f crates/podssh-relay/src/serve/http_road/mod.rs -> crates/pod-relay-serve/src/ssh/http_road.rs
+file b3abc92c074526bfb8ddca3b5ffd88c234ca0526 crates/podssh-relay/src/serve/http_road/answers.rs -> crates/pod-relay-serve/src/ssh/http_road/answers.rs
+file ff53b5d2de94b046d975f602f677c8d3f50fdaf9 crates/podssh-relay/src/serve/http_road/one.rs -> crates/pod-relay-serve/src/ssh/http_road/one.rs
+file c568ffebc283e9044f2be71dc1824b029be90a8b crates/podssh-relay/src/serve/http_road/pumps.rs -> crates/pod-relay-serve/src/ssh/http_road/pumps.rs
+file 3fac6655f50ff85725cd2c3fead12226932e9baa crates/podssh-relay/src/serve/http_road/sessions.rs -> crates/pod-relay-serve/src/ssh/http_road/sessions.rs
+file 23b22fde0d2984ba321e3ad85bb00f6ba2b57855 crates/podssh-relay/tests/http_road.rs -> crates/pod-relay-serve/tests/http_road.rs
+file 9dd56b461656074aa6405d8aaad20e65f5a45bc8 crates/podssh-relay/tests/http_road_role.rs -> crates/pod-relay-serve/tests/http_road_role.rs
+file 81a31a3db7ef37cf9bde32e32c87d1046c92fbc7 crates/podssh-relay/tests/http_road_one.rs -> crates/pod-relay-serve/tests/http_road_one.rs
+file dfef8cc9dc234268ee378b3e864e01a5f7997106 crates/podssh-relay/tests/http_road_layer.rs -> crates/pod-relay-serve/tests/http_road_layer.rs
+file cac48f4e3bb67e68c4780980ca135e49a159e600 crates/podssh-relay/tests/http_road_harness/mod.rs -> crates/pod-relay-serve/tests/http_road_harness/mod.rs

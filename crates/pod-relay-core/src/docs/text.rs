@@ -6,12 +6,14 @@ use std::fmt::Write as _;
 
 use super::{Kind, Live, Site};
 use crate::contract::TokenUse;
-use crate::middleware::{Probed, Settings};
+use crate::middleware::{Middleware, Probed, Settings};
 use crate::token;
 
 /// One host in the order of a relay.
 pub(super) struct Entry<'a> {
     pub host: &'a str,
+    /// The middleware of the list, if the host is one.
+    pub of: Option<&'a Middleware>,
     /// `middleware` or `cloudflare`.
     pub kind: &'static str,
     /// The state of a middleware in the plan; `fallback` for a host of the
@@ -22,31 +24,38 @@ pub(super) struct Entry<'a> {
 
 /// The hosts of the relay in order. With a plan: the `preferred`
 /// middlewares, the hosts of the deployment, the `slow` middlewares (the
-/// order of `/relays.json`). With no plan: each middleware that serves the
-/// road, in the order of the list, then the hosts of the deployment.
+/// order of `/relays.json`). With no plan: a middleware that is not in the
+/// list (this host) first, then each middleware that serves the road, in
+/// the order of the list, then the hosts of the deployment.
 pub(super) fn order<'a>(site: &'a Site<'_>, live: &'a Live<'_>) -> Vec<Entry<'a>> {
     let d = site.deployment;
     let own = std::iter::once(d.origin.as_str()).chain(d.hosts.iter().map(String::as_str)).map(|host| Entry {
         host,
+        of: None,
         kind: "cloudflare",
         state: live.plan.map(|_| "fallback"),
         probe_ms: None,
     });
     let probed = |p: &Probed<'a>| Entry {
         host: &p.middleware.host,
+        of: Some(p.middleware),
         kind: "middleware",
         state: Some(p.state.as_str()),
         probe_ms: p.probe_ms,
     };
     match live.plan {
         Some(plan) => plan.preferred.iter().map(probed).chain(own).chain(plan.slow.iter().map(probed)).collect(),
-        None => d
-            .middlewares
-            .iter()
-            .filter(|m| m.serves(site.relay))
-            .map(|m| Entry { host: &m.host, kind: "middleware", state: None, probe_ms: None })
-            .chain(own)
-            .collect(),
+        None => {
+            // A middleware that the list does not name still serves its
+            // own road: a client that asked it tries it first.
+            let unlisted = site.kind == Kind::Middleware && !d.middlewares.iter().any(|m| m.host == site.name());
+            let me =
+                unlisted.then(|| Entry { host: &site.host, of: None, kind: "middleware", state: None, probe_ms: None });
+            let listed = d.middlewares.iter().filter(|m| m.serves(site.relay));
+            let listed =
+                listed.map(|m| Entry { host: &m.host, of: Some(m), kind: "middleware", state: None, probe_ms: None });
+            me.into_iter().chain(listed).chain(own).collect()
+        }
     }
 }
 
@@ -80,7 +89,7 @@ pub(super) fn this_host(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
 }
 
 /// ` (region, colo)` of a middleware, or nothing.
-fn place(m: &crate::middleware::Middleware) -> String {
+fn place(m: &Middleware) -> String {
     let parts: Vec<&str> = [m.region.as_deref(), m.colo.as_deref()].into_iter().flatten().collect();
     if parts.is_empty() { String::new() } else { format!(" ({})", parts.join(", ")) }
 }

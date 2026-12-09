@@ -38,6 +38,9 @@ pub struct Offer<'a> {
     pub per_address: u64,
     /// The cap of open connections in all, 0 for none.
     pub connections: u64,
+    /// The HTTP road's own limits (`super::http_road::limits`), where the
+    /// host serves the road.
+    pub http: Option<Value>,
 }
 
 /// The meeting points of a member of a net on this host: iroh's relay and
@@ -79,7 +82,7 @@ pub fn relays(offer: &Offer<'_>) -> Value {
         _ => (Value::Null, Value::Null),
     };
     let l = &offer.limits;
-    json!({
+    let mut doc = json!({
         "service": offer.service,
         "version": offer.version,
         "you": { "edge_colo": null, "bucket": null },
@@ -110,7 +113,11 @@ pub fn relays(offer: &Offer<'_>) -> Value {
             // The probes' own limits, beside the contract's.
             "probe": super::probe::limits(),
         },
-    })
+    });
+    if let Some(http) = &offer.http {
+        doc["limits"]["http"] = http.clone();
+    }
+    doc
 }
 
 /// `auth` of `/relays.json`, in the default relay's shape: a token on each

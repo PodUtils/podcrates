@@ -27,6 +27,8 @@
 //!   budget, the words of a refusal, and the offer of the road.
 //! * [`relays`]: `/relays.json` and `/trace` as documents, and the leg of a
 //!   trace's dial.
+//! * [`http_road`]: the HTTP road's bounds, the id and the key of a
+//!   session, and its state beside the window up.
 //! * [`probe`]: the probes of a stream: the query of a drip, the parts of a
 //!   body, the turns that run, and their limits.
 //!
@@ -36,6 +38,7 @@
 
 pub mod asked;
 pub mod brake;
+pub mod http_road;
 pub mod ipv6;
 pub mod layer;
 pub mod mailbox;

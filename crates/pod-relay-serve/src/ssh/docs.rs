@@ -44,6 +44,7 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
         limits,
         per_address: 0,
         connections: ssh.connections,
+        http: Some(super::http_road::limits()),
     })
 }
 

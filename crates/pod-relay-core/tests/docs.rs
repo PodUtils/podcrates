@@ -256,3 +256,57 @@ fn a_host_that_serves_some_relays_picks_the_site_of_one_of_them() {
     }
     assert!(docs::site_on(&all, Some("localhost"), &[]).is_none(), "no relay is on");
 }
+
+/// `/relays.json` of the ts and iroh relays on a host with no plan (the
+/// daemon of a middleware) names the hosts of the text documents, in their
+/// order: a middleware that the list does not name first. The DERP map of
+/// the ts relay is the Worker's; the iroh token is minted here where this
+/// host mints, else at the Worker.
+#[test]
+fn relays_json_of_a_middleware_names_the_hosts_of_its_documents_in_their_order() {
+    let all = deployments();
+    let site = docs::site(&all, Some("mw-lax-1.ts.relay.ajam.dev")).expect("site");
+    let live = Live::of(Kind::Middleware, Relay::Ts);
+    let doc = docs::relays_json(&site, &live).expect("the ts shape");
+    assert_eq!((&doc["service"], &doc["version"]), (&serde_json::json!(ts::SERVICE), &serde_json::json!(ts::VERSION)));
+    assert_eq!((&doc["protocol"], &doc["subprotocol"]), (&serde_json::json!(ts::PROTOCOL), &serde_json::json!("derp")));
+    assert_eq!(doc["origin"], "https://tcp.ts.relay.ajam.dev");
+    assert_eq!(doc["docs"], "https://mw-lax-1.ts.relay.ajam.dev/llms.txt");
+    assert_eq!(doc["derpMap"], "https://tcp.ts.relay.ajam.dev/derpmap.json");
+    let first = &doc["hosts"][0];
+    assert_eq!((&first["rank"], &first["name"], &first["kind"]), (&0.into(), &"mw-lax-1".into(), &"middleware".into()));
+    assert_eq!((&first["region"], &first["colo"], &first["state"]), (&"us-west".into(), &"LAX".into(), &json_null()));
+    let second = &doc["hosts"][1];
+    assert_eq!((&second["name"], &second["kind"]), (&"cloudflare".into(), &"cloudflare".into()));
+    assert!(second.get("state").is_none(), "{second}");
+    let urls: Vec<&str> = doc["hosts"].as_array().unwrap().iter().map(|h| h["url"].as_str().unwrap()).collect();
+    assert_eq!(urls, ["wss://mw-lax-1.ts.relay.ajam.dev/derp", "wss://tcp.ts.relay.ajam.dev/derp"]);
+    let full = docs::files(&site, &live).full;
+    // The rows of the table of the hosts in order: a rank, then a URL.
+    let table: Vec<String> = full
+        .lines()
+        .filter(|l| l.starts_with("| ") && l.as_bytes().get(2).is_some_and(u8::is_ascii_digit))
+        .filter_map(|l| l.split('`').nth(1).map(str::to_string))
+        .collect();
+    assert_eq!(table, urls, "the text and the JSON name the same hosts in the same order");
+    // A middleware that the facts do not name: itself first, with its port.
+    let site = docs::site_on(&all, Some("relay-1.iroh.example:8443"), &[Relay::Iroh]).expect("site");
+    let minting = Live { mint: true, ..Live::default() };
+    let doc = docs::relays_json(&site, &minting).expect("the iroh shape");
+    let urls: Vec<&str> = doc["hosts"].as_array().unwrap().iter().map(|h| h["url"].as_str().unwrap()).collect();
+    let want =
+        ["https://relay-1.iroh.example:8443", "https://mw-lax-1.iroh.relay.ajam.dev", "https://iroh.relay.ajam.dev"];
+    assert_eq!(urls, want);
+    assert_eq!(doc["hosts"][0]["name"], "relay-1.iroh.example");
+    assert_eq!(doc["token"]["mint"], "https://relay-1.iroh.example:8443/v1/mint");
+    assert_eq!(doc["token"]["scope"], "iroh");
+    let quiet = docs::relays_json(&site, &Live::default()).expect("the iroh shape");
+    assert_eq!(quiet["token"]["mint"], "https://iroh.relay.ajam.dev/v1/mint", "the Worker mints");
+    assert!(docs::derp_map_url(&site).is_none() && quiet.get("derpMap").is_none());
+    let ssh = docs::site(&all, Some("mw-lax-1.ssh.relay.ajam.dev")).expect("site");
+    assert!(docs::relays_json(&ssh, &Live::default()).is_none(), "the ssh shape is ssh::relays");
+}
+
+fn json_null() -> serde_json::Value {
+    serde_json::Value::Null
+}

@@ -6345,6 +6345,36 @@ of the listener (`listener.rs`, the rest), the offer of podssh's QUIC road
 `relay_serve_backpressure.rs`, `relay_serve_rate.rs`, `http_road*.rs`).
 The ts and iroh forms of `/relays.json` and `/derpmap.json` are T-3466.
 
+2026-12-09, the fourth part (commits on the branch `w-ssh7`; calls C1805
+to C1807). Done, from podssh at `3d268a64` (no fix of these files after
+it): the HTTP road (`ssh::http_road`: the open at `/v1/http/open/` with
+the forward token, the policy, the bound of 256 sessions at once and the
+dial through the host's proxy; the split and serial forms at
+`/v1/http/s/ID/` by the key of a session, with `pod-relay`'s window up;
+the one-POST form at `/v1/http/one/`; the links of the resumable layer at
+`/v1/http/open-layer/` and `/v1/http/one-layer/`; the kept connection;
+the forward road's limits and the byte cap of the pumps;
+`pod_relay_core::ssh::http_road`: `Flow`, `limits`, `opened`, `drawn`),
+and `limits.http` in `/relays.json`. Tests: podssh's `http_road.rs`,
+`http_road_role.rs`, `http_road_one.rs` (curl) and `http_road_layer.rs`
+with their harness (`tests/http_road*.rs`), and the unit tests of
+`sessions.rs`, `answers.rs`, `one.rs` and `mod.rs`
+(`pod_relay_core::ssh::http_road` and `pod_relay_serve::ssh::http_road`).
+podssh's `http_road_quick.rs` waits for the quick tunnel (`behind.rs`).
+A request of another road on a kept connection of the HTTP road is T-3488.
+
+Left in this entry: HTTP/2 with the extended CONNECT (`http2/`; T-3346),
+the cover and its control socket (`cover.rs`, `control.rs`), the quick
+tunnel (`behind.rs`, with the node's limits of the probes and its bound on
+a batch of the HTTP road), the published names (`published.rs`), the mint
+for keys (`keys.rs`, `keys/list.rs`), the PROXY header and the sshd of the
+listener (`listener.rs`, the rest), the offer of podssh's QUIC road
+(`Resumes::with_quic`), the signed list of `/relays.json` (podssh's
+`--deployment`, a flag of T-3370), and podssh's tests of these
+(`relay_serve_h2.rs`, `relay_serve_once.rs`, `relay_serve_usage.rs`,
+`relay_serve_backpressure.rs`, `relay_serve_rate.rs`,
+`http_road_quick.rs`).
+
 # T-3369: `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4)
 
 **Source:** T-036 (the phase plan, call C1766); GitHub #312 (the ruling "Relays"; author MEMBER).
@@ -6642,7 +6672,7 @@ The next `nightly.yml` run passes the test on powerpc64le.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -6672,6 +6702,67 @@ paths for each host.
 2. `/derpmap.json` at a middleware: the DERP map of `middleware` with this
    host, or a redirect to the origin, as the facts say.
 3. A test of each name of `tests/daemon.rs`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test daemon
+```
+
+## Done
+
+2026-12-09, commits `d81c23b7` and `6b499272` on the branch `w-ssh7`
+(calls C1803, C1804). `/relays.json` of each name has the shape of the
+relay of its `Host`: the ssh road's for the ssh relay; the Worker's shape
+of the ts and iroh relays from `pod_relay_core::docs::relays_json`, whose
+`hosts` are the order of the text documents (`text::order`: a middleware
+that the facts do not name first, then the listed middlewares, then the
+Worker's hosts). `/derpmap.json` at a name of the ts relay is a `302` to
+the Worker's map (`docs::derp_map_url`); at another name it is `404`.
+Found: tailscaled reads its DERP map from the tailnet policy, not from a
+relay host, and an iroh endpoint takes its relay URLs from its own
+configuration; `/relays.json` serves the clients that pick a host in
+order. Tests: `crates/pod-relay-core/tests/docs.rs::relays_json_of_a_middleware_names_the_hosts_of_its_documents_in_their_order`
+and `crates/pod-relay-serve/tests/daemon.rs::each_name_serves_each_road_and_the_documents_of_its_relay`.
+
+Open question (no answer in the contract or the facts): a middleware that
+the facts do not name (the owner's own name) sends a client of
+`/derpmap.json` to the map of the deployment of the facts, which does not
+hold it. A map of that host alone, or a `404`, is the other choice; the
+call C1804 keeps the documents' link until the owner rules.
+
+# T-3488: `pod-relay-serve`: a request of another road on a connection that the HTTP road kept gets the ssh road's answer
+
+**Source:** T-3368 (the HTTP road of the daemon, call C1807).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The HTTP road keeps its connection for the next request. A request of
+another path on it goes to `ssh::request::serve`, not to the router of
+the daemon (`conn.rs`): `GET /health` there gets `501`, and a path of
+DERP or iroh gets `404`. podssh's role gave such a request to its one
+router.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/ssh/request.rs` (the arm of
+  `Id::HttpRoad`), `crates/pod-relay-serve/src/conn.rs` (the router of
+  the TLS listener).
+- Not measured: a client that sends another road's request on a kept
+  connection of the HTTP road. `pod-relay`'s client sends none.
+
+## Approach
+
+1. `ssh::request::serve` gives back a request that is not of the ssh
+   road (as `http_road::serve` gives one back).
+2. `conn.rs` routes it again with `route::road`, in a loop.
+3. A test: `POST /v1/http/open/...` then `GET /health` on one kept
+   connection of TLS gets `200`.
 
 ## Prove
 
