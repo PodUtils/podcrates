@@ -21946,7 +21946,7 @@ cannot reach, or a plant of the errno).
 
 ## Done
 
-2026-12-09. Commit `COMMIT`.
+2026-12-09. Commits `7dcfdba66` (code and tests), `9e9923717` and `76179d93e` (the plants), and `109452565` (the final form of the live test).
 
 - `pod_enter::ProcOutcome` (`Fresh`, `Bound`, `None(Errno)`, `NotMade`) and
   `Child::proc: Option<ProcOutcome>` (`None` for a rung that is not the
