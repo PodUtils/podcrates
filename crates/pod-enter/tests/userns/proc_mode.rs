@@ -16,7 +16,9 @@ use super::*;
 /// of the rung has exactly these.
 const PROC_FLAGS: u32 = (sys::MS_NOSUID | sys::MS_NODEV | sys::MS_NOEXEC) as u32;
 
-/// What a run gives back: the outcome, the code and the lines of the entry.
+/// What a run gives back: the outcome, the code, and the lines of the entry and
+/// of the standard error of the payload (where the child of the rung writes
+/// the line of a refused mount).
 type Run = (Option<ProcOutcome>, Result<i32, String>, String);
 
 /// One run of `script` on the namespace rung. `refuse`: the thread of the
@@ -31,9 +33,19 @@ fn run(dir: &RootDir, script: &str, mode: ProcMode, refuse: bool) -> Option<Run>
             if refuse && !deny_the_proc_mount() {
                 return None;
             }
+            let mut fds = [0i32; 2];
+            sys::pipe2(&mut fds, sys::O_CLOEXEC).unwrap();
+            let (r, w) = (i64::from(fds[0]), i64::from(fds[1]));
+            p.fds = Fds { pass: vec![(2, w)], ctty: None };
             let mut err = Vec::new();
             let child = spawn_namespace(dir, &p, &mut err).unwrap_or_else(|e| panic!("{e}: {}", lines(&err)));
+            let _ = sys::close(w);
             let code = child.wait().map_err(|e| e.to_string());
+            let mut buf = [0u8; 512];
+            while let Ok(n @ 1..) = sys::read(r, &mut buf) {
+                err.extend_from_slice(&buf[..n as usize]);
+            }
+            let _ = sys::close(r);
             Some((child.proc, code, lines(&err)))
         })
         .join()
@@ -59,12 +71,14 @@ fn deny_the_proc_mount() -> bool {
     }
 }
 
-/// The payload reads its own `/proc/self`.
-const BOUND: &str = r#"grep -qx "Pid:.$$" /proc/self/status || exit 3"#;
+/// The payload reads its own `/proc/self`: the shell opens the file, so the
+/// pid is its own.
+const BOUND: &str = r#"read p rest < /proc/self/stat; test "$p" = "$$" || exit 3"#;
 
 /// The same, and the payload cannot signal pid 1: its user id is not the
 /// owner of that process.
-const BOUND_NO_SIGNAL: &str = r#"grep -qx "Pid:.$$" /proc/self/status || exit 3; if kill -0 1; then exit 4; fi"#;
+const BOUND_NO_SIGNAL: &str =
+    r#"read p rest < /proc/self/stat; test "$p" = "$$" || exit 3; if kill -0 1; then exit 4; fi"#;
 
 /// The payload is pid 2, under the init of its PID namespace.
 const IN_PID_NAMESPACE: &str = "test $$ -eq 2 || exit 5; test -r /proc/self/status || exit 3";
