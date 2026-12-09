@@ -41,6 +41,30 @@ pub fn pty_at(ptmx: &str) -> Option<(fs::File, fs::File, u32)> {
     Some((master, open(&format!("/dev/pts/{number}")).ok()?, number))
 }
 
+/// Read `r` until `done` holds for the bytes read, or until the end of
+/// file. Each wait has a bound: a copy of the write end in another
+/// process (a `clone` of another thread) must not hold the read, and a
+/// missing line must fail the test with its name.
+fn read_until(r: i64, what: &str, ms: i64, done: impl Fn(&[u8]) -> bool) -> Result<Vec<u8>, String> {
+    let (mut out, mut buf) = (Vec::new(), [0u8; 256]);
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(ms as u64);
+    while !done(&out) {
+        let left = end.saturating_duration_since(std::time::Instant::now()).as_millis() as i64;
+        let mut fds = [sys::PollFd { fd: r as i32, events: sys::POLLIN, revents: 0 }];
+        match sys::ppoll(&mut fds, left) {
+            Ok(0) => return Err(format!("no {what} in {ms} ms: {:?}", String::from_utf8_lossy(&out))),
+            Err(e) if e != sys::EINTR => return Err(format!("ppoll while it waits for {what}: {e:?}")),
+            Err(_) => continue,
+            Ok(_) => {}
+        }
+        match sys::read(r, &mut buf) {
+            Ok(n @ 1..) => out.extend_from_slice(&buf[..n as usize]),
+            _ => break,
+        }
+    }
+    Ok(out)
+}
+
 /// The payload writes the line of its `/proc/self/stat` to descriptor 3.
 const STAT: &str = "read -r s </proc/self/stat; echo \"$s\" >&3";
 
@@ -56,10 +80,8 @@ fn leads(what: &str, start: impl FnOnce(Plan) -> pod_enter::Result<i32>) {
     p.fds = Fds { pass: vec![(0, i64::from(slave.as_raw_fd())), (3, w)], ctty: Some(0) };
     let code = start(p).map_err(|e| e.to_string());
     let _ = sys::close(w);
-    let (mut out, mut buf) = (Vec::new(), [0u8; 256]);
-    while let Ok(n @ 1..) = sys::read(r, &mut buf) {
-        out.extend_from_slice(&buf[..n as usize]);
-    }
+    let out =
+        read_until(r, &format!("{what}: stat line"), 30_000, |o| o.ends_with(b"\n")).unwrap_or_else(|e| panic!("{e}"));
     let _ = sys::close(r);
     let line = String::from_utf8_lossy(&out);
     assert_eq!(code, Ok(0), "{what}: {line}");
@@ -84,7 +106,11 @@ pub fn leads_its_session(root: &Path) {
     pid::wait_for(&run, "sleep");
     let pidfd = sys::pidfd_open(run.pid).unwrap();
     let mut joined = Vec::new();
-    leads("the payload of a join of it", |p| spawn_joined(&dir, &p, pidfd, &mut joined).and_then(|c| c.wait()));
+    leads("the payload of a join of it", |p| {
+        // A join that stalls ends at 30 s with code 124.
+        let ended = spawn_joined(&dir, &p, pidfd, &mut joined).and_then(|c| c.wait_bounded(30_000));
+        ended.map(|b| if let pod_enter::Bounded::Exited(code) = b { code } else { 124 })
+    });
     let _ = sys::close(pidfd);
     let _ = sys::kill(run.pid, 9);
     let _ = run.wait();
@@ -101,6 +127,10 @@ fn relays_a_job_signal_to_the_group(root: &Path) {
     if !nobody::is_root() && !no_capabilities() {
         return;
     }
+    // A runner that starts the test in the background (`&`, `nohup`) ignores
+    // SIGINT and SIGQUIT, `execve` keeps that, and a shell cannot trap a
+    // signal that was ignored on entry.
+    let _ = (sys::sigdfl(sys::SIGINT), sys::sigdfl(sys::SIGQUIT));
     let Some((_master, slave)) = pod_testkit::pty::pair() else { return };
     let script = r#"trap 'echo payload >&3' INT; sh -c 'trap "echo child >&3; exit 0" INT; echo ready >&3; i=0; while [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done'; echo done >&3"#;
     let mut p = pid::with_pid(script);
@@ -113,20 +143,23 @@ fn relays_a_job_signal_to_the_group(root: &Path) {
     let run = spawn_namespace(&dir, &p, &mut err).unwrap();
     let _ = sys::close(w);
     assert_eq!(run.terminal, pod_enter::Terminal::Relayed);
-    let (mut out, mut buf) = (Vec::new(), [0u8; 256]);
-    while !out.ends_with(b"ready\n") {
-        match sys::read(r, &mut buf) {
-            Ok(n @ 1..) => out.extend_from_slice(&buf[..n as usize]),
-            _ => break,
+    let ready = read_until(r, "line `ready` of the payload", 30_000, |o| o.ends_with(b"ready\n"));
+    let mut out = match ready {
+        Ok(out) => out,
+        Err(why) => {
+            let _ = sys::kill(run.pid, 9);
+            let _ = run.wait();
+            panic!("{why} (stderr of the entry: {})", String::from_utf8_lossy(&err));
         }
-    }
+    };
     let _ = sys::kill(run.pid, sys::SIGINT as i64);
-    let code = run.wait();
-    while let Ok(n @ 1..) = sys::read(r, &mut buf) {
-        out.extend_from_slice(&buf[..n as usize]);
-    }
+    // The loop of the payload runs 30 s: a missed signal ends the wait here.
+    let code = run.wait_bounded(20_000).map_err(|e| e.to_string());
+    let seen = |o: &[u8]| o.windows(6).any(|w| w == b"child\n") && o.windows(8).any(|w| w == b"payload\n");
+    let rest = read_until(r, "lines `child` and `payload`", 5_000, seen);
     let _ = sys::close(r);
+    out.extend(rest.unwrap_or_else(|why| why.into_bytes()));
     let out = String::from_utf8_lossy(&out);
-    assert_eq!(code.map_err(|e| e.to_string()), Ok(0), "{out}");
+    assert_eq!(code, Ok(pod_enter::Bounded::Exited(0)), "the job signal did not end the payload in 20 s: {out}");
     assert!(out.contains("child\n") && out.contains("payload\n"), "a job signal missed a process: {out:?}");
 }

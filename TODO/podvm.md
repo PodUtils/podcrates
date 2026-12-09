@@ -23112,7 +23112,7 @@ ran as root on an LXC machine, which the old range refused with `EINVAL`.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -23164,6 +23164,70 @@ for i in 1 2 3 4 5 6 7 8 9 10; do cargo test -p pod-enter --all-features --test 
 ```
 
 Run it with a `cargo build` of another crate at the same time: 10 of 10 pass.
+
+## Done
+
+2026-12-09. The failure is not a load race. A test binary that starts in the
+background of a shell (`&`, `nohup`) ignores SIGINT and SIGQUIT, and the payload
+keeps both (`SigIgn: 1007` in `/proc/PID/status` of the init and the payload), so
+the `trap` of the payload shell cannot see the signal: the output is
+`ready` and `done`, with no `child` and no `payload`. On the test machine the
+whole `userns` binary, started in the background, failed this test in 8 of 8 runs
+as root; started in the foreground, it passed. Fix in
+`crates/pod-enter/tests/userns/ctty.rs` (`relays_a_job_signal_to_the_group` sets
+SIGINT and SIGQUIT to the default before the run). The caller default is a
+product question: T-4075.
+
+Races of the entry that are fixed:
+
+1. `pid::wait_for` (`tests/userns/pid.rs`) looked at the descendants of the run
+   only. With no PID namespace the run is the payload itself, so it waited 10 s
+   and returned with no error (`subid`, `root_range` tests). It checks the run
+   too, waits 30 s, kills the run and fails with a message.
+2. `ctty.rs`: `read_until` reads with `ppoll` and a bound (30 s for `ready` and
+   for the stat line, 5 s for the last lines) and names the missing line; the
+   wait for the end of the payload is `wait_bounded(20_000)`, and the join of
+   `leads_its_session` is bounded at 30 s.
+3. The pipe `w`: the read now ends at the line that it waits for, not at the end
+   of file, so a copy of `w` in the `clone` of another thread cannot hold it. Each
+   test of `userns.rs` takes `ONE` before it spawns, so no such copy was found.
+
+With the fix, 10 of 10 runs of the whole `userns` binary as root and as `u1000`
+in the background with 4 `yes` processes on 4 CPUs, besides the three known
+failures of T-3552. Clippy of `pod-enter` is clean.
+
+
+# T-4075: `pod-enter`: the payload of a terminal keeps SIGINT and SIGQUIT as ignored where the caller ignores them
+
+**Source:** T-3612 (the cause of the failure of `the_payload_in_a_pid_namespace_leads_the_session_of_its_terminal`)
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Ctty::take` (`crates/pod-enter/src/ctty.rs`) sets SIGHUP to the default for the payload of a terminal, because `nohup` ignores SIGHUP and `execve` keeps that (PodUtils/podvm#797). A caller that runs in the background of a shell (`cmd &`) ignores SIGINT and SIGQUIT in the same way, and the payload keeps both as ignored: `^C` of its terminal does nothing, and a shell in the payload cannot trap SIGINT. To reproduce: start the `userns` test binary with `nohup ... &`; the line `SigIgn:` of the init and of the payload in `/proc/PID/status` shows `1007`.
+
+## Premise
+
+- Read: `ctty.rs::take` and the SIGHUP test `a_payload_on_a_new_session_gets_the_default_sighup`.
+- Not read: how podvm starts a payload that it detaches.
+
+## Approach
+
+1. `take` calls `sys::sigdfl` for SIGINT and SIGQUIT too, with the comment of SIGHUP.
+2. Extend the unit test of SIGHUP to the two signals.
+3. Ask podvm by a COORD issue whether a payload of a terminal ever needs an ignored SIGINT.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ctty
+```
+
+The payload of a run that starts with SIGINT ignored shows `SigIgn` with no bit 2.
 
 # T-3863: `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1)
 
