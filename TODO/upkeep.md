@@ -10234,7 +10234,7 @@ The test passes on Linux here and in the next nightly on both macOS runners.
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -10266,6 +10266,17 @@ cargo test -p pod-proxy --test fetch --all-features
 
 The test passes on Linux here and on both Windows runners of the next nightly.
 
+## Done
+
+2026-12-09, partial. Cause: `pod_tls::tls_over` has its own timer with the same limit as the timer of
+`within` (`crates/pod-proxy/src/client.rs`). When the timer of the handshake fires first (the timer of
+Windows is coarse, and both timers can fire in one tick), `within` made the failure of the request
+from it: the text was the request line alone, with the handshake text as its cause. The stage and
+the class were right (Tls, Timeout), as the log shows (the first assert of the test passed). The
+failure of the handshake that is a timeout now gets the same text as the timer of the request
+(`tls_timed_out`), and a unit test fixes the order of the timers. Linux: `cargo test -p pod-proxy
+--all-features` passes. Waits for the next nightly on Windows.
+
 
 # T-3893: `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64
 
@@ -10274,7 +10285,7 @@ The test passes on Linux here and on both Windows runners of the next nightly.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -10297,6 +10308,16 @@ cargo test -p pod-link --test irc --all-features
 ```
 
 The test passes on Windows ARM64 in the next nightly.
+
+## Done
+
+2026-12-09, partial. Cause: the session task of the irc carrier slept to `next_line` before each
+data line, also with a pace of zero (`crates/pod-link/src/irc/session.rs`). A sleep to a time that
+is past still waits for the next tick of the timer (the timer rounds up to a tick; 15 ms on
+Windows). 1 MiB is 4400 lines in each direction, so the transfer took about 15 ms for each line:
+more than 60 s on the ARM64 runner (`a_link_runs_over_the_irc_carrier`, 100 kB, took 5 s there). The
+task sleeps only when the pace is not zero. Linux: the `irc` test file takes 0.28 s, in place of
+5.1 s. The bound of 60 s stays. Waits for the next nightly on Windows ARM64.
 
 
 # T-3894: `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins

@@ -164,7 +164,11 @@ where
                     up_done = true;
                 } else {
                     for chunk in buf[..n].chunks(CHUNK) {
-                        sleep_until(next_line).await;
+                        // A sleep to a time that is past still waits for the next tick
+                        // of the timer (15 ms on Windows): no wait with no pace.
+                        if !session.pace.is_zero() {
+                            sleep_until(next_line).await;
+                        }
                         next_line = Instant::now() + session.pace;
                         let line = wire::data(&session.channel, session.stream, seq_out, chunk).map_err(wire_err)?;
                         seq_out = seq_out.wrapping_add(1);

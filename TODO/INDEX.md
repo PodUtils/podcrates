@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1531 entries: 237 open, 41 partial, 8 blocked, 1245 done.**
+**1531 entries: 235 open, 43 partial, 8 blocked, 1245 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 336 | 366 |
-| P2 | 114 | 11 | 5 | 664 | 794 |
+| P2 | 112 | 13 | 5 | 664 | 794 |
 | P3 | 111 | 12 | 3 | 242 | 368 |
-| **All** | 237 | 41 | 8 | 1245 | 1531 |
+| **All** | 235 | 43 | 8 | 1245 | 1531 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1574,7 +1574,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3864](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |
 | [T-3890](upkeep.md) | P1 | S | M1 | defect | done | `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999 |
 | [T-3891](upkeep.md) | P2 | S | M4 | defect | open | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
-| [T-3892](upkeep.md) | P2 | S | M1 | defect | open | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |
-| [T-3893](upkeep.md) | P2 | S | M2 | defect | open | `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64 |
+| [T-3892](upkeep.md) | P2 | S | M1 | defect | partial | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |
+| [T-3893](upkeep.md) | P2 | S | M2 | defect | partial | `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64 |
 | [T-3894](upkeep.md) | P1 | S | M5 | chore | done | `upstream.yml` is red: six blocks changed in podssh, podnet and podvm after their pins |
 | [T-3895](upkeep.md) | P3 | S | M5 | chore | open | A test machine for the builds and the full check of the lead session (GitHub #322) |
