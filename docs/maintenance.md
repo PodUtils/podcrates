@@ -417,11 +417,14 @@ fourth argument of the script names the list when it is elsewhere.
    patch has a `next` row as its context needs the new tag. Run
    `python3 -I scripts/check-api-fields.py` (the last tag against `HEAD`):
    it prints one line for each public struct that gained, lost or retyped
-   a public field, or that gained or lost `#[non_exhaustive]`, and one
-   line for each `pub fn` whose signature changed. Put each line that a
-   consumer can see in the section of the breaking changes of the notes,
-   so that a consumer that builds the struct field by field or calls the
-   function finds the change. The script finds no change of behaviour:
+   a public field, or that gained or lost `#[non_exhaustive]`, one line
+   for each public enum that gained, lost or retyped a variant, and one
+   line for each `pub fn` whose signature changed. A gained variant of an
+   enum that is `#[non_exhaustive]` is not a break, and its line says so.
+   Put each line that a consumer can see in the section of the breaking
+   changes of the notes, so that a consumer that builds the struct field
+   by field, matches the enum with no wildcard arm or calls the function
+   finds the change. The script finds no change of behaviour:
    read each row of the table of the crates, and give each change of what
    an existing item does (a record that it removes, an error that it
    gives) a line in "Other changes that need a step".

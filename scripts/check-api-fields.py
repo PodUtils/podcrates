@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List the public structs and functions whose public form changed.
+"""List the public structs, enums and functions whose public form changed.
 
   python3 -I scripts/check-api-fields.py [OLD [NEW]] [--self-test]
 
@@ -7,10 +7,15 @@ OLD and NEW are git revisions. OLD is the last tag (version order) and NEW
 is HEAD when not given. The script reads `crates/*/src/**/*.rs` of each
 revision and parses each `pub struct NAME { ... }` item. It prints one line
 for each struct that gained, lost or retyped a `pub` field, or that gained
-or lost `#[non_exhaustive]`, and one line for each `pub fn` whose
-signature changed (the arguments, the return type, the bounds):
+or lost `#[non_exhaustive]`, one line for each braced `pub enum` that
+gained, lost or retyped a variant (the payload), and one line for each
+`pub fn` whose signature changed (the arguments, the return type, the
+bounds). A gained variant of an enum that is `#[non_exhaustive]` in both
+revisions is not a break, and its line says so:
 
   pod-egress src/wisp.rs Connect: gained `login`
+  pod-relay src/token.rs enum Origin: gained variant `Lease`
+  pod-relay src/token.rs enum Mode: gained variant `Fast` (not a break: `#[non_exhaustive]`)
   pod-core src/names.rs fn check_node_name: `(name: &str) -> Result<(), String>` is now `(name: &str) -> Result<(), NameError>`
 
 A release puts these lines in the section of the breaking changes of its
@@ -22,7 +27,7 @@ types) are compared as one set. A change of behaviour with no change of a
 signature is not found: the notes give it by hand.
 
 --self-test runs the parsers and the compares on texts with a planted
-field and a planted signature.
+field, a planted variant (gained, lost, retyped) and a planted signature.
 
 Exit 0: the lines (or none) are printed. Exit 2: a bad revision.
 """
@@ -117,6 +122,29 @@ def structs(src: str) -> dict[str, tuple[dict[str, str], bool]]:
     return found
 
 
+ENUM = re.compile(r"\bpub\s+enum\s+(\w+)\s*(?:<[^{;(]*>)?\s*(?:where[^{;(]*)?\{")
+
+
+def enums(src: str) -> dict[str, tuple[dict[str, str], bool]]:
+    """Each braced `pub enum`: name -> (variants name -> payload, non_exhaustive)."""
+    text = blank(src)
+    found = {}
+    for m in ENUM.finditer(text):
+        i, depth = m.end(), 1
+        while i < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            i += 1
+        variants = {}
+        for part in split_fields(text[m.end() : i - 1]):
+            part = re.sub(r"#\s*\[[^\]]*\]", " ", part).strip()
+            v = re.match(r"(\w+)\s*(.*)$", part, re.S)
+            if v:
+                variants[v.group(1)] = " ".join(v.group(2).split())
+        attrs = ATTRS.search(text[: m.start()]).group(0)
+        found[m.group(1)] = (variants, "non_exhaustive" in attrs)
+    return found
+
+
 FN = re.compile(r"\bpub\s+(?:(?:const|async|unsafe|extern\s*(?:\"\")?)\s+)*fn\s+(\w+)")
 
 
@@ -171,6 +199,32 @@ def compare(old: dict, new: dict) -> list[str]:
     return lines
 
 
+def compare_enums(old: dict, new: dict) -> list[str]:
+    """The lines for the enums in both maps (key -> (variants, non_exhaustive))."""
+    lines = []
+    for key in sorted(old.keys() & new.keys()):
+        (ov, on), (nv, nn) = old[key], new[key]
+        notes = []
+        gained = sorted(nv.keys() - ov.keys())
+        if gained:
+            note = "gained variant " + ", ".join(f"`{v}`" for v in gained)
+            if on and nn:
+                note += " (not a break: `#[non_exhaustive]`)"
+            notes.append(note)
+        if ov.keys() - nv.keys():
+            notes.append("lost variant " + ", ".join(f"`{v}`" for v in sorted(ov.keys() - nv.keys())))
+        retyped = sorted(v for v in ov.keys() & nv.keys() if ov[v] != nv[v])
+        if retyped:
+            notes.append("retyped variant " + ", ".join(f"`{v}`" for v in retyped))
+        if nn and not on:
+            notes.append("gained `#[non_exhaustive]`")
+        if on and not nn:
+            notes.append("lost `#[non_exhaustive]`")
+        if notes:
+            lines.append(f"{key[0]} {key[1]} enum {key[2]}: " + "; ".join(notes))
+    return lines
+
+
 def git(*args: str, data: bytes | None = None) -> bytes:
     r = subprocess.run(["git", "-C", str(ROOT), *args], input=data, capture_output=True)
     if r.returncode:
@@ -178,20 +232,23 @@ def git(*args: str, data: bytes | None = None) -> bytes:
     return r.stdout
 
 
-def tree(rev: str) -> tuple[dict, dict]:
+def tree(rev: str) -> tuple[dict, dict, dict]:
     """At a revision: (crate, path in src, name) -> (fields, non_exhaustive),
-    and (crate, path in src, name) -> the signatures of the `pub fn`."""
+    the same -> (variants, non_exhaustive) for the enums, and the same ->
+    the signatures of the `pub fn`."""
     names = git("ls-tree", "-r", "--name-only", rev, "--", "crates").decode().split("\n")
     paths = [p for p in names if re.match(r"crates/[^/]+/src/.*\.rs$", p)]
-    out, funcs = {}, {}
+    out, enum_map, funcs = {}, {}, {}
     for p in paths:
         _, crate, _, rest = p.split("/", 3)
         src = git("show", f"{rev}:{p}").decode("utf-8", "replace")
         for name, value in structs(src).items():
             out[(crate, "src/" + rest, name)] = value
+        for name, value in enums(src).items():
+            enum_map[(crate, "src/" + rest, name)] = value
         for name, value in fns(src).items():
             funcs[(crate, "src/" + rest, name)] = value
-    return out, funcs
+    return out, enum_map, funcs
 
 
 def last_tag() -> str:
@@ -270,6 +327,41 @@ def self_test() -> int:
     pub const fn same(x: [u8; 2]) -> u8 { x[0] }
     """
     fo, fn_ = fns(old_fn), fns(new_fn)
+    eo = enums(
+        """
+    #[non_exhaustive]
+    pub enum Open { A, B(u8), C { x: u8 }, D = 4 }
+    pub enum Closed { A, B(u8), C { x: u8 } }
+    pub enum Lost { A, B }
+    pub enum Same<T> where T: Clone { A(T), /// doc
+        B }
+    pub(crate) enum Hidden { A }
+    const S: &str = "pub enum Fake { A }";
+    """
+    )
+    expect("enum names", sorted(eo), ["Closed", "Lost", "Open", "Same"])
+    expect("enum variants", eo["Open"], ({"A": "", "B": "(u8)", "C": "{ x: u8 }", "D": "= 4"}, True))
+    en = enums(
+        """
+    #[non_exhaustive]
+    pub enum Open { A, B(u8), C { x: u8 }, D = 4, E }
+    pub enum Closed { A, B(u16), C { x: u8 }, Lease }
+    pub enum Lost { A }
+    #[non_exhaustive]
+    pub enum Same<T> where T: Clone { A(T), B }
+    """
+    )
+    expect(
+        "enum compare",
+        compare_enums(key(eo), key(en)),
+        [
+            "c src/a.rs enum Closed: gained variant `Lease`; retyped variant `B`",
+            "c src/a.rs enum Lost: lost variant `B`",
+            "c src/a.rs enum Open: gained variant `E` (not a break: `#[non_exhaustive]`)",
+            "c src/a.rs enum Same: gained `#[non_exhaustive]`",
+        ],
+    )
+    expect("enum none", compare_enums(key(eo), key(eo)), [])
     expect("fn names", sorted(fo), ["bound", "check", "new", "same"])
     expect("fn bound", fo["bound"], ("<F: Fn(u8) -> u8>(f: F) -> impl Iterator<Item = u8> where F: Clone",))
     expect(
@@ -293,8 +385,8 @@ def main(argv: list[str]) -> int:
         return 2
     old = revs[0] if revs else last_tag()
     new = revs[1] if len(revs) > 1 else "HEAD"
-    (os_, of), (ns, nf) = tree(old), tree(new)
-    for line in compare(os_, ns) + compare_fns(of, nf):
+    (os_, oe, of), (ns, ne, nf) = tree(old), tree(new)
+    for line in compare(os_, ns) + compare_enums(oe, ne) + compare_fns(of, nf):
         print(line)
     return 0
 
