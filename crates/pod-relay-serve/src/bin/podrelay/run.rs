@@ -131,15 +131,20 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let plain_task = plain.map(|listener| tokio::spawn(daemon.clone().serve_plain(listener)));
     // The owner's socket of the documents, held until the end: its file goes
     // with it.
+    #[cfg_attr(not(unix), allow(unused_mut, unused_variables))]
     let mut control = covered.map(|(cover, control)| {
         events.event(Event::info("relay.up", cover::shown(&cover, control.as_ref())));
         control
     });
+    #[cfg(unix)]
     let local_task = control
         .as_mut()
         .and_then(|control| control.as_mut())
         .and_then(|control| control.take())
         .map(|listener| tokio::spawn(daemon.clone().serve_local(listener)));
+    // No Unix socket here: `Control::bind` refused the flag already.
+    #[cfg(not(unix))]
+    let local_task: Option<tokio::task::JoinHandle<()>> = None;
     let tls_task = tokio::spawn(daemon.clone().serve_tls(https));
     let ended = tokio::select! {
         _ = stop() => Ok(()),

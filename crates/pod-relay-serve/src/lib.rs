@@ -194,6 +194,7 @@ impl Daemon {
     /// Accept on the owner's control socket until the future is dropped:
     /// each connection is served by each road with no cover, as the
     /// documents and the probes go there under one (`ssh::control`).
+    #[cfg(unix)]
     pub async fn serve_local(self: Arc<Self>, listener: tokio::net::UnixListener) {
         loop {
             match listener.accept().await {

@@ -90,6 +90,7 @@ pub(crate) async fn tls(daemon: Arc<Daemon>, tcp: TcpStream, ticket: Ticket, cli
 
 /// Serve one connection of the owner's control socket: each road with no
 /// cover, as the documents and the probes go there under one.
+#[cfg(unix)]
 pub(crate) async fn local(daemon: Arc<Daemon>, mut stream: tokio::net::UnixStream) {
     let at = At { sni: None, from: None, exporter: None, local: true };
     let Some((mut head, pending)) = head_of(&mut stream).await else { return };
