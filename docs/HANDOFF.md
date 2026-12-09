@@ -73,15 +73,8 @@ interleave: `git show BRANCH:FILE`), and keep one row of a schema at `next`
 (`check-schemas`). Then run `cargo todo counts`, `cargo todo check`, the full
 check, and push. The owner deletes the `wip/` branches after the merge.
 
-1. `wip/main-batch`: `main` of the end of the session, if `origin/main` does
-   not hold it (the push waited for its full check). 122 commits over
-   `174bb1e`: T-3001, T-3526 (podos manifests), T-3505, T-3506, T-3349,
-   T-3516, T-3517, T-3366 (relay stops and probes), T-3452 to T-3462 (the
-   asks of #317 to #320), T-3551, T-3055, T-3056, T-3068, T-3063, T-3064,
-   T-3067, T-3568, T-3576, T-3596, T-3625, T-3626, T-3394, T-3395, T-3051,
-   T-3661 (podnet#997), the mint for keys and the published names (T-3368,
-   T-3369; `--no-mint` is gone: `--mint nobody`), the record of podssh#406.
-   Its record marks #317 to #320 closed: close them on GitHub at its push.
+1. `wip/main-batch` is in `origin/main` (`dbaf780`): nothing to merge.
+   Its record marks #317 to #320 closed, and they are closed on GitHub.
 2. `wip/w-coverdef` (18 commits over a base inside `main-batch`): T-3585,
    T-3586, T-3368 (PROXY header, sshd, the cover and its control socket),
    T-3630, T-3691, the record of podssh#406 (T-3691 to T-3696), and T-3693
