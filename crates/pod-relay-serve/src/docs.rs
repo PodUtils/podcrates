@@ -57,7 +57,7 @@ fn with_site<T>(roads: &Roads, asked: Option<&str>, f: impl FnOnce(&docs::Site<'
 /// (`docs::relays_json`); `None` where the name is the ssh relay's, whose
 /// shape the ssh road answers.
 pub fn relays(roads: &Roads, head: &Request) -> Option<Vec<u8>> {
-    match with_site(roads, head.header("host"), |site, live| docs::relays_json(site, live)) {
+    match with_site(roads, head.header("host"), docs::relays_json) {
         None => Some(refusal(404, NONE_ON, &[])),
         Some(doc) => doc.map(|doc| crate::ssh::docs::json(&doc)),
     }

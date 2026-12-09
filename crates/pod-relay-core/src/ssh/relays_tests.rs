@@ -21,6 +21,7 @@ fn offer<'a>(policy: &'a Policy, target: &'a str, limits: Limits) -> Offer<'a> {
         limits,
         per_address: 0,
         connections: 0,
+        http: None,
     }
 }
 
@@ -44,6 +45,11 @@ fn relays_json_names_this_host_the_target_and_the_five_limits() {
     // The default relay's `auth`: a token, its three forms.
     assert_eq!(doc["auth"]["token_forms"][2], "header X-Relay-Token");
     assert_eq!(doc["auth"]["allow"], "any public target");
+    assert!(doc["limits"].get("http").is_none(), "no HTTP road, no limits of it: {doc}");
+    let wire = crate::ssh::http_road::Wire { batch_max: 256 * 1024, down_max: 1 << 20, wait_max_ms: 25_000 };
+    let http = crate::ssh::http_road::limits(&wire);
+    let doc = relays(&Offer { http: Some(http.clone()), ..offer(&policy, "/relays.json", LIMITS) });
+    assert_eq!(doc["limits"]["http"], http, "the HTTP road's own limits beside the contract's");
 }
 
 // The document publishes the limits in force, not the compiled ones, and
