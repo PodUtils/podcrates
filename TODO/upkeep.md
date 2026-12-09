@@ -10138,7 +10138,7 @@ Each of the twelve ids is in `docs/HANDOFF.md`; `cargo todo check` passes.
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10170,6 +10170,22 @@ cargo test -p pod-dns --test doh_json --all-features
 ```
 
 The test passes on a native target and in the next nightly on each target of qemu-user.
+
+## Done
+
+2026-12-09, `bb414de5` (branch w-dns). Cause: the test used the default head
+start (`STAGGER`, 250 ms) of the race in `crates/pod-dns/src/lookup.rs`
+(`over`, `next = now + stagger`). The first operator needs a TLS handshake
+and an answer in that time; under qemu-user it needs more, so the race
+starts the second operator by design. The product is correct. The test
+(`crates/pod-dns/tests/doh_json.rs`) now gives the head start the half of
+`LIMIT` in the NXDOMAIN case, so the rule holds by construction: the
+first answer ends the lookup, and the head start does not end first. The
+silent-first case keeps `STAGGER` and its assertion. No assertion is
+weakened. There is no plant of this test. Before the fix the test failed 5
+of 5 runs under qemu-user (aarch64 and riscv64) on the test machine; after
+it, `doh_json` passed 5 of 5 runs on each target, native `cargo test -p
+pod-dns --all-features` passes, and clippy is clean.
 
 
 # T-3891: `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS

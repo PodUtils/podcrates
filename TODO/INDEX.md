@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1520 entries: 231 open, 41 partial, 8 blocked, 1240 done.**
+**1520 entries: 230 open, 41 partial, 8 blocked, 1241 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 13 | 18 | 0 | 333 | 364 |
+| P1 | 12 | 18 | 0 | 334 | 364 |
 | P2 | 109 | 11 | 5 | 662 | 787 |
 | P3 | 109 | 12 | 3 | 242 | 366 |
-| **All** | 231 | 41 | 8 | 1240 | 1520 |
+| **All** | 230 | 41 | 8 | 1241 | 1520 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1561,7 +1561,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3626](relay.md) | P2 | S | M2 | defect | done | The plant `link-udp-no-fast-resend` is MISSED when the planted test fails by the silence of the peer (T-1052) |
 | [T-3627](upkeep.md) | P3 | S | M5 | chore | done | The hand-off draft lines miss the done entries T-3063 to T-3596, T-3394, T-3581 and T-3582 |
 | [T-3661](relay.md) | P2 | S | M1 | defect | done | `pod-core`, `pod-link`: `chain_of` of a `CarrierError` says the cause two times, the second time with " (os error N)" (PodUtils/podnet#997) |
-| [T-3890](upkeep.md) | P1 | S | M1 | defect | open | `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999 |
+| [T-3890](upkeep.md) | P1 | S | M1 | defect | done | `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999 |
 | [T-3891](upkeep.md) | P2 | S | M4 | defect | open | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
 | [T-3892](upkeep.md) | P2 | S | M1 | defect | open | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |
 | [T-3893](upkeep.md) | P2 | S | M2 | defect | open | `pod-link`: `one_mib_each_way_through_the_standin` of the IRC road meets its limit of 60 s on Windows ARM64 |
