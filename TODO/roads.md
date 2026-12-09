@@ -7296,7 +7296,7 @@ end its answer and the test fails), and the unit tests
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7330,6 +7330,26 @@ podssh's role fetched its list through the host's proxy, with the trust of
 ```sh
 cargo test -p pod-relay-serve --all-features --bin podrelay
 ```
+
+## Done
+
+2026-12-09, commit `4b7929a8` on the branch `w-ssh12` (call C1925). The
+start of `podrelay serve` reads the proxy variables once
+(`bin/podrelay/way.rs`, `Vars`), for the forward road's `Egress` and for
+one client of the daemon's own fetches (`Way`: `pod_proxy::ProxyChoice::FromEnvironment`,
+the loopback and `NO_PROXY` directly). ACME, the feed of DERP keys and
+the list of keys of `--mint keys:https://URL` take that client and the
+trust of `--ca-file FILE` (podssh's flag), else the default roots.
+`--ca-file` with no fetch to trust is a usage error (64); a proxy that
+cannot be read and a CA file with no root stop the start (78). The first
+line names the proxy by its host and port. Tests:
+`crates/pod-relay-serve/src/bin/podrelay/way_tests.rs::the_list_of_a_url_comes_through_the_hosts_proxy_with_the_trust_of_ca_file`
+(a stand-in proxy gets `CONNECT keys.test:PORT`; the default roots refuse
+the server's own CA),
+`the_loopback_and_what_no_proxy_names_go_directly`,
+`a_proxy_that_cannot_be_read_and_a_ca_file_with_no_root_stop_the_start`
+and `ca_file_goes_with_a_fetch_alone`. Run on the test machine: `cargo
+test -p pod-relay-serve --all-features --bin podrelay` passes.
 
 # T-3586: `podrelay serve --mint net`: the daemon mints for the members of a net
 
