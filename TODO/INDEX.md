@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1522 entries: 225 open, 41 partial, 9 blocked, 1247 done.**
+**1522 entries: 224 open, 41 partial, 9 blocked, 1248 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 18 | 0 | 333 | 362 |
-| P2 | 107 | 11 | 6 | 666 | 790 |
+| P2 | 106 | 11 | 6 | 667 | 790 |
 | P3 | 107 | 12 | 3 | 245 | 367 |
-| **All** | 225 | 41 | 9 | 1247 | 1522 |
+| **All** | 224 | 41 | 9 | 1248 | 1522 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1427,7 +1427,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3014](upkeep.md) | P2 | S | M5 | chore | open | podcrates: a `.podvm.toml` of fewer than 20 lines, and `podvm box -- sh scripts/agent/check.sh` in place of the podvm recipe of the hosted sessions (GitHub #309) |
 | [T-3015](transport.md) | P2 | M | M1 | feature | done | `pod-dns`: the hosts file before the system resolver, and one bound for the whole step of DNS over HTTPS (PodUtils/podssh#403, ask 1) |
 | [T-3016](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: the reverse road goes to a host whose `/health` says that its reverse road is on (PodUtils/podssh#403, ask 2) |
-| [T-3017](relay.md) | P2 | M | M2 | feature | open | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
+| [T-3017](relay.md) | P2 | M | M2 | feature | done | `pod-session`: a record of a shell session that a reboot keeps (name, cwd, allowed environment, pty size, replay, last exit status) (PodUtils/podssh#403, ask 3) |
 | [T-3018](relay.md) | P2 | M | M2 | feature | open | `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5) |
 | [T-3019](upkeep.md) | P2 | M | M5 | chore | partial | Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311) |
 | [T-3050](relay.md) | P3 | S | M2 | feature | done | `pod-relay`: `Settings::session_budget_from` takes bytes only and gives no reason for a bad value, so podnet keeps its own parser of KiB, MiB and GiB (PodUtils/podnet#907) |

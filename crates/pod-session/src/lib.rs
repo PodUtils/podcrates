@@ -37,6 +37,8 @@
 //!   times, for a spare link; [`once`]: a session that ends with its
 //!   link, at its client's ask; [`half_close`]: the end of one
 //!   direction, `END`, where both sides name it;
+//! - [`shell`]: the record of a shell session that a reboot keeps, and the
+//!   store of the records;
 //! - [`sessions`]: the secrets and offsets that a far end keeps, by id;
 //! - [`handover`]: a far end's sessions, with their targets, handed to the
 //!   binary that takes its place, and taken there;
@@ -76,6 +78,7 @@ pub mod resume;
 pub mod round_trip;
 pub mod secret;
 pub mod sessions;
+pub mod shell;
 pub mod udp;
 pub mod ws_link;
 

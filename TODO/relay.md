@@ -15937,7 +15937,7 @@ choice of a host) stay open.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -15980,6 +15980,10 @@ shell (the agent socket is the same record's other half)."
 ```sh
 cargo test -p pod-session --all-features
 ```
+
+## Done
+
+2026-12-09, commit: see `git log --grep T-3017` (branch `w-sessrec`). `pod-session` has the module `shell`: `Record` (name, cwd, allowed environment, rows and columns, replay of 256 KiB at most, last exit status, agent socket path; `VERSION` 1, a bound on each field), `Store` (a private directory, an exclusive `flock` that ends with the process, `save` through `pod_core::files::replace_private`, `load`, `remove`, `list`, `adopt`). The reader refuses a file of another version (one line), a file that is cut short, a damaged file, a field past its bound, a file of another user or open to others, and a file whose name is not the record's. `adopt` gives each record with `cwd_found` and one line for each refused file. The README says what the record restores: the shell starts again in its cwd with its environment and size, the replay shows the old screen, the old process does not come back. Tests: `crates/pod-session/tests/shell_record.rs::a_record_round_trips_with_each_field`, `crates/pod-session/tests/shell_record.rs::the_replay_keeps_its_last_bytes_at_the_bound`, `crates/pod-session/tests/shell_record.rs::each_field_has_a_bound`, `crates/pod-session/tests/shell_record.rs::a_file_of_another_version_or_cut_short_or_damaged_is_refused`, `crates/pod-session/tests/shell_record.rs::a_file_open_to_others_or_of_another_name_is_refused`, `crates/pod-session/tests/shell_record.rs::three_records_come_back_after_a_restart_of_the_process`. Plant `scripts/plants/session-shell-record-any-version.plant` (a reader that takes another version). Left to podssh (the caller, see C1985): the `ssh-add -l` half (the agent process and its keys; the record has the path only), the time bound of the replay write, and the live check after a real reboot. Hand-off line (draft): to podssh (PodUtils/podssh#403, ask 3): "podcrates vTAG: `pod_session::shell::{Record, Store}` keeps a shell session across a reboot (name, cwd, allowed env, pty size, replay up to 256 KiB, last exit, agent socket path); `Store::open(dir)` locks the directory, `Store::adopt()` at the start of `serve`/`node` gives each record with `cwd_found`; start a new shell for each, show the replay, and make the agent socket again at the path; call `Store::save` on a change of cwd, size or exit and at a bound of time for the replay (test: `crates/pod-session/tests/shell_record.rs`)."
 
 # T-3018: `pod-relay`: a node takes over its own held reverse slot with its node token, and the `409` says the age of the slot (PodUtils/podssh#403, ask 5)
 
