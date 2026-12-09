@@ -10429,7 +10429,7 @@ grep -n 'Origin' docs/releases/v0.91.0.md
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10453,3 +10453,7 @@ grep -n 'Origin' docs/releases/v0.91.0.md
 python3 -I scripts/check-api-fields.py --self-test
 python3 -I scripts/check-api-fields.py v0.90.0
 ```
+
+## Done
+
+2026-12-09. Commit: see `git log --grep T-3861`. `enums` and `compare_enums` in `scripts/check-api-fields.py` give one line for each gained, lost or retyped variant of a braced `pub enum`; a gained variant of an enum that is `#[non_exhaustive]` in both revisions says "not a break". `--self-test` has a case for each kind. `docs/maintenance.md`, "A release", names the enums. `python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0` prints `enum Origin: gained variant `Lease``: the variant is in `v0.90.0`, so a range from `v0.90.0` does not show it.
