@@ -29,6 +29,8 @@
 //!   an error, a drop or a signal, until its commit;
 //! * [`stop`]: the planned stop of a server's sessions, which tells each
 //!   session and waits for each end within a limit;
+//! * [`url`]: the URL that a guest prints for its loopback, put onto an
+//!   external base URL with its path and query;
 //! * [`abort`], [`metered`], [`quota`], [`pick`], [`backoff`], [`clock`], [`text`],
 //!   [`names`], [`sockopt`]: the small helpers.
 //!
@@ -69,6 +71,7 @@ pub mod sockopt;
 #[cfg(feature = "async")]
 pub mod stop;
 pub mod text;
+pub mod url;
 
 #[cfg(feature = "async")]
 pub use datagrams::{Datagrams, RecvMeta, SystemDatagrams, Transmit};
