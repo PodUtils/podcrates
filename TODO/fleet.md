@@ -990,7 +990,7 @@ path of `/tmp`, with mode 0600 set after the bind.
 
 - Read (this tree): `crates/pod-broker/src/target.rs:92-94`:
   `parse_absolute` refuses a target in origin form ("a proxy takes a
-  request-target in absolute form"). `crates/pod-broker/README.md:330`
+  request-target in absolute form"). `crates/pod-broker/README.md:291`
   lists that 400. They agree with the review.
 - The code moved since `63348de`, the commit of the review (T-161 and
   others). Today `serve_one` is at `crates/pod-broker/src/serve.rs:104`,
@@ -10750,7 +10750,7 @@ static musl build for x86_64 and aarch64 with no external program.
   partition, a named signature (MBR, GPT, ext, XFS, btrfs, LUKS, swap,
   LVM, ISO 9660), a non-zero byte in the first 16 MiB or in the last
   1 MiB. The loop test runs as root with `losetup`, else prints `skip:`.
-- Left: all the code; the call in `docs/decisions.md` (C1720: a new
+- Left: all the code; the call in `docs/decisions.md` (the next free call: a new
   crate, not a module of `pod-hostprobe`); the row of `docs/design.md`,
   M8; `Cargo.toml`, `README.md`, `LICENSE`, the static probes and
   `scripts/check-probe.py`; one copy of the `mountinfo` unescape
@@ -12015,10 +12015,6 @@ cargo test -p pod-release --all-features manifest
 # T-3000: `pod-release`: `Index::signed_as` takes the branch identity of podos, bound to the commit of the index (GitHub #308)
 
 **Source:** GitHub #308, requirement 1 (the signing identity; author COLLABORATOR; it replaces the parts of #301, #303, #305 and #307 for podcrates).
-
-# T-3080: `pod-broker`: the gateway socket of each box serves the inference translator (GitHub #276)
-
-**Source:** GitHub #276 (the owner, 2026-11-28), part 2; the rest of T-1665.
 **Category:** feature
 **Milestone:** M8
 **Priority:** P2
@@ -12262,33 +12258,11 @@ and waits for the tag of `pod-release` of T-3000 and T-3001 (items 1 and
 2 of that issue). The form and the URL of the pointer are not yet fixed
 by podos: this entry fixes the form of the resolver, and podos emits the
 pointer that it reads.
-The ask names two sockets of each box: `ROOT/ID/egress.sock` and
-`ROOT/ID/gateway.sock`. T-1665 binds the egress socket only
-(`pod_broker::boxes`, call C2185). The gateway socket is the endpoint of the
-inference translator of T-1666, which needs the bearer token of the box.
-That translator is not there, so no code serves the gateway socket.
-
-## Premise
-
-- Read: `crates/pod-broker/src/boxes.rs` keeps `GATEWAY` for the path
-  check and removes the file at the end of a box; nothing binds it.
-- Read: T-1666 is open.
-
-## Approach
-
-1. When T-1666 gives its server, bind `ROOT/ID/gateway.sock` at
-   `box-add` with the mode of `BoxSettings::mode`, and serve the translator
-   there for the box alone.
-2. The translator refuses a request with no bearer token of the box, and
-   a token of another box.
-3. Tests: two boxes with two gateway sockets; the token of box A on the
-   socket of box B is refused; a remove ends both sockets.
 
 ## Prove
 
 ```sh
 cargo test -p pod-release --all-features latest
-cargo test -p pod-broker --all-features --test boxes
 ```
 
 ## Start condition
@@ -12299,13 +12273,6 @@ for a test fixture.
 # T-3009: `pod-hostprobe`: the facts of a host that change a rung or its speed (PVM readiness, CPU level, a rotational flag of virtio, zswap, mitigations, audit rules) (GitHub #309)
 
 **Source:** GitHub #309, requirement 1 (the probes of the fleet trials; author COLLABORATOR; GitHub #275).
-T-1666 is done.
-
-Depends on T-1665 and T-1666.
-
-# T-3081: `pod-unit`: `Group=`, `RuntimeDirectory=` and `RuntimeDirectoryMode=` for a service of its own, and a lab run of the box broker under `DynamicUser=yes` (GitHub #276)
-
-**Source:** GitHub #276 (the owner, 2026-11-28), part 2; found in T-1665.
 **Category:** feature
 **Milestone:** M8
 **Priority:** P3
@@ -12397,33 +12364,62 @@ link to `pod-release`: a caller passes its `NAME-bin-bytes` fact to
 `crates/pod-release/src/tool/tests/cached.rs::a_member_that_changed_is_not_cached`
 and `a_fetched_tool_is_cached`.
 
-# T-3405: `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`)
+# T-3080: `pod-broker`: the gateway socket of each box serves the inference translator (GitHub #276)
 
-**Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
-**Category:** defect
-**Milestone:** M6
-**Priority:** P1
+**Source:** GitHub #276 (the owner, 2026-11-28), part 2; the rest of T-1665.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P2
 **Effort:** S
-**Status:** done
+**Status:** open
 
 ## Problem
 
-A unit text of systemd is the same text on each host. On Windows it is not. Two tests of `pod-unit` fail on both Windows jobs:
-
-- `crates/pod-unit/tests/systemd.rs:111` `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`.
-- `crates/pod-unit/tests/common/mod.rs:22` `a_unit_of_the_system_is_its_golden_text`: `podnet-relay-node.service differs from its golden file`.
-
-A consumer that prints a unit on a Windows host (`podnet unit print`) gets a path that systemd cannot use.
+The ask names two sockets of each box: `ROOT/ID/egress.sock` and
+`ROOT/ID/gateway.sock`. T-1665 binds the egress socket only
+(`pod_broker::boxes`, call C2185). The gateway socket is the endpoint of the
+inference translator of T-1666, which needs the bearer token of the box.
+That translator is not there, so no code serves the gateway socket.
 
 ## Premise
 
-- Read: `crates/pod-unit/src/model.rs` builds the path of a credential as `Path::new("/run/credentials").join(NAME.service).join(NAME)`. On Windows `join` writes a backslash, so the text of the unit has `\` in the line `Environment="..._FILE=/run/credentials/..."`.
-- Read: the golden test `crates/pod-unit/tests/common/mod.rs` already removes the CR of a checkout. The difference that remains is the separator.
-- Not measured: a local run on Windows; the exact diff line of the log.
+- Read: `crates/pod-broker/src/boxes.rs` keeps `GATEWAY` for the path
+  check and removes the file at the end of a box; nothing binds it.
+- Read: T-1666 is open.
 
 ## Approach
 
-Build the path of a credential as a string with `/`, not with `Path::join`: `format!("/run/credentials/{}/{name}", file_name(self))`. Audit the other paths of the crate that go into the text of a unit (`ExecStart`, `LoadCredential`, `StateDirectory`) for `Path` and `display()`. T-3406 has the same cause in `pod-relay-serve`.
+1. When T-1666 gives its server, bind `ROOT/ID/gateway.sock` at
+   `box-add` with the mode of `BoxSettings::mode`, and serve the translator
+   there for the box alone.
+2. The translator refuses a request with no bearer token of the box, and
+   a token of another box.
+3. Tests: two boxes with two gateway sockets; the token of box A on the
+   socket of box B is refused; a remove ends both sockets.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features --test boxes
+```
+
+## Start condition
+
+T-1666 is done.
+
+Depends on T-1665 and T-1666.
+
+# T-3081: `pod-unit`: `Group=`, `RuntimeDirectory=` and `RuntimeDirectoryMode=` for a service of its own, and a lab run of the box broker under `DynamicUser=yes` (GitHub #276)
+
+**Source:** GitHub #276 (the owner, 2026-11-28), part 2; found in T-1665.
+**Category:** feature
+**Milestone:** M8
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
 The ask runs `pod-broker` under systemd `DynamicUser=yes` with
 `Group=pod-egress`, `RuntimeDirectory=pod-gateway` and
 `RuntimeDirectoryMode=0750`. `pod-unit` writes `DynamicUser=yes` and
@@ -12454,6 +12450,45 @@ This is not measured.
 3. When systemd keeps root as the owner of a credential file, read the
    credential files with a reader that takes an owner of root too, and
    record the call.
+
+## Prove
+
+```sh
+cargo test -p pod-unit --all-features
+```
+
+## Start condition
+
+None.
+
+Depends on T-1665.
+# T-3405: `pod-unit`: the credential path of a unit has backslashes when the host is Windows (`a_unit_of_the_system_is_its_golden_text`, `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`)
+
+**Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A unit text of systemd is the same text on each host. On Windows it is not. Two tests of `pod-unit` fail on both Windows jobs:
+
+- `crates/pod-unit/tests/systemd.rs:111` `a_secret_of_a_unit_of_the_system_is_a_credential_of_systemd`.
+- `crates/pod-unit/tests/common/mod.rs:22` `a_unit_of_the_system_is_its_golden_text`: `podnet-relay-node.service differs from its golden file`.
+
+A consumer that prints a unit on a Windows host (`podnet unit print`) gets a path that systemd cannot use.
+
+## Premise
+
+- Read: `crates/pod-unit/src/model.rs` builds the path of a credential as `Path::new("/run/credentials").join(NAME.service).join(NAME)`. On Windows `join` writes a backslash, so the text of the unit has `\` in the line `Environment="..._FILE=/run/credentials/..."`.
+- Read: the golden test `crates/pod-unit/tests/common/mod.rs` already removes the CR of a checkout. The difference that remains is the separator.
+- Not measured: a local run on Windows; the exact diff line of the log.
+
+## Approach
+
+Build the path of a credential as a string with `/`, not with `Path::join`: `format!("/run/credentials/{}/{name}", file_name(self))`. Audit the other paths of the crate that go into the text of a unit (`ExecStart`, `LoadCredential`, `StateDirectory`) for `Path` and `display()`. T-3406 has the same cause in `pod-relay-serve`.
 
 ## Prove
 
@@ -12729,8 +12764,3 @@ table with the parser. Tests:
 `::the_owner_is_the_lowest_process_that_holds_the_inode`; the plants
 `hostprobe-listen-table-keeps-each-state` and
 `hostprobe-listen-bound-not-flagged`.
-## Start condition
-
-None.
-
-Depends on T-1665.
