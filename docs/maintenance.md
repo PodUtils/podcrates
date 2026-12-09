@@ -495,7 +495,8 @@ fourth argument of the script names the list when it is elsewhere.
   has the role table, and "The brief of a worker" has what each brief
   carries. The session coordinates and reviews.
 * Run one cargo build at a time, also with agents: each cargo command
-  takes the lock `flock -o SCRATCHPAD/cargo.lock`. The option `-o`
+  takes the lock `flock -o "${CARGO_TARGET_DIR:-target}/.check.lock"`,
+  the file that `check.sh` takes too. The option `-o`
   closes the lock in the command: a process that a failed test leaves
   does not hold the lock. Cargo names a path crate
   by its path relative to the workspace root, so two trees in one target
