@@ -111,6 +111,14 @@ if [ "$apply" -eq 1 ]; then
             echo "STALE $id: the patch does not apply"
             stale=$((stale + 1))
         fi
+        # An EXPECT of a test with two dots never matches libtest's three.
+        case $EXPECT in
+            'test '*'\.\.\. FAILED') ;;
+            'test '*'\.\. FAILED')
+                echo "STALE $id: EXPECT has two dots; libtest prints three"
+                stale=$((stale + 1))
+                ;;
+        esac
         name=$(expect_fn "$EXPECT")
         if [ -n "$name" ] && ! grep -qxF "fn $name" "$fns"; then
             echo "STALE $id: the test of the plant is gone: no fn $name"
