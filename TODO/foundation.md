@@ -1506,7 +1506,7 @@ contract.
   through them `pod-tls` (`crates/pod-tls/src/groups/dirs.rs:25`) and
   `pod-identity` (`crates/pod-identity/src/pins.rs:134`). The review
   agrees.
-- Read: `crates/pod-core/src/files/own.rs:87-114`. `create_private` syncs
+- Read: `crates/pod-core/src/files/own.rs:111-138`. `create_private` syncs
   the file, links it into place with a hard link (never over a file), and
   does not sync the directory. The review agrees. It is a create, not a
   replace.
@@ -1631,7 +1631,7 @@ example `eyJ`).
   calls it, then `tail_offset` (`:78`), then `follow_from` at the length
   of that read. The review agrees.
 - Read: `crates/pod-core/src/files.rs:175` (`read_trusted`) and
-  `crates/pod-core/src/files/own.rs:29` (`read_own`), the neighbours of
+  `crates/pod-core/src/files/own.rs:41` (`read_own`), the neighbours of
   the new function.
 - Found, not in the review: `logs` gives bytes (`Vec<u8>`), the raw output
   of a payload. A lossy `String` would change the bytes that `follow_tail`
@@ -1713,7 +1713,7 @@ The rename of A then puts the file of B in place, possibly before B wrote
 all of it. The rename of B then fails, so `store_noting` tries the next
 directory. A reader can see half a file, and the file can be in two
 directories. `create_private` makes a unique name with a counter of the
-process (`crates/pod-core/src/files/own.rs:88-94`).
+process (`crates/pod-core/src/files/own.rs:112-118`).
 
 The callers: `pod-tls` keeps its file of TLS groups
 (`crates/pod-tls/src/groups/dirs.rs:25`), and `pod-identity` keeps the pins
@@ -1724,7 +1724,7 @@ it.
 ## Premise
 
 - Read: `crates/pod-core/src/files.rs:179-198`,
-  `crates/pod-core/src/files/own.rs:81-114`,
+  `crates/pod-core/src/files/own.rs:105-138`,
   `crates/pod-tls/src/groups/dirs.rs`, `crates/pod-identity/src/pins.rs`.
 - Read: `pin` (`crates/pod-identity/src/pins.rs:114-138`) reads the pins,
   adds a line and stores the whole file, with no lock. Two pins at once
@@ -5803,7 +5803,7 @@ sh scripts/plant-each.sh tls-group-file-open tls-groups-half-read
 **Milestone:** M0
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5830,6 +5830,16 @@ Ask of the source: an option of `read_own` (or a second function) whose refusal 
 cargo test -p pod-core --all-features --test files
 cargo test -p pod-core --all-features files
 ```
+
+## Done
+
+2026-12-09, call C2130. `pod_core::files::Hint { ProcessSubstitution (default), None }`;
+`read_own_with(path, others, hint)` and `read_own_bytes_with(path, others,
+most, hint)`. `read_own` and `read_own_bytes` call them with the default, so
+their text is the same. `Hint::None` ends the refusal of a link or a pipe
+(the FIFO is reachable from `read_own`) with the cause alone. Test:
+`the_hint_at_a_process_substitution_can_be_left_out` in
+`crates/pod-core/tests/files.rs`.
 
 # T-3994: `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5)
 

@@ -306,3 +306,34 @@ fn the_home_of_an_owner_comes_from_the_user_database_of_the_host() {
     let text = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
     assert_eq!(entry_home(0), passwd_home(&text, 0), "root's entry");
 }
+
+/// The refusal of a link or a pipe ends with the hint at `<(...)` by default
+/// (T-3993). `Hint::None` gives the same cause with no hint.
+#[cfg(unix)]
+#[test]
+fn the_hint_at_a_process_substitution_can_be_left_out() {
+    use pod_core::files::{Hint, Others, read_own, read_own_bytes, read_own_bytes_with, read_own_with};
+    let dir = scratch("own-hint");
+    let file = dir.join("file");
+    std::fs::write(&file, b"x").unwrap();
+    let link = dir.join("link");
+    std::os::unix::fs::symlink(&file, &link).unwrap();
+    let pipe = dir.join("pipe");
+    let c = std::ffi::CString::new(pipe.to_str().unwrap()).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+    for (path, cause) in [
+        (&link, "is a symbolic link, which is not followed here: name a regular file"),
+        (&pipe, "is not a regular file: name one"),
+    ] {
+        let old = read_own(path, Others::Read).unwrap_err();
+        assert!(old.contains(cause) && old.ends_with(", gives a link)") || old.ends_with(", gives a pipe)"), "{old}");
+        assert!(old.contains("<(...)"), "{old}");
+        assert_eq!(read_own_with(path, Others::Read, Hint::default()).unwrap_err(), old, "the default keeps the text");
+        assert_eq!(read_own_bytes(path, Others::Read, 64).unwrap_err(), old);
+        assert_eq!(read_own_bytes_with(path, Others::Read, 64, Hint::ProcessSubstitution).unwrap_err(), old);
+        let plain = read_own_with(path, Others::Read, Hint::None).unwrap_err();
+        assert!(plain.ends_with(cause) && !plain.contains("<("), "{plain}");
+        assert_eq!(read_own_bytes_with(path, Others::Read, 64, Hint::None).unwrap_err(), plain);
+    }
+    assert_eq!(read_own_with(&file, Others::Read, Hint::None).unwrap().as_deref(), Some("x"));
+}

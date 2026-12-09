@@ -20,6 +20,18 @@ pub enum Others {
     Read,
 }
 
+/// The hint at the end of the refusal of a link or a pipe.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Hint {
+    /// Say that a process substitution, `<(...)`, gives a link or a pipe. The
+    /// text of [`read_own`] and [`read_own_bytes`].
+    #[default]
+    ProcessSubstitution,
+    /// Say the cause alone. For a caller that reads the file again, so that
+    /// a process substitution is no way out for its user.
+    None,
+}
+
 /// A file of this user, read with no symbolic link followed: `Ok(None)` when
 /// there is none. A symbolic link, a file that is not a regular one or is
 /// too large, another user's file, and one open to others beyond `others`
@@ -27,7 +39,12 @@ pub enum Others {
 /// file, so a link swapped in between the check and the read cannot be
 /// followed.
 pub fn read_own(path: &Path, others: Others) -> Result<Option<String>, String> {
-    let Some(file) = open_own(path, others, MAX_FILE)? else { return Ok(None) };
+    read_own_with(path, others, Hint::default())
+}
+
+/// [`read_own`] with the `hint` that ends the refusal of a link or a pipe.
+pub fn read_own_with(path: &Path, others: Others, hint: Hint) -> Result<Option<String>, String> {
+    let Some(file) = open_own(path, others, MAX_FILE, hint)? else { return Ok(None) };
     let mut text = String::new();
     std::io::Read::read_to_string(&mut &file, &mut text)
         .map_err(|e| format!("{}: {}", path.display(), crate::text::io_words(&e)))?;
@@ -38,7 +55,13 @@ pub fn read_own(path: &Path, others: Others) -> Result<Option<String>, String> {
 /// such as a binary key revocation list of `ssh-keygen -k`. A file that
 /// grows past `most` while it is read is refused too.
 pub fn read_own_bytes(path: &Path, others: Others, most: u64) -> Result<Option<Vec<u8>>, String> {
-    let Some(file) = open_own(path, others, most)? else { return Ok(None) };
+    read_own_bytes_with(path, others, most, Hint::default())
+}
+
+/// [`read_own_bytes`] with the `hint` that ends the refusal of a link or a
+/// pipe.
+pub fn read_own_bytes_with(path: &Path, others: Others, most: u64, hint: Hint) -> Result<Option<Vec<u8>>, String> {
+    let Some(file) = open_own(path, others, most, hint)? else { return Ok(None) };
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut std::io::Read::take(&file, most.saturating_add(1)), &mut bytes)
         .map_err(|e| format!("{}: {}", path.display(), crate::text::io_words(&e)))?;
@@ -49,7 +72,7 @@ pub fn read_own_bytes(path: &Path, others: Others, most: u64) -> Result<Option<V
 }
 
 /// The file of [`read_own`], opened and checked, of at most `most` bytes.
-fn open_own(path: &Path, others: Others, most: u64) -> Result<Option<std::fs::File>, String> {
+fn open_own(path: &Path, others: Others, most: u64, hint: Hint) -> Result<Option<std::fs::File>, String> {
     let shown = path.display();
     match std::fs::symlink_metadata(path) {
         // None, and none can be where a part of the path is not a directory
@@ -61,16 +84,17 @@ fn open_own(path: &Path, others: Others, most: u64) -> Result<Option<std::fs::Fi
         // A process substitution, as `--allow <(...)`, gives such a link
         // (`/dev/fd/63` on Linux), which a user finds only by trial.
         Ok(meta) if meta.file_type().is_symlink() => {
-            return Err(format!(
-                "{shown} is a symbolic link, which is not followed here: name a regular file (a \
-                 process substitution, <(...), gives a link)"
-            ));
+            let tail = match hint {
+                Hint::ProcessSubstitution => " (a process substitution, <(...), gives a link)",
+                Hint::None => "",
+            };
+            return Err(format!("{shown} is a symbolic link, which is not followed here: name a regular file{tail}"));
         }
         Ok(_) => {}
     }
     // The open does not wait: a FIFO with no writer is refused at once.
     let file = open_no_follow(path).map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
-    let meta = regular(path, &file)?;
+    let meta = regular(path, &file, hint)?;
     if meta.len() > most {
         return Err(too_large(path, most));
     }
