@@ -106,3 +106,7 @@ file 21d50cc5538742b74d639d1de8b9b4c117f6741a crates/podssh-relay/src/serve/qad.
 file 80bdb9c8014551ece3b066bd368edaba053a9170 crates/podssh-relay/tests/relay_meet.rs -> crates/pod-iroh/tests/serve_relay.rs
 file 0925316c09a9452f2a6407f0236eed363e288594 crates/podssh-relay/tests/relay_meet_v3.rs -> crates/pod-iroh/tests/serve_relay.rs
 file 9fe691f2a70aea2d75bc6d1388cfc8679b6da64c crates/podssh-relay/tests/meet_support/mod.rs -> crates/pod-iroh/tests/serve_relay.rs
+# The URLs of iroh's version 3 from the names of the host (T-3349): the
+# names on the TLS port (`serve::urls_of`); podssh's wildcards, names of a
+# request and `http` URLs of the cleartext road are not ported.
+file 93ec434c1e694a1f7cb7f0361304f6c5b009d502 crates/podssh-relay/src/serve/meet_iroh_urls.rs -> crates/pod-iroh/src/serve.rs

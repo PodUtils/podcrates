@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1496 entries: 244 open, 41 partial, 8 blocked, 1203 done.**
+**1498 entries: 243 open, 41 partial, 8 blocked, 1206 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 330 | 360 |
-| P2 | 123 | 11 | 5 | 637 | 776 |
-| P3 | 109 | 12 | 3 | 233 | 357 |
-| **All** | 244 | 41 | 8 | 1203 | 1496 |
+| P2 | 121 | 11 | 5 | 639 | 776 |
+| P3 | 110 | 12 | 3 | 234 | 359 |
+| **All** | 243 | 41 | 8 | 1206 | 1498 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1494,7 +1494,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3346](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
 | [T-3347](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop |
 | [T-3348](roads.md) | P2 | M | M4 | release | open | `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab |
-| [T-3349](roads.md) | P2 | S | M4 | feature | open | `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host |
+| [T-3349](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host |
 | [T-3350](podvm.md) | P2 | S | M6 | defect | done | In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener |
 | [T-3351](podvm.md) | P1 | S | M6 | defect | done | `pod-testkit`: `again_as_root_of_a_range` hangs where the kernel refuses the maps of the range |
 | [T-3352](podvm.md) | P2 | M | M6 | chore | open | CI runs the tests of `pod-confine` and `pod-enter` as root of a user namespace of a range |
@@ -1540,6 +1540,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3466](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: `/relays.json` of the ts and iroh relays and `/derpmap.json` at a middleware |
 | [T-3481](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4) |
 | [T-3488](roads.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: a request of another road on a connection that the HTTP road kept gets the ssh road's answer |
-| [T-3505](roads.md) | P2 | M | M4 | feature | open | `pod-relay-serve`: the DERP road, the iroh road and the HTTP road end their sessions at a planned stop with no word of a restart |
-| [T-3506](roads.md) | P3 | S | M4 | docs | open | `pod-relay-core`: the documents of the ssh relay at a middleware name no close `1012` of a planned stop |
+| [T-3505](roads.md) | P2 | M | M4 | feature | done | `pod-relay-serve`: the DERP road, the iroh road and the HTTP road end their sessions at a planned stop with no word of a restart |
+| [T-3506](roads.md) | P3 | S | M4 | docs | done | `pod-relay-core`: the documents of the ssh relay at a middleware name no close `1012` of a planned stop |
 | [T-3507](roads.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: `/relays.json` takes the caps of connections from fields of `Ssh`, not from the daemon's budget |
+| [T-3516](roads.md) | P3 | S | M4 | defect | open | `pod-derp`: a node takes DERP's restart frame as a lost link, and a planned stop of its home can move it to another server |
+| [T-3517](roads.md) | P3 | S | M4 | feature | open | `pod-relay-serve`: the one-POST form of the HTTP road ends at a planned stop as a cut, with no word of a restart |
