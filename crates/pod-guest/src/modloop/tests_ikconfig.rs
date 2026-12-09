@@ -120,7 +120,7 @@ fn a_mark_in_other_data_does_not_hide_the_blob() {
 fn refused(kernel: &[u8]) -> String {
     let f = kernel_config(kernel).expect_err("a refusal");
     assert!(matches!(f, Fault::Kernel { .. }), "{f}");
-    assert_eq!(f.clone().failure().class(), Class::Protocol);
+    assert_eq!(f.clone().failure().class, Class::Protocol);
     f.to_string()
 }
 
