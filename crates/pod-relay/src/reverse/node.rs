@@ -276,6 +276,9 @@ where
         // Why no socket opened this time, for the line of the next try: a
         // node that cannot reach its relay says so (call C132).
         let mut failed: Option<String> = None;
+        // The time that the window of a `409` still has: the wait before the
+        // next try ends with it, so that the next `409` ends the node on time.
+        let mut window: Option<Duration> = None;
         let path = match crate::relay::node_path(&config.pair.name) {
             Ok(path) => path,
             Err(_) => return Exit::Forbidden,
@@ -378,6 +381,7 @@ where
                 if let Some(say) = config.say {
                     say(format!("the relay still holds {why} (409); connecting again, for {} s more", left.as_secs()));
                 }
+                window = Some(left);
                 Next::Reconnect
             }
             // A refused token: `403` by the contract, `401` by another relay;
@@ -412,7 +416,7 @@ where
                     continue;
                 }
                 retry = retry.saturating_add(1);
-                let wait = crate::open::backoff(retry);
+                let wait = crate::open::backoff(retry).min(window.unwrap_or(Duration::MAX));
                 if let (Some(say), Some(why)) = (config.say, ended.as_ref().or(failed.as_ref())) {
                     say(format!("{why}; connecting again in {:.1} s", wait.as_secs_f64()));
                 }

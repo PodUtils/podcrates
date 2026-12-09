@@ -222,3 +222,4 @@ one line here, by consumer.
   The rest of M8 that no consumer needs waits (the ruling "Priority").
 - T-386 (the live run of `pod-devtunnel`) waits for the owner's token and
   tunnel (`TODO/PROGRESS.md`, "Owner actions").
+- podssh (PodUtils/podssh#409 ask 1, T-3855): the wait of a `pod-relay` reverse node after a `409` is at most the time that the window has left (`first_conflict`, or `rejoin` and `lost_hold`). A node with no time left ends with `Exit::NameInUse` at the end of its window, not after a whole backoff. Drop your own bound of that wait (podssh T-1193).
