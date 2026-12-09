@@ -121,7 +121,7 @@ pub(crate) fn fresh_proc_refused(user: bool) -> Option<Errno> {
         Ok(pid) => {
             let mut status = 0;
             loop {
-                match sys::wait4(pid as i64, &mut status) {
+                match sys::wait4(pid, &mut status) {
                     Ok(_) => break,
                     Err(e) if e == sys::EINTR => {}
                     Err(_) => return None,
