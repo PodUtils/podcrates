@@ -1,12 +1,12 @@
 diff --git a/crates/pod-ws/src/h2_road/mod.rs b/crates/pod-ws/src/h2_road/mod.rs
-index 0f3077a6..da722c5b 100644
+index 3a1ff4cd..0927c34b 100644
 --- a/crates/pod-ws/src/h2_road/mod.rs
 +++ b/crates/pod-ws/src/h2_road/mod.rs
-@@ -271,7 +271,6 @@ pub async fn connect_link(
+@@ -259,7 +259,6 @@ pub async fn connect_link_with(
              }
              Err(Carry::Connection(why)) => {
                  ended = why;
 -                conn.retire();
-             }
-             Err(Carry::Reset(why)) => {
-                 let why = Fallback::Carried(why);
+                 shapes.push(turn.name());
+                 if turn != Shape::existing() {
+                     reshaped = Some(turn);
