@@ -1127,6 +1127,7 @@ has the detail.
 | 2026-12-09 | C2230 | A `NOT_HERE` of the ticket's own server ends the attempt of `pod_derp::Dialer::link` with class `NotFound`; the other failures keep `Unavailable` or `Timeout`, so a caller tells an offline node from a silent fleet by the class (T-4152). A node that roamed while its home still answers is ended too, as podssh asked. |
 | 2026-12-09 | C2231 | The bound of `Dialer::link` is opt in (`with_bound`, `link_within`): no bound keeps the limit of each server, so a consumer that does not ask sees no change (T-4150). |
 | 2026-12-09 | C2250 | `check-os` (T-4170): the check runs on `macos-15` and `windows-2025` only, not on the Intel and ARM runners of the nightly. Why: one runner of each OS finds a `cfg` fault; the architecture adds cost and no new fault class. |
+| 2026-12-09 | C2255 | `podos-kernels` (T-4175) moves to `podos-20261209-20df62d`, the newest release of PodUtils/podos by the time of publication (13:06 UTC), a commit of `main`, no prerelease. Why: the watch reads the newest tag `podos-*`, the release holds each asset name that the service pins, and the signed `SHA256SUMS` verifies at the commit `20df62d`. The files above 100 MB are pinned from `SHA256SUMS` and the release API, not downloaded. |
 
 ## Questions for the owner
 

@@ -1332,3 +1332,43 @@ qemu-system-x86_64 -machine none -nodefaults -display none -netdev user,id=p,hos
 
 2026-12-09, the commit of this entry. `podos-qemu` and `podos-qemu-system` are at `podos-20261209-fdc1262` (commit `fdc1262802d837ed466e36795a6def9ec0fe103f`). 14 endpoints moved: `podos-qemu` has `qemu-system-x86-64`, `qemu-system-aarch64`, `qemu-img`, `data`, `qemu-amd64-artifact-json` and `qemu-arm64-artifact-json`; `podos-qemu-system` has `qemu-system-ARCH-HOST` for `riscv64`, `loongarch64`, `ppc64` and `s390x` on `amd64` and `arm64`. The SHA-256 and the length changed for 10 archives with their binaries and for the two manifests (5951 bytes each); `qemu-img` and `data` and the 22 members of the data archive stay. `pod-release verify --repo PodUtils/podos --branch main --commit fdc1262` on the 14 files: the signature of `SHA256SUMS` is valid (Rekor entry 4307229456, signer `release.yml@refs/heads/main` at `fdc1262`), 14 files checked, no mismatch. The probe with the pinned `qemu-system-x86_64` (its archive and its binary checked against the pins first; a normal user; 60 s limit): exit 0. `cargo test -p pod-services --all-features` and `cargo clippy -p pod-services --all-targets --all-features -- -D warnings` pass on the test machine. Not verified: a guest boot, `qemu-system-aarch64` and the riscv64 emulators on this host (the probe ran for x86_64 alone), and the arm64 archives (SHA-256 and length only).
 The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-qemu` and `podos-qemu-system` are the release `podos-20261209-fdc1262` (commit `fdc1262802d837ed466e36795a6def9ec0fe103f`): its QEMU accepts `-netdev user,host-loopback=off`. Each archive of the two emulators, each binary in it, and the two manifests `qemu-amd64-artifact-json` and `qemu-arm64-artifact-json` have a new SHA-256 and length; `qemu-img` and `data` and the firmware members stay. `podos-qemu-user`, `podos-qemu-pcache` and `podos-qemu-pcid` stay at `podos-20261204-30d303b`."
+
+# T-4175: `services.yml` 48329226094: `podos-kernels` at the release `podos-20261209-20df62d`
+
+**Source:** the scheduled run 48329226094 of `services.yml` (at `d9840456`, 2026-12-09): `MOVED podos-kernels github-release: services/podos-kernels.toml "release" is podos-20261208-22f8048; ... the newest is podos-20261209-20df62d`. The form is that of T-3576.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+- `podos-kernels` pins `podos-20261208-22f8048`. The newest tag `podos-*` is `podos-20261209-20df62d`, published at 13:06 UTC. It is no prerelease, and it is a commit of `main` of PodUtils/podos (`main` is 48 commits ahead of it).
+- The newest release of the list by publication time decides. `podos-20261209-fdc1262` and `podos-20261209-1fe6766` are older and no prerelease too.
+
+## Premise
+
+- Read: the release API of PodUtils/podos through the mirror `forge.web.pkgforge.dev`; `SHA256SUMS` and `SHA256SUMS.sigstore.json` and `release-index.json` of the new tag; the 39 files of the release that the service pins and that are smaller than 100 MB (call C2255).
+- The release holds each asset name that the service pins (52 names). The SHA-256 of each file agrees with its line in `SHA256SUMS` and with the digest of the release API.
+- Not downloaded whole: the 12 agent-box archives and images (each larger than 100 MB; SHA-256 and length come from `SHA256SUMS` and the release API; the watch reads the first 65 536 bytes of each, and the 12 `-head-sha256` facts come from that read). Not read: `RELEASE-NOTES.md`.
+- The members of the manifests that the service names as facts hold: `abi` 5, `base`, the Linux releases `7.3.6` and `7.3.7`, `7.3.7-podos` of the UML and the native manifests, the schema.
+
+## Approach
+
+1. Move each endpoint, fact and note of `podos-kernels` to the new tag and commit. Set the note of the fact `release` to "no prerelease".
+2. Set the SHA-256 of each pin that changed, and its length where the length changed. Set the `head-sha256` of each of the 12 large images from the watch.
+3. Move `KERNELS`, the commit, and the pins of `uml-linux` and `uml-smp-linux` in `crates/pod-services/tests/podos.rs`, and the README.
+
+## Prove
+
+```sh
+pod-release verify --repo PodUtils/podos --branch main --commit 20df62d DIR FILE...
+cargo test -p pod-services --all-features
+cargo clippy -p pod-services --all-targets --all-features -- -D warnings
+```
+
+## Done
+
+2026-12-09, the commit of this entry. `podos-kernels` is at `podos-20261209-20df62d` (commit `20df62dc9a5a34cd27f398d7652990b4fc39fe5e`). 30 of the 51 pins of files changed; 21 keep their bytes. Unlike the move of T-3576, three kernels change: `uml-linux` (length 14 980 808), `uml-smp-linux` (15 547 888) and `uml-smp-bbr3-linux` (15 551 776), with their manifests `uml-artifact-json`, `uml-smp-artifact-json` and `uml-smp-bbr3-artifact-json`. Also changed: `native-x86-64-artifact-json` and `native-arm64-artifact-json` (same length), the agent-box images of amd64 and arm64 (`oci-tar`, `erofs`, `ext4-zst`, default and dev), the rung results `container`, `kvm`, `tcg` and `uml` of amd64 and `tcg` of arm64 (default and dev: all 10), and `sha256sums`; the 12 `-head-sha256` facts of the large images changed too. Kept: `unkernel-wasm`, `alpine-erofs`, `debian-erofs`, `distros-json`, the TCG kernels and manifests of arm64, riscv64, loongarch64, ppc64le and s390x, the three PVM files, and the native kernels and configs. `pod-release verify --repo PodUtils/podos --branch main --commit 20df62d` on the 39 files and `release-index.json`: the signature of `SHA256SUMS` is valid (Rekor entry 4309971288, signer `release.yml@refs/heads/main` at `20df62d`), 40 files checked, no mismatch. `cargo test -p pod-services --all-features` (27 test binaries, no failure) and `cargo clippy -p pod-services --all-targets --all-features -- -D warnings` (no warning) pass on the test machine. `cargo run -p pod-services-watch -- --service podos-kernels`: 53 hold, 0 moved or failed (each `holds podos-kernels`; the first run found the 12 `-head-sha256` facts of the large images moved, and they are fixed). Not verified: a boot of the new UML kernels or the agent-box images; the large images are checked by their head and by `SHA256SUMS` and the release API digest.
+The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261209-20df62d` (commit `20df62dc9a5a34cd27f398d7652990b4fc39fe5e`). The three UML kernels `uml-linux`, `uml-smp-linux` and `uml-smp-bbr3-linux` and their manifests, the two native manifests, the agent-box images and most rung results, and `sha256sums` have a new SHA-256 (most a new length). The unkernel files, the TCG and PVM kernels and the native kernels keep their bytes."
