@@ -5652,7 +5652,7 @@ cargo test -p pod-services --all-features --test relay_facts
 
 ## Done
 
-2026-12-09, commit COMMIT. `ajam-ts-relay.toml` and `ajam-iroh-relay.toml`
+2026-12-09, commit 1b3c4022. `ajam-ts-relay.toml` and `ajam-iroh-relay.toml`
 have a `contract` endpoint (`/llms-full.txt`), the facts `contract-sha256`,
 `contract-bytes` and `contract-live-lines`, and a watch `http-sha256` that
 skips the live lines (the line of each middleware and the rank rows of the
