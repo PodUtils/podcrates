@@ -16887,3 +16887,76 @@ window of 3 s on a carrier door that answers `409`, with paused time: the
 node ends with `NameInUse` at 3 s (less than 100 ms later); it fails when
 the cap is removed. `cargo test -p pod-relay --all-features`: 607 passed,
 0 failed. Line for podssh in `docs/HANDOFF.md`.
+
+
+# T-3982: `pod-relay`: a `Tried` for the cleartext attempt, with its road and its `ConnectError` (PodUtils/podssh#415, ask 3)
+
+**Source:** PodUtils/podssh#415 (COORD-177 of podssh, ask 3; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The cleartext road (`cleartext::last` / `over`) says its failure only as a
+note ("HOST in cleartext: the relay refused the session: HTTP 502: ..."),
+and the `Failure` that `open` returns holds the TLS road's attempts alone.
+At `v0.91.0`, `Tried` and `lines_unsaid` carry nothing of the cleartext
+road. An embedder's last line names the TLS failure where the relay in
+cleartext answered about the target. The ask: a `Tried` for the cleartext
+attempt, with its road and its `ConnectError`, so that the class (refused,
+policy) comes from the type. podssh parses the note's words meanwhile
+(its module `cleartext_end`).
+
+Confirmed:
+- `crates/pod-relay/src/cleartext.rs:150` and `:151`: `Ok(Err(why))` and
+  `Err(_)` of the attempt go to `notes(...)` only, and `over` returns
+  `Option<(Relay, RelaySession)>`.
+- `crates/pod-relay/src/cleartext.rs:159`: `attempt` returns
+  `Result<RelaySession, String>`; `opened.map_err(|e| e.to_string())`
+  (`cleartext.rs:177`) drops the `pod_ws::ConnectError` that it had, and
+  `mint_once` and `post` return `String` too.
+- `crates/pod-relay/src/open.rs:286` to `:292`: a comment says "its lines
+  are notes, and the failure stays the TLS road's"; `Err(Failure { attempts })`
+  holds the TLS attempts.
+- `crates/pod-relay/src/open.rs:145`: `Tried { host, error: OpenError,
+  noted }` has no field for the road. `OpenError::Connect { error:
+  ConnectError, origin }` (`open.rs:45`) exists and has room for the
+  cleartext error.
+
+## Premise
+
+- Read: the files above, and `Failure::lines` and `lines_unsaid`
+  (`crates/pod-relay/src/open_lines.rs`).
+- `Origin` may already tell the road of an attempt; read it first, and add
+  a variant only if it does not.
+- The cleartext error needs a type for the mint step (`post`, `mint_once`
+  say strings: no-answer, key, policy). A new `OpenError` variant for the
+  mint is likely; the upgrade step has `ConnectError`.
+- Not measured: how podssh's `cleartext_end.rs` classes the notes today.
+
+## Approach
+
+1. Give `attempt`, `mint_once` and `post` a typed error (`OpenError`) in
+   place of `String`; keep the words of the notes the same (`Display`).
+2. `over` returns the attempts it made, as `Vec<Tried>` with the road
+   marked (a `Wire` or `Origin` value, or a field `road` of `Tried`), and
+   `open_on` appends them to `attempts` before `Err(Failure { attempts })`.
+3. `Failure::lines` and `lines_unsaid` say a cleartext attempt with the
+   note's words once, with no double line (`noted` true as the note said it).
+4. Tests with a stand-in relay that answers `502` in cleartext: the
+   `Failure` holds a `Tried` with the cleartext road and a
+   `ConnectError::Refused`; a refused policy classes by type; a run with no
+   cleartext road has no such `Tried`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features cleartext
+```
+
+```sh
+cargo test -p pod-relay --all-features open
+```

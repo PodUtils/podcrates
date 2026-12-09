@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1531 entries: 231 open, 44 partial, 8 blocked, 1248 done.
+`TODO/INDEX.md` holds 1534 entries: 234 open, 44 partial, 8 blocked, 1248 done.
 
 ## State
 
@@ -95,7 +95,9 @@ static `mkfs.erofs` is out); then T-3005, T-3011, T-3009, T-3002,
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3864
 (PodUtils/podvm#809; T-3864 first gives its analysis of a host under the
 default seccomp profile of Docker), T-3856 (the DERP key of a member,
-PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854.
+PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3982 (a `Tried` of the
+cleartext road, PodUtils/podssh#415), T-3980 and T-3981 (`pod-dns`,
+PodUtils/podssh#415; T-3980 asks podnet first by a COORD issue).
 Then the sibling asks of the triage of 2026-12-08:
 T-3612 (a test of the terminal that failed under load); then T-3552 (the userns tests on a nested
 container); then T-2991 (a quic test that failed once); T-3352 (a job of CI as root in a
