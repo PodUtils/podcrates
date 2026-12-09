@@ -10189,3 +10189,35 @@ for t in 3585 3586 3630 3691 3693 3004 3006 3017; do grep -c "T-$t" docs/HANDOFF
 ```
 
 Each id is in the draft lines; `cargo todo check` passes.
+
+# T-3802: Two runs of `scripts/agent/check.sh` on one shared target break the build of each other
+
+**Source:** the merge of the wip branches: three full runs of `check.sh` in the worktree `merge-wip` failed while other worktrees ran `check.sh notest` on the same `CARGO_TARGET_DIR`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`check.sh` runs `scripts/agent/stale_target.py` first, and that step removes the units of the shared target that another checkout built. A second run of `check.sh` in another worktree at the same time removes the units that the first run builds or tests. The first run then fails with errors that are not defects of its tree: a test binary that is gone, `failed to write ... .fingerprint`, or `linking with cc failed`. A lock of one worker (`flock` of its own file) does not stop the run of another worker.
+
+## Premise
+
+- Read: `scripts/agent/check.sh` (no lock); `scripts/agent/stale_target.py` (the removal of the units of another checkout).
+- Seen: the full run of the worktree `merge-wip` gave 30 failed test targets, then `failed to write .../pod-job-.../test-lib-pod_job`, then `could not compile pod-dns (lib test)` at the link, each while a run of `check.sh notest` of another worktree was active. `cargo test --workspace --all-features --no-fail-fast` on a private target of the same tree passed.
+
+## Approach
+
+1. Take an exclusive lock on a file in the shared target (`flock` on `TARGET/.check.lock`) for the whole run of `check.sh`, the removal of `stale_target.py` included.
+2. Name the lock in `docs/hosted-sessions.md`, "Checks and hooks".
+3. Add a self-test: a second run waits for the first.
+
+## Prove
+
+```sh
+sh scripts/agent/check.sh notest & sh scripts/agent/check.sh notest; wait
+```
+
+The two runs of two worktrees on one target both pass, the second after the first.
