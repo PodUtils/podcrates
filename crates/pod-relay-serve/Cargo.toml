@@ -6,6 +6,9 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+# The fork vendor/iroh-relay has no crate of its own: a package would build
+# against iroh-relay of crates.io, which has no QuicAdmit and no SOCKS5.
+publish = false
 
 # The binary `podrelay`: the daemon of a middleware. It needs the feature
 # `cli`, so that a consumer of the library links no clap.
