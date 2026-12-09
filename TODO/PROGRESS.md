@@ -24,8 +24,10 @@
   (T-2372). `deny.yml` is green at `1be947c`; its ignore of
   RUSTSEC-2026-0620 for 4.1.3 waits for T-1720. `services.yml`: the TLS
   failure of the two Least Authority services is T-1741.
-  `record-issues.yml` run 48274197722 is red only for the map of #322
-  (T-3895).
+  `record-issues.yml` run 48274197722 is red only for the map of #322;
+  the record maps the test machines #322 and #324 to T-3895.
+- `ci` was red at `1be947c9` and `24fd12e8` by the userns tests `ids` and
+  `reap` of `pod-enter` (T-4005, fixed on `main`).
 - The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
   ssh, DERP and iroh relays end to end. The answer is on #312; the plan is
   T-3100 to T-3114 (call C1687).
@@ -83,10 +85,11 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First the merge of the `wip/` branches (`docs/HANDOFF.md`), then the release
-`v0.92.0` (T-3858, PodUtils/podvm#808), with T-3801 (the draft lines of
-the hand-off for the entries of the merged `wip/` branches, for the notes of
-the release). Then T-3802 (two runs of `check.sh` on one shared target
+First the release `v0.92.0` (T-3858, PodUtils/podvm#808; the notes take
+the draft lines of T-3801). The `wip/` branches that are left
+(`docs/HANDOFF.md`: `wip/w-ssh14`, `wip/w-ranktarget`, `wip/lead`,
+`wip/w-ren`, `wip/w-sock` and `wip/w-sys`) are later work: each merges with
+its entry, in the place of that entry. Then T-3802 (two runs of `check.sh` on one shared target
 break each other) and T-3830 (`check.sh` with no `--locked`). Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106

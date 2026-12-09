@@ -310,6 +310,7 @@ kinds and the rules.
 | #322 | request | [test machine] requested: podcrates: builds and the full check of the lead session | open | T-3895 |
 | #323 | coord | COORD-179: the answers to COORD-321, COORD-324, COORD-325 and podvm#789; v0.92.0 comes next (to podvm) | open (amended at the tag `v0.92.0` and at the results of T-3857 and T-3864, step 1) | T-3858, T-3857, T-3859, T-3863, T-3864 |
 | #324 | request | [test machine] requested: podcrates: the full check of merged trees and of the release v0.92.0 (8 vCPU) | open | T-3895 |
+| #325 | coord | COORD-180: the answers to COORD-170, COORD-171, COORD-172, COORD-175, COORD-177 and COORD-178; v0.92.0 comes next (to podssh) | open (amended at the tag `v0.92.0`) | T-3691, T-3854, T-3855, T-3856, T-3862, T-3980, T-3981, T-3982, T-3990, T-3991, T-3992, T-3993, T-3994 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
