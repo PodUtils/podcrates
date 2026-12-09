@@ -105,7 +105,7 @@ fn a_noted_attempt_keeps_its_hints() {
         reason: "Bad Gateway".into(),
     });
     let error = OpenError::Connect { error: proxy, origin: Origin::Minted };
-    let f = Failure { attempts: vec![Tried { host: "relay.example".into(), error, noted: true }] };
+    let f = Failure { attempts: vec![Tried { host: "relay.example".into(), road: Road::Tls, error, noted: true }] };
     let lines = f.lines("x:22");
     assert_eq!(lines.len(), 2, "{lines:?}");
     assert_eq!(f.lines_unsaid("x:22"), lines[1..], "the hint stays");

@@ -284,7 +284,7 @@ pub fn reason(e: &OpenError) -> Option<String> {
     }
     Some(match e {
         OpenError::Deadline => format!("no answer within {} s", crate::open::HOST_DEADLINE.as_secs()),
-        OpenError::Token(_) => "no token from it".into(),
+        OpenError::Token(_) | OpenError::Mint(_) => "no token from it".into(),
         OpenError::Connect { error, .. } => match error {
             ConnectError::Refused { status: 502, .. } => return None,
             ConnectError::Refused { status, .. } => format!("it answered {status}"),
