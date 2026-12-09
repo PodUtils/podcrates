@@ -41,6 +41,7 @@ pub mod sys;
 pub mod usage;
 pub mod userns;
 pub mod verdict;
+pub mod wire;
 pub mod writable;
 
 use verdict::Outcome;

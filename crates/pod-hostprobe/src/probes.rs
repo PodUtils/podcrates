@@ -153,6 +153,10 @@ pub static PROBES: &[Probe] = &[
             kind: Kind::Child { ns_flags: 0, body: p_proc_user_ns } },
     Probe { name: PROC_BIND, group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_proc_bind } },
+    // The wire of a network namespace in a user namespace: the TUN, else a
+    // veth pair, as `pod-hold` tries it (PodUtils/podcrates#319).
+    Probe { name: NETNS_WIRE, group: Group::Census,
+            kind: Kind::Child { ns_flags: 0, body: p_netns_wire } },
     Probe { name: "pivot_root(/tmp,/tmp)", group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_pivot_root } },
     Probe { name: "ptrace(PTRACE_TRACEME)", group: Group::Census,
@@ -375,6 +379,9 @@ pub static PROBES: &[Probe] = &[
 pub const PROC_USER_PID: &str = "mount(proc) in NEWUSER+NEWPID";
 pub const PROC_USER_NS: &str = "mount(proc) in NEWUSER+NEWNS";
 pub const PROC_BIND: &str = "bind(/proc) in NEWUSER+NEWNS";
+/// The wire of a net namespace in a new user namespace: `wire tun`,
+/// `wire veth` or `wire none`, with the errno of each refusal.
+pub const NETNS_WIRE: &str = "netns wire";
 
 /// The leg of the namespace rung through a user namespace: the sequence of
 /// [`crate::userns::enter`], then `unshare(CLONE_NEWNS)`, `/` private and a
@@ -448,6 +455,8 @@ mod subid;
 use subid::*;
 mod proc_rows;
 use proc_rows::*;
+mod wire_row;
+use wire_row::*;
 mod access;
 pub use access::*;
 mod attribution;

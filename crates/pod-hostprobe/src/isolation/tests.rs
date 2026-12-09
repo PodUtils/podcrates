@@ -20,7 +20,8 @@ fn tool(state: &str) -> Outcome {
 }
 
 /// Google Colab: root, AppArmor refuses each fresh proc with `EACCES`, the
-/// bind works, a range of root exists, and there is no tun.
+/// bind works, a range of root exists, and there is no tun, but a veth pair
+/// works in a new network namespace.
 fn colab() -> Findings {
     findings(&[
         ("unshare(CLONE_NEWUSER)", Outcome::ok()),
@@ -31,6 +32,7 @@ fn colab() -> Findings {
         ("subid(caller)", range("0")),
         ("subid(root)", range("0")),
         ("open(/dev/net/tun, O_RDWR)", Outcome::denied(sys::ENOENT)),
+        (NETNS_WIRE, Outcome::ok_with(items(&[("wire", "veth"), ("tun", "ENOENT")]))),
     ])
 }
 
@@ -61,6 +63,7 @@ fn full_host() -> Findings {
         ("newuidmap", tool("present+setuid")),
         ("newgidmap", tool("present+setuid")),
         ("open(/dev/net/tun, O_RDWR)", Outcome::ok()),
+        (NETNS_WIRE, Outcome::ok_with(items(&[("wire", "tun")]))),
     ])
 }
 
@@ -70,7 +73,7 @@ fn ns(f: &Findings) -> Isolation {
 
 #[test]
 fn a_host_that_refuses_each_fresh_proc_gives_a_bound_proc_and_no_pid_namespace() {
-    let want = Isolation { user: User::Range, pid: false, proc: ProcForm::Bound, net: Net::Shared };
+    let want = Isolation { user: User::Range, pid: false, proc: ProcForm::Bound, net: Net::Private };
     assert_eq!(ns(&colab()), want);
 }
 
@@ -84,6 +87,29 @@ fn a_fresh_proc_that_works_only_in_a_pid_namespace_gives_a_pid_namespace() {
 fn a_full_host_isolates_user_pid_proc_and_net() {
     let want = Isolation { user: User::Range, pid: true, proc: ProcForm::Fresh, net: Net::Private };
     assert_eq!(ns(&full_host()), want);
+}
+
+#[test]
+fn a_veth_wire_without_a_tun_gives_a_private_network() {
+    assert_eq!(ns(&colab()).net, Net::Private);
+}
+
+#[test]
+fn no_wire_gives_the_network_of_the_host_even_where_the_tun_opens() {
+    let mut f = full_host();
+    f.rows.retain(|(n, _)| *n != NETNS_WIRE);
+    let none = items(&[("wire", "none"), ("tun", "EPERM"), ("veth", "EPERM")]);
+    f.rows.push((NETNS_WIRE, Outcome { reason: none, ..Outcome::denied(sys::EPERM) }));
+    assert_eq!(ns(&f).net, Net::Shared);
+}
+
+#[test]
+fn a_run_with_no_wire_row_reads_the_tun_row() {
+    let mut f = full_host();
+    f.rows.retain(|(n, _)| *n != NETNS_WIRE);
+    assert_eq!(ns(&f).net, Net::Private);
+    f.rows.retain(|(n, _)| *n != "open(/dev/net/tun, O_RDWR)");
+    assert_eq!(ns(&f).net, Net::Shared);
 }
 
 #[test]

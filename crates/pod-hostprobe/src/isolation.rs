@@ -20,8 +20,10 @@
 //!   without a PID namespace; [`ProcForm::Bound`] where only the bind of
 //!   the host's `/proc` works (the answer then has `pid` false);
 //!   else [`ProcForm::None`].
-//! - `net`: [`Net::Private`] where `/dev/net/tun` opens, else
-//!   [`Net::Shared`].
+//! - `net`: [`Net::Private`] where the row `netns wire` is `ok` (a TUN or a
+//!   veth pair works in a new network namespace of a new user namespace),
+//!   else [`Net::Shared`]. A run with no such row falls back to the row
+//!   `open(/dev/net/tun, O_RDWR)`.
 //!
 //! A rung that is a guest (a machine, a container of incus, `runsc`,
 //! `uml`) has a kernel of its own, so it isolates all four. The rungs
@@ -29,7 +31,7 @@
 
 use crate::Findings;
 use crate::ladder;
-use crate::probes::{PROC_BIND, PROC_USER_NS, PROC_USER_PID, USERNS_LEG};
+use crate::probes::{NETNS_WIRE, PROC_BIND, PROC_USER_NS, PROC_USER_PID, USERNS_LEG};
 use crate::select::Rung;
 use crate::verdict::Verdict;
 
@@ -69,7 +71,7 @@ pub enum ProcForm {
 pub enum Net {
     /// The network of the host.
     Shared,
-    /// A network of its own, with a wire (`tun`).
+    /// A network of its own, with a wire (`tun` or `veth`).
     Private,
 }
 
@@ -117,6 +119,17 @@ fn user_of(f: &Findings) -> User {
     }
 }
 
+/// A private network needs a wire. The row `netns wire` tries the TUN and
+/// the veth pair in a new namespace; a run without it (an older probe) has
+/// only the row of `/dev/net/tun`.
+fn net_of(f: &Findings) -> Net {
+    let wire = match f.get(NETNS_WIRE) {
+        Some(row) => row.verdict == Verdict::Ok,
+        None => ok(f, crate::machine::TUN_LEG),
+    };
+    if wire { Net::Private } else { Net::Shared }
+}
+
 /// What the namespace rung isolates, by the rows of `f`.
 fn namespace(f: &Findings) -> Isolation {
     let pid = ok(f, PROC_USER_PID);
@@ -127,8 +140,7 @@ fn namespace(f: &Findings) -> Isolation {
     } else {
         ProcForm::None
     };
-    let net = if ok(f, crate::machine::TUN_LEG) { Net::Private } else { Net::Shared };
-    Isolation { user: user_of(f), pid, proc, net }
+    Isolation { user: user_of(f), pid, proc, net: net_of(f) }
 }
 
 /// What `rung` isolates on the host of `f`.

@@ -209,3 +209,13 @@ fn a_joined_namespace_has_no_map_step() {
     let maps = Maps::of_lines(b"0 0 1\n".to_vec(), b"0 0 1\n".to_vec());
     assert!(!answer_with(parent.as_raw_fd(), 0, &maps).unwrap());
 }
+
+/// The words of the wire are the words of the row `netns wire`, and the
+/// ioctl number is the one that the probe uses.
+#[test]
+fn the_wire_words_and_the_tun_ioctl_are_the_probes() {
+    use pod_hostprobe::wire::Kind;
+    assert_eq!(Wire::Tun.word(), Kind::Tun.word());
+    assert_eq!(Wire::Veth.word(), Kind::Veth.word());
+    assert_eq!(u64::from(crate::abi::TUNSETIFF), pod_hostprobe::wire::TUNSETIFF);
+}

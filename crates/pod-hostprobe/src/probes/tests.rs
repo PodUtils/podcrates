@@ -337,6 +337,33 @@ fn the_status_of_the_pid_child_gives_a_verdict_and_an_errno() {
     assert_eq!((killed.verdict, killed.errno), (Verdict::Skip, None));
 }
 
+/// The row `netns wire` is a census row of a child with no namespace flag.
+#[test]
+fn the_wire_row_is_a_census_row_of_a_child() {
+    let p = find(NETNS_WIRE).expect("the row exists");
+    assert!(p.group == Group::Census);
+    assert!(matches!(p.kind, Kind::Child { ns_flags: 0, .. }));
+}
+
+/// A TUN gives `wire tun`; a veth wire gives `wire veth` and the errno of
+/// the TUN; no wire gives a denial with both errnos.
+#[test]
+fn the_wire_row_names_the_wire_and_each_refusal() {
+    use crate::verdict::Verdict;
+    use crate::wire::{Attempt, Kind as Wire};
+    let tun = wire_outcome(&Attempt { wire: Some(Wire::Tun), tun: None, veth: None });
+    assert_eq!((tun.verdict, tun.value("wire")), (Verdict::Ok, Some("tun")));
+    assert_eq!(tun.value("tun"), None);
+    let veth = wire_outcome(&Attempt { wire: Some(Wire::Veth), tun: Some(sys::ENOENT), veth: None });
+    assert_eq!((veth.verdict, veth.value("wire"), veth.value("tun")), (Verdict::Ok, Some("veth"), Some("ENOENT")));
+    let none = wire_outcome(&Attempt { wire: None, tun: Some(sys::ENOENT), veth: Some(sys::EPERM) });
+    assert_eq!((none.verdict, none.errno), (Verdict::Denied, Some(sys::EPERM)));
+    assert_eq!(
+        (none.value("wire"), none.value("tun"), none.value("veth")),
+        (Some("none"), Some("ENOENT"), Some("EPERM"))
+    );
+}
+
 /// The README gives the number of the rows of `PROBES`.
 #[test]
 fn the_readme_counts_the_rows() {
