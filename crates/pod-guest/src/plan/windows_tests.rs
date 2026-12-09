@@ -83,19 +83,25 @@ fn windows_a_spawn_with_vnc_needs_an_emulator_that_lists_it() {
     pod_testkit::need_tool!("/bin/sh");
     let s = Settings::new(std::env::temp_dir());
     let d = scratch_dir(&s, "vnc-help").expect("a scratch directory");
+    // Both emulators are stand-ins: the QEMU of the host can list `-vnc`.
     let fake = d.join("fake-emulator");
+    let bare = d.join("fake-emulator-no-vnc");
     std::fs::write(&fake, "#!/bin/sh\nprintf '%s\\n' '-display none' '-vnc <display>    shorthand'\n").unwrap();
-    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o700)).unwrap();
-    // A file that a test thread just wrote can be busy (ETXTBSY) while
-    // another thread forks: wait until it runs.
-    let start = std::time::Instant::now();
-    while !Command::new(&fake).status().is_ok_and(|st| st.success()) {
-        assert!(start.elapsed() < std::time::Duration::from_secs(10), "the stand-in does not run");
-        std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&bare, "#!/bin/sh\nprintf '%s\\n' '-display none' '-spice [port=port]'\n").unwrap();
+    for f in [&fake, &bare] {
+        std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o700)).unwrap();
+        // A file that a test thread just wrote can be busy (ETXTBSY) while
+        // another thread forks: wait until it runs.
+        let start = std::time::Instant::now();
+        while !Command::new(f).status().is_ok_and(|st| st.success()) {
+            assert!(start.elapsed() < std::time::Duration::from_secs(10), "the stand-in does not run");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
     }
     let mut p = plan(Accel::Tcg);
     assert!(vnc::check(&p).is_ok(), "no socket: no check");
     p.options.vnc = Some(d.join("vnc.sock"));
+    p.emulator = bare;
     let e = vnc::check(&p).unwrap_err();
     assert_eq!(e.class, Class::Unavailable, "{e}");
     assert!(e.to_string().contains("lists no -vnc"), "{e}");

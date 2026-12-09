@@ -23323,3 +23323,47 @@ warnings` and the tests of `pod-enter` other than three live tests that need
 an overlay mount, `binfmt_misc` and a volume owner (they fail on the Incus
 container of the machine, also before the change) pass. Not verified: the CI
 run itself.
+
+# T-4320: `pod-guest`: the test of the VNC check needs a stand-in emulator that lists no `-vnc`
+
+**Source:** `guest.yml` run 48373934325 at `d9840456`, job 148553415009,
+step "Test pod-guest".
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`plan::windows_tests::windows_a_spawn_with_vnc_needs_an_emulator_that_lists_it`
+fails at `crates/pod-guest/src/plan/windows_tests.rs:99`:
+`vnc::check(&p).unwrap_err()` gets `Ok(())`. The test sets `options.vnc` and
+expects the default emulator of the plan (`/usr/bin/qemu-system-x86_64`, the
+QEMU of the host) to list no `-vnc`. The QEMU of the runner now lists it.
+
+## Approach
+
+Give the case "no `-vnc`" its own stand-in script that prints a help with no
+`-vnc`, as `fake-emulator` does for the case "lists `-vnc`". Keep both
+assertions. The other tests of `windows_tests.rs` give `fit_vnc_to` a bool or
+read no emulator, so they do not depend on the host.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features --lib windows_
+```
+
+Run it also with a fake `qemu-system-x86_64` on `PATH` that lists `-vnc`.
+
+## Done
+
+2026-12-09. Cause: the test used the QEMU of the host as the build that lists
+no `-vnc`; the QEMU of the runner lists it. Fix: `windows_tests.rs` gives that
+case the stand-in `fake-emulator-no-vnc` (a help with `-spice` and no `-vnc`);
+both assertions stay. The other tests of the file do not read the host
+emulator. Result on the test machine: `cargo test -p pod-guest --all-features
+--lib` passes (259 passed, 2 ignored); the fixed test passes also with a fake
+`qemu-system-x86_64` on `PATH` that lists `-vnc`; clippy and `cargo fmt --all
+--check` pass. Call C2370. Not verified: the CI run itself.
