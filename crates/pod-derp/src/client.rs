@@ -90,7 +90,17 @@ impl Dialer {
         let secret = Arc::new(Secret::random(&mut OsEntropy)?);
         let servers = if servers.is_empty() { vec![ticket.server.clone()] } else { servers };
         let home = ticket.server.clone();
-        Ok(Dialer { node: ticket.derp, servers, dial, secret, events, names, home, bound: None, conn: Mutex::new(None) })
+        Ok(Dialer {
+            node: ticket.derp,
+            servers,
+            dial,
+            secret,
+            events,
+            names,
+            home,
+            bound: None,
+            conn: Mutex::new(None),
+        })
     }
 
     /// Bound each [`Dialer::link`] (and so each link of [`carry`]) to

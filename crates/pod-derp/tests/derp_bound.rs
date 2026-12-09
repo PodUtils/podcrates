@@ -64,8 +64,11 @@ async fn a_bound_ends_the_attempt_across_three_silent_servers() {
     let err = dialer.link_within(bound).await.unwrap_err();
     let took = started.elapsed();
     assert!(took >= bound && took < bound + Duration::from_millis(900), "{took:?}");
-    assert_eq!((err.stage(), err.class()), (Stage::Relay, Class::Timeout), "{err}");
-    assert!(err.text().contains("a.test") && err.text().contains("did not answer") && err.text().contains("2 s"), "{err}");
+    assert_eq!((err.stage, err.class), (Stage::Relay, Class::Timeout), "{err}");
+    assert!(
+        err.text().contains("a.test") && err.text().contains("did not answer") && err.text().contains("2 s"),
+        "{err}"
+    );
     assert!(!err.text().contains("b.test"), "the first server alone is named: {err}");
     let said = missed(&heard);
     assert_eq!(said.len(), 1, "the server that the bound cut: {said:?}");
@@ -86,7 +89,7 @@ async fn a_bound_of_the_dialer_holds_for_link() {
     let started = Instant::now();
     let err = dialer.link().await.unwrap_err();
     assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
-    assert_eq!(err.class(), Class::Timeout, "{err}");
+    assert_eq!(err.class, Class::Timeout, "{err}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -96,7 +99,8 @@ async fn each_server_that_the_attempt_missed_is_an_event_with_its_reason() {
     b.not_here.store(true, Ordering::SeqCst);
     let secret = Arc::new(Secret::random(&mut OsEntropy).unwrap());
     let io = c.connect();
-    let setup = Setup { secret: secret.clone(), serves: true, events: Arc::new(|_: Event| {}), names: Names::default() };
+    let setup =
+        Setup { secret: secret.clone(), serves: true, events: Arc::new(|_: Event| {}), names: Names::default() };
     let node = Conn::start(server("c.test"), io, setup).await.unwrap();
     let dial = routed(&[("b.test", &b), ("c.test", &c)]);
     let (dialer, heard) = dialer(&["home.test", "b.test", "c.test"], dial, node.key());
@@ -117,7 +121,7 @@ async fn a_server_that_is_silent_for_its_limit_is_an_event_with_the_limit() {
     let dial = routed(&[("a.test", &silent)]);
     let (dialer, heard) = dialer(&["a.test"], dial, pod_derp::Key([0x42; 32]));
     let err = dialer.link().await.unwrap_err();
-    assert_eq!(err.class(), Class::Unavailable, "{err}");
+    assert_eq!(err.class, Class::Unavailable, "{err}");
     let said = missed(&heard);
     let limit = format!("did not answer in {} s", OPEN_LIMIT.as_secs());
     assert!(said.len() == 1 && said[0].contains("a.test") && said[0].contains(&limit), "{said:?}");
@@ -132,7 +136,7 @@ async fn not_here_of_the_home_ends_the_attempt_at_once() {
     let started = Instant::now();
     let err = dialer.link().await.unwrap_err();
     assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
-    assert_eq!((err.stage(), err.class()), (Stage::Relay, Class::NotFound), "{err}");
+    assert_eq!((err.stage, err.class), (Stage::Relay, Class::NotFound), "{err}");
     assert!(err.text().contains("home.test") && err.text().contains("NOT_HERE"), "{err}");
     assert_eq!(rest.logins.load(Ordering::SeqCst), 0, "no other server was tried");
     let said = missed(&heard);

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1554 entries: 234 open, 44 partial, 9 blocked, 1267 done.**
+**1558 entries: 234 open, 44 partial, 9 blocked, 1271 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 18 | 0 | 338 | 368 |
-| P2 | 112 | 13 | 6 | 678 | 809 |
+| P2 | 112 | 13 | 6 | 682 | 813 |
 | P3 | 110 | 13 | 3 | 248 | 374 |
-| **All** | 234 | 44 | 9 | 1267 | 1554 |
+| **All** | 234 | 44 | 9 | 1271 | 1558 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1601,3 +1601,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3993](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: `read_own` refuses a link with no hint at `<(...)` for a caller that reads the same file again (PodUtils/podssh#416, ask 4) |
 | [T-3994](foundation.md) | P2 | S | M0 | defect | done | `pod-todo`: `remap` of a large file with changes far apart marks each line between the hunks as changed, because the middle is above `MAX_CELLS` (PodUtils/podssh#416, ask 5) |
 | [T-4005](podvm.md) | P1 | S | M6 | defect | done | `pod-enter` live tests `ids` and `reap` fail in CI: the lock of a range and the NOFORK `sleep` of busybox 1.36 |
+| [T-4150](roads.md) | P2 | M | M4 | feature | done | `pod-derp`: `Dialer::link` takes one bound for the whole attempt across its servers (PodUtils/podssh#420, ask 1) |
+| [T-4151](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: an `Event` for each server that an attempt of `Dialer::link` missed, with its reason (PodUtils/podssh#420, ask 2) |
+| [T-4152](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: a `NOT_HERE` from the ticket's own server ends the attempt of `Dialer::link` at once (PodUtils/podssh#420, ask 3) |
+| [T-4153](roads.md) | P2 | S | M4 | feature | done | `pod-derp`: the stand-in server answers a packet to a key that is not connected with `PEER_GONE` and `NOT_HERE`, as derper does (PodUtils/podssh#420) |

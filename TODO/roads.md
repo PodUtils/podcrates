@@ -7814,3 +7814,150 @@ cargo test -p pod-relay --all-features rank
   entry does, and that the number of targets stays at the bound.
 - A test that a session with no entry for its target reads the order of
   the last rank and the result says so.
+
+# T-4150: `pod-derp`: `Dialer::link` takes one bound for the whole attempt across its servers (PodUtils/podssh#420, ask 1)
+
+**Source:** PodUtils/podssh#420 (COORD-182 of podssh, ask 1; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+A node of the DERP road that is offline made `podssh ssh derp:TICKET` wait 110 s with no line. `Dialer::link` (`crates/pod-derp/src/client.rs`, the loop over `self.servers`) gives each server `link::OPEN_LIMIT` (6 s, `crates/pod-derp/src/link.rs:36`), then tries the next server: the ticket's server, the rest of the tailcat fleet, then Tailscale's main fleet. Nothing ends the attempt sooner, and no event says that a server was missed. podssh bounds the first link at 15 s in `PodUtils/podssh:crates/podssh-cli/src/ssh/derp_wait.rs` (`FIRST_ANSWER`).
+
+Ask 1: `Dialer::link` takes a bound for the whole attempt across its servers (or a setting of the dialer), so that an embedder needs no timer around it, and the crate drops the attempt that runs out cleanly.
+
+## Premise
+
+- Read: `crates/pod-derp/src/client.rs` (`Dialer::link`), `crates/pod-derp/src/link.rs` (`Open`, `step`, `Link::opened`), `crates/pod-derp/src/conn.rs` (`handle`, `Frame::PeerGone`), `crates/pod-derp/src/standin.rs` (`forward`), `crates/pod-core/src/event.rs` (`Event` is a struct with a `kind`, so a new kind is no breaking change).
+- Measured by the source: the sum of the limits is 6 s for each server of the list.
+- `Dialer` has private fields only, so a new field is no breaking change.
+- The attempt holds the lock of the connection slot, so a timer that drops the future frees the slot; a link that the dropped attempt held is dropped too, and its task sends `RESET`.
+
+## Approach
+
+1. `Dialer::with_bound(Duration) -> Dialer` sets the bound of each `link` (and of each link of `carry`). `Dialer::link_within(Duration)` takes it for one call. No bound stays the default.
+2. `link_within` runs the attempt under `tokio::time::timeout`. At the end it returns `Failure` (stage `Relay`, class `Timeout`) with the text "the node did not answer through FIRST or the servers after it in N s: it may be offline", where FIRST is the first server of the attempt.
+3. The test of the three silent servers with a bound of 2 s.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features --test derp_bound bound
+cargo clippy -p pod-derp --all-targets --all-features -- -D warnings
+```
+
+## Done
+
+2026-12-09, commit `T-4150: pod-derp: a bound, an event per missed server, NOT_HERE at the home` of branch w-derplink. `Dialer::with_bound` and `Dialer::link_within` in `crates/pod-derp/src/client.rs`; the attempt runs under `tokio::time::timeout` and returns class `Timeout` that names the first server and the bound. Tests `a_bound_ends_the_attempt_across_three_silent_servers` (bound 2 s, three silent servers, ends in under 2.9 s) and `a_bound_of_the_dialer_holds_for_link` in `crates/pod-derp/tests/derp_bound.rs`. `cargo test -p pod-derp --all-features`: passed.
+
+# T-4151: `pod-derp`: an `Event` for each server that an attempt of `Dialer::link` missed, with its reason (PodUtils/podssh#420, ask 2)
+
+**Source:** PodUtils/podssh#420 (COORD-182 of podssh, ask 2; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A node of the DERP road that is offline made `podssh ssh derp:TICKET` wait 110 s with no line. `Dialer::link` (`crates/pod-derp/src/client.rs`, the loop over `self.servers`) gives each server `link::OPEN_LIMIT` (6 s, `crates/pod-derp/src/link.rs:36`), then tries the next server: the ticket's server, the rest of the tailcat fleet, then Tailscale's main fleet. Nothing ends the attempt sooner, and no event says that a server was missed. podssh bounds the first link at 15 s in `PodUtils/podssh:crates/podssh-cli/src/ssh/derp_wait.rs` (`FIRST_ANSWER`).
+
+Ask 2: an `Event` for each server that the attempt missed (its name and why: no answer in its limit, refused, `NOT_HERE`), so that `-v` names them.
+
+## Premise
+
+- Read: `crates/pod-derp/src/client.rs` (`Dialer::link`), `crates/pod-derp/src/link.rs` (`Open`, `step`, `Link::opened`), `crates/pod-derp/src/conn.rs` (`handle`, `Frame::PeerGone`), `crates/pod-derp/src/standin.rs` (`forward`), `crates/pod-core/src/event.rs` (`Event` is a struct with a `kind`, so a new kind is no breaking change).
+- Measured by the source: the sum of the limits is 6 s for each server of the list.
+- `Dialer` has private fields only, so a new field is no breaking change.
+
+## Approach
+
+1. `client::MISSED` (`derp.missed`) is the kind of the event. Its level is `Info`.
+2. `attempt` says one event for each server that it leaves: "DERP server S: the node did not answer in 6 s", "... the node is not connected there (NOT_HERE)", "... no link: WHY" (connect or open refused), and, for the server that a bound cut, "... did not answer when the bound of N s ended".
+3. The reason is typed inside the crate (`link::Miss`, set by the link's task for the limit and by the connection for `NOT_HERE`), so the event does not read the text of an error.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features --test derp_bound event
+cargo test -p pod-derp --all-features --test derp_bound silent
+```
+
+## Done
+
+2026-12-09, commit `T-4150: pod-derp: a bound, an event per missed server, NOT_HERE at the home` of branch w-derplink. `client::MISSED` and one `Event` for each missed server, with the reason typed by `link::Miss`. Tests `each_server_that_the_attempt_missed_is_an_event_with_its_reason` (refused, `NOT_HERE`) and `a_server_that_is_silent_for_its_limit_is_an_event_with_the_limit` in `crates/pod-derp/tests/derp_bound.rs`. `cargo test -p pod-derp --all-features`: passed.
+
+# T-4152: `pod-derp`: a `NOT_HERE` from the ticket's own server ends the attempt of `Dialer::link` at once (PodUtils/podssh#420, ask 3)
+
+**Source:** PodUtils/podssh#420 (COORD-182 of podssh, ask 3; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A node of the DERP road that is offline made `podssh ssh derp:TICKET` wait 110 s with no line. `Dialer::link` (`crates/pod-derp/src/client.rs`, the loop over `self.servers`) gives each server `link::OPEN_LIMIT` (6 s, `crates/pod-derp/src/link.rs:36`), then tries the next server: the ticket's server, the rest of the tailcat fleet, then Tailscale's main fleet. Nothing ends the attempt sooner, and no event says that a server was missed. podssh bounds the first link at 15 s in `PodUtils/podssh:crates/podssh-cli/src/ssh/derp_wait.rs` (`FIRST_ANSWER`).
+
+Ask 3: a `NOT_HERE` (the peer is not connected) from the ticket's own server ends the attempt at that server at once, with its own error: the node's home says it is not there, and the other servers cannot reach it either.
+
+## Premise
+
+- Read: `crates/pod-derp/src/client.rs` (`Dialer::link`), `crates/pod-derp/src/link.rs` (`Open`, `step`, `Link::opened`), `crates/pod-derp/src/conn.rs` (`handle`, `Frame::PeerGone`), `crates/pod-derp/src/standin.rs` (`forward`), `crates/pod-core/src/event.rs` (`Event` is a struct with a `kind`, so a new kind is no breaking change).
+- Measured by the source: the sum of the limits is 6 s for each server of the list.
+- `Dialer` has private fields only, so a new field is no breaking change.
+- `Conn::handle` read `PEER_GONE` with `NOT_HERE` and failed the link with the text of a server that does not know the far end; the loop took that as a miss and went on to the next server. A node that roamed while its home still answers is ended too: a node roams only when its home goes away, and a home that is up and says `NOT_HERE` is the answer that podssh asked for.
+
+## Approach
+
+1. `Dialer` keeps the ticket's server as `home`.
+2. The attempt ends at the home when its link failed with `Miss::NotHere`: `Failure` (stage `Relay`, class `NotFound`) with the text "the node is not connected to its DERP server S (NOT_HERE): it is offline, and the other servers cannot reach it". The class tells the case from a silent fleet (`Unavailable`, `Timeout`).
+3. A `NOT_HERE` of another server is a miss, and the attempt goes on.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features --test derp_bound not_here
+```
+
+## Done
+
+2026-12-09, commit `T-4150: pod-derp: a bound, an event per missed server, NOT_HERE at the home` of branch w-derplink. The attempt ends at the ticket's server on `Miss::NotHere` with class `NotFound`. Test `not_here_of_the_home_ends_the_attempt_at_once` (no other server is dialed; ends in under 2 s). `cargo test -p pod-derp --all-features`: passed.
+
+# T-4153: `pod-derp`: the stand-in server answers a packet to a key that is not connected with `PEER_GONE` and `NOT_HERE`, as derper does (PodUtils/podssh#420)
+
+**Source:** PodUtils/podssh#420 (COORD-182 of podssh; tests of T-4150 to T-4152)
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The stand-in (`crates/pod-derp/src/standin.rs`, `forward`) dropped a packet to a key that is not connected and said nothing. Derper sends `PEER_GONE` with the reason `NOT_HERE` to the sender. The tests of T-4152 need that frame.
+
+## Premise
+
+- Read: `StandIn::forward`; `frame::gone::NOT_HERE`. Derper's behaviour is from `crates/pod-derp/src/frame.rs` and its tests.
+- The field is opt in, so the other tests keep their silent stand-in.
+
+## Approach
+
+A public field `StandIn::not_here: AtomicBool` (false by default). When set, `forward` sends the sender a `PEER_GONE` frame with the key and `NOT_HERE`.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features --test derp_bound
+```
+
+## Done
+
+2026-12-09, commit `T-4150: pod-derp: a bound, an event per missed server, NOT_HERE at the home` of branch w-derplink. `StandIn::not_here` in `crates/pod-derp/src/standin.rs`; used by the tests of T-4151 and T-4152. `cargo test -p pod-derp --all-features`: passed.
