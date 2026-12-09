@@ -1,8 +1,8 @@
 diff --git a/crates/pod-enter/src/entry.rs b/crates/pod-enter/src/entry.rs
-index bef1b172..4f8d7da2 100644
+index 71cb4e8c..2d76549d 100644
 --- a/crates/pod-enter/src/entry.rs
 +++ b/crates/pod-enter/src/entry.rs
-@@ -337,33 +337,12 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
+@@ -370,34 +370,12 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
          if let Some(mount) = crate::ns_volume::first_mount(plan) {
              return Err(Error::runtime(Class::Unsupported, format!("{mount} needs the namespace rung, and {cause}")));
          }
@@ -13,7 +13,8 @@ index bef1b172..4f8d7da2 100644
 -                Class::Unsupported,
 -                format!(
 -                    "a payload of uid 0 needs the pivot and the lock of the namespace rung, and {cause}; it does not \
--                     run on the chroot rung"
+-                     run on the chroot rung{}",
+-                    crate::ns_root::seccomp_hint(cause)
 -                ),
 -            ));
 -        }

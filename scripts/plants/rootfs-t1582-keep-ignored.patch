@@ -1,11 +1,11 @@
 diff --git a/crates/pod-rootfs/src/net.rs b/crates/pod-rootfs/src/net.rs
-index ee377601..9fff6ee6 100644
+index b424c5ec..9944c4ea 100644
 --- a/crates/pod-rootfs/src/net.rs
 +++ b/crates/pod-rootfs/src/net.rs
-@@ -97,7 +97,7 @@ fn run_hosts(root: &Root, settings: &Settings) -> Result<Vec<Fixup>> {
-     }
-     // A symlink is not kept: its target can be outside the root, or not
-     // resolve in it. The write replaces the link and never follows it.
+@@ -176,7 +176,7 @@ fn run_hosts(root: &Root, settings: &Settings) -> Result<Vec<Fixup>> {
+     let (name, added) = (settings.container_name.as_deref(), &settings.add_hosts);
+     // The checks apply when the file stays, too.
+     hosts_text(root, name, added, false)?;
 -    if settings.keep_existing_hosts && matches!(root.kind("etc/hosts")?, Kind::Regular { .. }) {
 +    if false && settings.keep_existing_hosts && matches!(root.kind("etc/hosts")?, Kind::Regular { .. }) {
          return Ok(vec![

@@ -2,6 +2,6 @@
 # one id, so each other owner of the image shows as 65534 (T-1925).
 ENTRY=T-1925
 GROUP=enter
-EXPECT='a_host_root_with_no_ids_gets_the_identity_for_the_rung'
+EXPECT='test ns_user::tests::a_host_root_with_no_ids_gets_the_identity_for_the_rung \.\.\. FAILED'
 RUN='cargo test -p pod-enter --lib -- ns_user::tests::a_host_root_with_no_ids_gets_the_identity_for_the_rung --exact'
 LIMIT=1800

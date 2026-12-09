@@ -1,15 +1,23 @@
 diff --git a/crates/pod-enter/src/ns_root.rs b/crates/pod-enter/src/ns_root.rs
-index a087328c..da76f6a9 100644
+index 43df43bd..1d951fa2 100644
 --- a/crates/pod-enter/src/ns_root.rs
 +++ b/crates/pod-enter/src/ns_root.rs
-@@ -118,9 +118,7 @@ impl RootMount {
-         sys::chdir(&self.path).map_err(|e| (NS_PIVOT_STEP, e))?;
-         // `pivot_root(".", ".")` stacks the old root on the new one; the
-         // detach of "." then removes it, with each mount under it.
--        unsafe { sys::sys(sys::SYS_PIVOT_ROOT, [self.dot.ptr(), self.dot.ptr(), 0, 0, 0, 0]) }
--            .map_err(|e| (NS_PIVOT_STEP, e))?;
--        sys::umount_detach(&self.dot).map(drop).map_err(|e| (NS_OLD_ROOT_STEP, e))
-+        sys::chroot(&self.dot).map(drop).map_err(|e| (NS_PIVOT_STEP, e))
+@@ -235,17 +235,7 @@ impl RootMount {
+     /// index of a cover. Async-signal-safe.
+     pub(crate) fn pivot(&self) -> std::result::Result<(), (u8, Errno, u8)> {
+         sys::chdir(&self.path).map_err(|e| (NS_PIVOT_STEP, e, 0))?;
+-        // `pivot_root(".", ".")` stacks the old root on the new one; the
+-        // detach of "." then removes it, with each mount under it.
+-        match unsafe { sys::sys(sys::SYS_PIVOT_ROOT, [self.dot.ptr(), self.dot.ptr(), 0, 0, 0, 0]) } {
+-            Ok(_) => {}
+-            Err(e) if e == sys::EPERM => match &self.covers {
+-                Some(covers) => return self.move_root(covers),
+-                None => return Err((NS_PIVOT_STEP, e, 0)),
+-            },
+-            Err(e) => return Err((NS_PIVOT_STEP, e, 0)),
+-        }
+-        sys::umount_detach(&self.dot).map(drop).map_err(|e| (NS_OLD_ROOT_STEP, e, 0))
++        sys::chroot(&self.dot).map(drop).map_err(|e| (NS_PIVOT_STEP, e, 0))
      }
- }
  
+     /// The change of root with no `pivot_root` (T-3864): the covers of the

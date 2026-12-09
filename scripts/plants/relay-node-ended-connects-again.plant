@@ -2,6 +2,6 @@
 # failed dial (T-1396, PodUtils/podssh#359).
 ENTRY=T-1396
 GROUP=relay
-EXPECT='an_ended_stream_ends_the_node_with_its_own_words_and_no_second_socket'
+EXPECT='test an_ended_stream_ends_the_node_with_its_own_words_and_no_second_socket \.\.\. FAILED'
 RUN='cargo test -p pod-relay --all-features --test reverse_ended'
 LIMIT=1800

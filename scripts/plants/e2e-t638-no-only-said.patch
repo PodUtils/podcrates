@@ -1,8 +1,8 @@
 diff --git a/crates/pod-e2e/src/ends.rs b/crates/pod-e2e/src/ends.rs
-index 5fc485a..8b9c889 100644
+index 87669718..c77f7162 100644
 --- a/crates/pod-e2e/src/ends.rs
 +++ b/crates/pod-e2e/src/ends.rs
-@@ -251,8 +251,7 @@ where
+@@ -306,8 +306,7 @@ where
          Ok(passed) => passed,
          Err(line) => {
              node.say(EVENT_REFUSED, line);
@@ -11,4 +11,4 @@ index 5fc485a..8b9c889 100644
 +            (None, "a no".to_string())
          }
      };
-     let target = match tokio::time::timeout(TARGET_WAIT, GRANTED.scope(by_grant, open(peer, ask))).await {
+     let opening = Opening { peer, node: node.identity.public() };

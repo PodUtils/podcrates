@@ -1,13 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
-index aa2a4d0..3094531 100644
+index 88e8a43b..4eac5821 100644
 --- a/crates/pod-enter/src/ns_user.rs
 +++ b/crates/pod-enter/src/ns_user.rs
-@@ -106,7 +106,7 @@ pub(crate) fn enter_with(
- /// the plan, so each owner of the image keeps its id (T-1925); else the
- /// effective ids of the caller to the ids of the plan.
- pub(crate) fn rung_maps(plan: &Plan, ids: (u32, u32), euid: u32) -> Maps {
--    if euid == 0 && plan.userns_ids.is_none() { Maps::identity() } else { Maps::of_caller_inside(ids) }
-+    if euid == u32::MAX && plan.userns_ids.is_none() { Maps::identity() } else { Maps::of_caller_inside(ids) }
- }
- 
- /// Does this refusal of the rung call for the form with a user namespace?
+@@ -110,7 +110,7 @@ pub(crate) fn enter_with(
+ /// registration then goes to an instance of `binfmt_misc` that ends with
+ /// the run, not to the instance of the caller.
+ pub(crate) fn rung_maps(plan: &Plan, ids: (u32, u32), euid: u32, caller_userns: bool) -> Maps {
+-    if euid == 0 && plan.userns_ids.is_none() && !caller_userns {
++    if euid == u32::MAX && plan.userns_ids.is_none() && !caller_userns {
+         Maps::identity()
+     } else {
+         Maps::of_caller_inside(ids)
