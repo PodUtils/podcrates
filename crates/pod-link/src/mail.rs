@@ -174,7 +174,7 @@ pub(crate) async fn open(
                 format!("no connection to {text} in {bound:?}"),
             ));
         }
-        Ok(Err(e)) => return Err(CarrierError::io(carrier, format!("connect to {text}"), e)),
+        Ok(Err(e)) => return Err(CarrierError::connect(carrier, format!("connect to {text}"), e)),
         Ok(Ok(stream)) => stream,
     };
     stream.set_nodelay(true).ok();

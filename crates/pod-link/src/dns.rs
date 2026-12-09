@@ -290,7 +290,7 @@ impl Dns {
                 };
                 let socket = pod_core::SystemDatagrams::bind(any)
                     .await
-                    .map_err(|e| CarrierError::io(NAME, format!("a UDP socket toward {server}"), e))?;
+                    .map_err(|e| CarrierError::connect(NAME, format!("a UDP socket toward {server}"), e))?;
                 Ok(Arc::new(socket))
             }
             Some(way) => {

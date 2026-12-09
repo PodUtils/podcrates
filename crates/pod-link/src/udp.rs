@@ -180,7 +180,7 @@ impl Udp {
             None => {
                 let socket = reach::connect(addr)
                     .await
-                    .map_err(|e| CarrierError::io(NAME, format!("a UDP socket toward {target}"), e))?;
+                    .map_err(|e| CarrierError::connect(NAME, format!("a UDP socket toward {target}"), e))?;
                 Ok((socket.clone(), Some(socket)))
             }
             Some(way) => {

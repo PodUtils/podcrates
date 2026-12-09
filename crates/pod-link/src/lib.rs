@@ -92,6 +92,7 @@ mod error;
 pub mod frame;
 #[cfg(feature = "h2")]
 pub mod h2;
+pub mod host;
 #[cfg(feature = "icmp")]
 pub mod icmp;
 #[cfg(feature = "imap")]
@@ -147,6 +148,7 @@ pub use carrier::{
 };
 pub use error::{Error, GoAwayCode, ResetCode};
 pub use frame::{Decoder, Frame, FrameError, MAX_RECORD};
+pub use host::{Step, available_with_probe, probe_host};
 pub use link::Link;
 pub use pod_core::profile::{Profile, ProfileError};
 pub use profile::handshake_timeout;

@@ -127,6 +127,14 @@ pub(crate) fn of_failure(carrier: &'static str, target: &Target, label: &str, fa
         Stage::Dns => format!("resolve {target} through {label}"),
         _ => format!("connect to {target} through {label}"),
     };
+    // A connect that this host refuses is no refusal of a peer (T-3055).
+    let host =
+        failure.stage != Stage::Dns && failure.io_cause().is_some_and(|e| e.kind() == io::ErrorKind::PermissionDenied);
+    let (kind, text) = if host {
+        (CarrierErrorKind::Unavailable, format!("{text}: {}", crate::carrier::HOST_REFUSES))
+    } else {
+        (kind, text)
+    };
     // The failure itself is the source: inside an io::Error, a walk of the
     // chain skips it and its stage.
     CarrierError::with_source(carrier, kind, text, failure)

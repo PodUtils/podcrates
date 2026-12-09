@@ -230,12 +230,15 @@ pub enum CarrierErrorKind {
     Usage,
     /// Another listener holds the address.
     InUse,
-    /// The host or the build cannot use the carrier.
+    /// The host or the build cannot use the carrier. A connect or a bind
+    /// that the host refuses with `EACCES` or `EPERM` (a filter of system
+    /// calls, a rule of the host) is this kind, not [`CarrierErrorKind::Refused`].
     Unavailable,
     /// No listener is at the address.
     NotFound,
     /// The peer is not allowed: another user, a key that the pin of this
-    /// end does not name, for example.
+    /// end does not name, for example. A rule of this host is
+    /// [`CarrierErrorKind::Unavailable`].
     Refused,
     /// The peer refused the key of this end: its pin does not name it. The
     /// same on each carrier that pins keys, on the dial and on the accept
@@ -244,6 +247,9 @@ pub enum CarrierErrorKind {
     /// Another failure of I/O.
     Io(io::ErrorKind),
 }
+
+/// The words of an error of a connect that the host refuses.
+pub(crate) const HOST_REFUSES: &str = "this host refuses the socket";
 
 /// A failure of a carrier: its kind and its text.
 #[derive(Debug)]
@@ -291,6 +297,19 @@ impl CarrierError {
         let mut out = CarrierError::io(carrier, format!("bind {addr}"), e);
         if out.kind == CarrierErrorKind::Refused {
             out.kind = CarrierErrorKind::Unavailable;
+        }
+        out
+    }
+
+    /// A connect of `carrier` that failed with `e`. A connect that the host
+    /// refuses (`EACCES`, `EPERM`: a filter of system calls, a rule of the
+    /// host) is `Unavailable` (69) with the words [`HOST_REFUSES`]: no peer
+    /// refused this end, and a refused peer is `Refused` (77).
+    pub fn connect(carrier: &'static str, text: impl Into<String>, e: io::Error) -> CarrierError {
+        let mut out = CarrierError::io(carrier, text, e);
+        if out.kind == CarrierErrorKind::Refused {
+            out.kind = CarrierErrorKind::Unavailable;
+            out.text = format!("{}: {HOST_REFUSES}", out.text);
         }
         out
     }
@@ -397,6 +416,42 @@ mod tests {
         let e =
             CarrierError::bind("tcp", "0.0.0.0:1".parse().unwrap(), io::Error::from(io::ErrorKind::PermissionDenied));
         assert_eq!(e.class().exit_code(), 69);
+    }
+
+    /// A connect that the host refuses is `Unavailable` (69), whatever
+    /// the errno (`EACCES` or `EPERM`); a refused peer stays `Refused` (77).
+    #[test]
+    fn a_connect_that_the_host_refuses_is_unavailable() {
+        #[cfg(unix)]
+        let errnos = [libc::EACCES, libc::EPERM];
+        #[cfg(not(unix))]
+        let errnos = [10013];
+        for errno in errnos {
+            let e = CarrierError::connect("tcp", "connect to 127.0.0.1:9", io::Error::from_raw_os_error(errno));
+            assert_eq!(e.kind, CarrierErrorKind::Unavailable, "{e}");
+            assert_eq!(e.class().exit_code(), 69, "{e}");
+            let line = e.to_string();
+            assert!(
+                line.starts_with("the tcp carrier: connect to 127.0.0.1:9: this host refuses the socket: "),
+                "{line}"
+            );
+            let source = std::error::Error::source(&e).and_then(|s| s.downcast_ref::<io::Error>());
+            assert_eq!(source.and_then(io::Error::raw_os_error), Some(errno), "the source keeps the errno");
+        }
+        // Another errno keeps its kind, and a refused peer stays 77.
+        let e = CarrierError::connect(
+            "tcp",
+            "connect",
+            io::Error::from_raw_os_error(
+                #[cfg(unix)]
+                libc::ECONNREFUSED,
+                #[cfg(not(unix))]
+                10061,
+            ),
+        );
+        assert_eq!((e.kind, e.class().exit_code()), (CarrierErrorKind::NotFound, 66));
+        let peer = CarrierError::new("tcp", CarrierErrorKind::Refused, "the key is not pinned");
+        assert_eq!(peer.class().exit_code(), 77);
     }
 
     /// The line of an error of the system has its words, not the

@@ -47,7 +47,7 @@ impl Dial for Direct {
             };
             let tcp = tokio::net::TcpStream::connect(addr)
                 .await
-                .map_err(|e| Failure::new(Stage::Connect, Class::of_io(e.kind()), e.to_string()))?;
+                .map_err(|e| Failure::io(Stage::Connect, format!("connect to {addr}"), e))?;
             Ok(Connected::new(Box::new(tcp)))
         })
     }
