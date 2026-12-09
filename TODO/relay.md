@@ -17070,3 +17070,39 @@ cargo test -p pod-e2e --all-features shaped
 - A vector of a shaped record that a second reader decodes.
 - `cargo tree -p pod-e2e` shows `pod-shape`; the static probe still
   links.
+
+# T-4255: `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424)
+
+**Source:** PodUtils/podssh#424 (COORD-185 of podssh; PodUtils/podssh@T-1228; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-e2e/src/ends.rs:292`, `serve_asked`, knows the operator's key that the handshake proved (`peer`) and sets the task-local `GRANTED` while the target opens. Nothing gives that key, or the node's key, to the code that opens the target. podssh cannot grant a login by the key of a member of the net, and the key must not come from what the client says.
+
+## Premise
+
+- Read: `serve_asked` in `ends.rs`. `peer` comes from `asked.peer()`, the handshake's proof. The node's key is `node.identity.public()`.
+- Roads: `grep -rn "serve_asked\|GRANTED" crates/` shows `serve_node` and `serve_routed` (`ends.rs`), `reverse/routes.rs` of `pod-relay` (two calls) and tests. Each road that opens a target goes through `serve_asked`; no road opens one outside it.
+
+## Approach
+
+1. A public `Opening { peer, node }` (`Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`), a task-local `OPENING` beside `GRANTED`, and `pub fn opening() -> Option<Opening>`.
+2. `serve_asked` runs the open inside `OPENING.scope(Opening { peer, node: node.identity.public() }, GRANTED.scope(...))`.
+3. The README of `pod-e2e` lists `opening`.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features --test routes
+cargo clippy -p pod-e2e --all-targets --all-features -- -D warnings
+cargo check --workspace --all-features --all-targets
+```
+
+## Done
+
+2026-12-09, call C2315. `pod_e2e::ends::Opening { peer, node }` and `ends::opening() -> Option<Opening>`; `serve_asked` runs the open inside `OPENING.scope(..)` around `GRANTED.scope(..)`. `peer` comes from the handshake only. Test: `the_open_of_a_target_reads_the_keys_of_its_session` in `crates/pod-e2e/tests/routes.rs`.

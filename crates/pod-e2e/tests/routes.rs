@@ -116,3 +116,27 @@ async fn an_exit_s_target_reaches_only_a_node_that_serves_each_ask() {
     }
     assert_eq!(rx.recv_timeout(LIMIT).unwrap(), Ask::Exit { host: "2001:db8::1".into(), port: 443 });
 }
+
+#[tokio::test]
+async fn the_open_of_a_target_reads_the_keys_of_its_session() {
+    assert_eq!(ends::opening(), None);
+    let (node_end, _lines) = node(identity(2), |_| Ok(()));
+    let node_key = node_end.identity.public();
+    let (app, app_end) = tokio::io::duplex(PIPE);
+    let (cipher, session) = ends::operator_to(app_end, identity(1), |_| Ok(()), Some("[2001:db8::1]:443".into()));
+    let (tx, rx) = std::sync::mpsc::channel();
+    tokio::spawn(async move {
+        ends::serve_asked(cipher, &node_end, move |peer, _: Ask| {
+            let _ = tx.send((peer, ends::opening()));
+            async move { Err::<tokio::io::DuplexStream, _>(Refusal::Other("the test dials nothing".into())) }
+        })
+        .await
+    });
+    let session = tokio::spawn(session);
+    drop(app);
+    let _ = tokio::time::timeout(LIMIT, session).await.unwrap().unwrap();
+    let (peer, opening) = rx.recv_timeout(LIMIT).unwrap();
+    assert_eq!(peer, identity(1).public());
+    assert_eq!(opening, Some(ends::Opening { peer, node: node_key }));
+    assert_eq!(ends::opening(), None);
+}

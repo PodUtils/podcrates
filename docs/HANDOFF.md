@@ -100,6 +100,7 @@ full check. The owner deletes the `wip/` branches after the merge.
 Each change of `main` after `v0.91.0` (`f688116c7`) that a consumer must act on gets
 one line here, by consumer.
 
+- podssh (PodUtils/podssh#424, T-4255): `pod_e2e::ends::opening() -> Option<Opening>` gives `Opening { peer, node }` while a node opens a target: `peer` is the operator's key that the handshake proved, `node` is the node's key. It is `None` outside that open. Each road goes through `serve_asked`, so each road sets it. Read it in `node_serve::served_pipe` to grant a login by the key of a member.
 - podvm (PodUtils/podvm#789 ask 3, T-3859): `Tool::dir_in(&store, arch) -> Option<PathBuf>` gives the store directory of a tool for an architecture, with the one formula of the fetch and of `Tool::cached`. Drop your copy `dir_in` of `unkernel/bundle.rs`.
 - podssh (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
 - podnet (PodUtils/podssh#416 ask 5, T-3994): `cargo todo remap` maps the unchanged lines of a large file; no action.
