@@ -48,7 +48,9 @@ bytes that stay; off Unix only a success counts as all read). When the
 program ends with a failure before it read all of the text (`PAGER=false`),
 `show_with` writes one line on stderr, "The pager NAME failed (exit N). The
 text follows with no pager.", and then the text on stdout. A program that
-does not start falls back to the built-in pager.
+does not start (`PAGER=nonexistent`) gets one line too: "The pager NAME was
+not found. The text follows with no pager." for a missing program, else
+"The pager NAME did not start (CAUSE). The text follows with no pager.".
 
 ## The text rules
 

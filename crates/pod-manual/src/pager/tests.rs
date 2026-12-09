@@ -220,6 +220,32 @@ fn pager_false_writes_the_text_with_no_pager_after_one_line() {
     assert_eq!(String::from_utf8(err).unwrap(), "The pager false failed (exit 1). The text follows with no pager.\n");
 }
 
+/// `PAGER=nonexistent` on a terminal acts as `PAGER=false`: one line on
+/// stderr, then the whole text on stdout.
+#[cfg(unix)]
+#[test]
+fn a_pager_that_is_not_found_writes_one_line_and_the_text() {
+    let _one = SIGNALS.lock().unwrap_or_else(|e| e.into_inner());
+    let text = lines(PAGE_LINES * 3);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let pager = env(Some("nonexistent-pager-t4330"), Some("xterm"), true, false);
+    show_with(&text, &pager, &mut Cursor::new(Vec::new()), &mut out, &mut err);
+    assert_eq!(String::from_utf8(out).unwrap(), text);
+    assert_eq!(
+        String::from_utf8(err).unwrap(),
+        "The pager nonexistent-pager-t4330 was not found. The text follows with no pager.\n"
+    );
+}
+
+/// A program that is not a file to run gives the cause in the line.
+#[cfg(unix)]
+#[test]
+fn a_pager_that_cannot_start_for_another_cause_gives_the_cause() {
+    let error = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    let line = not_started_words(std::ffi::OsStr::new("p"), &error);
+    assert_eq!(line, "The pager p did not start (permission denied). The text follows with no pager.");
+}
+
 /// The control: a pager that reads all of the text and ends with success
 /// gets no line, and the text is not written a second time.
 #[cfg(unix)]

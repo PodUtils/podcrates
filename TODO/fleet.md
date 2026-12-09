@@ -12569,3 +12569,35 @@ table with the parser. Tests:
 `::the_owner_is_the_lowest_process_that_holds_the_inode`; the plants
 `hostprobe-listen-table-keeps-each-state` and
 `hostprobe-listen-bound-not-flagged`.
+
+# T-4330: `pod-manual`: a `PAGER` that cannot start (`PAGER=nonexistent`) falls to the built-in pager with no line, while `PAGER=false` gets a line and the text (PodUtils/podssh#425)
+
+**Source:** PodUtils/podssh#425 (COORD-186 of podssh), COLLABORATOR; from the seventh outside pass of podssh.
+**Category:** defect
+**Milestone:** M8
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-manual/src/pager.rs`, `show_with`, the `Err(_)` arm of `run_program`: a program that does not start goes to the built-in pager with no line. A program that starts and fails (T-1412) gets `end.words(..)` and the text with no pager. The setting is wrong in both cases, and only one says so.
+
+## Premise
+
+- Read: `crates/pod-manual/src/pager.rs` (`show_with`), T-1412, the copy of podssh#425.
+- Not measured: a real terminal; the tests use the seam `show_with` with buffers.
+
+## Approach
+
+1. In the `Err(e)` arm, write one line on `err`, then the text on `out`, as the `failed()` arm does (the helper `unpaged`). For `NotFound`: "The pager X was not found. The text follows with no pager." Else: "The pager X did not start (CAUSE). The text follows with no pager." (`not_started_words`).
+2. Tests: `PAGER=nonexistent` writes the line and the whole text; a cause other than `NotFound` gives the cause.
+3. README of `pod-manual` and the module text tell the new rule. HANDOFF: draft lines for podssh (drops its own check in `PodUtils/podssh:crates/podssh-cli/src/pager.rs`), podnet, podvm and podrunner.
+
+## Prove
+
+```sh
+cargo test -p pod-manual --all-features --lib pager
+cargo clippy -p pod-manual --all-targets --all-features -- -D warnings
+cargo fmt --all --check
+```

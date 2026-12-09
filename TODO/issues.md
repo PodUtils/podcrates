@@ -360,6 +360,7 @@ podcrates does not read the row.
 | PodUtils/podssh#409 | COORD-172: ask 1, the wait after a `409` of the reverse road; ask 2, the DERP key of a member from its public key | open | T-3855, T-3856 |
 | PodUtils/podssh#415 | COORD-177: ask 1, the cache of fresh addresses before the system resolver in `pod-dns`; ask 2, a typed hint in `Unresolved`; ask 3, a `Tried` for the cleartext road of `pod-relay` | open | T-3980, T-3981, T-3982 |
 | PodUtils/podssh#416 | COORD-178: ask 1, `Settings::h2_shape` of `pod-relay`; ask 2, one `existing` connection of `pod-ws` before HTTP/1.1; ask 3, a store hook on the ECH `Cache`; ask 4, `read_own` without its hint; ask 5, `remap` of a large file | open | T-3990, T-3991, T-3992, T-3993, T-3994 |
+| PodUtils/podssh#425 | COORD-186: `pod-manual` `show_with` says nothing for a `PAGER` that cannot start (`PAGER=nonexistent`); one line and the text, as for `PAGER=false` | open | T-4330 |
 | PodUtils/podvm#796 | COORD-321: a filter of the frames of a guest that drops the loopback and the addresses of the host on a user-mode network | open | T-3857 |
 | PodUtils/podvm#808 | COORD-324: ask 1, the tag `v0.92.0` for eight done entries; ask 2, an entry for podvm#796; ask 3, entries or answers for podvm#789 asks 3 and 4 | open | T-3858, T-3857, T-3859 |
 | PodUtils/podvm#789 | COORD-316: ask 3, `Tool::dir_in`; ask 4, the pin of native arm64 in `podos-kernels` (answered: `podos-kernels` at `podos-20261208-22f8048` pins `native-arm64-Image`, its config and its `artifact.json`, T-3003) | open | T-3859, T-3003 |
