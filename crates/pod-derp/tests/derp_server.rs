@@ -4,24 +4,34 @@
 //! a newer login of one key, a refused key (`1008 not authorized`), a copy
 //! of a feed that admits nobody before its first answer and keeps its keys
 //! after a failure, the three probes, and a planned stop: DERP's restart
-//! frame, then the close `1012 relay restarting`.
+//! frame, then the close `1012 relay restarting`. A node whose home stops so
+//! connects again to the same home once it is back, after more failed tries
+//! than move a node of a lost home; the planted node, which counts each try,
+//! moves to the next server of its list.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_core::entropy::OsEntropy;
 use pod_core::{Class, Event, Events};
 use pod_derp::conn::Setup;
+use pod_derp::dial::{Dial, Dialing};
+use pod_derp::far::{self, Roam};
 use pod_derp::frame::{self, Decoder, Frame, NONCE};
 use pod_derp::server::feed::{Answer, STALE};
 use pod_derp::server::feed_task::{FeedTask, Fetch};
 use pod_derp::server::{Admission, DerpServer, Feed};
-use pod_derp::{Conn, Key, Names, Secret, Server};
+use pod_derp::{Conn, Key, Names, Node, Secret, Server};
 use pod_proxy::http::request::read_request;
+use pod_session::Settings;
+use pod_session::keep::Keeper;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 
 const LIMIT: Duration = Duration::from_secs(20);
+/// The failed tries while the home restarts: more than move a node.
+const DOWN_TRIES: usize = far::MOVE_AFTER as usize + 1;
 
 fn events() -> Arc<dyn Events> {
     Arc::new(|event: Event| eprintln!("server: {event}"))
@@ -30,6 +40,11 @@ fn events() -> Arc<dyn Events> {
 fn server(admission: Admission) -> Arc<DerpServer> {
     let secret = Secret::random(&mut OsEntropy).unwrap();
     DerpServer::new(secret, admission, events(), Box::new(OsEntropy))
+}
+
+/// A server whose key is `seed`'s: the same after a restart.
+fn server_of(seed: u8) -> Arc<DerpServer> {
+    DerpServer::new(Secret::from_bytes([seed; 32]), Admission::Open, events(), Box::new(OsEntropy))
 }
 
 /// A pipe to `derp`, which reads the request's head and serves it.
@@ -190,6 +205,77 @@ async fn a_planned_stop_sends_the_restart_frame_then_closes_each_form_with_1012(
     assert_eq!(derp.connected(), 0);
     let late = conn(&derp, Secret::from_bytes([10; 32]), false).await.err().expect("a login after the stop began");
     assert!(late.to_string().contains("1012 relay restarting"), "{late}");
+}
+
+/// Until `done`, within the limit.
+async fn until(what: &str, done: impl Fn() -> bool) {
+    let wait = async {
+        while !done() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(LIMIT, wait).await.unwrap_or_else(|_| panic!("{what} within the limit"));
+}
+
+/// The home of a node, a.test, stops with the restart frame; its new
+/// process takes no connection for more tries than move a node, then takes
+/// them. The node connects again to a.test, and b.test of its list sees no
+/// try.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_node_whose_home_restarts_connects_again_to_it_and_does_not_move() {
+    let (old, b) = (server_of(0x11), server_of(0x12));
+    let home: Arc<Mutex<Option<Arc<DerpServer>>>> = Arc::new(Mutex::new(Some(old.clone())));
+    let (refused, at_b) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    let dial: Dial = {
+        let (home, refused, at_b, b) = (home.clone(), refused.clone(), at_b.clone(), b.clone());
+        Arc::new(move |server: &Server| -> Dialing {
+            let io = if server.host == "b.test" {
+                at_b.fetch_add(1, Ordering::SeqCst);
+                Ok(Box::new(connect(&b)) as pod_derp::dial::BoxIo)
+            } else if let Some(derp) = home.lock().unwrap().as_ref() {
+                Ok(Box::new(connect(derp)) as pod_derp::dial::BoxIo)
+            } else {
+                refused.fetch_add(1, Ordering::SeqCst);
+                Err(pod_core::Failure::new(pod_core::Stage::Connect, Class::Unavailable, "a.test: connection refused"))
+            };
+            Box::pin(async move { io })
+        })
+    };
+    let online = Arc::new(AtomicUsize::new(0));
+    let sink: Arc<dyn Events> = {
+        let online = online.clone();
+        Arc::new(move |event: Event| {
+            if event.kind == far::ONLINE {
+                online.fetch_add(1, Ordering::SeqCst);
+            }
+            eprintln!("node: {event}");
+        })
+    };
+    let (at_a, b_server) = (Server::new("a.test", 443).unwrap(), Server::new("b.test", 443).unwrap());
+    let secret = Arc::new(Secret::from_bytes([0x13; 32]));
+    let node = Node { secret, server: at_a.clone(), dial, events: sink, names: Names::default() };
+    let first = far::connect(&node).await.expect("the node at a.test");
+    let (moved, mut heard) = tokio::sync::mpsc::unbounded_channel();
+    let roam = Roam {
+        servers: vec![at_a, b_server],
+        moved: Arc::new(move |server: &Server| {
+            let _ = moved.send(server.clone());
+        }),
+    };
+    let settings = Settings { features: pod_derp::FEATURES, ..Settings::default() };
+    let keeper = Arc::new(Keeper::new(settings.resume_deadline));
+    let open = || async { Ok::<_, String>(tokio::io::duplex(1024).0) };
+    let serving = tokio::spawn(far::serve_roaming(node, roam, Some(first), settings, 1 << 20, open, keeper));
+    until("the node online", || online.load(Ordering::SeqCst) == 1).await;
+    *home.lock().unwrap() = None;
+    assert!(old.stop(LIMIT).await, "the node ended within the wait");
+    let tried = || refused.load(Ordering::SeqCst) >= DOWN_TRIES || at_b.load(Ordering::SeqCst) > 0;
+    until("the failed tries, or a move", tried).await;
+    *home.lock().unwrap() = Some(server_of(0x11));
+    until("the node online again", || online.load(Ordering::SeqCst) >= 2).await;
+    assert!(heard.try_recv().is_err(), "the node moved from a home that restarts");
+    assert_eq!(at_b.load(Ordering::SeqCst), 0, "the node tried b.test");
+    serving.abort();
 }
 
 /// The headers of one ask.

@@ -74,8 +74,21 @@ struct Inner {
     links: Mutex<HashMap<(Key, LinkId), Arc<Shared>>>,
     incoming: Option<(mpsc::Sender<Link>, tokio::sync::Mutex<mpsc::Receiver<Link>>)>,
     ended: watch::Sender<Option<String>>,
+    restart: Mutex<Option<Restart>>,
     events: Arc<dyn Events>,
     resets: Mutex<(Instant, u32)>,
+}
+
+/// The values of DERP's restart frame: how long to wait before a new
+/// connection, and how long to try after that wait before a failure counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Restart {
+    pub reconnect: Duration,
+    pub try_for: Duration,
+}
+
+fn ms(value: u32) -> Duration {
+    Duration::from_millis(u64::from(value))
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -108,6 +121,7 @@ impl Conn {
             links: Mutex::new(HashMap::new()),
             incoming,
             ended,
+            restart: Mutex::new(None),
             events: setup.events,
             resets: Mutex::new((Instant::now(), 0)),
         });
@@ -138,6 +152,12 @@ impl Conn {
     /// Why the connection ended; `None` while it lives.
     pub fn why_ended(&self) -> Option<String> {
         self.inner.ended.borrow().clone()
+    }
+
+    /// The values of the restart frame that ended the connection; `None`
+    /// while it lives, and after an end of another cause.
+    pub fn restarting(&self) -> Option<Restart> {
+        *lock(&self.inner.restart)
     }
 
     /// Until the connection ended: why, in a sentence.
@@ -246,7 +266,13 @@ impl Inner {
             Frame::Health(text) => {
                 self.events.event(Event::warn(HEALTH, format!("the DERP server {} says: {text}", self.server)))
             }
-            Frame::Restarting { reconnect_ms, .. } => {
+            Frame::Restarting { reconnect_ms, total_ms } => {
+                // Set before the end, so that a task that the end wakes reads
+                // it; a connection that ended of another cause keeps none.
+                if self.ended.borrow().is_none() {
+                    let (reconnect, try_for) = (ms(reconnect_ms), ms(total_ms));
+                    *lock(&self.restart) = Some(Restart { reconnect, try_for });
+                }
                 self.end(format!("the DERP server restarts, and asks for a new connection after {reconnect_ms} ms"))
             }
             Frame::ServerKey { .. } | Frame::ServerInfo { .. } => {
