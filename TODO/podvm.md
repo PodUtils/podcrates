@@ -22250,7 +22250,7 @@ cargo test -p pod-enter --all-features --test userns root_range
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22287,6 +22287,29 @@ usable range of the caller or of root, or whether `newuidmap` and
 ```sh
 cargo test -p pod-hostprobe --all-features subid
 ```
+
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-subid`.
+
+- `crates/pod-hostprobe/src/subid.rs`: `look` and `Lack` (the kind of a
+  lack), `word` (`START:COUNT` or the word of the lack) and `tool_state`
+  (`present+setuid`, `present+caps`, `present`). `read` keeps its words.
+- `crates/pod-hostprobe/src/probes/subid.rs`: the census rows
+  `subid(caller)`, `subid(root)`, `newuidmap` and `newgidmap`. Files and
+  modes only: no child makes a namespace. The call is C1895.
+- The schema `hostprobe-report.v1` and `schemas/CHANGES.md` have the four
+  names; the README of the crate has the rows.
+- Premise: `find` already parses uid 0 and the name `root`; the test
+  `subid::tests::the_subid_reader_finds_the_line_of_root_by_uid_0_and_by_name`
+  proves it, before any change of code.
+- Tests: the same test, `subid::tests::a_subid_file_gives_a_word_for_each_lack`
+  (missing, no line, bad line, range, unreadable),
+  `subid::tests::a_map_tool_is_setuid_only_with_the_bit_and_the_owner_0`,
+  `probes::tests` (the four names in the census rows) and
+  `tests/host_rows.rs` (`subids`: each row against the files and the modes
+  of the host).
+
 
 # T-3458: `pod-hold`: a netns with maps that the caller gives, multi-range, with `setgroups` allowed (PodUtils/podcrates#319, ask 1)
 
@@ -22466,7 +22489,7 @@ cargo test -p pod-hostprobe --all-features netns
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22502,6 +22525,33 @@ Colab `probe --json` has 99 rows and none about proc.
 cargo test -p pod-hostprobe --all-features proc
 ```
 
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-procrows`.
+
+- `crates/pod-hostprobe/src/probes/proc_rows.rs`: the rows
+  `mount(proc) in NEWUSER+NEWPID`, `mount(proc) in NEWUSER+NEWNS` and
+  `bind(/proc) in NEWUSER+NEWNS`. One child makes the user namespace and
+  its maps, the mount namespace, `/` private, a tmpfs on `/tmp` and a
+  directory; then it runs the mount of `pod-enter` with the same flags
+  (`nosuid`, `nodev`, `noexec`; the bind is `MS_BIND|MS_REC` and a
+  remount). The PID row clones a child with `CLONE_NEWPID`; its exit code
+  is the errno. The call is C1905.
+- The schema `hostprobe-report.v1`, `schemas/CHANGES.md` and the README of
+  the crate have the rows. The README counted 90 rows in two places; the
+  census has 108 rows (75 listed and 33 by `census(...)`), and the test
+  `probes::tests::the_readme_counts_the_rows` holds the count.
+- Measured on the test machine (root in an unprivileged Incus container):
+  `mount(proc) in NEWUSER+NEWPID` gives `ok`; `mount(proc) in NEWUSER+NEWNS`
+  gives `denied` with `EPERM` (1); `bind(/proc) in NEWUSER+NEWNS` gives
+  `ok`. So here the fresh proc works only with a PID namespace, and the bind
+  works where the fresh mount has no PID namespace.
+- Tests: `probes::tests::the_status_of_the_pid_child_gives_a_verdict_and_an_errno`
+  (exit 0, an errno, a signal), `probes::tests::the_proc_rows_are_census_rows_of_a_child`,
+  `probes::tests::the_readme_counts_the_rows` and `tests/host_rows.rs`
+  (`proc_rows`: each row on the host gives `ok`, or a refusal with an
+  errno, or a skip with a reason).
+
 # T-3462: `pod-hostprobe`: a per-rung isolation answer from the rows (`user`, `pid`, `proc`, `net`) in `Findings` and `Selection` (PodUtils/podcrates#320, ask 4)
 
 **Source:** PodUtils/podcrates#320, ask 4 (author MEMBER); PodUtils/podvm#784, #714, #800.
@@ -22509,7 +22559,7 @@ cargo test -p pod-hostprobe --all-features proc
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -22557,6 +22607,34 @@ different sources.
 ```sh
 cargo test -p pod-hostprobe --all-features isolation
 ```
+
+## Done
+
+2026-12-09. Commit: the commit of this record on the branch `w-isol`.
+
+- `crates/pod-hostprobe/src/isolation.rs`: `Isolation { user, pid, proc,
+  net }` with `User`, `ProcForm` and `Net`; the pure function `of_rows`,
+  `Findings::isolation`, `of_ladder_rung`, `Isolation::{NONE, GUEST}`. The
+  answer is what a host can open; `select::Opened` stays what an entry
+  opened. The call is C1915: the entry text says `proc: none` for the
+  Colab host and its step 3 says `bound`; the step is kept (`bound`, with
+  `pid` false).
+- `Selection::isolation` (the selected rung) and `Assessed::isolation`
+  (each available rung of the ladder). The wire has the optional fields
+  `selection.isolation` (`hostprobe-report.v1`) and `rungs[].isolation`
+  (`hostprobe-ladder.v1`); `read` of a report without it derives it from
+  the rows. The schemas, `schemas/CHANGES.md` and the README have them.
+- `net` reads the row `open(/dev/net/tun, O_RDWR)`. The row `netns wire`
+  of T-3460 is not there yet; its `veth` wire is a later input of `net`.
+- Plant: `scripts/plants/hostprobe-isolation-reads-the-wrong-proc-row.plant`
+  (the PID answer reads the bind row).
+- Tests: `isolation::tests::a_host_that_refuses_each_fresh_proc_gives_a_bound_proc_and_no_pid_namespace`
+  (Colab), `isolation::tests::a_fresh_proc_that_works_only_in_a_pid_namespace_gives_a_pid_namespace`
+  (test machine), `isolation::tests::a_full_host_isolates_user_pid_proc_and_net`,
+  `isolation::tests::the_selection_carries_the_answer_of_its_rung`,
+  `ladder::tests::an_available_rung_has_its_isolation_and_a_refused_rung_has_none`,
+  `report::tests::the_selection_writes_its_isolation_and_a_report_without_it_derives_it_from_the_rows`
+  and the schema examples of `tests/examples/report`.
 
 # T-3481: `pod-enter`: `mount_each` never binds the host's `/proc` in a PID namespace, by a check of the code (PodUtils/podvm#806, ask 4)
 

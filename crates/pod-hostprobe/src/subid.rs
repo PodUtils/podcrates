@@ -70,22 +70,69 @@ pub fn find(bytes: &[u8], name: Option<&str>, id: u32) -> Result<Option<Range>, 
     Ok(found)
 }
 
+/// Why a file gives no range ([`look`]).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Lack {
+    /// The file is not there.
+    Missing,
+    /// The file is there and a read of it failed.
+    Unreadable(String),
+    /// The file has a defect ([`find`]): no range of it is used.
+    Bad(String),
+    /// The file has no usable line of the user.
+    NoLine,
+}
+
+impl Lack {
+    /// The short words of a row of the probe.
+    pub fn word(&self) -> &'static str {
+        match self {
+            Lack::Missing => "missing",
+            Lack::Unreadable(_) => "unreadable",
+            Lack::Bad(_) => "bad line",
+            Lack::NoLine => "no line",
+        }
+    }
+}
+
 /// The range of the user `name` or of `id` in the file `path`, or the
-/// words of why there is none: the file is missing or cannot be read, it
-/// has a defect ([`find`]), or it has no line of the user.
-pub fn read(path: &str, name: Option<&str>, id: u32) -> Result<Range, String> {
+/// kind of the lack.
+pub fn look(path: &str, name: Option<&str>, id: u32) -> Result<Range, Lack> {
     use std::io::Read;
     let mut bytes = Vec::new();
     let opened = std::fs::File::open(path).and_then(|f| f.take(MOST).read_to_end(&mut bytes));
     match opened {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(format!("{path} is missing")),
-        Err(e) => return Err(format!("{path} cannot be read: {e}")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(Lack::Missing),
+        Err(e) => return Err(Lack::Unreadable(e.to_string())),
         Ok(_) => {}
     }
-    match find(&bytes, name, id) {
-        Ok(Some(r)) => Ok(r),
-        Ok(None) => Err(format!("{path} has no line of {}", name.map_or(format!("{id}"), |n| format!("{n} or {id}")))),
-        Err(why) => Err(format!("{path} is not used: {why}")),
+    find(&bytes, name, id).map_err(Lack::Bad)?.ok_or(Lack::NoLine)
+}
+
+/// The range of the user `name` or of `id` in the file `path`, or the
+/// words of why there is none: the file is missing or cannot be read, it
+/// has a defect ([`find`]), or it has no line of the user.
+pub fn read(path: &str, name: Option<&str>, id: u32) -> Result<Range, String> {
+    look(path, name, id).map_err(|lack| match lack {
+        Lack::Missing => format!("{path} is missing"),
+        Lack::Unreadable(e) => format!("{path} cannot be read: {e}"),
+        Lack::Bad(why) => format!("{path} is not used: {why}"),
+        Lack::NoLine => format!("{path} has no line of {}", name.map_or(format!("{id}"), |n| format!("{n} or {id}"))),
+    })
+}
+
+/// The value of one file in a row: `START:COUNT`, or the word of the lack.
+pub fn word(path: &str, name: Option<&str>, id: u32) -> String {
+    look(path, name, id).map_or_else(|l| l.word().to_string(), |r| format!("{}:{}", r.start, r.count))
+}
+
+/// What a tool of the maps is: `present+setuid` (mode `04000`, owner 0),
+/// `present+caps` (the attribute `security.capability`), `present`.
+pub fn tool_state(mode: u32, owner: u32, caps: bool) -> &'static str {
+    match (mode & 0o4000 != 0 && owner == 0, caps) {
+        (true, _) => "present+setuid",
+        (false, true) => "present+caps",
+        (false, false) => "present",
     }
 }
 

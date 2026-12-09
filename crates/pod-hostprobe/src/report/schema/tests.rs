@@ -82,8 +82,8 @@ fn each_example_passes_or_fails_for_its_reason() {
             invalid += 1;
         }
     }
-    assert_eq!((valid, invalid), (3, 10));
-    assert_eq!(expect.len(), 10, "expect.json names a file that does not exist");
+    assert_eq!((valid, invalid), (3, 11));
+    assert_eq!(expect.len(), 11, "expect.json names a file that does not exist");
 }
 
 /// The object of `write` on the fixture of the module (each field with a

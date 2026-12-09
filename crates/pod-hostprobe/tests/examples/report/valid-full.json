@@ -81,6 +81,12 @@
     "rung": "namespace",
     "rejected": [],
     "controls_answered": true,
-    "control_notes": []
+    "control_notes": [],
+    "isolation": {
+      "user": "identity",
+      "pid": true,
+      "proc": "fresh",
+      "net": "shared"
+    }
   }
 }

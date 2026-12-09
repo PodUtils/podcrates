@@ -1,5 +1,85 @@
 {
   "$defs": {
+    "Isolation": {
+      "additionalProperties": false,
+      "description": "What a rung isolates.",
+      "properties": {
+        "net": {
+          "$ref": "#/$defs/Net"
+        },
+        "pid": {
+          "type": "boolean"
+        },
+        "proc": {
+          "$ref": "#/$defs/ProcForm"
+        },
+        "user": {
+          "$ref": "#/$defs/User"
+        }
+      },
+      "required": [
+        "user",
+        "pid",
+        "proc",
+        "net"
+      ],
+      "type": "object"
+    },
+    "Net": {
+      "description": "The network of the payload.",
+      "oneOf": [
+        {
+          "const": "shared",
+          "description": "The network of the host.",
+          "type": "string"
+        },
+        {
+          "const": "private",
+          "description": "A network of its own, with a wire (`tun`).",
+          "type": "string"
+        }
+      ]
+    },
+    "ProcForm": {
+      "description": "The form of the `/proc` of the payload.",
+      "oneOf": [
+        {
+          "const": "fresh",
+          "description": "A procfs of its own.",
+          "type": "string"
+        },
+        {
+          "const": "bound",
+          "description": "The `/proc` of the host, bound.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No `/proc`.",
+          "type": "string"
+        }
+      ]
+    },
+    "User": {
+      "description": "The kind of user isolation.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "The payload keeps the user of the caller.",
+          "type": "string"
+        },
+        {
+          "const": "identity",
+          "description": "A user namespace that maps the caller to one id.",
+          "type": "string"
+        },
+        {
+          "const": "range",
+          "description": "A user namespace with a range of ids.",
+          "type": "string"
+        }
+      ]
+    },
     "WireFindings": {
       "additionalProperties": false,
       "properties": {
@@ -180,6 +260,9 @@
             "mount(MS_SLAVE,/) in clone(NEWNS)",
             "mount(tmpfs,/tmp) in unshare(NEWUSER+maps,NEWNS)",
             "chroot(/tmp) in unshare(NEWUSER+maps)",
+            "mount(proc) in NEWUSER+NEWPID",
+            "mount(proc) in NEWUSER+NEWNS",
+            "bind(/proc) in NEWUSER+NEWNS",
             "pivot_root(/tmp,/tmp)",
             "ptrace(PTRACE_TRACEME)",
             "process_vm_writev(own pid)",
@@ -225,6 +308,10 @@
             "line of getuid() in /etc/passwd",
             "line of getgid() in /etc/group",
             "creat($HOME/.pod-hostprobe)",
+            "subid(caller)",
+            "subid(root)",
+            "newuidmap",
+            "newgidmap",
             "statfs(/etc/ssl)",
             "getenv(HTTPS_PROXY)",
             "getenv(SSL_CERT_FILE)+read",
@@ -310,6 +397,17 @@
         },
         "controls_answered": {
           "type": "boolean"
+        },
+        "isolation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Isolation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the host can open at `rung`. A report of an older writer has\nnone, and the reader derives it from the rows."
         },
         "rejected": {
           "items": {

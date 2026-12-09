@@ -145,6 +145,14 @@ pub static PROBES: &[Probe] = &[
     // then `chroot` (PodUtils/podrunner#191).
     Probe { name: USERNS_CHROOT, group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_userns_chroot } },
+    // `/proc` in a new user namespace: the mounts of the namespace rung
+    // (PodUtils/podcrates#320).
+    Probe { name: PROC_USER_PID, group: Group::Census,
+            kind: Kind::Child { ns_flags: 0, body: p_proc_user_pid } },
+    Probe { name: PROC_USER_NS, group: Group::Census,
+            kind: Kind::Child { ns_flags: 0, body: p_proc_user_ns } },
+    Probe { name: PROC_BIND, group: Group::Census,
+            kind: Kind::Child { ns_flags: 0, body: p_proc_bind } },
     Probe { name: "pivot_root(/tmp,/tmp)", group: Group::Census,
             kind: Kind::Child { ns_flags: 0, body: p_pivot_root } },
     Probe { name: "ptrace(PTRACE_TRACEME)", group: Group::Census,
@@ -250,6 +258,12 @@ pub static PROBES: &[Probe] = &[
     census("line of getuid() in /etc/passwd", p_uid_line),
     census("line of getgid() in /etc/group", p_gid_line),
     census("creat($HOME/.pod-hostprobe)", p_home_creat),
+    // The ranges of subordinate ids and the tools that map them: files and
+    // modes only (PodUtils/podcrates#320).
+    census("subid(caller)", p_subid_caller),
+    census("subid(root)", p_subid_root),
+    census("newuidmap", p_newuidmap),
+    census("newgidmap", p_newgidmap),
     census("statfs(/etc/ssl)", p_statfs_ssl),
     // What a host shows of its way out with no packet out: the variables
     // of a proxy and of the CAs, the resolver, the default routes.
@@ -357,6 +371,11 @@ pub static PROBES: &[Probe] = &[
             kind: Kind::Child { ns_flags: 0, body: s_waitid_child } },
 ];
 
+/// The proc rows of a new user namespace.
+pub const PROC_USER_PID: &str = "mount(proc) in NEWUSER+NEWPID";
+pub const PROC_USER_NS: &str = "mount(proc) in NEWUSER+NEWNS";
+pub const PROC_BIND: &str = "bind(/proc) in NEWUSER+NEWNS";
+
 /// The leg of the namespace rung through a user namespace: the sequence of
 /// [`crate::userns::enter`], then `unshare(CLONE_NEWNS)`, `/` private and a
 /// tmpfs on `/tmp`. [`crate::select`] reads it through this name.
@@ -425,6 +444,10 @@ pub use send::{
 };
 mod sockets;
 use sockets::*;
+mod subid;
+use subid::*;
+mod proc_rows;
+use proc_rows::*;
 mod access;
 pub use access::*;
 mod attribution;

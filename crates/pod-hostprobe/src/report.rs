@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Findings;
 use crate::identity::Identity;
+use crate::isolation::Isolation;
 use crate::probes;
 use crate::select::{Rejection, Rung, Selection};
 use crate::sys::Errno;
@@ -168,6 +169,10 @@ struct WireSelection {
     rejected: Vec<WireRejection>,
     controls_answered: bool,
     control_notes: Vec<String>,
+    /// What the host can open at `rung`. A report of an older writer has
+    /// none, and the reader derives it from the rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    isolation: Option<Isolation>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -201,7 +206,7 @@ const _: fn(Verdict, Rung) = |v, r| {
 /// newline at the end.
 pub fn write(findings: &Findings, selection: &Selection) -> String {
     let Findings { rows, identity, writable, self_exe } = findings;
-    let Selection { rung, rejected, controls_answered, control_notes } = selection;
+    let Selection { rung, rejected, controls_answered, control_notes, isolation } = selection;
     let document = Document {
         schema: SCHEMA,
         findings: WireFindings {
@@ -221,6 +226,7 @@ pub fn write(findings: &Findings, selection: &Selection) -> String {
                 .collect(),
             controls_answered: *controls_answered,
             control_notes: control_notes.clone(),
+            isolation: Some(*isolation),
         },
     };
     // The wire types hold strings, numbers, booleans and lists only, and
@@ -245,7 +251,9 @@ pub fn read(document: &str) -> Result<(Findings, Selection), ReadError> {
     }
     let Document { schema: _, findings, selection } =
         serde_json::from_value(value).map_err(|e| ReadError::Form(e.to_string()))?;
-    Ok((findings_of(findings)?, selection_of(selection)?))
+    let findings = findings_of(findings)?;
+    let selection = selection_of(selection, &findings)?;
+    Ok((findings, selection))
 }
 
 fn wire_row(name: &str, outcome: &Outcome) -> WireRow {
@@ -376,8 +384,8 @@ fn identity_of(wire: WireIdentity) -> Identity {
     }
 }
 
-fn selection_of(wire: WireSelection) -> Result<Selection, ReadError> {
-    let WireSelection { rung, rejected, controls_answered, control_notes } = wire;
+fn selection_of(wire: WireSelection, findings: &Findings) -> Result<Selection, ReadError> {
+    let WireSelection { rung, rejected, controls_answered, control_notes, isolation } = wire;
     let rejected = rejected
         .into_iter()
         .map(|WireRejection { rung, evidence }| {
@@ -385,7 +393,9 @@ fn selection_of(wire: WireSelection) -> Result<Selection, ReadError> {
             Ok(Rejection { rung, requirement: rung.requirement(), evidence })
         })
         .collect::<Result<Vec<_>, ReadError>>()?;
-    Ok(Selection { rung: rung_of(&rung)?, rejected, controls_answered, control_notes })
+    let rung = rung_of(&rung)?;
+    let isolation = isolation.unwrap_or_else(|| findings.isolation(rung));
+    Ok(Selection { rung, rejected, controls_answered, control_notes, isolation })
 }
 
 fn outcome_of(verdict: &str, errno: Option<i32>, reason: String, at: &str) -> Result<Outcome, ReadError> {
