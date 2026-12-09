@@ -148,7 +148,7 @@ fn parse(line: &[u8]) -> Option<(OsString, Kind)> {
 /// that is not absolute gives `None`. The bytes are kept as they are, also
 /// where they are not UTF-8: a path on Linux is bytes, and a lossy text of
 /// it names another file.
-fn unescape(field: &[u8]) -> Option<OsString> {
+pub fn unescape(field: &[u8]) -> Option<OsString> {
     let mut out = Vec::with_capacity(field.len());
     let mut rest = field;
     while let Some((&b, tail)) = rest.split_first() {

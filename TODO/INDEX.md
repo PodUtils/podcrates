@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1583 entries: 227 open, 48 partial, 10 blocked, 1298 done.**
+**1584 entries: 226 open, 48 partial, 10 blocked, 1300 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 340 | 371 |
-| P2 | 105 | 16 | 7 | 698 | 826 |
+| P1 | 12 | 19 | 0 | 341 | 372 |
+| P2 | 104 | 16 | 7 | 699 | 826 |
 | P3 | 110 | 13 | 3 | 257 | 383 |
-| **All** | 227 | 48 | 10 | 1298 | 1583 |
+| **All** | 226 | 48 | 10 | 1300 | 1584 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1588,7 +1588,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3861](upkeep.md) | P2 | S | M5 | defect | done | `scripts/check-api-fields.py` sees a new, a lost or a retyped variant of a public enum (PodUtils/podssh#413, finding 1) |
 | [T-3862](transport.md) | P2 | S | M1 | feature | done | `pod-tls`: `server` takes a P-384 key, or a helper makes a key that it takes (PodUtils/podssh#413, finding 2) |
 | [T-3863](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the line of a refused optional mount is written once, after the last step of the setup passes (PodUtils/podvm#809, ask 1) |
-| [T-3864](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |
+| [T-3864](podvm.md) | P2 | L | M6 | feature | done | `pod-enter`: a payload of uid 0 where `pivot_root` gives EPERM enters a nested user namespace and tries again (PodUtils/podvm#809, ask 2) |
 | [T-3890](upkeep.md) | P1 | S | M1 | defect | done | `pod-dns`: `a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection` still fails on each target of qemu-user after the head start of T-2999 |
 | [T-3891](upkeep.md) | P2 | S | M4 | defect | partial | `pod-relay-serve`: `a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405` gets a connection reset on macOS |
 | [T-3892](upkeep.md) | P2 | S | M1 | defect | partial | `pod-proxy`: `a_silent_tls_peer_ends_at_the_stage_of_tls` gives the plain text of the dial on Windows |
@@ -1628,5 +1628,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4215](relay.md) | P3 | S | M2 | defect | done | `pod-link`: a zone of the DNS carrier that holds a character outside letters, digits, `-` and `_` is refused (PodUtils/podssh#349, ask 7) |
 | [T-4216](transport.md) | P3 | S | M1 | feature | done | `pod-dns`: `txt::Answer` keeps the type of each record that it does not read (PodUtils/podssh#349, ask 9) |
 | [T-4217](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: a node that gets `503 reverse: unavailable` ends with a final `Exit` (PodUtils/podssh#403, ask 6) |
+| [T-4240](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the move of the root mount of T-3864 leaves the sysfs and proc of the host fully visible and checks only the uid map |
 | [T-4250](podvm.md) | P2 | S | M6 | feature | done | `pod-rootfs`: `net::write_hosts` and `net::write_hostname` write `/etc/hosts` and `/etc/hostname` of a root with no completion (PodUtils/podvm#815) |
 | [T-4255](relay.md) | P1 | S | M2 | feature | done | `pod-e2e`: `ends::opening()` gives the keys of the session whose target a node opens (PodUtils/podssh#424) |

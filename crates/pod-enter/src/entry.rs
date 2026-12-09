@@ -377,7 +377,8 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
                 Class::Unsupported,
                 format!(
                     "a payload of uid 0 needs the pivot and the lock of the namespace rung, and {cause}; it does not \
-                     run on the chroot rung"
+                     run on the chroot rung{}",
+                    crate::ns_root::seccomp_hint(cause)
                 ),
             ));
         }
