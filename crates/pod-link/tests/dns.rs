@@ -369,6 +369,17 @@ async fn an_address_or_a_setting_out_of_its_form_is_a_usage_error() {
     for bad in ["nowhere", "l.test"] {
         assert_eq!(dns.listen(bad).await.err().unwrap().kind, CarrierErrorKind::Usage, "{bad}");
     }
+    // A zone with a byte outside letters, digits, - and _ is refused at the
+    // setting and in a dial address; a good zone passes.
+    for bad in ["a b.test", "caf\u{e9}.test", "a..b"] {
+        let e = dns.clone().zone(bad).listen("127.0.0.1:0").await.err().unwrap_or_else(|| panic!("{bad} listened"));
+        assert_eq!(e.kind, CarrierErrorKind::Usage, "{bad}");
+        let e = Dns::address(&format!("{key}@{bad}")).err().unwrap_or_else(|| panic!("{bad} parsed"));
+        assert_eq!(e.kind, CarrierErrorKind::Usage, "{bad}");
+        let e = dns.clone().zone(bad).dial(&format!("{key}@l.test")).await.err().unwrap();
+        assert_eq!(e.kind, CarrierErrorKind::Usage, "{bad}");
+    }
+    assert!(Dns::address(&format!("{key}@a-1_B.test")).is_ok());
     let (named, zone) = Dns::address(&format!("{}@zone.example", id(2).public().fingerprint())).unwrap();
     assert!(named.matches(&id(2).public()) && zone == "zone.example");
     let mut none = dns.clone();

@@ -10428,7 +10428,7 @@ cargo test -p pod-tls --all-features ech::cache
 **Milestone:** M1
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10466,3 +10466,8 @@ cannot tell it from a name with no TXT record.
 ```sh
 cargo test -p pod-dns --all-features txt
 ```
+
+## Done
+
+2026-12-09, the commit of this entry. `Record::Other(u16)` in `crates/pod-dns/src/txt.rs` holds the type of a class IN record of the answer section that `read` does not decode; `Answer::others() -> Vec<u16>` gives the types in order. `txt()` and `cnames()` do not change. `Record` is not `non_exhaustive`, so the new variant is a breaking change for a `match` with no other arm: the hand-off line says it. No caller in this repository matches `Record`. Tests: `an_answer_keeps_the_type_of_a_record_that_it_does_not_read` and `an_answer_gives_its_txt_strings_its_cnames_and_its_opt_record` (`crates/pod-dns/src/txt/tests.rs`).
+

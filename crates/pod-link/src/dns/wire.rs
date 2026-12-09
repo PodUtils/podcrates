@@ -20,9 +20,10 @@ const MAX_NAME: usize = 255;
 pub(crate) const HEADER: usize = 8;
 
 /// The wire length of `zone` as a name (its labels, their length octets and
-/// the root). A zone whose labels are not of RFC 1035 is an error.
+/// the root). A zone with an empty or long label, or with a byte outside
+/// ASCII letters, digits, `-` and `_`, is an error.
 fn zone_wire(zone: &str) -> Result<usize, String> {
-    let zone = zone.trim_end_matches('.');
+    let zone = zone.strip_suffix('.').unwrap_or(zone);
     if zone.is_empty() {
         return Err("the zone is empty".into());
     }
@@ -31,9 +32,19 @@ fn zone_wire(zone: &str) -> Result<usize, String> {
         if label.is_empty() || label.len() > LABEL {
             return Err(format!("the zone has the label {label:?}: give 1 to {LABEL} bytes"));
         }
+        if let Some(byte) = label.bytes().find(|b| !(b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')) {
+            return Err(format!(
+                "the zone has the byte 0x{byte:02x} in the label {label:?}: give letters, digits, - and _"
+            ));
+        }
         wire += 1 + label.len();
     }
     Ok(wire)
+}
+
+/// Refuse a zone that [`payload_mtu`] refuses, for the check of a setting.
+pub(crate) fn check_zone(zone: &str) -> Result<(), String> {
+    payload_mtu(zone).map(|_| ())
 }
 
 /// The most base32 characters that fit under a zone of `zone_wire` bytes,
@@ -142,5 +153,15 @@ mod tests {
     fn a_long_zone_leaves_no_room() {
         let zone = (0..4).map(|_| "a".repeat(60)).collect::<Vec<_>>().join(".");
         assert!(payload_mtu(&zone).is_err(), "{zone}");
+    }
+
+    #[test]
+    fn a_zone_with_a_byte_outside_the_name_set_is_refused() {
+        let space = payload_mtu("a b.test").unwrap_err();
+        assert!(space.contains("0x20") && space.contains("a b"), "{space}");
+        assert!(payload_mtu("caf\u{e9}.test").unwrap_err().contains("0xc3"));
+        assert!(payload_mtu("a..b").is_err());
+        assert!(payload_mtu("a.b..").is_err());
+        assert!(payload_mtu("a-1_B.test.").is_ok());
     }
 }

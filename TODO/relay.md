@@ -17477,7 +17477,7 @@ cargo clippy -p pod-relay --all-targets --all-features -- -D warnings
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17516,6 +17516,9 @@ error shows only at the first query.
 cargo test -p pod-link --all-features dns
 ```
 
+## Done
+
+2026-12-09, the commit of this entry. `zone_wire` in `crates/pod-link/src/dns/wire.rs` refuses a byte outside ASCII letters, digits, `-` and `_` and names the byte and its label; it takes one final dot only, so `a..` is refused. `Dns::check_as` runs the same check on a non-empty `Dns::zone` (`wire::check_zone`), so `dial`, `connect`, `bind` and `listen` refuse the zone with the kind `Usage`; `Dns::address` refuses it as before. Tests: `a_zone_with_a_byte_outside_the_name_set_is_refused` (`wire.rs`) and `an_address_or_a_setting_out_of_its_form_is_a_usage_error` (`crates/pod-link/tests/dns.rs`: a space, a non-ASCII byte and `a..b` through `Dns::address`, `listen` and `dial`; a good zone passes). The hand-off line for podssh and podnet is in `docs/HANDOFF.md`. Not read: the case rule of the listener for a zone in capitals (unchanged).
 
 # T-4217: `pod-relay`: a node that gets `503 reverse: unavailable` ends with a final `Exit` (PodUtils/podssh#403, ask 6)
 
