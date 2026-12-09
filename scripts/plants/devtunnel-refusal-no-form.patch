@@ -1,17 +1,19 @@
 diff --git a/crates/pod-devtunnel/src/management.rs b/crates/pod-devtunnel/src/management.rs
-index f6a77ec..8b4b2bd 100644
+index 66995004..f29eefa2 100644
 --- a/crates/pod-devtunnel/src/management.rs
 +++ b/crates/pod-devtunnel/src/management.rs
-@@ -157,10 +157,10 @@ impl Management {
+@@ -162,8 +162,12 @@ impl Management {
+     /// asks its user for a new token, or for one where it gave none.
      pub async fn connect_info(&self, locator: &Locator, credential: &Credential) -> Result<ConnectInfo, Failure> {
          let request = self.request(locator, credential);
-         let shown = format!(
--            "GET {}{}/{locator} with {}",
+-        let shown =
+-            format!("GET {}{}/{locator} with {}", self.origin(locator), service::tunnels_path(), credential.form());
++        let shown = format!(
 +            "GET {}{}/{locator}{}",
-             self.base.url_of(&self.base.host),
-             service::tunnels_path(),
--            credential.form()
++            self.origin(locator),
++            service::tunnels_path(),
 +            credential.form().get(..0).unwrap_or_default()
-         );
++        );
          let line = request.line();
          let answer = self.client.send(request).await.map_err(|e| wrap(Step::Management, &line, e))?;
+         if !answer.is_success() {
