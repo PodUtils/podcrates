@@ -1,33 +1,27 @@
-//! The namespace rung for a caller with no capabilities
-//! (PodUtils/podvm#406): the entry makes a user namespace that maps the
-//! caller to 0, then its mount and UTS namespaces, and does not fall back
-//! to chroot. The payload sees uid 0, the name of the plan, a `/tmp` that
-//! is not the `/tmp` of the image, and a `/proc` (a bind of the host's,
-//! T-672). An exec that joins the run sees the `/tmp` of the run (T-671).
-//! The device nodes of the host replace the regular files of the image
-//! (T-688). The volumes of a plan are bound as root and as the caller with
-//! no capabilities (T-738, `userns/volumes.rs`), and a rule of the
-//! confinement on a volume holds on the volume (T-739). On an overlay root
-//! with an upper directory, the checks before the fork read the upper
-//! layer over the image (T-750, `userns/upper.rs`). With the ids inside
-//! of the plan, the payload is a user of its image with no capability
-//! (T-786, `userns/ids.rs`); a caller that is uid 0 of a user namespace
-//! gets them through a nested one (T-787, `userns/nested.rs`). With a PID
-//! namespace, the payload sees the processes of its run alone (T-806,
-//! `userns/pid.rs`); with a terminal of the plan it leads its own session
-//! (PodUtils/podvm#584, `userns/ctty.rs`). The unit gets a devpts instance and a
-//! `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs of the
-//! plan holds its byte limit, and a join finds it (PodUtils/podvm#667,
-//! `userns/tmpfs.rs`). A qemu-user registers in the `binfmt_misc` instance of a
-//! user namespace of the caller and not in the host's, and the namespace rung
-//! registers the qemu of its plan (PodUtils/podvm#719, `userns/binfmt.rs`); for a
-//! host root its user namespace is the identity of each id (T-1925). The entry
-//! makes no file in a `/dev` that a caller in a user namespace bound on the tree
-//! (PodUtils/podvm#737, `userns/dev_caller.rs`). The payload holds the capability
-//! sets of its plan (PodUtils/podvm#751, `userns/caps.rs`), and the ids of the
-//! plan with no nested namespace where the namespace of the caller maps them
-//! (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps the
-//! subordinate range of the caller (`userns/subid.rs`).
+//! The namespace rung for a caller with no capabilities (PodUtils/podvm#406): the entry makes a
+//! user namespace that maps the caller to 0, then its mount and UTS namespaces, and does not fall
+//! back to chroot. The payload sees uid 0, the name of the plan, a `/tmp` that is not the `/tmp` of
+//! the image, and a `/proc` (a bind of the host's, T-672). An exec that joins the run sees the
+//! `/tmp` of the run (T-671). The device nodes of the host replace the regular files of the image
+//! (T-688). The volumes of a plan are bound as root and as the caller with no capabilities (T-738,
+//! `userns/volumes.rs`), and a rule of the confinement on a volume holds on the volume (T-739). On
+//! an overlay root with an upper directory, the checks before the fork read the upper layer over
+//! the image (T-750, `userns/upper.rs`). With the ids inside of the plan, the payload is a user of
+//! its image with no capability (T-786, `userns/ids.rs`); a caller that is uid 0 of a user
+//! namespace gets them through a nested one (T-787, `userns/nested.rs`). With a PID namespace, the
+//! payload sees the processes of its run alone (T-806, `userns/pid.rs`); with a terminal of the
+//! plan it leads its own session (PodUtils/podvm#584, `userns/ctty.rs`). The unit gets a devpts
+//! instance and a `/dev/ptmx` that opens (PodUtils/podvm#469, `userns/pts.rs`). A tmpfs of the plan
+//! holds its byte limit, and a join finds it (PodUtils/podvm#667, `userns/tmpfs.rs`). A qemu-user
+//! registers in the `binfmt_misc` instance of a user namespace of the caller and not in the host's,
+//! and the namespace rung registers the qemu of its plan (PodUtils/podvm#719, `userns/binfmt.rs`);
+//! for a host root its user namespace is the identity of each id (T-1925). The entry makes no file
+//! in a `/dev` that a caller in a user namespace bound on the tree (PodUtils/podvm#737,
+//! `userns/dev_caller.rs`). The payload holds the capability sets of its plan (PodUtils/podvm#751,
+//! `userns/caps.rs`), and the ids of the plan with no nested namespace where the namespace of the
+//! caller maps them (PodUtils/podvm#754, `userns/range.rs`, `userns/join.rs`); the rung maps the
+//! subordinate range of the caller (`userns/subid.rs`). The plan option `proc` trades the PID
+//! namespace for a bound `/proc` (T-3454, `userns/proc_mode.rs`).
 //!
 //! As root, the test makes the image and starts its own binary again as
 //! uid and gid 65534 with no groups (`pod_testkit::nobody`). The test of the
@@ -73,6 +67,8 @@ mod mount_ns;
 mod nested;
 #[path = "userns/pid.rs"]
 mod pid;
+#[path = "userns/proc_mode.rs"]
+mod proc_mode;
 #[path = "userns/proc_outcome.rs"]
 mod proc_outcome;
 #[path = "userns/pts.rs"]
@@ -151,6 +147,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         volumes: Vec::new(),
         userns_ids: None,
         pid_namespace: false,
+        proc: Default::default(),
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,

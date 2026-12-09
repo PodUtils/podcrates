@@ -63,6 +63,21 @@ fn the_pid_namespace_of_each_entry() {
     assert_eq!(Pid::of(&plan, Some(&NsEntry::Join(not_in, None)), None).unwrap(), Pid::default());
 }
 
+/// The mounts of a rung that traded its PID namespace for a bound `/proc`
+/// (`m.pid` false) give no PID namespace to the clone, whatever the plan.
+#[test]
+fn an_entry_that_traded_its_pid_namespace_clones_with_none() {
+    let mut plan = plan();
+    plan.pid_namespace = true;
+    let mut m = crate::ns_user::tests::own_mount(pod_hostprobe::userns::Maps::of_caller());
+    m.pid = true;
+    let with = Pid::of(&plan, Some(&NsEntry::Own(&m)), None).unwrap();
+    assert_eq!(with.flags, sys::CLONE_NEWPID | sys::CLONE_NEWUSER);
+    assert!(with.own && with.relay);
+    m.pid = false;
+    assert_eq!(Pid::of(&plan, Some(&NsEntry::Own(&m)), None).unwrap(), Pid::default());
+}
+
 /// The pidfd of the parent opens only for a child that is pid 1 and must
 /// end with its parent, and the check reads it: a living parent has not
 /// ended.

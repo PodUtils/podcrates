@@ -22,6 +22,7 @@ fn plan(qemu: Option<Qemu>) -> Plan {
         volumes: Vec::new(),
         userns_ids: None,
         pid_namespace: false,
+        proc: Default::default(),
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
@@ -107,6 +108,7 @@ fn a_refused_registration_names_its_step() {
         binfmt: p,
         pts: crate::PtsSource::New,
         pid: false,
+        bind_only: false,
     };
     let own = Some(NsEntry::Own(&mount));
     let e = failure(own, NS_BINFMT_STEP, sys::EPERM, 0).expect("a refusal").to_string();

@@ -68,6 +68,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         volumes: Vec::new(),
         userns_ids: ids,
         pid_namespace: false,
+        proc: Default::default(),
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
@@ -197,6 +198,7 @@ pub(crate) fn own_mount(user: Maps) -> NsMount {
         binfmt: None,
         pts: crate::PtsSource::New,
         pid: false,
+        bind_only: false,
     }
 }
 

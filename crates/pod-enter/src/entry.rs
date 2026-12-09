@@ -155,6 +155,9 @@ pub struct NsMount {
     /// The entry makes a PID namespace for the child ([`crate::Plan::pid_namespace`]):
     /// the child never binds the host's `/proc` ([`crate::ns_optional::binds_host_proc`]).
     pub(crate) pid: bool,
+    /// The child binds the host's `/proc` with no fresh try
+    /// ([`crate::ProcMode::Bind`], `ns_proc_mode`). Then `pid` is false.
+    pub(crate) bind_only: bool,
 }
 
 impl NsMount {
@@ -403,6 +406,7 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
         binfmt: None,
         pts: plan.pts,
         pid: plan.pid_namespace,
+        bind_only: false,
     };
     let own = crate::ns_user::spawn_own(root, plan, &mut mount, banner, err);
     match (own.result, own.first) {

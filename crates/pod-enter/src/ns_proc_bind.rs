@@ -46,10 +46,20 @@ pub(crate) enum Fallback {
     /// The bind of the host's `/proc`, the start of the line (it ends at
     /// the errno of the fresh proc) and the ends of the lines of its
     /// refusals.
-    Bind { head: Vec<u8>, source: CBuf, empty: CBuf, remount: u64, bind_refused: Vec<u8>, remount_refused: Vec<u8> },
+    Bind {
+        head: Vec<u8>,
+        /// The start of a line where no fresh proc was tried
+        /// ([`crate::ProcMode::Bind`]).
+        direct: Vec<u8>,
+        source: CBuf,
+        empty: CBuf,
+        remount: u64,
+        bind_refused: Vec<u8>,
+        remount_refused: Vec<u8>,
+    },
     /// No bind: the host's `/proc` cannot serve. The start and the end of
     /// the line; the errno of the fresh proc goes between them.
-    Refused { head: Vec<u8>, tail: Vec<u8> },
+    Refused { head: Vec<u8>, direct: Vec<u8>, tail: Vec<u8> },
 }
 
 /// Is a proc whose `/proc/self` link reads `self_link` the proc of the PID
@@ -90,10 +100,21 @@ fn head_line(names: &Names) -> String {
     )
 }
 
+/// The start of the line where no fresh proc was tried: it ends at the
+/// start of the text of the step that failed.
+fn direct_line(names: &Names) -> String {
+    format!("{}: the namespace rung runs with no /proc: ", names.product)
+}
+
+/// The words that join the refusal of the fresh proc to the refusal of the
+/// step after it, and the words that join the refusal of the host's proc.
+const THEN: &str = ", then ";
+const AND: &str = ", and ";
+
 /// The text between the errno of the fresh proc and the errno of the step
 /// `step` after it. It names the fallback.
 fn then_line(step: u8) -> String {
-    format!(", then {} failed with errno ", ns_setup_step(step).unwrap_or("the bind of /proc"))
+    format!("{THEN}{} failed with errno ", ns_setup_step(step).unwrap_or("the bind of /proc"))
 }
 
 /// The end of the line where the host's `/proc` cannot serve: `why` is the
@@ -107,17 +128,18 @@ const PID_TAIL: &[u8] = b", and the entry does not bind the host's /proc in a PI
 
 /// The fallback of the proc mount, read and built before the fork.
 pub(crate) fn fallback(names: &Names) -> Fallback {
-    let head = head_line(names).into_bytes();
+    let (head, direct) = (head_line(names).into_bytes(), direct_line(names).into_bytes());
     match host_proc() {
         Ok(read_only) => Fallback::Bind {
             head,
+            direct,
             source: CBuf::new("/proc").expect("a literal"),
             empty: sys::cempty(),
             remount: remount_flags(read_only),
             bind_refused: then_line(NS_PROC_BIND_STEP).into_bytes(),
             remount_refused: then_line(NS_PROC_REMOUNT_STEP).into_bytes(),
         },
-        Err(why) => Fallback::Refused { head, tail: not_bound_tail(why).into_bytes() },
+        Err(why) => Fallback::Refused { head, direct, tail: not_bound_tail(why).into_bytes() },
     }
 }
 
@@ -133,28 +155,37 @@ pub(crate) fn refuse_in_pid_namespace(f: &Fallback, e: sys::Errno) -> ProcOutcom
     ProcOutcome::None(e)
 }
 
-/// In the child, at `EPERM` or `EACCES` of the fresh proc (`e`): the
+/// In the child, at `EPERM` or `EACCES` of the fresh proc (`fresh`), or
+/// with no fresh try (`None`, [`crate::ProcMode::Bind`]): the
 /// bind, then its remount. A refused remount removes the bind, so the
 /// payload never holds a proc without the flags. It gives the outcome:
 /// `Bound`, or `None` with the errno of the refused step (`e` where the
-/// host's proc cannot serve). No allocation.
-pub(crate) fn bind(f: &Fallback, target: &CBuf, e: sys::Errno) -> ProcOutcome {
+/// host's proc cannot serve, `EPERM` with no fresh try). No allocation.
+pub(crate) fn bind(f: &Fallback, target: &CBuf, fresh: Option<sys::Errno>) -> ProcOutcome {
     match f {
         Fallback::None => ProcOutcome::NotMade,
-        Fallback::Refused { head, tail } => {
-            let _ = sys::write(2, head);
-            write_errno(e);
-            let _ = sys::write(2, tail);
-            ProcOutcome::None(e)
+        Fallback::Refused { head, direct, tail } => {
+            match fresh {
+                Some(e) => {
+                    let _ = sys::write(2, head);
+                    write_errno(e);
+                    let _ = sys::write(2, tail);
+                }
+                None => {
+                    let _ = sys::write(2, direct);
+                    let _ = sys::write(2, &tail[AND.len()..]);
+                }
+            }
+            ProcOutcome::None(fresh.unwrap_or(sys::EPERM))
         }
-        Fallback::Bind { head, source, empty, remount, bind_refused, remount_refused } => {
+        Fallback::Bind { head, direct, source, empty, remount, bind_refused, remount_refused } => {
             if let Err(e2) = sys::mount(source, target, empty, sys::MS_BIND | sys::MS_REC) {
-                then_refused(head, e, bind_refused, e2);
+                then_refused(head, direct, fresh, bind_refused, e2);
                 return ProcOutcome::None(e2);
             }
             if let Err(e2) = sys::mount(empty, target, empty, *remount) {
                 let _ = sys::umount_detach(target);
-                then_refused(head, e, remount_refused, e2);
+                then_refused(head, direct, fresh, remount_refused, e2);
                 return ProcOutcome::None(e2);
             }
             ProcOutcome::Bound
@@ -162,11 +193,20 @@ pub(crate) fn bind(f: &Fallback, target: &CBuf, e: sys::Errno) -> ProcOutcome {
     }
 }
 
-/// The line of a refused step after the fresh proc: both errnos.
-fn then_refused(head: &[u8], first: sys::Errno, then: &[u8], e: sys::Errno) {
-    let _ = sys::write(2, head);
-    write_errno(first);
-    refused_line(then, e);
+/// The line of a refused step after the fresh proc: both errnos, or the
+/// errno of the step alone where no fresh proc was tried.
+fn then_refused(head: &[u8], direct: &[u8], first: Option<sys::Errno>, then: &[u8], e: sys::Errno) {
+    match first {
+        Some(first) => {
+            let _ = sys::write(2, head);
+            write_errno(first);
+            refused_line(then, e);
+        }
+        None => {
+            let _ = sys::write(2, direct);
+            refused_line(&then[THEN.len()..], e);
+        }
+    }
 }
 
 #[cfg(test)]

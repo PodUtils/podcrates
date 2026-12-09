@@ -23,6 +23,27 @@ pub enum Program {
     OnPath(OsString),
 }
 
+/// The `/proc` of the payload on the namespace rung, where the payload is
+/// in a user namespace and the ids of the payload are mapped: its kernel
+/// user id is not 0. Where it is not, each value acts as `Fresh`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ProcMode {
+    /// A fresh procfs, in the PID namespace of the plan if it has one. A
+    /// refused one gives no `/proc` and the line on the standard error. The
+    /// host's `/proc` is bound only where the plan has no PID namespace.
+    #[default]
+    Fresh,
+    /// No fresh try and no PID namespace: bind the host's `/proc` with
+    /// `nosuid`, `nodev` and `noexec`. The payload sees the processes of
+    /// the host that its ids allow.
+    Bind,
+    /// A short-lived child tries a fresh procfs in the namespaces of the
+    /// plan first. Where the kernel or a security module refuses it
+    /// (`EPERM` or `EACCES`), the entry makes no PID namespace and binds
+    /// the host's `/proc` as `Bind`. Else it acts as `Fresh`.
+    Auto,
+}
+
 pub struct Plan {
     /// The argv of the payload, as bytes: `execve` takes bytes, and a word
     /// need not be UTF-8. A word with a NUL byte is refused before the fork.
@@ -101,6 +122,9 @@ pub struct Plan {
     /// refuses the plan, and the namespace rung does not fall back to
     /// chroot with it: the payload never sees the processes of the host.
     pub pid_namespace: bool,
+    /// How the namespace rung gets the `/proc` of the payload when a fresh
+    /// procfs is refused ([`ProcMode`]). Each other entry reads none.
+    pub proc: ProcMode,
     /// The command line and the name that the init of [`Plan::pid_namespace`]
     /// and the relay of a join of such a run show in `/proc/PID`, with no
     /// environment ([`crate::title`]); `None` is the product of
