@@ -21,6 +21,7 @@ pub mod binfmt;
 pub mod cgroup;
 pub mod child;
 pub mod exec;
+pub mod hostfacts;
 pub mod identity;
 pub mod interp;
 pub mod isolation;

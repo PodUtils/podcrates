@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1587 entries: 223 open, 48 partial, 10 blocked, 1306 done.
+`TODO/INDEX.md` holds 1588 entries: 223 open, 48 partial, 10 blocked, 1307 done.
 
 ## State
 
@@ -101,7 +101,7 @@ T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the 
 (and T-2048, T-2049, T-3016, T-3018), T-3110,
 T-3111, T-3113, T-3112. Beside it: T-3316 (a
 finding of the relay facts); the rest of the daemon: T-3345,
-T-3348; the documents: T-3355, T-3356; then T-3009,
+T-3348; the documents: T-3355, T-3356; then
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3856 (the DERP key of a member,
 PodUtils/podssh#409 ask 2), T-3857 (PodUtils/podvm#796), T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue). Then the last ask of PodUtils/podssh#416:
