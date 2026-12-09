@@ -54,9 +54,8 @@ is done. Git and the record keep finished work.
 
 - `v0.91.0` is out (tag at `f688116`, signed `SHA256SUMS`, the images of
   `ghcr.io/podutils`). Its hand-off is COORD-178 (#321): amend its section
-  "Takes" at each take of a consumer, and fill each digest "pending" of its
-  table of images when the image jobs of the tag run 48213643591 end; it
-  closes when each consumer names the tag (call C780). It replaces
+  "Takes" at each take of a consumer; it closes when each consumer names
+  the tag (call C780). It replaces
   COORD-174 (#310), which is closed.
 - The runs of GitHub Actions start on a push, and the session dispatches
   each workflow directly (T-2411 done).
