@@ -23162,7 +23162,14 @@ cargo test -p pod-enter --all-features optional
 The fallback of the namespace rung to chroot refuses a payload of uid 0 (T-1637), so on a host where AppArmor makes `pivot_root` give EPERM each uid-0 run exits 125: "a payload of uid 0 needs the pivot and the lock of the namespace rung, and the namespace rung refused at pivot_root into the root (EPERM (1))". This is safe. The ask: where `pivot_root` gives EPERM and the payload is uid 0 of the host, enter a nested user namespace (map 0 to a subordinate id or to the caller) and try again, so the payload is not uid 0 of the host and the rule of T-1637 does not apply. The security question: is that sound on an AppArmor host, or what is the alternative? podvm's PodUtils/podvm@T-2286 (a mapped user namespace for a caller of host root, podvm#799) is related.
 
 ## Premise
-
+- Fact of the amendment of PodUtils/podvm#809 (2026-12-09 11:20 UTC): the `EPERM` of
+  `pivot_root` comes from the default seccomp profile of Docker, not from AppArmor.
+  podvm's `colab.yml` run 48283782347 gave `EPERM` for each variant under that
+  profile, also for a path that does not exist, and a pass with
+  `seccomp=unconfined` and the same AppArmor profile. A nested user namespace
+  does not change a seccomp filter: a retry of `pivot_root` there gets the same
+  `EPERM`. The analysis takes the chroot in the lock with a mapped host id that
+  is not 0 as the alternative.
 - Read: the issue; T-1637 (the rule: a uid-0 payload with no pivot and no lock can reach the mounts of the host).
 - Not read: the code of the rung order (`ns_user.rs`, `ns_lock.rs`, T-3394 and T-3395, which already build a nested lock namespace); the AppArmor policy of a Colab-like host (`apparmor_restrict_unprivileged_userns`, the profile that refuses `pivot_root`). Not measured: whether a nested user namespace gets the same refusal.
 

@@ -10501,7 +10501,7 @@ grep -n 'Origin' docs/releases/v0.91.0.md
 
 ```sh
 python3 -I scripts/check-api-fields.py --self-test
-python3 -I scripts/check-api-fields.py v0.90.0
+python3 -I scripts/check-api-fields.py v0.89.0 v0.90.0
 ```
 
 ## Done
