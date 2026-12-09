@@ -306,7 +306,10 @@ async fn silent() -> u16 {
 
 /// The head start of the first operator (RFC 8305): a fast NXDOMAIN of the
 /// first sends the name to no other operator, and a silent first lets the
-/// second start after the stagger and answer.
+/// second start after the stagger and answer. The first case gives the head
+/// start the half of the limit, so that a slow host (an emulator) cannot
+/// make the first late: the answer of the first ends the lookup, and the
+/// head start never ends.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection() {
     pod_testkit::need_loopback!();
@@ -320,7 +323,8 @@ async fn a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection() 
             Doh::new([192, 0, 2, 1].into(), names[0]).operator("first").json("/resolve"),
             Doh::new([192, 0, 2, 2].into(), names[1]).operator("second").json("/resolve"),
         ];
-        let settings = Settings { resolvers, trust: trust.clone(), ..Settings::default() };
+        let stagger = if name == "gone.test" { LIMIT / 2 } else { pod_dns::STAGGER };
+        let settings = Settings { resolvers, trust: trust.clone(), stagger, ..Settings::default() };
         let ports = vec![(NAME, port), (QUIET, quiet)];
         let dial = ByName { ports, start: Instant::now(), dialed: Mutex::default() };
         let way = Way { settings: &settings, context: &context, dial: &dial, kept: None };
