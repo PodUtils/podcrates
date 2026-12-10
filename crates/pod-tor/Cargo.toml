@@ -35,7 +35,7 @@ tor-hsservice = { version = ">=0.48, <0.49", default-features = false, features 
 tor-hscrypto = { version = ">=0.48, <0.49", default-features = false }
 tor-proto = { version = ">=0.48, <0.49", default-features = false, features = ["hs-service"] }
 tor-cell = { version = ">=0.48, <0.49", default-features = false }
-tor-llcrypto = { version = ">=0.48, <0.49", default-features = false }
+tor-llcrypto = { version = ">=0.48, <0.50", default-features = false }
 # The display of an onion address in full, which Arti redacts in its logs.
 safelog = { version = "0.10", default-features = false }
 # The runtime's parts: the TCP provider that dials through the way out, in the
@@ -74,5 +74,5 @@ rustls = { workspace = true, features = ["ring"] }
 # The versions that arti-client builds.
 tor-chanmgr = { version = ">=0.48, <0.49", default-features = false, features = ["pt-client"] }
 tor-linkspec = { version = ">=0.48, <0.49", default-features = false, features = ["pt-client"] }
-tor-llcrypto = { version = ">=0.48, <0.49", default-features = false }
+tor-llcrypto = { version = ">=0.48, <0.50", default-features = false }
 tor-socksproto = { version = ">=0.48, <0.49", default-features = false }
