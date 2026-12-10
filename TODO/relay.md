@@ -17538,9 +17538,16 @@ with a reader that is 3 s late); (2) the test ended its first link
 while the far end still read (a race, seen as `relay said: dropping
 connection ... closing handshake timeout` and a trace of both links).
 
-Fix: (1) `down` reads the frames into a queue of 256 messages and
-answers the Close at once; a task `deliver` moves the queue into the pipe
-and ends it. This belongs in `pod-session`: the link, not each user of
+Fix: (1) `down` reads the frames into a queue and answers the Close at
+once; a task `deliver` moves the queue into the pipe and ends it. The
+queue holds at most `BUDGET` bytes (4 x `PIPE`, 1 MiB): `down` takes the
+permits of a semaphore for the bytes of a message before it queues it, and
+`deliver` frees them after the write to the pipe. A message larger than the
+budget takes the whole budget, so it waits for an empty queue. A count of
+messages would let a fast far end hold up to 64 MiB (messages of 256 KiB)
+or more of memory for each link, where the bound was the pipe and one
+message. Unit test:
+`ws_link::tests::a_reader_that_never_reads_holds_at_most_the_budget_and_one_message`. This belongs in `pod-session`: the link, not each user of
 it, must answer the relay's Close without waiting for its reader (users:
 `pod-transit`, `pod-relay` forward layer, `held::ws`). Test:
 `a_node_that_reads_late_still_gets_all_the_bytes_before_the_close`

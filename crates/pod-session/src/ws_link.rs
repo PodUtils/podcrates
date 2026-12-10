@@ -22,12 +22,14 @@ use std::task::{Context, Poll};
 use pod_ws::session::close_code_and_reason;
 use pod_ws::{RelaySession, SessionError, frame};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 
 /// Each direction of the pipe between the link and its pumps.
 const PIPE: usize = 256 * 1024;
-/// The messages that wait for a slow reader of the link, at most.
-const QUEUE: usize = 256;
+/// The bytes that wait for a slow reader of the link, at most (a larger
+/// message waits until the queue is empty): enough to read the relay's Close
+/// behind the bytes of the pipe, and no more memory for each link.
+const BUDGET: usize = 4 * PIPE;
 /// The largest message sent.
 pub const CHUNK: usize = 32 * 1024;
 
@@ -119,7 +121,8 @@ async fn down<S>(
 ) where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
-    let (queue, taken) = mpsc::channel::<Vec<u8>>(QUEUE);
+    let (queue, taken) = mpsc::unbounded_channel::<Queued>();
+    let room = Arc::new(Semaphore::new(BUDGET));
     tokio::spawn(deliver(to_pipe, first, taken));
     let carried = async {
         let liveness = session.watch_liveness(pod_ws::LIVENESS_EVERY, pod_ws::LIVENESS_ALLOWED);
@@ -143,7 +146,7 @@ async fn down<S>(
             };
             match f.opcode {
                 frame::OPCODE_BINARY | frame::OPCODE_TEXT => {
-                    if queue.send(f.payload).await.is_err() {
+                    if push(&room, &queue, f.payload).await.is_err() {
                         // The link was dropped: nobody reads any more.
                         return;
                     }
@@ -173,15 +176,33 @@ async fn down<S>(
     let _ = session.send_close(1000, "").await;
 }
 
+/// A queued message with the permits of its bytes, which free when it is
+/// dropped.
+type Queued = (Vec<u8>, OwnedSemaphorePermit);
+
+/// Queue `bytes` once the budget has room for them (all of it, or for a
+/// message larger than the budget, the whole budget); `Err`: nobody takes
+/// the queue any more.
+async fn push(room: &Arc<Semaphore>, queue: &mpsc::UnboundedSender<Queued>, bytes: Vec<u8>) -> Result<(), ()> {
+    let permits = bytes.len().min(BUDGET) as u32;
+    let permit = room.clone().acquire_many_owned(permits).await.map_err(|_| ())?;
+    queue.send((bytes, permit)).map_err(|_| ())
+}
+
 /// The queued bytes into the pipe, then the end of the pipe.
-async fn deliver(mut to_pipe: tokio::io::WriteHalf<DuplexStream>, first: Vec<u8>, mut taken: mpsc::Receiver<Vec<u8>>) {
+async fn deliver(
+    mut to_pipe: tokio::io::WriteHalf<DuplexStream>,
+    first: Vec<u8>,
+    mut taken: mpsc::UnboundedReceiver<Queued>,
+) {
     if !first.is_empty() && to_pipe.write_all(&first).await.is_err() {
         return;
     }
-    while let Some(bytes) = taken.recv().await {
+    while let Some((bytes, permit)) = taken.recv().await {
         if to_pipe.write_all(&bytes).await.is_err() {
             return;
         }
+        drop(permit);
     }
     let _ = to_pipe.shutdown().await;
 }
@@ -230,5 +251,39 @@ impl AsyncWrite for Link {
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.pipe).poll_shutdown(cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn a_reader_that_never_reads_holds_at_most_the_budget_and_one_message() {
+        let room = Arc::new(Semaphore::new(BUDGET));
+        let (queue, mut taken) = mpsc::unbounded_channel::<Queued>();
+        let message = 100 * 1024;
+        let pushing = async {
+            for _ in 0..1000 {
+                push(&room, &queue, vec![0u8; message]).await.unwrap();
+            }
+        };
+        assert!(
+            tokio::time::timeout(Duration::from_millis(300), pushing).await.is_err(),
+            "the budget stops the far end"
+        );
+        let mut held = 0;
+        while let Ok((bytes, permit)) = taken.try_recv() {
+            held += bytes.len();
+            // Keep the permits taken, as a reader that never reads does.
+            std::mem::forget(permit);
+        }
+        assert!(held <= BUDGET, "{held} bytes queued, budget {BUDGET}");
+        assert!(held + message > BUDGET, "{held} bytes: the budget is used");
+        // A message above the budget waits for an empty queue, then goes.
+        room.add_permits(held);
+        let big = tokio::time::timeout(Duration::from_secs(1), push(&room, &queue, vec![0u8; 3 * BUDGET])).await;
+        assert!(big.is_ok(), "a message above the budget goes through an empty queue");
     }
 }
