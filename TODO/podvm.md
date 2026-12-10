@@ -24675,7 +24675,7 @@ sh scripts/plant-each.sh enter-payload-holds-the-caller-fds hostprobe-close-exce
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -24688,14 +24688,20 @@ sh scripts/plant-each.sh enter-payload-holds-the-caller-fds hostprobe-close-exce
 
 ## Approach
 
-1. `other_namespace` gives three answers: the same, another, unknown. For the network and the IPC namespaces, an unknown answer adds the flag to the `setns` (a join of the same namespace is allowed where the caller holds `CAP_SYS_ADMIN` over it, and a refusal is then a refusal of the join, which T-4680 keeps from the fallback).
-2. Tests: a unit test of the answers; a join with `/proc/PID/ns` hidden (a run of another uid where the host has `hidepid`), or a recorded reason where no host of CI has it.
+1. `ns_join::namespace_differs` gives the same, another, or the cause where `/proc` does not tell of a process that runs. `Join::of` gives an error that names the cause for the network and the IPC namespaces, for each plan, before the fork (call C2511). It does not add the flag on an unknown answer: a `setns` into the network namespace of the caller needs `CAP_SYS_ADMIN` over it, and where it passes the outcome says `joined` for the namespace of the host. A run that ended stays false: its `setns` is refused, and the fallback of the join follows (T-4680).
+2. Tests: a unit test of the answers (a descriptor that is not a pidfd; a run that ended); a live join as uid 65534 of pid 1 of the host, whose `/proc/1/ns/net` it cannot read. A plant that reads an unknown answer as the namespace of the caller.
 
 ## Prove
 
 ```sh
 cargo test -p pod-enter --all-features --lib ns_join
+cargo test -p pod-enter --all-features --test isolate
+sh scripts/plant-each.sh enter-join-unread-net-is-the-host
 ```
+
+## Done
+
+2026-12-10. Commit: the commit that sets this entry done, on `w-closefds`. Result: `ns_join::namespace_differs`; `Join::of` gives `Result<Join>`, and a network or an IPC namespace that `/proc` does not tell is an error before the fork that names the path and the error (call C2511); `other_namespace` keeps its answer of false. Tests: `crates/pod-enter/src/ns_join/tests.rs::a_namespace_that_proc_does_not_tell_refuses_the_join` (descriptor 0 is not a pidfd: refused; a run that ended: false, no refusal), `a_child_in_the_own_user_namespace_is_not_in_another` (`namespace_differs` gives `Ok(false)`); `crates/pod-enter/tests/isolate.rs::a_join_that_cannot_read_the_namespaces_of_the_run_is_refused` (uid 65534 joins pid 1 of the host: refused with `/proc/1/ns/net: Permission denied`, no fallback), in the run as uid 65534 of root. Plant `enter-join-unread-net-is-the-host` is caught by the unit test on this host; with it the live test fails too. The plants `enter-isolate-join-keeps-host-net`, `enter-join-user-always`, `enter-overlay-join-as-tree` and `enter-pid-join-outside` are on the new lines.
 
 # T-4683: `pod-hostprobe`: `sys::clone_fork` gives the flags in the first argument of `clone(2)`, where s390x reads them in the second
 
@@ -24704,7 +24710,7 @@ cargo test -p pod-enter --all-features --lib ns_join
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -24724,7 +24730,12 @@ On s390x the kernel declares `clone(newsp, clone_flags, ...)` (`CONFIG_CLONE_BAC
 
 ```sh
 cargo test -p pod-hostprobe --all-features --lib sys
+cargo clippy -p pod-hostprobe -p pod-enter -p pod-confine --target s390x-unknown-linux-gnu --all-features --all-targets -- -D warnings
 ```
+
+## Done
+
+2026-12-10. Commit: the commit that sets this entry done, on `w-closefds`. Result: `sys::clone_args(flags)` puts the flags at `CLONE_FLAGS_ARG` and 0 in each other argument; `clone_fork` and the raw `clone` of `pod-confine/tests/apply.rs` use it. Test: `crates/pod-hostprobe/src/sys/tests.rs::clone_args_put_the_flags_where_the_target_reads_them`. `cargo clippy --target s390x-unknown-linux-gnu` of the three crates passes with `-D warnings` (fixed in place: an unused variable of `sys/tests.rs` on a target with no table of id calls). Not measured: a fork under `qemu-s390x-static` (this host has no qemu of s390x and no linker for it). No plant: on the targets of CI the flags argument is the first one, so a plant is not caught there.
 
 # T-4684: `pod-confine`: `Deny::isolation` leaves a payload of uid 0 each other namespace, so it still reaches the capabilities over a new network namespace
 

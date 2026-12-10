@@ -1,0 +1,5 @@
+# pod-enter: Join::of reads a network or an IPC namespace that /proc does not tell as the namespace of the caller; the unit test of the join of a descriptor that is not a pidfd must fail (T-4682).
+ENTRY=T-4682
+GROUP=enter
+EXPECT='test ns_join::tests::a_namespace_that_proc_does_not_tell_refuses_the_join \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- ns_join::tests::a_namespace_that_proc_does_not_tell_refuses_the_join --exact'

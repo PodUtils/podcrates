@@ -1,13 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
-index 924f23f9..df49139b 100644
+index 0c77a287..66e7dacf 100644
 --- a/crates/pod-enter/src/ns_join.rs
 +++ b/crates/pod-enter/src/ns_join.rs
-@@ -181,7 +181,7 @@ pub fn spawn_joined_mount_ns(
+@@ -193,7 +193,7 @@ pub fn spawn_joined_mount_ns(
      let target = member.as_ref().map_or(pidfd, |m| i64::from(m.pidfd.as_raw_fd()));
      // The owner of the mounts of the run stays open until the child joined.
      let owner = mount_owner(target);
--    let mut j = Join::of(target, matches!(root, Root::Overlay { .. }));
-+    let mut j = Join::of(target, false);
+-    let mut j = Join::of(target, matches!(root, Root::Overlay { .. }))?;
++    let mut j = Join::of(target, false)?;
      // The fallback below cannot enter the network or the IPC of the run.
      let (net, ipc) = (j.net, j.ipc);
      j.owner = owner.as_ref().map(|o| i64::from(o.as_raw_fd()));

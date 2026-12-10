@@ -1,13 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
-index 2ba26316..38f5f160 100644
+index 0c77a287..0256b5df 100644
 --- a/crates/pod-enter/src/ns_join.rs
 +++ b/crates/pod-enter/src/ns_join.rs
-@@ -101,7 +101,7 @@ impl Join {
-     /// The join of the payload of `pidfd`. It reads the user and the PID
-     /// namespaces here, before the fork.
-     pub(crate) fn of(pidfd: i64, overlay: bool) -> Join {
+@@ -105,7 +105,7 @@ impl Join {
+     /// the payload in the namespace of the caller, and the outcome says
+     /// `host` (T-4682, call C2511).
+     pub(crate) fn of(pidfd: i64, overlay: bool) -> Result<Join> {
 -        let (user, pid) = (other_user_namespace(pidfd), other_namespace(pidfd, "pid"));
 +        let (user, pid) = (true, other_namespace(pidfd, "pid"));
-         let (net, ipc) = (other_namespace(pidfd, "net"), other_namespace(pidfd, "ipc"));
-         Join { pidfd, overlay, user, pid, net, ipc, owner: None, mnt: None }
-     }
+         let told = |kind: &str, what: &str| {
+             namespace_differs(pidfd, kind).map_err(|why| {
+                 Error::runtime(

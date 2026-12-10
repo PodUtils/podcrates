@@ -1,0 +1,14 @@
+diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
+index 0c77a287..b01c8c7d 100644
+--- a/crates/pod-enter/src/ns_join.rs
++++ b/crates/pod-enter/src/ns_join.rs
+@@ -114,7 +114,8 @@ impl Join {
+                 )
+             })
+         };
+-        let (net, ipc) = (told("net", "network")?, told("ipc", "IPC")?);
++        let (net, ipc) = (other_namespace(pidfd, "net"), other_namespace(pidfd, "ipc"));
++        let _ = told;
+         Ok(Join { pidfd, overlay, user, pid, net, ipc, owner: None, mnt: None })
+     }
+ 
