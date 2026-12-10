@@ -59,6 +59,7 @@ fn run_in_overlay(lower: &Path, upper: &Path, argv: &[&str]) -> Result<i32, Stri
         userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
+        proc_required: false,
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,

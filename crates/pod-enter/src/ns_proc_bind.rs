@@ -78,7 +78,7 @@ pub fn remount_flags(read_only: bool) -> u64 {
 }
 
 /// The host's `/proc`: read-only or not, or why the entry does not bind it.
-fn host_proc() -> std::result::Result<bool, &'static str> {
+pub(crate) fn host_proc() -> std::result::Result<bool, &'static str> {
     let path = CBuf::new("/proc").expect("a literal");
     let fs = sys::statfs(&path).map_err(|_| "cannot be read")?;
     if fs.f_type != sys::PROC_SUPER_MAGIC {

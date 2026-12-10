@@ -136,6 +136,12 @@ pub struct Plan {
     /// How the namespace rung gets the `/proc` of the payload when a fresh
     /// procfs is refused ([`ProcMode`]). Each other entry reads none.
     pub proc: ProcMode,
+    /// The namespace rung stops a payload that gets no `/proc` (an outcome
+    /// of [`crate::ProcOutcome::None`] or [`crate::ProcOutcome::NotMade`]):
+    /// the child does not exec, and the entry gives a failure that names
+    /// the cause, with no fallback to chroot. [`crate::proc_outcome_of`]
+    /// predicts the outcome before the banner. Each other entry reads none.
+    pub proc_required: bool,
     /// The command line and the name that the init of [`Plan::pid_namespace`]
     /// and the relay of a join of such a run show in `/proc/PID`, with no
     /// environment ([`crate::title`]); `None` is the product of

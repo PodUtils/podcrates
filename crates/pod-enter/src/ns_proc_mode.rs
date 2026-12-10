@@ -74,6 +74,13 @@ pub(crate) fn host_uid(id: u32, map: &str) -> Option<u32> {
     })
 }
 
+/// The kernel user id of the effective uid of this process: `None` where
+/// the map of its user namespace holds no line for it.
+pub(crate) fn caller_host_uid() -> Option<u32> {
+    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    std::fs::read_to_string("/proc/self/uid_map").ok().and_then(|map| host_uid(euid, &map))
+}
+
 /// Set `m.pid` and `m.bind_only` for the next try of the rung with the
 /// mounts `m`: the call comes after the user namespace of the try is set in
 /// `m.user`.
@@ -83,10 +90,8 @@ pub(crate) fn arm(plan: &Plan, m: &mut NsMount) {
     if plan.proc == ProcMode::Fresh {
         return;
     }
-    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
-    let uid = std::fs::read_to_string("/proc/self/uid_map").ok().and_then(|map| host_uid(euid, &map));
     let own_user = m.user.is_some();
-    match choose(plan.proc, plan.pid_namespace, m.userns(), uid, || fresh_proc_refused(own_user)) {
+    match choose(plan.proc, plan.pid_namespace, m.userns(), caller_host_uid(), || fresh_proc_refused(own_user)) {
         Choice::AsPlan => {}
         Choice::DropPid => m.pid = false,
         Choice::BindOnly => (m.pid, m.bind_only) = (false, true),
@@ -96,13 +101,38 @@ pub(crate) fn arm(plan: &Plan, m: &mut NsMount) {
 /// The exit code of the probe child that did not reach the mount.
 const NOT_TRIED: i32 = 255;
 
+/// The answer of one probe child ([`probe`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Probe {
+    /// The fresh proc mounted.
+    Mounted,
+    /// The mount failed with this errno.
+    Refused(Errno),
+    /// The probe could not make the namespaces: the clone or the unshare
+    /// of the mount namespace failed. The rung then tries a user namespace.
+    Setup,
+    /// The probe gives no answer.
+    Unknown,
+}
+
 /// Does the kernel refuse a fresh proc in a new PID namespace, and in a new
 /// user namespace where `user`? It gives the errno. `None`: the mount worked,
 /// or the probe could not run (it proves nothing then).
 pub(crate) fn fresh_proc_refused(user: bool) -> Option<Errno> {
+    match probe(user, true, &CBuf::new("/proc").expect("a literal")) {
+        Probe::Refused(e) => Some(e),
+        _ => None,
+    }
+}
+
+/// Mount a fresh proc on `target` in a short-lived child with a new mount
+/// namespace, a PID namespace where `pid` and a user namespace where
+/// `user`. The child makes `/` private first, so the host sees nothing of
+/// the mount, and ends at once.
+pub(crate) fn probe(user: bool, pid: bool, target: &CBuf) -> Probe {
     let lit = |s: &str| CBuf::new(s).expect("a literal");
-    let (proc_path, fstype, empty, slash) = (lit("/proc"), lit("proc"), sys::cempty(), lit("/"));
-    let flags = sys::CLONE_NEWPID | if user { sys::CLONE_NEWUSER } else { 0 };
+    let (fstype, empty, slash) = (lit("proc"), sys::cempty(), lit("/"));
+    let flags = if pid { sys::CLONE_NEWPID } else { 0 } | if user { sys::CLONE_NEWUSER } else { 0 };
     // The child allocates nothing: each buffer exists before the clone.
     match unsafe { sys::clone_fork(sys::SIGCHLD | flags) } {
         Ok(0) => {
@@ -112,7 +142,7 @@ pub(crate) fn fresh_proc_refused(user: bool) -> Option<Errno> {
                 sys::exit_group(NOT_TRIED);
             }
             let flags = sys::MS_NOSUID | sys::MS_NODEV | sys::MS_NOEXEC;
-            let code = match sys::mount(&fstype, &proc_path, &fstype, flags) {
+            let code = match sys::mount(&fstype, target, &fstype, flags) {
                 Ok(_) => 0,
                 Err(e) => e.0.clamp(1, NOT_TRIED - 1),
             };
@@ -124,14 +154,25 @@ pub(crate) fn fresh_proc_refused(user: bool) -> Option<Errno> {
                 match sys::wait4(pid, &mut status) {
                     Ok(_) => break,
                     Err(e) if e == sys::EINTR => {}
-                    Err(_) => return None,
+                    Err(_) => return Probe::Unknown,
                 }
             }
-            let exited = status & 0x7f == 0;
-            let code = (status >> 8) & 0xff;
-            (exited && code != 0 && code != NOT_TRIED).then_some(Errno(code))
+            of_status(status)
         }
-        Err(_) => None,
+        Err(e) if e == sys::EPERM => Probe::Setup,
+        Err(_) => Probe::Unknown,
+    }
+}
+
+/// The answer that the wait status of a probe child gives.
+pub(crate) fn of_status(status: i32) -> Probe {
+    if status & 0x7f != 0 {
+        return Probe::Unknown;
+    }
+    match (status >> 8) & 0xff {
+        0 => Probe::Mounted,
+        NOT_TRIED => Probe::Setup,
+        code => Probe::Refused(Errno(code)),
     }
 }
 

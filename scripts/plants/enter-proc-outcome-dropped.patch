@@ -1,13 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_own.rs b/crates/pod-enter/src/ns_own.rs
-index e217d96c5..999b8acc2 100644
+index 9f79a9c8..ad70b772 100644
 --- a/crates/pod-enter/src/ns_own.rs
 +++ b/crates/pod-enter/src/ns_own.rs
-@@ -93,7 +93,7 @@ impl<'a> OwnSteps<'a> {
-         mounted.map_err(|e| (9, e, 0))?;
+@@ -97,7 +97,7 @@ impl<'a> OwnSteps<'a> {
          // `/proc`, `/dev/pts` and the host's devices: a refused one writes
          // one line and the rung goes on.
--        crate::proc_outcome::send(self.outcome_fd, crate::ns_optional::mount_each(m));
-+        crate::proc_outcome::send(-1, crate::ns_optional::mount_each(m));
-         // The instance of the qemu in the tree, so that the detach of the
-         // old root does not end it (`ns_binfmt`).
-         if let Some(q) = &m.binfmt {
+         let proc = crate::ns_optional::mount_each(m);
+-        crate::proc_outcome::send(self.outcome_fd, proc);
++        crate::proc_outcome::send(-1, proc);
+         if m.proc_required {
+             crate::proc_predict::require(proc)?;
+         }

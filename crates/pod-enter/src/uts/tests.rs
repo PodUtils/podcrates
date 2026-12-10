@@ -20,6 +20,7 @@ fn plan(hostname: Option<&str>) -> Plan {
         userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
+        proc_required: false,
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,

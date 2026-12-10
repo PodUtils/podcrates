@@ -264,6 +264,7 @@ pub(crate) fn namespace_root_entry(root: Root<'_>, plan: &Plan, banner: bool, er
         pts,
         pid: plan.pid_namespace,
         bind_only: false,
+        proc_required: plan.proc_required,
     };
     match crate::ns_user::spawn_own(lower, plan, &mut mount, banner, err).result {
         Err(Error::NsSetup { step, errno }) => Err(Error::Overlay { step: overlay_step(step), errno }),

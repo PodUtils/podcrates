@@ -1,0 +1,15 @@
+diff --git a/crates/pod-enter/src/proc_predict.rs b/crates/pod-enter/src/proc_predict.rs
+index 815d42da..8f861b11 100644
+--- a/crates/pod-enter/src/proc_predict.rs
++++ b/crates/pod-enter/src/proc_predict.rs
+@@ -93,9 +93,8 @@ pub fn proc_outcome_of(root: &RootDir, plan: &Plan) -> Option<ProcOutcome> {
+ /// has no `/proc` directory) where the payload gets none. No allocation.
+ pub(crate) fn require(proc: ProcOutcome) -> std::result::Result<(), (u8, Errno, u8)> {
+     match proc {
+-        ProcOutcome::Fresh | ProcOutcome::Bound => Ok(()),
++        ProcOutcome::Fresh | ProcOutcome::Bound | ProcOutcome::NotMade => Ok(()),
+         ProcOutcome::None(e) => Err((NS_PROC_REQUIRE_STEP, e, 0)),
+-        ProcOutcome::NotMade => Err((NS_PROC_REQUIRE_STEP, sys::ENOENT, 1)),
+     }
+ }
+ 

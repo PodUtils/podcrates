@@ -30,6 +30,7 @@ fn plan(tmpfs: Vec<TmpfsMount>, volumes: Vec<VolumeBind>) -> Plan {
         userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
+        proc_required: false,
         tmpfs,
         relay_title: None,
         read_only_root: false,

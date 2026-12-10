@@ -23809,7 +23809,7 @@ emulator. Result on the test machine: `cargo test -p pod-guest --all-features
 
 # T-4355: `pod-enter`: the exec of the payload tries `ETXTBSY` again for a short time (`tests/hostname.rs:99`, full check of round5)
 
-**Source:** the full check of the branch `round5`: `crates/pod-enter/tests/hostname.rs:105`, test
+**Source:** the full check of the branch `round5`: `crates/pod-enter/tests/hostname.rs:106`, test
 `the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own`.
 **Category:** defect
 **Milestone:** M6
@@ -23970,3 +23970,40 @@ cargo test -p pod-enter --all-features --test hostname
 ## Done
 
 2026-12-09, the commit of this entry. `static ONE` in `crates/pod-enter/tests/hostname.rs`; `the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own` and `a_plan_with_no_name_keeps_the_host_name` hold it. The full check of the branch of T-3857 on the test machine passes with it.
+
+# T-4393: `pod-enter`: the outcome of the `/proc` step before the banner, and a plan that requires a `/proc` (PodUtils/podvm#823)
+
+**Source:** PodUtils/podvm#823 (COORD-333, author COLLABORATOR), and PodUtils/podvm#806 ask 1.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+`Child::proc` gives the outcome of the `/proc` step of the namespace rung after the exec, and the entry writes the banner before the fork. podvm cannot put the outcome on the first line of its banner (`proc: fresh|bound|none`), and `PODVM_PROC=require` cannot stop a run with no `/proc` before the payload starts. podvm keeps its own probe (`run/proc_mount.rs`) with a copy of the rule of `binds_host_proc` (exported as T-4369).
+
+## Premise
+
+- Read: `ns_optional::mount_each`, `binds_host_proc`, `ns_proc_mode` (`choose`, `arm`, the probe child of `ProcMode::Auto`), `ns_proc_bind`, `proc_outcome`, `ns_user::spawn_own`, `ns_own`, the readiness pipe of `launch.rs`, and `run/proc_mount.rs` of podvm.
+- The child cannot allocate and cannot write to the caller's `Write`, so a callback of the banner in the child needs a second pipe and a stop of the child until the parent wrote the banner (ask 2).
+- A prediction can differ from the real outcome: the host can change between the probe and the fork, the probe makes no maps, no overlay root and no confinement, and the bind of the host's `/proc` can fail in the real child.
+
+## Approach
+
+1. Ask 1 (call C2420): `pod_enter::proc_outcome_of(&RootDir, &Plan) -> Option<ProcOutcome>` makes the choices of the rung (a user namespace for a range or a qemu, or after `EPERM` of the namespaces; the choice of `ns_proc_mode`), mounts a fresh proc on the `/proc` of the image in a short-lived child (`ns_proc_mode::probe`), and applies `pod_enter::proc_rule`, the rule of `mount_each`. `None`: the probe cannot tell.
+2. The real outcome stays the truth: `Plan::proc_required` makes the child stop after the `/proc` step where the payload gets no `/proc` (`ProcOutcome::None` or `NotMade`). The step byte `NS_PROC_REQUIRE_STEP` (80) is not a setup step, so the entry gives `Error::Runtime` with "the plan requires a /proc, and the namespace rung gives the payload none: CAUSE; the payload did not run", and the fallback to chroot refuses such a plan.
+3. Unit tests of the rule, of the refusal and of the probe; the live test `proc_outcome_reaches_the_parent_for_each_form` checks the prediction against each run and the refusal of an image with no `/proc`.
+4. The plant `enter-proc-require-passes-no-dir`.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib proc_predict
+cargo test -p pod-enter --all-features --test userns proc_outcome
+```
+
+## Done
+
+2026-12-10, this commit. Result: `proc_outcome_of`, `proc_rule`, `NS_PROC_REQUIRE_STEP` and `Plan::proc_required` are public (call C2420). The unit tests of `proc_predict` and the lib tests of `pod-enter` pass (405, 1 ignored). On the cloud host as root with a static busybox 1.36.1 (`PODVM_T486_BUSYBOX`), `proc_outcome_reaches_the_parent_for_each_form` and `proc_mode_trades_the_pid_namespace_for_a_bound_proc` pass. That busybox has few applets, so the other tests of `tests/userns.rs` and of `tests/hostname.rs` and `tests/overlay_root.rs` fail there with "applet not found", before and after the change; the full `scripts/ci/userns-tests.sh` waits for the test machine. The plant `enter-proc-require-passes-no-dir` is caught. The patches of the plants `enter-proc-outcome-dropped`, `enter-proc-auto-keeps-pid-namespace` and `enter-overlay-falls-back` follow the new lines of `ns_own.rs`, `ns_proc_mode.rs` and `ns_overlay.rs`; `sh scripts/plant-each.sh --apply` gives 0 stale.

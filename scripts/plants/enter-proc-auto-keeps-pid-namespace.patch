@@ -1,10 +1,10 @@
 diff --git a/crates/pod-enter/src/ns_proc_mode.rs b/crates/pod-enter/src/ns_proc_mode.rs
-index 2f84af628..b56921244 100644
+index cd79d79b..2f3409f9 100644
 --- a/crates/pod-enter/src/ns_proc_mode.rs
 +++ b/crates/pod-enter/src/ns_proc_mode.rs
-@@ -88,7 +88,7 @@ pub(crate) fn arm(plan: &Plan, m: &mut NsMount) {
+@@ -93,7 +93,7 @@ pub(crate) fn arm(plan: &Plan, m: &mut NsMount) {
      let own_user = m.user.is_some();
-     match choose(plan.proc, plan.pid_namespace, m.userns(), uid, || fresh_proc_refused(own_user)) {
+     match choose(plan.proc, plan.pid_namespace, m.userns(), caller_host_uid(), || fresh_proc_refused(own_user)) {
          Choice::AsPlan => {}
 -        Choice::DropPid => m.pid = false,
 +        Choice::DropPid => {}

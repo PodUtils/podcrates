@@ -161,6 +161,9 @@ pub struct NsMount {
     /// The child binds the host's `/proc` with no fresh try
     /// ([`crate::ProcMode::Bind`], `ns_proc_mode`). Then `pid` is false.
     pub(crate) bind_only: bool,
+    /// The child stops where the payload gets no `/proc`
+    /// ([`crate::Plan::proc_required`]).
+    pub(crate) proc_required: bool,
 }
 
 impl NsMount {
@@ -366,6 +369,7 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
         crate::ns_binfmt::refuse_fallback(plan, cause)?;
         // Nor a range of the plan: the chroot rung has no user namespace.
         crate::ns_range::refuse_fallback(plan, cause)?;
+        crate::proc_predict::refuse_fallback(plan, cause)?;
         // A volume or a tmpfs has no place on the chroot rung either.
         if let Some(mount) = crate::ns_volume::first_mount(plan) {
             return Err(Error::runtime(Class::Unsupported, format!("{mount} needs the namespace rung, and {cause}")));
@@ -414,6 +418,7 @@ pub(crate) fn namespace_entry(root: &RootDir, plan: &Plan, banner: bool, err: &m
         pts: plan.pts,
         pid: plan.pid_namespace,
         bind_only: false,
+        proc_required: plan.proc_required,
     };
     let own = crate::ns_user::spawn_own(root, plan, &mut mount, banner, err);
     match (own.result, own.first) {

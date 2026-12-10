@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1606 entries: 212 open, 51 partial, 11 blocked, 1332 done.**
+**1607 entries: 212 open, 51 partial, 11 blocked, 1333 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 347 | 378 |
-| P2 | 97 | 18 | 7 | 716 | 838 |
+| P2 | 97 | 18 | 7 | 717 | 839 |
 | P3 | 104 | 13 | 4 | 266 | 387 |
-| **All** | 212 | 51 | 11 | 1332 | 1606 |
+| **All** | 212 | 51 | 11 | 1333 | 1607 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1653,3 +1653,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4390](upkeep.md) | P2 | S | M5 | chore | done | Dependabot updates: the minor and patch group, and arti 0.48 to 0.49 |
 | [T-4391](relay.md) | P2 | S | M2 | defect | done | `pod-session`: the far end's `CLOSE` after a failed read or write of its application carries the cause (PodUtils/podssh#435, COORD-190) |
 | [T-4392](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191) |
+| [T-4393](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: the outcome of the `/proc` step before the banner, and a plan that requires a `/proc` (PodUtils/podvm#823) |

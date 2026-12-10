@@ -92,6 +92,7 @@ mod ns_user;
 mod ns_volume;
 mod pass_clear;
 mod proc_outcome;
+mod proc_predict;
 mod reap;
 mod workdir;
 
@@ -156,6 +157,7 @@ pub use plan::{OverlayLayers, Plan, ProcMode, Program, PtsSource, TmpfsMount, Vo
 /// that waits with [`Child::wait_forwarding`].
 pub use pod_hostprobe::sys::sigblock_proxied as block_forwarded;
 pub use proc_outcome::ProcOutcome;
+pub use proc_predict::{NS_PROC_REQUIRE_STEP, proc_outcome_of, proc_rule};
 pub use reap::Reap;
 pub use status::exit_status;
 pub use workdir::{WorkdirMade, check_workdir, check_workdir_as};

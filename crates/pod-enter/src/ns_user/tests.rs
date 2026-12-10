@@ -70,6 +70,7 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         userns_range: None,
         pid_namespace: false,
         proc: Default::default(),
+        proc_required: false,
         tmpfs: Vec::new(),
         relay_title: None,
         read_only_root: false,
@@ -201,6 +202,7 @@ pub(crate) fn own_mount(user: Maps) -> NsMount {
         pts: crate::PtsSource::New,
         pid: false,
         bind_only: false,
+        proc_required: false,
     }
 }
 

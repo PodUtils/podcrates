@@ -96,7 +96,11 @@ impl<'a> OwnSteps<'a> {
         mounted.map_err(|e| (9, e, 0))?;
         // `/proc`, `/dev/pts` and the host's devices: a refused one writes
         // one line and the rung goes on.
-        crate::proc_outcome::send(self.outcome_fd, crate::ns_optional::mount_each(m));
+        let proc = crate::ns_optional::mount_each(m);
+        crate::proc_outcome::send(self.outcome_fd, proc);
+        if m.proc_required {
+            crate::proc_predict::require(proc)?;
+        }
         // The instance of the qemu in the tree, so that the detach of the
         // old root does not end it (`ns_binfmt`).
         if let Some(q) = &m.binfmt {

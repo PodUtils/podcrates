@@ -1,0 +1,6 @@
+# pod-enter: a plan that requires a /proc runs a payload of an image with no /proc directory; the unit test of the refusal must fail (T-4393).
+ENTRY=T-4393
+GROUP=enter
+EXPECT='require_stops_a_payload_with_no_proc \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib proc_predict'
+LIMIT=1800
