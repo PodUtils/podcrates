@@ -17673,3 +17673,33 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 ## Done
 
 2026-12-10, commit: `adbf9311` (branch `w-closecause`). The `CLOSE` of a far end whose application's read failed says `target read failed: WORDS`; after a failed write it says `write failed: WORDS` (the words of `pod_core::text::io_words`, cut to `MAX_REASON`); a clean end has no reason. `End::far_failure()` maps a `CLOSE` with such a reason to a failure. The frame is the same, so an older peer reads the reason as text. A reason does not pass a handover (the flag does). Tests: `crates/pod-session/tests/session_close_cause.rs::a_target_whose_read_resets_gives_a_close_that_says_so`, `crates/pod-session/tests/session_close_cause.rs::a_target_whose_write_fails_gives_a_close_that_says_so`, `crates/pod-session/tests/session_close_cause.rs::a_clean_end_of_the_target_gives_a_close_with_no_reason`, and the unit tests of `cause.rs`. Plant `scripts/plants/session-close-reason-dropped.plant`.
+
+# T-4392: `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191)
+
+**Source:** PodUtils/podssh#436 (COORD-191 of podssh; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Dialer::ws_link` made each link with `ws_link::Link::start_by(opened.session, ..)`, which keeps only the pipe and the failure. The road of the link (HTTP/2, QUIC, cleartext, or the upgrade of HTTP/1.1, as `Opened::road()` names it) was lost. The `-v` line of podssh could say only whether a link rides the HTTP road.
+
+## Premise
+
+- Read: `Opened::road()` (`h2_road.rs`) gives the words of a session's road; `RelaySession::road()` keeps them. `Dialer::ws_link` dropped them when it made the `ws_link::Link`.
+- `pod-session` knows no road, so the words stay in `pod-relay`.
+
+## Approach
+
+1. `forward_layer::Link::Ws` keeps the words of `Opened::road()` (`Link::Ws { link, road }`); `Link::Road` keeps its `Form`. `Link::road()` gives the words: the same text as `Opened::road()`, and `, over the HTTP road (FORM form)` for the HTTP road. No second type, and `pod-session` is unchanged.
+2. `Dialer::last_road()` gives the words of the last link that opened by `link`, `link_or_road`, `carry` or `carry_or_road`; none before the first link.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_h2 --test http_road_layer
+cargo test -p pod-relay --all-features
+```

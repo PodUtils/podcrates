@@ -20,6 +20,7 @@
 //! of the road each (`OPEN_LAYER`, PodUtils/podssh#287), with the token as
 //! the WebSocket road gets one.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use pod_core::entropy::OsEntropy;
@@ -79,6 +80,8 @@ pub struct Dialer {
     by_road: AtomicBool,
     /// The form of each link on the HTTP road; none: the road's own order.
     road_form: Option<Form>,
+    /// The words of the road of the last link that opened.
+    last_road: Mutex<Option<String>>,
 }
 
 /// Why a link did not open.
@@ -214,7 +217,18 @@ impl Dialer {
         let target = pod_proxy::host::authority(host, port);
         let relays = RelayList { hosts: vec![relay], explicit: true };
         let (host, family, by_road) = (host.to_string(), None, AtomicBool::new(false));
-        Ok(Dialer { relays, path, target, way, host, port, family, by_road, road_form: None })
+        Ok(Dialer {
+            relays,
+            path,
+            target,
+            way,
+            host,
+            port,
+            family,
+            by_road,
+            road_form: None,
+            last_road: Mutex::new(None),
+        })
     }
 
     /// Each link asks for the addresses of `family` alone (4 or 6), as the
@@ -239,6 +253,17 @@ impl Dialer {
         self.by_road.load(Ordering::Relaxed)
     }
 
+    /// How the last link that opened is carried, in the words of
+    /// `Opened::road` (see [`Link::road`]); none before the first link.
+    /// A caller that runs [`carry`] reads it after each resume.
+    pub fn last_road(&self) -> Option<String> {
+        self.last_road.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn keep_road(&self, words: &str) {
+        *self.last_road.lock().unwrap_or_else(|e| e.into_inner()) = Some(words.to_string());
+    }
+
     /// The host that holds the session.
     pub fn relay(&self) -> &Relay {
         self.relays.primary()
@@ -260,7 +285,7 @@ impl Dialer {
     /// The upgrade alone: [`Dialer::link_or_road`] takes the HTTP road where
     /// the way refused it.
     pub async fn link(&self, notes: &mut (dyn FnMut(&str) + Send)) -> Result<ws_link::Link, Missed> {
-        self.ws_link(notes).await
+        self.ws_link(notes).await.map(|(link, _)| link)
     }
 
     /// [`Dialer::link`], or a link on the HTTP road once the way refused the
@@ -271,7 +296,7 @@ impl Dialer {
             return self.road_link().await;
         }
         match self.ws_link(notes).await {
-            Ok(link) => Ok(Link::Ws(link)),
+            Ok((link, road)) => Ok(Link::Ws { link, road }),
             Err(Missed::Open(failure)) if way_refused(&failure) => {
                 self.by_road.store(true, Ordering::Relaxed);
                 notes(&format!(
@@ -294,7 +319,9 @@ impl Dialer {
             Way::PlainLoopback(_) => Err(ConnectError::Config("the loopback has no HTTP road".into())),
         };
         let opened = opened.map_err(Missed::Road)?;
-        Ok(Link::Road { stream: opened.stream, ended: opened.ended })
+        let link = Link::Road { stream: opened.stream, ended: opened.ended, form: opened.form };
+        self.keep_road(&link.road());
+        Ok(link)
     }
 
     /// The open on the HTTP road over TLS, with a token as the WebSocket
@@ -319,8 +346,8 @@ impl Dialer {
         road::open_layer(&road, target, token.secret(), self.road_form, Tuning::default()).await
     }
 
-    /// A link by the WebSocket upgrade.
-    async fn ws_link(&self, notes: &mut (dyn FnMut(&str) + Send)) -> Result<ws_link::Link, Missed> {
+    /// A link by the WebSocket upgrade, with the words of its road.
+    async fn ws_link(&self, notes: &mut (dyn FnMut(&str) + Send)) -> Result<(ws_link::Link, String), Missed> {
         match &self.way {
             Way::Tls(ctx, trust) => {
                 let request = Request {
@@ -333,7 +360,9 @@ impl Dialer {
                     failover: Mode::default(),
                 };
                 let opened = open::open(&request, notes).await.map_err(Missed::Open)?;
-                Ok(ws_link::Link::start_by(opened.session, Vec::new(), WHO))
+                let road = opened.road();
+                self.keep_road(&road);
+                Ok((ws_link::Link::start_by(opened.session, Vec::new(), WHO), road))
             }
             #[cfg(feature = "plain-ws")]
             Way::PlainLoopback(token) => {
@@ -343,7 +372,8 @@ impl Dialer {
                 let session = pod_ws::plain::connect_loopback(&relay.host, relay.port, &self.path, token, limit, idle)
                     .await
                     .map_err(Missed::Plain)?;
-                Ok(ws_link::Link::start_by(session, Vec::new(), WHO))
+                self.keep_road("");
+                Ok((ws_link::Link::start_by(session, Vec::new(), WHO), String::new()))
             }
             Way::Road(..) => Err(Missed::Road(ConnectError::Config("a road of the caller takes no upgrade".into()))),
         }
@@ -392,99 +422,4 @@ where
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::open::Tried;
-    use crate::token::Origin;
-
-    fn failed(error: ConnectError) -> Missed {
-        let attempt = Tried::unnoted("relay.example", OpenError::Connect { error, origin: Origin::Minted });
-        Missed::Open(Failure { attempts: vec![attempt] })
-    }
-
-    fn refused(status: u16, body: &str) -> Missed {
-        failed(ConnectError::Refused { status, body: body.into() })
-    }
-
-    #[test]
-    fn a_refusal_that_a_new_link_gets_again_ends_the_session() {
-        assert!(refused(403, "layer: missing or wrong token").is_final());
-        assert!(refused(403, "forward: 10.0.0.1:22 not in the ALLOW list").is_final());
-        assert!(refused(404, "/v1/layer/h/22: not found").is_final(), "a host that no longer serves the path");
-        assert!(refused(401, "a key's signature").is_final());
-        let offline = Missed::Open(Failure { attempts: vec![Tried::unnoted("r", OpenError::Offline)] });
-        assert!(offline.is_final());
-        let ended = || ConnectError::Ended("the carrier ended".into());
-        assert!(failed(ended()).is_final() && Missed::Road(ended()).is_final(), "a stream that ended for good");
-    }
-
-    /// The way's refusal of the upgrade sends the links to the HTTP road;
-    /// the relay's own refusal and a host that is down do not.
-    #[test]
-    fn only_the_way_s_refusal_of_the_upgrade_takes_the_road() {
-        let proxy = ConnectError::Refused { status: 403, body: "Forbidden: WebSocket upgrades are not allowed".into() };
-        let at = |error| Failure {
-            attempts: vec![Tried::unnoted("r", OpenError::Connect { error, origin: Origin::Minted })],
-        };
-        assert!(way_refused(&at(proxy)));
-        assert!(way_refused(&at(ConnectError::Refused { status: 426, body: String::new() })));
-        assert!(!way_refused(&at(ConnectError::Refused { status: 403, body: "layer: missing or wrong token".into() })));
-        assert!(!way_refused(&at(ConnectError::Refused { status: 502, body: "bad gateway".into() })));
-        assert!(!way_refused(&Failure { attempts: vec![Tried::unnoted("r", OpenError::Offline)] }));
-    }
-
-    #[test]
-    fn a_host_that_is_down_or_slow_is_tried_again() {
-        assert!(!refused(502, "relay: cannot reach h:22: connect failed").is_final());
-        assert!(!refused(503, "relay: stopping").is_final());
-        assert!(!refused(429, "slow down").is_final());
-        let timeout =
-            ConnectError::Timeout { step: "the WebSocket upgrade", after: std::time::Duration::from_secs(20) };
-        assert!(!failed(timeout).is_final());
-        let deadline = Missed::Open(Failure { attempts: vec![Tried::unnoted("r", OpenError::Deadline)] });
-        assert!(!deadline.is_final());
-    }
-
-    #[test]
-    fn a_dialer_names_the_one_host_and_the_path_of_its_target() {
-        let ctx = crate::testing::context();
-        let new = |relay: Relay, host: &str, port: u16, trust: Trust| Dialer::new(&ctx, relay, host, port, trust);
-        let relay = Relay { host: "relay.example".into(), port: 8443 };
-        let dialer = new(relay.clone(), "2001:db8::1", 22, Trust::Default).unwrap();
-        assert_eq!((dialer.relay(), dialer.path()), (&relay, "/v1/layer/2001:db8::1/22"));
-        assert_eq!(dialer.target(), "[2001:db8::1]:22");
-        assert!(dialer.relays.explicit, "the opener tries this host alone");
-        assert!(new(relay.clone(), "a/b", 22, Trust::Default).is_err());
-        let six = new(relay.clone(), "github.com", 22, Trust::Default).unwrap().with_family(Some(6));
-        assert_eq!(six.path(), "/v1/layer/github.com/22?family=6");
-        let any = new(relay, "github.com", 22, Trust::Default).unwrap().with_family(None);
-        assert_eq!(any.path(), "/v1/layer/github.com/22");
-    }
-
-    /// Each link goes to the process that the offer names, the first too.
-    #[test]
-    fn a_dialer_for_an_offer_goes_to_the_host_that_it_names() {
-        let asked = Relay { host: "relay.example.org".into(), port: 443 };
-        let at = Relay { host: "relay-2.relay.example.org".into(), port: 443 };
-        let ctx = crate::testing::context();
-        let offer = Offer { layer: true, at: Some(at.clone()), ..Offer::default() };
-        let dialer = Dialer::for_offer(&ctx, &asked, &offer, "github.com", 22, Trust::Default).unwrap();
-        assert_eq!(dialer.relay(), &at);
-        let unnamed = Offer { layer: true, ..Offer::default() };
-        let named = Dialer::for_offer(&ctx, &asked, &unnamed, "github.com", 22, Trust::Default).unwrap();
-        assert_eq!(named.relay(), &asked);
-    }
-
-    /// Only the far end's `REFUSE` of a new session for its room is one
-    /// that the contract's road may carry instead.
-    #[test]
-    fn only_a_busy_refusal_in_the_handshake_is_no_room() {
-        let refused = |code| ClientError::Handshake(HandshakeError::Refused { code, reason: "256 MiB".into() });
-        assert_eq!(no_room(&refused(RefuseCode::BUSY)), Some("256 MiB"));
-        for code in [RefuseCode::UNKNOWN_SESSION, RefuseCode::BAD_PROOF, RefuseCode::OTHER, RefuseCode::PROTOCOL] {
-            assert_eq!(no_room(&refused(code)), None, "{code}");
-        }
-        assert_eq!(no_room(&ClientError::Handshake(HandshakeError::Closed("busy".into()))), None);
-        assert_eq!(no_room(&ClientError::Timeout), None);
-    }
-}
+mod tests;
