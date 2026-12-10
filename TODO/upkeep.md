@@ -9697,7 +9697,7 @@ Skip the `/` and `/proc` half with one line when `pod_testkit::host::emulated()`
 **Milestone:** M5
 **Priority:** P3
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -9732,7 +9732,7 @@ The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the 
 - `scripts/cloud-setup.sh` has the pins of both machine kinds (`amd64`, `arm64`) and fetches the same archives. Another OS than Linux keeps `cargo install` of cargo-zigbuild.
 - `scripts/fetch-zig.sh` and `zig-mirrors.txt` stay for podnet and podssh until they move.
 - Proved here: `zig-tools.sh` and `cloud-setup.sh x86_64-unknown-linux-musl` fetch both archives with the pins (a second run uses the files), `zig version` prints `0.17.1`, `cargo-zigbuild --version` prints `0.24.1`, and `check-workflows.py` passes. `cargo zigbuild --release --target x86_64-unknown-linux-musl` of `static-probe` and `static-probe-lean` passes with zig 0.17.1 and cargo-zigbuild 0.24.1; `static-probe-lean` is a statically linked ELF and runs.
-- Open: the nine musl targets of `ci.yml` with zig 0.17.1 and the static proof, in a run of `ci` on GitHub. When it fails and the code cannot be fixed, step 3 applies (a COORD issue `(to static-pkgs)` for zig 0.16.0 as a mirror package); then restore the pins `0.16.0` and `0.23.4` of the revision before this commit. The release `SHA256SUMS.sigstore.json` is not checked in CI.
+- Proved on GitHub: the run 48552407739 of `ci` on `afb16f57` builds each of the eight musl targets of the matrix of the job `static` (x86_64, aarch64, armv7, arm, i686, riscv64gc, powerpc64le, loongarch64) with zig 0.17.1 and cargo-zigbuild 0.24.1, and the static proof of each passes. Step 3 does not apply. The release `SHA256SUMS.sigstore.json` is not checked in CI.
 
 # T-3231: `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975)
 
