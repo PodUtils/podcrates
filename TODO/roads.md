@@ -8631,3 +8631,41 @@ the credential apart (call C2190). Proof:
 (the SSH banner of the target through the session; a wrong token is
 `CoverError::Credential(Refused { status: 404 })`) and
 `crates/pod-cover/src/delegate_tests.rs::a_credential_of_another_subject_key_is_refused`.
+
+# T-4490: `podrelay`: the tests of `mint` use unix permissions with no gate, and the check of Windows fails
+
+**Source:** the job `check-os (windows-2025)` of the `ci` run of `main` at `757b3b15` (2026-12-10)
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`crates/pod-relay-serve/src/bin/podrelay/token.rs` (T-3345) has a test
+module that uses `std::os::unix::fs::PermissionsExt` with no gate.
+`cargo check --workspace --all-targets` fails on Windows with
+`cannot find unix in os` and `no associated function from_mode`.
+
+## Premise
+
+- The tests set the mode of a secret file; the refusal of a file that
+  others can read is a rule of a unix host alone.
+
+## Approach
+
+The test module of `token.rs` is `cfg(all(test, unix))`.
+
+## Prove
+
+```sh
+cargo check --workspace --all-targets --all-features --target x86_64-pc-windows-msvc
+```
+
+## Done
+
+2026-12-10. The test module of `token.rs` is `cfg(all(test, unix))`; its
+tests (`a_secret_file_that_others_can_read_is_refused_and_not_shown` and the
+others) run on each unix host. The job `check-os` of `ci` on Windows proves
+the build on the next push.

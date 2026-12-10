@@ -34,7 +34,7 @@ pub fn mint(scope: &str, file: &Path, life: u64, now_ms: u64) -> Result<String, 
     token::mint(first, scope, now_ms, life * 1000).map_err(|e| usage(e.to_string()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
 

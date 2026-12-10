@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1613 entries: 214 open, 50 partial, 11 blocked, 1338 done.**
+**1615 entries: 215 open, 50 partial, 11 blocked, 1339 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 350 | 381 |
-| P2 | 97 | 18 | 7 | 719 | 841 |
+| P1 | 12 | 19 | 0 | 351 | 382 |
+| P2 | 98 | 18 | 7 | 719 | 842 |
 | P3 | 105 | 13 | 4 | 266 | 388 |
-| **All** | 214 | 50 | 11 | 1338 | 1613 |
+| **All** | 215 | 50 | 11 | 1339 | 1615 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1660,3 +1660,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4398](roads.md) | P1 | S | M4 | defect | open | The iroh Worker `iroh.relay.ajam.dev` answers `500` to `/llms.txt`, `/llms-full.txt`, `/relays.json` and `POST /v1/mint` |
 | [T-4399](roads.md) | P1 | S | M4 | defect | open | The middleware `mw-lax-1` runs podssh 1.1.0-beta.3: its documents give the contract 2026-10-03-r2, no close codes of the forward road and of DERP, and the ssh relay's `/relays.json` at the iroh and ts names |
 | [T-4480](roads.md) | P2 | S | M2 | defect | open | A client's probe of a middleware takes a stale build as healthy: `judge` does not read the contract version or the service of `/health` |
+| [T-4490](roads.md) | P1 | S | M4 | defect | done | `podrelay`: the tests of `mint` use unix permissions with no gate, and the check of Windows fails |
+| [T-4491](relay.md) | P2 | S | M2 | defect | open | `pod-transit`: the test `two_ends_meet_and_carry_one_mib_each_way` got a reset from the transit relay in `ci` |

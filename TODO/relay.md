@@ -17749,3 +17749,42 @@ host before the change.
 ```sh
 cargo test -p pod-e2e --test blocks
 ```
+
+# T-4491: `pod-transit`: the test `two_ends_meet_and_carry_one_mib_each_way` got a reset from the transit relay in `ci`
+
+**Source:** the job `test` of the `ci` run of `main` at `757b3b15` (2026-12-10), step "pod-wormhole and pod-relay against magic-wormhole's mailbox server"
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-transit/tests/transit.rs:95` panicked: "the link gives the
+bytes: Custom { kind: ConnectionReset, error: "Connection reset by peer
+(os error 104)" }". Before it the node said "a meeting at the transit
+relay failed: the relay ended the connection before the meeting: the
+server closed the connection without a WebSocket Close", then waited and
+met again. The same test passed in the full checks of the trees of
+round8, round9a and round10 on the test machine. The tree holds T-4391,
+which changed the `CLOSE` of `pod-session` after a failed read or write.
+
+## Premise
+
+- Not read: whether the transit path of the test uses `pod-session` and
+  the `CLOSE` with a reason; the transit relay of the test (the
+  magic-wormhole server of the step).
+
+## Approach
+
+1. Read the test and the transit relay of the step; find whether the
+   second meeting gets the stream of the first.
+2. Run the test in a loop under load; if it fails, fix the cause; if it
+   does not, record the counts.
+
+## Prove
+
+```sh
+cargo test -p pod-transit --all-features --test transit
+```
