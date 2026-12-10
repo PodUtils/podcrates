@@ -1,0 +1,23 @@
+# The skip lines that scripts/ci/range-root-tests.sh allows for a class
+# (T-3352): "CLASS REGEX", CLASS is incus, unshare or both. REGEX is an
+# extended regular expression of grep. Each line names a case that the
+# kernel of the class cannot give.
+#
+# A map of a range is not the identity map, and it maps no id above 65535.
+both ^skipping, this root is in a user namespace that is not the initial one: it cannot map each id to itself$
+both ^skipping, the user namespace of this process maps no id 100000$
+both ^skipping, this test runs in a user namespace: the refusal of the initial one is not seen$
+# The kernel refuses mknod(2) of c 1 8 in a namespace that is not the
+# initial one, and Incus makes only the nodes of its list.
+both ^SKIP: mknod\(2\) is refused here, and the shims of dev/random hold the random bytes of each run$
+# The test covers a /dev/ptmx that is a symbolic link or a directory; a
+# container and a runner give a device node.
+both ^skipping, the pty cover cannot be arranged here$
+# The host, not the class: a tmpfs of the size of the memory has too many
+# inodes to fill, and a root file system (btrfs, ZFS) can count no inodes.
+both ^skipping, the tmpfs drive cannot be arranged here; see the child log$
+both ^skipping, the file system of /tmp/[^ ]+ counts no inodes$
+# The filter of Incus has a listener, and the kernel refuses a second one
+# (T-3350). The filter refuses mknod(2) of a whiteout.
+incus ^skipping, a join is not dumpable: a seccomp filter of the host has a listener, and the kernel refuses a second one$
+incus ^skipping, this host refuses mknod of a whiteout \(EPERM, a filter of the container\)$
