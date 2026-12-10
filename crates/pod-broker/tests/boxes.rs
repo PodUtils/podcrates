@@ -158,14 +158,16 @@ async fn a_remove_a_drop_and_the_ttl_end_the_socket_and_its_directory() {
 async fn a_box_of_another_uid_is_refused_at_its_remove() {
     let root = root("own");
     let (broker, _audit) = box_broker(&root.0, TlsFar::new(echo()));
-    broker.control("box-add", &add_params("o1", OPEN), Some(1000)).unwrap();
-    let refused = broker.control("box-remove", &json!({"box": "o1"}), Some(1001)).unwrap_err();
+    // Two uids that are not the user of the broker: a runner can be uid 1000 or 1001.
+    let own = pod_core::files::euid();
+    let (owner, other) = (own.wrapping_add(1), own.wrapping_add(2));
+    broker.control("box-add", &add_params("o1", OPEN), Some(owner)).unwrap();
+    let refused = broker.control("box-remove", &json!({"box": "o1"}), Some(other)).unwrap_err();
     assert_eq!(refused.code, pod_control::Code::Refused);
     assert!(broker.list().iter().any(|j| j.job == "box:o1"), "the refused remove ended the box");
-    assert_eq!(broker.control("box-remove", &json!({"box": "o1"}), Some(1000)).unwrap()["removed"], true);
+    assert_eq!(broker.control("box-remove", &json!({"box": "o1"}), Some(owner)).unwrap()["removed"], true);
     // The user of the broker removes each box.
-    broker.control("box-add", &add_params("o2", OPEN), Some(1000)).unwrap();
-    let own = pod_core::files::euid();
+    broker.control("box-add", &add_params("o2", OPEN), Some(owner)).unwrap();
     assert_eq!(broker.control("box-remove", &json!({"box": "o2"}), Some(own)).unwrap()["removed"], true);
 }
 

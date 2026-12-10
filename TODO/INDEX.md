@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1595 entries: 217 open, 49 partial, 11 blocked, 1318 done.**
+**1596 entries: 217 open, 49 partial, 11 blocked, 1319 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 344 | 375 |
+| P1 | 12 | 19 | 0 | 345 | 376 |
 | P2 | 101 | 17 | 7 | 706 | 831 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 217 | 49 | 11 | 1318 | 1595 |
+| **All** | 217 | 49 | 11 | 1319 | 1596 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1642,3 +1642,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4357](podvm.md) | P3 | S | M6 | chore | blocked | `crypto_box` and `spake2` keep `curve25519-dalek` 4 in the lock file |
 | [T-4358](upkeep.md) | P1 | S | M5 | chore | done | `deny` fails: the lock file holds `ecdsa` 0.17.0, a yanked release |
 | [T-4359](upkeep.md) | P1 | M | M5 | release | open | The release `v0.93.0`: the asks of podssh, podvm and podnet that are done on `main` go into a tag |
+| [T-4380](upkeep.md) | P1 | S | M5 | defect | done | `ci` of the release candidate fails: the test of a box of another uid takes uid 1001, and the example `hostfacts` does not build on Windows |

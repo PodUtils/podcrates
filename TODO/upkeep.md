@@ -11214,3 +11214,54 @@ python3 -I scripts/check-api-fields.py v0.92.0
 sh scripts/plant-each.sh --apply
 cargo todo check
 ```
+
+# T-4380: `ci` of the release candidate fails: the test of a box of another uid takes uid 1001, and the example `hostfacts` does not build on Windows
+
+**Source:** the `ci` run 48439479973 of `main` at `f3f6164e` (jobs `test` and `check-os (windows-2025)`)
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+1. `crates/pod-broker/tests/boxes.rs`, test
+   `a_box_of_another_uid_is_refused_at_its_remove`, gives uid 1000 as the
+   owner of a box and uid 1001 as another user. A GitHub runner is uid 1001,
+   the user of the broker, and the user of the broker removes each box, so
+   the remove passes where the test wants `refused`.
+2. `crates/pod-hostprobe/examples/hostfacts.rs` calls
+   `pod_hostprobe::hostfacts::read()` with no gate, and the crate is Linux
+   alone: `cargo check --workspace --all-targets` fails on Windows and macOS.
+3. On Windows, `pod-broker` warns: `BoxAddParams`, `BoxRemoveParams` and
+   `Secrets::only` are not used, and `uid` of `Broker::control` is not read.
+   The boxes are unix alone.
+
+## Premise
+
+- The runner of `ci` is uid 1001; a test host can be uid 0, 1000 or 1001.
+
+## Approach
+
+1. The test takes the two uids after the uid of the broker
+   (`euid() + 1`, `euid() + 2`), so no uid is the user of the broker.
+2. The example has a `main` for Linux and a `main` that writes one line on
+   other OS.
+3. The three items of the boxes are `cfg(unix)`; `Broker::control` reads
+   `uid` with no effect where the OS is not unix.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features --test boxes
+RUSTFLAGS="-D warnings" cargo check -p pod-broker -p pod-hostprobe --all-targets --all-features --target x86_64-pc-windows-gnu
+```
+
+## Done
+
+2026-12-10. The test `a_box_of_another_uid_is_refused_at_its_remove`
+fails before the fix where the broker runs as uid 1001, and passes after it
+as uid 0. The check of the two crates for `x86_64-pc-windows-gnu` with
+`-D warnings` passes. The proof of the whole workspace on Windows and macOS
+is the job `check-os` of `ci` on the commit that holds this entry.

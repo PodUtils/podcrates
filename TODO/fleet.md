@@ -998,7 +998,7 @@ path of `/tmp`, with mode 0600 set after the bind.
   is at `crates/pod-broker/src/forward.rs:71`; `Broker::serve_unix_job` is
   at `crates/pod-broker/src/broker.rs:237` and `serve_tcp_job` at `:261`;
   the advice of `bind_unix` (a directory of mode 0700) is at
-  `crates/pod-broker/src/control.rs:191-194`. The steps agree with the
+  `crates/pod-broker/src/control.rs:196-199`. The steps agree with the
   review.
 - Read: `crates/pod-broker/Cargo.toml` has no `pod-tls`. But `pod-proxy`
   depends on `pod-tls` (`crates/pod-proxy/Cargo.toml:27`) with its default
@@ -1140,10 +1140,10 @@ or in spaces get one hash; each change of meaning gets another.
 - Read: `crates/pod-broker/src/jobs.rs:68-75` (`Load` holds a `Policy`)
   and `:88-103` (`JobInfo`: `job`, `mode`, `rules`, `flagged`,
   `expires_in`, `open`).
-- Read: `crates/pod-broker/src/control.rs:125-139`: `info`, the JSON of a
-  job. The `load` answer is `info` with more keys (`:126-135`), and `list`
-  maps `info` (`:144-147`). One new field of `JobInfo` thus reaches both
-  answers. The control socket checks the user of its peer (`:233-240`).
+- Read: `crates/pod-broker/src/control.rs:127-141`: `info`, the JSON of a
+  job. The `load` answer is `info` with more keys (`:128-137`), and `list`
+  maps `info` (`:146-149`). One new field of `JobInfo` thus reaches both
+  answers. The control socket checks the user of its peer (`:238-245`).
 - Read: `crates/pod-broker/src/serve.rs:62-73`: `Note::line` starts both
   connection lines. The deny line sets `decision` and `rule` at `:350`,
   the allow line at `:367`. A refusal before the lease (408 or 407,

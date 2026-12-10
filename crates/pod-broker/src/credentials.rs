@@ -235,6 +235,7 @@ impl Secrets {
     }
 
     /// The secrets of `names` alone; a name that is not here stays out.
+    #[cfg(unix)]
     pub(crate) fn only(&self, names: &[&str]) -> Secrets {
         Secrets(
             self.0.iter().filter(|(k, _)| names.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect(),

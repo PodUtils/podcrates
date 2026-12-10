@@ -95,6 +95,7 @@ struct DropParams {
     job: String,
 }
 
+#[cfg(unix)]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BoxAddParams {
@@ -104,6 +105,7 @@ struct BoxAddParams {
     policy: Value,
 }
 
+#[cfg(unix)]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BoxRemoveParams {
@@ -155,6 +157,9 @@ impl Broker {
     /// `unknown-method`. `uid` is the uid of the caller (`SO_PEERCRED`): the
     /// owner of a box that it adds, and the check of a box that it removes.
     pub fn control(self: &Arc<Self>, method: &str, params_value: &Value, uid: Option<u32>) -> Outcome {
+        // The rows that read `uid` are the boxes, which are unix alone.
+        #[cfg(not(unix))]
+        let _ = uid;
         match method {
             #[cfg(unix)]
             "box-add" => {
