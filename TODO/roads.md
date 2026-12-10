@@ -4828,7 +4828,7 @@ T-3106 is done.
 
 ## Done
 
-2026-12-10, commit COMMIT. Items 1 and 2, and item 3 on each push and in
+2026-12-10, commit `e760bf09`. Items 1 and 2, and item 3 on each push and in
 `live.yml`. `pod_relay_serve::conform` and `podrelay conform HOST...`
 (`--target`, `--addr`, `--ca-file`, `--stun-port`, `--qad-port`,
 `--timeout`, `--json`; exit 0, 1, 64, 78; help and manual from
