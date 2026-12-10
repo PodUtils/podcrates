@@ -27,9 +27,9 @@
 # host with no Incus. The checkout gets the owner 100000, and each
 # directory above it the search bit for others, so that the root of the
 # range reads it. The fallback is not the class of Incus: no seccomp
-# filter of the host answers mknod(2) (C1759), and the mounts of the root
-# are a locked copy of the host's, not the mounts of a root of its own
-# (T-4560, T-4561).
+# filter of the host answers mknod(2) (C1759), the mounts are a locked
+# copy of the host's, and the proc of the PID namespace stacks on the
+# host's proc (T-4560).
 set -eu
 cd "$(dirname "$0")/../.." || exit 71
 root=$PWD

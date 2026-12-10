@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1622 entries: 210 open, 52 partial, 11 blocked, 1349 done.**
+**1623 entries: 210 open, 53 partial, 11 blocked, 1349 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 354 | 385 |
-| P2 | 95 | 19 | 7 | 725 | 846 |
-| P3 | 103 | 14 | 4 | 267 | 388 |
-| **All** | 210 | 52 | 11 | 1349 | 1622 |
+| P2 | 94 | 20 | 7 | 725 | 846 |
+| P3 | 104 | 14 | 4 | 267 | 389 |
+| **All** | 210 | 53 | 11 | 1349 | 1623 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1499,7 +1499,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3349](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host |
 | [T-3350](podvm.md) | P2 | S | M6 | defect | done | In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener |
 | [T-3351](podvm.md) | P1 | S | M6 | defect | done | `pod-testkit`: `again_as_root_of_a_range` hangs where the kernel refuses the maps of the range |
-| [T-3352](podvm.md) | P2 | M | M6 | chore | open | CI runs the tests of `pod-confine` and `pod-enter` as root of a user namespace of a range |
+| [T-3352](podvm.md) | P2 | M | M6 | chore | partial | CI runs the tests of `pod-confine` and `pod-enter` as root of a user namespace of a range |
 | [T-3355](roads.md) | P2 | S | M4 | chore | open | podssh and the Workers serve the documents of `pod_relay_core::docs` in place of their own (GitHub #312) |
 | [T-3356](roads.md) | P3 | M | M4 | feature | open | the facts of the live relay documents that the model does not hold go into the contract, the facts or `Live` (GitHub #312) |
 | [T-3360](services.md) | P2 | S | M5 | chore | done | `services.yml` 48026893449: the contract of `ajam-relay` moved again; its pin leaves out the live line of the middleware probe |
@@ -1669,3 +1669,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4500](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a join into a run whose user namespace does not map the caller changes to uid 0 or to the ids of its plan (PodUtils/podvm#826) |
 | [T-4501](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a change of the ids leaves the child not dumpable, also with `fs.suid_dumpable` 1 |
 | [T-4502](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the child of a run of `Plan::userns_range` stays not dumpable from its change to uid 0 to its `execve` |
+| [T-4560](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the move of the root (T-3864) is refused where a second proc stacks on the host's proc at `/proc` |
