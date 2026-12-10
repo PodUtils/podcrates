@@ -108,9 +108,13 @@ pub(super) fn set_flags(sock: &OwnedFd, name: &str, what: &str) -> Result<(), Fa
     Ok(())
 }
 
-/// Bring up `lo` of the namespace.
+/// Bring up `lo` of the namespace: the one call of `pod-hostprobe`, which
+/// the child of an entry of `pod-enter` also makes.
 pub fn bringup_loopback() -> Result<(), Failure> {
-    set_flags(&control()?, "lo", "ioctl SIOCSIFFLAGS lo")
+    pod_hostprobe::wire::loopback_up().map_err(|e| {
+        let class = Class::of_io(std::io::Error::from_raw_os_error(e.0).kind());
+        failure::errno(class, "ioctl SIOCSIFFLAGS lo", e.0)
+    })
 }
 
 /// Create and configure the TUN `tun` inside the namespace: its address,

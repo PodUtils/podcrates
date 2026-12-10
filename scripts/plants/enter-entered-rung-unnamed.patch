@@ -1,13 +1,13 @@
 diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
-index 6a536a49c..d594ea791 100644
+index e8d839e5..e99b0023 100644
 --- a/crates/pod-enter/src/launch.rs
 +++ b/crates/pod-enter/src/launch.rs
-@@ -453,7 +453,7 @@ pub(crate) fn spawn_with(
-     let proc = crate::proc_outcome::receive(out_read, got == 0);
+@@ -469,7 +469,7 @@ pub(crate) fn spawn_with(
      if got == 0 {
          let terminal = Terminal::of(ctty.is_some(), pid_ns.relay);
--        return Ok(Child { pid, entered: crate::rung_of(active), proc, terminal, reap });
-+        return Ok(Child { pid, entered: crate::rung_of(active).and(None), proc, terminal, reap });
+         let isolation = Some(isolate.outcome);
+-        return Ok(Child { pid, entered: crate::rung_of(active), proc, isolation, terminal, reap });
++        return Ok(Child { pid, entered: crate::rung_of(active).and(None), proc, isolation, terminal, reap });
      }
      // The child failed before its exec and said where. It has exited, so
      // the parent reaps it here and leaves no zombie.

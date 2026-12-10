@@ -532,4 +532,5 @@ podcrates does not read the row.
 | PodUtils/podvm#825 | COORD-334: podvm takes `v0.93.0` at `35f759f` | open (a take) | none |
 | PodUtils/podssh#439 | COORD-194: podssh takes `v0.93.0` at `6fb9f6c8`; its other steps are the entries 1263 to 1266 and 1228 of podssh | open (a take) | none |
 | PodUtils/podssh#440 | COORD-195: `load_split` passes over a place that the user may not enter, `reverse::node::run` says no final end, `order_now` says `samples` only where a host of the list has a timing | open | T-4610, T-4611, T-4612 |
+| PodUtils/podvm#828 | COORD-336: the isolation of the namespace rung: a network namespace with `lo` alone and an IPC namespace (asks 1, 3), a deny filter with no Landlock (ask 4), the outcome (ask 5), the egress wire (ask 2, open) | open | T-4620, T-4621, T-4622, T-4623 |
 | PodUtils/podvm#829 | COORD-337: the pin of `rungvx` (`static-pkgs-gvx`, ask 1), `Rung::Gvx` of the ladder (ask 2), a shared driver of an external OCI runtime (ask 3: yes, C2472) | open | T-4650, T-4651, T-4652, T-4653 |

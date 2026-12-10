@@ -78,6 +78,9 @@ pub(crate) fn plan(ids: Option<(u32, u32)>) -> Plan {
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 
@@ -145,7 +148,16 @@ fn only_uid_0_of_a_user_namespace_takes_a_nested_one() {
 #[test]
 fn a_join_and_the_entry_with_no_chroot_take_no_nested_namespace() {
     let join = NsEntry::Join(
-        crate::ns_join::Join { pidfd: -1, overlay: false, user: false, pid: false, owner: None, mnt: None },
+        crate::ns_join::Join {
+            pidfd: -1,
+            overlay: false,
+            user: false,
+            pid: false,
+            net: false,
+            ipc: false,
+            owner: None,
+            mnt: None,
+        },
         None,
     );
     let ids = (1001, 1001);

@@ -66,6 +66,9 @@ fn plan(confine: Option<Spec>, working_dir: &str, path_dirs: &[&str]) -> Plan {
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 

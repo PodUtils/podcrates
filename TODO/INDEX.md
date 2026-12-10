@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1633 entries: 212 open, 53 partial, 11 blocked, 1357 done.**
+**1638 entries: 214 open, 53 partial, 11 blocked, 1360 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 11 | 20 | 0 | 354 | 385 |
-| P2 | 95 | 20 | 7 | 732 | 854 |
-| P3 | 106 | 13 | 4 | 268 | 391 |
-| **All** | 212 | 53 | 11 | 1357 | 1633 |
+| P1 | 11 | 20 | 0 | 356 | 387 |
+| P2 | 96 | 20 | 7 | 733 | 856 |
+| P3 | 107 | 13 | 4 | 268 | 392 |
+| **All** | 214 | 53 | 11 | 1360 | 1638 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1675,6 +1675,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4610](relay.md) | P2 | S | M2 | defect | done | `pod-identity`: `file::load_split` passes over a place of the read list that the user may not enter (PodUtils/podssh#440 ask 1) |
 | [T-4611](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `reverse::node::run` does not say the line of `NoReverseRoad` through `say`; the caller says it once (PodUtils/podssh#440 ask 2) |
 | [T-4612](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `rank_list::order_now` says `samples` only where a host of the list has a timing (PodUtils/podssh#440 ask 3) |
+| [T-4620](podvm.md) | P1 | M | M6 | feature | done | `pod-enter`: a network namespace with `lo` alone and an IPC namespace on the namespace rung, and a join that enters them (PodUtils/podvm#828 asks 1 and 3) |
+| [T-4621](podvm.md) | P1 | M | M6 | feature | done | `pod-enter`: a seccomp deny filter of the plan with no Landlock, installed before the drop of the ids (PodUtils/podvm#828 ask 4) |
+| [T-4622](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: the outcome of the entry names its network, its IPC and its filter (PodUtils/podvm#828 ask 5) |
+| [T-4623](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: the egress wire of the network namespace of the rung, handed to the caller by `SCM_RIGHTS` (PodUtils/podvm#828 ask 2) |
+| [T-4624](podvm.md) | P3 | M | M6 | feature | open | `pod-confine`: the deny filter for a payload of another ABI of the kernel (i386 on x86_64, arm on aarch64) |
 | [T-4640](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `root_range_outside_the_map_of_the_caller_is_refused` fails as root of the initial namespace, where the map holds each id |
 | [T-4650](services.md) | P2 | S | M6 | feature | done | `pod-services`: the pin of `rungvx` of the release `gvx-0.37.10002026120700` of PodUtils/static-pkgs (PodUtils/podvm#829 ask 1) |
 | [T-4651](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: the rung `Rung::Gvx` of the ladder, with its probe and its grade (PodUtils/podvm#829 ask 2) |

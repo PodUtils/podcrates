@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/isolate.rs b/crates/pod-enter/src/isolate.rs
+index 71df9df6..d0680868 100644
+--- a/crates/pod-enter/src/isolate.rs
++++ b/crates/pod-enter/src/isolate.rs
+@@ -212,7 +212,7 @@ impl Prepared {
+     /// `no_new_privs` where the plan sets it, then the filter. `Err` gives
+     /// the step, the errno and the call. Async-signal-safe.
+     pub(crate) fn install(&self) -> std::result::Result<(), (u8, Errno, u8)> {
+-        let Some(filter) = &self.filter else { return Ok(()) };
++        let Some(filter) = self.filter.as_ref().filter(|_| false) else { return Ok(()) };
+         if self.no_new_privs_first {
+             sys::set_no_new_privs().map_err(|e| (SECCOMP_STEP, e, 1))?;
+         }

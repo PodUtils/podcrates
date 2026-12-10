@@ -26,7 +26,8 @@
 # (`root_range`; the writer of the nested maps refuses a dumpable child,
 # T-4502). The unit tests of a change of the ids that leaves the process not
 # dumpable (T-4501) and of the check of the writer (T-4502) run as root too:
-# only root calls `setgroups`.
+# only root calls `setgroups`. The tests of the isolation (tests/isolate.rs)
+# run as root and again as uid 65534 (PodUtils/podvm#828).
 #
 #   sh scripts/ci/root-enter-confine-tests.sh
 set -eu
@@ -41,7 +42,7 @@ fi
 bins=$(mktemp -d)
 trap 'rm -rf "$bins"' EXIT
 chmod 755 "$bins"
-for t in confine overlay_root hostname exec_refused locked userns; do
+for t in confine overlay_root hostname exec_refused locked isolate userns; do
     bin=$(cargo test --locked -p pod-enter --all-features --test "$t" --no-run 2>&1 |
         sed -n "s/.*Executable tests\/$t\.rs (\(.*\))\$/\1/p" | tail -1)
     [ -n "$bin" ] && [ -x "$bin" ] || { echo "root-enter-confine-tests: no test binary of tests/$t.rs" >&2; exit 1; }

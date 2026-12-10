@@ -8,6 +8,7 @@ use pod_hostprobe::sys::{self, CBuf};
 
 use crate::entry::{NsEntry, ns_setup_step};
 use crate::names::var_name;
+use crate::plan::c_words;
 use crate::status::NOT_FOUND;
 use crate::userland::Maps;
 use crate::{Child, Error, Plan, Result, RootDir, Terminal, errno_failure};
@@ -99,6 +100,7 @@ pub(crate) fn spawn_with(
         crate::uts::refuse_without_namespace(plan, entry)?;
         crate::ns_binfmt::refuse_without_namespace(plan, ns.as_ref(), entry)?;
     }
+    let isolate = crate::isolate::prepare(plan, ns.as_ref(), entry)?;
     let pid_ns = crate::ns_pid::Pid::of(plan, ns.as_ref(), entry)?;
     let shown = crate::title::Shown::of(plan, &pid_ns)?;
     // The volumes: a join binds none, as the mount namespace of the run
@@ -112,6 +114,7 @@ pub(crate) fn spawn_with(
             hostname: hostname.as_ref(),
             hostname_len,
             cloned_user: pid_ns.own,
+            isolate: Some(&isolate),
             ..crate::ns_own::OwnSteps::new(m, crate::ns_root::RootMount::of(plan, root)?, &volumes, &rootpath)
         }),
         _ => None,
@@ -362,6 +365,11 @@ pub(crate) fn spawn_with(
             if let Err((e, at)) = crate::limits::apply(&limits) {
                 report_at(12, e, at);
             }
+            // The deny filter of the plan, while the child holds
+            // `CAP_SYS_ADMIN` of its user namespace (`isolate`).
+            if let Err((step, e, at)) = isolate.install() {
+                report_at(step, e, at);
+            }
             if let Err((step, e, at)) = crate::caps::apply(plan, nested.as_ref().and_then(|n| n.drop)) {
                 report_at(step, e, at);
             }
@@ -460,7 +468,8 @@ pub(crate) fn spawn_with(
     let proc = crate::proc_outcome::receive(out_read, got == 0);
     if got == 0 {
         let terminal = Terminal::of(ctty.is_some(), pid_ns.relay);
-        return Ok(Child { pid, entered: crate::rung_of(active), proc, terminal, reap });
+        let isolation = Some(isolate.outcome);
+        return Ok(Child { pid, entered: crate::rung_of(active), proc, isolation, terminal, reap });
     }
     // The child failed before its exec and said where. It has exited, so
     // the parent reaps it here and leaves no zombie.
@@ -485,16 +494,4 @@ pub(crate) fn spawn_with(
         return Err(Error::NsSetup { step, errno });
     }
     Err(crate::status::step_failure(plan, buf[0], errno, buf[3]))
-}
-
-/// The C strings of `words` (an argv or an environment) from their bytes.
-/// A word with a NUL byte is refused with one line: the kernel would cut
-/// it there.
-pub(crate) fn c_words(words: &[std::ffi::OsString], what: &str) -> Result<Vec<CBuf>> {
-    (words.iter())
-        .map(|w| {
-            CBuf::from_bytes(w.as_bytes())
-                .ok_or_else(|| Error::runtime(Class::Usage, format!("{what} {w:?} contains a NUL byte")))
-        })
-        .collect()
 }

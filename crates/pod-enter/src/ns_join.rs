@@ -63,6 +63,11 @@ pub const NS_JOIN_OWNER_STEP: u8 = 60;
 pub const NS_JOIN_MNT_STEP: u8 = 64;
 pub const NS_JOIN_PID_ONLY_STEP: u8 = 65;
 
+/// The step byte of a join that enters the network or the IPC namespace of
+/// the run too (`isolate`): in the one call with the others, or in the
+/// call of the PID namespace after a join by a descriptor.
+pub const NS_JOIN_NET_STEP: u8 = 85;
+
 /// `NS_GET_USERNS` of `<linux/nsfs.h>`: `_IO(0xb7, 0x1)`, the owner of a
 /// namespace.
 const NS_GET_USERNS: u64 = 0xb701;
@@ -79,6 +84,10 @@ pub(crate) struct Join {
     /// The payload is in a PID namespace that is not the one of the
     /// caller: the child joins it for its children.
     pub(crate) pid: bool,
+    /// The payload is in a network or an IPC namespace that is not the one
+    /// of the caller: the child joins it in the same call (`isolate`).
+    pub(crate) net: bool,
+    pub(crate) ipc: bool,
     /// A descriptor of the owner of the mount namespace of the run, which
     /// the child joins first ([`mount_owner`]); the caller holds it open.
     pub(crate) owner: Option<i64>,
@@ -93,18 +102,28 @@ impl Join {
     /// namespaces here, before the fork.
     pub(crate) fn of(pidfd: i64, overlay: bool) -> Join {
         let (user, pid) = (other_user_namespace(pidfd), other_namespace(pidfd, "pid"));
-        Join { pidfd, overlay, user, pid, owner: None, mnt: None }
+        let (net, ipc) = (other_namespace(pidfd, "net"), other_namespace(pidfd, "ipc"));
+        Join { pidfd, overlay, user, pid, net, ipc, owner: None, mnt: None }
     }
 
     /// The namespaces of the call.
     pub(crate) fn flags(&self) -> u64 {
         let user = if self.user { sys::CLONE_NEWUSER } else { 0 };
-        let pid = if self.pid { sys::CLONE_NEWPID } else { 0 };
-        user | sys::CLONE_NEWNS | pid
+        user | sys::CLONE_NEWNS | self.others()
+    }
+
+    /// The namespaces of the call after the mount namespace: the PID, the
+    /// network and the IPC namespaces of the run that are not the caller's.
+    fn others(&self) -> u64 {
+        let flag = |on: bool, flag: u64| if on { flag } else { 0 };
+        flag(self.pid, sys::CLONE_NEWPID) | flag(self.net, sys::CLONE_NEWNET) | flag(self.ipc, sys::CLONE_NEWIPC)
     }
 
     /// The step byte of the call.
     pub(crate) fn step(&self) -> u8 {
+        if self.net || self.ipc {
+            return NS_JOIN_NET_STEP;
+        }
         match (self.user, self.pid) {
             (false, false) => NS_JOIN_STEP,
             (true, false) => NS_JOIN_USER_STEP,
@@ -137,8 +156,9 @@ impl Join {
             return sys::setns(self.pidfd, self.flags()).map(drop).map_err(|e| (self.step(), e));
         };
         sys::setns(mnt, sys::CLONE_NEWNS).map_err(|e| (NS_JOIN_MNT_STEP, e))?;
-        if self.pid {
-            sys::setns(self.pidfd, sys::CLONE_NEWPID).map_err(|e| (NS_JOIN_PID_ONLY_STEP, e))?;
+        if self.others() != 0 {
+            let step = if self.net || self.ipc { NS_JOIN_NET_STEP } else { NS_JOIN_PID_ONLY_STEP };
+            sys::setns(self.pidfd, self.others()).map_err(|e| (step, e))?;
         }
         Ok(())
     }
@@ -331,6 +351,7 @@ pub(crate) fn pid_step_name(byte: u8) -> Option<&'static str> {
         NS_JOIN_OWNER_STEP => Some("setns(the owner of the mount namespace of the run, CLONE_NEWUSER)"),
         NS_JOIN_MNT_STEP => Some("setns(the mount namespace of the run, CLONE_NEWNS)"),
         NS_JOIN_PID_ONLY_STEP => Some("setns(pidfd, CLONE_NEWPID)"),
+        NS_JOIN_NET_STEP => Some("setns(pidfd) of the namespaces of the run with its network or IPC namespace"),
         _ => None,
     }
 }

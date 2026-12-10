@@ -329,3 +329,30 @@ fn a_rule_that_the_kernel_cannot_take_is_refused_by_name() {
     let e = program(&many).unwrap_err();
     assert!(e.to_string().contains("BPF instructions"), "{e}");
 }
+
+/// The list of an isolated payload (PodUtils/podvm#828 ask 4): io_uring,
+/// `unshare` and `clone` with `CLONE_NEWUSER`, `bpf` with `EPERM`, `clone3`
+/// with `ENOSYS`; the other namespace flags, a mount and a fork run.
+#[test]
+fn the_isolation_list_denies_a_user_namespace_and_io_uring_only() {
+    let filter = program(&Deny::isolation()).expect("the program of the isolation list");
+    let at = |nr: i64, flags: u64| {
+        let mut args = [0u64; 6];
+        let index = if nr == k::SYS_CLONE { k::CLONE_FLAGS_ARG as usize } else { 0 };
+        args[index] = flags;
+        run(&filter, &call(nr, args))
+    };
+    for nr in [k::SYS_IO_URING_SETUP, k::SYS_IO_URING_ENTER, k::SYS_IO_URING_REGISTER, k::SYS_BPF] {
+        assert_eq!(run(&filter, &call(nr, [0; 6])), errno(EPERM), "call {nr}");
+    }
+    assert_eq!(run(&filter, &call(k::SYS_CLONE3, [0; 6])), errno(ENOSYS));
+    assert_eq!(at(k::SYS_UNSHARE, 0x1000_0000), errno(EPERM));
+    assert_eq!(at(k::SYS_CLONE, 0x1000_0000 | 17), errno(EPERM));
+    // CLONE_NEWNS, CLONE_NEWNET, a fork: the payload keeps them.
+    assert_eq!(at(k::SYS_UNSHARE, 0x0002_0000), ALLOW);
+    assert_eq!(at(k::SYS_UNSHARE, 0x4000_0000), ALLOW);
+    assert_eq!(at(k::SYS_CLONE, 17), ALLOW);
+    for nr in [k::SYS_MOUNT, k::SYS_SETNS, k::SYS_PTRACE, k::SYS_GETPID] {
+        assert_eq!(run(&filter, &call(nr, [0; 6])), ALLOW, "call {nr}");
+    }
+}

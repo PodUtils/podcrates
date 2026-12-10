@@ -100,6 +100,9 @@ pub fn bare(ops: &[String], pid: bool, read_only_root: bool) -> Plan {
         pts: pod_enter::PtsSource::New,
         umask: None,
         caps: None,
+        net: pod_enter::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 

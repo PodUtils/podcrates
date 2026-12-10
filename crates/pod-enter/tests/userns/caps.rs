@@ -52,3 +52,14 @@ fn of_the_plan(root: &Path) {
         }
     }
 }
+
+/// The caller holds no capability and gets a user namespace for the rung;
+/// else a skip line.
+pub(super) fn no_capabilities() -> bool {
+    assert_eq!(nobody::effective_caps(), Some(0), "the caller must hold no capability");
+    if let Err(why) = pod_testkit::host::userns() {
+        skip_line(&format!("the kernel gives this caller no user namespace for the rung: {why}"));
+        return false;
+    }
+    true
+}

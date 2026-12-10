@@ -30,6 +30,9 @@ fn plan(pass: Vec<(i64, i64)>) -> Plan {
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 

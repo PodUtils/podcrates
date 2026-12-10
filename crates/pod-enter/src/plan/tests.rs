@@ -154,6 +154,9 @@ fn a_name_with_a_slash_is_a_path_and_never_searched_on_path() {
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     };
     assert_eq!(p.program_candidates(), o(&["/bin/echo"]));
 

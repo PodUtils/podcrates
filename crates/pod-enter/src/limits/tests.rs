@@ -42,6 +42,9 @@ pub(crate) fn plan_with(limits: Vec<Limit>, no_new_privs: bool, die_with_parent:
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 

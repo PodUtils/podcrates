@@ -77,6 +77,9 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         pts: pod_enter::PtsSource::New,
         umask: None,
         caps: None,
+        net: pod_enter::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 

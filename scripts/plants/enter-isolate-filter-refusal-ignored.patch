@@ -1,0 +1,15 @@
+diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
+index e8d839e5..3b15b081 100644
+--- a/crates/pod-enter/src/launch.rs
++++ b/crates/pod-enter/src/launch.rs
+@@ -367,9 +367,7 @@ pub(crate) fn spawn_with(
+             }
+             // The deny filter of the plan, while the child holds
+             // `CAP_SYS_ADMIN` of its user namespace (`isolate`).
+-            if let Err((step, e, at)) = isolate.install() {
+-                report_at(step, e, at);
+-            }
++            let _ = isolate.install();
+             if let Err((step, e, at)) = crate::caps::apply(plan, nested.as_ref().and_then(|n| n.drop)) {
+                 report_at(step, e, at);
+             }

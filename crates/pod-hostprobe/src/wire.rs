@@ -195,6 +195,35 @@ fn new_link(sock: i64) -> Result<(), Errno> {
     }
 }
 
+/// `SIOCGIFFLAGS` and `SIOCSIFFLAGS` of `linux/sockios.h`: the same
+/// numbers on each architecture.
+const SIOCGIFFLAGS: u64 = 0x8913;
+const SIOCSIFFLAGS: u64 = 0x8914;
+/// `IFF_UP` and `IFF_RUNNING` of `linux/if.h`.
+const IFF_UP_RUNNING: u16 = 0x1 | 0x40;
+/// The offset of the flags in `struct ifreq`.
+const IFR_FLAGS: usize = IF_NAMESIZE;
+
+/// Bring `lo` of the network namespace of the caller up, with each flag
+/// that it has kept: a new network namespace has `lo` down, and the
+/// payload then has no `127.0.0.1`. The caller holds `CAP_NET_ADMIN` over
+/// the namespace. A datagram socket first, then a stream socket, as a
+/// filter of the host can refuse one type. No allocation: the child of an
+/// entry calls it between its fork and its exec.
+pub fn loopback_up() -> Result<(), Errno> {
+    let sock = sys::socket(sys::AF_INET, sys::SOCK_DGRAM | sys::SOCK_CLOEXEC, 0)
+        .or_else(|_| sys::socket(sys::AF_INET, sys::SOCK_STREAM | sys::SOCK_CLOEXEC, 0))?;
+    let mut ifr = [0u8; IFREQ];
+    ifr[..2].copy_from_slice(b"lo");
+    let up = sys::ioctl(sock, SIOCGIFFLAGS, &mut ifr).and_then(|_| {
+        let flags = u16::from_ne_bytes([ifr[IFR_FLAGS], ifr[IFR_FLAGS + 1]]) | IFF_UP_RUNNING;
+        ifr[IFR_FLAGS..IFR_FLAGS + 2].copy_from_slice(&flags.to_ne_bytes());
+        sys::ioctl(sock, SIOCSIFFLAGS, &mut ifr)
+    });
+    close(sock);
+    up.map(drop)
+}
+
 /// Try the wire in the network namespace that the caller is in: the TUN,
 /// else the veth pair. The caller has a namespace of its own with the
 /// capabilities for it; the devices go with the namespace.
