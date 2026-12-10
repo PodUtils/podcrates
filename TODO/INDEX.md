@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1612 entries: 214 open, 50 partial, 11 blocked, 1337 done.**
+**1612 entries: 213 open, 50 partial, 11 blocked, 1338 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 350 | 381 |
 | P2 | 97 | 18 | 7 | 718 | 840 |
-| P3 | 105 | 13 | 4 | 266 | 388 |
-| **All** | 214 | 50 | 11 | 1337 | 1612 |
+| P3 | 104 | 13 | 4 | 267 | 388 |
+| **All** | 213 | 50 | 11 | 1338 | 1612 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1655,7 +1655,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4392](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191) |
 | [T-4393](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: the outcome of the `/proc` step before the banner, and a plan that requires a `/proc` (PodUtils/podvm#823) |
 | [T-4395](upkeep.md) | P2 | S | M5 | defect | done | A shared `CARGO_TARGET_DIR` of `scripts/agent/check.sh` grows with each tree, and the test build fails with `No space left on device` |
-| [T-4396](relay.md) | P3 | S | M2 | defect | open | `pod-e2e`: the test `a_seal_and_an_open_block_on_nothing` (tests/blocks.rs:45) counted voluntary switches once under load |
+| [T-4396](relay.md) | P3 | S | M2 | defect | done | `pod-e2e`: the test `a_seal_and_an_open_block_on_nothing` (tests/blocks.rs:45) counted voluntary switches once under load |
 | [T-4397](roads.md) | P1 | S | M4 | defect | done | `podrelay conform`: the rows of the version, the close codes and the DERP exchange read the deployments as the contract gives them |
 | [T-4398](roads.md) | P1 | S | M4 | defect | open | The iroh Worker `iroh.relay.ajam.dev` answers `500` to `/llms.txt`, `/llms-full.txt`, `/relays.json` and `POST /v1/mint` |
 | [T-4399](roads.md) | P1 | S | M4 | defect | open | The middleware `mw-lax-1` runs podssh 1.1.0-beta.3: its documents give the contract 2026-10-03-r2, no close codes of the forward road and of DERP, and the ssh relay's `/relays.json` at the iroh and ts names |
