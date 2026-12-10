@@ -1,0 +1,7 @@
+# The row "close codes" of podrelay conform passes a document that lacks
+# the close codes of the contract: the test of a host given as the wrong
+# relay must fail.
+ENTRY=T-3110
+GROUP=relay
+EXPECT='test conform_fails_a_host_of_another_relay_on_its_documents \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test conform'

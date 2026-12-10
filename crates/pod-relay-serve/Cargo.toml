@@ -1,6 +1,6 @@
 [package]
 name = "pod-relay-serve"
-description = "The daemon of a middleware of the relays of PodUtils: one TLS listener for several names that routes by path to the DERP road, the iroh road and the forward road of the ssh contract with its mint, its resumable layer, the host's proxy and the cleartext road, its reverse road and its mailbox, and answers /health with its roads, the plain listener of port 80, STUN and QUIC address discovery on the caller's UDP sockets, a cap of connections and a memory ceiling; and the binary podrelay with serve and print-unit."
+description = "The daemon of a middleware of the relays of PodUtils: one TLS listener for several names that routes by path to the DERP road, the iroh road and the forward road of the ssh contract with its mint, its resumable layer, the host's proxy and the cleartext road, its reverse road and its mailbox, and answers /health with its roads, the plain listener of port 80, STUN and QUIC address discovery on the caller's UDP sockets, a cap of connections and a memory ceiling; and the binary podrelay with serve, print-unit, mint, docs and conform, the conformance harness of the three relays against any host."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -67,6 +67,13 @@ tokio = { workspace = true, features = ["net", "io-util", "time", "rt", "macros"
 tokio-rustls = { workspace = true }
 rustls = { workspace = true }
 serde_json = { workspace = true }
+# The clients of `podrelay conform` (`conform`): iroh-relay's own client of
+# the relay protocol and of QUIC address discovery, as the tests of the iroh
+# road take them; the versions that pod-iroh builds.
+iroh = { version = ">=1.6.0, <1.7", default-features = false, features = ["tls-ring"] }
+iroh-relay = { version = "1.6.0", default-features = false }
+n0-future = "0.3"
+noq = { workspace = true }
 clap = { workspace = true, optional = true }
 pod-manual = { workspace = true, optional = true }
 
@@ -83,12 +90,8 @@ rustls = { workspace = true, features = ["ring"] }
 rcgen = { version = "0.14" }
 # The DERP client of the tests: this workspace's own.
 pod-derp = { workspace = true }
-# The iroh client of the tests: iroh-relay's own (n0's code), as the tests
-# of pod-iroh's server road take it; the versions that pod-iroh builds.
-iroh = { version = ">=1.6.0, <1.7", default-features = false, features = ["tls-ring"] }
-iroh-relay = { version = "1.6.0", default-features = false }
+# The resolver of the loopback of the iroh client of the tests.
 iroh-dns = { version = ">=1.6.0, <1.7", default-features = false }
-n0-future = "0.3"
 serde_json = { workspace = true }
 # The plain WebSocket client of the tests of the forward road on the loopback.
 pod-ws = { workspace = true, features = ["plain-ws"] }

@@ -89,6 +89,21 @@ jobs:
         run: sh scripts/retry.sh rustup toolchain install
       - name: pod-tls, the handshake with the live relay
         run: cargo test --locked -p pod-tls --all-features --test live_handshake -- --ignored --nocapture
+      # The conformance of the three relays (T-3110): each Worker and each
+      # middleware of the facts of pod-relay-core, with the rows of
+      # `podrelay conform`. The daemon on the loopback proves the harness on
+      # each push (tests/conform.rs).
+      - name: pod-relay-serve, podrelay conform against the deployments and middlewares of the three relays
+        run: |
+          set -eu
+          cargo build --locked -p pod-relay-serve --features cli --bin podrelay
+          # The origin, the other hosts and the middlewares of each relay.
+          hosts=$(python3 -I -c 'import json, sys
+          for d in (r["deployment"] for r in json.load(open(sys.argv[1]))["relays"].values()):
+              print(d["origin"], *d["hosts"], *(m["host"] for m in d["middlewares"]))' \
+            crates/pod-relay-core/vectors/relay-facts.json)
+          # shellcheck disable=SC2086  # one word for each host
+          timeout 900 target/debug/podrelay conform $hosts
       # The proxy of names alone is a process of the job. The step that
       # needs it waits for its port. On Thursdays and by hand: the watches
       # doh-answer of services.yml hold the liveness of each resolver each

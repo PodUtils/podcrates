@@ -324,17 +324,50 @@ The help and the manual come from `pod-manual`: `man/podrelay.1` and
 `man/llms.txt` are generated (`cargo test -p pod-relay-serve --features
 cli -- --ignored write_the_generated_files`).
 
+## `podrelay conform`
+
+`podrelay conform HOST...` checks that each host keeps the contract of its
+relay (`conform`). A name of the facts gives its relay and its kind (a
+Worker or a middleware); a label `ssh`, `ts` or `iroh` of the name gives
+the relay; else `RELAY=NAME`. Each check is one row: `pass`, `fail` with
+the reason, or `not seen` with the reason. The exit code is 0 when no row
+failed and each required row passed, else 1.
+
+| Row | Relays | What passes |
+| --- | --- | --- |
+| `health` | each | `/health` passes the health judgement of the Workers (`pod_relay_core::middleware::judge`) |
+| `llms.txt` | each | `200` and a title line |
+| `contract version` | each | `/llms-full.txt` names the contract version of this build |
+| `close codes` | ssh, ts | each close of the contract is a row of a table of `/llms-full.txt` |
+| `relays.json` | each | a JSON object; of ts and iroh, the service and the version of this build |
+| `mint` | ssh, iroh | `POST /v1/mint` gives an `ephm1` token of the scope (optional: `503` and `401` are not seen) |
+| `wrong token refused` | ssh, iroh | a token with a MAC of zeros gets `403` or `401` |
+| `wrong scope refused` | ssh, iroh | the token of a host of the other relay is refused |
+| `token opens a session` | ssh, iroh | the token of host A on host B, for each pair of one relay: `426` before the upgrade, a whole session with `--target`, an iroh login |
+| `DERP exchange` | ts | two new keys log in and a link carries bytes (`pod-derp`) |
+| `iroh exchange` | iroh | two endpoints exchange a datagram (iroh-relay's client) |
+| `STUN` | ts | a Binding success with a mapped address (a Worker: not seen) |
+| `QUIC address discovery` | iroh | the server gives the observed address (a Worker: not seen) |
+
+The run connects to the hosts given alone, directly: `--addr NAME=IP` pins
+an address, `--ca-file` sets the trust, `--json` writes the rows as one
+object.
+
 ## Later work
 
 * The cover, the quick tunnel and the PROXY header of the ssh contract:
   T-3368. The meeting point of iroh, the DERP hub, the carrier and a file
   of the pairs: T-3369. The flag `--publish`, with a file of the pairs:
   T-3370.
-* `podrelay conform`: T-3110. `podrelay mint` and `podrelay docs`: T-3345.
+* A live run of `podrelay conform` against the deployments: T-3110.
 * The static binaries of the release, the installer and the lab: T-3348.
 
 ## Tests
 
+* `tests/conform.rs`: `conform` against the daemon on the loopback, with
+  STUN and QUIC address discovery on sockets of the test and a target that
+  greets: each row of the three relays passes; a host given as the wrong
+  relay fails its close codes, its `/relays.json` and its STUN.
 * `tests/daemon.rs`: the daemon on the loopback with one certificate of
   two names. A DERP client of `pod-derp` and two iroh clients of
   iroh-relay's own code (each with a token) pass through the one listener;

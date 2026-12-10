@@ -6,6 +6,8 @@ use pod_manual::{Example, Exit, Group, Manual, Var, VarGroup};
 
 /// The daemon stopped at a signal, or the command wrote its text.
 pub const EXIT_OK: i32 = 0;
+/// A check of podrelay conform failed, or a required check was not seen.
+pub const EXIT_FAILED: i32 = 1;
 /// A usage error of the command line.
 pub const EXIT_USAGE: i32 = 64;
 /// A port cannot be bound, or ACME gave no certificate to serve.
@@ -21,6 +23,7 @@ pub fn code(class: Class) -> i32 {
 fn facts() -> pod_manual::Facts {
     let exits = vec![
         Exit::new(EXIT_OK, "ok", "The daemon stopped at SIGTERM or SIGINT, or the command wrote its text."),
+        Exit::new(EXIT_FAILED, "failed", "A check of podrelay conform failed, or a required check was not seen."),
         Exit::new(EXIT_USAGE, "usage", "A usage error of the command line."),
         Exit::new(EXIT_UNAVAILABLE, "unavailable", "A port cannot be bound, or ACME gave no certificate to serve."),
         Exit::new(EXIT_CONFIG, "config", "A file of the flags cannot be read, or it is not valid."),
@@ -90,6 +93,7 @@ const DESCRIPTION: &[&str] = &[
     "A connection past --max-connections is closed at its accept. A connection from an address that holds --max-connections-per-address connections is closed at its accept too. An IPv6 address counts by its /64, and the loopback has no cap of its own. Over --memory-ceiling, each new session is refused with the close code 1013, and /health says ok: false.",
     "At SIGTERM or SIGINT, podrelay stops its listeners, and each session of each road gets the close code 1012 (relay restarting). A WebSocket of the ssh relay gets it: the forward road, the resumable layer, the reverse road and the mailbox. A session of the HTTP road gets it in the 410 of its next request. The one-POST form gets it in the trailer X-Close of its last chunk. A DERP client gets the restart frame of DERP first: connect again after 1 s, and try for 5 s. An iroh client gets the close. A client connects again after it. podrelay waits 3 s at most for the clients to answer.",
     "podrelay mint writes one token of the scope forward or iroh, made from the first secret of the file of --secret. The file must be private: podrelay refuses a file that others can read. --life sets the life of the token in seconds. podrelay docs HOST writes the llms.txt of the relay of the host, or its llms-full.txt with --full, as the daemon serves them at that name.",
+    "podrelay conform HOST... checks that each host keeps the contract of its relay. A name of the facts tells its relay, and a label of the name (ssh, ts or iroh) does too. Else give the relay before the name, as ts=NAME. Each check gives one row: pass, fail with the reason, or not seen with the reason. The checks are the health of /health, /llms.txt, the contract version and the close codes of /llms-full.txt, and /relays.json; the mint, a token with a wrong MAC and a token of the other scope; the token that each host minted, on each host of its relay; a DERP exchange between two keys; an exchange of iroh datagrams; STUN and QUIC address discovery of a middleware. --json writes the rows as one JSON object. The exit code is 0 when no check failed and each required check passed. podrelay connects to the hosts directly, not through a proxy.",
     "Each secret is in a file: the iroh secrets, the forward secrets, the bearer of the DERP keys and the TLS key. podrelay print-unit writes a unit of systemd that gives each file as a credential.",
 ];
 
@@ -120,6 +124,10 @@ pub fn manual(cmd: clap::Command) -> Manual {
             "Write one token of the scope forward, with the first secret of the file.",
         ),
         example("podrelay docs --full mw-1.ts.example", "Write the whole document of the relay of a host."),
+        example(
+            "podrelay conform tcp.ssh.relay.example mw-1.ssh.relay.example",
+            "Check that a token of each host opens a session on the other.",
+        ),
         example("podrelay man --no-pager serve", "Write the section of podrelay serve, with no pager."),
     ];
     m.see_also = vec![s("https://github.com/PodUtils/podcrates")];
@@ -133,6 +141,7 @@ pub fn manual(cmd: clap::Command) -> Manual {
         root.groups = vec![
             group("Serve the relays", &["serve", "print-unit"]),
             group("Make a token and read the documents", &["mint", "docs"]),
+            group("Check the relays", &["conform"]),
             group("Read the manual", &["man"]),
         ];
     }

@@ -29,6 +29,8 @@ use tokio_rustls::client::TlsStream;
 
 pub const LIMIT: Duration = Duration::from_secs(20);
 pub const NAMES: [&str; 2] = ["derp.test", "iroh.test"];
+/// A name of the certificate whose label names the ts relay.
+pub const TS_NAME: &str = "derp.ts.test";
 const SECRET: &[u8] = b"test-mint-secret-0123456789abcdef";
 
 pub fn events() -> Arc<dyn Events> {
@@ -44,10 +46,12 @@ pub fn iroh_token() -> String {
     token::mint(&secret(), Scope::Iroh, pod_iroh::serve::now_ms(), 3_600_000).unwrap()
 }
 
-/// The certificate of [`NAMES`] and 127.0.0.1, and its key, in PEM.
+/// The certificate of [`NAMES`], [`TS_NAME`] and 127.0.0.1, and its key,
+/// in PEM.
 pub fn certificate() -> (String, String) {
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
-    let mut params = rcgen::CertificateParams::new(NAMES.map(String::from).to_vec()).unwrap();
+    let names = NAMES.iter().chain([&TS_NAME]).map(|n| n.to_string()).collect::<Vec<_>>();
+    let mut params = rcgen::CertificateParams::new(names).unwrap();
     params.subject_alt_names.push(rcgen::SanType::IpAddress([127, 0, 0, 1].into()));
     let cert = params.self_signed(&key).unwrap();
     (cert.pem(), key.serialize_pem())
@@ -87,6 +91,10 @@ pub struct Running {
     pub root: CertificateDer<'static>,
     /// The resident memory that the budget reads.
     pub memory: Arc<AtomicU64>,
+    /// The pair of each name, for a UDP road of a test.
+    pub served: Arc<Served>,
+    /// The certificate in PEM, for a client that reads a file of roots.
+    pub cert: String,
 }
 
 /// A daemon with the DERP road of `derp`, the iroh road that admits a
@@ -104,12 +112,13 @@ pub async fn daemon_with(derp: Admission, connections: usize, mint: Mint) -> Run
     let pair = pod_tls::server::certified(cert.as_bytes(), key.as_bytes()).unwrap();
     let served = Served::new(None);
     served.set_for(&NAMES, pair.clone());
+    served.set_for(&[TS_NAME], pair.clone());
     served.set(pair);
     let provider = Arc::new(pod_tls::crypto::ring_classical());
     // HTTP/2 first, as `podrelay serve` offers it: the clients of DERP and
     // iroh choose by ALPN.
     let alpn = [pod_relay_core::http2::ALPN, HTTP1];
-    let acceptor = pod_tls::server::acceptor_for(provider, served, &alpn).unwrap();
+    let acceptor = pod_tls::server::acceptor_for(provider, served.clone(), &alpn).unwrap();
     let derp = DerpServer::new(pod_derp::Secret::random(&mut OsEntropy).unwrap(), derp, events(), Box::new(OsEntropy));
     // The forward road dials the test's targets on the loopback.
     let mut ssh = pod_relay_serve::ssh::Ssh::new(vec![secret()], events()).unwrap();
@@ -138,7 +147,7 @@ pub async fn daemon_with(derp: Admission, connections: usize, mint: Mint) -> Run
     daemon.roads().iroh.as_ref().unwrap().set_urls(pod_iroh::serve::urls_of(&names, at.port()));
     tokio::spawn(daemon.clone().serve_tls(listener));
     let root = rustls::pki_types::pem::PemObject::from_pem_slice(cert.as_bytes()).unwrap();
-    Running { at, daemon, root, memory }
+    Running { at, daemon, root, memory, served, cert }
 }
 
 impl Running {

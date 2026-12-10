@@ -5342,6 +5342,7 @@ dependencies = [
  "iroh-relay",
  "libc",
  "n0-future",
+ "noq",
  "pod-acme",
  "pod-core",
  "pod-cover",

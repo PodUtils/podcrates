@@ -33,6 +33,13 @@ file must be private
 Write the documents of the relay of a host: its llms.txt, or its
 llms\-full.txt with \-\-full
 .PP
+\fBCheck the relays:\fR
+.TP
+\fBconform\fR
+Check that each host keeps the contract of its relay: its health, its
+documents, its tokens, its sessions and its UDP. Each check gives one row:
+pass, fail or not seen
+.PP
 \fBRead the manual:\fR
 .TP
 \fBman\fR
@@ -188,6 +195,19 @@ first secret of the file of \-\-secret. The file must be private: podrelay
 refuses a file that others can read. \-\-life sets the life of the token in
 seconds. podrelay docs HOST writes the llms.txt of the relay of the host, or
 its llms\-full.txt with \-\-full, as the daemon serves them at that name.
+.PP
+podrelay conform HOST... checks that each host keeps the contract of its
+relay. A name of the facts tells its relay, and a label of the name (ssh, ts
+or iroh) does too. Else give the relay before the name, as ts=NAME. Each check
+gives one row: pass, fail with the reason, or not seen with the reason. The
+checks are the health of /health, /llms.txt, the contract version and the
+close codes of /llms\-full.txt, and /relays.json; the mint, a token with a
+wrong MAC and a token of the other scope; the token that each host minted, on
+each host of its relay; a DERP exchange between two keys; an exchange of iroh
+datagrams; STUN and QUIC address discovery of a middleware. \-\-json writes
+the rows as one JSON object. The exit code is 0 when no check failed and each
+required check passed. podrelay connects to the hosts directly, not through a
+proxy.
 .PP
 Each secret is in a file: the iroh secrets, the forward secrets, the bearer of
 the DERP keys and the TLS key. podrelay print\-unit writes a unit of systemd
@@ -649,6 +669,58 @@ Write the whole document of the relay of a host.
 $ podrelay docs \-\-full mw\-1.ts.example
 .fi
 .RE
+.SS "podrelay conform"
+Check that each host keeps the contract of its relay: its health, its
+documents, its tokens, its sessions and its UDP. Each check gives one row:
+pass, fail or not seen.
+.PP
+Usage: \fBpodrelay conform [OPTIONS] HOST...\fR
+.PP
+\fBArguments:\fR
+.TP
+\fIHOST...\fR
+The hosts: NAME, NAME:PORT or https://NAME, with RELAY= before it (ssh, ts or
+iroh) when the name tells no relay.
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-target\fR \fIHOST:PORT\fR
+A target that sends a line first, an sshd, as HOST:PORT. With it, a token
+opens a whole session of the ssh relay. With none, the check asks the relay
+only whether it takes the token, and the relay dials nothing.
+.TP
+\fB\-\-addr\fR \fINAME=IP\fR
+Connect to IP for the host NAME, in place of the address that DNS gives. Give
+it again for each name.
+.TP
+\fB\-\-ca\-file\fR \fIFILE\fR
+Trust the certificates of this PEM file alone, in place of the default roots.
+.TP
+\fB\-\-stun\-port\fR \fIPORT\fR
+The UDP port of STUN of each host of the ts relay, in place of 3478. A Worker
+is then checked too.
+.TP
+\fB\-\-qad\-port\fR \fIPORT\fR
+The UDP port of QUIC address discovery of each host of the iroh relay, in
+place of 7842. A Worker is then checked too.
+.TP
+\fB\-\-timeout\fR \fISECONDS\fR
+The time limit of each check, in seconds. Default: 15.
+.TP
+\fB\-\-json\fR
+Write the rows as one JSON object.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Check that a token of each host opens a session on the other.
+.RS 4
+.nf
+$ podrelay conform tcp.ssh.relay.example mw\-1.ssh.relay.example
+.fi
+.RE
 .SS "podrelay man"
 The manual: each command, exit code and variable. A pager shows it on a
 terminal.
@@ -750,6 +822,9 @@ podrelay reads it and sets it.
 \fB0\fR (ok)
 The daemon stopped at SIGTERM or SIGINT, or the command wrote its text.
 .TP
+\fB1\fR (failed)
+A check of podrelay conform failed, or a required check was not seen.
+.TP
 \fB64\fR (usage)
 A usage error of the command line.
 .TP
@@ -784,6 +859,13 @@ Write the whole document of the relay of a host.
 .RS 4
 .nf
 $ podrelay docs \-\-full mw\-1.ts.example
+.fi
+.RE
+.PP
+Check that a token of each host opens a session on the other.
+.RS 4
+.nf
+$ podrelay conform tcp.ssh.relay.example mw\-1.ssh.relay.example
 .fi
 .RE
 .PP
