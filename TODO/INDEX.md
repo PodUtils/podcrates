@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1622 entries: 213 open, 50 partial, 11 blocked, 1348 done.**
+**1622 entries: 212 open, 50 partial, 11 blocked, 1349 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 354 | 385 |
-| P2 | 97 | 18 | 7 | 724 | 846 |
+| P2 | 96 | 18 | 7 | 725 | 846 |
 | P3 | 104 | 13 | 4 | 267 | 388 |
-| **All** | 213 | 50 | 11 | 1348 | 1622 |
+| **All** | 212 | 50 | 11 | 1349 | 1622 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1659,7 +1659,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4397](roads.md) | P1 | S | M4 | defect | done | `podrelay conform`: the rows of the version, the close codes and the DERP exchange read the deployments as the contract gives them |
 | [T-4398](roads.md) | P1 | S | M4 | defect | open | The iroh Worker `iroh.relay.ajam.dev` answers `500` to `/llms.txt`, `/llms-full.txt`, `/relays.json` and `POST /v1/mint` |
 | [T-4399](roads.md) | P1 | S | M4 | defect | open | The middleware `mw-lax-1` runs podssh 1.1.0-beta.3: its documents give the contract 2026-10-03-r2, no close codes of the forward road and of DERP, and the ssh relay's `/relays.json` at the iroh and ts names |
-| [T-4480](roads.md) | P2 | S | M2 | defect | open | A client's probe of a middleware takes a stale build as healthy: `judge` does not read the contract version or the service of `/health` |
+| [T-4480](roads.md) | P2 | S | M2 | defect | done | A client's probe of a middleware takes a stale build as healthy: `judge` does not read the contract version or the service of `/health` |
 | [T-4481](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the QUIC road sends a plain hello under strict ECH; QUIC seals its hello with the kept list or is held back with a note (PodUtils/podssh#438 ask 1, COORD-193) |
 | [T-4482](relay.md) | P2 | M | M2 | defect | done | `pod-ws`, `pod-relay`, `pod-relay-serve`: a proxy's 403 page is said as the relay's policy, with its HTML echoed (PodUtils/podssh#438 ask 2, COORD-193) |
 | [T-4483](relay.md) | P2 | S | M2 | feature | done | `pod-quic`, `pod-tls`: a sealed hello on QUIC: `connect::tls` takes an ECH configuration, `pod-tls` gives the sealed configuration and the kept list (PodUtils/podssh#438 ask 3, COORD-193) |

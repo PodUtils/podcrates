@@ -7,7 +7,7 @@ use pod_proxy::client::Request;
 use pod_proxy::http::Response;
 use pod_proxy::{ProxyChoice, Settings};
 use pod_relay_core::contract::{iroh, ssh, ts};
-use pod_relay_core::middleware::{Relay, judge};
+use pod_relay_core::middleware::{Relay, fresh, judge};
 use pod_relay_core::token::{self, Scope};
 use serde_json::Value;
 
@@ -87,10 +87,12 @@ impl Web {
     pub async fn documents(&self, host: &Host) -> Vec<Row> {
         let mut rows = Vec::new();
         let health = match self.ask(host, "GET", "/health", &[]).await {
-            Ok(answer) => match judge(answer.status, &answer.body, host.relay) {
-                Ok(()) => Verdict::Pass,
-                Err(reason) => Verdict::Fail(format!("the health judgement says {reason}")),
-            },
+            Ok(answer) => {
+                match judge(answer.status, &answer.body, host.relay).and_then(|()| fresh(&answer.body, host.relay)) {
+                    Ok(()) => Verdict::Pass,
+                    Err(reason) => Verdict::Fail(format!("the health judgement says {reason}")),
+                }
+            }
             Err(why) => Verdict::Fail(why),
         };
         rows.push(row(host, "health", true, health));

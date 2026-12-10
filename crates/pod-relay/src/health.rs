@@ -14,7 +14,7 @@ use crate::relay::Relay;
 
 /// The service name that the relay gives in `/health`: with a certificate
 /// verified for the host, this is how the relay is identified.
-pub const SERVICE: &str = "tcp-ssh-relay";
+pub const SERVICE: &str = pod_relay_core::contract::ssh::SERVICE;
 /// The largest `/health` body read.
 const MAX_BODY: usize = 64 * 1024;
 

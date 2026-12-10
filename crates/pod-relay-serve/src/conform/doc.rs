@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 
-use pod_relay_core::contract::{Close, iroh, ssh, ts};
+use pod_relay_core::contract::{Close, ssh, ts};
 use pod_relay_core::middleware::Relay;
 
 /// An index of Markdown: its first line is a title.
@@ -17,49 +17,7 @@ pub fn index(text: &str) -> Result<(), String> {
     }
 }
 
-/// The contract version of `relay` in this build. The facts pin the same
-/// version for each deployment (`relay-facts.json`, `pin.version`).
-pub fn version_of(relay: Relay) -> &'static str {
-    match relay {
-        Relay::Ssh => ssh::VERSION,
-        Relay::Ts => ts::VERSION,
-        Relay::Iroh => iroh::VERSION,
-    }
-}
-
-/// Each contract version (`YYYY-MM-DD-rN`) that `text` names, as a whole
-/// word, in order, once each.
-pub fn versions_in(text: &str) -> Vec<&str> {
-    let bytes = text.as_bytes();
-    let mut found: Vec<&str> = Vec::new();
-    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
-    for start in 0..bytes.len() {
-        if start > 0 && word(bytes[start - 1]) {
-            continue;
-        }
-        let Some(end) = version_at(bytes, start) else { continue };
-        if bytes.get(end).is_some_and(|b| word(*b)) {
-            continue;
-        }
-        let version = &text[start..end];
-        if !found.contains(&version) {
-            found.push(version);
-        }
-    }
-    found
-}
-
-/// The end of a version that starts at `start`.
-fn version_at(bytes: &[u8], start: usize) -> Option<usize> {
-    let date = bytes.get(start..start + 12)?;
-    let shape = date.iter().enumerate().all(|(i, b)| match i {
-        4 | 7 | 10 => *b == b'-',
-        11 => *b == b'r',
-        _ => b.is_ascii_digit(),
-    });
-    let digits = bytes[start + 12..].iter().take_while(|b| b.is_ascii_digit()).count();
-    (shape && digits > 0).then_some(start + 12 + digits)
-}
+pub use pod_relay_core::middleware::fresh::{known_version as version_of, versions_in};
 
 /// The document names the contract version of this build, as a word.
 pub fn version(relay: Relay, text: &str) -> Result<(), String> {

@@ -16,6 +16,7 @@
 //!
 //! The vectors are `vectors/middlewares.json`.
 
+pub mod fresh;
 pub mod order;
 pub mod shape;
 pub mod table;
@@ -24,6 +25,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+pub use fresh::{fresh, probe_fresh};
 pub use order::{Plan, Probed, in_order, plan};
 pub use table::{Record, State, Table};
 
@@ -201,6 +203,11 @@ pub enum Reason {
     Paused,
     /// `roads.ROAD` was false.
     Road(&'static str),
+    /// `/health` names a contract version older than the client's
+    /// ([`fresh`]).
+    Stale { named: String, want: &'static str },
+    /// `/health` names a service that is not of the relay ([`fresh`]).
+    Service(String),
 }
 
 impl fmt::Display for Reason {
@@ -213,6 +220,8 @@ impl fmt::Display for Reason {
             Reason::NotOk => f.write_str("ok is false"),
             Reason::Paused => f.write_str("paused"),
             Reason::Road(road) => write!(f, "road {road} is false"),
+            Reason::Stale { named, want } => write!(f, "contract {named} is older than {want}"),
+            Reason::Service(named) => write!(f, "service {named} is not of this relay"),
         }
     }
 }

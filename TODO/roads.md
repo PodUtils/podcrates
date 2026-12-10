@@ -5052,7 +5052,7 @@ The operator answers through PodUtils/podssh#410 (problem 9); the entry 1257 of 
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5083,6 +5083,25 @@ record to `pod_iroh::relays::default_urls_with` or
 ```sh
 cargo test -p pod-relay-core --all-features middleware
 ```
+
+## Done
+
+2026-12-10, the commit of this entry. `pod_relay_core::middleware::fresh` (call
+C2428): `fresh(body, relay)` and `probe_fresh(status, body, elapsed_ms,
+relay, &settings)` (`probe`, then `fresh`) refuse a `service` that is not
+of the relay and a contract version (`versions.RELAY`, else `contract`)
+older than the version of `pod_relay_core::contract`; each is `down` with
+`Reason::Service` or `Reason::Stale`. `judge` is unchanged. The conform
+harness uses `fresh` in its `health` row, and `known_version` and
+`versions_in` moved there from `conform/doc.rs`. `pod-relay`, `pod-iroh`
+and `pod-derp` do not probe `/health` into a `Table` today: the caller
+gives the records (T-3113), so a caller uses `probe_fresh`.
+Test: `middleware::fresh::tests::a_stale_build_is_not_fresh_at_each_relay`
+(the `/health` of `mw-lax-1`), `a_current_build_is_fresh_and_keeps_its_time`
+and `a_newer_version_or_no_version_passes_and_another_service_does_not`;
+`cargo test -p pod-relay-core -p pod-relay-serve -p pod-relay
+--all-features` passes. The plant `stale-middleware-passes` fails the
+first test.
 
 # T-4399: The middleware `mw-lax-1` runs podssh 1.1.0-beta.3: its documents give the contract 2026-10-03-r2, no close codes of the forward road and of DERP, and the ssh relay's `/relays.json` at the iroh and ts names
 

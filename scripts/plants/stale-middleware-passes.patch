@@ -1,0 +1,8 @@
+--- a/crates/pod-relay-core/src/middleware/fresh.rs
++++ b/crates/pod-relay-core/src/middleware/fresh.rs
+@@ -97,3 +97,3 @@
+         let older = match (parse(named), parse(want)) {
+-            (Some(named), Some(want)) => named < want,
++            (Some(named), Some(want)) => named < want && named.1 > u64::MAX,
+             _ => true,
+         };
