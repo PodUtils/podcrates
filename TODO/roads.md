@@ -7343,7 +7343,13 @@ of `relay-a.test` and a forward secret of the run, starts `podrelay serve
 test holds a forward session to `github.com:22`, and a drop is a fact of
 the path. The drops of the loopback are the tests of the reverse road
 (`tests/ssh_reverse_lost.rs`, `tests/ssh_reverse_restart.rs`). Step 3
-waits for its first run.
+waits for its first run. A run of the script on a test host
+(`PODSSH_DROPS_UNTIL` 240 s ahead) passed: 5 reverse sessions and 2
+forward sessions, no drop. That run showed that the line of the start
+named `127.0.0.1:0`, and the URLs of iroh's version 3 took the port 0 of
+`--https ADDR:0`: the start now takes both from the bound address
+(`bin/podrelay/run.rs`; the test
+`the_flags_of_podssh_s_role_give_the_port_the_limits_and_pairs_that_outlive_a_restart`).
 
 Left in this entry: the first run of step 3, and step 4 (the COORD issue
 to podssh).

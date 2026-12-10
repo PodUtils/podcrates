@@ -120,10 +120,16 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         TcpListener::bind(addr).await.map_err(|e| unavailable(format!("TCP {addr}: {e}")))
     };
     let https = bind(flags.https).await?;
+    // The bound address: --https ADDR:0 takes a port of the system.
+    let at = https.local_addr().map_err(|e| unavailable(format!("TCP {}: {e}", flags.https)))?;
+    // Version 3 of iroh binds the URL that a client dialed: the names of
+    // the certificate on the TLS port.
+    if let Some(relay) = &daemon.roads().iroh {
+        relay.set_urls(pod_iroh::serve::urls_of(&flags.names, at.port()));
+    }
     // A harness learns the port of --https ADDR:0 from this file.
     if let Some(file) = &flags.port_file {
-        let port = https.local_addr().map_err(|e| unavailable(format!("TCP {}: {e}", flags.https)))?.port();
-        std::fs::write(file, port.to_string())
+        std::fs::write(file, at.port().to_string())
             .map_err(|e| config(format!("--port-file {}: {}", file.display(), pod_core::text::io_words(&e))))?;
     }
     let plain = match flags.http.0 {
@@ -144,7 +150,7 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         None => None,
     };
     let names = flags.names.join(", ");
-    events.event(Event::info("relay.up", format!("serving {names} on {}", flags.https)));
+    events.event(Event::info("relay.up", format!("serving {names} on {at}")));
     let plain_task = plain.map(|listener| tokio::spawn(daemon.clone().serve_plain(listener)));
     // The owner's socket of the documents, held until the end: its file goes
     // with it.
@@ -313,15 +319,12 @@ fn roads(
         }
         roads.ssh = Some(Arc::new(ssh));
     }
-    // Version 3 binds the URL that a client dialed: the names of the
-    // certificate on the TLS port.
+    // The start sets the URLs of version 3 once the TLS port is bound.
     if let Some(gate) = iroh_gate {
-        let relay = match door {
+        roads.iroh = Some(match door {
             Some(door) => Relay::with(gate, None, Arc::new(door)),
             None => Relay::new(gate),
-        };
-        relay.set_urls(pod_iroh::serve::urls_of(&flags.names, flags.https.port()));
-        roads.iroh = Some(relay);
+        });
     }
     Ok(roads)
 }

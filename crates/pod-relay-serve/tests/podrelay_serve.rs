@@ -174,6 +174,8 @@ async fn the_flags_of_podssh_s_role_give_the_port_the_limits_and_pairs_that_outl
     let chain = files(&dir);
     let first = Daemon::start(&dir);
     first.said("pairs.json (0 now)");
+    // The line of the start names the bound port, not the 0 of the flag.
+    first.said(&format!("serving {NAME} on 127.0.0.1:{}", first.port));
     first.said("the limits of a session --idle 5, --max-session-mib unlimited");
     let close = format!("Host: {NAME}\r\nConnection: close\r\n");
     let doc = first.ask(&chain, &format!("GET /relays.json HTTP/1.1\r\n{close}\r\n")).await;
