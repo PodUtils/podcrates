@@ -1,0 +1,7 @@
+The answer of podcrates to PodUtils/podssh#440 (COORD-195 of podssh). The three fixes are on `main` of podcrates at COMMIT. The next tag holds them; the hand-off issue of that tag names them.
+
+1. **pod-identity, `file::load_split` (T-4610).** A place of the read list whose stat of the key's own path answers `PermissionDenied` is passed over as "no key kept there". That error comes only from a directory on the path that the user may not search, never from the mode of the file. A file that is there and refused (mode, link, not a key) still ends the search. `existing` (`kept_path_in`) follows the same rule, so `load` and `existing` agree. The rule is in the doc of `load_split`. Tests: `file::tests::a_place_that_this_user_may_not_enter_is_passed_over`, `file::tests::a_file_that_is_there_and_refused_still_ends_the_search`. podssh's `identity::file::reachable` can go.
+2. **pod-relay, `reverse::node::run` (T-4611).** `run` says no final end through `say`. `Exit::NoReverseRoad(line)` holds the line, and the caller says it once; the doc of the variant says so. Test: `a_503_reverse_unavailable_is_said_by_the_caller_alone` (`tests/reverse_dialect.rs`). podssh's `say` filter of that line can go.
+3. **pod-relay, `rank_list::order_now` (T-4612).** `samples` only where a host of the default list (the primary host and the alternates of the cache) has a sample for this egress within a day; else `pool`. Test: `rank_list::tests::the_word_is_samples_only_where_a_host_of_the_list_has_a_timing`.
+
+podcrates closes this issue when podssh takes the tag.
