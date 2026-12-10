@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1598 entries: 213 open, 51 partial, 11 blocked, 1323 done.**
+**1598 entries: 212 open, 51 partial, 11 blocked, 1324 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 345 | 376 |
-| P2 | 98 | 18 | 7 | 710 | 833 |
+| P2 | 97 | 18 | 7 | 711 | 833 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 213 | 51 | 11 | 1323 | 1598 |
+| **All** | 212 | 51 | 11 | 1324 | 1598 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1580,7 +1580,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3830](upkeep.md) | P2 | S | M5 | defect | done | `scripts/agent/check.sh` passes a tree whose `Cargo.lock` does not match its manifests |
 | [T-3854](transport.md) | P3 | S | M1 | defect | partial | `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408) |
 | [T-3855](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1) |
-| [T-3856](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |
+| [T-3856](roads.md) | P2 | M | M4 | feature | done | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |
 | [T-3857](transport.md) | P2 | L | M2 | feature | done | `pod-netstack`: a filter of the frames of a guest that drops the packets to the loopback and to the addresses of the host on a user-mode network (PodUtils/podvm#796) |
 | [T-3858](upkeep.md) | P1 | M | M5 | release | done | The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808) |
 | [T-3859](fleet.md) | P3 | S | M8 | feature | done | `pod-release`: `Tool::dir_in(store, arch)`, the name of the store directory of a tool of several assets (PodUtils/podvm#789, ask 3) |
