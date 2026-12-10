@@ -12,9 +12,13 @@
 //! emulator blocks for its own work (a translation of code, a lock of its
 //! own), and the thread counts those switches.
 //!
-//! A major page fault (a page of the binary that waits for the disk) also
-//! gives up the processor, but it is not a call of the code: [`count`]
-//! subtracts the major faults of the thread from its voluntary switches.
+//! A page fault can also give up the processor, and it is not a call of
+//! the code: a major fault waits for the disk, and a minor fault waits for
+//! a page that the kernel migrates (compaction under load) or locks. A
+//! gate warms its path first, so that the closure makes no fault of its
+//! own. [`count`] subtracts the faults of the thread (major and minor) from
+//! its voluntary switches. A call that blocks makes no fault, so a blocking
+//! path still counts.
 //!
 //! Put each gate in a test binary of its own, with no other test. The
 //! threads of one process share the lock of the address space and the lock
@@ -23,7 +27,7 @@
 //! space, the call sleeps and counts as a voluntary switch (T-1082).
 
 /// The value of `f`, and the voluntary switches of context of this thread
-/// while it ran, less its major page faults; `None` where the system does
+/// while it ran, less its page faults; `None` where the system does
 /// not count them or an emulator runs the test.
 pub fn count<R>(f: impl FnOnce() -> R) -> (R, Option<u64>) {
     let before = usage();
@@ -39,7 +43,7 @@ pub fn count<R>(f: impl FnOnce() -> R) -> (R, Option<u64>) {
     (value, switches)
 }
 
-/// The voluntary switches and the major page faults of this thread.
+/// The voluntary switches and the page faults (major and minor) of this thread.
 #[cfg(target_os = "linux")]
 fn usage() -> Option<(u64, u64)> {
     let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
@@ -51,7 +55,8 @@ fn usage() -> Option<(u64, u64)> {
     }
     // SAFETY: the call returned 0, so it filled `usage`.
     let usage = unsafe { usage.assume_init() };
-    Some((u64::try_from(usage.ru_nvcsw).ok()?, u64::try_from(usage.ru_majflt).ok()?))
+    let faults = usage.ru_majflt.checked_add(usage.ru_minflt)?;
+    Some((u64::try_from(usage.ru_nvcsw).ok()?, u64::try_from(faults).ok()?))
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -70,7 +75,9 @@ mod tests {
             assert_eq!(count(|| ()).1, None);
             return;
         }
-        let ((), slept) = count(|| std::thread::sleep(std::time::Duration::from_millis(2)));
+        let nap = || std::thread::sleep(std::time::Duration::from_millis(2));
+        nap();
+        let ((), slept) = count(|| (0..8).for_each(|_| nap()));
         assert!(slept.unwrap() >= 1, "a sleep gives up the processor");
         let (sum, computed) = count(|| (0..200_000u64).map(std::hint::black_box).sum::<u64>());
         assert_eq!(sum, 199_999 * 200_000 / 2);

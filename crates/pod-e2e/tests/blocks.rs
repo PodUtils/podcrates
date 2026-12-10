@@ -32,6 +32,12 @@ fn a_seal_and_an_open_block_on_nothing() {
         (mine, theirs)
     });
     let (now, payload) = (Instant::now(), vec![7u8; 1200]);
+    // A warm-up round: the first use of the cipher (the detection of the CPU
+    // features) and the first growth of the allocator happen outside the count.
+    for i in 0..64u32 {
+        let sealed = mine.seal(now, 1, 0, RECORDS as u32 + i, &payload).unwrap();
+        assert!(matches!(theirs.open(now, &sealed), Ok(Opened::Record(_))));
+    }
     let (opened, switches) = pod_testkit::switches::count(|| {
         (0..RECORDS as u32)
             .filter(|i| {

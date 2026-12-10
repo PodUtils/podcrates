@@ -17436,7 +17436,7 @@ cargo test -p pod-relay --all-features
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17470,6 +17470,10 @@ host before the change.
 ```sh
 cargo test -p pod-e2e --test blocks
 ```
+
+## Done
+
+2026-12-10, commit: `c31b8e02` (branch `w-e2eflake`). Cause, from a probe that read `voluntary_ctxt_switches` and the minor faults of the thread after each record under load (6 busy loops and a 3 GB memory writer on 4 CPUs): the one switch came with one minor page fault in the counted loop (iteration 57). The kernel migrates pages (compaction; `pgmigrate_success` in `/proc/vmstat` is not 0) and a fault on a page in migration sleeps: the kernel counts it as a voluntary switch, and it is not a call of the layer. A warm path makes no minor fault otherwise (0 faults and 0 switches in 1000 records on an idle host). Fix: (1) `blocks.rs` seals and opens 64 records before the count, so the first use of the cipher and the first growth of the allocator are outside it; (2) `pod_testkit::switches::count` subtracts the minor faults of the thread as well as the major faults. A path that blocks makes no fault, so it still counts, and the gate stays 0. Loop counts (200 to 1000 runs of the test binary, debug build, under load): before 2 failures of 1000, and 1 of 200 with no load; after the warm-up alone 1 failure of 1000 (1 switch with 1 minor fault); after both changes 0 of 1000. `a_sleep_counts_and_a_computation_does_not` warms and naps 8 times, so that a fault cannot hide the sleep.
 
 # T-4491: `pod-transit`: the test `two_ends_meet_and_carry_one_mib_each_way` got a reset from the transit relay in `ci`
 
