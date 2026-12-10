@@ -5,7 +5,7 @@
 //! failed with the words of why, or it was not seen with the reason. The
 //! run is good only when no row failed and each required row passed.
 //!
-//! The cases ([`web`], [`roads`]):
+//! The cases (`web`, `roads`):
 //!
 //! * each host: the shape of `/health` (the health judgement of the
 //!   Workers), `/llms.txt`, `/llms-full.txt` with the contract version of

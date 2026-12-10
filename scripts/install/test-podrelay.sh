@@ -45,6 +45,7 @@ sum() { if command -v sha256sum > /dev/null 2>&1; then sha256sum < "$1"; else sh
 # The assets: both Linux targets, as the release makes them.
 real=${PODRELAY:-$root/target/release/podrelay}
 version=9.9.9-test
+# shellcheck disable=SC2016 # the stub expands its own argument at its run.
 fake() { # FILE VERSION
     printf '#!/bin/sh\ncase ${1:-} in\n--version) echo "podrelay %s" ;;\nprint-unit) echo "[Service]"; echo "ExecStart=/usr/local/bin/podrelay serve" ;;\n*) exit 2 ;;\nesac\n' "$2" > "$1"
     head -c 65536 /dev/zero | tr '\0' '#' >> "$1"
