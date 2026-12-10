@@ -19,6 +19,7 @@ use pod_hostprobe::sys;
 use pod_hostprobe::userns::Maps;
 
 use super::{Refused, ask_writer, nested_byte, retry};
+use crate::caps::{DUMPABLE_AT, IDS_STEP};
 use crate::ns_user::NS_NESTED_UID_MAP_STEP;
 
 /// In the child: fork the writer, `unshare(CLONE_NEWUSER)` (a refusal is
@@ -28,9 +29,14 @@ use crate::ns_user::NS_NESTED_UID_MAP_STEP;
 /// of the namespace that the process is in at the time of the open.
 ///
 /// With `first`, the child changes to these ids after the fork and before
-/// the unshare (PodUtils/podvm#826): the groups, the gid, then the uid. The
-/// writer keeps the ids of the caller, which own the files of `/proc` of
-/// the child while it is not dumpable. A refusal is the step of the ids
+/// the unshare: the groups, the gid, the uid, then not dumpable
+/// (`caps::change_ids`). A join of a caller that the namespace of the run
+/// does not map (PodUtils/podvm#826) and the uid 0 of a range of host root
+/// (`ns_range`) take it. The writer keeps the ids of the caller, which own
+/// the files of `/proc` of the child while it is not dumpable, so the child
+/// is never dumpable with new ids: a process of those ids cannot read its
+/// descriptors of the caller. The writer refuses a child that shows as
+/// dumpable ([`dumpable`]). A refusal is the step of the ids
 /// (`caps::IDS_STEP`) with its call in the third field, and the payload
 /// does not run. Async-signal-safe.
 pub(super) fn enter(proc_self: i64, maps: &Maps, unshare: u8, first: Option<(u32, u32)>) -> Result<(), Refused> {
@@ -46,7 +52,7 @@ pub(super) fn enter(proc_self: i64, maps: &Maps, unshare: u8, first: Option<(u32
     let pid = match unsafe { sys::clone_fork(sys::SIGCHLD) } {
         Ok(0) => {
             let _ = (sys::close(ask_w), sys::close(answer_r));
-            write_when_asked(proc_self, maps, ask_r, answer_w)
+            write_when_asked(proc_self, maps, first.map(|ids| ids.0), ask_r, answer_w)
         }
         Ok(pid) => pid,
         Err(e) => {
@@ -60,7 +66,8 @@ pub(super) fn enter(proc_self: i64, maps: &Maps, unshare: u8, first: Option<(u32
     let changed = first.map_or(Ok(()), crate::caps::change_ids).map_err(|(step, e, at)| (step, e, Some(at)));
     let out = changed.and_then(|()| {
         sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e, None))?;
-        ask_writer(ask_w, answer_r, NS_NESTED_UID_MAP_STEP).map_err(|(step, e)| (step, e, None))
+        let at = |step| (step == IDS_STEP).then_some(DUMPABLE_AT);
+        ask_writer(ask_w, answer_r, NS_NESTED_UID_MAP_STEP).map_err(|(step, e)| (step, e, at(step)))
     });
     // The writer reads the end of the file where the child did not ask,
     // and ends.
@@ -72,19 +79,43 @@ pub(super) fn enter(proc_self: i64, maps: &Maps, unshare: u8, first: Option<(u32
 
 /// In the writer: wait for the ask, write `maps` through `proc_self`, give
 /// the answer, and end. An end of the file on `ask` is a child that
-/// stopped before it asked: nothing to write.
-fn write_when_asked(proc_self: i64, maps: &Maps, ask: i64, answer: i64) -> ! {
+/// stopped before it asked: nothing to write. Where the child changed to
+/// the uid `first` ([`enter`]), a child that shows as dumpable gets no
+/// maps: the step of the ids.
+fn write_when_asked(proc_self: i64, maps: &Maps, first: Option<u32>, ask: i64, answer: i64) -> ! {
     let mut b = [0u8; 1];
     if retry(|| sys::read(ask, &mut b)) != Ok(1) {
         sys::exit_group(0)
     }
-    let reply = match pod_hostprobe::userns::write_maps_at(proc_self, maps) {
+    let checked = match first.map(|uid| dumpable(proc_self, uid)) {
+        Some(Ok(true)) => Err((IDS_STEP, sys::EPERM)),
+        Some(Err(e)) => Err((IDS_STEP, e)),
+        _ => Ok(()),
+    };
+    let written = checked.and_then(|()| {
+        pod_hostprobe::userns::write_maps_at(proc_self, maps).map_err(|(step, e)| (nested_byte(step), e))
+    });
+    let reply = match written {
         Ok(()) => [0, 0, 0],
-        Err((step, e)) => [nested_byte(step), (e.0 & 0xff) as u8, ((e.0 >> 8) & 0xff) as u8],
+        Err((step, e)) => [step, (e.0 & 0xff) as u8, ((e.0 >> 8) & 0xff) as u8],
     };
     give_back_pid(proc_self);
     let _ = retry(|| sys::write(answer, &reply));
     sys::exit_group(0)
+}
+
+/// Does the process of the directory `proc` of `/proc`, which changed to
+/// the uid `uid`, show as dumpable to this process? The kernel gives its
+/// `uid_map` the euid of a dumpable process as its owner, else the root of
+/// the user namespace of its memory, which is the caller of the entry and
+/// so this writer. An owner of `uid` that is not the euid of this process
+/// is a dumpable child. A uid that both show alike (the overflow id) tells
+/// nothing, and the change of the ids sets the flag to 0 there too.
+/// Async-signal-safe.
+pub(crate) fn dumpable(proc: i64, uid: u32) -> Result<bool, sys::Errno> {
+    let owner = sys::owner_at(proc, b"uid_map\0")?;
+    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    Ok(owner == uid && owner != euid)
 }
 
 /// In the writer, where its parent is pid 1 (the init of a PID namespace):

@@ -119,7 +119,7 @@ fn the_subid_range_of_the_rung_takes_the_lock_or_the_ids() {
     let ranged = crate::ns_user::tests::own_mount(Maps::of_range((1000, 1000), ranges, tools.clone()));
     let own = NsEntry::Own(&ranged);
     let lock = nested_for(&crate::ns_user::tests::plan(None), Some(&own), false).unwrap().expect("the lock of uid 0");
-    assert!(lock.fork && lock.mount && lock.drop.is_none());
+    assert!(lock.fork && lock.mount && lock.drop.is_none() && lock.first.is_none());
     let maps = lock.child.as_ref().expect("the maps of the fork");
     assert_eq!((maps.uid_line(), maps.gid_line()), (&b"0 0 1\n1 1 65536\n"[..], &b"0 0 1\n1 1 1000\n"[..]));
     let served = Served::of(Some(&own), Some(&lock)).expect("the tools write the maps of the rung");
@@ -146,6 +146,8 @@ fn the_root_range_takes_the_lock_of_its_identity() {
     let own = NsEntry::Own(&ranged);
     let lock = nested_for(&plan, Some(&own), false).unwrap().expect("the lock of uid 0");
     assert!(lock.fork && lock.mount && lock.drop.is_none());
+    // The child changes to uid 0 after the fork of the writer (T-4502).
+    assert_eq!(lock.first, Some((0, 0)));
     let child = lock.child.as_ref().expect("the maps of the fork");
     assert_eq!((child.uid_line(), child.gid_line()), (&b"0 0 5000\n"[..], &b"0 0 5000\n"[..]));
     let served = Served::of(Some(&own), Some(&lock)).expect("the parent writes the range");
@@ -324,5 +326,51 @@ fn an_answer_to_a_child_that_ended_raises_no_sigpipe() {
             assert_eq!(st, 0, "the child ended with the status {st:#x}, not with exit 0");
         }
         Err(e) => panic!("fork: {e:?}"),
+    }
+}
+
+/// The writer of the nested maps sees a child that changed to other ids as
+/// not dumpable, and a child that set the flag again as dumpable: it then
+/// writes no maps (T-4502). Only root changes its ids.
+#[test]
+fn the_writer_sees_a_dumpable_child_of_other_ids() {
+    let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+    let mapped = |name: &str| std::fs::read_to_string(format!("/proc/self/{name}")).ok().as_deref().and_then(map_lines);
+    let holds = |lines: &[(u32, u32, u32)], id: u32| lines.iter().any(|&(a, _, c)| id >= a && id - a < c);
+    let id = 1000;
+    let (Some(uids), Some(gids)) = (mapped("uid_map"), mapped("gid_map")) else { return };
+    if euid != 0 || !holds(&uids, id) || !holds(&gids, id) {
+        return println!("not seen here: only root changes to the id {id}");
+    }
+    for again in [false, true] {
+        let (mut ready, mut done) = ([0i32; 2], [0i32; 2]);
+        sys::pipe2(&mut ready, sys::O_CLOEXEC).unwrap();
+        sys::pipe2(&mut done, sys::O_CLOEXEC).unwrap();
+        let [ready_r, ready_w, done_r, done_w] = [ready[0], ready[1], done[0], done[1]].map(i64::from);
+        match unsafe { sys::clone_fork(sys::SIGCHLD) } {
+            Ok(0) => {
+                let changed = crate::caps::change_ids((id, id)).is_ok();
+                let set = !again || sys::set_dumpable(true).is_ok();
+                let _ = sys::write(ready_w, &[u8::from(changed && set)]);
+                let mut b = [0u8; 1];
+                let _ = retry(|| sys::read(done_r, &mut b));
+                sys::exit_group(0)
+            }
+            Ok(pid) => {
+                let _ = (sys::close(ready_w), sys::close(done_r));
+                let mut b = [0u8; 1];
+                assert_eq!(retry(|| sys::read(ready_r, &mut b)), Ok(1));
+                let path = sys::CBuf::new(&format!("/proc/{pid}")).unwrap();
+                let fd = sys::open(&path, sys::O_PATH | sys::O_DIRECTORY | sys::O_CLOEXEC, 0).unwrap();
+                let seen = by_fork::dumpable(fd, id);
+                let _ = (sys::close(fd), sys::write(done_w, &[1]));
+                let mut st = 0i32;
+                sys::wait4(pid, &mut st).unwrap();
+                let _ = (sys::close(ready_r), sys::close(done_w));
+                assert_eq!(b[0], 1, "the child did not change its ids");
+                assert_eq!(seen, Ok(again), "the flag dumpable of the child is {again}");
+            }
+            Err(e) => panic!("fork: {e:?}"),
+        }
     }
 }

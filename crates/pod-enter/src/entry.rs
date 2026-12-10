@@ -137,7 +137,7 @@ pub struct NsMount {
     /// the rung needs one.
     pub(crate) user: Option<pod_hostprobe::userns::Maps>,
     /// `user` is the range of the plan: the child changes to the uid 0
-    /// inside after the pivot (`ns_range::become_root`).
+    /// inside after the pivot, in the lock (`ns_lock::forms::of_range`).
     pub(crate) ranged: bool,
     pub(crate) tmp_target: CBuf,
     pub(crate) optional: Vec<Optional>,

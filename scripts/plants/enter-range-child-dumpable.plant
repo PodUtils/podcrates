@@ -1,0 +1,6 @@
+# pod-enter: the child of a run of `Plan::userns_range` sets the flag dumpable again after its change to uid 0 inside, so a process of the ids START can read its descriptors of the caller until the exec; the writer of the nested maps must refuse it, and the live tests of the range as root must fail (T-4502).
+ENTRY=T-4502
+GROUP=enter
+EXPECT='the check of the writer of the nested maps that the child is not dumpable'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800

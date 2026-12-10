@@ -76,8 +76,9 @@ pub(crate) struct Nested {
     pub(crate) drop: Option<(u32, u32)>,
     /// The ids that the child changes to after the fork of the writer and
     /// before the unshare: a join of a caller that the namespace of the run
-    /// does not map (`ns_join::Change`). The child then opens `/proc/self`
-    /// before the join ([`Nested::proc_before_join`]).
+    /// does not map (`ns_join::Change`), and the uid 0 of the range of host
+    /// root (`ns_range`). The child then opens `/proc/self` before the join
+    /// ([`Nested::proc_before_join`]).
     pub(crate) first: Option<(u32, u32)>,
 }
 
@@ -190,8 +191,9 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
     {
         let ids = userns_ids(plan)?;
         let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
-        if user.tools().is_some() || crate::ns_range::applies(plan, euid) {
-            return Ok(Some(of_range(user, ids)));
+        let root = crate::ns_range::applies(plan, euid);
+        if user.tools().is_some() || root {
+            return Ok(Some(of_range(user, ids, root)));
         }
         let (child, fork) = match user.needs_privilege() {
             true => (Maps::identity(), true),

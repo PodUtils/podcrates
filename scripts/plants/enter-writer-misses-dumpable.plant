@@ -1,0 +1,6 @@
+# pod-enter: the writer of the nested maps never sees a dumpable child, so a child of new ids that is dumpable gets its maps; the unit test of the check as root must fail (T-4502).
+ENTRY=T-4502
+GROUP=enter
+EXPECT='test ns_lock::tests::the_writer_sees_a_dumpable_child_of_other_ids \.\.\. FAILED'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800
