@@ -1,10 +1,9 @@
 #!/bin/sh
 # zig and cargo-zigbuild for a job of Linux x86_64 (T-355, call C152).
 # DIR holds the archives: a cache step of the workflow keeps it, keyed by
-# ZIG_SHA256 and ZIGBUILD_SHA256. Each archive is checked by its SHA-256
-# on each run, also from the cache. zig comes from scripts/fetch-zig.sh on
-# a miss; cargo-zigbuild is its release binary, not a build by
-# `cargo install`.
+# ZIG_SHA256 and ZIGBUILD_SHA256. Both come from the releases of
+# static-pkgs (linux-amd64 archives), and scripts/ci/fetch-tool.sh checks
+# each archive by its SHA-256 on each run, also from the cache.
 #
 #   sh scripts/ci/zig-tools.sh DIR
 #
@@ -16,20 +15,13 @@ dir=${1:-}
 [ -n "$dir" ] || { echo "usage: zig-tools.sh DIR" >&2; exit 64; }
 : "${ZIG_VERSION:?}" "${ZIG_SHA256:?}" "${ZIGBUILD_VERSION:?}" "${ZIGBUILD_SHA256:?}"
 here=$(dirname "$0")
+base=https://github.com/PodUtils/static-pkgs/releases/download
 mkdir -p "$dir"
-zip=$dir/zig-x86_64-linux-$ZIG_VERSION.tar.xz
-if [ -f "$zip" ] && echo "$ZIG_SHA256  $zip" | sha256sum -c - > /dev/null 2>&1; then
-    echo "zig-tools: zig $ZIG_VERSION from the cache, SHA-256 $ZIG_SHA256"
-else
-    sh "$here/../fetch-zig.sh" "$ZIG_VERSION" "$ZIG_SHA256" "$zip"
-fi
-rm -rf "$dir/zig"
-mkdir -p "$dir/zig"
-tar -xJf "$zip" -C "$dir/zig"
-name=cargo-zigbuild-x86_64-unknown-linux-musl
+sh "$here/fetch-tool.sh" "$base/zig-$ZIG_VERSION/zig-$ZIG_VERSION-linux-amd64.tar.gz" \
+    "$ZIG_SHA256" . "$dir/zig"
 sh "$here/fetch-tool.sh" \
-    "https://github.com/rust-cross/cargo-zigbuild/releases/download/v$ZIGBUILD_VERSION/$name.tar.xz" \
-    "$ZIGBUILD_SHA256" "$name/cargo-zigbuild" "$dir/bin"
+    "$base/cargo-zigbuild-$ZIGBUILD_VERSION/cargo-zigbuild-$ZIGBUILD_VERSION-linux-amd64.tar.gz" \
+    "$ZIGBUILD_SHA256" ./bin/cargo-zigbuild "$dir/bin"
 out=${GITHUB_PATH:-/dev/stdout}
-echo "$dir/zig/zig-x86_64-linux-$ZIG_VERSION" >> "$out"
+echo "$dir/zig/bin" >> "$out"
 echo "$dir/bin" >> "$out"

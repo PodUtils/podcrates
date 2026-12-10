@@ -9,7 +9,8 @@
 # MEMBER is the path of the program in the archive (.tar.xz, .tar.gz or
 # .zip). The program goes to DIR/NAME, NAME the last part of MEMBER. For a
 # program that is no archive (as rustup-init), MEMBER is the last part of
-# URL, and the checked download is the program. It needs a POSIX shell,
+# URL, and the checked download is the program. When MEMBER is a dot, the
+# whole archive goes into DIR (a tool with a library tree, as zig). It needs a POSIX shell,
 # curl, sha256sum, and tar or unzip.
 set -eu
 url=${1:-}
@@ -43,6 +44,14 @@ case $archive in
         ;;
     *) echo "fetch-tool: not a .tar.xz, a .tar.gz, a .zip or the program $member: $archive" >&2; exit 64 ;;
 esac
+if [ "$member" = . ]; then
+    case $flag in
+        zip) unzip -q "$archive" -d "$dir" ;;
+        *) tar "$flag" "$archive" -C "$dir" ;;
+    esac
+    echo "fetch-tool: $dir from ${url##*/}, SHA-256 $sum"
+    exit 0
+fi
 tmp=$dir/.unpack
 rm -rf "$tmp"
 mkdir -p "$tmp"

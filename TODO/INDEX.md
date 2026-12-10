@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1598 entries: 213 open, 51 partial, 11 blocked, 1323 done.**
+**1598 entries: 212 open, 52 partial, 11 blocked, 1323 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 345 | 376 |
 | P2 | 98 | 18 | 7 | 710 | 833 |
-| P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 213 | 51 | 11 | 1323 | 1598 |
+| P3 | 103 | 14 | 4 | 265 | 386 |
+| **All** | 212 | 52 | 11 | 1323 | 1598 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1471,7 +1471,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3113](roads.md) | P2 | M | M2 | feature | open | The clients: `pod-relay` puts a `preferred` middleware before the default host, `pod-iroh` takes the operator's relays then n0's, and the DERP host list comes from `pod-services` (GitHub #312) |
 | [T-3114](roads.md) | P1 | S | M4 | chore | partial | The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312) |
 | [T-3150](upkeep.md) | P3 | S | M5 | chore | done | `deny.yml`: cargo-deny 0.22.2 from the static-pkgs release (PodUtils/static-pkgs#32) |
-| [T-3151](upkeep.md) | P3 | M | M5 | chore | open | Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32) |
+| [T-3151](upkeep.md) | P3 | M | M5 | chore | partial | Move zig and cargo-zigbuild to the static-pkgs builds, or name the old version (PodUtils/static-pkgs#32) |
 | [T-3170](roads.md) | P2 | S | M4 | release | open | The names `pod-relay-core` and `pod-trial` on crates.io before the release |
 | [T-3171](roads.md) | P2 | S | M4 | feature | open | `pod_relay_core::token`: the `once1` token and the `c1` challenge, each with its domain string and its vectors |
 | [T-3190](roads.md) | P2 | S | M4 | chore | open | cargo-deny checks no dependency that only the Worker class `wasm32-unknown-unknown` links |

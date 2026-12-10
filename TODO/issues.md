@@ -515,5 +515,5 @@ podcrates does not read the row.
 | PodUtils/static-pkgs#5 | COORD-004: erofs-utils-1.9.4 is published for COORD-163 | closed by static-pkgs (2026-12-02) | T-1391 |
 | PodUtils/static-pkgs#8 | COORD-007: static-pkgs takes podcrates v0.88.0: release-index.json and pod-release verify | closed by static-pkgs (2026-12-08) | none |
 | PodUtils/static-pkgs#30 | COORD-009: PodUtils/podcrates#288 is done for static-pkgs; podcrates can close it | closed by static-pkgs (2026-12-09) | T-1391 |
-| PodUtils/static-pkgs#32 | COORD-011: the current zig, cargo-zigbuild and cargo-deny are in static-pkgs; move the pins or name the old version | open | T-3150, T-3151 |
+| PodUtils/static-pkgs#32 | COORD-011: the current zig, cargo-zigbuild and cargo-deny are in static-pkgs; move the pins or name the old version | partial | T-3150, T-3151 |
 | PodUtils/podvm#817 | COORD-330: podvm measured its binary: `layers_newest_first` twice, and two dalek stacks | open | T-4356, T-779, T-4357 |

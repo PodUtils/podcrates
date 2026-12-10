@@ -39,22 +39,25 @@ set -- $targets
 here=$(cd "$(dirname "$0")" && pwd)
 # rustup reads rust-toolchain.toml in the directory of the command.
 cd "$here/.."
-ZIG_VERSION=${ZIG_VERSION:-0.16.0}
-# zig for the machine of the host: the pins of index.json of ziglang.org.
+ZIG_VERSION=${ZIG_VERSION:-0.17.1}
+ZIGBUILD_VERSION=${ZIGBUILD_VERSION:-0.24.1}
+# zig and cargo-zigbuild: the archives of static-pkgs for the machine of the
+# host, with the SHA-256 sums of their SHA256SUMS.
 case "$(uname -m)" in
     aarch64 | arm64)
-        ZIG_ARCH=aarch64
-        zig_sum=ea4b09bfb22ec6f6c6ceac57ab63efb6b46e17ab08d21f69f3a48b38e1534f17
+        pkg_arch=arm64
+        zig_sum=b54572516ca1cfb12c0ed937aa6b9e3db4084fd1bffffb2a0cd8036c66636ef3
+        zigbuild_sum=863d94ba0177228abd49e165401383fe7beaeba9b1c270d591ba87faf662f41d
         ;;
     *)
-        ZIG_ARCH=x86_64
-        zig_sum=70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+        pkg_arch=amd64
+        zig_sum=d4c9a0128044a12e7c56b8da0a81bd307c7f8cc4e0be38fc734b7af4ed9d8682
+        zigbuild_sum=3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79
         ;;
 esac
-export ZIG_ARCH
 ZIG_SHA256=${ZIG_SHA256:-$zig_sum}
-ZIGBUILD_VERSION=${ZIGBUILD_VERSION:-0.23.4}
-ZIGBUILD_SHA256=${ZIGBUILD_SHA256:-9e3cf73485edbd45905c8aadbc0fdf869c7ddc3848f0c898229f2680db52e44b}
+ZIGBUILD_SHA256=${ZIGBUILD_SHA256:-$zigbuild_sum}
+static_pkgs=https://github.com/PodUtils/static-pkgs/releases/download
 RUSTUP_VERSION=${RUSTUP_VERSION:-1.29.3}
 tools=${PODCRATES_TOOLS:-$HOME/.local/podcrates}
 cargo_bin=${CARGO_HOME:-$HOME/.cargo}/bin
@@ -116,23 +119,21 @@ fi
 bounded 600 rustup target add "$@" < /dev/null
 
 if ! command -v zig > /dev/null 2>&1; then
-    zig=$tools/zig-$ZIG_ARCH-linux-$ZIG_VERSION/zig
+    zig=$tools/zig-$ZIG_VERSION-$pkg_arch/bin/zig
     if [ ! -x "$zig" ]; then
-        sh "$here/fetch-zig.sh" "$ZIG_VERSION" "$ZIG_SHA256" "$tools/zig.tar.xz"
-        tar -xJf "$tools/zig.tar.xz" -C "$tools"
-        rm -f "$tools/zig.tar.xz"
+        sh "$here/ci/fetch-tool.sh" \
+            "$static_pkgs/zig-$ZIG_VERSION/zig-$ZIG_VERSION-linux-$pkg_arch.tar.gz" \
+            "$ZIG_SHA256" . "$tools/zig-$ZIG_VERSION-$pkg_arch"
     fi
     ln -sf "$zig" "$HOME/.local/bin/zig"
 fi
 # `cargo zigbuild --version` is refused as an argument of the build; the
 # binary itself prints its version.
 if ! cargo-zigbuild --version > /dev/null 2>&1; then
-    # The release binary on Linux x86_64; elsewhere a build.
-    if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then
-        name=cargo-zigbuild-x86_64-unknown-linux-musl
+    if [ "$(uname -s)" = Linux ]; then
         sh "$here/ci/fetch-tool.sh" \
-            "https://github.com/rust-cross/cargo-zigbuild/releases/download/v$ZIGBUILD_VERSION/$name.tar.xz" \
-            "$ZIGBUILD_SHA256" "$name/cargo-zigbuild" "$tools/bin"
+            "$static_pkgs/cargo-zigbuild-$ZIGBUILD_VERSION/cargo-zigbuild-$ZIGBUILD_VERSION-linux-$pkg_arch.tar.gz" \
+            "$ZIGBUILD_SHA256" ./bin/cargo-zigbuild "$tools/bin"
         ln -sf "$tools/bin/cargo-zigbuild" "$HOME/.local/bin/cargo-zigbuild"
     else
         cargo install --locked --quiet cargo-zigbuild --version "$ZIGBUILD_VERSION"

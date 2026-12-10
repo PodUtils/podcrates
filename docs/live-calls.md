@@ -125,7 +125,7 @@ the stand-ins of `crates/pod-testkit/src/stand.rs`
 | L29 | crates.io's API: the reserved names | `scripts/check-crates-io-names.py` | by hand | no | keep live | a watch of the names |
 | L30 | rustup: static.rust-lang.org | each job (`rustup toolchain install`) | each run | no | infrastructure | a download through `scripts/retry.sh`, not cached (call C185) |
 | L31 | crates.io: the index and the crates | each cargo step | each run | no | infrastructure | the cache of the registry of each job, keyed by the lock files (T-355, done) |
-| L32 | zig from the mirrors; `cargo install` of cargo-zigbuild and cargo-fuzz | `ci.yml` (static), `nightly.yml` (cross), `adoption.yml`, `fuzz.yml` | each run | the mirrors move (`upstream.yml`, job `mirrors`) | infrastructure | the cache by SHA-256; the release binaries of the tools by SHA-256 (T-355, done) |
+| L32 | zig and cargo-zigbuild from the releases of static-pkgs; `cargo install` of cargo-fuzz | `ci.yml` (static), `nightly.yml` (cross), `adoption.yml`, `fuzz.yml` | each run | the mirrors move (`upstream.yml`, job `mirrors`) | infrastructure | the cache by SHA-256; the release binaries of the tools by SHA-256 (T-355, done) |
 | L33 | the images of Docker Hub (Mosquitto, coturn, TruffleHog, binfmt) | `scripts/pull-image.sh` in `ci.yml`, `secrets.yml`, `nightly.yml` | each run | yes: the limit of Docker Hub | infrastructure | the mirrors of the script hold the same digest |
 | L34 | the Ubuntu archive (qemu) | `guest.yml`, `plants.yml` | each week; on a push to the checks | no | keep live | the packages of the runner's own image; a failure is rare, and `scripts/retry.sh` holds it |
 
@@ -167,7 +167,7 @@ script of `scripts/ci/` that fails on a skip, as
 | piping-server 1.12.9 | MIT | `scripts/ci/piping-server/package-lock.json` (the package `sha512-mHfePSyu...`, and the integrity hash of each of its dependencies) | the Piping Server of ppng.io (Node.js): `crates/pod-piping/tests/piping_harness/mod.rs` starts it on a free port of 127.0.0.1 | S18 |
 | piping-server-rust 0.18.0 | MIT | `piping-server-x86_64-unknown-linux-musl.tar.gz` of its release, SHA-256 `4a17e197829c3f56e47316cc9e02d72113f266671561f285c853e36fbbc60863` (the sum of its `sha256sums.txt`, checked at the download); a static binary | a Piping Server that speaks HTTP/1.1 and HTTP/2 by prior knowledge: `crates/pod-piping/tests/piping_harness/mod.rs` starts it on a free port of 127.0.0.1 | S18 |
 | opentunnel-server 0.6.1 | MIT | the tag `v0.6.1` of anomalyco/opentunnel, built with its own lock file | OpenTunnel's server with MySQL 8 and its local test CA (`ISSUER=local`): `opentunnel-interop.yml` runs it on 127.0.0.1 | S19 |
-| cargo-zigbuild 0.23.4 | MIT | `cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz`, SHA-256 `9e3cf73485edbd45905c8aadbc0fdf869c7ddc3848f0c898229f2680db52e44b` | in place of `cargo install` | S14 |
+| cargo-zigbuild 0.24.1 | MIT | `cargo-zigbuild-0.24.1-linux-amd64.tar.gz` of the release `cargo-zigbuild-0.24.1` of static-pkgs, SHA-256 `3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79` (the sum of its `SHA256SUMS`) | in place of `cargo install` | S14 |
 
 Not chosen:
 
@@ -233,7 +233,7 @@ web.pkgforge.dev (forge, read, search, fetch).
   Apache-2.0).
 - S13: https://github.com/actions/cache/releases (v6.1.0, 2026-06-26; the
   tag points at the commit above).
-- S14: https://github.com/rust-cross/cargo-zigbuild/releases/tag/v0.23.4
+- S14: https://github.com/PodUtils/static-pkgs/releases/tag/cargo-zigbuild-0.24.1
   (2026-09-02, MIT, the file `.sha256` of the asset).
 - S15 (read on 2026-11-14): https://github.com/seaweedfs/seaweedfs/releases/tag/4.53
   (2026-11-08, Apache-2.0, the `digest` of each asset in GitHub's API);

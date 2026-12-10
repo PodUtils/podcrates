@@ -9698,7 +9698,7 @@ Skip the `/` and `/proc` half with one line when `pod_testkit::host::emulated()`
 **Milestone:** M5
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -9723,6 +9723,17 @@ cargo todo check
 ```
 
 The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the new pins.
+
+## Done
+
+2026-12-10, commit `f0c05220`. Read on 2026-12-10: static-pkgs publishes the releases `zig-0.17.1` and `cargo-zigbuild-0.24.1`, each with `SHA256SUMS` and `SHA256SUMS.sigstore.json`; the sums of the entry match. It does not publish zig 0.16.0, so the move needs the trial of step 1.
+
+- The pins are 0.17.1 and 0.24.1 with the SHA-256 of the `linux-amd64` archives in `ci.yml`, `adoption.yml` and `nightly.yml`. `release.yml` copies them with the same `sed`. The cache keys use the new sums, and the cache paths are `tools/zig/*.tar.gz` and `tools/bin/*.tar.gz`.
+- `scripts/ci/zig-tools.sh` fetches both archives with `scripts/ci/fetch-tool.sh`. For MEMBER `.`, `fetch-tool.sh` unpacks the whole archive (zig needs `lib/zig/` beside `bin/zig`). The directory of zig on `PATH` is `DIR/zig/bin`.
+- `scripts/cloud-setup.sh` has the pins of both machine kinds (`amd64`, `arm64`) and fetches the same archives. Another OS than Linux keeps `cargo install` of cargo-zigbuild.
+- `scripts/fetch-zig.sh` and `zig-mirrors.txt` stay for podnet and podssh until they move.
+- Proved here: `zig-tools.sh` and `cloud-setup.sh x86_64-unknown-linux-musl` fetch both archives with the pins (a second run uses the files), `zig version` prints `0.17.1`, `cargo-zigbuild --version` prints `0.24.1`, and `check-workflows.py` passes. `cargo zigbuild --release --target x86_64-unknown-linux-musl` of `static-probe` and `static-probe-lean` passes with zig 0.17.1 and cargo-zigbuild 0.24.1; `static-probe-lean` is a statically linked ELF and runs.
+- Open: the nine musl targets of `ci.yml` with zig 0.17.1 and the static proof, in a run of `ci` on GitHub. When it fails and the code cannot be fixed, step 3 applies (a COORD issue `(to static-pkgs)` for zig 0.16.0 as a mirror package); then restore the pins `0.16.0` and `0.23.4` of the revision before this commit. The release `SHA256SUMS.sigstore.json` is not checked in CI.
 
 # T-3231: `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975)
 
