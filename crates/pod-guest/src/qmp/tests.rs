@@ -160,6 +160,7 @@ mod late {
             let line = m.ask("{\"execute\":\"cont\"}").unwrap();
             assert_eq!(json_member(&line, "verb").as_deref(), Some("cont"), "{ids}: {line}");
             assert!(m.late(SHORT).is_err_and(|e| e.class == Class::Usage), "{ids}: no request waits");
+            let _ = std::fs::remove_dir_all(sock.parent().unwrap());
         }
     }
 
@@ -178,6 +179,7 @@ mod late {
             assert_eq!(json_member(&line, "verb").as_deref(), Some("cont"), "{ids}: {line}");
             assert!(!m.owes(), "{ids}");
             assert_eq!(m.take_events().len(), 1, "{ids}");
+            let _ = std::fs::remove_dir_all(sock.parent().unwrap());
         }
     }
 }
