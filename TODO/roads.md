@@ -4874,8 +4874,8 @@ middleware. The 21 failures:
 | `llms.txt`, `contract version`, `relays.json` and `mint` of `iroh.relay.ajam.dev` (`500`) | deployment | T-4398 |
 | `contract version` of the three names of `mw-lax-1`, `close codes` of `mw-lax-1.ssh` and `mw-lax-1.ts`, `relays.json` of `mw-lax-1.iroh` and `mw-lax-1.ts` (podssh 1.1.0-beta.3, contract 2026-10-03-r2) | deployment | T-4399 |
 
-The harness side is complete. The next live run proves the admission of
-T-4397 against the deployments; T-4398 and T-4399 wait for the operator
+Commit `13cb04ab`. The harness side is complete. The next live run proves
+the admission of T-4397 against the deployments; T-4398 and T-4399 wait for the operator
 (one COORD issue to podssh, which the lead posts).
 
 # T-4397: `podrelay conform`: the rows of the version, the close codes and the DERP exchange read the deployments as the contract gives them
@@ -4950,7 +4950,7 @@ cargo test -p pod-relay-serve --all-features conform
 
 ## Done
 
-2026-12-10, the commit of this change. `conform::doc` (the tests
+2026-12-10, commit `13cb04ab`. `conform::doc` (the tests
 `a_version_is_a_whole_word_in_a_heading_or_in_bold`,
 `a_close_is_a_row_of_a_table_or_an_item_of_a_list`,
 `the_document_of_the_model_has_the_version_and_each_close`),
