@@ -5024,6 +5024,45 @@ four rows.
 
 The operator answers through PodUtils/podssh#410 (problem 9); the entry 1257 of podssh is blocked on the operator.
 
+# T-4480: A client's probe of a middleware takes a stale build as healthy: `judge` does not read the contract version or the service of `/health`
+
+**Source:** T-3113 (the order of the default lists of `pod-iroh` and `pod-derp`; T-4399).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod_relay_core::middleware::judge` takes each 200 JSON object of
+`/health` whose `ok`, `paused` and `roads.ROAD` do not refuse. The build of
+`mw-lax-1` (T-4399) gives `"contract": "2026-10-03-r2"` and serves the ssh
+relay at the ts and iroh names. A client that probes it and gives the
+record to `pod_iroh::relays::default_urls_with` or
+`pod_derp::servers::operator_with` can put it before the Worker as
+`preferred`.
+
+## Premise
+
+- Read: `crates/pod-relay-core/src/middleware.rs` (`judge`, `probe`).
+- Not read: the `/health` of the current `middlewares.js`; `judge` follows
+  the live contract r8 (call C1737) and the vectors of T-3291.
+
+## Approach
+
+1. A client check beside `judge` (not in it: the Worker keeps the rules of
+   the vectors): a middleware whose `/health` names a `contract` that is
+   not the pin of the relay (`pod_relay_core::contract`), or a `service`
+   of another relay, is `down` with its own `Reason`.
+2. A test with the `/health` of the stale build and with a current one.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features middleware
+```
+
 # T-4399: The middleware `mw-lax-1` runs podssh 1.1.0-beta.3: its documents give the contract 2026-10-03-r2, no close codes of the forward road and of DERP, and the ssh relay's `/relays.json` at the iroh and ts names
 
 **Source:** T-3110 (the first live run: `live` run 48491715093, job 148963974551, 2026-12-10).
@@ -5191,7 +5230,7 @@ T-3103 and T-3110 are done.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -5234,6 +5273,52 @@ for T-3103: the Worker already sends `kind`, `state` and `probe_ms`. The
 token of each iroh relay is T-3206; the facts of the operator's iroh
 relays and of the middleware of the DERP relay are T-3207. Item 2 (the
 default relay list of `pod-iroh`) and item 3 stay here.
+
+## Done
+
+2026-12-10, the commit `9b5a8141` and the commit of this section. The
+order is `pod_relay_core::middleware::plan` (T-3103) through the new
+`pod_relay_core::middleware::in_order`, which the shapes of `/relays.json`
+also use: each `preferred` middleware, the own hosts, each `slow`
+middleware; a `down` or `unknown` middleware is out.
+
+- `pod-services` (feature `relays`): `relays::{middlewares, states,
+  in_order_of}`. A middleware is an endpoint with the fact `NAME-colo`; its
+  state is the fact `NAME-state` (a word of `State::parse`), and a record
+  of the caller's probes (`Table`) replaces it. An own host is each other
+  endpoint of the role `relay` or of no role.
+- `pod-iroh`: `relays::default_urls` (the table of `select` and of an
+  empty `Options::relays`) is `own_urls` (`ajam-iroh-relay` in that order),
+  then `n0_urls`; `default_urls_with(&Table)` and `defaults_with(&Table)`
+  take the caller's probes; `n0()` serves `pkarr::n0_relays`. A list of the
+  caller (the flag, the variable, `Options::relays`) wins over the table.
+- `pod-derp`: `servers::operator()` and `operator_with(&Table)` give the
+  hosts of `ajam-ts-relay` for `podssh ts`; `Dialer::with_servers` with no
+  servers tries the ticket's server, then the rest of `operator()` when the
+  ticket's server is in it.
+- A stale middleware: no fact gives a state, so `mw-lax-1` (an old
+  contract, the ssh relay's `relays.json` at the ts and iroh names, T-4399)
+  is `unknown` and out of each default list. The iroh table is
+  `https://iroh.relay.ajam.dev`, then n0's four; the DERP list is
+  `tcp.ts.relay.ajam.dev:443`. A probe of the caller that gives
+  `preferred` puts it first, `slow` after the Worker. `judge` does not
+  read the contract version, so a probe can find the stale build healthy:
+  T-4480.
+- With the table, `pkarr::server_for(Choice::Default, ..)` gives no
+  server (the question of n0's pkarr of T-3206 stays for the owner).
+
+Tests: `crates/pod-services/tests/relay_order.rs` (made-up facts:
+`a_preferred_middleware_comes_first_and_a_slow_one_last`,
+`a_probe_of_the_caller_replaces_the_state_of_the_fact`), the unit tests of
+`pod_services::relays`, `crates/pod-iroh/tests/relays.rs`
+(`the_table_is_the_operator_s_relays_in_order_then_n0_s`,
+`a_caller_s_list_wins_over_the_table`, `the_table_of_n0_is_iroh_s_own_list`),
+`crates/pod-derp/tests/derp_operator.rs` (3 tests). `cargo test -p
+pod-relay-core -p pod-services -p pod-iroh -p pod-derp --all-features`
+passes; clippy `-D warnings` of the four is clean. The plant
+`iroh-table-n0-first` (n0's relays before the operator's) fails the test
+of the order; `plant-each.sh --apply`: 0 stale. The draft lines for
+podssh and podnet are in `docs/HANDOFF.md`.
 
 # T-3114: The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312)
 
