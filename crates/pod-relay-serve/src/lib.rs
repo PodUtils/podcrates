@@ -23,6 +23,8 @@
 //!   upgrade of its path (`pod_relay_core::http2`).
 //! * [`Daemon::serve_plain`]: the plain listener of port 80:
 //!   `/generate_204`, and a redirect to HTTPS for each other path.
+//! * [`conform`]: the conformance harness of the three relays against any
+//!   host (`podrelay conform`).
 //! * [`udp`]: STUN (port 3478) and QUIC address discovery (port 7842) on
 //!   the sockets that the caller binds.
 //! * [`budget`]: a cap of the open connections in all and one of each
@@ -39,6 +41,7 @@
 //! and its secret files, and writes the unit of systemd ([`mod@unit`]).
 
 pub mod budget;
+pub mod conform;
 mod conn;
 mod covered;
 pub mod docs;

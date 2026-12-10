@@ -32,10 +32,10 @@ fn each_text_of_the_manual_keeps_the_rules() {
     assert_none(texts(&m));
     assert_none(model(&m));
     let names: Vec<_> = m.commands.iter().map(|c| c.name()).collect();
-    for name in ["serve", "print-unit", "mint", "docs", "man"] {
+    for name in ["serve", "print-unit", "mint", "docs", "conform", "man"] {
         assert!(names.iter().any(|n| n == name), "{name} is not a command of the manual: {names:?}");
     }
-    assert_eq!(names.len(), 6, "{names:?}");
+    assert_eq!(names.len(), 7, "{names:?}");
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn each_variable_of_the_code_is_a_fact() {
 fn each_exit_code_has_a_fact() {
     let given: Vec<i32> =
         scan::exit_constants(include_str!("manual.rs"), "EXIT_").into_iter().map(|(_, n)| n).collect();
-    assert_eq!(given, [0, 64, 69, 78]);
+    assert_eq!(given, [0, 1, 64, 69, 78]);
     assert_none(exit_codes(&manual(), &given));
 }
 

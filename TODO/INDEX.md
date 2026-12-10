@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1597 entries: 214 open, 50 partial, 11 blocked, 1322 done.**
+**1597 entries: 213 open, 51 partial, 11 blocked, 1322 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 345 | 376 |
+| P1 | 11 | 20 | 0 | 345 | 376 |
 | P2 | 98 | 18 | 7 | 709 | 832 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 214 | 50 | 11 | 1322 | 1597 |
+| **All** | 213 | 51 | 11 | 1322 | 1597 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1465,7 +1465,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3107](roads.md) | P1 | M | M4 | feature | done | `pod-derp`: the server road (the hub from podssh's `serve/derp*.rs`), its admission by a key list from a URL, and a sans-IO hub (GitHub #312) |
 | [T-3108](roads.md) | P1 | S | M4 | feature | done | `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312) |
 | [T-3109](roads.md) | P1 | M | M4 | feature | done | `pod-iroh`: the server road over `vendor/iroh-relay` with the gate of an `iroh` token and QUIC address discovery on 7842/udp (GitHub #312) |
-| [T-3110](roads.md) | P1 | M | M4 | feature | open | `podrelay conform`: one conformance harness for the three relays, against any `https://HOST` (GitHub #312) |
+| [T-3110](roads.md) | P1 | M | M4 | feature | partial | `podrelay conform`: one conformance harness for the three relays, against any `https://HOST` (GitHub #312) |
 | [T-3111](roads.md) | P2 | M | M4 | feature | open | The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312) |
 | [T-3112](roads.md) | P2 | L | M4 | feature | open | The Worker cores: the Wasm builds that the three Workers run, with the rules of the platform (writes of 32 KiB, a bound on queued bytes, IPv6, `1012`), and a run in workerd (GitHub #312) |
 | [T-3113](roads.md) | P2 | M | M2 | feature | open | The clients: `pod-relay` puts a `preferred` middleware before the default host, `pod-iroh` takes the operator's relays then n0's, and the DERP host list comes from `pod-services` (GitHub #312) |

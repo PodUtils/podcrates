@@ -4,6 +4,8 @@
 // directory of the binary.
 #[path = "podrelay/args.rs"]
 mod args;
+#[path = "podrelay/conform.rs"]
+mod conform;
 #[path = "podrelay/cover.rs"]
 mod cover;
 #[path = "podrelay/door.rs"]
@@ -82,6 +84,13 @@ enum Cmd {
         /// The name of the host, with its port if it has one.
         #[arg(value_name = "HOST")]
         host: String,
+    },
+    /// Check that each host keeps the contract of its relay: its health, its
+    /// documents, its tokens, its sessions and its UDP. Each check gives one
+    /// row: pass, fail or not seen.
+    Conform {
+        #[command(flatten)]
+        args: conform::Args,
     },
     /// The manual: each command, exit code and variable. A pager shows it
     /// on a terminal.
@@ -176,6 +185,17 @@ fn start() -> i32 {
             }
             Err(why) => failed(pod_core::Failure::new(pod_core::Stage::Host, Class::Internal, why)),
         },
+        Cmd::Conform { args } => {
+            let (hosts, options) = match conform::read(&args) {
+                Ok(read) => read,
+                Err(e) => return failed(e),
+            };
+            let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+                Ok(runtime) => runtime,
+                Err(e) => return failed(pod_core::Failure::new(pod_core::Stage::Host, Class::Internal, e.to_string())),
+            };
+            runtime.block_on(conform::run(hosts, options, args.json))
+        }
         Cmd::PrintUnit { program, flags } => match print_unit(program, &flags) {
             Ok(text) => {
                 let _ = std::io::stdout().write_all(text.as_bytes());

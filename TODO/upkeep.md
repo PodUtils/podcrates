@@ -10991,7 +10991,7 @@ Two runs in a row pass in an Incus container as root, and `ls /proc/sys/fs/binfm
 
 ## Problem
 
-- Windows: `error[E0425]: cannot find type UnixStream in module tokio::net` at `crates/pod-relay-serve/src/conn.rs:107` and `UnixListener` at `crates/pod-relay-serve/src/lib.rs:203`. Both came with the owner's control socket (T-3368, commit `772043c0`). `ssh/control.rs` had a `cfg(unix)` gate, but `serve_local` and `conn::local` had none, the binary imported `Control` on each OS, and one test of the binary called `std::os::unix`.
+- Windows: `error[E0425]: cannot find type UnixStream in module tokio::net` at `crates/pod-relay-serve/src/conn.rs:107` and `UnixListener` at `crates/pod-relay-serve/src/lib.rs:206`. Both came with the owner's control socket (T-3368, commit `772043c0`). `ssh/control.rs` had a `cfg(unix)` gate, but `serve_local` and `conn::local` had none, the binary imported `Control` on each OS, and one test of the binary called `std::os::unix`.
 - macOS: `cannot find function ptsname_r in crate libc` at `crates/pod-testkit/src/pty.rs:23`. It came with T-3064 (commit `a19c310d`). macOS has no `ptsname_r`.
 - `pod-term/tests/termios_kernel.rs` calls `ptsname_r` too: that file is `cfg(target_os = "linux")` already, so it needs no change.
 

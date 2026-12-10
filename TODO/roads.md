@@ -4787,7 +4787,7 @@ and `serve/qad.rs` (its QAD then gets a bound of each source).
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -4825,6 +4825,35 @@ cargo test -p pod-relay-serve --all-features conform
 ## Start condition
 
 T-3106 is done.
+
+## Done
+
+2026-12-10, commit `e760bf09`. Items 1 and 2, and item 3 on each push and in
+`live.yml`. `pod_relay_serve::conform` and `podrelay conform HOST...`
+(`--target`, `--addr`, `--ca-file`, `--stun-port`, `--qad-port`,
+`--timeout`, `--json`; exit 0, 1, 64, 78; help and manual from
+`pod-manual`). A host takes its relay and its kind (Worker or middleware)
+from the facts of `pod-relay-core`, else from a label of its name, else
+from `RELAY=NAME`. The rows: `health` (`middleware::judge`), `llms.txt`,
+`contract version`, `close codes` (ssh, ts), `relays.json`, `mint`,
+`wrong token refused`, `wrong scope refused`, `token opens a session` for
+each ordered pair of hosts of one relay (`426` before the upgrade, a whole
+session with `--target`, an iroh login), `DERP exchange` (`pod-derp`),
+`iroh exchange` and `QUIC address discovery` (iroh-relay's own clients),
+`STUN` (`pod-turn`). Each row is pass, fail with the reason, or not seen
+with the reason; the exit is 0 when no row failed and each required row
+passed. Tests: `tests/conform.rs` (the daemon on the loopback: each row of
+the three relays passes; a host given as the wrong relay fails) and the
+unit tests of `conform`. Plant: `relay-serve-conform-closes-any`.
+`live.yml` (job `live`) runs `podrelay conform` against the origin, the
+other hosts and the middlewares of each relay of the facts.
+
+Left: the first run of that step of `live.yml`, which the lead dispatches.
+The row of a token with no `--target` reads the order of the middleware
+(the token before the `426`); a Worker that answers `426` first fails the
+rows `wrong token refused` and `wrong scope refused`, and that finding
+then becomes an entry. The close codes on the wire (a target that closes)
+wait for the test bed of T-3111.
 
 # T-3111: The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312)
 
