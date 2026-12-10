@@ -9726,7 +9726,7 @@ The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the 
 
 ## Done
 
-2026-12-10, commit `f0c05220`. Read on 2026-12-10: static-pkgs publishes the releases `zig-0.17.1` and `cargo-zigbuild-0.24.1`, each with `SHA256SUMS` and `SHA256SUMS.sigstore.json`; the sums of the entry match. It does not publish zig 0.16.0, so the move needs the trial of step 1.
+2026-12-10, commit `3d56f6e3`. Read on 2026-12-10: static-pkgs publishes the releases `zig-0.17.1` and `cargo-zigbuild-0.24.1`, each with `SHA256SUMS` and `SHA256SUMS.sigstore.json`; the sums of the entry match. It does not publish zig 0.16.0, so the move needs the trial of step 1.
 
 - The pins are 0.17.1 and 0.24.1 with the SHA-256 of the `linux-amd64` archives in `ci.yml`, `adoption.yml` and `nightly.yml`. `release.yml` copies them with the same `sed`. The cache keys use the new sums, and the cache paths are `tools/zig/*.tar.gz` and `tools/bin/*.tar.gz`.
 - `scripts/ci/zig-tools.sh` fetches both archives with `scripts/ci/fetch-tool.sh`. For MEMBER `.`, `fetch-tool.sh` unpacks the whole archive (zig needs `lib/zig/` beside `bin/zig`). The directory of zig on `PATH` is `DIR/zig/bin`.
