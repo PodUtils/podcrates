@@ -17674,3 +17674,104 @@ cargo test -p pod-quic --all-features --lib -- connect::tests::a_tls_with_ech_se
 ## Done
 
 2026-12-10, commit: `06150c38` (branch `w-echquic`). Measured: rustls 0.23.48 seals the hello of a QUIC client. The first hello of `rustls::quic::ClientConnection` over `ech::sealed_config` names the public name alone, keeps the transport parameters, and its sealed part opens with the list's key and names the host, on ring and on the pure provider (`crates/pod-tls/tests/ech_handshake.rs`, `a_quic_hello_is_sealed_with_the_list`). `pod_quic::connect::tls(provider, roots, alpn, ech: Option<EchMode>)` (`connect::tests::a_tls_with_ech_seals_the_quic_hello`). `pod-tls`: `ech::sealed_config`, `ech::mode_of`, `Cache::peek`, `Context::quic_hello` and `QuicHello`. Results: `cargo test -p pod-tls --all-features --test ech_handshake`: 4 passed; `cargo test -p pod-quic --all-features`: 37 passed, 0 failed.
+
+# T-4610: `pod-identity`: `file::load_split` passes over a place of the read list that the user may not enter (PodUtils/podssh#440 ask 1)
+
+**Source:** PodUtils/podssh#440 (COORD-195; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`file::load_split` reads each directory of the read list before it makes a key, and `?` ends the search at each refusal other than "none there". A user that may not enter one place (for example the working directory's `.podssh` in another user's tree) gets `PATH: Permission denied`, though the first place of the cache takes a new key. podssh works around it. Ask: a place whose path answers `PermissionDenied` for the key's name is passed over as "no key kept there". A file that is there and refused (mode, link, not a key) still ends the search, as a new key would be a new identity.
+
+## Premise
+
+- Read: `crates/pod-identity/src/file.rs` (`load_split`, `kept_path_in`) and `pod_core::files::read_own`, whose `symlink_metadata` gives `PermissionDenied` for a path under a directory that this user may not search.
+- A file's own mode never makes the stat of its path fail, so a failed stat with `PermissionDenied` means that a directory of the path cannot be searched.
+- Not measured: a run as a second user (the host tests run as root; the test injects the stat).
+
+## Approach
+
+1. `read_there(path, stat)`: `None` where the stat of the path answers `PermissionDenied`, else `read`.
+2. `load_split` and `kept_path_in` use it. The doc of `load_split` gives the rule.
+3. Tests: a shut place is passed over and the key is made in the next place and read again; a file that is not a key in the first place still ends the search and no key is made.
+
+## Prove
+
+```sh
+cargo test -p pod-identity --all-features --lib file::tests
+```
+
+## Done
+
+2026-12-10, commit: `ade50145` (branch `w-coord195`). `file::load_split` and `kept_path_in` pass over a place where the stat of the key's path answers `PermissionDenied` (a directory that this user may not search); a file that is there and refused still ends the search. Test: `file::tests::a_place_that_this_user_may_not_enter_is_passed_over` and `file::tests::a_file_that_is_there_and_refused_still_ends_the_search` (the first fails before the fix: the search ends at the first place).
+
+# T-4611: `pod-relay`: `reverse::node::run` does not say the line of `NoReverseRoad` through `say`; the caller says it once (PodUtils/podssh#440 ask 2)
+
+**Source:** PodUtils/podssh#440 (COORD-195; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+At `503 reverse: unavailable`, `reverse::node::run` calls the `say` of its config with `no_road_line()` and returns `Exit::NoReverseRoad(line)`. The caller says its end too: the line shows twice. Ask: `run` says no final end through `say`; it returns it in the `Exit`.
+
+## Premise
+
+- Read: `crates/pod-relay/src/reverse/node.rs` (the arm for `is_no_road`). A search of the workspace for `NoReverseRoad` and `no_road_line` finds no caller but this module, its doc and `tests/reverse_dialect.rs`; podssh is the only caller.
+- Not read: the code of podssh.
+
+## Approach
+
+1. Remove the `say` call at the end. The doc of `Exit::NoReverseRoad` says that the caller says the line.
+2. A test: the node says no line with `no reverse road` and returns the `Exit`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test reverse_dialect
+```
+
+## Done
+
+2026-12-10, commit: `ade50145` (branch `w-coord195`). `run` does not call `say` for the end of `NoReverseRoad`; the `Exit` holds the line. No other caller in the workspace. Test: `a_503_reverse_unavailable_is_said_by_the_caller_alone` in `tests/reverse_dialect.rs` (fails before the fix: the node said the line).
+
+# T-4612: `pod-relay`: `rank_list::order_now` says `samples` only where a host of the list has a timing (PodUtils/podssh#440 ask 3)
+
+**Source:** PodUtils/podssh#440 (COORD-195; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`order_now` says `samples` when any host of the cache has a sample of this egress. With a cache that holds only a rank of named hosts, `order_now` for the default list says `samples`, though no host of the default list has a timing. Ask: `samples` only where a timing of a host of the list exists; else `pool`.
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank_list.rs` (`order_now`, `by_measure`). `by_measure` looks up the samples of the names of the list only; `order_now` looked at all of them.
+- The default list is the primary host and `pool::alternates` of the cache.
+
+## Approach
+
+1. `order_now` names the list (the primary host and the cached pool) and gives it to `word`, which says `samples` only where a name of the list has a sample of this egress within a day.
+2. A test: samples of a host outside the list give `pool`; a sample of a host of the list gives `samples`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib rank_list::tests
+```
+
+## Done
+
+2026-12-10, commit: `ade50145` (branch `w-coord195`). `order_now` names the default list (the primary host and the cached pool) and `rank_list::word` says `samples` only where one of its names has a sample. Test: `rank_list::tests::the_word_is_samples_only_where_a_host_of_the_list_has_a_timing`.

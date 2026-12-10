@@ -1,8 +1,8 @@
 diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse/node.rs
-index 43b5fb90..8e0bdf6a 100644
+index 062ed84c..1ed5e04b 100644
 --- a/crates/pod-relay/src/reverse/node.rs
 +++ b/crates/pod-relay/src/reverse/node.rs
-@@ -408,7 +408,7 @@ where
+@@ -409,7 +409,7 @@ where
              Err(ConnectError::Refused { status: 401 | 403, .. }) => return Exit::Forbidden,
              // The relay reads another dialect of the reverse road, or takes
              // no upgrade of this node's: the same request gets the same.
@@ -10,4 +10,4 @@ index 43b5fb90..8e0bdf6a 100644
 +            Err(ConnectError::Refused { status: 999, body, .. }) => return Exit::Unusable(refused_upgrade(&body)),
              // The relay's reverse road is off: the same request gets the same.
              Err(ConnectError::Refused { status, body, .. }) if is_no_road(status, &body) => {
-                 let line = no_road_line();
+                 // The caller says this end once, from the `Exit`.
