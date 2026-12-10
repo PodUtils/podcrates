@@ -5156,7 +5156,7 @@ The operator answers through PodUtils/podssh#410 (problem 9); the entry 1257 of 
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -5167,7 +5167,12 @@ podcrates integration test that siblings never copy."
 ## Premise
 
 - Read: `crates/pod-testkit` has a headscale harness (call C1073).
-- Not read: whether static-pkgs publishes a static `tailscaled`.
+- Read: PodUtils/static-pkgs publishes the static `tailscaled` and
+  `tailscale` 1.106.3 (release `tailscale-1.106.3.1`, a bare binary for
+  each architecture, each with its SHA-256 in `SHA256SUMS`).
+- Read: `tailscaled` 1.106.3 has the knob `TS_DEBUG_ALWAYS_USE_DERP`
+  (a string of the binary): each packet goes through DERP, and no direct
+  path is tried.
 
 ## Approach
 
@@ -5183,12 +5188,72 @@ podcrates integration test that siblings never copy."
 ## Prove
 
 ```sh
+sh scripts/ci/headscale-tests.sh --bed
 cargo test -p pod-relay-serve --all-features --test bed -- --ignored
 ```
+
+The second command is the live form: it needs `POD_BED_TS`,
+`POD_BED_IROH`, `POD_BED_SSH`, `POD_BED_TARGET` and the programs of
+`headscale-tests.sh --fetch DIR` (`live.yml`, job `bed`).
 
 ## Start condition
 
 T-3107 and T-3109 are done.
+
+## Done
+
+2026-12-10, commit (this commit; the log of `main` names it with T-3111).
+Items 1, 2 and 3 on each push; the live form waits for its first run.
+The bed is `crates/pod-relay-serve/tests/bed.rs` with
+`tests/bed_parts/` (call C2428), one TCP target on the loopback that
+greets as an sshd and sends back each byte:
+
+- A stock `tailscaled` pair through DERP region 900 alone: headscale of the
+  run with the DERP map of that region alone
+  (`pod_testkit::headscale::Headscale::start_with`, `Derp::Region`), two
+  nodes with `TS_DEBUG_ALWAYS_USE_DERP=true` (`ALWAYS_DERP`), a disco ping
+  that must come back `via DERP(CODE)`, 64 KiB each way through the
+  tailnet to the target, and `tailscale status --json` of the peer with
+  `Relay` the region and no `CurAddr`. On the loopback, region 900 is the
+  daemon's DERP road (its certificate joins the CA file of the nodes) with
+  its STUN.
+- An iroh 1.6 endpoint pair through the iroh relay alone: two endpoints of
+  `pod-iroh` with `Udp::Off` and the relay's `iroh` token; the far end
+  dials the target, and the session of the near end carries 64 KiB each
+  way.
+- A session of the ssh relay to the target: the row `token opens a
+  session` of `podrelay conform`.
+
+Where it runs: `ci.yml`, the step "pod-relay-serve, the test bed of the
+three relays" (`scripts/ci/headscale-tests.sh --bed`, a skip fails), and
+the plain `cargo test` of each push (the pair of `tailscaled` skips on a
+host without the programs). The live form (`#[ignore]`) is the job `bed`
+of `live.yml`, on Thursdays and by hand (input `measure`: `relay-bed`):
+region 900 is the ts middleware of the facts, with the node keys admitted
+at the origin of the deployment (`conform::admit`, `POST /v1/admit`); the
+iroh pair takes a token of the mint of the iroh middleware
+(`conform::token`); the ssh session goes to `github.com:22`. No part needs
+a secret: headscale of the run makes its own pre-auth key, and a relay that
+does not let a part in (no admission road, a mint for nobody or for keys
+alone) makes that part "not seen" with the reason.
+
+Pins: headscale 0.29.7 (`headscale_0.29.7_linux_amd64` of its release,
+SHA-256 `e827fc9b12d958bc95b081c4401dd63f8e0471d025b45b508535a920532150a8`);
+`tailscale` and `tailscaled` 1.106.3 of PodUtils/static-pkgs (release
+`tailscale-1.106.3.1`: `tailscale-x86_64-Linux-full`, SHA-256
+`5ee70c8eb66d7f054051ce87fca173d09199407a513ccd43f68630be4611bfb3`;
+`tailscaled-x86_64-Linux-full`, SHA-256
+`17d299d0d7a9e188516729bc56fb1d95378b90bb0c8798e77fce41685864ab37`), in
+place of the image of Tailscale 1.104.7 (`scripts/ci/headscale-tests.sh`,
+which needs no docker now). Plant: `bed-tailscaled-direct-path` (the knob
+off: the pong comes on a direct path, and the bed fails). Run on a cloud
+host: `sh scripts/ci/headscale-tests.sh --bed` passed (`pong from target
+(100.64.0.1) via DERP(pod) in 1ms`), and the plant was caught.
+
+Left: the first run of the job `bed` of `live.yml`, which the lead
+dispatches (input `measure`: `relay-bed`). Its result goes here; a part
+that the operator's relays do not let in becomes an entry, or a question
+for the operator.
 
 # T-3112: The Worker cores: the Wasm builds that the three Workers run, with the rules of the platform (writes of 32 KiB, a bound on queued bytes, IPv6, `1012`), and a run in workerd (GitHub #312)
 

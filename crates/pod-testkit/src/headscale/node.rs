@@ -40,6 +40,7 @@ impl Node {
                 .env("SSL_CERT_FILE", hs.ca())
                 .env("SSL_CERT_DIR", &dir)
                 .env("TS_LOGS_DIR", &dir)
+                .envs(hs.node_env().iter().map(|(k, v)| (k, v)))
                 .arg("--tun=userspace-networking")
                 .arg(format!("--statedir={}", dir.display()))
                 .arg(format!("--socket={}", dir.join(SOCKET).display()))
@@ -110,6 +111,14 @@ impl Node {
             .args(args)
             .output()
             .map_err(|e| format!("node {}: tailscale: {e}", self.name))
+    }
+
+    /// The JSON of `tailscale status --json`: `Self.PublicKey` is the node
+    /// key (`nodekey:HEX`) that a DERP server admits, and each peer has its
+    /// `Relay` and its `CurAddr` (empty while DERP carries the peer).
+    pub fn status(&self) -> Result<serde_json::Value, String> {
+        let out = self.tailscale(&["status", "--json"])?;
+        serde_json::from_slice(&out.stdout).map_err(|e| format!("node {}: the status is not JSON: {e}", self.name))
     }
 
     /// The name of the node in the tailnet.

@@ -268,11 +268,17 @@ jobs:
       - name: pod-dns against CoreDNS
         run: sh scripts/ci/coredns-tests.sh
       # The stand-in tailnet of pod-testkit against headscale and tailscaled
-      # on 127.0.0.1 (T-502): the release binary of headscale 0.29.7, checked
-      # by its SHA-256, and the programs of Tailscale's image 1.104.7, pinned
-      # to a digest. A skip fails the step.
+      # on 127.0.0.1 (T-502): the release binary of headscale 0.29.7 and the
+      # static tailscaled and tailscale 1.106.3 of PodUtils/static-pkgs, each
+      # checked by its SHA-256. A skip fails the step.
       - name: pod-testkit against headscale and tailscaled
         run: sh scripts/ci/headscale-tests.sh
+      # The test bed of the three relays on the loopback (T-3111): a
+      # tailscaled pair through DERP region 900 of the daemon alone, an iroh
+      # pair through its iroh relay alone, and a session of its ssh relay,
+      # each to one TCP target. A skip fails the step.
+      - name: pod-relay-serve, the test bed of the three relays
+        run: sh scripts/ci/headscale-tests.sh --bed
       # The DNS carrier of pod-link through unbound with its default
       # settings on 127.0.0.1 (T-1169): the package of Ubuntu 24.04, checked
       # by its SHA-256, unpacked and not installed. A skip fails the step.

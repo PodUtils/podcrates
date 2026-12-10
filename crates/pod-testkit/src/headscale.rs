@@ -15,6 +15,9 @@
 //!   [`Headscale::join`]: a node of `tailscaled` that joins with a key file.
 //! * [`Tailnet::start`]: headscale, a target node with Tailscale SSH and a
 //!   peer node, each with a SOCKS5 server on 127.0.0.1.
+//! * [`Headscale::start_with`]: the DERP of one outside region alone
+//!   ([`Derp::Region`]) and the environment of each node, as
+//!   [`ALWAYS_DERP`], for the test bed of a DERP relay.
 //!
 //! The contract for a consumer: `scripts/ci/headscale-tests.sh --fetch DIR`
 //! puts the pinned releases of the three programs in DIR, each checked by
@@ -24,6 +27,7 @@
 //! ([`Node::ipv4`]) or a key file ([`Headscale::key`]).
 
 mod config;
+mod derp;
 mod node;
 
 use std::path::{Path, PathBuf};
@@ -32,6 +36,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 pub use config::Ports;
+pub use derp::{ALWAYS_DERP, Derp, Region};
 pub use node::Node;
 
 use crate::host;
@@ -133,11 +138,21 @@ fn stop(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// headscale on 127.0.0.1 with its embedded DERP server and the user
+/// What a start of headscale takes beside the tools.
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+    /// Where the nodes find DERP.
+    pub derp: Derp,
+    /// The environment of each `tailscaled` that joins, as [`ALWAYS_DERP`].
+    pub node_env: Vec<(String, String)>,
+}
+
+/// headscale on 127.0.0.1 with the DERP of its [`Options`] and the user
 /// [`USER`]. Its drop stops it and removes the directory of the run, with
 /// each key file.
 pub struct Headscale {
     tools: Tools,
+    options: Options,
     dir: PathBuf,
     child: Child,
     ports: Ports,
@@ -149,6 +164,12 @@ impl Headscale {
     /// Start headscale in a new directory of the run, and make its user.
     /// `Err`: why it did not start, with the end of its log.
     pub fn start(tools: &Tools) -> Result<Headscale, String> {
+        Self::start_with(tools, &Options::default())
+    }
+
+    /// [`Headscale::start`] with `options`: an outside DERP region writes
+    /// its map, and its roots join the CA file of the nodes.
+    pub fn start_with(tools: &Tools, options: &Options) -> Result<Headscale, String> {
         static RUNS: AtomicU32 = AtomicU32::new(0);
         let dir = host::socket_dir(&format!("pod-hs{}", RUNS.fetch_add(1, Ordering::Relaxed)));
         let _ = std::fs::remove_dir_all(&dir);
@@ -158,7 +179,7 @@ impl Headscale {
             use std::os::unix::fs::PermissionsExt as _;
             let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
         }
-        let started = Self::serve(tools, &dir);
+        let started = Self::serve(tools, options, &dir);
         let (child, ports) = match started {
             Ok(started) => started,
             Err(why) => {
@@ -167,15 +188,33 @@ impl Headscale {
                 return Err(why);
             }
         };
-        let mut hs = Headscale { tools: tools.clone(), dir, child, ports, user: 0, files: AtomicU32::new(0) };
+        let mut hs = Headscale {
+            tools: tools.clone(),
+            options: options.clone(),
+            dir,
+            child,
+            ports,
+            user: 0,
+            files: AtomicU32::new(0),
+        };
         hs.user = hs.make_user().map_err(|why| format!("{why}\n{}", tail(&hs.dir, "headscale.log")))?;
         Ok(hs)
     }
 
     /// The certificates, the policy and the configuration in `dir`, and
     /// `headscale serve` on new ports until it holds its own listener.
-    fn serve(tools: &Tools, dir: &Path) -> Result<(Child, Ports), String> {
+    fn serve(tools: &Tools, options: &Options, dir: &Path) -> Result<(Child, Ports), String> {
         config::certificates(dir)?;
+        if let Derp::Region(region) = &options.derp {
+            config::write(&dir.join(derp::MAP), derp::map(region).as_bytes(), 0o644)?;
+            let mut roots = std::fs::read(dir.join(config::CA)).map_err(|e| format!("headscale stand-in: {e}"))?;
+            for root in &region.roots {
+                let pem = std::fs::read(root).map_err(|e| format!("headscale stand-in: {}: {e}", root.display()))?;
+                roots.push(b'\n');
+                roots.extend_from_slice(&pem);
+            }
+            config::write(&dir.join(config::CA), &roots, 0o644)?;
+        }
         config::write(&dir.join(config::POLICY_FILE), config::POLICY.as_bytes(), 0o644)?;
         let mut ports = None;
         let (child, _) = listener::start(host::scaled(LIMIT), |http| {
@@ -186,7 +225,7 @@ impl Headscale {
                 stun: listener::free_port(),
             };
             ports = Some(p);
-            config::write(&dir.join(config::CONFIG), config::config(dir, p).as_bytes(), 0o600)
+            config::write(&dir.join(config::CONFIG), config::config(dir, p, &options.derp).as_bytes(), 0o600)
                 .expect("the configuration of headscale");
             let (out, err) = log_file(dir, "headscale.log");
             command(&tools.headscale)
@@ -249,7 +288,13 @@ impl Headscale {
         self.ports
     }
 
-    /// The CA of the run (PEM), the one root of each node.
+    /// The environment of each node that joins.
+    pub fn node_env(&self) -> &[(String, String)] {
+        &self.options.node_env
+    }
+
+    /// The CA of the run (PEM), the one root of each node, with the roots of
+    /// an outside DERP region.
     pub fn ca(&self) -> PathBuf {
         self.dir.join(config::CA)
     }

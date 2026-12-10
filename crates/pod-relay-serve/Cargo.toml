@@ -104,6 +104,9 @@ sha2 = { workspace = true }
 # The owner's OpenSSH key that signs the net's document of a test, as
 # `ssh-keygen -Y sign` does.
 ssh-key = { version = "=0.7.0-rc.12", default-features = false, features = ["std", "ed25519"] }
+# The stand-in tailnet of the test bed (tests/bed.rs): headscale and the
+# nodes of `tailscaled` that DERP region 900 carries.
+pod-testkit = { workspace = true, features = ["headscale"] }
 # The HTTP Basic of a proxy's credentials and the forms of the layer's
 # secret that the tests look for.
 base64 = { workspace = true }

@@ -24,6 +24,15 @@ name: live
 # region of Tailscale's main fleet one after another (derp-main, podssh's
 # ruling Q74), each with keys new for the run and no credential.
 #
+# The job bed is the test bed of the three relays against the operator's
+# relays (T-3111), on Thursdays and by hand (the input measure relay-bed): a
+# stock tailscaled pair through DERP region 900 of the ts middleware alone,
+# with a headscale of the run and its node keys admitted at the origin of
+# the deployment, an iroh pair through the iroh middleware alone with a token
+# of its mint, and a session of the ssh middleware to a public TCP target. It
+# needs no secret: a relay that does not let a part in makes that part "not
+# seen", with the reason.
+#
 # The job relay runs one live test of the relay client of pod-relay, by
 # hand only (T-228): each test mints its own tokens and pairs on the live
 # relay, stops its pairs at the end, and prints no token.
@@ -65,6 +74,7 @@ on:
           - derp-tailcat
           - derp-main
           - piping-rates
+          - relay-bed
       file-hosts:
         description: "The file hosts of the round trip, ids by commas (empty: each host that is on by default)"
         required: false
@@ -319,6 +329,38 @@ jobs:
             exit 0
           fi
           timeout 900 cargo test --locked -p pod-services-watch --test file_host_live -- --ignored --nocapture
+
+  bed:
+    if: github.event_name == 'schedule' || inputs.measure == 'relay-bed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: sh scripts/retry.sh rustup toolchain install
+      # headscale and the static tailscaled and tailscale, each by its
+      # SHA-256 (scripts/ci/headscale-tests.sh).
+      - name: the programs of the tailnet
+        run: sh scripts/ci/headscale-tests.sh --fetch "$RUNNER_TEMP/bed-tools"
+      - name: pod-relay-serve, the test bed of the three relays against the operator's middlewares
+        run: |
+          set -eu
+          # The first middleware of each relay of the facts.
+          middleware() {
+            python3 -I -c 'import json, sys
+          print(json.load(open(sys.argv[1]))["relays"][sys.argv[2]]["deployment"]["middlewares"][0]["host"])' \
+              crates/pod-relay-core/vectors/relay-facts.json "$1"
+          }
+          POD_BED_TS=$(middleware ts)
+          POD_BED_IROH=$(middleware iroh)
+          POD_BED_SSH=$(middleware ssh)
+          export POD_BED_TS POD_BED_IROH POD_BED_SSH
+          # A public target that sends a line first, as an sshd.
+          export POD_BED_TARGET=github.com:22
+          export POD_TESTKIT_HEADSCALE=required POD_TESTKIT_HEADSCALE_BIN="$RUNNER_TEMP/bed-tools"
+          timeout 1200 cargo test --locked -p pod-relay-serve --all-features --test bed -- --ignored --nocapture
 
   relay:
     if: github.event_name == 'workflow_dispatch' && inputs.relay != 'none'

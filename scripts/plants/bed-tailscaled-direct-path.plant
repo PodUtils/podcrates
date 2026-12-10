@@ -1,0 +1,8 @@
+# The nodes of the test bed turn off the knob that keeps each packet on DERP:
+# the pair finds a direct path on the loopback, and the bed must fail on a
+# pong that did not come through region 900.
+ENTRY=T-3111
+GROUP=testkit
+EXPECT='the pong came on another path than via DERP\(pod\)'
+RUN='sh scripts/ci/headscale-tests.sh --bed'
+LIMIT=1800

@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use super::derp::Derp;
 use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, KeyUsagePurpose, SanType};
 
 /// The ports of one start of headscale on 127.0.0.1.
@@ -90,10 +91,11 @@ fn quoted(path: &Path) -> String {
 }
 
 /// The configuration of headscale in `dir` on `ports`: TLS with the
-/// certificate of [`certificates`], the embedded DERP server as the only
-/// region (999) with its STUN server, no DERP map from Tailscale, no check
-/// of updates, no log to Tailscale, SQLite and the state in `dir`.
-pub fn config(dir: &Path, ports: Ports) -> String {
+/// certificate of [`certificates`], the DERP of `derp` as the only region
+/// (the embedded server, region 999, with its STUN server; or the map of an
+/// outside region), no DERP map from Tailscale, no check of updates, no log
+/// to Tailscale, SQLite and the state in `dir`.
+pub fn config(dir: &Path, ports: Ports, derp: &Derp) -> String {
     let at = |leaf: &str| quoted(&dir.join(leaf));
     let Ports { http, metrics, grpc, stun } = ports;
     format!(
@@ -110,21 +112,7 @@ prefixes:
   v4: 100.64.0.0/10
   v6: fd7a:115c:a1e0::/48
   allocation: sequential
-derp:
-  server:
-    enabled: true
-    region_id: 999
-    region_code: pod
-    region_name: pod-testkit stand-in
-    verify_clients: true
-    stun_listen_addr: 127.0.0.1:{stun}
-    private_key_path: {derp}
-    automatically_add_embedded_derp_region: true
-  urls: []
-  paths: []
-  auto_update_enabled: false
-  update_frequency: 24h
-disable_check_updates: true
+{derp}disable_check_updates: true
 database:
   type: sqlite
   sqlite:
@@ -150,7 +138,7 @@ logtail:
         cert = at(CERT),
         key = at(KEY),
         noise = at("noise_private.key"),
-        derp = at("derp_server_private.key"),
+        derp = super::derp::block(dir, derp, stun, quoted),
         db = at("db.sqlite"),
         policy = at(POLICY_FILE),
         socket = at(SOCKET),
@@ -183,7 +171,7 @@ mod tests {
     #[test]
     fn the_config_names_each_port_and_path_of_the_run() {
         let dir = Path::new("/tmp/hs-it's");
-        let text = config(dir, Ports { http: 1001, metrics: 1002, grpc: 1003, stun: 1004 });
+        let text = config(dir, Ports { http: 1001, metrics: 1002, grpc: 1003, stun: 1004 }, &Derp::Embedded);
         for want in [
             "server_url: https://127.0.0.1:1001\n",
             "listen_addr: 127.0.0.1:1001\n",
