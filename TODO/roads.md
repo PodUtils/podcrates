@@ -7630,7 +7630,7 @@ wants stay podssh's (call C1926).
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -7653,6 +7653,33 @@ wants stay podssh's (call C1926).
 ```sh
 cargo test -p pod-derp --all-features
 ```
+
+## Done
+
+2026-12-10, commit a57be7b1 (call C2417). The DERP key of a node is the
+X25519 form of its Ed25519 key, so the join request does not change.
+`pod_derp::Key::of_member(&PublicKey) -> Option<Key>` computes it from the
+member's key alone (`None` for a weak key), and `Secret::of_node` gives the
+same key on the node (`pod_identity::Identity::x25519_secret`,
+`PublicKey::x25519`). `pod_derp::server::keys::parse_keys` takes a
+member's `ssh-ed25519 BASE64 [comment]` line. The wire of DERP does not
+change. Proof: `crates/pod-identity/tests/vector.rs` and
+`crates/pod-derp/src/key.rs` (OpenSSL's X25519 of made-up seeds),
+`crates/pod-derp/tests/derp_server.rs::a_client_with_only_a_member_s_ed25519_key_reaches_its_node_and_a_stranger_node_is_refused`,
+`crates/pod-derp/src/server/keys_tests.rs::a_member_s_ed25519_line_admits_the_derp_key_of_its_node_alone`,
+and the plant `derp-member-key-raw`. The hand-off lines for podssh and
+podnet are in `docs/HANDOFF.md`.
+
+A security review (call C2418) found one defect: a ticket of the old key
+reached no node and gave only `NOT_HERE`. A ticket is now of version 2, and
+`Ticket::parse` refuses version 1 and a DERP key that is not
+`Key::of_member` of the node key, with "print the ticket again on the
+node". Proof:
+`crates/pod-derp/src/ticket.rs::a_ticket_from_before_the_x25519_key_or_with_another_derp_key_says_to_print_it_again`, and the plant `derp-ticket-key-unchecked`.
+C2418 records the accepted risks: one scalar for Ed25519 and the DH of
+DERP's handshake (ePrint 2021/509), the DERP key that an operator links to
+a known Ed25519 key, P and -P on one DERP key, and the stack copies of the
+scalar.
 
 # T-3630: one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name`
 

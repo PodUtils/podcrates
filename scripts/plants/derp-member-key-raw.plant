@@ -1,0 +1,7 @@
+# A server's list takes a member's ssh-ed25519 line as its raw Ed25519
+# bytes, not as the X25519 form that the member's node logs in with: the
+# test of the list must fail, as the hub would refuse each member.
+ENTRY=T-3856
+GROUP=derp
+EXPECT='test server::keys::tests::a_member_s_ed25519_line_admits_the_derp_key_of_its_node_alone \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-derp --all-features --lib -- server::keys::tests::a_member_s_ed25519_line'

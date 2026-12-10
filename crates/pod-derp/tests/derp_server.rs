@@ -1,7 +1,8 @@
 //! The server road (`pod_derp::server`, the feature `server`) over pipes in
 //! memory: this crate's client through it over the WebSocket form, two
 //! clients of derper's raw form (`Upgrade: DERP`) with a packet, a ping and
-//! a newer login of one key, a refused key (`1008 not authorized`), a copy
+//! a newer login of one key, a refused key (`1008 not authorized`), a
+//! member's node admitted by its Ed25519 key and reached by it, a copy
 //! of a feed that admits nobody before its first answer and keeps its keys
 //! after a failure, the three probes, and a planned stop: DERP's restart
 //! frame, then the close `1012 relay restarting`. A node whose home stops so
@@ -24,6 +25,7 @@ use pod_derp::server::feed::{Answer, STALE};
 use pod_derp::server::feed_task::{FeedTask, Fetch};
 use pod_derp::server::{Admission, DerpServer, Feed};
 use pod_derp::{Conn, Key, Names, Node, Secret, Server};
+use pod_identity::Identity;
 use pod_proxy::http::request::read_request;
 use pod_session::Settings;
 use pod_session::keep::Keeper;
@@ -148,6 +150,34 @@ async fn a_client_of_this_crate_reaches_a_node_through_the_websocket_form() {
     let mut got = [0u8; 15];
     tokio::time::timeout(LIMIT, far.read_exact(&mut got)).await.unwrap().unwrap();
     assert_eq!(&got, b"hello over derp");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_client_with_only_a_member_s_ed25519_key_reaches_its_node_and_a_stranger_node_is_refused() {
+    // Made-up seeds: the member, a node that is not a member, the client.
+    let (member, stranger) = (Identity::from_seed(&[5; 32]), Identity::from_seed(&[6; 32]));
+    let client_secret = Secret::from_bytes([2; 32]);
+    let dir = dir();
+    let file = dir.join("keys");
+    let list = format!("{} node://lab\n{}", member.public().openssh(), nodekey(&client_secret.public()));
+    std::fs::write(&file, list).unwrap();
+    let derp = server(Admission::File(file));
+    let refused = conn(&derp, Secret::of_node(&stranger), true).await.err().expect("a refusal");
+    assert!(refused.to_string().contains("1008 not authorized"), "{refused}");
+    let node = conn(&derp, Secret::of_node(&member), true).await.expect("the member's node logs in");
+    let client = conn(&derp, client_secret, false).await.expect("the client logs in");
+    // The client has the member's Ed25519 key alone, as the net's document
+    // names it.
+    let to = Key::of_member(&member.public()).expect("a key of the curve");
+    let mut link = client.open_link(to, &mut OsEntropy).unwrap();
+    let accepting = async { tokio::time::timeout(LIMIT, node.accept()).await.unwrap().expect("a link") };
+    let (mut far, opened) = tokio::join!(accepting, tokio::time::timeout(LIMIT, link.opened()));
+    opened.unwrap().unwrap();
+    link.write_all(b"member").await.unwrap();
+    let mut got = [0u8; 6];
+    tokio::time::timeout(LIMIT, far.read_exact(&mut got)).await.unwrap().unwrap();
+    assert_eq!(&got, b"member");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

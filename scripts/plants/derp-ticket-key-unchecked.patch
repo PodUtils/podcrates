@@ -1,0 +1,11 @@
+--- a/crates/pod-derp/src/ticket.rs
++++ b/crates/pod-derp/src/ticket.rs
+@@ -74,7 +74,7 @@
+         let ticket = Ticket { node: PublicKey(node), derp: Key(derp), server };
+         // The DERP key comes from the node's key: another one sends the
+         // client to an address that the node does not hold.
+-        if Key::of_member(&ticket.node) != Some(ticket.derp) {
++        if Key::of_member(&ticket.node).is_none() {
+             return Err(format!(
+                 "{}: a ticket whose DERP key is not the key of its node; print the ticket again on the node",
+                 shown(text)
