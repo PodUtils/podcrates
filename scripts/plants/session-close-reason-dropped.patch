@@ -1,0 +1,22 @@
+diff --git a/crates/pod-session/src/pump/outbox.rs b/crates/pod-session/src/pump/outbox.rs
+index 5fd522e6..579e736a 100644
+--- a/crates/pod-session/src/pump/outbox.rs
++++ b/crates/pod-session/src/pump/outbox.rs
+@@ -205,7 +205,7 @@ fn bytes_of(record: &Record) -> Vec<u8> {
+ /// once the peer answers it. It says why when the application failed.
+ async fn close<W: AsyncWrite + Unpin>(link: &mut W, outbox: &Outbox, watch: &Watch, state: &Mutex<Link>) -> Written {
+     outbox.closed.store(true, Ordering::SeqCst);
+-    let record = Record::Close { reason: lock(state).close_reason() };
++    let record = Record::Close { reason: String::new() };
+     match put(link, &bytes_of(&record), outbox, watch).await {
+         Ok(()) => Written::Closed,
+         Err(e) => Written::Failed(e),
+@@ -240,7 +240,7 @@ where
+         let last = lock(&outbox.finish).take();
+         if let Some(last) = last {
+             let record = match last {
+-                Finish::Close => Record::Close { reason: lock(state).close_reason() },
++                Finish::Close => Record::Close { reason: String::new() },
+                 Finish::Retire => Record::Retire,
+             };
+             if last == Finish::Close {
