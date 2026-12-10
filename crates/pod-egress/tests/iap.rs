@@ -240,7 +240,7 @@ async fn an_iap_refusal_of_the_account_is_a_typed_failure() {
     let (port, seen) = stand_in(Mode::Refuse).await;
     let not = carry::open(dial(way::aimed(port).0, trust), quiet()).await.err().expect("no session");
     assert_eq!(seen.lock().unwrap().len(), 1, "the stand-in saw the upgrade");
-    let NotOpen::Dial(ConnectError::Refused { status: 403, body }) = &not else { panic!("{not}") };
+    let NotOpen::Dial(ConnectError::Refused { status: 403, body, .. }) = &not else { panic!("{not}") };
     assert!(body.starts_with("denied: Bearer <not shown> for GET /v4/connect?"), "{body}");
     assert!(!body.contains("TEST-TOKEN"), "the token was shown: {body}");
     let failure = Failure::from(not);

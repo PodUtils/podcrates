@@ -107,7 +107,7 @@ async fn a_lease_opens_one_session_with_the_headers_of_access() {
     assert_eq!(names[at..at + 3], ["x-relay-lease", "cf-access-client-id", "cf-access-client-secret"]);
     let failure = open(&ctx, port, &path).await.unwrap_err();
     let OpenError::Connect { error, .. } = failure.last() else { panic!("{failure:?}") };
-    assert_eq!(error, &ConnectError::Refused { status: 403, body: "forward: spent".into() });
+    assert_eq!(error, &ConnectError::Refused { status: 403, body: "forward: spent".into(), relay: false });
     let said = failure.lines("the target").join("; ");
     assert!(said.contains("a lease goes once"), "{said}");
     assert!(!said.contains(text.strip_prefix(lease::PREFIX).unwrap()), "{said}");

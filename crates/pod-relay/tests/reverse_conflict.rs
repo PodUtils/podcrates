@@ -39,7 +39,7 @@ struct Held(Arc<AtomicUsize>);
 impl Door for Held {
     fn open<'a>(&'a self, _: &'a str, _: Duration) -> BoxFuture<'a, Result<RelaySession<DuplexStream>, ConnectError>> {
         self.0.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async { Err(ConnectError::Refused { status: 409, body: "a node is connected".into() }) })
+        Box::pin(async { Err(ConnectError::Refused { status: 409, body: "a node is connected".into(), relay: false }) })
     }
 
     fn label(&self) -> String {

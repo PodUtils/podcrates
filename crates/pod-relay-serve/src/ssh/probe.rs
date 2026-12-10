@@ -9,7 +9,9 @@
 
 use std::sync::atomic::AtomicUsize;
 
-use pod_proxy::http::request::{Request, refusal};
+use pod_proxy::http::request::Request;
+
+use crate::ssh::request::refusal;
 use pod_relay_core::ssh::probe::{
     ANYTHING, Asked, BODY_WAIT, DRAIN_WAIT, DRIP, DRIP_BYTE, MOST_AT_ONCE, Parts, Turn, answered, body_length,
     drip_head, drip_of, moment, pause_of,

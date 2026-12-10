@@ -264,7 +264,7 @@ async fn cloudflare_redirect_to_the_login_of_access() {
     let (port, _edge) = stand_in(Then::Answer(answer.into())).await;
     let refused =
         cloudflare::connect_loopback("127.0.0.1", port, &Access::default(), AGENT, TIMEOUT, Some(TIMEOUT)).await;
-    let Err(ConnectError::Refused { status, body }) = refused else { panic!("{refused:?}") };
+    let Err(ConnectError::Refused { status, body, .. }) = refused else { panic!("{refused:?}") };
     assert_eq!(status, 302);
     assert!(body.contains(cloudflare::LOGIN_PATH) && !body.contains("kid="), "{body}");
     assert!(cloudflare::refused_by_access(status, &body));
@@ -279,7 +279,7 @@ async fn cloudflare_refusal_quotes_no_credential() {
     let (port, _edge) = stand_in(Then::Answer(answer)).await;
     let refused =
         cloudflare::connect_loopback("127.0.0.1", port, &access(true, true), AGENT, TIMEOUT, Some(TIMEOUT)).await;
-    let Err(ConnectError::Refused { status, body }) = refused else { panic!("{refused:?}") };
+    let Err(ConnectError::Refused { status, body, .. }) = refused else { panic!("{refused:?}") };
     assert_eq!(status, 403);
     assert!(!body.contains(SECRET) && !body.contains(JWT), "{body}");
     assert!(body.contains("forbidden"), "{body}");

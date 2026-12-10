@@ -327,7 +327,8 @@ mod tests {
         let hosts = [relay(default), relay(pool), relay("a.example"), relay("b.example")];
         let tls = || connect(ConnectError::Tls("invalid peer certificate: UnknownIssuer".into()));
         let mint_tls = || OpenError::Token(TokenError::Connect(ConnectError::Tls("reset".into())));
-        let refused = connect(ConnectError::Refused { status: 403, body: "not in the ALLOW list".into() });
+        let refused =
+            connect(ConnectError::Refused { status: 403, body: "not in the ALLOW list".into(), relay: false });
         let attempts = vec![
             Tried::unnoted(default, tls()),
             Tried::unnoted(pool, mint_tls()),

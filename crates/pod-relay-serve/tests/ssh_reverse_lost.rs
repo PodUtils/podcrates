@@ -94,7 +94,7 @@ async fn a_second_node_hears_the_age_of_the_socket_that_holds_the_name() {
     assert_eq!(next_text(&first).await["type"], "hello");
     tokio::time::sleep(Duration::from_millis(1100)).await;
     match role.socket(&path, pair.node_token()).await {
-        Err(pod_ws::client::ConnectError::Refused { status: 409, body }) => {
+        Err(pod_ws::client::ConnectError::Refused { status: 409, body, .. }) => {
             let age = body.trim_end().strip_prefix("reverse: a node holds this name; its socket is ");
             let secs: Option<u64> = age.and_then(|a| a.strip_suffix(" s old")).and_then(|n| n.parse().ok());
             assert!(secs.is_some_and(|s| s >= 1), "{body}");

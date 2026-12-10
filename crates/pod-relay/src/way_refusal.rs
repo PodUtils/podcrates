@@ -9,32 +9,18 @@
 //! no cue: a relay that went away looks the same.
 
 use pod_ws::ConnectError;
-
-/// The words that begin the relay's refusals.
-const RELAY_WORDS: &[&str] = &[
-    "reverse:", "connect:", "forward:", "relay:", "trace:", "mint:", "pair:", "status:", "stop:", "node:", "layer:",
-    "http:",
-];
+use pod_ws::client::relay_words;
 
 /// Whether `e`, the end of a WebSocket upgrade to the relay, is a refusal on
-/// the way rather than the relay's own.
+/// the way rather than the relay's own. An answer with the relay role's mark
+/// (`pod_ws::client::ANSWER_HEADER`) is the relay's, whatever its words.
 pub fn upgrade_refused(e: &ConnectError) -> bool {
     match e {
+        ConnectError::Refused { relay: true, .. } => false,
         ConnectError::Refused { status: 426, .. } => true,
-        ConnectError::Refused { status: 400 | 403 | 405 | 501, body } => !relay_word(body),
+        ConnectError::Refused { status: 400 | 403 | 405 | 501, body, .. } => !relay_words(body),
         _ => false,
     }
-}
-
-/// The relay's words: its path's word or the path first, a token, or its
-/// list of the forward road's targets. A proxy's page may say "not allowed"
-/// too, so that alone is not the relay's.
-fn relay_word(body: &str) -> bool {
-    let body = body.trim_start().to_ascii_lowercase();
-    RELAY_WORDS.iter().any(|word| body.starts_with(word))
-        || (body.starts_with('/') && body.contains(": "))
-        || body.contains("token")
-        || body.contains("allow list")
 }
 
 #[cfg(test)]
@@ -45,8 +31,12 @@ mod tests {
     /// this function; here, the two kinds once.
     #[test]
     fn a_proxy_s_page_is_the_way_s_and_the_relay_s_word_is_not() {
-        let refused = |status, body: &str| ConnectError::Refused { status, body: body.into() };
+        let refused = |status, body: &str| ConnectError::Refused { status, body: body.into(), relay: false };
         assert!(upgrade_refused(&refused(403, "Forbidden: WebSocket upgrades are not allowed by policy")));
         assert!(!upgrade_refused(&refused(403, "layer: missing or wrong token")));
+        // A page that holds the relay's words is still a page.
+        assert!(upgrade_refused(&refused(403, "<html><title>Blocked</title>not in the allow list</html>")));
+        let marked = ConnectError::Refused { status: 403, body: "Forbidden".into(), relay: true };
+        assert!(!upgrade_refused(&marked), "the relay's mark");
     }
 }

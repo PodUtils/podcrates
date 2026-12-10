@@ -86,10 +86,14 @@ where
             headers.iter().find(|(name, _)| name == "sec-websocket-protocol").map(|(_, p)| p.trim().to_string());
         return Ok((tls, buf.split_off(head_end), protocol));
     }
+    // The relay role's mark: its own answer, no proxy's page.
+    let marked = super::ANSWER_HEADER.to_ascii_lowercase();
+    let relay = headers.iter().any(|(name, value)| *name == marked && value.trim() == super::ANSWER);
     let location = headers.iter().find(|(name, _)| name == "location").map(|(_, to)| to);
     if let Some(to) = location.filter(|_| (300..400).contains(&status)) {
         let to = to.split(['?', '#']).next().unwrap_or_default();
-        return Err(ConnectError::Refused { status, body: format!("a redirect to {}", pod_core::text::one_line(to)) });
+        let body = format!("a redirect to {}", pod_core::text::one_line(to));
+        return Err(ConnectError::Refused { status, body, relay });
     }
     // Not upgraded: the body says why. A short, bounded read; on any trouble
     // the status line alone is reported.
@@ -100,5 +104,5 @@ where
         .map(|r| r.body_text(200))
         .filter(|b| !b.is_empty())
         .unwrap_or(reason);
-    Err(ConnectError::Refused { status, body })
+    Err(ConnectError::Refused { status, body, relay })
 }

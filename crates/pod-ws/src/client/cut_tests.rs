@@ -27,7 +27,7 @@ fn a_handshake_s_refusal_has_no_cut() {
     assert_eq!(late.cut(), Some(Cut::TimedOut));
     let dial = DialError::Connect { target: "t:443".into(), detail: "d".into(), cut: Some(Cut::Refused), kind: None };
     assert_eq!(ConnectError::Dial(dial).cut(), Some(Cut::Refused));
-    assert_eq!(ConnectError::Refused { status: 403, body: String::new() }.cut(), None);
+    assert_eq!(ConnectError::Refused { status: 403, body: String::new(), relay: false }.cut(), None);
 }
 
 /// A far end of the tests: each write taken; a read ends as `read`

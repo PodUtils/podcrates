@@ -42,7 +42,8 @@ impl Configs {
 
 /// The configuration that seals `name` with `list` under `trust`, offering
 /// `alpn`; why where the list holds no config that the crate can seal with.
-pub(super) fn sealed(
+/// TLS 1.3 alone, so that a QUIC road takes it too.
+pub fn sealed(
     context: &Context,
     trust: &Trust,
     name: &str,
@@ -70,18 +71,26 @@ pub(super) fn sealed(
     Ok(config)
 }
 
+/// The ECH of rustls that seals with `list`, with the HPKE of the pure
+/// provider: for a caller that makes its own configuration over its own
+/// roots, as a QUIC road of `pod_quic::connect::tls`.
+pub fn mode_of(list: &[u8]) -> Result<EchMode, String> {
+    let ech = EchConfig::new(EchConfigListBytes::from(list.to_vec()), crate::crypto::hpke::SUITES)
+        .map_err(|e| format!("the list holds no config that this client can seal with ({e})"))?;
+    Ok(EchMode::from(ech))
+}
+
 /// A configuration that seals with `list`, of the context's provider over
 /// the roots of `trust`.
 fn make(context: &Context, trust: &Trust, list: &[u8], alpn: &[Vec<u8>]) -> Result<Arc<ClientConfig>, String> {
-    let ech = EchConfig::new(EchConfigListBytes::from(list.to_vec()), crate::crypto::hpke::SUITES)
-        .map_err(|e| format!("the list holds no config that this client can seal with ({e})"))?;
+    let ech = mode_of(list)?;
     let roots = context.roots_for(trust).map_err(|e| e.to_string())?;
     let provider = context.provider().clone();
     let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots.roots), provider.clone())
         .build()
         .map_err(|e| format!("server certificate verifier: {e}"))?;
     let mut config = ClientConfig::builder_with_provider(provider)
-        .with_ech(EchMode::from(ech))
+        .with_ech(ech)
         .map_err(|e| format!("a configuration with ECH: {e}"))?
         .dangerous()
         .with_custom_certificate_verifier(verifier)

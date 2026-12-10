@@ -76,6 +76,7 @@ pub fn refuse(status: u16, words: &str, headers: &[(&str, String)], keep: bool) 
 pub fn refusal(reason: Refusal, words: &str, headers: &[(&str, String)], keep: bool) -> Vec<u8> {
     let mut all = headers.to_vec();
     all.push((REFUSE, reason.word().to_string()));
+    all.push((pod_ws::client::ANSWER_HEADER, pod_ws::client::ANSWER.to_string()));
     refuse(reason.status(), words, &all, keep)
 }
 

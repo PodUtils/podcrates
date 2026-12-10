@@ -13,7 +13,11 @@
 //! day, podssh T-173); `yes`, each relay host, at the port that it offered,
 //! else at its own; `no`, none. In each case only where no proxy is set for
 //! the host, as no HTTP proxy carries UDP, and never with a caller's own TLS
-//! configuration, which the crate cannot give QUIC's ALPN.
+//! configuration, which the crate cannot give QUIC's ALPN. Under ECH, QUIC's
+//! hello is sealed with the list that a TCP road read
+//! (`pod_tls::Context::quic_hello`); where it would go plain to a name that
+//! the TCP road seals, or that strict ECH keeps from a plain hello, QUIC is
+//! held back, with a note once for each host (PodUtils/podssh#438).
 //!
 //! The race ([`race`]): QUIC first, after the quick tunnel's probe of UDP
 //! (podssh T-400), which a server of QUIC answers in one round trip; the TCP road
@@ -110,10 +114,10 @@ pub async fn connect(
     explicit: bool,
 ) -> Result<RelaySession, ConnectError> {
     #[cfg(feature = "quic")]
-    if let Some(port) = dial::offered(ctx, config, explicit) {
+    if let Some(offer) = dial::offered(ctx, config, explicit) {
         // On the heap: each road's future is large, and both on one task's
         // stack overflowed a worker's in a debug build.
-        let quic = Box::pin(dial::session(ctx, config, token, port));
+        let quic = Box::pin(dial::session(ctx, config, token, offer));
         let tcp = Box::pin(crate::h2_road::connect(ctx, config, token, explicit));
         return race::race(quic, tcp, HEAD_START, decisive).await.result;
     }
@@ -148,8 +152,16 @@ mod tests {
     /// own failure does not.
     #[test]
     fn only_the_relay_s_answer_ends_the_race() {
-        assert!(decisive(&ConnectError::Refused { status: 403, body: "forward: missing or wrong token".into() }));
-        assert!(decisive(&ConnectError::Refused { status: 502, body: "relay: cannot reach x:22".into() }));
+        assert!(decisive(&ConnectError::Refused {
+            status: 403,
+            body: "forward: missing or wrong token".into(),
+            relay: false
+        }));
+        assert!(decisive(&ConnectError::Refused {
+            status: 502,
+            body: "relay: cannot reach x:22".into(),
+            relay: false
+        }));
         assert!(decisive(&ConnectError::Config("the relay token contains a line break".into())));
         assert!(decisive(&ConnectError::Ended("the carrier ended".into())));
         assert!(!decisive(&ConnectError::Upgrade("the relay closed the connection".into())));

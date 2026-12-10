@@ -310,7 +310,7 @@ fn quic() -> String {
     let provider = std::sync::Arc::new(pod_tls::crypto::provider());
     let roots = std::sync::Arc::new(pod_tls::roots_from_compiled_set().roots);
     let settings = pod_quic::Settings::default();
-    let config = pod_quic::connect::tls(provider, roots, &[b"h3"])
+    let config = pod_quic::connect::tls(provider, roots, &[b"h3"], None)
         .and_then(|tls| pod_quic::connect::client_config(tls, &settings, false))
         .map_or_else(|e| e.to_string(), |_| "a client configuration".into());
     let endpoint = tokio::runtime::Builder::new_current_thread().enable_all().build().map_or_else(

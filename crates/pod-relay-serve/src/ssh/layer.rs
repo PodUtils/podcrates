@@ -32,7 +32,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use pod_core::Events;
-use pod_proxy::http::request::{Request, refusal};
+use pod_proxy::http::request::Request;
+
+use crate::ssh::request::refusal;
 use pod_relay::relay::Relay;
 use pod_relay::token::relay_name;
 use pod_relay_core::ssh::asked::asked;

@@ -80,7 +80,6 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use pod_core::{Event, Events};
-use pod_proxy::http::request::refusal;
 use pod_relay_core::contract::ssh::{LIMITS, flow};
 use pod_relay_core::ssh::brake::{Brake, Clock};
 use pod_relay_core::ssh::once::Once;
@@ -89,6 +88,7 @@ use pod_relay_core::ssh::said::Of;
 use pod_relay_core::ssh::slots::Caps;
 use pod_relay_core::ssh::usage::Usage;
 use pod_relay_core::token::{self, Scope, Secret};
+use request::refusal;
 
 pub use egress::Egress;
 pub use ipv6::Ipv6Out;

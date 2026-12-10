@@ -360,7 +360,7 @@ async fn client(wire: Arc<Wire>, schedule: Schedule) -> (noq::Endpoint, Arc<Resu
     let first = ports.next().await.unwrap();
     let Local::Datagrams(first) = first else { unreachable!() };
     let endpoint = pod_quic::endpoint::over_with(migrate::endpoint_config(schedule).unwrap(), first, None).unwrap();
-    let tls = pod_quic::connect::tls(common::ring(), common::roots(), &[common::ALPN]).unwrap();
+    let tls = pod_quic::connect::tls(common::ring(), common::roots(), &[common::ALPN], None).unwrap();
     let resume = Arc::new(Resume {
         endpoint: endpoint.clone(),
         tls,

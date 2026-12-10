@@ -336,8 +336,9 @@ impl Dialer {
         let words = |e: token::TokenError| ConnectError::Http(format!("a token for the HTTP road: {e}"));
         let token = token::obtain(&mint, false).await.map_err(words)?;
         let opened = road::open_layer(&road, target, token.secret(), self.road_form, Tuning::default()).await;
-        let stale =
-            matches!(&opened, Err(ConnectError::Refused { status: 403, body }) if !open::is_policy_refusal(body));
+        // Not a proxy's page: a new token does not pass it.
+        let stale = matches!(&opened, Err(e @ ConnectError::Refused { status: 403, body, .. })
+            if !open::is_policy_refusal(body) && !crate::way_refusal::upgrade_refused(e));
         if !(stale && token.origin == Origin::Cache) {
             return opened;
         }

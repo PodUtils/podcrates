@@ -87,7 +87,7 @@ mod tests {
     use super::*;
 
     fn refused(status: u16, body: &str) -> ConnectError {
-        ConnectError::Refused { status, body: body.into() }
+        ConnectError::Refused { status, body: body.into(), relay: false }
     }
 
     #[test]

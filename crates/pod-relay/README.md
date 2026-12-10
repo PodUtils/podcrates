@@ -158,6 +158,9 @@ server must make at the take of this version:
 - The answer that stores a batch, first or again, carries `X-Seq: N`. The
   client fails a session whose acknowledgement names no batch or another.
 - A refusal of the role carries `X-Refuse: REASON`.
+- Each refusal of the ssh role, on each road, carries `X-Relay-Answer: relay`
+  (`pod_ws::client::ANSWER_HEADER`): the client keeps it as
+  `ConnectError::Refused { relay: true, .. }`, never a proxy's page.
 - The last batch carries `total=BYTES` beside `fin=1`; a total that
   differs from the bytes stored ends the session `1002 count mismatch`.
 - The `410` of `1000` carries `X-Total: BYTES`, the bytes down of the
@@ -358,7 +361,7 @@ the session resumes within 3 s and the scaled work; the plant
 | `grant` | the grants used once, and the bearers bound to one channel |
 | `grant-ecdsa` | a CA of ECDSA P-256 for a certificate (`grant::EcdsaP256`, `p256`), and the check of its signature in `ForeignCert` |
 | `grant-rsa` | the check of the signature of an RSA CA (`rsa-sha2-256`, `rsa-sha2-512`) in `ForeignCert`, by the public key alone (`rsa`); an RSA CA signs through `grant::Detached` |
-| `quic` | the QUIC road (`pod-quic`, noq) |
+| `quic` | the QUIC road (`pod-quic`, noq); under ECH its hello is sealed with the list that a TCP road read, else QUIC is held back with one note of the kind `quic_road::dial::HELD` for each host (`dial::offered` gives an `Offer { port, sealed }`) |
 | `cover` | the client's side of a covered relay's credential (`pod-cover`, tokio-rustls) |
 | `plain-ws` | plain `ws://` to a stand-in relay on the loopback, for the tests of an embedder: `http://` and `ws://` in `parse_relay`, the forward opener's `open_on_loopback`, the reverse road's `Wire::PlainLoopback`, the facade's `forward_on_loopback`; a binary that takes a relay on the loopback turns it on, as podnet does (call C101); a host off the loopback stays refused |
 | `fuzzing` | the readers of the wire for `fuzz/`; no consumer turns it on |

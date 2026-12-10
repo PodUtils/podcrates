@@ -18,7 +18,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use pod_proxy::http::request::{Request, refusal};
+use pod_proxy::http::request::Request;
+
+use crate::ssh::request::refusal;
 use pod_relay::reverse::control;
 use pod_relay::reverse::framing::legs::decode_node_frame;
 use pod_relay::reverse::framing::{CONTROL_FRAME_MAX, CodecError, SessionId};

@@ -332,7 +332,7 @@ async fn a_refusal_on_h2_keeps_its_status_and_words() {
     pod_testkit::need_loopback!();
     let tls = Tls::start(BOTH, H2::Refuse, Vec::new(), "refuse").await;
     let refused = opened(&tls.road(), None).await.err().expect("no session");
-    assert!(matches!(&refused, ConnectError::Refused { status: 403, body } if body == REFUSAL), "{refused:?}");
+    assert!(matches!(&refused, ConnectError::Refused { status: 403, body, .. } if body == REFUSAL), "{refused:?}");
     assert_eq!(tls.h1.record(|r| r.sent.len()), 0, "no other form");
 }
 

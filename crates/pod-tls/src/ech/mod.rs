@@ -33,10 +33,13 @@ use crate::trust::Trust;
 
 pub mod cache;
 mod config;
+mod quic;
 mod road;
 pub mod store;
 
 pub use cache::{Cache, Clock, Lookup, Why};
+pub use config::{mode_of, sealed as sealed_config};
+pub(crate) use quic::hello as quic_hello;
 pub use road::{READ_WITHIN, Route, SEALED_WAIT};
 pub use store::Store;
 

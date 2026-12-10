@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn only_a_server_that_was_down_or_slow_is_tried_again() {
-        let down = WispError::Connect(ConnectError::Refused { status: 503, body: String::new() });
+        let down = WispError::Connect(ConnectError::Refused { status: 503, body: String::new(), relay: false });
         assert!(worth_again(&down) && worth_again(&WispError::Gone { code: None, reason: String::new() }));
         assert!(!worth_again(&WispError::Refused(Reason::WRONG_PASSWORD)), "a refused credential");
         assert!(!worth_again(&WispError::Connect(ConnectError::Config("ws://".into()))));

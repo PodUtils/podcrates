@@ -10,7 +10,9 @@
 //! the end-to-end channel above still holds the node's allowlist.
 
 use pod_identity::PublicKey;
-use pod_proxy::http::request::{Request, refusal};
+use pod_proxy::http::request::Request;
+
+use crate::ssh::request::refusal;
 use pod_relay_core::ssh::pairs::NoLeg;
 use pod_relay_core::ssh::routes::path::LEG as PREFIX;
 use serde_json::json;

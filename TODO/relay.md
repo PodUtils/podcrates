@@ -17235,10 +17235,10 @@ Confirmed:
   `Result<RelaySession, String>`; `opened.map_err(|e| e.to_string())`
   (`cleartext.rs:177`) drops the `pod_ws::ConnectError` that it had, and
   `mint_once` and `post` return `String` too.
-- `crates/pod-relay/src/open.rs:307` to `:315`: a comment says "its lines
+- `crates/pod-relay/src/open.rs:314` to `:322`: a comment says "its lines
   are notes, and the failure stays the TLS road's"; `Err(Failure { attempts })`
   holds the TLS attempts.
-- `crates/pod-relay/src/open.rs:155`: `Tried { host, error: OpenError,
+- `crates/pod-relay/src/open.rs:162`: `Tried { host, error: OpenError,
   noted }` has no field for the road. `OpenError::Connect { error:
   ConnectError, origin }` (`open.rs:45`) exists and has room for the
   cleartext error.
@@ -17463,7 +17463,7 @@ that machine with no change of `pod-enter` (T-3552); EXIT 1.
 
 After a session whose race another host won, the next `podssh ssh` says "trying HOST last: it failed 1 s ago (it said nothing while another host opened)", and `doctor` lists the host among the failed relays. The host passed `doctor`, `ping` and the rank in the same minutes.
 
-The cause is `crates/pod-relay/src/open.rs:274` (before this entry): each host of `raced.silent` was written to the record with the words `failures::SILENT`. `raced.silent` (`crates/pod-relay/src/failover.rs:245`) holds each host before the kept one that had neither opened nor failed when the race ended. The race cut it; it gave no error. The record then put it last for `WINDOW` (10 minutes).
+The cause is `crates/pod-relay/src/open.rs:281` (before this entry): each host of `raced.silent` was written to the record with the words `failures::SILENT`. `raced.silent` (`crates/pod-relay/src/failover.rs:245`) holds each host before the kept one that had neither opened nor failed when the race ended. The race cut it; it gave no error. The record then put it last for `WINDOW` (10 minutes).
 
 ## Premise
 
@@ -17748,4 +17748,102 @@ host before the change.
 
 ```sh
 cargo test -p pod-e2e --test blocks
+```
+
+# T-4481: `pod-relay`: the QUIC road sends a plain hello under strict ECH; QUIC seals its hello with the kept list or is held back with a note (PodUtils/podssh#438 ask 1, COORD-193)
+
+**Source:** PodUtils/podssh#438 (COORD-193 of podssh; author COLLABORATOR), item 1 (PodUtils/podssh@T-1259).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+From the issue: "`PODSSH_ECH=strict` lets a plain hello go on the QUIC road. `pod_relay::quic_road::dial::offered` reads `Settings::quic`, the proxy and the trust, never the ECH mode of the way's TLS context, so `quic_road::connect` races QUIC (whose hello `pod_quic::connect::tls` never seals) under strict ECH." Asks: "`offered` takes the ECH mode. Under `Strict` with `ech.wanted(server_name, trust)`, no QUIC. Under `On` with a list cached for the name, none either, because its hello would name a host that the TCP road seals. Later, a sealed hello on QUIC, once rustls's QUIC can carry one." Also: "pod-relay could give a note where its context holds QUIC back." podssh works around it with `quic: "no"` under strict (`PodUtils/podssh:crates/podssh-relay/src/quic_road.rs`, `setting`). This is a fault of privacy: the name that ECH hides goes in the clear over UDP.
+
+## Premise
+
+- Read: `quic_road::dial::offered` and `dial::tls` (`pod_quic::connect::tls`: no ECH); `pod_tls::ech::{Ech::wanted, asks, Cache, config::sealed}`; rustls 0.23.48 `quic::ClientConnection::new_with_alpn` (it calls `ConnectionCore::for_client`, which reads `config.ech_mode` as for TCP) and `client/ech.rs` `encode_inner_hello` (the QUIC transport parameters go into the inner hello as each other extension).
+- Measured: rustls 0.23.48 seals a QUIC hello (T-4483). So QUIC can go where the hello is sealed, as the last line of the ask says.
+- `pod-relay` cannot read the feature `ech` of `pod-tls` (a consumer turns it on through `pod-ws`), so the rule must be in `pod-tls`, whatever the features.
+
+## Approach
+
+1. `pod_tls::Context::quic_hello(name, &trust, alpn) -> QuicHello` (always compiled; with the feature `ech`, `ech::quic`): `Plain` where ECH is off or does not ask for the name; `Sealed(config)` with the list that the cache keeps for the name (`Cache::peek`, no read of the record); `Held(why)` under `on` where the record is not read yet, and under `strict` where no list is kept. Under `on`, a name that publishes no list, whose read failed or that is cooled goes plain, as the TCP road does (call C2423).
+2. `quic_road::dial::offered` returns `Option<Offer { port, sealed }>`: QUIC with the sealed configuration, or no QUIC where the hello is held, with one note of the kind `dial::HELD` (`relay.quic.held`) for each host in a run. `dial::session` takes the `Offer`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib -- quic_road::
+cargo test -p pod-tls --all-features --lib -- ech::quic::
+sh scripts/plant-each.sh relay-quic-races-under-strict-ech
+```
+
+# T-4482: `pod-ws`, `pod-relay`, `pod-relay-serve`: a proxy's 403 page is said as the relay's policy, with its HTML echoed (PodUtils/podssh#438 ask 2, COORD-193)
+
+**Source:** PodUtils/podssh#438 (COORD-193 of podssh; author COLLABORATOR), item 2 (PodUtils/podssh@T-1258).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+From the issue: "`pod_ws::client::is_policy_refusal` takes any body that says "allow list", "not allowed" or "blocked", so "Blocked by corporate proxy" counts as the relay's policy. `pod_relay` `OpenError::lines` then says `the relay's policy does not allow TARGET: <whole HTML page> (HTTP 403)`. But `pod_relay::way_refusal::upgrade_refused` already reads the same answer as the way's." Asks: "`is_policy_refusal` takes the relay's own words only: no markup, and its path's word or its allow list as `way_refusal` reads them, or plain text that names no proxy. `OpenError::lines` says a refusal that `upgrade_refused` reads as the way's in the way's words, with no HTML. `another_host_may_help` lets another host try after a proxy's page. `ConnectError::Refused` keeps a mark of the relay's own answer, such as a header of the role." podssh rewords pod-relay's lines in `podssh_relay::open::way` (`PodUtils/podssh:crates/podssh-relay/src/open_way.rs`).
+
+## Premise
+
+- Read: `pod_ws::client::is_policy_refusal`, `ConnectError::Refused`, `client/upgrade.rs` (the body is the first 200 characters of the answer, HTML too); `pod_relay::{way_refusal, open_lines, open::another_host_may_help}`; the refusals of `pod-relay-serve` (`pod_core::http1::refusal`: plain text, no header of the role; the HTTP road's `X-Refuse` alone).
+- No header marked a refusal of the role, so one is added: `X-Relay-Answer: relay`.
+- The default relay of podssh (its Worker) sends no mark: the words stay the rule for it.
+
+## Approach
+
+1. `pod-ws` (`client/refusal.rs`): `ANSWER_HEADER` (`X-Relay-Answer`) and `ANSWER`; `markup(body)`; `relay_words(body)` (the reading of `way_refusal`, moved here, with no markup); `is_policy_refusal(body)`: a rule's words, no markup, and `relay_words` or no word "proxy"; `plain_words(body)`: the body as one line, a page's title, or none, never markup. `ConnectError::Refused { status, body, relay }`: `relay` where the answer carries the mark (the upgrade of HTTP/1.1, HTTP/2, the HTTP road's `X-Refuse`). Its `Display` and `url::failure` say `plain_words` (call C2424).
+2. `pod-relay`: `upgrade_refused` is false for a marked answer; `OpenError::lines` says a refusal of the way (not policy words, and `upgrade_refused`) as "a proxy or a filter on the way refused the WebSocket upgrade to the relay (HTTP N): WORDS" with `plain_words`; a `502` with markup is not read as the relay's; `another_host_may_help` is true for the way's refusal; a cached token is not minted again after a proxy's page.
+3. `pod-relay-serve`: each refusal of the ssh role (`ssh::request::refusal`, the HTTP road's `refusal`, the HTTP/2 `refuse`) carries the mark.
+4. `pod-egress`: the lines of its WebSocket roads say `plain_words` too.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features --lib -- client::refusal::
+cargo test -p pod-relay --all-features --lib -- open::tests:: way_refusal::
+cargo test -p pod-relay-serve --all-features --test ssh_forward
+cargo test -p pod-egress --all-features
+```
+
+# T-4483: `pod-quic`, `pod-tls`: a sealed hello on QUIC: `connect::tls` takes an ECH configuration, `pod-tls` gives the sealed configuration and the kept list (PodUtils/podssh#438 ask 3, COORD-193)
+
+**Source:** PodUtils/podssh#438 (COORD-193 of podssh; author COLLABORATOR), item 3 (PodUtils/podssh@T-1262).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+From the issue: "podssh's roads of Hysteria and TUIC (podssh's own `PodUtils/podssh:crates/podssh-ws/`) build their TLS with `pod_quic::connect::tls`, which seals no hello. Under strict ECH, podssh now refuses them where `wanted` holds." Asks: "`pod-quic`'s `connect::tls` takes an ECH configuration, once rustls's QUIC can carry one (to be measured). `pod-tls` gives a QUIC caller its sealed configuration (`config::sealed`, private at `v0.92.0`) and `Cache::lookup`."
+
+## Premise
+
+- Read in rustls 0.23.48 (the version of `Cargo.lock`): `quic::ClientConnection::new_with_alpn` checks `check_quic` (TLS 1.3 and a QUIC suite) and makes the connection by `ConnectionCore::for_client`, the path of TCP; `client/hs.rs` makes the ECH state from `config.ech_mode` for each protocol; `client/ech.rs` copies each extension of the outer hello, the QUIC transport parameters too, into the inner hello. Nothing refuses ECH on QUIC.
+- To measure: the first hello of a QUIC client with ECH names the public name alone, and its sealed part opens with the list's key and names the host.
+
+## Approach
+
+1. Measure with a test of `pod-tls` (`tests/ech_handshake.rs`): a `rustls::quic::ClientConnection` over `ech::sealed_config`, its first hello taken with `write_hs`, opened with the HPKE of the test's list.
+2. `pod_quic::connect::tls(provider, roots, alpn, ech: Option<EchMode>)`: with `ech`, `with_ech` in place of TLS 1.3 alone.
+3. `pod-tls`: `ech::sealed_config` (the private `config::sealed`, TLS 1.3 alone), `ech::mode_of(list)` (the `EchMode` of a list, with the HPKE of the pure provider, for a caller's own roots), `Cache::peek` (what is kept, with no read); `Cache::lookup` was public already (`ech.cache().lookup`).
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features --test ech_handshake
+cargo test -p pod-quic --all-features --lib -- connect::tests::a_tls_with_ech_seals_the_quic_hello
 ```

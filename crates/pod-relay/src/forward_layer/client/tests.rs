@@ -8,7 +8,7 @@ fn failed(error: ConnectError) -> Missed {
 }
 
 fn refused(status: u16, body: &str) -> Missed {
-    failed(ConnectError::Refused { status, body: body.into() })
+    failed(ConnectError::Refused { status, body: body.into(), relay: false })
 }
 
 #[test]
@@ -27,13 +27,21 @@ fn a_refusal_that_a_new_link_gets_again_ends_the_session() {
 /// the relay's own refusal and a host that is down do not.
 #[test]
 fn only_the_way_s_refusal_of_the_upgrade_takes_the_road() {
-    let proxy = ConnectError::Refused { status: 403, body: "Forbidden: WebSocket upgrades are not allowed".into() };
+    let proxy = ConnectError::Refused {
+        status: 403,
+        body: "Forbidden: WebSocket upgrades are not allowed".into(),
+        relay: false,
+    };
     let at =
         |error| Failure { attempts: vec![Tried::unnoted("r", OpenError::Connect { error, origin: Origin::Minted })] };
     assert!(way_refused(&at(proxy)));
-    assert!(way_refused(&at(ConnectError::Refused { status: 426, body: String::new() })));
-    assert!(!way_refused(&at(ConnectError::Refused { status: 403, body: "layer: missing or wrong token".into() })));
-    assert!(!way_refused(&at(ConnectError::Refused { status: 502, body: "bad gateway".into() })));
+    assert!(way_refused(&at(ConnectError::Refused { status: 426, body: String::new(), relay: false })));
+    assert!(!way_refused(&at(ConnectError::Refused {
+        status: 403,
+        body: "layer: missing or wrong token".into(),
+        relay: false
+    })));
+    assert!(!way_refused(&at(ConnectError::Refused { status: 502, body: "bad gateway".into(), relay: false })));
     assert!(!way_refused(&Failure { attempts: vec![Tried::unnoted("r", OpenError::Offline)] }));
 }
 

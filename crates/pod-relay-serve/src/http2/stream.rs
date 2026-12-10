@@ -47,7 +47,11 @@ pub(super) async fn serve(
 
 /// An answer of this end's own: `status`, and `words` as a body of text.
 pub(super) fn refuse(respond: &mut SendResponse<Bytes>, status: u16, words: &str) {
-    let head = http::Response::builder().status(status).header(http::header::CONTENT_TYPE, "text/plain; charset=utf-8");
+    let head = http::Response::builder()
+        .status(status)
+        .header(http::header::CONTENT_TYPE, "text/plain; charset=utf-8")
+        // The role's mark: its own answer, no proxy's page.
+        .header(pod_ws::client::ANSWER_HEADER, pod_ws::client::ANSWER);
     let Ok(head) = head.body(()) else { return respond.send_reset(Reason::INTERNAL_ERROR) };
     if let Ok(mut send) = respond.send_response(head, false) {
         let _ = send.send_data(Bytes::from(format!("{words}\n")), true);

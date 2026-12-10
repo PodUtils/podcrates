@@ -203,6 +203,6 @@ mod tests {
             assert_eq!(names[at..], ["x-relay-token", "cf-access-client-secret", "x-podssh-proto"], "{path}");
         }
         let Err(e) = open(Wire::PlainLoopback, &config("/v1/node/403"), "tok").await else { panic!("a refusal") };
-        assert_eq!(e, ConnectError::Refused { status: 403, body: format!("denied {MASK}") });
+        assert_eq!(e, ConnectError::Refused { status: 403, body: format!("denied {MASK}"), relay: false });
     }
 }

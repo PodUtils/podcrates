@@ -51,8 +51,9 @@ fn failed(e: ConnectError, path: &str) -> VmessError {
     let path = path.split('?').next().unwrap_or("/");
     match e {
         ConnectError::Dial(e) => VmessError::Dial(e),
-        ConnectError::Refused { status, body } => {
-            let said = if body.is_empty() { String::new() } else { format!(" ({body})") };
+        ConnectError::Refused { status, body, .. } => {
+            // A page's markup is never said: its title, or nothing.
+            let said = pod_ws::client::plain_words(&body).map(|w| format!(" ({w})")).unwrap_or_default();
             let why = format!(
                 "the WebSocket upgrade at {path}{said}; a path that it does not serve, or a proxy or a front end \
                  that does not pass the upgrade, answers so"
@@ -79,7 +80,7 @@ mod tests {
         let text = String::from_utf8(request(&server, "dGhlIHNhbXBsZSBub25jZQ==", "pod-egress/test")).unwrap();
         assert!(text.starts_with("GET /vm?ed=2048 HTTP/1.1\r\nHost: cdn.example\r\n"), "{text}");
         assert!(!text.to_ascii_lowercase().contains("sec-websocket-protocol"), "{text}");
-        let refused = failed(ConnectError::Refused { status: 404, body: String::new() }, "/vm?ed=2048");
+        let refused = failed(ConnectError::Refused { status: 404, body: String::new(), relay: false }, "/vm?ed=2048");
         let line = refused.line("vmess://203.0.113.9:443/vm", "h:22");
         assert!(line.contains("refused the WebSocket upgrade at /vm;") && line.ends_with("HTTP 404"), "{line}");
     }

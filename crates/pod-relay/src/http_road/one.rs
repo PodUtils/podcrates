@@ -101,7 +101,7 @@ pub(super) fn refused(status: u16, body: String) -> Failed {
     if not_served(status) {
         Failed::NotCarried(format!("HTTP {status} {body}"))
     } else {
-        Failed::Stop(ConnectError::Refused { status, body })
+        Failed::Stop(ConnectError::Refused { status, body, relay: false })
     }
 }
 

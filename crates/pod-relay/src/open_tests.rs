@@ -5,7 +5,10 @@
 use super::*;
 
 fn refused(status: u16, body: &str) -> OpenError {
-    OpenError::Connect { error: ConnectError::Refused { status, body: body.into() }, origin: Origin::Minted }
+    OpenError::Connect {
+        error: ConnectError::Refused { status, body: body.into(), relay: false },
+        origin: Origin::Minted,
+    }
 }
 
 #[test]
@@ -194,8 +197,36 @@ fn a_refusal_says_its_cause_once() {
     );
     assert_eq!(refused(502, "").lines("x:22"), ["the relay could not reach x:22 (HTTP 502)"]);
     let token = OpenError::Connect {
-        error: pod_ws::ConnectError::Refused { status: 403, body: "missing or wrong token".into() },
+        error: pod_ws::ConnectError::Refused { status: 403, body: "missing or wrong token".into(), relay: false },
         origin: Origin::Environment,
     };
     assert_eq!(token.lines("x:22").len(), 2, "the hint names the token that was given");
+}
+
+/// A corporate proxy's page of HTML that refuses the upgrade.
+const PROXY_PAGE: &str = "<!DOCTYPE html><html><head><title>Blocked by corporate proxy</title></head>\
+                          <body><p>This site is not allowed.</p></body></html>";
+
+/// A proxy's page, or its plain words that name a proxy, is the way's
+/// refusal: said in the way's words with no markup, and another host may
+/// pass. The relay's own refusal of its policy stays its policy
+/// (PodUtils/podssh#438, ask 2).
+#[test]
+fn a_proxy_s_page_is_the_way_s_refusal_and_not_the_relay_s_policy() {
+    let way = format!("{} (HTTP 403): Blocked by corporate proxy", lines::WAY_REFUSED);
+    for body in [PROXY_PAGE, "Blocked by corporate proxy"] {
+        let page = refused(403, body);
+        assert_eq!(page.lines("github.com:22"), vec![way.clone()], "{body}");
+        assert!(page.another_host_may_help(), "{body}");
+    }
+    let said = refused(403, "<html><body>denied</body></html>").lines("github.com:22");
+    assert_eq!(said, vec![format!("{} (HTTP 403)", lines::WAY_REFUSED)], "no markup in a line");
+    let words = "forward: github.com:25 not in the ALLOW list: port 25 is refused";
+    for relay in [true, false] {
+        let error = ConnectError::Refused { status: 403, body: words.into(), relay };
+        let policy = OpenError::Connect { error, origin: Origin::Minted };
+        let line = "the relay's policy does not allow github.com:25: port 25 is refused (HTTP 403)";
+        assert_eq!(policy.lines("github.com:25"), vec![line.to_string()], "relay: {relay}");
+        assert!(!policy.another_host_may_help());
+    }
 }

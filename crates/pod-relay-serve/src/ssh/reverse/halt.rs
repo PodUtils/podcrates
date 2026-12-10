@@ -11,7 +11,6 @@
 //! pair again, and nothing else ends a halt but a resume, a stop or the
 //! pair's end.
 
-use pod_proxy::http::request;
 use pod_relay::reverse::framing::SessionId;
 use pod_relay_core::ssh::said::Of;
 use serde_json::{Value, json};
@@ -193,14 +192,14 @@ where
 {
     let why = match reason(body) {
         Ok(why) => why,
-        Err(words) => return answer(stream, request::refusal(400, words, &[])).await,
+        Err(words) => return answer(stream, crate::ssh::request::refusal(400, words, &[])).await,
     };
     match ssh.pairs.halt(name, why, now_ms()) {
         Some(halted) => {
             ssh.event_of(of, "reverse halt");
             answer(stream, json_answer(&halted.answer())).await
         }
-        None => answer(stream, request::refusal(403, "reverse: forbidden", &[])).await,
+        None => answer(stream, crate::ssh::request::refusal(403, "reverse: forbidden", &[])).await,
     }
 }
 
@@ -218,7 +217,7 @@ where
             }
             answer(stream, json_answer(&json!({ "resumed": was }))).await
         }
-        None => answer(stream, request::refusal(403, "reverse: forbidden", &[])).await,
+        None => answer(stream, crate::ssh::request::refusal(403, "reverse: forbidden", &[])).await,
     }
 }
 

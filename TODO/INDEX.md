@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1613 entries: 214 open, 50 partial, 11 blocked, 1338 done.**
+**1616 entries: 217 open, 50 partial, 11 blocked, 1338 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 350 | 381 |
-| P2 | 97 | 18 | 7 | 719 | 841 |
+| P1 | 13 | 19 | 0 | 350 | 382 |
+| P2 | 99 | 18 | 7 | 719 | 843 |
 | P3 | 105 | 13 | 4 | 266 | 388 |
-| **All** | 214 | 50 | 11 | 1338 | 1613 |
+| **All** | 217 | 50 | 11 | 1338 | 1616 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1660,3 +1660,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4398](roads.md) | P1 | S | M4 | defect | open | The iroh Worker `iroh.relay.ajam.dev` answers `500` to `/llms.txt`, `/llms-full.txt`, `/relays.json` and `POST /v1/mint` |
 | [T-4399](roads.md) | P1 | S | M4 | defect | open | The middleware `mw-lax-1` runs podssh 1.1.0-beta.3: its documents give the contract 2026-10-03-r2, no close codes of the forward road and of DERP, and the ssh relay's `/relays.json` at the iroh and ts names |
 | [T-4480](roads.md) | P2 | S | M2 | defect | open | A client's probe of a middleware takes a stale build as healthy: `judge` does not read the contract version or the service of `/health` |
+| [T-4481](relay.md) | P1 | S | M2 | defect | open | `pod-relay`: the QUIC road sends a plain hello under strict ECH; QUIC seals its hello with the kept list or is held back with a note (PodUtils/podssh#438 ask 1, COORD-193) |
+| [T-4482](relay.md) | P2 | M | M2 | defect | open | `pod-ws`, `pod-relay`, `pod-relay-serve`: a proxy's 403 page is said as the relay's policy, with its HTML echoed (PodUtils/podssh#438 ask 2, COORD-193) |
+| [T-4483](relay.md) | P2 | S | M2 | feature | open | `pod-quic`, `pod-tls`: a sealed hello on QUIC: `connect::tls` takes an ECH configuration, `pod-tls` gives the sealed configuration and the kept list (PodUtils/podssh#438 ask 3, COORD-193) |

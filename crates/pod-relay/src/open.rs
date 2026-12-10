@@ -78,9 +78,16 @@ impl OpenError {
                 | ConnectError::Timeout { .. }
                 | ConnectError::Upgrade(_)
                 | ConnectError::Http(_) => true,
+                // A proxy's page on the way: another host may be reached
+                // past it (PodUtils/podssh#438).
+                ConnectError::Refused { body, .. }
+                    if !is_policy_refusal(body) && crate::way_refusal::upgrade_refused(error) =>
+                {
+                    true
+                }
                 // Policy, or a token rejected even fresh: every host agrees.
                 ConnectError::Refused { status: 400 | 401 | 403, .. } => false,
-                ConnectError::Refused { status: 502, body } => !target_name_fails(body),
+                ConnectError::Refused { status: 502, body, .. } => !target_name_fails(body),
                 ConnectError::Refused { .. } => true,
                 // A stream that ended for good ends at each host alike.
                 ConnectError::Ended(_) => false,
@@ -413,10 +420,12 @@ async fn try_host(
     let mut started = std::time::Instant::now();
     let mut result = connect(shared, &config, token.secret()).await;
     // A cached token the relay no longer accepts: forget it and mint once.
-    // Not for a policy refusal, which a new token cannot fix.
-    if let Err(ConnectError::Refused { status: 403, body }) = &result
+    // Not for a policy refusal, nor a proxy's page, which a new token
+    // cannot fix.
+    if let Err(refused @ ConnectError::Refused { status: 403, body, .. }) = &result
         && token.origin == Origin::Cache
         && !is_policy_refusal(body)
+        && !crate::way_refusal::upgrade_refused(refused)
         && shared.wire == Wire::Tls
     {
         token::forget(run, &key);

@@ -139,7 +139,7 @@ fn check(host: &str, access: &Access, user_agent: &str) -> Result<(), Failure> {
 pub fn failure(host: &str, e: ConnectError) -> Failure {
     let (stage, class) = e.stage_and_class();
     match &e {
-        ConnectError::Refused { status, body } if refused_by_access(*status, body) => {
+        ConnectError::Refused { status, body, .. } if refused_by_access(*status, body) => {
             let text = format!(
                 "Cloudflare Access refused the session to {host} (HTTP {status}): give a service token that its \
                  policy allows"
@@ -206,15 +206,15 @@ mod tests {
 
     #[test]
     fn a_refusal_of_access_is_exit_code_77_and_others_keep_their_class() {
-        let forbidden = ConnectError::Refused { status: 403, body: String::new() };
+        let forbidden = ConnectError::Refused { status: 403, body: String::new(), relay: false };
         let f = failure("h.test", forbidden);
         assert_eq!((f.class, f.class.exit_code()), (Class::Refused, 77));
         assert!(f.text().contains("Cloudflare Access") && f.text().contains("h.test"), "{}", f.text());
 
-        let login = ConnectError::Refused { status: 302, body: super::super::LOGIN_PATH.into() };
+        let login = ConnectError::Refused { status: 302, body: super::super::LOGIN_PATH.into(), relay: false };
         assert_eq!(failure("h.test", login).class.exit_code(), 77);
 
-        let moved = ConnectError::Refused { status: 302, body: "elsewhere".into() };
+        let moved = ConnectError::Refused { status: 302, body: "elsewhere".into(), relay: false };
         let f = failure("h.test", moved);
         assert_eq!(f.class, Class::Unavailable);
         assert!(!f.text().contains("Access"), "{}", f.text());

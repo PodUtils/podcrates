@@ -236,7 +236,7 @@ async fn a_proxy_s_refusal_of_the_upgrade_is_told_from_the_relay_s_own_word() {
     );
     let refused = pod_ws::client::upgrade_with(tcp, request.as_bytes(), &key).await.expect_err("refused");
     assert!(
-        matches!(&refused, pod_ws::client::ConnectError::Refused { status: 403, body } if body.contains(REFUSAL)),
+        matches!(&refused, pod_ws::client::ConnectError::Refused { status: 403, body, .. } if body.contains(REFUSAL)),
         "{refused}"
     );
     assert!(upgrade_refused(&refused), "a proxy's page is the way's refusal, the road's cue");

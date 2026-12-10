@@ -132,7 +132,7 @@ async fn charged(role: &Role, seed: u8, sessions: u64) -> Totals {
 /// The status and body of a refused upgrade.
 fn refused<T>(upgrade: Result<T, ConnectError>) -> (u16, String) {
     match upgrade {
-        Err(ConnectError::Refused { status, body }) => (status, body),
+        Err(ConnectError::Refused { status, body, .. }) => (status, body),
         Err(other) => panic!("{other}"),
         Ok(_) => panic!("the upgrade was taken"),
     }

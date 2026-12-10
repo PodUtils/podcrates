@@ -241,8 +241,8 @@ where
     let request = request(host, &path(target, resume), token, &key, user_agent).map_err(ConnectError::Config)?;
     match tokio::time::timeout(timeout, client::upgrade_with(stream, &request, &key)).await {
         Err(_) => Err(ConnectError::Timeout { step: "the WebSocket upgrade", after: timeout }),
-        Ok(Err(ConnectError::Refused { status, body })) => {
-            Err(ConnectError::Refused { status, body: hide_token(&body, token) })
+        Ok(Err(ConnectError::Refused { status, body, relay })) => {
+            Err(ConnectError::Refused { status, body: hide_token(&body, token), relay })
         }
         Ok(answer) => answer,
     }

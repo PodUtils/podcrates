@@ -5,7 +5,9 @@
 
 use std::time::{Duration, Instant};
 
-use pod_proxy::http::request::{Request, refusal};
+use pod_proxy::http::request::Request;
+
+use crate::ssh::request::refusal;
 use pod_relay_core::contract::ssh::Limits;
 use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::relays::{self, Offer, Trace, Traced};

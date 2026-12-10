@@ -9,7 +9,9 @@
 use std::net::IpAddr;
 
 use pod_core::entropy::{Entropy, OsEntropy};
-use pod_proxy::http::request::{Request, refusal};
+use pod_proxy::http::request::Request;
+
+use crate::ssh::request::refusal;
 use pod_relay_core::ssh::once::scope_of_host;
 use pod_relay_core::token::{self, Scope};
 use serde_json::{Value, json};

@@ -44,3 +44,36 @@ fn the_class_is_the_first_that_is_not_a_timeout() {
     let none = none_answered(Vec::new());
     assert_eq!((none.class, none.text()), (Class::Usage, "no address to try over QUIC"));
 }
+
+/// The list of Cloudflare's resolvers for `crypto.cloudflare.com`, whose
+/// public name is `cloudflare-ech.com`.
+const LIST: [u8; 71] = [
+    0x00, 0x45, 0xfe, 0x0d, 0x00, 0x41, 0xe2, 0x00, 0x20, 0x00, 0x20, 0x74, 0x6a, 0x21, 0x42, 0x67, 0xa6, 0x77, 0xd3,
+    0x0d, 0x5e, 0x00, 0x6d, 0xf1, 0x43, 0xd7, 0xc9, 0xf3, 0xfa, 0x35, 0xeb, 0xcf, 0x19, 0x1c, 0xa7, 0xcf, 0x31, 0xdf,
+    0xae, 0x98, 0x2e, 0x64, 0x1b, 0x00, 0x04, 0x00, 0x01, 0x00, 0x01, 0x00, 0x12, 0x63, 0x6c, 0x6f, 0x75, 0x64, 0x66,
+    0x6c, 0x61, 0x72, 0x65, 0x2d, 0x65, 0x63, 0x68, 0x2e, 0x63, 0x6f, 0x6d, 0x00, 0x00,
+];
+
+/// With an ECH configuration, the first hello of a QUIC client names the
+/// list's public name, never the host (PodUtils/podssh#438, ask 3);
+/// without one, it names the host.
+#[test]
+fn a_tls_with_ech_seals_the_quic_hello() {
+    const NAME: &str = "relay.example.org";
+    let first_hello = |ech| {
+        let provider = Arc::new(pod_tls::crypto::ring_classical());
+        let roots = Arc::new(pod_tls::roots_from_compiled_set().roots);
+        let tls = tls(provider, roots, &[b"podssh-relay/1"], ech).expect("QUIC's TLS");
+        let name = rustls_pki_types::ServerName::try_from(NAME).expect("a name");
+        let mut quic = rustls::quic::ClientConnection::new(tls, rustls::quic::Version::V1, name, Vec::new())
+            .expect("a QUIC client");
+        let mut hello = Vec::new();
+        quic.write_hs(&mut hello);
+        hello
+    };
+    let has = |hello: &[u8], part: &[u8]| hello.windows(part.len()).any(|w| w == part);
+    let sealed = first_hello(Some(pod_tls::ech::mode_of(&LIST).expect("a list that the client seals with")));
+    assert!(!has(&sealed, NAME.as_bytes()), "the sealed hello names the host");
+    assert!(has(&sealed, b"cloudflare-ech.com"), "the sealed hello names the public name");
+    assert!(has(&first_hello(None), NAME.as_bytes()), "a plain hello names the host");
+}

@@ -214,9 +214,9 @@ where
     match tokio::time::timeout(timeout, client::upgrade_with(stream, &request, &key)).await {
         Err(_) => Err(ConnectError::Timeout { step: "the WebSocket upgrade", after: timeout }),
         // An answer may quote what it was sent.
-        Ok(Err(ConnectError::Refused { status, body })) => {
+        Ok(Err(ConnectError::Refused { status, body, relay })) => {
             let body = access.secrets().filter(|s| !s.is_empty()).fold(body, |b, s| b.replace(s, "<not shown>"));
-            Err(ConnectError::Refused { status, body })
+            Err(ConnectError::Refused { status, body, relay })
         }
         Ok(answer) => answer,
     }

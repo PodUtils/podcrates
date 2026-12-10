@@ -77,8 +77,12 @@ mod tests {
             "the forwarder wisp (wisp+wss://w.example/): the Wisp server closed the stream: 0x42, the destination is \
              unreachable (its name may not resolve)"
         );
-        let upgrade = refused(WispError::Connect(ConnectError::Refused { status: 403, body: String::new() }));
-        assert_eq!(upgrade, ForwarderError::Connect(ConnectError::Refused { status: 403, body: String::new() }));
+        let upgrade =
+            refused(WispError::Connect(ConnectError::Refused { status: 403, body: String::new(), relay: false }));
+        assert_eq!(
+            upgrade,
+            ForwarderError::Connect(ConnectError::Refused { status: 403, body: String::new(), relay: false })
+        );
         let gone = refused(WispError::Gone { code: Some(1011), reason: String::new() });
         assert!(matches!(gone, ForwarderError::Closed { code: Some(1011), .. }));
     }
