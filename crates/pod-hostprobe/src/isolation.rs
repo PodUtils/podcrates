@@ -26,7 +26,7 @@
 //!   `open(/dev/net/tun, O_RDWR)`.
 //!
 //! A rung that is a guest (a machine, a container of incus, `runsc`,
-//! `uml`) has a kernel of its own, so it isolates all four. The rungs
+//! `rungvx`, `uml`) has a kernel of its own, so it isolates all four. The rungs
 //! `chroot`, `userland`, `supervise` and `interpose` isolate none.
 
 use crate::Findings;
@@ -155,7 +155,7 @@ pub fn of_rows(f: &Findings, rung: Rung) -> Isolation {
 pub fn of_ladder_rung(f: &Findings, rung: ladder::Rung) -> Isolation {
     use ladder::Rung as L;
     match rung {
-        L::MachineKvm | L::MachinePvm | L::Tcg | L::Incus | L::Runsc | L::Uml => Isolation::GUEST,
+        L::MachineKvm | L::MachinePvm | L::Tcg | L::Incus | L::Runsc | L::Gvx | L::Uml => Isolation::GUEST,
         L::Namespace => of_rows(f, Rung::Namespace),
         L::OverlayChroot => of_rows(f, Rung::Chroot),
         L::Userland => of_rows(f, Rung::Userland),

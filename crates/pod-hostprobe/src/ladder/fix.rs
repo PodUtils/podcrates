@@ -129,6 +129,10 @@ pub fn of_tool(rung: Rung, fact: &str) -> String {
     let action = match rung {
         Rung::Incus => "Start an incus daemon and give this user access to its socket, so that `incus info` answers",
         Rung::Runsc => "Put a runsc binary on PATH, so that `runsc --version` prints a version",
+        Rung::Gvx => {
+            "Put the rungvx binary of the pin static-pkgs-gvx in the store or on PATH, so that `rungvx info` \
+             lists the backend systrap and `rungvx run --help` lists -link-socket and -allow-bind-attach"
+        }
         Rung::Uml => {
             "Give the path of a User Mode Linux kernel (a `linux` binary of ARCH=um), so that \
              `linux --version` prints a version"

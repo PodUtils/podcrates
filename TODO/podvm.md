@@ -24305,3 +24305,112 @@ cargo test -p pod-enter --all-features --test userns -- root_range_outside
 where the map of the caller holds each id (its top is `u32::MAX`), and it
 still asserts the refusal at the map where the map is a range (an Incus
 container: `0 1131072 65536`).
+
+# T-4651: `pod-hostprobe`: the rung `Rung::Gvx` of the ladder, with its probe and its grade (PodUtils/podvm#829 ask 2)
+
+**Source:** PodUtils/podvm#829 (COORD-337; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+podvm asks for a rung `Rung::Gvx` in the ladder of `pod-hostprobe` with its probe (the binary in the store or on PATH, the patches present, `rungvx info` and its version) and its grade. `rungvx` is gVisor's systrap platform behind a rootless command: it runs OCI images with the syscall surface of gVisor on a host with no `/dev/kvm`, where runsc cannot start. Its network is the per-flow NAT of gvx (IPv4) or the link mode `--link-socket` (gfire-sigs/gvx#478). podvm measured on 2026-12-10 (COORD-336, PodUtils/podvm#828) that a rootless runsc cannot have a network of its own, so podvm grades a runsc run `cooperative_only`; gvx with its own NAT may differ.
+
+## Premise
+
+- Read: `ladder.rs`, `isolation.rs`, `ladder/fix.rs`: the ladder runs no probe. The caller gives `Found` for the rungs that no row measures, and `Rung::Runsc` needs the row `unshare(CLONE_NEWUSER)` too. The grade of a rung is the boundary of the kernel: `Incus`, `Runsc` and `Uml` are `isolated_container`; the network is the field `Isolation::net`, not the grade.
+- Measured: the pinned `rungvx` (x86_64) runs on this host as root. `rungvx --version` first line `rungvx v0.37.10002026120700+dirty`; `rungvx info` text has the lines `Available Backends:  systrap` and `Host Lockdown:       landlock+seccomp`; `rungvx info -f json` has `BackendDetails` (`kvm` refused with the reason, `systrap` available); `rungvx run --help` lists `-link-socket`, `-allow-bind-attach` and `-net nat|wg|none`.
+- Read: the README of gfire-sigs/gvx says that it runs in one unprivileged process under Landlock and seccomp. It makes no user namespace, so the rung needs no row of the findings.
+- Not measured: a run of an image under `rungvx` as a user that is not root; the aarch64 binary. The five patches show only in part: `-link-socket` (478) and `-allow-bind-attach` are flags of `run`; the patches 472 to 475 have no marker in the help.
+
+## Approach
+
+1. `Rung::Gvx` in `Rung::ALL` after `Runsc` and before `Uml` (word `gvx`), `Facts::gvx: Found`, the arm of `assess_one` (no row), the fix of `fix::of_tool`, the arm of `isolation::of_ladder_rung` (`GUEST`), the word in `schemas/hostprobe-ladder.v1.schema.json`, the README (C2471).
+2. New module `ladder::gvx`: `found(path, &Outputs { version, info, run_help }) -> Found` reads the three texts that the caller prints (version line, systrap in `Available Backends`, the flags `-link-socket` and `-allow-bind-attach`), `version_of`, `FLAGS`. The module runs nothing, as the rest of the ladder.
+3. The grade is `isolated_container` with the isolation `GUEST` (C2471). The doc of `grade_of` says why.
+4. Open step: the patches 472 to 475 have no marker in `rungvx run --help`; a field of `rungvx info` that names them would let the probe check them (a question for static-pkgs by a COORD issue when podvm needs it).
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features ladder
+cargo clippy -p pod-hostprobe --all-targets --all-features -- -D warnings
+```
+
+## Done
+
+2026-12-10, the commit of this entry. `Rung::Gvx` (word `gvx`), `Facts::gvx`, `ladder::gvx::{found, version_of, Outputs, FLAGS}`. Grade `isolated_container`, isolation `GUEST` (C2471). Tests: `ladder::gvx::tests::the_build_of_the_pin_is_found_with_its_version_backend_and_lockdown`, `a_binary_that_prints_no_version_is_refused`, `a_host_where_systrap_does_not_start_names_the_backend_list`, `a_list_of_backends_with_systrap_in_it_holds`, `a_build_without_the_patches_names_each_missing_flag`, `a_lockdown_line_that_is_absent_is_said`, `each_line_is_plain_text`; `ladder::tests::the_gvx_rung_is_an_isolated_container_with_its_own_network`, `a_refused_gvx_gives_the_reason_of_the_caller_and_the_fix_of_the_pin`, `a_host_with_no_namespaces_names_each_row` (gvx stays available where runsc is refused); `isolation::tests` (the guest rungs). The open step 4 stays: the patches 472 to 475 have no marker. Hand-off line (draft), to podvm: "podcrates vTAG: `pod_hostprobe::ladder::Rung::Gvx` (word `gvx`, after `runsc`, before `uml`), `Facts::gvx`, and `ladder::gvx::found(path, &Outputs { version, info, run_help })`: run `rungvx --version`, `rungvx info` and `rungvx run --help`, keep the stdout, give the three texts. Grade `isolated_container`, isolation `GUEST` (the Sentry of gVisor is the kernel; the guest has a network stack of its own with a NAT of each flow). Where podvm grades a rootless runsc run `cooperative_only` by its host network, the ladder here keeps `isolated_container` for the kernel boundary; see T-4653." 
+
+# T-4652: A shared driver of an external OCI runtime (`runsc` and `rungvx`): the bundle, the arguments, the network mode, the bind and its refusals (PodUtils/podvm#829 ask 3)
+
+**Source:** PodUtils/podvm#829 (COORD-337; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+podvm drives runsc from its own module (`runsc.rs` of the crate podvm in PodUtils/podvm), which no sibling uses, and asks whether podcrates wants a shared driver of an external OCI runtime (`runsc` and `rungvx`): the bundle, the arguments, the network mode, the bind of a volume with `--allow-bind-attach` where the host has no Landlock (gfire-sigs/gvx#476), and the named refusal of a read-write bind of a directory that the user cannot write (gfire-sigs/gvx#477). If podcrates says yes, podvm waits for it and writes nothing beside it. The lead's call is yes (C2472): podrunner and podinit can need to run an OCI image in a rootless sandbox.
+
+## Premise
+
+- Read: the file `runsc.rs` of the crate podvm in PodUtils/podvm (337 lines) through the mirror. It has: `Job` (verb, store root, rootfs, argv, env, workdir, stdin, volumes with the `:ro` guest paths, `read_only`, ids and groups, the init sidecar, the capability set, hostname, ulimits and security options); `spec(job)` (the OCI `config.json`: process with user, capabilities, rlimits, `noNewPrivileges`; root; mounts `/proc`, `/dev`, `/sys` and one `rbind` mount for each volume; the namespaces pid, network, ipc, uts, mount); `args(state, bundle, id)` (`--rootless --network=host --ignore-cgroups --platform=P --overlay2=none --root=STATE run --bundle=B ID`); extra flags from a variable, each one a flag; the run (state root and bundle under the store, `runsc delete --force` and the removal of the bundle at the end); `version`, `local` (the binary by a variable, then PATH) and `binary` (the pinned fetch of `pod-release`).
+- Read: the types of podvm that it uses (`Volume`, `CapSet`, `Applied`, the init sidecar) are podvm's, so the driver cannot take the module as it is: it needs its own input types.
+- Read: no crate of podcrates drives an OCI runtime. `pod-oci` is the registry client, `pod-rootfs` completes a root file system, `pod-job` has the records of a job.
+- Measured: `rungvx run --help` (the pin of T-4650) has `-net nat|wg|none`, `-link-socket PATH`, `-allow-bind-attach`, `-bin`, `-mount type=bind,src=...,dst=...[,readonly]`, `-cpus`, `-control`. The flags of gvx differ from the OCI flags of runsc, so the driver has one trait with two runtimes, not one list of arguments.
+- Not measured: a bind under `rungvx` as a user; the refusals #476 and #477 of gvx are named in the ask and not read in its source.
+
+## Approach
+
+1. Scope: a new crate `pod-oci-run` (not a module of `pod-oci`: that crate is the registry client and has no process; not of `pod-rootfs`: it never starts a process). It takes a root file system that the caller prepared (the tree of `pod-rootfs`) and runs it.
+2. Types of the crate, with no type of a consumer: `Job` (argv, env, workdir, ids and groups, rootfs, read-only root, `Bind { host, guest, read_only }`, capabilities as names, hostname, rlimits, stdin), `Network` (`Host`, `None`, `Nat` for `rungvx`, `Link(socket)` for `rungvx`), `Runtime` (`Runsc`, `Gvx`, each with its binary path and its version line), `Plan` (the arguments and the files that one run needs).
+3. The bundle: `config.json` for `runsc` (the spec of podvm's `spec`, as a pure function with a test of each field); the flags of `rungvx` for `rungvx` (it takes flags, no bundle). One state root and one bundle for each run, removed at the end with `runsc delete --force`.
+4. The bind: the refusal by name of a read-write bind of a directory that the user cannot write (the check is `access(2)` as the user, before the start, in one error that names the path and the fact); `--allow-bind-attach` for `rungvx` where the probe of the host has no Landlock (the input is a `bool` that the caller reads from `pod_hostprobe` or from the line `Host Lockdown` of `rungvx info`); no host path outside the binds of the job.
+5. The network mode is explicit in the `Plan`, and a rootless `runsc` with `Network::None` is a refusal that names the fact (podvm#828: no own network for a rootless runsc).
+6. The run: spawn, relay the exit code, stdin bytes, and a `Drop` that removes the state. No fetch: the caller passes the binary (the pin is `gvisor-release` and `static-pkgs-gvx`; `pod-release` fetches).
+7. Tests: the spec and the arguments as data (no process); a fake runtime on a temporary PATH that records its arguments; the refusal of the unwritable directory as a non-root user. The live run of `runsc` and `rungvx` is a job of `live.yml`.
+8. Static: the crate links into a static binary on each target of the consumers (CI proves it). The crate takes `serde_json` for the bundle.
+
+## Prove
+
+```sh
+cargo test -p pod-oci-run --all-features
+cargo clippy -p pod-oci-run --all-targets --all-features -- -D warnings
+cargo todo check
+```
+
+# T-4653: `pod-hostprobe`: `isolation::of_ladder_rung` says `net` private for a rootless `runsc`, where a rootless `runsc` has the network of the host or none
+
+**Source:** PodUtils/podvm#829 (COORD-337; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`isolation::of_ladder_rung` gives `Isolation::GUEST` (`net: Private`) to each guest rung, `Rung::Runsc` among them. PodUtils/podvm#829 (ask 2) says that podvm measured on 2026-12-10 (COORD-336, PodUtils/podvm#828) that a rootless runsc cannot have a network of its own sandbox: it has the network of the host or none. The ladder then says a private network for a rung that has none.
+
+## Premise
+
+- Read: `isolation.rs` (`L::Runsc` in the guest arm) and the ask of podvm. The text of #828 is not read here: the fact is podvm's report of its measure.
+- Not measured: a rootless runsc on a host. The ladder cannot see how the caller starts runsc (rootless or as root), so the fix needs one more fact from the caller.
+
+## Approach
+
+1. Ask podvm by a COORD issue (through the lead) whether the `Found` of runsc is always rootless. Where it is, `of_ladder_rung` gives `Isolation { net: Net::Shared, ..GUEST }` for `Runsc`, with a test, and the doc of the module says why (the kernel is its own; the network is the host's).
+2. Where the caller can start runsc as root (an own network namespace), add a field of `Facts` that says it, and give `Private` only then.
+3. Update `grade_of` doc and the README, and the tests of `isolation::tests`.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features isolation
+cargo clippy -p pod-hostprobe --all-targets --all-features -- -D warnings
+```

@@ -532,3 +532,4 @@ podcrates does not read the row.
 | PodUtils/podvm#825 | COORD-334: podvm takes `v0.93.0` at `35f759f` | open (a take) | none |
 | PodUtils/podssh#439 | COORD-194: podssh takes `v0.93.0` at `6fb9f6c8`; its other steps are the entries 1263 to 1266 and 1228 of podssh | open (a take) | none |
 | PodUtils/podssh#440 | COORD-195: `load_split` passes over a place that the user may not enter, `reverse::node::run` says no final end, `order_now` says `samples` only where a host of the list has a timing | open | T-4610, T-4611, T-4612 |
+| PodUtils/podvm#829 | COORD-337: the pin of `rungvx` (`static-pkgs-gvx`, ask 1), `Rung::Gvx` of the ladder (ask 2), a shared driver of an external OCI runtime (ask 3: yes, C2472) | open | T-4650, T-4651, T-4652, T-4653 |

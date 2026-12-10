@@ -1,0 +1,171 @@
+# The static rungvx 0.37 of PodUtils/static-pkgs (the licences of its parts
+# are in NAME.components.txt of the release): the release gvx-0.37.10002026120700
+# builds gvx (gfire-sigs/gvx, the systrap platform of gVisor behind a
+# rootless command) with the five patches gvx-472, gvx-473, gvx-474, gvx-475
+# and gvx-478 of the release (a tun with vnet header, a short read of
+# inotify, the groups of a netlink rule, /dev/console, and the link socket of
+# the network) as a static ELF for an x86_64 and an aarch64 Linux host. It is
+# the rung gvx of podvm (PodUtils/podvm#829, PodUtils/static-pkgs#35): a run
+# of an OCI image with the syscall surface of gVisor and a network of its own
+# (the NAT of each flow, IPv4) on a host with no /dev/kvm. Each file is a bare
+# asset rungvx-ARCH-Linux-full; each archive holds ./bin/rungvx with the same
+# bytes. The release has SHA256SUMS with a keyless signature
+# (SHA256SUMS.sigstore.json) and release-index.json. Each pin is its line in
+# SHA256SUMS and the digest of the release API.
+id = "static-pkgs-gvx"
+kind = "tool"
+party = "PodUtils"
+own = true
+about = "The static rungvx 0.37 for an x86_64 or an aarch64 Linux host in the release gvx-0.37.10002026120700 of PodUtils/static-pkgs"
+
+[[endpoint]]
+name = "rungvx-x86-64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/gvx-0.37.10002026120700/rungvx-x86_64-Linux-full"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/gvx-0.37.10002026120700", read = 2026-12-10, note = "rungvx for a x86_64 Linux host (a bare static ELF)" }
+
+[[endpoint]]
+name = "rungvx-aarch64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/gvx-0.37.10002026120700/rungvx-aarch64-Linux-full"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/gvx-0.37.10002026120700", read = 2026-12-10, note = "rungvx for an aarch64 Linux host (a bare static ELF)" }
+
+[[endpoint]]
+name = "gvx-amd64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/gvx-0.37.10002026120700/gvx-0.37.10002026120700-linux-amd64.tar.gz"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/gvx-0.37.10002026120700", read = 2026-12-10, note = "the archive with ./bin/rungvx for a x86_64 Linux host" }
+
+[[endpoint]]
+name = "gvx-arm64"
+scheme = "https"
+host = "github.com"
+port = 443
+path = "/PodUtils/static-pkgs/releases/download/gvx-0.37.10002026120700/gvx-0.37.10002026120700-linux-arm64.tar.gz"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/gvx-0.37.10002026120700", read = 2026-12-10, note = "the archive with ./bin/rungvx for an aarch64 Linux host" }
+
+[[fact]]
+name = "version"
+value = "0.37.10002026120700"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/gvx-0.37.10002026120700", read = 2026-12-10, note = "rungvx --version prints v0.37.10002026120700 and the gvx commit 199c1285c813679e518b63d1d04bc34005f02e89; the build is go1.27.4" }
+
+[[fact]]
+name = "release"
+value = "gvx-0.37.10002026120700"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/gvx-0.37.10002026120700", read = 2026-12-10, note = "published 2026-12-10 from main at 700196c48d6e851b3eb639271867b8edabcde12f (release-index.json); no prerelease" }
+
+[[fact]]
+name = "signer"
+value = "https://github.com/PodUtils/static-pkgs/.github/workflows/release.yml@refs/tags/gvx-0.37.10002026120700"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/download/gvx-0.37.10002026120700/release-index.json", read = 2026-12-10, note = "the identity of the keyless signature SHA256SUMS.sigstore.json; the issuer is https://token.actions.githubusercontent.com" }
+
+[[fact]]
+name = "patches"
+value = "gvx-472 gvx-473 gvx-474 gvx-475 gvx-478"
+source = { url = "https://github.com/PodUtils/static-pkgs/releases/tag/gvx-0.37.10002026120700", read = 2026-12-10, note = "the patch assets of the release; gfire-sigs/gvx#472, #473, #474, #475 and #478. The help of rungvx run lists -link-socket (478) and -allow-bind-attach" }
+
+[[fact]]
+name = "rungvx-x86-64-sha256"
+value = "347917227607cbdbb7e472e9cbe76279bbb19c36b67edb231405f83182db1983"
+source = { measured = "the SHA-256 of the asset at the endpoint rungvx-x86-64", read = 2026-12-10, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same; sha256sum of the downloaded file agrees" }
+
+[[fact]]
+name = "rungvx-x86-64-bytes"
+value = 44649256
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint rungvx-x86-64", read = 2026-12-10, note = "wc -c of the downloaded file agrees" }
+
+[[fact]]
+name = "rungvx-aarch64-sha256"
+value = "ead7880f44e2321ce0306b93190bd16320d3368c5fb20bd8a7b6e15df644570f"
+source = { measured = "the SHA-256 of the asset at the endpoint rungvx-aarch64", read = 2026-12-10, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same; sha256sum of the downloaded file agrees" }
+
+[[fact]]
+name = "rungvx-aarch64-bytes"
+value = 41198824
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint rungvx-aarch64", read = 2026-12-10, note = "wc -c of the downloaded file agrees" }
+
+[[fact]]
+name = "gvx-amd64-sha256"
+value = "eb4603deb92ee65b7d0036afe3de311c4d6af6f3122039db400b4aaeea61899c"
+source = { measured = "the SHA-256 of the asset at the endpoint gvx-amd64", read = 2026-12-10, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same; sha256sum of the downloaded file agrees" }
+
+[[fact]]
+name = "gvx-amd64-bytes"
+value = 15326096
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint gvx-amd64", read = 2026-12-10, note = "wc -c of the downloaded file agrees" }
+
+[[fact]]
+name = "gvx-arm64-sha256"
+value = "40d8e3495187350118d51303a340fb1fad08fecb79b28a2d853fa61b52f130b5"
+source = { measured = "the SHA-256 of the asset at the endpoint gvx-arm64", read = 2026-12-10, note = "the digest of the asset in the release API, its line in SHA256SUMS and its line in release-index.json are the same; sha256sum of the downloaded file agrees" }
+
+[[fact]]
+name = "gvx-arm64-bytes"
+value = 13794825
+unit = "bytes"
+source = { measured = "the length of the asset at the endpoint gvx-arm64", read = 2026-12-10, note = "wc -c of the downloaded file agrees" }
+
+[[fact]]
+name = "gvx-amd64-member"
+value = "./bin/rungvx"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-10 }
+
+[[fact]]
+name = "gvx-amd64-bin-sha256"
+value = "347917227607cbdbb7e472e9cbe76279bbb19c36b67edb231405f83182db1983"
+source = { measured = "the SHA-256 of the member ./bin/rungvx", read = 2026-12-10, note = "the same bytes as the bare asset rungvx-x86-64; a static ELF with no PT_INTERP" }
+
+[[fact]]
+name = "gvx-amd64-bin-bytes"
+value = 44649256
+unit = "bytes"
+source = { measured = "the length of the member ./bin/rungvx", read = 2026-12-10 }
+
+[[fact]]
+name = "gvx-arm64-member"
+value = "./bin/rungvx"
+source = { measured = "the member of the archive (tar.gz) that holds the binary", read = 2026-12-10 }
+
+[[fact]]
+name = "gvx-arm64-bin-sha256"
+value = "ead7880f44e2321ce0306b93190bd16320d3368c5fb20bd8a7b6e15df644570f"
+source = { measured = "the SHA-256 of the member ./bin/rungvx", read = 2026-12-10, note = "the same bytes as the bare asset rungvx-aarch64; a static ELF with no PT_INTERP" }
+
+[[fact]]
+name = "gvx-arm64-bin-bytes"
+value = 41198824
+unit = "bytes"
+source = { measured = "the length of the member ./bin/rungvx", read = 2026-12-10 }
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "rungvx-x86-64"
+fact = "rungvx-x86-64-sha256"
+length = "rungvx-x86-64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "rungvx-aarch64"
+fact = "rungvx-aarch64-sha256"
+length = "rungvx-aarch64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "gvx-amd64"
+fact = "gvx-amd64-sha256"
+length = "gvx-amd64-bytes"
+
+[[watch]]
+kind = "http-sha256"
+endpoint = "gvx-arm64"
+fact = "gvx-arm64-sha256"
+length = "gvx-arm64-bytes"

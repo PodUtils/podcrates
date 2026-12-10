@@ -7,7 +7,7 @@
 //! machine legs of those rows ([`machine::assess`]), the backend of
 //! `/dev/kvm` ([`kvm::backend`]), the route of the PVM tier
 //! ([`pvm::route_of`]), and the facts of the caller for the rungs that no
-//! row measures (incus, runsc, uml: [`Found`]). A consumer
+//! row measures (incus, runsc, gvx, uml: [`Found`]). A consumer
 //! (`podvm doctor --json`, `podinfo probe --json`) calls [`Ladder::of`] and
 //! prints the result; the feature `report` gives its JSON object
 //! (`ladder::wire`).
@@ -23,6 +23,7 @@
 //! minimum, as in [`crate::select`].
 
 pub mod fix;
+pub mod gvx;
 #[cfg(feature = "report")]
 pub mod wire;
 
@@ -110,6 +111,9 @@ pub enum Rung {
     Incus,
     /// gVisor's `runsc`.
     Runsc,
+    /// `rungvx`: the systrap platform of gVisor behind a rootless command
+    /// ([`gvx`]).
+    Gvx,
     /// A User Mode Linux kernel.
     Uml,
     /// The namespace rung of [`crate::select`].
@@ -122,12 +126,13 @@ pub enum Rung {
 
 impl Rung {
     /// Each rung, in the order of the rank for one grade.
-    pub const ALL: [Rung; 9] = [
+    pub const ALL: [Rung; 10] = [
         Rung::MachineKvm,
         Rung::MachinePvm,
         Rung::Tcg,
         Rung::Incus,
         Rung::Runsc,
+        Rung::Gvx,
         Rung::Uml,
         Rung::Namespace,
         Rung::OverlayChroot,
@@ -142,6 +147,7 @@ impl Rung {
             Rung::Tcg => "tcg",
             Rung::Incus => "incus",
             Rung::Runsc => "runsc",
+            Rung::Gvx => "gvx",
             Rung::Uml => "uml",
             Rung::Namespace => "namespace",
             Rung::OverlayChroot => "overlay-chroot",
@@ -156,8 +162,8 @@ impl Rung {
 }
 
 /// What the caller found for a rung that no row measures (incus, runsc,
-/// uml). The text names the fact, for example `runsc at /usr/bin/runsc`
-/// or `no runsc on PATH`.
+/// gvx, uml). The text names the fact, for example `runsc at /usr/bin/runsc`
+/// or `no runsc on PATH`; [`gvx::found`] gives the text of `rungvx`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
     Yes(String),
@@ -178,6 +184,7 @@ pub struct Facts<'a> {
     pub pvm_names: pvm::Names<'a>,
     pub incus: Found,
     pub runsc: Found,
+    pub gvx: Found,
     pub uml: Found,
 }
 
@@ -298,6 +305,8 @@ fn assess_one(rung: Rung, facts: &Facts, m: &machine::Assessment) -> Assessed {
         Rung::Tcg => tcg(m),
         Rung::Incus => outside(rung, &facts.incus, &[], f),
         Rung::Runsc => outside(rung, &facts.runsc, &[RUNSC_ROW], f),
+        // `rungvx` makes no user namespace: its backend line is the probe.
+        Rung::Gvx => outside(rung, &facts.gvx, &[], f),
         Rung::Uml => outside(rung, &facts.uml, &[UML_TRACE_ROW], f),
         Rung::Namespace => rows_any(rung, NAMESPACE_ROWS, crate::select::namespace_holds(f), f),
         Rung::OverlayChroot => rows_any(rung, CHROOT_ROWS, any_ok(f, CHROOT_ROWS), f),
@@ -312,6 +321,12 @@ pub fn grade_of(rung: Rung) -> Grade {
         // A run of the PVM tier is a guest of TCG ([`pvm`]).
         Rung::MachinePvm | Rung::Tcg => Grade::EmulatedVm,
         Rung::Incus | Rung::Runsc | Rung::Uml => Grade::IsolatedContainer,
+        // The Sentry of gVisor is the kernel of the payload, so the syscall
+        // surface of the host is the surface of one process under Landlock
+        // and seccomp. The network is the netstack of the guest with a NAT
+        // of its own (IPv4), so it holds as a private network, unlike a
+        // rootless runsc that has the network of the host or none.
+        Rung::Gvx => Grade::IsolatedContainer,
         // The namespace rung isolates no user, pid or network
         // ([`crate::select::Rung::must_never_claim`]).
         Rung::Namespace | Rung::OverlayChroot | Rung::Userland => Grade::CooperativeOnly,

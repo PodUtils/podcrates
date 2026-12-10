@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1629 entries: 210 open, 53 partial, 11 blocked, 1355 done.**
+**1633 entries: 212 open, 53 partial, 11 blocked, 1357 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 354 | 385 |
-| P2 | 94 | 20 | 7 | 730 | 851 |
-| P3 | 105 | 13 | 4 | 268 | 390 |
-| **All** | 210 | 53 | 11 | 1355 | 1629 |
+| P2 | 95 | 20 | 7 | 732 | 854 |
+| P3 | 106 | 13 | 4 | 268 | 391 |
+| **All** | 212 | 53 | 11 | 1357 | 1633 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1676,3 +1676,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4611](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `reverse::node::run` does not say the line of `NoReverseRoad` through `say`; the caller says it once (PodUtils/podssh#440 ask 2) |
 | [T-4612](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `rank_list::order_now` says `samples` only where a host of the list has a timing (PodUtils/podssh#440 ask 3) |
 | [T-4640](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `root_range_outside_the_map_of_the_caller_is_refused` fails as root of the initial namespace, where the map holds each id |
+| [T-4650](services.md) | P2 | S | M6 | feature | done | `pod-services`: the pin of `rungvx` of the release `gvx-0.37.10002026120700` of PodUtils/static-pkgs (PodUtils/podvm#829 ask 1) |
+| [T-4651](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: the rung `Rung::Gvx` of the ladder, with its probe and its grade (PodUtils/podvm#829 ask 2) |
+| [T-4652](podvm.md) | P2 | L | M6 | feature | open | A shared driver of an external OCI runtime (`runsc` and `rungvx`): the bundle, the arguments, the network mode, the bind and its refusals (PodUtils/podvm#829 ask 3) |
+| [T-4653](podvm.md) | P3 | S | M6 | defect | open | `pod-hostprobe`: `isolation::of_ladder_rung` says `net` private for a rootless `runsc`, where a rootless `runsc` has the network of the host or none |

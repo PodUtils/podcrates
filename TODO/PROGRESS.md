@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1629 entries: 210 open, 53 partial, 11 blocked, 1355 done.
+`TODO/INDEX.md` holds 1633 entries: 212 open, 53 partial, 11 blocked, 1357 done.
 
 ## State
 
@@ -101,6 +101,8 @@ T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the 
 T-3348; the documents: T-3355, T-3356; then
 T-3014. Then the sibling asks of the triage of 2026-12-09: T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue).
+Then the sibling asks of PodUtils/podvm#829 (COORD-337): T-4652 (the shared driver of an
+external OCI runtime), then T-4653 (the network of a rootless runsc in the isolation).
 Then the sibling asks of the triage of 2026-12-08:
 T-3352 (partial: the job `range-root` of `nightly.yml` waits for its
 first run, which the lead dispatches), then T-4560 (the move of the root

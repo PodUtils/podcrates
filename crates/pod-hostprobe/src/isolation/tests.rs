@@ -160,7 +160,7 @@ fn the_rungs_below_the_namespace_isolate_nothing() {
 fn a_guest_rung_isolates_the_four() {
     use crate::ladder::Rung as L;
     let f = Findings::empty();
-    for rung in [L::MachineKvm, L::MachinePvm, L::Tcg, L::Incus, L::Runsc, L::Uml] {
+    for rung in [L::MachineKvm, L::MachinePvm, L::Tcg, L::Incus, L::Runsc, L::Gvx, L::Uml] {
         assert_eq!(of_ladder_rung(&f, rung), Isolation::GUEST, "{}", rung.word());
     }
     assert_eq!(of_ladder_rung(&f, L::OverlayChroot), Isolation::NONE);

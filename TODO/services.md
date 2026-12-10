@@ -1372,3 +1372,39 @@ cargo clippy -p pod-services --all-targets --all-features -- -D warnings
 
 2026-12-09, the commit of this entry. `podos-kernels` is at `podos-20261209-20df62d` (commit `20df62dc9a5a34cd27f398d7652990b4fc39fe5e`). 30 of the 51 pins of files changed; 21 keep their bytes. Unlike the move of T-3576, three kernels change: `uml-linux` (length 14 980 808), `uml-smp-linux` (15 547 888) and `uml-smp-bbr3-linux` (15 551 776), with their manifests `uml-artifact-json`, `uml-smp-artifact-json` and `uml-smp-bbr3-artifact-json`. Also changed: `native-x86-64-artifact-json` and `native-arm64-artifact-json` (same length), the agent-box images of amd64 and arm64 (`oci-tar`, `erofs`, `ext4-zst`, default and dev), the rung results `container`, `kvm`, `tcg` and `uml` of amd64 and `tcg` of arm64 (default and dev: all 10), and `sha256sums`; the 12 `-head-sha256` facts of the large images changed too. Kept: `unkernel-wasm`, `alpine-erofs`, `debian-erofs`, `distros-json`, the TCG kernels and manifests of arm64, riscv64, loongarch64, ppc64le and s390x, the three PVM files, and the native kernels and configs. `pod-release verify --repo PodUtils/podos --branch main --commit 20df62d` on the 39 files and `release-index.json`: the signature of `SHA256SUMS` is valid (Rekor entry 4309971288, signer `release.yml@refs/heads/main` at `20df62d`), 40 files checked, no mismatch. `cargo test -p pod-services --all-features` (27 test binaries, no failure) and `cargo clippy -p pod-services --all-targets --all-features -- -D warnings` (no warning) pass on the test machine. `cargo run -p pod-services-watch -- --service podos-kernels`: 53 hold, 0 moved or failed (each `holds podos-kernels`; the first run found the 12 `-head-sha256` facts of the large images moved, and they are fixed). Not verified: a boot of the new UML kernels or the agent-box images; the large images are checked by their head and by `SHA256SUMS` and the release API digest.
 The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261209-20df62d` (commit `20df62dc9a5a34cd27f398d7652990b4fc39fe5e`). The three UML kernels `uml-linux`, `uml-smp-linux` and `uml-smp-bbr3-linux` and their manifests, the two native manifests, the agent-box images and most rung results, and `sha256sums` have a new SHA-256 (most a new length). The unkernel files, the TCG and PVM kernels and the native kernels keep their bytes."
+
+# T-4650: `pod-services`: the pin of `rungvx` of the release `gvx-0.37.10002026120700` of PodUtils/static-pkgs (PodUtils/podvm#829 ask 1)
+
+**Source:** PodUtils/podvm#829 (COORD-337; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podvm asks for a service for the release `gvx-0.37.10002026120700` of PodUtils/static-pkgs (PodUtils/static-pkgs#35, R-006): each asset of `rungvx` for x86_64 and aarch64 with its SHA-256 and length, as `static-pkgs-node` and `gvisor-release` are pinned. The release has `rungvx` with five patches of gfire-sigs/gvx (#472, #473, #474, #475, #478), for the rung gvx of podvm (PodUtils/podvm@T-2301).
+
+## Premise
+
+- Read: the release API of PodUtils/static-pkgs through the mirror `forge.web.pkgforge.dev`; `SHA256SUMS`, `release-index.json` and the digest of each asset in the release API. The release is no prerelease and no draft (published 2026-12-10T14:09:49Z).
+- Measured: I downloaded the two bare assets `rungvx-x86_64-Linux-full` (44649256 bytes) and `rungvx-aarch64-Linux-full` (41198824 bytes) and the two archives `gvx-0.37.10002026120700-linux-amd64.tar.gz` (15326096) and `-linux-arm64.tar.gz` (13794825) from github.com. `sha256sum` and `wc -c` of each file agree with `SHA256SUMS` and the release API. The member `./bin/rungvx` of each archive has the bytes of the bare asset of its host (same SHA-256).
+- Measured: `rungvx --version` of the x86_64 file prints `rungvx v0.37.10002026120700+dirty`, the gvx commit `199c1285c813679e518b63d1d04bc34005f02e89`, go1.27.4.
+- Not measured: the keyless signature of `SHA256SUMS` (`pod-release verify` was not run); the aarch64 binary does not run on this host.
+
+## Approach
+
+1. New `crates/pod-services/services/static-pkgs-gvx.toml` as `static-pkgs-erofs-utils`: the four endpoints, the facts `version`, `release`, `signer`, `patches`, the SHA-256 and length of each endpoint, the member, SHA-256 and length of each binary in its archive, and a watch `http-sha256` for each endpoint (C2470).
+2. New `crates/pod-services/tests/gvx.rs` and a row in the README of the crate.
+
+## Prove
+
+```sh
+cargo test -p pod-services --all-features --test gvx
+cargo clippy -p pod-services --all-targets --all-features -- -D warnings
+```
+
+## Done
+
+2026-12-10, the commit of this entry. `static-pkgs-gvx` pins the four assets (the bare `rungvx-x86_64-Linux-full` 44649256 bytes `347917227607cbdbb7e472e9cbe76279bbb19c36b67edb231405f83182db1983` and `rungvx-aarch64-Linux-full` 41198824 bytes `ead7880f44e2321ce0306b93190bd16320d3368c5fb20bd8a7b6e15df644570f`; the archives `gvx-0.37.10002026120700-linux-amd64.tar.gz` 15326096 bytes `eb4603deb92ee65b7d0036afe3de311c4d6af6f3122039db400b4aaeea61899c` and `-linux-arm64.tar.gz` 13794825 bytes `40d8e3495187350118d51303a340fb1fad08fecb79b28a2d853fa61b52f130b5`), each with a watch. Tests: `gvx::rungvx_is_pinned_for_each_host_by_sha256_and_length`, `gvx::the_archive_of_a_host_holds_the_binary_of_the_bare_asset`, `gvx::the_pin_names_the_five_patches`. Hand-off line (draft), to podvm: "podcrates vTAG: `pod-services` has `static-pkgs-gvx` (the release `gvx-0.37.10002026120700`): endpoints `rungvx-x86-64`, `rungvx-aarch64` (bare assets) and `gvx-amd64`, `gvx-arm64` (archives with `./bin/rungvx`), each with `NAME-sha256` and `NAME-bytes`." 

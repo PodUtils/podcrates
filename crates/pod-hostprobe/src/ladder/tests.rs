@@ -55,6 +55,7 @@ fn facts<'a>(f: &'a Findings, backend: kvm::Backend, route: &'a pvm::Route) -> F
         pvm_names: NAMES,
         incus: Found::Yes("incus at /run/incus/unix.socket".to_string()),
         runsc: Found::Yes("runsc at /usr/bin/runsc".to_string()),
+        gvx: Found::Yes("rungvx v0.37.10002026120700 at /store/rungvx".to_string()),
         uml: Found::No("no linux binary of ARCH=um at PODVM_UML_KERNEL".to_string()),
     }
 }
@@ -136,8 +137,9 @@ fn a_host_with_no_namespaces_names_each_row() {
     fx.incus = Found::NotProbed;
     fx.uml = Found::Yes("linux at /opt/uml/linux".to_string());
     let l = Ladder::of(&fx, None);
-    // uml is the one container rung here, and it ranks above userland.
-    assert_eq!(l.selected, Some(Rung::Uml));
+    // gvx and uml are the container rungs here (no user namespace refuses
+    // runsc); gvx ranks first of them and above userland.
+    assert_eq!(l.selected, Some(Rung::Gvx));
     assert!(l.get(Rung::Userland).unwrap().available);
     let ns = l.get(Rung::Namespace).unwrap();
     let reason = ns.reason.as_deref().unwrap();
@@ -149,6 +151,8 @@ fn a_host_with_no_namespaces_names_each_row() {
     let runsc = l.get(Rung::Runsc).unwrap();
     assert_eq!(runsc.reason.as_deref(), Some("unshare(CLONE_NEWUSER)=EPERM"));
     assert!(l.get(Rung::Uml).unwrap().available);
+    // rungvx makes no user namespace: the missing row refuses runsc, not gvx.
+    assert!(l.get(Rung::Gvx).unwrap().available);
     let chroot = l.get(Rung::OverlayChroot).unwrap();
     assert!(chroot.fix.as_deref().unwrap().contains("CAP_SYS_CHROOT"));
     let tcg = l.get(Rung::Tcg).unwrap();
@@ -156,7 +160,7 @@ fn a_host_with_no_namespaces_names_each_row() {
     assert!(tcg.fix.as_deref().unwrap().starts_with("Put qemu-system-x86_64 on PATH"), "{tcg:?}");
     assert_eq!(l.get(Rung::MachinePvm).unwrap().reason.as_deref(), Some("PODVM_PVM_MODULES is not set"));
     assert_eq!(l.get(Rung::Incus).unwrap().reason.as_deref(), Some("the caller did not look for incus"));
-    assert_eq!(Ladder::select(&l.rungs, Some(Grade::IsolatedContainer)), Some(Rung::Uml));
+    assert_eq!(Ladder::select(&l.rungs, Some(Grade::IsolatedContainer)), Some(Rung::Gvx));
     // A minimum of a VM selects nothing, and the refusal names each rung.
     let none = Ladder::of(&fx, Some(Grade::EmulatedVm));
     let refusal = none.refusal().unwrap();
@@ -225,4 +229,43 @@ fn an_available_rung_has_its_isolation_and_a_refused_rung_has_none() {
     let kvm = l.get(Rung::MachineKvm).unwrap();
     assert!(!kvm.available);
     assert_eq!(kvm.isolation, None);
+}
+
+/// gVisor's kernel holds for `rungvx` as for `runsc`, and the netstack with
+/// its own NAT gives a private network: the grade is `isolated_container`
+/// and the isolation is that of a guest.
+#[test]
+fn the_gvx_rung_is_an_isolated_container_with_its_own_network() {
+    assert_eq!(Rung::of_word("gvx"), Some(Rung::Gvx));
+    assert_eq!(grade_of(Rung::Gvx), Grade::IsolatedContainer);
+    let f = findings(host_ok());
+    let route = pvm::Route::Unset;
+    let l = Ladder::of(&facts(&f, kvm::Backend::Unknown, &route), None);
+    let gvx = l.get(Rung::Gvx).unwrap();
+    assert_eq!((gvx.available, gvx.isolation_grade), (true, Grade::IsolatedContainer));
+    assert_eq!(gvx.isolation, Some(crate::isolation::Isolation::GUEST));
+    // The order of `Rung::ALL` ranks gvx after runsc and before uml.
+    let order: Vec<Rung> =
+        l.rungs.iter().map(|a| a.rung).filter(|r| matches!(r, Rung::Runsc | Rung::Gvx | Rung::Uml)).collect();
+    assert_eq!(order, vec![Rung::Runsc, Rung::Gvx, Rung::Uml]);
+}
+
+/// A host with no `rungvx` that works: the reason is what the caller found,
+/// and the fix names the pin.
+#[test]
+fn a_refused_gvx_gives_the_reason_of_the_caller_and_the_fix_of_the_pin() {
+    let f = findings(host_ok());
+    let route = pvm::Route::Unset;
+    let mut fx = facts(&f, kvm::Backend::Unknown, &route);
+    fx.gvx = Found::No("rungvx at /bin/rungvx has no systrap backend (Available Backends: no line)".to_string());
+    let l = Ladder::of(&fx, None);
+    let gvx = l.get(Rung::Gvx).unwrap();
+    assert!(!gvx.available);
+    assert!(gvx.reason.as_deref().unwrap().contains("no systrap backend"), "{gvx:?}");
+    let fix = gvx.fix.as_deref().unwrap();
+    assert!(fix.contains("static-pkgs-gvx") && fix.contains("-link-socket"), "{fix}");
+    assert!(fix.ends_with(')') && fix.contains(" ("), "{fix}");
+    fx.gvx = Found::NotProbed;
+    let l = Ladder::of(&fx, None);
+    assert_eq!(l.get(Rung::Gvx).unwrap().reason.as_deref(), Some("the caller did not look for gvx"));
 }
