@@ -6,7 +6,8 @@
 //! `POD_EROFS_DIR` names, each as the bare asset of the release
 //! (`mkfs.erofs-ARCH-Linux-full`). The test checks the SHA-256 of each file
 //! against the pin before it runs the file; with no variable it prints a
-//! note and passes.
+//! note and passes. The tools are Linux binaries: the test is Linux alone.
+#![cfg(target_os = "linux")]
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

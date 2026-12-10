@@ -11234,7 +11234,11 @@ cargo todo check
 2. `crates/pod-hostprobe/examples/hostfacts.rs` calls
    `pod_hostprobe::hostfacts::read()` with no gate, and the crate is Linux
    alone: `cargo check --workspace --all-targets` fails on Windows and macOS.
-3. On Windows, `pod-broker` warns: `BoxAddParams`, `BoxRemoveParams` and
+3. `crates/pod-services/tests/erofs.rs` reads the mode and the inode with
+   `std::os::unix::fs::MetadataExt` and has no gate: the test build fails on
+   Windows (the nightly run 48433674245, jobs `test (windows-2025)` and
+   `test (windows-11-arm)`).
+4. On Windows, `pod-broker` warns: `BoxAddParams`, `BoxRemoveParams` and
    `Secrets::only` are not used, and `uid` of `Broker::control` is not read.
    The boxes are unix alone.
 
@@ -11248,7 +11252,9 @@ cargo todo check
    (`euid() + 1`, `euid() + 2`), so no uid is the user of the broker.
 2. The example has a `main` for Linux and a `main` that writes one line on
    other OS.
-3. The three items of the boxes are `cfg(unix)`; `Broker::control` reads
+3. The erofs test is `cfg(target_os = "linux")`: its tools are Linux
+   binaries.
+4. The three items of the boxes are `cfg(unix)`; `Broker::control` reads
    `uid` with no effect where the OS is not unix.
 
 ## Prove
