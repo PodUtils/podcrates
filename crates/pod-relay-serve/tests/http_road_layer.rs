@@ -85,15 +85,20 @@ async fn session_over(form: Form, cut: bool) {
     let dialer = dialer(&role, &token, target, form);
     let first = dialer.link_or_road(&mut |_| {}).await.unwrap_or_else(|m| panic!("{form:?}: {:?}", m.lines("echo")));
     assert!(first.by_road(), "{form:?}: the first link went on the road");
+    let words = format!(", over the HTTP road ({} form)", form.name());
+    assert_eq!(first.road(), words, "{form:?}");
+    assert_eq!(dialer.last_road().as_deref(), Some(words.as_str()), "{form:?}: the dialer keeps it");
     let mut entropy = OsEntropy;
     let start = client::start(first, Ask::New, Settings::default(), &mut entropy);
     let client = tokio::time::timeout(LIMIT, start).await.expect("the handshake in time").expect("a new session");
     let (mut app, theirs) = tokio::io::duplex(256 * 1024);
     let notes: Arc<Mutex<Vec<Note>>> = Arc::default();
     let heard = notes.clone();
+    let dialer = Arc::new(dialer);
+    let carried = dialer.clone();
     let carrying = tokio::spawn(async move {
         let note = move |n: Note| heard.lock().unwrap().push(n);
-        carry_or_road(&dialer, client, theirs, note).await
+        carry_or_road(&carried, client, theirs, note).await
     });
     let big: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
     for n in 0..3u8 {
@@ -113,6 +118,8 @@ async fn session_over(form: Form, cut: bool) {
         after.unwrap_or_else(|e| panic!("{form:?} after the cut: {e}; notes {seen:?}"));
         assert!(seen.iter().any(|n| matches!(n, Note::Resumed { .. })), "{form:?}: {seen:?}");
         assert_named(&role, "layer resumed", &named);
+        let kept = dialer.last_road();
+        assert_eq!(kept.as_deref(), Some(words.as_str()), "{form:?}: the later link names its road");
     }
     assert_eq!(dials.load(Ordering::SeqCst), 1, "{form:?}: the road dialed the target once for the session");
     drop(app);

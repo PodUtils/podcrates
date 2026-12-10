@@ -12,20 +12,34 @@ use std::task::{Context, Poll};
 use pod_session::ws_link;
 use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
 
+use crate::http_road::Form;
 use crate::http_road::client::{End, Ended};
 
 /// A link of the layer.
 pub enum Link {
-    /// A WebSocket upgrade of the forward opener, or of the loopback.
-    Ws(ws_link::Link),
-    /// A session of the HTTP road: the caller's end of its pipe, and its end.
-    Road { stream: DuplexStream, ended: Arc<Ended> },
+    /// A WebSocket upgrade of the forward opener, or of the loopback, with
+    /// the words of the road that carried it ([`Link::road`]).
+    Ws { link: ws_link::Link, road: String },
+    /// A session of the HTTP road: the caller's end of its pipe, and its
+    /// end, in this form.
+    Road { stream: DuplexStream, ended: Arc<Ended>, form: Form },
 }
 
 impl Link {
     /// Whether the HTTP road carries this link.
     pub fn by_road(&self) -> bool {
         matches!(self, Link::Road { .. })
+    }
+
+    /// How the link is carried, in the words of `Opened::road`: after the
+    /// relay host's name in a line, `, over HTTP/2 (RFC 8441)`, ` in
+    /// cleartext`, `, over QUIC`, or empty for the upgrade of HTTP/1.1; a
+    /// link of the HTTP road says its form.
+    pub fn road(&self) -> String {
+        match self {
+            Link::Ws { road, .. } => road.clone(),
+            Link::Road { form, .. } => format!(", over the HTTP road ({} form)", form.name()),
+        }
     }
 }
 
@@ -45,8 +59,8 @@ fn road_error(ended: &Ended) -> Option<io::Error> {
 impl AsyncRead for Link {
     fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
         match self.get_mut() {
-            Link::Ws(link) => Pin::new(link).poll_read(cx, buf),
-            Link::Road { stream, ended } => {
+            Link::Ws { link, .. } => Pin::new(link).poll_read(cx, buf),
+            Link::Road { stream, ended, .. } => {
                 let before = buf.filled().len();
                 match Pin::new(stream).poll_read(cx, buf) {
                     Poll::Ready(Ok(())) if buf.filled().len() == before && buf.remaining() > 0 => {
@@ -62,21 +76,21 @@ impl AsyncRead for Link {
 impl AsyncWrite for Link {
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
         match self.get_mut() {
-            Link::Ws(link) => Pin::new(link).poll_write(cx, buf),
+            Link::Ws { link, .. } => Pin::new(link).poll_write(cx, buf),
             Link::Road { stream, .. } => Pin::new(stream).poll_write(cx, buf),
         }
     }
 
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         match self.get_mut() {
-            Link::Ws(link) => Pin::new(link).poll_flush(cx),
+            Link::Ws { link, .. } => Pin::new(link).poll_flush(cx),
             Link::Road { stream, .. } => Pin::new(stream).poll_flush(cx),
         }
     }
 
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         match self.get_mut() {
-            Link::Ws(link) => Pin::new(link).poll_shutdown(cx),
+            Link::Ws { link, .. } => Pin::new(link).poll_shutdown(cx),
             Link::Road { stream, .. } => Pin::new(stream).poll_shutdown(cx),
         }
     }
@@ -105,8 +119,9 @@ mod tests {
             if let Some(end) = end {
                 ended.set_once(end);
             }
-            let mut link = Link::Road { stream, ended };
+            let mut link = Link::Road { stream, ended, form: Form::One };
             assert!(link.by_road());
+            assert_eq!(link.road(), ", over the HTTP road (one form)");
             far.write_all(b"abc").await.unwrap();
             drop(far);
             let mut got = [0u8; 3];

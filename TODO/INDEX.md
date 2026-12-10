@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1604 entries: 212 open, 51 partial, 11 blocked, 1330 done.**
+**1605 entries: 212 open, 51 partial, 11 blocked, 1331 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 346 | 377 |
-| P2 | 97 | 18 | 7 | 715 | 837 |
+| P2 | 97 | 18 | 7 | 716 | 838 |
 | P3 | 104 | 13 | 4 | 266 | 387 |
-| **All** | 212 | 51 | 11 | 1330 | 1604 |
+| **All** | 212 | 51 | 11 | 1331 | 1605 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1651,3 +1651,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4380](upkeep.md) | P1 | S | M5 | defect | done | `ci` of the release candidate fails: the test of a box of another uid takes uid 1001, and the example `hostfacts` does not build on Windows |
 | [T-4390](upkeep.md) | P2 | S | M5 | chore | done | Dependabot updates: the minor and patch group, and arti 0.48 to 0.49 |
 | [T-4391](relay.md) | P2 | S | M2 | defect | done | `pod-session`: the far end's `CLOSE` after a failed read or write of its application carries the cause (PodUtils/podssh#435, COORD-190) |
+| [T-4392](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191) |

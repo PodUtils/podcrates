@@ -226,6 +226,29 @@ async fn the_opener_takes_the_road_to_a_host_that_the_user_named() {
     each_way(opened.session, MIB, 22).await;
 }
 
+/// Each link of the layer keeps the road that carried it, and the dialer
+/// names the road of the last link: HTTP/2 where the host offers it, the
+/// upgrade of HTTP/1.1 where it does not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_of_the_layer_names_its_road() {
+    for (alpn, tag, words) in [(&[H2, HTTP1][..], "link-h2", ", over HTTP/2 (RFC 8441)"), (&[HTTP1][..], "link-h1", "")]
+    {
+        let tls = Tls::start(alpn, tag).await;
+        let target = echo_target(GREETING).await;
+        let ctx = pod_relay::Context::new(rig::way(), pod_relay::cache::Cache::none());
+        let relay = Relay { host: NAME.into(), port: tls.port };
+        let dialer = pod_relay::forward_layer::Dialer::new(&ctx, relay, "127.0.0.1", target, tls.trust()).unwrap();
+        assert_eq!(dialer.last_road(), None, "{tag}: no link yet");
+        for n in 0..2 {
+            let missed = |m: pod_relay::forward_layer::Missed| panic!("{tag}: {:?}", m.lines("echo"));
+            let link = dialer.link_or_road(&mut |_| {}).await.unwrap_or_else(missed);
+            let road = link.road();
+            assert!(road.starts_with(words) && (!words.is_empty() || road.is_empty()), "{tag}: link {n}: {road:?}");
+            assert_eq!(dialer.last_road(), Some(road), "{tag}: link {n}");
+        }
+    }
+}
+
 /// The HTTP road's one-POST form on one stream of HTTP/2: the road's mark
 /// at once, the echo of the first chunk while the stream is open, then 4
 /// MiB up while the echo is read, with equal digests, and the target's end
