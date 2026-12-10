@@ -9878,7 +9878,6 @@ quotes. Test `lookup::tests::without_address_takes_a_quoted_name_as_a_whole`;
 plant `dns-quoted-address-in-the-name` caught.
 `cargo test -p pod-dns --all-features without_address`: 1 passed.
 
-
 # T-2999: `pod-dns`: the race of two operators asks the second operator after an NXDOMAIN of the first
 
 **Source:** ci run 48083187023 (job `test` 147536459393, commit `fb4ed0d`).
@@ -10065,7 +10064,6 @@ guest. Tests: `crates/pod-proxy/tests/screen_call.rs::screen_call_two_dials_with
 `screened(&screen)` for the dial of a guest flow, keep the process dialer
 for the servers of a network, and drop the guard of podnet@T-654.
 
-
 # T-3390: `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994)
 
 **Source:** PodUtils/podnet#994 (COORD-190 of podnet; author COLLABORATOR).
@@ -10157,7 +10155,7 @@ cargo test -p pod-devtunnel --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** L
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10176,11 +10174,40 @@ A guest of a podvm machine on the user-mode network of QEMU (libslirp) reaches t
 3. A peer over the stream or dgram netdev that applies it, with one option that opens the host again, and a DNS answer for a resolver on loopback.
 4. Tests: the table of the destinations; a listener on loopback and one on a host address are not reachable from the guest side.
 
+## Decision
+
+**Does podnet have the stack for it?** Partly. podnet's `podnet pod` (the crate `podnet-netns` of PodUtils/podnet, read at its `main`) runs the stack of `pod-netstack` over a TUN or a veth wire in a user namespace (its TUN module and `pod_hold::netns::veth`: the wire answers ARP for its gateway and moves IP packets), dials each flow through an upstream (SOCKS5, HTTP, a tailnet) or the host, and has a resolver (its fake DNS, and a second path for a loopback `nameserver`). It has no peer of a QEMU netdev (no stream framing, no DHCP or NDP for a guest NIC, no Ethernet medium in the stack), and its own flows leave from the stack of the host too, so it needs the same guard at its admit. libslirp in QEMU stays the network of a podvm machine; the guard sits in front of it.
+
+**Facts of libslirp** (`src/socket.c` `sotranslate_out`, `src/slirp.c` `get_dns_addr_resolv_conf`, `src/tcp_input.c`, the GitHub mirror `qemu/libslirp`): each address of the IPv4 prefix (`10.0.2.0/24`) and of the IPv6 prefix (`fec0::/64`) that is not the resolver goes to the loopback of the host, not only the gateway. The resolver (`10.0.2.3`, `fec0::3`) goes to the first `nameserver` of `/etc/resolv.conf` (a loopback one too) on the port of the guest, so TCP to `10.0.2.3:8888` reaches `127.0.0.53:8888`. A TCP segment for which libslirp has no socket opens one only when its flags are SYN alone. A guest of slirp on `127.0.0.53` DNS thus works: the guard needs no resolver of its own.
+
+**Design** (calls C2410 to C2413):
+
+1. `pod_netstack::guard::verdict(frame, &HostAddrs, &Options) -> Verdict` (`Pass`, `Dns`, `Drop(Reason)`) over one Ethernet frame, and `verdict_ip` over one IP packet (a TUN of podnet). No state. ARP passes; another EtherType (also VLAN) drops. The table is in `crates/pod-netstack/README.md`, "The guard".
+2. `guard::stream::{read_frame, write_frame, pump, serve}`: QEMU's frames on a stream (a 4-byte length in network order, then the frame). The wiring with the QEMU of podos is a `filter-redirector` on the netdev of libslirp, not a second netdev:
+
+```text
+-netdev user,id=net0,host-loopback=off,hostfwd=...
+-device virtio-net-pci,netdev=net0
+-chardev socket,id=guard-out,path=RUN/guard-out.sock
+-chardev socket,id=guard-in,path=RUN/guard-in.sock
+-object filter-redirector,id=guard,netdev=net0,queue=rx,outdev=guard-out,indev=guard-in
+```
+
+   The caller binds the two unix listeners before it starts QEMU and runs `serve` on a thread. `queue=rx` takes the frames that the guest sends to the netdev; `outdev` takes them from QEMU, `indev` gives the frames that pass back after the filter. A stopped pump leaves the guest with no network.
+3. `pod_hostprobe::net::{local_v4, local_v6, FIB_TRIE, IF_INET6}`: the addresses of the host.
+
+Left to podvm: the argv above in its machine tier, the `forwards` of its `hostfwd` list in `Options`, a check that the QEMU of podos has `filter-redirector` (`-object help`), and the guest test (a listener of the host on `127.0.0.1` and on an address of the host that the guest cannot reach, and DNS through `10.0.2.3` with a loopback resolver). Left to podnet: `verdict_ip` at its admit of a flow, if it wants the guard.
+
 ## Prove
 
 ```sh
-cargo test -p pod-netstack --all-features
+cargo test -p pod-netstack --all-features --lib guard
+cargo test -p pod-hostprobe --all-features --lib net::local
 ```
+
+## Done
+
+2026-12-10, the commits of T-3857 on the branch `w-guestfilter`. `pod_netstack::guard` (`verdict`, `verdict_ip`, `HostAddrs`, `Network::slirp`, `Options`, `Forward`, `Reason`) and `guard::stream` (`read_frame`, `write_frame`, `pump`, `serve`); `pod_hostprobe::net::{local_v4, local_v6}`; the README section "The guard"; the plant `netstack-guard-host-address-passes`. Tests: 17 of `guard` (the tables `the_table_of_the_ipv4_destinations` and `the_table_of_the_ipv6_destinations`, ARP and NDP, the fragments of IPv4 and IPv6, the extension headers, `the_option_opens_the_host`, the replies of a forward, `allow`, another plan over a TUN packet, `the_host_addresses_of_this_machine_drop`, and over two socket pairs and two unix listeners `the_pump_forwards_the_frames_that_pass_over_two_socket_pairs` and `serve_takes_the_two_chardevs_of_qemu_on_two_listeners`) and 2 of `net::local`. On the test machine of 4 vCPU: each stage of `scripts/agent/check.sh` but the tests passed at `532894ae`; the disk of the machine did not hold the target of the whole test stage, so `cargo test --all-features --no-fail-fast` ran in four groups of packages: 2200, 2159 (at `532894ae`, with T-4365), 2025 and 1806 tests passed, 0 failed. Not measured: a guest of QEMU behind the guard (podvm).
 
 # T-3862: `pod-tls`: `server` takes a P-384 key, or a helper makes a key that it takes (PodUtils/podssh#413, finding 2)
 
@@ -10224,7 +10251,6 @@ pod_tls::server::generate_key()". `pod_acme::key::Key::generate` calls it, so
 one copy of the PKCS #8 head stays. No P-384 signer: call C2075. Tests:
 `crates/pod-tls/tests/generate_key.rs` (the key passes the check, a
 handshake, a P-384 key gives the new line).
-
 
 # T-3980: `pod-dns`: the cache of fresh addresses before the system resolver, or beside it (PodUtils/podssh#415, ask 1)
 
@@ -10475,3 +10501,45 @@ cargo test -p pod-dns --all-features txt
 
 2026-12-09, the commit of this entry. `Record::Other(u16)` in `crates/pod-dns/src/txt.rs` holds the type of a class IN record of the answer section that `read` does not decode; `Answer::others() -> Vec<u16>` gives the types in order. `txt()` and `cnames()` do not change. `Record` is not `non_exhaustive`, so the new variant is a breaking change for a `match` with no other arm: the hand-off line says it. No caller in this repository matches `Record`. Tests: `an_answer_keeps_the_type_of_a_record_that_it_does_not_read` and `an_answer_gives_its_txt_strings_its_cnames_and_its_opt_record` (`crates/pod-dns/src/txt/tests.rs`).
 
+# T-4366: `pod-netstack`: the guard of the host passes an IPv4 fragment with IP options, DHCP to the IPv6 gateway and the addresses that the host gets later
+
+**Source:** the security review of T-3857 (`git diff 7af2aed0 w-guestfilter`)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The review of `pod_netstack::guard` against the source of libslirp (`src/ip_input.c`, `src/udp.c`, `src/tcp_input.c`, `src/socket.c` of `qemu/libslirp`) and of QEMU (`net/net.c`, `net/filter-mirror.c` of `qemu/qemu`) found these ways around the guard:
+
+1. P1. `ip_input` gives `tcp_input` and `udp_input` the header length of the fragment that completes a datagram, but the datagram keeps the header of its first fragment. A first fragment to the resolver `10.0.2.3` with 40 bytes of IP options and UDP port 53 after them passes as `Verdict::Dns`; a last fragment with no options passes as a later fragment to the resolver. libslirp then reads the UDP or TCP header in the options: a SYN to `10.0.2.3:8888` opens `127.0.0.53:8888` on the host, and each service of the host on the wildcard address answers there.
+2. P3. UDP port 67 to the IPv6 gateway `fec0::2` passed as DHCP. libslirp has no DHCP on IPv6: it sends the datagram to `[::1]:67`.
+3. P2. `HostAddrs` is one read at the start. An address that the host gets later (DHCP, a new bridge, an IPv6 privacy address) passes.
+4. P3. A NAT64 (`64:ff9b::/96`) or 6to4 (`2002::/16`) address with an IPv4 address of the host, the loopback or the metadata server passed; a translator can send it back to the host.
+5. P3. A frame with the EtherType of IPv4 and an IPv6 packet (or the reverse) was read by its version nibble. libslirp drops it (`ip_v` check), so it was no way around the guard, but the guard read another packet than the network.
+
+## Premise
+
+- Read: `crates/pod-netstack/src/guard.rs`, `guard/packet.rs`, `guard/stream.rs`, `crates/pod-hostprobe/src/net/local.rs`; libslirp `src/ip_input.c` (`ip_input`, `ip_reass`, `ip_stripoptions`), `src/udp.c` (`udp_input`), `src/tcp_input.c` (the SYN check of a new socket), `src/socket.c` (`sotranslate_out`), `src/ip6_input.c` (no extension header, no reassembly); QEMU `net/net.c` (`qemu_send_packet_async_with_flags`), `net/filter.c`, `net/filter-mirror.c`.
+
+## Approach
+
+1. `guard/packet.rs`: an IPv4 fragment (more fragments or an offset) with a header longer than 20 bytes is malformed.
+2. `verdict`: the IP version must be that of the EtherType. DHCP passes to an IPv4 gateway or to the broadcast address only.
+3. `class`: an IPv4 address in a NAT64 or a 6to4 address has the class of that IPv4 address.
+4. `guard::HostWatch`: the addresses of the host, read again when the last read is older than an interval; `pod_hostprobe::net::local_addrs` gives the addresses from the two texts.
+5. Calls C2414 and C2415.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib guard
+cargo test -p pod-hostprobe --all-features --lib net::local
+sh scripts/plant-each.sh netstack-guard-fragment-options-pass
+```
+
+## Done
+
+2026-12-10, the commit of T-4366 on the branch `w-guardrev`. Tests in `crates/pod-netstack/src/guard/tests/bypass.rs`: `a_fragment_with_ip_options_drops` (fails with the fix out: the plant `netstack-guard-fragment-options-pass`), `dhcp_to_the_ipv6_gateway_drops`, `a_packet_of_the_other_ip_version_drops`, `an_ipv4_address_in_nat64_or_6to4_keeps_its_class`, `an_address_that_the_host_gets_later_drops`. The direction of `queue=rx` is correct: `net/net.c` gives a frame that the NIC sends to the filters of its peer with `NET_FILTER_DIRECTION_RX` (`filter_receive(sender->peer, NET_FILTER_DIRECTION_RX, ...)`), so a filter with `queue=rx` on the netdev of `-netdev user` sees each frame from the guest to libslirp. Residual risks: C2415.

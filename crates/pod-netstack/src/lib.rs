@@ -14,6 +14,9 @@
 //!   a [`device::PacketTap`].
 //! * [`Subnet`]: the address plan (`10.66.0.0/24` and `fd00:66::/64` by
 //!   default) and its gateway.
+//! * [`guard`]: a filter of the frames of a guest that drops each packet to
+//!   the loopback, the gateway and the addresses of the host on a user-mode
+//!   network, and a pump of QEMU's stream frames that applies it.
 //! * [`hooks`]: the policy of the consumer: [`Admit`] (may the stack bind
 //!   or reach a target) and [`GatewayService`] (a UDP service at the
 //!   gateway, such as a resolver).
@@ -35,6 +38,7 @@
 
 pub mod class;
 pub mod device;
+pub mod guard;
 pub mod hooks;
 #[cfg(test)]
 mod link_rate;

@@ -1,0 +1,7 @@
+# The guard of the host passes a frame of the guest to an address of the
+# host (PodUtils/podvm#796): the guest reaches the services of the host.
+ENTRY=T-3857
+GROUP=netstack
+EXPECT='test guard::tests::the_table_of_the_ipv4_destinations \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --lib guard::tests::the_table_of_the_ipv4_destinations'
+LIMIT=900

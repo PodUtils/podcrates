@@ -23809,7 +23809,7 @@ emulator. Result on the test machine: `cargo test -p pod-guest --all-features
 
 # T-4355: `pod-enter`: the exec of the payload tries `ETXTBSY` again for a short time (`tests/hostname.rs:99`, full check of round5)
 
-**Source:** the full check of the branch `round5`: `crates/pod-enter/tests/hostname.rs:99`, test
+**Source:** the full check of the branch `round5`: `crates/pod-enter/tests/hostname.rs:105`, test
 `the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own`.
 **Category:** defect
 **Milestone:** M6
@@ -23870,7 +23870,6 @@ machine (4 vCPU): 20 runs of the `hostname` test with `yes` on each CPU, 0
 failures; `cargo test -p pod-enter --all-features --lib` (8 runs under the same load), clippy and
 `cargo fmt --all --check` pass. Not measured: the rate of the failure before
 the fix (the race is rare). Call C2400.
-
 
 # T-4356: `pod-extract`: `flatten` keeps one body for each writer and each closure (PodUtils/podvm#817)
 
@@ -23939,3 +23938,35 @@ cargo test -p pod-derp -p pod-wormhole --all-features
 ## Blocker
 
 Upstream: no release of `crypto_box` or `spake2` accepts `curve25519-dalek` 5.1.0. The condition: a release (a pre-release is allowed) with a range that holds 5.1.0. The call: wait; a patch of a vendored copy is not worth one copy of 20 KiB of code.
+
+# T-4365: `pod-enter`: the two tests of `tests/hostname.rs` race on `ETXTBSY`
+
+**Source:** the full check of T-3857 on a test machine of 4 vCPU (`cargo test -p pod-enter --all-features`, the test `hostname`).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The two tests of `crates/pod-enter/tests/hostname.rs` run in parallel threads. Each one copies busybox into its own image and then forks the namespace rung. A fork of one test while the other test writes its copy gives the child that write descriptor until its exec, and the exec of that copy then fails: `"/bin/sh": the payload could not be started: execve of every candidate path failed with ETXTBSY (26)` in `the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own`. T-713 fixed the same race in `tests/userns.rs` with one lock.
+
+## Premise
+
+- Measured: one failure in one run of the test target as root, with `PODVM_T486_BUSYBOX=/bin/busybox`. The other run of the full check passed.
+- Not measured: the rate of the failure.
+
+## Approach
+
+The lock of `tests/userns.rs`: a static `ONE` mutex that each test of the file holds for the whole test, so no test forks while another writes its copy.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test hostname
+```
+
+## Done
+
+2026-12-09, the commit of this entry. `static ONE` in `crates/pod-enter/tests/hostname.rs`; `the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own` and `a_plan_with_no_name_keeps_the_host_name` hold it. The full check of the branch of T-3857 on the test machine passes with it.

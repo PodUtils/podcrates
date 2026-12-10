@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1595 entries: 215 open, 50 partial, 11 blocked, 1319 done.**
+**1597 entries: 214 open, 50 partial, 11 blocked, 1322 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 344 | 375 |
-| P2 | 99 | 18 | 7 | 707 | 831 |
+| P1 | 12 | 19 | 0 | 345 | 376 |
+| P2 | 98 | 18 | 7 | 709 | 832 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 215 | 50 | 11 | 1319 | 1595 |
+| **All** | 214 | 50 | 11 | 1322 | 1597 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1581,7 +1581,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3854](transport.md) | P3 | S | M1 | defect | partial | `pod-devtunnel`: the line of a refused locator names the host that was asked, not the global host (PodUtils/podssh#408) |
 | [T-3855](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: the wait after a `409` of the reverse road is at most the time that the window has left (PodUtils/podssh#409, ask 1) |
 | [T-3856](roads.md) | P2 | M | M4 | feature | open | `pod-derp`: a client makes the DERP key of a member from its Ed25519 public key, or the join request carries the ticket (PodUtils/podssh#409, ask 2) |
-| [T-3857](transport.md) | P2 | L | M2 | feature | open | `pod-netstack`: a filter of the frames of a guest that drops the packets to the loopback and to the addresses of the host on a user-mode network (PodUtils/podvm#796) |
+| [T-3857](transport.md) | P2 | L | M2 | feature | done | `pod-netstack`: a filter of the frames of a guest that drops the packets to the loopback and to the addresses of the host on a user-mode network (PodUtils/podvm#796) |
 | [T-3858](upkeep.md) | P1 | M | M5 | release | done | The release `v0.92.0`: the done asks of podvm (T-3063, T-3068, T-3394, T-3395, T-3452, T-3453, T-3454, T-3481) go into a tag (PodUtils/podvm#808) |
 | [T-3859](fleet.md) | P3 | S | M8 | feature | done | `pod-release`: `Tool::dir_in(store, arch)`, the name of the store directory of a tool of several assets (PodUtils/podvm#789, ask 3) |
 | [T-3860](upkeep.md) | P2 | S | M5 | docs | done | The notes of `v0.90.0` and `v0.91.0` leave out `pod_relay::Settings::session_budget` and the variant `pod_relay::token::Origin::Lease` (PodUtils/podssh#413, finding 1) |
@@ -1642,3 +1642,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4357](podvm.md) | P3 | S | M6 | chore | blocked | `crypto_box` and `spake2` keep `curve25519-dalek` 4 in the lock file |
 | [T-4358](upkeep.md) | P1 | S | M5 | chore | done | `deny` fails: the lock file holds `ecdsa` 0.17.0, a yanked release |
 | [T-4359](upkeep.md) | P1 | M | M5 | release | open | The release `v0.93.0`: the asks of podssh, podvm and podnet that are done on `main` go into a tag |
+| [T-4365](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the two tests of `tests/hostname.rs` race on `ETXTBSY` |
+| [T-4366](transport.md) | P1 | S | M2 | defect | done | `pod-netstack`: the guard of the host passes an IPv4 fragment with IP options, DHCP to the IPv6 gateway and the addresses that the host gets later |

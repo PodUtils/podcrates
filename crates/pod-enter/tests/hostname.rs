@@ -17,6 +17,11 @@ use pod_enter::{Fds, Names, Plan, RootDir, run_namespace};
 
 const NAME: &str = "unit1";
 
+/// One test at a time: a fork of one test while the other writes its copy
+/// of busybox keeps the write descriptor in the child until its exec, and
+/// the exec of that copy then fails with `ETXTBSY` (as in `tests/userns.rs`).
+static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn busybox() -> Result<PathBuf, String> {
     let p = std::env::var_os("PODVM_T486_BUSYBOX").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/bin/busybox"));
     let mut head = [0u8; 4096];
@@ -76,6 +81,7 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
 
 #[test]
 fn the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let bb = match busybox() {
         Ok(bb) => bb,
         Err(why) => {
@@ -107,6 +113,7 @@ fn the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own() {
 /// With no name, the payload sees the host's name, as before.
 #[test]
 fn a_plan_with_no_name_keeps_the_host_name() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let Ok(bb) = busybox() else {
         pod_testkit::host::skip_line("no static busybox");
         return;

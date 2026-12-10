@@ -42,6 +42,7 @@ SMOLTCP_IFACE_MAX_ADDR_COUNT = "8"
 | `Subnet` | The address plan: `v4`/`v4_prefix`, `v6`/`v6_prefix`, `gateway_v4`, `gateway_v6`, `gateway_for`, `contains`, `prefix_for`. Default `10.66.0.0/24` and `fd00:66::/64`. |
 | `device` | `LinkDevice` (`loopback`, `tunnel`, `tunnel_bounded`, `link`, `with_inbound_limit`, `with_stats`, `with_max_burst`, `with_checksum(ChecksumCapabilities)`, `add_local`), its tokens `LinkRx`, `LinkTx`; `PacketQueue` (bounded, with a waker); `DeviceStats`, `DeviceStatsSnapshot`; `LINK_OUTBOUND` (512), `LINK_INBOUND` (4096); `RecordingDevice`, `PacketTap`, `Direction`. |
 | `hooks` | `Admit`, `GatewayService`, `GATEWAY_DATAGRAM` (1232). |
+| `guard` | `verdict(frame, &HostAddrs, &Options) -> Verdict`, `verdict_ip(packet, ..)`; `Verdict` (`Pass`, `Dns`, `Drop(Reason)`), `Reason` (`words`), `HostAddrs`, `Network` (`slirp()`), `Options`, `Forward`, `Proto`; `guard::stream`: `read_frame`, `write_frame`, `pump`, `serve` (unix), `PumpStats`, `MAX_FRAME` (the section "The guard"). |
 | `MAX_ADDRESSES` | `smoltcp::config::IFACE_MAX_ADDR_COUNT` of the build (8 or more). |
 | `IPV4_FRAGMENTATION` | True with the feature `ipv4-fragmentation`. |
 | `smoltcp` | The re-export of smoltcp, so that a consumer names one version. |
@@ -53,6 +54,62 @@ SMOLTCP_IFACE_MAX_ADDR_COUNT = "8"
 | `Admit::admits(&self, target: SocketAddr) -> bool` | At each listen, connect and UDP bind (a refusal is `PermissionDenied`; a listen or a bind on each address gives `[::]:port`), and at each UDP send (a refused datagram is dropped and counted in `refused`). No admit: each target in the subnet. A closure `Fn(SocketAddr) -> bool` is an `Admit`. | `Acl` (`Acl::allows`) |
 | `GatewayService::port(&self) -> u16`, `GatewayService::answer(&self, from: SocketAddr, request: &[u8]) -> Option<Vec<u8>>` | The stack owns the IPv4 gateway, binds `port` there and gives each datagram (at most `GATEWAY_DATAGRAM` bytes; a longer one is dropped and counted in `udp_rx_dropped`) to `answer`, at the packet that brings it; `None` sends nothing. It runs in the task of the stack. An answer that finds the send buffer full (more than `udp_packets` requests in one pass) is dropped and counted in `udp_tx_dropped`. | `Resolver` (port 53, `Resolver::handle`) |
 | `PacketTap::packet(&self, direction: Direction, packet: &[u8])` | `RecordingDevice<D, T>` wraps a device and calls the tap for each packet, `Inbound` (link to stack) and `Outbound` (stack to link). A closure `Fn(Direction, &[u8])` is a `PacketTap`. | `Recorder` (the pcap and JSON capture stay in podnet) |
+
+## The guard
+
+A user-mode network (libslirp, passt, the stack of podnet) opens each flow
+of a guest from the stack of the host, so a guest reaches the services of
+the host on its loopback and its own addresses. `guard::verdict` reads one
+Ethernet frame of the guest and keeps no state:
+
+| Destination | Verdict |
+| --- | --- |
+| `127.0.0.0/8`, `::1` | `Drop(Loopback)` |
+| `0.0.0.0/8`, `::/96` | `Drop(Unspecified)` |
+| The prefixes of `Network` (libslirp: `10.0.2.0/24`, `fec0::/64`) | `Drop(Network)` |
+| An address of `HostAddrs` | `Drop(HostAddress)` |
+| An IPv4 address of a row above in NAT64 (`64:ff9b::/96`) or 6to4 (`2002::/16`) | the verdict of its row |
+| `169.254.0.0/16`, `fe80::/10` | `Drop(LinkLocal)` |
+| `255.255.255.255`; `224.0.0.0/4`, `ff00::/8` | `Drop(Broadcast)`; `Drop(Multicast)` |
+| A resolver of `Network`, TCP or UDP port 53 (or a later fragment) | `Dns` |
+| Each other address | `Pass` |
+
+ARP, the neighbor discovery of IPv6 (ICMPv6 133 to 137), UDP port 67 to an
+IPv4 gateway or to the broadcast address (DHCP), an address and port of
+`Options::allow` and a reply from the port of a `Forward` (a TCP segment
+that is not a SYN with no ACK) pass. Another EtherType (also a VLAN tag),
+a packet whose IP version is not that of its EtherType, an IPv4 fragment
+with IP options (libslirp reads the ports of a reassembled datagram at the
+header length of its last fragment) and a packet that the guard cannot read
+drop. An IPv4 address in an IPv6
+address (`::ffff:a.b.c.d`) counts as the IPv4 address. `Options::open_host`
+passes each frame. The addresses of the host come from
+`pod_hostprobe::net::local_addrs` (`local_v4` of `/proc/net/fib_trie` and
+`local_v6` of `/proc/net/if_inet6`). The host gets new addresses while a
+guest runs: `guard::HostWatch::new(every, read)` reads them at the start (an
+error stops the start) and again when the last read is older than `every`,
+and `HostWatch::verdict` gives the verdict with them.
+
+`guard::stream::pump(from, to, decide, on_drop)` moves the frames of QEMU (a
+4-byte length in network order, then the frame) from one byte stream to the
+other and writes each frame that passes. It blocks: run it on a thread. With
+QEMU, a `filter-redirector` with `queue=rx` on the netdev of the user-mode
+network sends each frame of the guest to the pump (`outdev`) and takes the
+frames that pass back (`indev`):
+
+```text
+-netdev user,id=net0,host-loopback=off,...
+-device virtio-net-pci,netdev=net0
+-chardev socket,id=guard-out,path=RUN/guard-out.sock
+-chardev socket,id=guard-in,path=RUN/guard-in.sock
+-object filter-redirector,id=guard,netdev=net0,queue=rx,outdev=guard-out,indev=guard-in
+```
+
+`guard::stream::serve(outdev, indev, decide, on_drop)` takes the two
+connections of QEMU on two unix listeners that the caller binds before it
+starts QEMU (QEMU is the client of each chardev), then pumps. The frames
+from the network to the guest do not pass the guard. When the pump stops,
+the guest has no network.
 
 ## Settings
 
