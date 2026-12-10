@@ -95,6 +95,10 @@ source = { ruling = "a test", read = 2026-12-10 }
 name = "mw-stale-colo"
 value = "NRT"
 source = { ruling = "a test", read = 2026-12-10 }
+
+[[watch]]
+kind = "tls-name"
+endpoint = "mw-fast"
 "#;
 
 fn hosts(probed: &Table) -> Vec<String> {
