@@ -5202,8 +5202,7 @@ T-3107 and T-3109 are done.
 
 ## Done
 
-2026-12-10, commit (this commit; the log of `main` names it with T-3111).
-Items 1, 2 and 3 on each push; the live form waits for its first run.
+2026-12-10, commit `83942840`. Items 1, 2 and 3 on each push; the live form waits for its first run.
 The bed is `crates/pod-relay-serve/tests/bed.rs` with
 `tests/bed_parts/` (call C2428), one TCP target on the loopback that
 greets as an sshd and sends back each byte:
