@@ -5930,7 +5930,7 @@ crates pass.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -5961,6 +5961,36 @@ The middleware runs `podssh relay serve` until it can download
 python3 -I scripts/check-workflows.py
 cargo todo check
 ```
+
+## Done
+
+2026-12-10, commit `COMMIT`: parts 1 and 2 are done; part 3 is open.
+
+- `release.yml`, step "The assets of podlab": for each of the two musl
+  targets it builds `podrelay` (`-p pod-relay-serve --features cli --bin
+  podrelay`), runs `check-static.sh` and `check-strings.py`, and copies it
+  to `dist/podrelay-TARGET`; then it stamps `podrelay-install.sh` from
+  `scripts/install/podrelay.sh` and makes `podrelay-VERSION.tar.gz`. The
+  lists of `release-index.py` and of `SHA256SUMS` hold `podrelay-*`. The
+  step "The published installer installs" installs from the bundle twice;
+  the step "The published installer checks the signature" (on the tag) runs
+  the installer with the signature check. `podrelay` has no image.
+- `scripts/install/podrelay.sh`: the installer of `podrelay`; its
+  self-check is `podrelay print-unit`. `scripts/install/test-podrelay.sh`
+  tests it (the tree copy, a first and a second run, a target with no
+  asset, the offline bundle, the labs of `podlab`); the job `install` of
+  `ci.yml` runs it with `--strict`, and the job of the static builds checks
+  `podrelay` for each Linux target. `check.sh` runs shellcheck over both.
+- `scripts/check-strings.py`: the magic of the DERP key frame
+  (`DERP` and U+1F511, by the format of the protocol) is no text of the
+  program; the check removes it before the rules (2 self-test cases).
+  Before the change, `podrelay` failed the strings check on it.
+- Proof on the x86_64 musl build: `check-static.sh` and
+  `check-strings.py` pass. The proof of the aarch64 build and of a real
+  release run waits for the next tag (the dry run and the run on the tag
+  of `release.yml`).
+- Open: part 3, the lab of `pod-lab` that runs the daemon with its unit and
+  the clients of T-3111. It needs the test bed of T-3111.
 
 # T-3349: `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host
 

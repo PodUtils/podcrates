@@ -16,7 +16,10 @@ name: release
 # jobs for podrunner's CI), pod-release-TARGET (the verifier of a release
 # for the CI of a product and an installer), the archives of gVisor and
 # its LICENSE as a mirror (gvisor-VERSION-ARCH.tar.bz2,
-# gvisor-VERSION.LICENSE; call C1076), the acceptance
+# gvisor-VERSION.LICENSE; call C1076), the daemon of the relays podrelay (a
+# static musl binary podrelay-TARGET for x86_64 and aarch64, the installer
+# podrelay-install.sh with the pins of the release and the offline bundle
+# podrelay-VERSION.tar.gz; T-3348), the acceptance
 # acceptance.json (cargo todo acceptance --json: the asks that the release
 # passes), the vectors of the token of pod-relay-core
 # (pod-relay-core-tokens.json, the copy of
@@ -169,11 +172,22 @@ jobs:
             sh scripts/check-static.sh "target/$t/release/pod-release"
             python3 -I scripts/check-strings.py "target/$t/release/pod-release"
             cp "target/$t/release/pod-release" "dist/pod-release-$t"
+            # The daemon of the relays (the feature cli gives its binary).
+            cargo zigbuild --locked --release --target "$t" -p pod-relay-serve --features cli --bin podrelay
+            sh scripts/check-static.sh "target/$t/release/podrelay"
+            python3 -I scripts/check-strings.py "target/$t/release/podrelay"
+            cp "target/$t/release/podrelay" "dist/podrelay-$t"
           done
           python3 -I scripts/install/pins.py sums dist podlab-x86_64-unknown-linux-musl podlab-aarch64-unknown-linux-musl
           python3 -I scripts/install/pins.py stamp scripts/install/podlab.sh --version "$v" --assets dist --out dist/podlab-install.sh
           python3 -I scripts/install/pins.py bundle "dist/podlab-$v.tar.gz" "podlab-$v" \
             dist/podlab-install.sh dist/podlab-x86_64-unknown-linux-musl dist/podlab-aarch64-unknown-linux-musl
+          # The same for podrelay. Each sums run writes the SHA256SUMS that
+          # its stamp reads; the SHA256SUMS of the release is written last.
+          python3 -I scripts/install/pins.py sums dist podrelay-x86_64-unknown-linux-musl podrelay-aarch64-unknown-linux-musl
+          python3 -I scripts/install/pins.py stamp scripts/install/podrelay.sh --version "$v" --assets dist --out dist/podrelay-install.sh
+          python3 -I scripts/install/pins.py bundle "dist/podrelay-$v.tar.gz" "podrelay-$v" \
+            dist/podrelay-install.sh dist/podrelay-x86_64-unknown-linux-musl dist/podrelay-aarch64-unknown-linux-musl
           # The acceptance (T-105, schemas/acceptance.v1.schema.json): the
           # asks of TODO/ACCEPTANCE.md, whose tests ci.yml ran green at this
           # commit (the conditions of a release).
@@ -192,13 +206,13 @@ jobs:
           # The release index (T-104, schemas/release-index.v1.schema.json):
           # written before SHA256SUMS, which holds its line, so that the
           # signature of SHA256SUMS signs it too.
-          files=$(cd dist && ls podlab-* pod-fake-github-* pod-fake-githome-* pod-release-* gvisor-* acceptance.json pod-relay-core-tokens.json pod-relay-core-middlewares.json pod-relay-core-relay-facts.json)
+          files=$(cd dist && ls podlab-* podrelay-* pod-fake-github-* pod-fake-githome-* pod-release-* gvisor-* acceptance.json pod-relay-core-tokens.json pod-relay-core-middlewares.json pod-relay-core-relay-facts.json)
           # shellcheck disable=SC2086 # one word for each file name.
           python3 -I scripts/release-index.py --project "$GITHUB_REPOSITORY" --version "v$v" --dir dist \
             --date "$SOURCE_DATE_EPOCH" --commit "$(git rev-parse HEAD)" --acceptance acceptance.json \
             --out dist/release-index.json $files
           # SHA256SUMS of each published file.
-          (cd dist && sha256sum podlab-* pod-fake-github-* pod-fake-githome-* pod-release-* gvisor-* acceptance.json pod-relay-core-tokens.json pod-relay-core-middlewares.json pod-relay-core-relay-facts.json release-index.json > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS)
+          (cd dist && sha256sum podlab-* podrelay-* pod-fake-github-* pod-fake-githome-* pod-release-* gvisor-* acceptance.json pod-relay-core-tokens.json pod-relay-core-middlewares.json pod-relay-core-relay-facts.json release-index.json > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS)
           cat dist/SHA256SUMS
       # The check of a dry run that the CI of a product runs before its
       # signature: each file and the index against SHA256SUMS and the schema,
@@ -226,6 +240,12 @@ jobs:
           cat "$RUNNER_TEMP/second.txt"
           grep -q 'is already installed' "$RUNNER_TEMP/second.txt"
           [ "$("$p/podlab" --version)" = "podlab $v" ]
+          r=$RUNNER_TEMP/podrelay-prefix
+          sh dist/podrelay-install.sh --offline "dist/podrelay-$v.tar.gz" --prefix "$r"
+          sh dist/podrelay-install.sh --offline "dist/podrelay-$v.tar.gz" --prefix "$r" > "$RUNNER_TEMP/second-relay.txt"
+          cat "$RUNNER_TEMP/second-relay.txt"
+          grep -q 'is already installed' "$RUNNER_TEMP/second-relay.txt"
+          [ "$("$r/podrelay" --version)" = "podrelay $v" ]
       # The job image takes these files: the images hold the bytes of the
       # assets, with no second build.
       - name: The binaries for the images
@@ -302,6 +322,9 @@ jobs:
           PODLAB_MIRROR="file://$PWD/dist" sh dist/podlab-install.sh --prefix "$RUNNER_TEMP/signed" > "$RUNNER_TEMP/signed.txt"
           cat "$RUNNER_TEMP/signed.txt"
           grep -q 'the signature of SHA256SUMS: ok (cosign, ' "$RUNNER_TEMP/signed.txt"
+          PODRELAY_MIRROR="file://$PWD/dist" sh dist/podrelay-install.sh --prefix "$RUNNER_TEMP/signed-relay" > "$RUNNER_TEMP/signed-relay.txt"
+          cat "$RUNNER_TEMP/signed-relay.txt"
+          grep -q 'the signature of SHA256SUMS: ok (cosign, ' "$RUNNER_TEMP/signed-relay.txt"
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/v')
         run: |

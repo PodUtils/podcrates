@@ -21,6 +21,9 @@ MIN characters long. It fails on:
   space, in parentheses or not, is the number of a standard (`PKCS #12`,
   `(PKCS) #1`), not an issue.
 
+The magic of the DERP key frame (WIRE) holds a pictograph by the format of
+the protocol: the check removes it from a run before the rules.
+
 The data that pod-services compiles in (the values of its files, with the
 sources of each fact) names the issues and the rulings that each value
 comes from, by design. A run with a fault is checked again with each value
@@ -58,6 +61,10 @@ DATA = Path(__file__).resolve().parent.parent / "crates" / "pod-services" / "ser
 # A value of the data shorter than this is not removed from a run: a short
 # word of the data must not hide the text around it.
 DATA_MIN = 8
+# The constants of a wire format that hold a pictograph: no text of the
+# program. The magic of the DERP server key frame (the format of
+# Tailscale, crates/pod-derp/src/frame.rs) is "DERP" and U+1F511.
+WIRE = ("DERP\U0001F511",)
 # The characters on each side of a fault that tell text from binary data.
 NEAR = 24
 PROSE = re.compile(r"(?:(?:^|\s)[A-Za-z]{2,}[.,;:]?(?=\s|$).*?){3}", re.S)
@@ -157,6 +164,8 @@ def in_prose(text: str, m: re.Match) -> bool:
 def text_faults(text: str) -> list[str]:
     """The faults of one run of text."""
     out = []
+    for magic in WIRE:
+        text = text.replace(magic, "\0")
     for i, c in enumerate(text):
         what = "emoji or pictograph" if emoji(ord(c)) else "bidirectional control" if bidi(ord(c)) else None
         if what and reads_as_text(text[max(0, i - NEAR):i] + " " + text[i + 1:i + 1 + NEAR]):
@@ -242,6 +251,8 @@ def self_test() -> int:
         ("the data twice", "the ruling Q78 of podssh, a last fallbackPodUtils/podssh#158: after ppng.io", 0),
         ("a standard number", "challengePasswordPKCS #9 challenge password (as specified for PKCS #12)", 0),
         ("a standard in parentheses", "Public-Key Cryptography Standard (PKCS) #12DSA signature generated", 0),
+        ("the magic of the DERP key frame", "the frame starts with DERP\U0001F511 and then the key bytes", 0),
+        ("an emoji beside the magic of DERP", "the frame starts with DERP\U0001F511 and then \U0001F680 the key bytes", 1),
         ("binary bytes", "f\u2648 \\sf\u06d8", 0),
         ("a work id with no prose", "x86_64-T-123abc/C99:#12;Q4", 0),
         ("a work id with no word beside it", "the values 0x1f, T-700, 0x2e of the table here", 0),

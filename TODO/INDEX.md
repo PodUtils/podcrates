@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1595 entries: 216 open, 49 partial, 11 blocked, 1319 done.**
+**1595 entries: 215 open, 50 partial, 11 blocked, 1319 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 344 | 375 |
-| P2 | 100 | 17 | 7 | 707 | 831 |
+| P2 | 99 | 18 | 7 | 707 | 831 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 216 | 49 | 11 | 1319 | 1595 |
+| **All** | 215 | 50 | 11 | 1319 | 1595 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1495,7 +1495,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3345](roads.md) | P2 | S | M4 | feature | done | `podrelay mint` and `podrelay docs`: a token of a scope from a secret file, and the documents of the relays of a host |
 | [T-3346](roads.md) | P2 | M | M4 | feature | done | `pod-relay-serve`: HTTP/2 on port 443, with the extended CONNECT of a WebSocket |
 | [T-3347](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: a cap of each source address, and the close `1012` of each WebSocket at a planned stop |
-| [T-3348](roads.md) | P2 | M | M4 | release | open | `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab |
+| [T-3348](roads.md) | P2 | M | M4 | release | partial | `podrelay` in the release: static Linux musl x86_64 and aarch64, the installer and the lab |
 | [T-3349](roads.md) | P2 | S | M4 | feature | done | `pod-relay-serve`: the iroh road offers version 3 with the URLs of the names of the host |
 | [T-3350](podvm.md) | P2 | S | M6 | defect | done | In an Incus container, the case of a join held at its exec fails: the kernel refuses a second seccomp listener |
 | [T-3351](podvm.md) | P1 | S | M6 | defect | done | `pod-testkit`: `again_as_root_of_a_range` hangs where the kernel refuses the maps of the range |

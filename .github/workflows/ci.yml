@@ -20,7 +20,8 @@ name: ci
 #   size budget, a run of the probe and the tests on wasm32-wasip1 under a
 #   pinned wasmtime.
 # * install: the installer core (scripts/install/test.sh) with the
-#   installer of podlab as a release stamps it, against a mirror on the
+#   installer of podlab as a release stamps it, and the installer of
+#   podrelay (scripts/install/test-podrelay.sh), against a mirror on the
 #   loopback, under dash, busybox sh and bash --posix, and in the labs of
 #   pod-lab that hold with no root; a skip fails.
 # * check-os: `cargo check` of the workspace (each target, each feature, no
@@ -518,6 +519,9 @@ jobs:
           # The runner and the validator of a measurement (T-2064).
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
             cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-trial --features cli --bin pod-trial
+          # The daemon podrelay of pod-relay-serve (Linux only).
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
+            cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-relay-serve --features cli --bin podrelay
       # The OpenSSL of pod-gsr builds from source: its Configure needs a
       # perl of Windows, not the perl of Git Bash.
       - name: A perl for OpenSSL
@@ -579,6 +583,14 @@ jobs:
           sh scripts/check-static.sh "$exe"
           python3 -I scripts/check-strings.py "$exe"
           echo "| ${{ matrix.target }} pod-release | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
+      - name: podrelay is static
+        if: matrix.zig
+        run: |
+          set -eu
+          exe=target/${{ matrix.target }}/release/podrelay
+          sh scripts/check-static.sh "$exe"
+          python3 -I scripts/check-strings.py "$exe"
+          echo "| ${{ matrix.target }} podrelay | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
       - name: pod-trial is static
         if: matrix.zig
         run: |
@@ -673,6 +685,8 @@ jobs:
           sh scripts/retry.sh sudo apt-get install -y --no-install-recommends dash busybox-static shellcheck
       - name: podlab
         run: cargo build --locked --release -p pod-lab --features cli --bin podlab
+      - name: podrelay
+        run: cargo build --locked --release -p pod-relay-serve --features cli --bin podrelay
       # The labs need a user namespace with capabilities: Ubuntu keeps them
       # out with kernel.apparmor_restrict_unprivileged_userns=1.
       - name: The installer in each shell and each lab
@@ -681,6 +695,7 @@ jobs:
           restrict=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
           if [ -f "$restrict" ]; then sudo sh -c "echo 0 > $restrict"; fi
           sh scripts/install/test.sh --strict
+          sh scripts/install/test-podrelay.sh --strict
 
   # A compile break on Windows or macOS reaches main in a push that
   # builds on Linux alone; the nightly finds it hours later (T-4170). The

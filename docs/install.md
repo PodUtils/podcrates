@@ -112,6 +112,28 @@ sh podlab-install.sh
 
 The self-check is `podlab list`.
 
+## podrelay
+
+`release.yml` builds `podrelay` of `pod-relay-serve` (feature `cli`) for
+`x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, checks that
+each file is static (`scripts/check-static.sh`) and that its strings follow
+the text rules (`scripts/check-strings.py`), stamps `podrelay-install.sh`
+from `scripts/install/podrelay.sh`, makes `podrelay-VERSION.tar.gz`, and
+puts each file in `SHA256SUMS` and `release-index.json`. It installs from
+the bundle twice, and the run on the tag installs with the signature check.
+There is no image of `podrelay`. The installer writes no unit: run
+`podrelay print-unit` for one. The self-check is `podrelay print-unit`.
+
+```sh
+curl -fsSLO https://github.com/PodUtils/podcrates/releases/download/vVERSION/podrelay-install.sh
+sh podrelay-install.sh
+```
+
+`sh scripts/install/test-podrelay.sh [--strict]` tests this installer: the
+tree copy that refuses, a first and a second run, a target with no asset,
+the offline bundle, and the install in the labs of `podlab`. The job
+`install` of `ci.yml` runs it with `--strict`.
+
 ## The test
 
 ```sh

@@ -156,7 +156,7 @@ echo "paths $p"; [ "$p" -eq 0 ] || { rc=1; head -20 "$log/paths.log"; }
 python3 -I scripts/codegraph.py new --base origin/main 2>&1 | grep -v "^codegraph: 0 new items" | head -20
 if command -v shellcheck > /dev/null 2>&1; then
     shellcheck -x --shell=sh scripts/install/core.sh scripts/install/core-net.sh scripts/install/podlab.sh \
-        scripts/install/test.sh scripts/install/test-cases.sh scripts/session-start.sh scripts/cloud-setup.sh \
+        scripts/install/podrelay.sh scripts/install/test.sh scripts/install/test-cases.sh scripts/install/test-podrelay.sh scripts/session-start.sh scripts/cloud-setup.sh \
         scripts/cloud-env.sh scripts/cloud-ready.sh scripts/agent/check.sh .claude/session-start.sh scripts/test-machine.sh scripts/test-machine-test.sh scripts/check-wasm.sh > "$log/shellcheck.log" 2>&1; sc=$?
     echo "shellcheck $sc"; [ "$sc" -eq 0 ] || { rc=1; head -20 "$log/shellcheck.log"; }
 fi
