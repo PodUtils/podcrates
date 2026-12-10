@@ -45,7 +45,8 @@ for t in confine overlay_root hostname exec_refused locked userns; do
     # sudo clears the environment: the busybox of the image goes through env.
     set -- env
     [ -z "${PODVM_T486_BUSYBOX:-}" ] || set -- env "PODVM_T486_BUSYBOX=$PODVM_T486_BUSYBOX"
-    [ "$t" != userns ] || set -- "$@" "$bins/$t" qemu mount_namespace caps userns_ids --test-threads=1
+    [ "$t" != userns ] || set -- "$@" "$bins/$t" qemu mount_namespace caps userns_ids a_setuid_root_file_gives_no_euid_0_in_a_range \
+        a_join_of_a_run_in_the_caller_namespace_takes_the_lock --test-threads=1
     [ "$t" = userns ] || set -- "$@" "$bins/$t"
     out=$(as_root "$@" --nocapture 2>&1) || { printf '%s\n' "$out"; exit 1; }
     printf '%s\n' "$out"

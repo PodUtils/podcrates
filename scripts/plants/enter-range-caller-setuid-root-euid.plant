@@ -2,5 +2,5 @@
 ENTRY=T-3394
 GROUP=enter
 EXPECT='the probe has the euid 0, or the nested namespace is missing'
-RUN='sh scripts/ci/userns-tests.sh'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
 LIMIT=1800

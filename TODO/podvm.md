@@ -24007,3 +24007,41 @@ cargo test -p pod-enter --all-features --test userns proc_outcome
 ## Done
 
 2026-12-10, this commit. Result: `proc_outcome_of`, `proc_rule`, `NS_PROC_REQUIRE_STEP` and `Plan::proc_required` are public (call C2420). The unit tests of `proc_predict` and the lib tests of `pod-enter` pass (405, 1 ignored). On the cloud host as root with a static busybox 1.36.1 (`PODVM_T486_BUSYBOX`), `proc_outcome_reaches_the_parent_for_each_form` and `proc_mode_trades_the_pid_namespace_for_a_bound_proc` pass. That busybox has few applets, so the other tests of `tests/userns.rs` and of `tests/hostname.rs` and `tests/overlay_root.rs` fail there with "applet not found", before and after the change; the full `scripts/ci/userns-tests.sh` waits for the test machine. The plant `enter-proc-require-passes-no-dir` is caught. The patches of the plants `enter-proc-outcome-dropped`, `enter-proc-auto-keeps-pid-namespace` and `enter-overlay-falls-back` follow the new lines of `ns_own.rs`, `ns_proc_mode.rs` and `ns_overlay.rs`; `sh scripts/plant-each.sh --apply` gives 0 stale.
+
+# T-4492: `plants`: three plants of `pod-enter` are missed on the runner of GitHub
+
+**Source:** the run 48439479842 of `plants.yml` at `f3f6164e`, and the run 48501828050 at `757b3b15`.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`plants.yml` reports `MISSED` for three plants of `pod-enter`:
+
+- `enter-join-setuid-root-euid` (T-3395) and `enter-range-caller-setuid-root-euid` (T-3394) run `scripts/ci/userns-tests.sh`. The runner is not root there. The live tests `join::a_join_of_a_run_in_the_caller_namespace_takes_the_lock` and `range::a_setuid_root_file_gives_no_euid_0_in_a_range` start again as uid 0 of a user namespace of a range, which only root can do, so as another user they pass with no check. `scripts/ci/root-enter-confine-tests.sh` runs the binary of `tests/userns.rs` as root, but its filters (`qemu mount_namespace caps userns_ids`) name neither test, so no run of `ci` checks them with root either.
+- `enter-t1560-chroot-not-pivot` (T-1560) has an EXPECT of the message of the nested step of a root of a user namespace. On the runner the caller is host root of the initial namespace, and the same refusal gives the text of the setup step: "refused at unshare(CLONE_NEWUSER) of the nested user namespace of host root (EPERM (1))".
+
+## Premise
+
+- Read: the three `.plant` files, `plants.yml`, `scripts/ci/root-enter-confine-tests.sh`, `scripts/ci/userns-tests.sh`, `tests/userns/range.rs` (`in_a_range` returns for a caller that is not root), and the logs of the two runs.
+- Measured on the test machine as root: each plant of the three is caught with the old files. The runner differs: it is not root for `userns-tests.sh`, and its root is host root of the initial namespace.
+
+## Approach
+
+1. `root-enter-confine-tests.sh` adds the two tests to the filters of the binary of `tests/userns.rs`, so `ci` runs them with root. A skip line still fails the run.
+2. The two plants run `root-enter-confine-tests.sh`.
+3. The EXPECT of `enter-t1560-chroot-not-pivot` names the two texts of the refusal of `unshare(CLONE_NEWUSER)`.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh enter-join-setuid-root-euid enter-range-caller-setuid-root-euid enter-t1560-chroot-not-pivot
+sh scripts/plant-each.sh --apply
+```
+
+## Done
+
+2026-12-10, this commit. Result: see the commit message; the three plants are caught on the test machine, and `sh scripts/plant-each.sh --apply` gives 0 stale.

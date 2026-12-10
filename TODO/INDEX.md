@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1615 entries: 215 open, 50 partial, 11 blocked, 1339 done.**
+**1616 entries: 215 open, 50 partial, 11 blocked, 1340 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 351 | 382 |
+| P1 | 12 | 19 | 0 | 352 | 383 |
 | P2 | 98 | 18 | 7 | 719 | 842 |
 | P3 | 105 | 13 | 4 | 266 | 388 |
-| **All** | 215 | 50 | 11 | 1339 | 1615 |
+| **All** | 215 | 50 | 11 | 1340 | 1616 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1662,3 +1662,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4480](roads.md) | P2 | S | M2 | defect | open | A client's probe of a middleware takes a stale build as healthy: `judge` does not read the contract version or the service of `/health` |
 | [T-4490](roads.md) | P1 | S | M4 | defect | done | `podrelay`: the tests of `mint` use unix permissions with no gate, and the check of Windows fails |
 | [T-4491](relay.md) | P2 | S | M2 | defect | open | `pod-transit`: the test `two_ends_meet_and_carry_one_mib_each_way` got a reset from the transit relay in `ci` |
+| [T-4492](podvm.md) | P1 | S | M6 | defect | done | `plants`: three plants of `pod-enter` are missed on the runner of GitHub |

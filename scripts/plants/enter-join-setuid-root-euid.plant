@@ -2,5 +2,5 @@
 ENTRY=T-3395
 GROUP=enter
 EXPECT='the join has the euid 0, or it has no lock'
-RUN='sh scripts/ci/userns-tests.sh'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
 LIMIT=1800

@@ -2,9 +2,11 @@
 # the host's root stays in the mount namespace of the payload (T-1560,
 # PodUtils/podvm#695). The nested user namespace of the payload is then
 # refused, as the kernel refuses a chrooted process: the confine test of
-# root names it first, as the refusal of the nested user namespace.
+# root names it first, as the refusal of the nested user namespace. A host
+# root of the initial namespace gets the setup step; a root of a user
+# namespace gets the nested step: EXPECT names both texts.
 ENTRY=T-1560
 GROUP=confine
-EXPECT='locks the mounts of the namespace rung, and unshare\(CLONE_NEWUSER\) failed with EPERM'
+EXPECT='unshare\(CLONE_NEWUSER\)( failed with EPERM| of the nested user namespace of host root \(EPERM)'
 RUN='sh scripts/ci/root-enter-confine-tests.sh'
 LIMIT=1800
