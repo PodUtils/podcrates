@@ -72,7 +72,7 @@ rustls = { workspace = true, features = ["ring"] }
 # against this crate's runtime in `tests/transports.rs`: the SOCKS5 handshake
 # and its encoding of a bridge's arguments are Arti's, not a copy of them.
 # The versions that arti-client builds.
-tor-chanmgr = { version = ">=0.48, <0.49", default-features = false, features = ["pt-client"] }
+tor-chanmgr = { version = ">=0.48, <0.50", default-features = false, features = ["pt-client"] }
 tor-linkspec = { version = ">=0.48, <0.49", default-features = false, features = ["pt-client"] }
 tor-llcrypto = { version = ">=0.48, <0.49", default-features = false }
 tor-socksproto = { version = ">=0.48, <0.49", default-features = false }
