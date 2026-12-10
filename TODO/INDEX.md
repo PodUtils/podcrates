@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1605 entries: 212 open, 51 partial, 11 blocked, 1331 done.**
+**1606 entries: 212 open, 51 partial, 11 blocked, 1332 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 11 | 20 | 0 | 346 | 377 |
+| P1 | 11 | 20 | 0 | 347 | 378 |
 | P2 | 97 | 18 | 7 | 716 | 838 |
 | P3 | 104 | 13 | 4 | 266 | 387 |
-| **All** | 212 | 51 | 11 | 1331 | 1605 |
+| **All** | 212 | 51 | 11 | 1332 | 1606 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1649,6 +1649,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4369](fleet.md) | P3 | S | M6 | feature | done | `pod-enter`: the rule `binds_host_proc` is public as `pod_enter::binds_host_proc` (PodUtils/podvm#818) |
 | [T-4370](transport.md) | P2 | M | M2 | feature | done | `pod-identity`: `net` serves a caller that writes the document and words its own refusals (PodUtils/podssh#428, COORD-189) |
 | [T-4380](upkeep.md) | P1 | S | M5 | defect | done | `ci` of the release candidate fails: the test of a box of another uid takes uid 1001, and the example `hostfacts` does not build on Windows |
+| [T-4381](upkeep.md) | P1 | S | M5 | chore | done | `deny` fails: `p521` 0.14.0 is yanked and its ECDSA signer can leak the private key (RUSTSEC-2026-0662) |
 | [T-4390](upkeep.md) | P2 | S | M5 | chore | done | Dependabot updates: the minor and patch group, and arti 0.48 to 0.49 |
 | [T-4391](relay.md) | P2 | S | M2 | defect | done | `pod-session`: the far end's `CLOSE` after a failed read or write of its application carries the cause (PodUtils/podssh#435, COORD-190) |
 | [T-4392](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191) |

@@ -11331,3 +11331,44 @@ fails before the fix where the broker runs as uid 1001, and passes after it
 as uid 0. The check of the two crates for `x86_64-pc-windows-gnu` with
 `-D warnings` passes. The proof of the whole workspace on Windows and macOS
 is the job `check-os` of `ci` on the commit that holds this entry.
+
+# T-4381: `deny` fails: `p521` 0.14.0 is yanked and its ECDSA signer can leak the private key (RUSTSEC-2026-0662)
+
+**Source:** the `deny` run 48471405855 on `main` (`235510c3`)
+**Category:** chore
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`cargo deny --locked check advisories` fails with RUSTSEC-2026-0662 and
+`error[yanked]` for `p521` 0.14.0: its ECDSA signer can leak the private key
+when it signs through the digest or prehash APIs. `Cargo.lock` and
+`fuzz/Cargo.lock` hold 0.14.0; `russh` (`pod-devtunnel`,
+`pod-services-watch`) and `ssh-key` take it. The release binaries come from
+these lock files.
+
+## Premise
+
+- The advisory names 0.14.0-rc.15 and 0.14.0; 0.14.1 fixes it. The line
+  0.13.3 of the lock file is not named.
+
+## Approach
+
+Move `p521` 0.14.0 to 0.14.1 in both lock files with
+`cargo update -p p521@0.14.0 --precise 0.14.1` and
+`cargo update --manifest-path fuzz/Cargo.toml -p p521 --precise 0.14.1`.
+Change no other crate. Name the change in the notes of `v0.93.0`.
+
+## Prove
+
+```sh
+cargo deny --locked check advisories
+```
+
+## Done
+
+2026-12-10. Both lock files hold `p521` 0.14.1; no other crate moved. The
+proof is the `deny` run of the push of the commit that holds this entry.
