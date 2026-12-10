@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1596 entries: 217 open, 49 partial, 11 blocked, 1319 done.**
+**1597 entries: 217 open, 49 partial, 11 blocked, 1320 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 345 | 376 |
+| P1 | 12 | 19 | 0 | 346 | 377 |
 | P2 | 101 | 17 | 7 | 706 | 831 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 217 | 49 | 11 | 1319 | 1596 |
+| **All** | 217 | 49 | 11 | 1320 | 1597 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1643,3 +1643,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4358](upkeep.md) | P1 | S | M5 | chore | done | `deny` fails: the lock file holds `ecdsa` 0.17.0, a yanked release |
 | [T-4359](upkeep.md) | P1 | M | M5 | release | open | The release `v0.93.0`: the asks of podssh, podvm and podnet that are done on `main` go into a tag |
 | [T-4380](upkeep.md) | P1 | S | M5 | defect | done | `ci` of the release candidate fails: the test of a box of another uid takes uid 1001, and the example `hostfacts` does not build on Windows |
+| [T-4381](upkeep.md) | P1 | S | M5 | chore | done | `deny` fails: `p521` 0.14.0 is yanked and its ECDSA signer can leak the private key (RUSTSEC-2026-0662) |
