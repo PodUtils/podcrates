@@ -22,10 +22,12 @@ use std::task::{Context, Poll};
 use pod_ws::session::close_code_and_reason;
 use pod_ws::{RelaySession, SessionError, frame};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 /// Each direction of the pipe between the link and its pumps.
 const PIPE: usize = 256 * 1024;
+/// The messages that wait for a slow reader of the link, at most.
+const QUEUE: usize = 256;
 /// The largest message sent.
 pub const CHUNK: usize = 32 * 1024;
 
@@ -102,9 +104,13 @@ async fn up<S>(
 }
 
 /// The far end's bytes, in from each message, until its Close or a failure.
+/// The frames are read into a queue ahead of the reader of the link: the
+/// relay drops a connection that does not answer its Close within a second
+/// (a reset that discards the bytes in flight), and the Close comes after
+/// the bytes that a slow reader of the link has not taken yet.
 async fn down<S>(
     session: Arc<RelaySession<S>>,
-    mut to_pipe: tokio::io::WriteHalf<DuplexStream>,
+    to_pipe: tokio::io::WriteHalf<DuplexStream>,
     first: Vec<u8>,
     why: Arc<Mutex<Option<String>>>,
     ended: Arc<watch::Sender<bool>>,
@@ -113,10 +119,9 @@ async fn down<S>(
 ) where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
+    let (queue, taken) = mpsc::channel::<Vec<u8>>(QUEUE);
+    tokio::spawn(deliver(to_pipe, first, taken));
     let carried = async {
-        if !first.is_empty() && to_pipe.write_all(&first).await.is_err() {
-            return;
-        }
         let liveness = session.watch_liveness(pod_ws::LIVENESS_EVERY, pod_ws::LIVENESS_ALLOWED);
         tokio::pin!(liveness);
         loop {
@@ -138,7 +143,7 @@ async fn down<S>(
             };
             match f.opcode {
                 frame::OPCODE_BINARY | frame::OPCODE_TEXT => {
-                    if to_pipe.write_all(&f.payload).await.is_err() {
+                    if queue.send(f.payload).await.is_err() {
                         // The link was dropped: nobody reads any more.
                         return;
                     }
@@ -162,10 +167,23 @@ async fn down<S>(
         () = carried => {}
         () = ended_by(&mut end) => {}
     }
-    // The reason first, then the end that a read sees.
+    // The reason first, then the end that a read sees (after the queue).
     let _ = ended.send(true);
-    let _ = to_pipe.shutdown().await;
+    drop(queue);
     let _ = session.send_close(1000, "").await;
+}
+
+/// The queued bytes into the pipe, then the end of the pipe.
+async fn deliver(mut to_pipe: tokio::io::WriteHalf<DuplexStream>, first: Vec<u8>, mut taken: mpsc::Receiver<Vec<u8>>) {
+    if !first.is_empty() && to_pipe.write_all(&first).await.is_err() {
+        return;
+    }
+    while let Some(bytes) = taken.recv().await {
+        if to_pipe.write_all(&bytes).await.is_err() {
+            return;
+        }
+    }
+    let _ = to_pipe.shutdown().await;
 }
 
 /// Until the other pump ended the link.

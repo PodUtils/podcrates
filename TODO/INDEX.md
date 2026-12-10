@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1622 entries: 215 open, 50 partial, 11 blocked, 1346 done.**
+**1622 entries: 214 open, 50 partial, 11 blocked, 1347 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 354 | 385 |
-| P2 | 99 | 18 | 7 | 722 | 846 |
+| P2 | 98 | 18 | 7 | 723 | 846 |
 | P3 | 104 | 13 | 4 | 267 | 388 |
-| **All** | 215 | 50 | 11 | 1346 | 1622 |
+| **All** | 214 | 50 | 11 | 1347 | 1622 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1664,7 +1664,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4482](relay.md) | P2 | M | M2 | defect | done | `pod-ws`, `pod-relay`, `pod-relay-serve`: a proxy's 403 page is said as the relay's policy, with its HTML echoed (PodUtils/podssh#438 ask 2, COORD-193) |
 | [T-4483](relay.md) | P2 | S | M2 | feature | done | `pod-quic`, `pod-tls`: a sealed hello on QUIC: `connect::tls` takes an ECH configuration, `pod-tls` gives the sealed configuration and the kept list (PodUtils/podssh#438 ask 3, COORD-193) |
 | [T-4490](roads.md) | P1 | S | M4 | defect | done | `podrelay`: the tests of `mint` use unix permissions with no gate, and the check of Windows fails |
-| [T-4491](relay.md) | P2 | S | M2 | defect | open | `pod-transit`: the test `two_ends_meet_and_carry_one_mib_each_way` got a reset from the transit relay in `ci` |
+| [T-4491](relay.md) | P2 | S | M2 | defect | done | `pod-transit`: the test `two_ends_meet_and_carry_one_mib_each_way` got a reset from the transit relay in `ci` |
 | [T-4492](podvm.md) | P1 | S | M6 | defect | done | `plants`: three plants of `pod-enter` are missed on the runner of GitHub |
 | [T-4500](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a join into a run whose user namespace does not map the caller changes to uid 0 or to the ids of its plan (PodUtils/podvm#826) |
 | [T-4501](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a change of the ids leaves the child not dumpable, also with `fs.suid_dumpable` 1 |

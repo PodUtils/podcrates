@@ -8219,7 +8219,7 @@ cargo test -p pod-ws --all-features
 
 ## Problem
 
-In CI the test failed at `crates/pod-transit/tests/transit.rs:95` with `ConnectionReset` on the link. The log shows the node's first meeting at the loopback transit relay fail ("the relay ended the connection before the meeting: the server closed the connection without a WebSocket Close") and a retry in 842 ms, while the client already met a connection: the client took the node's dead connection for its pair. `pod-transit` did not change since `v0.56.0`, whose `ci` passed.
+In CI the test failed at `crates/pod-transit/tests/transit.rs:102` with `ConnectionReset` on the link. The log shows the node's first meeting at the loopback transit relay fail ("the relay ended the connection before the meeting: the server closed the connection without a WebSocket Close") and a retry in 842 ms, while the client already met a connection: the client took the node's dead connection for its pair. `pod-transit` did not change since `v0.56.0`, whose `ci` passed.
 
 ## Premise
 
@@ -17482,11 +17482,11 @@ cargo test -p pod-e2e --test blocks
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
-`crates/pod-transit/tests/transit.rs:95` panicked: "the link gives the
+`crates/pod-transit/tests/transit.rs:102` panicked: "the link gives the
 bytes: Custom { kind: ConnectionReset, error: "Connection reset by peer
 (os error 104)" }". Before it the node said "a meeting at the transit
 relay failed: the relay ended the connection before the meeting: the
@@ -17497,9 +17497,15 @@ which changed the `CLOSE` of `pod-session` after a failed read or write.
 
 ## Premise
 
-- Not read: whether the transit path of the test uses `pod-session` and
-  the `CLOSE` with a reason; the transit relay of the test (the
-  magic-wormhole server of the step).
+- Read: the log of the run. The node line "a meeting at the transit relay
+  failed" belongs to the test `a_session_moves_to_another_road_when_the_transit_relay_stops`
+  (its relay stops, with no Close), not to the failed test. The failed
+  test has no second meeting.
+- Read: `pod_session::ws_link` (the link of the transit road) and the
+  transit relay of the step (magic-wormhole-transit-relay on Autobahn):
+  when a side ends, the relay sends a WebSocket Close to the other side;
+  Autobahn drops a connection that does not answer a Close within 1 s,
+  with a reset.
 
 ## Approach
 
@@ -17513,6 +17519,44 @@ which changed the `CLOSE` of `pod-session` after a failed read or write.
 ```sh
 cargo test -p pod-transit --all-features --test transit
 ```
+
+## Done
+
+2026-12-10, commit: this commit (branch `w-transit`).
+
+Cause: the transit relay (Autobahn) arms a timer when it sends a Close,
+and drops the connection with a reset if no Close answers in time. Its
+batched timer cuts the time to whole seconds (`int(now + delay)` in
+txaio `_BatchedTimer.call_later`), so the 1 s timeout is anything from 0 to
+1 s. The end that finishes first ends its link, and the relay sends its Close to
+the other end behind the bytes that are still in flight. The reset
+discards the bytes that wait in the socket of that end, and its read gives
+`ConnectionReset`. Two faults let it happen: (1) `down` of `ws_link`
+wrote each frame into the pipe before it read the next, so a slow reader
+of the link delayed the answer to the Close (reproduced, deterministic,
+with a reader that is 3 s late); (2) the test ended its first link
+while the far end still read (a race, seen as `relay said: dropping
+connection ... closing handshake timeout` and a trace of both links).
+
+Fix: (1) `down` reads the frames into a queue of 256 messages and
+answers the Close at once; a task `deliver` moves the queue into the pipe
+and ends it. This belongs in `pod-session`: the link, not each user of
+it, must answer the relay's Close without waiting for its reader (users:
+`pod-transit`, `pod-relay` forward layer, `held::ws`). Test:
+`a_node_that_reads_late_still_gets_all_the_bytes_before_the_close`
+(`ConnectionReset` in 3 of 4 runs before the fix, 0 after). (2) The test
+`two_ends_meet_and_carry_one_mib_each_way` and its live twin: each end
+sends one byte when it has read its bytes, and ends the link after the far
+end's byte, so no byte is in flight at the Close.
+
+Loops (debug, 6 processes of the test at once with 6 to 8 busy loops on 4
+cores): 300 runs before any change, 0 failures; with fix (1) alone, 900
+runs, 7 failures of the same reset (the race of (2)); with (1) and (2), 900
+runs, 0 resets and 1 failure of another kind (the relay closed a new
+connection before it answered the upgrade, under that load). The
+instrumented traces showed the first end ended its link, the relay
+reset the other. `cargo test -p pod-transit --all-features --test transit`:
+6 passed, 2 ignored (live).
 
 # T-4481: `pod-relay`: the QUIC road sends a plain hello under strict ECH; QUIC seals its hello with the kept list or is held back with a note (PodUtils/podssh#438 ask 1, COORD-193)
 
