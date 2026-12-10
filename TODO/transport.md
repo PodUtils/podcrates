@@ -10543,3 +10543,38 @@ sh scripts/plant-each.sh netstack-guard-fragment-options-pass
 ## Done
 
 2026-12-10, the commit of T-4366 on the branch `w-guardrev`. Tests in `crates/pod-netstack/src/guard/tests/bypass.rs`: `a_fragment_with_ip_options_drops` (fails with the fix out: the plant `netstack-guard-fragment-options-pass`), `dhcp_to_the_ipv6_gateway_drops`, `a_packet_of_the_other_ip_version_drops`, `an_ipv4_address_in_nat64_or_6to4_keeps_its_class`, `an_address_that_the_host_gets_later_drops`. The direction of `queue=rx` is correct: `net/net.c` gives a frame that the NIC sends to the filters of its peer with `NET_FILTER_DIRECTION_RX` (`filter_receive(sender->peer, NET_FILTER_DIRECTION_RX, ...)`), so a filter with `queue=rx` on the netdev of `-netdev user` sees each frame from the guest to libslirp. Residual risks: C2415.
+
+# T-4370: `pod-identity`: `net` serves a caller that writes the document and words its own refusals (PodUtils/podssh#428, COORD-189)
+
+**Source:** PodUtils/podssh#428 (COORD-189 of podssh; entries 1242 and 1249 of podssh; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podssh keeps its own reader of a net's document because `pod_identity::net` cannot replace it. Four asks (ask 5, `Member::ranges` and `TICKETS`, is not an ask: they stay in podssh):
+
+1. The refusals of the form and of `requires` use the words "which this program does not read; update it" and "update it, then take the document again". podssh words them with its own name and update command, and its tests pin those words. Ask: a typed error, or the program name and the update command as parameters.
+2. The owner's side: podssh writes on the document, so it needs `Doc::new`, `to_bytes`, `next`, `next_whole` and `member_value`, or `from_value` and the whole object public.
+3. `net::sign::check_owner` must refuse a signature made with a certificate with its own cause ("is signed with a certificate; a net's owner signs with a plain key"); now `SshSig::from_pem` gives the words of ssh-key.
+4. The policy of a node: the `Want`s of a node, a route, an exit and a range beside `Want::Relay`, with the words of `from` and `to`, and the owner's strict `checked`; or the `Policy` and `Rule` of the crate with the rule of podssh as free functions over them.
+
+## Premise
+
+- Read: the issue.
+- Not read: `crates/pod-identity/src/net.rs`, `net/policy.rs`, `net/sign.rs`; the reader of podssh.
+
+## Approach
+
+1. Read the files above and the reader of podssh; write the exact shape of each ask in this entry.
+2. Ask 1: a typed refusal with the program name and the update command as data. Ask 2: the owner's side as public methods. Ask 3: the own cause in `check_owner`. Ask 4: the `Want`s and the strict `checked`.
+3. A test for each ask; a draft line for podssh in `docs/HANDOFF.md`.
+
+## Prove
+
+```sh
+cargo test -p pod-identity --all-features net
+```

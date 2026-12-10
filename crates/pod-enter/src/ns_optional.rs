@@ -123,7 +123,10 @@ pub fn calls_for_bind(e: sys::Errno, user: bool, caller_root: bool) -> bool {
 /// Does the child bind the host's `/proc`? Only where [`calls_for_bind`]
 /// says so and the entry makes no PID namespace (`pid`): in a PID namespace
 /// the host's `/proc` shows the processes of another namespace, and its
-/// `/proc/self` is wrong.
+/// `/proc/self` is wrong. `e` is the errno of the fresh proc, `user` says
+/// that a user namespace owns the rung, `caller_root` says that the caller
+/// holds `CAP_SYS_ADMIN` of the initial namespace, and `pid` says that the
+/// entry makes a PID namespace.
 pub fn binds_host_proc(e: sys::Errno, user: bool, caller_root: bool, pid: bool) -> bool {
     !pid && calls_for_bind(e, user, caller_root)
 }

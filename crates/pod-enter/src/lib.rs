@@ -122,7 +122,8 @@ pub use ns_layer::{NS_LAYER_LOWER_STEP, NS_LAYER_MOUNT_STEP, NS_LAYER_OVERLAP_ST
 pub use ns_lock::{NS_LOCK_PROC_STEP, NS_LOCK_USER_STEP, NS_NESTED_NS_STEP};
 pub use ns_mask::{NS_PROC_MASK_STEP, PROC_MASKED, PROC_READ_ONLY};
 pub use ns_optional::{
-    NS_PROC_STEP, NS_PTS_STEP, devpts_instance, ns_proc_refused, ns_proc_target, ns_pts_target, ns_refused_line,
+    NS_PROC_STEP, NS_PTS_STEP, binds_host_proc, devpts_instance, ns_proc_refused, ns_proc_target, ns_pts_target,
+    ns_refused_line,
 };
 pub use ns_overlay::{
     NS_OVERLAY_DIRS_STEP, NS_OVERLAY_STEP, NS_OVERLAY_TMPFS_STEP, OVERLAY_OPTIONS_MOST, Root, USERXATTR, Upper,

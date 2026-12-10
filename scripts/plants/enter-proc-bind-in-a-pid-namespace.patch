@@ -1,10 +1,10 @@
 diff --git a/crates/pod-enter/src/ns_optional.rs b/crates/pod-enter/src/ns_optional.rs
-index 867bc6bd1..95f141036 100644
+index 8e1abc00..2753f0ef 100644
 --- a/crates/pod-enter/src/ns_optional.rs
 +++ b/crates/pod-enter/src/ns_optional.rs
-@@ -123,7 +123,7 @@ pub fn calls_for_bind(e: sys::Errno, user: bool, caller_root: bool) -> bool {
- /// the host's `/proc` shows the processes of another namespace, and its
- /// `/proc/self` is wrong.
+@@ -128,7 +128,7 @@ pub fn calls_for_bind(e: sys::Errno, user: bool, caller_root: bool) -> bool {
+ /// holds `CAP_SYS_ADMIN` of the initial namespace, and `pid` says that the
+ /// entry makes a PID namespace.
  pub fn binds_host_proc(e: sys::Errno, user: bool, caller_root: bool, pid: bool) -> bool {
 -    !pid && calls_for_bind(e, user, caller_root)
 +    calls_for_bind(e, user, caller_root)

@@ -62,3 +62,11 @@ fn a_pid_namespace_never_binds_the_host_proc() {
         }
     }
 }
+
+/// The crate exports the rule: the path of a consumer gives the same
+/// answer as the module.
+#[test]
+fn binds_host_proc_is_public() {
+    assert!(crate::binds_host_proc(sys::EPERM, true, false, false));
+    assert!(!crate::binds_host_proc(sys::EPERM, true, false, true));
+}

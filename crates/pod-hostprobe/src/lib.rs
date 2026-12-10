@@ -41,6 +41,8 @@ pub mod ladder;
 #[cfg(target_os = "linux")]
 pub mod machine;
 #[cfg(target_os = "linux")]
+pub mod memory;
+#[cfg(target_os = "linux")]
 pub mod mounts;
 pub mod net;
 #[cfg(target_os = "linux")]

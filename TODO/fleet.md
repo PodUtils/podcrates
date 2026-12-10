@@ -13230,3 +13230,73 @@ cargo test -p pod-hostprobe --all-features
 ## Done
 
 2026-12-10, this commit. The crate attribute is gone; `lib.rs` gates each module and item but `net` by `target_os = "linux"`, `net::listen::host` and the tests of `listen` keep the gate, and the serde dependencies are not gated. `parse`, `parse_with`, `Family`, `Order`, `Parsed` and `Listener` build on each OS, with the feature `report` too. Call C2416. Commands: the four of Prove with `RUSTFLAGS="-D warnings"` for the two checks: all pass (298 lib tests and the integration tests pass on Linux). Not measured: a run on a Windows or macOS host (`check-os` of CI checks the build; the parser tests run on Linux).
+
+# T-4368: `pod-hostprobe`: a reader of the memory that a host leaves: `memory::{meminfo, room, room_up, left}` (PodUtils/podvm#819)
+
+**Source:** PodUtils/podvm#819 (COORD-332; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podvm keeps its own readers of `MemAvailable` and `MemTotal` of `/proc/meminfo`, and of the room of a cgroup2 (`memory.max` less `memory.current`) from the cgroup of the caller up to the root (`boxes/size.rs`, `run/tmpfs.rs`). `pod_hostprobe::usage` reads the use of a cgroup, not the room that is left, and no crate reads `/proc/meminfo`. A sibling that sizes a guest or a pool (podrunner, podnet) needs the same rule.
+
+## Premise
+
+- Read: the ask; `crates/pod-hostprobe/src/usage.rs` (`bytes` parses a number of bytes), `crates/pod-hostprobe/src/hostfacts.rs` (readers that take a root).
+- `python3 -I scripts/codegraph.py similar meminfo cgroup memory max current` finds no reader of the room.
+- Not read: the copies in podvm.
+
+## Approach
+
+1. A module `pod_hostprobe::memory` (Linux only, as the other host modules). Parsers of text: `meminfo(text) -> Meminfo { total, available }` (kB times 1024, checked; `None` for an absent field, not a number, another unit or an overflow) and `own_cgroup(text)` (the `0::PATH` line; absolute; no `..`).
+2. Readers that take a root: `room(dir)` (`memory.max` less `memory.current`, saturating at 0; `None` for `max` or a file that is missing) and `room_up(root, own)` (the least room from `own` up to `root`; `None` for a path with `..`).
+3. `left()` reads this host and gives the least of `MemAvailable` and `room_up`.
+4. Tests on made-up trees under the temporary directory.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features memory
+```
+
+## Done
+
+2026-12-10, this commit. `crates/pod-hostprobe/src/memory.rs` has `Meminfo`, `meminfo`, `own_cgroup`, `room`, `room_up`, `left` and the constants `CGROUP_ROOT`, `MEMORY_MAX`, `MEMORY_CURRENT`; the number parse reuses `usage::bytes`. Eight tests hold the parsers on good and bad text, `room` on `max` and on numbers (and the saturation at 0), `room_up` on a tree of three levels where the middle level is the least, the refusal of `..` and of a relative path. Command: the Prove line passes. Not measured: a run under a cgroup2 limit on a host.
+
+# T-4369: `pod-enter`: the rule `binds_host_proc` is public as `pod_enter::binds_host_proc` (PodUtils/podvm#818)
+
+**Source:** PodUtils/podvm#818 (COORD-331, a take of `v0.92.0`; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`ns_optional::binds_host_proc` decides that the child binds the host's `/proc` after a refused fresh proc. It is `pub` in a private module and has no re-export, so `run/proc_mount.rs` of podvm keeps a copy of the rule. `calls_for_bind` and `devpts_instance` of the same module are exported already.
+
+## Premise
+
+- Read: `crates/pod-enter/src/ns_optional.rs`, the `pub use ns_optional` of `lib.rs`, the ask.
+- Not read: the copy in `run/proc_mount.rs` of podvm.
+
+## Approach
+
+1. Add `binds_host_proc` to the `pub use ns_optional::{...}` of `lib.rs`.
+2. Give the function a doc that names its inputs (the errno of the fresh proc, the user namespace of the rung, the root of the caller, the PID namespace of the entry).
+3. A test through the crate path.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features binds_host_proc
+```
+
+## Done
+
+2026-12-10, this commit. `pod_enter::binds_host_proc(e, user, caller_root, pid)` is exported; its test `binds_host_proc_is_public` calls it by the crate path. Command: the Prove line passes. podvm drops `run/proc_mount.rs` at its take (the draft line is in `docs/HANDOFF.md`).

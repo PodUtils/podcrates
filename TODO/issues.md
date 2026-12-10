@@ -344,15 +344,15 @@ podcrates does not read the row.
 | PodUtils/podnet#975 | COORD-187: pod-tls and the stand-ins: rustls 0.23.48 (a deprecated ring provider, P-384 first) and rcgen 0.14.11 (a P-384 default key) | closed by podnet (2026-12-09) | T-3231, T-3232, T-3240 |
 | PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
 | PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3062 |
-| PodUtils/podvm#745 | COORD-298: link only the services that a consumer reads | open | T-3063 |
+| PodUtils/podvm#745 | COORD-298: link only the services that a consumer reads | closed by podvm (2026-12-10) | T-3063 |
 | PodUtils/podvm#746 | COORD-299: ask 1, a terminal signal to the foreground group; ask 2, a cached check of `pod_release::tool` | open | T-3064, T-3065 |
 | PodUtils/podvm#748 | COORD-301: ask 1, the TCG lines of a Windows plan; ask 2, a public QEMU version parse; ask 3, a SHA-256 for each firmware member | open | T-2349, T-3066, T-3067 |
-| PodUtils/podvm#762 | COORD-310: asks 1 to 3: the scratch directory of the census, a failed unlink, a stale node | open | T-3068 |
+| PodUtils/podvm#762 | COORD-310: asks 1 to 3: the scratch directory of the census, a failed unlink, a stale node | closed by podvm (2026-12-10) | T-3068 |
 | PodUtils/podvm#764 | COORD-312: a directory of `PATH` that refuses the search | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3069 |
 | PodUtils/podvm#767 | COORD-313: the emulators arm64emu-user and r64m in `pod-services` | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3070 |
 | PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3071 |
 | PodUtils/podssh#404 | COORD-168: ask 2, a `preferred` middleware before the default host (`pod-relay`); ask 3, a token for each iroh relay URL (`pod-iroh`); ask 4, `ajam-iroh-relay` and the middleware of `ajam-ts-relay` (`pod-services`) | closed by podssh (2026-12-08); superseded by PodUtils/podssh#405 | T-3205, T-3206, T-3207 |
-| PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | open | T-3260, T-3261 |
+| PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | closed by podvm (2026-12-10) | T-3260, T-3261 |
 | PodUtils/podvm#794 | COORD-319: ask 1, a nested lock namespace where the range maps the ids, so a setuid-root file gives no euid 0 over the mounts | open | T-3394, T-3395 |
 | PodUtils/podvm#797 | COORD-322: ask 1, the payload of a new session gets the default SIGHUP | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3393 |
 | PodUtils/podvm#806 | COORD-323: ask 1, the outcome of the `/proc` step to the parent (fresh, bound, or none with the errno), is T-3452; ask 2, the bind of the host's `/proc` at `EACCES` as at `EPERM`, with the errno in the line, is T-3453; ask 3, the plan field for a bound `/proc` with no PID namespace and the end of the payload by its session or cgroup, is T-3454 and T-3455 (PodUtils/podcrates#317); ask 4, the PID namespace as a check of the code in `mount_each`, is T-3481; ask 5, the probe row of a fresh proc in `clone(NEWUSER\|NEWPID\|NEWNS)`, is T-3461 (PodUtils/podcrates#320) | open | T-3452, T-3453, T-3454, T-3455, T-3481, T-3461 |
@@ -371,8 +371,8 @@ podcrates does not read the row.
 | PodUtils/podssh#419 | COORD-181: ask 1, the order of `rank` (another entry); ask 2, a host that a won race cut is not recorded as failed | open | T-4140 |
 | PodUtils/podssh#420 | COORD-182: ask 1, one bound for `Dialer::link` of `pod-derp` across its servers; ask 2, an `Event` for each server that the attempt missed; ask 3, `NOT_HERE` from the ticket's own server ends the attempt | open | T-4150, T-4151, T-4152, T-4153 |
 | PodUtils/podvm#796 | COORD-321: a filter of the frames of a guest that drops the loopback and the addresses of the host on a user-mode network | open | T-3857 |
-| PodUtils/podvm#808 | COORD-324: ask 1, the tag `v0.92.0` for eight done entries; ask 2, an entry for podvm#796; ask 3, entries or answers for podvm#789 asks 3 and 4 | open | T-3858, T-3857, T-3859 |
-| PodUtils/podvm#789 | COORD-316: ask 3, `Tool::dir_in`; ask 4, the pin of native arm64 in `podos-kernels` (answered: `podos-kernels` at `podos-20261208-22f8048` pins `native-arm64-Image`, its config and its `artifact.json`, T-3003) | open | T-3859, T-3003 |
+| PodUtils/podvm#808 | COORD-324: ask 1, the tag `v0.92.0` for eight done entries; ask 2, an entry for podvm#796; ask 3, entries or answers for podvm#789 asks 3 and 4 | closed by podvm (2026-12-10) | T-3858, T-3857, T-3859 |
+| PodUtils/podvm#789 | COORD-316: ask 3, `Tool::dir_in`; ask 4, the pin of native arm64 in `podos-kernels` (answered: `podos-kernels` at `podos-20261208-22f8048` pins `native-arm64-Image`, its config and its `artifact.json`, T-3003) | closed by podvm (2026-12-10) | T-3859, T-3003 |
 | PodUtils/podssh#413 | COORD-175: podssh took `v0.91.0`; finding 1, the notes leave out `Settings::session_budget` and `Origin::Lease` and the check sees no new variant; finding 2, `pod_tls::server` refuses the P-384 key of rcgen | closed by podssh at its take of `v0.92.0` at `05d53b8` (answered by COORD-180, #325); the entry stays | T-3860, T-3861, T-3862 |
 | PodUtils/podssh#424 | COORD-185: `pod_e2e::ends::opening()`, the keys of the session whose target a node opens, for a login by the net policy | open | T-4255 |
 | PodUtils/podssh#426 | COORD-187: podssh took `v0.92.0` at `05d53b8`; its steps are the entries 1241 to 1247 of podssh | open | none |
@@ -517,3 +517,6 @@ podcrates does not read the row.
 | PodUtils/static-pkgs#30 | COORD-009: PodUtils/podcrates#288 is done for static-pkgs; podcrates can close it | closed by static-pkgs (2026-12-09) | T-1391 |
 | PodUtils/static-pkgs#32 | COORD-011: the current zig, cargo-zigbuild and cargo-deny are in static-pkgs; move the pins or name the old version | open | T-3150, T-3151 |
 | PodUtils/podvm#817 | COORD-330: podvm measured its binary: `layers_newest_first` twice, and two dalek stacks | open | T-4356, T-779, T-4357 |
+| PodUtils/podvm#818 | COORD-331: podvm takes `v0.92.0`; not taken yet: `binds_host_proc` (T-4369) and the 21 firmware members of `podos-qemu` (PodUtils/podvm#748 ask 3, done in T-3067) | open (a take) | T-4369, T-3067 |
+| PodUtils/podvm#819 | COORD-332: a reader of the memory that a host leaves (`pod_hostprobe::memory`) | open | T-4368 |
+| PodUtils/podssh#428 | COORD-189: `pod_identity::net`: asks 1 to 4 (the caller's words, the owner's side, a certificate's signature, a node's policy); ask 5 is not an ask | open | T-4370 |
