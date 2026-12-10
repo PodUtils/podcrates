@@ -1,0 +1,11 @@
+--- a/crates/pod-identity/src/net/sign.rs
++++ b/crates/pod-identity/src/net/sign.rs
+@@ -81,7 +81,7 @@
+ /// the signed thing in the words. A signature made with a certificate is
+ /// refused with its own cause; the words of another fault are `ssh-keygen`'s.
+ pub fn check_owner(bytes: &[u8], signature: &[u8], owner: &str, namespace: &str, what: &str) -> Result<(), String> {
+-    if signer_type(signature).is_some_and(|kind| kind.ends_with(CERT_SUFFIX)) {
++    if signer_type(signature).is_some_and(|kind| kind.ends_with(CERT_SUFFIX) && kind.is_empty()) {
+         return Err(format!("{what} is signed with a certificate; a net's owner signs with a plain key"));
+     }
+     let read = SshSig::from_pem(signature).map_err(|e| format!("Couldn't parse signature: {e}"))?;

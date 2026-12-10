@@ -1,0 +1,8 @@
+# The check of the owner's signature lets a signature made with a
+# certificate through to the key's check: the refusal says another key,
+# not the certificate (T-4370).
+ENTRY=T-4370
+GROUP=identity
+EXPECT='a_signature_made_with_a_certificate_is_refused_with_its_own_cause'
+RUN='cargo test -p pod-identity --all-features --lib net::owner_tests'
+LIMIT=1800

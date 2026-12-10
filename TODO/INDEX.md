@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1601 entries: 213 open, 51 partial, 11 blocked, 1326 done.**
+**1601 entries: 212 open, 51 partial, 11 blocked, 1327 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 345 | 376 |
-| P2 | 98 | 18 | 7 | 712 | 835 |
+| P2 | 97 | 18 | 7 | 713 | 835 |
 | P3 | 104 | 13 | 4 | 266 | 387 |
-| **All** | 213 | 51 | 11 | 1326 | 1601 |
+| **All** | 212 | 51 | 11 | 1327 | 1601 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1647,4 +1647,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4367](fleet.md) | P2 | S | M2 | feature | done | `pod-hostprobe`: the pure parser of `/proc/net/tcp` builds on each OS (PodUtils/podssh#427) |
 | [T-4368](fleet.md) | P2 | S | M6 | feature | done | `pod-hostprobe`: a reader of the memory that a host leaves: `memory::{meminfo, room, room_up, left}` (PodUtils/podvm#819) |
 | [T-4369](fleet.md) | P3 | S | M6 | feature | done | `pod-enter`: the rule `binds_host_proc` is public as `pod_enter::binds_host_proc` (PodUtils/podvm#818) |
-| [T-4370](transport.md) | P2 | M | M2 | feature | open | `pod-identity`: `net` serves a caller that writes the document and words its own refusals (PodUtils/podssh#428, COORD-189) |
+| [T-4370](transport.md) | P2 | M | M2 | feature | done | `pod-identity`: `net` serves a caller that writes the document and words its own refusals (PodUtils/podssh#428, COORD-189) |

@@ -22,7 +22,12 @@ impl Net {
         let addr: IpAddr = addr.parse().map_err(|_| format!("{text:?} is not an address or a net"))?;
         let most = if addr.is_ipv4() { 32 } else { 128 };
         let prefix = match prefix {
-            Some(p) => p.parse::<u8>().ok().filter(|p| *p <= most).ok_or_else(|| format!("{text:?}: a bad prefix"))?,
+            // Digits alone: the parser of `u8` takes a sign too.
+            Some(p) => Some(p)
+                .filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|p| p.parse::<u8>().ok())
+                .filter(|p| *p <= most)
+                .ok_or_else(|| format!("{text:?}: a bad prefix"))?,
             None => most,
         };
         Ok(Net::new(addr, prefix))

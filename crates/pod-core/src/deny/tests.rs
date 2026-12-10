@@ -6,7 +6,7 @@ fn a_net_clears_its_host_bits_and_holds_its_range() {
     assert!(net.contains("10.200.0.1".parse().unwrap()) && !net.contains("11.0.0.1".parse().unwrap()));
     assert!(Net::parse("0.0.0.0/0").unwrap().contains("8.8.8.8".parse().unwrap()));
     assert!(!Net::parse("::/0").unwrap().contains("8.8.8.8".parse().unwrap()));
-    for bad in ["10.0.0.0/33", "::/129", "x/8", "10.0.0.0/"] {
+    for bad in ["10.0.0.0/33", "::/129", "x/8", "10.0.0.0/", "10.0.0.0/+8", "10.0.0.0/-1"] {
         assert!(Net::parse(bad).is_err(), "{bad}");
     }
 }

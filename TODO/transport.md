@@ -10551,7 +10551,7 @@ sh scripts/plant-each.sh netstack-guard-fragment-options-pass
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10564,8 +10564,8 @@ podssh keeps its own reader of a net's document because `pod_identity::net` cann
 
 ## Premise
 
-- Read: the issue.
-- Not read: `crates/pod-identity/src/net.rs`, `net/policy.rs`, `net/sign.rs`; the reader of podssh.
+- Read: the issue; `crates/pod-identity/src/net.rs`, `net/policy.rs`, `net/sign.rs`; podssh's `crates/podssh-cli/src/net/{doc,sign,policy,policy_words}.rs` on `main`.
+- podssh's route word takes `check_node_name` (`pod_core::names`), and its range is `pod_relay_core::ssh::ranges::Range`. `pod-relay-core` links no `pod-core` (call C1773), and it takes `pod-identity` as an option, so the crate reads a range with `pod_core::deny::Net`, which has the same reading.
 
 ## Approach
 
@@ -10578,3 +10578,7 @@ podssh keeps its own reader of a net's document because `pod_identity::net` cann
 ```sh
 cargo test -p pod-identity --all-features net
 ```
+
+## Done
+
+2026-12-10, the commit of T-4370 on the branch `w-netdoc`. The API is call C2419. Ask 1: `net::Program { name, update, clear }` and `net::PROGRAM`; `Doc::parse_as`, `sign::verify_as` and `sign::verify_signed_as` word the refusals of the form and of `requires` as "which this NAME does not read; UPDATE" and "UPDATE, then take it again"; a `Doc` keeps its program for the next document and for `policy::checked`. Ask 2: `Doc::new` (with a `Program`), `Doc::to_bytes`, `Doc::next`, `Doc::next_whole`, `Doc::program` and `net::member_value` are public. Ask 3: `sign::check_owner` reads the type of the signer's key from the armour, and refuses a certificate with "WHAT is signed with a certificate; a net's owner signs with a plain key"; before, ssh-key read the certificate as another key, and the refusal named a wrong key. Ask 4: `policy::Want` has `Node`, `AnyOf`, `Exit`, `Egress` and `Addr` beside `Relay`, with podssh's words; `Src` and `Dest` (`net::policy_words`) read each word of podssh; `policy::checked`, `FROM_FORMS` and `TO_FORMS` are public. Fix in place: `pod_core::deny::Net::parse` refused no sign in the prefix (`10.0.0.0/+8`); it takes digits alone now, as `Range::parse` does. Tests: `crates/pod-identity/src/net/owner_tests.rs` (`the_refusals_of_the_form_and_of_requires_name_the_caller_s_program`, `the_owner_writes_the_next_document_and_keeps_each_field_it_does_not_know`, `a_signature_made_with_a_certificate_is_refused_with_its_own_cause`), `crates/pod-identity/src/net/policy_tests.rs` (`a_node_a_route_an_exit_and_a_range_are_reached_by_their_words`, `the_owner_s_check_refuses_each_word_that_it_does_not_read_in_the_caller_s_words`), `a_net_clears_its_host_bits_and_holds_its_range` (`crates/pod-core/src/deny/tests.rs`). The plant `identity-net-signed-with-a-certificate` lets a certificate through, and the test of ask 3 fails. Ask 5 stays podssh's (`Member::ranges`, `TICKETS`).
