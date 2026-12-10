@@ -68,6 +68,55 @@ is done. Git and the record keep finished work.
 - The runs of GitHub Actions start on a push, and the session dispatches
   each workflow directly (T-2411 done).
 
+## The integration branches of the last session (start here)
+
+`main` is at `afb16f57`. Its `ci` (run 48552407739) and `plants` (run
+48552407518) are red for one fault: the test
+`root_range_outside_the_map_of_the_caller_is_refused` fails as root of the
+initial namespace, and the plant run of `root-enter-confine-tests.sh` stops
+there, so `enter-change-ids-dumpable` and `enter-writer-misses-dumpable`
+are MISSED. `wip/round17` holds the fix and its entry. Each static job of
+the run passed with zig 0.17.1 (T-3151).
+
+The entries that these branches add are on the branches, not on `main`:
+read `TODO/` of each branch.
+
+1. `wip/round17` (`5755ed5d`): main plus the nightly job `range-root`
+   (T-3352), `podrelay serve` with podssh's flags, three plants and the
+   `live.yml` measure `relay-drops` (T-3370 steps 1 to 3), the reload of
+   the pair at SIGHUP, T-4480, the bed of T-3111, the answers to
+   PodUtils/podssh#440, T-3151 done, the fix of the red run above, the
+   gvx pin and rung (PodUtils/podvm#829), the isolation of the namespace
+   rung (PodUtils/podvm#828) with the fix of its security review, and
+   `.podvm.toml` for podvm beta.45 (T-3014, PodUtils/podvm#830). Its full
+   check passed each step up to `wasm` on the test machine; the step
+   `test` did not end. Run `scripts/agent/check.sh` on it, then
+   `git merge --ff-only origin/wip/round17` on `main` and push.
+2. `wip/round18` (`0c9a22c0`): `wip/round17` plus the answers to
+   PodUtils/podssh#441 (the store of the ECH cache, a typed strict refusal
+   with no cleartext road after it, a proxy's page, a sealed hello over a
+   given stream; two plants). Its full check did not run. Merge it after
+   round17.
+3. `wip/w-closefds` (a snapshot of a worker on `wip/round17`): the child
+   of `pod-enter` closes each descriptor that it does not pass before the
+   exec (committed, call C2510), and unfinished edits of two findings of
+   the security review (`ns_join::other_namespace` and `clone_fork` on
+   s390x). Finish it, check it, and merge it before a tag: podvm must not
+   take `Net::Loopback` as `--network none` before it.
+4. `wip/coord-drafts`: the drafts of COORD-186 to COORD-191 under
+   `docs/coord-drafts/`. Post each after its work is on `main`: replace
+   `COMMIT` with the commit of `main`. COORD-186 (to static-pkgs, A-001 of
+   PodUtils/static-pkgs#35), COORD-187 (to podssh, #440), COORD-188 (to
+   podvm, #828), COORD-189 (to podvm, #829), COORD-190 (to podvm, #830),
+   COORD-191 (to podssh, #441). The next free number is COORD-186.
+
+After the push of round17: dispatch `live.yml` with `measure=relay-bed`
+(T-3111) and with `relay=none measure=relay-drops` (T-3370 step 3), then
+`nightly.yml` (the first run of the job `range-root`, T-3352) and
+`plants.yml`. Then T-3370 step 4: a COORD issue to podssh that hands over
+the role by the adoption map of `crates/pod-relay-serve/README.md`. Then
+release `v0.94.0` with the work of the three branches.
+
 ## Unfinished work on wip branches
 
 Take each branch by `origin/wip/NAME`, never by `FETCH_HEAD`: each worktree
@@ -149,6 +198,11 @@ None: COORD-185 (#335) carries each answer that waited for `v0.93.0`.
 
 ## Test machines
 
+- The machine of #324 (8 vCPU, an unprivileged Incus container with a range
+  of ids) runs until its expiry, which its issue gives; extend it with
+  `sh scripts/test-machine.sh send PodUtils/podcrates#324 extend 6h`. The
+  checkout of the lead is `/root/src/round5`, its target `/srv/tgt-round5`.
+  Close #324 when the work ends.
 - The fleet of the operator serves throwaway machines (spec 2, #279,
   closed). https://eph.ajam.dev/llms.txt is the latest source of the
   fleet's side; `scripts/test-machine.sh` is the client of podcrates
