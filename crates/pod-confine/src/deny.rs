@@ -155,6 +155,26 @@ impl Deny {
         ]
     }
 
+    /// The list of an isolated payload with no Landlock (the namespace rung
+    /// of `pod-enter`): the io_uring calls ([`Deny::io_uring`]), `unshare`
+    /// and `clone` with `CLONE_NEWUSER` (a user namespace gives each
+    /// capability over new namespaces, the surface of most exploits of the
+    /// kernel), `clone3` with `ENOSYS` (its flags are behind a pointer; the
+    /// C library then uses `clone`), and `bpf`. Each other one gets `EPERM`.
+    /// The other namespace flags, the mount calls and `ptrace` run: a
+    /// payload of uid 0 of the rung uses them in its own namespaces.
+    pub fn isolation() -> Vec<Deny> {
+        let user = k::CLONE_NEWUSER as u32;
+        let mut v = vec![
+            Deny::call("unshare", k::SYS_UNSHARE, EPERM).when_flags(0, user),
+            Deny::call("clone", k::SYS_CLONE, EPERM).when_flags(k::CLONE_FLAGS_ARG as u8, user),
+            Deny::call("clone3", k::SYS_CLONE3, ENOSYS),
+            Deny::call("bpf", k::SYS_BPF, EPERM),
+        ];
+        v.extend(Deny::io_uring());
+        v
+    }
+
     /// The rules of a closed UDP: `socket(2)` of `AF_INET` and `AF_INET6`
     /// with the type `SOCK_DGRAM` (a ping socket too) fails with `EACCES`.
     /// The type is masked, as `SOCK_NONBLOCK` and `SOCK_CLOEXEC` are bits

@@ -1,0 +1,6 @@
+# pod-enter: a join does not see the network and the IPC namespaces of the run, so it would run in the caller's; the test of the join, as root, must fail (T-4620).
+ENTRY=T-4620
+GROUP=confine
+EXPECT='test a_join_enters_the_network_and_the_ipc_of_the_run \.\.\. FAILED'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800

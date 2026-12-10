@@ -11,7 +11,11 @@
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 
+use pod_core::Class;
+use pod_hostprobe::sys::CBuf;
+
 use crate::names::{var_name, var_value};
+use crate::{Error, Result};
 use crate::{Fds, Names};
 
 /// How the child looks for the program inside the new root.
@@ -189,6 +193,22 @@ pub struct Plan {
     /// cannot drop from its bounding set: with no `no_new_privs` and no
     /// [`Plan::confine`], that is a refusal too.
     pub caps: Option<crate::CapSet>,
+    /// The network of the payload ([`crate::Net`]): `Loopback` gives a
+    /// network namespace of the namespace rung with `lo` up alone (`isolate`).
+    /// A join of a run enters the network namespace of the run. Each other
+    /// entry refuses `Loopback`, and the rung does not fall back to chroot
+    /// with it.
+    pub net: crate::Net,
+    /// An IPC namespace of the payload on the namespace rung: no System V
+    /// object and no POSIX message queue of the host. The same rules as
+    /// [`Plan::net`].
+    pub ipc: bool,
+    /// The seccomp deny list of the payload with no Landlock (`isolate`):
+    /// [`pod_confine::Deny::isolation`] is the list of an isolated payload.
+    /// The child of each entry installs it before the capability sets and
+    /// the change of the ids, so it stays across a set-uid `execve`; a
+    /// refused filter stops the payload. `None` is the opt-out: no filter.
+    pub seccomp: Option<Vec<pod_confine::Deny>>,
 }
 
 /// The devpts on the `/dev/pts` of the image on the namespace rung
@@ -426,6 +446,18 @@ impl Plan {
     pub(crate) fn shown_program(&self) -> String {
         format!("{:?}", self.argv.first().map(OsString::as_os_str).unwrap_or_default())
     }
+}
+
+/// The C strings of `words` (an argv or an environment) from their bytes.
+/// A word with a NUL byte is refused with one line: the kernel would cut
+/// it there.
+pub(crate) fn c_words(words: &[std::ffi::OsString], what: &str) -> Result<Vec<CBuf>> {
+    (words.iter())
+        .map(|w| {
+            CBuf::from_bytes(w.as_bytes())
+                .ok_or_else(|| Error::runtime(Class::Usage, format!("{what} {w:?} contains a NUL byte")))
+        })
+        .collect()
 }
 
 /// The path of the name `name` in the directory `dir` of `PATH`: the

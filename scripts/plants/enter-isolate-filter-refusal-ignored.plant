@@ -1,0 +1,6 @@
+# pod-enter: the child goes on after a refused deny filter, so a caller with no capability and no no_new_privs runs the payload with no filter; the test as uid 65534 must fail (T-4621).
+ENTRY=T-4621
+GROUP=confine
+EXPECT='test the_filter_of_an_entry_with_no_capability_needs_no_new_privs \.\.\. FAILED'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800

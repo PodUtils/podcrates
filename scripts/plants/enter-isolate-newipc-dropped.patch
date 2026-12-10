@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/isolate.rs b/crates/pod-enter/src/isolate.rs
+index 71df9df6..009dd762 100644
+--- a/crates/pod-enter/src/isolate.rs
++++ b/crates/pod-enter/src/isolate.rs
+@@ -202,7 +202,7 @@ impl Prepared {
+             sys::unshare(sys::CLONE_NEWNET).map_err(|e| (NS_NET_STEP, e))?;
+             pod_hostprobe::wire::loopback_up().map_err(|e| (NS_LO_STEP, e))?;
+         }
+-        if self.ipc {
++        if self.ipc && false {
+             sys::unshare(sys::CLONE_NEWIPC).map_err(|e| (NS_IPC_STEP, e))?;
+         }
+         Ok(())

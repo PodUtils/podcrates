@@ -383,6 +383,9 @@ pub(crate) fn spawn_sh_with(dir: &std::path::Path, script: String, fds: Fds) -> 
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     };
     let maps = crate::userland::Maps::of_root(dir.to_str().unwrap());
     let root = RootDir::open(maps.rootfs()).unwrap();
@@ -469,5 +472,8 @@ pub(crate) fn plain_plan() -> Plan {
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }

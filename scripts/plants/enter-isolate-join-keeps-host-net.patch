@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
+index 2ba26316..89b15b4b 100644
+--- a/crates/pod-enter/src/ns_join.rs
++++ b/crates/pod-enter/src/ns_join.rs
+@@ -102,7 +102,7 @@ impl Join {
+     /// namespaces here, before the fork.
+     pub(crate) fn of(pidfd: i64, overlay: bool) -> Join {
+         let (user, pid) = (other_user_namespace(pidfd), other_namespace(pidfd, "pid"));
+-        let (net, ipc) = (other_namespace(pidfd, "net"), other_namespace(pidfd, "ipc"));
++        let (net, ipc) = (false, false);
+         Join { pidfd, overlay, user, pid, net, ipc, owner: None, mnt: None }
+     }
+ 

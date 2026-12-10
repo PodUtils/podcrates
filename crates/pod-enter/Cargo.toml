@@ -33,3 +33,11 @@ harness = false
 [[test]]
 name = "locked"
 harness = false
+
+# The isolation of a real payload (the network and the IPC namespaces, the
+# deny filter): a test binary with no libtest, so that a child forks from a
+# process with one thread, and the binary is the payload itself (its first
+# argument `probe`).
+[[test]]
+name = "isolate"
+harness = false

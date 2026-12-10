@@ -46,6 +46,7 @@ use pod_testkit::{host::skip_line, nobody};
 mod binfmt;
 #[path = "userns/caps.rs"]
 mod caps;
+use caps::no_capabilities;
 #[path = "userns/ctty.rs"]
 mod ctty;
 #[path = "userns/dev_caller.rs"]
@@ -158,6 +159,9 @@ fn plan(script: &str, hostname: Option<&str>) -> Plan {
         pts: pod_enter::PtsSource::New,
         umask: None,
         caps: None,
+        net: pod_enter::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 
@@ -213,17 +217,6 @@ fn as_nobody(test: &str, tag: &str, body: fn(&Path)) {
         Ok(code) => assert_eq!(code, 0, "the test as a caller with no capabilities failed"),
         Err(why) => skip_line(&why),
     }
-}
-
-/// The caller holds no capability and gets a user namespace for the rung;
-/// else a skip line.
-fn no_capabilities() -> bool {
-    assert_eq!(nobody::effective_caps(), Some(0), "the caller must hold no capability");
-    if let Err(why) = pod_testkit::host::userns() {
-        skip_line(&format!("the kernel gives this caller no user namespace for the rung: {why}"));
-        return false;
-    }
-    true
 }
 
 #[test]

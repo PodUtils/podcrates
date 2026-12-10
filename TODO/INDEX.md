@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1628 entries: 210 open, 53 partial, 11 blocked, 1354 done.**
+**1633 entries: 212 open, 53 partial, 11 blocked, 1357 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 11 | 20 | 0 | 354 | 385 |
-| P2 | 94 | 20 | 7 | 729 | 850 |
-| P3 | 105 | 13 | 4 | 268 | 390 |
-| **All** | 210 | 53 | 11 | 1354 | 1628 |
+| P1 | 11 | 20 | 0 | 356 | 387 |
+| P2 | 95 | 20 | 7 | 730 | 852 |
+| P3 | 106 | 13 | 4 | 268 | 391 |
+| **All** | 212 | 53 | 11 | 1357 | 1633 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1675,3 +1675,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4610](relay.md) | P2 | S | M2 | defect | done | `pod-identity`: `file::load_split` passes over a place of the read list that the user may not enter (PodUtils/podssh#440 ask 1) |
 | [T-4611](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `reverse::node::run` does not say the line of `NoReverseRoad` through `say`; the caller says it once (PodUtils/podssh#440 ask 2) |
 | [T-4612](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `rank_list::order_now` says `samples` only where a host of the list has a timing (PodUtils/podssh#440 ask 3) |
+| [T-4620](podvm.md) | P1 | M | M6 | feature | done | `pod-enter`: a network namespace with `lo` alone and an IPC namespace on the namespace rung, and a join that enters them (PodUtils/podvm#828 asks 1 and 3) |
+| [T-4621](podvm.md) | P1 | M | M6 | feature | done | `pod-enter`: a seccomp deny filter of the plan with no Landlock, installed before the drop of the ids (PodUtils/podvm#828 ask 4) |
+| [T-4622](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: the outcome of the entry names its network, its IPC and its filter (PodUtils/podvm#828 ask 5) |
+| [T-4623](podvm.md) | P2 | L | M6 | feature | open | `pod-enter`: the egress wire of the network namespace of the rung, handed to the caller by `SCM_RIGHTS` (PodUtils/podvm#828 ask 2) |
+| [T-4624](podvm.md) | P3 | M | M6 | feature | open | `pod-confine`: the deny filter for a payload of another ABI of the kernel (i386 on x86_64, arm on aarch64) |

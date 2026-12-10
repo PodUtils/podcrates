@@ -21882,7 +21882,7 @@ allowed line), and they pass as root of the initial namespace.
 
 ## Problem
 
-`crates/pod-enter/src/ns_pid/tests.rs:81`: `assertion failed: sys::close(with.parent.unwrap()).is_err()`. The test says that the check closed the descriptor. On loongarch64 the close succeeds, so the descriptor was open.
+`crates/pod-enter/src/ns_pid/tests.rs:90`: `assertion failed: sys::close(with.parent.unwrap()).is_err()`. The test says that the check closed the descriptor. On loongarch64 the close succeeds, so the descriptor was open.
 
 ## Premise
 
@@ -23914,7 +23914,7 @@ emulator. Result on the test machine: `cargo test -p pod-guest --all-features
 
 # T-4355: `pod-enter`: the exec of the payload tries `ETXTBSY` again for a short time (`tests/hostname.rs:99`, full check of round5)
 
-**Source:** the full check of the branch `round5`: `crates/pod-enter/tests/hostname.rs:106`, test
+**Source:** the full check of the branch `round5`: `crates/pod-enter/tests/hostname.rs:109`, test
 `the_payload_sees_the_name_of_the_plan_and_the_host_keeps_its_own`.
 **Category:** defect
 **Milestone:** M6
@@ -24264,3 +24264,183 @@ sh scripts/plant-each.sh enter-range-child-dumpable enter-writer-misses-dumpable
 ## Done
 
 2026-12-10, commit 06b67aa3 (code, tests, plants) and the next commit (record). Result: the child of a range run changes to uid 0 inside after the fork of the writer (`first` of `of_range`), with the flag 0 from the change to the `execve`; `ns_range::become_root` is gone, and no code of `pod-enter` sets the flag to 1. The writer refuses a child whose `uid_map` shows it as dumpable (call C2427). On the test machine as root (not host root of the initial namespace, `fs.suid_dumpable` 0) with `/bin/busybox`: `cargo test -p pod-enter --all-features --test userns` passes (47, with the 8 tests of `root_range`), and the lib tests pass (409, with `ns_lock::tests::the_writer_sees_a_dumpable_child_of_other_ids` as root). With the patch of `enter-range-child-dumpable`, 5 tests of `root_range` fail with the text of the plant; with the patch of `enter-writer-misses-dumpable`, the unit test fails. `root-enter-confine-tests.sh` stops on that machine at the skip of `tests/locked.rs` (a second seccomp listener), as for T-4501, so the plants run in full on the runner of GitHub.
+
+# T-4620: `pod-enter`: a network namespace with `lo` alone and an IPC namespace on the namespace rung, and a join that enters them (PodUtils/podvm#828 asks 1 and 3)
+
+**Source:** PodUtils/podvm#828 (COORD-336; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+A payload on the namespace rung shares the network of the host. On a Google Colab CPU runtime it reaches the Jupyter server of the runtime at the address of its container (`GET /api/kernels` gives 200), each service on the loopback of the host, and each abstract Unix socket of the host. podvm grades the rung `cooperative_only` until `Plan` has: (ask 1) a field that adds `CLONE_NEWNET` inside the user namespace of the rung and brings `lo` up (`SIOCSIFFLAGS` with `IFF_UP`) before the exec, so that with no egress the payload has `lo` alone (`--network none`); (ask 3) a field or a default that adds `CLONE_NEWIPC`, so that the System V IPC and the POSIX message queues of the host are not visible. The acceptance of PodUtils/podvm#714: a listener on `127.0.0.1` of the host and a host abstract socket `@podvm-canary` are not reachable, as root and as uid 1000.
+
+## Premise
+
+- Read: `plan.rs`, `launch.rs`, `ns_own.rs` (the steps of the rung), `ns_user::spawn_own` (the retry in a user namespace at `EPERM` of `unshare(CLONE_NEWNS)` only), `entry.rs` (the fallback to chroot and its refusals), `uts.rs` (the model of a namespace of the plan), `ns_join.rs` (one `setns(pidfd, flags)` with the namespaces of the run), and `pod_hold::netns::tun::bringup_loopback`.
+- `pod_hold::netns` allocates on its errors; the child of an entry must not. The bring-up of `lo` with no allocation goes to `pod_hostprobe::wire::loopback_up`, and `pod-hold` calls it.
+- The kernel checks `CAP_SYS_ADMIN` over the owner of a network or an IPC namespace with the credentials from before a `setns`, as for the mount namespace: the join adds the flags to its one call.
+- Measured on the test machine (an unprivileged Incus container, root of a user namespace that maps 65536 ids, `/dev/net/tun` present): the tests below as root and as uid 65534.
+
+## Approach
+
+1. `Plan::net: Net` (`Host`, `Loopback`) and `Plan::ipc: bool` (call C2460). The child of the rung makes the network namespace, brings `lo` up and makes the IPC namespace after the private remount of its mount namespace (`isolate::Prepared::enter`), so a refusal of the mount namespace still calls for the user namespace of the rung, and that namespace owns the new ones.
+2. A refusal is a setup step of the rung (`NS_NET_STEP`, `NS_LO_STEP`, `NS_IPC_STEP`); the fallback to chroot refuses a plan with either field (`isolate::refuse_fallback`), and the chroot rung and the entry with no chroot refuse it before the fork.
+3. A join reads the network and the IPC namespaces of the run (`Join::net`, `Join::ipc`) and adds them to its one `setns` (`NS_JOIN_NET_STEP`); a plan that asks for one, into a run that shares the caller's, is refused.
+4. Tests: the unit tests of `isolate`, and `tests/isolate.rs` as root and again as uid 65534. Plants for a dropped network namespace, a dropped IPC namespace and a join that misses them.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib isolate
+cargo test -p pod-enter --all-features --test isolate
+cargo test -p pod-hostprobe --all-features --lib wire
+sh scripts/ci/root-enter-confine-tests.sh
+sh scripts/plant-each.sh enter-isolate-newnet-dropped enter-isolate-newipc-dropped enter-isolate-join-keeps-host-net
+```
+
+## Done
+
+2026-12-10. Commit: the commit that sets this entry done, on `w-rungiso`. Result: `Plan::net` (`Net::Host`, `Net::Loopback`) and `Plan::ipc`; the rung makes the namespaces in its user namespace, with `lo` up by `pod_hostprobe::wire::loopback_up` (which `pod_hold::netns::bringup_loopback` now calls); the join enters the namespaces of the run in its one `setns`. Tests: `crates/pod-enter/src/isolate/tests.rs` (7), `crates/pod-hostprobe/src/wire/tests.rs::the_loopback_of_a_new_network_namespace_comes_up`, and `crates/pod-enter/tests/isolate.rs` `an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host` (interfaces `lo` alone; a connect to a listener on `127.0.0.1` of the payload's own `lo` passes; a connect to a listener on `127.0.0.1` of the host and to an abstract socket of the host gives `ECONNREFUSED`; the network and IPC namespaces differ from the host's) and `a_join_enters_the_network_and_the_ipc_of_the_run`. They pass on this host (root of the initial namespace) and on the test machine (root of an Incus container, and uid 65534 with no capability), each as root and again as uid 65534. `tests/isolate.rs` runs in `scripts/ci/root-enter-confine-tests.sh` and `scripts/ci/userns-tests.sh`. Plants `enter-isolate-newnet-dropped`, `enter-isolate-newipc-dropped` and `enter-isolate-join-keeps-host-net` are caught by the test binary on this host. Fixed in place: `tests/userns/root_range.rs` `root_range_outside_the_map_of_the_caller_is_refused` failed on a host root of the initial namespace (its map ends at `u32::MAX`, a range that no map holds), and `pod_hostprobe::sys::SOCK_STREAM` now comes from the headers of the target (2 on mips).
+
+# T-4621: `pod-enter`: a seccomp deny filter of the plan with no Landlock, installed before the drop of the ids (PodUtils/podvm#828 ask 4)
+
+**Source:** PodUtils/podvm#828 (COORD-336; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+podvm asks for a field (for example `seccomp: Option<Vec<pod_confine::deny::Deny>>`), on by default on the namespace rung with an opt-out for trusted diagnostics, that installs a deny filter with no Landlock ruleset: `io_uring_setup`, `io_uring_enter`, `io_uring_register` with `EPERM`; `unshare` and `clone` with `CLONE_NEWUSER` with `EPERM`; `clone3` with `ENOSYS`; `bpf` with `EPERM`. Today pod-enter applies the program of `pod_confine::deny` only through `Plan::confine`, which needs Landlock ABI `MIN_ABI`. podvm also asks how the filter goes in with respect to `no_new_privs`: the child holds `CAP_SYS_ADMIN` of its own user namespace before it drops to `--user`, so the filter can go in before the drop and stay across a set-uid `sudo` of the image.
+
+## Premise
+
+- Read: `pod_confine::deny` (`Deny::defaults`, `Deny::io_uring`, `program`), `pod_confine::apply`, `launch.rs` (the order of the child: the nested user namespace of `ns_lock`, `limits::apply`, `caps::apply` with `no_new_privs` and the change of the ids, the confinement, the split of a PID namespace), `caps.rs`.
+- The kernel takes a filter of mode 2 from a task with `no_new_privs` or with `CAP_SYS_ADMIN` in its user namespace. The nested user namespace of the payload gives each capability again after its `unshare`, so the filter goes after it; `caps::apply` drops the ids and the sets, so the filter goes before it.
+- The program gives `ENOSYS` to each call of another ABI (i386 on x86_64): such a payload runs no call under the filter (call C2462, T-4624).
+
+## Approach
+
+1. `pod_confine::Deny::isolation()`: the list of the ask (call C2460).
+2. `Plan::seccomp: Option<Vec<Deny>>`; `None` is the opt-out. The program is built before the fork (a bad list is refused there).
+3. In the child of each entry, before `caps::apply`: `no_new_privs` first where the plan sets it or a confinement, then `seccomp(SECCOMP_SET_MODE_FILTER)`; a refusal stops the payload with the call and the errno (call C2461).
+4. Tests: the unit tests of the list and of the refusal; `tests/isolate.rs`: the calls of the list give their errno with `NoNewPrivs: 0`, one more filter than the caller; the opt-out gives `EINVAL` for `clone3` and no new filter; the entry with no chroot of a caller with no capability refuses the filter with no `no_new_privs` and takes it with one. Plants for a filter that is not installed and for a refusal that is ignored.
+
+## Prove
+
+```sh
+cargo test -p pod-confine --all-features --lib deny
+cargo test -p pod-enter --all-features --test isolate
+sh scripts/ci/root-enter-confine-tests.sh
+sh scripts/plant-each.sh enter-isolate-filter-not-installed enter-isolate-filter-refusal-ignored
+```
+
+## Done
+
+2026-12-10. Commit: the commit that sets this entry done, on `w-rungiso`. Result: `Plan::seccomp` and `pod_confine::Deny::isolation()`; the child installs the filter after the nested user namespace and before the capability sets and the change of the ids, with `no_new_privs` first only where the plan sets it (call C2461). Tests: `crates/pod-confine/src/deny/tests.rs::the_isolation_list_denies_a_user_namespace_and_io_uring_only`; `crates/pod-enter/src/isolate/tests.rs::a_refused_filter_names_its_call`, `a_bad_deny_list_is_refused_before_the_fork`; `crates/pod-enter/tests/isolate.rs` `an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host` (`io_uring_setup` and `unshare(CLONE_NEWUSER)` give `EPERM`, `clone3` `ENOSYS`, `bpf` `EPERM`; `NoNewPrivs: 0`; `Seccomp_filters` one more than the caller's), `the_opt_out_keeps_the_network_and_the_calls_of_the_host` and `the_filter_of_an_entry_with_no_capability_needs_no_new_privs` (uid 65534: `EACCES` with no `no_new_privs`). They pass on this host and on the test machine (under the seccomp listener of Incus), as root and as uid 65534. Plants `enter-isolate-filter-not-installed` and `enter-isolate-filter-refusal-ignored` are caught by the test binary on this host.
+
+# T-4622: `pod-enter`: the outcome of the entry names its network, its IPC and its filter (PodUtils/podvm#828 ask 5)
+
+**Source:** PodUtils/podvm#828 (COORD-336; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+podvm asks that the outcome of the entry (as the `/proc` step of PodUtils/podvm#806) names what it opened: `net` (none, wire, or the reason of a refusal), `ipc`, and `seccomp` (on, off by the opt-out, or the reason), so that the banner of podvm, `--report` and `podvm inspect` say what holds, and grade the rung `isolated_container` only where each part held.
+
+## Premise
+
+- Read: `Child::proc`, `proc_outcome.rs`, `proc_predict::proc_outcome_of` (the outcome before the banner).
+- Each part of T-4620 and T-4621 fails closed: a refusal is an error of the entry that names the call, so a payload that started holds each part that its plan asks for. The outcome follows from the plan and the entry; no message of the child is necessary.
+
+## Approach
+
+1. `Child::isolation: Option<Isolation>` (`net`: `host`, `none` or `joined`; `ipc`: `host`, `private` or `joined`; `seccomp`: `on` or `off`), with `Display` `net none, ipc private, seccomp on`.
+2. `isolation_of(plan)` gives it before the banner for the rung of its own.
+3. A refusal stays an `Error` that names the call; `wire` comes with T-4623.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib isolate
+cargo test -p pod-enter --all-features --test isolate
+```
+
+## Done
+
+2026-12-10. Commit: the commit that sets this entry done, on `w-rungiso`. Result: `pod_enter::{Isolation, NetOutcome, IpcOutcome, isolation_of}` and `Child::isolation`. Tests: `crates/pod-enter/src/isolate/tests.rs::the_outcome_names_each_part`, `a_join_enters_the_namespaces_of_the_run_or_refuses`; `crates/pod-enter/tests/isolate.rs` checks `net none, ipc private, seccomp on`, `net host, ipc host, seccomp off` and `net joined, ipc joined, seccomp on` on live runs.
+
+# T-4623: `pod-enter`: the egress wire of the network namespace of the rung, handed to the caller by `SCM_RIGHTS` (PodUtils/podvm#828 ask 2)
+
+**Source:** PodUtils/podvm#828 (COORD-336; author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+podvm asks for one wire from the network namespace of the rung (T-4620) to the host, handed to the caller by `SCM_RIGHTS`, so that the caller (podvm, or podnet) serves the egress from user space: the wire of `pod-hold::netns` (a TUN, else a veth pair made inside the new user namespace) with `pod-netstack` (the `Admit` hook) on the side of the caller, each dial through the fixed denies of `pod-broker` and DNS at the gateway; or a socket pair to the relay of podvm or to the bridge of podnet. podvm asks which of the two podcrates gives, whether the veth wire works without `CAP_NET_ADMIN` in the root network namespace (Google Colab has none), and that the namespace keeps the mapped range of the rung (PodUtils/podcrates#319). The acceptance: `wget https://example.com` succeeds with the egress.
+
+## Premise
+
+- The answer (call C2463): podcrates gives the wire of `pod-hold::netns`, not a socket pair. A socket pair carries no packet of the kernel: a `connect` of the payload needs a network device in its namespace, so a socket pair needs a stack or a proxy inside the namespace, which the entry does not have.
+- Measured on the test machine (an unprivileged Incus container: its root has no `CAP_NET_ADMIN` in the initial network namespace), with the row `netns wire` of `pod-hostprobe` (`tests/netns_wire.rs`), as root and as uid 65534: `wire tun` with `/dev/net/tun`; with `/dev/net/tun` hidden (a tmpfs on `/dev/net`), `wire veth; tun ENOENT`, also as uid 65534 with no capability. Both ends of the veth pair are in the new network namespace, and `RTM_NEWLINK` needs `CAP_NET_ADMIN` only over that namespace, which its user namespace gives. Not measured: Colab itself, and a Docker-style filter that refuses `RTM_NEWLINK` or `AF_PACKET`.
+- The ranged map: the child of the rung makes the wire in its own user namespace (T-4620), which has the maps of the rung (a range of `ns_subid` or of `Plan::userns_range`, `setgroups` allowed). No map step of `pod-hold` and no second user namespace (`pod_hold::netns::write_id_maps` is not used).
+- `pod_hold::netns` (`open_wire`, `create_tun`, `configure`, `veth`, `send_fd`) uses `libc` and allocates on its errors: the child of an entry cannot call it between its fork and its exec.
+
+## Approach
+
+1. Move the setup of the wire to code with no allocation in `pod_hostprobe::wire` (`codegraph.py similar tun veth` first): the TUN (`TUNSETIFF` with `IFF_TUN | IFF_NO_PI`), its address, netmask, MTU, up and default route by ioctls (`SIOCSIFADDR`, `SIOCSIFNETMASK`, `SIOCSIFMTU`, `SIOCSIFFLAGS`, `SIOCADDRT`), the veth pair (`newlink_request`, built before the fork) with an `AF_PACKET` socket on the wire end, and `sendmsg` with `SCM_RIGHTS` and one byte of the kind. `pod-hold` calls the same functions, so the two cannot drift.
+2. `Net::Wire(WireSpec { sock, tun, choice })`: `sock` is a Unix socket of the caller (a passed descriptor that the child does not keep), `tun` the addresses and the MTU (`pod_hold::netns::Tun`'s values), `choice` `Auto`, `Tun` or `Veth`. The child opens the wire after `lo` (`isolate::Prepared::enter`), sends it, and closes its copy; a refusal is a setup step of the rung, with no fallback to chroot.
+3. `NetOutcome::Wire(kind)` (`wire tun`, `wire veth`), from one byte on the outcome pipe of the rung (`proc_outcome`), as the child chooses the kind.
+4. Tests: a live test where the caller runs `pod-netstack` on the received descriptor and the payload connects to a listener of the stack at the gateway, as root and as uid 65534, with and without `/dev/net/tun`; plants for a wire that is not sent and for a wire sent before the namespace.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test isolate
+cargo test -p pod-hold --all-features netns
+```
+
+# T-4624: `pod-confine`: the deny filter for a payload of another ABI of the kernel (i386 on x86_64, arm on aarch64)
+
+**Source:** the work of T-4621 (call C2462).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The BPF program of `pod_confine::deny` gives `ENOSYS` to each call of an ABI other than the native one (`AUDIT_ARCH_NATIVE`), because a rule by number does not hold for the numbers of another ABI. A payload of a `linux/386` image on x86_64, or of a `linux/arm` image on aarch64 with the compat ABI, then runs no system call under the filter of `Plan::seccomp` (T-4621) or of a confinement: the payload fails at its first call. The caller must set the opt-out for such an image, and the image runs with no filter.
+
+## Premise
+
+- Read: `pod_confine::deny::program`, `pod_hostprobe::sys::AUDIT_ARCH_NATIVE`, `X32_SYSCALL_BIT`, and the tables of the system call numbers of i386 and arm in `linux-raw-sys`.
+- Not measured: a `linux/386` image on the namespace rung with the filter.
+- docker's default profile lists the compat architectures (`SCMP_ARCH_X86`, `SCMP_ARCH_X32`, `SCMP_ARCH_ARM`) with their own numbers.
+
+## Approach
+
+1. A `Deny` names its call by a name of the kernel; the program takes a block for each ABI that the target kernel runs: the native one, and i386 on x86_64 (`AUDIT_ARCH_I386`), arm on aarch64 (`AUDIT_ARCH_ARM`), each with its own numbers. x32 stays `ENOSYS`.
+2. i386 has `socketcall(2)`: a rule on `socket` must then refuse `socketcall` too, as `Spec::compile_on` does on a target with it.
+3. Tests: the program over calls of each ABI in the BPF runner of `deny/tests.rs`; a live run of an i386 static binary under the filter where the host runs it.
+
+## Prove
+
+```sh
+cargo test -p pod-confine --all-features --lib deny
+```

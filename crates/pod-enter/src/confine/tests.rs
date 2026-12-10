@@ -109,6 +109,9 @@ fn plan(confine: Option<Spec>, env: Vec<String>) -> Plan {
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
         confine,
     }
 }

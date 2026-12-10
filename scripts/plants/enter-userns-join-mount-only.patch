@@ -1,12 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
+index 2ba26316..6d9761cc 100644
 --- a/crates/pod-enter/src/ns_join.rs
 +++ b/crates/pod-enter/src/ns_join.rs
-@@ -53,7 +53,7 @@ impl Join {
+@@ -108,7 +108,7 @@ impl Join {
  
      /// The namespaces of the call.
      pub(crate) fn flags(&self) -> u64 {
 -        let user = if self.user { sys::CLONE_NEWUSER } else { 0 };
 +        let user = if self.user { 0 } else { 0 };
-         let pid = if self.pid { sys::CLONE_NEWPID } else { 0 };
-         user | sys::CLONE_NEWNS | pid
+         user | sys::CLONE_NEWNS | self.others()
      }
+ 

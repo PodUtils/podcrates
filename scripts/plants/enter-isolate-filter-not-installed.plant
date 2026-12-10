@@ -1,0 +1,6 @@
+# pod-enter: the child does not install the deny filter of the plan, so the payload runs io_uring, a user namespace and bpf; the test of the isolation, as root, must fail (T-4621).
+ENTRY=T-4621
+GROUP=confine
+EXPECT='test an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host \.\.\. FAILED'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800

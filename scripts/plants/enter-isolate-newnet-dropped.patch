@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/isolate.rs b/crates/pod-enter/src/isolate.rs
+index 71df9df6..0a2461f7 100644
+--- a/crates/pod-enter/src/isolate.rs
++++ b/crates/pod-enter/src/isolate.rs
+@@ -198,7 +198,7 @@ impl Prepared {
+     /// the rung: the network namespace with `lo` up, then the IPC
+     /// namespace. Async-signal-safe.
+     pub(crate) fn enter(&self) -> std::result::Result<(), (u8, Errno)> {
+-        if self.net {
++        if self.net && false {
+             sys::unshare(sys::CLONE_NEWNET).map_err(|e| (NS_NET_STEP, e))?;
+             pod_hostprobe::wire::loopback_up().map_err(|e| (NS_LO_STEP, e))?;
+         }

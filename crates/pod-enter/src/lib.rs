@@ -64,6 +64,7 @@ mod confine;
 mod ctty;
 mod entry;
 mod fgroup;
+mod isolate;
 mod launch;
 mod names;
 mod ns_binfmt;
@@ -106,6 +107,7 @@ pub use caps::CapSet;
 pub use child::Bounded;
 pub use confine::{check_exec, check_exec_argv, check_exec_guest};
 pub use entry::*;
+pub use isolate::{IpcOutcome, Isolation, NS_IPC_STEP, NS_LO_STEP, NS_NET_STEP, Net, NetOutcome, isolation_of};
 pub use limits::{Limit, Resource};
 pub use names::Names;
 pub use ns_binfmt::{NS_BINFMT_STEP, Qemu};
@@ -115,9 +117,9 @@ pub use ns_dev_bind::{
     skipped_line as ns_dev_skipped_line,
 };
 pub use ns_join::{
-    Member, NS_JOIN_MNT_STEP, NS_JOIN_OWNER_STEP, NS_JOIN_PID_ONLY_STEP, NS_JOIN_PID_STEP, NS_JOIN_USER_PID_STEP,
-    NS_JOIN_USER_STEP, fdinfo_pid, ids_of, joinable, mount_ns, mount_owner, other_namespace, other_user_namespace,
-    spawn_joined_mount_ns,
+    Member, NS_JOIN_MNT_STEP, NS_JOIN_NET_STEP, NS_JOIN_OWNER_STEP, NS_JOIN_PID_ONLY_STEP, NS_JOIN_PID_STEP,
+    NS_JOIN_USER_PID_STEP, NS_JOIN_USER_STEP, fdinfo_pid, ids_of, joinable, mount_ns, mount_owner, other_namespace,
+    other_user_namespace, spawn_joined_mount_ns,
 };
 pub use ns_layer::{NS_LAYER_LOWER_STEP, NS_LAYER_MOUNT_STEP, NS_LAYER_OVERLAP_STEP, mount_step as layer_mount_step};
 pub use ns_lock::{NS_LOCK_PROC_STEP, NS_LOCK_USER_STEP, NS_NESTED_NS_STEP};
@@ -425,6 +427,9 @@ pub struct Child {
     /// What the `/proc` step of the namespace rung gave the payload
     /// ([`ProcOutcome`]). `None` for a rung that is not the namespace rung.
     pub proc: Option<ProcOutcome>,
+    /// What the entry gave the payload for its network, its IPC and its
+    /// system calls ([`Isolation`]). `None` for a child that no entry made.
+    pub isolation: Option<Isolation>,
     /// Where the payload gets a signal of its terminal ([`Terminal`]).
     pub terminal: Terminal,
     /// How [`Child::end`] ends each process of the payload.
@@ -435,7 +440,7 @@ impl Child {
     /// A child that no entry of a rung made: a payload to wait for.
     pub fn of(pid: i64) -> Child {
         let reap = Reap::ChildOnly("no entry made this child".into());
-        Child { pid, entered: None, proc: None, terminal: Terminal::None, reap }
+        Child { pid, entered: None, proc: None, isolation: None, terminal: Terminal::None, reap }
     }
 }
 

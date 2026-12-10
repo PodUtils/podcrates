@@ -34,6 +34,9 @@ pub(crate) fn plan(volumes: Vec<VolumeBind>) -> Plan {
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 

@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1628 entries: 210 open, 53 partial, 11 blocked, 1354 done.
+`TODO/INDEX.md` holds 1633 entries: 212 open, 53 partial, 11 blocked, 1357 done.
 
 ## State
 
@@ -99,7 +99,7 @@ T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the 
 `podrelay conform` found; they wait for the operator), T-3111 (partial: the first run of the job `bed` of
 `live.yml`, input `measure` `relay-bed`, which the lead dispatches), T-3112. Beside it: the rest of the daemon:
 T-3348; the documents: T-3355, T-3356; then
-T-3014. Then the sibling asks of the triage of 2026-12-09: T-3854, T-3980 (`pod-dns`,
+T-3014. Then the security asks of podvm (COORD-336, PodUtils/podvm#828, the isolation of the namespace rung): T-4623 (the egress wire), then T-4624. Then the sibling asks of the triage of 2026-12-09: T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue).
 Then the sibling asks of the triage of 2026-12-08:
 T-3352 (partial: the job `range-root` of `nightly.yml` waits for its

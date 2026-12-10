@@ -2,7 +2,8 @@
 //! its own ([`crate::entry::NsEntry::Own`]), from the user namespace of the
 //! rung to the change of root (`ns_root`). The order: the user namespace
 //! where the rung needs one (`ns_user`), the mount namespace with `/`
-//! private, the registration of the qemu of a foreign image
+//! private, the network and the IPC namespaces of the plan (`isolate`),
+//! the registration of the qemu of a foreign image
 //! (`ns_binfmt`), the root mount (the overlay, or a bind of the root onto
 //! itself, and the tmpfs of `/dev` of a read-only root), the tmpfs on
 //! `/tmp`, the optional mounts, the mount of the instance of the qemu on
@@ -27,6 +28,8 @@ pub(crate) struct OwnSteps<'a> {
     pub(crate) hostname_len: usize,
     /// The clone of the child made the user namespace (`ns_pid`).
     pub(crate) cloned_user: bool,
+    /// The network and the IPC namespaces of the plan (`isolate`).
+    pub(crate) isolate: Option<&'a crate::isolate::Prepared>,
     pub(crate) root_fd: i64,
     /// The write end of the outcome pipe of the proc step, or -1.
     pub(crate) outcome_fd: i64,
@@ -49,6 +52,7 @@ impl<'a> OwnSteps<'a> {
             hostname: None,
             hostname_len: 0,
             cloned_user: false,
+            isolate: None,
             root_fd: -1,
             outcome_fd: -1,
             rootpath,
@@ -78,6 +82,11 @@ impl<'a> OwnSteps<'a> {
         sys::unshare(sys::CLONE_NEWNS).map_err(|e| (7, e, 0))?;
         // `/` private and recursive, so that no mount reaches the host.
         sys::mount(&self.empty, &self.slash, &self.empty, sys::MS_REC | sys::MS_PRIVATE).map_err(|e| (8, e, 0))?;
+        // The network and the IPC namespaces of the plan, in the user
+        // namespace of the rung (`isolate`).
+        if let Some(i) = self.isolate {
+            i.enter().map_err(one)?;
+        }
         // The qemu of a foreign image (`ns_binfmt`): in the user namespace,
         // before the pivot, so that the kernel opens it in the host's root.
         if let Some(p) = &m.binfmt {

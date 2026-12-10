@@ -32,6 +32,9 @@ fn plan(qemu: Option<Qemu>) -> Plan {
         pts: crate::PtsSource::New,
         umask: None,
         caps: None,
+        net: crate::Net::Host,
+        ipc: false,
+        seccomp: None,
     }
 }
 

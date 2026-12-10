@@ -205,8 +205,8 @@ pub const SYS_LISTEN: i64 = nr!(listen, __NR_listen);
 pub const SYS_GETSOCKNAME: i64 = nr!(getsockname, __NR_getsockname);
 /// `AF_INET`, 2 in every Linux `socket.h`. The probe speaks IPv4 loopback.
 pub const AF_INET: u64 = 2;
-/// `SOCK_STREAM`, 1 in every Linux `socket.h`.
-pub const SOCK_STREAM: u64 = 1;
+/// `SOCK_STREAM`: 1, and 2 on mips (where `SOCK_DGRAM` is 1).
+pub const SOCK_STREAM: u64 = linux_raw_sys::net::SOCK_STREAM as u64;
 /// `SOCK_CLOEXEC`, `O_CLOEXEC` shifted into the socket type word. Same value,
 /// separate name: one is a file-status flag and the other is not.
 pub const SOCK_CLOEXEC: u64 = 0o2000000;

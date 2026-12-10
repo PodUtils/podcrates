@@ -28,3 +28,36 @@ fn an_acknowledgement_gives_its_code() {
     assert_eq!(netlink_error(&ack), Some(-1));
     assert_eq!(netlink_error(&ack[..19]), None);
 }
+
+#[test]
+fn the_loopback_of_a_new_network_namespace_comes_up() {
+    // A child: the new namespace must not reach the test process.
+    // SAFETY: the child only issues system calls and exits.
+    match unsafe { sys::clone_fork(sys::SIGCHLD) } {
+        Ok(0) => {
+            if sys::unshare(sys::CLONE_NEWUSER | sys::CLONE_NEWNET).is_err() {
+                sys::exit_group(3);
+            }
+            let up = loopback_up();
+            let mut ifr = [0u8; IFREQ];
+            ifr[..2].copy_from_slice(b"lo");
+            let sock = sys::socket(sys::AF_INET, sys::SOCK_DGRAM | sys::SOCK_CLOEXEC, 0).unwrap_or(-1);
+            let read = sys::ioctl(sock, SIOCGIFFLAGS, &mut ifr);
+            let flags = u16::from_ne_bytes([ifr[IFR_FLAGS], ifr[IFR_FLAGS + 1]]);
+            // `IFF_LOOPBACK` (0x8) stays, and `IFF_UP` comes.
+            let ok = up.is_ok() && read.is_ok() && flags & 0x9 == 0x9;
+            sys::exit_group(if ok { 0 } else { 1 })
+        }
+        Ok(pid) => {
+            let mut st = 0i32;
+            let _ = sys::wait4(pid, &mut st);
+            let code = (st >> 8) & 0xff;
+            if code == 3 {
+                println!("not seen here: no user and network namespaces");
+                return;
+            }
+            assert_eq!(code, 0, "lo did not come up with its flags kept");
+        }
+        Err(e) => panic!("clone: {e:?}"),
+    }
+}

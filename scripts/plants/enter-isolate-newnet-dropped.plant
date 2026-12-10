@@ -1,0 +1,6 @@
+# pod-enter: the namespace rung makes no network namespace for a plan with Net::Loopback, so the payload reaches the listeners and the abstract sockets of the host; the test of the isolation, as root, must fail (T-4620).
+ENTRY=T-4620
+GROUP=confine
+EXPECT='test an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host \.\.\. FAILED'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800
