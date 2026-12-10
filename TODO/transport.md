@@ -10157,7 +10157,7 @@ cargo test -p pod-devtunnel --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** L
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10206,6 +10206,10 @@ Left to podvm: the argv above in its machine tier, the `forwards` of its `hostfw
 cargo test -p pod-netstack --all-features --lib guard
 cargo test -p pod-hostprobe --all-features --lib net::local
 ```
+
+## Done
+
+2026-12-10, the commits of T-3857 on the branch `w-guestfilter`. `pod_netstack::guard` (`verdict`, `verdict_ip`, `HostAddrs`, `Network::slirp`, `Options`, `Forward`, `Reason`) and `guard::stream` (`read_frame`, `write_frame`, `pump`, `serve`); `pod_hostprobe::net::{local_v4, local_v6}`; the README section "The guard"; the plant `netstack-guard-host-address-passes`. Tests: 17 of `guard` (the tables `the_table_of_the_ipv4_destinations` and `the_table_of_the_ipv6_destinations`, ARP and NDP, the fragments of IPv4 and IPv6, the extension headers, `the_option_opens_the_host`, the replies of a forward, `allow`, another plan over a TUN packet, `the_host_addresses_of_this_machine_drop`, and over two socket pairs and two unix listeners `the_pump_forwards_the_frames_that_pass_over_two_socket_pairs` and `serve_takes_the_two_chardevs_of_qemu_on_two_listeners`) and 2 of `net::local`. On the test machine of 4 vCPU: each stage of `scripts/agent/check.sh` but the tests passed at `532894ae`; the disk of the machine did not hold the target of the whole test stage, so `cargo test --all-features --no-fail-fast` ran in four groups of packages: 2200, 2159 (at `532894ae`, with T-4365), 2025 and 1806 tests passed, 0 failed. Not measured: a guest of QEMU behind the guard (podvm).
 
 # T-3862: `pod-tls`: `server` takes a P-384 key, or a helper makes a key that it takes (PodUtils/podssh#413, finding 2)
 
