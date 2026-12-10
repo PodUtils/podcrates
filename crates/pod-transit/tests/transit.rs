@@ -38,6 +38,8 @@ const MIB: usize = 1 << 20;
 const LIMIT: Duration = Duration::from_secs(180);
 /// The replay buffers that a node keeps, at most, as a node of the CLI does.
 const BUDGET: usize = 64 << 20;
+/// The byte of an end that read all its bytes.
+const DONE: u8 = b'.';
 const NAME: &str = "0123456789abcdef0123456789abcdef";
 
 /// The lines of an end, on the test's stderr.
@@ -80,15 +82,20 @@ fn bytes(size: usize, mut seed: u64) -> Vec<u8> {
 }
 
 /// Write `out` on `link` while as many bytes are read from it: their
-/// digest. The relay has no half-close, so each end reads what it expects
-/// before it ends the link.
-async fn both_ways(link: Link, out: Vec<u8>) -> Vec<u8> {
+/// digest, after `pause` before the first read. The relay has no
+/// half-close, and it ends the far end's connection with a Close that
+/// its timer (whole seconds, so it can be short) can cut: each end reads
+/// what it expects, says so with one byte, and ends the link when it has
+/// read the far end's byte, so that no byte is in flight at the Close
+/// (`ack`; a test of a late read ends its links at once, without it).
+async fn both_ways(link: Link, out: Vec<u8>, pause: Duration, ack: bool) -> Vec<u8> {
     let (mut reader, mut writer) = tokio::io::split(link);
     let want = out.len();
     let writing = async {
         writer.write_all(&out).await.expect("the link takes the bytes");
     };
     let reading = async {
+        tokio::time::sleep(pause).await;
         let mut digest = Sha256::new();
         let (mut got, mut buf) = (0, vec![0u8; 64 * 1024]);
         while got < want {
@@ -100,6 +107,13 @@ async fn both_ways(link: Link, out: Vec<u8>) -> Vec<u8> {
         digest.finalize().to_vec()
     };
     let ((), read) = tokio::join!(writing, reading);
+    if !ack {
+        return read;
+    }
+    writer.write_all(&[DONE]).await.expect("the link takes the last byte");
+    let mut last = [0u8; 1];
+    reader.read_exact(&mut last).await.expect("the link gives the last byte");
+    assert_eq!(last, [DONE], "the far end's last byte");
     read
 }
 
@@ -118,7 +132,8 @@ fn dialer(url: &WsUrl, keys: &Keys, proxy: ProxyChoice) -> Dialer {
 }
 
 /// 1 MiB each way over one link of two ends that met at `url`.
-async fn one_mib_each_way(url: &WsUrl, proxy: ProxyChoice) {
+/// The node reads after `node_pause`.
+async fn one_mib_each_way(url: &WsUrl, proxy: ProxyChoice, node_pause: Duration) {
     let keys = keys();
     let node_side = Side::random(&mut OsEntropy).unwrap();
     let mut client = dialer(url, &keys, proxy.clone());
@@ -137,7 +152,9 @@ async fn one_mib_each_way(url: &WsUrl, proxy: ProxyChoice) {
     };
     let (up, down) = (bytes(MIB, 1), bytes(MIB, 2));
     let (want_up, want_down) = (Sha256::digest(&up).to_vec(), Sha256::digest(&down).to_vec());
-    let (got_down, got_up) = tokio::join!(both_ways(link, up), both_ways(served, down));
+    let ack = node_pause.is_zero();
+    let (got_down, got_up) =
+        tokio::join!(both_ways(link, up, Duration::ZERO, ack), both_ways(served, down, node_pause, ack));
     assert_eq!(got_up, want_up, "the node got the client's bytes");
     assert_eq!(got_down, want_down, "the client got the node's bytes");
 }
@@ -146,7 +163,19 @@ async fn one_mib_each_way(url: &WsUrl, proxy: ProxyChoice) {
 async fn two_ends_meet_and_carry_one_mib_each_way() {
     pod_testkit::need_loopback!();
     let Some(relay) = Relay::start("mib") else { return };
-    let ran = tokio::time::timeout(LIMIT, one_mib_each_way(&relay.url, ProxyChoice::Direct)).await;
+    let ran = tokio::time::timeout(LIMIT, one_mib_each_way(&relay.url, ProxyChoice::Direct, Duration::ZERO)).await;
+    assert!(ran.is_ok(), "not in time; the relay said: {}", relay.said());
+}
+
+/// The relay ends a connection with a reset when its Close is not answered
+/// within a second, and the reset discards the bytes that wait to be read.
+/// The client ends its link at once; the node reads 1 MiB later than that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_node_that_reads_late_still_gets_all_the_bytes_before_the_close() {
+    pod_testkit::need_loopback!();
+    let Some(relay) = Relay::start("late") else { return };
+    let ran = one_mib_each_way(&relay.url, ProxyChoice::Direct, Duration::from_secs(3));
+    let ran = tokio::time::timeout(LIMIT, ran).await;
     assert!(ran.is_ok(), "not in time; the relay said: {}", relay.said());
 }
 
@@ -359,7 +388,7 @@ fn from_environment() -> ProxyChoice {
 #[ignore = "live: Least Authority's transit relay, a short run: live.yml"]
 async fn through_least_authority_two_ends_meet_and_carry_one_mib_each_way() {
     let url = least_authority();
-    tokio::time::timeout(LIMIT, one_mib_each_way(&url, from_environment())).await.expect("in time");
+    tokio::time::timeout(LIMIT, one_mib_each_way(&url, from_environment(), Duration::ZERO)).await.expect("in time");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
