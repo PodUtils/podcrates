@@ -1,7 +1,7 @@
 //! The networks of a host, read from the texts of its files: the resolver
 //! of `/etc/resolv.conf`, the routes of `/proc/net/route` and
-//! `/proc/net/ipv6_route`, the addresses of the host ([`local_v4`],
-//! [`local_v6`]), and the cloud that the DMI files name
+//! `/proc/net/ipv6_route`, the addresses of the host ([`local_addrs`],
+//! [`local_v4`], [`local_v6`]), and the cloud that the DMI files name
 //! ([`cloud`]). Each parser takes a text and reads no file, so a test gives
 //! it the text of any host. A line that the parser cannot read is passed
 //! over; the other lines still count.
@@ -13,7 +13,7 @@ pub mod listen;
 mod local;
 
 pub use cloud::{Cloud, Dmi};
-pub use local::{Address6, FIB_TRIE, IF_INET6, local_v4, local_v6};
+pub use local::{Address6, FIB_TRIE, IF_INET6, local_addrs, local_v4, local_v6};
 
 /// The file of the resolver.
 pub const RESOLV_CONF: &str = "/etc/resolv.conf";

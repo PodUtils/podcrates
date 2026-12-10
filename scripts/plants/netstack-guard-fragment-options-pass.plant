@@ -1,0 +1,8 @@
+# The guard of the host passes an IPv4 fragment with IP options to the
+# resolver: libslirp reads other ports than the guard, and the guest reaches
+# the resolver of the host on each port.
+ENTRY=T-4366
+GROUP=netstack
+EXPECT='test guard::tests::bypass::a_fragment_with_ip_options_drops \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --lib guard::tests::bypass::a_fragment_with_ip_options_drops'
+LIMIT=900

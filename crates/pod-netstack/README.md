@@ -68,20 +68,27 @@ Ethernet frame of the guest and keeps no state:
 | `0.0.0.0/8`, `::/96` | `Drop(Unspecified)` |
 | The prefixes of `Network` (libslirp: `10.0.2.0/24`, `fec0::/64`) | `Drop(Network)` |
 | An address of `HostAddrs` | `Drop(HostAddress)` |
+| An IPv4 address of a row above in NAT64 (`64:ff9b::/96`) or 6to4 (`2002::/16`) | the verdict of its row |
 | `169.254.0.0/16`, `fe80::/10` | `Drop(LinkLocal)` |
 | `255.255.255.255`; `224.0.0.0/4`, `ff00::/8` | `Drop(Broadcast)`; `Drop(Multicast)` |
 | A resolver of `Network`, TCP or UDP port 53 (or a later fragment) | `Dns` |
 | Each other address | `Pass` |
 
-ARP, the neighbor discovery of IPv6 (ICMPv6 133 to 137), UDP port 67 to a
-gateway or to the broadcast address (DHCP), an address and port of
+ARP, the neighbor discovery of IPv6 (ICMPv6 133 to 137), UDP port 67 to an
+IPv4 gateway or to the broadcast address (DHCP), an address and port of
 `Options::allow` and a reply from the port of a `Forward` (a TCP segment
-that is not a SYN with no ACK) pass. Another EtherType (also a VLAN tag)
-and a packet that the guard cannot read drop. An IPv4 address in an IPv6
+that is not a SYN with no ACK) pass. Another EtherType (also a VLAN tag),
+a packet whose IP version is not that of its EtherType, an IPv4 fragment
+with IP options (libslirp reads the ports of a reassembled datagram at the
+header length of its last fragment) and a packet that the guard cannot read
+drop. An IPv4 address in an IPv6
 address (`::ffff:a.b.c.d`) counts as the IPv4 address. `Options::open_host`
 passes each frame. The addresses of the host come from
-`pod_hostprobe::net::local_v4` (`/proc/net/fib_trie`) and `local_v6`
-(`/proc/net/if_inet6`).
+`pod_hostprobe::net::local_addrs` (`local_v4` of `/proc/net/fib_trie` and
+`local_v6` of `/proc/net/if_inet6`). The host gets new addresses while a
+guest runs: `guard::HostWatch::new(every, read)` reads them at the start (an
+error stops the start) and again when the last read is older than `every`,
+and `HostWatch::verdict` gives the verdict with them.
 
 `guard::stream::pump(from, to, decide, on_drop)` moves the frames of QEMU (a
 4-byte length in network order, then the frame) from one byte stream to the

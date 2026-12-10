@@ -16,6 +16,7 @@ const NO_NEXT: u8 = 59;
 const DEST_OPTIONS: u8 = 60;
 /// The most IPv6 extension headers that the parser walks.
 const MOST_EXTENSIONS: usize = 8;
+const MORE_FRAGMENTS: u16 = 0x2000;
 const TCP_SYN: u8 = 0x02;
 const TCP_ACK: u8 = 0x10;
 
@@ -64,7 +65,15 @@ fn parse_v4(ip: &[u8]) -> Option<Packet> {
     if ihl < 20 || total < ihl || total > ip.len() {
         return None;
     }
-    let offset = u16::from_be_bytes([ip[6], ip[7]]) & 0x1fff;
+    let field = u16::from_be_bytes([ip[6], ip[7]]);
+    let offset = field & 0x1fff;
+    // libslirp reads the transport header of a reassembled datagram at the
+    // header length of its last fragment, not of its first: a fragment with
+    // options could put other ports in front of the ports that the guard
+    // reads.
+    if field & (MORE_FRAGMENTS | 0x1fff) != 0 && ihl != 20 {
+        return None;
+    }
     let proto = ip[9];
     let dst = IpAddr::V4(Ipv4Addr::new(ip[16], ip[17], ip[18], ip[19]));
     let l4 = if offset != 0 { L4::Later } else { l4(proto, &ip[ihl..total]) };

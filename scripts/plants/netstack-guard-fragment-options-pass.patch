@@ -1,0 +1,12 @@
+diff --git a/crates/pod-netstack/src/guard/packet.rs b/crates/pod-netstack/src/guard/packet.rs
+--- a/crates/pod-netstack/src/guard/packet.rs
++++ b/crates/pod-netstack/src/guard/packet.rs
+@@ -71,7 +71,7 @@
+     // header length of its last fragment, not of its first: a fragment with
+     // options could put other ports in front of the ports that the guard
+     // reads.
+-    if field & (MORE_FRAGMENTS | 0x1fff) != 0 && ihl != 20 {
++    if field & (MORE_FRAGMENTS | 0x1fff) != 0 && ihl != 20 && false {
+         return None;
+     }
+     let proto = ip[9];

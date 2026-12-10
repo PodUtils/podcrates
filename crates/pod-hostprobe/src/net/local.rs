@@ -3,7 +3,7 @@
 //! user-mode network drops the packets of a guest to these addresses
 //! (`pod_netstack::guard`). Each parser takes a text and reads no file.
 
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 /// The file of the IPv4 routing tries: each local address has a leaf with
 /// the line `/32 host LOCAL`.
@@ -28,6 +28,13 @@ pub fn local_v4(text: &str) -> Vec<Ipv4Addr> {
         }
     }
     out
+}
+
+/// The addresses of the host from the texts of `FIB_TRIE` and `IF_INET6`:
+/// the addresses of [`local_v4`], then those of [`local_v6`].
+pub fn local_addrs(fib_trie: &str, if_inet6: &str) -> Vec<IpAddr> {
+    let v4 = local_v4(fib_trie).into_iter().map(IpAddr::V4);
+    v4.chain(local_v6(if_inet6).into_iter().map(|a| IpAddr::V6(a.ip))).collect()
 }
 
 /// One line of `/proc/net/if_inet6`.
@@ -103,5 +110,9 @@ bad line
         assert_eq!(got[0], Address6 { ip: Ipv6Addr::LOCALHOST, prefix: 128, device: "lo".into() });
         assert_eq!(got[1].ip, "fe80::1".parse::<Ipv6Addr>().unwrap());
         assert_eq!(got[1].prefix, 64);
+        let all = local_addrs(FIB, text);
+        assert_eq!(all.len(), 4);
+        assert_eq!(all[1], "172.28.0.12".parse::<IpAddr>().unwrap());
+        assert_eq!(all[2], IpAddr::V6(Ipv6Addr::LOCALHOST));
     }
 }

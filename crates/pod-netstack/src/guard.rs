@@ -16,7 +16,8 @@
 //!   `host-loopback=on`), and its resolver to the resolver of the host on
 //!   each port;
 //! * an address of the host ([`HostAddrs`], from `pod_hostprobe::net`
-//!   `local_v4` and `local_v6`);
+//!   `local_addrs`; [`HostWatch`] reads them again while the guard runs);
+//! * an IPv4 address of these in a NAT64 or a 6to4 address;
 //! * the link-local prefixes (`169.254.0.0/16` holds the metadata server of
 //!   a cloud, `fe80::/10` the host on the link), the broadcast and the
 //!   multicast addresses (a multicast of the host's stack comes back to its
@@ -31,8 +32,11 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
+mod host;
 mod packet;
 pub mod stream;
+
+pub use host::HostWatch;
 
 use packet::L4;
 
@@ -198,12 +202,20 @@ pub fn verdict(frame: &[u8], host: &HostAddrs, options: &Options) -> Verdict {
     if frame.len() < ETH_HEADER {
         return Verdict::Drop(Reason::Malformed);
     }
-    match u16::from_be_bytes([frame[12], frame[13]]) {
+    let version = match u16::from_be_bytes([frame[12], frame[13]]) {
         // ARP opens no flow: the network answers it.
-        ETH_P_ARP => Verdict::Pass,
-        ETH_P_IP | ETH_P_IPV6 => verdict_ip(&frame[ETH_HEADER..], host, options),
-        _ => Verdict::Drop(Reason::EtherType),
+        ETH_P_ARP => return Verdict::Pass,
+        ETH_P_IP => 4,
+        ETH_P_IPV6 => 6,
+        _ => return Verdict::Drop(Reason::EtherType),
+    };
+    // The network reads the packet as the EtherType tells, so the guard
+    // reads it the same way.
+    let ip = &frame[ETH_HEADER..];
+    if ip.first().map(|b| b >> 4) != Some(version) {
+        return Verdict::Drop(Reason::Malformed);
     }
+    verdict_ip(ip, host, options)
 }
 
 /// The verdict on one IP packet of the guest (a TUN, or the payload of a
@@ -233,8 +245,11 @@ pub fn verdict_ip(ip: &[u8], host: &HostAddrs, options: &Options) -> Verdict {
     let L4::Ports { src, dst: port, syn_only } = p.l4 else {
         return Verdict::Drop(reason);
     };
+    // DHCP is IPv4: libslirp sends UDP port 67 of its IPv6 gateway to the
+    // loopback of the host.
     let dhcp = p.proto == packet::UDP
         && port == 67
+        && dst.is_ipv4()
         && (dst == IpAddr::V4(Ipv4Addr::BROADCAST) || net.gateways.iter().any(|g| canonical(*g) == dst));
     let allowed = options
         .allow
@@ -253,8 +268,23 @@ fn canonical(ip: IpAddr) -> IpAddr {
     }
 }
 
-/// The class of a destination that is the host, or None.
+/// The class of a destination that is the host, or None. An address of
+/// NAT64 (`64:ff9b::/96`) or 6to4 (`2002::/16`) has the class of the IPv4
+/// address in it: a translator can send it back to the host.
 fn class(ip: IpAddr, host: &HostAddrs, net: &Network) -> Option<Reason> {
+    if let IpAddr::V6(a) = ip {
+        let bits = u128::from(a);
+        let inner = if bits >> 32 == 0x0064_ff9b_0000_0000_0000_0000 {
+            Some(Ipv4Addr::from(bits as u32))
+        } else if bits >> 112 == 0x2002 {
+            Some(Ipv4Addr::from((bits >> 80) as u32))
+        } else {
+            None
+        };
+        if let Some(reason) = inner.and_then(|v4| class(IpAddr::V4(v4), host, net)) {
+            return Some(reason);
+        }
+    }
     let in_net = match ip {
         IpAddr::V4(a) => net.v4.is_some_and(|(p, len)| prefix_v4(a, p, len)),
         IpAddr::V6(a) => net.v6.is_some_and(|(p, len)| prefix_v6(a, p, len)),

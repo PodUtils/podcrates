@@ -263,8 +263,7 @@ fn the_host_addresses_of_this_machine_drop() {
     // The addresses of the host that runs the test, as a caller reads them.
     let fib = std::fs::read_to_string(pod_hostprobe::net::FIB_TRIE).unwrap_or_default();
     let if6 = std::fs::read_to_string(pod_hostprobe::net::IF_INET6).unwrap_or_default();
-    let mut addrs: Vec<IpAddr> = pod_hostprobe::net::local_v4(&fib).into_iter().map(IpAddr::V4).collect();
-    addrs.extend(pod_hostprobe::net::local_v6(&if6).into_iter().map(|a| IpAddr::V6(a.ip)));
+    let addrs = pod_hostprobe::net::local_addrs(&fib, &if6);
     let host = HostAddrs::new(addrs.clone());
     let o = Options::default();
     for ip in addrs {
@@ -284,3 +283,5 @@ fn host_addrs_count_a_mapped_address_as_its_ipv4_address() {
     assert!(!h.contains("172.28.0.1".parse().unwrap()));
     assert_eq!(Reason::HostAddress.words(), "an address of the host");
 }
+
+mod bypass;

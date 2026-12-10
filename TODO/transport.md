@@ -10446,3 +10446,46 @@ Ask of the source: a store hook on `Cache` (load and save of hits and misses wit
 ```sh
 cargo test -p pod-tls --all-features ech::cache
 ```
+
+# T-4366: `pod-netstack`: the guard of the host passes an IPv4 fragment with IP options, DHCP to the IPv6 gateway and the addresses that the host gets later
+
+**Source:** the security review of T-3857 (`git diff 7af2aed0 w-guestfilter`)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The review of `pod_netstack::guard` against the source of libslirp (`src/ip_input.c`, `src/udp.c`, `src/tcp_input.c`, `src/socket.c` of `qemu/libslirp`) and of QEMU (`net/net.c`, `net/filter-mirror.c` of `qemu/qemu`) found these ways around the guard:
+
+1. P1. `ip_input` gives `tcp_input` and `udp_input` the header length of the fragment that completes a datagram, but the datagram keeps the header of its first fragment. A first fragment to the resolver `10.0.2.3` with 40 bytes of IP options and UDP port 53 after them passes as `Verdict::Dns`; a last fragment with no options passes as a later fragment to the resolver. libslirp then reads the UDP or TCP header in the options: a SYN to `10.0.2.3:8888` opens `127.0.0.53:8888` on the host, and each service of the host on the wildcard address answers there.
+2. P3. UDP port 67 to the IPv6 gateway `fec0::2` passed as DHCP. libslirp has no DHCP on IPv6: it sends the datagram to `[::1]:67`.
+3. P2. `HostAddrs` is one read at the start. An address that the host gets later (DHCP, a new bridge, an IPv6 privacy address) passes.
+4. P3. A NAT64 (`64:ff9b::/96`) or 6to4 (`2002::/16`) address with an IPv4 address of the host, the loopback or the metadata server passed; a translator can send it back to the host.
+5. P3. A frame with the EtherType of IPv4 and an IPv6 packet (or the reverse) was read by its version nibble. libslirp drops it (`ip_v` check), so it was no way around the guard, but the guard read another packet than the network.
+
+## Premise
+
+- Read: `crates/pod-netstack/src/guard.rs`, `guard/packet.rs`, `guard/stream.rs`, `crates/pod-hostprobe/src/net/local.rs`; libslirp `src/ip_input.c` (`ip_input`, `ip_reass`, `ip_stripoptions`), `src/udp.c` (`udp_input`), `src/tcp_input.c` (the SYN check of a new socket), `src/socket.c` (`sotranslate_out`), `src/ip6_input.c` (no extension header, no reassembly); QEMU `net/net.c` (`qemu_send_packet_async_with_flags`), `net/filter.c`, `net/filter-mirror.c`.
+
+## Approach
+
+1. `guard/packet.rs`: an IPv4 fragment (more fragments or an offset) with a header longer than 20 bytes is malformed.
+2. `verdict`: the IP version must be that of the EtherType. DHCP passes to an IPv4 gateway or to the broadcast address only.
+3. `class`: an IPv4 address in a NAT64 or a 6to4 address has the class of that IPv4 address.
+4. `guard::HostWatch`: the addresses of the host, read again when the last read is older than an interval; `pod_hostprobe::net::local_addrs` gives the addresses from the two texts.
+5. Calls C2414 and C2415.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib guard
+cargo test -p pod-hostprobe --all-features --lib net::local
+sh scripts/plant-each.sh netstack-guard-fragment-options-pass
+```
+
+## Done
+
+2026-12-10, the commit of T-4366 on the branch `w-guardrev`. Tests in `crates/pod-netstack/src/guard/tests/bypass.rs`: `a_fragment_with_ip_options_drops` (fails with the fix out: the plant `netstack-guard-fragment-options-pass`), `dhcp_to_the_ipv6_gateway_drops`, `a_packet_of_the_other_ip_version_drops`, `an_ipv4_address_in_nat64_or_6to4_keeps_its_class`, `an_address_that_the_host_gets_later_drops`. The direction of `queue=rx` is correct: `net/net.c` gives a frame that the NIC sends to the filters of its peer with `NET_FILTER_DIRECTION_RX` (`filter_receive(sender->peer, NET_FILTER_DIRECTION_RX, ...)`), so a filter with `queue=rx` on the netdev of `-netdev user` sees each frame from the guest to libslirp. Residual risks: C2415.

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1557 entries: 233 open, 45 partial, 9 blocked, 1270 done.**
+**1558 entries: 233 open, 45 partial, 9 blocked, 1271 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 338 | 369 |
+| P1 | 12 | 19 | 0 | 339 | 370 |
 | P2 | 111 | 13 | 6 | 680 | 810 |
 | P3 | 110 | 13 | 3 | 249 | 375 |
-| **All** | 233 | 45 | 9 | 1270 | 1557 |
+| **All** | 233 | 45 | 9 | 1271 | 1558 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1604,3 +1604,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4145](upkeep.md) | P3 | S | M5 | defect | open | A root in a user namespace that the caller made leaves its qemu registration in the `binfmt_misc` instance of that namespace |
 | [T-4160](upkeep.md) | P1 | M | M5 | defect | partial | The nightly does not compile `pod-relay-serve` on Windows and `pod-testkit` on macOS |
 | [T-4365](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the two tests of `tests/hostname.rs` race on `ETXTBSY` |
+| [T-4366](transport.md) | P1 | S | M2 | defect | done | `pod-netstack`: the guard of the host passes an IPv4 fragment with IP options, DHCP to the IPv6 gateway and the addresses that the host gets later |
