@@ -17,7 +17,7 @@ const MINE: &str = "dev-of-the-caller";
 
 /// The `/dev` of the image and the directory of the caller: a regular
 /// file at `null`, a link at `zero`, a `pts` directory, a file of the
-/// caller, and, as root, a node at `random`.
+/// caller, and, as root where the kernel makes it, a node at `random`.
 pub fn of_the_image(root: &Path) {
     let mine = root.join(MINE);
     fs::create_dir_all(root.join("dev")).unwrap();
@@ -29,8 +29,10 @@ pub fn of_the_image(root: &Path) {
         // The user of the test owns the directory, as the caller owns DIR:
         // a write of the entry would land.
         std::os::unix::fs::chown(&mine, Some(nobody::NOBODY), Some(nobody::NOBODY)).unwrap();
+        // The kernel refuses the node to root of a range with no filter of
+        // the host that makes it: the directory then has no node.
         let node = sys::CBuf::new(mine.join("random").to_str().unwrap()).unwrap();
-        sys::mknodat(sys::AT_FDCWD as i64, &node, sys::S_IFCHR | 0o666, sys::makedev(1, 8)).unwrap();
+        let _ = sys::mknodat(sys::AT_FDCWD as i64, &node, sys::S_IFCHR | 0o666, sys::makedev(1, 8));
     }
 }
 

@@ -21717,7 +21717,7 @@ passes on this host.
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -21765,6 +21765,111 @@ cargo test -p pod-confine -p pod-enter -p pod-rootfs -p pod-hostprobe -p pod-lab
 The job runs that command (or its test binaries) as root in the class,
 and it fails on a plant of T-2997 (the test of the join with the old
 assertion).
+
+## Done
+
+2026-12-10, commit `5646aa01`. Partial: the job has not run on a runner.
+The first run of `nightly.yml` that the lead dispatches (job
+`range-root`) is the open step; a failure there of the install of Incus,
+of the container or of a test is a new entry.
+
+- `scripts/ci/range-root-tests.sh`: `build LIST` builds the test binaries
+  of the five crates of the Prove (31 binaries); `run CLASS LIST` runs
+  each one as uid 0 from the directory of its crate, with `--nocapture`
+  and a limit; a skip line fails the run unless
+  `scripts/ci/range-root-skips.txt` allows it for the class (`incus`,
+  `unshare` or `both`, each line with the reason); `unshare LIST` is step
+  2 of the Approach.
+- `scripts/ci/incus-tests.sh` and the job `range-root` of `nightly.yml`:
+  Incus 7.7 (`incus-base` and `incus-client`
+  `1:7.7-ubuntu24.04-202612061645` of pkgs.zabbly.com, each by its
+  SHA-256; key `4EFC590696CB15B87C73A3AD82CC8797C838DCFD`), the cache of
+  the job for the packages, a container of `ubuntu:24.04` by the digest of
+  its index with gcc, libc6-dev and busybox-static, `security.nesting`
+  and the intercept of `mknod` and `setxattr` (the listener of T-3350),
+  the checkout and the binaries at their paths, and the run as root of
+  the container.
+- Measured on the test machine (an Incus container, Debian 13, Linux
+  6.12, `uid_map` `0 1131072 65536`, `Seccomp_filters: 1`), `run incus`
+  at `007d7d301`: 31 binaries, 0 failed (passed: `pod-confine` 55,
+  `pod-enter` 530, `pod-hostprobe` 317, `pod-lab` 83, `pod-rootfs` 95).
+  Skip lines, each allowed: the seccomp listener (`tests/locked.rs`, 4),
+  the whiteout `mknod` of the filter (`tests/userns.rs`, 2), no identity
+  map (`tests/userns.rs`), no id 100000 (`pod-hostprobe` lib), the
+  refusal of the initial namespace not seen (`pod-enter` lib), `mknod` of
+  `c 1 8` refused (`pod-rootfs` `tests/two_layers.rs`), the pty cover (a
+  `/dev/ptmx` that is a device node, `tests/tty_refusal.rs`), and two of
+  the host (`tests/space_precheck.rs`: a root file system that counts no
+  inodes, a tmpfs of 2017769 inodes).
+- The plant of T-2997 (the old assertion `got.is_none()` of
+  `ns_user::tests::a_join_and_the_entry_with_no_chroot_take_no_nested_namespace`)
+  makes `run incus` fail on the machine with that test `FAILED`. No
+  plant file: `plants.yml` reaches no host of another party, and it has
+  no Incus.
+- The fallback, measured as root of the initial namespace on Linux 6.18
+  (Ubuntu 24.04, util-linux 2.39): the same skip lines but the three of
+  the filter of Incus, and four failures that Incus does not give. Two
+  tests made `c 1 8` as root and unwrapped it, where the kernel refuses
+  it to root of a range with no filter that makes it:
+  `tests/userns/dev_caller.rs` and
+  `ns_dev_bind::tests::dev_bind_makes_no_file_in_a_dev_of_the_caller`
+  now take the node only where it was made (commit of this Done; both
+  pass in the fallback and as root of the initial namespace). Two tests of
+  `tests/userns/pivot_move.rs` fail: the proc of the PID namespace of the
+  fallback stacks on the host's proc, and the move of the root then has no
+  covers (T-4560). With no network namespace of its own, a raw socket gave
+  `EPERM` too: the mode takes `--net`. The job runs Incus, not the
+  fallback.
+
+# T-4560: `pod-enter`: the move of the root (T-3864) is refused where a second proc stacks on the host's proc at `/proc`
+
+**Source:** T-3352, the run of the tests of `pod-enter` as root of a user namespace of a range made by `unshare --map-users --mount-proc` (Linux 6.18), 2026-12-10.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`tests/userns/pivot_move.rs`:
+`pivot_move_a_payload_in_a_range_runs_where_pivot_root_gives_eperm` and
+`pivot_move_a_refused_move_keeps_the_refusal_of_the_range` fail with "the
+range 1000:60000 of the plan needs the namespace rung, and the namespace
+rung refused at pivot_root into the root (EPERM (1))": the move is not
+armed. They pass in an Incus container and as root of the initial
+namespace.
+
+## Premise
+
+- Read: `RootMount::arm_move` arms the move only where
+  `ns_cover::Covers::of` gives covers. `paths` gives `None` where a mount
+  that is not a parent of a proc or a sysfs is at or above its mount
+  point.
+- Read: `/proc/self/mountinfo` of the run holds two proc mounts at `/proc`:
+  the host's (a locked copy) and the proc of the PID namespace on it.
+- Not measured: whether a cover on the top mount is enough where a lower
+  mount at the same point is hidden under it; whether a host of podvm's
+  users stacks a proc.
+
+## Approach
+
+1. Find whether a mount hidden under another mount at the same point can
+   be seen after the move. If not, `paths` skips it, and the cover of the
+   top mount is enough.
+2. Else the two tests read the stack and print a skip line with the
+   reason, and `scripts/ci/range-root-skips.txt` allows it for the class
+   `unshare`.
+
+## Prove
+
+```sh
+sh scripts/ci/range-root-tests.sh build target/range.list
+sudo sh scripts/ci/range-root-tests.sh unshare target/range.list
+```
+
+The two tests of `tests/userns/pivot_move.rs` pass (or skip with the
+allowed line), and they pass as root of the initial namespace.
 
 # T-3410: `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check
 

@@ -195,9 +195,10 @@ fn dev_bind_makes_no_file_in_a_dev_of_the_caller() {
     std::fs::write(mine.join("null"), b"").unwrap();
     std::fs::write(mine.join("mine.txt"), b"mine").unwrap();
     std::os::unix::fs::symlink("/etc/hostname", mine.join("zero")).unwrap();
-    // A node where this caller can make one: as root.
+    // A node where this caller can make one: as root where the kernel or a
+    // filter of the host makes it (no root of a range with no filter).
     let node = CBuf::new(mine.join("random").to_str().unwrap()).unwrap();
-    let _ = sys::mknodat(sys::AT_FDCWD as i64, &node, sys::S_IFCHR | 0o666, sys::makedev(1, 8));
+    let made = sys::mknodat(sys::AT_FDCWD as i64, &node, sys::S_IFCHR | 0o666, sys::makedev(1, 8)).is_ok();
     let before = names_in(&mine);
     let (t, m) = (tree.clone(), mine.clone());
     let ran = in_own_mounts(move || {
@@ -214,7 +215,7 @@ fn dev_bind_makes_no_file_in_a_dev_of_the_caller() {
         bind_each(&d);
         let dev = t.join("dev");
         assert!(std::fs::symlink_metadata(dev.join("zero")).unwrap().file_type().is_symlink());
-        for name in ["null", "random"] {
+        for name in if made { &["null", "random"][..] } else { &["null"][..] } {
             let kind =
                 std::os::unix::fs::FileTypeExt::is_char_device(&std::fs::metadata(dev.join(name)).unwrap().file_type());
             assert!(kind || !host_node(&CBuf::new(&format!("/dev/{name}")).unwrap()).is_some(), "{name} took no bind");

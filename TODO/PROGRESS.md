@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1622 entries: 210 open, 52 partial, 11 blocked, 1349 done.
+`TODO/INDEX.md` holds 1623 entries: 210 open, 53 partial, 11 blocked, 1349 done.
 
 ## State
 
@@ -102,8 +102,9 @@ T-3348; the documents: T-3355, T-3356; then
 T-3014, T-3151 (partial: the pins moved; the run of `ci` on GitHub is open). Then the sibling asks of the triage of 2026-12-09: T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue).
 Then the sibling asks of the triage of 2026-12-08:
-T-3352 (a job of CI as root in a
-container that maps a range of ids).
+T-3352 (partial: the job `range-root` of `nightly.yml` waits for its
+first run, which the lead dispatches), then T-4560 (the move of the root
+under a stacked proc, from the fallback of T-3352).
 
 The asks of the triage of 2026-12-03 and later, in this order:
 the P3 asks T-2048 and

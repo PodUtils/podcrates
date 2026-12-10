@@ -8,7 +8,8 @@ name: nightly
 # service of pod-unit on each Windows runner. The job gate runs the gates
 # that hold their bounds in a release build only. The job install-os runs the test of
 # the installer core (scripts/install/test.sh --strict) on macOS and
-# Windows.
+# Windows. The job range-root runs the tests of the crates of podvm's
+# guests as root of an Incus system container (T-3352).
 
 on:
   schedule:
@@ -170,6 +171,42 @@ jobs:
           uname -s
           uname -m
           sh scripts/install/test.sh --strict
+
+  # The tests of pod-confine, pod-enter, pod-rootfs, pod-hostprobe and
+  # pod-lab as root of an Incus system container (T-3352): a user namespace
+  # of a range of ids with each capability, and a seccomp filter of Incus
+  # with a listener, the host of podvm's users. Incus from the packages of
+  # Zabbly and the root file system, each pinned by its SHA-256
+  # (scripts/ci/incus-tests.sh). A skip line fails the job, except a line
+  # that scripts/ci/range-root-skips.txt allows for the class.
+  range-root:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: sh scripts/retry.sh rustup toolchain install
+      - name: The cache of the registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+      # Zabbly keeps the last builds only: the cache keeps the pinned ones.
+      - name: The cache of the packages of Incus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/incus/*.deb
+          key: incus-${{ hashFiles('scripts/ci/incus-tests.sh') }}
+      - name: Build the test binaries
+        run: sh scripts/ci/range-root-tests.sh build "$RUNNER_TEMP/range.list"
+      - name: The tests as root of an Incus container
+        run: sh scripts/ci/incus-tests.sh "$RUNNER_TEMP/incus" "$RUNNER_TEMP/range.list"
 
   # podnet's gate of row E2-1 for the udp carrier of pod-link (T-520,
   # PodUtils/podnet#527): its bounds of time are those of a release build.
