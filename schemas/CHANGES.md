@@ -125,3 +125,5 @@ that kept its id.
 | v0.92.0 | `hostprobe-ladder.v1` | `rungs.isolation` | added | What an available rung isolates on this host: `user`, `pid`, `proc`, `net` (T-3462, GitHub #320). | 03393793075ae96ec184f45285d8a0a2dcc97d32fcd7dadbb4792f8a1123ba75 |
 | v0.92.0 | `hostprobe-ladder.v1` | `rungs.isolation.net` | text | The description of `net` says `tun` or `veth` (T-3460). | 03393793075ae96ec184f45285d8a0a2dcc97d32fcd7dadbb4792f8a1123ba75 |
 | v0.93.0 | `podos-artifact.v1` | `files.role` | added | The value `bench` for the file `bench.txt` of a kernel of User-Mode Linux (`uml-artifact.json` of `podos-20261209-20df62d`); a kernel takes it (T-4192). | 2ccaaf132df3cc98d32d40e8e06ce9ebae3a63a04300a3af18cc9529a44c0890 |
+| next | `hostprobe-ladder.v1` | `rungs.rung` | added | The value `gvx`: the rung of `rungvx`, gVisor with the systrap platform and no root (T-4651, PodUtils/podvm#829). | 44cc2ae984444e84108c04b7fd8b9dfe82b9f3bad13f339fbfbb841ea32a42e7 |
+| next | `hostprobe-ladder.v1` | `selected` | added | The value `gvx` (T-4651). | 44cc2ae984444e84108c04b7fd8b9dfe82b9f3bad13f339fbfbb841ea32a42e7 |
