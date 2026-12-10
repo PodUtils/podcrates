@@ -204,9 +204,9 @@ pub enum Reason {
     /// `roads.ROAD` was false.
     Road(&'static str),
     /// `/health` names a contract version older than the client's
-    /// ([`fresh`]).
+    /// ([`fresh()`]).
     Stale { named: String, want: &'static str },
-    /// `/health` names a service that is not of the relay ([`fresh`]).
+    /// `/health` names a service that is not of the relay ([`fresh()`]).
     Service(String),
 }
 
