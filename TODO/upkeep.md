@@ -9500,25 +9500,30 @@ podvm releases `podvm box` and `.podvm.toml`, and podos releases the
 
 ## Done
 
-2026-12-09, commit `8a1ccb63`. Done: `.podvm.toml` at the repository root (15
-lines, parsed by `tomllib`) by the schema that PodUtils/podvm#785 proposes
-(`schema`, `name`, `[os]`, `[box]` with `siblings` and `persist`). The
-section "Check with podvm" of `docs/hosted-sessions.md` names
-`podvm box -- sh scripts/agent/check.sh` and keeps the manual recipe beside
-it.
+2026-12-09, commit `8a1ccb63`: the first `.podvm.toml` by the proposed
+schema of PodUtils/podvm#785.
 
-Missing, so the entry stays partial:
+Correction with podvm `v0.2.0-beta.45` (PodUtils/podvm#830, COORD-338):
+that release has `podvm box` and reads the file strictly. It refused the
+first file at `os.podos` (exit 125). `.podvm.toml` now has 9 lines: `schema`,
+`name`, `box.siblings` and `box.trust`. `podvm box --kernel own -- true`
+and `--trust untrusted` read it and stop at the rung (exit 80 and 79 on a
+host with no KVM), so the file parses. The image is the agent-box of the
+set that podvm pins. `docs/hosted-sessions.md` names the one command and
+keeps the manual recipe as the fallback.
 
-- podvm: PodUtils/podvm#785 is open. The `podvm box` of the main branch
-  of podvm has no reader of `.podvm.toml`, and `podvm box` is not in a
-  release (PodUtils/podvm#783 is open). The keys of the file can change
-  before the release: podvm refuses an unknown key.
-- podos: the set digest of `agent-box:dev` does not exist
-  (PodUtils/podos#22), so `digest` is `"latest"`, not a pin. Set the pin
-  when podos releases the set (T-3002).
-- The proof (`test 0` on a host with KVM and on one with no KVM) was not
-  run: no podvm release has the verbs. Not tested live. Then remove the
-  manual recipe and write the rung and the result in T-2982.
+Missing, so the entry stays partial. Each item goes to podvm by COORD:
+
+- `box.persist` (`~/.cargo`): podvm refuses it as a later key. `target/`
+  stays because the box binds the checkout.
+- `os.podos` and `os.digest`: refused as later keys. The repository cannot
+  pin a podos set, and podvm uses its own pin.
+- A box with a read-only check of the file: `podvm doctor --json` does not
+  read `.podvm.toml`, and a valid file needs a box to prove it.
+- The full pass of `podvm box -- sh scripts/agent/check.sh` (`test 0`, the
+  rung and the result for T-2982) is not run: no box was made on the
+  shared host. PyYAML and the musl Rust target in the image are open
+  (PodUtils/podos#21).
 
 # T-3019: Act on the catalogue of the open issues of PodUtils that concern podcrates (GitHub #311)
 
@@ -11436,3 +11441,42 @@ POD_CHECK_TARGET_MAX_GB=0 sh scripts/agent/check.sh notest
 2026-12-10. `scripts/agent/check.sh` removes the debug profiles of the target
 above the bound before the stale-target step. `sh -n` passes; shellcheck is
 not installed on the host that made the change.
+
+# T-4700: A crate for the reader of `.podvm.toml`, when a second project reads the file
+
+**Source:** PodUtils/podvm#830 (COORD-338), ask 2; call C2500.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+podvm reads `.podvm.toml` in its module `boxes` (`config`, `layers` and
+`user`). Rule 2a of `AGENTS.md` puts code that two
+projects use into podcrates. podvm is the only reader now.
+
+## Premise
+
+- Read: PodUtils/podvm#830, ask 2, and the call C2500.
+- The merge order is: a flag, `.podvm.toml`, the `extends` chain, the
+  user defaults, the built-in defaults.
+
+## Approach
+
+1. When the session of podinit asks by a COORD issue to read the file,
+   take the reader as a crate by the usual hand-off (`docs/design.md`).
+2. Keep the strict rules: UTF-8, at most 64 KiB, `schema = 1`, no unknown
+   key, and the refusal of the steering variables.
+3. podvm replaces its module with the crate on the day of the release.
+
+## Prove
+
+```sh
+cargo todo check
+```
+
+## Start condition
+
+The session of podinit asks to read `.podvm.toml` by a COORD issue.

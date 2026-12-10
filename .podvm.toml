@@ -1,15 +1,9 @@
-# Repository configuration of `podvm box` (schema of PodUtils/podvm#785).
+# Repository configuration of `podvm box` (podvm v0.2.0-beta.45, schema 1).
 # `podvm box -- sh scripts/agent/check.sh` reads it.
+# The image is the agent-box of the podos set that podvm pins.
 schema = 1
 name = "podcrates"
 
-[os]
-# The set digest of agent-box:dev is not released (PodUtils/podos#22).
-# Replace "latest" with the pinned digest when podos releases the set.
-podos = "agent-box:dev"
-digest = "latest"
-
 [box]
 siblings = ["podssh", "podnet", "podvm"]
-persist = ["~/.cargo", "target"]
 trust = "trusted"

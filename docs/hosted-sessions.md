@@ -233,14 +233,23 @@ The one-command check is:
 podvm box -- sh scripts/agent/check.sh
 ```
 
-`.podvm.toml` at the repository root gives the box its set, the sibling
-checkouts and the persistent caches (`~/.cargo` and `target/`). The command
-needs a podvm release with `podvm box` and with the reader of `.podvm.toml`
-(PodUtils/podvm#783 and PodUtils/podvm#785), and a podos release of the
-`agent-box:dev` set with its digest (PodUtils/podos#22). The pinned podvm
-release has not these yet: use the recipe above until T-3014 is done. Set
-`digest` in `.podvm.toml` to the digest of the set when podos releases it
-([COORD-169](https://github.com/PodUtils/podcrates/issues/303)).
+It needs podvm `v0.2.0-beta.45` or newer. `.podvm.toml` at the repository
+root gives the box its name, the sibling checkouts (`podssh`, `podnet`,
+`podvm`, beside this checkout) and the trust. The box takes the agent-box
+image of the podos set that podvm pins. podvm refuses a key that it does
+not know with exit 125, and it makes no box. `podvm box --help` lists the
+keys.
+
+The file does not yet have these items (T-3014):
+
+* `box.persist` for `~/.cargo`: the cargo registry is not kept between
+  boxes. `target/` stays, because the box binds the checkout.
+* `os.podos` and `os.digest`: this repository cannot pin the podos set.
+* A full pass of the check in the box: PyYAML and the musl Rust target in
+  the image are not proved (PodUtils/podos#21).
+
+Until T-3014 is done, use the recipe above for the full check in a guest,
+and the host check for the push gate.
 
 ### Sibling source checkouts
 
