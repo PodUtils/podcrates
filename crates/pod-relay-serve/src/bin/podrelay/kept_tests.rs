@@ -6,11 +6,7 @@ use pod_relay_serve::ssh::keys::List;
 use super::*;
 
 fn dir(tag: &str) -> PathBuf {
-    let mut random = [0u8; 8];
-    OsEntropy.fill(&mut random).unwrap();
-    let dir = std::env::temp_dir().join(format!("podrelay-kept-{tag}-{:016x}", u64::from_le_bytes(random)));
-    pod_core::files::private_dir(&dir).unwrap();
-    dir
+    pod_core::files::new_temp_dir(&std::env::temp_dir(), &format!("podrelay-kept-{tag}")).unwrap()
 }
 
 fn quiet() -> Arc<dyn Events> {

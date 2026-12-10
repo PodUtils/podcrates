@@ -3,18 +3,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use pod_core::entropy::{Entropy, OsEntropy};
-
 use super::*;
 
 const NAME: &str = "mw-1.ssh.test";
 
 fn dir() -> PathBuf {
-    let mut random = [0u8; 8];
-    OsEntropy.fill(&mut random).unwrap();
-    let dir = std::env::temp_dir().join(format!("podrelay-certs-{:016x}", u64::from_le_bytes(random)));
-    pod_core::files::private_dir(&dir).unwrap();
-    dir
+    pod_core::files::new_temp_dir(&std::env::temp_dir(), "podrelay-certs").unwrap()
 }
 
 /// The modification time of each pair: a new one for each, so that the watch
