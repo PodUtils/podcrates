@@ -5964,7 +5964,7 @@ cargo todo check
 
 ## Done
 
-2026-12-10, commit `COMMIT`: parts 1 and 2 are done; part 3 is open.
+2026-12-10, commit `bec2d28f`: parts 1 and 2 are done; part 3 is open.
 
 - `release.yml`, step "The assets of podlab": for each of the two musl
   targets it builds `podrelay` (`-p pod-relay-serve --features cli --bin
