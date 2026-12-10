@@ -130,7 +130,7 @@ pub(crate) const CAPS_STEP: u8 = 77;
 /// follows it ([`ID_CALLS`]).
 pub(crate) const IDS_STEP: u8 = 78;
 /// The calls of the change of the ids, by the byte after [`IDS_STEP`].
-const ID_CALLS: [&str; 3] = ["setgroups(0, NULL)", "setresgid", "setresuid"];
+const ID_CALLS: [&str; 4] = ["setgroups(0, NULL)", "setresgid", "setresuid", "prctl(PR_SET_DUMPABLE)"];
 /// The step byte of a refused `no_new_privs`.
 const NO_NEW_PRIVS_STEP: u8 = 13;
 
@@ -160,12 +160,17 @@ pub(crate) fn apply(plan: &Plan, ids: Option<(u32, u32)>) -> Result<(), (u8, Err
     pod_confine::keep_caps(set.bits(), strict).map_err(step_of)
 }
 
-/// Change to the ids `(uid, gid)`: no groups, then the gid, then the uid.
-/// `Err` gives the step, the errno and the call. Async-signal-safe.
+/// Change to the ids `(uid, gid)`: no groups, then the gid, then the uid,
+/// then not dumpable. A change of the effective ids sets the flag to
+/// `fs.suid_dumpable`, and 1 there lets a process of the namespace trace a
+/// join, which holds descriptors of the caller until its `execve`. The
+/// `execve` sets the flag again. `Err` gives the step, the errno and the
+/// call. Async-signal-safe.
 pub(crate) fn change_ids((uid, gid): (u32, u32)) -> Result<(), (u8, Errno, u8)> {
     sys::drop_groups().map_err(|e| (IDS_STEP, e, 0))?;
     sys::set_gid_all(gid).map_err(|e| (IDS_STEP, e, 1))?;
     sys::set_uid_all(uid).map_err(|e| (IDS_STEP, e, 2))?;
+    sys::set_dumpable(false).map_err(|e| (IDS_STEP, e, 3))?;
     Ok(())
 }
 

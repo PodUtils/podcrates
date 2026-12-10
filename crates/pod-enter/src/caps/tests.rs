@@ -133,3 +133,34 @@ fn chown_alone_of_the_caps_lets_chown_and_refuses_mknod() {
     assert_eq!(run(&d, &plan(Some(CapSet::EMPTY), false), &script), Ok(3));
     let _ = std::fs::remove_dir_all(d);
 }
+
+/// A change of the ids leaves the process not dumpable, also where the
+/// kernel sets the flag to `fs.suid_dumpable` 1 at the change, or where
+/// the ids do not change. A join holds descriptors of the caller until
+/// its `execve`, and the payload of the run holds `CAP_SYS_PTRACE` in the
+/// user namespace of the join. The child keeps its own ids: only root
+/// can call `setgroups`.
+#[test]
+fn a_change_of_the_ids_leaves_the_process_not_dumpable() {
+    if !is_root() {
+        return println!("not seen here: only root changes its groups");
+    }
+    let e = failure(&plan(None, false), IDS_STEP, sys::EINVAL, 3).unwrap().to_string();
+    assert!(e.contains("prctl(PR_SET_DUMPABLE): EINVAL"), "{e}");
+    const PR_GET_DUMPABLE: u64 = 3;
+    match unsafe { sys::clone_fork(sys::SIGCHLD) } {
+        Ok(0) => {
+            let id = |nr| unsafe { sys::syscall6(nr, 0, 0, 0, 0, 0, 0) } as u32;
+            let ids = (id(sys::SYS_GETEUID), id(sys::SYS_GETEGID));
+            let on = sys::set_dumpable(true).is_ok() && change_ids(ids).is_ok();
+            let dumpable = unsafe { sys::sys(sys::SYS_PRCTL, [PR_GET_DUMPABLE, 0, 0, 0, 0, 0]) };
+            sys::exit_group(if on && dumpable == Ok(0) { 0 } else { 1 })
+        }
+        Ok(pid) => {
+            let mut st = 0i32;
+            sys::wait4(pid, &mut st).unwrap();
+            assert_eq!(st, 0, "the process is dumpable after the change of the ids");
+        }
+        Err(e) => panic!("fork: {e:?}"),
+    }
+}

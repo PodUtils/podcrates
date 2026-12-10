@@ -22,7 +22,9 @@
 # init is not dumpable (T-2270), the chown and the mknod of the capability
 # sets of a plan on the chroot rung (T-2324), the ids of a plan in a
 # user namespace of a range of ids (T-2278), and the ids of a join of a run
-# of `Plan::userns_range` (T-4500).
+# of `Plan::userns_range` (T-4500). The unit test of a change of the ids
+# that leaves the process not dumpable (T-4501) runs as root too: only root
+# calls `setgroups`.
 #
 #   sh scripts/ci/root-enter-confine-tests.sh
 set -eu
@@ -56,3 +58,15 @@ for t in confine overlay_root hostname exec_refused locked userns; do
         exit 1
     fi
 done
+lib=$(cargo test --locked -p pod-enter --all-features --lib --no-run 2>&1 |
+    sed -n 's/.*Executable unittests src\/lib\.rs (\(.*\))$/\1/p' | tail -1)
+[ -n "$lib" ] && [ -x "$lib" ] || { echo "root-enter-confine-tests: no unit test binary of pod-enter" >&2; exit 1; }
+cp "$lib" "$bins/lib"
+chmod 755 "$bins/lib"
+out=$(as_root env "$bins/lib" caps::tests::a_change_of_the_ids_leaves_the_process_not_dumpable --exact --nocapture 2>&1) ||
+    { printf '%s\n' "$out"; exit 1; }
+printf '%s\n' "$out"
+if printf '%s\n' "$out" | grep -q '^not seen here\|running 0 tests'; then
+    echo "root-enter-confine-tests: the unit test of the ids did not run as root" >&2
+    exit 1
+fi
