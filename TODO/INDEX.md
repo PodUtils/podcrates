@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1604 entries: 213 open, 51 partial, 11 blocked, 1329 done.**
+**1604 entries: 212 open, 51 partial, 11 blocked, 1330 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 345 | 376 |
-| P2 | 98 | 18 | 7 | 715 | 838 |
+| P2 | 97 | 18 | 7 | 716 | 838 |
 | P3 | 104 | 13 | 4 | 266 | 387 |
-| **All** | 213 | 51 | 11 | 1329 | 1604 |
+| **All** | 212 | 51 | 11 | 1330 | 1604 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1650,4 +1650,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4370](transport.md) | P2 | M | M2 | feature | done | `pod-identity`: `net` serves a caller that writes the document and words its own refusals (PodUtils/podssh#428, COORD-189) |
 | [T-4390](upkeep.md) | P2 | S | M5 | chore | done | Dependabot updates: the minor and patch group, and arti 0.48 to 0.49 |
 | [T-4391](relay.md) | P2 | S | M2 | defect | done | `pod-session`: the far end's `CLOSE` after a failed read or write of its application carries the cause (PodUtils/podssh#435, COORD-190) |
-| [T-4392](relay.md) | P2 | S | M2 | feature | open | `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191) |
+| [T-4392](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191) |

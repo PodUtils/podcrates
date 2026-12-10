@@ -17681,7 +17681,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17703,3 +17703,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test -p pod-relay-serve --all-features --test ssh_h2 --test http_road_layer
 cargo test -p pod-relay --all-features
 ```
+
+## Done
+
+2026-12-10, commit: `7c950b2a` (branch `w-linkroad`). `forward_layer::Link::Ws { link, road }` keeps the words of `Opened::road()`; `Link::Road` keeps its `Form`; `Link::road()` gives the words (`, over the HTTP road (FORM form)` for the HTTP road). `Dialer::last_road()` gives the road of the last link that opened, also for the links of `carry` and `carry_or_road`. `pod-session` is unchanged. Tests: `crates/pod-relay-serve/tests/ssh_h2.rs::a_link_of_the_layer_names_its_road` (HTTP/2 and the upgrade of HTTP/1.1, two links each), and the road asserts of `crates/pod-relay-serve/tests/http_road_layer.rs` (first link and the link after a cut, split and serial forms). The unit tests of `client.rs` moved to `client/tests.rs` for the 500-line limit.
