@@ -435,6 +435,7 @@ mod tests {
             target: "derp.example.org:443".into(),
             status: 403,
             reason: "Forbidden".into(),
+            body: None,
         };
         assert!(!at_proxy(&ConnectError::Dial(refused).into()));
         let connect =

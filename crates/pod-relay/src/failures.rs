@@ -291,6 +291,7 @@ pub fn reason(e: &OpenError) -> Option<String> {
             ConnectError::Dial(DialError::ProxyRefused { status, .. }) => format!("the proxy answered {status}"),
             ConnectError::Dial(_) => "no connection".into(),
             ConnectError::Tls(_) => "TLS failed".into(),
+            ConnectError::EchStrict(_) => "strict ECH refused it".into(),
             ConnectError::Timeout { step, after } => format!("{step} timed out after {} s", after.as_secs()),
             ConnectError::Upgrade(_) | ConnectError::Http(_) => "no WebSocket".into(),
             ConnectError::Config(_) | ConnectError::Roots(_) | ConnectError::Ended(_) => return None,

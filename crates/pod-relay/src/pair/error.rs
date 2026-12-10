@@ -129,7 +129,7 @@ pub(crate) fn file(path: &Path, line: String) -> PairError {
 /// An answer that is not a 2xx, for a pair's token. Its body is quoted (it
 /// holds no token), safe to print, on one line and short.
 pub(crate) fn refused(status: u16, response: &pod_proxy::http::Response) -> PairError {
-    let body = response.body_text(DETAIL_MAX);
+    let body = response.body_words(DETAIL_MAX);
     let detail = if body.is_empty() { String::new() } else { format!(": {body}") };
     match status {
         403 => PairError::Forbidden { detail, once: false },

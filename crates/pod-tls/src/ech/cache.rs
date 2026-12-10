@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 use super::Published;
@@ -75,7 +75,7 @@ struct State {
 pub struct Cache {
     clock: Box<dyn Clock>,
     state: Mutex<State>,
-    store: Option<Box<dyn Store>>,
+    store: RwLock<Option<Arc<dyn Store>>>,
 }
 
 impl Default for Cache {
@@ -101,16 +101,26 @@ impl Cache {
 
     /// A cache on `clock`.
     pub fn with_clock(clock: Box<dyn Clock>) -> Cache {
-        Cache { clock, state: Mutex::new(State::default()), store: None }
+        Cache { clock, state: Mutex::new(State::default()), store: RwLock::new(None) }
     }
 
     /// This cache with `store` behind its memory: a lookup asks it after the
     /// memory and before `ask`, and what the cache keeps is saved to it. A
     /// miss is saved for [`NO_TTL`] at least. A stored time over [`CEILING`]
     /// or a stored failure is no entry.
-    pub fn with_store(mut self, store: Box<dyn Store>) -> Cache {
-        self.store = Some(store);
+    pub fn with_store(self, store: Box<dyn Store>) -> Cache {
+        self.set_store(store);
         self
+    }
+
+    /// [`Cache::with_store`] for a cache that is shared already, as the one
+    /// of a [`crate::Context`]: `store` replaces the one set before.
+    pub fn set_store(&self, store: Box<dyn Store>) {
+        *self.store.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::from(store));
+    }
+
+    fn store(&self) -> Option<Arc<dyn Store>> {
+        self.store.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// What `name` gives a connection: what is kept for it, else what `ask`
@@ -164,7 +174,7 @@ impl Cache {
 
     /// What the store holds for `name`, kept in memory for the time left.
     fn stored(&self, name: &str) -> Option<Lookup> {
-        let (found, left) = self.store.as_ref()?.load(name)?;
+        let (found, left) = self.store()?.load(name)?;
         let storable = matches!(found, Lookup::List(_) | Lookup::None(Why::NotPublished));
         if !storable || left.is_zero() || left > CEILING {
             return None;
@@ -176,7 +186,7 @@ impl Cache {
     /// Keep `found` for `name` for `ttl`, and save it to the store.
     fn keep(&self, name: &str, found: Lookup, ttl: Duration) {
         self.keep_in_memory(name, found.clone(), ttl);
-        if let Some(store) = &self.store {
+        if let Some(store) = self.store() {
             match found {
                 Lookup::List(_) => store.save(name, &found, ttl),
                 Lookup::None(Why::NotPublished) => store.save(name, &found, ttl.max(NO_TTL)),
@@ -218,7 +228,7 @@ impl Cache {
         let now = self.clock.now();
         let mut state = self.lock();
         state.names.remove(&name);
-        if let Some(store) = &self.store {
+        if let Some(store) = self.store() {
             store.forget(&name);
         }
         if !state.cooled.contains_key(&name) && state.cooled.len() >= MOST {

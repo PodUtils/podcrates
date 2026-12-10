@@ -88,10 +88,15 @@ fn failure(proxy: &Proxy, step: Step, unknown: bool) -> DialError {
             target: "UDP".into(),
             status: if reply == 0x02 { 403 } else { 502 },
             reason: format!("SOCKS5 reply {reply}, {}", reply_text(reply)),
+            body: None,
         },
-        Step::Auth(why) => {
-            DialError::ProxyRefused { proxy: name, target: "UDP".into(), status: 407, reason: format!("SOCKS5: {why}") }
-        }
+        Step::Auth(why) => DialError::ProxyRefused {
+            proxy: name,
+            target: "UDP".into(),
+            status: 407,
+            reason: format!("SOCKS5: {why}"),
+            body: None,
+        },
         Step::Io(e) => DialError::ProxyProtocol { proxy: name, detail: format!("SOCKS5: {e}") },
         Step::Protocol(detail) => DialError::ProxyProtocol { proxy: name, detail: format!("SOCKS5: {detail}") },
         Step::Unreachable(e) | Step::Resolve(e) => e,

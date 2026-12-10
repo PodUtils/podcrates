@@ -46,6 +46,7 @@ fn errors_of_one_host_move_to_the_next() {
             target: "relay:443".into(),
             status: 504,
             reason: "Gateway Timeout".into(),
+            body: None,
         }),
         origin: Origin::Cache,
     };
@@ -106,6 +107,7 @@ fn a_noted_attempt_keeps_its_hints() {
         target: "relay.example:443".into(),
         status: 502,
         reason: "Bad Gateway".into(),
+        body: None,
     });
     let error = OpenError::Connect { error: proxy, origin: Origin::Minted };
     let f = Failure { attempts: vec![Tried { host: "relay.example".into(), road: Road::Tls, error, noted: true }] };

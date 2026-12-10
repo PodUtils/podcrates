@@ -232,7 +232,7 @@ pub fn dial_error(failure: Failure, target: &Target) -> DialError {
         // The proxy broke: its refusal (with no status that is known), its
         // protocol, or no answer.
         Class::Refused if failure.stage == Stage::Proxy => {
-            DialError::ProxyRefused { proxy, target: target.to_string(), status: 0, reason: detail }
+            DialError::ProxyRefused { proxy, target: target.to_string(), status: 0, reason: detail, body: None }
         }
         Class::Protocol if failure.stage == Stage::Proxy => DialError::ProxyProtocol { proxy, detail },
         _ if failure.stage == Stage::Proxy => DialError::ProxyUnreachable { proxy, detail },
@@ -259,6 +259,9 @@ pub fn connect_error(failure: Failure, limit: Duration, target: &Target) -> Conn
     if cause.is_some_and(|e| e.is::<DialError>()) || (!of_tls && !usage) {
         return ConnectError::Dial(dial_error(failure, target));
     }
+    if let Some(strict) = pod_tls::StrictRefused::of(&failure) {
+        return ConnectError::EchStrict(strict.clone());
+    }
     let kind = cause.and_then(|e| e.downcast_ref::<std::io::Error>()).map(|e| e.kind());
     match (failure.class, kind) {
         (Class::Config | Class::Usage, _) => ConnectError::Config(failure.text().to_string()),
@@ -275,6 +278,23 @@ pub fn connect_error(failure: Failure, limit: Duration, target: &Target) -> Conn
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A refusal of strict ECH keeps its type: it is no `Tls` failure that
+    /// a road in cleartext may pass, and it says its own words.
+    #[test]
+    fn a_strict_ech_refusal_has_its_own_variant() {
+        let words = "a.example: no list; with PODSSH_ECH=strict no plain hello went";
+        let strict = pod_tls::StrictRefused::new("a.example", "no list".into(), words.into());
+        let error = connect_error(strict.clone().failure(), Duration::from_secs(5), &Target::new("a.example", 443));
+        assert_eq!(error, ConnectError::EchStrict(strict));
+        assert_eq!(error.to_string(), words);
+        assert_eq!(error.stage_and_class(), (Stage::Tls, Class::Refused));
+        assert!(!crate::cleartext::tls_failed(&error));
+        let plain = Failure::new(Stage::Tls, Class::Unavailable, words);
+        let error = connect_error(plain, Duration::from_secs(5), &Target::new("a.example", 443));
+        assert!(matches!(error, ConnectError::Tls(_)), "a text is no typed cause: {error:?}");
+        assert!(crate::cleartext::tls_failed(&error));
+    }
 
     /// A consumer's dialer that names the target already: the error names
     /// it once (PodUtils/podnet#658).

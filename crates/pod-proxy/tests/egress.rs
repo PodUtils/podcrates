@@ -188,12 +188,43 @@ async fn a_refusal_keeps_the_first_line_of_its_body() {
     let started = Instant::now();
     let err = through(&Proxy::parse(&format!("http://{addr}")).unwrap(), "api.example", 443).await.unwrap_err();
     match &err {
-        DialError::ProxyRefused { status: 403, reason, .. } => {
-            assert_eq!(reason, "Forbidden: not on the egress allowlist")
+        DialError::ProxyRefused { status: 403, reason, body, .. } => {
+            assert_eq!(reason, "Forbidden");
+            assert_eq!(body.as_deref(), Some("not on the egress allowlist"));
         }
         other => panic!("{other:?}"),
     }
+    assert!(err.to_string().ends_with("403 Forbidden: not on the egress allowlist"), "{err}");
     assert!(started.elapsed() < pod_testkit::host::scaled(Duration::from_secs(2)), "the read waited for the close");
+}
+
+/// A proxy's page of HTML is kept apart and said as a page of the proxy's,
+/// never whole.
+#[tokio::test]
+async fn a_refusal_with_a_page_says_a_page_of_the_proxy_s() {
+    pod_testkit::need_loopback!();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut s, _) = listener.accept().await.unwrap();
+        read_head(&mut s).await;
+        let body =
+            "<!DOCTYPE html>\n<html><head><title>Blocked</title></head>\n<body><h1>Access blocked</h1></body></html>\n";
+        let answer = format!("HTTP/1.1 403 Forbidden\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+        s.write_all(answer.as_bytes()).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(30)).await;
+    });
+    let err = through(&Proxy::parse(&format!("http://{addr}")).unwrap(), "api.example", 443).await.unwrap_err();
+    match &err {
+        DialError::ProxyRefused { status: 403, reason, body, .. } => {
+            assert_eq!(reason, "Forbidden");
+            assert!(body.as_deref().is_some_and(|b| b.contains("<html>")), "{body:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let said = err.to_string();
+    assert!(said.ends_with("403 Forbidden: a page of the proxy's"), "{said}");
+    assert!(!said.contains('<'), "{said}");
 }
 
 /// The decisions of a dial reach the observer of the dialer.

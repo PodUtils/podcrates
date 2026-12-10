@@ -10429,7 +10429,7 @@ Ask of the source: a store hook on `Cache` (load and save of hits and misses wit
 
 ## Premise
 
-- Read: `crates/pod-tls/src/ech/cache.rs` (`Cache`, `State`, `Entry`, `lookup`, `kept_for`, `MISS`, `Lookup`, `Why`) and `Published` in `crates/pod-tls/src/ech/mod.rs:97`.
+- Read: `crates/pod-tls/src/ech/cache.rs` (`Cache`, `State`, `Entry`, `lookup`, `kept_for`, `MISS`, `Lookup`, `Why`) and `Published` in `crates/pod-tls/src/ech/mod.rs:99`.
 - The cache uses a `Clock` (`Cache::with_clock`) with `Instant`; a stored entry needs a wall-clock expiry. The hook must convert, and must not trust a stored time that is in the future by more than the ceiling.
 - A stored list is data that a local user can change: a consumer that stores it keeps it in a private file (`pod_core::files`), and the hook gives a refused file the same result as no entry. Decide whether a miss that lasts `MISS` (30 s) is worth a store; the entry may store hits and `NoRecord` misses with a longer floor.
 - Not measured: the cost of the read for a host with no list, on a real network.

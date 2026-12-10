@@ -75,6 +75,8 @@ impl OpenError {
                 ConnectError::Dial(DialError::ProxyRefused { status: 407, .. }) => false,
                 ConnectError::Dial(_)
                 | ConnectError::Tls(_)
+                // Another host may publish a list.
+                | ConnectError::EchStrict(_)
                 | ConnectError::Timeout { .. }
                 | ConnectError::Upgrade(_)
                 | ConnectError::Http(_) => true,

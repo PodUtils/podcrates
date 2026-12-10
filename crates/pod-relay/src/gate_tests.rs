@@ -146,6 +146,7 @@ fn each_end_has_its_verdict() {
         target: "a.example:443".into(),
         status: 407,
         reason: "Proxy Authentication Required".into(),
+        body: None,
     });
     let mine = [
         OpenError::Offline,

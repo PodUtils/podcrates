@@ -243,6 +243,30 @@ pub fn body_line(body: &str, secret: &[&str], max: usize) -> String {
     clip(&one_line(&redacted(body, secret)), max)
 }
 
+/// What a line says of a body that holds markup: the body is the page of a
+/// proxy or a gateway on the way, never the words of the peer.
+pub const PROXY_PAGE: &str = "a page of the proxy's";
+
+/// Whether `body` holds markup: a page of a proxy or a gateway, never the
+/// plain words of a peer. The one predicate of each line that says a body.
+pub fn markup(body: &str) -> bool {
+    let lower = body.to_ascii_lowercase();
+    ["<html", "<!doctype", "<head", "<body", "<title", "<p>", "<h1", "<div", "<br"]
+        .iter()
+        .any(|tag| lower.contains(tag))
+}
+
+/// The body in the words of a line: [`PROXY_PAGE`] where it holds markup,
+/// else the body as one safe line of at most `max` bytes ([`body_line`]
+/// with no secret key); none where nothing is left.
+pub fn body_said(body: &str, max: usize) -> Option<String> {
+    if markup(body) {
+        return Some(PROXY_PAGE.to_string());
+    }
+    let said = body_line(body.trim(), &[], max);
+    (!said.is_empty()).then_some(said)
+}
+
 /// `body` with the string value of each key of `secret` replaced by a
 /// marker. A value with no closing quote ends the text: what follows it can
 /// be the secret.
@@ -280,6 +304,16 @@ fn is_bidi_control(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_body_of_markup_is_said_as_a_page_of_the_proxy_s() {
+        let page = "<!DOCTYPE html><html><body><h1>Blocked</h1><p>by policy</p></body></html>";
+        assert!(markup(page) && markup("  <HTML>") && !markup("missing or wrong token"));
+        assert_eq!(body_said(page, 200).as_deref(), Some(PROXY_PAGE));
+        assert_eq!(body_said(" not on the\nallowlist ", 200).as_deref(), Some("not on the allowlist"));
+        assert_eq!(body_said("  ", 200), None);
+        assert_eq!(body_said(&"x".repeat(300), 20).map(|s| s.len()), Some(20));
+    }
 
     #[test]
     fn plain_text_is_unchanged() {

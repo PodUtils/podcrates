@@ -45,7 +45,11 @@ pub enum DialError {
     /// proxy's refusal carries the HTTP status of the same case (403 for its
     /// rules, 407 for its authentication, 502 for the rest). The status 0: a
     /// dialer of the caller refused at the proxy and gave no status.
-    ProxyRefused { proxy: String, target: String, status: u16, reason: String },
+    ///
+    /// `body` is the first line of the body of the answer, kept apart from
+    /// the `reason`. A body of markup is a page of a proxy or a gateway: it
+    /// is said as [`pod_core::text::PROXY_PAGE`], never whole.
+    ProxyRefused { proxy: String, target: String, status: u16, reason: String, body: Option<String> },
     /// The proxy did not answer as its protocol says.
     ProxyProtocol { proxy: String, detail: String },
     /// The command of a proxy (`+exec:`) ended before it wrote a byte: the
@@ -77,14 +81,10 @@ impl std::fmt::Display for DialError {
                 write!(f, "could not reach {}: {detail}", the_proxy(proxy))
             }
             // The status 0: a dialer of the caller gave no status.
-            DialError::ProxyRefused { proxy, target, status: 0, reason } if reason.is_empty() => {
-                write!(f, "{} refused CONNECT {target}", the_proxy(proxy))
-            }
-            DialError::ProxyRefused { proxy, target, status: 0, reason } => {
-                write!(f, "{} refused CONNECT {target}: {reason}", the_proxy(proxy))
-            }
-            DialError::ProxyRefused { proxy, target, status, reason } => {
-                write!(f, "{} refused CONNECT {target}: {status} {reason}", the_proxy(proxy))
+            DialError::ProxyRefused { proxy, target, status, reason, body } => {
+                write!(f, "{} refused CONNECT {target}", the_proxy(proxy))?;
+                let said = refusal_words(*status, reason, body.as_deref());
+                if said.is_empty() { Ok(()) } else { write!(f, ": {said}") }
             }
             DialError::ProxyProtocol { proxy, detail } => {
                 write!(f, "{} did not answer as its protocol says: {detail}", the_proxy(proxy))
@@ -137,6 +137,27 @@ impl DialError {
         }
     }
 }
+
+/// What follows "refused CONNECT TARGET": the status (none for 0), the
+/// reason, and the body in the words of a line ([`pod_core::text::body_said`]).
+fn refusal_words(status: u16, reason: &str, body: Option<&str>) -> String {
+    let said = body.and_then(|body| pod_core::text::body_said(body, MAX_BODY_SAID));
+    let mut parts: Vec<String> = Vec::new();
+    for part in [Some(reason.to_string()), said] {
+        if let Some(part) = part.filter(|p| !p.is_empty() && !parts.contains(p)) {
+            parts.push(part);
+        }
+    }
+    let words = parts.join(": ");
+    match (status, words.is_empty()) {
+        (0, _) => words,
+        (_, true) => status.to_string(),
+        _ => format!("{status} {words}"),
+    }
+}
+
+/// The most bytes of a body that a line says.
+const MAX_BODY_SAID: usize = 512;
 
 impl DialError {
     /// The failure `failure` of the resolver for `host`: the line is its
@@ -252,6 +273,7 @@ mod tests {
             target: "relay.example:443".into(),
             status: 407,
             reason: "Proxy Authentication Required".into(),
+            body: None,
         };
         let failure = Failure::from(refused.clone());
         assert_eq!((failure.stage, failure.class), (Stage::Proxy, Class::Refused));
@@ -262,8 +284,13 @@ mod tests {
         );
         let cause = std::error::Error::source(&failure).and_then(|e| e.downcast_ref::<DialError>());
         assert_eq!(cause, Some(&refused));
-        let gateway =
-            DialError::ProxyRefused { proxy: "p:1".into(), target: "t:2".into(), status: 502, reason: "".into() };
+        let gateway = DialError::ProxyRefused {
+            proxy: "p:1".into(),
+            target: "t:2".into(),
+            status: 502,
+            reason: "".into(),
+            body: None,
+        };
         assert_eq!(gateway.stage_and_class(), (Stage::Proxy, Class::Unavailable));
         let late =
             DialError::Timeout { step: "resolving relay.example".into(), after: Duration::ZERO, stage: Stage::Dns };
@@ -292,8 +319,13 @@ mod tests {
     fn a_failure_of_the_proxy_itself_is_told_from_a_refusal_of_a_target() {
         let unreachable = DialError::ProxyUnreachable { proxy: "p:1".into(), detail: "refused".into() };
         let late = DialError::Timeout { step: "the proxy".into(), after: Duration::ZERO, stage: Stage::Proxy };
-        let refused =
-            DialError::ProxyRefused { proxy: "p:1".into(), target: "t:2".into(), status: 403, reason: "".into() };
+        let refused = DialError::ProxyRefused {
+            proxy: "p:1".into(),
+            target: "t:2".into(),
+            status: 403,
+            reason: "".into(),
+            body: None,
+        };
         let connect = DialError::Connect { target: "t:2".into(), detail: "d".into(), cut: None, kind: None };
         assert!(unreachable.at_proxy() && late.at_proxy() && DialError::BadProxy("x".into()).at_proxy());
         assert!(!refused.at_proxy() && !connect.at_proxy());
@@ -345,6 +377,7 @@ mod tests {
             target: "x:443".into(),
             status: 0,
             reason: "refused".into(),
+            body: None,
         };
         assert_eq!(refused.to_string(), "the proxy http://p:1 refused CONNECT x:443: refused");
         assert_eq!(refused.stage_and_class(), (Stage::Proxy, Class::Refused));

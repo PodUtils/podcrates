@@ -16,14 +16,7 @@ const RELAY_WORDS: &[&str] = &[
     "http:",
 ];
 
-/// Whether `body` holds markup: a page of a proxy or a gateway, never the
-/// relay's plain words.
-pub fn markup(body: &str) -> bool {
-    let lower = body.to_ascii_lowercase();
-    ["<html", "<!doctype", "<head", "<body", "<title", "<p>", "<h1", "<div", "<br"]
-        .iter()
-        .any(|tag| lower.contains(tag))
-}
+pub use pod_core::text::markup;
 
 /// The relay's words: its path's word or the path first, a token, or its
 /// list of the forward road's targets, in plain text. A proxy's page may

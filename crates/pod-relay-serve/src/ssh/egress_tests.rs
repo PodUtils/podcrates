@@ -79,6 +79,7 @@ fn a_proxys_fault_is_said_to_the_client_with_its_status_and_never_its_place() {
         target: "140.82.112.3:22".into(),
         status: 403,
         reason: "Forbidden".into(),
+        body: None,
     };
     assert_eq!(
         said(ProxyKind::Http, &refused),

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-tls/src/ech/over.rs b/crates/pod-tls/src/ech/over.rs
+--- a/crates/pod-tls/src/ech/over.rs
++++ b/crates/pod-tls/src/ech/over.rs
+@@ -131,7 +131,7 @@
+ where
+     S: AsyncRead + AsyncWrite + Unpin,
+ {
+-    if mode == Mode::Strict {
++    if mode == Mode::Strict && route.limit.is_zero() {
+         return Err(strict_failure(context, route.server_name, &outcome));
+     }
+     context.ech.note(route.server_name, outcome);

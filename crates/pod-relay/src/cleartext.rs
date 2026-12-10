@@ -17,7 +17,7 @@ use std::time::Duration;
 use pod_core::entropy::OsEntropy;
 use pod_identity::file;
 use pod_proxy::http::Response;
-use pod_ws::{Endpoint, RelaySession, Trust, WsClientConfig};
+use pod_ws::{ConnectError, Endpoint, RelaySession, Trust, WsClientConfig};
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
@@ -85,6 +85,16 @@ pub fn hosts_for(hosts: &[Relay], attempts: &[Tried]) -> Vec<Relay> {
 /// words of TLS say it ([`pod_tls::handshake_cause`]: a certificate for another
 /// name, one that no trusted CA signed), else the text of the error.
 pub fn tls_cause(host: &str, attempts: &[Tried]) -> String {
+    // Strict ECH has its own words, and no road in cleartext follows it:
+    // its text is never searched for a certificate's words.
+    let strict = attempts.iter().filter(|t| t.host == host).find_map(|t| match &t.error {
+        OpenError::Connect { error: ConnectError::EchStrict(strict), .. }
+        | OpenError::Token(TokenError::Connect(ConnectError::EchStrict(strict))) => Some(strict.to_string()),
+        _ => None,
+    });
+    if let Some(words) = strict {
+        return words;
+    }
     let failed = attempts.iter().filter(|t| t.host == host && may_help(&t.error)).find_map(|t| match &t.error {
         OpenError::Connect { error, .. } | OpenError::Token(TokenError::Connect(error)) => Some(error),
         _ => None,
@@ -271,7 +281,7 @@ pub fn once_token(response: &Response, now_ms: i64) -> Result<Zeroizing<String>,
         429 => return Err(MintError::Braked),
         503 => return Err(MintError::NotIssued),
         status => {
-            return Err(MintError::Refused { status, body: response.body_text(200) });
+            return Err(MintError::Refused { status, body: response.body_words(200) });
         }
     }
     let minted: Minted = serde_json::from_slice(&response.body).map_err(|_| MintError::NotJson)?;
@@ -387,5 +397,35 @@ mod tests {
         assert!(edge.ends_with("HTTP 400: The plain HTTP request was sent to HTTPS port"), "{edge}");
         assert!(matches!(once_token(&answer(503, ""), now), Err(MintError::NotIssued)));
         assert!(matches!(once_token(&answer(200, "not json"), now), Err(MintError::NotJson)));
+    }
+
+    /// A refusal of strict ECH is no TLS failure to pass: no road in
+    /// cleartext follows it, and its words are its own, never searched for
+    /// a certificate's words.
+    #[test]
+    fn a_strict_ech_refusal_is_no_cleartext_road_and_its_words_are_kept() {
+        let words = "relay.example: the sealed hello failed (invalid peer certificate: UnknownIssuer); with \
+                     PODSSH_ECH=strict no plain hello went";
+        let strict = || {
+            connect(ConnectError::EchStrict(pod_tls::StrictRefused::new(
+                "relay.example",
+                "the sealed hello failed (invalid peer certificate: UnknownIssuer)".into(),
+                words.into(),
+            )))
+        };
+        assert!(!may_help(&strict()));
+        let hosts = [Relay { host: "relay.example".into(), port: 443 }];
+        let attempts = vec![Tried::unnoted("relay.example", strict())];
+        assert!(hosts_for(&hosts, &attempts).is_empty());
+        assert_eq!(tls_cause("relay.example", &attempts), words);
+    }
+
+    /// A proxy's page as the mint's answer is said as a page of the
+    /// proxy's, never whole.
+    #[test]
+    fn a_page_of_a_proxy_is_not_quoted_from_the_mint() {
+        let page = "<!DOCTYPE html><html><body><h1>Access blocked</h1></body></html>";
+        let said = once_token(&answer(403, page), 1).unwrap_err().to_string();
+        assert!(said.ends_with("HTTP 403: a page of the proxy's"), "{said}");
     }
 }

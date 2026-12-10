@@ -105,6 +105,7 @@ fn answered(via: &Via, target: &str, e: h2::Error) -> Failed {
             target: target.to_string(),
             status: 502,
             reason: "its connection to the target failed (CONNECT_ERROR)".into(),
+            body: None,
         });
     }
     Failed::Carried(format!("HTTP/2 did not carry the CONNECT: {e}"))

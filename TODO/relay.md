@@ -16953,17 +16953,17 @@ policy) comes from the type. podssh parses the note's words meanwhile
 (its module `cleartext_end`).
 
 Confirmed:
-- `crates/pod-relay/src/cleartext.rs:150` and `:151`: `Ok(Err(why))` and
+- `crates/pod-relay/src/cleartext.rs:160` and `:161`: `Ok(Err(why))` and
   `Err(_)` of the attempt go to `notes(...)` only, and `over` returns
   `Option<(Relay, RelaySession)>`.
-- `crates/pod-relay/src/cleartext.rs:159`: `attempt` returns
+- `crates/pod-relay/src/cleartext.rs:169`: `attempt` returns
   `Result<RelaySession, String>`; `opened.map_err(|e| e.to_string())`
   (`cleartext.rs:177`) drops the `pod_ws::ConnectError` that it had, and
   `mint_once` and `post` return `String` too.
-- `crates/pod-relay/src/open.rs:314` to `:322`: a comment says "its lines
+- `crates/pod-relay/src/open.rs:316` to `:324`: a comment says "its lines
   are notes, and the failure stays the TLS road's"; `Err(Failure { attempts })`
   holds the TLS attempts.
-- `crates/pod-relay/src/open.rs:162`: `Tried { host, error: OpenError,
+- `crates/pod-relay/src/open.rs:164`: `Tried { host, error: OpenError,
   noted }` has no field for the road. `OpenError::Connect { error:
   ConnectError, origin }` (`open.rs:45`) exists and has room for the
   cleartext error.
@@ -17184,7 +17184,7 @@ that machine with no change of `pod-enter` (T-3552); EXIT 1.
 
 After a session whose race another host won, the next `podssh ssh` says "trying HOST last: it failed 1 s ago (it said nothing while another host opened)", and `doctor` lists the host among the failed relays. The host passed `doctor`, `ping` and the rank in the same minutes.
 
-The cause is `crates/pod-relay/src/open.rs:281` (before this entry): each host of `raced.silent` was written to the record with the words `failures::SILENT`. `raced.silent` (`crates/pod-relay/src/failover.rs:245`) holds each host before the kept one that had neither opened nor failed when the race ended. The race cut it; it gave no error. The record then put it last for `WINDOW` (10 minutes).
+The cause is `crates/pod-relay/src/open.rs:283` (before this entry): each host of `raced.silent` was written to the record with the words `failures::SILENT`. `raced.silent` (`crates/pod-relay/src/failover.rs:245`) holds each host before the kept one that had neither opened nor failed when the race ended. The race cut it; it gave no error. The record then put it last for `WINDOW` (10 minutes).
 
 ## Premise
 
@@ -17775,3 +17775,141 @@ cargo test -p pod-relay --all-features --lib rank_list::tests
 ## Done
 
 2026-12-10, commit: `ade50145` (branch `w-coord195`). `order_now` names the default list (the primary host and the cached pool) and `rank_list::word` says `samples` only where one of its names has a sample. Test: `rank_list::tests::the_word_is_samples_only_where_a_host_of_the_list_has_a_timing`.
+
+# T-4690: `pod-tls`: the ECH cache of a `Context` takes a store after the context is made, so that the roads of `pod-ws` and `pod-proxy` keep the lists across runs (PodUtils/podssh#441 ask 1)
+
+**Source:** PodUtils/podssh#441 (COORD-196; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+From the issue: "`Context::new` builds its cache with `Ech::new()`, and there is no setter. So the roads of pod-ws and pod-proxy (the relay's) keep no list across runs, and each run reads the HTTPS record again." Ask: "`Ech::with_store`, or `Ech::set_store(&self, Box<dyn Store>)` for the context's own cache, so that a refusal also forgets the list on each road." podssh works around it with `podssh_ws::ech::KeptRecords`, which reads and writes `ech-lists.txt` in front of the resolvers; a refused list stays in the file until its TTL.
+
+## Premise
+
+- Read: `ech::cache::Cache` (`store: Option<Box<dyn Store>>`, set by `with_store(self)` only), `Context::ech()` (a shared `&Ech`), `road::sealed` (it calls `cache.refused`, which calls `Store::forget`).
+- The context's cache is shared by reference, so the setter must work through `&self`.
+
+## Approach
+
+1. `Cache::store` is a `RwLock<Option<Arc<dyn Store>>>`. `Cache::set_store(&self, Box<dyn Store>)` replaces the store; `with_store` calls it.
+2. `Ech::set_store(&self, Box<dyn Store>)` sets the store of the context's own cache (`context.ech().set_store(..)`). Each road that uses the context's cache loads from it, saves to it, and forgets from it on a refusal.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features --lib -- ech::cache::store_tests::
+```
+
+## Done
+
+2026-12-10, commit: `51fd7c7f` (branch `w-coord196`). `Cache::set_store(&self, Box<dyn Store>)` and `Ech::set_store(&self, Box<dyn Store>)` (the cache holds `RwLock<Option<Arc<dyn Store>>>`; `with_store` calls it; call C2492). Test: `ech::cache::store_tests::a_store_set_on_a_shared_state_keeps_and_forgets_a_list`. Result: `cargo test -p pod-tls --all-features`: passed.
+
+# T-4691: `pod-tls`, `pod-ws`, `pod-relay`: a refusal of strict ECH has a type (`StrictRefused`, `ConnectError::EchStrict`), is no TLS failure for the cleartext road, and its words are not searched (PodUtils/podssh#441 ask 2)
+
+**Source:** PodUtils/podssh#441 (COORD-196; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+From the issue: "pod-tls's strict refusal reaches pod-ws as `ConnectError::Tls`, said as "TLS with the relay failed: ...". `pod_relay::cleartext::may_help` reads it as a TLS failure on the way, and `tls_cause` picks the resolver's certificate words out of its text. Under strict, then, the cleartext road follows, with a false line." Asks: a typed cause for a strict refusal (pod-tls); a `ConnectError` variant of its own (pod-ws); `may_help` false for it, and no search of the text in `tls_cause` (pod-relay). Under strict ECH the client must never fall back to cleartext: the cleartext road sends the name that ECH hides. podssh works around it with no cleartext road under strict (`podssh_relay::cleartext::setting`) and `open::strict_said`.
+
+## Premise
+
+- Read: `ech::road::unsealed` (a `Failure` of `Stage::Tls`, `Class::Unavailable`, text only), `pod_ws::way::connect_error` (any TLS failure with no typed cause becomes `ConnectError::Tls`), `pod_ws::cleartext::tls_failed` (`Tls(_)` or the handshake's bound), `pod_relay::cleartext::{may_help, hosts_for, tls_cause}`.
+- `pod-relay` cannot read the feature `ech` of `pod-tls`, so the type is compiled whatever the features.
+
+## Approach
+
+1. `pod_tls::StrictRefused { name, why, words }` (an error; its display is the whole line; `StrictRefused::of(&Failure)` finds it in the causes). The strict failure of both roads (`ech::road::strict_failure`) carries it as its cause.
+2. `pod_ws::ConnectError::EchStrict(StrictRefused)`: `way::connect_error` makes it from the typed cause; its display is the words; stage and class `Tls` and `Refused`. `tls_failed` is false for it.
+3. `pod-relay`: `may_help` is false for it (no cleartext road); `another_host_may_help` is true (another host can publish a list); `tls_cause` says its words with no search of text; `failures::reason` has its own word.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features --test ech_handshake -- strict_sends_no_plain_hello
+cargo test -p pod-ws --all-features --lib -- way::tests::a_strict_ech_refusal_has_its_own_variant
+cargo test -p pod-relay --all-features --lib -- cleartext::tests::a_strict_ech_refusal
+```
+
+## Done
+
+2026-12-10, commit: `51fd7c7f` (branch `w-coord196`). `pod_tls::StrictRefused` (`new`, `failure`, `of(&Failure)`) is the cause of the strict failure of the TCP road and of `open_over`; `pod_ws::ConnectError::EchStrict(StrictRefused)` (made by `way::connect_error`; `tls_failed` is false for it); `pod-relay`: `may_help` is false, `another_host_may_help` is true, `tls_cause` says its words with no search of text, `failures::reason` has its word (call C2490). Tests: `way::tests::a_strict_ech_refusal_has_its_own_variant` (pod-ws: a typed failure is `EchStrict` and no `Tls`), `cleartext::tests::a_strict_ech_refusal_is_no_cleartext_road_and_its_words_are_kept` (pod-relay: no host for the road, its words kept), and the typed cause in `strict_sends_no_plain_hello` (`crates/pod-tls/tests/ech_handshake.rs`). The plant `relay-strict-ech-passes-to-cleartext` (`tls_failed` takes `EchStrict`, so the cleartext road follows) fails the test of pod-relay. Result: `cargo test -p pod-core -p pod-tls -p pod-proxy -p pod-ws -p pod-relay --all-features`: 0 failed.
+
+# T-4692: `pod-proxy`, `pod-relay`, `pod-core`: a proxy's page is kept apart from the reason and said as "a page of the proxy's"; one predicate `pod_core::text::markup` (PodUtils/podssh#441 ask 3)
+
+**Source:** PodUtils/podssh#441 (COORD-196; author COLLABORATOR)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+From the issue: "`DialError::ProxyRefused` joins the status line's reason with the body's first line (up to 512 bytes), so a page of HTML is said whole. The same holds for pod-ws's `ConnectError::Refused`, and for pod-relay's `TokenError::Failed` and its 502 line." Asks: "pod-proxy keeps the body apart (`body: Option<String>`) and says a body of markup as "a page of the proxy's"; the same rule in pod-ws and pod-relay, through one predicate in `pod_core::text`." podssh works around it with `podssh_ws::text::pages_said`.
+
+## Premise
+
+- Read: `pod_proxy::connect::exchange` (joins reason and body), `DialError::ProxyRefused`, `pod_ws::client::refusal::markup` (the one predicate that exists, in `pod-ws`, from T-4482), `pod_ws::ConnectError::Refused` and the 502 line of `open_lines` (they say no markup since T-4482), `TokenError::Failed`, `MintError::Refused`, `pair::error::refused` (they echo `body_text`, markup too).
+- A page that says its markup past its first line (a comment first) must still be a page.
+
+## Approach
+
+1. `pod_core::text`: `markup(body)` (moved from `pod-ws`; `pod_ws::client::markup` re-exports it), `PROXY_PAGE`, `body_said(body, max)`.
+2. `DialError::ProxyRefused` gets `body: Option<String>`; `reason` is the status reason alone. The display says the body through `body_said` (a page as `PROXY_PAGE`). The read of the body keeps the whole read where it holds markup. Each caller of the variant in the workspace takes the new field.
+3. `pod_proxy::http::Response::body_said(max)`; `TokenError::Failed`, `MintError::Refused` and the pair's `PairError` say a page as `PROXY_PAGE`.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features --lib -- text::tests::a_body_of_markup
+cargo test -p pod-proxy --all-features --test egress
+cargo test -p pod-relay --all-features --lib -- cleartext::tests::a_page_of_a_proxy
+```
+
+## Done
+
+2026-12-10, commit: `51fd7c7f` (branch `w-coord196`). `pod_core::text::{markup, PROXY_PAGE, body_said}` (`pod_ws::client::markup` re-exports `markup`); `DialError::ProxyRefused` has `body: Option<String>` and says a page as "a page of the proxy's"; `Response::body_words`; `TokenError::Failed`, `MintError::Refused` and the pair's refusal say it. The `ConnectError::Refused` of `pod-ws` and the 502 line already said no markup (T-4482) and now use the one predicate (call C2491). Tests: `crates/pod-proxy/tests/egress.rs::a_refusal_with_a_page_says_a_page_of_the_proxy_s` (fails on the whole line before the fix), `a_refusal_keeps_the_first_line_of_its_body` (reason and body apart), `text::tests::a_body_of_markup_is_said_as_a_page_of_the_proxy_s` (pod-core), `cleartext::tests::a_page_of_a_proxy_is_not_quoted_from_the_mint` (pod-relay). Two plants whose patch the change moved are made again (`sh scripts/plant-each.sh --apply`: 0 stale).
+
+# T-4693: `pod-tls`: `ech::open_over`: a sealed hello over a stream that the caller opened (PodUtils/podssh#441 ask 4)
+
+**Source:** PodUtils/podssh#441 (COORD-196; author COLLABORATOR)
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+From the issue: "pod-tls seals only where it dials (`ech::open` takes a target and a dialer); `Context::connect_over` has no ECH. So `chat --irc` over a relay session cannot seal its hello to the IRC server, and under strict podssh refuses it." Ask: "an `open_over(stream, server_name, mode)` that seals over a given stream."
+
+## Premise
+
+- Read: `ech::road::{sealed, attempt, unsealed}` (each hello has a TCP connection of its own, so a failed sealed hello goes on with a plain hello on a new connection), `Context::connect_over_alpn`.
+- A given stream carries one hello. A failed sealed hello ends it, so no plain hello follows on it.
+
+## Approach
+
+1. `ech::open_over(context, stream, &OverRoute { server_name, trust, records, limit, alpn })` returns the TLS stream over the same type of stream: plain where ECH does not ask for the name or (under `on`) the name has no list, with no byte sent before; a `StrictRefused` under `strict` with no list; a sealed hello with the list of the cache or of `records` otherwise. `open_over_with` takes the mode and the cache, as `open_with` does.
+2. A sealed hello that fails ends the stream: the retry configs of the server are kept for the next call, a refusal with none leaves the name alone, and the `Failure` says so. The caller opens a new stream and calls again.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features --test ech_handshake -- a_hello_over_a_given_stream
+```
+
+## Done
+
+2026-12-10, commit: `51fd7c7f` (branch `w-coord196`). `ech::{open_over, open_over_with, OverRoute}` (`crates/pod-tls/src/ech/over.rs`; call C2492): plain with no byte before where ECH does not ask or the name has no list under `on`; a `StrictRefused` under `strict` with no list; else a sealed hello over the stream, whose failure ends the stream and keeps the retry configs or leaves the name alone. Test: `crates/pod-tls/tests/ech_handshake.rs::a_hello_over_a_given_stream_is_sealed_plain_or_refused_as_the_mode_says` (strict sends no byte, on goes plain, a kept list seals: the hello names the public name alone, then the next call goes plain). The plant `tls-open-over-strict-goes-plain` (strict sends a plain hello) fails it. Result: `cargo test -p pod-tls --all-features --test ech_handshake`: 6 passed.

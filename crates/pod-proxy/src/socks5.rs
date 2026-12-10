@@ -202,6 +202,7 @@ fn failure(proxy: &Proxy, target: &str, step: Option<Step>, budget: std::time::D
             target: target.into(),
             status: 407,
             reason: format!("SOCKS5: {why}"),
+            body: None,
         },
         Some(Step::Reply(COMMAND_NOT_SUPPORTED)) => DialError::ProxyProtocol {
             proxy: proxy_name,
@@ -214,6 +215,7 @@ fn failure(proxy: &Proxy, target: &str, step: Option<Step>, budget: std::time::D
             // side, as a 502, and another host may get through.
             status: if reply == 0x02 { 403 } else { 502 },
             reason: format!("SOCKS5 reply {reply}, {}", reply_text(reply)),
+            body: None,
         },
     }
 }

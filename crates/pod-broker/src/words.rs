@@ -73,6 +73,7 @@ mod tests {
             target: "192.0.2.10:443".into(),
             status,
             reason: reason.into(),
+            body: None,
         })
     }
 

@@ -74,6 +74,16 @@ impl Response {
         cut(one_line(&String::from_utf8_lossy(&self.body)), max)
     }
 
+    /// The body in the words of a line: [`pod_core::text::PROXY_PAGE`]
+    /// where it holds markup (a proxy's page is never said whole), else
+    /// [`Self::body_text`].
+    pub fn body_words(&self, max: usize) -> String {
+        if pod_core::text::markup(&String::from_utf8_lossy(&self.body)) {
+            return pod_core::text::PROXY_PAGE.to_string();
+        }
+        self.body_text(max)
+    }
+
     /// A header's first value as text for a line, as [`Self::body_text`]
     /// makes the body: a peer's header reaches the terminal too.
     pub fn header_text(&self, name: &str, max: usize) -> Option<String> {
