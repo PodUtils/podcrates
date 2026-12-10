@@ -1,0 +1,7 @@
+# The row "DERP exchange" of podrelay conform reads a refusal of a key
+# (1008 not authorized) as any failure: a DERP relay that admits known keys
+# alone and has no admission road must give a row that is not seen.
+ENTRY=T-4397
+GROUP=relay
+EXPECT='test a_closed_derp_with_no_admission_road_is_not_seen \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test conform'

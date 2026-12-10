@@ -6,11 +6,12 @@ use std::sync::Arc;
 use pod_proxy::client::Request;
 use pod_proxy::http::Response;
 use pod_proxy::{ProxyChoice, Settings};
-use pod_relay_core::contract::{Close, iroh, ssh, ts};
+use pod_relay_core::contract::{iroh, ssh, ts};
 use pod_relay_core::middleware::{Relay, judge};
 use pod_relay_core::token::{self, Scope};
 use serde_json::Value;
 
+use super::doc::{closes, closes_of, index, version, version_of};
 use super::{Host, Options, Row, Verdict, row};
 
 /// The largest body that a case reads.
@@ -36,7 +37,7 @@ impl Web {
     }
 
     /// `method path` of `host` with `headers`, and the answer or the words
-    /// of the failure.
+    /// of the failure. A `POST` sends the JSON `{}`.
     pub async fn ask(
         &self,
         host: &Host,
@@ -44,14 +45,31 @@ impl Web {
         path: &str,
         headers: &[(&str, &str)],
     ) -> Result<Response, String> {
+        let body = (method == "POST").then(|| ("application/json", b"{}".to_vec()));
+        self.send(host, method, path, headers, body).await
+    }
+
+    /// `POST path` of `host` with the plain text `text`.
+    pub async fn post_text(&self, host: &Host, path: &str, text: String) -> Result<Response, String> {
+        self.send(host, "POST", path, &[], Some(("text/plain", text.into_bytes()))).await
+    }
+
+    async fn send(
+        &self,
+        host: &Host,
+        method: &'static str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: Option<(&str, Vec<u8>)>,
+    ) -> Result<Response, String> {
         let url = format!("https://{}{path}", host.authority());
         let mut request =
             Request::new(method, url).trust(self.options.trust.clone()).timeout(self.options.limit).max_body(BODY_MAX);
         for (name, value) in headers {
             request = request.header(name, *value);
         }
-        if method == "POST" {
-            request = request.json("{}");
+        if let Some((kind, bytes)) = body {
+            request = request.header("content-type", kind).body(bytes);
         }
         self.client.send(request).await.map_err(|e| e.chain())
     }
@@ -61,7 +79,7 @@ impl Web {
         let answer = self.ask(host, "GET", path, &[]).await?;
         match answer.status {
             200 => Ok(answer),
-            status => Err(format!("GET {path} answered {status}")),
+            _ => Err(answered("GET", path, &answer)),
         }
     }
 
@@ -115,66 +133,33 @@ impl Web {
             },
             503 => (Verdict::NotSeen("the host mints for nobody (503)".into()), None),
             401 => (Verdict::NotSeen("the host mints for a key alone (401)".into()), None),
-            status => (Verdict::Fail(format!("POST {} answered {status}", ssh::path::MINT)), None),
+            _ => (Verdict::Fail(answered("POST", ssh::path::MINT, &answer)), None),
         };
         (row(host, "mint", false, verdict), token)
     }
+}
+
+/// The words of an answer that a case did not want: the status, the first
+/// line of the body (the value of a `token` key left out), and the `cf-ray`
+/// of a Cloudflare answer, so that the operator finds the request in the
+/// logs of the Worker.
+pub fn answered(method: &str, path: &str, answer: &Response) -> String {
+    let mut words = format!("{method} {path} answered {}", answer.status);
+    let text = answer.text();
+    let first = pod_core::text::body_line(text.lines().next().unwrap_or_default(), &["token"], 120);
+    if !first.is_empty() {
+        words.push_str(&format!(": {first}"));
+    }
+    if let Some(ray) = answer.header_text("cf-ray", 64) {
+        words.push_str(&format!(" (cf-ray {ray})"));
+    }
+    words
 }
 
 fn verdict(result: Result<(), String>) -> Verdict {
     match result {
         Ok(()) => Verdict::Pass,
         Err(why) => Verdict::Fail(why),
-    }
-}
-
-/// An index of Markdown: its first line is a title.
-fn index(text: &str) -> Result<(), String> {
-    match text.lines().next() {
-        Some(line) if line.starts_with("# ") => Ok(()),
-        _ => Err("/llms.txt does not start with a title line".into()),
-    }
-}
-
-/// The contract version of `relay` in this build.
-pub fn version_of(relay: Relay) -> &'static str {
-    match relay {
-        Relay::Ssh => ssh::VERSION,
-        Relay::Ts => ts::VERSION,
-        Relay::Iroh => iroh::VERSION,
-    }
-}
-
-/// The document names the contract version of this build.
-fn version(relay: Relay, text: &str) -> Result<(), String> {
-    let want = version_of(relay);
-    if text.contains(&format!("**{want}**")) {
-        return Ok(());
-    }
-    Err(format!("/llms-full.txt does not name the contract version {want} of this build"))
-}
-
-/// The closes of the contract of `relay`, where it has a table.
-fn closes_of(relay: Relay) -> Option<&'static [Close]> {
-    match relay {
-        Relay::Ssh => Some(ssh::FORWARD_CLOSES),
-        Relay::Ts => Some(ts::CLOSES),
-        Relay::Iroh => None,
-    }
-}
-
-/// Each close of `list` is a row of a table of the document.
-fn closes(list: &[Close], text: &str) -> Result<(), String> {
-    let missing: Vec<String> = list
-        .iter()
-        .filter(|c| !text.contains(&format!("| {} | {} |", c.code, c.reason)))
-        .map(|c| format!("{} {}", c.code, c.reason))
-        .collect();
-    match missing.first() {
-        None => Ok(()),
-        Some(first) => {
-            Err(format!("{} close code(s) of the contract are not in the document, the first: {first}", missing.len()))
-        }
     }
 }
 
@@ -223,28 +208,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_document_of_the_model_has_the_version_and_each_close() {
-        let all = pod_relay_core::contract::facts::own();
-        for relay in Relay::ALL {
-            let site = pod_relay_core::docs::site_on(&all, Some("a.test"), &[relay]).unwrap();
-            let live = pod_relay_core::docs::Live::default();
-            let full = pod_relay_core::docs::files(&site, &live).full;
-            assert_eq!(version(relay, &full), Ok(()), "{relay:?}");
-            if let Some(list) = closes_of(relay) {
-                assert_eq!(closes(list, &full), Ok(()), "{relay:?}");
-                let cut = full.replace("| 1003 |", "| 1002 |");
-                assert!(closes(list, &cut).is_err(), "{relay:?}");
-            }
-            assert!(version(relay, &full.replace(version_of(relay), "0")).is_err());
-        }
-    }
-
-    #[test]
     fn a_mint_gives_a_token_of_its_scope_alone() {
         let good = br#"{"token":"ephm1.1.forward.00","scope":"forward"}"#;
         assert_eq!(minted(good, Scope::Forward).as_deref(), Ok("ephm1.1.forward.00"));
         assert!(minted(good, Scope::Iroh).is_err());
         assert!(minted(b"{}", Scope::Forward).is_err());
         assert!(wrong_mac(Scope::Iroh).starts_with("ephm1.") && wrong_mac(Scope::Iroh).contains(".iroh."));
+    }
+
+    #[test]
+    fn an_answer_that_a_case_did_not_want_says_its_body_and_its_ray() {
+        let answer = |body: &[u8], headers: Vec<(String, String)>| Response {
+            status: 500,
+            reason: "Internal Server Error".into(),
+            headers,
+            body: body.to_vec(),
+            url: String::new(),
+        };
+        let ray = vec![("cf-ray".to_string(), "8f00aa-IAD".to_string())];
+        let words = answered("GET", "/llms.txt", &answer(b"Worker threw exception\nmore", ray));
+        assert_eq!(words, "GET /llms.txt answered 500: Worker threw exception (cf-ray 8f00aa-IAD)");
+        assert_eq!(answered("POST", "/v1/mint", &answer(b"", Vec::new())), "POST /v1/mint answered 500");
+        let secret = answered("POST", "/v1/mint", &answer(br#"{"token":"ephm1.1.forward.ab"}"#, Vec::new()));
+        assert!(!secret.contains("ephm1"), "{secret}");
     }
 }

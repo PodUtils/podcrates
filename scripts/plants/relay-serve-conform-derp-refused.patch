@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/conform/derp.rs b/crates/pod-relay-serve/src/conform/derp.rs
+index 48b9230d..3b782e45 100644
+--- a/crates/pod-relay-serve/src/conform/derp.rs
++++ b/crates/pod-relay-serve/src/conform/derp.rs
+@@ -193,7 +193,7 @@ async fn derp_once(
+         Ok(Ok(conn)) => Ok(conn),
+         Ok(Err(e)) => {
+             let words = format!("the DERP login failed: {}", e.chain());
+-            let refused = e.class == Class::Refused && e.text().contains(pod_derp::server::REFUSED_REASON);
++            let refused = false && e.class == Class::Refused && e.text().contains(pod_derp::server::REFUSED_REASON);
+             Err(if refused { Missed::NotAdmitted(words) } else { Missed::Other(words) })
+         }
+     }

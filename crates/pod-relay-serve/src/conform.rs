@@ -9,19 +9,23 @@
 //!
 //! * each host: the shape of `/health` (the health judgement of the
 //!   Workers), `/llms.txt`, `/llms-full.txt` with the contract version of
-//!   this build and each close code of its relay, `/relays.json`;
+//!   this build and each close code of its relay, in a table or a list
+//!   (`doc`), `/relays.json`;
 //! * each host of the ssh and iroh relays: its mint, a token that has a
 //!   wrong MAC refused, a token of the other scope refused;
 //! * each ordered pair of hosts of one relay, a host with itself too: the
 //!   token that host A minted opens a session on host B (the first job of
 //!   GitHub #312, a Worker and a middleware both ways);
-//! * the ts relay: a DERP exchange between two keys;
+//! * the ts relay: a DERP exchange between two keys, which the run admits
+//!   at the origin of the deployment first (`derp`);
 //! * the iroh relay: an exchange of datagrams between two endpoints;
 //! * a middleware: STUN and QUIC address discovery on its UDP ports.
 //!
 //! The run connects to the hosts given alone, directly: no proxy, as the
 //! UDP of STUN and QUIC address discovery cannot take one.
 
+mod derp;
+mod doc;
 mod roads;
 mod web;
 
@@ -237,11 +241,13 @@ fn row(host: &Host, case: &'static str, required: bool, verdict: Verdict) -> Row
     Row { host: host.authority(), relay: host.relay, case, required, verdict }
 }
 
-/// Run each case against `hosts`, in order: the documents and the health of
-/// each host, its mint and its refusals, each pair of hosts of one relay,
-/// then the exchanges and the UDP of each host.
+/// Run each case against `hosts`, in order: the admission of the keys of
+/// DERP, the documents and the health of each host, its mint and its
+/// refusals, each pair of hosts of one relay, then the exchanges and the UDP
+/// of each host.
 pub async fn run(hosts: &[Host], options: &Options) -> Report {
     let web = web::Web::new(options);
+    let admitted = derp::admit_all(&web, hosts).await;
     let mut report = Report::default();
     let mut minted: Vec<(usize, String)> = Vec::new();
     for (n, host) in hosts.iter().enumerate() {
@@ -271,7 +277,7 @@ pub async fn run(hosts: &[Host], options: &Options) -> Report {
     }
     for host in hosts {
         let token = minted.iter().find(|(n, _)| hosts[*n].relay == host.relay).map(|(_, t)| t.as_str());
-        report.rows.extend(roads::exchange(&web, host, token).await);
+        report.rows.extend(roads::exchange(&web, host, token, &admitted).await);
         report.rows.extend(roads::udp(&web, host).await);
     }
     report
