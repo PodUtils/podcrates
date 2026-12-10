@@ -90,7 +90,7 @@ pod-relay-core = { workspace = true, features = ["keys", "net"] }
 pod-relay-serve = { workspace = true, features = ["cli"] }
 pod-rootfs = { workspace = true }
 pod-session = { workspace = true }
-pod-services = { workspace = true, features = ["overlay", "json"] }
+pod-services = { workspace = true, features = ["overlay", "json", "relays"] }
 pod-shape = { workspace = true }
 pod-sidecar = { workspace = true, features = ["sidecar"] }
 pod-supervise = { workspace = true }
