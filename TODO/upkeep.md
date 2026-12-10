@@ -11214,3 +11214,64 @@ python3 -I scripts/check-api-fields.py v0.92.0
 sh scripts/plant-each.sh --apply
 cargo todo check
 ```
+
+# T-4390: Dependabot updates: the minor and patch group, and arti 0.48 to 0.49
+
+**Source:** PodUtils/podcrates#329, #330, #331, #332 and #333 (Dependabot)
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+#329 moves five crates (`anstyle-parse` 1.0.1, `http` 1.6.0, `safelog` 0.10.2,
+`sha2` 0.11.3, `sync_wrapper` 1.0.3). #330 to #333 each widen one range of
+`pod-tor` (`tor-netdoc`, `tor-llcrypto`, `tor-chanmgr`, `tor-error`) to allow
+0.49 and add a second copy of about 20 `tor-*` crates to the lock file. Each
+one alone leaves `arti-client` 0.48 beside its own 0.49 tree, so the types of
+`tor-netdoc`, `tor-error` and `tor-linkspec` differ between `pod-tor` and
+`arti-client`. The four pull requests also change the same lines of
+`Cargo.lock`, so they do not apply one after the other.
+
+## Premise
+
+- `docs/maintenance.md`: apply a Dependabot change of `Cargo.lock` from the
+  diff of its pull request, then run `cargo metadata --locked`.
+- `pod-tor` pins each arti crate to one minor line that `arti-client` builds.
+
+## Approach
+
+1. Apply the lock diff of #329 with `git apply`; it matches the diff of the
+   pull request (65 lines each way). `fuzz/Cargo.lock` holds `http` and
+   `sha2`: move them to the same versions.
+2. Move all arti crates of `pod-tor` together to 0.49 (`arti-client`,
+   `tor-hsservice`, `tor-hscrypto`, `tor-proto`, `tor-cell`, `tor-llcrypto`,
+   `tor-rtcompat`, `tor-netdoc`, `tor-error`, `tor-chanmgr`, `tor-linkspec`,
+   `tor-socksproto`: range `>=0.49, <0.50`). Arti 2.9.0 is this line. The
+   lock file moves 38 `tor-*` crates and `arti-client`, and adds `metrics`
+   and `rapidhash`; no other crate changes.
+3. Arti 2.9.0 changes `Begin::port` of `tor-cell` to `NonZero<u16>` (its
+   notes: "Breaking changes"): `Onion::accept` of `pod-tor` converts it with
+   `u16::from`. The other breaking changes are in `tor-netdoc`, `tor-netdir`,
+   `tor-dirmgr` and `tor-async-utils`, which `pod-tor` does not call. The
+   security fixes (`secmem-proc` 0.3.9, RUSTSEC-2026-0591 and
+   RUSTSEC-2026-0620 of `curve25519-dalek`, a panic of `tor-dirmgr`) need no
+   other change.
+
+## Prove
+
+```sh
+cargo metadata --locked
+cargo metadata --locked --manifest-path fuzz/Cargo.toml
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test -p pod-tor --all-features --locked
+```
+
+## Done
+
+2026-12-10. #329 applied as its diff. #330 to #333 applied together as the
+move of all arti crates to 0.49 (step 2); the lock file differs from the
+union of the four diffs only where the other arti crates of `arti-client`
+move too. The pull requests are superseded by this commit.

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1601 entries: 213 open, 51 partial, 11 blocked, 1326 done.**
+**1602 entries: 213 open, 51 partial, 11 blocked, 1327 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 345 | 376 |
-| P2 | 98 | 18 | 7 | 712 | 835 |
+| P2 | 98 | 18 | 7 | 713 | 836 |
 | P3 | 104 | 13 | 4 | 266 | 387 |
-| **All** | 213 | 51 | 11 | 1326 | 1601 |
+| **All** | 213 | 51 | 11 | 1327 | 1602 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1648,3 +1648,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4368](fleet.md) | P2 | S | M6 | feature | done | `pod-hostprobe`: a reader of the memory that a host leaves: `memory::{meminfo, room, room_up, left}` (PodUtils/podvm#819) |
 | [T-4369](fleet.md) | P3 | S | M6 | feature | done | `pod-enter`: the rule `binds_host_proc` is public as `pod_enter::binds_host_proc` (PodUtils/podvm#818) |
 | [T-4370](transport.md) | P2 | M | M2 | feature | open | `pod-identity`: `net` serves a caller that writes the document and words its own refusals (PodUtils/podssh#428, COORD-189) |
+| [T-4390](upkeep.md) | P2 | S | M5 | chore | done | Dependabot updates: the minor and patch group, and arti 0.48 to 0.49 |
