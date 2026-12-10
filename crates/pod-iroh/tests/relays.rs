@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use iroh::{RelayMode, RelayUrl};
-use pod_iroh::relays::{self, Source};
+use pod_iroh::relays::{self, Source, State, Table};
 use pod_iroh::test_relay::{self, direct};
 use pod_iroh::{Options, Udp, ticket};
 use pod_proxy::{Proxy, ProxyChoice};
@@ -84,10 +84,46 @@ fn a_relay_is_https_with_a_host_and_nothing_more() {
 }
 
 #[test]
-fn the_table_is_iroh_s_own_list() {
-    let ours: BTreeSet<String> = urls(&relays::defaults()).into_iter().collect();
+fn the_table_of_n0_is_iroh_s_own_list() {
+    let ours: BTreeSet<String> = urls(&relays::n0()).into_iter().collect();
     let iroh: BTreeSet<String> = urls(&RelayMode::Default.relay_map().urls::<Vec<_>>()).into_iter().collect();
     assert_eq!(ours, iroh, "n0's relays in iroh changed: read them again");
+}
+
+const MIDDLEWARE: &str = "https://mw-lax-1.iroh.relay.ajam.dev";
+const WORKER: &str = "https://iroh.relay.ajam.dev";
+
+/// The table with the caller's probe of the middleware `mw-lax-1` in `state`.
+fn table_with(state: Option<State>) -> Vec<String> {
+    let mut probed = Table::default();
+    if let Some(state) = state {
+        probed.records.entry("mw-lax-1".into()).or_default().state = state;
+    }
+    relays::default_urls_with(&probed)
+}
+
+#[test]
+fn the_table_is_the_operator_s_relays_in_order_then_n0_s() {
+    let n0 = relays::n0_urls();
+    assert_eq!(n0.len(), 4);
+    // A middleware with no state is out: the Worker, then n0's.
+    let none = table_with(None);
+    assert_eq!(none[0], WORKER);
+    assert_eq!(none[1..], n0[..]);
+    assert_eq!(relays::default_urls(), none);
+    assert_eq!(table_with(Some(State::Preferred))[..2], [MIDDLEWARE, WORKER]);
+    assert_eq!(table_with(Some(State::Slow))[..2], [WORKER, MIDDLEWARE]);
+    assert_eq!(table_with(Some(State::Down)), none);
+    for state in [State::Preferred, State::Slow] {
+        assert!(table_with(Some(state)).ends_with(&n0), "n0's relays come last");
+    }
+    assert_eq!(urls(&relays::defaults_with(&Table::default())), urls(&relays::defaults()));
+}
+
+#[test]
+fn a_caller_s_list_wins_over_the_table() {
+    let (list, source) = relays::select(Some(A), None).unwrap();
+    assert_eq!((urls(&list), source), (vec!["https://relay-a.example/".to_string()], Source::Flag));
 }
 
 /// A scratch directory unique to one test.

@@ -10,14 +10,40 @@ use std::time::{Duration, Instant};
 use iroh::RelayUrl;
 use pod_core::Target;
 use pod_proxy::{Cut, Missed, authority, http};
+use pod_services::relays::{Relay, in_order_of};
+pub use pod_services::relays::{State, Table};
 use pod_tls::Trust;
 use pod_ws::Way;
 
-/// The relays when nothing is set, in order: n0's public relays, as iroh
-/// names them (`defaults::prod`: North America east and west, Europe, Asia
-/// and Pacific), the endpoints of the role `relay` of `n0-iroh-relay`
-/// (`pod-services`). A consumer puts its own relay first when it runs one.
+/// The relays when nothing is set, in order: the operator's relays of
+/// `ajam-iroh-relay` in the order of its Worker ([`own_urls`]), then n0's
+/// public relays ([`n0_urls`]). A consumer puts its own relay first when it
+/// runs one.
 pub fn default_urls() -> Vec<String> {
+    default_urls_with(&Table::default())
+}
+
+/// [`default_urls`], with the records of the caller's probes of the
+/// operator's middlewares over the states of the facts.
+pub fn default_urls_with(probed: &Table) -> Vec<String> {
+    let mut urls = own_urls(probed);
+    urls.extend(n0_urls());
+    urls
+}
+
+/// The operator's relays (`ajam-iroh-relay` of `pod-services`): each
+/// `preferred` middleware, the Worker, each `slow` middleware, by the order
+/// of `pod_relay_core::middleware`. A middleware with no state of a fact or
+/// of `probed` is out of the list: a stale middleware never goes first.
+pub fn own_urls(probed: &Table) -> Vec<String> {
+    let service = pod_services::get("ajam-iroh-relay").expect("pod-services holds the service ajam-iroh-relay");
+    in_order_of(service, Relay::Iroh, probed).iter().map(|e| e.url()).collect()
+}
+
+/// n0's public relays, as iroh names them (`defaults::prod`: North America
+/// east and west, Europe, Asia and Pacific): the endpoints of the role
+/// `relay` of `n0-iroh-relay` (`pod-services`).
+pub fn n0_urls() -> Vec<String> {
     let service = pod_services::get("n0-iroh-relay").expect("pod-services holds the service n0-iroh-relay");
     service.endpoints_of("relay").map(|e| e.url()).collect()
 }
@@ -39,7 +65,21 @@ pub enum Source {
 
 /// The table, as URLs.
 pub fn defaults() -> Vec<RelayUrl> {
-    default_urls().iter().map(|text| parse_url(text).expect("each relay of the table is a relay URL")).collect()
+    as_relays(&default_urls())
+}
+
+/// [`default_urls_with`], as URLs.
+pub fn defaults_with(probed: &Table) -> Vec<RelayUrl> {
+    as_relays(&default_urls_with(probed))
+}
+
+/// n0's public relays, as URLs.
+pub fn n0() -> Vec<RelayUrl> {
+    as_relays(&n0_urls())
+}
+
+fn as_relays(urls: &[String]) -> Vec<RelayUrl> {
+    urls.iter().map(|text| parse_url(text).expect("each relay of the table is a relay URL")).collect()
 }
 
 /// One relay: `https://HOST[:PORT]`, where HOST is a name or an IPv4

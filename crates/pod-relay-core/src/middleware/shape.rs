@@ -15,7 +15,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{Plan, Probed, table::State};
+use super::{Plan, Probed, order::in_order, table::State};
 
 /// The region of the middlewares in a DERP map.
 pub const DERP_REGION_ID: u16 = 900;
@@ -88,7 +88,7 @@ pub fn ssh_pool(plan: &Plan<'_>, own: Vec<Value>) -> Vec<Value> {
         }
         e
     });
-    ranked(plan.preferred.iter().map(entry).chain(own).chain(plan.slow.iter().map(entry)).collect())
+    ranked(in_order(plan, own, entry))
 }
 
 /// The `hosts` of the DERP relay, each with `url` `wss://HOST/derp`.
@@ -125,7 +125,7 @@ fn hosts(plan: &Plan<'_>, own: &[Own], url: fn(&str) -> String) -> Vec<Value> {
             "url": url(&o.host),
         })
     });
-    ranked(plan.preferred.iter().map(entry).chain(own).chain(plan.slow.iter().map(entry)).collect())
+    ranked(in_order(plan, own, entry))
 }
 
 /// `/derpmap.json`: region [`DERP_REGION_ID`] with each middleware that is

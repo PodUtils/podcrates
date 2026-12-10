@@ -78,3 +78,17 @@ pub fn plan<'a>(list: &'a [Middleware], table: &'a Table, relay: Relay, now_ms: 
     };
     Plan { preferred: by_time(State::Preferred), slow: by_time(State::Slow), all }
 }
+
+/// The order of `plan` over the values of a caller: each `preferred`
+/// middleware, then `own` in its order, then each `slow` middleware. Each
+/// shape and each client takes its order from here.
+pub fn in_order<'a, T>(
+    plan: &Plan<'a>,
+    own: impl IntoIterator<Item = T>,
+    mut middleware: impl FnMut(&Probed<'a>) -> T,
+) -> Vec<T> {
+    let mut out: Vec<T> = plan.preferred.iter().map(&mut middleware).collect();
+    out.extend(own);
+    out.extend(plan.slow.iter().map(middleware));
+    out
+}

@@ -24,7 +24,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-pub use order::{Plan, Probed, plan};
+pub use order::{Plan, Probed, in_order, plan};
 pub use table::{Record, State, Table};
 
 /// The settings of the probe and of the state. [`Settings::default`] gives

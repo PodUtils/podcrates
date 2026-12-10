@@ -13,13 +13,16 @@
 //! relay, and reads the URL of its tunnel in its banner. [`Party`] tells a
 //! service of PodUtils, its owner or the consumer from a service of a
 //! third party ([`of_party`], [`Catalog::of_party`]); the module `json` gives the
-//! effective set as JSON (feature `json`).
+//! effective set as JSON (feature `json`); the module `relays` gives the
+//! hosts of an own relay in the order of its Worker (feature `relays`).
 
 mod catalog;
 pub mod forward;
 // The tests of the crate cover the JSON with no feature.
 #[cfg(any(test, feature = "json"))]
 pub mod json;
+#[cfg(feature = "relays")]
+pub mod relays;
 mod service;
 
 #[cfg(any(test, feature = "overlay"))]

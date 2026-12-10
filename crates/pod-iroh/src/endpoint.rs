@@ -174,7 +174,7 @@ impl std::fmt::Display for BindError {
 impl std::error::Error for BindError {}
 
 /// The relays that an endpoint uses when it is given none: the table of
-/// [`crate::relays::default_urls`], n0's public relays.
+/// [`crate::relays::default_urls`], the operator's relays and then n0's.
 pub fn default_relays() -> Vec<RelayUrl> {
     crate::relays::defaults()
 }

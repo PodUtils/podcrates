@@ -21,6 +21,10 @@ json = ["dep:serde", "dep:serde_json"]
 # (`schemas/services-set.v1.schema.json`). For the tests of a consumer
 # that validate a set; no binary turns it on.
 schema = ["json", "dep:schemars"]
+# `relays`: the hosts of an own relay in the order of its Worker, by the
+# order of pod-relay-core (the preferred middlewares, the own hosts, the
+# slow middlewares), for the default lists of pod-iroh and pod-derp.
+relays = ["dep:pod-relay-core"]
 
 [dependencies]
 pod-core = { workspace = true }
@@ -28,6 +32,7 @@ toml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
+pod-relay-core = { workspace = true, optional = true }
 
 [build-dependencies]
 # build.rs reads each file of services/ and checks it against the schema.
@@ -51,3 +56,11 @@ serde_json = { workspace = true }
 # tests/podos_firmware.rs: a `pod_release::Tool` of the firmware builds from
 # the facts of podos-qemu. A path only: cargo publish drops it.
 pod-release = { path = "../pod-release", features = ["fetch"] }
+
+[[test]]
+name = "relay_facts"
+required-features = ["relays"]
+
+[[test]]
+name = "relay_order"
+required-features = ["relays", "overlay"]

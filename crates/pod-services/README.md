@@ -211,6 +211,7 @@ let relay = services.of_kind("relay").next();
 | --- | --- |
 | none (default) | the built-in set, the API and `Catalog` with no overlay; no TOML at run time |
 | `overlay` | `Catalog::lay` and `Catalog::with_overlay`; a TOML reader (the crate `toml`, pure Rust) at run time |
+| `relays` | `relays::{middlewares, states, in_order_of}`: the hosts of an own relay in the order of its Worker (each `preferred` middleware, the own hosts, each `slow` middleware) by `pod_relay_core::middleware::plan`; a middleware is an endpoint with the fact `NAME-colo`, its state is the fact `NAME-state` or the caller's probe, and a middleware with no state is out of the order |
 
 ## The services
 

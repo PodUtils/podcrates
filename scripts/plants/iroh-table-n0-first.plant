@@ -1,0 +1,6 @@
+# The table of the iroh road puts n0's public relays before the operator's
+# relays: the test of the order of the table must fail.
+ENTRY=T-3113
+GROUP=link
+EXPECT='test the_table_is_the_operator_s_relays_in_order_then_n0_s \.\.\. FAILED'
+RUN='cargo test -p pod-iroh --all-features --test relays'

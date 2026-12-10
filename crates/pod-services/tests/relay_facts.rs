@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use pod_relay_core::contract::facts::{self, Deployment, Pin};
 use pod_relay_core::contract::{iroh, ssh, ts};
-use pod_relay_core::middleware::{Middleware, Relay};
+use pod_relay_core::middleware::Relay;
 use pod_services::Service;
 
 const WRITE: &str = "run cargo test -p pod-services --test relay_facts -- --ignored write_the_generated_files";
@@ -21,28 +21,6 @@ const OWN: [(Relay, &str, &str); 3] = [
 
 fn service(id: &str) -> &'static Service {
     pod_services::get(id).unwrap_or_else(|| panic!("pod-services holds no service {id}"))
-}
-
-/// The middlewares of a service: each endpoint with the facts `NAME-region`
-/// and `NAME-colo`, in the order of the file.
-fn middlewares(service: &Service, relay: Relay) -> Vec<Middleware> {
-    let place = |name: &str, what: &str| service.text(&format!("{name}-{what}")).map(str::to_string);
-    service
-        .endpoints()
-        .iter()
-        .filter_map(|e| {
-            let colo = place(e.name(), "colo")?;
-            Some(Middleware {
-                name: e.name().to_string(),
-                host: e.host().to_string(),
-                region: Some(place(e.name(), "region").expect("a middleware with a colo has a region")),
-                colo: Some(colo),
-                roads: vec![relay.road().to_string()],
-                ipv4: None,
-                ipv6: None,
-            })
-        })
-        .collect()
 }
 
 fn pin(service: &Service) -> Option<Pin> {
@@ -67,7 +45,7 @@ fn deployments() -> Vec<Deployment> {
                     .host()
                     .to_string(),
                 hosts: s.endpoints_of("seed").map(|e| e.host().to_string()).collect(),
-                middlewares: middlewares(s, relay),
+                middlewares: pod_services::relays::middlewares(s, relay),
                 pin: pin(s),
             }
         })

@@ -75,7 +75,7 @@ pod-ws = { workspace = true }
 pod-tls = { workspace = true }
 # The services of other parties: n0's relays and pkarr, the zone of the
 # quick tunnel.
-pod-services = { workspace = true }
+pod-services = { workspace = true, features = ["relays"] }
 tokio = { workspace = true, features = ["time", "sync", "rt", "macros"] }
 # The types of iroh's interfaces: the relay's certificate verifier (rustls),
 # the proxy's URL (url), and the resolver's errors (n0-error), at the

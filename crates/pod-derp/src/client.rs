@@ -79,7 +79,9 @@ impl Dialer {
     }
 
     /// [`Dialer::new`], trying `servers` in their order: the ticket's server
-    /// and the rest of the user's list, by [`servers::for_client_in`].
+    /// and the rest of the user's list, by [`servers::for_client_in`]. With
+    /// no servers, the ticket's server and, when it is of the operator's DERP
+    /// relay, the rest of [`servers::operator`].
     pub fn with_servers(
         ticket: &Ticket,
         servers: Vec<Server>,
@@ -88,7 +90,8 @@ impl Dialer {
         names: Names,
     ) -> Result<Dialer, NoRandom> {
         let secret = Arc::new(Secret::random(&mut OsEntropy)?);
-        let servers = if servers.is_empty() { vec![ticket.server.clone()] } else { servers };
+        let servers =
+            if servers.is_empty() { servers::for_client_in(&ticket.server, &servers::operator()) } else { servers };
         let home = ticket.server.clone();
         Ok(Dialer {
             node: ticket.derp,

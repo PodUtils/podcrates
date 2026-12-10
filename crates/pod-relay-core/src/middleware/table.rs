@@ -42,6 +42,11 @@ impl State {
             State::Unknown => "unknown",
         }
     }
+
+    /// The state of a word of [`State::as_str`], if it is one.
+    pub fn parse(word: &str) -> Option<State> {
+        [State::Preferred, State::Slow, State::Down, State::Unknown].into_iter().find(|s| s.as_str() == word)
+    }
 }
 
 /// One healthy probe: when it ended and its time.

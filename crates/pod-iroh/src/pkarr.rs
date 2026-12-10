@@ -144,11 +144,11 @@ pub fn choice(value: Option<&str>) -> Result<Choice, String> {
     }
 }
 
-/// Whether each relay of `relays` is one of n0's public relays: the table
-/// of [`crate::relays::default_urls`], by host, with or without the final dot.
+/// Whether each relay of `relays` is one of n0's public relays
+/// ([`crate::relays::n0_urls`]), by host, with or without the final dot.
 pub fn n0_relays(relays: &[RelayUrl]) -> bool {
     let normal = |host: &str| host.trim_end_matches('.').to_ascii_lowercase();
-    let table: Vec<String> = crate::relays::defaults().iter().filter_map(|r| r.host_str().map(normal)).collect();
+    let table: Vec<String> = crate::relays::n0().iter().filter_map(|r| r.host_str().map(normal)).collect();
     !relays.is_empty() && relays.iter().all(|r| r.host_str().is_some_and(|h| table.contains(&normal(h))))
 }
 

@@ -71,7 +71,7 @@ fn the_variable_names_a_server_or_off() {
 
 #[test]
 fn n0_s_server_is_the_default_for_n0_s_relays_alone() {
-    let table = crate::relays::defaults();
+    let table = crate::relays::n0();
     assert_eq!(server_for(&Choice::Default, &table), Some(Server::n0()));
     // n0's relay with no final dot is n0's still.
     let dotless = [relay("https://euc1-1.relay.n0.iroh.link")];
@@ -81,6 +81,9 @@ fn n0_s_server_is_the_default_for_n0_s_relays_alone() {
     assert_eq!(server_for(&Choice::Default, std::slice::from_ref(&own)), None);
     assert_eq!(server_for(&Choice::Default, &[table[0].clone(), own.clone()]), None);
     assert_eq!(server_for(&Choice::Default, &[]), None);
+    // The table puts the operator's relays before n0's: no record goes to
+    // n0's server by default (the question of PodUtils/podssh#404 ask 3).
+    assert_eq!(server_for(&Choice::Default, &crate::relays::defaults()), None);
     // The user's choice wins over the relays.
     let named = Server::parse("https://pkarr.example").unwrap();
     assert_eq!(server_for(&Choice::At(named.clone()), &[own]), Some(named));

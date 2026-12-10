@@ -14,6 +14,8 @@ use std::time::Duration;
 
 pub use pod_proxy::Missed;
 use pod_proxy::{Client, Cut};
+use pod_services::relays::{Relay, in_order_of};
+pub use pod_services::relays::{State, Table};
 use pod_ws::Trust;
 use tokio::time::Instant;
 
@@ -160,6 +162,23 @@ pub fn fleet_with(main: bool) -> Vec<Server> {
         servers.extend(main_fleet());
     }
     servers
+}
+
+/// The operator's DERP relay for `podssh ts` (`ajam-ts-relay` of
+/// `pod-services`): each `preferred` middleware, the Worker, each `slow`
+/// middleware, by the order of `pod_relay_core::middleware`. A middleware
+/// with no state of a fact is out of the list: a stale middleware never
+/// goes first.
+pub fn operator() -> Vec<Server> {
+    operator_with(&Table::default())
+}
+
+/// [`operator`], with the records of the caller's probes of the middlewares
+/// over the states of the facts.
+pub fn operator_with(probed: &Table) -> Vec<Server> {
+    let service = pod_services::get("ajam-ts-relay").expect("pod-services holds the service ajam-ts-relay");
+    let own = in_order_of(service, Relay::Ts, probed);
+    own.iter().map(|e| Server { host: e.host().to_ascii_lowercase(), port: e.port() }).collect()
 }
 
 /// The servers that the user named (`HOST[:PORT][,...]`: a flag, else a

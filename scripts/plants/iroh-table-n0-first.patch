@@ -1,0 +1,14 @@
+diff --git a/crates/pod-iroh/src/relays.rs b/crates/pod-iroh/src/relays.rs
+--- a/crates/pod-iroh/src/relays.rs
++++ b/crates/pod-iroh/src/relays.rs
+@@ -26,8 +26,8 @@
+ /// [`default_urls`], with the records of the caller's probes of the
+ /// operator's middlewares over the states of the facts.
+ pub fn default_urls_with(probed: &Table) -> Vec<String> {
+-    let mut urls = own_urls(probed);
+-    urls.extend(n0_urls());
++    let mut urls = n0_urls();
++    urls.extend(own_urls(probed));
+     urls
+ }
+ 
