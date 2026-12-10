@@ -104,3 +104,18 @@ fn a_bad_deny_list_is_refused_before_the_fork() {
     let e = prepare(&p, None, Some("the chroot rung")).err().expect("refused").to_string();
     assert!(e.contains("the deny rule of getpid has the errno 0"), "{e}");
 }
+
+/// A refused join of a run with a network or an IPC namespace of its own
+/// does not fall back to the caller's: the fallback cannot enter the run's.
+/// A plan that asks for the namespace itself gets a new one there.
+#[test]
+fn a_refused_join_of_an_isolated_run_does_not_fall_back_to_the_host() {
+    let cause = "setns(pidfd) (EPERM (1))";
+    let host = plan(Net::Host, false, false);
+    let e = refuse_join_fallback(&host, true, false, cause).expect_err("refused").to_string();
+    assert!(e.contains("network namespace of the caller") && e.contains(cause), "{e}");
+    let e = refuse_join_fallback(&host, false, true, cause).expect_err("refused").to_string();
+    assert!(e.contains("IPC namespace of the caller"), "{e}");
+    assert!(refuse_join_fallback(&plan(Net::Loopback, true, false), true, true, cause).is_ok());
+    assert!(refuse_join_fallback(&host, false, false, cause).is_ok());
+}

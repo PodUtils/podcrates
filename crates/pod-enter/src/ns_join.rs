@@ -182,12 +182,15 @@ pub fn spawn_joined_mount_ns(
     // The owner of the mounts of the run stays open until the child joined.
     let owner = mount_owner(target);
     let mut j = Join::of(target, matches!(root, Root::Overlay { .. }));
+    // The fallback below cannot enter the network or the IPC of the run.
+    let (net, ipc) = (j.net, j.ipc);
     j.owner = owner.as_ref().map(|o| i64::from(o.as_raw_fd()));
     j.mnt = mount_ns.map(|m| i64::from(m.as_raw_fd()));
     let join = NsEntry::Join(j, root.upper_dir());
     match crate::launch::spawn_with(root.dir(), plan, Rung::Namespace.word(), None, None, None, Some(join), true, err) {
         Err(Error::NsSetup { step, errno }) => {
             let cause = format!("{step} ({} ({}))", errno.name(), errno.0);
+            crate::isolate::refuse_join_fallback(plan, net, ipc, &cause)?;
             let _ = writeln!(err, "{}", crate::ns_join_fallback_line(&plan.names, &cause));
             crate::ns_overlay::namespace_root_entry(root, plan, false, err)
         }

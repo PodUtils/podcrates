@@ -261,8 +261,10 @@ fn a_join_enters_the_network_and_the_ipc_of_the_run() {
     let mut p = plan(host.argv(), Net::Loopback, true, true);
     let (mut outcome, mut fell) = (None, Vec::new());
     let r = run(&mut p, 0, |p| spawn_joined(&root, p, pidfd, &mut fell).inspect(|c: &Child| outcome = c.isolation));
+    let refused = refused_join(&root, &host, pidfd);
     let _ = (k::close(wait_w), k::close(line_r), k::close(pidfd));
     assert_eq!(held.wait().expect("the run"), 0);
+    assert_eq!(refused, 0, "a refused join with the network of the caller: 0 refused, 1 ran, 2 another error");
     let r = r.expect("the join");
     assert!(fell.is_empty(), "the join fell back: {}", String::from_utf8_lossy(&fell));
     let joined = r.line.trim_end();
@@ -272,6 +274,35 @@ fn a_join_enters_the_network_and_the_ipc_of_the_run() {
     assert_eq!((field(joined, "io_uring"), field(joined, "clone3")), ("-1", "-38"), "{joined}");
     assert_eq!(outcome.map(|o| o.to_string()).as_deref(), Some("net joined, ipc joined, seccomp on"));
     let _ = std::fs::remove_dir_all(d);
+}
+
+/// A refused join of the isolated run `pidfd` does not fall back to the
+/// network of the caller: in a fork with a filter that refuses `setns`, a
+/// join with a plan of `Net::Host` is refused. 0 where it is refused, 1
+/// where the payload ran, 2 for another error.
+fn refused_join(root: &RootDir, host: &Host, pidfd: i64) -> i32 {
+    let filter = pod_confine::deny::program(&[Deny::call("setns", k::SYS_SETNS, 1)]).expect("the program");
+    // SAFETY: this process has one thread, so the child can allocate.
+    match unsafe { k::clone_fork(k::SIGCHLD) } {
+        Ok(0) => {
+            if k::set_no_new_privs().and_then(|_| k::seccomp_set_filter(&filter, 0)).is_err() {
+                k::exit_group(3);
+            }
+            let mut p = plan(host.argv(), Net::Host, false, false);
+            let r = run(&mut p, 0, |p| spawn_joined(root, p, pidfd, &mut std::io::sink()));
+            k::exit_group(match r {
+                Err(e) if e.contains("network namespace of the caller") => 0,
+                Ok(_) => 1,
+                Err(_) => 2,
+            })
+        }
+        Ok(pid) => {
+            let mut st = 0i32;
+            let _ = k::wait4(pid, &mut st);
+            (st >> 8) & 0xff
+        }
+        Err(e) => panic!("fork: {e:?}"),
+    }
 }
 
 /// The entry with no chroot of a caller with no capability takes the

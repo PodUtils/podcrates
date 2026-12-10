@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1638 entries: 214 open, 53 partial, 11 blocked, 1360 done.**
+**1643 entries: 218 open, 53 partial, 11 blocked, 1361 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 11 | 20 | 0 | 356 | 387 |
-| P2 | 96 | 20 | 7 | 733 | 856 |
-| P3 | 107 | 13 | 4 | 268 | 392 |
-| **All** | 214 | 53 | 11 | 1360 | 1638 |
+| P1 | 11 | 20 | 0 | 357 | 388 |
+| P2 | 97 | 20 | 7 | 733 | 857 |
+| P3 | 110 | 13 | 4 | 268 | 395 |
+| **All** | 218 | 53 | 11 | 1361 | 1643 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1685,3 +1685,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4651](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: the rung `Rung::Gvx` of the ladder, with its probe and its grade (PodUtils/podvm#829 ask 2) |
 | [T-4652](podvm.md) | P2 | L | M6 | feature | open | A shared driver of an external OCI runtime (`runsc` and `rungvx`): the bundle, the arguments, the network mode, the bind and its refusals (PodUtils/podvm#829 ask 3) |
 | [T-4653](podvm.md) | P3 | S | M6 | defect | open | `pod-hostprobe`: `isolation::of_ladder_rung` says `net` private for a rootless `runsc`, where a rootless `runsc` has the network of the host or none |
+| [T-4680](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a refused join of a run with a network or an IPC namespace of its own falls back to the network and the IPC of the caller |
+| [T-4681](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: the payload holds each descriptor of the caller with no close-on-exec flag, so a socket of the host crosses `Net::Loopback` |
+| [T-4682](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: `Join::of` reads a namespace link that it cannot read as the namespace of the caller |
+| [T-4683](podvm.md) | P3 | S | M6 | defect | open | `pod-hostprobe`: `sys::clone_fork` gives the flags in the first argument of `clone(2)`, where s390x reads them in the second |
+| [T-4684](podvm.md) | P3 | S | M6 | feature | open | `pod-confine`: `Deny::isolation` leaves a payload of uid 0 each other namespace, so it still reaches the capabilities over a new network namespace |

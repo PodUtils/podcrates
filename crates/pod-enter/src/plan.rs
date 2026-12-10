@@ -197,7 +197,10 @@ pub struct Plan {
     /// network namespace of the namespace rung with `lo` up alone (`isolate`).
     /// A join of a run enters the network namespace of the run. Each other
     /// entry refuses `Loopback`, and the rung does not fall back to chroot
-    /// with it.
+    /// with it; a refused join of a run with a network namespace of its own
+    /// does not fall back to the caller's. With no [`Plan::pid_namespace`],
+    /// the payload still reads `/proc/PID/net` of each process of the host
+    /// (its listeners and the names of its abstract sockets).
     pub net: crate::Net,
     /// An IPC namespace of the payload on the namespace rung: no System V
     /// object and no POSIX message queue of the host. The same rules as

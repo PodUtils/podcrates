@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
+index 924f23f9..9e2e795b 100644
+--- a/crates/pod-enter/src/ns_join.rs
++++ b/crates/pod-enter/src/ns_join.rs
+@@ -190,7 +190,7 @@ pub fn spawn_joined_mount_ns(
+     match crate::launch::spawn_with(root.dir(), plan, Rung::Namespace.word(), None, None, None, Some(join), true, err) {
+         Err(Error::NsSetup { step, errno }) => {
+             let cause = format!("{step} ({} ({}))", errno.name(), errno.0);
+-            crate::isolate::refuse_join_fallback(plan, net, ipc, &cause)?;
++            let _ = (net, ipc);
+             let _ = writeln!(err, "{}", crate::ns_join_fallback_line(&plan.names, &cause));
+             crate::ns_overlay::namespace_root_entry(root, plan, false, err)
+         }

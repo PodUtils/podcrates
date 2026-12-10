@@ -24594,3 +24594,155 @@ The BPF program of `pod_confine::deny` gives `ENOSYS` to each call of an ABI oth
 ```sh
 cargo test -p pod-confine --all-features --lib deny
 ```
+
+# T-4680: `pod-enter`: a refused join of a run with a network or an IPC namespace of its own falls back to the network and the IPC of the caller
+
+**Source:** the review of the commit of T-4620 (PodUtils/podvm#828).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`ns_join::spawn_joined_mount_ns` enters a mount namespace of its own when the join of a run gives `Error::NsSetup` (a refused `setns`, a process that ended). That fallback makes no network namespace and no IPC namespace for a plan of `Net::Host` with no `Plan::ipc`. A join of a run of `Net::Loopback` or of `Plan::ipc` with such a plan then runs its payload in the network and the IPC of the caller (each listener of the host on `127.0.0.1`, each abstract socket of the host), where the join with no refusal runs it in the namespaces of the run. The document of `isolate` says that the payload never runs in the network or the IPC of the host instead.
+
+## Premise
+
+- Read: `spawn_joined_mount_ns` (the fallback), `isolate::prepare` (the outcome of a join), `Join::of` (`net`, `ipc`).
+- Reproduce: in `tests/isolate.rs` `a_join_enters_the_network_and_the_ipc_of_the_run`, a fork with a filter that refuses `setns` joins the isolated run with a plan of `Net::Host`; with no refusal of the fallback, the payload runs (`refused_join` gives 1).
+
+## Approach
+
+1. `isolate::refuse_join_fallback(plan, net, ipc, cause)`: the fallback is refused where the run has a network (or an IPC) namespace that is not the caller's and the plan does not ask for one. A plan that asks for one gets a new one on the fallback, so it passes.
+2. `spawn_joined_mount_ns` calls it before the line of the fallback.
+3. Tests: a unit test of the four cases; `refused_join` in the live test of the join, as root and as uid 65534. A plant that drops the call.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib isolate
+cargo test -p pod-enter --all-features --test isolate
+sh scripts/plant-each.sh enter-isolate-join-fallback-to-host
+```
+
+## Done
+
+2026-12-10. Commit: the commit that sets this entry done, on `w-isorev`. Result: `isolate::refuse_join_fallback`, called in `spawn_joined_mount_ns`; `Plan::net` says it, and says that with no PID namespace the payload still reads `/proc/PID/net` of each process of the host. Tests: `crates/pod-enter/src/isolate/tests.rs::a_refused_join_of_an_isolated_run_does_not_fall_back_to_the_host`; `crates/pod-enter/tests/isolate.rs` `a_join_enters_the_network_and_the_ipc_of_the_run` (`refused_join` gives 0), as root and as uid 65534 on this host. With the call removed, the live test gives 1 (the payload ran on the fallback). Plant `enter-isolate-join-fallback-to-host`.
+
+# T-4681: `pod-enter`: the payload holds each descriptor of the caller with no close-on-exec flag, so a socket of the host crosses `Net::Loopback`
+
+**Source:** the review of the commit of T-4620 (PodUtils/podvm#828).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The child of an entry closes no descriptor that the caller holds with no close-on-exec flag: only `Fds::pass` is the contract, but each other such descriptor reaches the payload too. A socket keeps the network namespace in which it was made, so a socket of the host that the caller of podvm inherited (from its shell, its supervisor or a socket activation) gives the payload of `Net::Loopback` a channel to the host, and a directory descriptor gives a way out of the root. docker (runc) closes each descriptor above 2 that it does not pass.
+
+## Premise
+
+- Read: `launch.rs` (the passes of `Fds::pass`, then the exec), `ns_pid::split` (`sys::close_from(0)` in the init), `sys::close_from` of `pod-hostprobe` (`close_range`, else a close of each number).
+- `close_range(first, ~0, CLOSE_RANGE_CLOEXEC)` (Linux 5.11) sets the flag with no close, so the descriptors of the child itself (the readiness pipe, the root, the memfd) stay open until the exec.
+
+## Approach
+
+1. In the child, after the passes and before the exec: set close-on-exec on each descriptor above 2 that is not a number of `Fds::pass` or `Fds::ctty` (`close_range` with `CLOSE_RANGE_CLOEXEC` over the gaps, else `fcntl` of each number up to the limit of descriptors). A refusal is a step of the child.
+2. Tests: a caller with a socket of the host with no close-on-exec flag on a number that is not passed; the payload of `Net::Loopback` does not hold it (`/proc/self/fd`), as root and as uid 65534. A plant that drops the step.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test isolate
+```
+
+# T-4682: `pod-enter`: `Join::of` reads a namespace link that it cannot read as the namespace of the caller
+
+**Source:** the review of the commit of T-4620 (PodUtils/podvm#828).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`ns_join::other_namespace` gives false where `/proc/PID/ns/net` or `/proc/PID/ns/ipc` of the run cannot be read (`/proc` with `hidepid`, a payload of another host uid, a process that ended). `Join::of` then adds no `CLONE_NEWNET` and no `CLONE_NEWIPC` to the `setns` of the join: a plan of `Net::Host` runs in the network of the caller although the run has a network namespace of its own, with no refusal, and the outcome says `net host`. A plan of `Net::Loopback` is refused, with a cause that is not true ("the run shares the network namespace of the caller").
+
+## Premise
+
+- Read: `other_namespace`, `Join::of`, `isolate::prepare`.
+- `setns(pidfd)` checks `PTRACE_MODE_READ_REALCREDS`; the read of the link checks `PTRACE_MODE_READ_FSCREDS` and the mount options of `/proc`, so the two can differ.
+
+## Approach
+
+1. `other_namespace` gives three answers: the same, another, unknown. For the network and the IPC namespaces, an unknown answer adds the flag to the `setns` (a join of the same namespace is allowed where the caller holds `CAP_SYS_ADMIN` over it, and a refusal is then a refusal of the join, which T-4680 keeps from the fallback).
+2. Tests: a unit test of the answers; a join with `/proc/PID/ns` hidden (a run of another uid where the host has `hidepid`), or a recorded reason where no host of CI has it.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ns_join
+```
+
+# T-4683: `pod-hostprobe`: `sys::clone_fork` gives the flags in the first argument of `clone(2)`, where s390x reads them in the second
+
+**Source:** the review of the commit of T-4620 (PodUtils/podvm#828).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+On s390x the kernel declares `clone(newsp, clone_flags, ...)` (`CONFIG_CLONE_BACKWARDS2`); `pod_hostprobe::sys::CLONE_FLAGS_ARG` says so for the deny filter. `sys::clone_fork(flags)` puts the flags in argument 0 on each architecture: on s390x the child gets `SIGCHLD | flags` as its stack pointer and no exit signal, so each fork of `pod-enter`, `pod-hold` and the probes fails there. The crate builds for s390x (`sys/raw.rs` has its trap).
+
+## Premise
+
+- Read: `sys::clone_fork` (`sys/fs.rs`), `CLONE_FLAGS_ARG` (`sys/seccomp.rs`), `kernel/fork.c` (the `clone` declarations of `CONFIG_CLONE_BACKWARDS`, `CONFIG_CLONE_BACKWARDS2` and `CONFIG_CLONE_BACKWARDS3`).
+- Not measured: a fork of `pod-hostprobe` under `qemu-s390x-static`.
+
+## Approach
+
+1. `clone_fork` puts the flags at `CLONE_FLAGS_ARG` and 0 in the other arguments.
+2. Tests: a unit test of the argument array; a fork and a wait under `qemu-s390x-static` where the host has it.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features --lib sys
+```
+
+# T-4684: `pod-confine`: `Deny::isolation` leaves a payload of uid 0 each other namespace, so it still reaches the capabilities over a new network namespace
+
+**Source:** the review of the commit of T-4621 (PodUtils/podvm#828).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Deny::isolation` refuses a new user namespace because a user namespace gives each capability over new namespaces, the surface of most exploits of the kernel. A payload of uid 0 on the namespace rung is in the nested user namespace of `ns_lock`, where it holds each capability. The list lets it `unshare(CLONE_NEWNET)` (and the other namespace flags), so it holds `CAP_NET_ADMIN` over a new network namespace (nftables, the queueing disciplines) with no new user namespace. The list reduces that surface only for a payload that is not uid 0. docker refuses the namespace flags to a payload with no `CAP_SYS_ADMIN`, and drops that capability by default.
+
+## Premise
+
+- Read: `Deny::isolation`, `Deny::defaults` (`NAMESPACE_FLAGS`), `ns_lock::nested_for`, call C2460.
+- podvm asked for the list as it is (PodUtils/podvm#828 ask 4); the list lets a payload of uid 0 use namespaces of its own.
+
+## Approach
+
+1. Ask podvm by a COORD issue: does a payload of uid 0 with `Plan::seccomp` keep the other namespace flags, or does the list refuse `NAMESPACE_FLAGS | CLONE_NEWTIME` on `unshare` and `clone` (as `Deny::defaults`), or does podvm drop `CAP_SYS_ADMIN` and `CAP_NET_ADMIN` with `Plan::caps`?
+2. Record the answer as a call; change the list or its document by it, with a test in `deny/tests.rs`.
+
+## Prove
+
+```sh
+cargo test -p pod-confine --all-features --lib deny
+```

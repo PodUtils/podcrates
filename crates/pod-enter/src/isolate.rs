@@ -193,6 +193,26 @@ pub(crate) fn refuse_fallback(plan: &Plan, cause: &str) -> Result<()> {
     refuse_without(plan, cause)
 }
 
+/// The fallback of a refused join to a namespace rung of its own: refused
+/// where the run has a network (`net`) or an IPC (`ipc`) namespace that is
+/// not the caller's and the plan does not ask for one. The fallback cannot
+/// enter the namespace of the run, so the payload would run in the network
+/// or the IPC of the caller. `cause` is the refusal of the join.
+pub(crate) fn refuse_join_fallback(plan: &Plan, net: bool, ipc: bool, cause: &str) -> Result<()> {
+    let what = match (net && plan.net == Net::Host, ipc && !plan.ipc) {
+        (true, _) => "network",
+        (false, true) => "IPC",
+        (false, false) => return Ok(()),
+    };
+    Err(Error::runtime(
+        Class::Unsupported,
+        format!(
+            "the join of a run with a {what} namespace of its own was refused at {cause}; a mount namespace of its \
+             own would run the payload in the {what} namespace of the caller"
+        ),
+    ))
+}
+
 impl Prepared {
     /// In the child, after the private remount of the mount namespace of
     /// the rung: the network namespace with `lo` up, then the IPC
