@@ -41,6 +41,7 @@ use std::io::Write;
 use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::MetadataExt;
 
+use pod_core::Class;
 use pod_hostprobe::select::Rung;
 use pod_hostprobe::sys::{self, Errno};
 
@@ -98,12 +99,23 @@ pub(crate) struct Join {
 }
 
 impl Join {
-    /// The join of the payload of `pidfd`. It reads the user and the PID
-    /// namespaces here, before the fork.
-    pub(crate) fn of(pidfd: i64, overlay: bool) -> Join {
+    /// The join of the payload of `pidfd`. It reads the namespaces here,
+    /// before the fork. A network or an IPC namespace that `/proc` does not
+    /// tell is a refusal that names the cause: a join that misses one runs
+    /// the payload in the namespace of the caller, and the outcome says
+    /// `host` (T-4682, call C2511).
+    pub(crate) fn of(pidfd: i64, overlay: bool) -> Result<Join> {
         let (user, pid) = (other_user_namespace(pidfd), other_namespace(pidfd, "pid"));
-        let (net, ipc) = (other_namespace(pidfd, "net"), other_namespace(pidfd, "ipc"));
-        Join { pidfd, overlay, user, pid, net, ipc, owner: None, mnt: None }
+        let told = |kind: &str, what: &str| {
+            namespace_differs(pidfd, kind).map_err(|why| {
+                Error::runtime(
+                    Class::Unsupported,
+                    format!("the join cannot tell whether the run has a {what} namespace of its own: {why}"),
+                )
+            })
+        };
+        let (net, ipc) = (told("net", "network")?, told("ipc", "IPC")?);
+        Ok(Join { pidfd, overlay, user, pid, net, ipc, owner: None, mnt: None })
     }
 
     /// The namespaces of the call.
@@ -181,7 +193,7 @@ pub fn spawn_joined_mount_ns(
     let target = member.as_ref().map_or(pidfd, |m| i64::from(m.pidfd.as_raw_fd()));
     // The owner of the mounts of the run stays open until the child joined.
     let owner = mount_owner(target);
-    let mut j = Join::of(target, matches!(root, Root::Overlay { .. }));
+    let mut j = Join::of(target, matches!(root, Root::Overlay { .. }))?;
     // The fallback below cannot enter the network or the IPC of the run.
     let (net, ipc) = (j.net, j.ipc);
     j.owner = owner.as_ref().map(|o| i64::from(o.as_raw_fd()));
@@ -334,8 +346,8 @@ pub fn mount_ns(pidfd: i64) -> Option<OwnedFd> {
 }
 
 /// The device and inode of a namespace link.
-fn ns_id(path: &str) -> Option<(u64, u64)> {
-    std::fs::metadata(path).ok().map(|m| (m.dev(), m.ino()))
+fn ns_id(path: &str) -> std::result::Result<(u64, u64), String> {
+    std::fs::metadata(path).map(|m| (m.dev(), m.ino())).map_err(|e| format!("{path}: {e}"))
 }
 
 /// Is the process of `pidfd` in a user namespace that is not the one of
@@ -367,7 +379,7 @@ pub(crate) fn pid_step_name(byte: u8) -> Option<&'static str> {
 pub fn mount_owner(pidfd: i64) -> Option<OwnedFd> {
     let p = pid_of(pidfd)?;
     let mnt = mount_ns(pidfd)?;
-    let theirs = ns_id(&format!("/proc/{p}/ns/user"));
+    let theirs = ns_id(&format!("/proc/{p}/ns/user")).ok();
     // SAFETY: an open descriptor of a namespace and a request with no
     // argument; the kernel gives a new descriptor or an errno.
     let fd = unsafe { sys::sys(sys::SYS_IOCTL, [mnt.as_raw_fd() as u64, NS_GET_USERNS, 0, 0, 0, 0]) }.ok()?;
@@ -376,20 +388,39 @@ pub fn mount_owner(pidfd: i64) -> Option<OwnedFd> {
     let of_owner = std::fs::File::from(owner.try_clone().ok()?).metadata().ok().map(|m| (m.dev(), m.ino()));
     // The pid again: a process that ended between the reads gave its
     // number free.
-    let other = of_owner.is_some() && of_owner != theirs && of_owner != ns_id("/proc/self/ns/user");
+    let other = of_owner.is_some() && of_owner != theirs && of_owner != ns_id("/proc/self/ns/user").ok();
     (other && pid_of(pidfd) == Some(p)).then_some(owner)
 }
 
 /// Is the process of `pidfd` in a namespace of the kind `kind` (a name
 /// under `/proc/PID/ns`) that is not the one of this process? False where
-/// `/proc` does not tell.
+/// `/proc` does not tell ([`namespace_differs`] gives the cause).
 pub fn other_namespace(pidfd: i64, kind: &str) -> bool {
-    let Some(p) = pid_of(pidfd) else { return false };
+    namespace_differs(pidfd, kind).unwrap_or(false)
+}
+
+/// [`other_namespace`], or the cause where `/proc` does not tell of a
+/// process that runs: it is outside the PID namespace of this process, or
+/// a link of `/proc/PID/ns` cannot be read (`hidepid`, a process of another
+/// user). A process that ended gives false: its `setns` is refused, and
+/// the fallback of the join follows ([`crate::isolate::refuse_join_fallback`]).
+pub(crate) fn namespace_differs(pidfd: i64, kind: &str) -> std::result::Result<bool, String> {
+    let fdinfo = format!("/proc/self/fdinfo/{pidfd}");
+    let text = std::fs::read_to_string(&fdinfo).map_err(|e| format!("{fdinfo}: {e}"))?;
+    let Some(p) = fdinfo_pid(&text) else {
+        return match ids_of(&text, "Pid").as_deref() {
+            Some([-1]) => Ok(false),
+            Some(_) => Err("the process of the run is outside the PID namespace of the caller".to_string()),
+            None => Err(format!("descriptor {pidfd} is not a pidfd")),
+        };
+    };
     let (own, theirs) = (ns_id(&format!("/proc/self/ns/{kind}")), ns_id(&format!("/proc/{p}/ns/{kind}")));
     // The pid again: a process that ended between the two reads gave its
     // number free, and the link above can be the one of another process.
-    let same = pid_of(pidfd) == Some(p);
-    matches!((own, theirs), (Some(a), Some(b)) if same && a != b)
+    if pid_of(pidfd) != Some(p) {
+        return Ok(false);
+    }
+    Ok(own? != theirs?)
 }
 
 mod ids;

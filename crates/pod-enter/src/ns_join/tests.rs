@@ -60,9 +60,10 @@ fn a_child_in_the_own_user_namespace_is_not_in_another() {
     assert!(!other_user_namespace(pidfd));
     assert!(!other_namespace(pidfd, "pid"));
     assert_eq!(
-        Join::of(pidfd, true),
+        Join::of(pidfd, true).expect("the namespaces of the run"),
         Join { pidfd, overlay: true, user: false, pid: false, net: false, ipc: false, owner: None, mnt: None }
     );
+    assert_eq!(namespace_differs(pidfd, "net"), Ok(false));
     let _ = sys::close(pidfd);
     let _ = child.kill();
     let _ = child.wait();
@@ -293,4 +294,29 @@ fn the_payload_is_the_first_child_of_the_init_and_not_pid_2() {
     assert_eq!(of_pid, vec![pid]);
     assert!(other_depth.is_none(), "another depth");
     assert!(other_init.is_none(), "the children of another process");
+}
+
+/// A run whose network namespace `/proc` does not tell is a refusal of
+/// the join that names the cause, not a join that misses the namespace;
+/// `other_namespace` gives false. A run that ended is no refusal here: its
+/// `setns` is refused, and the fallback of the join follows.
+#[test]
+fn a_namespace_that_proc_does_not_tell_refuses_the_join() {
+    let gone = Join::of(0, false).expect_err("a descriptor that is not a pidfd");
+    let words = gone.to_string();
+    assert!(words.contains("cannot tell whether the run has a network namespace of its own"), "{words}");
+    assert!(words.contains("descriptor 0 is not a pidfd"), "{words}");
+    assert!(!other_namespace(0, "net"));
+    let mut child = std::process::Command::new("true").spawn().unwrap();
+    let pidfd = match sys::pidfd_open(i64::from(child.id())) {
+        Ok(fd) => fd,
+        Err(e) => {
+            let _ = child.wait();
+            return pod_testkit::host::skip_line(&format!("no pidfd_open on this kernel: {}", e.name()));
+        }
+    };
+    let _ = child.wait();
+    assert_eq!(namespace_differs(pidfd, "net"), Ok(false), "a run that ended");
+    assert!(Join::of(pidfd, false).is_ok());
+    let _ = sys::close(pidfd);
 }

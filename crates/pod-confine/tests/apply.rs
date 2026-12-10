@@ -220,7 +220,7 @@ fn a_denied_call_gives_eperm() {
         // A clone that the filter lets through makes a child: it exits.
         // SAFETY: a fork (no CLONE_VM) with CLONE_NEWUSER; the new child
         // only exits.
-        let clone = match unsafe { k::sys(k::SYS_CLONE, [0x1000_0000 | 17, 0, 0, 0, 0, 0]) } {
+        let clone = match unsafe { k::sys(k::SYS_CLONE, k::clone_args(0x1000_0000 | 17)) } {
             Ok(0) => k::exit_group(0),
             other => code(other),
         };

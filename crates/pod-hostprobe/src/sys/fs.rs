@@ -353,6 +353,15 @@ pub fn dup2(old: i64, new: i64) -> Sysres {
     unsafe { sys(SYS_DUP3, [old as u64, new as u64, 0, 0, 0, 0]) }
 }
 
+/// The arguments of `clone(2)` with `flags` and each other argument 0: the
+/// flags at [`CLONE_FLAGS_ARG`], as s390x declares `clone(newsp, flags,
+/// ...)`. A stack of 0 keeps the stack of the caller.
+pub const fn clone_args(flags: u64) -> [u64; 6] {
+    let mut args = [0; 6];
+    args[CLONE_FLAGS_ARG as usize] = flags;
+    args
+}
+
 /// `clone(flags, stack=0, ...)`, which is a fork when no `CLONE_VM` is set.
 ///
 /// Never pass `CLONE_VM`. The child below this call runs on the parent's
@@ -369,7 +378,7 @@ pub fn dup2(old: i64, new: i64) -> Sysres {
 /// The caller must do nothing in the child but async-signal-safe work on
 /// buffers that already exist: no allocation, no `std` IO, no locks.
 pub unsafe fn clone_fork(flags: u64) -> Sysres {
-    let r = unsafe { sys(SYS_CLONE, [flags, 0, 0, 0, 0, 0]) };
+    let r = unsafe { sys(SYS_CLONE, clone_args(flags)) };
     if matches!(r, Ok(0)) {
         shed_registered_fds();
     }

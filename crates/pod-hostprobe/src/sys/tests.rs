@@ -257,6 +257,7 @@ fn the_id_calls_are_the_32_bit_form_on_each_target() {
     assert_eq!(e, [107, 108], "x86_64 effective id calls");
     #[cfg(target_arch = "aarch64")]
     assert_eq!(e, [175, 177], "aarch64 effective id calls");
+    assert!(e.iter().all(|&x| x > 0));
 }
 
 fn status_ids(key: &str) -> Vec<u32> {
@@ -480,4 +481,14 @@ fn the_kernel_mask_has_the_kernels_size_and_keeps_signals_1_to_64() {
         (SIG_BLOCK, SIG_SETMASK),
         (linux_raw_sys::general::SIG_BLOCK as u64, linux_raw_sys::general::SIG_SETMASK as u64)
     );
+}
+
+/// The flags of a fork go where the kernel of the target reads them: the
+/// second argument on s390x, the first on the other targets.
+#[test]
+fn clone_args_put_the_flags_where_the_target_reads_them() {
+    let args = clone_args(SIGCHLD | CLONE_NEWUSER);
+    let at = if cfg!(target_arch = "s390x") { 1 } else { 0 };
+    assert_eq!(args[at], SIGCHLD | CLONE_NEWUSER);
+    assert_eq!(args.iter().filter(|&&a| a != 0).count(), 1, "{args:?}");
 }

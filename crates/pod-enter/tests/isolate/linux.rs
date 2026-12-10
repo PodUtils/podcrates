@@ -41,7 +41,7 @@ pub fn main() {
     // 3 and 4 (a pass onto the number of the root is refused).
     let null = k::CBuf::new("/dev/null").expect("no NUL");
     let _held = [0, 1].map(|_| k::open(&null, k::O_RDONLY | k::O_CLOEXEC, 0).expect("/dev/null"));
-    let tests: [(&str, fn()); 6] = [
+    let tests: [(&str, fn()); 7] = [
         (
             "an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host",
             an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host,
@@ -56,6 +56,10 @@ pub fn main() {
             the_filter_of_an_entry_with_no_capability_needs_no_new_privs,
         ),
         ("the_chroot_rung_passes_no_other_descriptor", the_chroot_rung_passes_no_other_descriptor),
+        (
+            "a_join_that_cannot_read_the_namespaces_of_the_run_is_refused",
+            a_join_that_cannot_read_the_namespaces_of_the_run_is_refused,
+        ),
         ("the_tests_as_uid_65534", the_tests_as_uid_65534),
     ];
     let mut failed = 0;
@@ -393,5 +397,31 @@ fn the_chroot_rung_passes_no_other_descriptor() {
     let r = run(&mut p, 0, |p| spawn(&root, p, &mut std::io::sink())).expect("the chroot rung");
     holds_the_passes_alone(r.line.trim_end());
     assert_eq!(r.code, 0, "{r:?}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// A join of a run whose network namespace this caller cannot read (pid 1
+/// of the host, as a caller that is not root) is refused with the cause,
+/// before the fork: no join that misses the namespace, and no fallback to
+/// the network of the caller. Root reads each link: the run as uid 65534
+/// tests it.
+fn a_join_that_cannot_read_the_namespaces_of_the_run_is_refused() {
+    if nobody::is_root() || std::fs::metadata("/proc/1/ns/net").is_ok() {
+        return;
+    }
+    let d = image_dir("unread");
+    let root = RootDir::open(d.to_str().expect("a UTF-8 path")).expect("the root");
+    let pidfd = k::pidfd_open(1).expect("a pidfd of pid 1");
+    let argv = [image::GUEST_EXE, PROBE, "1", "none"].map(String::from).to_vec();
+    let mut fell = Vec::new();
+    let r = spawn_joined(&root, &plan(argv, Net::Host, false, false), pidfd, &mut fell);
+    let _ = k::close(pidfd);
+    let e = match r {
+        Ok(c) => panic!("the join ran (exit {:?}): {}", c.wait(), String::from_utf8_lossy(&fell)),
+        Err(e) => e.to_string(),
+    };
+    let want = "the join cannot tell whether the run has a network namespace of its own: /proc/1/ns/net";
+    assert!(e.contains(want), "{e}");
+    assert!(fell.is_empty(), "{}", String::from_utf8_lossy(&fell));
     let _ = std::fs::remove_dir_all(d);
 }
