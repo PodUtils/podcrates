@@ -147,19 +147,35 @@ pub fn choice(value: Option<&str>) -> Result<Choice, String> {
 /// Whether each relay of `relays` is one of n0's public relays
 /// ([`crate::relays::n0_urls`]), by host, with or without the final dot.
 pub fn n0_relays(relays: &[RelayUrl]) -> bool {
+    each_of(relays, &crate::relays::n0_urls())
+}
+
+/// Whether each relay of `relays` is of the default table: n0's relays or
+/// the operator's (each relay of `ajam-iroh-relay`, a middleware out of the
+/// order too), by host.
+pub fn table_relays(relays: &[RelayUrl]) -> bool {
+    let mut table = crate::relays::n0_urls();
+    let own = pod_services::get("ajam-iroh-relay").expect("pod-services holds the service ajam-iroh-relay");
+    table.extend(own.endpoints_of("relay").map(|e| e.url()));
+    each_of(relays, &table)
+}
+
+fn each_of(relays: &[RelayUrl], urls: &[String]) -> bool {
     let normal = |host: &str| host.trim_end_matches('.').to_ascii_lowercase();
-    let table: Vec<String> = crate::relays::n0().iter().filter_map(|r| r.host_str().map(normal)).collect();
-    !relays.is_empty() && relays.iter().all(|r| r.host_str().is_some_and(|h| table.contains(&normal(h))))
+    let hosts: Vec<String> =
+        urls.iter().filter_map(|u| crate::relays::parse_url(u).ok()).filter_map(|r| r.host_str().map(normal)).collect();
+    !relays.is_empty() && relays.iter().all(|r| r.host_str().is_some_and(|h| hosts.contains(&normal(h))))
 }
 
 /// The server for an end whose relays are `relays`: the one that the user
-/// named; else n0's when the relays are n0's; else none, as a node on the
-/// user's own relays tells n0 nothing.
+/// named; else n0's when each relay is of the default table, whatever the
+/// home relay is (call C2422); else none, as a node on the user's own
+/// relays, or on a list that mixes them with the table, tells n0 nothing.
 pub fn server_for(choice: &Choice, relays: &[RelayUrl]) -> Option<Server> {
     match choice {
         Choice::Off => None,
         Choice::At(server) => Some(server.clone()),
-        Choice::Default => n0_relays(relays).then(Server::n0),
+        Choice::Default => table_relays(relays).then(Server::n0),
     }
 }
 

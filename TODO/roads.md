@@ -5276,7 +5276,7 @@ default relay list of `pod-iroh`) and item 3 stay here.
 
 ## Done
 
-2026-12-10, the commit `9b5a8141` and the commit of this section. The
+2026-12-10, the commits `9b5a8141` and `818e8367` (this section), and the commit of call C2422. The
 order is `pod_relay_core::middleware::plan` (T-3103) through the new
 `pod_relay_core::middleware::in_order`, which the shapes of `/relays.json`
 also use: each `preferred` middleware, the own hosts, each `slow`
@@ -5304,8 +5304,11 @@ middleware; a `down` or `unknown` middleware is out.
   `preferred` puts it first, `slow` after the Worker. `judge` does not
   read the contract version, so a probe can find the stale build healthy:
   T-4480.
-- With the table, `pkarr::server_for(Choice::Default, ..)` gives no
-  server (the question of n0's pkarr of T-3206 stays for the owner).
+- `pkarr::server_for(Choice::Default, ..)` gives n0's server when each
+  relay is of the default table (n0's or the operator's), whatever the home
+  relay is (`pkarr::table_relays`, call C2422): the default publishes to
+  n0's pkarr as before. A list of the caller keeps the rule of
+  `n0_relays`; the question of T-3206 stays open for it.
 
 Tests: `crates/pod-services/tests/relay_order.rs` (made-up facts:
 `a_preferred_middleware_comes_first_and_a_slow_one_last`,
@@ -5313,6 +5316,8 @@ Tests: `crates/pod-services/tests/relay_order.rs` (made-up facts:
 `pod_services::relays`, `crates/pod-iroh/tests/relays.rs`
 (`the_table_is_the_operator_s_relays_in_order_then_n0_s`,
 `a_caller_s_list_wins_over_the_table`, `the_table_of_n0_is_iroh_s_own_list`),
+`pkarr::tests::n0_s_server_is_the_default_for_n0_s_relays_alone` (the
+default table and each home relay of it keep n0's server),
 `crates/pod-derp/tests/derp_operator.rs` (3 tests). `cargo test -p
 pod-relay-core -p pod-services -p pod-iroh -p pod-derp --all-features`
 passes; clippy `-D warnings` of the four is clean. The plant
