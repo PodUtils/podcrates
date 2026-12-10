@@ -199,7 +199,7 @@ fn config(port: u16, path: &str, root: &std::path::Path, headers: Headers) -> Ws
 
 /// A refusal of `status` whose words show no value of the caller.
 fn assert_masked(e: &ConnectError, status: u16) {
-    let ConnectError::Refused { status: got, body } = e else { panic!("a refusal: {e:?}") };
+    let ConnectError::Refused { status: got, body, .. } = e else { panic!("a refusal: {e:?}") };
     assert_eq!(*got, status, "the status stays: {e:?}");
     assert_eq!(body, &format!("access denied for {MASK}"), "{e:?}");
     assert!(!e.to_string().contains(SECRET), "{e}");

@@ -152,7 +152,7 @@ pub async fn until_said(events: &Mutex<Vec<String>>, text: &str) {
 /// The answer of a refused upgrade: its status and body.
 pub fn refusal(r: Result<RelaySession<TcpStream>, ConnectError>) -> (u16, String) {
     match r {
-        Err(ConnectError::Refused { status, body }) => (status, body),
+        Err(ConnectError::Refused { status, body, .. }) => (status, body),
         Err(other) => panic!("{other}"),
         Ok(_) => panic!("the upgrade was taken"),
     }

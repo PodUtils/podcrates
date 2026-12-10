@@ -370,9 +370,11 @@ async fn open_on(
     }
     if !status.is_success() {
         let reason = status.canonical_reason().unwrap_or_default().to_string();
+        let relay = response.headers().get(crate::client::ANSWER_HEADER).is_some_and(|v| v == crate::client::ANSWER);
         let body = refusal_text(response.into_body()).await;
         let body = if body.is_empty() { reason } else { body };
-        return Err(Carry::Answer(extra.masked(ConnectError::Refused { status: status.as_u16(), body })));
+        let refused = ConnectError::Refused { status: status.as_u16(), body, relay };
+        return Err(Carry::Answer(extra.masked(refused)));
     }
     let stream = Stream { inner: duplex::Stream::from_parts(send, response.into_body()), _place: Some(place) };
     let session = RelaySession::over_h2(stream, conn.peer(), config.idle_timeout, WRITE_TIMEOUT);

@@ -12,10 +12,10 @@ use super::*;
 
 /// The list of Cloudflare's resolvers for `crypto.cloudflare.com`, as they
 /// gave it.
-const LIST: &str = "0045fe0d0041e200200020746a214267a677d30d5e006df143d7c9f3fa35ebcf191ca7cf31dfae982e641b\
+pub(crate) const LIST: &str = "0045fe0d0041e200200020746a214267a677d30d5e006df143d7c9f3fa35ebcf191ca7cf31dfae982e641b\
                     0004000100010012636c6f7564666c6172652d6563682e636f6d0000";
 
-fn unhex(s: &str) -> Vec<u8> {
+pub(crate) fn unhex(s: &str) -> Vec<u8> {
     let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).expect("hex")).collect()
 }
@@ -26,7 +26,7 @@ fn ended(error: rustls::Error) -> std::io::Error {
 }
 
 /// podssh's words, whose hint names `--ca-file`.
-fn words() -> Words {
+pub(crate) fn words() -> Words {
     Words {
         app: "podssh".into(),
         replace_roots: "--ca-file FILE or SSL_CERT_FILE".into(),

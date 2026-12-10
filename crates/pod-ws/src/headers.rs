@@ -244,7 +244,9 @@ impl Extra {
             return e;
         }
         match e {
-            ConnectError::Refused { status, body } => ConnectError::Refused { status, body: self.mask(&body) },
+            ConnectError::Refused { status, body, relay } => {
+                ConnectError::Refused { status, body: self.mask(&body), relay }
+            }
             ConnectError::Upgrade(why) => ConnectError::Upgrade(self.mask(&why)),
             ConnectError::Http(why) => ConnectError::Http(self.mask(&why)),
             ConnectError::Config(why) => ConnectError::Config(self.mask(&why)),

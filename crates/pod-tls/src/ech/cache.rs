@@ -144,6 +144,14 @@ impl Cache {
         found
     }
 
+    /// What is kept for `name` now, in memory or in the store, with no read
+    /// of its record: a QUIC road reads no record, and takes what a TCP
+    /// road read. `None`: nothing is kept.
+    pub fn peek(&self, name: &str) -> Option<Lookup> {
+        let name = super::key(name);
+        self.kept(&name).or_else(|| self.stored(&name))
+    }
+
     /// What is kept for `name` now, or nothing.
     fn kept(&self, name: &str) -> Option<Lookup> {
         let now = self.clock.now();

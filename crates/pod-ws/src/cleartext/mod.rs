@@ -70,7 +70,7 @@ mod tests {
             pod_proxy::DialError::Connect { target: "r:443".into(), detail: "refused".into(), cut: None, kind: None };
         for other in [
             ConnectError::Dial(unreached),
-            ConnectError::Refused { status: 403, body: "forward: missing or wrong token".into() },
+            ConnectError::Refused { status: 403, body: "forward: missing or wrong token".into(), relay: false },
             ConnectError::Timeout { step: "the WebSocket upgrade", after },
             ConnectError::Upgrade("no 101".into()),
             ConnectError::Config("a path".into()),

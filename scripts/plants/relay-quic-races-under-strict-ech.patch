@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/quic_road/dial.rs b/crates/pod-relay/src/quic_road/dial.rs
+index 99a83d19..a5c6aa28 100644
+--- a/crates/pod-relay/src/quic_road/dial.rs
++++ b/crates/pod-relay/src/quic_road/dial.rs
+@@ -107,7 +107,7 @@ pub fn offered(ctx: &Context, config: &WsClientConfig, explicit: bool) -> Option
+             if ctx.quic_held_first(host) {
+                 ctx.tell(Event::info(HELD, format!("not over QUIC: {why}")));
+             }
+-            None
++            Some(Offer { port, sealed: None })
+         }
+     }
+ }

@@ -24,7 +24,10 @@ fn refused_dial() -> OpenError {
 }
 
 fn refused(status: u16, body: &str) -> OpenError {
-    OpenError::Connect { error: ConnectError::Refused { status, body: body.into() }, origin: Origin::Minted }
+    OpenError::Connect {
+        error: ConnectError::Refused { status, body: body.into(), relay: false },
+        origin: Origin::Minted,
+    }
 }
 
 /// An attempt that counts its dial and fails after 100 ms.

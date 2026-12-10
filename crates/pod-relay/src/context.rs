@@ -63,6 +63,9 @@ struct Shared {
     tokens: crate::token::RunTokens,
     #[cfg(feature = "quic")]
     quic: Mutex<std::collections::HashMap<String, (std::time::Instant, crate::quic_road::dial::Learned)>>,
+    /// The hosts whose QUIC ECH held back, and the run said so.
+    #[cfg(feature = "quic")]
+    quic_held: Mutex<std::collections::HashSet<String>>,
 }
 
 impl std::fmt::Debug for Context {
@@ -180,6 +183,14 @@ impl Context {
         &self,
     ) -> &Mutex<std::collections::HashMap<String, (std::time::Instant, crate::quic_road::dial::Learned)>> {
         &self.shared.quic
+    }
+
+    /// Whether QUIC to `host` is held back for ECH for the first time in the
+    /// run: the note goes once for each host.
+    #[cfg(feature = "quic")]
+    pub(crate) fn quic_held_first(&self, host: &str) -> bool {
+        let mut held = self.shared.quic_held.lock().unwrap_or_else(|e| e.into_inner());
+        held.insert(host.trim_end_matches('.').to_ascii_lowercase())
     }
 
     /// Whether the dialer takes no proxy for `host`.

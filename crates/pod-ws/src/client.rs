@@ -24,6 +24,8 @@ use crate::way::Way;
 mod get;
 pub use get::request_error;
 // The WebSocket upgrade over a stream of the caller.
+mod refusal;
+pub use refusal::{ANSWER, ANSWER_HEADER, is_policy_refusal, markup, plain_words, relay_words};
 mod upgrade;
 pub use upgrade::{upgrade, upgrade_answering, upgrade_carrying, upgrade_with};
 
@@ -144,10 +146,12 @@ pub enum ConnectError {
     Tls(pod_proxy::TlsFailure),
     /// A step did not finish in time.
     Timeout { step: &'static str, after: Duration },
-    /// The relay answered the upgrade with an HTTP status instead of `101`.
-    /// `body` is the start of the relay's explanation, e.g.
-    /// `missing or wrong token` or `not in the ALLOW list`.
-    Refused { status: u16, body: String },
+    /// The relay, or a hop on the way, answered the upgrade with an HTTP
+    /// status instead of `101`. `body` is the start of the explanation, e.g.
+    /// `missing or wrong token` or `not in the ALLOW list`; `relay` where the
+    /// answer carries the relay role's mark ([`ANSWER_HEADER`]), so that it
+    /// is the relay's own and no proxy's.
+    Refused { status: u16, body: String, relay: bool },
     /// The relay answered `101` but not a valid WebSocket upgrade.
     Upgrade(String),
     /// A plain HTTPS request (such as minting a token) failed after TLS.
@@ -170,12 +174,11 @@ impl std::fmt::Display for ConnectError {
             ConnectError::Timeout { step, after } => {
                 write!(f, "{step} timed out after {}s", after.as_secs())
             }
-            ConnectError::Refused { status, body } if body.is_empty() => {
-                write!(f, "the relay refused the session: HTTP {status}")
-            }
-            ConnectError::Refused { status, body } => {
-                write!(f, "the relay refused the session: HTTP {status}: {body}")
-            }
+            // A page's markup is never said: its title, or the status alone.
+            ConnectError::Refused { status, body, .. } => match plain_words(body) {
+                Some(words) => write!(f, "the relay refused the session: HTTP {status}: {words}"),
+                None => write!(f, "the relay refused the session: HTTP {status}"),
+            },
             ConnectError::Upgrade(why) => write!(f, "the WebSocket upgrade failed: {why}"),
             ConnectError::Http(why) => write!(f, "the HTTPS request failed: {why}"),
             ConnectError::Ended(why) => write!(f, "{why}"),
@@ -234,14 +237,6 @@ impl From<ConnectError> for Failure {
         let (stage, class) = e.stage_and_class();
         Failure::caused(stage, class, e.to_string(), e)
     }
-}
-
-/// Whether the body of a refused upgrade is the relay's wording for a policy
-/// refusal (spec: "not in the ALLOW list"), which a fresh token does not
-/// repair. The one definition, which the client of the relay uses.
-pub fn is_policy_refusal(body: &str) -> bool {
-    let body = body.to_ascii_lowercase();
-    body.contains("allow list") || body.contains("not allowed") || body.contains("blocked")
 }
 
 /// Connect, verify the relay's certificate and hostname, and upgrade.

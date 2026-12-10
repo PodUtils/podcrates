@@ -429,7 +429,10 @@ async fn open_at_with(
         let words = pod_core::text::one_line(&String::from_utf8_lossy(&body));
         let words: String = words.chars().take(200).collect();
         let body = if words.is_empty() { answer.reason.clone() } else { words };
-        return Err(ConnectError::Refused { status: answer.status, body });
+        // The road's word of a refusal, or the role's mark: the relay's own.
+        let relay = answer.header(REFUSE).is_some()
+            || answer.header(pod_ws::client::ANSWER_HEADER) == Some(pod_ws::client::ANSWER);
+        return Err(ConnectError::Refused { status: answer.status, body, relay });
     }
     let doc: serde_json::Value = serde_json::from_slice(&body).map_err(|e| {
         ConnectError::Http(format!(

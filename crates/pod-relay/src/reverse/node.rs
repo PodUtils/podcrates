@@ -408,9 +408,9 @@ where
             Err(ConnectError::Refused { status: 401 | 403, .. }) => return Exit::Forbidden,
             // The relay reads another dialect of the reverse road, or takes
             // no upgrade of this node's: the same request gets the same.
-            Err(ConnectError::Refused { status: 426, body }) => return Exit::Unusable(refused_upgrade(&body)),
+            Err(ConnectError::Refused { status: 426, body, .. }) => return Exit::Unusable(refused_upgrade(&body)),
             // The relay's reverse road is off: the same request gets the same.
-            Err(ConnectError::Refused { status, body }) if is_no_road(status, &body) => {
+            Err(ConnectError::Refused { status, body, .. }) if is_no_road(status, &body) => {
                 let line = no_road_line();
                 if let Some(say) = config.say {
                     say(line.clone());

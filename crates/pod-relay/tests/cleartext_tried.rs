@@ -76,7 +76,7 @@ async fn a_refused_upgrade_is_a_tried_of_the_cleartext_road_with_its_class() {
     let [tls, clear] = &failure.attempts[..] else { panic!("{failure:?}") };
     assert_eq!((tls.road, tls.noted), (Road::Tls, false));
     assert_eq!((clear.road, clear.noted), (Road::Cleartext, true));
-    let OpenError::Connect { error: ConnectError::Refused { status: 502, body }, .. } = &clear.error else {
+    let OpenError::Connect { error: ConnectError::Refused { status: 502, body, .. }, .. } = &clear.error else {
         panic!("{clear:?}")
     };
     assert!(body.contains("Connection refused"), "{body}");

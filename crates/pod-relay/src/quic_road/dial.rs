@@ -14,9 +14,10 @@ use std::time::{Duration, Instant};
 
 use noq::crypto::rustls::QuicClientConfig;
 use noq::{ClientConfig, Connection, ConnectionError, Endpoint, IdleTimeout, TransportConfig, VarInt};
-use pod_core::Resolve;
+use pod_core::{Event, Resolve};
 use pod_proxy::DialError;
 use pod_quic::probe;
+use pod_tls::QuicHello;
 use pod_ws::url::Stream;
 use pod_ws::{ConnectError, RelaySession, Trust, WsClientConfig};
 
@@ -62,11 +63,30 @@ pub fn learn(ctx: &Context, host: &str, port: u16, learned: Learned) {
     memory.insert(key(host, port), (Instant::now(), learned));
 }
 
+/// Where QUIC goes for a session, and the configuration of its sealed
+/// hello where ECH seals it.
+#[derive(Debug, Clone)]
+pub struct Offer {
+    /// The UDP port.
+    pub port: u16,
+    /// The configuration that seals the hello with the name's list; `None`
+    /// for a plain hello.
+    pub sealed: Option<Arc<rustls::ClientConfig>>,
+}
+
+/// The kind of the note that QUIC is held back for ECH, once for each host
+/// in a run.
+pub const HELD: &str = "relay.quic.held";
+
 /// The UDP port of QUIC for a session of `config` to a host of a list that
 /// the user named when `explicit`, where [`Choice`] and the host's kept offer
 /// give one; none where a proxy is set for the host, where the caller gave
 /// its own TLS configuration, or where the run saw the host's UDP fail.
-pub fn offered(ctx: &Context, config: &WsClientConfig, explicit: bool) -> Option<u16> {
+/// Under ECH, the hello is sealed with the list that a TCP road read, and
+/// QUIC is held back where a hello over QUIC would name a host that the TCP
+/// road seals (PodUtils/podssh#438): a note of the kind [`HELD`] says it,
+/// once for each host.
+pub fn offered(ctx: &Context, config: &WsClientConfig, explicit: bool) -> Option<Offer> {
     let choice = Choice::of(ctx).ok()?;
     if choice == Choice::No || (choice == Choice::Auto && !explicit) {
         return None;
@@ -77,7 +97,19 @@ pub fn offered(ctx: &Context, config: &WsClientConfig, explicit: bool) -> Option
     let kept = crate::forward_layer::kept::kept_now(&ctx.cache, &relay).and_then(|offer| offer.quic);
     let port = choice.port(explicit, kept, config.endpoint.port)?;
     let own_tls = matches!(config.trust, Trust::Caller(_));
-    (ctx.direct_to(host) && !own_tls && learned(ctx, host, port) != Some(Learned::Failed)).then_some(port)
+    if !ctx.direct_to(host) || own_tls || learned(ctx, host, port) == Some(Learned::Failed) {
+        return None;
+    }
+    match config.way.tls.quic_hello(&config.server_name, &config.trust, &[ALPN]) {
+        QuicHello::Plain => Some(Offer { port, sealed: None }),
+        QuicHello::Sealed(sealed) => Some(Offer { port, sealed: Some(sealed) }),
+        QuicHello::Held(why) => {
+            if ctx.quic_held_first(host) {
+                ctx.tell(Event::info(HELD, format!("not over QUIC: {why}")));
+            }
+            None
+        }
+    }
 }
 
 /// TLS 1.3 alone, as QUIC needs, on `provider`, with the roots of the
@@ -86,7 +118,7 @@ pub fn tls(
     provider: Arc<rustls::crypto::CryptoProvider>,
     roots: &pod_tls::TlsRoots,
 ) -> Result<Arc<rustls::ClientConfig>, String> {
-    pod_quic::connect::tls(provider, Arc::new(roots.roots.clone()), &[ALPN]).map_err(|f| f.chain())
+    pod_quic::connect::tls(provider, Arc::new(roots.roots.clone()), &[ALPN], None).map_err(|f| f.chain())
 }
 
 /// The settings of a client's connection: the role opens no stream to it.
@@ -124,7 +156,8 @@ async fn connect(
     }
 }
 
-/// The session of `config` with `token` over QUIC to the host's UDP `port`:
+/// The session of `config` with `token` over QUIC to the host's UDP port of
+/// `offer`, with its sealed hello where it has one:
 /// the probe, unless QUIC answered the run there lately; the handshake;
 /// one stream, and the contract's upgrade on it. QUIC's own failure is a
 /// dial's, which ends no race; the relay's refusal on the stream is the
@@ -133,8 +166,9 @@ pub async fn session(
     ctx: &Context,
     config: &WsClientConfig,
     token: &str,
-    port: u16,
+    offer: Offer,
 ) -> Result<RelaySession, ConnectError> {
+    let port = offer.port;
     config.validate().map_err(ConnectError::Config)?;
     if token.contains(['\r', '\n']) {
         return Err(ConnectError::Config("the relay token contains a line break".into()));
@@ -146,8 +180,13 @@ pub async fn session(
         let target = format!("UDP {}", pod_proxy::host::authority(host, port));
         ConnectError::Dial(DialError::Connect { target, detail, cut: None, kind: None })
     };
-    let roots = config.way.tls.roots_for(&config.trust).map_err(|e| failed(e.to_string()))?;
-    let tls = tls(config.way.tls.provider().clone(), &roots).map_err(failed)?;
+    let tls = match offer.sealed {
+        Some(sealed) => sealed,
+        None => {
+            let roots = config.way.tls.roots_for(&config.trust).map_err(|e| failed(e.to_string()))?;
+            tls(config.way.tls.provider().clone(), &roots).map_err(failed)?
+        }
+    };
     let deadline = tokio::time::Instant::now() + config.timeout;
     let addrs = resolve(ctx, host, port, deadline).await.map_err(failed)?;
     let addr = match learned(ctx, host, port) {
@@ -272,7 +311,9 @@ mod tests {
             assert_eq!(names[at..], ["x-relay-token", "cf-access-client-secret", "x-podssh-proto"]);
             match upgraded {
                 Ok(_) => assert!(!refuse),
-                Err(e) => assert_eq!(e, ConnectError::Refused { status: 403, body: format!("denied {MASK}") }),
+                Err(e) => {
+                    assert_eq!(e, ConnectError::Refused { status: 403, body: format!("denied {MASK}"), relay: false })
+                }
             }
         }
     }
@@ -287,6 +328,66 @@ mod tests {
         let said = resolve(&ctx, "nul\0name.example", 443, deadline).await.expect_err("a name with a NUL");
         let cause = said.strip_prefix("system resolver: ").unwrap_or_default();
         assert!(!cause.is_empty(), "{said}");
+    }
+
+    /// The list of Cloudflare's resolvers for `crypto.cloudflare.com`, as
+    /// a TCP road would keep it for a name.
+    const LIST: [u8; 71] = [
+        0x00, 0x45, 0xfe, 0x0d, 0x00, 0x41, 0xe2, 0x00, 0x20, 0x00, 0x20, 0x74, 0x6a, 0x21, 0x42, 0x67, 0xa6, 0x77,
+        0xd3, 0x0d, 0x5e, 0x00, 0x6d, 0xf1, 0x43, 0xd7, 0xc9, 0xf3, 0xfa, 0x35, 0xeb, 0xcf, 0x19, 0x1c, 0xa7, 0xcf,
+        0x31, 0xdf, 0xae, 0x98, 0x2e, 0x64, 0x1b, 0x00, 0x04, 0x00, 0x01, 0x00, 0x01, 0x00, 0x12, 0x63, 0x6c, 0x6f,
+        0x75, 0x64, 0x66, 0x6c, 0x61, 0x72, 0x65, 0x2d, 0x65, 0x63, 0x68, 0x2e, 0x63, 0x6f, 0x6d, 0x00, 0x00,
+    ];
+
+    /// What `offered` gives under `mode` with QUIC asked for each host, the
+    /// list kept for the name when `listed`, and the notes that it said.
+    fn offer_under(mode: pod_tls::ech::Mode, listed: bool) -> (Option<Offer>, Vec<Event>) {
+        let notes = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = notes.clone();
+        let events = Arc::new(move |e: Event| sink.lock().unwrap().push(e));
+        let settings = crate::settings::Settings { quic: Some("yes".into()), ..Default::default() };
+        let ctx = crate::testing::context().with_settings(settings).with_events(events);
+        let config = WsClientConfig {
+            endpoint: pod_ws::Endpoint { host: "relay.example.org".into(), port: 443, path: "/v1/node/p".into() },
+            trust: Trust::Default,
+            server_name: "relay.example.org".into(),
+            timeout: Duration::from_secs(20),
+            idle_timeout: None,
+            way: ctx.way.clone(),
+            limits: pod_ws::Limits::RELAY,
+        };
+        ctx.way.tls.ech().set_mode(mode);
+        if listed {
+            ctx.way.tls.ech().cache().remember("relay.example.org", LIST.to_vec(), Duration::from_secs(300));
+        }
+        let first = offered(&ctx, &config, false);
+        // A second session of the run says no second note.
+        let _ = offered(&ctx, &config, false);
+        let said = notes.lock().unwrap().clone();
+        (first, said)
+    }
+
+    /// ECH off: QUIC with a plain hello. Strict, or on, with no list read
+    /// for the name: no QUIC, and one note that says why. A list kept: QUIC
+    /// with a hello sealed by it (PodUtils/podssh#438, ask 1).
+    #[test]
+    fn ech_holds_back_a_plain_quic_hello_and_seals_one_with_a_kept_list() {
+        use pod_tls::ech::Mode;
+        let (off, said) = offer_under(Mode::Off, true);
+        assert!(off.is_some_and(|o| o.port == 443 && o.sealed.is_none()), "off: a plain hello");
+        assert!(said.is_empty());
+        for mode in [Mode::Strict, Mode::On] {
+            let (held, said) = offer_under(mode, false);
+            assert!(held.is_none(), "{mode:?}: QUIC raced with a plain hello");
+            let [note] = &said[..] else { panic!("{mode:?}: one note: {said:?}") };
+            assert_eq!(note.kind, HELD);
+            assert!(note.text.starts_with("not over QUIC: relay.example.org:"), "{}", note.text);
+            let (sealed, said) = offer_under(mode, true);
+            assert!(sealed.is_some_and(|o| o.sealed.is_some()), "{mode:?}: a sealed hello");
+            assert!(said.is_empty(), "{mode:?}");
+        }
+        let (strict, said) = offer_under(Mode::Strict, false);
+        assert!(strict.is_none() && said[0].text.contains("no plain hello goes over QUIC"), "{said:?}");
     }
 
     /// QUIC's TLS offers the role's ALPN alone, over TLS 1.3, which QUIC's

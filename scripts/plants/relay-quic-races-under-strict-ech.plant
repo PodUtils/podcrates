@@ -1,0 +1,8 @@
+# pod-relay: a QUIC hello that ECH holds back goes plain all the same, so
+# under strict ECH QUIC races with a hello that names the host in the clear
+# (PodUtils/podssh#438 ask 1, T-4481). The test of the held hello must fail.
+ENTRY=T-4481
+GROUP=relay
+EXPECT='test quic_road::dial::tests::ech_holds_back_a_plain_quic_hello_and_seals_one_with_a_kept_list \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- quic_road::dial::tests::ech_holds_back_a_plain_quic_hello_and_seals_one_with_a_kept_list --exact'
+LIMIT=1800

@@ -70,8 +70,8 @@ fn a_value_quoted_back_is_masked_and_the_status_stays() {
     let extra = Extra::checked(access()).unwrap();
     for status in [401, 403, 302] {
         let body = format!("denied {ID} with {SECRET} at the edge");
-        let masked = extra.masked(ConnectError::Refused { status, body });
-        let ConnectError::Refused { status: kept, body } = &masked else { panic!("{masked:?}") };
+        let masked = extra.masked(ConnectError::Refused { status, body, relay: false });
+        let ConnectError::Refused { status: kept, body, .. } = &masked else { panic!("{masked:?}") };
         assert_eq!(*kept, status);
         assert_eq!(body, &format!("denied {MASK} with {MASK} at the edge"));
     }

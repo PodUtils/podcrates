@@ -3,10 +3,12 @@
 
 use pod_proxy::DialError;
 use pod_ws::ConnectError;
+use pod_ws::client::{markup, plain_words};
 
 use super::{Failure, HOST_DEADLINE, OpenError, Road, is_policy_refusal};
 use crate::relay::url_host;
 use crate::token::Origin;
+use crate::way_refusal::upgrade_refused;
 
 impl Failure {
     /// The error the run is classified by: the last one, which stopped it. An
@@ -52,6 +54,9 @@ impl Failure {
     }
 }
 
+/// The line of a refusal on the way to the relay, before its status.
+pub const WAY_REFUSED: &str = "a proxy or a filter on the way refused the WebSocket upgrade to the relay";
+
 impl OpenError {
     /// What to print, one message per line, with no prefix of a program.
     /// `target` is the `host:port` the session was for.
@@ -69,7 +74,17 @@ impl OpenError {
                 // the relay's words and a hint that says them again are one
                 // cause said twice (PodUtils/podssh#309).
                 match error {
-                    ConnectError::Refused { status: status @ (400 | 403), body } if is_policy_refusal(body) => {
+                    // A proxy's page, in the way's words: never its markup,
+                    // never the relay's policy (PodUtils/podssh#438).
+                    ConnectError::Refused { status, body, .. }
+                        if !is_policy_refusal(body) && upgrade_refused(error) =>
+                    {
+                        return vec![match plain_words(body) {
+                            Some(words) => format!("{WAY_REFUSED} (HTTP {status}): {words}"),
+                            None => format!("{WAY_REFUSED} (HTTP {status})"),
+                        }];
+                    }
+                    ConnectError::Refused { status: status @ (400 | 403), body, .. } if is_policy_refusal(body) => {
                         // The relay's words name the rule that refused, and
                         // so what the user can change (PodUtils/podssh#318).
                         return vec![match policy_cause(body, target) {
@@ -79,7 +94,7 @@ impl OpenError {
                             None => format!("the relay's policy does not allow {target} (HTTP {status})"),
                         }];
                     }
-                    ConnectError::Refused { status: 502, body } => {
+                    ConnectError::Refused { status: 502, body, .. } if !markup(body) => {
                         return vec![match unreachable_cause(body, target) {
                             Some(cause) => format!("the relay could not reach {target}: {cause}"),
                             None => format!("the relay could not reach {target} (HTTP 502)"),

@@ -117,7 +117,7 @@ async fn a_403_on_the_connect_falls_back_to_the_upgrade_within_a_second() {
     let Err(refused) = connect(&config(port, &root), "a-wrong-token").await else { panic!("a refusal") };
     let took = started.elapsed();
     assert!(took < pod_testkit::host::scaled(Duration::from_secs(1)), "the fallback took {took:?}");
-    assert!(matches!(&refused, ConnectError::Refused { status: 403, body } if body == REFUSAL), "{refused:?}");
+    assert!(matches!(&refused, ConnectError::Refused { status: 403, body, .. } if body == REFUSAL), "{refused:?}");
     assert_eq!(seen.accepted.load(Ordering::SeqCst), 2, "the CONNECT's connection, and the upgrade's");
     assert_eq!(seen.upgrades.load(Ordering::SeqCst), 0, "the upgrade was refused before it opened");
     let (session, road) = connect(&config(port, &root), TOKEN).await.expect("a session");

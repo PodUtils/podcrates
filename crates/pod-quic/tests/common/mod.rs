@@ -49,7 +49,7 @@ pub fn server() -> (Endpoint, SocketAddr, Arc<rustls::RootCertStore>) {
 
 /// The TLS of a client that trusts `roots`, with the stand-in's ALPN.
 pub fn tls(roots: &Arc<rustls::RootCertStore>) -> Arc<rustls::ClientConfig> {
-    pod_quic::connect::tls(ring(), roots.clone(), &[ALPN]).expect("the client's TLS")
+    pod_quic::connect::tls(ring(), roots.clone(), &[ALPN], None).expect("the client's TLS")
 }
 
 /// Roots that trust another CA, not the stand-in's.

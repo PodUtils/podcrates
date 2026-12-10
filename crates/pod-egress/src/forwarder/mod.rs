@@ -24,6 +24,7 @@ use std::time::Duration;
 
 use pod_core::{BoxFuture, Class, Connected, Failure, Stage, Target};
 use pod_tls::Trust;
+use pod_ws::client::plain_words;
 use pod_ws::{ConnectError, Way};
 use tokio::time::Instant;
 
@@ -82,12 +83,11 @@ impl ForwarderError {
         // The words of the system with no " (os error N)" of Rust.
         let said = match self {
             ForwarderError::Target(why) | ForwarderError::Answer(why) => format!("the forwarder {shown}: {why}"),
-            ForwarderError::Connect(ConnectError::Refused { status, body }) if body.is_empty() => {
-                format!("the forwarder {shown} refused the upgrade: HTTP {status}")
-            }
-            ForwarderError::Connect(ConnectError::Refused { status, body }) => {
-                format!("the forwarder {shown} refused the upgrade: HTTP {status}: {body}")
-            }
+            // A page's markup is never said: its title, or the status alone.
+            ForwarderError::Connect(ConnectError::Refused { status, body, .. }) => match plain_words(body) {
+                Some(words) => format!("the forwarder {shown} refused the upgrade: HTTP {status}: {words}"),
+                None => format!("the forwarder {shown} refused the upgrade: HTTP {status}"),
+            },
             ForwarderError::Connect(ConnectError::Tls(why)) => format!("TLS with the forwarder {shown} failed: {why}"),
             ForwarderError::Connect(ConnectError::Upgrade(why)) => {
                 format!("the WebSocket upgrade with the forwarder {shown} failed: {why}")
@@ -236,7 +236,7 @@ mod tests {
             "the forwarder wss://web-proxy.mudlet.org/ closed the WebSocket before the target's bytes: 1011 \
              Connections to port 25 are prohibited"
         );
-        let refused = ForwarderError::Connect(ConnectError::Refused { status: 429, body: String::new() });
+        let refused = ForwarderError::Connect(ConnectError::Refused { status: 429, body: String::new(), relay: false });
         assert_eq!(refused.line(shown), "the forwarder wss://web-proxy.mudlet.org/ refused the upgrade: HTTP 429");
         let tls = ForwarderError::Connect(ConnectError::Tls("unknown issuer".into()));
         assert!(tls.line(shown).starts_with("TLS with the forwarder wss://web-proxy.mudlet.org/ failed"));

@@ -12,7 +12,9 @@ pub mod net;
 use pod_core::entropy::{Entropy, OsEntropy};
 use pod_identity::PublicKey;
 use pod_identity::allow::Allowlist;
-use pod_proxy::http::request::{Request, refusal};
+use pod_proxy::http::request::Request;
+
+use crate::ssh::request::refusal;
 use pod_relay_core::ssh::keys::{Asked, Listed, Proof, Prover, Whom, ask_body};
 
 pub use list::List;

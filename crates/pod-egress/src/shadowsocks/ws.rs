@@ -37,10 +37,11 @@ pub fn failure(url: &WsUrl, e: &ConnectError) -> String {
         ConnectError::Refused { status: 404, .. } => {
             format!("{shown} has no WebSocket at the key's path (HTTP 404): the path is not the server's")
         }
-        ConnectError::Refused { status, body } if body.is_empty() => {
-            format!("{shown} refused the upgrade: HTTP {status}")
-        }
-        ConnectError::Refused { status, body } => format!("{shown} refused the upgrade: HTTP {status}: {body}"),
+        // A page's markup is never said: its title, or the status alone.
+        ConnectError::Refused { status, body, .. } => match pod_ws::client::plain_words(body) {
+            Some(words) => format!("{shown} refused the upgrade: HTTP {status}: {words}"),
+            None => format!("{shown} refused the upgrade: HTTP {status}"),
+        },
         ConnectError::Tls(why) => format!("TLS with {} failed: {why}", url.host),
         ConnectError::Upgrade(why) => format!("the WebSocket upgrade with {shown} failed: {why}"),
         other => format!("{shown}: {other}"),
@@ -69,10 +70,10 @@ mod tests {
     #[test]
     fn a_failure_shows_the_host_and_never_the_path() {
         let url = WsUrl::parse("wss://ss.example/SECRET/tcp").unwrap();
-        let lost = failure(&url, &ConnectError::Refused { status: 404, body: "Not Found".into() });
+        let lost = failure(&url, &ConnectError::Refused { status: 404, body: "Not Found".into(), relay: false });
         assert!(lost.contains("wss://ss.example/...") && lost.contains("not the server's"), "{lost}");
         assert!(!lost.contains("SECRET"), "{lost}");
-        let refused = failure(&url, &ConnectError::Refused { status: 403, body: String::new() });
+        let refused = failure(&url, &ConnectError::Refused { status: 403, body: String::new(), relay: false });
         assert_eq!(refused, "wss://ss.example/... refused the upgrade: HTTP 403");
     }
 }

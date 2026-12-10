@@ -11,6 +11,7 @@ use noq::crypto::rustls::QuicClientConfig;
 use noq::{ClientConfig, Connection, ConnectionError, Endpoint, VarInt};
 use pod_core::{Class, Failure, Stage};
 use rustls::RootCertStore;
+use rustls::client::EchMode;
 use rustls::crypto::CryptoProvider;
 
 use crate::endpoint;
@@ -19,16 +20,24 @@ use crate::settings::Settings;
 /// How long a handshake's close may take to leave, before its endpoint goes.
 const CLOSE_WAIT: Duration = Duration::from_millis(500);
 
-/// TLS 1.3 alone, as QUIC needs, on `provider`, with `roots` and `alpn`.
+/// TLS 1.3 alone, as QUIC needs, on `provider`, with `roots` and `alpn`;
+/// with `ech`, each hello sealed by it (`pod_tls::ech::mode_of` makes it of
+/// a name's list), which rustls does for QUIC as for TCP.
 pub fn tls(
     provider: Arc<CryptoProvider>,
     roots: Arc<RootCertStore>,
     alpn: &[&[u8]],
+    ech: Option<EchMode>,
 ) -> Result<Arc<rustls::ClientConfig>, Failure> {
     // rustls's own verifier of WebPKI over `roots`, with the signatures of
     // `provider`: no verifier of this crate.
-    let mut tls = rustls::ClientConfig::builder_with_provider(provider)
-        .with_protocol_versions(&[&rustls::version::TLS13])
+    let builder = rustls::ClientConfig::builder_with_provider(provider);
+    // ECH is TLS 1.3 alone too.
+    let versions = match ech {
+        Some(ech) => builder.with_ech(ech),
+        None => builder.with_protocol_versions(&[&rustls::version::TLS13]),
+    };
+    let mut tls = versions
         .map_err(|e| Failure::new(Stage::Tls, Class::Config, format!("QUIC's TLS: {e}")))?
         .with_root_certificates(roots)
         .with_no_client_auth();

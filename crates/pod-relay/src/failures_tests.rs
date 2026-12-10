@@ -163,7 +163,7 @@ fn the_recent_entries_say_both_what_failed_and_what_opened() {
 #[test]
 fn only_a_hosts_own_failure_is_recorded() {
     let connect = |error| OpenError::Connect { error, origin: crate::token::Origin::Minted };
-    let refused = |status, body: &str| connect(ConnectError::Refused { status, body: body.into() });
+    let refused = |status, body: &str| connect(ConnectError::Refused { status, body: body.into(), relay: false });
     assert_eq!(reason(&OpenError::Deadline).as_deref(), Some("no answer within 45 s"));
     assert_eq!(reason(&refused(503, "busy")).as_deref(), Some("it answered 503"));
     let timeout = connect(ConnectError::Timeout { step: "TLS handshake", after: Duration::from_secs(20) });

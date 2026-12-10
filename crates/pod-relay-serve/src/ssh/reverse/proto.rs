@@ -6,7 +6,7 @@
 //! drops. The role asks only once the pair's token passed, so that a peer
 //! with no token learns nothing of it.
 
-use pod_proxy::http::request::{self, Request};
+use pod_proxy::http::request::Request;
 use pod_relay::reverse::control::{self, PROTO, PROTO_HEADER};
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -28,7 +28,7 @@ where
 {
     let Some(why) = unread(head, kind) else { return false };
     let ours = PROTO.to_string();
-    answer(stream, request::refusal(426, &why, &[(PROTO_HEADER, ours.as_str())])).await;
+    answer(stream, crate::ssh::request::refusal(426, &why, &[(PROTO_HEADER, ours.as_str())])).await;
     true
 }
 
@@ -39,7 +39,7 @@ mod tests {
     fn head(proto: Option<&str>) -> Request {
         let stated = proto.map(|p| format!("X-Podssh-Proto: {p}\r\n")).unwrap_or_default();
         let text = format!("GET /v1/node/p-a HTTP/1.1\r\nHost: relay-a.test\r\n{stated}\r\n");
-        request::parse_request(text.as_bytes()).expect("a head")
+        pod_proxy::http::request::parse_request(text.as_bytes()).expect("a head")
     }
 
     #[test]

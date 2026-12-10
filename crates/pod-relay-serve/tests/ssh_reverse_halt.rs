@@ -92,7 +92,7 @@ async fn a_halted_pair_refuses_an_operator_before_the_upgrade_and_says_why() {
     assert!(refused.contains(&format!("reverse: {HALTED}: {WHY}")), "{refused}");
     // The client reads the owner's words in the refusal.
     match role.socket(&format!("/v1/connect/{name}"), pair.connect_token()).await {
-        Err(ConnectError::Refused { status: 503, body }) => assert!(body.contains(WHY), "{body}"),
+        Err(ConnectError::Refused { status: 503, body, .. }) => assert!(body.contains(WHY), "{body}"),
         Err(other) => panic!("{other}"),
         Ok(_) => panic!("the upgrade of a halted pair was taken"),
     }

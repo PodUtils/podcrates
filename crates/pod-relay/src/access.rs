@@ -193,7 +193,7 @@ impl ServiceToken {
 /// answer is the gate's own. A refusal of the relay itself stays the
 /// relay's.
 pub fn refusal(names: &Names, token: Option<&ServiceToken>, host: &str, error: &ConnectError) -> Option<Failure> {
-    let ConnectError::Refused { status, body } = error else { return None };
+    let ConnectError::Refused { status, body, .. } = error else { return None };
     let gate = GATE_WORDS.iter().any(|w| body.to_ascii_lowercase().contains(w));
     let sent = token.is_some_and(|t| t.sent_to(host));
     let words = match (*status, sent) {

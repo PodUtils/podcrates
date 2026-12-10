@@ -154,7 +154,7 @@ async fn a_wrong_token_gets_the_road_s_refusal() {
     let target = echo_target(GREETING).await;
     let Err(refused) = rig::connect(&tls.config(target), "not-a-token-of-the-road").await else { panic!("a refusal") };
     let words = "forward: missing or wrong token";
-    assert!(matches!(&refused, ConnectError::Refused { status: 403, body } if body == words), "{refused:?}");
+    assert!(matches!(&refused, ConnectError::Refused { status: 403, body, .. } if body == words), "{refused:?}");
     // The h2 road falls back to HTTP/1.1 on a refused CONNECT (pod-ws): the
     // daemon sees the h2 connection and the HTTP/1.1 one, each refused. No
     // upgrade follows either.

@@ -194,7 +194,7 @@ async fn an_eice_refusal_is_a_typed_failure_and_shows_no_credential() {
     let Err(e) = eice::connect(&endpoint, &target, &credentials, &way, &trust, LIMIT).await else {
         panic!("the endpoint took the tunnel")
     };
-    let ConnectError::Refused { status: 403, body } = &e else { panic!("{e}") };
+    let ConnectError::Refused { status: 403, body, .. } = &e else { panic!("{e}") };
     assert!(body.starts_with("denied for <not shown>"), "{body}");
     for secret in [KEY, "IQoJb3JpZ2luX2VjEXAMPLE", "X-Amz-Signature", "X-Amz-Credential", "Token%2BWith"] {
         assert!(!body.contains(secret), "{secret}: {body}");

@@ -8,7 +8,8 @@
 //! the client's Close reaches the client; a frame past 262144 bytes gets
 //! `1009`; an IPv6 target with no route out gets `502` before the upgrade,
 //! and `/trace` and `/relays.json` say so; a target on `::1` is carried, by
-//! `/trace` too, where the host has an IPv6 loopback.
+//! `/trace` too, where the host has an IPv6 loopback; each refusal carries
+//! the role's mark.
 
 mod ssh_harness;
 
@@ -68,6 +69,20 @@ async fn a_name_that_does_not_resolve_gets_the_one_answer_and_the_line_keeps_why
     assert!(!body.contains("resolve"), "the client does not learn why: {body}");
     role.until_said("refused 403 forward: no-such-name.invalid:22 not in the ALLOW list").await;
     assert!(role.said("does not resolve on the relay's host"));
+}
+
+/// Each refusal of the role carries its mark, so that a client reads it as
+/// the relay's own answer and never as a proxy's page on the way; its
+/// policy stays its policy (PodUtils/podssh#438, ask 2).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_role_s_refusal_carries_the_mark_of_the_relay() {
+    let role = Role::start(|_| {}).await;
+    for (path, token) in [("/connect/no-such-name.invalid/22", token()), ("/connect/github.com/22", "wrong".into())] {
+        let Err(refused) = role.socket(path, &token).await else { panic!("{path}: the upgrade was taken") };
+        let pod_ws::ConnectError::Refused { status: 403, relay, ref body } = refused else { panic!("{refused}") };
+        assert!(relay, "{path}: no mark: {body}");
+        assert!(!pod_relay::way_refusal::upgrade_refused(&refused), "{path}: read as the way's");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

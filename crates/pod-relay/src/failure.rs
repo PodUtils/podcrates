@@ -127,7 +127,8 @@ mod tests {
 
     #[test]
     fn a_failed_connection_keeps_the_stage_of_pod_ws() {
-        let refused = ConnectError::Refused { status: 403, body: "forward: missing or wrong token".into() };
+        let refused =
+            ConnectError::Refused { status: 403, body: "forward: missing or wrong token".into(), relay: false };
         let want = refused.stage_and_class();
         let e = OpenError::Connect { error: refused, origin: crate::token::Origin::Cache };
         let failure = Failure::from(&e);

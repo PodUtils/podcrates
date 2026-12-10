@@ -324,3 +324,47 @@ async fn no_list_on(provider: Arc<CryptoProvider>) {
     let asked: Vec<Option<String>> = hellos.lock().unwrap().iter().map(|(name, _)| name.clone()).collect();
     assert_eq!(asked, [Some(NAME.to_string())], "one plain hello, and none in strict");
 }
+
+/// rustls 0.23.48 seals the hello of a QUIC connection too: the
+/// configuration of [`ech::sealed_config`] makes a QUIC client whose first
+/// hello names the list's public name alone, and whose sealed part holds
+/// the host's name and the QUIC transport parameters (PodUtils/podssh#438,
+/// ask 3).
+#[test]
+fn a_quic_hello_is_sealed_with_the_list() {
+    for (each, provider) in tls::providers() {
+        eprintln!("the provider: {each}");
+        quic_hello_sealed(provider);
+    }
+}
+
+fn quic_hello_sealed(provider: Arc<CryptoProvider>) {
+    const NAME: &str = "quic.ech.test";
+    const PARAMS: &[u8] = b"the transport parameters of the test";
+    let context = tls::context(provider);
+    let (trust, _scratch) = trust("quic", &[PUBLIC, NAME]);
+    let (sk, pk) = derive_key_pair(b"the key of the QUIC list").expect("a key pair");
+    let (list, config) = list(&pk);
+    let sealed = ech::sealed_config(&context, &trust, NAME, &list, &[b"podssh-relay/1"]).expect("a configuration");
+    let name = rustls_pki_types::ServerName::try_from(NAME).expect("a name");
+    let mut quic = rustls::quic::ClientConnection::new(sealed, rustls::quic::Version::V1, name, PARAMS.to_vec())
+        .expect("a QUIC client with ECH");
+    let mut hello = Vec::new();
+    quic.write_hs(&mut hello);
+    assert!(!contains(&hello, NAME.as_bytes()), "the QUIC hello names the host in the clear");
+    assert!(contains(&hello, PUBLIC.as_bytes()), "the QUIC hello names the public name");
+    // A record's head, as the reader of the hellos takes it.
+    let mut record = vec![22, 3, 1];
+    record.extend_from_slice(&(hello.len() as u16).to_be_bytes());
+    record.extend_from_slice(&hello);
+    let (body, enc, payload) = sealed_part(&record);
+    let mut aad = body.clone();
+    aad[payload.clone()].fill(0);
+    let info = [&b"tls ech\0"[..], &config[..]].concat();
+    let key = HpkePrivateKey::from(sk.to_vec());
+    let inner = X25519_SHA256_AES_128_GCM
+        .open(&EncapsulatedSecret(enc), &info, &aad, &body[payload], &key)
+        .expect("the sealed QUIC hello opens with the key of the list");
+    assert!(contains(&inner, NAME.as_bytes()), "the inner hello names the host");
+    assert!(contains(&body, PARAMS), "the outer hello keeps the transport parameters");
+}

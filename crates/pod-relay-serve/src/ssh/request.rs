@@ -9,7 +9,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use pod_proxy::http::request::{Request, read_request, refusal};
+use pod_proxy::http::request::{self as http_request, Request, read_request};
 use pod_relay_core::ssh::brake::{self, Braked, Who};
 use pod_relay_core::ssh::routes::{self, Id, Served};
 use pod_relay_core::ssh::target::{TOKEN_HEADER, path_token, token_of};
@@ -23,6 +23,15 @@ const BODY_WAIT: Duration = Duration::from_secs(30);
 /// The words of `501` for a road of the contract that this daemon does not
 /// serve yet.
 pub const NOT_YET: &str = "this middleware does not serve this road of the ssh contract yet";
+
+/// A refusal of the role: [`http_request::refusal`] with the role's mark
+/// ([`pod_ws::client::ANSWER_HEADER`]), so that a client tells the relay's
+/// own answer from a proxy's page on the way (PodUtils/podssh#438).
+pub fn refusal(status: u16, words: &str, headers: &[(&str, &str)]) -> Vec<u8> {
+    let mut all = headers.to_vec();
+    all.push((pod_ws::client::ANSWER_HEADER, pod_ws::client::ANSWER));
+    http_request::refusal(status, words, &all)
+}
 
 /// The next request on a connection that the HTTP road kept, for the
 /// caller's router: the stream, the head of the request in its origin form,

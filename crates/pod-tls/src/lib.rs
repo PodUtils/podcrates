@@ -48,6 +48,7 @@ mod hint;
 mod kept;
 pub mod mutual;
 pub mod peer;
+mod quic_hello;
 pub mod roots;
 pub mod server;
 mod store;
@@ -64,6 +65,7 @@ pub use hint::{
     Words, cause as handshake_cause, clock_hint, clock_refused, handshake_error, handshake_failure, handshake_hint,
     plain_cert_names,
 };
+pub use quic_hello::QuicHello;
 pub use roots::{CaFile, Roots};
 pub use trust::{
     CallerConfig, ROOTS_PUBLISHED, ROOTS_VERSION, SYSTEM_BUNDLES, TlsRoots, Trust, roots_from_bundle,

@@ -107,7 +107,7 @@ fn a_file_that_cannot_be_read_names_its_variable() {
 fn a_refusal_of_the_gate_is_refused_and_names_the_variables() {
     let names = Names::podssh();
     let token = service_token(&names, &value(ID), &value(SECRET), &hosts(&["relay.test"])).unwrap().unwrap();
-    let refused = |status, body: &str| ConnectError::Refused { status, body: body.into() };
+    let refused = |status, body: &str| ConnectError::Refused { status, body: body.into(), relay: false };
     let sent = refusal(&names, Some(&token), "relay.test", &refused(403, "Forbidden")).expect("the gate's");
     assert_eq!((sent.stage, sent.class), (Stage::WebSocket, Class::Refused));
     assert!(

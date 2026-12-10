@@ -342,10 +342,11 @@ pub fn check_chosen(offered: Option<&str>, chosen: Option<&str>) -> Result<(), C
 pub fn failure(url: &WsUrl, e: &ConnectError) -> String {
     let shown = url.shown();
     match e {
-        ConnectError::Refused { status, body } if body.is_empty() => {
-            format!("{shown} refused the upgrade: HTTP {status}")
-        }
-        ConnectError::Refused { status, body } => format!("{shown} refused the upgrade: HTTP {status}: {body}"),
+        // A page's markup is never said: its title, or the status alone.
+        ConnectError::Refused { status, body, .. } => match crate::client::plain_words(body) {
+            Some(words) => format!("{shown} refused the upgrade: HTTP {status}: {words}"),
+            None => format!("{shown} refused the upgrade: HTTP {status}"),
+        },
         ConnectError::Tls(why) => format!("TLS with {} failed: {why}", url.host),
         ConnectError::Upgrade(why) => format!("the WebSocket upgrade with {shown} failed: {why}"),
         other => format!("{shown}: {other}"),
@@ -407,7 +408,10 @@ mod tests {
         for absent in ["x-relay-token", "origin", "sec-websocket-protocol", "sec-websocket-extensions"] {
             assert!(!request.to_ascii_lowercase().contains(absent), "{absent}: {request}");
         }
-        let failure = failure(&url("wss://h/p?k=SECRET"), &ConnectError::Refused { status: 403, body: "no".into() });
+        let failure = failure(
+            &url("wss://h/p?k=SECRET"),
+            &ConnectError::Refused { status: 403, body: "no".into(), relay: false },
+        );
         assert_eq!(failure, "wss://h/p refused the upgrade: HTTP 403: no");
     }
 

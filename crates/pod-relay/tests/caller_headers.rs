@@ -149,7 +149,10 @@ async fn the_http_road_carries_the_headers_on_each_request() {
             let e = open(&road, &denied, TOKEN, Some(form), Tuning::default()).await.err().expect("a refusal");
             assert!(!e.to_string().contains(SECRET), "{e}");
             if form == Form::Serial {
-                assert_eq!(e, ConnectError::Refused { status, body: format!("access denied for {MASK}") });
+                assert_eq!(
+                    e,
+                    ConnectError::Refused { status, body: format!("access denied for {MASK}"), relay: false }
+                );
             }
         }
     }
@@ -263,7 +266,10 @@ async fn the_forward_opener_on_the_plain_wire_carries_the_headers() {
             (None, opened) => assert!(opened.is_ok(), "a session"),
             (Some(status), Err(failure)) => {
                 let OpenError::Connect { error, .. } = failure.last() else { panic!("{failure:?}") };
-                assert_eq!(error, &ConnectError::Refused { status, body: format!("access denied for {MASK}") });
+                assert_eq!(
+                    error,
+                    &ConnectError::Refused { status, body: format!("access denied for {MASK}"), relay: false }
+                );
             }
             (Some(_), Ok(_)) => panic!("a refusal"),
         }

@@ -2911,7 +2911,7 @@ The remote mint and the unit host of podrunner use mutual TLS with pinned keys o
 
 ## Premise
 
-- Read: `with_no_client_auth` is at `crates/pod-tls/src/context.rs:265`, `crates/pod-tls/src/server.rs:70`, `crates/pod-tls/src/kept.rs:104`, `crates/pod-tls/src/ech/config.rs:89` and `crates/pod-tls/src/fragment.rs:339`. This agrees with the issue.
+- Read: `with_no_client_auth` is at `crates/pod-tls/src/context.rs:265`, `crates/pod-tls/src/server.rs:70`, `crates/pod-tls/src/kept.rs:104`, `crates/pod-tls/src/ech/config.rs:98` and `crates/pod-tls/src/fragment.rs:339`. This agrees with the issue.
 - Not measured: a handshake with a client certificate. Not read: the contract of the design review.
 
 ## Approach
@@ -10429,7 +10429,7 @@ Ask of the source: a store hook on `Cache` (load and save of hits and misses wit
 
 ## Premise
 
-- Read: `crates/pod-tls/src/ech/cache.rs` (`Cache`, `State`, `Entry`, `lookup`, `kept_for`, `MISS`, `Lookup`, `Why`) and `Published` in `crates/pod-tls/src/ech/mod.rs:94`.
+- Read: `crates/pod-tls/src/ech/cache.rs` (`Cache`, `State`, `Entry`, `lookup`, `kept_for`, `MISS`, `Lookup`, `Why`) and `Published` in `crates/pod-tls/src/ech/mod.rs:97`.
 - The cache uses a `Clock` (`Cache::with_clock`) with `Instant`; a stored entry needs a wall-clock expiry. The hook must convert, and must not trust a stored time that is in the future by more than the ceiling.
 - A stored list is data that a local user can change: a consumer that stores it keeps it in a private file (`pod_core::files`), and the hook gives a refused file the same result as no entry. Decide whether a miss that lasts `MISS` (30 s) is worth a store; the entry may store hits and `NoRecord` misses with a longer floor.
 - Not measured: the cost of the read for a host with no list, on a real network.

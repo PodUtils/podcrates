@@ -261,7 +261,7 @@ async fn a_token_of_one_session_works_once_and_no_other_token_goes_in_cleartext(
     assert_eq!(first_bytes(&first).await, BANNER);
     let Err(second) = cleartext::connect(&config, &token).await else { panic!("a second use is refused") };
     let words = "a token of one session alone";
-    assert!(matches!(&second, ConnectError::Refused { status: 403, body } if body.contains(words)), "{second:?}");
+    assert!(matches!(&second, ConnectError::Refused { status: 403, body, .. } if body.contains(words)), "{second:?}");
     // A token of 72 h, as the contract mints it: refused in cleartext.
     let long = token::mint(&common::secret(), Scope::Forward, ssh::now_ms(), 72 * 3600 * 1000).unwrap();
     let Err(refused) = cleartext::connect(&config, &long).await else {

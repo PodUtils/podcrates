@@ -179,4 +179,4 @@ pub(super) async fn plain(context: &Context, route: &Route<'_>) -> Result<(TlsSt
 
 #[cfg(test)]
 #[path = "road_tests.rs"]
-mod tests;
+pub(super) mod tests;
