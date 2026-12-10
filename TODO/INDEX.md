@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1622 entries: 215 open, 50 partial, 11 blocked, 1346 done.**
+**1622 entries: 214 open, 50 partial, 11 blocked, 1347 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 354 | 385 |
-| P2 | 99 | 18 | 7 | 722 | 846 |
+| P2 | 98 | 18 | 7 | 723 | 846 |
 | P3 | 104 | 13 | 4 | 267 | 388 |
-| **All** | 215 | 50 | 11 | 1346 | 1622 |
+| **All** | 214 | 50 | 11 | 1347 | 1622 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1668,4 +1668,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4492](podvm.md) | P1 | S | M6 | defect | done | `plants`: three plants of `pod-enter` are missed on the runner of GitHub |
 | [T-4500](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a join into a run whose user namespace does not map the caller changes to uid 0 or to the ids of its plan (PodUtils/podvm#826) |
 | [T-4501](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a change of the ids leaves the child not dumpable, also with `fs.suid_dumpable` 1 |
-| [T-4502](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: the child of a run of `Plan::userns_range` is dumpable from `become_root` to its `execve` |
+| [T-4502](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the child of a run of `Plan::userns_range` stays not dumpable from its change to uid 0 to its `execve` |

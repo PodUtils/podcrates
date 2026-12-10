@@ -1,6 +1,6 @@
 use super::*;
 use core::sync::atomic::AtomicBool;
-use linux_raw_sys::general::{AT_STATX_SYNC_AS_STAT, STATX_BASIC_STATS, statx as KernelStatx};
+use linux_raw_sys::general::{AT_STATX_SYNC_AS_STAT, STATX_BASIC_STATS, STATX_UID, statx as KernelStatx};
 
 /// Set when the kernel answered `ENOSYS` to the stat call of this
 /// architecture: later calls go straight to `statx(2)`.
@@ -18,6 +18,24 @@ pub fn statx_at(dirfd: i64, path: &CBuf, flags: u64) -> Result<Stat, Errno> {
     let args = [dirfd as u64, path.ptr(), flags, STATX_BASIC_STATS as u64, &mut raw as *mut KernelStatx as u64, 0];
     unsafe { sys(SYS_STATX, args)? };
     Ok(stat_from_statx(&raw))
+}
+
+/// The owner of the file `name` under the directory `dirfd` (an empty
+/// `name` for `dirfd` itself), as the user namespace of the caller shows
+/// it. `name` ends with its NUL, else `EINVAL`. For a file of `/proc/PID`
+/// that is not its directory, the kernel gives the owner of the process at
+/// the call: its euid where it is dumpable, else the root of the user
+/// namespace of its memory. The directory shows the euid always. No
+/// allocation, so a child between its fork and its exec can call it.
+pub fn owner_at(dirfd: i64, name: &[u8]) -> Result<u32, Errno> {
+    if name.last() != Some(&0) {
+        return Err(EINVAL);
+    }
+    let mut raw = unsafe { core::mem::zeroed::<KernelStatx>() };
+    let flags = AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW | AT_STATX_SYNC_AS_STAT as u64;
+    let args = [dirfd as u64, name.as_ptr() as u64, flags, STATX_UID as u64, &mut raw as *mut KernelStatx as u64, 0];
+    unsafe { sys(SYS_STATX, args)? };
+    Ok(raw.stx_uid)
 }
 
 /// The encoding of `st_dev` and `st_rdev` that `newfstatat` writes (the
@@ -57,6 +75,22 @@ mod tests {
         let d = std::env::temp_dir().join(format!("pod-hostprobe-statx-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn the_owner_of_a_descriptor_is_the_owner_of_its_file() {
+        let d = temp("owner");
+        let c = CBuf::new(d.to_str().unwrap()).unwrap();
+        let fd = open(&c, O_PATH | O_DIRECTORY | O_CLOEXEC, 0).expect("open");
+        let euid = unsafe { syscall6(SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+        std::fs::write(d.join("f"), b"x").unwrap();
+        assert_eq!(owner_at(fd, b"\0"), Ok(euid));
+        assert_eq!(owner_at(fd, b"f\0"), Ok(euid));
+        assert_eq!(owner_at(fd, b"f"), Err(EINVAL));
+        assert_eq!(owner_at(fd, b"missing\0"), Err(ENOENT));
+        let _ = close(fd);
+        assert_eq!(owner_at(-1, b"\0"), Err(EBADF));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

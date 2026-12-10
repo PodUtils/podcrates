@@ -24121,14 +24121,14 @@ sh scripts/plant-each.sh enter-change-ids-dumpable
 
 2026-12-10, this commit. Result: `caps::change_ids` ends with `prctl(PR_SET_DUMPABLE, 0)`; the test `caps::tests::a_change_of_the_ids_leaves_the_process_not_dumpable` passes as root, and fails with the patch of the plant `enter-change-ids-dumpable`. On the test machine as root (not host root of the initial namespace) with `/bin/busybox`, the tests of `tests/userns.rs` that `root-enter-confine-tests.sh` names pass (20, with the three `root_range_a_join_*`), and the unit test passes; the script itself stops there at the skip of `tests/locked.rs` (a second seccomp listener), so the plant runs in full on the runner of GitHub. The text of a refused call names `prctl(PR_SET_DUMPABLE)`, also for the fourth call of `ns_range::become_root`.
 
-# T-4502: `pod-enter`: the child of a run of `Plan::userns_range` is dumpable from `become_root` to its `execve`
+# T-4502: `pod-enter`: the child of a run of `Plan::userns_range` stays not dumpable from its change to uid 0 to its `execve`
 
 **Source:** the security review of T-4500 (call C2426).
 **Category:** defect
 **Milestone:** M6
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -24137,17 +24137,25 @@ sh scripts/plant-each.sh enter-change-ids-dumpable
 ## Premise
 
 - Read: `ns_range::become_root`, `ns_own` (the call after the pivot), `ns_lock::by_fork`, `ns_lock::forms::of_range`, and the kernel rule of `__ptrace_may_access` (same ids: no capability; `SUID_DUMP_USER`).
+- Measured: the kernel gives the directory `/proc/PID` the euid of the process always; only the files under it (`uid_map`, `status`) show the root of the namespace of the memory where the process is not dumpable (`task_dump_owner`).
 - Not measured: whether podvm gives the same range to two runs, or a range that is in the subordinate range of a user; a live read of `/proc/PID/fd` of the child in the window.
 
 ## Approach
 
-1. Fork the writer of the nested maps before `become_root`, so that it keeps the ids of the caller (host root), as the join of T-4500 does with `Nested::first`; the child changes to uid 0 inside after the fork and stays not dumpable.
-2. Remove `set_dumpable(true)` from `become_root`.
-3. A live test as root: a process of the ids `START` cannot open `/proc/PID/fd` of the child in the window (a hold of the child at a step for the test, or a check of the flag in the child before the unshare).
+1. `ns_lock::forms::of_range` gives the range of host root `first: Some((0, 0))`: the child changes to uid 0 inside with `caps::change_ids` after the fork of the writer of the nested maps (`ns_lock::by_fork`), and the flag stays 0. The writer keeps the ids of the caller, which own the files of `/proc` of the child that is not dumpable.
+2. Remove `ns_range::become_root` and its `set_dumpable(true)`.
+3. Fail closed: where the child changed its ids (`first`), the writer reads the owner of `uid_map` of the child (`pod_hostprobe::sys::owner_at`) before the write. An owner that is the new uid of the child and not the euid of the writer is a dumpable child: no maps, and the child stops at `caps::IDS_STEP` with the call 4 (`caps::DUMPABLE_AT`).
+4. The unit test `ns_lock::tests::the_writer_sees_a_dumpable_child_of_other_ids` (as root) and each test of `root_range` run in `scripts/ci/root-enter-confine-tests.sh`. The plant `enter-range-child-dumpable` sets the flag again after the change of the ids; the plant `enter-writer-misses-dumpable` breaks the check of the writer.
 
 ## Prove
 
 ```sh
-cargo test -p pod-enter --all-features --lib ns_range
+cargo test -p pod-enter --all-features --lib ns_range ns_lock
+cargo test -p pod-enter --all-features --test userns root_range
 sh scripts/ci/root-enter-confine-tests.sh
+sh scripts/plant-each.sh enter-range-child-dumpable enter-writer-misses-dumpable
 ```
+
+## Done
+
+2026-12-10, commit 06b67aa3 (code, tests, plants) and the next commit (record). Result: the child of a range run changes to uid 0 inside after the fork of the writer (`first` of `of_range`), with the flag 0 from the change to the `execve`; `ns_range::become_root` is gone, and no code of `pod-enter` sets the flag to 1. The writer refuses a child whose `uid_map` shows it as dumpable (call C2427). On the test machine as root (not host root of the initial namespace, `fs.suid_dumpable` 0) with `/bin/busybox`: `cargo test -p pod-enter --all-features --test userns` passes (47, with the 8 tests of `root_range`), and the lib tests pass (409, with `ns_lock::tests::the_writer_sees_a_dumpable_child_of_other_ids` as root). With the patch of `enter-range-child-dumpable`, 5 tests of `root_range` fail with the text of the plant; with the patch of `enter-writer-misses-dumpable`, the unit test fails. `root-enter-confine-tests.sh` stops on that machine at the skip of `tests/locked.rs` (a second seccomp listener), as for T-4501, so the plants run in full on the runner of GitHub.

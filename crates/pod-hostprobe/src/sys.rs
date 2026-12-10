@@ -426,7 +426,7 @@ mod sigmask;
 pub use sigmask::*;
 
 mod statx;
-pub use statx::statx_at;
+pub use statx::{owner_at, statx_at};
 
 mod seccomp;
 pub use seccomp::*;

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_lock/by_fork.rs b/crates/pod-enter/src/ns_lock/by_fork.rs
+index c10fdfc7..8061bf41 100644
+--- a/crates/pod-enter/src/ns_lock/by_fork.rs
++++ b/crates/pod-enter/src/ns_lock/by_fork.rs
+@@ -115,7 +115,7 @@ fn write_when_asked(proc_self: i64, maps: &Maps, first: Option<u32>, ask: i64, a
+ pub(crate) fn dumpable(proc: i64, uid: u32) -> Result<bool, sys::Errno> {
+     let owner = sys::owner_at(proc, b"uid_map\0")?;
+     let euid = unsafe { sys::syscall6(sys::SYS_GETEUID, 0, 0, 0, 0, 0, 0) } as u32;
+-    Ok(owner == uid && owner != euid)
++    Ok(owner == uid && owner != euid && euid == u32::MAX)
+ }
+ 
+ /// In the writer, where its parent is pid 1 (the init of a PID namespace):

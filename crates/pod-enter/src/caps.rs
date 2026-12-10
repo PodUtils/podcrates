@@ -130,7 +130,16 @@ pub(crate) const CAPS_STEP: u8 = 77;
 /// follows it ([`ID_CALLS`]).
 pub(crate) const IDS_STEP: u8 = 78;
 /// The calls of the change of the ids, by the byte after [`IDS_STEP`].
-const ID_CALLS: [&str; 4] = ["setgroups(0, NULL)", "setresgid", "setresuid", "prctl(PR_SET_DUMPABLE)"];
+const ID_CALLS: [&str; 5] = [
+    "setgroups(0, NULL)",
+    "setresgid",
+    "setresuid",
+    "prctl(PR_SET_DUMPABLE)",
+    "the check of the writer of the nested maps that the child is not dumpable",
+];
+/// The byte after [`IDS_STEP`] of a child that shows as dumpable to the
+/// writer of its nested maps (`ns_lock::by_fork`).
+pub(crate) const DUMPABLE_AT: u8 = 4;
 /// The step byte of a refused `no_new_privs`.
 const NO_NEW_PRIVS_STEP: u8 = 13;
 
@@ -195,10 +204,11 @@ pub(crate) fn failure(plan: &Plan, step: u8, errno: Errno, at: u8) -> Option<Err
         }
         IDS_STEP => {
             let call = ID_CALLS.get(usize::from(at)).copied().unwrap_or("the change of the ids");
-            match plan.userns_ids {
-                Some((uid, gid)) => format!("the ids {uid}:{gid} of the plan: {call}"),
+            match (plan.userns_ids, plan.userns_range) {
+                (Some((uid, gid)), _) => format!("the ids {uid}:{gid} of the plan: {call}"),
+                (None, Some(r)) => format!("the uid 0 of the range {}:{} of the plan: {call}", r.start, r.count),
                 // A join with no ids takes the ids of its run (`ns_join::joined_ids`).
-                None => format!("the ids of the joined run: {call}"),
+                (None, None) => format!("the ids of the joined run: {call}"),
             }
         }
         _ => return None,

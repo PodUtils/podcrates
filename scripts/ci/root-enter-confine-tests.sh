@@ -22,9 +22,11 @@
 # init is not dumpable (T-2270), the chown and the mknod of the capability
 # sets of a plan on the chroot rung (T-2324), the ids of a plan in a
 # user namespace of a range of ids (T-2278), and the ids of a join of a run
-# of `Plan::userns_range` (T-4500). The unit test of a change of the ids
-# that leaves the process not dumpable (T-4501) runs as root too: only root
-# calls `setgroups`.
+# of `Plan::userns_range` (T-4500), and each test of the range of host root
+# (`root_range`; the writer of the nested maps refuses a dumpable child,
+# T-4502). The unit tests of a change of the ids that leaves the process not
+# dumpable (T-4501) and of the check of the writer (T-4502) run as root too:
+# only root calls `setgroups`.
 #
 #   sh scripts/ci/root-enter-confine-tests.sh
 set -eu
@@ -49,7 +51,7 @@ for t in confine overlay_root hostname exec_refused locked userns; do
     set -- env
     [ -z "${PODVM_T486_BUSYBOX:-}" ] || set -- env "PODVM_T486_BUSYBOX=$PODVM_T486_BUSYBOX"
     [ "$t" != userns ] || set -- "$@" "$bins/$t" qemu mount_namespace caps userns_ids a_setuid_root_file_gives_no_euid_0_in_a_range \
-        a_join_of_a_run_in_the_caller_namespace_takes_the_lock root_range_a_join --test-threads=1
+        a_join_of_a_run_in_the_caller_namespace_takes_the_lock root_range --test-threads=1
     [ "$t" = userns ] || set -- "$@" "$bins/$t"
     out=$(as_root "$@" --nocapture 2>&1) || { printf '%s\n' "$out"; exit 1; }
     printf '%s\n' "$out"
@@ -63,10 +65,11 @@ lib=$(cargo test --locked -p pod-enter --all-features --lib --no-run 2>&1 |
 [ -n "$lib" ] && [ -x "$lib" ] || { echo "root-enter-confine-tests: no unit test binary of pod-enter" >&2; exit 1; }
 cp "$lib" "$bins/lib"
 chmod 755 "$bins/lib"
-out=$(as_root env "$bins/lib" caps::tests::a_change_of_the_ids_leaves_the_process_not_dumpable --exact --nocapture 2>&1) ||
+out=$(as_root env "$bins/lib" caps::tests::a_change_of_the_ids_leaves_the_process_not_dumpable \
+    ns_lock::tests::the_writer_sees_a_dumpable_child_of_other_ids --exact --nocapture 2>&1) ||
     { printf '%s\n' "$out"; exit 1; }
 printf '%s\n' "$out"
-if printf '%s\n' "$out" | grep -q '^not seen here\|running 0 tests'; then
-    echo "root-enter-confine-tests: the unit test of the ids did not run as root" >&2
+if printf '%s\n' "$out" | grep -q '^not seen here' || ! printf '%s\n' "$out" | grep -q '^running 2 tests'; then
+    echo "root-enter-confine-tests: a unit test of the ids did not run as root" >&2
     exit 1
 fi

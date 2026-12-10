@@ -1,0 +1,12 @@
+diff --git a/crates/pod-enter/src/ns_lock/by_fork.rs b/crates/pod-enter/src/ns_lock/by_fork.rs
+index c10fdfc7..c326d2bc 100644
+--- a/crates/pod-enter/src/ns_lock/by_fork.rs
++++ b/crates/pod-enter/src/ns_lock/by_fork.rs
+@@ -64,6 +64,7 @@ pub(super) fn enter(proc_self: i64, maps: &Maps, unshare: u8, first: Option<(u32
+     };
+     let _ = (sys::close(ask_r), sys::close(answer_w));
+     let changed = first.map_or(Ok(()), crate::caps::change_ids).map_err(|(step, e, at)| (step, e, Some(at)));
++    let _ = sys::set_dumpable(true);
+     let out = changed.and_then(|()| {
+         sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e, None))?;
+         let at = |step| (step == IDS_STEP).then_some(DUMPABLE_AT);

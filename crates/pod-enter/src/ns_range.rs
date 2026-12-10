@@ -11,7 +11,12 @@
 //! holds `CAP_SETUID` and `CAP_SETGID` where its namespace holds them, and
 //! a write that the kernel refuses stops the payload at the step of the
 //! map. The nested lock namespace (`ns_lock`) maps the identity of the
-//! range again, so the mounts of the rung stay locked.
+//! range again, so the mounts of the rung stay locked. The child changes to
+//! the uid 0 inside after the pivot and after the fork of the writer of the
+//! nested maps (`ns_lock::forms::of_range`): the writer keeps the ids of
+//! the caller and so can open `/proc` of the child while it is not
+//! dumpable. A dumpable child would let each process of the ids `START`
+//! read its descriptors of the caller until the exec (T-4502).
 //!
 //! A caller that is not uid 0 ignores the field: `ns_subid` reads its
 //! range of `/etc/subuid`.
@@ -43,23 +48,6 @@ pub(crate) fn rung_maps(plan: &Plan, ids: (u32, u32), euid: u32) -> Result<Optio
     }
     let line = format!("0 {} {}\n", range.start, range.count).into_bytes();
     Ok(Some(Maps::of_lines(line.clone(), line)))
-}
-
-/// In the child, after the pivot: change to the uid 0 and the gid 0 inside.
-/// The child that made the namespace keeps the ids of the caller, which the
-/// range does not map: it would show as the overflow id, and the kernel
-/// refuses a user namespace under it. It holds each capability of the
-/// namespace, so `setresuid` is allowed. `Err` gives the step, the errno
-/// and the call. Async-signal-safe.
-pub(crate) fn become_root() -> std::result::Result<(), (u8, pod_hostprobe::sys::Errno, u8)> {
-    use pod_hostprobe::sys::{SYS_SETGROUPS, SYS_SETRESGID, SYS_SETRESUID, sys};
-    for (at, nr) in [SYS_SETGROUPS, SYS_SETRESGID, SYS_SETRESUID].into_iter().enumerate() {
-        unsafe { sys(nr, [0; 6]) }.map_err(|e| (crate::caps::IDS_STEP, e, at as u8))?;
-    }
-    // A change of the uid clears the flag, and the files of `/proc/self`
-    // then belong to root: the maps of the nested namespace need them.
-    pod_hostprobe::sys::set_dumpable(true).map_err(|e| (crate::caps::IDS_STEP, e, 3))?;
-    Ok(())
 }
 
 /// The refusal of the fallback of the namespace rung to chroot: the chroot
