@@ -61,6 +61,9 @@ is done. Git and the record keep finished work.
   COORD-183 (#328), which is closed, and it answers PodUtils/podssh#426 and
   PodUtils/podvm#817. The dry run of `publish.yml` on the tag passes
   (run 48491894330; T-4350).
+  Takes: podssh at `6fb9f6c8` (PodUtils/podssh#439, COORD-194; its other
+  steps are the entries 1263 to 1266 and 1228 of podssh) and podvm at
+  `35f759f` (PodUtils/podvm#825, COORD-334). Both issues are open.
 - `v0.92.0` is out (tag at `7af2aed0b`; its hand-off was COORD-183, #328).
 - The runs of GitHub Actions start on a push, and the session dispatches
   each workflow directly (T-2411 done).

@@ -4878,6 +4878,10 @@ Commit `13cb04ab`. The harness side is complete. The next live run proves
 the admission of T-4397 against the deployments; T-4398 and T-4399 wait for the operator
 (one COORD issue to podssh, which the lead posts).
 
+The second live run (`live` run 48501825514, 2026-12-10 08:10 UTC, at
+`757b3b15`) proved the admission of T-4397: 152 checks pass, and the DERP
+exchange passes on `tcp.ts` and `mw-lax-1.ts`.
+
 # T-4397: `podrelay conform`: the rows of the version, the close codes and the DERP exchange read the deployments as the contract gives them
 
 **Source:** T-3110 (the first live run: `live` run 48491715093, job 148963974551, 2026-12-10).
@@ -4967,6 +4971,10 @@ close codes; each name of `mw-lax-1` fails them (T-4399).
 The manual of `podrelay conform` (and `man/`) says that the run admits its
 two DERP keys at the origin of the ts relay for 15 minutes.
 
+The second live run (`live` run 48501825514, 2026-12-10 08:10 UTC, at
+`757b3b15`) proved the admission against the deployments: both rows of the
+DERP exchange (`tcp.ts` and `mw-lax-1.ts`) pass, and 152 checks pass.
+
 # T-4398: The iroh Worker `iroh.relay.ajam.dev` answers `500` to `/llms.txt`, `/llms-full.txt`, `/relays.json` and `POST /v1/mint`
 
 **Source:** T-3110 (the first live run: `live` run 48491715093, job 148963974551, 2026-12-10).
@@ -4990,6 +4998,19 @@ fail     iroh iroh.relay.ajam.dev mint (optional): POST /v1/mint answered 500
 In the same run, its `/health` passed, a token of `mw-lax-1.iroh` opened
 an iroh session on it, and its `iroh exchange` passed. So the relay road
 and the secret of the tokens work; the documents and the mint fail.
+
+The second live run (`live` run 48501825514, 2026-12-10 08:10 UTC, at
+`757b3b15`) shows the same `500` on three documents, each with the body
+`error code: 1101` (Cloudflare: the Worker script threw):
+
+| Path | cf-ray |
+| --- | --- |
+| `/llms.txt` | `a67ac5d09e97ff03-PDX` |
+| `/llms-full.txt` | `a67ac5d0bed0ff03-PDX` |
+| `/relays.json` | `a67ac5d0ef08ff03-PDX` |
+
+The rays are in a comment on COORD-184 (PodUtils/podcrates#334). The fault
+is a script that throws, not a route that is missing.
 
 ## Premise
 
